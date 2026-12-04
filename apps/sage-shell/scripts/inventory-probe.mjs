@@ -12,13 +12,13 @@ import { performance } from 'node:perf_hooks'
 
 import electronPath from 'electron'
 
-import { ShellHostProcess } from '../lib/main/host-process.js'
-import { resolveHostRuntime } from '../lib/main/runtime.js'
-import { createHostLiveInventoryProjectionProvider } from '../lib/main/runtime-inventory.js'
-import { createRuntimeInventoryProvider } from '../lib/main/runtime-inventory-provider.js'
+import { ShellHostProcess } from '../lib/main/runtime/host-process.js'
+import { resolveHostRuntime } from '../lib/main/runtime/runtime.js'
+import { createHostLiveInventoryProjectionProvider } from '../lib/main/runtime/runtime-inventory.js'
+import { createRuntimeInventoryProvider } from '../lib/main/runtime/runtime-inventory-provider.js'
 import { readActiveProfile, resolveSagePaths } from '../lib/profile/paths.js'
 import { createBundledCapabilityRegistryProvider } from '../lib/security/capability-registry-provider.js'
-import { loadSessionPromptCapabilityRegistry } from '../lib/main/publication-bundle.js'
+import { loadSessionPromptCapabilityRegistry } from '../lib/main/runtime/publication-bundle.js'
 
 // Segmentation instrumentation (ADR-independent measurement aid): wraps the injected ports with
 // per-call counters and prints an ms breakdown to stderr. stdout JSON and the output file stay

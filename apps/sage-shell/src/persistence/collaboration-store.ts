@@ -12,9 +12,8 @@
  *
  * 写入是原子的：写临时文件 -> fsync -> rename。中途崩溃不会留下半份索引。
  */
-import { randomUUID } from 'node:crypto'
-import { closeSync, constants, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { closeSync, constants, lstatSync, openSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import {
   CollaborationEntityError,
@@ -34,8 +33,11 @@ import {
   type ProjectRecord,
   type ProjectStatus,
 } from '../domain/collaboration.js'
+import { isRecord } from '../base/record.js'
+import { writeAtomicJson0600Fsync } from './atomic-json-store.js'
+import { DATA_FILES } from './data-files.js'
 
-const { O_WRONLY, O_CREAT, O_EXCL, O_NOFOLLOW, O_RDONLY } = constants
+const { O_NOFOLLOW, O_RDONLY } = constants
 
 export const COLLABORATION_SCHEMA = 'sage.collaboration.index.v1'
 
@@ -58,11 +60,8 @@ export type CollaborationRead =
   | { readonly state: 'unavailable'; readonly reason: 'collaboration-store-unavailable' }
 
 export function collaborationIndexPath(root: string): string {
-  return join(root, 'collaboration', 'index.json')
+  return join(root, DATA_FILES.collaborationIndex)
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function readIndexFile(path: string): CollaborationRead {
   let stat
@@ -126,22 +125,8 @@ function readIndexFile(path: string): CollaborationRead {
 
 /** 原子写入：临时文件 -> fsync -> rename。失败时删除临时文件并抛出。 */
 function writeIndexFile(path: string, index: CollaborationIndex): void {
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
-  const temp = `${path}.${randomUUID()}.tmp`
-  let fd: number | undefined
-  try {
-    fd = openSync(temp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
-    const payload = `${JSON.stringify(index, null, 2)}\n`
-    writeSync(fd, payload)
-    fsyncSync(fd)
-    closeSync(fd)
-    fd = undefined
-    renameSync(temp, path)
-  } catch (error) {
-    if (fd !== undefined) { try { closeSync(fd) } catch { /* 已关闭或从未打开 */ } }
-    try { rmSync(temp, { force: true }) } catch { /* 清理失败不掩盖原始错误 */ }
-    throw error
-  }
+  const written = writeAtomicJson0600Fsync(path, index)
+  if (!written.ok) throw new Error('collaboration-store-write-failed')
 }
 
 export type CollaborationMutationResult<T> =

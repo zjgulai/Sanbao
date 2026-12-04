@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseModelConfigRouteMetrics } from '../src/product/app/desktop/route-metrics-parsers.js'
+import { parseModelConfigRouteMetrics } from '../src/product/app/desktop/settings/route-metrics-parsers.js'
 
 /** ADR-0504: the failure-code fields are optional on the wire so a pre-0504 payload still parses;
  *  absent means empty, present-but-malformed still refuses the whole slot. */

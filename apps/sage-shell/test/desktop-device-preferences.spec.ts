@@ -7,7 +7,7 @@ import {
   readDevicePreferences,
   type DevicePreferenceValues,
   type DevicePreferencesState,
-} from '../src/product/app/desktop/device-preferences.js'
+} from '../src/product/app/desktop/settings/device-preferences.js'
 
 const requested: DevicePreferenceValues = {
   theme: 'dark',

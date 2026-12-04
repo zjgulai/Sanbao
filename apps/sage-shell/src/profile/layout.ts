@@ -14,7 +14,12 @@ export const SEED_FILES = ['package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yam
 
 /** Built host modules relative to `lib/`; relative imports survive the copy because the layout is preserved. */
 export const HOST_LIB_FILES = [
+  'base/record.js',
+  'base/probe-log.js',
   'profile/paths.js',
+  'profile/root-identity.js',
+  'profile/trial-root-marker.js',
+  'profile/digest.js',
   'protocol.js',
   'host/index.js',
   'host/bridge-endpoints.js',
@@ -23,8 +28,12 @@ export const HOST_LIB_FILES = [
   'host/user-questions-relay.js',
   'host/approval-relay.js',
   'host/composition.js',
+  'host/sage-fs.js',
+  'host/sage-subprocess.js',
   'host/handler.js',
   'host/runtime-effective.js',
+  'host/sage-sandbox.js',
+  'profile/sage-seatbelt.js',
 ] as const
 
 /** Overlay source relative to the shell package root. */

@@ -135,9 +135,9 @@ export function checkExpertRegistryAndBundles(options = {}) {
     options.roleAssignmentsPath ??
     join(repoRoot, 'assets/experts/role-assignments.json')
   const bundleOutPath =
-    options.bundleOutPath ?? join(repoRoot, 'apps/sage-shell/src/product/app/desktop/expert-skill-bundles.ts')
+    options.bundleOutPath ?? join(repoRoot, 'apps/sage-shell/src/product/experts/expert-skill-bundles.ts')
   const titlesOutPath =
-    options.titlesOutPath ?? join(repoRoot, 'apps/sage-shell/src/product/app/desktop/skill-display-titles.ts')
+    options.titlesOutPath ?? join(repoRoot, 'apps/sage-shell/src/product/experts/skill-display-titles.ts')
   const pilotSkillsDir =
     options.pilotSkillsDir ?? join(repoRoot, 'assets/experts/pilot-skills')
   const pilotConfigDir = options.pilotConfigDir ?? join(repoRoot, 'assets/experts/pilot')

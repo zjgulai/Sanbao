@@ -7,7 +7,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
 import {
   deriveRouteFromEndpoint,
   type ModelCatalogOutcome,
@@ -16,9 +16,9 @@ import {
   type ModelRoutesListRead,
   type ModelRouteSaveOutcome,
   type ModelRouteTestOutcome,
-} from '../../src/product/app/desktop/model-routes.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import type { InstanceCredentialController } from '../../src/product/app/desktop/instance-credential.js'
+} from '../../src/product/app/desktop/settings/model-routes.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
+import type { InstanceCredentialController } from '../../src/product/app/desktop/settings/instance-credential.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -160,12 +160,12 @@ describe('ADR-0339: the wired models pane', () => {
     const rows = list.querySelectorAll('li')
     expect(rows).toHaveLength(2)
     expect(rows[0]!.textContent).toContain('OpenAI Compatible · Chat Completions API')
-    expect(rows[0]!.textContent).toContain('测试通过 · 123ms · api.example.com')
+    expect(rows[0]!.textContent).toContain('连接正常 · 123ms · api.example.com')
     expect(rows[1]!.textContent).toContain('Anthropic Compatible')
     expect(rows[1]!.textContent).toContain('已保存、未测试')
   })
 
-  it('saves route then credential with the derived names, closes, and says 已保存、未测试', async () => {
+  it('saves route then credential with the derived names, closes, and says 已保存', async () => {
     let listed: ModelRoutesListRead = emptyRead
     const stub = stubController({ list: () => Promise.resolve(listed) })
     const { container } = await mount(stub.controller)
@@ -198,7 +198,7 @@ describe('ADR-0339: the wired models pane', () => {
     await act(async () => { button(dialog, '校验并添加模型').click() })
     expect(container.querySelector('[role="dialog"]')).not.toBeNull()
     expect(dialog.textContent).toContain('配置已保存；')
-    expect(dialog.textContent).toContain('凭据值不合法')
+    expect(dialog.textContent).toContain('密钥格式不对')
   })
 
   it('names a config conflict and never writes the credential on a failed save', async () => {
@@ -207,7 +207,7 @@ describe('ADR-0339: the wired models pane', () => {
     const dialog = await openCompatibleForm(container)
     await fillValidForm(dialog)
     await act(async () => { button(dialog, '校验并添加模型').click() })
-    expect(dialog.textContent).toContain('版本冲突')
+    expect(dialog.textContent).toContain('刚在其他地方改过')
     expect(stub.saveCredentialMock).not.toHaveBeenCalled()
   })
 
@@ -247,7 +247,7 @@ describe('ADR-0339: the wired models pane', () => {
     click(button(container, 'r-one 更多操作'))
     await act(async () => { button(container, '测试连接 r-one').click() })
     expect(stub.testConnectionMock).toHaveBeenCalledWith('r-one')
-    expect(container.textContent).toContain('测试通过 · 88ms · api.example.com')
+    expect(container.textContent).toContain('连接正常 · 88ms · api.example.com')
   })
 
   it('removes a route through the list action', async () => {
@@ -270,8 +270,8 @@ describe('ADR-0339: the wired models pane', () => {
     click(button(container, 'r-gone 更多操作'))
     await act(async () => { button(container, '删除 r-gone').click() })
     expect(stub.removeRouteMock).toHaveBeenCalledWith({ route: 'r-gone' })
-    expect(container.textContent).toContain('暂无自定义模型')
-    await act(async () => { button(container, '撤销删除模型路由').click() })
+    expect(container.textContent).toContain('还没有添加自定义模型')
+    await act(async () => { button(container, '恢复已删除的模型').click() })
     expect(stub.saveRouteMock).toHaveBeenCalledWith({
       route: 'r-gone',
       profile: {
@@ -302,7 +302,7 @@ describe('ADR-0339: the wired models pane', () => {
     expect(dialog).not.toBeNull()
     expect(dialog.querySelector<HTMLInputElement>('input[aria-label="接口地址（Base URL）"]')!.value).toBe('https://api.edit.example/v1')
     expect(dialog.textContent).toContain('m-old')
-    expect(dialog.textContent).toContain('留空则保留现有凭据')
+    expect(dialog.textContent).toContain('留空则保留现有密钥')
     type(dialog, 'Model ID', 'm-new')
     click(button(dialog, '添加 Model ID'))
     await act(async () => { button(dialog, '保存修改').click() })
@@ -318,7 +318,7 @@ describe('ADR-0339: the wired models pane', () => {
     })
     expect(stub.saveCredentialMock).not.toHaveBeenCalled()
     expect(container.querySelector('[role="dialog"]')).toBeNull()
-    expect(container.textContent).toContain('配置已保存；凭据未改动。')
+    expect(container.textContent).toContain('配置已保存，密钥未改动。')
   })
 
   it('A1: an edit with a typed key overwrites the credential once; a conflict keeps the dialog', async () => {
@@ -340,7 +340,7 @@ describe('ADR-0339: the wired models pane', () => {
     type(dialog, 'API Key', 'sk-edit-overwrite-0123456789')
     await act(async () => { button(dialog, '保存修改').click() })
     expect(stub.saveCredentialMock).toHaveBeenCalledWith({ name: 'R_KEY_API_KEY', value: 'sk-edit-overwrite-0123456789' })
-    expect(container.textContent).toContain('配置与凭据已保存。')
+    expect(container.textContent).toContain('配置和密钥已保存。')
 
     const conflicting = stubController({
       list: { kind: 'read', namespaceRevision: 4, routes: [row] },
@@ -352,7 +352,7 @@ describe('ADR-0339: the wired models pane', () => {
     const conflictDialog = second.container.querySelector('[role="dialog"]') as HTMLElement
     await act(async () => { button(conflictDialog, '保存修改').click() })
     expect(second.container.querySelector('[role="dialog"]')).not.toBeNull()
-    expect(conflictDialog.textContent).toContain('版本冲突')
+    expect(conflictDialog.textContent).toContain('刚在其他地方改过')
     expect(conflicting.saveCredentialMock).not.toHaveBeenCalled()
   })
 
@@ -374,10 +374,10 @@ describe('ADR-0339: the wired models pane', () => {
     const { container } = await mount(controller)
     current = { kind: 'read', namespaceRevision: 3, routes: [{ ...row, credential: { name: 'R_CLEAR_API_KEY', configured: false } }] }
     click(button(container, 'r-clear 更多操作'))
-    await act(async () => { button(container, '清除凭据 r-clear').click() })
+    await act(async () => { button(container, '清除密钥 r-clear').click() })
     expect(unsetMock).toHaveBeenCalledWith({ name: 'R_CLEAR_API_KEY' })
-    expect(container.textContent).toContain('已清除凭据（R_CLEAR_API_KEY）。')
-    expect(container.textContent).toContain('凭据未设置')
+    expect(container.textContent).toContain('已清除密钥（R_CLEAR_API_KEY）。')
+    expect(container.textContent).toContain('未填密钥')
   })
 
   it('ADR-0343: the provider menu lists the installed catalog and saves a key-only route', async () => {
@@ -407,7 +407,7 @@ describe('ADR-0339: the wired models pane', () => {
     expect(stub.saveRouteMock).toHaveBeenCalledWith({ route: 'deepseek', profile: { apiKeyEnv: 'DEEPSEEK_API_KEY' } })
     expect(stub.saveCredentialMock).toHaveBeenCalledWith({ name: 'DEEPSEEK_API_KEY', value: 'sk-catalog-spec-0123456789' })
     expect(container.querySelector('[role="dialog"]')).toBeNull()
-    expect(container.textContent).toContain('已保存、未测试')
+    expect(container.textContent).toContain('已保存。需要验证通不通，请点「测试连接」')
   })
 
   it('ADR-0343: a catalog row renders the directory identity and the builtin verdict label', async () => {
@@ -424,9 +424,9 @@ describe('ADR-0339: the wired models pane', () => {
     }] } })
     const { container } = await mount(controller)
     const row = container.querySelector('[data-model-route="deepseek"]') as HTMLElement
-    expect(row.textContent).toContain('内置目录 · 端点与模型来自已安装目录')
+    expect(row.textContent).toContain('内置目录 · 预设地址与模型')
     expect(row.textContent).toContain('模型 2 个')
-    expect(row.textContent).toContain('内置目录（2 个模型） · 未做网络探测')
+    expect(row.textContent).toContain('内置目录（2 个模型） · 未测试网络')
   })
 
   it('ADR-0343: editing a catalog row keeps the key-only shape and the untouched credential', async () => {
@@ -448,11 +448,11 @@ describe('ADR-0339: the wired models pane', () => {
     const dialog = container.querySelector('[role="dialog"][aria-label="编辑模型"]') as HTMLElement
     expect(dialog).not.toBeNull()
     expect(dialog.querySelector('input[aria-label="接口地址（Base URL）"]')).toBeNull()
-    expect(dialog.textContent).toContain('留空则保留现有凭据')
+    expect(dialog.textContent).toContain('留空则保留现有密钥')
     await act(async () => { button(dialog, '保存修改').click() })
     expect(stub.saveRouteMock).toHaveBeenCalledWith({ route: 'deepseek', profile: { apiKeyEnv: 'DEEPSEEK_API_KEY' }, expectedRevision: 9 })
     expect(stub.saveCredentialMock).not.toHaveBeenCalled()
-    expect(container.textContent).toContain('配置已保存；凭据未改动。')
+    expect(container.textContent).toContain('配置已保存，密钥未改动。')
   })
 
   it('ADR-0343: without a directory read the menu keeps the observed groups only', async () => {
@@ -531,7 +531,7 @@ describe('ADR-0339: the wired models pane', () => {
     const { container } = await mount(stub.controller, credential)
     const form = await openDeepseekForm(container)
     await act(async () => {})
-    expect(form.textContent).toContain('留空则保留现有凭据')
+    expect(form.textContent).toContain('留空则保留现有密钥')
     click(form.querySelector<HTMLButtonElement>('[aria-label="选择模型"]')!)
     await act(async () => {})
     await act(async () => { button(form, '校验并添加模型').click() })
@@ -578,7 +578,7 @@ describe('ADR-0339: the wired models pane', () => {
     await act(async () => { button(form, '保存').click() })
     expect(stub.saveRouteMock).toHaveBeenCalledWith({ route: 'openrouter', profile: { apiKeyEnv: 'OPENROUTER_API_KEY' } })
     expect(stub.saveCredentialMock).toHaveBeenCalledWith({ name: 'OPENROUTER_API_KEY', value: 'sk-openrouter-spec-0123456789' })
-    expect(container.textContent).toContain('已保存、未测试')
+    expect(container.textContent).toContain('已保存。需要验证通不通，请点「测试连接」')
   })
 
   it('Q3-20/ADR-0345: only providers with a real route stay in the menu, and Google maps to google', async () => {
@@ -648,7 +648,7 @@ describe('ADR-0339: route derivation', () => {
  * refusal classification all execute as they do in the product.
  */
 describe('QDR.P06.settings.models: the real controller drives the real routes', () => {
-  const realRoutesDriver = () => import('../../src/product/app/desktop/model-routes.js')
+  const realRoutesDriver = () => import('../../src/product/app/desktop/settings/model-routes.js')
 
   afterEach(() => { vi.unstubAllGlobals() })
 

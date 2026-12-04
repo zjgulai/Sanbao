@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { isAbsolute } from 'node:path'
+import { isRecord } from '../base/record.js'
 
 const DEFAULT_MAX_MESSAGES = 50
 const MAX_MAX_MESSAGES = 500
@@ -84,10 +85,6 @@ interface ValidatedRequest {
   readonly expectedSourceRef: string | undefined
 }
 
-function isRecord(value: unknown): value is Record<PropertyKey, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0)
 }
@@ -152,7 +149,7 @@ function readHeader(value: unknown, sessionId: string): SessionHeaderLike | unde
 
 function readObservation(value: unknown, sessionId: string): SessionObservationLike | undefined {
   if (!isRecord(value) || (value.source !== 'live' && value.source !== 'prepared')
-    || typeof value.retain !== 'function' || typeof value[Symbol.dispose] !== 'function') return undefined
+    || typeof value.retain !== 'function' || typeof Reflect.get(value, Symbol.dispose) !== 'function') return undefined
   const header = readHeader(value.header, sessionId)
   // A10: a subagent child session is readable by id. Its header already carries `parentSession`
   // and `origin`, so the reader can place it under the step that spawned it; nothing about the
@@ -187,7 +184,7 @@ function readObservation(value: unknown, sessionId: string): SessionObservationL
     events,
     cursor,
     retain: value.retain as () => unknown,
-    [Symbol.dispose]: value[Symbol.dispose] as () => void,
+    [Symbol.dispose]: Reflect.get(value, Symbol.dispose) as () => void,
   }
 }
 

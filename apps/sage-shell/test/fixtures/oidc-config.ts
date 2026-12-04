@@ -1,4 +1,4 @@
-import type { OidcConfig } from '../../src/main/oidc-config.js'
+import type { OidcConfig } from '../../src/main/authority/oidc-config.js'
 
 /** Test-only deployment values. Production values come from SAGE_OIDC_* env. */
 export const OIDC_ISSUER = 'https://idp.test/oidc'

@@ -192,7 +192,7 @@ const INTEGRATED_BASELINE = [
   'QDR.O04.admin.rename',
   // 2026-10-28: owner signed the 7 re-armed leaves (S05×3, M05×1, S12×3) after ADR-0409 fixed
   // the consumer-side filters (float delayMs in model-queue.ts, hardcoded 'text' in
-  // session-channel.ts, and canonical base error codes QUOTA/RATE_LIMIT/AUTH in desktop/session-view.tsx)
+  // session-channel.ts, and canonical base error codes QUOTA/RATE_LIMIT/AUTH in desktop/session/session-view.tsx)
   // and captured live Electron readings + 7 screenshots
   // (docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json).
   'QDR.S05.queue.pending',
@@ -589,9 +589,13 @@ test('B1-4: an unrecognized evidence schema carrying a stale artifact.sha256 is 
 // the authority matrix calls a violation.
 test('a verified Application Service over a violation route fails', () => {
   const authority = JSON.parse(readFileSync(join(repoRoot, ROUTE_MATRIX_REL_PATH), 'utf8'))
-  const violation = authority.routes.find((route) => route.currentAuthority?.status === 'violation')
-  assert.ok(violation, 'the authority matrix must carry a violation route for this negative')
-  const key = `${violation.method} ${violation.path}`
+  // E2E-14 (ADR-0607) retired all live violation routes; synthesize one on this in-memory copy
+  // so the cross-check negative control stays active without reintroducing live matrix debt.
+  const target = authority.routes.find((route) => route.currentAuthority?.status === 'violation')
+    ?? authority.routes[0]
+  assert.ok(target, 'the authority matrix must carry at least one route for this negative')
+  target.currentAuthority = { status: 'violation', mode: 'synthetic-selftest-violation' }
+  const key = `${target.method} ${target.path}`
 
   const matrix = clone()
   const row = matrix.states.find((state) => state.delivery.applicationService.status !== 'verified')

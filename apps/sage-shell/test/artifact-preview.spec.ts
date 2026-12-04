@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildImageDocument, buildTextDocument, createArtifactPreview, type PreviewContainer, type PreviewLoad } from '../src/main/artifact-preview.js'
-import type { ArtifactRecord } from '../src/main/artifacts.js'
+import { buildImageDocument, buildTextDocument, createArtifactPreview, type PreviewContainer, type PreviewLoad } from '../src/main/matter/artifact-preview.js'
+import type { ArtifactRecord } from '../src/main/matter/artifacts.js'
 
 /**
  * Ticket 015 (US-032~037/042): the preview state machine and its documents.

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { displayRunWindows, runWindows } from '../src/main/session-run-window.js'
+import { displayRunWindows, runWindows } from '../src/main/session/session-run-window.js'
 
 const REF = 'C'.repeat(43)
 const start = (seq: number, turn: number) => ({ type: 'event', event: { seq, type: 'turn/start', data: { turn } } })
@@ -44,7 +44,7 @@ describe('the shared run window', () => {
   })
 
   it('reconstructs one target run that spans three pages of the pinned page method', async () => {
-    const { readTargetRun } = await import('../src/main/session-run-window.js')
+    const { readTargetRun } = await import('../src/main/session/session-run-window.js')
     const callBridge = vi.fn()
       .mockResolvedValueOnce(page([reply(10, 1), reply(11, 1), reply(12, 1)], true, 20))
       .mockResolvedValueOnce(page([reply(7, 1), reply(8, 1), reply(9, 1)], true, 20))
@@ -62,7 +62,7 @@ describe('the shared run window', () => {
   })
 
   it('keeps a target missing or ambiguous instead of inventing a window', async () => {
-    const { readTargetRun } = await import('../src/main/session-run-window.js')
+    const { readTargetRun } = await import('../src/main/session/session-run-window.js')
     const missing = vi.fn().mockResolvedValueOnce(page([reply(7, 1), reply(8, 1)], false, 20))
     expect(await readTargetRun({ callBridge: missing }, {
       sessionId: 'session-1', maxMessages: 200,
@@ -85,7 +85,7 @@ describe('the shared run window', () => {
   })
 
   it('reads pages only until one more than the display size is known', async () => {
-    const { readRunList } = await import('../src/main/session-run-window.js')
+    const { readRunList } = await import('../src/main/session/session-run-window.js')
     const records: unknown[] = []
     for (let index = 0; index < 51; index += 1) {
       records.push(start(index * 4, index + 1), end(index * 4 + 2, index + 1))

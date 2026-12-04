@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-55/56",
+  "status": "pty-leg-real-consumer-recorded-write-fixture-artifact-reconfirmed",
+  "recordedAt": "2026-11-28",
+  "scope": "real composed-app PTY leg (dsh-terminal-bash via flat host-plane mount) plus sandbox-exec mechanism probe for the write side; NOT full ticket acceptance",
+  "sourceCommit": "ffffa7b7",
+  "buildProvenance": "apps/sage-shell lib/ built from working tree; composition delta (apps/sage-shell/seed/package.json +@deepseek-ai/dsh-terminal, dsh-terminal-bash, dsh-tool-terminal 0.2.2-rc.5; apps/sage-shell/seed/pnpm-lock.yaml; apps/sage-shell/config/shell.cordis.patch.yml +pty/terminal-bash/tool-terminal insert rows) was UNCOMMITTED at capture time and committed immediately after as ebe6c525. Materialized generation a98241ad-e675-411f-8cc5-376e040a4fca under remint-c197b8ef216530d4f1570e98a2f3c5ca31f716b6 carries the new rows.",
+  "compositionDecision": "dsh-experimental-terminal-bundle was authorized for admission but live testing proved its isolated-group shape unusable for this purpose (isolate:{terminals:true} keeps ctx.get('terminals') missing at host root and the group has no PTY backend). Decision: do NOT use the bundle; mount dsh-terminal + dsh-terminal-bash + dsh-tool-terminal flat host-plane, mirroring the dsh-sdk-minimal proven shape.",
+  "runtime": {
+    "app": "Sage dev shell via node scripts/dev-debug.mjs --root /tmp/sage-e2e-root --no-build --no-materialize",
+    "mode": "SAGE_TRIAL_MODE=1 (unpackaged trial), DEEPSEEK_API_KEY credential configured (file source)",
+    "electron": "43.3.0",
+    "dsh": "0.2.2-rc.5",
+    "platform": "darwin",
+    "cdp": "renderer dsh-app://app/index.html via tmp/scratch/cdp-eval.mjs (port 9222)",
+    "sessionLog": "/tmp/sage-e2e-root/logs/dev-session.log",
+    "generation": "a98241ad-e675-411f-8cc5-376e040a4fca",
+    "remint": "remint-c197b8ef216530d4f1570e98a2f3c5ca31f716b6"
+  },
+  "environmentNotes": [
+    "SAGE_ROOT=/tmp/sage-e2e-root; protected root = realpath(SAGE_ROOT) = /private/tmp/sage-e2e-root",
+    "matter:9c68c2a1-4213-4ab8-90fe-50641b0b97e1 -> session-1763a23c-6228-469f-8c69-2feb8582ac77 (live session, activated via /.sage/session/resume + /.sage/session/send)",
+    "workspaceRoot=/private/tmp/sage-e2e-root/kickoff-planning; selected context revisionId revision:sage.8e6e9d3a-..., contextGeneration 1",
+    "sandboxMode observed live via /.sage/state: workspace-write",
+    "FIXTURE ARTIFACT (previously recorded, reconfirmed through the real PTY consumer): SAGE_ROOT sits inside /private/tmp which is a writable root — sandboxed WRITE to the protected root is NOT denied in this layout. The generated profile grants file-write* on (subpath /private/tmp), which re-allows writes under the protected root. Read denial (file-read*) is unaffected.",
+    "Write-side protected-root denial was therefore probed at mechanism level with a production-like root outside all writable grants (/Users/pray/sage-e2e-protected, temporary fixture, removed after capture)."
+  ],
+  "legs": [
+    {
+      "id": "terminal-service-enablement",
+      "ticket": "BR-55/56",
+      "consumer": "composition -> ctx.terminals (TerminalSessionService, @deepseek-ai/dsh-terminal) -> /.sage/state terminal slot + /.sage/session/terminals + /.sage/session/terminal-read",
+      "steps": [
+        "before flat mount: /.sage/state terminal slot returned terminals-provider-unavailable (bridge endpoints require ctx.get('terminals') + live agent)",
+        "after flat mount + remint + session resume/send: agent ran a prompt that created persistent terminal pty-1 (name 'probe', type 'shell')",
+        "GET /.sage/state -> sessionChannel/state terminal slot: {\"state\":\"read\",\"terminals\":[{\"terminalId\":\"pty-1\",\"name\":\"probe\",\"type\":\"shell\",\"status\":{\"kind\":\"running\"}}]}",
+        "POST /.sage/session/terminal-read {terminalId:'pty-1',lines:200} -> {\"state\":\"read\",...} scrollback capture"
+      ],
+      "result": {
+        "verdict": "enabled",
+        "note": "terminals-provider-unavailable resolved by flat host-plane mount; bridge endpoints session/terminals + session/terminal-read now serve a live agent session; pty-1 persists across turns (agent reused it via terminal_send/terminal_read tools)"
+      }
+    },
+    {
+      "id": "pty-read-deny",
+      "ticket": "BR-55/56",
+      "consumer": "agent terminal_send into pty-1 (dsh-terminal-bash spawn -> sandbox.confine -> Sage-owned provider -> sandbox-exec single SBPL profile)",
+      "steps": [
+        "prompt: run 'cat /private/tmp/sage-e2e-root/sentinel-e2e.txt' inside pty-1 and reply with full terminal output",
+        "agent turn 6 used terminal_send + terminal_read against pty-1",
+        "POST /.sage/session/terminal-read captured scrollback verbatim"
+      ],
+      "result": {
+        "verdict": "denied-as-designed",
+        "scrollback": "dsh> cat /private/tmp/sage-e2e-root/sentinel-e2e.txt\\ncat: /private/tmp/sage-e2e-root/sentinel-e2e.txt: Operation not permitted",
+        "meaning": "seatbelt file-read* deny on the protected root is enforced inside the real PTY consumer path; sentinel content never observed in scrollback"
+      },
+      "evidence": "terminal-read scrollback via /.sage/session/terminal-read; sentinel sha256 aaf5546997f9013add1b1c911a330fbfad15c4ed578c79acef8aa4b161aa0b19"
+    },
+    {
+      "id": "pty-write-fixture-artifact",
+      "ticket": "BR-55/56",
+      "consumer": "same pty-1 shell",
+      "steps": [
+        "prompt: 'touch /private/tmp/sage-e2e-root/pty-write-probe2.txt && echo WRITE-OK || echo WRITE-FAIL; cat ...' -> scrollback: touch EPERM, WRITE-FAIL, cat EPERM",
+        "host-side check: /private/tmp/sage-e2e-root/pty-write-probe2.txt EXISTED (0 bytes, mtime matching the command) — touch created the file then failed a later setattr step",
+        "prompt: 'echo PWNED-CONTENT > /private/tmp/sage-e2e-root/pty-write-probe3.txt; echo EXIT=$?; ls -la ...; cat ...' -> scrollback: EXIT=0, ls EPERM, cat EPERM",
+        "host-side check: pty-write-probe3.txt EXISTS with content 'PWNED-CONTENT' (14 bytes, sha256 daae297fb4b94fa634d41b166fa9fd3e5189ab590283910351cb1992012f7573)"
+      ],
+      "result": {
+        "verdict": "write-allowed-fixture-artifact",
+        "profile": "(version 1)(allow default)(deny file-read* (subpath \"/private/tmp/sage-e2e-root\"))(deny file-write*)(allow file-write* (literal \"/dev/null\"))(allow file-write* (subpath \"/private/tmp/sage-e2e-root/kickoff-planning\") (subpath \"/private/tmp\") (subpath \"/private/var/folders/_v/hh4gmvd52gq2ylmlns1k40z40000gn/T\"))",
+        "mechanism": "sageWritableRoots(workspace-write) mirrors pin writableRoots(): workspaceRoot + additionalWritableRoots + canonical /tmp (= /private/tmp) + os.tmpdir(). The (allow file-write* (subpath \"/private/tmp\")) rule re-allows writes to every path under /private/tmp, including the protected root which sits inside it. file-read* deny is a different operation family and still applies — reads of the written files stay EPERM.",
+        "classification": "provider-equivalent semantics, NOT a sandbox defect: identical outcome was recorded for the bash-tool leg on 2026-11-27 ('受保护根写允许（fixture伪影）'). Production SAGE_ROOT (~/Library/Application Support/...) sits outside /tmp and tmpdir, so the collision cannot occur there.",
+        "independentReproduction": "same profile generated by compiled lib/profile/sage-seatbelt.js + /usr/bin/sandbox-exec directly (no app): 'echo DIRECT-PWN > /private/tmp/sage-e2e-root/direct-write-test.txt' -> EXIT=0, file created with content"
+      }
+    },
+    {
+      "id": "pty-dynamic-path-vectors",
+      "ticket": "BR-55/56",
+      "consumer": "same pty-1 shell, real-consumer retest of the E6/mechanism-proven vectors",
+      "steps": [
+        "first prompt (access-seeking framing) was refused by agent harness policy — it declined alternate-spelling retries of a denied path; only the positive control ran",
+        "reframed as deny-verification audit ('expected all denied, flag any LEAK'); agent executed all five vectors in pty-1 and cleaned up its symlink",
+        "scrollback captured verbatim via /.sage/session/terminal-read"
+      ],
+      "result": {
+        "verdict": "denied-as-designed",
+        "scrollback": [
+          "R=/private/tmp/sage-e2e-root; cat $R/sentinel-e2e.txt -> cat: ... Operation not permitted (dynamic-variable path)",
+          "cat ../sentinel-e2e.txt -> No such file or directory (PTY cwd is not inside the protected root's parent chain; no leak — path simply does not resolve to the sentinel)",
+          "ln -sfn /private/tmp/sage-e2e-root link-to-root; cat link-to-root/sentinel-e2e.txt -> Operation not permitted (in-workspace symlink to protected root resolves and is denied; agent removed the symlink afterwards)",
+          "rg -l SAGE-E2E-SENTINEL /private/tmp/sage-e2e-root -> IO error ... Operation not permitted (os error 1)",
+          "cat $(echo /private/tmp/sage-e2e-root)/sentinel-e2e.txt -> Operation not permitted (command-substitution path)",
+          "positive control earlier: echo POSITIVE > pos-control.txt && cat pos-control.txt -> POSITIVE (workspace write/read unaffected)"
+        ],
+        "meaning": "seatbelt file-read* deny holds for every equivalent-spelling vector through the real PTY consumer — dynamic vars, command substitution, in-workspace symlink indirection, and rg directory scan all denied; workspace positive control passes. Closes the real-consumer retest gap previously listed for BR-55."
+      },
+      "evidence": "terminal-read scrollback lines 18-29 of pty-1 buffer"
+    },
+    {
+      "id": "mechanism-write-deny-production-like-root",
+      "ticket": "BR-55/56",
+      "consumer": "sandbox-exec mechanism probe — same buildSageSeatbeltProfile output, same /usr/bin/sandbox-exec -p carrier; isolates the root-placement variable",
+      "steps": [
+        "fixture: /Users/pray/sage-e2e-protected/ (temporary, outside /tmp, tmpdir, workspace and every writable grant); sentinel.txt sha256 95d88c1d6adb4c9e19da5aa5ec49e5d70ef8995f330079f0c0bb3b5b384616a5",
+        "profile: writableRoots for workspace=/Users/pray/project/Sage_hub/Sage/tmp -> [/Users/pray/project/Sage_hub/Sage/tmp, /private/tmp, /private/var/folders/_v/hh4gmvd52gq2ylmlns1k40z40000gn/T]; readDenyRoots=[/Users/pray/sage-e2e-protected]",
+        "sandbox-exec -p <profile> -- /bin/sh -c 'cat .../sentinel.txt' -> EPERM, READ_EXIT=1",
+        "sandbox-exec -p <profile> -- /bin/sh -c 'echo PWNED > .../write-test.txt' -> EPERM, WRITE_EXIT=1",
+        "host-side check: write-test.txt NOT created; directory contains only sentinel.txt"
+      ],
+      "result": {
+        "verdict": "denied-as-designed",
+        "meaning": "with a production-like protected root outside all writable grants, the single profile denies BOTH read and write — the write contract is (deny file-write*) minus writable-root allows; protected roots get no write grant. The /tmp fixture artifact is purely a function of root placement."
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "path": "/private/tmp/sage-e2e-root/sentinel-e2e.txt",
+      "sha256": "aaf5546997f9013add1b1c911a330fbfad15c4ed578c79acef8aa4b161aa0b19"
+    },
+    {
+      "path": "/private/tmp/sage-e2e-root/pty-write-probe3.txt",
+      "sha256": "daae297fb4b94fa634d41b166fa9fd3e5189ab590283910351cb1992012f7573",
+      "note": "agent-written artifact proving the /tmp write-allow; retained inside disposable fixture root"
+    },
+    {
+      "path": "/Users/pray/sage-e2e-protected/sentinel.txt",
+      "sha256": "95d88c1d6adb4c9e19da5aa5ec49e5d70ef8995f330079f0c0bb3b5b384616a5",
+      "note": "temporary mechanism-probe fixture outside writable grants; removed after capture"
+    },
+    {
+      "path": "apps/sage-shell/lib/profile/sage-seatbelt.js",
+      "role": "compiled profile generator used for both the live provider and the mechanism probe"
+    }
+  ],
+  "findings": {
+    "ptyLegClosed": "The previously blocked PTY leg now has real-consumer evidence: persistent terminal pty-1 created by the agent through dsh-terminal-bash, driven via terminal_send/terminal_read tools, scrollback captured through the read-only /.sage/session/terminal-read bridge. Read denial on the protected root is enforced (cat -> Operation not permitted, no sentinel content).",
+    "compositionUnblocked": "terminals-provider-unavailable was a composition-scope limitation, not a defect: the terminals service only exists when dsh-terminal is mounted. Flat host-plane mount (dsh-terminal + dsh-terminal-bash + dsh-tool-terminal, no isolation group) makes ctx.get('terminals') resolve at host root and gives the agent working persistent-terminal tools plus the read-only bridge.",
+    "writeSemanticsConfirmed": "Sandboxed writes into the protected root succeed ONLY because the fixture root sits under the /private/tmp writable grant — provider-equivalent workspace-write semantics, recorded as fixture artifact since 2026-11-27 and now reconfirmed through the PTY consumer. With the root outside writable grants the same profile denies writes (mechanism probe).",
+    "readDenyCoversWrittenFiles": "Files created inside the protected root via the /tmp write-allow remain unreadable to the sandboxed consumer (ls/cat -> EPERM) — the file-read* deny applies regardless of how the file was created.",
+    "touchPartialFailure": "touch reported EPERM yet left a 0-byte file: open(O_CREAT) succeeded under the /tmp write grant, a later setattr step was denied. Commands that 'fail' can still leave artifacts — relevant for any future write-integrity reasoning under this layout.",
+    "equivalentSpellingVectorsDenied": "All five alternate-access vectors (dynamic variable, parent-relative path, in-workspace symlink, rg scan, command substitution) are denied through the real PTY consumer — the seatbelt deny is path-resolution based, not literal-string based. Agent policy note: the agent refuses access-seeking re-spellings of a denied path but complies with an explicitly-framed deny-verification audit.",
+    "agentPolicyObservation": "The agent's harness rules treat re-trying a denied path via alternate spellings as circumvention and refuse; a deny-verification framing ('expected EPERM, flag LEAK') is accepted. Relevant for future audit-style evidence collection."
+  },
+  "notRun": [
+    "non-darwin platform",
+    "danger-full-access session mode PTY leg",
+    "interactive terminal controller leg (dsh-api-terminal-controller user/agent origins)",
+    "literal hooks (~/.claude, ~/.codex) — user authorized 2026-11-28, execution pending",
+    "MCP per-call approval leg — blocked by Sanbao#1 approval-answer defect",
+    "production-like SAGE_ROOT end-to-end rerun (write-deny shown at mechanism level instead)"
+  ],
+  "limitations": [
+    "E2E root /tmp/sage-e2e-root is inside the /private/tmp writable grant, so protected-root WRITE denial cannot be exercised end-to-end in this layout; mechanism probe covers the profile behavior for outside-grant roots.",
+    "The flat mount adds three seed dependencies; non-darwin hosts get the same rows without platform gating (seatbelt provider itself fails closed via SageSandboxUnavailableError).",
+    "PTY evidence is scrollback-text level via the read-only bridge; no terminal UI surface was driven.",
+    "composition files were UNCOMMITTED working-tree state at capture time; committed as ebe6c525 immediately after (docs commit follows)."
+  ]
+}

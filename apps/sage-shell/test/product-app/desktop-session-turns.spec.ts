@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseDesktopTurns } from '../../src/product/app/desktop/session-turns.js'
+import { parseDesktopTurns } from '../../src/product/app/desktop/session/session-turns.js'
 
 describe('parseDesktopTurns (W8-A renderer parse)', () => {
   it('parses a well-formed turn stream and keeps every part kind', () => {

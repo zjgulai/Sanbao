@@ -36,6 +36,7 @@ app.on('window-all-closed', () => {})
 const RESULT_PREFIX = 'SAGE_DESKTOP_FIRST_RUN_RESULT '
 const WATCHDOG_MS = 150_000
 const RECORDED_PATHS = [
+  '/.sage/workspace/pick',
   '/.sage/workspace/adopt',
   '/.sage/draft/',
   '/.sage/matter/link',
@@ -305,16 +306,36 @@ async function adoptWorkspace() {
   }
   if (envWorkspace !== undefined) {
     evidence.steps.adopt = { viaEnv: true, workspaceId: envWorkspace.workspaceId, path: envWorkspace.path }
+    await clickSelector('button[aria-label="工作区"]')
+    const enterBtnSelector = `button[aria-label="进入工作区 ${envWorkspace.title}"]`
+    await waitFor(() => evaluate(`document.querySelector(${JSON.stringify(enterBtnSelector)}) !== null`).catch(() => false), 5000)
+    await clickSelector(enterBtnSelector)
+    await waitFor(() => evaluate(`document.querySelector('.ws-detail') !== null`).catch(() => false), 5000)
     return envWorkspace.workspaceId
   }
   await clickSelector('button[aria-label="工作区"]')
   await waitFor(() => evaluate(`document.querySelector('button[aria-label="接入工作区"]') !== null`).catch(() => false), 5000)
   await clickSelector('button[aria-label="接入工作区"]')
+  await waitFor(() => evaluate(`document.querySelector('button[aria-label="选择本机文件夹"]') !== null`).catch(() => false), 5000)
+  await clickSelector('button[aria-label="选择本机文件夹"]')
+  const pickRequest = await waitFor(async () => (await requestsFor('/.sage/workspace/pick'))[0], 10_000)
+  if (pickRequest === undefined) { stopAt('adopt', 'adopt-pick-request-not-observed'); return undefined }
+  if (pickRequest.status !== 200 || pickRequest.body?.state !== 'picked') {
+    stopAt('adopt', `adopt-pick-refused:${failureCodeOf(pickRequest.body, 'pick-failed')}`, pickRequest)
+    evidence.steps.adopt = { pickRequest }
+    return undefined
+  }
+  const confirmReady = await waitFor(() => evaluate(`(() => {
+    const b = document.querySelector('button[aria-label="确认接入"]');
+    return b !== null && !b.disabled;
+  })()`).catch(() => false), 5000)
+  if (!confirmReady) { stopAt('adopt', 'adopt-confirm-disabled'); return undefined }
+  await clickSelector('button[aria-label="确认接入"]')
   const adoptRequest = await waitFor(async () => (await requestsFor('/.sage/workspace/adopt'))[0], 10_000)
   if (adoptRequest === undefined) { stopAt('adopt', 'adopt-request-not-observed'); return undefined }
   if (adoptRequest.status !== 200 || adoptRequest.body?.state !== 'adopted') {
     stopAt('adopt', `adopt-refused:${failureCodeOf(adoptRequest.body, 'adopt-failed')}`, adoptRequest)
-    evidence.steps.adopt = { request: adoptRequest }
+    evidence.steps.adopt = { pickRequest, request: adoptRequest }
     return undefined
   }
   const adoptedId = adoptRequest.body.workspaceId
@@ -325,6 +346,7 @@ async function adoptWorkspace() {
   }, 10_000)
   evidence.steps.adopt = {
     viaEnv: false,
+    pickRequest,
     request: adoptRequest,
     workspaceId: adoptedId,
     listEntry: after ?? null,
@@ -367,9 +389,8 @@ async function createMatter() {
     })
     return undefined
   }
-  // MatterSection lives only inside WorkspacePage; adopt leaves the app there. Wait for the
-  // roster read plus its empty-list creation entry instead of navigating away from the page
-  // that owns the matter surface.
+  // WSX-07: adopt opens WorkspaceDetailView -> WorkspaceTasksTab (.matter-roster & 新建事项). Wait for the
+  // roster read plus its creation entry before opening the wizard.
   const entry = await waitFor(() => evaluate(`(() => {
     const roster = document.querySelector('.matter-roster');
     const button = document.querySelector('button[aria-label="新建事项"]');
@@ -452,7 +473,7 @@ async function waitForAutoBind() {
   const link = await waitFor(async () => (await requestsFor('/.sage/matter/link')).find((entry) => entry.requestBody?.action === 'link'), 15_000)
   const setDefault = await waitFor(async () => (await requestsFor('/.sage/matter/link')).find((entry) => entry.requestBody?.action === 'set-default'), 15_000)
   const select = await waitFor(async () => (await requestsFor('/.sage/context/select'))[0], 15_000)
-  const linkNote = await evaluate(`document.querySelector('.workspace-note[role="status"]')?.textContent ?? null`).catch(() => null)
+  const linkNote = await evaluate(`document.querySelector('.matter-roster .workspace-note[role="status"]')?.textContent ?? null`).catch(() => null)
   evidence.steps.autoBind = { link: link ?? null, setDefault: setDefault ?? null, select: select ?? null, linkNote }
   const missing = [
     link === undefined ? 'matter/link' : null,
@@ -473,6 +494,14 @@ async function waitForAutoBind() {
 }
 
 async function send() {
+  const hasInputNow = await evaluate(`document.querySelector('textarea[aria-label="任务输入"]') !== null`).catch(() => false)
+  if (!hasInputNow) {
+    const enterReady = await waitFor(() => evaluate(`document.querySelector('button[aria-label="进入当前事项会话"]') !== null`).catch(() => false), 5000)
+    if (!enterReady) { stopAt('send', 'ui-enter-session-missing'); return }
+    await clickSelectorSafe('button[aria-label="进入当前事项会话"]')
+  }
+  const inputReady = await waitFor(() => evaluate(`document.querySelector('textarea[aria-label="任务输入"]') !== null`).catch(() => false), 10_000)
+  if (!inputReady) { stopAt('send', 'ui-task-input-missing'); return }
   await clickSelector('textarea[aria-label="任务输入"]')
   await command('Input.insertText', { text: 'P1-T19 首次运行闭环发送' })
   await delay(120)

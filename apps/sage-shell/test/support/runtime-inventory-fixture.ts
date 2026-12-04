@@ -25,9 +25,9 @@ import {
 import {
   createHostLiveInventoryProjectionProvider,
   type HostLiveInventorySnapshot,
-} from '../../src/main/runtime-inventory.js'
-import type { PmapFsPorts } from '../../src/main/runtime-inventory-pmap.js'
-import { createRuntimeInventoryProvider } from '../../src/main/runtime-inventory-provider.js'
+} from '../../src/main/runtime/runtime-inventory.js'
+import type { PmapFsPorts } from '../../src/main/runtime/runtime-inventory-pmap.js'
+import { createRuntimeInventoryProvider } from '../../src/main/runtime/runtime-inventory-provider.js'
 import {
   sealCapabilityRegistrySnapshot,
   type CapabilityRegistryEntryBodyV1,

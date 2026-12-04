@@ -15,7 +15,6 @@
  *   the rollback branch deliberately does NOT roll forward — the restored tree differs from the
  *   current signed template, so the normal upgrade path re-runs the identical transaction.
  */
-import { createHash } from 'node:crypto'
 import { readdirSync, lstatSync } from 'node:fs'
 import { lstat, readFile, rename, rm } from 'node:fs/promises'
 import { join, relative } from 'node:path'
@@ -33,6 +32,7 @@ import { readTemplateManifest, type BundledProfileTemplateManifest } from './bun
 import { readRemintContext } from './remint-context.js'
 import { verifyRuntimeArtifactAttestation } from './runtime-artifact-attestation.js'
 import { writeActivePointer } from './materialize.js'
+import { sha256Hex } from './digest.js'
 
 export type ProfileReconcileErrorCode =
   | 'active-generation-missing'
@@ -71,9 +71,6 @@ interface ReceiptIdentity {
   readonly sha256: string
 }
 
-function sha256(content: Uint8Array): string {
-  return createHash('sha256').update(content).digest('hex')
-}
 
 /** `'dir'` for a real directory; `'missing'` for ENOENT; otherwise the obstruction kind. */
 function entryKind(path: string): 'dir' | 'missing' | 'unsafe' {
@@ -99,7 +96,7 @@ async function readReceiptIdentity(dir: string): Promise<ReceiptIdentity | undef
       || value.schemaVersion !== 1 || typeof value.generation !== 'string' || !Array.isArray(value.files)) {
       return undefined
     }
-    return { generation: value.generation, sha256: sha256(bytes) }
+    return { generation: value.generation, sha256: sha256Hex(bytes) }
   } catch {
     return undefined
   }

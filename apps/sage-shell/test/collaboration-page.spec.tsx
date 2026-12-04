@@ -3,7 +3,7 @@
  *  1. a real empty state and the named unavailable must never say the same thing;
  *  2. the undefined slot is a third, distinct state;
  *  3. a refusal keeps the draft and the receipt never becomes the list. */
-import { recentRefusals } from '../src/product/app/desktop/reason-copy.js'
+import { recentRefusals } from '../src/product/app/desktop/ui/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,8 +14,8 @@ import type {
   DesktopCollaborationProject,
   DesktopCollaborationWorkItem,
   DesktopReadoutCollaboration,
-} from '../src/product/app/desktop/client.js'
-import { CollaborationPage } from '../src/product/app/desktop/collaboration-page.js'
+} from '../src/product/app/desktop/client/client.js'
+import { CollaborationPage } from '../src/product/app/desktop/knowledge/collaboration-page.js'
 
 const cleanups: Array<() => void> = []
 

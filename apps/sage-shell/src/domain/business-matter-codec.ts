@@ -10,6 +10,8 @@ import {
   recordArtifact,
   recordDecision,
   recordReceipt,
+  recordSessionDecision,
+  SESSION_OP_OUTCOMES,
   requestClarification,
   revokeDecision,
   startAttempt,
@@ -17,6 +19,7 @@ import {
   type BusinessMatter,
   type BusinessMatterErrorCode,
   type BusinessMatterEvent,} from './business-matter.js'
+import { isRecord } from '../base/record.js'
 
 export type BusinessMatterCodecErrorCode =
   | 'duplicate-event-id'
@@ -76,6 +79,7 @@ const EVENT_TYPES = new Set<BusinessMatterEvent['type']>([
   'revision-entered',
   'clarification-requested',
   'decision-recorded',
+  'session-op-recorded',
   'decision-revoked',
   'attempt-started',
   'attempt-failed',
@@ -93,10 +97,6 @@ function codecError(
   context: BusinessMatterCodecErrorContext = {},
 ): never {
   throw new BusinessMatterCodecError(code, message, context)
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function stableValue(value: unknown): unknown {
@@ -572,6 +572,11 @@ function assertEventRuntimeShape(
     case 'decision-recorded':
       required.push('decision')
       break
+    case 'session-op-recorded':
+      // ADR-0548 D4: required = envelope + revisionId/op/requestId/outcome.
+      required.push('revisionId', 'op', 'requestId', 'outcome')
+      optional.push('parentAttemptId', 'actor')
+      break
     case 'decision-revoked':
       required.push('decisionId', 'reason')
       break
@@ -622,6 +627,14 @@ function assertEventRuntimeShape(
       break
     case 'decision-recorded':
       assertDecision(value.decision, 'payload.decision', context)
+      break
+    case 'session-op-recorded':
+      payloadString(value.revisionId, 'payload.revisionId', context)
+      payloadString(value.op, 'payload.op', context)
+      payloadString(value.requestId, 'payload.requestId', context)
+      payloadEnum(value.outcome, 'payload.outcome', SESSION_OP_OUTCOMES, context)
+      assertOptionalString(value, 'parentAttemptId', 'payload.parentAttemptId', context)
+      if (Object.hasOwn(value, 'actor')) assertHumanRole(value.actor, 'payload.actor', context)
       break
     case 'decision-revoked':
       payloadString(value.decisionId, 'payload.decisionId', context)
@@ -1007,6 +1020,17 @@ function replayEvent(
         actor: event.decision.actor,
         reason: event.decision.reason,
         expiresAt: event.decision.expiresAt,
+      })
+    case 'session-op-recorded':
+      return recordSessionDecision(matter, {
+        eventId: event.eventId,
+        occurredAt: event.occurredAt,
+        revisionId: event.revisionId,
+        op: event.op,
+        requestId: event.requestId,
+        outcome: event.outcome,
+        parentAttemptId: event.parentAttemptId,
+        actor: event.actor,
       })
     case 'decision-revoked':
       return revokeDecision(matter, {

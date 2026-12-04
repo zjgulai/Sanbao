@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto'
-import { types as utilTypes } from 'node:util'
-
 import type { EffectClass } from '../domain/business-matter.js'
+import { compareCodeUnits } from '../base/ordering.js'
+import { freezeDeep } from '../base/freeze.js'
+import { canonicalJson } from '../base/canonical-json.js'
+import { exactString } from '../base/exact-string.js'
+import { exactTimestamp } from '../base/exact-timestamp.js'
+import { exactArray } from './exact-array.js'
+import { exactRecord } from './exact-record.js'
 
 export type CompatibilityTargetRequirementStateV1 = 'active' | 'revoked'
 
@@ -180,7 +185,6 @@ const POLICY_IDENTITY = /^[a-z][a-z0-9._-]{0,31}:sage(?:[._-][a-z0-9][a-z0-9._-]
 const ACTION_SCOPE = /^[a-z][a-z0-9._:-]{0,127}$/u
 const DECISION_ID = /^decision:sage(?:[._-][a-z0-9][a-z0-9._-]*)?$/u
 const OWNER_ID = /^owner:sage(?:[._-][a-z0-9][a-z0-9._-]*)?$/u
-const ISO_UTC_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{3})?Z$/u
 const EXACT_SEMVER =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u
 const EXACT_CALENDAR_VERSION = /^(\d{4})-(\d{2})-(\d{2})$/u
@@ -215,44 +219,12 @@ const PROVIDER_FAILURE_REASONS: Readonly<Record<CompatibilityTargetProviderFailu
   'requirement-action-not-declared': 'The requested action is not declared by the target requirement.',
 }
 
-interface PlainRecordSnapshot {
-  readonly values: Readonly<Record<string, unknown>>
-  readonly keys: readonly string[]
-}
-
 type ParseResult<T> =
   | Readonly<{ readonly ok: true; readonly value: T }>
   | Readonly<{ readonly ok: false; readonly code: CompatibilityTargetRequirementFailureCodeV1 }>
 
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`
-  if (typeof value !== 'object' || value === null) {
-    const encoded = JSON.stringify(value)
-    if (encoded === undefined) throw new TypeError('Canonical value is invalid.')
-    return encoded
-  }
-  const record = value as Record<string, unknown>
-  return `{${Object.keys(record)
-    .sort(compareStrings)
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
-    .join(',')}}`
-}
-
 function digest(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex')
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) freezeDeep(descriptor.value)
-  }
-  return Object.freeze(value)
 }
 
 function success<T>(value: T): CompatibilityTargetRequirementResultV1<T> {
@@ -269,128 +241,8 @@ function providerFailure(
   return Object.freeze({ kind: 'unavailable' as const, code, reason: PROVIDER_FAILURE_REASONS[code] })
 }
 
-function inspectPlainRecord(value: unknown): PlainRecordSnapshot | undefined {
-  try {
-    if (
-      typeof value !== 'object' ||
-      value === null ||
-      Array.isArray(value) ||
-      utilTypes.isProxy(value) ||
-      Object.getPrototypeOf(value) !== Object.prototype
-    ) return undefined
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const keys = Reflect.ownKeys(descriptors)
-    if (keys.some((key) => typeof key !== 'string')) return undefined
-    const values: Record<string, unknown> = Object.create(null)
-    const names: string[] = []
-    for (const key of keys) {
-      if (typeof key !== 'string') return undefined
-      const descriptor = descriptors[key]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) return undefined
-      values[key] = descriptor.value
-      names.push(key)
-    }
-    return { values, keys: names }
-  } catch {
-    return undefined
-  }
-}
-
-function exactRecord(
-  value: unknown,
-  requiredKeys: readonly string[],
-  optionalKeys: readonly string[] = [],
-): Readonly<Record<string, unknown>> | undefined {
-  const inspected = inspectPlainRecord(value)
-  if (inspected === undefined) return undefined
-  const allowed = new Set([...requiredKeys, ...optionalKeys])
-  if (
-    requiredKeys.some((key) => !inspected.keys.includes(key)) ||
-    inspected.keys.some((key) => !allowed.has(key))
-  ) return undefined
-  return inspected.values
-}
-
-function exactArray(value: unknown): readonly unknown[] | undefined {
-  try {
-    if (!Array.isArray(value) || utilTypes.isProxy(value)) return undefined
-    if (Object.getPrototypeOf(value) !== Array.prototype) return undefined
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const keys = Reflect.ownKeys(descriptors)
-    const lengthDescriptor = descriptors.length
-    if (
-      lengthDescriptor === undefined ||
-      !Object.hasOwn(lengthDescriptor, 'value') ||
-      typeof lengthDescriptor.value !== 'number' ||
-      !Number.isSafeInteger(lengthDescriptor.value) ||
-      lengthDescriptor.value < 0 ||
-      keys.length !== lengthDescriptor.value + 1 ||
-      keys.some((key) => key !== 'length' && !/^\d+$/u.test(String(key)))
-    ) return undefined
-    const result: unknown[] = []
-    for (let index = 0; index < lengthDescriptor.value; index += 1) {
-      const descriptor = descriptors[index]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) return undefined
-      result.push(descriptor.value)
-    }
-    return result
-  } catch {
-    return undefined
-  }
-}
-
-function exactString(value: unknown, pattern?: RegExp, maxLength = 256): string | undefined {
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value.length > maxLength ||
-    value.trim() !== value
-  ) return undefined
-  if (pattern !== undefined && !pattern.test(value)) return undefined
-  return value
-}
-
 function exactBoolean(value: unknown): boolean | undefined {
   return typeof value === 'boolean' ? value : undefined
-}
-
-function exactTimestamp(value: unknown): string | undefined {
-  const timestamp = exactString(value, ISO_UTC_TIMESTAMP, 24)
-  if (timestamp === undefined) return undefined
-  const match = ISO_UTC_TIMESTAMP.exec(timestamp)
-  if (match === null) return undefined
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const hour = Number(match[4])
-  const minute = Number(match[5])
-  const second = Number(match[6])
-  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
-  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-  if (
-    month < 1 ||
-    month > 12 ||
-    day < 1 ||
-    day > daysInMonth[month - 1]! ||
-    hour > 23 ||
-    minute > 59 ||
-    second > 59
-  ) return undefined
-  return timestamp
 }
 
 function exactVersion(value: unknown): string | undefined {
@@ -433,7 +285,7 @@ function parseActionRequirements(value: unknown): ParseResult<readonly Compatibi
     seen.add(actionScope)
     actions.push({ actionScope, effectClass: effectClass as EffectClass, requiresDecision })
   }
-  actions.sort((left, right) => compareStrings(left.actionScope, right.actionScope))
+  actions.sort((left, right) => compareCodeUnits(left.actionScope, right.actionScope))
   return { ok: true, value: actions }
 }
 
@@ -456,7 +308,7 @@ function parsePolicyRequirements(
     seen.add(identity)
     policies.push({ identity, version, digest: digestValue })
   }
-  policies.sort((left, right) => compareStrings(left.identity, right.identity))
+  policies.sort((left, right) => compareCodeUnits(left.identity, right.identity))
   return { ok: true, value: policies }
 }
 
@@ -633,7 +485,7 @@ function parseRequirementBody(value: unknown): ParseResult<CompatibilityTargetRe
   if (revokedAt !== undefined && Date.parse(revokedAt) < effectiveMillis) {
     return { ok: false, code: 'requirement-entry-invalid' }
   }
-  capabilities.sort((left, right) => compareStrings(left.identity, right.identity))
+  capabilities.sort((left, right) => compareCodeUnits(left.identity, right.identity))
   return {
     ok: true,
     value: {
@@ -762,7 +614,7 @@ function parseSnapshotBody(
   if (Date.parse(publicationDecision.decidedAt) > Date.parse(createdAt)) {
     return { ok: false, code: 'requirement-snapshot-lineage-invalid' }
   }
-  entries.sort((left, right) => compareStrings(left.requirementId, right.requirementId))
+  entries.sort((left, right) => compareCodeUnits(left.requirementId, right.requirementId))
   return {
     ok: true,
     value: {

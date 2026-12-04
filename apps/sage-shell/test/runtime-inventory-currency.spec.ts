@@ -2,8 +2,8 @@
  *  matches — a dead or moved epoch answers `undefined` (fail closed), never a stale fact. */
 import { describe, expect, it } from 'vitest'
 
-import { isInventoryObservationCurrent } from '../src/main/runtime-inventory-currency.js'
-import type { ShellHostRuntimeSnapshot } from '../src/main/host-process.js'
+import { isInventoryObservationCurrent } from '../src/main/runtime/runtime-inventory-currency.js'
+import type { ShellHostRuntimeSnapshot } from '../src/main/runtime/host-process.js'
 
 const ACTIVE: ShellHostRuntimeSnapshot = {
   kind: 'active',

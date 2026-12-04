@@ -2,8 +2,8 @@
 import { act, createElement, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DiagnosticsExportSection } from '../../src/product/app/desktop/diagnostics-export-section.js'
-import { MonitorPage } from '../../src/product/app/desktop/monitor-and-search-pages.js'
+import { DiagnosticsExportSection } from '../../src/product/app/desktop/settings/diagnostics-export-section.js'
+import { MonitorPage } from '../../src/product/app/desktop/knowledge/monitor-and-search-pages.js'
 
 /** R12: the 导出诊断包 half. The bundle is a closed document; the view renders check names and
  *  their three states only. `detail` is the one field that could carry a machine path, so these
@@ -11,6 +11,7 @@ import { MonitorPage } from '../../src/product/app/desktop/monitor-and-search-pa
 
 const cleanups: Array<() => void> = []
 const calls: string[] = []
+const callMethods: Array<{ readonly url: string; readonly method: string }> = []
 let reply: () => Promise<Response> = async () => Response.json(BUNDLE)
 
 const BUNDLE = {
@@ -50,11 +51,14 @@ const exportSection = (container: HTMLElement) => container.querySelector<HTMLEl
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-    calls.push(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    calls.push(url)
+    callMethods.push({ url, method: init?.method ?? 'GET' })
     return reply()
   }))
   calls.splice(0)
+  callMethods.splice(0)
   reply = async () => Response.json(BUNDLE)
 })
 afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals() })
@@ -119,5 +123,17 @@ describe('diagnostics export (R12)', () => {
     const container = mount(createElement(DiagnosticsExportSection))
     await click(button(container, '导出诊断包'))
     expect(exportSection(container)?.textContent).toContain('诊断包导出失败：')
+  })
+
+  it('NA-06: opens crash dumps directory via POST /.sage/diagnostics/open-crash-dumps and explains refusals', async () => {
+    reply = async () => Response.json({ state: 'opened' })
+    const container = mount(createElement(DiagnosticsExportSection))
+    await click(button(container, '打开崩溃转储目录'))
+    expect(callMethods).toEqual([{ url: '/.sage/diagnostics/open-crash-dumps', method: 'POST' }])
+    expect(exportSection(container)?.textContent).toContain('已打开本机崩溃转储目录。')
+
+    reply = async () => Response.json({ state: 'refused', code: 'crash-dumps-open-failed' })
+    await click(button(container, '打开崩溃转储目录'))
+    expect(exportSection(container)?.textContent).toContain('无法打开崩溃转储目录')
   })
 })

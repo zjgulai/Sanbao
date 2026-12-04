@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createSchedule } from '../src/main/schedule.js'
+import { createSchedule } from '../src/main/session/schedule.js'
 import { loadDomainScheduleBindings } from '../src/main/domain/schedule-source.js'
 import { parseScheduleCatalog, writeDesktopSchedule } from '../src/product/app/desktop/lifecycle-actions.js'
 

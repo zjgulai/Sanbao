@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 // @ts-expect-error build script without type declarations
-import { stripCssComments } from '../scripts/css-comment-strip.mjs'
+import { minifyCssTemplates, stripCssComments } from '../scripts/css-comment-strip.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const desktopDir = join(here, '..', 'src', 'product', 'app', 'desktop')
@@ -39,5 +39,19 @@ describe('CSS comments stay out of the renderer bundle', () => {
       }
     }
     expect(shipped).toEqual([])
+  })
+
+  it('minifies static CSS template literals while leaving interpolated templates intact (ADR-0594 D2)', async () => {
+    const source = [
+      'export const STATIC = `\n/* drop me */\n.a {\n  width: min(1040px, calc(100% - 56px));\n  color: color-mix(in srgb, var(--sage-ink) 50%, transparent);\n}\n`',
+      'export const INTERP = `.b { font: ${FONT}; }`',
+    ].join('\n')
+    const out = await minifyCssTemplates(source) as string
+    expect(out).not.toContain('drop me')
+    expect(out).toContain('calc(100% - 56px)')
+    expect(out).toContain('var(--sage-ink)')
+    expect(out).toContain('color-mix(in srgb')
+    expect(out).toContain('`.b { font: ${FONT}; }`')
+    expect(Buffer.byteLength(out)).toBeLessThan(Buffer.byteLength(source))
   })
 })

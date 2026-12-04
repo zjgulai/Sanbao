@@ -7,11 +7,12 @@
  *  manifest bytes must hash to the observed pointer seal, the receipt row must hash to the
  *  file bytes — so pairing and reconciliation never trust unverifiable lineage.
  */
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { PROFILE_MANIFEST_FILE, type ActiveProfile, type SagePaths } from './paths.js'
+import { isRecord } from '../base/record.js'
+import { sha256Hex } from './digest.js'
 
 /** The sealed receipt row binding a remint generation to the patch bytes it covers. */
 export const REMINT_CONTEXT_FILE = 'remint-context.json'
@@ -31,13 +32,6 @@ export type RemintContextRead =
   | { readonly state: 'read'; readonly context: RemintContext }
   | { readonly state: 'broken'; readonly reason: string }
 
-function sha256Hex(content: Uint8Array | string): string {
-  return createHash('sha256').update(content).digest('hex')
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 export function readRemintContext(input: {
   readonly paths: SagePaths

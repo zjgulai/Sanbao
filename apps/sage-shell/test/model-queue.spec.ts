@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
-import { createModelQueue } from '../src/main/model-queue.js'
+import { createModelQueue } from '../src/main/session/model-queue.js'
 
 /**
  * Ticket 042 (US-200~202) at the module seam.

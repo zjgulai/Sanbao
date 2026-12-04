@@ -1,0 +1,225 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+
+import type { DesktopMatterLinks, DesktopMatterList, DesktopWorkspaceEntry } from '../client/client.js'
+import type { DesktopEditDraftSlot } from '../composer/edit-drafts.js'
+import type { listDesktopFileCandidates } from '../composer/files.js'
+import { Button, IconButton } from '../ui/button.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { Icon } from '../ui/icons.js'
+import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
+import { WorkspaceFilesTab } from './workspace-files-tab.js'
+import { WorkspaceRulesSection } from './workspace-rules-section.js'
+import { WorkspaceTasksTab } from './workspace-tasks-tab.js'
+
+export type WorkspaceDetailTab = 'tasks' | 'rules' | 'files'
+
+export interface WorkspaceDetailViewProps {
+  readonly entry: DesktopWorkspaceEntry
+  readonly activeTab: WorkspaceDetailTab
+  readonly onSelectTab: (tab: WorkspaceDetailTab) => void
+  readonly onBackToOverview: () => void
+  readonly onNewTaskInWorkspace: (workspaceId: string, title: string) => void
+  readonly onEditWorkspace: (entry: DesktopWorkspaceEntry) => void
+  readonly onRemoveWorkspace: (entry: DesktopWorkspaceEntry) => void
+  readonly matterList: DesktopMatterList | undefined
+  readonly matterLinks?: DesktopMatterLinks
+  readonly activeMatterRef?: string | null
+  readonly onOpenMatter: (matterRef: string) => void
+  readonly onBindMatter?: (matterRef: string, workspaceId: string) => void
+  readonly onMatterCreated?: (matterRef: string) => void
+  readonly onRetryMatters?: () => void
+  readonly hasActiveContext?: boolean
+  readonly onEnterActiveSession?: () => void
+  readonly tasksNotice?: string
+  readonly listFiles?: typeof listDesktopFileCandidates
+  readonly editDrafts?: DesktopEditDraftSlot
+  readonly matterSelected?: boolean
+  readonly onDraftsChanged?: () => void
+}
+
+const DETAIL_TABS: ReadonlyArray<{ readonly id: WorkspaceDetailTab; readonly label: string }> = [
+  { id: 'tasks', label: '任务' },
+  { id: 'rules', label: '规则' },
+  { id: 'files', label: '文件与草稿' },
+]
+
+/** WSX-03 (ADR-0587): single-workspace workbench hosting 任务 / 规则 / 文件与草稿 without member sharing tab. */
+export function WorkspaceDetailView({
+  entry,
+  activeTab,
+  onSelectTab,
+  onBackToOverview,
+  onNewTaskInWorkspace,
+  onEditWorkspace,
+  onRemoveWorkspace,
+  matterList,
+  matterLinks,
+  activeMatterRef,
+  onOpenMatter,
+  onBindMatter,
+  onMatterCreated,
+  onRetryMatters,
+  hasActiveContext,
+  onEnterActiveSession,
+  tasksNotice,
+  listFiles,
+  editDrafts,
+  matterSelected,
+  onDraftsChanged,
+}: WorkspaceDetailViewProps): ReactNode {
+  const [copied, setCopied] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+  const tone = workspaceTone(entry.color)
+
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const onPointerDown = (event: MouseEvent): void => {
+      if (menuRef.current !== null && !menuRef.current.contains(event.target as Node | null)) {
+        setMenuOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
+
+  const handleCopyPath = async (): Promise<void> => {
+    try {
+      await navigator.clipboard?.writeText(entry.path)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <section
+      className="ws-detail"
+      data-view="detail"
+      data-workspace-id={entry.workspaceId}
+      aria-label={`工作区详情 ${entry.title}`}
+    >
+      <header className="ws-detail-head">
+        <div className="ws-detail-meta">
+          <Button
+            variant="ghost"
+            icon="back"
+            aria-label={DESKTOP_COPY.workspace.backToOverview}
+            onClick={onBackToOverview}
+          >
+            {DESKTOP_COPY.workspace.backToOverview}
+          </Button>
+          <span
+            className="ws-card-badge"
+            aria-hidden="true"
+            {...(tone === undefined ? {} : { 'data-tone': tone })}
+          >
+            <Icon name={workspaceGlyph(entry.icon)} size={18} />
+          </span>
+          <div className="ws-card-identity">
+            <h1>{entry.title}</h1>
+            <div className="ws-card-meta">
+              <span className="ws-card-path" title={entry.path}>{entry.path}</span>
+              <button
+                type="button"
+                className="text-button"
+                aria-label={DESKTOP_COPY.workspace.copyPath}
+                onClick={() => { void handleCopyPath() }}
+              >
+                {copied ? DESKTOP_COPY.workspace.copyPathDone : DESKTOP_COPY.workspace.copyPath}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div ref={menuRef} className="ws-detail-actions">
+          <Button
+            variant="primary"
+            icon="plus"
+            aria-label={DESKTOP_COPY.workspace.newTaskInWorkspaceButton}
+            onClick={() => onNewTaskInWorkspace(entry.workspaceId, entry.title)}
+          >
+            {DESKTOP_COPY.workspace.newTaskInWorkspaceButton}
+          </Button>
+          <IconButton
+            icon="more"
+            label={`更多操作 ${entry.title}`}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((current) => !current)}
+          />
+          {!menuOpen ? null : (
+            <div className="ws-card-menu" role="menu" aria-label={`详情操作 ${entry.title}`}>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => { setMenuOpen(false); onEditWorkspace(entry) }}
+              >
+                编辑名称与外观
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="is-danger"
+                onClick={() => { setMenuOpen(false); onRemoveWorkspace(entry) }}
+              >
+                移出工作区
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+
+      <div className="ws-tabs" role="tablist" aria-label="工作区视图切换">
+        {DETAIL_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            className="ws-tab"
+            aria-selected={activeTab === tab.id}
+            onClick={() => onSelectTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div role="tabpanel" aria-label={DETAIL_TABS.find((t) => t.id === activeTab)?.label}>
+        {activeTab === 'tasks' ? (
+          <WorkspaceTasksTab
+            workspaceId={entry.workspaceId}
+            workspaceTitle={entry.title}
+            matterList={matterList}
+            {...(matterLinks === undefined ? {} : { matterLinks })}
+            {...(activeMatterRef === undefined ? {} : { activeMatterRef })}
+            onOpenMatter={onOpenMatter}
+            {...(onBindMatter === undefined ? {} : { onBindMatter })}
+            {...(onMatterCreated === undefined ? {} : { onMatterCreated })}
+            {...(onRetryMatters === undefined ? {} : { onRetry: onRetryMatters })}
+            {...(hasActiveContext === undefined ? {} : { hasActiveContext })}
+            {...(onEnterActiveSession === undefined ? {} : { onEnterActiveSession })}
+            {...(tasksNotice === undefined ? {} : { tasksNotice })}
+          />
+        ) : activeTab === 'rules' ? (
+          <WorkspaceRulesSection workspaceRef={entry.workspaceId} workspaceTitle={entry.title} />
+        ) : (
+          <WorkspaceFilesTab
+            workspaceRoot={entry.path}
+            {...(listFiles === undefined ? {} : { listFiles })}
+            {...(editDrafts === undefined ? {} : { editDrafts })}
+            {...(matterSelected === undefined ? {} : { matterSelected })}
+            {...(onDraftsChanged === undefined ? {} : { onDraftsChanged })}
+          />
+        )}
+      </div>
+    </section>
+  )
+}

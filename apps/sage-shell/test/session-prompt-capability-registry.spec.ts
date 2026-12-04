@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   SESSION_PROMPT_CAPABILITY_REGISTRY_REL_PATH,
   loadSessionPromptCapabilityRegistry,
-} from '../src/main/publication-bundle.js'
+} from '../src/main/runtime/publication-bundle.js'
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const SNAPSHOT_ID = 'urn:sage:capability-registry:sha256:2df0b0211a34e320c4b49c6ff741e1118cd62c1f9f7cd2bd9cb135cf19a5bfa1'

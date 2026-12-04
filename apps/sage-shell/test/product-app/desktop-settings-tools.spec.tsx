@@ -5,9 +5,9 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
-import { ToolsCatalogPane } from '../../src/product/app/desktop/settings-tools-pane.js'
-import type { DesktopToolsCatalog } from '../../src/product/app/desktop/tools-catalog-parser.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
+import { ToolsCatalogPane } from '../../src/product/app/desktop/settings/settings-tools-pane.js'
+import type { DesktopToolsCatalog } from '../../src/product/app/desktop/settings/tools-catalog-parser.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -70,13 +70,12 @@ describe('A11: the tool catalog pane', () => {
     act(() => { button(container, '设置项 工具目录').click() })
     const pane = container.querySelector('[aria-label="工具目录"]')!
     expect(pane.querySelector('h2')?.textContent).toBe('工具目录')
-    expect(pane.textContent).toContain('共 2 个工具（全局层），其中 MCP 1 个。')
+    expect(pane.textContent).toContain('共有 2 个可用工具（其中外部连接 1 个）。')
     expect(pane.textContent).toContain('mcp__files__read')
     expect(pane.textContent).toContain('bash')
-    expect(pane.textContent).toContain('参数：path（必填）、offset')
-    expect(pane.textContent).toContain('连接器 files：连接器授权 2 条')
-    expect(pane.textContent).toContain('审批：按事项或工作区授权逐次判定')
-    expect(pane.textContent).toContain('内置与预设无法区分')
+    expect(pane.textContent).toContain('输入参数：path（必填）、offset')
+    expect(pane.textContent).toContain('连接器 files：已授权 2 项')
+    expect(pane.textContent).toContain('权限：按任务或工作区单独确认')
   })
 
   it('filters by tool name and by source', () => {
@@ -86,9 +85,9 @@ describe('A11: the tool catalog pane', () => {
     expect(list.textContent).toContain('bash')
     expect(list.textContent).not.toContain('mcp__files__read')
     search(container, '')
-    act(() => { button(container, 'MCP').click() })
+    act(() => { button(container, '外部连接工具').click() })
     expect(container.querySelector('[aria-label="工具列表"]')!.textContent).not.toContain('bash')
-    expect(button(container, 'MCP').getAttribute('aria-pressed')).toBe('true')
+    expect(button(container, '外部连接工具').getAttribute('aria-pressed')).toBe('true')
   })
 
   it('names the refusal instead of showing an empty catalog', () => {
@@ -96,13 +95,13 @@ describe('A11: the tool catalog pane', () => {
       toolsCatalog: { state: 'unavailable', code: 'bridge-provider-unavailable' },
     }))
     const status = container.querySelector('[role="status"]')!
-    expect(status.textContent).toContain('工具目录暂时读不出来')
+    expect(status.textContent).toContain('没加载出来，请重试')
     expect(status.getAttribute('data-reason')).toBe('bridge-provider-unavailable')
     expect(container.querySelector('[aria-label="工具列表"]')).toBeNull()
   })
 
   it('keeps the shell honest when the producer predates the slot', () => {
     const { container } = mount(createElement(ToolsCatalogPane, {}))
-    expect(container.textContent).toContain('尚未读取工具目录。')
+    expect(container.textContent).toContain('还没加载到工具目录。')
   })
 })

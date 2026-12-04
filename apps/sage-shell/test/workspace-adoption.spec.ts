@@ -3,12 +3,14 @@ import { access, realpath, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createWorkspaceAdoption, type WorkspaceAdoptionPorts } from '../src/main/workspace-adoption.js'
-import { decideTrialWorkspace } from '../src/main/trial-mode.js'
+import { createWorkspacePickRunner } from '../src/main/local-system-runners.js'
+import { createWorkspaceAdoption, createWorkspaceAdoptionController, type WorkspaceAdoptionPorts } from '../src/main/workspace/workspace-adoption.js'
+import { adoptDesktopWorkspace, pickDesktopWorkspace } from '../src/product/app/desktop/matter/adopt.js'
+import { decideTrialWorkspace } from '../src/main/authority/trial-mode.js'
 import { withProjectionReadTestAdmission } from './support/projection-read-test-runner.js'
 
 /**
@@ -37,6 +39,7 @@ function recordingBridge(answers: Record<string, unknown>) {
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   for (const calls of recordedBridges.splice(0)) {
     expect(
       calls.map((entry) => entry.endpoint),
@@ -128,6 +131,23 @@ describe('adoption asks to pick first and only then asks to create', () => {
       })
       expect(await adopt()).toMatchObject({ state: 'refused' })
     }
+    expect(bridge.calls).toEqual([])
+  })
+
+  it('refuses a directory that overlaps any shared protected root (BR-68)', async () => {
+    const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
+    const adopt = createWorkspaceAdoption(bridge.call, {
+      sageRoot: SAGE_ROOT,
+      pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
+      realpath: async (path) => path,
+      stat: async () => ({ isDirectory: () => true }),
+      access: async () => undefined,
+      readWorkspaces: async () => ({ source: 'workspace-follow', state: 'read', reason: null, entries: [], order: [], archivedSessions: 0, frames: 1, unapplied: 0 }),
+      authorize: async () => ({ state: 'allowed', binding: 'session:one|policy:one|frame:one' }),
+      // A trial root that does not equal the formal root still blocks an overlapping workspace.
+      protectedRoots: ['/Users/someone/project/trial-root'],
+    })
+    await expect(adopt()).resolves.toMatchObject({ state: 'refused', code: 'workspace-overlaps-sage-root' })
     expect(bridge.calls).toEqual([])
   })
 
@@ -506,5 +526,274 @@ describe('a symlink flipped between the two resolutions cannot reach the data ro
     const adopt = createWorkspaceAdoption(bridge.call, portsFor(root, link, outsideReal))
     expect(await adopt()).toEqual({ state: 'adopted', workspaceId: 'ws-1', path: outsideReal, title: 'outside' })
     expect(bridge.calls).toEqual([{ endpoint: 'workspace/create', payload: [{ path: outsideReal }] }])
+  })
+})
+
+describe('WSX-06: read-only workspace/pick + single-use candidateToken commit chain', () => {
+  const roots: string[] = []
+  afterEach(() => {
+    while (roots.length > 0) rmSync(roots.pop() as string, { recursive: true, force: true })
+  })
+
+  it('picks a directory read-only with zero Host writes and commits via single-use candidateToken', async () => {
+    let clock = 1_000
+    let seq = 0
+    let adopted = false
+    const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
+    const controller = createWorkspaceAdoptionController(bridge.call, nativePorts({
+      now: () => clock,
+      generateToken: () => `cand-${String(++seq)}`,
+      readWorkspaces: async () => ({
+        source: 'workspace-follow',
+        state: 'read',
+        reason: null,
+        entries: adopted ? [workspaceRow] : [],
+        order: adopted ? [workspaceRow.workspaceId] : [],
+        archivedSessions: 0,
+        frames: 1,
+        unapplied: 0,
+      }),
+    }))
+
+    const picked = await controller.pick()
+    expect(picked).toEqual({
+      state: 'picked',
+      candidateToken: 'cand-1',
+      suggestedTitle: 'project',
+      displayPath: canonicalPath,
+      alreadyAdopted: false,
+    })
+    expect(bridge.calls).toEqual([])
+
+    adopted = true
+    const committed = await controller.adopt({ candidateToken: 'cand-1' })
+    expect(committed).toEqual({ state: 'adopted', workspaceId: 'ws-1', path: canonicalPath, title: 'project' })
+    expect(await controller.adopt({ candidateToken: 'cand-1' })).toEqual({ state: 'refused', code: 'workspace-pick-expired' })
+    expect(await controller.adopt({ candidateToken: 'forged-token' })).toEqual({ state: 'refused', code: 'workspace-pick-expired' })
+  })
+
+  it('surfaces alreadyAdopted metadata, enforces 5m TTL, caps 32 entries, and detects authority drift', async () => {
+    let clock = 10_000
+    let seq = 0
+    let currentBinding = 'session:one|policy:one|frame:one'
+    const existingRow = { ...workspaceRow, icon: 'star', color: 'brand', description: '德区主力仓' }
+    const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
+    const controller = createWorkspaceAdoptionController(bridge.call, nativePorts({
+      now: () => clock,
+      generateToken: () => `tok-${String(++seq)}`,
+      authorize: async () => ({ state: 'allowed', binding: currentBinding }),
+      readWorkspaces: async () => ({
+        source: 'workspace-follow',
+        state: 'read',
+        reason: null,
+        entries: [existingRow],
+        order: [existingRow.workspaceId],
+        archivedSessions: 0,
+        frames: 1,
+        unapplied: 0,
+      }),
+    }))
+
+    const pickedExisting = await controller.pick()
+    expect(pickedExisting).toEqual({
+      state: 'picked',
+      candidateToken: 'tok-1',
+      suggestedTitle: 'project',
+      displayPath: canonicalPath,
+      alreadyAdopted: true,
+      existingWorkspace: {
+        workspaceId: 'ws-1',
+        title: 'project',
+        icon: 'star',
+        color: 'brand',
+        description: '德区主力仓',
+      },
+    })
+    // Already-adopted commit succeeds idempotently without workspace/create bridge call.
+    expect(await controller.adopt({ candidateToken: 'tok-1' })).toEqual({
+      state: 'adopted',
+      workspaceId: 'ws-1',
+      path: canonicalPath,
+      title: 'project',
+    })
+    expect(bridge.calls).toEqual([])
+
+    // Expiry > 5 minutes.
+    const tExpired = await controller.pick()
+    expect(tExpired.state).toBe('picked')
+    clock += 5 * 60 * 1000 + 1
+    expect(await controller.adopt({ candidateToken: 'tok-2' })).toEqual({ state: 'refused', code: 'workspace-pick-expired' })
+
+    // Authority drift between pick and commit.
+    const tAuth = await controller.pick()
+    expect(tAuth.state).toBe('picked')
+    currentBinding = 'session:two|policy:one|frame:one'
+    expect(await controller.adopt({ candidateToken: 'tok-3' })).toEqual({ state: 'refused', code: 'workspace-authority-stale' })
+
+    // Cap 32 entries evicts oldest token.
+    for (let i = 0; i < 33; i += 1) {
+      const res = await controller.pick()
+      expect(res.state).toBe('picked')
+    }
+    expect(await controller.adopt({ candidateToken: 'tok-4' })).toEqual({ state: 'refused', code: 'workspace-pick-expired' })
+    expect((await controller.adopt({ candidateToken: 'tok-36' })).state).toBe('adopted')
+  })
+
+  it('refuses candidateToken commit if a symlink flips inside SAGE_ROOT between pick and adopt', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'wsx06-flip-'))
+    roots.push(base)
+    const root = join(base, 'sage-root')
+    mkdirSync(root, { recursive: true, mode: 0o700 })
+    const outside = join(base, 'outside')
+    mkdirSync(outside)
+    const inside = join(root, 'harness')
+    mkdirSync(inside)
+    const link = join(base, 'workspace-link')
+    symlinkSync(outside, link)
+
+    const outsideReal = await realpath(outside)
+    const bridge = recordingBridge({
+      'workspace/create': { ok: true, result: { workspace: { workspaceId: 'ws-1', path: inside, title: 'harness' } } },
+    })
+    const controller = createWorkspaceAdoptionController(bridge.call, {
+      pickDirectory: async () => ({ state: 'picked', path: link }),
+      realpath,
+      stat,
+      access: (p) => access(p, fsConstants.R_OK | fsConstants.W_OK | fsConstants.X_OK),
+      readWorkspaces: async () => ({
+        source: 'workspace-follow',
+        state: 'read',
+        reason: null,
+        entries: [],
+        order: [],
+        archivedSessions: 0,
+        frames: 1,
+        unapplied: 0,
+      }),
+      authorize: async () => ({ state: 'allowed', binding: 'session:one|policy:one|frame:one' }),
+      sageRoot: root,
+    })
+
+    const picked = await controller.pick()
+    expect(picked.state).toBe('picked')
+    expect(picked.state === 'picked' && picked.displayPath).toBe(outsideReal)
+
+    rmSync(link)
+    symlinkSync(inside, link)
+
+    const committed = await controller.adopt({ candidateToken: picked.state === 'picked' ? picked.candidateToken : 'bad' })
+    expect(committed).toEqual({ state: 'refused', code: 'workspace-overlaps-sage-root' })
+    expect(bridge.calls).toEqual([])
+  })
+
+  it('wires /.sage/workspace/pick and candidateToken / legacy adopt through route-skeleton and local-system runner', async () => {
+    const unwired = withProjectionReadTestAdmission(createUnavailableFirstService(null, {}))
+    expect((await handleSageServiceRequest(new Request('dsh-app://app/.sage/workspace/pick', { method: 'GET' }), {
+      callerBinding: { correlation: 'c-1' },
+      providers: unwired,
+    } as never)).status).toBe(405)
+    expect((await handleSageServiceRequest(new Request('dsh-app://app/.sage/workspace/pick', {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' },
+      body: '{}',
+    }), { callerBinding: { correlation: 'c-1' }, providers: unwired } as never)).status).toBe(415)
+    const badPick = await handleSageServiceRequest(new Request('dsh-app://app/.sage/workspace/pick', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"path":"/tmp/x"}',
+    }), { callerBinding: { correlation: 'c-1' }, providers: unwired } as never)
+    expect(badPick.status).toBe(400)
+
+    const unwiredRes = await handleSageServiceRequest(new Request('dsh-app://app/.sage/workspace/pick', { method: 'POST' }), {
+      callerBinding: { correlation: 'c-1' },
+      providers: unwired,
+    } as never)
+    expect(await unwiredRes.json()).toMatchObject({ code: 'workspace-pick-unavailable', stage: 'local-system' })
+
+    const pickRunner = createWorkspacePickRunner({
+      callerBinding: { correlation: 'c-pick' },
+      framePolicySnapshot: () => ({ ready: true, contaminated: false, generation: 1, reason: null }),
+      pickWorkspace: async () => ({
+        state: 'picked',
+        candidateToken: 'tok-route-1',
+        suggestedTitle: 'de-shop',
+        displayPath: '/work/de-shop',
+        alreadyAdopted: false,
+      }),
+    })
+    const seenRequests: unknown[] = []
+    const providers = withProjectionReadTestAdmission(createUnavailableFirstService(null, {
+      pickWorkspace: pickRunner,
+      adoptWorkspace: async (req) => {
+        seenRequests.push(req)
+        return { state: 'adopted', workspaceId: 'ws-9', path: '/work/de-shop', title: 'de-shop' }
+      },
+    }))
+    const pickedRes = await handleSageServiceRequest(new Request('dsh-app://app/.sage/workspace/pick', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    }), { callerBinding: { correlation: 'c-pick' }, providers } as never)
+    expect(await pickedRes.json()).toEqual({
+      state: 'picked',
+      candidateToken: 'tok-route-1',
+      suggestedTitle: 'de-shop',
+      displayPath: '/work/de-shop',
+      alreadyAdopted: false,
+    })
+
+    const forgedPath = await handleSageServiceRequest(new Request(ADOPT_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"path":"/etc"}',
+    }), { callerBinding: { correlation: 'c-pick' }, providers } as never)
+    expect(forgedPath.status).toBe(400)
+
+    await handleSageServiceRequest(new Request(ADOPT_PATH, { method: 'POST' }), { callerBinding: { correlation: 'c-pick' }, providers } as never)
+    await handleSageServiceRequest(new Request(ADOPT_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"mode":"unassigned"}',
+    }), { callerBinding: { correlation: 'c-pick' }, providers } as never)
+    await handleSageServiceRequest(new Request(ADOPT_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"candidateToken":"tok-route-1"}',
+    }), { callerBinding: { correlation: 'c-pick' }, providers } as never)
+    expect(seenRequests).toEqual([undefined, { mode: 'unassigned' }, { candidateToken: 'tok-route-1' }])
+  })
+
+  it('supports pickDesktopWorkspace and candidateToken adoptDesktopWorkspace in the renderer client', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/.sage/workspace/pick') {
+        expect(init?.body).toBe('{}')
+        return Response.json({
+          state: 'picked',
+          candidateToken: 'tok-ui-1',
+          suggestedTitle: 'uk-shop',
+          displayPath: '/work/uk-shop',
+          alreadyAdopted: true,
+          existingWorkspace: { workspaceId: 'ws-uk', title: '英国仓' },
+        })
+      }
+      expect(init?.body).toBe(JSON.stringify({ candidateToken: 'tok-ui-1' }))
+      return Response.json({ state: 'adopted', workspaceId: 'ws-uk', path: '/work/uk-shop', title: '英国仓' })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    expect(await pickDesktopWorkspace()).toEqual({
+      state: 'picked',
+      candidateToken: 'tok-ui-1',
+      suggestedTitle: 'uk-shop',
+      displayPath: '/work/uk-shop',
+      alreadyAdopted: true,
+      existingWorkspace: { workspaceId: 'ws-uk', title: '英国仓' },
+    })
+    expect(await adoptDesktopWorkspace({ candidateToken: 'tok-ui-1' })).toEqual({
+      state: 'adopted',
+      workspaceId: 'ws-uk',
+      path: '/work/uk-shop',
+      title: '英国仓',
+    })
   })
 })

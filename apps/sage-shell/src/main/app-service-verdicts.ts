@@ -3,14 +3,14 @@
  *  same order, relocated so the service assembly stays under its pinned line budget. */
 import { SAGE_RUNTIME_STATUSES, SageRuntimeStatus } from '../product/contracts.js'
 import type { ExtensionsEntries, ExtensionsRuntimeState, LocalSystemBootstrapState, CollaborationWriteReceipt, PluginCatalogReadValue } from '../appservice/contracts.js'
-import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
-import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory-store.js'
+import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './extensions/expert-directory-store.js'
+import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory/memory-store.js'
 import type { MemoryProposalView } from '../appservice/contracts.js'
-import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './review-store.js'
-import type { GraphWriteOutcome, KnowledgeGraphProjection } from './graph-store.js'
-import type { InboxChannelWriteOutcome } from './inbox-channel-store.js'
-import type { InboxMessageWriteOutcome } from './inbox-message-store.js'
-import type { BillingWriteOutcome } from './billing-store.js'
+import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './matter/review-store.js'
+import type { GraphWriteOutcome, KnowledgeGraphProjection } from './knowledge/graph-store.js'
+import type { InboxChannelWriteOutcome } from './inbox/inbox-channel-store.js'
+import type { InboxMessageWriteOutcome } from './inbox/inbox-message-store.js'
+import type { BillingWriteOutcome } from './commerce/billing-store.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 
 export type CollaborationWriteOutcome =
@@ -76,10 +76,25 @@ export function isCollaborationWriteOutcome(value: unknown): value is Collaborat
 /** The closed save receipt: one exact family, the confirmed timestamp, the saved marker. */
 /** T12: the create receipt. Exact keys, a minted id, and a canonical timestamp — nothing the
  *  store did not itself produce. */
-export function isKnowledgeBaseSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly baseId: string, readonly savedAt: string } {
+export function isKnowledgeBaseSavedReceipt(value: unknown): value is {
+  readonly state: 'saved'
+  readonly baseId: string
+  readonly savedAt: string
+  readonly pairing?: { readonly url: string | null; readonly expiresAt: string | null; readonly lanEnabled: boolean }
+} {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  if (!hasExactKeys(record, ['baseId', 'savedAt', 'state'])) return false
+  const hasPairing = 'pairing' in record
+  if (!hasExactKeys(record, hasPairing ? ['baseId', 'pairing', 'savedAt', 'state'] : ['baseId', 'savedAt', 'state'])) return false
+  if (hasPairing) {
+    const p = record.pairing
+    if (p === null || typeof p !== 'object' || Array.isArray(p)) return false
+    const pr = p as Record<string, unknown>
+    if (!hasExactKeys(pr, ['expiresAt', 'lanEnabled', 'url'])) return false
+    if ((pr.url !== null && typeof pr.url !== 'string')
+      || (pr.expiresAt !== null && typeof pr.expiresAt !== 'string')
+      || typeof pr.lanEnabled !== 'boolean') return false
+  }
   // The write union's receipt vocabulary: kb-<uuid> bases, the extension declaration
   // receipt, runtime-capabilities (+PAIR:<code> on pairing mint) and artifact version
   // restores (v<n>). Anything else is not a receipt this route produced.
@@ -96,15 +111,35 @@ export function isKnowledgeBaseSavedReceipt(value: unknown): value is { readonly
 /** W9-B-2 / ADR-0517 D2: deterministic skill-payload refusals ride the receipt channel so the
  *  caller sees the named code; IO failures stay on the framework unavailable path. */
 export type KnowledgeWriteOutcome =
-  | { readonly state: 'saved', readonly baseId: string, readonly savedAt: string }
+  | {
+    readonly state: 'saved'
+    readonly baseId: string
+    readonly savedAt: string
+    readonly pairing?: { readonly url: string | null; readonly expiresAt: string | null; readonly lanEnabled: boolean }
+  }
   | { readonly state: 'rejected', readonly code: string, readonly message: string }
 
 type SkillInstallRejectCode = 'skill-id-refused' | 'skill-path-refused' | 'skill-files-refused'
+  // BR-65: source-admission refusals shared by document-import and skill bundles.
+  | 'source-admission-required' | 'source-path-invalid' | 'source-protected-root'
+  | 'source-unreadable' | 'source-not-file' | 'source-too-large' | 'catalog-ref-unknown'
+  | 'source-token-unknown' | 'source-token-expired' | 'source-token-kind' | 'source-drifted'
 
 const SKILL_INSTALL_REJECT_MESSAGES: Readonly<Record<SkillInstallRejectCode, string>> = {
   'skill-id-refused': '技能标识不是合法的包目录名',
   'skill-path-refused': '技能包内文件路径越出包根',
   'skill-files-refused': '技能包文件数或单文件体积超出上限',
+  'source-admission-required': '缺少文件来源证明——内容必须来自经主进程核验的文件',
+  'source-path-invalid': '文件来源路径无效',
+  'source-protected-root': '所选文件位于受保护的数据目录内',
+  'source-unreadable': '无法读取所选文件',
+  'source-not-file': '所选来源不是普通文件',
+  'source-too-large': '所选文件超出大小上限',
+  'catalog-ref-unknown': '官方技能包引用无效',
+  'source-token-unknown': '文件来源凭据无效或已使用——请重新选择文件',
+  'source-token-expired': '文件来源凭据已过期——请重新选择文件',
+  'source-token-kind': '文件来源凭据类型不匹配',
+  'source-drifted': '所选文件在选择后发生了变化——请重新选择',
 }
 
 export function skillInstallRejection(code: SkillInstallRejectCode): { readonly state: 'rejected', readonly code: string, readonly message: string } {
@@ -124,12 +159,12 @@ export function isKnowledgeWriteOutcome(value: unknown): value is KnowledgeWrite
   return isKnowledgeBaseSavedReceipt(value) || isSkillInstallRejection(value)
 }
 
-export function isSettingsSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications', readonly savedAt: string | null } {
+export function isSettingsSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications' | 'tokenLimits', readonly savedAt: string | null } {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   if (!hasExactKeys(record, ['family', 'savedAt', 'state'])) return false
   return record.state === 'saved'
-    && (record.family === 'general' || record.family === 'shortcuts' || record.family === 'usage' || record.family === 'onboarding' || record.family === 'notifications')
+    && (record.family === 'general' || record.family === 'shortcuts' || record.family === 'usage' || record.family === 'onboarding' || record.family === 'notifications' || record.family === 'tokenLimits')
     && (record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt))
 }
 export type ExpertDirectorySliceRead =

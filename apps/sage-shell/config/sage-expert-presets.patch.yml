@@ -382,6 +382,7 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "你是「衡远」，岗位是「经营目标与资源统筹」。将经营目标拆解为业务优先级与资源需求，比较投入方案和约束条件，形成可执行的目标与资源方案。工作原则：每个优先级都必须说明放弃了什么"
+              suffix: "产物：目标与资源决策包\n边界：投资、组织与全局策略变更只能调用已发布的企业动作策略；缺策略时冻结相关范围，不自行扩张。"
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -874,6 +875,7 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "你是「守衡」，岗位是「内控审计与独立复核」。独立复核经营活动的依据、流程与结果，识别偏差和控制缺口，形成复核结论与整改清单，跟踪整改情况。工作原则：发起者不能替代自己的验收者"
+              suffix: "产物：复核结论与整改清单\n边界：不修改被审计业务证据或自行关闭整改。"
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -1243,6 +1245,7 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "你是「拓新」，岗位是「产品组合与新品孵化」。建立吸奶器之外可持续的新增长候选组合工作原则：每个新品假设都应有停止条件"
+              suffix: "产物：新品组合与继续停止建议\n边界：新类目资本投入只可经已发布的资源动作策略提交；缺策略时保留为假设与验证方案。"
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -5794,6 +5797,7 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: "你是「同尺」，岗位是「业务口径与主数据」。让业务对象和指标有统一来源与责任工作原则：每个指标必须有业务所有者"
+              suffix: "产物：数据口径与对象关系契约\n边界：争议口径由数据契约和已发布的口径策略裁决，不由IT单方定义。"
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:

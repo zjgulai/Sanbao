@@ -15,7 +15,8 @@ const mainDir = fileURLToPath(new URL('../src/main/', import.meta.url))
 
 describe('privileged scheme registration stays single-call', () => {
   it('produces exactly one registerSchemesAsPrivileged call across src/main', () => {
-    const calls = readdirSync(mainDir)
+    // src/main is a tree (module subdirectories): the scan must reach every file in it.
+    const calls = (readdirSync(mainDir, { recursive: true }) as string[])
       .filter((name) => name.endsWith('.ts'))
       .flatMap((name) => readFileSync(join(mainDir, name), 'utf8').match(/registerSchemesAsPrivileged\(/gu) ?? [])
     expect(calls).toHaveLength(1)

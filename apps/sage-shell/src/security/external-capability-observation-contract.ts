@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { types as utilTypes } from 'node:util'
 
 import type {
@@ -6,6 +5,10 @@ import type {
   ExternalCapabilityJsonValue,
   ExternalCapabilityProtocolRevision,
 } from './external-capability.js'
+import { compareCodeUnits } from '../base/ordering.js'
+import { freezeDeep } from '../base/freeze.js'
+import { hashUrn } from './hash-urn.js'
+import { inspectPlainRecord } from './inspect-plain-record.js'
 
 /**
  * Contract-only invalidation signals. A future bridge-owned adapter may map
@@ -124,11 +127,6 @@ const FAILURE_REASONS: Readonly<
   'observation-invalidated': 'The observation was invalidated before completion.',
 }
 
-interface PlainRecordSnapshot {
-  readonly values: Readonly<Record<string, unknown>>
-  readonly keys: readonly string[]
-}
-
 type PageParseResult =
   | Readonly<{ readonly ok: true; readonly value: ExternalCapabilityObservationPageV1 }>
   | Readonly<{
@@ -140,23 +138,6 @@ interface ObservationFacts {
   readonly connectionGeneration: string
   readonly negotiatedProtocolRevision: ExternalCapabilityProtocolRevision
   readonly serverInfo?: ExternalCapabilityJsonObject
-}
-
-function compareCodeUnits(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) {
-    return value
-  }
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) {
-      freezeDeep(descriptor.value)
-    }
-  }
-  return Object.freeze(value)
 }
 
 function success<T>(value: T): ExternalCapabilityObservationResult<T> {
@@ -171,44 +152,6 @@ function failure<T>(
     code,
     reason: FAILURE_REASONS[code],
   })
-}
-
-function inspectPlainRecord(value: unknown): PlainRecordSnapshot | undefined {
-  try {
-    if (
-      typeof value !== 'object' ||
-      value === null ||
-      Array.isArray(value) ||
-      utilTypes.isProxy(value) ||
-      Object.getPrototypeOf(value) !== Object.prototype
-    ) {
-      return undefined
-    }
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const keys = Reflect.ownKeys(descriptors)
-    if (keys.some((key) => typeof key !== 'string')) return undefined
-    const values: Record<string, unknown> = Object.create(null)
-    const names: string[] = []
-    for (const key of keys) {
-      if (typeof key !== 'string') return undefined
-      const descriptor = descriptors[key]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) {
-        return undefined
-      }
-      names.push(key)
-      values[key] = descriptor.value
-    }
-    return { values, keys: names }
-  } catch {
-    return undefined
-  }
 }
 
 function isJsonValue(value: unknown, seen = new WeakSet<object>()): value is ExternalCapabilityJsonValue {
@@ -230,9 +173,9 @@ function isJsonValue(value: unknown, seen = new WeakSet<object>()): value is Ext
   }
 }
 
-function canonicalJson(value: ExternalCapabilityJsonValue): string {
+function canonicalPlainJson(value: ExternalCapabilityJsonValue): string {
   if (Array.isArray(value)) {
-    return `[${value.map((member) => canonicalJson(member)).join(',')}]`
+    return `[${value.map((member) => canonicalPlainJson(member)).join(',')}]`
   }
   if (typeof value !== 'object' || value === null) {
     const encoded = JSON.stringify(value)
@@ -243,7 +186,7 @@ function canonicalJson(value: ExternalCapabilityJsonValue): string {
   if (record === undefined) throw new TypeError('Canonical JSON record is invalid.')
   return `{${[...record.keys]
     .sort(compareCodeUnits)
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record.values[key] as ExternalCapabilityJsonValue)}`)
+    .map((key) => `${JSON.stringify(key)}:${canonicalPlainJson(record.values[key] as ExternalCapabilityJsonValue)}`)
     .join(',')}}`
 }
 
@@ -343,7 +286,7 @@ function readObservationFacts(
     negotiatedProtocolRevision: connection.negotiatedProtocolRevision,
   }
   if (connection.serverInfo !== undefined) {
-    facts.serverInfo = JSON.parse(canonicalJson(connection.serverInfo)) as ExternalCapabilityJsonObject
+    facts.serverInfo = JSON.parse(canonicalPlainJson(connection.serverInfo)) as ExternalCapabilityJsonObject
   }
   return facts
 }
@@ -373,10 +316,6 @@ function canonicalBody(
   }
   if (facts.serverInfo !== undefined) body.serverInfo = facts.serverInfo
   return body
-}
-
-function digest(canonical: string): string {
-  return `urn:sage:${OBSERVATION_DIGEST_NAMESPACE}:sha256:${createHash('sha256').update(canonical, 'utf8').digest('hex')}`
 }
 
 function deadlineReached(now: () => number, deadlineAt: number): boolean {
@@ -451,7 +390,7 @@ export async function collectExternalCapabilityObservation(
       }
       if (tools.length > limits.maxTools) return failure('observation-tool-limit-exceeded')
 
-      const partialCanonical = canonicalJson(canonicalBody(facts, tools, pageCount))
+      const partialCanonical = canonicalPlainJson(canonicalBody(facts, tools, pageCount))
       if (Buffer.byteLength(partialCanonical, 'utf8') > limits.maxCanonicalBytes) {
         return failure('observation-byte-limit-exceeded')
       }
@@ -465,13 +404,13 @@ export async function collectExternalCapabilityObservation(
 
     if (invalidated) return failure('observation-invalidated')
     if (connectionFactsDrifted(connection, facts)) return failure('observation-invalidated')
-    const canonical = canonicalJson(canonicalBody(facts, tools, pageCount))
+    const canonical = canonicalPlainJson(canonicalBody(facts, tools, pageCount))
     const canonicalBytes = Buffer.byteLength(canonical, 'utf8')
     const snapshot = JSON.parse(canonical) as Omit<ExternalCapabilityObservationSnapshotV1, 'observationDigest' | 'canonicalBytes'>
     return success({
       ...snapshot,
       canonicalBytes,
-      observationDigest: digest(canonical),
+      observationDigest: hashUrn(OBSERVATION_DIGEST_NAMESPACE, canonical),
     })
   } finally {
     try {

@@ -17,7 +17,7 @@ import {
   computeHostLiveInventoryProjectionDigest,
   createHostLiveInventoryProjectionProvider,
   type HostLiveInventorySnapshot,
-} from '../src/main/runtime-inventory.js'
+} from '../src/main/runtime/runtime-inventory.js'
 import {
   PROFILE_MANIFEST_FILE,
   ensureSageDirectories,

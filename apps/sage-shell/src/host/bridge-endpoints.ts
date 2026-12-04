@@ -21,13 +21,17 @@
  * Nothing here decides whether an action is allowed: that is the Application Service's job.
  */
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { types as utilTypes } from 'node:util'
 
-import { BRIDGE_ENDPOINTS, BRIDGE_STREAM_QUIET_MS, MAX_ATTACHMENT_CHUNK_BYTES, MAX_BRIDGE_STREAM_FRAMES } from '../protocol.js'
+import { isAnyProbeEnabled, isProbeEnabled, writeProbeStdout } from '../base/probe-log.js'
+import { BRIDGE_ENDPOINTS, BRIDGE_STREAM_QUIET_MS, MAX_ATTACHMENT_CHUNK_BYTES, MAX_BRIDGE_STREAM_FRAMES, MCP_CREDENTIAL_NAME } from '../protocol.js'
 import type { AttachmentUploads } from './attachment-uploads.js'
 import type { SessionPageSource, SessionQueryProviderLike } from './session-page.js'
 import type { UserQuestionsRelay } from './user-questions-relay.js'
 import type { ApprovalRelay } from './approval-relay.js'
+import { isRecord } from '../base/record.js'
 
 export { BRIDGE_ENDPOINTS }
 
@@ -64,6 +68,18 @@ interface SessionsProvider {
   list(): unknown
 }
 /** The base's workspace-file service: positional methods, scope first (ADR-0207). */
+interface RemoteAccessProvider {
+  allows(input: { readonly kind: 'session', readonly id: string }): boolean
+}
+interface SessionQuerySearchProvider {
+  searchSessions(input: {
+    readonly query: string
+    readonly eventFilters?: readonly unknown[]
+    readonly limit?: number
+    readonly cursor?: string
+  }, exec?: { readonly signal?: AbortSignal }): Promise<unknown>
+  listSessions(signal?: AbortSignal): Promise<unknown>
+}
 interface SessionControllerProvider {
   create(input: { readonly cwd: string, readonly agentPreset?: string }): unknown
   /** A17: install one Session-local model selection. */
@@ -87,6 +103,10 @@ interface SessionControllerProvider {
   search(input: { readonly query: string }, signal: AbortSignal): unknown
   /** Ticket 024: fork one completed-turn prefix of a session into a child session. */
   fork(input: { readonly sessionId: string, readonly atSeq?: number }): unknown
+  /** C14 (ADR-0546 B3): rename one session — the base writes the durable `session/title`
+   *  event; the fold already consumes it, so the renderer's sessionTitle projection picks
+   *  the new title up on the next state read. */
+  rename?(input: { readonly sessionId: string, readonly title: string }, signal: AbortSignal): unknown
 }
 interface SessionControllerStreamProvider {
   follow(input: {
@@ -197,12 +217,20 @@ interface FileUploadsProvider {
   }): unknown
 }
 
+export type McpProbeRunner = (
+  ctx: unknown,
+  config: Record<string, unknown>,
+  options: { readonly timeoutMs: number; readonly signal?: AbortSignal },
+) => Promise<unknown>
+
 /** Per-boot dependencies the plain-function endpoints cannot own: open upload sessions and their
  *  queue, and the session-page source that owns the per-boot opaque source key (A1a). */
 export interface BridgeCallDeps {
   readonly uploads?: AttachmentUploads
   readonly pageSource?: SessionPageSource
   readonly observedFiles?: ReadonlyMap<string, ObservedWorkspaceClue>
+  readonly profileDir?: string
+  readonly probeMcpServer?: McpProbeRunner
 }
 
 /** One canonical base64 chunk: strict decoding only, so a lenient encode cannot smuggle bytes. */
@@ -270,8 +298,10 @@ function isAdoptablePath(value: unknown): value is string {
     && value.startsWith('/') && !value.includes('\u0000') && value.length <= 4096
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
+/** ADR-0576: a command lifecycle pairing id is an identity — exact or absent, never clipped. */
+function exactCommandId(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' && value.length <= 200 && value === value.trim()
+    && !/[\u0000-\u001f\u007f]/u.test(value) ? value : null
 }
 
 /** One bounded display string from a catalog entry; blank becomes null, overlong is clipped. */
@@ -801,6 +831,104 @@ function resolveFileScope(ctx: BridgeContext, workspaceRoot: string): WorkspaceF
   return undefined
 }
 
+const MCP_SERVER_NAME_RE = /^[A-Za-z0-9_-]{1,32}$/u
+const MCP_ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/u
+const MCP_HEADER_KEY_RE = /^[A-Za-z0-9-]{1,64}$/u
+
+function redactEphemeralText(text: string, secrets: ReadonlySet<string>): string {
+  if (secrets.size === 0) return text
+  let out = text
+  for (const secret of [...secrets].filter((item) => item.length >= 4).sort((a, b) => b.length - a.length)) {
+    out = out.replaceAll(secret, '[redacted]')
+  }
+  return out
+}
+
+function parseMcpProbeConfig(raw: unknown): Record<string, unknown> | undefined {
+  if (!isRecord(raw)) return undefined
+  const serverName = typeof raw.serverName === 'string' && MCP_SERVER_NAME_RE.test(raw.serverName)
+    ? raw.serverName : undefined
+  if (serverName === undefined) return undefined
+  if (raw.expandTemplates !== undefined && typeof raw.expandTemplates !== 'boolean') return undefined
+  const expandTemplates = raw.expandTemplates === true
+
+  if (raw.transport === 'stdio') {
+    const allowed = new Set(['transport', 'serverName', 'command', 'args', 'env', 'cwd', 'expandTemplates'])
+    if (!Object.keys(raw).every((k) => allowed.has(k))) return undefined
+    if (typeof raw.command !== 'string' || raw.command.trim() === '' || raw.command.length > 512 || raw.command.includes('\u0000')) {
+      return undefined
+    }
+    const rawArgs = raw.args === undefined ? [] : raw.args
+    if (!Array.isArray(rawArgs) || rawArgs.length > 72
+      || rawArgs.some((arg) => typeof arg !== 'string' || arg.length > 8192 || arg.includes('\u0000'))) {
+      return undefined
+    }
+    const rawEnv = raw.env === undefined ? {} : raw.env
+    if (!isRecord(rawEnv)) return undefined
+    const envEntries = Object.entries(rawEnv)
+    if (envEntries.length > 32
+      || !envEntries.every(([k, v]) => MCP_ENV_KEY_RE.test(k) && typeof v === 'string' && v.length <= 512 && !v.includes('\u0000'))) {
+      return undefined
+    }
+    const cwd = raw.cwd === undefined ? '' : raw.cwd
+    if (typeof cwd !== 'string' || cwd.length > 512 || cwd.includes('\u0000')) return undefined
+    return {
+      transport: 'stdio',
+      serverName,
+      command: raw.command,
+      args: [...(rawArgs as string[])],
+      env: Object.fromEntries(envEntries as [string, string][]),
+      cwd,
+      expandTemplates,
+      toolCallTimeoutMs: 10_000,
+      closeTimeoutMs: 3_000,
+      failOnStartupError: false,
+    }
+  }
+
+  if (raw.transport === 'streamable-http') {
+    const allowed = new Set(['transport', 'serverName', 'url', 'headers', 'expandTemplates'])
+    if (!Object.keys(raw).every((k) => allowed.has(k))) return undefined
+    if (typeof raw.url !== 'string' || raw.url.trim() === '' || raw.url.length > 512
+      || raw.url.includes('\u0000') || !/^https?:\/\//u.test(raw.url)) {
+      return undefined
+    }
+    const rawHeaders = raw.headers === undefined ? {} : raw.headers
+    if (!isRecord(rawHeaders)) return undefined
+    const headerEntries = Object.entries(rawHeaders)
+    if (headerEntries.length > 32
+      || !headerEntries.every(([k, v]) => MCP_HEADER_KEY_RE.test(k) && typeof v === 'string' && v.length <= 512 && !v.includes('\u0000'))) {
+      return undefined
+    }
+    return {
+      transport: 'streamable-http',
+      serverName,
+      url: raw.url,
+      headers: Object.fromEntries(headerEntries as [string, string][]),
+      expandTemplates,
+      toolCallTimeoutMs: 10_000,
+      closeTimeoutMs: 3_000,
+      failOnStartupError: false,
+    }
+  }
+
+  return undefined
+}
+
+async function loadMcpProbeRunner(deps: BridgeCallDeps): Promise<McpProbeRunner | undefined> {
+  if (typeof deps.probeMcpServer === 'function') return deps.probeMcpServer
+  const clientPkg = '@deepseek-ai/dsh-mcp-client'
+  const specifier = deps.profileDir !== undefined && deps.profileDir !== ''
+    ? pathToFileURL(join(deps.profileDir, 'node_modules', '@deepseek-ai', 'dsh-mcp-client', 'lib', 'index.js')).href
+    : clientPkg
+  try {
+    const mod = await import(/* @vite-ignore */ specifier) as { readonly probeServer?: unknown }
+    return typeof mod.probeServer === 'function' ? mod.probeServer as McpProbeRunner : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Execute one allowlisted bridge call against the booted context.
  * @param ctx - Host context that may or may not carry the requested provider.
@@ -823,7 +951,7 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     } catch {
       return { ok: false, code: 'bridge-provider-failed' }
     }
-    if (process.env.CREDENTIAL_SEAM_PROBE === '1') {
+    if (isProbeEnabled('CREDENTIAL_SEAM_PROBE')) {
       try {
         const record = value as { readonly namespaces?: readonly Record<string, unknown>[] }
         const namespaces = Array.isArray(record.namespaces) ? record.namespaces : []
@@ -833,7 +961,7 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
           const providers = record2 !== null && record2 !== undefined && typeof record2.providers === 'object' && record2.providers !== null ? record2.providers as Record<string, unknown> : undefined
           return providers === undefined ? null : Object.keys(providers)
         }
-        console.log('DESCRIBE-PROBE', JSON.stringify({
+        writeProbeStdout('DESCRIBE-PROBE', JSON.stringify({
           n: namespaces.length,
           ns: ns?.ns,
           revision: ns?.revision,
@@ -975,8 +1103,9 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     if (hasPreset) {
       if (!isWorkspaceRef(record.agentPreset)) return { ok: false, code: 'bridge-agent-preset-invalid' }
       const rawPreset = record.agentPreset as string
-      if (/^mgt-/iu.test(rawPreset)) return { ok: false, code: 'bridge-agent-preset-not-session-allowed' }
-      if (!/^(?:standard|agt-(?:00[1-9]|0[1-4][0-9]|050))$/u.test(rawPreset)) {
+      // NA-11 (ADR-0586 D2, revising ADR-0432 D3): allow MGT-001..003 interactive advisory sessions
+      // alongside AGT-001..050 and standard; unknown MGT/AGT presets remain refused by name.
+      if (!/^(?:standard|agt-(?:00[1-9]|0[1-4][0-9]|050)|mgt-00[1-3])$/u.test(rawPreset)) {
         return { ok: false, code: 'bridge-agent-preset-unknown' }
       }
       agentPreset = rawPreset
@@ -1258,7 +1387,10 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       if (!isRecord(value) || !isRecord(value.result)) return { ok: false, code: 'bridge-command-unreadable' }
       const result = value.result
       if (result.kind !== 'success' && result.kind !== 'error') return { ok: false, code: 'bridge-command-unreadable' }
-      return crossable({ kind: result.kind, text: boundedLabel(result.text, 16000) })
+      // ADR-0576: the lifecycle pairing id crosses verbatim, so main can bind the durable
+      // `command/done` to the send that ran it. An identity is never clipped.
+      const commandId = exactCommandId(value.commandId)
+      return crossable({ kind: result.kind, text: boundedLabel(result.text, 16000), ...(commandId === null ? {} : { commandId }) })
     } catch {
       return { ok: false, code: 'bridge-provider-failed' }
     } finally {
@@ -1718,6 +1850,113 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     })
   }
 
+  if (endpoint === 'mcp/probe') {
+    if (payload.length !== 1 || !isRecord(payload[0])) return { ok: false, code: 'bridge-payload-invalid' }
+    const reqRecord = payload[0]
+    const reqAllowed = new Set(['config', 'ephemeralCredentials', 'timeoutMs'])
+    if (!Object.keys(reqRecord).every((key) => reqAllowed.has(key))) return { ok: false, code: 'bridge-payload-invalid' }
+    const probeConfig = parseMcpProbeConfig(reqRecord.config)
+    if (probeConfig === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    const timeoutMs = reqRecord.timeoutMs === undefined ? 10_000 : reqRecord.timeoutMs
+    if (typeof timeoutMs !== 'number' || !Number.isSafeInteger(timeoutMs) || timeoutMs < 500 || timeoutMs > 15_000) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    const ephemeralMap = new Map<string, string>()
+    const ephemeralSecrets = new Set<string>()
+    if (reqRecord.ephemeralCredentials !== undefined) {
+      if (!isRecord(reqRecord.ephemeralCredentials)) return { ok: false, code: 'bridge-payload-invalid' }
+      const entries = Object.entries(reqRecord.ephemeralCredentials)
+      if (entries.length > 16) return { ok: false, code: 'bridge-payload-invalid' }
+      for (const [credName, credVal] of entries) {
+        if (!MCP_CREDENTIAL_NAME.test(credName)
+          || typeof credVal !== 'string' || credVal.length < 1 || credVal.length > 512
+          || /[\u0000-\u001f\u007f]/u.test(credVal)) {
+          return { ok: false, code: 'bridge-payload-invalid' }
+        }
+        ephemeralMap.set(credName, credVal)
+        ephemeralSecrets.add(credVal)
+        ephemeralSecrets.add(encodeURIComponent(credVal))
+      }
+    }
+
+    const probeRunner = await loadMcpProbeRunner(deps)
+    if (probeRunner === undefined) return { ok: false, code: 'bridge-provider-unavailable' }
+
+    // probeServer reads exactly one service (`credentials`, for `${credential:…}` expansion);
+    // every other name answers undefined, so no dynamic ctx.get consumption exists here.
+    const probeCtx = {
+      get: (serviceName: string) => {
+        if (serviceName !== 'credentials') return undefined
+        const realCreds = ctx.get('credentials') as Partial<CredentialSeam> | undefined
+        if (ephemeralMap.size === 0) return realCreds
+        return {
+          resolve: async (ref: unknown) => {
+            const key = String(ref)
+            if (ephemeralMap.has(key)) {
+              return { value: ephemeralMap.get(key)!, source: 'ephemeral' }
+            }
+            if (typeof realCreds?.resolve === 'function') {
+              return realCreds.resolve(credentialRef(key))
+            }
+            return undefined
+          },
+        }
+      },
+    }
+
+    const cancellation = new AbortController()
+    const startedAt = Date.now()
+    try {
+      const raw = await probeRunner(probeCtx, probeConfig, { timeoutMs, signal: cancellation.signal })
+      const elapsed = Math.max(0, Date.now() - startedAt)
+      if (!isRecord(raw)) {
+        return crossable({ ok: false, stage: 'connect', message: 'mcp-probe-unreadable', durationMs: elapsed })
+      }
+      const durationMs = typeof raw.durationMs === 'number' && Number.isSafeInteger(raw.durationMs) && raw.durationMs >= 0
+        ? raw.durationMs : elapsed
+      if (raw.ok === true) {
+        const rawInfo = isRecord(raw.serverInfo) ? raw.serverInfo : undefined
+        const infoName = rawInfo !== undefined && typeof rawInfo.name === 'string' && rawInfo.name !== ''
+          ? rawInfo.name.slice(0, 128) : undefined
+        const infoVersion = rawInfo !== undefined && typeof rawInfo.version === 'string' && rawInfo.version !== ''
+          ? rawInfo.version.slice(0, 64) : undefined
+        const serverInfo = infoName !== undefined || infoVersion !== undefined
+          ? {
+            ...(infoName === undefined ? {} : { name: infoName }),
+            ...(infoVersion === undefined ? {} : { version: infoVersion }),
+          }
+          : undefined
+        const toolNames = Array.isArray(raw.toolNames)
+          ? raw.toolNames
+            .map((name) => boundedLabel(name, 128))
+            .filter((name): name is string => name !== null)
+            .slice(0, 512)
+          : []
+        return crossable({
+          ok: true,
+          ...(serverInfo === undefined ? {} : { serverInfo }),
+          toolNames,
+          truncated: raw.truncated === true,
+          durationMs,
+        })
+      }
+      const stage = raw.stage === 'list' ? 'list' : 'connect'
+      const rawMessage = typeof raw.message === 'string' && raw.message.trim() !== '' ? raw.message.trim() : 'mcp-probe-failed'
+      const message = redactEphemeralText(rawMessage, ephemeralSecrets).slice(0, 512)
+      return crossable({ ok: false, stage, message, durationMs })
+    } catch (error) {
+      const elapsed = Math.max(0, Date.now() - startedAt)
+      const rawMessage = error instanceof Error ? error.message : String(error)
+      const redacted = redactEphemeralText(rawMessage, ephemeralSecrets).trim()
+      const message = (redacted === '' ? 'mcp-probe-failed' : redacted).slice(0, 512)
+      return crossable({ ok: false, stage: 'connect', message, durationMs: elapsed })
+    } finally {
+      cancellation.abort()
+      ephemeralMap.clear()
+      ephemeralSecrets.clear()
+    }
+  }
+
   if (endpoint === 'tools/catalog') {
     if (payload.length !== 1 || !isRecord(payload[0]) || Object.keys(payload[0]).length !== 0) {
       return { ok: false, code: 'bridge-payload-invalid' }
@@ -1812,22 +2051,70 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
   }
 
   if (endpoint === 'session/search') {
-    const record = readWorkspaceRequest(payload, ['query'])
-    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
-    if (typeof record.query !== 'string') return { ok: false, code: 'bridge-payload-invalid' }
+    const record = readRequestWithOptional(payload, ['query'], ['cursor', 'limit'])
+    if (record === undefined || typeof record.query !== 'string') return { ok: false, code: 'bridge-payload-invalid' }
     const query = record.query.trim()
     // The base's own bounds: non-empty, at most 500 UTF-16 code units, no NUL.
     if (query === '' || query.length > 500 || query.includes('\u0000')) return { ok: false, code: 'bridge-search-query-rejected' }
+    const cursor = record.cursor
+    if (cursor !== undefined && (typeof cursor !== 'string' || cursor === '' || cursor.length > 4096)) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    const limit = record.limit === undefined ? 20 : record.limit
+    if (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
     // US-087: the absence of the query engine is a named state, checked before the call (the
     // controller's own first act) — never folded into "no results".
-    if (ctx.get('sessionQuery') === undefined) return { ok: false, code: 'bridge-search-unavailable' }
-    const sessions = ctx.get('sessionController') as Partial<SessionControllerProvider> | undefined
-    if (typeof sessions?.search !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const engine = ctx.get('sessionQuery') as Partial<SessionQuerySearchProvider> | undefined
+    if (engine === undefined) return { ok: false, code: 'bridge-search-unavailable' }
+    if (typeof engine.searchSessions !== 'function' || typeof engine.listSessions !== 'function') {
+      return { ok: false, code: 'bridge-provider-unavailable' }
+    }
+    // Ticket 021's authorization face: only visible, remotely allowed sessions may cross.
+    const access = ctx.get('remoteAccess') as Partial<RemoteAccessProvider> | undefined
+    if (typeof access?.allows !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
     const cancellation = new AbortController()
     try {
-      const page = await sessions.search({ query }, cancellation.signal)
-      return crossable(page)
+      const visible = await engine.listSessions(cancellation.signal)
+      if (!Array.isArray(visible)) return { ok: false, code: 'bridge-search-failed' }
+      const visibleIds = new Set<string>()
+      for (const entry of visible) {
+        if (isRecord(entry) && isRecord(entry.header) && typeof entry.header.id === 'string'
+          && typeof entry.header.cwd === 'string') visibleIds.add(entry.header.id)
+      }
+      const page = await engine.searchSessions({
+        query,
+        eventFilters: [
+          { kind: 'type', values: ['user/message', 'assistant/message'] },
+          { kind: 'surface', values: ['current'] },
+        ],
+        limit,
+        ...(cursor === undefined ? {} : { cursor }),
+      }, { signal: cancellation.signal })
+      if (!isRecord(page) || !Array.isArray(page.items)
+        || (page.nextCursor !== undefined && typeof page.nextCursor !== 'string')) {
+        return { ok: false, code: 'bridge-search-failed' }
+      }
+      const items: Array<{ readonly sessionId: string, readonly snippet: string }> = []
+      const seen = new Set<string>()
+      for (const hit of page.items) {
+        if (!isRecord(hit) || !isRecord(hit.header) || typeof hit.header.id !== 'string' || !isRecord(hit.bestMatch)) continue
+        const sessionId = hit.header.id
+        const best = hit.bestMatch
+        if (!visibleIds.has(sessionId) || !access.allows({ kind: 'session', id: sessionId }) || seen.has(sessionId)) continue
+        if (best.sessionId !== sessionId || best.surface !== 'current' || typeof best.snippet !== 'string'
+          || (best.type !== 'user/message' && best.type !== 'assistant/message')) continue
+        seen.add(sessionId)
+        items.push({ sessionId, snippet: Array.from(best.snippet).slice(0, 240).join('') })
+        if (items.length >= limit) break
+      }
+      const nextCursor = page.nextCursor
+      return { ok: true, result: { items, hasMore: nextCursor !== undefined, ...(nextCursor === undefined ? {} : { nextCursor }) } }
     } catch (error) {
+      if (error !== null && typeof error === 'object' && (error as { code?: unknown }).code === 'SESSION_QUERY_STALE_CURSOR') {
+        return { ok: false, code: 'bridge-search-cursor-stale' }
+      }
       return { ok: false, code: classifyProviderFailure(error) }
     } finally {
       cancellation.abort()
@@ -1873,6 +2160,42 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       cancellation.abort()
       // A read handle owns local resources; close is idempotent and must run even on refusal. A
       // close failure never flips the already-decided answer.
+      if (handle !== undefined) await handle.close().catch(() => undefined)
+    }
+  }
+
+  if (endpoint === 'session/durable-command') {
+    const record = readWorkspaceRequest(payload, ['sessionId', 'seq', 'commandId'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const commandId = exactCommandId(record.commandId)
+    if (typeof record.seq !== 'number' || !Number.isSafeInteger(record.seq) || record.seq < 0
+      || Object.is(record.seq, -0) || commandId === null) return { ok: false, code: 'bridge-payload-invalid' }
+    const persistence = ctx.get('sessionPersistence') as Partial<SessionPersistenceProvider> | undefined
+    if (typeof persistence?.open !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const cancellation = new AbortController()
+    let handle: SessionPersistenceReadHandle | undefined
+    try {
+      // Same read face as session/durable-end: one stored event at `seq`, or nothing yet.
+      const opened = await persistence.open(record.sessionId as string, 'read', { signal: cancellation.signal })
+      if (!isRecord(opened) || opened.id !== record.sessionId
+        || typeof opened.read !== 'function' || typeof opened.close !== 'function') {
+        return { ok: false, code: 'bridge-session-not-durable' }
+      }
+      handle = opened as unknown as SessionPersistenceReadHandle
+      const slice = await handle.read(record.seq, 1, { signal: cancellation.signal })
+      const events = isRecord(slice) && Array.isArray(slice.events) ? slice.events : undefined
+      const done = events?.[0]
+      const data = isRecord(done) && isRecord(done.data) ? done.data : undefined
+      if (!isRecord(done) || done.type !== 'command/done' || done.seq !== record.seq
+        || data?.commandId !== commandId || (data.kind !== 'success' && data.kind !== 'error')) {
+        return { ok: false, code: 'bridge-session-not-durable' }
+      }
+      return { ok: true, result: { persisted: true, kind: data.kind } }
+    } catch {
+      return { ok: false, code: 'bridge-session-not-durable' }
+    } finally {
+      cancellation.abort()
       if (handle !== undefined) await handle.close().catch(() => undefined)
     }
   }
@@ -1954,6 +2277,28 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     try {
       const projections = await sessions.projections({ sessionId: record.sessionId as string }, cancellation.signal)
       return crossable(projections)
+    } catch (error) {
+      return { ok: false, code: classifyProviderFailure(error) }
+    } finally {
+      cancellation.abort()
+    }
+  }
+
+  if (endpoint === 'session/rename') {
+    // C14 (ADR-0546 B3): one named rename act — the base validates and writes the durable
+    // event; Sage only forwards. Title grammar (1–60) is checked here so a malformed ask
+    // never reaches the provider; the provider's own rejection stays named (`session/title-invalid`).
+    const record = readWorkspaceRequest(payload, ['sessionId', 'title'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const title = typeof record.title === 'string' ? record.title.trim() : ''
+    if (title.length < 1 || title.length > 60) return { ok: false, code: 'session/title-invalid' }
+    const sessions = ctx.get('sessionController') as Partial<SessionControllerProvider> | undefined
+    if (typeof sessions?.rename !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const cancellation = new AbortController()
+    try {
+      const renamed = await sessions.rename({ sessionId: record.sessionId as string, title }, cancellation.signal)
+      return crossable(renamed)
     } catch (error) {
       return { ok: false, code: classifyProviderFailure(error) }
     } finally {
@@ -2046,7 +2391,9 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     const settingsController = ctx.get('settingsController') as Partial<SettingsWriteSeam> | undefined
     const name = record !== undefined && typeof record.name === 'string' ? record.name : undefined
     const addressable = name !== undefined
-      && (APP_CREDENTIAL_NAMES.includes(name) || declaredCredentialRefs(settingsController ?? {}).has(name))
+      && (APP_CREDENTIAL_NAMES.includes(name)
+        || MCP_CREDENTIAL_NAME.test(name)
+        || declaredCredentialRefs(settingsController ?? {}).has(name))
     if (!addressable) {
       return { ok: false, code: 'bridge-credential-name-refused' }
     }
@@ -2098,10 +2445,10 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       // sees one, and the store's own write errors quote the reference name only.
       // Gate name deliberately NOT SAGE_-prefixed: resolveHostRuntime scrubs every SAGE_* var
       // from the host child env, so a SAGE_-gated probe is unreachable inside the host.
-      if (process.env.SAGE_CREDENTIAL_PROBE === '1' || process.env.CREDENTIAL_SEAM_PROBE === '1') {
+      if (isAnyProbeEnabled(['SAGE_CREDENTIAL_PROBE', 'CREDENTIAL_SEAM_PROBE'])) {
         // stdout: the host child's stderr is buffered for fatal messages only, so a probe there
         // never surfaces while the host is alive.
-        console.log('CREDENTIAL-PROBE', (error as { code?: unknown } | null)?.code ?? '', error instanceof Error ? error.message : String(error))
+        writeProbeStdout('CREDENTIAL-PROBE', (error as { code?: unknown } | null)?.code ?? '', error instanceof Error ? error.message : String(error))
       }
       return { ok: false, code: classifyProviderFailure(error) }
     }

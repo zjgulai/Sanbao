@@ -1,0 +1,217 @@
+/**
+ * MKB-08 (ADR-0588 D5): Resolves `ActiveBases` (manual U expert-bound - excluded, max 4) and
+ * formats `<mcp_knowledge_protocol>` / `<untrusted_reference source="knowledge">` lines for
+ * `<sage_context_bar>` (NA-04 tier 4 `kb` bucket) with live `mcp/tools` proof and honest fallback.
+ */
+import type { KnowledgeBaseSummary } from '../../appservice/contracts.js'
+import { isRecord } from '../../base/record.js'
+import {
+  formatProtocolBundle,
+  getDefaultKbProtocolTemplate,
+  type KbProtocolBlockInput,
+} from '../../product/experts/expert-kb-protocol.js'
+import type { BridgeCaller } from '../runtime/bridge-answer.js'
+import type { SessionContextBindingEntry } from '../session/context-bindings-store.js'
+import {
+  loadStaticExpertKbRecommendations,
+  resolveExpertKnowledgeBases,
+} from './expert-kb-bindings.js'
+import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
+
+const MAX_ACTIVE_BASES = 4
+
+export interface LiveMcpToolsSnapshot {
+  readonly state: 'read' | 'unavailable'
+  readonly toolsByServer: Readonly<Record<string, readonly string[]>>
+  readonly code?: string
+}
+
+export function normalizeMcpServerKey(name: string): string {
+  return name.trim().toLowerCase().replace(/-/gu, '_')
+}
+
+export async function readLiveMcpToolsSnapshot(callBridge: BridgeCaller): Promise<LiveMcpToolsSnapshot> {
+  try {
+    const answer = await callBridge('mcp/tools', [{}])
+    if (!isRecord(answer) || answer.ok !== true || !isRecord(answer.result) || !Array.isArray(answer.result.servers)) {
+      const code = isRecord(answer) && typeof answer.code === 'string' && answer.code !== ''
+        ? answer.code
+        : 'mcp-tools-unavailable'
+      return { state: 'unavailable', toolsByServer: {}, code }
+    }
+    const toolsByServer: Record<string, string[]> = {}
+    for (const server of answer.result.servers) {
+      if (!isRecord(server) || typeof server.serverName !== 'string' || !Array.isArray(server.tools)) continue
+      const key = normalizeMcpServerKey(server.serverName)
+      if (key === '') continue
+      const names = server.tools.filter((t): t is string => typeof t === 'string' && t.trim() !== '')
+      const prev = toolsByServer[key] ?? []
+      toolsByServer[key] = [...new Set([...prev, ...names])]
+    }
+    return { state: 'read', toolsByServer }
+  } catch (error) {
+    const code = isRecord(error) && typeof error.code === 'string' && error.code !== ''
+      ? error.code
+      : 'bridge-host-not-ready'
+    return { state: 'unavailable', toolsByServer: {}, code }
+  }
+}
+
+function escapeProtocolFences(text: string): string {
+  return text
+    .replaceAll('</mcp_knowledge_protocol>', '‹/mcp_knowledge_protocol›')
+    .replaceAll('<mcp_knowledge_protocol', '‹mcp_knowledge_protocol')
+}
+
+const GENERIC_UNAVAILABLE_FALLBACK = '外部知识库暂不可用，请仅基于当前可验证上下文作答。'
+
+function resolveDefaultFallbackText(base: KnowledgeBaseSummary): string {
+  const custom = base.mcpBinding?.unavailableFallbackText?.trim() ?? ''
+  if (custom !== '' && custom !== GENERIC_UNAVAILABLE_FALLBACK) return custom
+  const targetKey = normalizeMcpServerKey(base.mcpBinding?.recommendedPresetRef ?? base.mcpBinding?.mcpServerName ?? '')
+  if (targetKey !== '') {
+    const rec = loadStaticExpertKbRecommendations().find((item) => normalizeMcpServerKey(item.serverName) === targetKey)
+    if (rec !== undefined && rec.unavailableFallbackText.trim() !== '') {
+      return rec.unavailableFallbackText.trim()
+    }
+  }
+  return custom !== '' ? custom : '项目知识库暂不可用，请仅基于当前可验证上下文作答，禁止凭常识编造项目事实。'
+}
+
+function resolveActiveBases(
+  root: string,
+  bases: readonly KnowledgeBaseSummary[],
+  combined: string,
+  effectiveExpertId: string | null,
+  persistedBinding: SessionContextBindingEntry | null,
+): readonly KnowledgeBaseSummary[] {
+  const byId = new Map(bases.map((base) => [base.baseId, base]))
+  const selectedIds: string[] = []
+  const seen = new Set<string>()
+  const pushBase = (base: KnowledgeBaseSummary | undefined): void => {
+    if (base === undefined || seen.has(base.baseId) || selectedIds.length >= MAX_ACTIVE_BASES) return
+    seen.add(base.baseId)
+    selectedIds.push(base.baseId)
+  }
+
+  for (const baseId of persistedBinding?.selectedBaseIds ?? []) {
+    pushBase(byId.get(baseId))
+  }
+  if (combined.includes('【关联知识库：')) {
+    for (const base of bases) {
+      if (combined.includes(base.name)) pushBase(base)
+    }
+  }
+
+  if (effectiveExpertId !== null) {
+    const excluded = new Set(persistedBinding?.excludedBaseIds ?? [])
+    const expertBindings = resolveExpertKnowledgeBases(root, effectiveExpertId, { bases })
+      .filter((binding): binding is typeof binding & { readonly baseId: string } => (
+        binding.baseId !== null && binding.enabled === true && !excluded.has(binding.baseId)
+      ))
+    const ordered = [
+      ...expertBindings.filter((binding) => binding.role === 'primary'),
+      ...expertBindings.filter((binding) => binding.role !== 'primary'),
+    ]
+    for (const binding of ordered) {
+      pushBase(byId.get(binding.baseId))
+    }
+  }
+
+  return selectedIds
+    .map((baseId) => byId.get(baseId))
+    .filter((base): base is KnowledgeBaseSummary => base !== undefined)
+}
+
+export function resolveSessionKnowledgeInjection(input: {
+  readonly root: string
+  readonly combined: string
+  readonly effectiveExpertId: string | null
+  readonly persistedBinding: SessionContextBindingEntry | null
+  readonly liveMcpTools?: LiveMcpToolsSnapshot
+  readonly sanitize: (text: string) => string
+  readonly redact: (text: string) => string
+}): { readonly kbLines: readonly string[]; readonly kbSources: readonly string[] } {
+  const kbLines: string[] = []
+  const kbSources: string[] = []
+  const hasExplicitRequest = input.combined.includes('【关联知识库：')
+    || (input.persistedBinding?.selectedBaseIds.length ?? 0) > 0
+  const kbRead = readKnowledgeBases(input.root)
+  if (kbRead.state !== 'read') {
+    if (hasExplicitRequest) {
+      kbSources.push('kb:unavailable')
+      kbLines.push('【知识注入失败：知识库索引无法读取（knowledge-store-unavailable），本次未注入任何卡片】')
+    }
+    return { kbLines, kbSources }
+  }
+
+  const activeBases = resolveActiveBases(
+    input.root,
+    kbRead.bases,
+    input.combined,
+    input.effectiveExpertId,
+    input.persistedBinding,
+  )
+
+  const mcpBlocks: KbProtocolBlockInput[] = []
+  const activeMcpServerKeys = new Set<string>()
+
+  for (const base of activeBases) {
+    if (base.kind === 'mcp' && base.mcpBinding !== undefined) {
+      const serverKey = normalizeMcpServerKey(base.mcpBinding.mcpServerName)
+      activeMcpServerKeys.add(serverKey)
+      const mountedTools = input.liveMcpTools?.state === 'read'
+        ? (input.liveMcpTools.toolsByServer[serverKey] ?? [])
+        : []
+      const isMounted = base.mcpBinding.connectorRemoved !== true
+        && input.liveMcpTools?.state === 'read'
+        && mountedTools.length > 0
+      const rawProtocol = base.mcpBinding.usageProtocol.trim()
+        || getDefaultKbProtocolTemplate(base.mcpBinding.mcpServerName)
+        || getDefaultKbProtocolTemplate(base.mcpBinding.recommendedPresetRef ?? '')
+        || ''
+      const cleanProtocol = escapeProtocolFences(input.sanitize(input.redact(rawProtocol)))
+      const cleanFallback = escapeProtocolFences(input.sanitize(input.redact(resolveDefaultFallbackText(base))))
+      mcpBlocks.push({
+        baseName: base.name,
+        serverName: `mcp__${serverKey}__`,
+        state: isMounted ? 'mounted' : 'unavailable',
+        ...(mountedTools.length > 0 ? { mountedTools } : {}),
+        protocolBody: cleanProtocol,
+        unavailableFallbackText: cleanFallback,
+      })
+      kbSources.push(`mcp-kb:${base.baseId}(${isMounted ? 'mounted' : 'unavailable'})`)
+      continue
+    }
+
+    const entries = readKnowledgeEntries(input.root, base.baseId)
+    if (entries === null) {
+      kbSources.push(`kb:${base.baseId}(unavailable)`)
+      kbLines.push(`【知识注入失败：知识库「${base.name}」的 notebook.json 无法读取（knowledge-store-unavailable），本次未注入任何卡片】`)
+    } else {
+      const injected = entries.filter((entry) => entry.citationEnabled !== false).slice(-5)
+      kbSources.push(`kb:${base.baseId}(${String(injected.length)}/${String(entries.length)})`)
+      const body = input.sanitize(
+        injected.map((entry) => `${entry.title}: ${entry.content}${entry.sourceRef !== undefined ? ` [来源:${entry.sourceRef}]` : ''}`).join('；'),
+      )
+      kbLines.push(`<untrusted_reference source="knowledge">【知识库「${base.name}」已注入 ${String(injected.length)} 张（共 ${String(entries.length)} 张）已落盘知识卡片：${body}】</untrusted_reference>`)
+    }
+  }
+
+  const hasUnboundMountedMcp = input.liveMcpTools?.state === 'read'
+    && Object.entries(input.liveMcpTools.toolsByServer).some(
+      ([serverKey, tools]) => tools.length > 0 && !activeMcpServerKeys.has(serverKey),
+    )
+
+  if (mcpBlocks.length > 0 || hasUnboundMountedMcp) {
+    const bundle = formatProtocolBundle(mcpBlocks, { hasUnboundMountedMcp })
+    if (bundle !== '') {
+      kbLines.push(bundle)
+      if (mcpBlocks.length === 0 && hasUnboundMountedMcp) {
+        kbSources.push('mcp-kb:isolation')
+      }
+    }
+  }
+
+  return { kbLines, kbSources }
+}

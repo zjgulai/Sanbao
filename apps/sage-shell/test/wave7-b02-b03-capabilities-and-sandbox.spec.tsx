@@ -6,13 +6,13 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { resolveHostRuntime } from '../src/main/runtime.js'
+import { resolveHostRuntime } from '../src/main/runtime/runtime.js'
 import {
   applyRuntimeCapabilitiesSync,
   readRuntimeCapabilities,
   updateRuntimeCapabilities,
-} from '../src/main/runtime-capabilities-store.js'
-import { SettingsSandboxCompanionsSection } from '../src/product/app/desktop/settings-sandbox-companions-pane.js'
+} from '../src/main/runtime/runtime-capabilities-store.js'
+import { SettingsSandboxCompanionsSection } from '../src/product/app/desktop/settings/settings-sandbox-companions-pane.js'
 import { LOCAL_PATCH_FILE, ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []
@@ -111,25 +111,25 @@ describe('Wave 7 B02 + B03: 0.2.2-rc.5 Native Capabilities, Process Sandbox & Co
     })
 
     const dom = mount(createElement(SettingsSandboxCompanionsSection, {}))
-    expect(dom.textContent).toContain('已锁定（需 ADR-0500 授权）')
+    expect(dom.textContent).toContain('默认锁定')
 
     // Switch to strict read-only sandbox
-    const roBtn = [...dom.querySelectorAll('button')].find((b) => b.textContent === '严格只读')!
+    const roBtn = [...dom.querySelectorAll('button')].find((b) => b.textContent === '只读保护')!
     await act(async () => { roBtn.click(); await Promise.resolve() })
-    expect(dom.textContent).toContain('已切换为「严格只读沙盒」')
+    expect(dom.textContent).toContain('已切到「只读保护」')
 
     // Enable Git Worktree parallel write isolation
-    const wtCheck = dom.querySelector<HTMLInputElement>('input[aria-label="启用 Git Worktree 并行写隔离"]')!
+    const wtCheck = dom.querySelector<HTMLInputElement>('input[aria-label="启用并行改文件隔离"]')!
     await act(async () => { wtCheck.click(); await Promise.resolve() })
-    expect(dom.textContent).toContain('已准入 Git Worktree 并行写隔离')
+    expect(dom.textContent).toContain('已开启并行改文件隔离')
 
     // Mint 6-digit mobile pairing code & revoke
     const mintBtn = dom.querySelector<HTMLButtonElement>('button[aria-label="生成手机配对码"]')!
     await act(async () => { mintBtn.click(); await Promise.resolve() })
     expect(dom.textContent).toContain('849201')
 
-    const revokeBtn = dom.querySelector<HTMLButtonElement>('button[aria-label="吊销手机配对码"]')!
+    const revokeBtn = dom.querySelector<HTMLButtonElement>('button[aria-label="停用手机配对码"]')!
     await act(async () => { revokeBtn.click(); await Promise.resolve() })
-    expect(dom.textContent).toContain('已立即吊销移动审批配对码')
+    expect(dom.textContent).toContain('已停用当前配对码')
   })
 })

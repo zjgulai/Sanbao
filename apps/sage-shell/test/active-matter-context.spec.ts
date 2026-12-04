@@ -4,7 +4,7 @@ import {
   createActiveMatterContext,
   type ActiveMatterContextInput,
   type ActiveMatterContextExpectation,
-} from '../src/main/active-matter-context.js'
+} from '../src/main/matter/active-matter-context.js'
 
 const first: ActiveMatterContextInput = {
   actorScopeRef: 'actor-scope:one',

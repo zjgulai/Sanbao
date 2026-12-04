@@ -1,0 +1,3 @@
+【订单-履约-退款对象关系契约】
+- 主键规范：order_id、fulfillment_id、refund_id 全局唯一。
+- 关系契约：order_id 1:N 关联拆单 fulfillment_id 与售后 refund_id，禁止多对多模糊挂账。

@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { decideUsageAlert, usageAlertSentence } from '../src/product/app/desktop/usage-alert.js'
+import { decideUsageAlert, usageAlertSentence } from '../src/product/app/desktop/settings/usage-alert.js'
 
 const QUOTA = { remaining: 10, total: 100 }
 

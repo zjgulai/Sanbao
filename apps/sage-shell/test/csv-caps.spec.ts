@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import { CSV_PREVIEW_CAPS } from '../src/main/csv.js'
+import { CSV_PREVIEW_CAPS } from '../src/main/commerce/csv.js'
 
 /**
  * Ticket 016 (US-041): the product caps come from the measured record — this spec keeps the code

@@ -10,6 +10,7 @@ import {
   assertDmgReceipt,
   buildLaunchEnvironment,
   classifyLaunchLog,
+  detachTargets,
   devicesForImage,
   parseArgs,
   parseAttachResult,
@@ -101,6 +102,11 @@ test('finds only devices owned by the exact image path', () => {
   assert.deepEqual(devicesForImage(info, '/release/Sage.dmg'), ['/dev/disk7', '/dev/disk7s1'])
   assert.deepEqual(devicesForImage(info, '/release/Sage'), [])
   assert.deepEqual(devicesForImage({}, '/release/Sage.dmg'), [])
+})
+
+test('falls back from a partition device to its whole disk when detaching', () => {
+  assert.deepEqual(detachTargets('/dev/disk6s1'), ['/dev/disk6s1', '/dev/disk6'])
+  assert.deepEqual(detachTargets('/dev/disk6'), ['/dev/disk6'])
 })
 
 test('validates the exact DMG receipt including signing and volume closure', () => {

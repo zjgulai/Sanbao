@@ -2,25 +2,23 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 91,
+    "expected": 99,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
   "callerBindings": {
     "CB1": {
-      "status": "partial",
+      "status": "complete",
       "symbol": "verifySageServiceCaller",
       "checks": [
         "sage-service-url",
-        "origin-if-present",
-        "frame-not-contaminated"
-      ],
-      "missing": [
         "origin-required",
         "frame-ready",
+        "frame-not-contaminated",
         "active-session",
         "read-policy"
-      ]
+      ],
+      "missing": []
     }
   },
   "routes": [
@@ -277,7 +275,8 @@
         "save",
         "enable",
         "disable",
-        "run-now"
+        "run-now",
+        "delete"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local automation ledgers; definitionId is a candidate matched against the main-owned store, nextRunAt is owned by the store and never accepted from the caller, and no session, workspace or business-object authority exists",
@@ -314,8 +313,38 @@
       "providers": [
         "knowledgeWrite"
       ],
-      "persistence": "appends one base to the Sage-owned index knowledge/bases/index.json under the data root; the id is minted by the store, never accepted from the caller",
+      "persistence": "appends or updates dual-kind local/mcp bases in knowledge/bases/index.json and expert override bindings in knowledge/expert-bindings.json under the data root; the id is minted by the store, never accepted from the caller",
       "runtimeLevel": "L4 device-local knowledge store behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_IMPORT_SOURCE_PICK_PATH",
+      "path": "/.sage/knowledge/import-source-pick",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "pick"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local document-import source pick; no matter, session, workspace or business object",
+      "providers": [
+        "importSourcePick"
+      ],
+      "persistence": "none durable; the pick reads one user-selected file in main, fingerprints it, and holds a single-use in-memory token (10-minute TTL, sha256+size+mtimeMs re-verified at submit) that the document-import write echoes back",
+      "runtimeLevel": "L3 Electron dialog seam plus L4 device-local token store behind local-system admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false
@@ -361,6 +390,36 @@
       }
     },
     {
+      "sourceConstant": "SAGE_KNOWLEDGE_WIKI_GENERATE_PATH",
+      "path": "/.sage/knowledge/wiki/generate",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "generate"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local on-demand repoWiki generator; workspaceId is resolved against the local workspace registry and validated via adoptablePath before bounded read-only scanning",
+      "providers": [
+        "repoWikiGenerate"
+      ],
+      "persistence": "persists bounded per-workspace RepoWiki artifacts in knowledge/repo-wiki/index.json under the data root (0600, atomic rename, lstatSync + O_NOFOLLOW)",
+      "runtimeLevel": "L4 device-local repoWiki write behind local-system write admission; unavailable-first without its main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
       "sourceConstant": "SAGE_DIAGNOSTICS_EXPORT_PATH",
       "path": "/.sage/diagnostics/export",
       "method": "GET",
@@ -376,6 +435,66 @@
       ],
       "persistence": "reads no store; the bundle is assembled per request from the Host snapshot, the app version and a data-root existence check",
       "runtimeLevel": "L4 device-local diagnostics read behind the local-system read admission; the bundle carries versions, platform and three-state checks only, never credentials, tokens, log text, session bodies or unscrubbed machine paths",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_DIAGNOSTICS_OPEN_CRASH_DUMPS_PATH",
+      "path": "/.sage/diagnostics/open-crash-dumps",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "open"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local crash dumps directory opener; the route accepts no request field and never exposes a machine path",
+      "providers": [
+        "diagnosticsOpenCrashDumps"
+      ],
+      "persistence": "reads no store; opens the main-owned crash-dumps directory in the OS file manager",
+      "runtimeLevel": "L3 Electron shell.openPath behind local-system read admission; unavailable-first without its main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_ATTENTION_PATH",
+      "path": "/.sage/attention",
+      "method": "GET",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "read"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local cross-matter attention summary; scans bounded active bound matters for pending approvals, clarifications and failures without requiring an active selection",
+      "providers": [
+        "attentionRead"
+      ],
+      "persistence": "reads main-owned session bindings and live relay waits plus failure ledger",
+      "runtimeLevel": "L4 device-local attention read behind local-system read admission; unavailable-first without its main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false
@@ -669,15 +788,47 @@
       "policyProfile": "local-system",
       "operations": [
         "save",
-        "delete"
+        "delete",
+        "probe",
+        "restart-host"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local MCP server layer; serverName/transport/config fields are candidates validated by the route grammar then re-judged against the plugin's own config contract; no matter, session, workspace or business-object authority is carried",
       "providers": [
         "mcpWrite"
       ],
-      "persistence": "rewrites the mcp-client rows inside cordis.local.patch.yml under the Sage root; other plugin declarations in the same file are preserved verbatim",
+      "persistence": "rewrites the mcp-client rows inside cordis.local.patch.yml and unwrapped redacted metadata inside extensions/mcp-metadata.json (while storing write-only MCP_* secrets in Host credentials); probe is read-only and restart-host checks active session execution",
       "runtimeLevel": "L4 device-local extensions projection behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_SKILL_SOURCE_PICK_PATH",
+      "path": "/.sage/extensions/skill-source-pick",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "pick"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local skill-bundle source pick; no matter, session, workspace or business object",
+      "providers": [
+        "skillSourcePick"
+      ],
+      "persistence": "none durable; the pick scans one user-selected directory in main against the SKILL_INSTALL_PATH grammar, fingerprints every admitted file, and holds a single-use in-memory token (10-minute TTL) that the install-extension write echoes back",
+      "runtimeLevel": "L3 Electron dialog seam plus L4 device-local token store behind local-system admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false
@@ -795,13 +946,17 @@
       "persistence": "run-local auth vault",
       "runtimeLevel": "L3 live auth seam; identity authority incomplete",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
+      },
+      "authLifecycleAdmission": {
+        "required": true,
+        "actual": true
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "auth-special-bypass"
+        "status": "compliant",
+        "mode": "auth-lifecycle-admission-unavailable-first"
       }
     },
     {
@@ -821,13 +976,47 @@
       "persistence": "run-local auth vault",
       "runtimeLevel": "L3 live auth seam; identity authority incomplete",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
+      },
+      "authLifecycleAdmission": {
+        "required": true,
+        "actual": true
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "auth-special-bypass"
+        "status": "compliant",
+        "mode": "auth-lifecycle-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_WORKSPACE_PICK_PATH",
+      "path": "/.sage/workspace/pick",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "pick"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local read-only workspace directory picker; mints single-use in-memory candidateToken with 5m TTL without calling Host or mutating state",
+      "providers": [
+        "pickWorkspace"
+      ],
+      "persistence": "none durable; holds a single-use in-memory candidateToken (5-minute TTL, cap 32, authority-binding + realpath/overlapsDataRoot re-verified on commit)",
+      "runtimeLevel": "L3 Electron directory dialog seam plus L4 device-local candidate token ledger behind local-system read admission; unavailable-first without its main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
       }
     },
     {
@@ -838,10 +1027,11 @@
       "policyProfile": "business-command",
       "operations": [
         "adopt",
-        "adopt-unassigned"
+        "adopt-unassigned",
+        "adopt-candidate"
       ],
       "callerBinding": "CB1",
-      "activeContext": "interactive workspace picker result; `{ mode: 'unassigned' }` (ADR-0449) adopts Sage's own 未关联工作区 directory under Documents without a dialog, same admission and overlap checks",
+      "activeContext": "interactive workspace picker result, `{ mode: 'unassigned' }` (ADR-0449), or single-use `{ candidateToken }` (WSX-06) re-verified against authority binding and overlapsDataRoot",
       "providers": [
         "adoptWorkspace"
       ],
@@ -1121,13 +1311,13 @@
       "persistence": "run-local confirmation store",
       "runtimeLevel": "L3 local confirmation seam",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "prepare-only-bypass"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
       },
       "protectedAdmission": {
         "required": true,
@@ -1151,13 +1341,13 @@
       "persistence": "run-local draft store read plus a non-persisted utility session",
       "runtimeLevel": "L3 local read plus one bounded model turn",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "prepare-only-bypass"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
       },
       "protectedAdmission": {
         "required": true,
@@ -1398,6 +1588,36 @@
       ],
       "persistence": "none; the stream never becomes history",
       "runtimeLevel": "L3 host stream seam behind unified admission; production read policy unavailable-first",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "projectionReadAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "projection-read-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_SESSION_SUGGESTIONS_PATH",
+      "path": "/.sage/session/suggestions",
+      "method": "POST",
+      "classification": "read-only",
+      "policyProfile": "projection-read",
+      "operations": [
+        "generate"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "request-scoped ActiveContext owned by projectionReadScope; no draft-recency fallback",
+      "providers": [
+        "sessionSuggestions"
+      ],
+      "persistence": "none; in-memory per-turn cache and token telemetry attribution only",
+      "runtimeLevel": "L3 host utility session seam behind unified admission; production read policy unavailable-first",
       "runCommand": {
         "required": false,
         "actual": false
@@ -1852,24 +2072,32 @@
       "policyProfile": "prepare-only",
       "operations": [
         "save",
+        "update",
+        "delete",
         "run"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local Playbook records; a Playbook references no matter or expert fact and copies none",
       "providers": [
         "savePlaybook",
+        "updatePlaybook",
+        "deletePlaybook",
         "runPlaybook"
       ],
       "persistence": "Sage-owned playbooks/playbooks.json and playbooks/runs.json (0600, atomic rename); a run records that it started and never claims completion",
       "runtimeLevel": "L4 local device state",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "prepare-only-bypass"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
       }
     },
     {
@@ -2346,17 +2574,21 @@
       "persistence": "run-local edit-draft store",
       "runtimeLevel": "L3 local edit seam; source read prepares privately, main commits after post-read freshness and a synchronous scope recheck; complete protected command authority remains unavailable",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
       },
       "sourceReadAdmission": {
         "required": true,
         "actual": true
       },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
+      },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "protected-effect-source-read-admitted"
+        "status": "compliant",
+        "mode": "protected-effect-source-read-and-precheck-admitted"
       }
     },
     {
@@ -3013,7 +3245,7 @@
       "providers": [
         "inboxChannelsWrite"
       ],
-      "persistence": "creates, updates, removes and poll-records inbox channels in the Sage-owned store inbox/channels.json under the data root; the store stamps timestamps and mints INB- ids; credentialsRef is a name into the instance-credential store — credential values never enter this file; wake mode persists only 'poll' (webhook reserved, never enabled locally)",
+      "persistence": "creates, updates, removes and poll-records inbox channels in the Sage-owned store inbox/channels.json under the data root; the store stamps timestamps and mints INB- ids; credentialsRef is a name into the instance-credential store — credential values never enter this file; wake mode persists 'poll' (and loopback 'webhook' for wecom platform channels only)",
       "runtimeLevel": "L4 device-local channel store behind local-system admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,
@@ -3160,7 +3392,10 @@
       "classification": "local-system",
       "policyProfile": "local-system",
       "operations": [
-        "decide"
+        "decide",
+        "source-save",
+        "source-toggle",
+        "source-remove"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local domain ticket ledger; ticketId is a candidate matched against the main-owned store, action is the closed confirm/reject pair, and no session, workspace or business-object authority exists",
@@ -3181,6 +3416,36 @@
       "currentAuthority": {
         "status": "compliant",
         "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_SESSION_TITLE_PATH",
+      "path": "/.sage/session/title",
+      "method": "POST",
+      "classification": "protected-effect",
+      "policyProfile": "business-command",
+      "operations": [
+        "rename"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "main-owned generation-bound matter/session context",
+      "providers": [
+        "renameSession"
+      ],
+      "persistence": "host session lifecycle (the base's durable session/title event)",
+      "runtimeLevel": "L3 host session seam unverified",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
       }
     }
   ]

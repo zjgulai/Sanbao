@@ -97,7 +97,7 @@ export function loadConfig() {
   if (typeof value.trialBuild !== 'boolean') throw new Error('trialBuild must be a boolean')
   if (value.productName !== 'Sage') throw new Error('productName is fixed to Sage for this packaging namespace')
   if (value.bundleId !== 'com.lute.sage') throw new Error('bundleId is fixed to com.lute.sage')
-  if (value.version !== '0.2.2' || value.build !== '1') throw new Error('version/build are fixed to 0.2.2/1')
+  if (value.version !== '0.2.3' || value.build !== '1') throw new Error('version/build are fixed to 0.2.3/1')
   if (value.arch !== 'arm64') throw new Error('this batch is arm64 only')
   if (value.distribution !== 'release' && value.distribution !== 'internal') {
     throw new Error('distribution must be release or internal')

@@ -1,9 +1,9 @@
 import { createSign, generateKeyPairSync } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
-import { createIdentitySessionManager } from '../src/main/identity-session-manager.js'
-import { createOidcAdapter, type OidcAdapterDeps } from '../src/main/oidc-adapter.js'
+import { createIdentitySessionManager } from '../src/main/authority/identity-session-manager.js'
+import { createOidcAdapter, type OidcAdapterDeps } from '../src/main/authority/oidc-adapter.js'
 import { OIDC_CLIENT_ID, OIDC_ISSUER, OIDC_RESOURCE, TEST_OIDC_CONFIG } from './fixtures/oidc-config.js'
-import { createTokenVault } from '../src/main/token-vault.js'
+import { createTokenVault } from '../src/main/authority/token-vault.js'
 
 const NOW = 1_800_000_000
 const STATE = Buffer.alloc(32, 7).toString('base64url')

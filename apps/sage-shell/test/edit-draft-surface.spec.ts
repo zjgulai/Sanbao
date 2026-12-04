@@ -8,7 +8,7 @@ import { createActionConfirmationStore } from '../src/appservice/action-confirma
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import type { FileReferenceRecord } from '../src/appservice/contracts.js'
-import { createEditDrafts } from '../src/main/edit-drafts.js'
+import { createEditDrafts } from '../src/main/session/edit-drafts.js'
 
 /**
  * Ticket 027 at the S1 routes (US-140~145).
@@ -203,7 +203,7 @@ describe('the negative space the ticket names (US-142/144/145)', () => {
     expect(versionControlPaths).toEqual([])
     // Sage main never touches the source bytes itself: the only write path is the executor port,
     // so the module may not import a filesystem-capable module or spawn anything.
-    const module = readFileSync(new URL('../src/main/edit-drafts.ts', import.meta.url), 'utf8')
+    const module = readFileSync(new URL('../src/main/session/edit-drafts.ts', import.meta.url), 'utf8')
     for (const banned of ['node:fs', 'node:child_process', 'writeFileSync', 'createWriteStream']) {
       expect(module, banned).not.toContain(banned)
     }

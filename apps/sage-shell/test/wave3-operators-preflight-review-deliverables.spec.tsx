@@ -6,16 +6,16 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { inspectArtifactPreflight } from '../src/main/artifact-preflight.js'
-import { createArtifactVersions } from '../src/main/artifact-versions.js'
-import { createArtifacts } from '../src/main/artifacts.js'
-import { executeCommerceOperatorCall } from '../src/main/commerce-operator-service.js'
-import { mutateReviewStore, readReviewStore } from '../src/main/review-store.js'
-import { DeliverablesAssetLibrarySection, classifyDeliverableCategory } from '../src/product/app/desktop/deliverables-asset-library.js'
-import { ExtensionsMarketView } from '../src/product/app/desktop/extensions-market.js'
-import { ReviewReportsSection } from '../src/product/app/desktop/review-reports-section.js'
-import { ApprovalPendingCard } from '../src/product/app/desktop/session-control-sections.js'
-import { resolveExpertToolPolicy, summarizeApprovalRisk } from '../src/product/app/expert-tool-policy.js'
+import { inspectArtifactPreflight } from '../src/main/matter/artifact-preflight.js'
+import { createArtifactVersions } from '../src/main/matter/artifact-versions.js'
+import { createArtifacts } from '../src/main/matter/artifacts.js'
+import { executeCommerceOperatorCall } from '../src/main/commerce/commerce-operator-service.js'
+import { mutateReviewStore, readReviewStore } from '../src/main/matter/review-store.js'
+import { DeliverablesAssetLibrarySection, classifyDeliverableCategory } from '../src/product/app/desktop/session/deliverables-asset-library.js'
+import { ExtensionsMarketView } from '../src/product/app/desktop/extensions/extensions-market.js'
+import { ReviewReportsSection } from '../src/product/app/desktop/session/review-reports-section.js'
+import { ApprovalPendingCard } from '../src/product/app/desktop/session/session-control-sections.js'
+import { resolveExpertToolPolicy, summarizeApprovalRisk } from '../src/product/experts/expert-tool-policy.js'
 
 const tempDirs: string[] = []
 const cleanups: Array<() => void> = []
@@ -91,7 +91,7 @@ describe('Wave 3 closure: A21 + F06 + A22 + F03 + F07', () => {
     })
     // Secret input scrubbed immediately after submission!
     expect(tokenInput.value).toBe('')
-    expect(marketDom.textContent).toContain('已保存并绑定访问凭据')
+    expect(marketDom.textContent).toContain('已保存并绑定密钥')
   })
 
   it('A22: executes deterministic cross-border financial/compliance operators and catches broken/ragged artifacts in preflight', () => {

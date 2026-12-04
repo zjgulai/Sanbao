@@ -84,6 +84,36 @@ ${rows}
 `
 }
 
+function avatarSize(bytes) {
+  if (bytes.length < 20 || bytes.toString('ascii', 0, 4) !== 'RIFF'
+    || bytes.toString('ascii', 8, 12) !== 'WEBP' || bytes.readUInt32LE(4) + 8 !== bytes.length) return null
+  let canvas = null
+  let image = null
+  let offset = 12
+  while (offset + 8 <= bytes.length) {
+    const kind = bytes.toString('ascii', offset, offset + 4)
+    const size = bytes.readUInt32LE(offset + 4)
+    const start = offset + 8
+    const end = start + size + (size % 2)
+    if (end > bytes.length) return null
+    if (kind === 'VP8 ') {
+      if (image !== null || size <= 10 || bytes.toString('hex', start + 3, start + 6) !== '9d012a') return null
+      image = [bytes.readUInt16LE(start + 6) & 0x3fff, bytes.readUInt16LE(start + 8) & 0x3fff]
+    } else if (kind === 'VP8L') {
+      if (image !== null || size <= 5 || bytes[start] !== 0x2f) return null
+      const dimensions = bytes.readUInt32LE(start + 1)
+      image = [(dimensions & 0x3fff) + 1, ((dimensions >>> 14) & 0x3fff) + 1]
+    } else if (kind === 'VP8X') {
+      if (canvas !== null || size !== 10) return null
+      canvas = [bytes.readUIntLE(start + 4, 3) + 1, bytes.readUIntLE(start + 7, 3) + 1]
+    }
+    offset = end
+  }
+  if (offset !== bytes.length || image === null) return null
+  if (canvas !== null && (canvas[0] !== image[0] || canvas[1] !== image[1])) return null
+  return image
+}
+
 export function loadExpertRendererAssets(assetsRoot = defaultAssetsRoot) {
   const rootStat = lstatSync(assetsRoot)
   if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) throw new Error('Invalid expert assets root')
@@ -109,9 +139,10 @@ export function loadExpertRendererAssets(assetsRoot = defaultAssetsRoot) {
     }
     const avatar = `avatars/${id.toLowerCase()}/light/list-64.webp`
     if (expert.avatar !== avatar) throw new Error(`Invalid avatar path for ${id}`)
-    const bytes = readAsset(assetsRoot, avatar, 128 * 1024)
-    if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP') {
-      throw new Error(`Invalid WebP avatar for ${id}`)
+    const bytes = readAsset(assetsRoot, avatar, 16 * 1024)
+    const dimensions = avatarSize(bytes)
+    if (dimensions === null || dimensions[0] !== 256 || dimensions[1] !== 256) {
+      throw new Error(`Invalid 256x256 WebP avatar for ${id}`)
     }
     const avatarUrl = `/assets/experts/${avatar}`
     avatarAssets[avatarUrl] = bytes.toString('base64')

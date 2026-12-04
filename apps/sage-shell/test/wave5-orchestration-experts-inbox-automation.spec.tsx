@@ -3,10 +3,10 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AutomationForm } from '../src/product/app/desktop/automation-form.js'
-import { DeliveryAcceptanceCard } from '../src/product/app/desktop/delivery-acceptance-card.js'
-import { InboxWakeFunnelCard, deriveInboxMessageTriage } from '../src/product/app/desktop/inbox-triage-and-funnel.js'
-import { NewExpertWizardPage, generateExpertDraftFromSentence } from '../src/product/app/desktop/new-expert-wizard-page.js'
+import { AutomationForm } from '../src/product/app/desktop/automation/automation-form.js'
+import { DeliveryAcceptanceCard } from '../src/product/app/desktop/session/delivery-acceptance-card.js'
+import { InboxWakeFunnelCard, deriveInboxMessageTriage } from '../src/product/app/desktop/inbox/inbox-triage-and-funnel.js'
+import { NewExpertWizardPage, generateExpertDraftFromSentence } from '../src/product/app/desktop/experts/new-expert-wizard-page.js'
 
 const cleanups: Array<() => void> = []
 const fetchMock = vi.fn()
@@ -41,7 +41,7 @@ describe('Wave 5 UI closure: F04 + A23 + F08', () => {
     const input = wizDom.querySelector<HTMLInputElement>('input[aria-label="一句话描述想创建的专家"]')!
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '专攻北美广告 ACOS 精算优化的数据专家')
     act(() => { input.dispatchEvent(new Event('input', { bubbles: true })) })
-    const genBtn = wizDom.querySelector<HTMLButtonElement>('button[aria-label="一键生成专家草稿"]')!
+    const genBtn = wizDom.querySelector<HTMLButtonElement>('button[aria-label="生成专家草稿"]')!
     act(() => { genBtn.click() })
     expect(wizDom.textContent).toContain('明算')
 
@@ -65,12 +65,12 @@ describe('Wave 5 UI closure: F04 + A23 + F08', () => {
         locks: [{ matterRef: 'mat-accepted-1', artifactVersion: 'art-1', lockedAt: '2026-11-22T00:00:00.000Z' }],
       },
     }))
-    const openPbBtn = delivDom.querySelector<HTMLButtonElement>('button[aria-label="存为 Playbook"]')!
+    const openPbBtn = delivDom.querySelector<HTMLButtonElement>('button[aria-label="存为协作流程"]')!
     expect(openPbBtn).not.toBeNull()
     act(() => { openPbBtn.click() })
     const savePbBtn = delivDom.querySelector<HTMLButtonElement>('button[aria-label="确认保存流程模板"]')!
     await act(async () => { savePbBtn.click(); await Promise.resolve() })
-    expect(delivDom.textContent).toContain('已保存流程模板')
+    expect(delivDom.textContent).toContain('已保存流程')
   })
 
   it('A23 + F08: classifies inbox triage priority, computes 7-day 4-stage wake funnel, and preserves state + guards unsaved exit on dual-mode AutomationForm', () => {
@@ -103,14 +103,14 @@ describe('Wave 5 UI closure: F04 + A23 + F08', () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(nameInput, '夜间价格巡检')
     act(() => { nameInput.dispatchEvent(new Event('input', { bubbles: true })) })
 
-    const instrTab = [...autoDom.querySelectorAll('button')].find((b) => b.textContent === '运行一段指令')!
+    const instrTab = [...autoDom.querySelectorAll('button')].find((b) => b.textContent === '按固定指令运行')!
     act(() => { instrTab.click() })
     const instrArea = autoDom.querySelector<HTMLTextAreaElement>('textarea[aria-label="运行指令内容"]')!
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(instrArea, '检查核心 SKU 购物车价格波动')
     act(() => { instrArea.dispatchEvent(new Event('input', { bubbles: true })) })
 
     // Switch to Playbook mode and back -> instructionText MUST still be intact!
-    const pbTab = [...autoDom.querySelectorAll('button')].find((b) => b.textContent === '运行 Playbook')!
+    const pbTab = [...autoDom.querySelectorAll('button')].find((b) => b.textContent === '按协作流程运行')!
     act(() => { pbTab.click() })
     act(() => { instrTab.click() })
     expect(autoDom.querySelector<HTMLTextAreaElement>('textarea[aria-label="运行指令内容"]')?.value).toBe('检查核心 SKU 购物车价格波动')

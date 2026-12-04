@@ -1,5 +1,6 @@
 /** WT-02D.0.1 contracts: the main-owned /.sage/* service surface. */
 import type { DiscussionRecord, IssueRecord, ProjectRecord, WorkItemRecord } from '../domain/collaboration.js'
+import type { McpToolClass } from '../product/experts/mcp-tool-classifier.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -12,6 +13,9 @@ import type {
 
 export interface CallerBinding {
   readonly correlation: string
+  readonly frameGeneration?: number
+  readonly sessionRef?: string | null
+  readonly readPolicyBound?: boolean
 }
 
 /** CTX-01B: the only active-context facts that may leave Electron main. Actor identity, login
@@ -155,6 +159,32 @@ export type WorkspaceAdoptOutcome =
   | { readonly state: 'adopted'; readonly workspaceId: string; readonly path: string; readonly title: string }
   | { readonly state: 'cancelled' }
   | { readonly state: 'refused'; readonly code: string }
+
+/** WSX-06 (ADR-0587 D2): existing workspace metadata surfaced when `workspace/pick` hits an already-adopted path. */
+export interface WorkspacePickExisting {
+  readonly workspaceId: string
+  readonly title: string
+  readonly icon?: string
+  readonly color?: string
+  readonly description?: string
+}
+
+/** WSX-06 (ADR-0587 D2): read-only directory preview outcome from `POST /.sage/workspace/pick`. */
+export type WorkspacePickOutcome =
+  | {
+      readonly state: 'picked'
+      readonly candidateToken: string
+      readonly suggestedTitle: string
+      readonly displayPath: string
+      readonly alreadyAdopted: boolean
+      readonly existingWorkspace?: WorkspacePickExisting
+    }
+  | { readonly state: 'cancelled' }
+  | { readonly state: 'refused'; readonly code: string }
+
+export type WorkspaceAdoptRequest =
+  | { readonly mode: 'unassigned' }
+  | { readonly candidateToken: string }
 
 /** Ticket 012: the workspace list as folded from the base's `workspace/follow` stream. */
 export interface WorkspaceListStatus {
@@ -659,11 +689,16 @@ export type KnowledgeBaseCreateRequest =
     readonly sourceRef?: string
   }
   | {
-    /** A06: one picked file, chunked by main into one knowledge entry per chunk. */
+    /** A06: one picked file, chunked by main into one knowledge entry per chunk.
+     *  BR-65: `sourceToken` is the opaque nonce main issued at pick time
+     *  (`/.sage/knowledge/import-source-pick`); main re-reads the bound file,
+     *  compares the fingerprint and uses its own read text — the submitted
+     *  `text` is the preview echo, never the content authority. */
     readonly kind: 'document-import'
     readonly baseId: string
     readonly fileName: string
     readonly text: string
+    readonly sourceToken: string
   }
   | {
     readonly kind: 'install-extension'
@@ -673,8 +708,14 @@ export type KnowledgeBaseCreateRequest =
     readonly version?: string
     /** ADR-0517 D2 / W9-B-2: skill bundle payload — accepted only for category 'skills'.
      *  Main materializes the files under <harnessHome>/skills/<id>/ so skill-filesystem
-     *  discovers them; without files the write remains a declaration receipt only. */
+     *  discovers them; without files the write remains a declaration receipt only.
+     *  BR-65 provenance: `files` alone is byte-only and refused; a bundle must carry
+     *  either `sourceToken` (main-issued at `/.sage/extensions/skill-source-pick`,
+     *  re-verified per file at submit) or `catalogRef` (first-party curated bundle
+     *  resolved by main). */
     readonly files?: readonly { readonly path: string, readonly content: string }[]
+    readonly sourceToken?: string
+    readonly catalogRef?: string
   }
   | {
     readonly kind: 'uninstall-extension'
@@ -704,6 +745,60 @@ export type KnowledgeBaseCreateRequest =
     readonly commerceOperatorsMcpEnabled?: boolean
     readonly companionBrowserEnabled?: boolean
     readonly mobilePairingAction?: 'mint' | 'revoke'
+    readonly mobilePairingAllowLan?: boolean
+  }
+  | {
+    readonly kind: 'base-rename'
+    readonly baseId: string
+    readonly name: string
+  }
+  | {
+    readonly kind: 'base-delete'
+    readonly baseId: string
+  }
+  | {
+    readonly kind: 'entry-update'
+    readonly baseId: string
+    readonly entryId: string
+    readonly title?: string
+    readonly content?: string
+  }
+  | {
+    readonly kind: 'entry-remove'
+    readonly baseId: string
+    readonly entryId: string
+  }
+  | {
+    readonly kind: 'mcp-base-create'
+    readonly name: string
+    readonly mcpServerName: string
+    readonly scope?: 'user' | 'workspace'
+    readonly workspaceRefs?: readonly string[]
+    readonly usageProtocol?: string
+    readonly unavailableFallbackText?: string
+    readonly recommendedPresetRef?: string
+  }
+  | {
+    readonly kind: 'mcp-base-update'
+    readonly baseId: string
+    readonly name?: string
+    readonly mcpServerName?: string
+    readonly usageProtocol?: string
+    readonly unavailableFallbackText?: string
+    readonly recommendedPresetRef?: string
+  }
+  | {
+    readonly kind: 'expert-binding-set'
+    readonly expertId: string
+    readonly baseId: string
+    readonly role: 'primary' | 'secondary'
+    readonly enabled: boolean
+    readonly origin?: 'recommended' | 'user'
+  }
+  | {
+    readonly kind: 'expert-binding-remove'
+    readonly expertId: string
+    readonly baseId: string
   }
 
 /** QDR.P07 (Collaboration business objects): the one named write.
@@ -989,7 +1084,7 @@ export type InboxChannelWriteRequest =
      *  which conversation to poll. */
     readonly chatId?: string | null
     readonly credentialsRef?: string | null
-    readonly wakePolicy?: { readonly mode: 'poll'; readonly intervalSec: number }
+    readonly wakePolicy?: { readonly mode: 'poll' | 'webhook'; readonly intervalSec: number }
     readonly deliveryMode?: InboxDeliveryMode
   }
   | {
@@ -1000,7 +1095,7 @@ export type InboxChannelWriteRequest =
     readonly chatId?: string | null
     readonly credentialsRef?: string | null
     readonly status?: 'active' | 'paused' | 'error'
-    readonly wakePolicy?: { readonly mode: 'poll'; readonly intervalSec: number }
+    readonly wakePolicy?: { readonly mode: 'poll' | 'webhook'; readonly intervalSec: number }
     readonly deliveryMode?: InboxDeliveryMode
   }
   | { readonly kind: 'channel-remove'; readonly channelId: string }
@@ -1028,6 +1123,7 @@ export type InboxMessageWriteRequest =
     readonly assignee?: string | null
     readonly delegatedFrom?: string | null
     readonly handoverNote?: string | null
+    readonly linkedDraftId?: string | null
   }
   | { readonly kind: 'message-remove'; readonly messageId: string }
 
@@ -1041,7 +1137,7 @@ export type BillingWriteRequest =
     readonly units: readonly { readonly unit: 'flow-run' | 'review-report' | 'outcome-evaluation' | 'playbook-run', readonly unitPrice: number }[]
   }
 /** Figma review domain (S023): the wire record shapes the state slot carries. They mirror
- *  `main/review-store.ts` records; main owns persistence, the view only reads them. */
+ *  `main/matter/review-store.ts` records; main owns persistence, the view only reads them. */
 export interface ReviewReportView {
   readonly reportId: string
   readonly matterId: string
@@ -1105,9 +1201,41 @@ export type CollaborationWriteReceipt =
     readonly savedAt: string
   }
 
+export type KnowledgeBaseKind = 'local' | 'mcp'
+
+export interface McpKnowledgeBinding {
+  readonly mcpServerName: string
+  readonly usageProtocol: string
+  readonly unavailableFallbackText: string
+  readonly recommendedPresetRef?: string
+  readonly connectorRemoved?: boolean
+}
+
+export interface ExpertKnowledgeBindingRecord {
+  readonly expertId: string
+  readonly baseId: string
+  readonly role: 'primary' | 'secondary'
+  readonly enabled: boolean
+  readonly origin: 'recommended' | 'user'
+  readonly updatedAt: string
+}
+
+export interface ResolvedExpertKnowledgeBinding {
+  readonly expertId: string
+  readonly baseId: string | null
+  readonly serverName: string | null
+  readonly displayName: string
+  readonly role: 'primary' | 'secondary'
+  readonly enabled: boolean
+  readonly origin: 'recommended' | 'user'
+  readonly configured: boolean
+  readonly rationale?: string
+}
+
 export interface KnowledgeBaseSummary {
   readonly baseId: string
   readonly name: string
+  readonly kind?: KnowledgeBaseKind
   readonly scope: 'user' | 'workspace'
   readonly workspaceRefs: readonly string[]
   readonly documentCount: number
@@ -1115,21 +1243,57 @@ export interface KnowledgeBaseSummary {
   /** The base's own directory under $SAGE_ROOT/knowledge/bases; derived by the store, never stored. */
   readonly path: string
   readonly citationEnabled?: boolean
+  readonly mcpBinding?: McpKnowledgeBinding
+}
+
+export type RepoWikiPageKind = 'overview' | 'module-tree' | 'key-entries' | 'tech-stack'
+
+export interface RepoWikiPageView {
+  readonly id: RepoWikiPageKind
+  readonly kind: RepoWikiPageKind
+  readonly title: string
+  readonly summary: string
+  readonly body: string
+}
+
+export interface RepoWikiCardView {
+  readonly modulePath: string
+  readonly fileCount: number
+  readonly sampleFiles: readonly string[]
+  readonly summary: string
 }
 
 export interface RepoWikiProjectSummary {
   readonly workspaceId: string
   readonly title: string
   readonly status: 'ungenerated' | 'generated' | 'failed'
+  readonly failureCode?: string
   readonly pageCount: number
   readonly cardCount: number
+  readonly scannedFiles?: number
+  readonly skippedSymlinks?: number
+  readonly truncated?: boolean
+  readonly updatedAt?: string
+  readonly pages?: readonly RepoWikiPageView[]
+  readonly cards?: readonly RepoWikiCardView[]
 }
+
+export interface RepoWikiGenerateRequest {
+  readonly workspaceId: string
+}
+
+export type RepoWikiGenerateOutcome =
+  | { readonly state: 'generated'; readonly project: RepoWikiProjectSummary }
+  | { readonly state: 'failed'; readonly code: string; readonly project: RepoWikiProjectSummary }
+  | { readonly state: 'refused'; readonly code: 'workspace-not-found' | 'workspace-path-not-adoptable' }
+  | { readonly state: 'unavailable'; readonly reason: 'repo-wiki-store-unavailable' }
 
 export type ReadoutKnowledge =
   | {
     readonly state: 'read'
     readonly bases: readonly KnowledgeBaseSummary[]
     readonly repoWiki: { readonly projects: readonly RepoWikiProjectSummary[] }
+    readonly expertKnowledgeBindings?: readonly ResolvedExpertKnowledgeBinding[]
   }
   | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' }
 
@@ -1296,6 +1460,8 @@ export interface AutomationRun {
   readonly reason: string | null
   /** A08: the Playbook run this firing started. Absent on rows written before the executor. */
   readonly playbookRunRef?: string | null
+  /** E2E-03: marked true when the parent automation definition was deleted while preserving run history. */
+  readonly definitionDeleted?: boolean
 }
 
 export type AutomationSchedulerState = 'running' | 'stopped'
@@ -1331,13 +1497,15 @@ export type AutomationWriteRequest =
   | { readonly operation: 'enable'; readonly definitionId: string }
   | { readonly operation: 'disable'; readonly definitionId: string }
   | { readonly operation: 'run-now'; readonly definitionId: string }
+  | { readonly operation: 'delete'; readonly definitionId: string }
 
 /** R11: the write receipt. A rule refusal is named (`automation-no-playbook` is the one that
  *  keeps an unwired definition from ever displaying as scheduled). */
 export type AutomationWriteOutcome =
   | { readonly state: 'saved'; readonly definition: AutomationDefinition }
   | { readonly state: 'ran'; readonly run: AutomationRun }
-  | { readonly state: 'refused'; readonly code: 'automation-not-found' | 'automation-no-playbook' | 'automation-invalid' }
+  | { readonly state: 'deleted'; readonly definitionId: string }
+  | { readonly state: 'refused'; readonly code: 'automation-not-found' | 'automation-no-playbook' | 'automation-invalid' | 'mgt-advisory-only-unattended-forbidden' }
   | { readonly state: 'unavailable'; readonly reason: 'automation-store-unavailable' }
 
 /** T9 (Wave B / superagent domain): one Ticket as the Panel and the wire read it.
@@ -1398,14 +1566,54 @@ export type DomainStatus =
   }
   | { readonly state: 'unavailable'; readonly reason: 'domain-store-unavailable' }
 
-/** T9: the one domain write — a human Decide over a pending (or retryable ended)
- *  Ticket. `confirm` runs the Assignment; `reject` ends it by name. */
+export type DomainSourceType = 'fs-watch' | 'schedule' | 'webhook'
+
+export type DomainSourceSavePayload =
+  | {
+    readonly sourceType: 'fs-watch'
+    readonly id: string
+    readonly name?: string | null
+    readonly directory: string
+    readonly instruction: string
+    readonly workspaceId?: string | null
+    readonly expertRef?: string | null
+    readonly matterRef?: string | null
+    readonly enabled?: boolean
+  }
+  | {
+    readonly sourceType: 'schedule'
+    readonly id: string
+    readonly workspaceId?: string | null
+    readonly expertRef?: string | null
+    readonly matterRef?: string | null
+    readonly enabled?: boolean
+  }
+  | {
+    readonly sourceType: 'webhook'
+    readonly id: string
+    readonly kind?: 'github'
+    readonly secret: string
+    readonly prompt?: string | null
+    readonly workspaceId?: string | null
+    readonly expertRef?: string | null
+    readonly matterRef?: string | null
+    readonly enabled?: boolean
+  }
+
+/** T9 + E2E-12: the domain writes — human Ticket decision (`decide`, optional `operation` for compat) and local Source CRUD (`source-save`/`toggle`/`remove`). */
+export type DomainSourceWriteRequest =
+  | ({ readonly operation: 'source-save' } & DomainSourceSavePayload)
+  | { readonly operation: 'source-toggle'; readonly sourceType: DomainSourceType; readonly id: string; readonly enabled: boolean }
+  | { readonly operation: 'source-remove'; readonly sourceType: DomainSourceType; readonly id: string }
+
 export type DomainTicketWriteRequest =
-  | { readonly operation: 'decide'; readonly ticketId: string; readonly action: 'confirm' | 'reject' }
+  | { readonly operation?: 'decide'; readonly ticketId: string; readonly action: 'confirm' | 'reject' }
+  | DomainSourceWriteRequest
 
 export type DomainTicketWriteOutcome =
   | { readonly state: 'saved'; readonly ticket: DomainTicketRecord }
-  | { readonly state: 'refused'; readonly code: 'ticket-not-found' | 'ticket-not-pending' }
+  | { readonly state: 'sources-saved'; readonly sources: readonly DomainSourceView[] }
+  | { readonly state: 'refused'; readonly code: 'ticket-not-found' | 'ticket-not-pending' | 'source-not-found' | 'source-invalid' | 'workspace-path-not-adoptable' }
   | { readonly state: 'unavailable'; readonly reason: 'domain-store-unavailable' }
 
 /** R12: one diagnostic check. `state` is three-valued on purpose: `unknown` means the fact was
@@ -1424,6 +1632,34 @@ export interface DiagnosticBundle {
   readonly appVersion: string
   readonly platform: string
   readonly checks: readonly DiagnosticCheck[]
+}
+
+export type DiagnosticsOpenCrashDumpsOutcome =
+  | { readonly state: 'opened' }
+  | { readonly state: 'refused'; readonly code: string }
+
+/** CUX-15 (B5): cross-matter attention aggregation (`GET /.sage/attention`, local-system). */
+export type AttentionKind = 'approval' | 'clarification' | 'failed'
+
+export interface AttentionItemView {
+  readonly kind: AttentionKind
+  readonly matterRef: string
+  readonly matterTitle: string
+  readonly requestId: string | null
+  readonly label: string
+  readonly updatedAt: string
+}
+
+export interface AttentionSummaryView {
+  readonly state: 'read'
+  readonly total: number
+  readonly counts: {
+    readonly approval: number
+    readonly clarification: number
+    readonly failed: number
+  }
+  readonly items: readonly AttentionItemView[]
+  readonly updatedAt: string
 }
 
 /** R13: one version of one artifact as main observed it. `size` is null when the observation read
@@ -1462,17 +1698,22 @@ export type ArtifactDiff =
     readonly reason: 'artifact-unknown' | 'artifact-version-unknown' | 'artifact-versions-unavailable'
   }
 
-/** B03: one grant scope carried by an approval answer. `scope` names what the grant reaches —
+export type { McpToolClass }
+export type ApprovalGrantToolClassScope = McpToolClass | 'all'
+
+/** B03 / MKB-07: one grant scope carried by an approval answer. `scope` names what the grant reaches —
  *  `matter` (this task), `workspace` (its trusted default workspace root), `connector` (the
  *  `mcp__<id>__*` connector), `file` (kept in the vocabulary; the relay wait carries no file
  *  reference, so no path registers or auto-answers on it). `allowedOnce` mirrors the one-shot
  *  decision, and `expiresAt` is null when it has no deadline. `ref` is verified main-side
- *  against the matter's own facts before a grant registers — a mismatched ref grants nothing. */
+ *  against the matter's own facts before a grant registers — a mismatched ref grants nothing.
+ *  `toolClass` optionally narrows a `connector` grant (`'readonly' | 'feedback' | 'write' | 'all'`). */
 export interface ApprovalGrantScope {
   readonly scope: 'matter' | 'workspace' | 'file' | 'connector'
   readonly ref: string
   readonly allowedOnce: boolean
   readonly expiresAt: string | null
+  readonly toolClass?: ApprovalGrantToolClassScope
 }
 
 /** Ticket 041 / R14 / B03: the one approval answer request. `grantScopes` travels whole or
@@ -1841,6 +2082,70 @@ export function parseUsageThresholdPatch(value: unknown): Partial<UsageThreshold
   return record as Partial<UsageThresholdValues>
 }
 
+/** NA-03 (ADR-0586 D1 / ADR-0593): local device token limits & read-only alert readout.
+ *  Zero built-in default numeric limits (`null` = unset); physically isolated from cloud Credits. */
+export interface LocalTokenLimitValues {
+  readonly dailyTokenLimit: number | null
+  readonly sessionTokenLimit: number | null
+}
+
+export const LOCAL_TOKEN_LIMIT_KEYS = ['dailyTokenLimit', 'sessionTokenLimit'] as const
+
+export type LocalTokenLimitAlertKind = 'daily' | 'session'
+
+export type LocalTokenLimitAlertSource = 'user-send' | 'playbook' | 'automation' | 'domain'
+
+export interface LocalTokenLimitAlertEntry {
+  readonly at: string
+  readonly matterRef: string
+  readonly exceededKinds: readonly LocalTokenLimitAlertKind[]
+  readonly source: LocalTokenLimitAlertSource
+}
+
+export type LocalTokenLimitStatus =
+  | {
+    readonly state: 'read'
+    readonly status: 'unset' | 'ok' | 'exceeded'
+    readonly dailyTokenLimit: number | null
+    readonly sessionTokenLimit: number | null
+    readonly dailyTokens: number
+    readonly sessionTokens: number | null
+    readonly sessionScopeKey: string | null
+    readonly exceededKinds: readonly LocalTokenLimitAlertKind[]
+    readonly updatedAt: string | null
+    readonly alerts: readonly LocalTokenLimitAlertEntry[]
+  }
+  | {
+    readonly state: 'unavailable'
+    readonly status: 'unavailable'
+    readonly reason: string
+    readonly dailyTokenLimit: number | null
+    readonly sessionTokenLimit: number | null
+    readonly dailyTokens: null
+    readonly sessionTokens: null
+    readonly sessionScopeKey: string | null
+    readonly exceededKinds: readonly []
+    readonly updatedAt: string | null
+    readonly alerts: readonly LocalTokenLimitAlertEntry[]
+  }
+
+function isTokenLimitOrNull(value: unknown): value is number | null {
+  return value === null
+    || (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= Number.MAX_SAFE_INTEGER)
+}
+
+/** Closed write grammar for `POST /.sage/settings` `{ family: 'tokenLimits', patch }`.
+ *  Only positive integers (or `null` to clear) for `dailyTokenLimit` / `sessionTokenLimit`. */
+export function parseTokenLimitPatch(value: unknown): Partial<LocalTokenLimitValues> | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length === 0 || keys.length > LOCAL_TOKEN_LIMIT_KEYS.length) return undefined
+  if (!keys.every((key) => (LOCAL_TOKEN_LIMIT_KEYS as readonly string[]).includes(key))) return undefined
+  if (!keys.every((key) => isTokenLimitOrNull(record[key]))) return undefined
+  return record as Partial<LocalTokenLimitValues>
+}
+
 /** First-run guide state (locked Figma S002): which step the wizard is on, whether it finished,
  *  and the user's market/channel/category picks. It lives in the settings document, not the
  *  display preferences, because the picks are profile data — they decide which experts and
@@ -2009,6 +2314,7 @@ export type SettingsWriteRequest =
   | { readonly family: 'usage', readonly patch: Partial<UsageThresholdValues> }
   | { readonly family: 'onboarding', readonly patch: Partial<OnboardingSettingsValues> }
   | { readonly family: 'notifications', readonly patch: Partial<NotificationSettingsValues> }
+  | { readonly family: 'tokenLimits', readonly patch: Partial<LocalTokenLimitValues> }
 
 /** Read side: per-key fallback to `null`, so a stale or hand-edited record never half-adopts. */
 export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues {
@@ -2239,6 +2545,8 @@ export interface SessionChannelStatus {
   } | null
   /** A17: the session's own model selection, from the same projection payload. */
   readonly modelSelection?: { readonly provider: string, readonly model: string } | null
+  /** NA-01: the active session preset from persisted session header (with send fallback). */
+  readonly agentPreset?: string | null
   /** ADR-0493 D13 (A02): heuristic context composition (system / tools / messages), an estimate. */
   readonly contextBreakdown?: {
     readonly systemTokens: number
@@ -2336,7 +2644,7 @@ export interface SessionChannelStatus {
 }
 
 export type SessionSendOutcome =
-  | { readonly state: 'accepted', readonly sessionId: string, readonly requestId: string, readonly mode: 'queue' | 'steer' }
+  | { readonly state: 'accepted', readonly sessionId: string, readonly requestId: string, readonly mode: 'queue' | 'steer', readonly agentPreset?: string | null }
   /** Ticket 006: paused — the text is kept as a 待继续 item and never reached the inbox. */
   | { readonly state: 'deferred', readonly itemId: string }
   | { readonly state: 'unknown', readonly code: 'session-binding-outcome-unknown' }
@@ -2607,6 +2915,8 @@ export interface InputPluginView {
   readonly digestShort: string | null
 }
 
+export type InputSelectionKind = 'skill' | 'plugin' | 'knowledge'
+
 export interface InputSelectedView {
   readonly kind: 'skill' | 'plugin'
   readonly ref: string
@@ -2620,13 +2930,16 @@ export interface InputSelectionsStatus {
   readonly plugins: readonly InputPluginView[]
   readonly pluginsNote: string | null
   readonly selected: readonly InputSelectedView[]
+  readonly selectedKnowledgeBaseIds?: readonly string[]
+  readonly excludedKnowledgeBaseIds?: readonly string[]
+  readonly activePresetId?: string | null
   readonly code: string | null
   readonly at: string | null
 }
 
 export type InputSelectionOutcome =
-  | { readonly state: 'selected', readonly selected: readonly InputSelectedView[] }
-  | { readonly state: 'cleared', readonly selected: readonly InputSelectedView[] }
+  | { readonly state: 'selected', readonly selected: readonly InputSelectedView[], readonly selectedKnowledgeBaseIds?: readonly string[], readonly excludedKnowledgeBaseIds?: readonly string[] }
+  | { readonly state: 'cleared', readonly selected: readonly InputSelectedView[], readonly selectedKnowledgeBaseIds?: readonly string[], readonly excludedKnowledgeBaseIds?: readonly string[] }
   | { readonly state: 'refused', readonly code: string }
 
 /** Ticket 039 (US-192): the plan/goal collaboration mode — the service projection's cropped view.
@@ -2740,9 +3053,47 @@ export interface ScheduleEntryView {
   readonly lastDeliveryAt: string | null
 }
 
-/** T6 (dsh-mcp-client 挂载): the closed `/.sage/extensions/mcp` write union — save declares
- *  one mcp-client plugin row (validated semantically by the main store against the plugin's own
- *  config schema); delete removes one listed row by id. */
+export interface McpEditableHeaderEntry {
+  readonly name: string
+  readonly value?: string
+  readonly credentialRef?: string
+  readonly configured?: boolean
+}
+
+export type McpEditableConfig =
+  | {
+    readonly transport: 'stdio'
+    readonly command: string
+    readonly args: readonly string[]
+    readonly cwd: string
+    readonly envKeys: readonly string[]
+    readonly additionalWritableRoots: readonly string[]
+  }
+  | {
+    readonly transport: 'streamable-http'
+    readonly url: string
+    readonly headerEntries: readonly McpEditableHeaderEntry[]
+  }
+
+export interface McpAutoCreateKnowledgeBaseInput {
+  readonly name: string
+  readonly usageProtocol?: string
+  readonly unavailableFallbackText?: string
+  readonly recommendedPresetRef?: string
+  readonly bindRecommendedExperts?: boolean
+}
+
+export interface McpProbeResultView {
+  readonly ok: boolean
+  readonly stage?: 'connect' | 'list'
+  readonly message?: string
+  readonly serverInfo?: { readonly name?: string; readonly version?: string }
+  readonly toolNames?: readonly string[]
+  readonly truncated?: boolean
+  readonly durationMs: number
+}
+
+/** T6 (dsh-mcp-client 挂载) + MKB-05/06 (ADR-0588): the closed `/.sage/extensions/mcp` write union. */
 export type McpRouteWriteRequest =
   | {
     readonly action: 'save'
@@ -2754,8 +3105,28 @@ export type McpRouteWriteRequest =
     readonly cwd?: string
     readonly url?: string
     readonly headers?: Record<string, string>
+    readonly displayName?: string
+    readonly additionalWritableRoots?: readonly string[]
+    readonly credentialWrites?: Readonly<Record<string, string>>
+    readonly allowFeedbackWithReadonly?: boolean
+    readonly autoCreateKnowledgeBase?: McpAutoCreateKnowledgeBaseInput
   }
-  | { readonly action: 'delete', readonly id: string }
+  | {
+    readonly action: 'probe'
+    readonly serverName: string
+    readonly transport: 'stdio' | 'streamable-http'
+    readonly command?: string
+    readonly args?: readonly string[]
+    readonly env?: Record<string, string>
+    readonly cwd?: string
+    readonly url?: string
+    readonly headers?: Record<string, string>
+    readonly displayName?: string
+    readonly additionalWritableRoots?: readonly string[]
+    readonly credentialWrites?: Readonly<Record<string, string>>
+  }
+  | { readonly action: 'delete', readonly id: string, readonly clearCredentials?: boolean }
+  | { readonly action: 'restart-host', readonly force?: boolean }
 
 /** T17 (ADR-0486): the closed `/.sage/extensions/install` write grammar — one third-party
  *  dependency plus its mount-row id. `peerRange` is the card's declared engines.dsh claim
@@ -2888,6 +3259,13 @@ export interface ModelQueueStatus {
  *  while the base's `approval/request` waterfall is blocked on the shell's relay — the card
  *  shows the requested scope (tool) and its source note, and never reads as failed or approved.
  *  A vanished wait is 失效 and needs a fresh request; it is NEVER converted into a grant. */
+/** CUX-13 (ADR-0585 §6 #9): sanitized, basename/hostname-only summary computed in main. */
+export interface ApprovalSummaryView {
+  readonly action: string
+  readonly target: string
+  readonly scope: string
+}
+
 export interface ApprovalCardView {
   readonly requestId: string
   /** The requested scope: the tool whose operation awaits the decision. */
@@ -2898,7 +3276,18 @@ export interface ApprovalCardView {
   /** Whether this wait can be withdrawn (the asker supplied a cancellation signal). */
   readonly withdrawable: boolean
   readonly raisedAt: string
+  readonly summary?: ApprovalSummaryView
 }
+
+/** CUX-14 (ADR-0585 §6 #12): post-turn follow-up suggestions read request and verdict. */
+export interface SessionSuggestionsRequest {
+  readonly runSeq?: number
+}
+
+export type SessionSuggestionsOutcome =
+  | { readonly state: 'read', readonly items: readonly string[], readonly code: null }
+  | { readonly state: 'empty', readonly items: readonly [], readonly code: null }
+  | { readonly state: 'disabled' | 'skipped' | 'unavailable', readonly items: readonly [], readonly code: string }
 
 /** A wait that left the pending list with no decision: preserved, never silently dropped. */
 export interface ApprovalLapsedView extends ApprovalCardView {
@@ -2907,7 +3296,7 @@ export interface ApprovalLapsedView extends ApprovalCardView {
 
 export type ApprovalReceiptState = 'accepted' | 'effective' | 'lapsed' | 'unknown'
 
-/** B03: one live approval grant as the revocation surface sees it. */
+/** B03 / MKB-07: one live approval grant as the revocation surface sees it. */
 export interface ApprovalGrantView {
   readonly grantId: string
   readonly scope: 'matter' | 'workspace' | 'connector'
@@ -2915,6 +3304,7 @@ export interface ApprovalGrantView {
   readonly allowedOnce: boolean
   readonly expiresAt: string | null
   readonly createdAt: string
+  readonly toolClass?: ApprovalGrantToolClassScope
 }
 
 /** B03: revoke one grant by id — device-local ledger mutation, no session dispatch. */
@@ -3026,6 +3416,27 @@ export type AttachmentUploadOutcome =
 
 export type AttachmentControlOutcome =
   | { readonly state: 'cancelled', readonly itemId: string }
+  | { readonly state: 'refused', readonly code: string }
+
+/** BR-65: main-owned source picks. `picked` carries the main-read preview plus the
+ *  opaque single-use token the matching write must echo back; `cancelled` is the
+ *  dialog's own answer; `refused` names the admission/scan failure. */
+export type ImportSourcePickOutcome =
+  | { readonly state: 'picked', readonly fileName: string, readonly text: string, readonly token: string }
+  | { readonly state: 'cancelled' }
+  | { readonly state: 'refused', readonly code: string }
+
+export type SkillSourcePickOutcome =
+  | {
+    readonly state: 'picked'
+    readonly dirName: string
+    readonly id: string | null
+    readonly version: string
+    readonly fileCount: number
+    readonly skipped: readonly string[]
+    readonly token: string
+  }
+  | { readonly state: 'cancelled' }
   | { readonly state: 'refused', readonly code: string }
 
 /** Renderer-bytes adopt (composer drop/paste): `open` reserves a main-owned temp file,
@@ -3185,7 +3596,7 @@ export type ToolResultsStatus =
   | { readonly state: 'unavailable', readonly reason: string }
 
 /** Ticket 021 (US-085~089): one query, two sections. Matters match locally over Sage's own
- *  records; sessions come from the base's bounded search — and the two sections never borrow each
+ *  records; sessions come from the base's cursor-paginated search — and the two sections never borrow each
  *  other's words: an unmounted query engine is `unavailable`, not "no hits". */
 export interface SearchMatterHit {
   readonly matterRef: string
@@ -3194,7 +3605,7 @@ export interface SearchMatterHit {
 }
 
 export type SearchSessionsSection =
-  | { readonly state: 'available', readonly items: readonly { readonly sessionId: string, readonly snippet: string }[], readonly hasMore: boolean }
+  | { readonly state: 'available', readonly items: readonly { readonly sessionId: string, readonly snippet: string }[], readonly hasMore: boolean, readonly nextCursor?: string }
   /** The deployment does not mount `dsh-session-query`: its own state, never an empty result. */
   | { readonly state: 'unavailable', readonly code: string }
   | { readonly state: 'failed', readonly code: string }
@@ -3380,6 +3791,7 @@ export interface PlaybookRunRecord {
 export type PlaybookOutcome =
   | { readonly state: 'saved', readonly playbook: PlaybookRecord }
   | { readonly state: 'started', readonly run: PlaybookRunRecord }
+  | { readonly state: 'deleted', readonly playbookRef: string }
   | { readonly state: 'refused', readonly code: string }
 
 /** ADR-0438 / B2 + ADR-0439: the two usage readings, kept apart on purpose.
@@ -3554,7 +3966,14 @@ export interface ReadoutState {
  *  diagnostics block never needs a second home for it. */
 export type ReadoutProvider = (context: { readonly lastCommand: ServiceCommandStatus | null }) => ReadoutState
 
-/** A11: one model-visible tool row. `source` stays two-valued because the runtime registry
+export interface ToolCatalogConnectorGrantsByClass {
+  readonly readonly: number
+  readonly feedback: number
+  readonly write: number
+  readonly all: number
+}
+
+/** A11 / MKB-07: one model-visible tool row. `source` stays two-valued because the runtime registry
  *  carries no origin field — `mcp` is the `mcp__` name prefix and `shared` is every other
  *  global registration (builtin or preset), which the registry cannot tell apart. */
 export interface ToolCatalogEntry {
@@ -3569,6 +3988,8 @@ export interface ToolCatalogEntry {
   /** Live connector-scope approval grants covering this connector; null when the grant ledger
    *  is unreadable or the tool has no connector — `grantsState` says which. */
   readonly connectorGrants: number | null
+  readonly toolClass?: McpToolClass
+  readonly connectorGrantsByClass?: ToolCatalogConnectorGrantsByClass
 }
 
 /** A11: the global tool catalog. `scope: 'global'` is the layer every session inherits; a
@@ -3620,6 +4041,10 @@ export type RuntimeCapabilitiesStatus =
       readonly companionBrowserEnabled: boolean
       readonly pairingCode: string | null
       readonly pairingExpiresAt: string | null
+      readonly pairingAllowLan?: boolean
+      readonly pairingUrl?: string | null
+      readonly pairingLanEnabled?: boolean
+      readonly pairingQrSvg?: string | null
     }
   | { readonly state: 'unavailable'; readonly code: 'runtime-capabilities-unavailable' }
 
@@ -3666,6 +4091,8 @@ export interface SageServiceState {
   /** ADR-0439: the tokens the local turns consumed, from the same `contextPressure` projection
    *  the session chip reads. Separate from `usage` because a token count is not a quota. */
   readonly usageTokens: UsageTokensStatus
+  /** NA-03 (ADR-0593): local device token limits & current consumption / alert state. */
+  readonly localTokenLimits?: LocalTokenLimitStatus
   /** ADR-0441 / B6: the saved Playbooks and the runs they produced. */
   readonly playbooks: PlaybookListStatus
   readonly playbookRuns: readonly PlaybookRunRecord[]
@@ -3780,6 +4207,12 @@ export interface ServiceProviders {
   /** R8: the detail half of the same family — open one base and read its entries. The list half
    *  stays on the state readout; this port only answers a named base. */
   readonly knowledgeRead: (request: { readonly baseId: string }) => Promise<Response>
+  /** A07 / E2E-12: explicit on-demand repoWiki generation for one admitted workspace. */
+  readonly repoWikiGenerate: (request: RepoWikiGenerateRequest) => Promise<Response>
+  /** BR-65: main-owned source picks for the two byte-carrying knowledge writes. The pick
+   *  opens the native dialog in main, admits the source and issues the submit token. */
+  readonly importSourcePick: () => Promise<Response>
+  readonly skillSourcePick: () => Promise<Response>
   /** R5: the acceptance write half. The read half rides `/.sage/state`'s `acceptance` slot. */
   readonly acceptanceDecide: (request: AcceptanceDecisionRequest) => Promise<Response>
   /** R10: the notification write half. The read half rides `/.sage/state`'s `notifications` slot. */
@@ -3790,6 +4223,10 @@ export interface ServiceProviders {
   readonly domainWrite: (request: DomainTicketWriteRequest) => Promise<Response>
   /** R12: the exportable diagnostic bundle — versions, platform and check tri-states only. */
   readonly diagnosticsExport: () => Promise<Response>
+  /** NA-06: reveal the main-owned crash-dumps directory in OS file manager without leaking path. */
+  readonly diagnosticsOpenCrashDumps: () => Promise<Response>
+  /** CUX-15 (B5): cross-matter attention aggregation (approvals -> clarifications -> failed). */
+  readonly attentionRead: () => Promise<Response>
   /** R13: the artifact version history and the two-version diff, both over the one confirmed
    *  version the artifact store observed. */
   readonly artifactVersions: (request: { readonly artifactId: string }) => Promise<Response>
@@ -3855,9 +4292,12 @@ export interface ServiceProviders {
   readonly billingWrite: (request: BillingWriteRequest) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
   readonly selectActiveMatter: (request: ActiveMatterSelectionRequest) => Promise<Response>
+  /** WSX-06 (ADR-0587 D2): read-only directory picker issuing a single-use candidateToken without calling Host. */
+  readonly pickWorkspace: () => Promise<Response>
   /** Ticket 010: pick an existing directory and adopt it; never creates a directory.
-   *  ADR-0449: `{ mode: 'unassigned' }` adopts Sage's own 「未关联工作区」 directory without a dialog. */
-  readonly adoptWorkspace: (request?: { readonly mode: 'unassigned' }) => Promise<Response>
+   *  ADR-0449: `{ mode: 'unassigned' }` adopts Sage's own 「未关联工作区」 directory without a dialog.
+   *  WSX-06: `{ candidateToken }` consumes a verified pick token minted by `pickWorkspace`. */
+  readonly adoptWorkspace: (request?: WorkspaceAdoptRequest) => Promise<Response>
   /** Ticket 012 (write half): rename / delete-registration / reorder, each over the bridge. */
   readonly mutateWorkspace: (request: WorkspaceMutationRequest) => Promise<Response>
   /** Ticket 013: list candidates inside one adopted workspace. */
@@ -3887,15 +4327,19 @@ export interface ServiceProviders {
   /** Ticket 003: reconcile the open creation attempt of one draft (same request, no replay). */
   readonly reconcileDraft: (request: { readonly draftId: string }) => Promise<Response>
   /** Ticket 005 (US-012): admit one prompt; the answer is an acknowledgement, nothing more. */
-  readonly sendSessionPrompt: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer' }) => Promise<Response>
+  readonly sendSessionPrompt: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string }) => Promise<Response>
   /** Ticket 006: stop (cancel + drain into 待继续) and resume (dispatch in order). */
   readonly stopSession: (request: { readonly matterRef: string }) => Promise<Response>
   readonly resumeSession: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<Response>
+  /** C14 (ADR-0546 B3): rename one matter's bound session — a metadata write; the durable
+   *  `session/title` event the base writes is the single title fact. */
+  readonly renameSession: (request: { readonly matterRef: string, readonly title: string }) => Promise<Response>
   /** Ticket 020/047: save one patch of the NINE display preferences (ADR-0440 added `style`). */
   readonly savePreferences: (request: Partial<DisplayPreferenceValues>) => Promise<Response>
-  /** ADR-0441 / B6: save a Playbook (frame 22). */
+  /** ADR-0441 / B6 + E2E-12: save, update, delete, or start a run of a Playbook. */
   readonly savePlaybook: (request: unknown) => Promise<Response>
-  /** ADR-0441 / B6: start one run of a saved Playbook (frame 59). */
+  readonly updatePlaybook: (request: unknown) => Promise<Response>
+  readonly deletePlaybook: (request: unknown) => Promise<Response>
   readonly runPlaybook: (request: unknown) => Promise<Response>
   /** ADR-0334: the instance credential surface (`describe` / `set`); values are write-only. */
   readonly credentials: (request: { readonly action: 'describe' | 'set' | 'unset', readonly name: string, readonly value?: string }) => Promise<Response>
@@ -3954,6 +4398,8 @@ export interface ServiceProviders {
   readonly sessionAttemptStatus: () => Promise<Response>
   /** ADR-0298: the live session stream (SSE) over the bounded follow seam. */
   readonly sessionStream: () => Promise<Response>
+  /** CUX-14: post-turn model-generated follow-up suggestions (bounded, cached, opt-in). */
+  readonly sessionSuggestions: (request: SessionSuggestionsRequest) => Promise<Response>
   /** Ticket 008: edit/remove one still-pending queue occurrence (`queue-item-not-found` honest). */
   readonly updateQueueItem: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }) => Promise<Response>
   /** Ticket 009: cold history — the runs list and one run's on-demand detail (page reads only). */
@@ -3966,9 +4412,9 @@ export interface ServiceProviders {
   /** Ticket 035: read the message anchors / locate one run's message (pure history reads). */
   readonly sessionAnchorsRead: (request: { readonly action: 'read' }) => Promise<Response>
   readonly sessionAnchorLocate: (request: { readonly action: 'locate', readonly runSeq: number }) => Promise<Response>
-  /** Ticket 038: select / clear one per-request skill-or-plugin reference (zero enablement writes). */
-  readonly inputSelectionsSelect: (request: { readonly action: 'select', readonly kind: 'skill' | 'plugin', readonly ref: string }) => Promise<Response>
-  readonly inputSelectionsClear: (request: { readonly action: 'clear', readonly kind: 'skill' | 'plugin', readonly ref?: string }) => Promise<Response>
+  /** Ticket 038 / MKB-08: select / clear one skill, plugin, or persistent knowledge reference. */
+  readonly inputSelectionsSelect: (request: { readonly action: 'select', readonly kind: InputSelectionKind, readonly ref: string }) => Promise<Response>
+  readonly inputSelectionsClear: (request: { readonly action: 'clear', readonly kind: InputSelectionKind, readonly ref?: string }) => Promise<Response>
   /** Ticket 036: save an edit version / resend it through the session entry / verify one version. */
   readonly sessionEditsSave: (request: { readonly action: 'save', readonly messageRef: string, readonly text: string }) => Promise<Response>
   readonly sessionEditsResend: (request: { readonly action: 'resend', readonly editId: string, readonly workspaceRoot?: string }) => Promise<Response>
@@ -4033,6 +4479,8 @@ export interface ServiceProviders {
 export interface ServiceDeps {
   readonly callerBinding: CallerBinding | null
   readonly providers: ServiceProviders
+  /** BR-71/78: one device-level availability answer for business routes. Absent means no gate. */
+  readonly businessAvailability?: () => { readonly available: true } | { readonly available: false; readonly code: string }
 }
 
 /** Domain wire types shared by main stores and renderer directories — single home

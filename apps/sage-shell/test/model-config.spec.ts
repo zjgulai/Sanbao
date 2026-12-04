@@ -8,7 +8,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 
-import { createModelConfig } from '../src/main/model-config.js'
+import { createModelConfig } from '../src/main/settings/model-config.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import type { ModelConfigOutcome } from '../src/appservice/contracts.js'

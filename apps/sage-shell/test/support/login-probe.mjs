@@ -7,10 +7,10 @@
 import { execFile } from 'node:child_process'
 import { randomBytes as nodeRandomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
-import { createOidcAdapter } from '../../lib/main/oidc-adapter.js'
-import { resolveOidcConfig } from '../../lib/main/oidc-config.js'
-import { createIdentityRegistry } from '../../lib/main/identity-registry.js'
-import { createTokenVault } from '../../lib/main/token-vault.js'
+import { createOidcAdapter } from '../../lib/main/authority/oidc-adapter.js'
+import { resolveOidcConfig } from '../../lib/main/authority/oidc-config.js'
+import { createIdentityRegistry } from '../../lib/main/authority/identity-registry.js'
+import { createTokenVault } from '../../lib/main/authority/token-vault.js'
 
 let server
 async function listen(port, handler) {

@@ -51,9 +51,9 @@ Status: verified（全库第一条 `hostIntegration: verified`；本行总状态
 - [desktop-session.spec.tsx:181-209](../../../../apps/sage-shell/test/product-app/desktop-session.spec.tsx)
   挂载真实 `useDesktopSession` controller。流中到达的 `## 半标题` 渲染为 `<h2>`，
   `- 一项` 渲染为 `<li>`。本地运行 38/38 通过。
-- [session.ts:734-767](../../../../apps/sage-shell/src/product/app/desktop/session.ts) 的
+- [session.ts:734-767](../../../../apps/sage-shell/src/product/app/desktop/session/session.ts) 的
   `consumeSessionStream` 读取 `data: {"text":...}` 帧。
-- [session-controller.ts:130-158](../../../../apps/sage-shell/src/product/app/desktop/session-controller.ts)
+- [session-controller.ts:130-158](../../../../apps/sage-shell/src/product/app/desktop/session/session-controller.ts)
   在投影报告 `execution === 'executing'` 时启动订阅。
 
 ### D3 · 同一回合观测到本行自己的路由

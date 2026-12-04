@@ -2,17 +2,17 @@
 /** ADR-0340: the composer model selector over the live catalog — documented honestly against a
  *  static-only Qoder observation: groups, current marker, failures strip, named refusals, and
  *  the explicit note about what switching does (and does not) change. */
-import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
+import { recentRefusals } from '../../src/product/app/desktop/ui/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ModelSelector } from '../../src/product/app/desktop/model-selector.js'
+import { ModelSelector } from '../../src/product/app/desktop/composer/model-selector.js'
 import {
   type ModelCatalogOutcome,
   type ModelDefaultOutcome,
   type ModelRoutesController,
-} from '../../src/product/app/desktop/model-routes.js'
+} from '../../src/product/app/desktop/settings/model-routes.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -115,8 +115,7 @@ describe('ADR-0340: the composer model selector', () => {
     await openMenu(container)
     const menu = container.querySelector('[role="menu"]')!
     expect(menu.getAttribute('aria-label')).toBe('切换默认模型')
-    expect(menu.textContent).toContain('本机默认模型')
-    expect(menu.textContent).toContain('不更改当前事项')
+    expect(menu.textContent).toContain('切换后从下一条消息开始使用新模型')
     expect(menu.textContent).not.toContain('事项模型已切换')
   })
 
@@ -134,7 +133,7 @@ describe('ADR-0340: the composer model selector', () => {
     const current = menu.querySelector('[role="menuitemradio"][aria-checked="true"]')!
     expect(current.textContent).toContain('Flash')
     expect(menu.textContent).toContain('Broken Gateway：connection refused')
-    expect(menu.textContent).toContain('不更改当前事项或已有会话回合的模型')
+    expect(menu.textContent).toContain('切换后从下一条消息开始使用新模型')
   })
 
   it('switches the default with the exact selection and reapplies the new name', async () => {

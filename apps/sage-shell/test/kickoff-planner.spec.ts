@@ -4,8 +4,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { kickoffDraftPorts, createKickoffPlanner } from '../src/main/kickoff-planner.js'
-import type { DraftGate } from '../src/main/draft-store.js'
+import { kickoffDraftPorts, createKickoffPlanner } from '../src/main/session/kickoff-planner.js'
+import type { DraftGate } from '../src/main/matter/draft-store.js'
 
 const SOURCE_REF = 'a'.repeat(43)
 

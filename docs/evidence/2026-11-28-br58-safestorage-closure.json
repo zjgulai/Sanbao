@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-58",
+  "status": "candidate-necessary-conditions-not-refuted-not-product-acceptance",
+  "recordedAt": "2026-11-28",
+  "candidate": "same-signer-safestorage-continuity-closure",
+  "scope": "signed-identity-os-storage-async-api-truncation-production-bundleid-not-product-acceptance",
+  "sourceCommit": "363d6863",
+  "runtime": { "electron": "43.3.0", "node": "22.22.0", "platform": "darwin" },
+  "signer": "Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)",
+  "teamId": "KUCMBTLGS8",
+  "identities": {
+    "probe": { "bundleId": "com.lute.sage.br58-probe", "packageName": "br58-safestorage-probe", "productName": "SageBR58Probe", "appName": "SageBR58Probe", "version": "0.0.1", "keychainItem": "SageBR58Probe Safe Storage (created by this probe; productName takes precedence over package name)" },
+    "prod": { "bundleId": "com.lute.sage", "packageName": "sage-shell-runtime", "productName": "Sage", "appName": "Sage", "executable": "Sage", "versions": ["0.2.2", "0.2.3"], "keychainItem": "Sage Safe Storage (created by this probe; identical namespace /Applications/Sage.app resolves via productName=Sage — item deleted after run per user confirmation)" }
+  },
+  "keychainServiceNameRule": "safeStorage Keychain service = <app.getName()> Safe Storage, account = <app.getName()> Key; app.getName() resolves productName before package.json name (empirical: name=br58-safestorage-probe + productName=SageBR58Probe produced 'SageBR58Probe Safe Storage'; name=sage-shell-runtime + productName=Sage produced 'Sage Safe Storage' — the same item the installed /Applications/Sage.app uses). Independent of bundleId.",
+  "casesSummary": {
+    "asyncApi": "Electron 43.3.0 exposes encryptStringAsync/decryptStringAsync/isAsyncEncryptionAvailable. hasAsyncApi=true, asyncAvailable=true on both identities. encryptStringAsync output is byte-compatible with sync path (51-byte ciphertext for 29-byte payload). Cross-API decrypt works both directions — same backing key. decryptStringAsync returns {result, shouldReEncrypt}; shouldReEncrypt=false on every observed decrypt (no pending rotation).",
+    "truncationTornWrite": "head-half, tail-half, first-16-bytes, appended-garbage and async-head-half all -> decrypt-failed while isEncryptionAvailable() stays true. Empty (0-byte) input -> decryptString returns without throwing but yields non-payload plaintext; caller MUST compare decrypted content, not rely on throw alone. availability-vs-decrypt separation holds for every malformed input.",
+    "productionBundleId": "com.lute.sage + sage-shell-runtime + Sage executable, same Developer ID signer: seal -> cold-restart open -> async roundtrip -> v0.2.2->v0.2.3 upgrade readback all pass for sync and async ciphertext. This is the exact Keychain namespace /Applications/Sage.app uses.",
+    "crossIdentityIsolation": "prod-sealed ciphertext under probe app -> decrypt-failed; probe-sealed under prod app -> decrypt-failed. Service-name namespacing confirmed: identities do not share keys silently.",
+    "continuityNote": "second full run reused the keychain items created by the first run — cross-run continuity also demonstrated. NOTE: probe identity item is 'SageBR58Probe Safe Storage' (productName precedence), a different item from the 2026-11-27 'br58-safestorage-probe Safe Storage' item — both are valid distinct-identity namespaces; mechanism identical."
+  },
+  "cases": "24/24 passed across two identical runs; per-case detail in report file",
+  "findings": {
+    "availabilitySemantics": "isEncryptionAvailable()=true does NOT imply decryptability — unchanged from 2026-11-27 evidence; now also holds for async API and all truncation shapes.",
+    "emptyCiphertextEdge": "decryptString(empty buffer) does not throw; it returns a non-payload value. Root-owner module failure semantics must treat content mismatch as failure, not only exceptions (O15).",
+    "asyncParity": "async safeStorage is a first-class equal path on macOS Keychain backend, including upgrade continuity and shouldReEncrypt rotation signal.",
+    "productionIdentity": "bundleId com.lute.sage + package name sage-shell-runtime reproduces the production safeStorage identity; continuity mechanism verified without touching real user ciphertext or data root.",
+    "noPlaintext": "no plaintext leak, no basic_text fallback on darwin in any case."
+  },
+  "probe": {
+    "script": "tmp/scratch/tmp-br58-safestorage-closure-20261128.mjs",
+    "sha256": "fde1cdc876d6b4adc43c0f775ac42f6fee5b571c1adb4a6b2a16ce74d5bf273d",
+    "appSource": "tmp/scratch/br58-safestorage-probe2/main.js",
+    "appSourceSha256": "9bdff7a45cca2bbbf2aa29b7d69fcc7bae472f4c969d6636dd43d7c6fd6376c9",
+    "builtApps": "tmpdir br58c-* fixture (disposable, may be cleaned)",
+    "runs": ["tmp/outputs/br58-safestorage-closure-20261128.json (cases array lost to report bug, verdict valid)", "tmp/outputs/br58-safestorage-closure-20261128-r2.json (complete)"]
+  },
+  "report": {
+    "path": "tmp/outputs/br58-safestorage-closure-20261128-r2.json",
+    "sha256": "f2d64833d1957fe0232c5f4b0dbc7579f22e14838cd77c9c599fc52cda836d15",
+    "outcome": "necessary-condition-not-refuted",
+    "exitCode": 0,
+    "runs": 2
+  },
+  "keychainResidue": {
+    "br58-safestorage-probe Safe Storage": "2026-11-27 probe item — DELETED 2026-11-28 per user confirmation",
+    "Sage Safe Storage": "production-identity item created by this probe (the canonical item /Applications/Sage.app will adopt) — DELETED 2026-11-28 per user confirmation; real app recreates an equivalent random key on first use",
+    "SageBR58Probe Safe Storage": "probe-identity item created by this probe's productName — deletion pending user confirmation (same test-residue class as the deleted br58-safestorage-probe item)"
+  },
+  "notRun": ["business-Host", "real-user-ciphertext", "daily-Keychain-item-deletion", "network", "notarization", "Windows-Linux", "O05/O15 full product acceptance"]
+}

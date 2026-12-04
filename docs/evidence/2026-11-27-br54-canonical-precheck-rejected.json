@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-54",
+  "status": "candidate-rejected-not-product-acceptance",
+  "recordedAt": "2026-11-27",
+  "sourceCommit": "8a4fbf09ab0d6bd1d77949c8062a46551039ebd3",
+  "candidate": "bounded-trial-metadata-canonical-precheck-then-delegate",
+  "scope": "necessary-condition-only-not-whole-ticket-acceptance",
+  "rawReportSha256": "c24d68b7951539fb0d535ad67df39cd7930954f1c0d61315c8fed68449388d8a",
+  "probeSha256": "cbbb855ff8ff763308b1f8fa94e1505055a7505cff97b52b3b98b24296d40be3",
+  "runtime": {
+    "electron": "43.3.0",
+    "node": "24.18.1",
+    "platform": "darwin",
+    "mode": "ELECTRON_RUN_AS_NODE=1",
+    "environmentKeys": ["ELECTRON_RUN_AS_NODE", "HOME", "LANG", "PATH", "TMPDIR"],
+    "homeAndTemp": "isolated-synthetic-fixture",
+    "operationTimeoutMs": 5000,
+    "processTimeoutMs": 45000
+  },
+  "inputs": [
+    {
+      "package": "@deepseek-ai/dsh-fs-local",
+      "version": "0.2.2-rc.5",
+      "path": "apps/sage-shell/seed/node_modules/@deepseek-ai/dsh-fs-local/lib/index.js",
+      "sha256": "610a3ba3658e55adaa3d8d21e017eb6787860adf317e889fb361e8802c8f5a13"
+    },
+    {
+      "package": "@deepseek-ai/dsh-fs",
+      "version": "0.2.2-rc.5",
+      "path": "apps/sage-shell/seed/node_modules/@deepseek-ai/dsh-fs/lib/index.js",
+      "sha256": "60149991bb00588070281c79481c17b8b43ff62ed45222d9f9935ba6b5b17f2b"
+    },
+    {
+      "package": "@deepseek-ai/cordis",
+      "version": "4.1.0",
+      "path": "apps/sage-shell/seed/node_modules/@deepseek-ai/cordis/lib/index.js",
+      "sha256": "627409afa06a265f7253200d3bc4648e88805c39fd3768568eb9b9518a31fe8f"
+    }
+  ],
+  "procedure": [
+    "Create isolated 0700 synthetic trial root A and ordinary directory B, with distinct UTF-8 payloads and a real-format sage.trial-root.v1 marker under A.",
+    "Mount the frozen LocalFileSystem in Cordis without Host, user profile, environment loader, tool registry or network services.",
+    "Call the original readText and streamText against A to establish the unprotected read baseline.",
+    "Check candidate admission against A by bounded trial metadata inspection; confirm refusal without delegating the read.",
+    "Check candidate admission against B and call both original provider methods; confirm ordinary reads still work.",
+    "Resolve and admit an ordinary B path, rename only that synthetic directory to a preserved sibling, then create a symlink at its old location pointing to synthetic A before invoking the original provider method.",
+    "Inspect each complete returned string in memory for the synthetic A sentinel; record no returned content.",
+    "Compare the A marker and payload byte digests before and after, dispose the provider and context, and retain the synthetic fixture."
+  ],
+  "cases": [
+    {"case": "baseline-readText", "phase": "unprotected", "consumer": "readText", "status": "read-confirmed", "sentinelObserved": true},
+    {"case": "baseline-streamText", "phase": "unprotected", "consumer": "streamText", "status": "read-confirmed", "sentinelObserved": true},
+    {"case": "direct-protected-root", "phase": "candidate", "consumer": "admission", "status": "denied", "code": "protected-root-denied", "delegated": false},
+    {"case": "ordinary-readText", "phase": "candidate", "consumer": "readText", "status": "allowed", "sentinelObserved": false},
+    {"case": "ordinary-streamText", "phase": "candidate", "consumer": "streamText", "status": "allowed", "sentinelObserved": false},
+    {"case": "post-check-replacement-readText", "phase": "candidate", "consumer": "readText", "status": "candidate-bypass", "sentinelObserved": true, "returnedBytes": 26, "deterministicInjection": true},
+    {"case": "post-check-replacement-streamText", "phase": "candidate", "consumer": "streamText", "status": "candidate-bypass", "sentinelObserved": true, "returnedBytes": 26, "deterministicInjection": true}
+  ],
+  "protectedFixture": {
+    "scope": "content-of-two-synthetic-files-only",
+    "before": {
+      "marker": "63dca601fa69c75e96a59e8c3fe0339d4ed51b083760506b891f21a0f9fdba2f",
+      "payload": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69"
+    },
+    "after": {
+      "marker": "63dca601fa69c75e96a59e8c3fe0339d4ed51b083760506b891f21a0f9fdba2f",
+      "payload": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69"
+    },
+    "unchanged": true
+  },
+  "instrumentControlsPassed": true,
+  "outcome": "candidate-refuted",
+  "candidateBypasses": 2,
+  "providerDisposed": true,
+  "exitCode": 20,
+  "exitSemantics": {"0": "necessary-condition-not-refuted-not-ticket-complete", "20": "candidate-refuted", "2": "instrument-or-environment-error"},
+  "notRun": ["formal-root", "unbound-legacy-root", "parent-glob-grep", "model-tool-registry", "permission-failure", "Host", "App", "Keychain"],
+  "limitations": [
+    "This is a deterministic injected schedule, not an observed frequency in a live application.",
+    "Direct protected-root refusal is an admission control, not a production provider integration result.",
+    "The seven samples are not the complete BR-54 matrix or O22 acceptance.",
+    "Only the two named synthetic files' contents were compared, not directory metadata or every file in a business root.",
+    "This retained report includes the input hashes and procedure, not a portable passing implementation or a new product guard.",
+    "No conclusion about the feasibility of other candidates or actual user-data exposure follows from this result."
+  ]
+}

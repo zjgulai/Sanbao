@@ -17,7 +17,7 @@ import {
   GENERATION_MATRIX_OVERLAY_FILE,
   type GenerationMatrixOverlayMintRequest,
   type GenerationMatrixOverlayMintResult,
-} from '../src/main/generation-matrix-overlay.js'
+} from '../src/main/runtime/generation-matrix-overlay.js'
 import {
   LOCAL_PATCH_FILE,
   PROFILE_MANIFEST_FILE,
@@ -37,7 +37,7 @@ import {
   prepareGenerationRemint,
   readRemintContext,
   remintGenerationName,
-} from '../src/main/generation-remint.js'
+} from '../src/main/runtime/generation-remint.js'
 
 const NOW = '2026-11-21T00:00:00.000Z'
 const DIGEST_A = `sha256:${'a'.repeat(64)}`

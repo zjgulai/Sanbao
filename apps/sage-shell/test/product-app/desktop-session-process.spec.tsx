@@ -3,8 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { groupProcessResults, groupResultsByTurn, ProcessResults, ProcessTrajectory, ProcessTurnDetails, processToolAction, processToolMeta } from '../../src/product/app/desktop/session-process.js'
-import type { DesktopToolResult, DesktopToolResults, DesktopTurnProcess } from '../../src/product/app/desktop/session.js'
+import { groupProcessResults, groupResultsByTurn, ProcessResults, ProcessTrajectory, ProcessTurnDetails, processToolAction, processToolMeta } from '../../src/product/app/desktop/session/session-process.js'
+import type { DesktopToolResult, DesktopToolResults, DesktopTurnProcess } from '../../src/product/app/desktop/session/session.js'
 
 const mounted: Array<() => void> = []
 afterEach(() => { mounted.splice(0).forEach(dispose => dispose()); vi.unstubAllGlobals() })
@@ -53,8 +53,8 @@ describe('A2 process assembly — turn grouping', () => {
     expect(groups.map((group) => group.turn)).toEqual([1, 2, null])
     expect(groups[0]?.label).toBe('第 1 回合')
     expect(groups[0]?.count).toBe(2)
-    // B2 (ADR-0491 D8): the summary speaks actions — 运行命令/检索网页, not the class nouns.
-    expect(groups[0]?.classSummary).toBe('运行命令×2')
+    // B2 (ADR-0491 D8): the summary speaks actions — 处理数据/检索网页, not the class nouns.
+    expect(groups[0]?.classSummary).toBe('处理数据×2')
     expect(groups[1]?.classSummary).toBe('检索网页×1')
     expect(groups[2]?.label).toBe('回合未记录')
     expect(groups[2]?.classes[0]?.cls).toBe('other')
@@ -86,10 +86,10 @@ describe('A1+A2 process assembly — conversation tail groups', () => {
     expect(turns[0]?.getAttribute('data-process-turn')).toBe('1')
     expect(turns[0]?.hasAttribute('open')).toBe(false)
     expect(turns[0]?.querySelector('summary')?.textContent).toContain('第 1 回合 · 处理了 3 项')
-    expect(turns[0]?.querySelector('summary')?.textContent).toContain('运行命令×2 · 检索网页×1')
+    expect(turns[0]?.querySelector('summary')?.textContent).toContain('处理数据×2 · 检索网页×1')
     expect(turns[1]?.querySelector('summary')?.textContent).toContain('第 2 回合 · 处理了 1 项')
     // B2: item heads name the action, not the tool — the raw name stays in data-process-tool.
-    expect(turns[0]?.querySelector('[data-process-tool="bash"] .tool-result-head')?.textContent).toBe('运行命令')
+    expect(turns[0]?.querySelector('[data-process-tool="bash"] .tool-result-head')?.textContent).toBe('处理数据')
     expect(turns[0]?.querySelector('[data-process-tool="web_search"] .tool-result-head')?.textContent).toBe('检索网页')
     // Members stay in the DOM inside the disclosure — content is real, collapse is presentation.
     expect(node.textContent).toContain('OK')
@@ -111,7 +111,7 @@ describe('A1+A2 process assembly — conversation tail groups', () => {
     expect(details).not.toBeNull()
     expect(details?.querySelector('summary')?.textContent).toContain('处理了 3 项')
     expect(details?.querySelector('summary')?.textContent).not.toContain('第 1 回合')
-    expect(details?.querySelector('summary')?.textContent).toContain('运行命令×2 · 检索网页×1')
+    expect(details?.querySelector('summary')?.textContent).toContain('处理数据×2 · 检索网页×1')
   })
 
   it('excludeTurns keeps an inlined turn out of the tail section (B2)', () => {

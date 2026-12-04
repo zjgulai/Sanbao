@@ -36,6 +36,10 @@ describe('unavailable-first composition', () => {
     const providers = createUnavailableFirstService(null)
     expect(await (await providers.diagnosticsExport()).json())
       .toMatchObject({ code: 'diagnostics-unavailable', stage: 'local-system', retryable: true })
+    expect(await (await providers.diagnosticsOpenCrashDumps()).json())
+      .toMatchObject({ code: 'diagnostics-unavailable', stage: 'local-system', retryable: true })
+    expect(await (await providers.pickWorkspace()).json())
+      .toMatchObject({ code: 'workspace-pick-unavailable', stage: 'local-system', retryable: true })
     expect(await (await providers.artifactVersions({ artifactId: 'a' })).json())
       .toMatchObject({ code: 'artifact-versions-unavailable', stage: 'local-system' })
     expect(await (await providers.artifactDiff({ artifactId: 'a', fromVersion: 'v1', toVersion: 'v1' })).json())
@@ -174,6 +178,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'artifactWindowOpen',
       // T7: the attachment thumbnail read (sealed image bytes behind local-system admission).
       'attachmentThumbnail',
+      // CUX-15: cross-matter attention aggregation behind local-system read admission.
+      'attentionRead',
       // R11: the automation write (definitions, run ledger and scheduler ride the state slot).
       'automationWrite',
       'batchMatters',
@@ -190,9 +196,12 @@ describe('matter projection slot (WT-02D.1)', () => {
       'createPlan',
       'createSideChat',
     'credentials',
+      // E2E-12: Playbook delete verb behind session-core precheck.
+      'deletePlaybook',
       'devicePreferencesRead',
       // R12: the exportable diagnostics bundle (versions, platform, check tri-states only).
       'diagnosticsExport',
+      'diagnosticsOpenCrashDumps',
       'diffEditDraft',
       'dispatch',
       // T9: the domain Ticket decide write (the read half rides the `domain` state slot).
@@ -205,6 +214,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'feedbackSubmit',
       'feedbackVerify',
       'fullscreenArtifact',
+      // BR-65: the two main-owned source picks (document-import + skill bundle).
+      'importSourcePick',
       // Figma inbox domain (S048–S053): channel configuration and the inbound message ledger.
       'inboxChannelsRead',
       'inboxChannelsWrite',
@@ -239,6 +250,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'openArtifact',
       'openExternalLink',
       'pickAttachments',
+      // WSX-06 (ADR-0587 D2): read-only directory preview issuing single-use candidateToken.
+      'pickWorkspace',
       // T17 (ADR-0486): the generational plugin install — status read + install write.
       'pluginInstallRead',
       'pluginInstallWrite',
@@ -253,6 +266,11 @@ describe('matter projection slot (WT-02D.1)', () => {
       'readState',
       'reconcileDraft',
       'renameMatter',
+      // C14 (ADR-0546 B3): the session-title rename (a metadata write over the base's
+      // durable session/title fact).
+      'renameSession',
+      // E2E-12: On-demand bounded Repo Wiki generator behind local-system admission.
+      'repoWikiGenerate',
       'restoreMatter',
       'resumeSession',
       'retryArtifact',
@@ -283,8 +301,11 @@ describe('matter projection slot (WT-02D.1)', () => {
       'sessionPlanModeSwitch',
       'sessionStream',
       'sessionSubRuns',
+      'sessionSuggestions',
       'settingsRead',
       'settingsWrite',
+      // BR-65: the skill-bundle pick rides the same source-token contract.
+      'skillSourcePick',
       'stopSession',
       'teamsRead',
       'teamsWrite',
@@ -292,6 +313,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'updateDraft',
       'updateEditDraft',
       'updatePendingInput',
+      // E2E-12: Playbook in-place update verb behind session-core precheck.
+      'updatePlaybook',
       'updateQueueItem',
       'uploadAttachment',
       'useFileReference',

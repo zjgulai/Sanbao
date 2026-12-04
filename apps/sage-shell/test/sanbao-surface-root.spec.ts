@@ -1,5 +1,5 @@
 /**
- * 承载面 root 解析（唯一家 src/main/sanbao-surface-root.ts）的纯函数级验收：
+ * 承载面 root 解析（唯一家 src/main/shell/sanbao-surface-root.ts）的纯函数级验收：
  * 直接候选 → dist → _site 的优先顺序；产物完整性门（index.html＋main.js 缺一不可，
  * provenance 源码目录不得作数）；每个候选都走完仍无完整产物 → null；
  * 候选构造把 env 覆盖放最前、仓内收纳副本（vendor/sanbao-prototype）其次、同级快照仓在后，
@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 
-import { candidateSanbaoPrototypeDirs, resolveSanbaoSurfaceRootFrom } from '../src/main/sanbao-surface-root.js'
+import { candidateSanbaoPrototypeDirs, resolveSanbaoSurfaceRootFrom } from '../src/main/shell/sanbao-surface-root.js'
 
 const fixtures: string[] = []
 

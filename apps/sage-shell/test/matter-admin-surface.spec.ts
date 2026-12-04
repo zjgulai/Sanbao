@@ -5,15 +5,15 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createSessionCoreIdentityPort } from '../src/main/session-core-identity.js'
+import { createSessionCoreIdentityPort } from '../src/main/session/session-core-identity.js'
 import { admitMatterGovernanceEffect } from '../src/appservice/matter-governance-admission.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createMatterAdmin } from '../src/main/matter-admin.js'
-import { createMatterAdminDispatchPort } from '../src/main/matter-admin-dispatch.js'
-import { createMatterList } from '../src/main/matter-list.js'
+import { createMatterAdmin } from '../src/main/matter/matter-admin.js'
+import { createMatterAdminDispatchPort } from '../src/main/matter/matter-admin-dispatch.js'
+import { createMatterList } from '../src/main/matter/matter-list.js'
 
 /**
  * Ticket 029 at the S1 routes (US-150~154), with the real 022 derivation wired to the real

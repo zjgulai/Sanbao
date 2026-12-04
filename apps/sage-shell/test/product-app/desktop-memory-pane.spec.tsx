@@ -6,8 +6,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -103,7 +103,7 @@ describe('memory pane (S070)', () => {
     expect(region.textContent).toContain('表格偏好用 Excel 格式交付')
     expect(region.textContent).toContain('记忆提炼使用的模型')
     expect(region.textContent).toContain('Sage 标准')
-    expect(region.textContent).toContain('工作区专属的约定写在工作区规则里')
+    expect(region.textContent).toContain('每个工作区单独的规则请写在工作区设置里')
   })
 
   it('toggles 自动记忆 through settings-update and re-reads', async () => {
@@ -184,7 +184,7 @@ describe('memory pane (S070)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'memory-store-unavailable' }), { status: 200 })))
     const container = await mountMemory()
     const region = container.querySelector('[aria-label="记忆"]') as HTMLElement
-    expect(region.textContent).toContain('本机记忆暂时读不出来')
+    expect(region.textContent).toContain('没加载出来，请重试')
     expect(region.querySelector('[data-reason]')?.getAttribute('data-reason')).toBe('memory-store-unavailable') // B3: the code rides data-reason
     expect(region.textContent).not.toContain('已保存 0')
   })

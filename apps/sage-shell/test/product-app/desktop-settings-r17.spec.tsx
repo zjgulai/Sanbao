@@ -6,8 +6,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -76,7 +76,7 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     expect(pane.querySelector('h2')?.textContent).toBe('扩展管理')
     expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(1)
     expect(pane.textContent).toContain('已安装扩展')
-    expect(pane.textContent).toContain('未接线')
+    expect(pane.textContent).toContain('去管理扩展')
     // No fabricated controls: the structure reproduces labels and descriptions only.
     expect(pane.querySelectorAll('select, input')).toHaveLength(0)
   })
@@ -97,8 +97,9 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     click(button(container, '设置项 个人资料'))
     const pane = container.querySelector('[aria-label="个人资料"]')!
     expect(pane.textContent).toContain('已登录')
-    expect(pane.textContent).toContain('不显示凭据')
-    expect(pane.textContent).toContain('用量与活跃统计未接线')
+    expect(pane.textContent).toContain('不会显示密码或密钥')
+    expect(pane.querySelector('[data-feature-gate-id="billing.cloud-quota"]')).not.toBeNull()
+    expect(pane.textContent).toContain('当前版本尚未连接云端商业账户服务')
     click(button(container, '退出登录'))
     expect(onAction).toHaveBeenCalledWith('logout')
 
@@ -141,9 +142,12 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     const nav = container.querySelector('[aria-label="设置导航"]')!
     expect(nav.querySelectorAll('li button')).toHaveLength(15)
-    for (const group of ['个人', '集成', '编码', '企业管理', '其他']) {
+    for (const group of ['个人与外观', '能力与安全', '系统与支持', '企业管理']) {
       expect(nav.textContent).toContain(group)
     }
+    search(container, '崩溃')
+    expect(container.querySelector('[aria-label="设置项 帮助与诊断"]')).not.toBeNull()
+    search(container, '')
     expect(nav.textContent).not.toContain('归档管理')
     // ADR-0491 B4: 企业管理 has no backend yet — it is last, folded, and labelled 即将支持;
     // its panes stay in the DOM and reachable, and landing on one opens the fold.
@@ -156,8 +160,8 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     click(button(container, '设置项 安全'))
     const security = container.querySelector('[aria-label="安全"]')!
     expect(security.querySelector('h2')?.textContent).toBe('安全')
-    expect(security.textContent).toContain('静态检查（免费）')
-    expect(security.textContent).toContain('未接线')
+    expect(security.textContent).toContain('敏感信息检查')
+    expect(security.textContent).toContain('已默认开启')
 
     // B4-02 (ADR-0442 Q3-04): the 移动端 entry is gone with its page — the product has no
     // mobile client, so the pane had no fact to show. The navigation must not offer it.

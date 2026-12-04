@@ -5,12 +5,14 @@ module: sage-shell
 topic: agent-architecture-figma-uiux-execution-tickets
 status: stable
 created: 2026-11-22
-updated: 2026-11-23
+updated: 2026-11-26
 owner: self
 source: human+ai
 ---
 
 # Sage AI Agent 全模块补齐、Figma 主稿 UI/UX 对齐与基座升级执行票据
+
+> 后续桌面升级执行入口为[2026-11-26复用票据](2026-11-26-billing-accounts-desktop-reuse-tickets.md)。本文件记录二期历史实施，不驱动新主参照的页面裁决。
 
 - 日期：2026-11-22
 - 状态：已完成（`stable`；全部 7 个波次共 26 张票据已完成代码实现、单测闭环、`0.2.2-rc.5` 隔离物化与内测 `Sage.app` 装配验真，登记至 `ADR-0519`–`ADR-0527`）

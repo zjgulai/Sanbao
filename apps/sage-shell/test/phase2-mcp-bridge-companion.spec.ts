@@ -5,8 +5,8 @@ import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { handleCommerceMcpMessage } from '../src/main/commerce-mcp-server.js'
-import { createMobileApprovalBridge } from '../src/main/mobile-approval-bridge.js'
-import { updateRuntimeCapabilities } from '../src/main/runtime-capabilities-store.js'
+import { createMobileApprovalBridge } from '../src/main/session/mobile-approval-bridge.js'
+import { updateRuntimeCapabilities } from '../src/main/runtime/runtime-capabilities-store.js'
 import { LOCAL_PATCH_FILE, ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []

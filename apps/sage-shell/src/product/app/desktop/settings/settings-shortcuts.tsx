@@ -1,0 +1,290 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Icon } from '../ui/icons.js'
+import { readLocalJsonMap, writeLocalJsonMap } from '../session/session-window-bag.js'
+import type { SettingsController } from './settings-controller.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { SHORTCUT_GROUPS, shortcutCommandFor } from './settings-observed.js'
+import { Kbd } from './display.js'
+import type { ShortcutBinding } from '../../../../appservice/contracts.js'
+
+function formatKeyCombo(event: React.KeyboardEvent): string | null {
+  if (event.nativeEvent.isComposing || event.key === 'Process' || event.key === 'Unidentified') return null
+  if (['Meta', 'Control', 'Alt', 'Shift'].includes(event.key)) return null
+  const parts: string[] = []
+  if (event.metaKey) parts.push('⌘')
+  if (event.ctrlKey) parts.push('Ctrl')
+  if (event.altKey) parts.push('Option')
+  if (event.shiftKey) parts.push('Shift')
+  if (parts.length === 0) return null
+  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key
+  parts.push(key)
+  return parts.join(' + ')
+}
+
+/** R17-C: the observed shortcut-edit modal shell (QB18-04 / QB19-02). When `writable` is false
+ *  (display-only consumers), recording and saving stay disabled with the honest note; when
+ *  `writable` is true, key combinations can be recorded and saved. */
+function ShortcutEditModal({ title, onClose, writable = false, initialShortcut = '', onSave }: {
+  readonly title: string
+  readonly onClose: () => void
+  readonly writable?: boolean
+  readonly initialShortcut?: string
+  readonly onSave?: (shortcut: string) => void
+}): ReactNode {
+  const [recording, setRecording] = useState(false)
+  const [draft, setDraft] = useState(initialShortcut)
+  return <div className="settings-modal-backdrop" role="presentation"
+    onKeyDown={event => {
+      if (event.nativeEvent.isComposing) return
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); return }
+      if (!writable) return
+      const combo = formatKeyCombo(event)
+      if (combo !== null) {
+        event.preventDefault()
+        event.stopPropagation()
+        setDraft(combo)
+        setRecording(false)
+      }
+    }}>
+    <div className="settings-modal" role="dialog" aria-modal="true" aria-label={title}>
+      <h3>{title}</h3>
+      <p>按下包含 ⌘/Ctrl、⌃ 或 Option/Alt 的新组合键。Escape 可取消修改。</p>
+      <button type="button" className="text-button" disabled={!writable} aria-label="按下新快捷键"
+        onClick={() => setRecording(true)}>
+        {!writable ? '按下新快捷键' : recording ? '请直接按下组合键…' : (draft !== '' ? `当前录制：${draft}` : '按下新快捷键')}
+      </button>
+      <p className="settings-observed-note">
+        {writable
+          ? (draft !== '' ? `新快捷键：${draft}` : '点上方按钮后，按下包含修饰键的组合键即可。')
+          : '当前为只读模式，不能录制或修改快捷键。'}
+      </p>
+      <div className="settings-modal-actions">
+        <button type="button" className="text-button" aria-label="取消修改" onClick={onClose}>取消</button>
+        <button type="button" className="text-button" disabled={!writable || draft.trim() === ''} aria-label="保存快捷键"
+          onClick={() => { if (writable && draft.trim() !== '') { onSave?.(draft.trim()); onClose() } }}>保存快捷键</button>
+      </div>
+    </div>
+  </div>
+}
+
+const SEND_SHORTCUT_OPTIONS = ['Enter', '⌘ Enter'] as const
+
+function SendShortcutSelect({ value = 'Enter', onChange }: {
+  readonly value?: string
+  readonly onChange?: (next: string) => void
+} = {}): ReactNode {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const current = SEND_SHORTCUT_OPTIONS.includes(value as typeof SEND_SHORTCUT_OPTIONS[number]) ? value : 'Enter'
+  const close = (restore = true): void => {
+    setOpen(false)
+    if (restore) trigger.current?.focus({ preventScroll: true })
+  }
+  useEffect(() => {
+    if (!open) return
+    const outside = (event: PointerEvent): void => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
+  const keys = (event: React.KeyboardEvent): void => {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return }
+    if (event.key === 'Tab') { close(false); return }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const options = Array.from(list.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])
+    if (options.length === 0) return
+    const index = options.indexOf(document.activeElement as HTMLButtonElement)
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+      : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length
+    options[next]?.focus()
+  }
+  return <div ref={root} className="settings-shortcuts-send">
+    <button ref={trigger} id="settings-shortcuts-send-trigger" type="button" role="combobox"
+      aria-label="发送任务" aria-expanded={open} aria-haspopup="listbox"
+      aria-controls={open ? 'settings-shortcuts-send-options' : undefined}
+      className="settings-basic-select"
+      onClick={() => { if (open) close(true); else setOpen(true) }}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return
+        if (open && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return }
+        if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); setOpen(true) }
+      }}>
+      <span>{current}</span><Icon name="down" size={16} />
+    </button>
+    {open ? <div ref={list} id="settings-shortcuts-send-options" role="listbox" aria-label="发送任务快捷键"
+      data-focus-return="settings-shortcuts-send-trigger" className="settings-shortcuts-send-menu" onKeyDown={keys}>
+      {SEND_SHORTCUT_OPTIONS.map((option) => <button type="button" role="option"
+        aria-selected={option === current} tabIndex={option === current ? 0 : -1} key={option}
+        onClick={() => { onChange?.(option); close(true) }}>
+        <span>{option}</span>{option === current ? <Icon name="check" size={16} /> : null}
+      </button>)}
+    </div> : null}
+  </div>
+}
+
+/** R17-C: the 快捷键 page — the 5 observed groups / 16 commands plus the REAL local search
+ *  (QB18-01/02: filter over command or description; the no-match copy and clear are the
+ *  observed interaction). When `settings` is supplied, custom shortcuts and the send shortcut
+ *  persist locally on this device. */
+export function ShortcutsPane({ settings }: { readonly settings?: SettingsController } = {}): ReactNode {
+  const [query, setQuery] = useState('')
+  const [editing, setEditing] = useState<string | null>(null)
+  // R6: the controller's shortcuts family is the source of truth once it exists. The window-name
+  // map stays only as the seam for display-only fakes (settings === undefined).
+  const [customShortcuts, setCustomShortcuts] = useState<Record<string, string>>(() => {
+    if (settings === undefined) return {}
+    const snapshot = settings.snapshot()
+    if (snapshot.read.kind === 'read') {
+      const saved: Record<string, string> = {}
+      for (const binding of snapshot.read.value.shortcuts.bindings) {
+        // 发送消息 was the pre-BR-41 label; keep older device settings working.
+        saved[binding.command === '发送消息' ? '发送任务' : binding.command] = binding.keys
+      }
+      return saved
+    }
+    return readLocalJsonMap<string>('shortcuts')
+  })
+  const [saveNotice, setSaveNotice] = useState<string | null>(null)
+  const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
+  useEffect(() => {
+    if (settings === undefined) return
+    const unsubscribe = settings.subscribe((snapshot) => {
+      setReadKind(snapshot.read.kind === 'read' ? 'read' : 'unavailable')
+      if (snapshot.read.kind === 'read') {
+        const saved: Record<string, string> = {}
+        for (const binding of snapshot.read.value.shortcuts.bindings) {
+          // 发送消息 was the pre-BR-41 label; keep older device settings working.
+          saved[binding.command === '发送消息' ? '发送任务' : binding.command] = binding.keys
+        }
+        setCustomShortcuts(saved)
+        writeLocalJsonMap('shortcuts', saved)
+      }
+    })
+    void settings.refresh()
+    return unsubscribe
+  }, [settings])
+  const saveCustomShortcut = (label: string, shortcut: string): void => {
+    const next = { ...customShortcuts, [label]: shortcut }
+    if (settings === undefined) return
+    if (settings.saveShortcuts === undefined) {
+      // No persistence seam: do not stage a local value that looks saved.
+      setSaveNotice('当前为只读模式，修改不会保存。')
+      return
+    }
+    const bindings: ShortcutBinding[] = Object.entries(next)
+      .filter(([, keys]) => keys.trim() !== '')
+      .map(([command, keys]) => ({ command, keys }))
+    void settings.saveShortcuts(bindings).then((result) => {
+      if (result.outcome === 'saved') {
+        setCustomShortcuts(next)
+        writeLocalJsonMap('shortcuts', next)
+        setSaveNotice('已保存')
+      } else {
+        // The wire parser refused a duplicate combination; keep the previous device value.
+        setSaveNotice('没保存成功：这个按键已经绑给别的命令了')
+      }
+    })
+  }
+  const resetShortcuts = (): void => {
+    if (settings === undefined) return
+    if (settings.saveShortcuts === undefined) {
+      setSaveNotice('当前为只读模式，修改不会保存。')
+      return
+    }
+    void settings.saveShortcuts([]).then((result) => {
+      if (result.outcome === 'saved') {
+        setCustomShortcuts({})
+        writeLocalJsonMap('shortcuts', {})
+        setSaveNotice('已恢复默认快捷键')
+      } else {
+        setSaveNotice('恢复默认没成功，请重试')
+      }
+    })
+  }
+  const headerNote = settings === undefined
+    ? `${DESKTOP_COPY.settings.shortcutsSubtitle}（当前只读）`
+    : readKind === 'pending'
+      ? `${DESKTOP_COPY.settings.shortcutsSubtitle}（正在加载…）`
+      : readKind === 'read'
+        ? DESKTOP_COPY.settings.shortcutsSubtitle
+        : `${DESKTOP_COPY.settings.shortcutsSubtitle}（设置没加载出来）`
+  const q = query.trim()
+  const total = SHORTCUT_GROUPS.reduce((count, group) => count + group.rows.length, 0)
+  const customCount = Object.keys(customShortcuts).filter((k) => customShortcuts[k]).length
+  const groups = SHORTCUT_GROUPS
+    .map((group) => ({ group: group.group, icon: group.icon, rows: group.rows.filter((row) => row.label.includes(q) || row.note.includes(q) || (row.keys ?? []).join(' ').includes(q)) }))
+    .filter((group) => group.rows.length > 0)
+  const defaultCombo = (label: string): string =>
+    SHORTCUT_GROUPS.flatMap((group) => group.rows).find((row) => row.label === label)?.keys?.join(' + ') ?? ''
+  return <section className="settings-observed" aria-label={DESKTOP_COPY.settings.shortcutsTitle}>
+    <header>
+      <h2>{DESKTOP_COPY.settings.shortcutsTitle}</h2>
+      <p>{headerNote} 冲突时会提示不会覆盖；中文输入法打字时不会误触发。</p>
+      {saveNotice !== null ? <p className="settings-observed-note" role="status">{saveNotice}</p> : null}
+    </header>
+    <section className="settings-observed-group" aria-label="应用快捷键">
+      <h3>应用快捷键</h3>
+      <p className="settings-observed-note">
+        {settings === undefined
+          ? `共 ${total} 条常用操作（只读）。`
+          : `共 ${total} 条常用操作，已自定义 ${customCount} 条。`}
+      </p>
+      <label className="settings-search">
+        <span>搜索快捷键</span>
+        <input type="search" value={query} aria-label="搜索快捷键" placeholder="搜索命令、说明或组合键"
+          onChange={event => setQuery(event.currentTarget.value)} />
+      </label>
+      {groups.length === 0
+        ? <p className="settings-nav-empty">没有找到包含“{q}”的命令、说明或组合键。
+          <button type="button" className="text-button" aria-label="清空搜索" onClick={() => setQuery('')}>清空搜索</button></p>
+        : null}
+    </section>
+    {groups.map((group) => <section className="settings-observed-group" key={group.group} aria-label={group.group}>
+      <h3>{group.group}</h3>
+      <ul>
+        {group.rows.map((row) => {
+          const custom = customShortcuts[row.label]
+          const command = shortcutCommandFor(row.label)
+          const editable = command !== undefined && command !== 'send-message'
+          const shownKeys = custom !== undefined ? custom.split(' + ') : (row.keys ?? [])
+          return <li className="settings-observed-row" key={row.label}>
+            <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={16} /></span>
+            <span className="settings-row-text">
+              <strong>{row.label}</strong>
+              <small>{row.note}</small>
+            </span>
+            {command === 'send-message'
+              ? <SendShortcutSelect
+                value={customShortcuts['发送任务'] ?? 'Enter'}
+                onChange={(opt) => { if (settings !== undefined) saveCustomShortcut('发送任务', opt) }} />
+              : editable
+                ? <button type="button" className="text-button settings-shortcuts-edit" aria-label={`修改 ${row.label} 快捷键`}
+                  onClick={() => setEditing(row.label)}><Kbd keys={shownKeys} /></button>
+                : <span className="settings-shortcuts-keys"><Kbd keys={shownKeys} /></span>}
+            <span className="settings-observed-state">
+              {command === undefined ? '默认' : settings === undefined ? '只读' : '可改'}
+            </span>
+          </li>
+        })}
+      </ul>
+    </section>)}
+    <div className="settings-shortcuts-reset">
+      <button type="button" className="text-button" aria-label="恢复默认" disabled={settings === undefined || customCount === 0}
+        onClick={resetShortcuts}>恢复默认</button>
+    </div>
+    {editing !== null
+      ? <ShortcutEditModal
+        title={`修改“${editing}”快捷键`}
+        writable={settings !== undefined}
+        initialShortcut={customShortcuts[editing] ?? defaultCombo(editing)}
+        onSave={(shortcut) => saveCustomShortcut(editing, shortcut)}
+        onClose={() => setEditing(null)} />
+      : null}
+  </section>
+}
+

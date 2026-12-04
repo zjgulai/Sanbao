@@ -22,12 +22,12 @@ const readDefaultRepoText = (relPath) => {
 // Unique route paths / source constants. A path may register one record per method — the
 // settings route carries GET (read) and POST (save) records — so `routes.length` may exceed
 // this denominator while the unique-path count must match it exactly.
-const EXPECTED_ROUTES = 91
+const EXPECTED_ROUTES = 99
 const CLASSIFICATION_COUNTS = Object.freeze({
-  'read-only': 16,
+  'read-only': 17,
   'local-preference': 0,
-  'local-system': 40,
-  'protected-effect': 47,
+  'local-system': 46,
+  'protected-effect': 48,
   unsupported: 0,
 })
 
@@ -42,6 +42,7 @@ const READ_ONLY_PATHS = new Set([
   '/.sage/session/job-read',
   '/.sage/session/attempt-status',
   '/.sage/session/stream',
+  '/.sage/session/suggestions',
   '/.sage/search',
   '/.sage/artifacts/observe',
   '/.sage/artifacts/open',
@@ -71,6 +72,10 @@ const LOCAL_SYSTEM_PATHS = new Set([
   '/.sage/extensions/mcp',
   // T12: the local knowledge-base write half (the read half rides /.sage/state's readout).
   '/.sage/knowledge/bases',
+  // BR-65: the main-owned document-import source pick — dialog + admission + single-use token.
+  '/.sage/knowledge/import-source-pick',
+  // BR-65: the main-owned skill-bundle source pick — same pick/token contract for installs.
+  '/.sage/extensions/skill-source-pick',
   // QDR.P07: the collaboration write half — device-local data, no matter/session/external system.
   '/.sage/collaboration',
   // R5: the acceptance ledger — device-local decisions and locks.
@@ -81,8 +86,14 @@ const LOCAL_SYSTEM_PATHS = new Set([
   '/.sage/automation',
   // R8: the knowledge detail read (the list half rides /.sage/state's readout).
   '/.sage/knowledge/detail',
+  // A07 / E2E-12: on-demand bounded repoWiki generation.
+  '/.sage/knowledge/wiki/generate',
   // R12: the exportable diagnostics bundle (device-local, scrubbed).
   '/.sage/diagnostics/export',
+  // NA-06: open crash-dumps directory in OS file manager (device-local, never exposes path).
+  '/.sage/diagnostics/open-crash-dumps',
+  // CUX-15: cross-matter attention summary across pending approvals, clarifications and failures.
+  '/.sage/attention',
   // R13: the artifact version history and the two-version diff.
   '/.sage/artifacts/versions',
   '/.sage/artifacts/diff',
@@ -109,6 +120,8 @@ const LOCAL_SYSTEM_PATHS = new Set([
   // B03: the approval-grant ledger — device-local revocation; coverage reads ride the
   // session approvals status, never this write route.
   '/.sage/approval-grants/revoke',
+  // WSX-06 (ADR-0587 D2): main-owned workspace directory preview issuing candidateToken.
+  '/.sage/workspace/pick',
   // T9: the domain Ticket decide write — the ledger is a device-local sealed file and the
   // human-facing act is one POST-only decide; the read half rides /.sage/state's domain slot.
   '/.sage/domain',
@@ -122,12 +135,15 @@ const LOCAL_SYSTEM_ROUTE_FACTS = new Map([
     { method: 'POST', operations: ['save'], providers: ['settingsWrite'] },
   ]],
   ['/.sage/knowledge/bases', [{ method: 'POST', operations: ['create'], providers: ['knowledgeWrite'] }]],
+  ['/.sage/knowledge/import-source-pick', [{ method: 'POST', operations: ['pick'], providers: ['importSourcePick'] }]],
+  ['/.sage/extensions/skill-source-pick', [{ method: 'POST', operations: ['pick'], providers: ['skillSourcePick'] }]],
   ['/.sage/knowledge/detail', [{ method: 'GET', operations: ['read'], providers: ['knowledgeRead'] }]],
+  ['/.sage/knowledge/wiki/generate', [{ method: 'POST', operations: ['generate'], providers: ['repoWikiGenerate'] }]],
   ['/.sage/acceptance/decide', [{ method: 'POST', operations: ['decide'], providers: ['acceptanceDecide'] }]],
   ['/.sage/notifications', [{ method: 'POST', operations: ['mark-read', 'mark-all-read', 'record'], providers: ['notificationWrite'] }]],
-  ['/.sage/automation', [{ method: 'POST', operations: ['save', 'enable', 'disable', 'run-now'], providers: ['automationWrite'] }]],
-  // T9: the domain Ticket decide write — the read half rides the domain state slot.
-  ['/.sage/domain', [{ method: 'POST', operations: ['decide'], providers: ['domainWrite'] }]],
+  ['/.sage/automation', [{ method: 'POST', operations: ['save', 'enable', 'disable', 'run-now', 'delete'], providers: ['automationWrite'] }]],
+  // T9 + E2E-12: the domain Ticket decide and local Source CRUD writes — read half rides domain slot.
+  ['/.sage/domain', [{ method: 'POST', operations: ['decide', 'source-save', 'source-toggle', 'source-remove'], providers: ['domainWrite'] }]],
   ['/.sage/collaboration', [{ method: 'POST', operations: ['create', 'move'], providers: ['collaborationWrite'] }]],
   ['/.sage/extensions', [
     { method: 'GET', operations: ['read'], providers: ['extensionsRead'] },
@@ -141,9 +157,12 @@ const LOCAL_SYSTEM_ROUTE_FACTS = new Map([
   ]],
   ['/.sage/extensions/mcp', [
     { method: 'GET', operations: ['read'], providers: ['mcpRead'] },
-    { method: 'POST', operations: ['save', 'delete'], providers: ['mcpWrite'] },
+    { method: 'POST', operations: ['save', 'delete', 'probe', 'restart-host'], providers: ['mcpWrite'] },
   ]],
   ['/.sage/diagnostics/export', [{ method: 'GET', operations: ['read'], providers: ['diagnosticsExport'] }]],
+  ['/.sage/diagnostics/open-crash-dumps', [{ method: 'POST', operations: ['open'], providers: ['diagnosticsOpenCrashDumps'] }]],
+  ['/.sage/attention', [{ method: 'GET', operations: ['read'], providers: ['attentionRead'] }]],
+  ['/.sage/workspace/pick', [{ method: 'POST', operations: ['pick'], providers: ['pickWorkspace'] }]],
   ['/.sage/artifacts/versions', [{ method: 'GET', operations: ['read'], providers: ['artifactVersions'] }]],
   ['/.sage/artifacts/diff', [{ method: 'GET', operations: ['read'], providers: ['artifactDiff'] }]],
   ['/.sage/attachments/thumbnail', [{ method: 'GET', operations: ['read'], providers: ['attachmentThumbnail'] }]],
@@ -219,6 +238,9 @@ const PROTECTED_ADMISSION_PATHS = new Set([
   '/.sage/session/send',
   '/.sage/session/stop',
   '/.sage/session/resume',
+  // C14 (ADR-0546 B3): the session-title rename — the precheck slice of the same family
+  // (plan-mode/pending precedent): front chain admits, provider executes, no persistence step.
+  '/.sage/session/title',
   '/.sage/session/pending',
   '/.sage/session/queue',
   '/.sage/session/clarification-answer',
@@ -259,12 +281,15 @@ const PROTECTED_ADMISSION_PATHS = new Set([
   '/.sage/preferences',
   '/.sage/feedback',
   '/.sage/edit-drafts/writeback',
+  '/.sage/edit-drafts/create',
+  '/.sage/draft/prepare-confirm',
+  '/.sage/draft/kickoff-plan',
+  '/.sage/playbook',
 ])
 
-// L1-C (ADR-0351): the two confirmation-pipeline routes run admitDraftConversionPrecheck before
-// touching the store. They do NOT enter the unavailable-first authority mode (prepare-confirm is
-// still a prepare-only-bypass violation; convert still runs via runCommand) — the precheck is
-// tracked separately so the matrix can record it without changing those authority declarations.
+// L1-C (ADR-0351) + E2E-14 (ADR-0607): the conversion-precheck paths run admitDraftConversionPrecheck
+// before touching the store; `prepare-confirm` and `kickoff-plan` enter compliant protected-effect
+// admission, and `convert` stays in `runCommand`.
 const CONVERSION_PRECHECK_PATHS = new Set([
   '/.sage/draft/prepare-confirm',
   '/.sage/draft/convert',
@@ -282,8 +307,8 @@ const SESSION_CONTROL_ADMISSION_PATHS = new Set([
 
 const EDIT_DRAFT_CREATE_PATH = '/.sage/edit-drafts/create'
 const EDIT_DRAFT_CREATE_AUTHORITY = Object.freeze({
-  status: 'violation',
-  mode: 'protected-effect-source-read-admitted',
+  status: 'compliant',
+  mode: 'protected-effect-source-read-and-precheck-admitted',
 })
 
 const MATTER_LINK_PATH = '/.sage/matter/link'
@@ -339,16 +364,14 @@ const MIXED_POLICY = new Map([])
 
 const CB1_CHECKS = Object.freeze([
   'sage-service-url',
-  'origin-if-present',
-  'frame-not-contaminated',
-])
-
-const CB1_MISSING = Object.freeze([
   'origin-required',
   'frame-ready',
+  'frame-not-contaminated',
   'active-session',
   'read-policy',
 ])
+
+const CB1_MISSING = Object.freeze([])
 
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -394,6 +417,7 @@ function authorityFor(path, classification) {
   if (classification === 'read-only') return { status: 'compliant', mode: 'projection-read-admission-unavailable-first' }
   if (classification === 'local-preference') return { status: 'partial', mode: 'local-main-with-partial-caller-binding' }
   if (path === EDIT_DRAFT_CREATE_PATH) return EDIT_DRAFT_CREATE_AUTHORITY
+  if (AUTH_LIFECYCLE_PATHS.has(path)) return { status: 'compliant', mode: 'auth-lifecycle-admission-unavailable-first' }
   if (RUN_COMMAND_PATHS.has(path)) return { status: 'compliant', mode: 'runCommand' }
   if (SESSION_CONTROL_ADMISSION_PATHS.has(path)) return { status: 'compliant', mode: 'session-control-front-authority-admission' }
   if (PROTECTED_ADMISSION_PATHS.has(path)) return { status: 'compliant', mode: 'protected-effect-admission-unavailable-first' }
@@ -403,7 +427,6 @@ function authorityFor(path, classification) {
   }
   if (CONTEXT_SELECTION_PATHS.has(path)) return { status: 'compliant', mode: 'active-context-selection-unavailable-first' }
   if (PREPARE_ONLY_PATHS.has(path)) return { status: 'violation', mode: 'prepare-only-bypass' }
-  if (AUTH_LIFECYCLE_PATHS.has(path)) return { status: 'violation', mode: 'auth-special-bypass' }
   return { status: 'violation', mode: 'direct-provider-bypass' }
 }
 
@@ -501,6 +524,70 @@ function providerUsesProtectedAdmission(compositionText, providers) {
     if (draftConversionPrecheckBound && block.includes('precheckDraftConversion(')) return true
     return false
   })
+}
+
+/** C14 (ADR-0546 B3): the exact source facts of the session-title rename — the provider block
+ *  must run the front chain through admitSessionCorePrecheck (the plan-mode slice's shape),
+ *  gate the port on the verdict, and never touch the full persistence step (Sanbao#1 wedge). */
+function sessionTitleAdmissionViolations(compositionText) {
+  const violations = []
+  const block = extractMethodBlock(compositionText, 'renameSession')
+  if (block === null) {
+    violations.push('renameSession block not found')
+    return violations
+  }
+  if (!block.includes('admitSessionCorePrecheck({')) violations.push('renameSession must call admitSessionCorePrecheck')
+  if (!block.includes("operation: 'session.title.rename'")) violations.push('renameSession precheck operation must be session.title.rename')
+  if (!block.includes("candidate: { kind: 'matter', matterRef: request.matterRef }")) violations.push('renameSession candidate must pair the request matterRef')
+  if (!block.includes('options.sessionTitle')) violations.push('renameSession must dispatch options.sessionTitle after the precheck')
+  if (block.includes('admitSessionCoreProtectedEffect(')) violations.push('renameSession must not run the full persistence chain (Sanbao#1 wedge)')
+  return violations
+}
+
+function playbookAdmissionViolations(compositionText) {
+  const violations = []
+  if (typeof compositionText !== 'string') {
+    violations.push('compositionText unavailable for playbook admission check')
+    return violations
+  }
+  const helperIdx = compositionText.indexOf('async function precheckLocalPlaybookWrite(')
+  const helperEnd = helperIdx < 0 ? -1 : compositionText.indexOf('async function precheckAuthLifecycleRoute(', helperIdx)
+  const helperBlock = helperIdx < 0 || helperEnd < 0 ? null : compositionText.slice(helperIdx, helperEnd)
+  if (helperBlock === null
+    || !helperBlock.includes('admitSessionCorePrecheck({')
+    || !helperBlock.includes('admitAuthLifecycle({')) {
+    violations.push('precheckLocalPlaybookWrite must enforce both admitSessionCorePrecheck and admitAuthLifecycle (E2E-14)')
+  }
+  for (const [method, operation] of [
+    ['savePlaybook', 'playbook.save'],
+    ['updatePlaybook', 'playbook.update'],
+    ['deletePlaybook', 'playbook.delete'],
+  ]) {
+    const block = extractMethodBlock(compositionText, method)
+    if (block === null || !block.includes(`precheckLocalPlaybookWrite(options, '${operation}', request)`)) {
+      violations.push(`${method} must run precheckLocalPlaybookWrite('${operation}') before store mutation`)
+    }
+  }
+  const runBlock = extractMethodBlock(compositionText, 'runPlaybook')
+  if (runBlock === null || !runBlock.includes('admitSessionCorePrecheck({') || !runBlock.includes("operation: 'playbook.run'")) {
+    violations.push('runPlaybook must unconditionally call admitSessionCorePrecheck for playbook.run')
+  }
+  return violations
+}
+
+function editDraftCreatePrecheckViolations(compositionText) {
+  const violations = []
+  const block = extractMethodBlock(compositionText, 'prepareEditDraftCreate')
+  if (block === null) {
+    violations.push('prepareEditDraftCreate block not found')
+    return violations
+  }
+  const precheckAt = block.indexOf('admitSessionCorePrecheck({')
+  const runAt = block.indexOf('await run(request)')
+  if (precheckAt < 0 || !block.includes("operation: 'edit-drafts.create'") || runAt < 0 || runAt < precheckAt) {
+    violations.push('prepareEditDraftCreate must run admitSessionCorePrecheck(edit-drafts.create) before calling run(request)')
+  }
+  return violations
 }
 
 /** P1-T4 (ADR-0370): the exact source facts that make stop/resume admitted without a published
@@ -1208,12 +1295,15 @@ function sessionPromptDispatchViolations(input) {
   if (!dispatchText.includes("if (prepared.op === 'session.approval.answer' && options.approvalAnswer === undefined) return { state: 'not-dispatched' }")) {
     violations.push('an unwired control handler must keep its own operation not-dispatched')
   }
-  // B batch stage 4 (ADR-0317 D4): a control operation's attempt closes synchronously with the
-  // proven outcome through the main-owned recorder — never a fabricated closure, and the
-  // recorders (not dispatch) author the domain events.
-  if (!appServiceText.includes('recordControlClosed: createSessionControlCloseRecorder({')
-    || !dispatchText.includes('options.recordControlClosed?.({ matterRef: context.matterRef, attemptId: evidence.attemptId, outcome: closeOutcome })')) {
-    violations.push('the control closure recorder must be wired and invoked with the proven outcome')
+  // ADR-0548 (retires ADR-0317 D4 stage 4): a control operation mints no attempt, so dispatch
+  // has no control attempt to close and none to mark unknown. Only `session.send` reaches the
+  // attempt recorders.
+  if (appServiceText.includes('recordControlClosed') || dispatchText.includes('recordControlClosed')
+    || dispatchText.includes('closeControl(')) {
+    violations.push('a control operation owns no attempt; dispatch must not carry a control closure (ADR-0548)')
+  }
+  if (!dispatchText.includes("const answerUnknownForRequest = (): Promise<{ state: 'outcome-unknown' }> => intent.operation === 'session.send'\n      ? answerUnknown(context.matterRef, evidence.attemptId)\n      : Promise.resolve({ state: 'outcome-unknown' })")) {
+    violations.push('only session.send may write the dispatch-unknown attempt marker (ADR-0548)')
   }
   if (!closeText.includes('succeedAttempt(readMatter.matter,')
     || !closeText.includes('failAttempt(readMatter.matter,')) {
@@ -1354,10 +1444,10 @@ function deviceInstanceConfigAdmissionViolations(input) {
     : readDefaultRepoText('apps/sage-shell/src/appservice/device-instance-config-admission.ts')
   const credentialText = typeof input?.instanceCredentialText === 'string'
     ? input.instanceCredentialText
-    : readDefaultRepoText('apps/sage-shell/src/main/instance-credential.ts')
+    : readDefaultRepoText('apps/sage-shell/src/main/authority/instance-credential.ts')
   const modelConfigText = typeof input?.modelConfigText === 'string'
     ? input.modelConfigText
-    : readDefaultRepoText('apps/sage-shell/src/main/model-config.ts')
+    : readDefaultRepoText('apps/sage-shell/src/main/settings/model-config.ts')
 
   if (
     !admissionText.includes('export function admitDeviceInstanceConfig(')
@@ -1381,6 +1471,47 @@ function deviceInstanceConfigAdmissionViolations(input) {
     violations.push('model-config.ts must gate on admitDeviceInstanceConfig before any callBridgeAnswer call (ADR-0381)')
   }
 
+  return violations
+}
+
+function authLifecycleAdmissionViolations(input) {
+  const violations = []
+  const admissionText = typeof input?.authLifecycleAdmissionText === 'string'
+    ? input.authLifecycleAdmissionText
+    : readDefaultRepoText('apps/sage-shell/src/appservice/auth-lifecycle-admission.ts')
+  const compositionText = typeof input?.compositionText === 'string' ? input.compositionText : ''
+  const mainAppServiceText = typeof input?.mainAppServiceText === 'string' ? input.mainAppServiceText : ''
+
+  if (
+    !admissionText.includes('export async function admitAuthLifecycle(')
+    || !admissionText.includes("caller.state !== 'allowed' || caller.value.bindingRef !== input.correlation")
+    || !admissionText.includes("frame.state !== 'allowed'")
+    || !admissionText.includes("code: 'auth-lifecycle-unavailable'")
+  ) {
+    violations.push('auth-lifecycle-admission.ts must export admitAuthLifecycle enforcing caller & frame with named code (E2E-14)')
+  }
+
+  const helperIdx = compositionText.indexOf('async function precheckAuthLifecycleRoute(')
+  const helperEnd = helperIdx < 0 ? -1 : compositionText.indexOf('function capabilityStatus(', helperIdx)
+  const helperBlock = helperIdx < 0 || helperEnd < 0 ? null : compositionText.slice(helperIdx, helperEnd)
+  if (helperBlock === null || !helperBlock.includes('admitAuthLifecycle({')) {
+    violations.push('composition.ts precheckAuthLifecycleRoute must invoke admitAuthLifecycle')
+  }
+  for (const [method, operation] of [['login', 'auth.login'], ['logout', 'auth.logout']]) {
+    const block = extractMethodBlock(compositionText, method)
+    const gateAt = block?.indexOf(`precheckAuthLifecycleRoute(options, '${operation}')`) ?? -1
+    const optAt = block?.indexOf(`options.${method}(`) ?? -1
+    if (block === null || gateAt < 0 || (optAt >= 0 && optAt < gateAt)) {
+      violations.push(`composition.ts ${method} must invoke precheckAuthLifecycleRoute before options.${method}`)
+    }
+  }
+
+  if (
+    !mainAppServiceText.includes('authLifecyclePorts: {')
+    || !mainAppServiceText.includes('!frame.ready || frame.contaminated')
+  ) {
+    violations.push('main/app-service.ts must wire authLifecyclePorts verifying callerBinding and ready uncontaminated frame')
+  }
   return violations
 }
 
@@ -1795,10 +1926,29 @@ function sessionPromptPersistenceViolations(input) {
   }
   // ADR-0296: the closure baseline is observed before the attempt event is authored; an
   // unreadable fold fails the step closed instead of recording an unadjudicable attempt.
-  if (!persistText.includes('const observedTurnEndEdge = await options.readObservedTurnEndEdge(context.matterRef)')
+  // ADR-0548 D1: only the attempt branch has a baseline to observe.
+  if (!persistText.includes('const observedTurnEndEdge = createsAttempt\n      ? await options.readObservedTurnEndEdge(context.matterRef)\n      : null')
     || !persistText.includes("if (observedTurnEndEdge === undefined) return { state: 'unavailable' }")
     || !persistText.includes('observedTurnEndEdge,')) {
     violations.push('the persistence step must record the fold edge baseline or fail closed')
+  }
+  // ADR-0548: `session.send` is the only attempt owner. Every other operation records the
+  // zero-state `session-op-recorded` marker through the domain kernel, keyed by the
+  // service-issued request identity, in its own appendId namespace.
+  if (!persistText.includes("const createsAttempt = intent.operation === 'session.send'")
+    || !persistText.includes('next = createsAttempt\n        ? startAttempt(reverified.matter, {')
+    || !persistText.includes(': recordSessionDecision(reverified.matter, {')) {
+    violations.push('only session.send may mint an attempt; every other operation must record session-op-recorded through the domain kernel (ADR-0548)')
+  }
+  if (!persistText.includes('eventId: `session-op:${intent.requestId}`')
+    || !persistText.includes(': `session-op:${intent.requestId}`,')
+    || !persistText.includes('evidence.attemptId !== `attempt:sage.${intent.requestId}`')) {
+    violations.push('a decision-class write must use the session-op namespace and bind the sealed evidence to the request identity (ADR-0548 D5)')
+  }
+  // ADR-0548 D6: an action scope the shipped requirement snapshot does not declare stays
+  // refused for every operation; the fork must not turn the gate into a send-only check.
+  if (!persistText.includes('const requirement = declaring.length === 1 ? declaring[0] : undefined\n    if (requirement === undefined) {')) {
+    violations.push('the requirement declaration gate must stay for every operation (ADR-0548 D6)')
   }
   if (!indexText.includes('readObservedTurnEndEdge: async (matterRef: string) => {')
     || !indexText.includes("status.state === 'read' || status.state === 'no-session' ? status.lastTurnEndEdge : undefined")) {
@@ -1913,7 +2063,7 @@ function sessionPromptRegistryViolations(input) {
   if (!derivationText.includes('export function capabilityAdapterMappingDigest')
     || !derivationText.includes('export function capabilityRegistryDescriptorDigest')
     || !inventoryText.includes("from './capability-entry-derivation.js'")
-    || !registryText.includes("from './capability-entry-derivation.js'")) {
+    || !registryText.includes("from '../runtime/capability-entry-derivation.js'")) {
     violations.push('the derivation forma must stay single-sourced across the inventory producer and the registry step')
   }
   return violations
@@ -2118,7 +2268,7 @@ function settingsAdmissionViolations(mainAppServiceText) {
   }
   const writeBlock = extractFunctionBlock(mainAppServiceText, 'createSettingsWriteRunner')
   if (writeBlock === null) return [...violations, 'createSettingsWriteRunner is missing from the main app-service assembly']
-  if (!writeBlock.includes("admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications', readonly savedAt: string | null }>({")) {
+  if (!writeBlock.includes("admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications' | 'tokenLimits', readonly savedAt: string | null }>({")) {
     violations.push('the settings write runner must enter admitLocalSystemWrite with its exact receipt type')
   }
   if (!writeBlock.includes("unavailableCode: 'settings-unavailable'")) {
@@ -2328,7 +2478,7 @@ function mcpAdmissionViolations(mainAppServiceText, localSystemRunnersText = '')
     if (!writeBlock.includes('validatesWriteValue: isMcpWriteOutcome')) {
       violations.push('the mcp write runner must validate the exact receipt-or-refusal shape')
     }
-    for (const port of ['options.mcpSave', 'options.mcpDelete']) {
+    for (const port of ['options.mcpSave', 'options.mcpDelete', 'options.mcpProbe', 'options.mcpRestartHost']) {
       if (!writeBlock.includes(port)) violations.push(`the mcp write runner must write through ${port}`)
     }
     if (!writeBlock.includes('frame.generation === frameGeneration')) {
@@ -2474,6 +2624,29 @@ function knowledgeAdmissionViolations(mainAppServiceText, localSystemRunnersText
     if (!readBlock.includes('options.knowledgeRead?.(request)')) {
       violations.push('the knowledge detail read must read through the main-owned port')
     }
+  }
+  return violations
+}
+
+/** E2E-12 (A07): explicit on-demand repoWiki generator behind local-system write admission. */
+function repoWikiGenerateAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
+  const violations = []
+  if (!mainAppServiceText.includes('repoWikiGenerate: createRepoWikiGenerateRunner(options)')) {
+    violations.push('the service assembly must forward repoWikiGenerate: createRepoWikiGenerateRunner(options)')
+  }
+  const block = extractFunctionBlock(localSystemRunnersText, 'createRepoWikiGenerateRunner')
+  if (block === null) return [...violations, 'createRepoWikiGenerateRunner is missing from the local-system runners assembly']
+  if (!block.includes('admitLocalSystemWrite<RepoWikiGenerateOutcome>({')) {
+    violations.push('the repoWiki runner must enter admitLocalSystemWrite with RepoWikiGenerateOutcome')
+  }
+  if (!block.includes("unavailableCode: 'repo-wiki-store-unavailable'")) {
+    violations.push('the repoWiki runner must use its route-specific unavailable code')
+  }
+  if (!block.includes('validatesWriteValue: isRepoWikiGenerateOutcome')) {
+    violations.push('the repoWiki runner must validate the closed RepoWikiGenerateOutcome shape')
+  }
+  if (!block.includes('const written = await options.repoWikiGenerate?.(request)')) {
+    violations.push('the repoWiki runner must write through the main-owned repoWikiGenerate port')
   }
   return violations
 }
@@ -2691,6 +2864,75 @@ function diagnosticsExportAdmissionViolations(mainAppServiceText, localSystemRun
   }
   if (!block.includes('const bundle = options.diagnosticsExport?.()')) {
     violations.push('the diagnostics runner must read through the main-owned diagnostics port')
+  }
+  return violations
+}
+
+/** NA-06: open crash-dumps directory behind the same local-system read admission. */
+function diagnosticsOpenCrashDumpsAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
+  const violations = []
+  if (!mainAppServiceText.includes('diagnosticsOpenCrashDumps: createDiagnosticsOpenCrashDumpsRunner(options)')) {
+    violations.push('the service assembly must forward diagnosticsOpenCrashDumps: createDiagnosticsOpenCrashDumpsRunner(options)')
+  }
+  const block = extractFunctionBlock(localSystemRunnersText, 'createDiagnosticsOpenCrashDumpsRunner')
+  if (block === null) return [...violations, 'createDiagnosticsOpenCrashDumpsRunner is missing from the main app-service assembly']
+  if (!block.includes('admitLocalSystemRead<DiagnosticsOpenCrashDumpsOutcome>({')) {
+    violations.push('the diagnostics crash-dumps runner must enter admitLocalSystemRead with DiagnosticsOpenCrashDumpsOutcome')
+  }
+  if (!block.includes("unavailableCode: 'diagnostics-unavailable'")) {
+    violations.push('the diagnostics crash-dumps runner must use its route-specific unavailable code')
+  }
+  if (!block.includes('validatesReadValue: isDiagnosticsOpenCrashDumpsOutcome')) {
+    violations.push('the diagnostics crash-dumps runner must validate the closed outcome shape')
+  }
+  if (!block.includes('options.diagnosticsOpenCrashDumps')) {
+    violations.push('the diagnostics crash-dumps runner must call options.diagnosticsOpenCrashDumps')
+  }
+  return violations
+}
+
+/** CUX-15: cross-matter attention read behind local-system read admission. */
+function attentionReadAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
+  const violations = []
+  if (!mainAppServiceText.includes('attentionRead: createAttentionReadRunner(options)')) {
+    violations.push('the service assembly must forward attentionRead: createAttentionReadRunner(options)')
+  }
+  const block = extractFunctionBlock(localSystemRunnersText, 'createAttentionReadRunner')
+  if (block === null) return [...violations, 'createAttentionReadRunner is missing from the local-system runners assembly']
+  if (!block.includes('admitLocalSystemRead<AttentionSummaryView>({')) {
+    violations.push('the attention runner must enter admitLocalSystemRead with AttentionSummaryView')
+  }
+  if (!block.includes("unavailableCode: 'attention-unavailable'")) {
+    violations.push('the attention runner must use its route-specific unavailable code')
+  }
+  if (!block.includes('validatesReadValue: isAttentionSummaryView')) {
+    violations.push('the attention runner must validate the closed AttentionSummaryView shape')
+  }
+  if (!block.includes('await options.attentionRead?.()')) {
+    violations.push('the attention runner must read through the main-owned attention port')
+  }
+  return violations
+}
+
+/** WSX-06: read-only workspace directory preview behind local-system read admission. */
+function workspacePickAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
+  const violations = []
+  if (!mainAppServiceText.includes('pickWorkspace: createWorkspacePickRunner(options)')) {
+    violations.push('the service assembly must forward pickWorkspace: createWorkspacePickRunner(options)')
+  }
+  const block = extractFunctionBlock(localSystemRunnersText, 'createWorkspacePickRunner')
+  if (block === null) return [...violations, 'createWorkspacePickRunner is missing from the main app-service assembly']
+  if (!block.includes('admitLocalSystemRead<WorkspacePickOutcome>({')) {
+    violations.push('the workspace pick runner must enter admitLocalSystemRead with WorkspacePickOutcome')
+  }
+  if (!block.includes("unavailableCode: 'workspace-pick-unavailable'")) {
+    violations.push('the workspace pick runner must use its route-specific unavailable code')
+  }
+  if (!block.includes('validatesReadValue: isWorkspacePickOutcome')) {
+    violations.push('the workspace pick runner must validate the closed outcome shape')
+  }
+  if (!block.includes('options.pickWorkspace')) {
+    violations.push('the workspace pick runner must call options.pickWorkspace')
   }
   return violations
 }
@@ -3282,6 +3524,44 @@ function billingAdmissionViolations(mainAppServiceText) {
   return violations
 }
 
+/** BR-65: the two source-pick routes share one runner. Same device-local kernel as the
+ *  knowledge family — caller binding, ready uncontaminated frame, post-read freshness — and
+ *  the pick outcome itself is the read value. Each route pins its own provider and its own
+ *  unavailable code at the service assembly so a swapped provider cannot pass silently. */
+function sourcePickAdmissionViolations(path, mainAppServiceText) {
+  const violations = []
+  const isImportPick = path === '/.sage/knowledge/import-source-pick'
+  const provider = isImportPick ? 'importSourcePick' : 'skillSourcePick'
+  const unavailableCode = isImportPick ? 'import-source-pick-unavailable' : 'skill-source-pick-unavailable'
+  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
+    violations.push('the source-pick runner must import the admitted local-system kernels')
+  }
+  if (!mainAppServiceText.includes(`${provider}: createSourcePickRunner(options, options.${provider}, '${unavailableCode}')`)) {
+    violations.push(`the service assembly must forward ${provider}: createSourcePickRunner(options, options.${provider}, '${unavailableCode}')`)
+  }
+  const block = extractFunctionBlock(mainAppServiceText, 'createSourcePickRunner')
+  if (block === null) return [...violations, 'createSourcePickRunner is missing from the main app-service assembly']
+  if (!block.includes('admitLocalSystemRead<')) {
+    violations.push('the source-pick runner must enter admitLocalSystemRead')
+  }
+  if (!block.includes('validatesReadValue: isSourcePickOutcome')) {
+    violations.push('the source-pick runner must validate the pick outcome shape')
+  }
+  if (!block.includes('options.callerBinding')) {
+    violations.push('the source-pick runner must derive its caller fact from the request-scoped binding')
+  }
+  if (!block.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
+    violations.push('the source-pick runner must verify a ready, uncontaminated frame before the pick')
+  }
+  if (!block.includes('frame.generation === frameGeneration')) {
+    violations.push('the source-pick runner must re-check the frame generation after the pick')
+  }
+  if (!block.includes('await pick().catch(() => undefined)')) {
+    violations.push('the source-pick runner must invoke the main-owned pick port and collapse a throw to unavailable')
+  }
+  return violations
+}
+
 function localSystemAdmissionViolations(path, mainAppServiceText, localSystemRunnersText) {
   if (path === '/.sage/bootstrap') return bootstrapLocalSystemAdmissionViolations(mainAppServiceText)
   if (path === '/.sage/device-preferences') return devicePreferencesAdmissionViolations(mainAppServiceText)
@@ -3291,12 +3571,17 @@ function localSystemAdmissionViolations(path, mainAppServiceText, localSystemRun
   if (path === '/.sage/extensions/install') return pluginInstallAdmissionViolations(mainAppServiceText, localSystemRunnersText)
   if (path === '/.sage/extensions/mcp') return mcpAdmissionViolations(mainAppServiceText, localSystemRunnersText)
   if (path === '/.sage/knowledge/bases' || path === '/.sage/knowledge/detail') return knowledgeAdmissionViolations(mainAppServiceText, localSystemRunnersText)
+  if (path === '/.sage/knowledge/wiki/generate') return repoWikiGenerateAdmissionViolations(mainAppServiceText, localSystemRunnersText)
+  if (path === '/.sage/knowledge/import-source-pick' || path === '/.sage/extensions/skill-source-pick') return sourcePickAdmissionViolations(path, mainAppServiceText)
   if (path === '/.sage/collaboration') return collaborationAdmissionViolations(mainAppServiceText)
   if (path === '/.sage/acceptance/decide') return acceptanceAdmissionViolations(mainAppServiceText, localSystemRunnersText)
   if (path === '/.sage/notifications') return notificationAdmissionViolations(mainAppServiceText, localSystemRunnersText)
   if (path === '/.sage/automation') return automationAdmissionViolations(mainAppServiceText, localSystemRunnersText)
   if (path === '/.sage/domain') return domainAdmissionViolations(mainAppServiceText, localSystemRunnersText)
   if (path === '/.sage/diagnostics/export') return diagnosticsExportAdmissionViolations(mainAppServiceText, localSystemRunnersText)
+  if (path === '/.sage/diagnostics/open-crash-dumps') return diagnosticsOpenCrashDumpsAdmissionViolations(mainAppServiceText, localSystemRunnersText)
+  if (path === '/.sage/attention') return attentionReadAdmissionViolations(mainAppServiceText, localSystemRunnersText)
+  if (path === '/.sage/workspace/pick') return workspacePickAdmissionViolations(mainAppServiceText, localSystemRunnersText)
   if (path === '/.sage/artifacts/versions' || path === '/.sage/artifacts/diff') return artifactVersionReadViolations(path, mainAppServiceText, localSystemRunnersText)
   if (path === '/.sage/attachments/thumbnail') return attachmentThumbnailAdmissionViolations(mainAppServiceText, localSystemRunnersText)
   if (path === '/.sage/experts' || path === '/.sage/teams') return expertDirectoryAdmissionViolations(mainAppServiceText)
@@ -3560,9 +3845,11 @@ export function checkSageRouteAuthority(input) {
     const expectedRunCommand = RUN_COMMAND_PATHS.has(path)
     const expectedProtectedAdmission = PROTECTED_ADMISSION_PATHS.has(path)
     const expectedContextSelection = CONTEXT_SELECTION_PATHS.has(path)
+    const expectedAuthLifecycle = AUTH_LIFECYCLE_PATHS.has(path)
     const expectedRunCommandRequired = expectedClassification === 'protected-effect'
       && !expectedProtectedAdmission
       && !expectedContextSelection
+      && !expectedAuthLifecycle
     if (!isRecord(rawRoute.runCommand)) failRoute(path, 'runCommand object is required')
     else {
       if (rawRoute.runCommand.required !== expectedRunCommandRequired) {
@@ -3598,11 +3885,18 @@ export function checkSageRouteAuthority(input) {
                   mainIndexText: input.mainIndexText ?? null,
                   path,
                 })
+            : path === '/.sage/session/title'
+              ? sessionTitleAdmissionViolations(input.compositionText)
+            : path === '/.sage/playbook'
+              ? playbookAdmissionViolations(input.compositionText)
+            : path === EDIT_DRAFT_CREATE_PATH
+              ? editDraftCreatePrecheckViolations(input.compositionText)
               : []
         for (const violation of exactAdmissionViolations) failRoute(path, violation)
         const sourceActual = path === MATTER_LINK_PATH || SESSION_CONTROL_ADMISSION_PATHS.has(path)
           || path === ATTACHMENT_UPLOAD_PATH || path === ATTACHMENT_CANCEL_PATH
-          || path === SIDE_CHAT_PATH
+          || path === SIDE_CHAT_PATH || path === '/.sage/session/title'
+          || path === '/.sage/playbook' || path === EDIT_DRAFT_CREATE_PATH
           ? exactAdmissionViolations.length === 0
           : Array.isArray(rawRoute.providers)
             && providerUsesProtectedAdmission(input.compositionText, rawRoute.providers)
@@ -3612,6 +3906,18 @@ export function checkSageRouteAuthority(input) {
       }
     } else if (rawRoute.protectedAdmission !== undefined && !CONVERSION_PRECHECK_PATHS.has(path)) {
       failRoute(path, 'protectedAdmission is only valid for the registered protected-effect admission slice')
+    }
+    if (expectedAuthLifecycle) {
+      if (!isRecord(rawRoute.authLifecycleAdmission)) {
+        failRoute(path, 'authLifecycleAdmission object is required')
+      } else {
+        if (rawRoute.authLifecycleAdmission.required !== true) failRoute(path, 'authLifecycleAdmission.required must be true')
+        if (rawRoute.authLifecycleAdmission.actual !== true) failRoute(path, 'authLifecycleAdmission.actual must be true')
+        const authViolations = authLifecycleAdmissionViolations(input)
+        for (const violation of authViolations) failRoute(path, violation)
+      }
+    } else if (rawRoute.authLifecycleAdmission !== undefined) {
+      failRoute(path, 'authLifecycleAdmission is only valid for auth-lifecycle routes')
     }
     // L1-C (ADR-0351): the conversion-precheck paths run admitDraftConversionPrecheck before any
     // store operation but keep their existing authority declarations (prepare-only-bypass and
@@ -3748,20 +4054,27 @@ export function checkSageRouteAuthority(input) {
   const callerBindings = matrix.callerBindings
   const cb1 = isRecord(callerBindings) ? callerBindings.CB1 : null
   if (!isRecord(cb1)
-    || cb1.status !== 'partial'
+    || cb1.status !== 'complete'
     || cb1.symbol !== 'verifySageServiceCaller'
     || !sameStrings(cb1.checks, CB1_CHECKS)
     || !sameStrings(cb1.missing, CB1_MISSING)) {
-    failGlobal('CB1 must remain partial with the exact checked and missing dimensions')
+    failGlobal('CB1 must be complete with all 6 registered checks and empty missing dimensions')
   }
 
-  const bindingSourceMatches = input.callerBindingText.includes('export function verifySageServiceCaller')
+  const bindingSourceMatches = input.callerBindingText.includes('export function verifySageServiceCaller(')
     && input.callerBindingText.includes('if (!isSageServiceUrl(url)) return null')
     && input.callerBindingText.includes("const origin = request.headers.get('origin')")
     && input.callerBindingText.includes('if (origin !== null && origin !== SAGE_APP_ORIGIN) return null')
-    && input.callerBindingText.includes('if (framePolicy.snapshot().contaminated) return null')
-    && !input.callerBindingText.includes('framePolicy.snapshot().ready')
-  if (!bindingSourceMatches) failGlobal('CB1 source no longer matches the registered partial checks')
+    && input.callerBindingText.includes('const resolvedOrigin = authority?.readVerifiedOrigin !== undefined')
+    && input.callerBindingText.includes('if (resolvedOrigin !== SAGE_APP_ORIGIN) return null')
+    && input.callerBindingText.includes('if (!frame.ready || frame.contaminated) return null')
+    && input.callerBindingText.includes('authority?.readActiveSession?.()')
+    && input.callerBindingText.includes('authority?.hasReadPolicy?.() === true')
+    && input.mainIndexText.includes('installSageCallerGate(')
+    && input.mainIndexText.includes('readVerifiedOrigin:')
+    && input.mainIndexText.includes('readActiveSession:')
+    && input.mainIndexText.includes('hasReadPolicy:')
+  if (!bindingSourceMatches) failGlobal('CB1 source no longer matches the registered complete caller-binding checks')
 
   const projectionReadAssemblyMatches = input.mainAppServiceText.includes('function createProjectionReadRunner(')
     && input.mainAppServiceText.includes('const result = await admitProjectionRead<ProjectionReadCandidate, ProjectionReadValue>({')
@@ -3795,7 +4108,7 @@ export function checkSageRouteAuthority(input) {
   }
 
   // ADR-0325: the bridge terminal resolves the declared ANSWER ({ok:true, result}) — every
-  // consumer parses that shape via its own asAnswer; resolving message.result alone handed them
+  // consumer parses that shape via asBridgeAnswer; resolving message.result alone handed them
   // a bare payload that every reader classified as 'bridge-answer-unrecognised'.
   const bridgeResultContractMatches = input.hostProcessText.includes('pending.resolve({ ok: true, result: message.result })')
     && !input.hostProcessText.includes('pending.resolve(message.result)')
@@ -3849,13 +4162,13 @@ export function checkSageRouteAuthority(input) {
     failGlobal('the saved-model-routes surface (ADR-0339) lost its grammar, single call site or unavailable-first default')
   }
 
-  const projectionReadOwnerMatches = input.mainIndexText.includes("import { projectionReadScope } from './projection-read-scope.js'")
+  const projectionReadOwnerMatches = input.mainIndexText.includes("import { projectionReadScope } from './authority/projection-read-scope.js'")
     && input.mainIndexText.includes('const scope = projectionReadScope.current()')
     // T03 (authorised wiring): the read-policy ports are bound to one memoised main-owned policy —
     // selection-time matter.read grants and per-operation projection.read grants over the
     // instance-local organization policy (local-read only). The previous explicit-absent pins
     // must not return, and the per-request rebuild (which would drop the bound-scope ledger) is a drift.
-    && input.mainIndexText.includes("import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'")
+    && input.mainIndexText.includes("import { createProjectionReadPolicy, type ProjectionReadPolicy } from './authority/projection-read-policy.js'")
     && input.mainIndexText.includes('let readPolicy: ProjectionReadPolicy | null = null')
     && input.mainIndexText.includes('authorizeMatterRead: (request) => readPolicyFor().authorizeMatterRead(request)')
     && input.mainIndexText.includes('authorizeProjectionRead: (request) => readPolicyFor().authorizeProjectionRead(request)')
@@ -3867,17 +4180,10 @@ export function checkSageRouteAuthority(input) {
 
   const protectedBypasses = matrix.routes.filter((route) => isRecord(route)
     && route.classification === 'protected-effect'
-    && isRecord(route.runCommand)
-    && route.runCommand.actual === false
     && isRecord(route.currentAuthority)
     && route.currentAuthority.status === 'violation')
-  // ADR-0441 / B6: five, not four. `/.sage/playbook` is a prepare-only route exactly like
-  // `/.sage/draft/prepare-confirm` — it runs the session-core precheck and then its own store
-  // writes — so it is registered as the same kind of known bypass rather than pretended clean.
-  // Figma kickoff 规划卡 adds a sixth: `/.sage/draft/kickoff-plan` runs the same device precheck
-  // and then its own planner port — prepare-only, registered as the same known bypass.
-  if (protectedBypasses.length !== 6) {
-    failGlobal(`expected 6 protected-effect bypass violations, registered ${protectedBypasses.length}`)
+  if (protectedBypasses.length !== 0) {
+    failGlobal(`expected 0 protected-effect bypass violations, registered ${protectedBypasses.length}`)
   }
 
   const directProviderBypasses = protectedBypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')
@@ -3903,8 +4209,9 @@ export function checkSageRouteAuthority(input) {
     && route.protectedAdmission.actual === true
     && isRecord(route.currentAuthority)
     && route.currentAuthority.status === 'compliant')
-  if (admittedProtectedRoutes.length !== 37) {
-    failGlobal(`expected 37 protected-effect admitted routes, registered ${admittedProtectedRoutes.length}`)
+  // E2E-14 (ADR-0607): prepare-confirm, kickoff-plan, playbook and edit-drafts/create enter compliant admission (42 admitted protected routes total).
+  if (admittedProtectedRoutes.length !== 42) {
+    failGlobal(`expected 42 protected-effect admitted routes, registered ${admittedProtectedRoutes.length}`)
   }
 
   const custodyViolations = matterCustodyViolations(input)
@@ -3974,7 +4281,7 @@ export function checkSageRouteAuthority(input) {
       failed: 0,
       typedSkips: [],
       reason: `${EXPECTED_ROUTES} Sage routes match the checked-in authority truth matrix`,
-      note: '16 read-only routes enter projection-read admission; projection reads evaluate the main-owned read policy (identity session + instance-local organization policy grants, local-read only) and stay unavailable without a session, grants or a bound selection; the device state collection rides the active-matter grant (T03/A), file-reference is the only admitted opaque resolver for edit-drafts/create source reads, the edit-draft resolver binds a draft id to the fresh matter and trusted root for the diff read, and search plus other opaque-object reads still need their own main-owned object resolvers. CTX-01C (ADR-0324) + ADR-0456: while the context is inactive, exactly two reads are admitted session-scoped — the device aggregation (`state.read`), how the renderer learns the matter roster and the CAS generation that activate the first matter, and `search.query`, whose hits span every local matter draft and the base session corpus and therefore bind to no single matter — gated on the request-scoped caller, a signed-in identity session and a ready, uncontaminated frame, carrying no matter fact and echoing identity/frame after the read; the typed admission failure rides the wire with its real stage instead of the former generic collapse. 40 local-system route records enter device-local admission (B03 adds /.sage/approval-grants/revoke — the named revoke act over the device-local approval-grant ledger, behind the same write-side admission): bootstrap exposes only the runtime enum, auth status and requested theme/density; device-preferences exposes only the eight requested values, savedAt and observed effectiveTheme; the settings route serves the five closed settings families through its read and write halves — GET reads the sealed families document, POST saves one closed family patch through the write-side admission; the extensions route reads the instance-local plugin-declaration layer while the skills, connectors and agents homes still answer their own named unavailable, and the extensions/mcp route reads and rewrites the instance-local MCP client rows in cordis.local.patch.yml re-judged against the live tool registry; T17 (ADR-0486) adds the extensions/install pair — GET folds the install ledger, the mount rows and the active-generation dependency proof into one status, POST is the named install act that commits one ledger entry plus one mount row and runs a sealed-generation materialize transaction whose rollback removes both writes on failure, with domain refusals arriving on the 200 receipt. R12 adds the exportable diagnostics bundle — versions, platform and three-state checks only, with machine paths scrubbed, and the extensions catalog proxy serves the trimmed community dsh-plugin-catalog index through the same read-side admission; R13 adds the artifact version list and the two-version diff over the one confirmed readable version, naming any version it does not hold instead of synthesizing lines. The Figma expert directory adds /.sage/experts and /.sage/teams: user-created experts (USR- ids) and user-created teams are device-local catalogue data — reads answer the store rows and writes are the named create/update/remove acts, with team membership validated against the built-in registry and USR- experts; a custom expert is a directory entry, never a runtime grant. The Figma memory domain adds /.sage/memory: distilled personal memory items and the auto-memory/distill-model settings are device-local personal data — the read answers the store rows plus the effective settings and the write is the named item-create/item-update/item-remove/settings-update acts; A16 adds the proposal-create/proposal-promote/proposal-discard acts over a separate memory/proposals.json ledger — drafts never enter the recall chain and promotion requires an A03 regression evidence reference Each remains unavailable-first without its own main-owned runner. Figma review domain adds /.sage/reviews: review reports and findings are a device-local ledger keyed by matter reference — the read answers the store rows and the write is the named report-create/finding-create/finding-update/finding-apply/finding-dismiss acts with the pending to applied-or-dismissed state machine; finding-apply records the decision only, the rewritten artifact revision belongs to the the orchestration artifact-recorded flow. Each remains unavailable-first without its own main-owned runner. Figma knowledge-graph domain adds /.sage/knowledge/graph: business entities and edges are device-local graph data under knowledge/graph-entities.json and knowledge/graph-edges.json — the read answers the merged projection (business stores plus materialized expert nodes and collaboration edges computed at read time from flow runs and review reports) and the write is the named entity-create/entity-update/entity-remove/edge-create/edge-remove acts; expert nodes and collaboration edges have no write act. It remains unavailable-first without its own main-owned runner. Figma inbox domain adds /.sage/inbox/channels: channel configuration (feishu/wecom), wake policy and poll bookkeeping are device-local data under inbox/channels.json — credentialsRef names the instance-credential store and values never enter the file; wake mode persists only poll (webhook reserved, never enabled locally). It remains unavailable-first without its own main-owned runner. Figma inbox domain adds /.sage/inbox/messages: the inbound message ledger (inbox/messages.json) is device-local data — message-record dedupes on (channelId, externalId), message-update links a matterRef validated against the matterList projection, and credential values never enter the file. It remains unavailable-first without its own main-owned runner. Figma billing domain adds /.sage/billing: local-estimate records (billing/records.json) and the editable price book (billing/price-book.json) are device-local data — billing-generate counts the real usage ledgers (flow runs, review reports, outcome evaluations, playbook runs) inside a YYYY-MM period and prices them; it is an estimate, never vendor billing, and no payment provider exists. It remains unavailable-first without its own main-owned runner. The Figma workspace-rules domain adds /.sage/workspace-rules: workspace-scoped convention rules are device-local documents with append-only version history — the read answers every rule row and the write is the named rule-create/rule-update/rule-remove/rule-rollback acts; rollback appends a new version, never rewrites history, and rules carry no enforcement or session-injection claim. It remains unavailable-first without its own main-owned runner. T9 adds the domain decide write; T7 adds the attachments/thumbnail read — the sealed image bytes of one run-local item through the same read-side admission, the machine path never in the grammar. The home-page creation branch rides the real custodian over the Sage-owned authoritative store (T04): appendId idempotent per attempt, formal identity derived from the service-issued correlation, and a receipt only from a proven commit. The session family evaluates the real Identity / Policy step for the registered session.send (T05 first cut): an unregistered operation answers not-ready before any policy read, a missing grant is a denial, and the chain now also passes the real target step over the shipped requirement bundle (T05 mid, ADR-0282) and the real compatibility step over the shipped matrix publication at the last trusted observation instant (T05 mid step 6, ADR-0284) and the real registry step (T05 mid step 7, ADR-0286) — which resolves the approved first-party capability of the operation from the same published-snapshot provider the inventory observed, binding snapshot generation, requirement declaration and approval state — the real preflight step over the live runtime-effective observation of the Host epoch (T05 mid step 8, ADR-0287) and the real persistence step — pre-write re-verification plus the atomic attempt and evaluation-evidence append over the Sage-owned store (T05 mid step 9, ADR-0288) — the real dispatch step — shared re-verification, cheap port re-runs, then the sole channel call with its own outcome detail (T05 mid step 10, ADR-0289) — the governed first-revision prepare over the same front ports (T05 prepare, ADR-0290) — where the selection kernel ensures the runnable revision before its CAS, so the bound context names the revision that runs (ADR-0291) — the turn-end closure that completes the attempt, light `attempt-succeeded` for completed turns and the existing `attempt-failed` for error kinds, keyed on the cursor-edged turn end (ADR-0293), and the send-path reconcile that heals a stuck attempt from the observable fold before the next admission (ADR-0293 alternative C). The admission-visible inventory observation is served only while the live Host snapshot still names the same active epoch (ADR-0294), and the plugin readout lists rows only for that same epoch (ADR-0295). Completed turns on decision-demanding scopes stay open for the review path (ADR-0295). The runtime inventory composition carries the Capability Registry at its kernel-sealed published face (C2D.2A; first-party publication, ADR-0285): a shipped first-party snapshot — admitted only through the kernel parse plus re-seal round trip — supersedes the bundled empty default, releasing the descriptor stage end to end. The first session-prompt target publication (T05 mid): owner-approved policy statements and plan constants compose through the candidate line into a sealed requirement over a freshly re-observed descriptor (strict exact model face), the sealed snapshot ships in the shell-owned publications tree and is kernel-parsed once at startup. 41 protected-effect routes enter unavailable-first admission; 6 protected-effect bypasses remain registered as violations, including 0 direct-provider bypasses and one protected route with an admitted source read. Ticket 024 side chats joined the admission (2026-10-22): the four commands used to call their providers directly, so any frame-bearing caller could create a side chat under any matterRef and address any sideChatId; create now carries its matterRef as a candidate against main-owned active context, send/read/return carry an opaque sideChatId that the main-owned side-chat store resolves to its owning matter, and the candidate step compares that owner with the matter the kernel already bound (ADR-0389), so a foreign id answers unavailable exactly like an unknown one; all four answer unavailable-first because none is registered in ACTION_AUTHORITY_TABLE. Matter link (ADR-0348): link/default writes use an independent matter-read grant, exact local-write grant, formal current Matter, fresh workspace/follow fold and a final main-owned recheck before the durable trail append; link may precede active context selection, but never activates it. L1-A (ADR-0320): the matter-governance family is the second protected-effect family — its five-step profile (caller/context/candidate/identity/dispatch) admits the four matter.admin writes over the real identity policy, the renderer matterRef is only a candidate paired against the active context, and each dispatched receipt carries the provider-owned read-back status. L1-B (ADR-0321): the matter-groups route joins the same family — the four named group commands (create/rename/remove/membership) ride the five-step profile, membership stays row-by-row, and the route pairs each receipt identity before answering. L1-C (ADR-0323/ADR-0351): the draft-custody family is the third — the four custody commands (create/update/cancel/reconcile) ride the same five-step profile over the Sage-owned draft store, the reconcile verdict (settled/failed/unknown) is the custodian-owned determinate answer, and the two confirmation-pipeline routes (prepare-confirm and convert) run the same-source device precheck (admitDraftConversionPrecheck) before touching the store; convert adds the layered creation grant (D2b, ADR-0351). ADR-0370: stop/resume ride the session-family front authority chain (caller/context/candidate/identity) and then the main-injected channel port; they have no published target/registry entry, and the resume cwd comes from the main-owned default link. B batch stage 3 (ADR-0317): the dispatch step serves all seven registered session-control operations through their own real handlers — each success carries a per-operation receipt, the approval receipt is shape-checked and identity-paired across the kernel seam, and an unwired handler keeps exactly its own operation not-dispatched (retryable admission-unavailable). B batch stage 4: a control operation closes its attempt synchronously with the proven outcome — succeeded or failed through the domain kernel, outcome-unknown keeps the durable marker and the attempt stays open fail-closed. ADR-0339 adds the device-local saved-model-routes surface (/.sage/model-config): identity-gated in the main-owned port, path-addressed settings writes into the llm-pi-ai user layer, and a connectivity test that interrogates only the SAVED route (renderer never supplies an endpoint) with no business content — registered as a protected-effect bypass like its credential sibling. ADR-0334 adds the device-local instance credential surface (/.sage/credentials): caller-bound, identity-session-gated, name-allowlisted and value-grammar-checked in the main-owned port before the bridge hop; the value is write-only and the read half cannot carry it — registered as a protected-effect bypass because its bespoke admission is not a member of any registered family. Gate pass is registry/source agreement, not full product availability.',
+      note: '17 read-only routes enter projection-read admission; projection reads evaluate the main-owned read policy (identity session + instance-local organization policy grants, local-read only) and stay unavailable without a session, grants or a bound selection; the device state collection rides the active-matter grant (T03/A), file-reference is the only admitted opaque resolver for edit-drafts/create source reads, the edit-draft resolver binds a draft id to the fresh matter and trusted root for the diff read, and search plus other opaque-object reads still need their own main-owned object resolvers. CTX-01C (ADR-0324) + ADR-0456: while the context is inactive, exactly two reads are admitted session-scoped — the device aggregation (`state.read`), how the renderer learns the matter roster and the CAS generation that activate the first matter, and `search.query`, whose hits span every local matter draft and the base session corpus and therefore bind to no single matter — gated on the request-scoped caller, a signed-in identity session and a ready, uncontaminated frame, carrying no matter fact and echoing identity/frame after the read; the typed admission failure rides the wire with its real stage instead of the former generic collapse. 46 local-system route records enter device-local admission (WSX-06 adds /.sage/workspace/pick; NA-06 adds /.sage/diagnostics/open-crash-dumps; CUX-15 adds /.sage/attention; B03 adds /.sage/approval-grants/revoke; E2E-12 adds /.sage/knowledge/wiki/generate — the bounded on-demand repoWiki generator over admitted workspace roots, behind the same write-side admission): bootstrap exposes only the runtime enum, auth status and requested theme/density; device-preferences exposes only the eight requested values, savedAt and observed effectiveTheme; the settings route serves the five closed settings families through its read and write halves — GET reads the sealed families document, POST saves one closed family patch through the write-side admission; the extensions route reads the instance-local plugin-declaration layer while the skills, connectors and agents homes still answer their own named unavailable, and the extensions/mcp route reads and rewrites the instance-local MCP client rows in cordis.local.patch.yml re-judged against the live tool registry; T17 (ADR-0486) adds the extensions/install pair — GET folds the install ledger, the mount rows and the active-generation dependency proof into one status, POST is the named install act that commits one ledger entry plus one mount row and runs a sealed-generation materialize transaction whose rollback removes both writes on failure, with domain refusals arriving on the 200 receipt. R12 adds the exportable diagnostics bundle — versions, platform and three-state checks only, with machine paths scrubbed, and the extensions catalog proxy serves the trimmed community dsh-plugin-catalog index through the same read-side admission; R13 adds the artifact version list and the two-version diff over the one confirmed readable version, naming any version it does not hold instead of synthesizing lines. The Figma expert directory adds /.sage/experts and /.sage/teams: user-created experts (USR- ids) and user-created teams are device-local catalogue data — reads answer the store rows and writes are the named create/update/remove acts, with team membership validated against the built-in registry and USR- experts; a custom expert is a directory entry, never a runtime grant. The Figma memory domain adds /.sage/memory: distilled personal memory items and the auto-memory/distill-model settings are device-local personal data — the read answers the store rows plus the effective settings and the write is the named item-create/item-update/item-remove/settings-update acts; A16 adds the proposal-create/proposal-promote/proposal-discard acts over a separate memory/proposals.json ledger — drafts never enter the recall chain and promotion requires an A03 regression evidence reference Each remains unavailable-first without its own main-owned runner. Figma review domain adds /.sage/reviews: review reports and findings are a device-local ledger keyed by matter reference — the read answers the store rows and the write is the named report-create/finding-create/finding-update/finding-apply/finding-dismiss acts with the pending to applied-or-dismissed state machine; finding-apply records the decision only, the rewritten artifact revision belongs to the the orchestration artifact-recorded flow. Each remains unavailable-first without its own main-owned runner. Figma knowledge-graph domain adds /.sage/knowledge/graph: business entities and edges are device-local graph data under knowledge/graph-entities.json and knowledge/graph-edges.json — the read answers the merged projection (business stores plus materialized expert nodes and collaboration edges computed at read time from flow runs and review reports) and the write is the named entity-create/entity-update/entity-remove/edge-create/edge-remove acts; expert nodes and collaboration edges have no write act. It remains unavailable-first without its own main-owned runner. Figma inbox domain adds /.sage/inbox/channels: channel configuration (feishu/wecom), wake policy and poll bookkeeping are device-local data under inbox/channels.json — credentialsRef names the instance-credential store and values never enter the file; wake mode persists only poll (webhook reserved, never enabled locally). It remains unavailable-first without its own main-owned runner. Figma inbox domain adds /.sage/inbox/messages: the inbound message ledger (inbox/messages.json) is device-local data — message-record dedupes on (channelId, externalId), message-update links a matterRef validated against the matterList projection, and credential values never enter the file. It remains unavailable-first without its own main-owned runner. Figma billing domain adds /.sage/billing: local-estimate records (billing/records.json) and the editable price book (billing/price-book.json) are device-local data — billing-generate counts the real usage ledgers (flow runs, review reports, outcome evaluations, playbook runs) inside a YYYY-MM period and prices them; it is an estimate, never vendor billing, and no payment provider exists. It remains unavailable-first without its own main-owned runner. The Figma workspace-rules domain adds /.sage/workspace-rules: workspace-scoped convention rules are device-local documents with append-only version history — the read answers every rule row and the write is the named rule-create/rule-update/rule-remove/rule-rollback acts; rollback appends a new version, never rewrites history, and rules carry no enforcement or session-injection claim. It remains unavailable-first without its own main-owned runner. T9 adds the domain decide write; T7 adds the attachments/thumbnail read — the sealed image bytes of one run-local item through the same read-side admission, the machine path never in the grammar. The home-page creation branch rides the real custodian over the Sage-owned authoritative store (T04): appendId idempotent per attempt, formal identity derived from the service-issued correlation, and a receipt only from a proven commit. The session family evaluates the real Identity / Policy step for the registered session.send (T05 first cut): an unregistered operation answers not-ready before any policy read, a missing grant is a denial, and the chain now also passes the real target step over the shipped requirement bundle (T05 mid, ADR-0282) and the real compatibility step over the shipped matrix publication at the last trusted observation instant (T05 mid step 6, ADR-0284) and the real registry step (T05 mid step 7, ADR-0286) — which resolves the approved first-party capability of the operation from the same published-snapshot provider the inventory observed, binding snapshot generation, requirement declaration and approval state — the real preflight step over the live runtime-effective observation of the Host epoch (T05 mid step 8, ADR-0287) and the real persistence step — pre-write re-verification plus the atomic attempt and evaluation-evidence append over the Sage-owned store (T05 mid step 9, ADR-0288) — the real dispatch step — shared re-verification, cheap port re-runs, then the sole channel call with its own outcome detail (T05 mid step 10, ADR-0289) — the governed first-revision prepare over the same front ports (T05 prepare, ADR-0290) — where the selection kernel ensures the runnable revision before its CAS, so the bound context names the revision that runs (ADR-0291) — the turn-end closure that completes the attempt, light `attempt-succeeded` for completed turns and the existing `attempt-failed` for error kinds, keyed on the cursor-edged turn end (ADR-0293), and the send-path reconcile that heals a stuck attempt from the observable fold before the next admission (ADR-0293 alternative C). The admission-visible inventory observation is served only while the live Host snapshot still names the same active epoch (ADR-0294), and the plugin readout lists rows only for that same epoch (ADR-0295). Completed turns on decision-demanding scopes stay open for the review path (ADR-0295). The runtime inventory composition carries the Capability Registry at its kernel-sealed published face (C2D.2A; first-party publication, ADR-0285): a shipped first-party snapshot — admitted only through the kernel parse plus re-seal round trip — supersedes the bundled empty default, releasing the descriptor stage end to end. The first session-prompt target publication (T05 mid): owner-approved policy statements and plan constants compose through the candidate line into a sealed requirement over a freshly re-observed descriptor (strict exact model face), the sealed snapshot ships in the shell-owned publications tree and is kernel-parsed once at startup. 45 protected-effect routes enter unavailable-first or source-read+precheck/auth-lifecycle governed admission; 0 protected-effect bypasses remain registered as violations, including 0 direct-provider bypasses and one protected route with both source-read and session-core precheck admission (E2E-14 / CB1 complete). Ticket 024 side chats joined the admission (2026-10-22): the four commands used to call their providers directly, so any frame-bearing caller could create a side chat under any matterRef and address any sideChatId; create now carries its matterRef as a candidate against main-owned active context, send/read/return carry an opaque sideChatId that the main-owned side-chat store resolves to its owning matter, and the candidate step compares that owner with the matter the kernel already bound (ADR-0389), so a foreign id answers unavailable exactly like an unknown one; all four answer unavailable-first because none is registered in ACTION_AUTHORITY_TABLE. Matter link (ADR-0348): link/default writes use an independent matter-read grant, exact local-write grant, formal current Matter, fresh workspace/follow fold and a final main-owned recheck before the durable trail append; link may precede active context selection, but never activates it. L1-A (ADR-0320): the matter-governance family is the second protected-effect family — its five-step profile (caller/context/candidate/identity/dispatch) admits the four matter.admin writes over the real identity policy, the renderer matterRef is only a candidate paired against the active context, and each dispatched receipt carries the provider-owned read-back status. L1-B (ADR-0321): the matter-groups route joins the same family — the four named group commands (create/rename/remove/membership) ride the five-step profile, membership stays row-by-row, and the route pairs each receipt identity before answering. L1-C (ADR-0323/ADR-0351): the draft-custody family is the third — the four custody commands (create/update/cancel/reconcile) ride the same five-step profile over the Sage-owned draft store, the reconcile verdict (settled/failed/unknown) is the custodian-owned determinate answer, and the two confirmation-pipeline routes (prepare-confirm and convert) run the same-source device precheck (admitDraftConversionPrecheck) before touching the store; convert adds the layered creation grant (D2b, ADR-0351). ADR-0370: stop/resume ride the session-family front authority chain (caller/context/candidate/identity) and then the main-injected channel port; they have no published target/registry entry, and the resume cwd comes from the main-owned default link. B batch stage 3 (ADR-0317): the dispatch step serves all seven registered session-control operations through their own real handlers — each success carries a per-operation receipt, the approval receipt is shape-checked and identity-paired across the kernel seam, and an unwired handler keeps exactly its own operation not-dispatched (retryable admission-unavailable). B batch stage 4: a control operation closes its attempt synchronously with the proven outcome — succeeded or failed through the domain kernel, outcome-unknown keeps the durable marker and the attempt stays open fail-closed. ADR-0339 adds the device-local saved-model-routes surface (/.sage/model-config): identity-gated in the main-owned port, path-addressed settings writes into the llm-pi-ai user layer, and a connectivity test that interrogates only the SAVED route (renderer never supplies an endpoint) with no business content — registered as a protected-effect bypass like its credential sibling. ADR-0334 adds the device-local instance credential surface (/.sage/credentials): caller-bound, identity-session-gated, name-allowlisted and value-grammar-checked in the main-owned port before the bridge hop; the value is write-only and the read half cannot carry it — registered as a protected-effect bypass because its bespoke admission is not a member of any registered family. BR-65 adds the two source-pick routes — /.sage/knowledge/import-source-pick and /.sage/extensions/skill-source-pick — the main-owned dialog picks that fingerprint the admitted source and hold a single-use in-memory token the matching write re-verifies; the renderer never supplies file bytes or paths. Gate pass is registry/source agreement, not full product availability.',
       violations: [],
     }
   }

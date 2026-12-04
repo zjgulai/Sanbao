@@ -3,8 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
-import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 import { EXPERT_REGISTRY } from '../../src/product/expert-registry.generated.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
@@ -206,7 +206,7 @@ describe('expert network (frame 29)', () => {
     await click(button(container, '专家'))
     await click(button(container, '专家协作网络'))
     const text = section(container, '专家协作网络')?.textContent ?? ''
-    expect(text).toContain('这不是运行时协作记录')
+    expect(text).toContain('按店铺经营领域列出专家分工')
   })
 
   it('renders executed-handoff and executed-collaborates edges from /.sage/knowledge/graph (N3 / ADR-0493)', async () => {
@@ -252,7 +252,6 @@ describe('new expert wizard (frames 32-38)', () => {
     const container = await mount()
     await click(button(container, '专家'))
     await click(button(container, '新建专家'))
-    await click(button(container, '前往新建专家向导'))
     const page = section(container, '新建专家')!
     expect(page.textContent).toContain('第 1 / 7 步')
 
@@ -275,7 +274,6 @@ describe('new expert wizard (frames 32-38)', () => {
     const container = await mount()
     await click(button(container, '专家'))
     await click(button(container, '新建专家'))
-    await click(button(container, '前往新建专家向导'))
     for (let step = 1; step < 7; step += 1) await click(button(container, '下一步'))
     await click(button(container, '返回专家目录'))
     expect(button(container, '专家')).not.toBeNull()
@@ -287,7 +285,6 @@ describe('new expert wizard (frames 32-38)', () => {
     const container = await mount()
     await click(button(container, '专家'))
     await click(button(container, '新建专家'))
-    await click(button(container, '前往新建专家向导'))
     const page = section(container, '新建专家')!
     await click(button(container, '下一步'))
     typeInto(page.querySelector<HTMLInputElement>('input[aria-label="专家名称"]')!, '小满')
@@ -316,7 +313,6 @@ describe('new expert wizard (frames 32-38)', () => {
     expect(section(container, '专家')).not.toBeNull()
 
     await click(button(container, '新建专家'))
-    await click(button(container, '前往新建专家向导'))
     const page = section(container, '新建专家')!
     const copyRadio = Array.from(page.querySelectorAll('label')).find((el) => el.textContent?.includes('从现有专家复制'))?.querySelector('input')!
     await click(copyRadio)

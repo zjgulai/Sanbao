@@ -6,9 +6,9 @@ const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }))
 
 vi.mock('node:child_process', () => ({ spawn: spawnMock }))
 
-import { ShellHostProcess } from '../src/main/host-process.js'
+import { ShellHostProcess } from '../src/main/runtime/host-process.js'
 import { SHELL_HOST_PROTOCOL_VERSION } from '../src/protocol.js'
-import type { HostRuntime } from '../src/main/runtime.js'
+import type { HostRuntime } from '../src/main/runtime/runtime.js'
 
 class FakeChild extends EventEmitter {
   readonly stdout = new PassThrough()

@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { readExtensionsUserLayer } from '../src/main/extensions.js'
+import { readExtensionsUserLayer } from '../src/main/extensions/extensions.js'
 import { createKnowledgeAndCollaborationWiring, buildLocalSkillsRoster } from '../src/main/main-collaboration-knowledge-wiring.js'
-import { installSkillFiles, skillBodyExists, uninstallSkillFiles } from '../src/main/skill-install.js'
+import { installSkillFiles, skillBodyExists, uninstallSkillFiles } from '../src/main/extensions/skill-install.js'
+import { canonicalProtectedRoots } from '../src/main/source/source-admission.js'
+import { pickSkillSource } from '../src/main/source/source-pick.js'
 import { ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []
@@ -39,7 +41,13 @@ describe('S02: governed skill bundle disk uninstall & receipt cleanup', () => {
       framePolicySnapshot: () => ({ ready: true, contaminated: false, generation: 1 }) as never,
     })
 
-    // 1. Install skill bundle + declaration
+    // 1. Install skill bundle + declaration — BR-65: bytes enter only through a
+    //    main-issued source token; the pick itself is main-owned (dialog-free here).
+    const bundleDir = join(base, 'picked-bundle')
+    mkdirSync(bundleDir, { recursive: true })
+    writeFileSync(join(bundleDir, 'SKILL.md'), '---\nname: my-test-skill\ndescription: test\n---\n# Test\n')
+    const pick = pickSkillSource(canonicalProtectedRoots(paths.root), bundleDir)
+    if (pick.state !== 'picked') throw new Error(`pick refused: ${pick.state === 'refused' ? pick.code : 'cancelled'}`)
     const installRes = await handleSageServiceRequest(
       new Request('dsh-app://app/.sage/knowledge/bases', {
         method: 'POST',
@@ -50,7 +58,7 @@ describe('S02: governed skill bundle disk uninstall & receipt cleanup', () => {
           id: 'my-test-skill',
           displayName: '测试自定义技能',
           version: '1.0.0',
-          files: [{ path: 'SKILL.md', content: '---\nname: my-test-skill\ndescription: test\n---\n# Test\n' }],
+          sourceToken: pick.token,
         }),
       }),
       { callerBinding: { correlation: 'test:s02' }, providers },

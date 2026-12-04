@@ -22,14 +22,17 @@
  * page uses). Poll cadence is minutes-scale; idempotence carries correctness,
  * not the interval.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {  } from 'node:crypto'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { writeAtomicBytes0600, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
 import type { DomainTrigger } from './types.js'
+import { adoptablePath, nullableString } from './declaration-fields.js'
 
-import { createDeviceSealer } from '../draft-store.js'
-import type { BridgeCaller } from '../workspace-adoption.js'
+import { createDeviceSealer } from '../matter/draft-store.js'
+import { isRecord } from '../../base/record.js'
+import type { BridgeCaller } from '../runtime/bridge-answer.js'
 
 const BINDINGS_VERSION = 'sage.domain.schedule-binding.v1'
 const STATE_VERSION = 'sage.domain.schedule-state.v1'
@@ -43,6 +46,8 @@ export interface DomainScheduleBinding {
   readonly workspaceRoot: string | null
   readonly expertRef: string | null
   readonly matterRef: string | null
+  /** E2E-04: absent means enabled; explicit `false` disables trigger ingestion without deleting the row. */
+  readonly enabled?: boolean
 }
 
 export interface DomainScheduleStatusEntry {
@@ -54,6 +59,7 @@ export interface DomainScheduleStatusEntry {
 export interface DomainScheduleSource {
   readonly start: () => void
   readonly stop: () => void
+  readonly reload: () => Promise<void>
   /** One catalog poll — exposed so tests drive it with an injected clock
    *  instead of waiting for the interval. */
   readonly poll: () => Promise<void>
@@ -70,17 +76,8 @@ export interface DomainScheduleSourceDeps {
   readonly pollMs?: number
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 const bounded = (value: unknown, max = 512): value is string =>
   typeof value === 'string' && value !== '' && value.length <= max
-
-const nullableString = (value: unknown, max = 512): value is string | null =>
-  value === null || (typeof value === 'string' && value.length <= max)
-
-const adoptablePath = (value: unknown): value is string =>
-  typeof value === 'string' && value.startsWith('/') && !value.includes('\u0000') && value.length <= 4096
 
 type ScheduleBindingsDocumentRead =
   | { readonly state: 'absent' | 'unreadable' }
@@ -115,7 +112,14 @@ function readScheduleBindingsDocument(bindingsFile: string): ScheduleBindingsDoc
     seen.add(scheduleId)
     if (!nullableString(workspaceRoot, 4096) || !nullableString(expertRef, 256) || !nullableString(matterRef, 256)) return { state: 'unreadable' }
     if (workspaceRoot !== null && !adoptablePath(workspaceRoot)) return { state: 'unreadable' }
-    bindings.push({ scheduleId, workspaceRoot, expertRef, matterRef })
+    if (entry.enabled !== undefined && typeof entry.enabled !== 'boolean') return { state: 'unreadable' }
+    bindings.push({
+      scheduleId,
+      workspaceRoot,
+      expertRef,
+      matterRef,
+      ...(typeof entry.enabled === 'boolean' ? { enabled: entry.enabled } : {}),
+    })
   }
   return { state: 'read', bindings }
 }
@@ -139,21 +143,13 @@ function bindingWritable(entry: DomainScheduleBinding): boolean {
   return bounded(entry.scheduleId, 128)
     && nullableString(entry.workspaceRoot, 4096) && nullableString(entry.expertRef, 256) && nullableString(entry.matterRef, 256)
     && (entry.workspaceRoot === null || adoptablePath(entry.workspaceRoot))
+    && (entry.enabled === undefined || typeof entry.enabled === 'boolean')
 }
 
 function writeScheduleBindings(bindingsFile: string, bindings: readonly DomainScheduleBinding[]): boolean {
-  const directory = join(bindingsFile, '..')
-  const temporary = `${bindingsFile}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(directory, { recursive: true, mode: 0o700 })
-    writeFileSync(temporary, JSON.stringify({ version: BINDINGS_VERSION, bindings }), { mode: 0o600, flag: 'wx' })
-    renameSync(temporary, bindingsFile)
-    return true
-  } catch {
-    return false
-  } finally {
-    try { rmSync(temporary, { force: true }) } catch {}
-  }
+  // ADR-0577: a plain JSON value write converges to the canonical byte shape (pretty + newline);
+  // JSON.parse semantics are unchanged and nothing byte-compares this document.
+  return writeAtomicJson0600(bindingsFile, { version: BINDINGS_VERSION, bindings }).ok
 }
 
 /** T15b write half: the schedule `create` route lands a declared Executor binding
@@ -176,6 +172,15 @@ export function deleteDomainScheduleBinding(bindingsFile: string, scheduleId: st
   if (read.state === 'unreadable') return false
   if (read.state !== 'read' || !read.bindings.some((row) => row.scheduleId === scheduleId)) return true
   return writeScheduleBindings(bindingsFile, read.bindings.filter((row) => row.scheduleId !== scheduleId))
+}
+
+/** E2E-04: enable/disable an existing schedule binding without deleting its history or Executor link. */
+export function toggleDomainScheduleBinding(bindingsFile: string, scheduleId: string, enabled: boolean): boolean {
+  const read = readScheduleBindingsDocument(bindingsFile)
+  if (read.state !== 'read') return false
+  if (!read.bindings.some((row) => row.scheduleId === scheduleId)) return false
+  const next = read.bindings.map((row) => (row.scheduleId === scheduleId ? { ...row, enabled } : row))
+  return writeScheduleBindings(bindingsFile, next)
 }
 
 /** A route-created binding marks its position at once: a schedule the create
@@ -205,16 +210,10 @@ export function seedDomainSchedulePosition(stateFile: string, randomKey: () => B
     deliveries = {}
   }
   if (deliveries[scheduleId] !== undefined) return true
-  const temporary = `${stateFile}.${randomUUID()}.tmp`
   try {
-    mkdirSync(stateDirectory, { recursive: true, mode: 0o700 })
-    writeFileSync(temporary, sealer.seal({ schemaVersion: STATE_VERSION, deliveries: { ...deliveries, [scheduleId]: '' } }), { mode: 0o600, flag: 'wx' })
-    renameSync(temporary, stateFile)
-    return true
+    return writeAtomicBytes0600(stateFile, sealer.seal({ schemaVersion: STATE_VERSION, deliveries: { ...deliveries, [scheduleId]: '' } })).ok
   } catch {
     return false
-  } finally {
-    try { rmSync(temporary, { force: true }) } catch {}
   }
 }
 
@@ -270,21 +269,17 @@ export function createDomainScheduleSource(deps: DomainScheduleSourceDeps): Doma
   }
 
   const writeState = (deliveries: Record<string, string>): void => {
-    const temporary = `${deps.stateFile}.${randomUUID()}.tmp`
+    // A failed position commit means the next poll re-offers the same
+    // deliveries — the engine's processedKeys dedupe absorbs them.
     try {
-      mkdirSync(stateDirectory, { recursive: true, mode: 0o700 })
-      writeFileSync(temporary, sealer.seal({ schemaVersion: STATE_VERSION, deliveries }), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, deps.stateFile)
+      void writeAtomicBytes0600(deps.stateFile, sealer.seal({ schemaVersion: STATE_VERSION, deliveries }))
     } catch {
-      // A failed position commit means the next poll re-offers the same
-      // deliveries — the engine's processedKeys dedupe absorbs them.
-    } finally {
-      try { rmSync(temporary, { force: true }) } catch {}
+      // The dedupe comment above covers seal failures the same way.
     }
   }
 
   const poll = async (): Promise<void> => {
-    const bindings = loadDomainScheduleBindings(deps.bindingsFile)
+    const bindings = loadDomainScheduleBindings(deps.bindingsFile).filter((binding) => binding.enabled !== false)
     const byId = new Map(bindings.map((binding) => [binding.scheduleId, binding]))
     let answer: unknown
     try {
@@ -362,13 +357,18 @@ export function createDomainScheduleSource(deps: DomainScheduleSourceDeps): Doma
       if (timer !== undefined) clearInterval(timer)
       timer = undefined
     },
+    reload: () => poll(),
     poll,
     status() {
-      return loadDomainScheduleBindings(deps.bindingsFile).map((binding) => ({
-        scheduleId: binding.scheduleId,
-        armed: pollHealth.ok,
-        reason: pollHealth.ok ? null : pollHealth.reason,
-      }))
+      return loadDomainScheduleBindings(deps.bindingsFile).map((binding) => (
+        binding.enabled === false
+          ? { scheduleId: binding.scheduleId, armed: false, reason: 'schedule-disabled' }
+          : {
+            scheduleId: binding.scheduleId,
+            armed: pollHealth.ok,
+            reason: pollHealth.ok ? null : pollHealth.reason,
+          }
+      ))
     },
   }
 }

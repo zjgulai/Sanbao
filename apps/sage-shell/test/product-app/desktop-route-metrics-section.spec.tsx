@@ -5,8 +5,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import type { DesktopRouteMetrics } from '../../src/product/app/desktop/route-metrics-parsers.js'
-import { RouteMetricsSection } from '../../src/product/app/desktop/settings-route-metrics.js'
+import type { DesktopRouteMetrics } from '../../src/product/app/desktop/settings/route-metrics-parsers.js'
+import { RouteMetricsSection } from '../../src/product/app/desktop/settings/settings-route-metrics.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -41,20 +41,20 @@ describe('route metrics section failure codes (ADR-0504)', () => {
     const text = render({ routes: [bucket({
       failuresByCode: [{ code: 'rate_limit', turns: 2 }, { code: 'overloaded', turns: 1 }], failureCodesOmitted: 2,
     })], unattributedTurns: 0 })
-    expect(text).toContain('失败码：rate_limit ×2 · overloaded ×1')
+    expect(text).toContain('异常原因：rate_limit ×2 · overloaded ×1')
     expect(text).toContain('（另 2 种未列出）')
   })
 
   it('does not claim omitted kinds when none were capped away', () => {
     const text = render({ routes: [bucket({ failuresByCode: [{ code: 'rate_limit', turns: 2 }], failureCodesOmitted: 0 })], unattributedTurns: 0 })
-    expect(text).toContain('失败码：rate_limit ×2')
+    expect(text).toContain('异常原因：rate_limit ×2')
     expect(text).not.toContain('未列出')
   })
 
   it('renders no failure-code line when the route has no codes', () => {
     const text = render({ routes: [bucket()], unattributedTurns: 0 })
     expect(text).toContain('deepseek/deepseek-chat')
-    expect(text).not.toContain('失败码')
+    expect(text).not.toContain('异常原因')
   })
 
   it('renders nothing when the slot is absent', () => {

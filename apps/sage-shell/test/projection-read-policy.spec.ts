@@ -8,8 +8,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createProjectionReadPolicy } from '../src/main/projection-read-policy.js'
-import type { VaultIdentitySession } from '../src/main/token-vault.js'
+import { createProjectionReadPolicy } from '../src/main/authority/projection-read-policy.js'
+import type { VaultIdentitySession } from '../src/main/authority/token-vault.js'
 
 const NOW = '2026-10-05T12:00:00.000Z'
 

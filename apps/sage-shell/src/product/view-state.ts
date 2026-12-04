@@ -3,6 +3,7 @@ import type {
   BusinessMatterStage,
   CompatibilityOutcome,
 } from '../domain/business-matter.js'
+import { freezeDeep } from '../base/freeze.js'
 
 /** Public schema consumed by the Sage-owned UI; it is not a domain event or an authority record. */
 export const SAGE_MATTER_VIEW_STATE_SCHEMA = 'sage.matter-view.v1' as const
@@ -162,14 +163,6 @@ const DENIAL_REASONS = new Set<SageDenialReasonCode>([
   'stale-revision',
   'external-capability-unavailable',
 ])
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const key of Reflect.ownKeys(value)) {
-    freezeDeep((value as Record<PropertyKey, unknown>)[key])
-  }
-  return Object.freeze(value)
-}
 
 function assertString(value: string, field: string): void {
   if (typeof value !== 'string' || value.trim() === '') {
@@ -449,6 +442,7 @@ function fixtureProjection(stage: SageFixtureStage): BusinessMatterProjection {
       : undefined,
     revisions: hasRevision ? [fixtureRevision(stage)] : [],
     decisions: hasDecision ? [fixtureDecision()] : [],
+    sessionOps: [],
     attempts,
     artifacts: stage === 'artifact-receipt'
       ? [{

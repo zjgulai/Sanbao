@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createSessionChannel, foldSessionFrames, turnEndKind } from '../src/main/session-channel.js'
-import { createSessionHistory } from '../src/main/session-history.js'
+import { createSessionChannel, foldSessionFrames, turnEndKind } from '../src/main/session/session-channel.js'
+import { createSessionHistory } from '../src/main/session/session-history.js'
 
 /**
  * Ticket 037 (US-188) at the module seams.

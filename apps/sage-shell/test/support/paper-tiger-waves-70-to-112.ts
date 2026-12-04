@@ -1,4 +1,4 @@
-import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
+import { recentRefusals } from '../../src/product/app/desktop/ui/reason-copy.js'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -9,26 +9,26 @@ import { expect, it } from 'vitest'
 
 import { createBusinessMatter, enterEvidence, markDispatchUnknown, projectBusinessMatter, startAttempt } from '../../src/domain/business-matter.js'
 import { admitSessionCorePrecheck } from '../../src/appservice/protected-effect-admission.js'
-import { createSessionSendReconcile } from '../../src/main/session-send-reconcile.js'
+import { createSessionSendReconcile } from '../../src/main/session/session-send-reconcile.js'
 import { encodeBusinessMatterEvents, rehydrateBusinessMatter } from '../../src/domain/business-matter-codec.js'
-import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../../src/main/extensions.js'
-import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases, readKnowledgeEntries } from '../../src/main/knowledge-store.js'
-import { loadSessionPromptRequirementBundle } from '../../src/main/publication-bundle.js'
-import { createSessionPromptPrepareEnsure } from '../../src/main/session-prompt-prepare.js'
+import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../../src/main/extensions/extensions.js'
+import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases, readKnowledgeEntries } from '../../src/main/knowledge/knowledge-store.js'
+import { loadSessionPromptRequirementBundle } from '../../src/main/runtime/publication-bundle.js'
+import { createSessionPromptPrepareEnsure } from '../../src/main/session/session-prompt-prepare.js'
 import { ensureSageDirectoriesSync, resolveSagePaths } from '../../src/profile/paths.js'
 import { createAttachmentUploads } from '../../src/host/attachment-uploads.js'
-import { createSessionEdits } from '../../src/main/session-edits.js'
-import { createWorkspaceMutations } from '../../src/main/workspace-mutations.js'
-import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger, readQoderDomainStoreCounts, readZeroContentAuditLog, resolveEffectiveContext } from '../../src/main/commerce-session-bridge.js'
-import { createToolResults } from '../../src/main/tool-results.js'
+import { createSessionEdits } from '../../src/main/session/session-edits.js'
+import { createWorkspaceMutations } from '../../src/main/workspace/workspace-mutations.js'
+import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger, readQoderDomainStoreCounts, readZeroContentAuditLog, resolveEffectiveContext } from '../../src/main/commerce/commerce-session-bridge.js'
+import { createToolResults } from '../../src/main/session/tool-results.js'
 import { EXPERT_REGISTRY } from '../../src/product/expert-registry.generated.js'
-import { buildExpertAssignmentPrompt } from '../../src/product/app/desktop/experts.js'
-import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../src/product/app/desktop/expert-skill-bundles.js'
-import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../../src/product/app/desktop/overseas-commerce-engine.js'
-import { buildMagpieExportLink, classifyModelTier, clearRelayCooldowns, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, isRelayInCooldown, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, recordRelayFailure, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../../src/product/app/desktop/relay-hub-engine.js'
-import { writebackRefusalNote } from '../../src/product/app/desktop/edit-drafts-view.js'
-import { parseSessionEditRecord } from '../../src/product/app/desktop/session-edits.js'
-import { hydrateSessionWindowBagFromGeneral, readGeneralToggle, writeLocalJsonMap } from '../../src/product/app/desktop/session-window-bag.js'
+import { buildExpertAssignmentPrompt } from '../../src/product/app/desktop/experts/experts.js'
+import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../src/product/experts/expert-skill-bundles.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../../src/product/commerce/overseas-commerce-engine.js'
+import { buildMagpieExportLink, classifyModelTier, clearRelayCooldowns, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, isRelayInCooldown, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, recordRelayFailure, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../../src/product/models/relay-hub-engine.js'
+import { writebackRefusalNote } from '../../src/product/app/desktop/composer/edit-drafts-view.js'
+import { parseSessionEditRecord } from '../../src/product/app/desktop/session/session-edits.js'
+import { hydrateSessionWindowBagFromGeneral, readGeneralToggle, writeLocalJsonMap } from '../../src/product/app/desktop/session/session-window-bag.js'
 import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
 
 const desktopDir = fileURLToPath(new URL('../src/product/app/desktop', import.meta.url))
@@ -36,7 +36,8 @@ const desktopDir = fileURLToPath(new URL('../src/product/app/desktop', import.me
 export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Array<() => Promise<void>>): void {
   it('Wave 70 (AUD-16 Zero Reverse main->desktop Imports & AUD-37 Dedicated session-window-bag.ts): verifies architectural layering', () => {
     const mainDir = join(desktopDir, '../../../main')
-    const mainFiles = readdirSync(mainDir).filter((f) => f.endsWith('.ts')).sort()
+    const mainFiles = (readdirSync(mainDir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).sort()
+    expect(mainFiles.length).toBeGreaterThan(150)
     const reverseOffenders: string[] = []
     for (const file of mainFiles) {
       const src = readFileSync(join(mainDir, file), 'utf8')
@@ -45,16 +46,16 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
       }
     }
     expect(reverseOffenders).toEqual([])
-    const bagSrc = readFileSync(join(desktopDir, 'session-window-bag.ts'), 'utf8')
+    const bagSrc = readFileSync(join(desktopDir, 'session/session-window-bag.ts'), 'utf8')
     expect(bagSrc).toContain('export function readSessionWindowBag')
     expect(bagSrc).toContain('export function writeSessionWindowBag')
   })
 
   it('Wave 71 (AUD-27 Model Route Delete Undo Recovery & AUD-30 Settings Corrupt Backup Hint): verifies settings safety rails', () => {
-    const svSrc = readFileSync(join(desktopDir, 'settings-view.tsx'), 'utf8')
-    expect(svSrc).toContain('本机显示设置当前未核验（若本地配置损坏已自动备份至 .corrupt-*）。')
-    const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
-    expect(smpSrc).toContain('aria-label="撤销删除模型路由"')
+    const svSrc = readFileSync(join(desktopDir, 'settings/settings-view.tsx'), 'utf8')
+    expect(svSrc).toContain('暂时没加载到本机显示设置。')
+    const smpSrc = readFileSync(join(desktopDir, 'settings/settings-models-pane.tsx'), 'utf8')
+    expect(smpSrc).toContain('aria-label="恢复已删除的模型"')
     expect(smpSrc).toContain('restoreDeletedRoute')
   })
 
@@ -140,23 +141,23 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
   })
 
   it('Wave 77 (Live Session Turn Error Edge & Route Connectivity Test Failure Feed into Relay Cooldown): verifies production callers of recordRelayFailure', () => {
-    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-reply-actions.tsx'), 'utf8'))
+    const svSrc = (readFileSync(join(desktopDir, 'session/session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-reply-actions.tsx'), 'utf8'))
     expect(svSrc).toContain('recordRelayFailure({ provider: r.provider, status })')
     expect(svSrc).toContain("replyError.code === 'RATE_LIMIT'")
-    const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
+    const smpSrc = readFileSync(join(desktopDir, 'settings/settings-models-pane.tsx'), 'utf8')
     expect(smpSrc).toContain("if (outcome.test.state === 'failed') recordRelayFailure({ provider: route, status: 503 })")
   })
 
   it('Wave 78 (Listing v1.1 Writeback Refusal Card Cleanup & 4-Step Remediation Guidance): clears consumed card and explains remediation order', () => {
-    const edvSrc = readFileSync(join(desktopDir, 'edit-drafts-view.tsx'), 'utf8')
+    const edvSrc = readFileSync(join(desktopDir, 'composer/edit-drafts-view.tsx'), 'utf8')
     expect(edvSrc).toContain('setCard(null)')
     expect(edvSrc).toContain('setNote(writebackRefusalNote(outcome.code))')
     const note = writebackRefusalNote('listing-compliance-blocked')
-    expect(note).toContain('① 一键替换为合规词')
-    expect(note).toContain('② 保存修改稿')
-    expect(note).toContain('③ 准备回写')
-    expect(note).toContain('④ 确认回写')
-    expect(writebackRefusalNote('source-unreadable')).toContain('回写被拒绝：')
+    expect(note).toContain('① 替换为合规词')
+    expect(note).toContain('② 保存草稿')
+    expect(note).toContain('③ 准备写回')
+    expect(note).toContain('④ 确认写回')
+    expect(writebackRefusalNote('source-unreadable')).toContain('写回原文件没成功：')
     expect(recentRefusals().some((item) => item.code === 'source-unreadable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
   })
 
@@ -332,7 +333,7 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
     const repoRoot = join(desktopDir, '../../../../../..')
     const compSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/appservice/composition.ts'), 'utf8')
     expect(compSrc).toContain('] = await Promise.all([')
-    const scSrc = readFileSync(join(desktopDir, 'session-controller.ts'), 'utf8')
+    const scSrc = readFileSync(join(desktopDir, 'session/session-controller.ts'), 'utf8')
     expect(scSrc).toContain("if (busy || state.kind === 'loading' || state.kind === 'blocked') return")
   })
 
@@ -348,7 +349,8 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
 
   it('Wave 95 (BUG-UI-03 Zero Pictorial Emoji Enforcement Across All Desktop Source Files): forbids pictorial emojis in desktop UI', () => {
     const pictorialEmojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{2712}\u{2716}-\u{27BF}]/u
-    const files = readdirSync(desktopDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx')).sort()
+    const files = (readdirSync(desktopDir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx')).sort()
+    expect(files.length).toBeGreaterThan(150)
     const emojiOffenders: string[] = []
     for (const file of files) {
       const src = readFileSync(join(desktopDir, file), 'utf8')
@@ -370,7 +372,7 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
   it('Wave 101-102 (BUG-LIVE-03 Magpie Real Model IDs, BUG-LIVE-04 Auto-Collapse Templates on Submit & BUG-LIVE-13 Auto-Close Context Submenu): verifies live session interaction fixes', () => {
     const magpiePreset = RELAY_HUB_PRESETS.find((p) => p.presetId === 'magpie-local')
     expect(magpiePreset?.models[0]).toBe('gemini-3.8-flash')
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('if (expandSlashCommand(draft)) { return }')
     // 2026-11-12 composer 重构：文件引用流需要子菜单保持打开（读取/修改稿是后续动作），
     // 自动关闭收敛到终态动作——生成修改稿成功后 close() 整个入口菜单。
@@ -385,12 +387,12 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
   })
 
   it('Wave 107-108 (BUG-LIVE-15 SubmitAdd ExpectedRevision & Slash Popover Keyboard Navigation, BUG-LIVE-16 ScrollTop Reset & BUG-LIVE-17 ToolResults Flex-Shrink Guard): verifies interaction and layout fixes', () => {
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('slashSuggestions.length > 0')
     expect(pageSrc).toContain("if (event.key === 'ArrowDown')")
     expect(pageSrc).toContain('if (surface !== null) surface.scrollTop = 0')
 
-    const modelsPaneSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
+    const modelsPaneSrc = readFileSync(join(desktopDir, 'settings/settings-models-pane.tsx'), 'utf8')
     expect(modelsPaneSrc).toContain('setEndpoint(preset.endpoint)')
     expect(modelsPaneSrc).not.toContain('parseBatchModelInput(preset.models.join(\x27,\x27), prev)')
     expect(modelsPaneSrc).not.toContain('↩️')
@@ -403,11 +405,11 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
   it('Wave 109 (BUG-LIVE-18 EffectiveContext Bubble Chip & BUG-LIVE-20 Qoder 10-Domain-Store Settings LedgerPane): verifies effectiveContext chip; ADR-0474 deleted the ledger pane', () => {
     // ADR-0474: the 审计与账本 pane and ledger-pane.tsx left with the Figma-absent settings
     // surfaces; the domain-store counts still feed the cross-border engine and main readout.
-    const settingsSrc = readFileSync(join(desktopDir, 'settings-view.tsx'), 'utf8')
+    const settingsSrc = readFileSync(join(desktopDir, 'settings/settings-view.tsx'), 'utf8')
     expect(settingsSrc).not.toContain('设置项 审计与账本')
     expect(settingsSrc).not.toContain('aria-label="审计与账本"')
 
-    const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-reply-actions.tsx'), 'utf8'))
+    const sessionViewSrc = (readFileSync(join(desktopDir, 'session/session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-reply-actions.tsx'), 'utf8'))
     expect(sessionViewSrc).toContain('className="effective-context-chip"')
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .effective-context-chip {')
   })

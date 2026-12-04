@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createActionConfirmationStore, type ActionConfirmationStore } from '../src/appservice/action-confirmations.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createPlans, type PlanPremiseReading, type PlansDeps } from '../src/main/plans.js'
+import { createPlans, type PlanPremiseReading, type PlansDeps } from '../src/main/session/plans.js'
 
 /**
  * Ticket 032 at the S1 route (US-165~168).

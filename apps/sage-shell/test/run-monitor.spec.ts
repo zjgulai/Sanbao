@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { SessionChannelStatus } from '../src/appservice/contracts.js'
-import { shapeRunMonitor } from '../src/main/run-monitor.js'
+import { shapeRunMonitor } from '../src/main/observability/run-monitor.js'
 
 /**
  * Ticket 031, the four-axis run monitor (US-159~163).

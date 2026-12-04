@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createArtifactPreview, type PreviewContainer, type PreviewLoad } from '../src/main/artifact-preview.js'
-import type { ArtifactRecord } from '../src/main/artifacts.js'
-import { previewWindowChromeOptions, withWindowHeaderReserve } from '../src/main/preview-window.js'
+import { createArtifactPreview, type PreviewContainer, type PreviewLoad } from '../src/main/matter/artifact-preview.js'
+import type { ArtifactRecord } from '../src/main/matter/artifacts.js'
+import { previewWindowChromeOptions, withWindowHeaderReserve } from '../src/main/shell/preview-window.js'
 
 /**
  * Ticket 044 (US-205) at the module and route seams.

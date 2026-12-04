@@ -8,9 +8,9 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { GENERAL_SETTINGS_DEFAULTS } from '../../src/appservice/contracts.js'
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import type { SettingsController, SettingsRead } from '../../src/product/app/desktop/settings-controller.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
+import type { SettingsController, SettingsRead } from '../../src/product/app/desktop/settings/settings-controller.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -73,47 +73,47 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     const { container } = mount()
     click(button(container, '设置项 快捷键'))
     const pane = container.querySelector('[aria-label="快捷键"]')!
-    // ADR-0474: the 语音 group left with the voice pane — four groups / twelve rows remain.
-    for (const group of ['输入', '导航', '任务', '系统']) {
+    // BR-41 / frame 675:2: four groups / fifteen rows from the billing-accounts prototype.
+    for (const group of ['全局', '输入框', '任务', '收件']) {
       expect(pane.querySelector(`[aria-label="${group}"]`), group).not.toBeNull()
     }
-    expect(pane.querySelector('[aria-label="语音"]')).toBeNull()
-    expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(12)
-    expect(pane.textContent).toContain('共 12 条观测命令，0 个已自定义')
-    expect(pane.textContent).toContain('发送消息')
+    expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(15)
+    expect(pane.textContent).toContain('共 15 条常用操作（只读）。')
+    expect(pane.textContent).toContain('发送任务')
+    expect(pane.querySelectorAll('.sg-kbd').length).toBeGreaterThan(15)
 
     // The real local search narrows to the matching rows.
     const search = pane.querySelector<HTMLInputElement>('input[aria-label="搜索快捷键"]')!
-    typeInto(search, '返回')
+    typeInto(search, '关闭浮层')
     expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(1)
-    expect(pane.textContent).toContain('在工作台导航历史中返回上一页')
+    expect(pane.textContent).toContain('关闭当前浮层或抽屉。')
 
     // The no-match copy and the clear-restores behaviour (QB18-02).
     typeInto(search, 'sanbao-fixture-no-match')
     expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(0)
     expect(pane.textContent).toContain('没有找到包含“sanbao-fixture-no-match”的命令、说明或组合键。')
     click(button(pane, '清空搜索'))
-    expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(12)
+    expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(15)
   })
 
   it('opens the observed edit-modal shell from a pencil and cancels back', () => {
     const { container } = mount()
     click(button(container, '设置项 快捷键'))
     const pane = container.querySelector('[aria-label="快捷键"]')!
-    // The 发送消息 row has no pencil in this build (its observed interaction is the combo menu).
-    expect(Array.from(pane.querySelectorAll('button')).some(item => item.getAttribute('aria-label') === '修改 发送消息 快捷键')).toBe(false)
-    click(button(pane, '修改 设置 快捷键'))
+    // The 发送任务 row has no pencil; its observed interaction is the combo menu.
+    expect(Array.from(pane.querySelectorAll('button')).some(item => item.getAttribute('aria-label') === '修改 发送任务 快捷键')).toBe(false)
+    click(button(pane, '修改 打开设置 快捷键'))
     const modal = container.querySelector('[role="dialog"]')!
-    expect(modal.getAttribute('aria-label')).toBe('修改“设置”快捷键')
+    expect(modal.getAttribute('aria-label')).toBe('修改“打开设置”快捷键')
     expect(modal.textContent).toContain('按下包含 ⌘/Ctrl、⌃ 或 Option/Alt 的新组合键。Escape 可取消修改。')
-    expect(modal.textContent).toContain('录制与保存未接线')
+    expect(modal.textContent).toContain('当前为只读模式，不能录制或修改快捷键')
     expect(button(modal as HTMLElement, '按下新快捷键').disabled).toBe(true)
     expect(button(modal as HTMLElement, '保存快捷键').disabled).toBe(true)
     click(button(modal as HTMLElement, '取消修改'))
     expect(container.querySelector('[role="dialog"]')).toBeNull()
   })
 
-  it('opens the 发送消息 combobox menu with Enter and ⌘ Enter and closes on Escape restoring Enter (QDR.P06.settings.shortcuts.send-menu.open)', () => {
+  it('opens the 发送任务 combobox menu with Enter and ⌘ Enter and closes on Escape restoring Enter (QDR.P06.settings.shortcuts.send-menu.open)', () => {
     const { container } = mount()
     click(button(container, '设置项 快捷键'))
     const pane = container.querySelector('[aria-label="快捷键"]')!
@@ -139,6 +139,99 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     expect(trigger.textContent).toContain('Enter')
   })
 
+  it('does not offer editing for a command with no dispatcher', () => {
+    const { container } = mount({
+      settings: {
+        snapshot: () => ({ read: { kind: 'read', value: { general: GENERAL_SETTINGS_DEFAULTS, shortcuts: { bindings: [] } }, savedAt: null }, saving: false, lastSave: 'idle' }),
+        subscribe: () => () => undefined,
+        refresh: async () => ({ kind: 'read', value: { general: GENERAL_SETTINGS_DEFAULTS, shortcuts: { bindings: [] } }, savedAt: null }),
+        saveShortcuts: async () => ({ outcome: 'saved' as const, read: { kind: 'read', value: { general: GENERAL_SETTINGS_DEFAULTS, shortcuts: { bindings: [] } }, savedAt: null } }),
+      },
+    })
+    click(button(container, '设置项 快捷键'))
+    const pane = container.querySelector('[aria-label="快捷键"]')!
+    expect(Array.from(pane.querySelectorAll('button')).some(item => item.getAttribute('aria-label') === '修改 换行 快捷键')).toBe(false)
+    expect(Array.from(pane.querySelectorAll('button')).some(item => item.getAttribute('aria-label') === '修改 从当前消息分叉 快捷键')).toBe(false)
+    expect(pane.textContent).toContain('默认')
+  })
+
+  it('keeps the previous binding when the save is refused as a conflict', async () => {
+    const read: SettingsRead = {
+      kind: 'read',
+      value: { general: GENERAL_SETTINGS_DEFAULTS, shortcuts: { bindings: [] } },
+      savedAt: '2026-10-28T00:00:00.000Z',
+    }
+    const saveShortcuts = vi.fn(async () => ({ outcome: 'refused' as const, read }))
+    const controller: SettingsController = {
+      snapshot: () => ({ read, saving: false, lastSave: 'idle' }),
+      subscribe: () => () => undefined,
+      refresh: vi.fn(async () => read),
+      saveShortcuts,
+    }
+    const { container } = mount({ settings: controller })
+    click(button(container, '设置项 快捷键'))
+    const pane = container.querySelector('[aria-label="快捷键"]')!
+    click(button(pane as HTMLElement, '修改 打开设置 快捷键'))
+    const modal = container.querySelector('[role="dialog"]')!
+    act(() => {
+      modal.dispatchEvent(new KeyboardEvent('keydown', { key: ',', metaKey: true, bubbles: true }))
+    })
+    click(button(modal as HTMLElement, '保存快捷键'))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(saveShortcuts).toHaveBeenCalledTimes(1)
+    expect(pane.textContent).toContain('已自定义 0 条')
+    expect(pane.textContent).toContain('没保存成功：这个按键已经绑给别的命令了')
+  })
+
+  it('does not record a key while an IME composition is active', () => {
+    const read: SettingsRead = {
+      kind: 'read',
+      value: { general: GENERAL_SETTINGS_DEFAULTS, shortcuts: { bindings: [] } },
+      savedAt: '2026-10-28T00:00:00.000Z',
+    }
+    const controller: SettingsController = {
+      snapshot: () => ({ read, saving: false, lastSave: 'idle' }),
+      subscribe: () => () => undefined,
+      refresh: vi.fn(async () => read),
+      saveShortcuts: vi.fn(async () => ({ outcome: 'saved' as const, read })),
+    }
+    const { container } = mount({ settings: controller })
+    click(button(container, '设置项 快捷键'))
+    const pane = container.querySelector('[aria-label="快捷键"]')!
+    click(button(pane as HTMLElement, '修改 打开设置 快捷键'))
+    const modal = container.querySelector('[role="dialog"]')!
+    act(() => {
+      modal.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, isComposing: true, bubbles: true }))
+    })
+    expect(modal.textContent).not.toContain('⌘ + K')
+    expect(modal.textContent).toContain('新快捷键：⌘ + ,')
+  })
+
+  it('restores defaults through saveShortcuts and clears the custom count', async () => {
+    const read: SettingsRead = {
+      kind: 'read',
+      value: { general: GENERAL_SETTINGS_DEFAULTS, shortcuts: { bindings: [{ command: '打开设置', keys: '⌘ + Shift + ,' }] } },
+      savedAt: '2026-11-27T00:00:00.000Z',
+    }
+    const saveShortcuts = vi.fn(async () => ({ outcome: 'saved' as const, read }))
+    const controller: SettingsController = {
+      snapshot: () => ({ read, saving: false, lastSave: 'idle' }),
+      subscribe: () => () => undefined,
+      refresh: vi.fn(async () => read),
+      saveShortcuts,
+    }
+    const { container } = mount({ settings: controller })
+    click(button(container, '设置项 快捷键'))
+    const pane = container.querySelector('[aria-label="快捷键"]')!
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(pane.textContent).toContain('已自定义 1 条')
+    click(button(pane as HTMLElement, '恢复默认'))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(saveShortcuts).toHaveBeenLastCalledWith([])
+    expect(pane.textContent).toContain('已自定义 0 条')
+    expect(pane.textContent).toContain('已恢复默认快捷键')
+  })
+
   it('records a custom shortcut through saveShortcuts and jumps to 扩展管理 page', async () => {
     const read: SettingsRead = {
       kind: 'read',
@@ -160,7 +253,7 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     click(button(container, '设置项 快捷键'))
     const pane = container.querySelector('[aria-label="快捷键"]')!
 
-    click(button(pane as HTMLElement, '修改 设置 快捷键'))
+    click(button(pane as HTMLElement, '修改 打开设置 快捷键'))
     const modal = container.querySelector('[role="dialog"]')!
     act(() => {
       modal.dispatchEvent(new KeyboardEvent('keydown', { key: ',', metaKey: true, bubbles: true }))
@@ -168,14 +261,13 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     click(button(modal as HTMLElement, '保存快捷键'))
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(saveShortcuts).toHaveBeenCalledWith([
-      expect.objectContaining({ command: '设置', keys: '⌘ + ,' }),
+      expect.objectContaining({ command: '打开设置', keys: '⌘ + ,' }),
     ])
-    expect(pane.textContent).toContain('快捷键：⌘ + ,')
-    expect(pane.textContent).toContain('1 个已自定义（本机保存）')
+    expect(pane.textContent).toContain('已自定义 1 条')
 
     // The 扩展管理 observed pane keeps its single page jump.
     click(button(container, '设置项 扩展管理'))
-    click(button(container, '前往扩展页'))
+    click(button(container, '打开扩展页'))
     expect(onNavigatePage).toHaveBeenCalledWith('扩展')
   })
 })

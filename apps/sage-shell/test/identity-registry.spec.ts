@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createIdentityRegistry } from '../src/main/identity-registry.js'
+import { createIdentityRegistry } from '../src/main/authority/identity-registry.js'
 
 /** Deterministic sequence injector: proves the handle comes from the injected randomness, not the subject. */
 function sequenceHandles(prefix: string) {

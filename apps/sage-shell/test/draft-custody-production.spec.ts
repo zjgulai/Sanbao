@@ -9,10 +9,10 @@ import { createActionConfirmationStore } from '../src/appservice/action-confirma
 import { PRODUCTION_FAIL_CLOSED_PORTS } from '../src/appservice/composition.js'
 import type { DraftStatus } from '../src/appservice/contracts.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createDraftStore, type DraftConversionRequest, type DraftGate, type DraftStore } from '../src/main/draft-store.js'
+import { createDraftStore, type DraftConversionRequest, type DraftGate, type DraftStore } from '../src/main/matter/draft-store.js'
 import { createSageAppServiceProviders, type SageAppServiceOptions } from '../src/main/app-service.js'
-import { createTokenVault, type TokenVault, type VaultSession } from '../src/main/token-vault.js'
-import type { FramePolicyState } from '../src/main/frame-policy.js'
+import { createTokenVault, type TokenVault, type VaultSession } from '../src/main/authority/token-vault.js'
+import type { FramePolicyState } from '../src/main/shell/frame-policy.js'
 
 const NOW = '2026-10-02T12:00:00.000Z'
 const CALLER = 'caller:draft-production'

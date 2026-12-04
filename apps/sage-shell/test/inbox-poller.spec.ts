@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { InboxChannelRead, InboxChannelRecord } from '../src/main/inbox-channel-store.js'
-import { createInboxPoller, type InboxPollFetch, type InboxPollerDeps } from '../src/main/inbox-poller.js'
+import type { InboxChannelRead, InboxChannelRecord } from '../src/main/inbox/inbox-channel-store.js'
+import { createInboxPoller, type InboxPollFetch, type InboxPollerDeps } from '../src/main/inbox/inbox-poller.js'
 
 const channel = (over: Partial<InboxChannelRecord> = {}): InboxChannelRecord => ({
   channelId: 'INB-AAAAAAAA',

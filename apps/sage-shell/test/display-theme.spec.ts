@@ -7,7 +7,7 @@ import {
   createDisplayThemeAdapter,
   type NativeThemePort,
   type RequestedDisplayTheme,
-} from '../src/main/display-theme.js'
+} from '../src/main/shell/display-theme.js'
 
 function recordingPort(initial: RequestedDisplayTheme = 'system') {
   let current = initial

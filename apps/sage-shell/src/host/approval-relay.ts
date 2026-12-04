@@ -29,6 +29,7 @@
  *   Every claimed wait is withdrawable through this relay; an asker-side abort is also observed
  *   and settles the same entry.
  */
+import { isRecord } from '../base/record.js'
 
 /** One live pending approval, as main may read it. Plain data only. */
 export interface RelayApprovalRecord {
@@ -70,10 +71,6 @@ const MAX_TOOL_CHARS = 256
 const MAX_REASON_CHARS = 4096
 /** The only two outcomes a user decision may carry; `allowed-once` is the base's sole grant. */
 const DECISIONS = ['allowed-once', 'rejected'] as const
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function boundedText(value: unknown, max: number): string | undefined {
   if (typeof value !== 'string') return undefined

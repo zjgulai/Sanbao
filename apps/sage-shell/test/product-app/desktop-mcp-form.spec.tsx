@@ -1,18 +1,15 @@
 /** @vitest-environment jsdom */
-/** ADR-0306 / T6 (dsh-mcp-client): the add-custom-MCP form (O08) — every observed form-shape
- *  state is asserted here; since T6 the 保存 verb is REAL persistence (one plugin row in the
- *  instance-local patch layer via `/.sage/extensions/mcp`), so the write half asserts the
- *  actual POST, the named refusal surface, and the mount-state fold — never a silent save. */
+/** MKB-09 (ADR-0588): `McpForm` cutover to `McpFormV2` — retires SSE, wires `/.sage/extensions/mcp`
+ *  save/probe/delete/restart-host actions, redacted credential display, and preset templates. */
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ExtensionsPage } from '../../src/product/app/desktop/page.js'
-import { McpForm } from '../../src/product/app/desktop/mcp-form.js'
+import { McpForm, MCP_JSON_PARSE_ERROR_NOTICE, serverNamePreview } from '../../src/product/app/desktop/extensions/mcp-form.js'
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  // The form reads the saved-server catalog on mount; default to an empty readable catalog.
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ state: 'read', mountNote: 'note', servers: [] }), { status: 200 })))
 })
 const cleanups: Array<() => void> = []
@@ -32,154 +29,125 @@ const control = (container: HTMLElement, label: string): HTMLButtonElement => {
   return button!
 }
 const click = async (node: HTMLElement) => { await act(async () => { node.click() }) }
-const type = async (input: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+const setInputValue = async (input: HTMLInputElement | HTMLTextAreaElement, value: string) => {
   const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
   Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(input, value)
-  await act(async () => { input.dispatchEvent(new Event(input instanceof HTMLTextAreaElement ? 'input' : 'input', { bubbles: true })) })
+  await act(async () => {
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
 }
 const selectValue = async (select: HTMLSelectElement, value: string) => {
   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, value)
   await act(async () => { select.dispatchEvent(new Event('change', { bubbles: true })) })
 }
 
-describe('the add-custom-MCP form (ADR-0306)', () => {
-  it('shows the empty form with the observed controls (O08.mcp.form.empty / transport.open)', async () => {
+describe('the add-custom-MCP form V2 wrapper (MKB-09 / ADR-0588)', () => {
+  it('retires SSE transport, keeps serverNamePreview helper, and renders presets + segmented tabs', async () => {
+    expect(serverNamePreview('kb-agent-qa')).toBe('kb_agent_qa')
+    expect(MCP_JSON_PARSE_ERROR_NOTICE).toContain('JSON 语法解析失败')
+
     const onClose = vi.fn()
     const container = await mount(createElement(McpForm, { onClose }))
-    expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('表单')
-    const name = container.querySelector<HTMLInputElement>('input[aria-label="名称"]')!
-    expect(name.value).toBe('')
-    expect(name.placeholder).toBe('例如 github-search')
-    const transport = container.querySelector<HTMLSelectElement>('select[aria-label="传输类型"]')!
-    expect(transport.value).toBe('')
-    expect([...transport.options].map((option) => option.textContent)).toEqual(['传输类型', 'STDIO', 'HTTP', 'SSE'])
+    expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('表单配置')
+    const select = container.querySelector<HTMLSelectElement>('select.sg-select')!
+    expect([...select.options].map((option) => option.value)).toEqual(['stdio', 'streamable-http'])
+    expect(container.textContent).toContain('广告投放知识库')
+    expect(container.textContent).toContain('NativeAgent知识库')
     expect(control(container, '取消')).not.toBeNull()
-    // T6: the save verb is real — 保存 MCP 服务器 posts to /.sage/extensions/mcp.
-    expect(control(container, '保存 MCP 服务器')).not.toBeNull()
-    // Q3-11: the submit is a secondary action now, not the primary send button.
-    expect(control(container, '保存 MCP 服务器').className).toContain('text-button')
-    expect(control(container, '保存 MCP 服务器').className).not.toContain('send-button')
-    expect(control(container, '关闭')).not.toBeNull()
   })
 
-  it('switches the HTTP and SSE field sets (O08.mcp.form.http / form.sse / http.header-row)', async () => {
+  it('switches STDIO and Streamable-HTTP field sets and blocks retired SSE in JSON import', async () => {
     const container = await mount(createElement(McpForm, { onClose: vi.fn() }))
-    const transport = container.querySelector<HTMLSelectElement>('select[aria-label="传输类型"]')!
-    await selectValue(transport, 'http')
-    const url = container.querySelector<HTMLInputElement>('input[aria-label="服务地址"]')!
-    expect(url.placeholder).toBe('https://example.com/mcp')
-    expect(container.textContent).toContain('不要在 URL 中放入 token 或密码')
-    const addHeader = control(container, '添加 Header')
-    await click(addHeader)
-    expect(container.querySelector('input[aria-label="Header 1 名称"]')).not.toBeNull()
-    expect(container.querySelector('input[aria-label="Header 1 值"]')).not.toBeNull()
-    expect(control(container, '移除 Header 1')).not.toBeNull()
-    expect(document.activeElement).toBe(addHeader)
+    const select = container.querySelector<HTMLSelectElement>('select.sg-select')!
+    expect(select.value).toBe('stdio')
+    expect(container.querySelector('input[placeholder="/path/to/venv/bin/python"]')).not.toBeNull()
+    expect(container.querySelector('input[placeholder="/path/to/project/src"]')).not.toBeNull()
 
-    await selectValue(transport, 'sse')
-    expect(container.querySelector<HTMLInputElement>('input[aria-label="服务地址"]')?.placeholder).toBe('https://example.com/mcp')
-    expect(container.querySelector('button[aria-label="添加 Header"]')).toBeNull()
+    await selectValue(select, 'streamable-http')
+    expect(container.querySelector('input[placeholder="https://example.com/kb/mcp/"]')).not.toBeNull()
+
+    const jsonTab = Array.from(container.querySelectorAll('[role="tab"]')).find((b) => b.textContent === 'JSON 导入') as HTMLElement
+    await click(jsonTab)
+    await setInputValue(container.querySelector('textarea')!, '{broken')
+    await click(Array.from(container.querySelectorAll('button')).find((b) => b.textContent === '解析并填入表单')!)
+    expect(container.textContent).toContain(MCP_JSON_PARSE_ERROR_NOTICE)
+
+    await setInputValue(container.querySelector('textarea')!, JSON.stringify({
+      mcpServers: { legacy: { type: 'sse', url: 'https://legacy.example/sse' } },
+    }))
+    await click(Array.from(container.querySelectorAll('button')).find((b) => b.textContent === '解析并填入表单')!)
+    expect(container.textContent).toContain('已停止支持 SSE')
   })
 
-  it('shows the STDIO field set with argument and environment rows (O08.mcp.form.stdio / stdio.*)', async () => {
-    const container = await mount(createElement(McpForm, { onClose: vi.fn() }))
-    const transport = container.querySelector<HTMLSelectElement>('select[aria-label="传输类型"]')!
-    await selectValue(transport, 'stdio')
-    expect(container.querySelector<HTMLInputElement>('input[aria-label="命令"]')?.placeholder).toBe('例如 npx 或 python')
-    expect(container.querySelector<HTMLInputElement>('input[aria-label="工作目录"]')?.placeholder).toBe('/absolute/path')
-    expect(container.textContent).toContain('只接受绝对路径')
-
-    const addArgument = control(container, '添加参数')
-    await click(addArgument)
-    const argument = container.querySelector<HTMLInputElement>('input[aria-label="参数 1"]')!
-    expect(argument.placeholder).toBe('输入一个参数')
-    expect(control(container, '移除参数 1')).not.toBeNull()
-    expect(document.activeElement).toBe(addArgument)
-
-    const addEnvironment = control(container, '添加变量')
-    await click(addEnvironment)
-    expect(container.querySelector('input[aria-label="环境变量 1 名称"]')).not.toBeNull()
-    expect(container.querySelector('input[aria-label="环境变量 1 值"]')).not.toBeNull()
-    expect(control(container, '移除环境变量 1')).not.toBeNull()
-    expect(document.activeElement).toBe(addEnvironment)
-  })
-
-  it('shows the JSON example and the serverName preview (O08.mcp.json.default / name.preview)', async () => {
-    const container = await mount(createElement(McpForm, { onClose: vi.fn() }))
-    await type(container.querySelector<HTMLInputElement>('input[aria-label="名称"]')!, 'sanbao-fixture')
-    expect(container.querySelector('.mcp-name-preview')?.textContent).toBe('Agent 将看到 serverName：sanbao_fixture')
-
-    await click(control(container, 'JSON'))
-    const json = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="MCP JSON"]')!
-    expect(json.value).toContain('"mcpServers"')
-    expect(json.value).toContain('"type": "streamable-http"')
-    expect(json.value).toContain('"url": "https://example.com/mcp"')
-    expect(control(container, '预览导入草稿')).not.toBeNull()
-    expect(container.querySelector('button[aria-label="登记本机草稿"]')).toBeNull()
-  })
-
-  it('confirms before discarding an unsaved draft and never saves (O08.mcp.discard.open)', async () => {
-    const onClose = vi.fn()
-    const container = await mount(createElement(McpForm, { onClose }))
-    await type(container.querySelector<HTMLInputElement>('input[aria-label="名称"]')!, 'sanbao-fixture')
-    await click(control(container, '取消'))
-    const dialog = container.querySelector('[role="alertdialog"]')!
-    expect(dialog.textContent).toContain('放弃未保存的修改？')
-    expect(dialog.textContent).toContain('不会保留')
-    const keep = control(container, '继续编辑')
-    expect(document.activeElement).toBe(keep)
-    await click(keep)
-    expect(container.querySelector('[role="alertdialog"]')).toBeNull()
-    expect(onClose).not.toHaveBeenCalled()
-
-    await click(control(container, '取消'))
-    await click(control(container, '放弃修改'))
-    expect(onClose).toHaveBeenCalledTimes(1)
-
-    // Nothing unsaved: cancel closes directly, no confirmation.
-    const clean = await mount(createElement(McpForm, { onClose: vi.fn() }))
-    await click(control(clean, '取消'))
-    expect(clean.querySelector('[role="alertdialog"]')).toBeNull()
-  })
-
-  it('posts the real save to /.sage/extensions/mcp and surfaces the named refusal (T6)', async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => init?.method === 'POST'
-      ? new Response(JSON.stringify({ state: 'refused', code: 'mcp-name-taken' }), { status: 200 })
-      : new Response(JSON.stringify({ state: 'read', mountNote: 'note', servers: [] }), { status: 200 }))
+  it('probes via /.sage/extensions/mcp without saving, posts save, and shows named refusals', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = init?.body ? JSON.parse(String(init.body)) as { action?: string } : {}
+      if (body.action === 'probe') {
+        return new Response(JSON.stringify({
+          state: 'probed',
+          result: { ok: true, stage: 'list', toolNames: ['kb_search', 'kb_stats'], durationMs: 18 },
+        }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ state: 'refused', code: 'mcp-name-taken' }), { status: 200 })
+    })
     vi.stubGlobal('fetch', fetchMock)
+
     const container = await mount(createElement(McpForm, { onClose: vi.fn() }))
-    await type(container.querySelector<HTMLInputElement>('input[aria-label="名称"]')!, 'probe')
-    await selectValue(container.querySelector<HTMLSelectElement>('select[aria-label="传输类型"]')!, 'stdio')
-    await type(container.querySelector<HTMLInputElement>('input[aria-label="命令"]')!, 'node')
-    await click(control(container, '保存 MCP 服务器'))
-    const posted = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
-    expect(posted).toHaveLength(1)
-    expect(posted[0]?.[0]).toBe('/.sage/extensions/mcp')
-    expect(JSON.parse(String(posted[0]?.[1]?.body))).toMatchObject({ action: 'save', serverName: 'probe', transport: 'stdio', command: 'node' })
-    expect(container.querySelector('.mcp-notice')?.textContent).toContain('保存被拒绝：已存在相同的内容')
+    const idInput = container.querySelector<HTMLInputElement>('input[placeholder="例如：kb-agent-qa"]')!
+    const cmdInput = container.querySelector<HTMLInputElement>('input[placeholder="/path/to/venv/bin/python"]')!
+    await setInputValue(idInput, 'probe')
+    await setInputValue(cmdInput, 'python3')
+
+    const probeBtn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === '测试连接')!
+    await click(probeBtn)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ action: 'probe', serverName: 'probe' })
+    expect(container.textContent).toContain('kb_search')
+
+    const saveBtn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === '保存连接器')!
+    await click(saveBtn)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toMatchObject({
+      action: 'save',
+      serverName: 'probe',
+      transport: 'stdio',
+      command: 'python3',
+      autoCreateKnowledgeBase: { name: 'probe', bindRecommendedExperts: true },
+    })
+    expect(container.textContent).toContain('保存连接器失败')
+    expect(container.textContent).toContain('已经存在相同内容')
   })
 
-  it('identifies JSON candidates without importing anything (O08.mcp.json.preview)', async () => {
-    const container = await mount(createElement(McpForm, { onClose: vi.fn() }))
-    await click(control(container, 'JSON'))
-    await click(control(container, '预览导入草稿'))
-    expect(container.querySelector('.mcp-notice')?.textContent).toContain('已识别 1 个 MCP 候选')
-    await type(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="MCP JSON"]')!, '{broken')
-    await click(control(container, '预览导入草稿'))
-    expect(container.querySelector('.mcp-notice')?.textContent).toContain('JSON 语法解析失败；本次修改不会保存或导入')
-    expect(vi.mocked(fetch)).not.toHaveBeenCalledWith('/.sage/extensions/mcp', expect.objectContaining({ method: 'POST' }))
+  it('edits an existing saved HTTP server with redacted credential badge without leaking raw secret', async () => {
+    const container = await mount(createElement(McpForm, {
+      onClose: vi.fn(),
+      editingServer: {
+        id: 'mcp-client-kb-nativo',
+        serverName: 'kb-nativo',
+        displayName: 'NativeAgent知识库',
+        transport: 'streamable-http',
+        state: 'mounted',
+        tools: ['kb_search', 'kb_feedback'],
+        credentialRefs: ['MCP_KB_NATIVO_AUTH'],
+        editableConfig: {
+          transport: 'streamable-http',
+          url: 'https://agent.sagegogo.com/kb/mcp/',
+          headerEntries: [{ name: 'Authorization', credentialRef: 'MCP_KB_NATIVO_AUTH', configured: true }],
+        },
+      },
+    }))
+    expect(container.querySelector<HTMLInputElement>('input[placeholder="例如：kb-agent-qa"]')?.disabled).toBe(true)
+    expect(container.textContent).toContain('已写入凭据库 MCP_KB_NATIVO_AUTH')
+    expect(container.querySelector('button')?.parentElement).not.toBeNull()
   })
 
-  it('opens the form from the extension-management connector section', async () => {
+  it('opens and closes cleanly from ExtensionsPage connector tab', async () => {
     const container = await mount(createElement(ExtensionsPage))
-    expect(container.querySelector('.extensions-page')).not.toBeNull()
     expect(container.querySelector('h1')?.textContent).toBe('扩展管理')
-    // The ADR-0306 entry lives inside the connector tab (Loop-Q R11 four-tab structure).
     await click(control(container, '连接器'))
-    expect(container.querySelector('[role="tab"][aria-label="连接器"]')?.getAttribute('aria-selected')).toBe('true')
     await click(control(container, '添加 MCP'))
     expect(container.querySelector('[aria-label="添加自定义 MCP"]')).not.toBeNull()
-    // Discard the untouched draft closes without confirmation.
     await click(control(container, '取消'))
     expect(container.querySelector('[aria-label="添加自定义 MCP"]')).toBeNull()
   })

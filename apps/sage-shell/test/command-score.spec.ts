@@ -12,7 +12,7 @@ import {
   rankCommands,
   scoreCandidate,
   type CommandCandidate,
-} from '../src/product/app/desktop/command-score.js'
+} from '../src/product/app/desktop/composer/command-score.js'
 
 const KNOWLEDGE: CommandCandidate = { id: 'k', label: '知识中心', pinyin: 'zhishizhongxin', initials: 'zszx' }
 

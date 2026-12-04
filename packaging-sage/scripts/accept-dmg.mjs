@@ -548,12 +548,26 @@ function hdiutilInfo() {
   return plistToJson(execFileSync('/usr/bin/hdiutil', ['info', '-plist']))
 }
 
+// 卷先被系统卸载、设备仍附着时，hdiutil 对分区设备 detach 报
+// `Inappropriate ioctl for device`，只有整盘 detach 能释放设备（2026-12-04 DMG 验收实测）。
+export function detachTargets(device) {
+  const family = /^\/dev\/disk[0-9]+/u.exec(device)?.[0]
+  return [...new Set([device, family].filter(Boolean))]
+}
+
 function detachOwnedDevice(device) {
-  try {
-    run('/usr/bin/hdiutil', ['detach', device])
-  } catch {
-    run('/usr/bin/hdiutil', ['detach', device, '-force'])
+  let lastError
+  for (const target of detachTargets(device)) {
+    for (const args of [['detach', target], ['detach', target, '-force']]) {
+      try {
+        run('/usr/bin/hdiutil', args)
+        return
+      } catch (error) {
+        lastError = error
+      }
+    }
   }
+  throw lastError
 }
 
 function detachImageIfMounted(image) {

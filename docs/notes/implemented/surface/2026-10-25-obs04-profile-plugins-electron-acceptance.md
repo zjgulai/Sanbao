@@ -89,7 +89,7 @@ VA 按三个面采集（面板级与开态读数，不是每个子状态各一�
 
 ## 6. 需要 owner 判断的差异
 
-1. **运行 bundle 与源码的 aria-label 漂移**：运行中的 renderer 把账户卡标为 `aria-label="账户计量"`，而当前源码（[settings-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/settings-view.tsx)）写的是 `aria-label="账户"`。dev 实例以 `--no-build` 启动，bundle 落后于源码。采集脚本按 note 文本/class 读数，不钉 aria-label，所以读数在改名两侧都成立。owner 判断是否需要重建 renderer 后重采。
+1. **运行 bundle 与源码的 aria-label 漂移**：运行中的 renderer 把账户卡标为 `aria-label="账户计量"`，而当前源码（[settings-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/settings/settings-view.tsx)）写的是 `aria-label="账户"`。dev 实例以 `--no-build` 启动，bundle 落后于源码。采集脚本按 note 文本/class 读数，不钉 aria-label，所以读数在改名两侧都成立。owner 判断是否需要重建 renderer 后重采。
 2. **添加菜单拒答后保持展开**：点击菜单项后 `addMenuOpen` 不复位，菜单继续展开，Tab 走查随后进入菜单项。这是读数不是断言失败；Qoder 基线行为未比对。
 3. **`退出登录` 的脚本聚焦读数**：`.focus()` 不触发 `:focus-visible`，armed 停点读到 `3px none`。真实键盘（Shift+Tab）探针读到标准 `2px solid rgb(59, 129, 233)`。差异是仪器语义（脚本聚焦 vs 键盘意图），不是产品缺陷；后续采集脚本是否统一补一次真实键盘停点读数，由 owner 定。
 4. **账号菜单 320px 读数未断言**：popover 相对侧栏 opener 定位，不是页面面；本批只对两个页面面断言 320 无横向溢出。若 owner 需要 popover 的 320 读数，需要另立窗口级测量。

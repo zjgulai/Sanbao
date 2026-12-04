@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createTokenVault } from '../src/main/token-vault.js'
-import type { VaultSession } from '../src/main/token-vault.js'
+import { createTokenVault } from '../src/main/authority/token-vault.js'
+import type { VaultSession } from '../src/main/authority/token-vault.js'
 
 const SESSION: VaultSession = {
   accessToken: 'at',

@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { GENERAL_SETTINGS_DEFAULTS, ONBOARDING_DEFAULTS, SHORTCUT_SETTINGS_DEFAULTS, USAGE_THRESHOLD_DEFAULTS } from '../../src/appservice/contracts.js'
 import { rankHomeSuggestions } from '../../src/product/app/desktop/desktop-home-content.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import { SearchPage } from '../../src/product/app/desktop/monitor-and-search-pages.js'
-import { KnowledgePage } from '../../src/product/app/desktop/observed-pages.js'
-import { OnboardingPage } from '../../src/product/app/desktop/onboarding-page.js'
-import { SEARCH_FILTERS } from '../../src/product/app/desktop/search-federated.js'
-import type { SettingsController, SettingsRead } from '../../src/product/app/desktop/settings-controller.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
+import { SearchPage } from '../../src/product/app/desktop/knowledge/monitor-and-search-pages.js'
+import { KnowledgePage } from '../../src/product/app/desktop/knowledge/observed-pages.js'
+import { OnboardingPage } from '../../src/product/app/desktop/settings/onboarding-page.js'
+import { SEARCH_FILTERS } from '../../src/product/app/desktop/knowledge/search-federated.js'
+import type { SettingsController, SettingsRead } from '../../src/product/app/desktop/settings/settings-controller.js'
 
 const cleanups: Array<() => void> = []
 const fetchMock = vi.fn()

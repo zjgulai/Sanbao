@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createInputSelections } from '../src/main/input-selections.js'
+import { createInputSelections } from '../src/main/session/input-selections.js'
 
 /**
  * Ticket 038 (US-189~191) at the module and route seams.

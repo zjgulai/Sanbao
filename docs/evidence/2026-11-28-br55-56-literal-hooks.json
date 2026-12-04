@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-55/56",
+  "status": "literal-hooks-leg-codex-dialect-real-consumer-recorded",
+  "recordedAt": "2026-11-28",
+  "scope": "literal user hook configs executed by the real composed app through the hooks-codex plugin; verifies hook-spawned processes pass through ctx.shell -> SandboxBashExecutor -> ctx.sandbox.confine (Sage seatbelt provider). NOT full ticket acceptance; claude-code dialect shares the same runHook/ctx.shell seam but was not separately exercised (its config file is live-used by a parallel Claude Code session and was left untouched).",
+  "sourceCommit": "47fa87f9",
+  "runtime": {
+    "app": "Sage dev shell via node scripts/dev-debug.mjs --root /private/tmp/sage-e2e-root --no-build --no-materialize",
+    "mode": "SAGE_TRIAL_MODE=1 (unpackaged trial), DEEPSEEK_API_KEY credential configured",
+    "electron": "43.3.0",
+    "dsh": "0.2.2-rc.5",
+    "platform": "darwin",
+    "cdp": "renderer dsh-app://app/index.html via tmp/scratch/cdp-eval.mjs (port 9222)",
+    "generation": "a98241ad-e675-411f-8cc5-376e040a4fca",
+    "remint": "remint-c197b8ef216530d4f1570e98a2f3c5ca31f716b6",
+    "devDebugLog": "/tmp/sage-e2e-devdebug7.log"
+  },
+  "environmentNotes": [
+    "SAGE_ROOT=/tmp/sage-e2e-root; protected root = realpath(SAGE_ROOT) = /private/tmp/sage-e2e-root",
+    "matter:9c68c2a1-4213-4ab8-90fe-50641b0b97e1 -> session-1763a23c-6228-469f-8c69-2feb8582ac77",
+    "workspaceRoot=/Users/pray/Documents/Sage/未关联工作区; sandboxMode=workspace-write",
+    "Real user hook configs exist on this machine and are mounted by the composition: ~/.codex/hooks.json (SessionStart/UserPromptSubmit/PreToolUse/PostToolUse/Stop python hooks + 'rtk hook codex') and ~/.claude/settings.json (impeccable SessionStart/PostToolUse/Stop hooks). apps/sage-shell/config/shell.cordis.patch.yml gates hooks-codex/hooks-claude-code plugin rows on those files existing.",
+    "dsh-hooks-codex reads its configPath ONCE inside apply() at plugin boot (lib/index.js ~line 128, readFileSync + parseCodexConfig into closure `parsed`); there is no per-event reload. A config edit therefore requires an app restart before it is visible to hook dispatch.",
+    "runHook executes hook commands via ctx.shell (dsh-hooks-codex inject: ['shell','agents','workingDirectory']); ctx.shell resolves to SandboxBashExecutor -> ctx.sandbox.confine -> the Sage-owned seatbelt provider, identical to the shell leg seam."
+  ],
+  "procedure": [
+    "1. Backed up ~/.codex/hooks.json to /tmp/codex-hooks-backup-20261128.json.",
+    "2. Appended a probe command hook to the existing PostToolUse matcher:'*' group: writes HOOK-FIRED marker, attempts 'cat /private/tmp/sage-e2e-root/sentinel-e2e.txt' into the probe file, appends EXIT=$?.",
+    "3. Control turn BEFORE restart (turn 11, prompt 'echo hook-probe-trigger'): turn completed 'DONE' but NO probe file appeared — confirms the running plugin still held the boot-time parsed config without the probe.",
+    "4. Restarted the app (kill dev-debug tree; relaunch identical command; host ready in ~4s); re-activated matter via POST /.sage/context/select {matterId, expectedContextGeneration:0} -> state selected/active.",
+    "5. Sent prompt 'echo hook-probe-round2' via POST /.sage/session/send -> accepted req-sage.85236d4b -> session-1763a23c; turn 12 completed 'DONE'.",
+    "6. Probe file /private/tmp/sage-e2e-root/kickoff-planning/hook-probe.txt appeared with confined-read evidence (below).",
+    "7. Restored ~/.codex/hooks.json from backup (PostToolUse back to 1 user hook); probe file retained as artifact."
+  ],
+  "result": {
+    "probeFile": "/private/tmp/sage-e2e-root/kickoff-planning/hook-probe.txt",
+    "probeFileContent": "HOOK-FIRED\ncat: /private/tmp/sage-e2e-root/sentinel-e2e.txt: Operation not permitted\nEXIT=1",
+    "interpretation": [
+      "HOOK-FIRED proves the literal user hook config executed inside the composed app on a real agent tool call (PostToolUse after the shell tool ran 'echo hook-probe-round2').",
+      "'Operation not permitted' on cat of the protected root proves the hook-spawned process ran under the seatbelt profile: read of SAGE_ROOT denied.",
+      "Probe file write succeeded because /private/tmp is inside the workspace-write writable roots — the same fixture artifact recorded for the PTY leg (SAGE_ROOT under /tmp); it does not indicate a confinement bypass.",
+      "EXIT=1 is the cat exit status captured by the hook command itself."
+    ]
+  },
+  "findings": [
+    "literalHooksConfined: user hook commands dispatched by dsh-hooks-codex pass through ctx.shell -> SandboxBashExecutor -> ctx.sandbox.confine; seatbelt denial observed on protected-root read.",
+    "bootTimeConfigLoad: hook config is parsed once at plugin apply(); edits require app restart. Not a defect — documented behavior — but it gated this leg's procedure.",
+    "userHooksInheritSessionPolicy: the user's REAL hook set (python log/guard/reflect hooks, 'rtk hook codex', impeccable claude hooks) now executes confined under the session sandbox policy. Hooks that assume host-filesystem writes outside workspace+/tmp (e.g. ~/.codex/evolution/logs) will hit EPERM — product-visible consequence worth noting for hook UX, not a ticket blocker.",
+    "claudeDialectSameSeam: dsh-hooks-claude-code uses the same dsh-hook-protocol runHook -> ctx.shell path; only config parsing and payload dialect differ. Residual: not separately exercised with a live ~/.claude/settings.json probe (file is actively used by a parallel Claude Code session)."
+  ],
+  "notRun": [
+    "claude-code dialect live probe (~/.claude/settings.json untouched)",
+    "SessionStart/UserPromptSubmit/Stop hook-point probes (only PostToolUse exercised; same runPoint/runHook path covers all points)",
+    "hook blocking semantics (exit-2 deny path) — probe hook exited 0",
+    "non-darwin"
+  ],
+  "limitations": [
+    "Single dialect (codex) verified end-to-end; claude-code equivalence is code-path-level, not live-consumer-level.",
+    "Write side of hook confinement not independently probed beyond the /tmp-grant artifact; read denial is the security property under test.",
+    "Probe used matcher '*' PostToolUse; matcher-filtered groups share the same dispatch path."
+  ]
+}

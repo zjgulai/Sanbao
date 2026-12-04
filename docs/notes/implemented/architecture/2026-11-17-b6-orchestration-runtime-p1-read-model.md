@@ -28,14 +28,14 @@ source: human+ai
 
 1. **步级运行记录契约（`PlaybookRunStepRecord`）**：
    - 在 [contracts.ts](../../../../apps/sage-shell/src/appservice/contracts.ts) 新增 `PlaybookRunStepStatus = 'unrun' | 'running' | 'succeeded' | 'failed' | 'skipped'` 与 `PlaybookRunStepRecord`（`ordinal, instruction, expertRef, status, outputRef, reason, startedAt, endedAt`），并在 `PlaybookRunRecord` 上扩展可选 `steps?: readonly PlaybookRunStepRecord[]`（保持向后兼容）。
-   - 在 [playbook-store.ts](../../../../apps/sage-shell/src/main/playbook-store.ts) 中，`run()` 创建运行记录时将 Playbook 各步骤初始化为 `status: 'unrun'`，`outputRef/reason/startedAt/endedAt` 均为 `null`；读取既有无 `steps` 字段的历史运行记录时，按所属 Playbook 步骤回填 `status: 'unrun'`，诚实反映「仅发起记录、尚未经执行引擎运行」。
-   - 在 [client.ts](../../../../apps/sage-shell/src/product/app/desktop/client.ts) 与 [client-readout-parsers.ts](../../../../apps/sage-shell/src/product/app/desktop/client-readout-parsers.ts) 新增 `DesktopPlaybookRun` / `DesktopPlaybookRunStep` 与严格解析器 `parsePlaybookRuns`。
+   - 在 [playbook-store.ts](../../../../apps/sage-shell/src/main/knowledge/playbook-store.ts) 中，`run()` 创建运行记录时将 Playbook 各步骤初始化为 `status: 'unrun'`，`outputRef/reason/startedAt/endedAt` 均为 `null`；读取既有无 `steps` 字段的历史运行记录时，按所属 Playbook 步骤回填 `status: 'unrun'`，诚实反映「仅发起记录、尚未经执行引擎运行」。
+   - 在 [client.ts](../../../../apps/sage-shell/src/product/app/desktop/client/client.ts) 与 [client-readout-parsers.ts](../../../../apps/sage-shell/src/product/app/desktop/client/client-readout-parsers.ts) 新增 `DesktopPlaybookRun` / `DesktopPlaybookRunStep` 与严格解析器 `parsePlaybookRuns`。
 2. **运行时执行协作边分离命名（`executed-collaborates` / `executed-handoff`）**：
    - 在 `GraphComputedEdgeKind` 中新增 `'executed-collaborates' | 'executed-handoff'`，与声明语义的 `'collaborates' | 'handoff'` 严格区分（符合 ADR-0493 D4）。
-   - 在 [graph-store.ts](../../../../apps/sage-shell/src/main/graph-store.ts) 的 `readKnowledgeGraphProjection` 中读取 `playbooks/runs.json`（90 天窗口内），仅筛选 `status === 'succeeded'` 且绑定了有效 `expertRef` 的步骤生成 `executed-collaborates`（同次运行共步成功）与 `executed-handoff`（相邻成功步骤跨专家交接），`sources` 记为 `['playbook-run']`。`status === 'unrun'` 的步骤不产生任何图谱协作边。
-   - 在 [graph-directory.ts](../../../../apps/sage-shell/src/product/app/desktop/graph-directory.ts) 与 [knowledge-graph-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/knowledge-graph-view.tsx) 支持解析与展示「运行协作」「运行交接」标签。
+   - 在 [graph-store.ts](../../../../apps/sage-shell/src/main/knowledge/graph-store.ts) 的 `readKnowledgeGraphProjection` 中读取 `playbooks/runs.json`（90 天窗口内），仅筛选 `status === 'succeeded'` 且绑定了有效 `expertRef` 的步骤生成 `executed-collaborates`（同次运行共步成功）与 `executed-handoff`（相邻成功步骤跨专家交接），`sources` 记为 `['playbook-run']`。`status === 'unrun'` 的步骤不产生任何图谱协作边。
+   - 在 [graph-directory.ts](../../../../apps/sage-shell/src/product/app/desktop/knowledge/graph-directory.ts) 与 [knowledge-graph-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/knowledge/knowledge-graph-view.tsx) 支持解析与展示「运行协作」「运行交接」标签。
 3. **编排视图诚实投影**：
-   - 在 [orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/orchestration-page.tsx) 与 [page.tsx](../../../../apps/sage-shell/src/product/app/desktop/page.tsx) 传入 `playbookRuns`，渲染「最近运行记录（步级状态）」，将每步的状态映射为用户可读标签（`未执行 / 运行中 / 已完成 / 失败 / 已跳过`）。
+   - 在 [orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/experts/orchestration-page.tsx) 与 [page.tsx](../../../../apps/sage-shell/src/product/app/desktop/page.tsx) 传入 `playbookRuns`，渲染「最近运行记录（步级状态）」，将每步的状态映射为用户可读标签（`未执行 / 运行中 / 已完成 / 失败 / 已跳过`）。
 
 ## Alternatives considered
 

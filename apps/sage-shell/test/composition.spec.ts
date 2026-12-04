@@ -57,7 +57,7 @@ describe('composeShellPatches', () => {
       'web-startup', 'fixture-bundle-row',
       'web-startup', 'webserver', 'web-runtime', 'client-hmr', 'harness-dev-context', 'hmr',
       'open-in-app', 'ui-open-in-app', 'directory-picker', 'connection',
-      'session-log-deepseek',
+      'session-log-deepseek', 'sandbox',
     ])
   })
 

@@ -5,6 +5,7 @@
 // carry an installSpec but no install route is wired yet.
 // Usage: node scripts/plugin-market/build-plugin-market-registry.mjs --write|--check
 import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
+import { BASE_DSH_VERSION } from '../base-version.mjs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -12,7 +13,6 @@ const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
 const defaultAssetsRoot = join(repoRoot, 'assets/plugin-market')
 const defaultProjection = join(repoRoot, 'apps/sage-shell/src/product/plugin-market-registry.generated.ts')
 
-export const PINNED_DSH_PEER_VERSION = '0.2.2-rc.5'
 export const CATALOG_INDEX_URL = 'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json'
 const CATALOG_FORMAT = 1
 const TIERS = Object.freeze(['preinstalled', 'recommended'])
@@ -42,8 +42,8 @@ export function validatePluginMarketRegistry(registry) {
   const violations = []
   if (!requireRecord(registry)) return ['registry must be an object']
   if (registry.schema !== 'sage.plugin-market/v1') violations.push('schema must be sage.plugin-market/v1')
-  if (registry.harnessPeerVersion !== PINNED_DSH_PEER_VERSION) {
-    violations.push(`harnessPeerVersion must equal pinned ${PINNED_DSH_PEER_VERSION}`)
+  if (registry.harnessPeerVersion !== BASE_DSH_VERSION) {
+    violations.push(`harnessPeerVersion must equal the base version ${BASE_DSH_VERSION} (single source: apps/sage-shell/package.json dsh pins, ADR-0571)`)
   }
   const catalog = registry.catalogSource
   if (!requireRecord(catalog)) {
@@ -165,9 +165,6 @@ export interface PluginMarketCatalogSource {
   readonly format: number
   readonly note: string
 }
-
-/** The pinned Harness peer this Sage train evaluates compatibility against. */
-export const SAGE_DSH_PEER_VERSION = '${registry.harnessPeerVersion}'
 
 export const PLUGIN_MARKET_CATALOG_SOURCE: PluginMarketCatalogSource = ${JSON.stringify(registry.catalogSource, null, 2).split('\n').join('\n')}
 

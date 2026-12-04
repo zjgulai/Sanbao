@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createPreferences } from '../src/main/preferences.js'
+import { createPreferences } from '../src/main/settings/preferences.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { IDENTITY_EXEMPT_PATHS, shouldGateIdentity } from '../src/appservice/identity-route-gate.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'

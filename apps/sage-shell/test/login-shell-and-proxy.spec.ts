@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { extractSentinelPath, mergePosixPaths, resolveLoginShellPath } from '../src/main/login-shell-env.js'
-import { resolveHostRuntime } from '../src/main/runtime.js'
-import { parseChromiumProxyString, resolveSystemProxyEnv } from '../src/main/system-proxy.js'
+import { extractSentinelPath, mergePosixPaths, resolveLoginShellPath } from '../src/main/shell/login-shell-env.js'
+import { resolveHostRuntime } from '../src/main/runtime/runtime.js'
+import { parseChromiumProxyString, resolveSystemProxyEnv } from '../src/main/shell/system-proxy.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
 
 describe('S01: login-shell PATH inheritance & system proxy bridge', () => {

@@ -5,7 +5,7 @@ import {
   planAutomationTick,
   closeInterruptedRuns,
   type AutomationExecutionResult,
-} from '../src/main/automation-scheduler.js'
+} from '../src/main/domain/automation-scheduler.js'
 import type { AutomationDefinition, AutomationRun } from '../src/appservice/contracts.js'
 import { createAutomationPlaybookExecutor } from '../src/main/main-domain-wiring.js'
 

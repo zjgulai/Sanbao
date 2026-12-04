@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Page } from '../desktop-home-content.js'
+import { Icon } from './icons.js'
+import { DESKTOP_COPY } from './copy-catalog.js'
+
+/** ADR-0493 D13 (A02): the monitor facts the sidebar renders — steps plus optional real usage. */
+export interface DesktopMonitorSummary {
+  readonly state: 'read' | 'unavailable'
+  readonly steps: { readonly state: string; readonly observedRecords: number }
+  readonly usage?: {
+    readonly uncachedInputTokens: number
+    readonly outputTokens: number
+    readonly cacheReadTokens: number | null
+    readonly cacheWriteTokens: number | null
+    readonly at: string
+  } | null
+  readonly contextUsage?: {
+    readonly systemTokens: number
+    readonly toolsTokens: number
+    readonly messageTokens: number
+    readonly at: string
+  } | null
+}
+
+/** SUI-05 (ADR-0589 D1): compact bottom-sidebar usage entry popover, extracted for sub-720-line budget. */
+export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Page; readonly monitor?: DesktopMonitorSummary; readonly onOpenUsage?: () => void } = {}): ReactNode {
+  const [open, setOpen] = useState(false)
+  const [note, setNote] = useState('')
+  const root = useRef<HTMLDivElement>(null)
+  const dialog = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const close = () => { setOpen(false); setNote(''); opener.current?.focus() }
+  // Navigating away must never leave the popover stuck over the sidebar navigation.
+  useEffect(() => { setOpen(false); setNote('') }, [page])
+  useEffect(() => {
+    if (!open) return
+    dialog.current?.querySelector<HTMLButtonElement>('button')?.focus()
+    // Both pointerdown and click: synthetic clicks and pointer-only presses outside the
+    // popover must both land on the close path.
+    const outside = (event: Event) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) { setOpen(false); setNote('') }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('click', outside)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('click', outside)
+    }
+  }, [open])
+  const monitorStatus = monitor?.state === 'read' ? `运行监控已读（记录 ${String(monitor.steps.observedRecords)} 条）` : null
+  // ADR-0493 D13 (A02): real token counts and context composition, shown only when recorded.
+  const usageLine = monitor?.usage === undefined || monitor.usage === null ? null
+    : `本轮 tokens：输入 ${String(monitor.usage.uncachedInputTokens)} · 输出 ${String(monitor.usage.outputTokens)}${monitor.usage.cacheReadTokens === null ? '' : ` · 缓存读 ${String(monitor.usage.cacheReadTokens)}`}`
+  const contextLine = monitor?.contextUsage === undefined || monitor.contextUsage === null ? null
+    : `上下文构成：系统 ${String(monitor.contextUsage.systemTokens)} · 工具 ${String(monitor.contextUsage.toolsTokens)} · 消息 ${String(monitor.contextUsage.messageTokens)}`
+  return <div className="usage-root" ref={root}
+    onKeyDown={open ? (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() } } : undefined}>
+    <button type="button" ref={opener} className="sidebar-row" aria-label="用量" title="用量" aria-haspopup="dialog" aria-expanded={open}
+      onClick={() => { if (open) close(); else setOpen(true) }}><Icon name="chart" />用量</button>
+    {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-label="用量"
+      data-usage-monitor={monitor?.state ?? 'unverified'}>
+      {usageLine === null && contextLine === null
+        ? <p className="usage-row" role="status" data-reason="usage-provider-unavailable">{DESKTOP_COPY.shell.usagePopoverEmpty}</p>
+        : null}
+      {monitorStatus !== null ? <p className="usage-row">{monitorStatus}</p> : null}
+      {usageLine !== null ? <p className="usage-row" aria-label="本轮 tokens">{usageLine}</p> : null}
+      {contextLine !== null ? <p className="usage-row" aria-label="上下文构成">{contextLine}</p> : null}
+      <div className="usage-actions">
+        <button type="button" className="text-button" aria-label="用量详情"
+          disabled={onOpenUsage === undefined}
+          onClick={() => { if (onOpenUsage === undefined) { setNote(DESKTOP_COPY.shell.usageDetailUnavailable); return } setOpen(false); onOpenUsage() }}>用量与账单</button>
+      </div>
+      {note !== '' ? <p className="usage-row" role="status">{note}</p> : null}
+    </div> : null}
+  </div>
+}

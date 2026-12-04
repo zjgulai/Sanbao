@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { chunkKnowledgeText } from '../src/main/knowledge-chunk.js'
+import { chunkKnowledgeText } from '../src/main/knowledge/knowledge-chunk.js'
 
 /**
  * A06: the chunker is the only place that decides where one imported document is cut. Its bounds

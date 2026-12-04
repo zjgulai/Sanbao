@@ -1,0 +1,212 @@
+import type { ReactNode } from 'react'
+
+import { Icon } from '../ui/icons.js'
+import type {
+  CommandResultNode,
+  ConversationNode,
+  DeliveryAcceptanceNode,
+  FailureAction,
+  ReviewReportNode,
+} from './session-assembly.js'
+import { SessionArtifactCard, SessionArtifactGroup, type SessionArtifactNode } from './session-artifact-card.js'
+import { ModelQueueCard } from './session-control-sections.js'
+import { SessionFailureCard } from './session-failure-card.js'
+import { SessionParallelSubRunsCard } from './session-parallel-subruns.js'
+import { SessionReceiptLine } from './session-receipt-line.js'
+import { SessionSuggestions } from './session-suggestions.js'
+import { SessionTurnStatus } from './session-turn-status.js'
+
+/**
+ * X-C06 + CUX-04 (ADR-0546 §4.4 / ADR-0585 §5): unified 13-kind card registry.
+ * Every ConversationNode kind dispatches here; unknown kinds warn once in dev and render null.
+ */
+
+export interface RenderNodeContext {
+  /** Answer/user bodies reuse the existing renderer components until CUX-08 migrates them. */
+  readonly renderUser?: (node: Extract<ConversationNode, { kind: 'user' }>) => ReactNode
+  readonly renderAnswer?: (node: Extract<ConversationNode, { kind: 'answer' }>) => ReactNode
+  readonly renderDeliveryAcceptance?: (node: DeliveryAcceptanceNode) => ReactNode
+  readonly renderReviewReport?: (node: ReviewReportNode) => ReactNode
+  readonly onFailureAction?: (action: FailureAction, node: Extract<ConversationNode, { kind: 'failure' }>) => void
+  readonly onRecoverFailurePrompt?: () => void
+  readonly onFocusActionDock?: () => void
+  readonly onArtifactPreview?: (artifactRef: string) => void
+  readonly onArtifactOpen?: (artifactRef: string) => void
+  readonly onSelectSubRun?: (subSessionId: string) => void
+  readonly onVerifyQueue?: () => void
+  readonly onWithdrawReceipt?: (requestId: string) => void
+  readonly onSelectSuggestion?: (text: string) => void
+  readonly currentDraft?: string
+  readonly onLoadEarlierHistory?: (beforeSeq: number) => void
+}
+
+function DeliveryAcceptanceSummaryCard({ node }: { readonly node: DeliveryAcceptanceNode }): ReactNode {
+  const tone = node.view.verdict === 'accepted' || node.view.verdict === 'locked'
+    ? 'success'
+    : node.view.verdict === 'returned' || node.view.verdict === 'unavailable'
+      ? 'warning'
+      : 'brand'
+  return <section className="sage-chat-card-l2 sage-delivery-card"
+    data-node-kind="delivery-acceptance"
+    data-tone={tone}
+    aria-label="交付验收概览">
+    <div className="sage-chat-card-head">
+      <strong><Icon name="check" size={14} /> 待您验收的成果</strong>
+      <span className="sage-tone-badge" data-tone={tone}>
+        {node.view.verdict === 'accepted' ? '已验收'
+          : node.view.verdict === 'locked' ? '已锁定'
+            : node.view.verdict === 'returned' ? '已退回修改'
+              : node.view.verdict === 'unavailable' ? '服务暂不可用'
+                : '待确认'}
+      </span>
+    </div>
+    <p className="control-note">{node.view.summary}</p>
+    {node.view.items.length > 0
+      ? <ul className="workspace-list">
+        {node.view.items.map((item) => <li key={item.name} className="matter-row">
+          <span>{item.name}</span>
+          <span className="sage-tone-badge" data-tone={item.state === 'ready' ? 'success' : item.state === 'absent' ? 'warning' : 'brand'}>
+            {item.state === 'ready' ? '可预览' : item.state === 'absent' ? '已不在原位置' : '正在确认'}
+          </span>
+        </li>)}
+      </ul>
+      : null}
+    {node.view.techDetail !== undefined && node.view.techDetail !== null && node.view.techDetail !== ''
+      ? <details className="sage-tech-detail" data-tech-detail="true">
+        <summary>查看技术详情</summary>
+        <span>{node.view.techDetail}</span>
+      </details>
+      : null}
+  </section>
+}
+
+function ReviewReportSummaryCard({ node }: { readonly node: ReviewReportNode }): ReactNode {
+  const { report, findings } = node.view
+  const pendingCount = findings.filter((item) => item.status === 'pending').length
+  const appliedCount = findings.filter((item) => item.status === 'applied').length
+  return <section className="sage-chat-card-l2 sage-review-card"
+    data-node-kind="review-report"
+    data-tone="brand"
+    aria-label="内容合规审核">
+    <div className="sage-chat-card-head">
+      <strong><Icon name="eye" size={14} /> {node.view.title ?? '内容合规审核'}</strong>
+      <span className="sage-tone-badge" data-tone={pendingCount > 0 ? 'warning' : 'success'}>
+        {report.verdict}
+      </span>
+    </div>
+    <p className="control-note">
+      {`共发现 ${String(findings.length)} 项建议（待处理 ${String(pendingCount)} 项 · 已应用 ${String(appliedCount)} 项）`}
+    </p>
+    {node.view.techDetail !== undefined && node.view.techDetail !== null && node.view.techDetail !== ''
+      ? <details className="sage-tech-detail" data-tech-detail="true">
+        <summary>查看技术详情</summary>
+        <span>{node.view.techDetail}</span>
+      </details>
+      : null}
+  </section>
+}
+
+function CommandResultCard({ node }: { readonly node: CommandResultNode }): ReactNode {
+  return <section className="sage-chat-card-l1" data-node-kind="command-result" data-command-status={node.status}>
+    <div className="sage-chat-card-head">
+      <strong><Icon name="code" size={14} /> {node.title}</strong>
+    </div>
+    <p className="control-note">{node.body}</p>
+    {node.techDetail !== undefined && node.techDetail !== null && node.techDetail !== ''
+      ? <details className="sage-tech-detail" data-tech-detail="true">
+        <summary>查看技术详情</summary>
+        <span>{node.techDetail}</span>
+      </details>
+      : null}
+  </section>
+}
+
+export function renderNode(node: ConversationNode, ctx: RenderNodeContext = {}): ReactNode {
+  switch (node.kind) {
+    case 'turn-status':
+      return <SessionTurnStatus node={node}
+        {...(ctx.onFocusActionDock === undefined ? {} : { onFocusActionDock: ctx.onFocusActionDock })} />
+    case 'receipt':
+      return <SessionReceiptLine node={node}
+        {...(ctx.onWithdrawReceipt === undefined ? {} : { onWithdraw: ctx.onWithdrawReceipt })} />
+    case 'failure':
+      return <SessionFailureCard node={node}
+        {...(ctx.onFailureAction === undefined ? {} : { onAction: ctx.onFailureAction })}
+        {...(ctx.onRecoverFailurePrompt === undefined ? {} : { onRecoverPrompt: ctx.onRecoverFailurePrompt })} />
+    case 'artifact':
+      return <SessionArtifactCard node={node}
+        {...(ctx.onArtifactPreview === undefined ? {} : { onPreview: ctx.onArtifactPreview })}
+        {...(ctx.onArtifactOpen === undefined ? {} : { onOpen: ctx.onArtifactOpen })} />
+    case 'parallel-subruns':
+      return <SessionParallelSubRunsCard
+        sessionId={node.subRuns.parentSessionId}
+        executing={node.executing}
+        initialSubRuns={node.subRuns}
+        {...(ctx.onSelectSubRun === undefined ? {} : { onSelectSession: ctx.onSelectSubRun })} />
+    case 'delivery-acceptance':
+      return ctx.renderDeliveryAcceptance !== undefined
+        ? ctx.renderDeliveryAcceptance(node)
+        : <DeliveryAcceptanceSummaryCard node={node} />
+    case 'review-report':
+      return ctx.renderReviewReport !== undefined
+        ? ctx.renderReviewReport(node)
+        : <ReviewReportSummaryCard node={node} />
+    case 'model-queue':
+      return <ModelQueueCard queue={node.queue}
+        {...(ctx.onVerifyQueue === undefined ? {} : { onVerify: ctx.onVerifyQueue })} />
+    case 'command-result':
+      return <CommandResultCard node={node} />
+    case 'user':
+      return ctx.renderUser === undefined ? null : ctx.renderUser(node)
+    case 'answer':
+      return ctx.renderAnswer === undefined ? null : ctx.renderAnswer(node)
+    case 'suggestions':
+      return <SessionSuggestions items={node.items}
+        {...(ctx.currentDraft === undefined ? {} : { currentDraft: ctx.currentDraft })}
+        {...(ctx.onSelectSuggestion === undefined ? {} : { onSelectSuggestion: ctx.onSelectSuggestion })} />
+    case 'history-gap':
+      if (ctx.onLoadEarlierHistory === undefined) return null
+      return <div className="sage-chat-card-l0" data-node-kind="history-gap">
+        <button type="button" className="text-button" onClick={() => ctx.onLoadEarlierHistory?.(node.beforeSeq)}>
+          {node.hiddenCount !== undefined && node.hiddenCount > 0
+            ? `展开更早 ${String(node.hiddenCount)} 条对话记录`
+            : '展开更早对话记录'}
+        </button>
+      </div>
+    default: {
+      const unknownKind = (node as { readonly kind?: unknown }).kind
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn(`[session-card-registry] unregistered node kind: ${String(unknownKind ?? 'unknown')} — nothing rendered`)
+      }
+      return null
+    }
+  }
+}
+
+/** Renders an ordered node list and groups consecutive artifact cards (>3 auto-collapse). */
+export function renderConversationNodes(nodes: readonly ConversationNode[], ctx: RenderNodeContext = {}): readonly ReactNode[] {
+  const output: ReactNode[] = []
+  let index = 0
+  while (index < nodes.length) {
+    const current = nodes[index]!
+    if (current.kind === 'artifact') {
+      const batch: SessionArtifactNode[] = [current]
+      while (index + 1 < nodes.length && nodes[index + 1]!.kind === 'artifact') {
+        index += 1
+        batch.push(nodes[index] as SessionArtifactNode)
+      }
+      output.push(<SessionArtifactGroup
+        key={`artifact-group:${batch[0]!.key}`}
+        nodes={batch}
+        {...(ctx.onArtifactPreview === undefined ? {} : { onPreview: ctx.onArtifactPreview })}
+        {...(ctx.onArtifactOpen === undefined ? {} : { onOpen: ctx.onArtifactOpen })} />)
+    } else {
+      const rendered = renderNode(current, ctx)
+      if (rendered !== null) {
+        output.push(<div key={current.key} className="sage-node-slot" data-node-kind={current.kind}>{rendered}</div>)
+      }
+    }
+    index += 1
+  }
+  return output
+}

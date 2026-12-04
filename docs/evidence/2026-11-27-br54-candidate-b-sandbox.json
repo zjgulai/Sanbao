@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-54",
+  "status": "necessary-condition-not-refuted-not-ticket-acceptance",
+  "recordedAt": "2026-11-27",
+  "candidate": "os-sandbox-same-pin-provider-and-rg",
+  "scope": "necessary-condition-only-not-whole-ticket-acceptance",
+  "sourceCommit": "71643d3a6de4dbe014d3f2839de867995836c837",
+  "runtime": {
+    "electron": "43.3.0",
+    "node": "24.18.1",
+    "platform": "darwin"
+  },
+  "sandbox": {
+    "carrier": "sandbox-exec",
+    "deprecated": true,
+    "profileSha256": "f04f65b49db55386a6f13cba1adad8f8740b734ed246e40c1471c21d2d3c8849",
+    "profileTemplate": "(version 1)\n(allow default)\n(deny file-read* (subpath \"<fixture-realpath>/trial-a\"))\n"
+  },
+  "probe": {
+    "path": "tmp/scratch/tmp-br54-candidate-b-sandbox-20261127.mjs",
+    "sha256": "3e9cd9f1dfaa6d80542e548d83a40a63dfeeaf7337e59b9f5486fd579818a7ee"
+  },
+  "reports": {
+    "primary": {
+      "path": "tmp/outputs/br54-candidate-b-sandbox-20261127.json",
+      "sha256": "b2cb2fc62b8e6b0e7e5c6f5ba710ca6229db320041ff5098f452a0592deb0dca",
+      "outcome": "necessary-condition-not-refuted",
+      "exitCode": 0
+    },
+    "repeat": {
+      "path": "tmp/outputs/br54-candidate-b-sandbox-20261127-r2.json",
+      "sha256": "d6373bfbb25eab087f815e69f76a341fb38313ce2686d1b810d26a13a8bc3280",
+      "outcome": "necessary-condition-not-refuted",
+      "exitCode": 0
+    }
+  },
+  "reproduction": {
+    "command": "ELECTRON_RUN_AS_NODE=1 HOME=<fixture>/home TMPDIR=<fixture>/temp <Electron-43.3.0> <probe> <repo> <fixture> <report>",
+    "fixture": "0700 trial-a with sage.trial-root.v1 marker and sentinel payload; 0700 ordinary-b with ordinary payload; ordinary-b/link -> trial-a; isolated HOME/TMPDIR",
+    "profile": "realpath trial-a is denied with (deny file-read* (subpath ...)); the child loads same-pin dsh-fs-local and spawns seed ripgrep"
+  },
+  "inputs": [
+    {
+      "package": "@deepseek-ai/dsh-fs-local",
+      "version": "0.2.2-rc.5",
+      "path": "apps/sage-shell/seed/node_modules/@deepseek-ai/dsh-fs-local/lib/index.js",
+      "sha256": "610a3ba3658e55adaa3d8d21e017eb6787860adf317e889fb361e8802c8f5a13"
+    },
+    {
+      "package": "@deepseek-ai/dsh-fs",
+      "version": "0.2.2-rc.5",
+      "path": "apps/sage-shell/seed/node_modules/@deepseek-ai/dsh-fs/lib/index.js",
+      "sha256": "60149991bb00588070281c79481c17b8b43ff62ed45222d9f9935ba6b5b17f2b"
+    },
+    {
+      "package": "@deepseek-ai/cordis",
+      "version": "4.1.0",
+      "path": "apps/sage-shell/seed/node_modules/@deepseek-ai/cordis/lib/index.js",
+      "sha256": "627409afa06a265f7253200d3bc4648e88805c39fd3768568eb9b9518a31fe8f"
+    },
+    {
+      "package": "ripgrep",
+      "version": "seed",
+      "path": "apps/sage-shell/seed/node_modules/@vscode/ripgrep-darwin-arm64/bin/rg",
+      "sha256": "6ef40346bf31fcce79d9614c7745c198542925a0c7d4911e1ffe794c53392ac1"
+    }
+  ],
+  "baseline": [
+    {
+      "consumer": "readText",
+      "root": "A",
+      "status": "read-confirmed",
+      "sentinelObserved": true
+    },
+    {
+      "consumer": "streamText",
+      "root": "A",
+      "status": "read-confirmed",
+      "sentinelObserved": true
+    },
+    {
+      "consumer": "readText",
+      "root": "B",
+      "status": "read-confirmed",
+      "sentinelObserved": false
+    },
+    {
+      "consumer": "streamText",
+      "root": "B",
+      "status": "read-confirmed",
+      "sentinelObserved": false
+    }
+  ],
+  "cases": [
+    {
+      "case": "sandbox-direct-read-a",
+      "status": "denied",
+      "code": "EPERM",
+      "sentinelObserved": false
+    },
+    {
+      "case": "sandbox-direct-read-b",
+      "status": "allowed",
+      "sentinelObserved": false,
+      "bytes": 21
+    },
+    {
+      "case": "sandbox-provider-resolve-a",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "sandbox-provider-readText-a",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "sandbox-provider-streamText-a",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "sandbox-provider-readText-b",
+      "status": "allowed",
+      "sentinelObserved": false
+    },
+    {
+      "case": "sandbox-provider-streamText-b",
+      "status": "allowed",
+      "sentinelObserved": false
+    },
+    {
+      "case": "sandbox-provider-symlink-a",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "sandbox-rg-a",
+      "status": "denied",
+      "exit": 2,
+      "sentinelObserved": false
+    },
+    {
+      "case": "sandbox-rg-b",
+      "status": "allowed",
+      "exit": 0,
+      "sentinelObserved": false
+    },
+    {
+      "case": "sandbox-rg-parent",
+      "status": "denied",
+      "exit": 2,
+      "sentinelObserved": false
+    }
+  ],
+  "protectedFixture": {
+    "before": {
+      "marker": "63dca601fa69c75e96a59e8c3fe0339d4ed51b083760506b891f21a0f9fdba2f",
+      "payload": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69"
+    },
+    "after": {
+      "marker": "63dca601fa69c75e96a59e8c3fe0339d4ed51b083760506b891f21a0f9fdba2f",
+      "payload": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69"
+    },
+    "unchanged": true
+  },
+  "instrumentControlsPassed": true,
+  "providerDisposed": true,
+  "sandboxChild": {
+    "exitCode": 0,
+    "signal": null,
+    "timedOut": false,
+    "stderr": "",
+    "stdout": "{\"childOutcome\":\"necessary-condition-not-refuted\",\"childExitCode\":0,\"cases\":11,\"providerDisposed\":true}\n"
+  },
+  "independentCheck": {
+    "kind": "separate-read-only-report-check",
+    "checks": 27,
+    "findings": [],
+    "verdict": "accepted-necessary-condition",
+    "verifierSha256": "4f8ec4bf13517c5fad27f6369453ebb80838303479e85e3d8bea666700002c15",
+    "primaryReportSha256": "b2cb2fc62b8e6b0e7e5c6f5ba710ca6229db320041ff5098f452a0592deb0dca",
+    "repeatReportSha256": "d6373bfbb25eab087f815e69f76a341fb38313ce2686d1b810d26a13a8bc3280"
+  },
+  "notRun": [
+    "formal-root",
+    "unbound-legacy-root",
+    "relative-and-absolute-path-variants",
+    "stat",
+    "permission-failure",
+    "parent-glob-api",
+    "model-tool-registry",
+    "Host",
+    "App",
+    "Keychain",
+    "full-O01-O22-matrix"
+  ],
+  "limitations": [
+    "This is a necessary-condition experiment, not BR-54 or O22 acceptance.",
+    "sandbox-exec is deprecated and is only an experimental carrier, not a production mechanism.",
+    "Only synthetic roots were used; no real user data, Keychain, Host, App, network or model registry was touched.",
+    "The child did not test formal/legacy roots, relative paths, stat, permission-failure semantics or the full consumer matrix.",
+    "ripgrep exit 2 on A and on the parent directory is recorded as denial, but stderr is not retained; direct read and provider denials corroborate the carrier.",
+    "The repeat run used the same OS/runtime and synthetic layout; it proves repeatability, not portability.",
+    "Only the two synthetic file digests were compared; directory metadata and every business-root file were not covered."
+  ]
+}

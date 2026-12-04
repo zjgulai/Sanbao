@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createAttachments, type AttachmentsStore } from '../src/main/attachments.js'
+import { createAttachments, type AttachmentsStore } from '../src/main/session/attachments.js'
 import { MAX_ATTACHMENT_BYTES } from '../src/protocol.js'
 
 /**

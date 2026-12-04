@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sage 会话层业务化改版 · 静态原型</title>
+<style>
+:root{
+  --canvas:#fff;--ink:#16283c;--muted:#526578;--faint:#63758a;--brand:#396397;
+  --raised:#edf2f8;--bubble:#ebf1f8;--divider:#dce5ee;--success:#2e7d5b;--warning:#9a5b13;--danger:#b44949;
+  --sidebar:#f6f8fb;--r-s:6px;--r-m:10px;--r-l:14px;--shadow:0 8px 24px rgba(22,40,60,.06);--motion:140ms;
+  font-family:Manrope,"Noto Sans SC","PingFang SC",system-ui,sans-serif;color:var(--ink);font-size:14px;
+}
+[data-theme=dark]{--canvas:#0f151c;--ink:#e4ebf3;--muted:#a3b2c2;--faint:#8494a6;--brand:#4a76ad;--raised:#1d2631;--bubble:#1d2631;--divider:#2a3542;--sidebar:#141b24;--success:#5fb48d;--warning:#d39a4f;--danger:#e07b7b}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas)}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:256px 1fr auto;height:100vh;overflow:hidden}
+/* sidebar */
+.side{background:var(--sidebar);border-right:1px solid var(--divider);padding:16px 12px;display:flex;flex-direction:column;gap:8px}
+.brand{font-weight:700;font-size:16px;padding:4px 8px 12px}
+.new{border:1px solid var(--divider);background:var(--canvas);border-radius:var(--r-m);padding:8px 12px;text-align:left}
+.attn{display:flex;justify-content:space-between;align-items:center;background:#fbf3e8;color:var(--warning);border:0;border-radius:var(--r-m);padding:8px 12px;font-weight:600}
+[data-theme=dark] .attn{background:#2b2216}
+.attn .n{background:var(--warning);color:#fff;border-radius:999px;padding:0 8px;font-size:12px}
+.sect{font-size:12px;color:var(--faint);padding:12px 8px 4px}
+.task{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:var(--r-m);font-size:13px;color:var(--muted)}
+.task.on{background:var(--raised);color:var(--ink);font-weight:600}
+.badge{font-size:11px;border-radius:999px;padding:1px 8px;font-weight:600;white-space:nowrap;flex:none}
+.task span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-theme=dark] .b-warn{background:#2b2216}[data-theme=dark] .b-ask{background:#1b2633}[data-theme=dark] .b-fail{background:#2c1b1b}
+.b-warn{background:#fbf3e8;color:var(--warning)}.b-ask{background:#e9f0f8;color:var(--brand)}.b-fail{background:#f8eaea;color:var(--danger)}
+/* main */
+.main{display:flex;flex-direction:column;min-width:0}
+.top{height:52px;border-bottom:1px solid var(--divider);display:flex;align-items:center;gap:12px;padding:0 24px}
+.title{font-weight:600;font-size:15px;border-radius:var(--r-s);padding:2px 6px}.title:hover{background:var(--raised)}
+.who{font-size:12px;color:var(--muted);background:var(--raised);border-radius:999px;padding:2px 10px}
+.state{font-size:12px;color:var(--faint)}.spacer{flex:1}
+.icon-btn{border:1px solid var(--divider);background:var(--canvas);border-radius:var(--r-s);padding:4px 10px;font-size:12px}
+.scroll{flex:1;overflow:auto}
+.col{max-width:780px;margin:0 auto;padding:24px 24px 16px;display:flex;flex-direction:column;gap:16px}
+.user{align-self:flex-end;background:var(--bubble);border-radius:var(--r-l);padding:10px 14px;max-width:80%;line-height:1.6}
+.status{display:flex;align-items:center;gap:8px;background:var(--raised);border-radius:var(--r-m);padding:0 12px;height:32px;font-size:13px;color:var(--muted);border:0;width:100%;text-align:left}
+.status .chev{margin-left:auto;color:var(--faint)}
+.status.warn{background:#fbf3e8;color:var(--warning);font-weight:600}
+.status.fail{background:#f8eaea;color:var(--danger)}
+[data-theme=dark] .status.warn{background:#2b2216}[data-theme=dark] .status.fail{background:#2c1b1b}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--brand);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.3}}@media (prefers-reduced-motion:reduce){.dot{animation:none}}
+.steps{border-left:2px solid var(--divider);margin:-8px 0 0 16px;padding:4px 0 4px 16px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+.step{display:flex;gap:8px;align-items:center}.step .t{color:var(--faint)}
+.ok{color:var(--success)}.run{color:var(--brand)}
+.tech{font-size:12px;color:var(--faint)}
+.answer{line-height:1.75}.answer h4{margin:0 0 6px;font-size:14px}.answer ul{margin:4px 0;padding-left:20px}
+.ops{display:flex;gap:4px;margin-top:4px}.ops button{border:0;background:none;color:var(--faint);font-size:12px;padding:4px 8px;border-radius:var(--r-s)}.ops button:hover{background:var(--raised)}
+.art{display:flex;align-items:center;gap:12px;background:var(--raised);border-radius:var(--r-m);padding:10px 12px}
+.art .ic{width:32px;height:32px;border-radius:8px;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+.art .ic.x{background:var(--success)}
+.art .meta{font-size:12px;color:var(--faint)}.art .acts{margin-left:auto;display:flex;gap:6px}
+.btn{border:1px solid var(--divider);background:var(--canvas);border-radius:var(--r-s);padding:4px 12px;font-size:13px}
+.btn.p{background:var(--brand);border-color:var(--brand);color:#fff}
+.receipt{font-size:12px;color:var(--faint)}.receipt b{color:var(--success);font-weight:600}
+.sugs{display:flex;flex-wrap:wrap;gap:8px}.sug{border:1px solid var(--divider);border-radius:999px;padding:6px 14px;font-size:13px;background:var(--canvas)}
+.failcard{border:1px solid #efd3d3;border-radius:var(--r-l);padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.failcard h4{margin:0;font-size:14px;color:var(--danger)}.failcard p{margin:0;color:var(--muted);font-size:13px}
+/* composer & dock */
+.bottom{max-width:780px;width:100%;margin:0 auto;padding:0 24px 20px}
+.hint{font-size:12px;color:var(--muted);padding:0 4px 6px}
+.composer{border:1px solid var(--divider);border-radius:var(--r-l);box-shadow:var(--shadow);padding:12px 12px 8px;background:var(--canvas)}
+.composer .ta{min-height:44px;color:var(--faint);line-height:1.6}
+.bar{display:flex;align-items:center;gap:6px;margin-top:6px}
+.chip{border:1px solid var(--divider);background:var(--canvas);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted)}
+.send{margin-left:auto;background:var(--brand);color:#fff;border:0;border-radius:var(--r-m);padding:6px 16px;font-weight:600}
+.send.stop{background:var(--ink)}
+.dock{border:1px solid var(--divider);border-left:3px solid var(--warning);border-radius:var(--r-l);box-shadow:var(--shadow);padding:14px 16px;background:var(--canvas);display:flex;flex-direction:column;gap:10px}
+.dock .hd{display:flex;align-items:center;gap:8px}.dock h4{margin:0;font-size:14px}.dock .idx{margin-left:auto;font-size:12px;color:var(--faint)}
+.kv{display:grid;grid-template-columns:84px 1fr;gap:4px 12px;font-size:13px}.kv dt{color:var(--faint)}.kv dd{margin:0}
+.dock .acts{display:flex;gap:8px;align-items:center}.more{font-size:12px;color:var(--faint);margin-left:auto}
+/* rail */
+.rail{width:320px;border-left:1px solid var(--divider);display:flex;flex-direction:column;background:var(--canvas)}
+.tabs{display:flex;gap:4px;padding:10px 12px;border-bottom:1px solid var(--divider)}
+.tab{border:0;background:none;padding:6px 10px;border-radius:var(--r-s);font-size:13px;color:var(--muted)}.tab.on{background:var(--raised);color:var(--ink);font-weight:600}
+.rail .body{padding:12px;display:flex;flex-direction:column;gap:10px;overflow:auto;flex:1}
+.preview{border:1px solid var(--divider);border-radius:var(--r-m);overflow:hidden;font-size:12px}
+.preview .ph{background:var(--raised);padding:8px 10px;font-weight:600;display:flex;justify-content:space-between}
+.preview table{border-collapse:collapse;width:100%}.preview td,.preview th{border-top:1px solid var(--divider);padding:6px 8px;text-align:left}
+.preview th{color:var(--faint);font-weight:500}
+.techrow{margin-top:auto;font-size:12px;color:var(--faint);border-top:1px solid var(--divider);padding:10px 12px}
+/* empty */
+.empty{display:flex;flex-direction:column;gap:16px;padding-top:12vh}
+.empty h2{margin:0;font-size:28px;font-weight:600}.empty p{margin:0;color:var(--muted)}
+.tpls{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tpl{border:1px solid var(--divider);border-radius:var(--r-m);padding:12px;font-size:13px;line-height:1.5;background:var(--canvas);text-align:left}
+.tpl b{display:block;margin-bottom:4px;font-size:14px}.tpl span{color:var(--faint)}
+/* switcher (not part of product) */
+.sw{position:fixed;left:50%;transform:translateX(-50%);bottom:6px;display:flex;gap:4px;background:rgba(22,40,60,.85);padding:4px;border-radius:999px;z-index:9}
+.sw a{color:#fff;text-decoration:none;font-size:11px;padding:3px 10px;border-radius:999px}.sw a.on{background:#396397}
+.hide-sw .sw{display:none}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<nav class="sw" id="sw"></nav>
+<script>
+const S = {
+  running:'运行中', done:'完成带成果', approval:'等待审批', failed:'失败', empty:'空态'
+};
+const ask = '分析亚马逊美国站这 3 款竞品近 90 天的差评，找出主要退货原因，并改写我们 listing 的五点描述。';
+function side(state){
+  const attn = {approval:2, failed:1}[state] ?? 1;
+  const cur = state==='empty' ? '' : '竞品差评分析与 listing 改写';
+  const curBadge = state==='approval' ? '<span class="badge b-warn">待确认</span>' : state==='failed' ? '<span class="badge b-fail">没有完成</span>' : '';
+  return `<aside class="side"><div class="brand">Sage</div>
+  <button class="new">＋ 新任务</button>
+  <button class="attn">等你处理 <span class="n">${attn}</span></button>
+  <div class="sect">最近任务</div>
+  ${cur?`<div class="task on"><span>${cur}</span>${curBadge}</div>`:''}
+  <div class="task"><span>Q4 广告预算复盘</span>${state==='approval'?'<span class="badge b-ask">待回答</span>':'<span class="badge b-warn">待确认</span>'}</div>
+  <div class="task"><span>德国站 VAT 申报材料</span></div>
+  <div class="task"><span>黑五促销日历</span></div>
+  </aside>`;
+}
+function topBar(state){
+  const st = {running:'进行中',done:'已完成',approval:'等你确认',failed:'没有完成',empty:''}[state];
+  return `<div class="top"><span class="title">${state==='empty'?'新任务':'竞品差评分析与 listing 改写'}</span>
+  <span class="who">主责专家 · 选品与 Listing 专家</span><span class="state">${st}</span><span class="spacer"></span>
+  ${state!=='empty'?'<button class="icon-btn">右栏</button>':''}</div>`;
+}
+const userMsg = `<div class="user">${ask}<div class="tech" style="margin-top:4px">附件：competitors.csv</div></div>`;
+const stepsDone = `<div class="steps">
+ <div class="step"><span class="ok">✓</span>思考过程<span class="t">· 展开</span></div>
+ <div class="step"><span class="ok">✓</span>查看资料：competitors.csv</div>
+ <div class="step"><span class="ok">✓</span>检索网页：B0C7 系列 差评 退货 原因<span class="t">· 8 个结果</span></div>
+ <div class="step"><span class="ok">✓</span>阅读网页：amazon.com ×5</div>
+ <div class="step"><span class="ok">✓</span>处理数据：差评聚类与占比统计</div>
+ <div class="step"><span class="ok">✓</span>生成文件：退货原因分析.xlsx</div>
+ <div class="step"><span class="ok">✓</span>修改文件：listing-us.md</div>
+ <div class="tech">技术详情 ▸</div></div>`;
+function body(state){
+  if(state==='empty') return `<div class="col"><div class="empty">
+   <h2>下午好，今天交办什么？</h2><p>说清目标和资料，Sage 会安排专家去做，需要你拍板时会停下来问你。</p>
+   <div class="tpls">
+    <button class="tpl"><b>竞品差评分析</b><span>找出退货主因，给出改进建议</span></button>
+    <button class="tpl"><b>Listing 改写</b><span>按关键词和卖点重写标题与五点</span></button>
+    <button class="tpl"><b>广告复盘</b><span>汇总 ACoS、花费与转化，标出异常</span></button>
+    <button class="tpl"><b>选品调研</b><span>评估类目体量、竞争与利润空间</span></button>
+    <button class="tpl"><b>合规检查</b><span>核对目标站点的认证与标签要求</span></button>
+    <button class="tpl"><b>促销日历</b><span>排出大促节点与备货时间线</span></button>
+   </div></div></div>`;
+  let h = `<div class="col">${userMsg}`;
+  if(state==='running'){
+    h += `<button class="status"><span class="dot"></span>正在阅读网页：amazon.com 第 3 / 5 页 · 0:42<span class="chev">▾</span></button>
+    <div class="steps">
+     <div class="step"><span class="ok">✓</span>查看资料：competitors.csv</div>
+     <div class="step"><span class="ok">✓</span>检索网页：B0C7 系列 差评 退货 原因<span class="t">· 8 个结果</span></div>
+     <div class="step"><span class="run">●</span>阅读网页：amazon.com<span class="t">· 进行中</span></div></div>
+    <div class="answer" style="color:var(--muted)">已拿到 3 款竞品的差评页，正在归类退货原因……</div>`;
+  }
+  if(state==='done'){
+    h += `<button class="status"><span class="ok">✓</span>已完成 · 用时 3 分 12 秒 · 查阅 8 份资料 · 生成 2 份成果<span class="chev">▸</span></button>
+    <div class="answer"><h4>主要退货原因（近 90 天，共 412 条差评）</h4>
+     <ul><li><b>尺寸偏小</b>：占 38%，集中在 M、L 码。</li><li><b>面料起球</b>：占 24%，多出现在洗涤 3 次后。</li><li><b>色差</b>：占 17%，主图偏亮。</li></ul>
+     已据此改写五点描述：首条补充尺码对照，第二条强调抗起球面料，主图建议换自然光拍摄。</div>
+    <div class="ops"><button>复制</button><button>有用</button><button>没用</button><button>更多 ⋯</button></div>
+    <div class="art"><div class="ic x">XLS</div><div><div>退货原因分析.xlsx</div><div class="meta">表格 · 3 个工作表</div></div><div class="acts"><button class="btn p">预览</button><button class="btn">打开</button></div></div>
+    <div class="art"><div class="ic">DOC</div><div><div>listing-us.md</div><div class="meta">文档 · 新版本 v2</div></div><div class="acts"><button class="btn">预览</button><button class="btn">打开</button></div></div>
+    <div class="receipt"><b>✓</b> 你允许了修改 listing-us.md（仅这一次）· 14:02</div>
+    <div class="sugs"><button class="sug">把尺码对照做成主图第 2 张</button><button class="sug">对比德国站同款的退货原因</button><button class="sug">给客服写一份尺码答复模板</button></div>`;
+  }
+  if(state==='approval'){
+    h += `<button class="status warn">⏸ 等你确认：修改文件 listing-us.md<span class="chev">↓</span></button>
+    <div class="answer">差评分析已完成，主要原因是尺寸偏小（38%）和面料起球（24%）。我准备按这两点改写五点描述。</div>
+    <div class="art"><div class="ic x">XLS</div><div><div>退货原因分析.xlsx</div><div class="meta">表格 · 3 个工作表</div></div><div class="acts"><button class="btn">预览</button><button class="btn">打开</button></div></div>`;
+  }
+  if(state==='failed'){
+    h += `<button class="status fail">✕ 没有完成 · 用时 1 分 05 秒<span class="chev">▸</span></button>
+    <div class="failcard"><h4>模型服务暂时不可用</h4><p>已经保存了前面的进度：查阅了 4 份资料，还没有生成成果。可以现在重试，或稍后再试。</p>
+     <div style="display:flex;gap:8px;margin-top:4px"><button class="btn p">重试</button><button class="btn">去设置检查模型</button><span class="tech" style="margin-left:auto;align-self:center">技术详情 ▸</span></div></div>`;
+  }
+  return h + `</div>`;
+}
+function bottom(state){
+  if(state==='approval') return `<div class="bottom"><div class="dock" role="dialog" aria-label="需要你确认">
+   <div class="hd"><span style="color:var(--warning)">●</span><h4>需要你确认：修改文件 listing-us.md</h4><span class="idx">第 1 / 2 项</span></div>
+   <dl class="kv"><dt>将要做什么</dt><dd>用新的五点描述替换 listing-us.md 中的第 2 节</dd>
+   <dt>会影响什么</dt><dd>只改这一个文件；旧内容保留为历史版本，可随时恢复</dd>
+   <dt>有效范围</dt><dd>仅这一次</dd></dl>
+   <div class="acts"><button class="btn p">允许这一次</button><button class="btn">不允许</button><span class="more">更多选项 ▾ · 技术详情 ▸</span></div>
+  </div></div>`;
+  const running = state==='running';
+  return `<div class="bottom"><div class="composer"><div class="ta">${running?'可以继续补充要求，会在这一步完成后处理':'交办一件事，或者继续追问…'}</div>
+   <div class="bar"><button class="chip">专家：选品与 Listing 专家</button><button class="chip">资料</button><button class="chip">附件</button><button class="chip" aria-label="高级">⋯</button>
+   ${running?'<button class="chip" style="margin-left:auto">插话</button><button class="send stop" style="margin-left:6px">停止</button>':'<button class="send">发送</button>'}</div></div></div>`;
+}
+function rail(state){
+  if(state!=='done') return '';
+  return `<aside class="rail"><div class="tabs"><button class="tab">进度</button><button class="tab on">成果</button><button class="tab">资料</button><button class="tab">参与者</button></div>
+  <div class="body">
+   <div class="art"><div class="ic x">XLS</div><div><div>退货原因分析.xlsx</div><div class="meta">本轮 · 表格</div></div></div>
+   <div class="art"><div class="ic">DOC</div><div><div>listing-us.md</div><div class="meta">本轮 · v2 · 查看差异</div></div></div>
+   <div class="preview"><div class="ph"><span>退货原因分析.xlsx · 汇总</span><span style="color:var(--faint);font-weight:400">新窗口打开</span></div>
+   <table><tr><th>原因</th><th>条数</th><th>占比</th></tr><tr><td>尺寸偏小</td><td>157</td><td>38%</td></tr><tr><td>面料起球</td><td>99</td><td>24%</td></tr><tr><td>色差</td><td>70</td><td>17%</td></tr><tr><td>物流破损</td><td>45</td><td>11%</td></tr><tr><td>其他</td><td>41</td><td>10%</td></tr></table></div>
+  </div><div class="techrow">技术详情 ▸ 终端 · 任务 · 档案 · 编排</div></aside>`;
+}
+function render(){
+  const q = new URLSearchParams(location.search);
+  const state = (location.hash.slice(1) || 'done');
+  document.documentElement.dataset.theme = q.get('theme')==='dark' ? 'dark' : 'light';
+  if(q.get('sw')==='0') document.body.classList.add('hide-sw');
+  document.getElementById('app').innerHTML = side(state) + `<main class="main">${topBar(state)}<div class="scroll">${body(state)}</div>${bottom(state)}</main>` + rail(state);
+  document.getElementById('sw').innerHTML = Object.entries(S).map(([k,v])=>`<a href="#${k}" class="${k===state?'on':''}">${v}</a>`).join('');
+}
+addEventListener('hashchange', render); render();
+</script>
+</body>
+</html>

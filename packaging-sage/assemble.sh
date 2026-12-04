@@ -66,6 +66,14 @@ done
 [[ -n "$app_runtime" ]] || die '--app-runtime is required; a development checkout is not an implicit release input'
 [[ -n "$profile_template" ]] || die '--profile-template is required; the current user profile is not an implicit release input'
 
+# A release build without the OIDC document is unshippable: its packaged login fails closed and
+# nothing downstream notices. 0.2.2 shipped exactly that way (2026-12-04), so the build refuses
+# up front instead of skipping the file silently.
+distribution="$(node -p "require('$PACKAGING_SAGE_ROOT/product.json').distribution")"
+if [[ "$distribution" == 'release' && -z "${SAGE_OIDC_ISSUER:-}" ]]; then
+  die 'release build requires SAGE_OIDC_ISSUER, SAGE_OIDC_CLIENT_ID, SAGE_OIDC_REDIRECT_URI and SAGE_OIDC_RESOURCE (oidc-config.json)'
+fi
+
 require_macos_packaging_tools
 prepare_output_roots
 require_packaging_input_lock assembler bash "$SCRIPT_DIR/assemble.sh" ${cli_arguments[@]+"${cli_arguments[@]}"}
@@ -255,8 +263,9 @@ ditto "$profile_template" "$resources/sage-profile-template"
 ditto "$PACKAGING_SAGE_ROOT/../apps/sage-shell/config/trial-organization-policy.template.json" \
   "$resources/trial-organization-policy.template.json"
 
-# G6: package the non-secret OIDC deployment document. No env means no file; the app
-# then fails closed with login-unconfigured instead of using a compiled test client.
+# G6: package the non-secret OIDC deployment document (release builds must have it; the check
+# runs before any build work). No env means no file; the app then fails closed with
+# login-unconfigured instead of using a compiled test client.
 if [[ -n "${SAGE_OIDC_ISSUER:-}" ]]; then
   node "$PACKAGING_SAGE_ROOT/scripts/write-oidc-config.mjs" "$resources/oidc-config.json"
 fi

@@ -32,9 +32,6 @@ export interface PluginMarketCatalogSource {
   readonly note: string
 }
 
-/** The pinned Harness peer this Sage train evaluates compatibility against. */
-export const SAGE_DSH_PEER_VERSION = '0.2.2-rc.5'
-
 export const PLUGIN_MARKET_CATALOG_SOURCE: PluginMarketCatalogSource = {
   "id": "dsh-plugin-catalog",
   "indexUrl": "https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json",

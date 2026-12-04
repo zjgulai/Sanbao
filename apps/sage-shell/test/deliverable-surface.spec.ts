@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createArtifactPreview, buildImageDocument } from '../src/main/artifact-preview.js'
-import type { ArtifactRecord } from '../src/main/artifacts.js'
-import { createExternalLinks } from '../src/main/external-links.js'
-import { createToolResults } from '../src/main/tool-results.js'
+import { createArtifactPreview, buildImageDocument } from '../src/main/matter/artifact-preview.js'
+import type { ArtifactRecord } from '../src/main/matter/artifacts.js'
+import { createExternalLinks } from '../src/main/shell/external-links.js'
+import { createToolResults } from '../src/main/session/tool-results.js'
 
 /**
  * Ticket 033 at the S1 routes and the S7 preview container (US-172~176).

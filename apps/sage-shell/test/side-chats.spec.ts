@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createSideChats } from '../src/main/side-chats.js'
+import { createSideChats } from '../src/main/session/side-chats.js'
 
 /**
  * Ticket 024 (US-102~106): the side-chat store.

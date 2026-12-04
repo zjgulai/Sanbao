@@ -46,9 +46,9 @@
 
 | 主题 | 权威记录 |
 | --- | --- |
-| UI/UX 主权威与界面契约 | [Figma 壳层界面契约](docs/specs/2026-11-09-figma-final-surface-contract.json)（锚定 Figma `8LZxd2KgLGVNfBwlmjCzMr`）、[二期架构规格](docs/specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md)；早期 [Sanbao 一致性合同](docs/specs/2026-09-27-sanbao-to-sage-ui-consistency-contract.md) 仅作历史兼容背景 |
+| UI/UX 主权威与界面契约 | [桌面复用升级规格](docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)（[ADR-0542](docs/adr/ADR-0542.md)，目标采用 billing-accounts）；[现行出货壳层契约](docs/specs/2026-11-09-figma-final-surface-contract.json) 随对应实现切片升级；[二期架构规格](docs/specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md) 与早期 [Sanbao 合同](docs/specs/2026-09-27-sanbao-to-sage-ui-consistency-contract.md) 保留历史边界 |
 | Sage theme、density 与可访问性只有一个产品事实家 | [Batch 10 记录](docs/notes/implemented/surface/2026-10-04-semantic-theme-accessibility-batch-10.md) |
-| 身份、授权与数据治理工作先读安全边界 | [Identity / Policy Resolver 架构记录](docs/notes/proposed/architecture/2026-09-28-identity-policy-resolver.md)；账号统一（自建 Logto、账号/计费/组织分权）见 [ADR-0541](docs/adr/ADR-0541.md) 与 [跨仓契约](docs/specs/2026-11-25-account-identity-contract.md) |
+| 身份、授权与数据治理工作先读安全边界 | [Identity / Policy Resolver 架构记录](docs/notes/proposed/architecture/2026-09-28-identity-policy-resolver.md)；账号统一见 [ADR-0541](docs/adr/ADR-0541.md) 与 [跨仓契约](docs/specs/2026-11-25-account-identity-contract.md)；本地数据根归属见 [ADR-0543](docs/adr/ADR-0543.md) 与 [已签认设计](docs/specs/2026-11-26-sage-root-ownership-spec.md)（设计已定，守卫未实现） |
 | 真实身份接入默认最小化并 fail closed | [真实身份与 Authority 数据治理记录](docs/notes/proposed/architecture/2026-09-28-real-identity-and-authority-data-governance.md)、[ADR-0164](docs/adr/ADR-0164.md) |
 | 兼容性与插件融合先读 Compatibility Authority | [Compatibility Authority 架构记录](docs/notes/proposed/architecture/2026-09-28-compatibility-authority.md) |
 | Runtime artifact attestation 只证明安装时内容 | [Runtime Artifact Attestation 架构记录](docs/notes/proposed/architecture/2026-09-28-runtime-artifact-attestation.md) |
@@ -72,7 +72,7 @@
 ## 目录与归属
 
 - `packages/` 已整体退役删除（2026-11-14 装配裁决：`dsh-task-board-local` 退出 `COMPOSED_PACKAGES` 后无任何消费者）；profile 组装机制保留在 `apps/sage-shell/src/profile/layout.ts`，重新准入是显式决策。包治理字段约定（[ADR-0010](docs/adr/ADR-0010.md)、[ADR-0012](docs/adr/ADR-0012.md)）仅作历史记录保留。
-- 当前任务入口：[二期执行票据](docs/plans/2026-11-22-agent-architecture-uiux-execution-tickets.md) 与 [架构规格](docs/specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md)（Figma `8LZxd2KgLGVNfBwlmjCzMr` 为唯一 UI 主权威）；历史 [Sanbao → Sage 集成票据](docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md) 与 [tracked 矩阵](docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json) 仅保留回归门禁兼容；异机交接见 [交接记录](docs/notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md)。
+- 当前桌面升级入口：[复用执行票据](docs/plans/2026-11-26-billing-accounts-desktop-reuse-tickets.md)与[规格](docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)（[ADR-0542](docs/adr/ADR-0542.md)；方案已定，未实施）；[二期票据](docs/plans/2026-11-22-agent-architecture-uiux-execution-tickets.md)与[架构规格](docs/specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md)保留既有能力基线；历史 [Sanbao → Sage 集成票据](docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md) 与 [tracked 矩阵](docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json) 仅保留回归门禁兼容；异机交接见 [交接记录](docs/notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md)。
 
 ## Legacy 产品矩阵与外部产品（已退役，仅作历史记录）
 

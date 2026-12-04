@@ -1,6 +1,7 @@
 /** Versioned control messages and framed request/response bytes for the Sage shell host transport. */
 
 import { types as utilTypes } from 'node:util'
+import { isRecord } from './base/record.js'
 
 /** Protocol version shared with the Electron shell. */
 export const SHELL_HOST_PROTOCOL_VERSION = 5 as const
@@ -289,8 +290,13 @@ export const BRIDGE_ENDPOINTS: Readonly<Record<string, 'read' | 'interactive' | 
   /** A29: exact projection read that reconstructs durable state WITHOUT activating the
    *  Session — the cold-session queue source `session/control` cannot carry. */
   'session/projections': 'read',
+  /** C14 (ADR-0546 B3): rename one bound session — the base writes the durable `session/title`
+   *  event; Sage only forwards the admitted ask. A metadata write, never a prompt. */
+  'session/rename': 'write',
   /** Exact persisted turn-end proof; no session content crosses this bridge reply. */
   'session/durable-end': 'read',
+  /** ADR-0576: exact persisted `command/done` proof for one commandId; returns only its kind. */
+  'session/durable-command': 'read',
   'session/follow': 'stream',
   // Ticket 006: stop cancels the active turn; the queue drain removes still-pending occurrences
   // so a paused Sage leaves nothing in the inbox that a later kick could consume; `control`
@@ -365,6 +371,9 @@ export const BRIDGE_ENDPOINTS: Readonly<Record<string, 'read' | 'interactive' | 
   // fact. Server save/delete never crosses this bridge: those writes edit the instance-local
   // patch layer in main (`cordis.local.patch.yml`), the file the next host launch merges.
   'mcp/tools': 'read',
+  // MKB-05 (ADR-0588): one-shot probe against a candidate MCP config without registering tools
+  // or writing `cordis.local.patch.yml`. Ephemeral secrets live only in the call stack and are redacted.
+  'mcp/probe': 'read',
   // A11: the whole model-visible tool registry, not only the `mcp__` rows `mcp/tools` folds.
   // Each row keeps the name/description the model sees plus its parameter names; the full JSON
   // Schema stays in the runtime instead of riding every state poll. Read-only.
@@ -401,16 +410,15 @@ export const MAX_ATTACHMENT_CHUNK_BYTES = 128 * 1024
  *  answer only when its caller's timeout fired. */
 export const BRIDGE_STREAM_QUIET_MS = 150
 
+/** MKB-05 (ADR-0588): write-only Host credential names owned by external MCP connectors. */
+export const MCP_CREDENTIAL_NAME = /^MCP_[A-Z0-9_]{2,60}$/u
+
 const BRIDGE_CALL_ID = /^[A-Za-z0-9_-]{1,64}$/u
 // ADR-0330: the table below carries camelCase families (`workspaceFiles/*`); a lowercase-only
 // segment rule rejected them at the host's isHostCommand gate — every such call (the turn-end
 // artifact observation rides `workspaceFiles/changes`) drew a `fatal` and killed the whole
 // bridge. The pattern and the table must accept the same names; the spec pins the agreement.
 const BRIDGE_ENDPOINT = /^[a-z][a-zA-Z0-9-]*\/[a-z][a-zA-Z0-9-]*$/u
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
 
 function isHeaders(value: unknown): value is readonly [string, string][] {
   return Array.isArray(value) && value.every(header => Array.isArray(header) && header.length === 2

@@ -92,7 +92,7 @@
 | 从生成活动得到真实文件 | `workspaceFiles.changes`给ready/change，stat给version/bytes；实现:488-523 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js#L488`) | 从运行结果/显式交付引用识别候选文件，不能把每个修改文件都当交付；结束前核对实际存在与完整性，变化通知只是线索，不是全盘监听或生成完成回执 |
 | 读取内容与关联资源 | read/readBytes/readAll/readRelated (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/types/index.d.ts#L74`)支持文本分页、字节分页、整文件和相对资源 | 文件读取层可复用；需将机器路径转换为Sage内容引用，明确格式、当前版本及缺资源状态。相关读取可走出工作区，不是产物资源闭包，不能直接把任意relativePath交给预览脚本 |
 | 固定候选版本、回看与Diff | WorkspaceFileStat.version (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/types/types.d.ts#L16`)为stat时的opaque token；readAll:443-463 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js#L443`)读取的是当时文件 | 补Sage版本封存、内容完整性与所用来源；不能假定stat值提供原子快照或能回取历史。Diff需要两份真实版本内容和比较器，不复用原型固定节选作为结果 |
-| 打开侧面预览 | Sage [window.ts:78-103](../../apps/sage-shell/src/main/window.ts#L78)只有主窗口；[ADR-0178:20](../adr/ADR-0178.md#L20)确定未来独立非特权WebContentsView | FW-004就绪事件只更新产物卡；用户点击准确版本→内容读取→main侧面容器→真实ready/error。关闭或改选后旧响应不再展示，不抢焦点；HTML保留离线交互。当前src未找到WebContentsView或workspaceFiles接线 |
+| 打开侧面预览 | Sage [window.ts:78-103](../../apps/sage-shell/src/main/shell/window.ts#L78)只有主窗口；[ADR-0178:20](../adr/ADR-0178.md#L20)确定未来独立非特权WebContentsView | FW-004就绪事件只更新产物卡；用户点击准确版本→内容读取→main侧面容器→真实ready/error。关闭或改选后旧响应不再展示，不抢焦点；HTML保留离线交互。当前src未找到WebContentsView或workspaceFiles接线 |
 | 切换/关闭/重试 | 原型只改panel/local state，B-022～026已有目标语义 | main接窗口/面板边界变化并管理预览内容，关闭回收资源、不停止任务；重试读取同版本不重跑生成，另一个产物完成不能覆盖正在看的版本 |
 | 上传到他端查看/下载 | D-070已定候选版本形成后自动同步，D-059导出已有方向 | 补内容存储/完整性/同步状态与下载流；本机已生成、已同步、可打开三态分开，失败只续传/读取，不重跑工具 |
 
@@ -193,7 +193,7 @@
 | 功能环节 | 现有证据 | Sage适配与补建 |
 | --- | --- | --- |
 | 外观页与菜单共用权威值 | 原型SettingsAppearancePage.tsx:99-155 (`vendor/sanbao-prototype/src/pages/SettingsAppearancePage.tsx#L99`)只改组件state；UserAppearanceMenu.tsx:131-145 (`vendor/sanbao-prototype/src/components/UserAppearanceMenu.tsx#L131`)选值只改菜单state（U01/U02） | 两处都读写同一Sage偏好端口并订阅变更，不允许两份值；页面副标题“立即保存”不等于已持久化（gap码已登记） |
-| 保存、生效与失败反馈 | Sage有`renderer.ts:17`样式基线与[window.ts:78](../../apps/sage-shell/src/main/window.ts#L78)窗口工厂；无据此证明的偏好持久化 | 区分草稿/保存请求/已保存版本/实际生效/失败；需重启项显式标注；保存失败回退显示值并保留可重试 |
+| 保存、生效与失败反馈 | Sage有`renderer.ts:17`样式基线与[window.ts:78](../../apps/sage-shell/src/main/shell/window.ts#L78)窗口工厂；无据此证明的偏好持久化 | 区分草稿/保存请求/已保存版本/实际生效/失败；需重启项显式标注；保存失败回退显示值并保留可重试 |
 | 跟随系统与桌面观察 | 基座与Sage本批均未证明系统明暗观察实现 | main侧桌面主题变化观察属实现核验项；不假设renderer能自行感知系统切换 |
 | 后置项边界 | U04快捷键（命令目录/冲突检测/IME）、U05语音（麦克风许可）、R12（布局与运行状态分离） | 首版不提供入口或明确标注不可用，不用state冒充持久化；不迁入“内置浏览器”等与D-036冲突的开关 |
 
@@ -289,7 +289,7 @@
 | 输入区选择器与模式（FW-036，O02/P06） | 技能/插件列表来自挂载观察（[capability-registry.ts](../../apps/sage-shell/src/security/capability-registry.ts) 与 S3 composition ports 只读面）；模式状态来自服务投影，事项内切换不写全局默认（与 FW-006 同构） | 选择不改变启用状态；站点模板只产生草案输入，创建与发布仍 §7.8 |
 | 授权等待与模型排队（FW-037，S03/S05） | 授权与排队事实经 [S8 ViewState 投影](../../apps/sage-shell/src/product/view-state.ts)呈现；依赖未兑现授权的动作保持阻断；就绪不由界面计时器推断 | 不做多级审批（§7.3）；不做排队优先级与自动故障切换 |
 | 集成终端与独立窗口（FW-037，P14/P12） | 终端只在工作台侧面板内提供，输出走 S5 内容读取 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js`)式只读取用；独立窗口与侧容器共用同一版本引用（S7） | 无终端能力显示未就绪；输出不进对话历史与产物列表；窗口不接收权威动作 |
-| 设置叶子页只读组（FW-038，P06/OBS04） | 身份与登出取 Electron main 权威投影（[authority-runtime.ts](../../apps/sage-shell/src/main/authority-runtime.ts)、[token-vault.ts](../../apps/sage-shell/src/main/token-vault.ts)），renderer 不自报；其余十页只读显示来源与不可用原因 | 全部写操作无入口；凭据/token/raw subject/机器路径不得出现在任何页面（§7.1/§7.4/§7.5） |
+| 设置叶子页只读组（FW-038，P06/OBS04） | 身份与登出取 Electron main 权威投影（[authority-runtime.ts](../../apps/sage-shell/src/main/authority/authority-runtime.ts)、[token-vault.ts](../../apps/sage-shell/src/main/authority/token-vault.ts)），renderer 不自报；其余十页只读显示来源与不可用原因 | 全部写操作无入口；凭据/token/raw subject/机器路径不得出现在任何页面（§7.1/§7.4/§7.5） |
 | 外观八项（FW-039）、反馈入口（FW-040）与任务分组（FW-041） | 八项外观值仍由 S9 单一偏好端口持有并在两入口读写同值；反馈只提交文本与结构化诊断（code/stage/correlation）；分组为 Sage 自有组织对象走 S2 | 快捷键/语音/监控布局继续 §7.9；日志上传与崩溃上报不做；分组不改变可见范围与责任 |
 
 ### 本批取证与验证边界
@@ -653,7 +653,7 @@
 
 | Sage源码/合同 | 本次页面消费者 | 能复用什么 | 不能由此推导什么 |
 | --- | --- | --- | --- |
-| `renderer.ts:17` / [window.ts:78](../../apps/sage-shell/src/main/window.ts#L78) | U01/U02/U15/U17、各页导航和原生窗口 | 自有文档renderer、样式基线、安全窗口工厂及帧禁用 | 没有据此证明偏好持久化、全局主题同步、原型React栈或安全预览已实现 |
+| `renderer.ts:17` / [window.ts:78](../../apps/sage-shell/src/main/shell/window.ts#L78) | U01/U02/U15/U17、各页导航和原生窗口 | 自有文档renderer、样式基线、安全窗口工厂及帧禁用 | 没有据此证明偏好持久化、全局主题同步、原型React栈或安全预览已实现 |
 | [identity-policy.ts:581](../../apps/sage-shell/src/security/identity-policy.ts#L581) | U06/U10、C01～C13及所有受保护页面 | 接收注入clock/identity/policy ports，严格解析并拒绝缺失/失效证据的resolver | 不是OIDC登录页面或真实组织目录，也不是配置保存、账户套餐或资料分享服务 |
 | [capability-registry.ts:756](../../apps/sage-shell/src/security/capability-registry.ts#L756) | C05～C13、插件/模型选择和执行就绪 | 候选快照及状态转换校验，批准所需descriptor/mapping/approval条件 | 不是安装器、发布来源证明、生产批准者身份或真实operation mapping；不把可构造字段当已验证来源 |
 | [external-capability-availability.ts:485](../../apps/sage-shell/src/security/external-capability-availability.ts#L485) | C13、运行/连接错误与重试面板 | 可用性轴及结构/摘要核验，`actionability`保持blocked | 不是当前连接的健康观测、真实preflight或执行许可，不能把页面从connecting切ready来补齐 |
@@ -670,7 +670,7 @@
 | service装配 | [composition.ts:10-45](../../apps/sage-shell/src/appservice/composition.ts#L10)的业务ports仍返回undefined，retry进入command pipeline后返回typed denial；state返回service unavailable、runtime和auth，非旧固定503响应 | 核心缺口是装配真实功能ports及运行协调，不是让前端重复调用当前retry |
 | 登录/退出 | [main/index.ts:74-109](../../apps/sage-shell/src/main/index.ts#L74)装配内存vault与生产登录adapter；`renderer.ts:311-325`已有登录/退出调用 | 旧“尚无登录页面/适配器”说法不再适用于该基线；本轮不核验真实登录，不展开权限治理，也不将登录装配等同会话功能装配 |
 | 输入及状态消费 | `renderer.ts:253-329`只在初载/按钮后读取runtime/auth，接导航、retry、login/logout；工作台仍默认fixture | 需要真实Composer、产品会话状态与事件消费；当前没有会话消息流或历史重载入口 |
-| main↔Host | [host/index.ts:69-75](../../apps/sage-shell/src/host/index.ts#L69)拒绝`/api*`、`/.dsh/*`等旧入口；`host.fetch`走[host-process.ts:195-235](../../apps/sage-shell/src/main/host-process.ts#L195)分帧管道，已有分块响应 | 不能把基座`/api/session/*`地址直接填进UI；可复用进程/字节传输基础，但会话命令、观察事件及取消需要显式窄桥接 |
+| main↔Host | [host/index.ts:69-75](../../apps/sage-shell/src/host/index.ts#L69)拒绝`/api*`、`/.dsh/*`等旧入口；`host.fetch`走[host-process.ts:195-235](../../apps/sage-shell/src/main/runtime/host-process.ts#L195)分帧管道，已有分块响应 | 不能把基座`/api/session/*`地址直接填进UI；可复用进程/字节传输基础，但会话命令、观察事件及取消需要显式窄桥接 |
 | 本地事件存储 | [business-matter-event-store.ts:2450](../../apps/sage-shell/src/persistence/business-matter-event-store.ts#L2450)有真实store实现，composition的rehydrate/persist ports尚未装配 | 有领域存储不等于有会话历史或跨端产品记录；正式事项托管、对话/运行关联及内容同步仍须补建 |
 
 当次源码检索限定于Sage `src`中的product/main/appservice/host/adapter/domain/persistence；未找到调用基座`createSession/createUserMessage`或消息订阅的产品链。此负向结论不适用于pin基座自身；基座能力与Sage接通状态必须分别列证。旧[ADR-0179](../adr/ADR-0179.md)及前面首闭环表中的旧行号/状态保留为历史阶段证据，不能据此声称当前运行已通过。

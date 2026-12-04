@@ -6,8 +6,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 
-import { dshPeerOk, SAGE_DSH_PEER_VERSION } from '../src/main/dsh-peer-compat.js'
-import { createPluginCatalogReader } from '../src/main/plugin-catalog.js'
+import { dshPeerOk, SAGE_DSH_PEER_VERSION } from '../src/profile/dsh-peer-compat.js'
+import { createPluginCatalogReader } from '../src/main/extensions/plugin-catalog.js'
 
 describe('dsh-peer-compat: semver range evaluation against the pinned 0.2.2-rc.5 peer', () => {
   it('resolves the documented trap ranges', () => {

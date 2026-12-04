@@ -43,6 +43,11 @@ import { join } from 'node:path'
 
 export const CONTRACT_REL_PATH = 'docs/specs/2026-11-09-figma-final-surface-contract.json'
 
+export const SIDEBAR_GROUP_LABEL_BY_ID = Object.freeze({
+  work: '工作',
+  resources: '资源',
+})
+
 /** 剥掉 `//` 行注释与 `/* *\/` 块注释（含 JSX 的 `{/* *\/}`），保留换行以便行号对得上源文件。 */
 export function stripComments(source) {
   return source
@@ -62,6 +67,16 @@ export function loadContract(repoRoot) {
       throw new Error(`契约 sidebar.${key} 必须是非空数组`)
     }
   }
+  if (contract.sidebar.groups !== undefined) {
+    if (!Array.isArray(contract.sidebar.groups) || contract.sidebar.groups.length === 0) {
+      throw new Error('契约 sidebar.groups 必须是非空数组')
+    }
+    for (const group of contract.sidebar.groups) {
+      if (typeof group?.label !== 'string' || !Array.isArray(group?.items) || group.items.length === 0) {
+        throw new Error('契约 sidebar.groups 每项必须包含 label 与非空 items')
+      }
+    }
+  }
   return contract
 }
 
@@ -70,6 +85,22 @@ export function extractNavigationLabels(sidebarSource) {
   const block = /const navigation\s*=\s*\[([\s\S]*?)\]\s*as const/.exec(sidebarSource)?.[1]
   if (block === undefined) return undefined
   return [...block.matchAll(/label:\s*'([^']+)'/g)].map((m) => m[1])
+}
+
+/** 从侧栏源码抽 `{ label, group }` 归属条目，用于校验两分类分组映射。 */
+export function extractNavigationEntries(sidebarSource) {
+  const block = /const navigation\s*=\s*\[([\s\S]*?)\]\s*as const/.exec(sidebarSource)?.[1]
+  if (block === undefined) return undefined
+  return [...block.matchAll(/\{([^{}]*)\}/g)]
+    .map((m) => {
+      const body = m[1]
+      const label = /label:\s*'([^']+)'/.exec(body)?.[1]
+      if (label === undefined) return undefined
+      const groupMatch = /group:\s*(null|'([^']+)')/.exec(body)
+      const group = groupMatch === null ? undefined : groupMatch[1] === 'null' ? null : groupMatch[2]
+      return { label, group }
+    })
+    .filter((entry) => entry !== undefined)
 }
 
 /** 从 Page 联合源码抽值集合。 */
@@ -135,7 +166,7 @@ export function checkFigmaSurfaceAlignment({ repoRoot, readFile }) {
     return { passed: false, violations: [...violations, '壳层文件一个都读不到，射程为空'] }
   }
 
-  // 判据一：侧栏集合与定序。
+  // 判据一：侧栏集合、定序与两分类归属。
   const sidebarRel = contract.shellFiles.find((rel) => rel.endsWith('desktop-sidebar-shell.tsx'))
   const sidebar = sidebarRel === undefined ? undefined : sources.get(sidebarRel)
   if (sidebar === undefined) {
@@ -147,8 +178,44 @@ export function checkFigmaSurfaceAlignment({ repoRoot, readFile }) {
     } else if (labels.join('|') !== contract.sidebar.navigation.join('|')) {
       violations.push(
         `侧栏导航定序与契约不一致：实现=[${labels.join(' / ')}]，契约=[${contract.sidebar.navigation.join(' / ')}]`
-        + '（ADR-0491 D4：按「工作 / 资源」分组定序，取代 ADR-0438 D8）',
+        + '（ADR-0589 D1 / SUI-05：两分类导航「工作 / 资源」，搜索置顶）',
       )
+    }
+    if (Array.isArray(contract.sidebar.groups)) {
+      const belowOverlap = contract.sidebar.belowDivider.filter((label) => contract.sidebar.navigation.includes(label))
+      if (belowOverlap.length > 0) {
+        violations.push(`契约自相矛盾：belowDivider 与 navigation 存在重复入口「${belowOverlap.join('、')}」`)
+      }
+      const entries = extractNavigationEntries(sidebar)
+      if (entries === undefined || entries.length !== (labels?.length ?? 0)) {
+        violations.push('侧栏 `const navigation` 条目解析失败，无法校验两分类 group 归属')
+      } else {
+        const missingGroup = entries.filter((entry) => entry.group === undefined).map((entry) => entry.label)
+        if (missingGroup.length > 0) {
+          violations.push(`侧栏导航条目缺少 group 声明：${missingGroup.join('、')}`)
+        } else {
+          const actualGroups = []
+          for (const entry of entries) {
+            if (entry.group === null) continue
+            const groupLabel = SIDEBAR_GROUP_LABEL_BY_ID[entry.group] ?? entry.group
+            const prev = actualGroups.at(-1)
+            if (prev === undefined || prev.label !== groupLabel) {
+              actualGroups.push({ label: groupLabel, items: [entry.label] })
+            } else {
+              prev.items.push(entry.label)
+            }
+          }
+          const expectedGroups = contract.sidebar.groups.map((g) => ({ label: g.label, items: g.items }))
+          if (JSON.stringify(actualGroups) !== JSON.stringify(expectedGroups)) {
+            violations.push(
+              `侧栏分组归属与契约不一致：实现=${JSON.stringify(actualGroups)}，契约=${JSON.stringify(expectedGroups)}`,
+            )
+          }
+        }
+      }
+      if (!sidebar.includes('SidebarNavGroups')) {
+        violations.push('侧栏源码未挂载 SidebarNavGroups 组件，两分类导航标题「工作 / 资源」未落地渲染')
+      }
     }
     for (const label of [...contract.sidebar.brandRow, ...contract.sidebar.belowDivider]) {
       if (!sidebar.includes(`'${label}'`) && !sidebar.includes(`"${label}"`) && !sidebar.includes(`>${label}<`)) {

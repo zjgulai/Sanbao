@@ -7,7 +7,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 
-import { createCredentialResolver, createCredentials } from '../src/main/instance-credential.js'
+import { createCredentialResolver, createCredentials } from '../src/main/authority/instance-credential.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import type { CredentialOutcome } from '../src/appservice/contracts.js'

@@ -15,11 +15,11 @@ const defaultContract = join(repoRoot, 'apps/sage-shell/src/product/fonts.ts')
 // The shipped set is explicit: adding a font is a deliberate product decision, not a glob.
 export const EXPECTED_FONTS = Object.freeze([
   { file: 'manrope-var.woff2', urlPath: '/assets/fonts/manrope-var.woff2', family: 'Manrope', license: 'manrope-OFL.txt' },
-  { file: 'noto-sans-sc-var.woff2', urlPath: '/assets/fonts/noto-sans-sc-var.woff2', family: 'Noto Sans SC', license: 'noto-sans-sc-OFL.txt' },
+  { file: 'noto-sans-sc-600.woff2', urlPath: '/assets/fonts/noto-sans-sc-600.woff2', family: 'Noto Sans SC', license: 'noto-sans-sc-OFL.txt' },
 ])
 
 const WOFF2_MAGIC = Buffer.from('wOF2', 'ascii')
-const MAX_FONT_BYTES = 4 * 1024 * 1024
+const MAX_FONT_BYTES = 700 * 1024
 
 function readAsset(root, path, maximumBytes) {
   // Every segment is checked: a trusted leaf name does not make a symlinked parent safe.

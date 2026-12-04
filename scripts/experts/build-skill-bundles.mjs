@@ -11,11 +11,11 @@ export const DEFAULT_SKILL_MAP_PATH = join(repoRoot, 'assets/experts/skill-map.j
 export const DEFAULT_ROLE_ASSIGNMENTS_PATH = join(repoRoot, 'assets/experts/role-assignments.json')
 export const DEFAULT_BUNDLE_OUT_PATH = join(
   repoRoot,
-  'apps/sage-shell/src/product/app/desktop/expert-skill-bundles.ts',
+  'apps/sage-shell/src/product/experts/expert-skill-bundles.ts',
 )
 export const DEFAULT_TITLES_OUT_PATH = join(
   repoRoot,
-  'apps/sage-shell/src/product/app/desktop/skill-display-titles.ts',
+  'apps/sage-shell/src/product/experts/skill-display-titles.ts',
 )
 export const DEFAULT_PAPER2SKILLS_MANIFEST_PATH = join(repoRoot, 'assets/experts/paper2skills.json')
 export const DEFAULT_CAPABILITIES_ROOT = join(repoRoot, 'assets/experts/pilot-skills')

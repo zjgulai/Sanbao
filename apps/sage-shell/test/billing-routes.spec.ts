@@ -11,7 +11,7 @@ import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { createKnowledgeAndCollaborationWiring } from '../src/main/main-collaboration-knowledge-wiring.js'
-import { readBillingStore } from '../src/main/billing-store.js'
+import { readBillingStore } from '../src/main/commerce/billing-store.js'
 import type { SagePaths } from '../src/profile/paths.js'
 
 const caller = { correlation: 'billing:one' } as const

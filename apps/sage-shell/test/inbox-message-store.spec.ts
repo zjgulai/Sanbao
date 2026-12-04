@@ -4,8 +4,8 @@ import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { InboxMessageWriteRequest } from '../src/appservice/contracts.js'
-import { inboxMessagesPath, mutateInboxMessages, readInboxMessages, INBOX_MESSAGES_SCHEMA } from '../src/main/inbox-message-store.js'
-import type { InboxChannelType } from '../src/main/inbox-channel-store.js'
+import { inboxMessagesPath, mutateInboxMessages, readInboxMessages, INBOX_MESSAGES_SCHEMA } from '../src/main/inbox/inbox-message-store.js'
+import type { InboxChannelType } from '../src/main/inbox/inbox-channel-store.js'
 
 const roots: string[] = []
 const root = (): string => {

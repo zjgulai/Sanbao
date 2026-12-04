@@ -21,6 +21,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { types as utilTypes } from 'node:util'
+import { compareCodeUnits } from '../base/ordering.js'
 
 export const RUNTIME_ARTIFACT_ATTESTATION_FILE = 'runtime-artifact-attestation.json'
 
@@ -132,15 +133,11 @@ interface ScanResult {
   readonly installerMetadataDigest: string
 }
 
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
 function digestBytes(content: Uint8Array | string): string {
   return `sha256:${createHash('sha256').update(content).digest('hex')}`
 }
 
-function exactRecord(
+function exactKeyRecord(
   value: unknown,
   expectedKeys: readonly string[],
 ): Readonly<Record<string, unknown>> | undefined {
@@ -204,7 +201,7 @@ function isLiteralRelativePath(value: string): boolean {
 }
 
 function parseDigestRef(value: unknown, expectedPath: string): InstalledArtifactDigestRefV1 | undefined {
-  const record = exactRecord(value, ['path', 'sha256'])
+  const record = exactKeyRecord(value, ['path', 'sha256'])
   if (record === undefined || record.path !== expectedPath || typeof record.sha256 !== 'string'
     || !SHA256_DIGEST.test(record.sha256)) {
     return undefined
@@ -213,7 +210,7 @@ function parseDigestRef(value: unknown, expectedPath: string): InstalledArtifact
 }
 
 function parseInstalledArtifactEntry(value: unknown): InstalledArtifactEntryV1 | undefined {
-  const kindRecord = exactRecord(value, ['kind', 'path', 'sha256', 'executable'])
+  const kindRecord = exactKeyRecord(value, ['kind', 'path', 'sha256', 'executable'])
   if (kindRecord !== undefined && kindRecord.kind === 'file'
     && typeof kindRecord.path === 'string' && kindRecord.path.startsWith('node_modules/')
     && isLiteralRelativePath(kindRecord.path)
@@ -226,7 +223,7 @@ function parseInstalledArtifactEntry(value: unknown): InstalledArtifactEntryV1 |
       executable: kindRecord.executable,
     }
   }
-  const linkRecord = exactRecord(value, ['kind', 'path', 'target'])
+  const linkRecord = exactKeyRecord(value, ['kind', 'path', 'target'])
   if (linkRecord !== undefined && linkRecord.kind === 'symlink'
     && typeof linkRecord.path === 'string' && linkRecord.path.startsWith('node_modules/')
     && isLiteralRelativePath(linkRecord.path)
@@ -239,7 +236,7 @@ function parseInstalledArtifactEntry(value: unknown): InstalledArtifactEntryV1 |
 }
 
 function parseInstalledArtifactSet(value: unknown): InstalledArtifactSetV1 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'rootPackage',
@@ -264,7 +261,7 @@ function parseInstalledArtifactSet(value: unknown): InstalledArtifactSetV1 | und
     paths.add(entry.path)
     entries.push(entry)
   }
-  entries.sort((left, right) => compareStrings(left.path, right.path))
+  entries.sort((left, right) => compareCodeUnits(left.path, right.path))
   return {
     schemaVersion: INSTALLED_ARTIFACT_SET_SCHEMA,
     canonicalizationVersion: CANONICALIZATION_VERSION,
@@ -295,7 +292,7 @@ export function computeInstalledArtifactSetDigest(value: InstalledArtifactSetV1)
 }
 
 function parseAttestationBody(value: unknown): RuntimeArtifactAttestationBodyV1 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'producerContractVersion',
@@ -336,7 +333,7 @@ export function computeRuntimeArtifactAttestationDigest(value: RuntimeArtifactAt
 }
 
 function parseAttestation(value: unknown): RuntimeArtifactAttestationV1 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'producerContractVersion',
@@ -674,7 +671,7 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
         `sage shell: installed artifact directory changed type: ${directory}`,
       )
     }
-    const namesBefore = (await readdir(directory)).sort(compareStrings)
+    const namesBefore = (await readdir(directory)).sort(compareCodeUnits)
     const subjectNamesBefore = namesBefore.filter((name) => !AMBIENT_METADATA_NAMES.has(name))
     // ADR-0167 D8 (2026-10-17): dropping the directory stat comparison removes the only signal
     // that noticed a *persistent* same-name replacement of an already-hashed entry. The directory
@@ -727,7 +724,7 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
         )
       }
     }
-    const namesAfter = (await readdir(directory)).sort(compareStrings)
+    const namesAfter = (await readdir(directory)).sort(compareCodeUnits)
     const subjectNamesAfter = namesAfter.filter((name) => !AMBIENT_METADATA_NAMES.has(name))
     const after = await lstat(directory, { bigint: true })
     if (!sameDirectoryIdentity(before, after)
@@ -759,8 +756,8 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
       `sage shell: installed artifact root has no portable runtime entries: ${nodeModulesRoot}`,
     )
   }
-  entries.sort((left, right) => compareStrings(left.path, right.path))
-  installerMetadata.sort((left, right) => compareStrings(left.path, right.path))
+  entries.sort((left, right) => compareCodeUnits(left.path, right.path))
+  installerMetadata.sort((left, right) => compareCodeUnits(left.path, right.path))
   const artifactSet: InstalledArtifactSetV1 = {
     schemaVersion: INSTALLED_ARTIFACT_SET_SCHEMA,
     canonicalizationVersion: CANONICALIZATION_VERSION,

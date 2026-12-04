@@ -11,7 +11,7 @@ import {
   billingRecordsPath,
   mutateBillingStore,
   readBillingStore,
-} from '../src/main/billing-store.js'
+} from '../src/main/commerce/billing-store.js'
 
 const roots: string[] = []
 const root = (): string => {

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createFeedback, type FeedbackPayload } from '../src/main/feedback.js'
+import { createFeedback, type FeedbackPayload } from '../src/main/session/feedback.js'
 
 /**
  * Ticket 048 (US-223/224) at the module and route seams.

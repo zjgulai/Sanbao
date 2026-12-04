@@ -56,7 +56,11 @@ describe('host-side read-only bridge', () => {
       ['session/prompt', 'write'],
       ['session/page', 'read'],
       ['session/projections', 'read'],
+      // C14 (ADR-0546 B3): the session-title rename (metadata write; the base's own
+      // durable session/title event is the single title fact).
+      ['session/rename', 'write'],
       ['session/durable-end', 'read'],
+      ['session/durable-command', 'read'],
       ['session/follow', 'stream'],
       ['session/cancel', 'write'],
       ['session/queue-remove', 'write'],
@@ -83,6 +87,7 @@ describe('host-side read-only bridge', () => {
       ['schedule/create', 'write'],
       ['schedule/delete', 'write'],
       ['mcp/tools', 'read'],
+      ['mcp/probe', 'read'],
       ['tools/catalog', 'read'],
       ['extensions/plugin-inventory', 'read'],
       ['skills/snapshot', 'read'],
@@ -1561,38 +1566,110 @@ describe('the current pin session/durable-end checkpoint', () => {
   })
 })
 
-describe('the session search endpoint (ticket 021)', () => {
-  it('checks the query engine first, forwards a bounded query, and keeps the missing engine named', async () => {
-    const seen: Array<{ readonly query: string }> = []
-    const withEngine = {
-      get: (name: string) => (name === 'sessionQuery'
-        ? { searchSessions: async () => ({ items: [], hasMore: false }) }
-        : name === 'sessionController'
-          ? { search: async (input: { readonly query: string }) => { seen.push(input); return { items: [{ sessionId: 's-1', snippet: 'x' }], hasMore: false } } }
-          : undefined),
-    }
-    expect(await resolveBridgeCall(withEngine, 'session/search', [{ query: '  订单 ' }]))
-      .toEqual({ ok: true, result: { items: [{ sessionId: 's-1', snippet: 'x' }], hasMore: false } })
-    expect(seen).toEqual([{ query: '订单' }])
+describe('the command pairing id and its durable command/done proof (ADR-0576)', () => {
+  const doneAt = (seq: number, commandId: string, kind = 'success') =>
+    ({ type: 'command/done', seq, data: { commandId, kind, text: 'ok' } })
+  const handleWith = (event: unknown, id = 'session-1') => ({
+    id,
+    read: vi.fn(async () => ({ events: event === undefined ? [] : [event] })),
+    close: vi.fn(async () => undefined),
+  })
+  const persistenceCtx = (provider: unknown) => ({ get: (name: string) => name === 'sessionPersistence' ? provider : undefined })
+  const payload = { sessionId: 'session-1', seq: 7, commandId: 'cmd-1' }
 
-    // US-087: no engine mounted is the controller's own first check — a named state, not an empty page.
-    const noEngine = { get: (name: string) => (name === 'sessionController' ? { search: async () => { throw new Error('must not be reached') } } : undefined) }
-    expect(await resolveBridgeCall(noEngine, 'session/search', [{ query: '订单' }]))
-      .toEqual({ ok: false, code: 'bridge-search-unavailable' })
+  it('carries the executor pairing id on commands/execute and never clips it', async () => {
+    const execute = vi.fn(async () => ({ commandId: 'cmd-1', result: { kind: 'success', text: 'switched' } }))
+    const ctx = { get: (name: string) => name === 'commands' ? { execute } : name === 'agents' ? { get: () => ({ id: 'agent' }) } : undefined }
+    expect(await resolveBridgeCall(ctx, 'commands/execute', [{ sessionId: 'session-1', line: '/permission read-only' }]))
+      .toEqual({ ok: true, result: { kind: 'success', text: 'switched', commandId: 'cmd-1' } })
+    execute.mockResolvedValueOnce({ commandId: ` ${'x'.repeat(300)}`, result: { kind: 'success', text: 'switched' } })
+    expect(await resolveBridgeCall(ctx, 'commands/execute', [{ sessionId: 'session-1', line: '/permission read-only' }]))
+      .toEqual({ ok: true, result: { kind: 'success', text: 'switched' } })
+  })
 
-    // The query bounds are enforced before any provider call.
-    for (const query of ['', '   ', 'x'.repeat(501), 'a\u0000b']) {
-      expect(await resolveBridgeCall(withEngine, 'session/search', [{ query }]), JSON.stringify(query).slice(0, 20))
-        .toEqual({ ok: false, code: 'bridge-search-query-rejected' })
+  it('credits only the stored command/done with the same seq and pairing id', async () => {
+    const stored = handleWith(doneAt(7, 'cmd-1', 'error'))
+    expect(await resolveBridgeCall(persistenceCtx({ open: vi.fn(async () => stored) }), 'session/durable-command', [payload]))
+      .toEqual({ ok: true, result: { persisted: true, kind: 'error' } })
+    expect(stored.read).toHaveBeenCalledWith(7, 1, { signal: expect.any(AbortSignal) })
+    expect(stored.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses a live-only record, another pairing id, another event type, a foreign handle and malformed input', async () => {
+    for (const handle of [handleWith(undefined), handleWith(doneAt(7, 'cmd-2')), handleWith({ type: 'turn/end', seq: 7, data: { commandId: 'cmd-1', kind: 'success' } }), handleWith(doneAt(7, 'cmd-1'), 'session-2'), handleWith(doneAt(7, 'cmd-1', 'pending'))]) {
+      expect(await resolveBridgeCall(persistenceCtx({ open: vi.fn(async () => handle) }), 'session/durable-command', [payload]))
+        .toEqual({ ok: false, code: 'bridge-session-not-durable' })
     }
-    expect(seen).toHaveLength(1)
-    expect(await resolveBridgeCall(withEngine, 'session/search', [{ query: '订单', extra: 1 }]))
-      .toMatchObject({ ok: false, code: 'bridge-payload-invalid' })
+    expect(await resolveBridgeCall({ get: () => undefined }, 'session/durable-command', [payload]))
+      .toEqual({ ok: false, code: 'bridge-provider-unavailable' })
+    for (const candidate of [{ ...payload, seq: -1 }, { ...payload, seq: 1.5 }, { ...payload, commandId: '' }, { ...payload, extra: 1 }]) {
+      expect(await resolveBridgeCall(persistenceCtx({ open: vi.fn() }), 'session/durable-command', [candidate]))
+        .toEqual({ ok: false, code: 'bridge-payload-invalid' })
+    }
+  })
+})
+
+describe('the session search endpoint (ticket 021 / BR-05 pagination)', () => {
+  const searchHit = (id: string, snippet: string) => ({ header: { id, cwd: '/work' }, bestMatch: { sessionId: id, surface: 'current', type: 'assistant/message', snippet } })
+  function harness(options: { readonly nextCursor?: string, readonly fail?: Error } = {}) {
+    const seen: Array<Record<string, unknown>> = []
+    const engine = {
+      listSessions: async () => [
+        { header: { id: 's-1', cwd: '/work' } },
+        { header: { id: 's-hidden' } },
+        { header: { id: 's-denied', cwd: '/work' } },
+      ],
+      searchSessions: async (input: Record<string, unknown>) => {
+        seen.push(input)
+        if (options.fail !== undefined) throw options.fail
+        return { items: [searchHit('s-1', 'x'.repeat(300)), searchHit('s-hidden', 'hidden'), searchHit('s-denied', 'denied')],
+          ...(options.nextCursor === undefined ? {} : { nextCursor: options.nextCursor }) }
+      },
+    }
+    const access = { allows: (input: { readonly id: string }) => input.id !== 's-denied' }
+    const ctx = { get: (name: string) => name === 'sessionQuery' ? engine : name === 'remoteAccess' ? access : undefined }
+    return { ctx, seen }
+  }
+
+  it('pages by the provider cursor and keeps visibility, access and snippet bounds', async () => {
+    const { ctx, seen } = harness({ nextCursor: 'c-next' })
+    expect(await resolveBridgeCall(ctx, 'session/search', [{ query: '  订单 ', limit: 5, cursor: 'c-1' }]))
+      .toEqual({ ok: true, result: { items: [{ sessionId: 's-1', snippet: 'x'.repeat(240) }], hasMore: true, nextCursor: 'c-next' } })
+    expect(seen[0]).toMatchObject({ query: '订单', limit: 5, cursor: 'c-1' })
+    expect(seen[0]?.eventFilters).toEqual([
+      { kind: 'type', values: ['user/message', 'assistant/message'] },
+      { kind: 'surface', values: ['current'] },
+    ])
+    const first = harness()
+    expect(await resolveBridgeCall(first.ctx, 'session/search', [{ query: '订单' }]))
+      .toEqual({ ok: true, result: { items: [{ sessionId: 's-1', snippet: 'x'.repeat(240) }], hasMore: false } })
+    expect(first.seen[0]).toMatchObject({ query: '订单', limit: 20 })
+    expect(first.seen[0]).not.toHaveProperty('cursor')
+  })
+
+  it('keeps the missing engine and missing access named, and reports a stale cursor', async () => {
     expect(await resolveBridgeCall({ get: () => undefined }, 'session/search', [{ query: '订单' }]))
-      .toMatchObject({ ok: false, code: 'bridge-search-unavailable' })
-    const noController = { get: (name: string) => (name === 'sessionQuery' ? {} : undefined) }
-    expect(await resolveBridgeCall(noController, 'session/search', [{ query: '订单' }]))
-      .toMatchObject({ ok: false, code: 'bridge-provider-unavailable' })
+      .toEqual({ ok: false, code: 'bridge-search-unavailable' })
+    const noAccess = { get: (name: string) => name === 'sessionQuery' ? { listSessions: async () => [], searchSessions: async () => ({ items: [] }) } : undefined }
+    expect(await resolveBridgeCall(noAccess, 'session/search', [{ query: '订单' }]))
+      .toEqual({ ok: false, code: 'bridge-provider-unavailable' })
+    const stale = harness({ fail: Object.assign(new Error('stale'), { code: 'SESSION_QUERY_STALE_CURSOR' }) })
+    expect(await resolveBridgeCall(stale.ctx, 'session/search', [{ query: '订单', cursor: 'old' }]))
+      .toEqual({ ok: false, code: 'bridge-search-cursor-stale' })
+  })
+
+  it('enforces query and pagination bounds before any provider call', async () => {
+    const { ctx, seen } = harness()
+    for (const query of ['', '   ', 'x'.repeat(501), 'a\u0000b']) {
+      expect(await resolveBridgeCall(ctx, 'session/search', [{ query }])).toEqual({ ok: false, code: 'bridge-search-query-rejected' })
+    }
+    for (const candidate of [
+      { query: '订单', extra: 1 }, { query: '订单', cursor: '' }, { query: '订单', cursor: 7 },
+      { query: '订单', limit: 0 }, { query: '订单', limit: 51 }, { query: '订单', limit: 1.5 },
+    ]) {
+      expect(await resolveBridgeCall(ctx, 'session/search', [candidate])).toEqual({ ok: false, code: 'bridge-payload-invalid' })
+    }
+    expect(seen).toHaveLength(0)
   })
 })
 
@@ -1635,7 +1712,7 @@ describe('the session fork endpoint (ticket 024)', () => {
 })
 
 describe('CR-SB-002 session/create agentPreset binding', () => {
-  it('forwards valid AGT agentPreset (agt-001 / agt-008 / agt-005 / agt-045) to sessions.create and refuses MGT or unknown presets with named codes', async () => {
+  it('forwards valid AGT and MGT-001..003 agentPreset to sessions.create and refuses unknown presets with named codes (ADR-0586 D2)', async () => {
     const seen: unknown[] = []
     const ctx = {
       get: (name: string) =>
@@ -1649,12 +1726,13 @@ describe('CR-SB-002 session/create agentPreset binding', () => {
           : undefined,
     }
 
-    for (const preset of ['agt-001', 'agt-008', 'agt-005', 'agt-045']) {
+    for (const preset of ['agt-001', 'agt-008', 'agt-005', 'agt-045', 'mgt-001', 'mgt-002', 'mgt-003']) {
       const res = await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: preset }])
       expect(res).toEqual({ ok: true, result: { sessionId: 'session-agt-1', agentPreset: preset } })
     }
-    expect(seen).toHaveLength(4)
+    expect(seen).toHaveLength(7)
     expect(seen[0]).toEqual({ cwd: '/workspace/matter-1', agentPreset: 'agt-001' })
+    expect(seen[4]).toEqual({ cwd: '/workspace/matter-1', agentPreset: 'mgt-001' })
 
     // Without agentPreset: backward-compatible
     expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1' }])).toEqual({
@@ -1662,17 +1740,13 @@ describe('CR-SB-002 session/create agentPreset binding', () => {
       result: { sessionId: 'session-agt-1' },
     })
 
-    // MGT seats (session_allowed=false) -> named refusal
-    expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: 'mgt-001' }])).toEqual({
-      ok: false,
-      code: 'bridge-agent-preset-not-session-allowed',
-    })
-
-    // Unknown preset -> named refusal, never silently falls back to standard
-    expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: 'agt-999' }])).toEqual({
-      ok: false,
-      code: 'bridge-agent-preset-unknown',
-    })
+    // Unknown MGT or AGT preset -> named refusal, never silently falls back to standard
+    for (const unknownPreset of ['mgt-004', 'mgt-999', 'agt-999']) {
+      expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: unknownPreset }])).toEqual({
+        ok: false,
+        code: 'bridge-agent-preset-unknown',
+      })
+    }
 
     // Invalid ref shape -> named refusal
     expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: '' }])).toEqual({

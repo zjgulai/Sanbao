@@ -14,7 +14,7 @@ import {
   decideQuit,
   quitPromptCopy,
   type QuitActivity,
-} from '../src/main/quit-guard.js'
+} from '../src/main/shell/quit-guard.js'
 
 const running = (evidence: 'turn-running' | 'turn-ended' | 'awaiting-evidence', dispatchUnknown = false) => ({
   state: 'read' as const,

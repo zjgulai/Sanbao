@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FramePolicy } from '../src/main/frame-policy.js'
+import { FramePolicy } from '../src/main/shell/frame-policy.js'
 
 function commitOwned(policy: FramePolicy, url: string): void {
   policy.ownedNavigationIntent(url)

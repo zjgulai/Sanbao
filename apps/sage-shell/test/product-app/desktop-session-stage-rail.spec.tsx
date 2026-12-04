@@ -2,8 +2,8 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { sessionStages, SessionStageRail, type SessionStageRailInput } from '../../src/product/app/desktop/session-stage-rail.js'
-import { DesktopSessionView, type DesktopSessionViewProps } from '../../src/product/app/desktop/session-view.js'
+import { sessionStages, SessionStageRail, type SessionStageRailInput } from '../../src/product/app/desktop/session/session-stage-rail.js'
+import { DesktopSessionView, type DesktopSessionViewProps } from '../../src/product/app/desktop/session/session-view.js'
 
 const mounted: Array<() => void> = []
 afterEach(() => { mounted.splice(0).forEach(dispose => dispose()); vi.unstubAllGlobals() })
@@ -94,7 +94,7 @@ describe('sessionStages derives every stage from delivered facts only', () => {
   })
 })
 
-describe('SessionStageRail in the session header', () => {
+describe('CUX-08 removes SessionStageRail from session header while preserving stage derivation', () => {
   function renderSession(overrides: Partial<DesktopSessionViewProps> = {}) {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const container = document.createElement('div')
@@ -118,9 +118,22 @@ describe('SessionStageRail in the session header', () => {
     return container
   }
 
-  it('renders the six stages with the waiting decision marked current', () => {
-    const node = renderSession()
-    const rail = node.querySelector('.session-stages')
+  it('omits .session-stages from DesktopSessionView header while SessionStageRail stays accurate on direct mount', () => {
+    const view = renderSession()
+    expect(view.querySelector('.session-header .session-stages')).toBeNull()
+
+    const directContainer = document.createElement('div')
+    document.body.append(directContainer)
+    const root = createRoot(directContainer)
+    act(() => {
+      root.render(createElement(SessionStageRail, input({
+        execution: 'executing',
+        approvals: { state: 'read', pending: [{ requestId: 'a1', toolName: 'erp.query', callId: null, reason: null, withdrawable: true }], code: null },
+      })))
+    })
+    mounted.push(() => { act(() => root.unmount()); directContainer.remove() })
+
+    const rail = directContainer.querySelector('.session-stages')
     expect(rail).not.toBeNull()
     expect(rail?.getAttribute('aria-label')).toBe('任务进度')
     const items = [...(rail?.querySelectorAll('li') ?? [])]
@@ -139,20 +152,28 @@ describe('SessionStageRail in the session header', () => {
     expect(items[3]!.getAttribute('data-stage-state')).toBe('active')
   })
 
-  it('keeps aria-current off when every stage is settled', () => {
-    const node = renderSession({
-      execution: 'idle',
-      lastTurnEnd: 'completed',
-      approvals: { state: 'read', pending: [], receipts: [
-        { requestId: 'a1', state: 'accepted', submittedAt: '2026-11-20T00:00:00Z', code: null, verifyOnly: false, via: 'user' },
-      ], code: null },
-      toolResults: { state: 'read', results: [
-        { resultId: 'r1', tool: 'fs', title: '读取', at: '2026-11-20T00:00:00Z', turn: 1, state: 'read', fields: [] },
-      ] },
-      artifacts: { state: 'read', cards: [{ artifactId: 'x' } as never], preview: { state: 'closed' } as never },
-      acceptance: { state: 'read', decisions: [{ decisionId: 'd1' } as never], locks: [] },
+  it('keeps aria-current off on SessionStageRail when every stage is settled', () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const directContainer = document.createElement('div')
+    document.body.append(directContainer)
+    const root = createRoot(directContainer)
+    act(() => {
+      root.render(createElement(SessionStageRail, input({
+        execution: 'idle',
+        lastTurnEnd: 'completed',
+        approvals: { state: 'read', pending: [], receipts: [
+          { requestId: 'a1', state: 'accepted', submittedAt: '2026-11-20T00:00:00Z', code: null, verifyOnly: false, via: 'user' },
+        ], code: null },
+        toolResults: { state: 'read', results: [
+          { resultId: 'r1', tool: 'fs', title: '读取', at: '2026-11-20T00:00:00Z', turn: 1, state: 'read', fields: [] },
+        ] },
+        artifacts: { state: 'read', cards: [{ artifactId: 'x' } as never], preview: { state: 'closed' } as never },
+        acceptance: { state: 'read', decisions: [{ decisionId: 'd1' } as never], locks: [] },
+      })))
     })
-    const items = [...(node.querySelectorAll('.session-stages li') ?? [])]
+    mounted.push(() => { act(() => root.unmount()); directContainer.remove() })
+
+    const items = [...(directContainer.querySelectorAll('.session-stages li') ?? [])]
     expect(items.every((item) => item.getAttribute('aria-current') === null)).toBe(true)
     expect(items.map((item) => item.getAttribute('data-stage-state'))).toEqual(['done', 'done', 'done', 'done', 'done', 'done'])
   })

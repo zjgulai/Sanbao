@@ -12,8 +12,9 @@
     "frameTextsEvidence": "Figma REST v1 /files/8LZxd2KgLGVNfBwlmjCzMr（Page 0:1 20 产品分区 + 组件库 823 组件 + Page 2005:2 990 审计帧；Token 仅经环境变量传入，不入库）"
   },
   "authority": [
-    "docs/adr/ADR-0491.md（D4 侧栏按「工作 / 资源」分组定序，取代 ADR-0438 D8 的帧序；入口集合不变）",
-    "docs/specs/2026-11-06-figma-final-navigation-contract.md（D8 导航定序）",
+    "ADR-0589 D1 与 SUI-05 票据（2026-12-01）：恢复 ADR-0491 D4 侧栏两分类（工作 / 资源），搜索置顶无分组，进行中移入「工作」组顶部，取代 ADR-0542 BR-05 平铺排列",
+    "ADR-0542 D1 与 BR-05 票据（2026-11-27）：壳层工作区与分区基础顺序沿用 billing-accounts 主参照",
+    "docs/specs/2026-11-06-figma-final-navigation-contract.md（D8 历史导航定序）",
     "docs/adr/ADR-0438.md（D3/D4 移除 运行模式 入口与 mode-tabs）",
     "docs/adr/ADR-0448.md（Q1–Q7 裁决：Figma 没有的壳层面删除，不迁移）"
   ],
@@ -25,6 +26,10 @@
   "sidebar": {
     "brandRow": ["新任务"],
     "navigation": ["搜索", "进行中", "收件", "成果", "专家", "知识中心", "扩展", "自动化"],
+    "groups": [
+      { "label": "工作", "items": ["进行中", "收件", "成果"] },
+      { "label": "资源", "items": ["专家", "知识中心", "扩展", "自动化"] }
+    ],
     "belowDivider": ["工作区", "全部任务"],
     "accountEntry": "账号与设置",
     "figmaHits": {
@@ -51,7 +56,7 @@
   "shellFiles": [
     "apps/sage-shell/src/product/app/desktop/desktop-sidebar-shell.tsx",
     "apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx",
-    "apps/sage-shell/src/product/app/desktop/desktop-composer.tsx",
+    "apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx",
     "apps/sage-shell/src/product/app/desktop/page.tsx"
   ],
   "pageUnionFile": "apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx",

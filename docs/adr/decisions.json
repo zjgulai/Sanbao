@@ -10721,7 +10721,7 @@
         },
         {
           "id": "D4",
-          "text": "阶段二 publications 再封印（owner decision=需用户裁定）；三至七按序 dispatch/persistence/composition/gate/文案。",
+          "text": "阶段二 publications 再封印（owner decision=需用户裁定）；三至七按序 dispatch/persistence/composition/gate/文案。〔阶段四的控制操作同步闭合已被 ADR-0555 D6 取代〕",
           "constraints": [
             "no fabricated owner decisions"
           ]
@@ -18050,7 +18050,7 @@
         },
         {
           "id": "D4",
-          "text": "engines.dsh peer 判定集中在 src/main/dsh-peer-compat.ts（node-semver prerelease-tuple 语义），registry 声明由 vitest 跨检对齐。",
+          "text": "engines.dsh peer 判定集中在 src/main/dsh-peer-compat.ts（node-semver prerelease-tuple 语义），registry 声明由 vitest 跨检对齐。〔住址已由 ADR-0549 迁至 src/profile/dsh-peer-compat.ts，单家实现不变〕",
           "constraints": [
             "评估器单家实现",
             "^0.1.x 在 0.2.x peer 下必判 incompatible"
@@ -21185,6 +21185,2715 @@
             "官网不得请求 offline_access 或把 refresh token 带入 Django session",
             "未验证 email/phone 不得作为绑定键",
             "App scope 变更不得由本条推导"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0542",
+      "title": "ADR-0542 · billing-accounts 桌面复用升级与本地业务边界",
+      "status": "accepted（2026-11-26；方案与票据已批准，产品实施未开始）",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "本次桌面升级以lillian-maker/Sage-2.0的feat/billing-accounts冻结提交aecc23cbe39d7fb6e8e64454ac7a3592fa9e93f7为UI/UX主参照，Figma补缺；现有真实能力、安全边界和数据完整性不退化。",
+          "constraints": [
+            "新参照缺页不能成为删除已有能力的理由",
+            "目标界面契约与对应实现同切片切换",
+            "accepted不等于已上线"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "复用组件、页面组合和Django商务领域服务；保留Sage Electron main、Application Service和Host执行链，只新增必要认证与DTO适配。",
+          "constraints": [
+            "不整包覆盖backend或Electron主进程",
+            "不重建已有执行器、身份服务或账本",
+            "不降低FramePolicy或调用方绑定以迁就原型路由"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "任务、知识原文、成果、记忆与执行授权保持本机权威；首批工作区继续绑定本机目录，云端仅接账号和商务。",
+          "constraints": [
+            "不双写云Task或云知识原文",
+            "不引入多目录云业务容器",
+            "商务Membership不得授予本机权限"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "个人商务优先；复用Logto与Django账号、订阅、余额、订单及已有支付服务，桌面请求由main持API access token调用资源接口。",
+          "constraints": [
+            "桌面不使用Django Cookie或Session",
+            "token不进入renderer",
+            "普通账单PDF不是税务发票",
+            "企业桌面管理和云共享暂缓"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "只有Sage托管服务消耗模型Credits，BYOK不重复扣模型Credits；托管闭环与首批切壳分开验收。",
+          "constraints": [
+            "商务读取不新增本地订阅锁定",
+            "托管未验证不得新增扣费或相关购买承诺",
+            "计价单位、价格版本、失败收费与功能权益另行裁决"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "不同登录主体不得自动接管同一数据根；B不能读取或执行A的本地业务，原数据保留，未绑定旧数据不按首次登录认领。",
+          "constraints": [
+            "先核对现有身份及custody机制再制定绑定契约",
+            "不将原始subject写入业务事件或日志",
+            "归属不明阻断接管而非删除数据",
+            "本轮不扩成完整多账号分区"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "收件承载审批、验收及待补充等必须决定的事项，默认打开需要我决定；通知只承载进展和商务提醒。",
+          "constraints": [
+            "旧工单动作迁移而非删除",
+            "已读不等于已批准",
+            "结果未知不得显示为未执行或可无条件重试"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "未接通操作隐藏或明确不可用；按完整流程分批替换，保留未迁移页面，切片通过后清除被替代的重复展示实现。",
+          "constraints": [
+            "不交付假成功或无效果开关",
+            "删除前给精确名单并确认",
+            "不长期维护双壳"
+          ]
+        },
+        {
+          "id": "D9",
+          "text": "每批验收区分源码、浏览器、隔离种子和生产证据，并包含首次启动与带业务数据的升级回退。",
+          "constraints": [
+            "数据库running与UI截图不证明模型执行",
+            "回退不得丢待决项、重放审批或覆盖成果版本",
+            "已发生的外部操作和商务交易不随代码回退撤销"
+          ]
+        },
+        {
+          "id": "D10",
+          "text": "规范只存桌面复用规格；页面与设计帧分母只存仓内surface-map；任务状态、依赖和验收只存执行票据。",
+          "constraints": [
+            "正式文档不依赖tmp或用户绝对路径",
+            "后续准入原型源码必须带冻结来源与权利清单",
+            "本次授权仅为形成正式方案和票据，不含产品实现、部署、提交或推送"
+          ]
+        },
+        {
+          "id": "D11",
+          "text": "用户后续授权仅执行BR-01准入与BR-02设计。BR-01使用离线来源见证、逐帧迁移状态及素材权利映射，通过Sage准入门禁和反向自测守住分母与证据等级。",
+          "constraints": [
+            "源见证摘要只固定原型输入，不钉当前UI实现哈希",
+            "项目原创声明不扩大为公开再授权，字体仍遵守OFL",
+            "准入通过不表示229帧已实现或验收",
+            "BR-02设计待用户签认即停止，不进入BR-03",
+            "本轮不提交、不推送、不修改产品运行逻辑或生产"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0543",
+      "title": "ADR-0543 · 单数据根归属与跨主体访问边界",
+      "status": "accepted（2026-11-26；BR-02设计签认，运行机制未实现）",
+      "date": "2026-11-26",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "正式数据根只绑定一个已验证主体；以随机rootRef和可删除OS-backed加密的最小issuer/subject映射核对归属，不持久化会话凭据。",
+          "constraints": [
+            "不以sessionRef或临时identityHandle充当持久owner",
+            "rootRef不是subjectRef或role/grant",
+            "原始主体不进入业务事件、日志、renderer或普通备份"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "owner核验先于业务根激活；认证门面与业务装配分开，复用现有Native OIDC和Application Service。",
+          "constraints": [
+            "owner未确认不启动业务Host、索引、凭据读取及后台派发",
+            "不重建身份服务、第二产品壳或执行器",
+            "启动副作用清单与同pin安全存储须先验证"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "每次激活新空根、已绑定根或受支持trial根都持有根级独占权，直至Host、子任务、后台和必要收口写入全部停止。",
+          "constraints": [
+            "第二进程即使同主体也不得并发激活",
+            "锁不在logout或窗口关闭时提前释放",
+            "崩溃后不能仅凭PID文件或超时重获独占"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "旧未绑定根保留且不自动开放；具体旧根迁移必须另行确认保管人、目标主体、精确目录与备份。",
+          "constraints": [
+            "首次登录、同OS用户和显示名都不是归属证明",
+            "取消或失败不改原业务文件",
+            "不实现完整多账号分区或无感接管"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "登出同步失效本地访问并立即启动取消与drain，远端有界撤销独立进行，不阻塞本地停止。",
+          "constraints": [
+            "旧代次读回包与refresh不得恢复访问",
+            "原根未停止不能切到另一业务根",
+            "已送达外部效果不承诺撤销，未知结果不自动重试"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "普通工作区、文件、导入、搜索和工具授权不得绕过其他Sage数据根保护；父目录授权不放行受保护子树。",
+          "constraints": [
+            "覆盖正式根、trial根、旧未绑定根及内部文件",
+            "按实际路径拒绝父子目录及symlink绕行",
+            "消费端无法执行守卫则停止相关实施，不仅做UI隐藏"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "映射按根绑定关系存续保留；Sage受控删除与恢复先锁定，备份owner不能直接恢复访问。",
+          "constraints": [
+            "不凭空规定统一保留天数",
+            "外部整根回滚不在防复活保证内",
+            "换机及无守卫旧版回退不自动开放",
+            "缺独立归属和删除核对则拒绝受控恢复"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "有效trial保留且不与正式根互相继承；设计签认只完成BR-02，不授权BR-03或恢复执行loop。",
+          "constraints": [
+            "不扩大正式包trial开关",
+            "22项场景仍是待执行判据，不冒充运行证明",
+            "产品实施、Keychain访问、迁移、提交、推送与发布须另行授权"
+          ]
+        },
+        {
+          "id": "D9",
+          "text": "BR-03改为根守卫汇总验收；先登记有界前置票，未知实现按具名义务滚动展开，不以研究完成代替产品完成。",
+          "constraints": [
+            "子票正文只有一个家，原60页主责和下游BR-03依赖不变",
+            "所有必需实施义务须展开为有界实施票，未验证不得解锁BR-03",
+            "产品接入等待消费端、OS存储及生命周期/维护前置通过",
+            "真实绑定与激活须等待删除/受控恢复机制及官方回退检查",
+            "本次仅拆票，不授权实验、产品实施或恢复loop"
+          ]
+        },
+        {
+          "id": "D10",
+          "text": "用户于2026-11-27仅签认BR-54候选B方向：在施加OS访问限制后的读取进程内复用同pin原文件provider与原ripgrep消费者。",
+          "constraints": [
+            "方向签认不包含候选B实验许可或产品实施授权",
+            "sandbox-exec仅为未获执行许可的实验载体建议，不是生产默认",
+            "生产机制、完整根识别及策略失效/停止仍未验证",
+            "BR-54与BR-03保持blocked，不改变O01–O22或恢复loop",
+            "不授权Keychain、签名、真实迁移、付费、生产、提交、推送或发布"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0544",
+      "title": "ADR-0544 · 桌面渲染包体预算上调并以构建期校验强制",
+      "status": "accepted（2026-11-27）",
+      "date": "2026-11-27",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "桌面渲染包体预算上调至5,410,000字节，并由build-renderer在写产物前强制校验。",
+          "constraints": [
+            "超预算构建失败并报告实际值、预算与超出量",
+            "后续上调必须新增ADR",
+            "不得通过拆分文件或改变口径规避计数",
+            "BR-04完成不等于其余组件已迁入"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0545",
+      "title": "ADR-0545 · BR-40 外观页使渲染包预算上调至 5,420,000 字节",
+      "status": "accepted（2026-11-27）",
+      "date": "2026-11-27",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "BR-40外观页使桌面渲染包预算上调至5,420,000字节，构建期硬校验保留。",
+          "constraints": [
+            "超预算构建失败并报告实际值、预算与超出量",
+            "后续上调必须新增ADR",
+            "不得通过拆分文件或改变计量口径规避计数",
+            "BR-40完成不证明后续切片不会超限"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0546",
+      "title": "ADR-0546 · 会话层业务化改版：统一节点模型、处理卡替换输入框、成果优先",
+      "status": "accepted（2026-11-26）",
+      "date": "2026-11-26",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "会话层以本 ADR 的规格与静态原型为新设计依据；用户确认原型后再决定是否回写 Figma；Figma 对其他页面权威不变。",
+          "constraints": [
+            "W2 开工前必须经用户确认原型",
+            "不得以本 ADR 改动会话层以外页面的设计依据"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "自研会话装配层与卡片注册表；借 assistant-ui part/status 契约与 Orca 交互；不引入新 UI 依赖。",
+          "constraints": [
+            "不得新增 assistant-ui、Tailwind、Radix 依赖",
+            "工具分类必须复用 session-process 的 A1 过程装配"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "只在 main 层新增少量投影或路由；不改 Harness pin 与 host 协议版本；提示帧只触发重读。",
+          "constraints": [
+            "不得修改 vendor/dsh-desktop.pin",
+            "SSE 提示帧不得作为真相来源",
+            "新路由必须登记 route-authority-matrix 与 action-authority-table"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "过程可见度为一句话加点开看步骤；原始输出进技术详情；同一过程事实默认只出现一处。",
+          "constraints": [
+            "默认视图不得重复呈现同一工具调用",
+            "running 只能由 execution===executing 推出"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "输入框默认只保留专家、资料、附件、发送；技术读数进高级弹层。",
+          "constraints": [
+            "默认视图不得显示模型名、缓存、tokens"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "审批与澄清替换输入框，先处理再继续，写清做什么、影响、范围，处理后留回执。",
+          "constraints": [
+            "审批决策仍只有 allowed-once 与 rejected",
+            "长期授权只走 grant 台账",
+            "回执不得外露 requestId"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "主列成果卡；首次出现可用成果时右栏自动打开预览，每会话一次。",
+          "constraints": [
+            "absent 与 unconfirmed 成果不得显示为成功",
+            "用户关闭右栏后本会话不得再自动打开"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "后续建议由模型在回合完成后异步生成 2–3 条，受 promptSuggestions 控制，默认开启，失败或关闭不显示。",
+          "constraints": [
+            "偏好关闭时不得发起请求",
+            "incomplete 回合不得生成建议",
+            "设置页必须说明额外用量"
+          ]
+        },
+        {
+          "id": "D9",
+          "text": "右栏为进度、成果、资料、参与者 4 标签加预览；侧聊改抽屉；终端、档案、编排进技术详情。",
+          "constraints": [
+            "技术详情默认折叠",
+            "侧聊带回主会话必须由用户显式发送"
+          ]
+        },
+        {
+          "id": "D10",
+          "text": "侧栏提供跨会话等你处理入口与任务徽标，审批排最前，系统通知直达。",
+          "constraints": [
+            "计数为 0 时隐藏入口",
+            "通知深链只携带 matterRef 与 requestId"
+          ]
+        },
+        {
+          "id": "D11",
+          "text": "desktop/session-copy.ts 是会话层业务文案唯一来源；默认视图受禁词门禁约束。",
+          "constraints": [
+            "不得在会话层默认视图插值原因码",
+            "技术详情子树以外不得出现禁词表词汇"
+          ]
+        },
+        {
+          "id": "D12",
+          "text": "分三波执行：W1 降噪、W2 重构、W3 增强；兼容契约 C1–C12 不得破坏。",
+          "constraints": [
+            "每波结束必须截图五状态对照原型",
+            "门禁未运行必须写未运行"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0547",
+      "title": "ADR-0547 · X-C04–X-C06 使渲染包预算上调至 5,430,000 字节",
+      "status": "accepted（2026-11-28）",
+      "date": "2026-11-28",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "桌面渲染包预算由5,420,000字节上调至5,430,000字节，构建期硬校验保留。",
+          "constraints": [
+            "超预算构建失败并报告实际值、预算与超出量",
+            "后续上调必须新增ADR",
+            "不得通过拆分文件或改变计量口径规避计数",
+            "当前余量7,724字节，后续切片必须先核对或新增ADR"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0548",
+      "title": "ADR-0548 · session-core 保护效应 persist 分流：决定/控制类操作不铸 attempt",
+      "status": "accepted（2026-11-29 用户签认；S1–S2 已实施，实施裁决见 [ADR-0555](ADR-0555.md)；S3 经核实不执行，见 [ADR-0559](ADR-0559.md)）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "persist 按 createsAttempt = (operation === 'session.send') 分流：send 走 startAttempt 铸 attempt-started，其余走 recordSessionDecision 铸 session-op-recorded，不铸 attempt。",
+          "constraints": [
+            "分流点必须在 authority-entry 检查之后、requirement 声明之前",
+            "决定/控制分支必须保留 evidence 检查、reverify、historicalMatrix 派生、encode、appendAttempt 封印与 fail-closed 结果映射",
+            "决定/控制分支必须跳过 observedTurnEndEdge 与 requirement 载荷",
+            "不得触碰 send 专属 mode/idle 检查的 gating"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新域事件 session-op-recorded 为零状态变动标记事件，载荷含 op/requestId/outcome/parentAttemptId?/actor 及信封标准字段。",
+          "constraints": [
+            "projector case 只纯追加投影，不得改 stage、不得动 activeAttemptId、pendingClarification、decisions[]",
+            "outcome 与持久化 append 结果严格分列，refusal 永不落盘",
+            "不得复用 decision-recorded 的 rejected→failed-retry 副作用"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "recordSessionDecision 守卫为 recordDecision 子集：assertNoConclusion、assertCurrentRevision、字段校验、duplicate decisionId/eventId。",
+          "constraints": [
+            "不得含 stage 门、activeAttemptId 检查、policy.requiresDecision 门、expiresAt 审批语义",
+            "派生字段必须确定性，满足 rehydrate 字节全等双检"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "codec 三处准入 EVENT_TYPES、assertEventRuntimeShape 两 switch、replayEvent；eventSchemaVersion 保持 1。",
+          "constraints": [
+            "旧版本二进制对新事件 fail-closed（unsupported-event-type）为可接受演化",
+            "新事件类型测试必须覆盖 round-trip、字节全等、projector 三用例"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "决定/控制分支 appendId 用独立命名空间 session-op:<requestId>；evidence 封印通道零 store 改动；evidence.attemptId 语义钉死为每请求操作身份。",
+          "constraints": [
+            "不得与 attempt 类共用 appendId 前缀",
+            "不得改 evidence schema 或 canonical bytes",
+            "新 append 路径必须落进 ADR-0288 D5 失败映射族"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "射程两段：第一段 session.send + approval/pending/queue/schedule 全部非 attempt ops；第二段非 session 家族 op 走独立治理票扩 publication requirement 快照。〔第二段的前提经核实不成立，不执行，见 ADR-0559〕",
+          "constraints": [
+            "本 ADR 代码改动不得夹带 publication governance 数据变更",
+            "第二段完成前非 session 家族 op 维持 requirement 死点现状，不得以放宽准入绕过"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "ADR 关系：修订 ADR-0288 D2、扩展 ADR-0293 D5 pin（12→14 型）、扩展 ADR-0296（模式先例，无需修订）。",
+          "constraints": [
+            "ADR-0293 词汇表 pin 必须随实施更新计数",
+            "ADR-0288 D1/D3/D4/D5 纪律全部保留"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0549",
+      "title": "ADR-0549 · Sage Shell 分层依赖方向由门禁执行，并修复 profile → main 反向依赖",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "apps/sage-shell/src 的每个源文件必须属于一个已登记的层；层与允许的依赖方向以 scripts/gates/sage-architecture-rules.mjs 的 LAYER_PREFIXES 与 LAYER_RULES 为唯一事实源。",
+          "constraints": [
+            "新增顶层目录先登记层与依赖方向",
+            "type-only import 同样受方向约束",
+            "低层不得 import 高层"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "renderer 进入 appservice、main 进入 renderer 只允许经 LAYER_RULES 指名的接缝模块。〔main → renderer 的接缝已被 ADR-0556 D2 取消：main 不得 import product/app/〕",
+          "constraints": [
+            "renderer → appservice 仅 appservice/contracts 与 appservice/action-confirmations",
+            "main → renderer 仅 product/app/commerce-runtime-contracts 与 product/app/expert-tool-policy",
+            "新增接缝必须留决策记录"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "trial-root-marker.ts 与 dsh-peer-compat.ts 由 src/main 迁至 src/profile，行为不变；profile 层不得依赖 main 层。",
+          "constraints": [
+            "ADR-0477 D4 的单家实现住址改为 src/profile/dsh-peer-compat.ts",
+            "不改 marker 文件名、schema 与 peer 判定语义"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "门禁 sage-architecture-rules 与反向自测执行层归属、依赖方向、文件级值导入环与规范原语唯一定义四条规则。",
+          "constraints": [
+            "LAYER_EXCEPTIONS 只减不增，过期条目判红",
+            "空射程判红",
+            "CANONICAL_PRIMITIVES 的每个名字只能在归属模块定义",
+            "base 层不得有任何 import"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0550",
+      "title": "ADR-0550 · isRecord 只有一个定义：base/record.ts，重复定义由门禁拒绝",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "isRecord 的唯一定义在 apps/sage-shell/src/base/record.ts：非 null、typeof 为 object、不是数组；返回类型 Record<string, unknown>。",
+          "constraints": [
+            "其他源文件不得定义同名函数或常量",
+            "isRecordValue 并入 isRecord",
+            "不为个别调用方放宽规范返回类型"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "sage-architecture-rules 的 CANONICAL_PRIMITIVES 登记 isRecord → base/record.ts，重复定义判红。",
+          "constraints": [
+            "base 层文件不得有任何 import〔已由 ADR-0563 D2 收窄：只可 import base 层内的模块〕",
+            "新增规范原语必须先迁移全部既有定义再登记",
+            "已退役同义名（RETIRED_SYNONYMS，首条为 isRecordValue）再次定义时判红"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "更严格的记录判定不属于 isRecord；security 内核的 inspectPlainRecord 与 main 的 Proxy 检查版 isPlainRecord 保持独立。",
+          "constraints": [
+            "不得把语义不同的守卫合并进 isRecord"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Host 入口 host/index.ts 的值导入闭包必须全部列在 profile/layout.ts 的 HOST_LIB_FILES 内，由 sage-architecture-rules 静态核对。",
+          "constraints": [
+            "host 作用域新增跨目录 import 时同一提交更新 HOST_LIB_FILES",
+            "host/ 之外的清单条目必须在闭包内",
+            "HOST_LIB_FILES 含 base/record.js"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0551",
+      "title": "ADR-0551 · 密封账本信封的读写只有一份实现：main/atomic-json-store.ts",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "密封账本信封 { schemaVersion, entries } 的读写只有一份实现：apps/sage-shell/src/main/atomic-json-store.ts 的 readEnvelope 与 writeEnvelope。",
+          "constraints": [
+            "读取全有或全无：schema 不符或任一条目被拒即 invalid",
+            "absent 与空账本是不同答案",
+            "写入委托 writeAtomicJson0600，落盘字节不变"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "8 个信封 store 全部改用规范实现；各 store 只保留路径、schema、条目解析器与业务答案。",
+          "constraints": [
+            "不得保留同义别名",
+            "不改信封格式、权限位与对外类型"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "sage-architecture-rules 登记 readEnvelope 与 writeEnvelope 为规范原语，重复定义判红。",
+          "constraints": [
+            "其余手写原子写未逐个比对前不得并入"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0552",
+      "title": "ADR-0552 · isIso 与 mintId 各只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "isIso 的唯一定义在 apps/sage-shell/src/base/time.ts：字符串且 Date.parse 结果不是 NaN。",
+          "constraints": [
+            "isCanonicalIsoTimestamp 保持独立，不并入",
+            "其他源文件不得定义同名函数或常量"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "mintId(prefix, taken) 的唯一定义在 apps/sage-shell/src/main/atomic-json-store.ts。",
+          "constraints": [
+            "id 格式为 <前缀>-<8 位大写十六进制>",
+            "最多 8 次取号，耗尽抛 id-mint-exhausted",
+            "前缀由调用点传入"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0553",
+      "title": "ADR-0553 · 码元序比较只有一个定义，security 内核允许 import base 层",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "security 内核文件允许 import base 层模块；对应 spec 的 import 允许列表保持逐项相等，每新增一项都要同步修改 spec。",
+          "constraints": [
+            "base 层零 import 是放开的前提",
+            "不得把逐项相等放宽为模式匹配",
+            "内核不得 import base 之外的新模块"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "compareCodeUnits 的唯一定义在 apps/sage-shell/src/base/ordering.ts：UTF-16 码元序。",
+          "constraints": [
+            "不得改用 localeCompare 或 Intl.Collator",
+            "compareStrings 是已退役同义名，再次定义判红",
+            "其他源文件不得定义同名函数或常量"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0554",
+      "title": "ADR-0554 · 构建输入 assets/fonts 入库，正式 Note 不链接未入库草稿",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "构建输入 assets/fonts 入库，.gitignore 白名单加 !assets/fonts/**。",
+          "constraints": [
+            "字体与其 OFL 许可证文本一并入库",
+            "新增字体文件必须带许可证文本"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "正式区 Note 不得用 Markdown 链接指向未入库的草稿；引用草稿时用行内代码路径并标明未入库。",
+          "constraints": [
+            "草稿文件不因被引用而入库"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0555",
+      "title": "ADR-0555 · ADR-0548 实施裁决：session-op-recorded 的载荷与投影、声明门保留、控制操作同步闭合退役",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "session-op-recorded 的载荷为扁平形状：信封 + revisionId/op/requestId/outcome + 可选 parentAttemptId/actor；requestId 取 intent.requestId，重复守卫落在 requestId 上。",
+          "constraints": [
+            "outcome 闭合词表只有域内 SESSION_OP_OUTCOMES 一个定义，codec 枚举读同一元组",
+            "eventSchemaVersion 保持 1"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "session-op-recorded 投影进独立的 sessionOps[]，不进 decisions[]。",
+          "constraints": [
+            "sessionOps 的记录不得满足任何 requiresDecision 的动作",
+            "不得改 stage、activeAttemptId、pendingClarification"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "requirement 声明门对所有操作保留；决定分支只跳过声明条目的载荷。",
+          "constraints": [
+            "未在出货 requirement 快照声明的 actionScope 维持拒绝",
+            "扩充快照属于 ADR-0548 的 S3 治理票，不在 persist 代码内放宽"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "决定分支要求封存证据属于同一请求（evidence.attemptId === attempt:sage.<requestId>）；eventId 与 appendId 均为 session-op:<requestId>。",
+          "constraints": [
+            "不得与 attempt 类共用 appendId 前缀",
+            "身份不一致时拒绝，不写入"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "parentAttemptId 只给 session.approval 作用域的操作，取 persist 时的 activeAttemptId；域内核校验其指向本事项内已存在的 attempt。",
+          "constraints": [
+            "无活跃 attempt 时为 undefined"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "控制操作的同步闭合退役，取代 ADR-0317 阶段四：dispatch 对非 session.send 的操作不闭合 attempt，也不写 dispatch-unknown 标记。",
+          "constraints": [
+            "dispatch 与 app-service 装配不得再出现 recordControlClosed",
+            "session-control-close.ts 只服务发送路径的孤儿 attempt 对账",
+            "控制操作的生效事实以 handler receipt 为准，不在事项事件流内"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "域事件词表 pin 为 14 型，由 rehydration spec 内的独立清单与载荷突变夹具逐项对账。",
+          "constraints": [
+            "新增事件类型必须同时补 round-trip 历史与突变夹具"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0556",
+      "title": "ADR-0556 · 主进程与界面共用的业务逻辑迁出界面目录，main 不再依赖 renderer",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "主进程与界面共用、且不含界面代码的业务逻辑住在 src/product/ 的主题目录（experts/、commerce/、models/），不住界面目录。",
+          "constraints": [
+            "这些目录属于 product 层，只可依赖 base 与 domain",
+            "只迁位置与 import 路径，不改行为"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "main 层不得 import product/app/ 下的任何模块；ADR-0549 D2 的 main → renderer 指名接缝取消，转发模块 commerce-runtime-contracts.ts 删除。",
+          "constraints": [
+            "不得为跨层 import 新增只做转发的模块",
+            "renderer → appservice 的两个指名接缝不变"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "单文件少于 800 行的普查同时覆盖界面目录与 product 的三个主题目录。",
+          "constraints": [
+            "被枚举的目录为空时用例失败"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0557",
+      "title": "ADR-0557 · main/ 与 desktop/ 的同前缀模块族进子目录",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "同一目录下文件名前缀相同且成员不少于 4 个的一族文件，进以该前缀命名的子目录；文件名不变。",
+          "constraints": [
+            "只改位置与路径，不改行为与导出",
+            "不得为不成族的文件发明归类目录",
+            "子目录属于原来的层"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "本批迁移 src/main 的 session/matter/inbox/workspace/memory/notification/source 与 desktop 的 session/settings/composer/inbox/workspace/client/matter/market，共 143 个文件。",
+          "constraints": [
+            "main 的 app-*、main-*、runtime-*、sanbao-* 与 desktop 的 styles* 留在顶层〔runtime-*、sanbao-* 已由 ADR-0560 迁入模块目录〕",
+            "打包脚本按固定路径加载的文件不得移动，除非同一提交改打包输入"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "枚举 src/main 或 desktop 源文件的用例与门禁必须递归枚举，并断言枚举数量的下限。",
+          "constraints": [
+            "不得用只读目录顶层的枚举充当全量检查"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0558",
+      "title": "ADR-0558 · freezeDeep 只有一个定义：base/freeze.ts",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "freezeDeep 的唯一定义在 apps/sage-shell/src/base/freeze.ts：只沿自有数据属性递归，不执行访问器。",
+          "constraints": [
+            "其他源文件不得定义同名函数或常量",
+            "不得改为会执行访问器的取值写法"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "security 内核文件新增对 base 层的 import 时，对应 spec 的允许列表同步加一项并保持逐项相等。",
+          "constraints": [
+            "本批只涉及 external-capability.ts 的 ../base/freeze.js"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0559",
+      "title": "ADR-0559 · ADR-0548 的 S3 不执行",
+      "status": "accepted（2026-11-29；用户已签认 S3，本 ADR 记录执行前核实出的事实与「不执行」的处置，由用户复核）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "ADR-0548 的 S3 不执行：非 session 家族操作经前置准入与 main 侧 runner 生效，不经 persist 步；扩充 requirement 快照不解锁任何操作。",
+          "constraints": [
+            "不得为没有 dispatch handler 的操作编写 requirement 条目",
+            "出货的 publication 三件套保持原样"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "dispatch 步能执行的每个操作，其 actionScope 必须已在出货的 requirement 快照里声明；由 session-prompt-persistence.spec 的用例逐个核对。",
+          "constraints": [
+            "给 dispatch 步新增操作且其 actionScope 未声明时，走 publication 封印流程并由用户签认 owner decision",
+            "该用例同时钉住 dispatch 步的操作清单，清单变化必须显式修改用例"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0560",
+      "title": "ADR-0560 · main/ 与 desktop/ 的全部业务文件进模块子目录，顶层名单由门禁执行",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "src/main 与 src/product/app/desktop 的业务文件全部住在模块子目录；顶层只留组合根、接线、入口与跨模块共用件。",
+          "constraints": [
+            "只改位置与路径，不改行为、文件名与导出",
+            "子目录属于原来的层"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "顶层文件名单与模块目录名登记在 sage-architecture-rules 的 MODULE_ROSTERS，由门禁执行。",
+          "constraints": [
+            "名单之外的顶层源文件判红",
+            "名单条目无对应文件判红，名单只减不增",
+            "未登记的模块子目录判红",
+            "新增顶层条目或模块目录须有决策记录"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "移动被打包脚本、探针或维护脚本按路径加载的文件时，同一提交改这些脚本；scripts-lib-imports 用例核对每条构建产物路径都有源文件。",
+          "constraints": [
+            "覆盖 apps/sage-shell/scripts、apps/sage-shell/test/support 与 packaging-sage/scripts"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "逐文件归属表不保留；目录树是文件归属的唯一事实，模块职责写在 docs/architecture.md。",
+          "constraints": [
+            "不得另建逐文件清单"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0561",
+      "title": "ADR-0561 · sha256Hex 与 Source 声明字段谓词各只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "sha256Hex 的唯一定义在 apps/sage-shell/src/profile/digest.ts；名字 sha256 退役。",
+          "constraints": [
+            "其他源文件不得定义 sha256Hex 或 sha256",
+            "profile/digest.js 必须列在 HOST_LIB_FILES",
+            "base 层仍然零 import"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "nullableString 与 adoptablePath 的唯一定义在 apps/sage-shell/src/main/domain/declaration-fields.ts。",
+          "constraints": [
+            "只服务 Source 声明文件的字段校验",
+            "不得提升到 base 层"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0562",
+      "title": "ADR-0562 · Host 桥应答的类型与解析只有一个家",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "BridgeCaller、BridgeAnswer 与 asBridgeAnswer 的唯一定义在 apps/sage-shell/src/main/runtime/bridge-answer.ts；名字 asAnswer 退役。",
+          "constraints": [
+            "该模块不得有 import",
+            "其他源文件不得定义 asBridgeAnswer 或 asAnswer",
+            "不得经其他模块再导出这两个类型"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "callBridgeAnswer 的三份定义保留：它们的兜底拒绝码不同，属于各调用面的对外行为。",
+          "constraints": [
+            "合并前必须先有一项决定统一拒绝码"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0563",
+      "title": "ADR-0563 · canonicalJson 只有一个定义；base 层可 import base 层",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "canonicalJson 的唯一定义在 apps/sage-shell/src/base/canonical-json.ts；它的输出是被摘要封存的数据格式。",
+          "constraints": [
+            "其他源文件不得定义 canonicalJson",
+            "不得改变任一输入的输出文本",
+            "拒绝非纯数据记录的变体使用另一个名字 canonicalPlainJson"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "base 层只可 import base 层内的模块；Node 内置模块与其他层仍然禁止。",
+          "constraints": [
+            "收窄 ADR-0550 的「base 层零 import」",
+            "base 层内的值导入环仍判红"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0564",
+      "title": "ADR-0564 · 桌面请求原语 timeoutSignal 与 identityRefusal 各只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "timeoutSignal 与 identityRefusal 的唯一定义在 apps/sage-shell/src/product/app/desktop/client/client-request.ts。",
+          "constraints": [
+            "其他源文件不得定义这两个函数",
+            "identityRefusal 缺错误码时恒返回 identity-refresh-unavailable",
+            "规范实现不得依赖调用面的本地助手"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "post 与内联 fetch 调用不归一：各调用面对应答的读取契约不同。",
+          "constraints": [
+            "未来归一传输层时必须逐处保留各面的应答契约"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0565",
+      "title": "ADR-0565 · nonEmpty 与 hashUrn 各只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "nonEmpty 的唯一定义在 apps/sage-shell/src/base/non-empty.ts。",
+          "constraints": [
+            "其他源文件不得定义 nonEmpty",
+            "内联同形检查不要求转换"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "hashUrn 的唯一定义在 apps/sage-shell/src/security/hash-urn.ts；URN 格式 urn:sage:<namespace>:sha256:<hex> 是被摘要封存的标识格式。",
+          "constraints": [
+            "其他源文件不得定义 hashUrn",
+            "不得改变输出格式",
+            "security 不得依赖 profile/digest.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0566",
+      "title": "ADR-0566 · exactString 只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "exactString 的唯一定义在 apps/sage-shell/src/base/exact-string.ts，无默认长度上限。",
+          "constraints": [
+            "其他源文件不得定义 exactString",
+            "长度上限必须由调用方显式给出",
+            "不得改变任何既有调用点的接受集"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0567",
+      "title": "ADR-0567 · exactTimestamp 与 URN 铸造各只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "exactTimestamp 与 parseExactTimestamp 的唯一定义在 apps/sage-shell/src/base/exact-timestamp.ts，采用结构化校验。",
+          "constraints": [
+            "其他源文件不得定义 exactTimestamp/parseTimestamp/parseExactTimestamp",
+            "接受集与归一前逐点相同",
+            "不依赖 Date.parse 的日历校验行为"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "urn:sage:<namespace>:sha256:<hex> 的铸造只有 security/hash-urn.ts 的 hashUrn；异名副本（digest/urn/urnDigest）同样禁止。",
+          "constraints": [
+            "命名空间必须由调用点显式给出",
+            "裸 sha256 hex（无 urn 前缀）不是同一函数",
+            "不得改变任何封存摘要的输出"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "parseExactTimestamp 的 milliseconds 保留 Date.UTC 的 year 0–99 映射怪癖原样；修复须独立决策。",
+          "constraints": [
+            "归一批不得夹带行为修复"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0568",
+      "title": "ADR-0568 · inspectPlainRecord 只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "inspectPlainRecord 与 PlainRecordSnapshot 的唯一定义在 apps/sage-shell/src/security/inspect-plain-record.ts。",
+          "constraints": [
+            "其他源文件不得定义 inspectPlainRecord",
+            "键序保持插入序",
+            "不得放宽 proxy/原型/symbol/accessor 任何一项拒绝"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0569",
+      "title": "ADR-0569 · exactArray 只有一个定义（含一处登记的例外）",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "exactArray 的唯一定义在 apps/sage-shell/src/security/exact-array.ts，maxLength 为可选显式参数。",
+          "constraints": [
+            "除登记例外外其他源文件不得定义 exactArray",
+            "不得放宽 proxy/原型/空洞/accessor/额外键任何一项拒绝",
+            "返回值为新快照"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "profile/runtime-artifact-attestation.ts 的 exactArray 副本是登记例外，理由是层规则下 canonical 不可达；PRIMITIVE_EXCEPTIONS 只减不增。",
+          "constraints": [
+            "例外条目失效即删除",
+            "新增例外须有自己的决策记录"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0570",
+      "title": "ADR-0570 · exactRecord 两族分置归一，G-04 收官",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "exactRecord 的唯一定义在 security/exact-record.ts：(value, requiredKeys, optionalKeys=[]),严格 Object.prototype,快照保留插入序。",
+          "constraints": [
+            "不得接受 null 原型对象",
+            "不得改变 required/optional 键集语义"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "exactKeyRecord 的唯一定义在 security/exact-key-record.ts：(value, expectedKeys) 精确键集,接受 null 原型,快照按 expectedKeys 键序重建;它与 exactRecord 是不同的函数,禁止合并或参数化。",
+          "constraints": [
+            "两族不得合并",
+            "profile/runtime-artifact-attestation.ts 副本为登记例外"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "封存格式类原语用语义同形扫描防回退,不只查同名定义。",
+          "constraints": [
+            "urn:sage 铸造模板只允许出现在 security/hash-urn.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0571",
+      "title": "ADR-0571 · 基座版本单一来源：package.json pin 为正本，运行时镜像经门禁核验",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "基座 dsh peer 版本的唯一人工编辑家是 apps/sage-shell/package.json 的 @deepseek-ai/dsh-* 精确 pin,全部 pin 必须同值。",
+          "constraints": [
+            "scripts/base-version.mjs 在 pin 分歧时 throw",
+            "禁止在 scripts 中再定义同名版本常量"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "src/base/dsh-peer-version.ts 的 SAGE_DSH_PEER_VERSION 是编译期镜像,运行时代码一律 import 并插值,禁止在 src 代码中写字面值。",
+          "constraints": [
+            "base-version-single-source 门禁核验镜像一致",
+            "白名单仅:base 镜像、per-package 制品事实、生成镜像"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "SOURCE_DSH_VERSION_021(出处)、per-package 制品版本、registry 条目策展记录是与基座版本不同的实事,禁止合并。",
+          "constraints": []
+        },
+        {
+          "id": "D4",
+          "text": "registry 的 harnessPeerVersion 是策展元数据,必须与当前基座一致但不自动跟随;基座升级时先重审条目再改字段。",
+          "constraints": []
+        }
+      ]
+    },
+    {
+      "id": "ADR-0572",
+      "title": "ADR-0572 · JSON 原子写唯一实现迁到 persistence 层：非 fsync 与 fsync 双变体，首批同形写迁移",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "atomic-json-store.ts 的唯一家是 apps/sage-shell/src/persistence/atomic-json-store.ts；本路径决定取代 ADR-0551 D1 与 ADR-0552 D2 中关于 main/atomic-json-store.ts 归属的表述。",
+          "constraints": [
+            "信封格式不变",
+            "mintId 格式不变",
+            "落盘字节不因路径迁移改变"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "writeAtomicJson0600 保持非 fsync 耐久语义，禁止无单独决策把它升级为 fsync。",
+          "constraints": [
+            "uuid 临时名",
+            "父目录递归 mkdir 0700",
+            "两格缩进 JSON 加末尾换行",
+            "utf8 0600 flag wx",
+            "rename 就位",
+            "失败清理临时文件并返回 persistence-unavailable"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "writeAtomicJson0600Fsync 是显式耐久变体：写临时文件后 fsync，关闭后 rename；父目录不 fsync。",
+          "constraints": [
+            "与 writeAtomicJson0600 保持同一 JSON 字节形状",
+            "临时文件 open 使用 O_EXCL 与 O_NOFOLLOW",
+            "只有声明该耐久需求的调用方才使用"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "只有逐文件证明序列化、权限、临时名、错误形状与耐久语义相同的写点才允许并入 canonical；语义不同的写点必须分族处置。",
+          "constraints": [
+            "粗特征相同不等于语义相同",
+            "raw 或非 JSON 写不属于 writeAtomicJson0600 射程",
+            "固定临时名 追加 轮转 与 backup rename 不归本批"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "ATOMIC_WRITE_DEBT 是未迁移手写原子写债务的只减不增登记；名单外新增同形手写写点判红，迁移后保留过期条目也判红。",
+          "constraints": [
+            "sage-architecture-rules 执行",
+            "不新增顶层门禁对象",
+            "名单不是语义等价证明"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "profile/trial-root-marker.ts 的处置被显式推迟；现行 profile 层规则与 persistence 层 canonical 不兼容时，不得用静默削弱 O_NOFOLLOW 或绕层 import 解决。",
+          "constraints": [
+            "需要单独的层规则 例外 或机制决策"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0573",
+      "title": "ADR-0573 · plain JSON boolean-failure 原子写族并入 canonical，九文件毕业",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "plain JSON 原子写族的唯一字节形状是 canonical 的两格缩进 JSON 加末尾一个换行；从无尾换行到该形状的精确字节变化是有意收敛。",
+          "constraints": [
+            "JSON.parse 语义不变",
+            "不新增 newline 配置开关"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "AW-02A 只迁移 AW-01 台账确认的 9 个完整文件候选共 10 个写点。",
+          "constraints": [
+            "extensions.ts 两个写点",
+            "其余 8 个文件各一个写点",
+            "混合文件不做部分迁移"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "AW-02A 保持 boolean 写失败形状；调用方只读取 writeAtomicJson0600 的 ok 字段。",
+          "constraints": [
+            "原实现也不向调用方暴露文件系统错误对象",
+            "不得把 false 改成 throw"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "main/extensions/mcp.ts 的 serialized no-op 比较与 generation remint patchBytes 必须使用 canonical 实际落盘字节。",
+          "constraints": [
+            "包含末尾换行",
+            "patchBytes 与写后文件字节一致"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "ATOMIC_WRITE_DEBT 因 AW-02A 从 28 个收缩到 19 个；session-channel.ts 与混合文件继续留债。",
+          "constraints": [
+            "只减不增",
+            "throw 错误形状与混合文件另行决策"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0574",
+      "title": "ADR-0574 · session bindings 原子写并入 canonical：throw 控制流证实为内部不可观察",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "main/session/session-channel.ts 的 session bindings 写点使用 writeAtomicJson0600。",
+          "constraints": [
+            "uuid 临时名",
+            "0600",
+            "排他创建",
+            "rename 就位",
+            "失败清理临时文件"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "sessions/bindings.json 的字节形状收敛为两格缩进 JSON 加末尾一个换行。",
+          "constraints": [
+            "JSON.parse 语义不变",
+            "精确字节变化是有意收敛"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "不为 session bindings 新增 throwing canonical 变体；原 throw 错误对象已证实只在内部控制流出现。",
+          "constraints": [
+            "writeBinding 不是导出函数",
+            "两个调用点都折叠为 session-binding-outcome-unknown"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "canonical 写失败不得直接把 persistence-unavailable 作为公开 session 结果；公开形状继续保持 session-binding-outcome-unknown。",
+          "constraints": [
+            "Host session 已创建而本地绑定不确定的事实不得改写"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "ATOMIC_WRITE_DEBT 因 AW-02B 从 19 个收缩到 18 个。",
+          "constraints": [
+            "只减不增",
+            "剩余文件进入 AW-03-AW-06"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0575",
+      "title": "ADR-0575 · 桌面端全应用卖家语文案统一与九轮视觉改造",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 desktop/ui/copy-catalog.ts 建立集中卖家文案字典 DESKTOP_COPY 并重构 12 域界面文案，技术码保留在 data-reason 与帮助与诊断折叠区。",
+          "constraints": [
+            "遵守 MODULE_ROSTERS 不在 desktop 顶层新增目录",
+            "不修改 session-assembly.ts 与 session-card-registry.tsx 的 M1 接线"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "保持 theme-tokens.ts 的 35 个主题 token 与 5 个密度 token 不变，在样式表中直接将全部非 4px 间距收敛为 4px 倍数。",
+          "constraints": [
+            "非 4px 间距残余为 0",
+            "字号与圆角严格保持 DESIGN.md 阶梯",
+            "单文件行数严格小于 800"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "正文、控件与表单切回系统字体优先栈，保留 Manrope 与 Noto Sans SC 的 @font-face 资产并专用于品牌位。",
+          "constraints": [
+            "font-assets.mjs --check 必须保持通过",
+            "bundle 体积不超过 5,430,000 字节"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "全应用圆角控件焦环统一为 box-shadow: 0 0 0 2px var(--sage-focus)，按钮按压统一 scale(0.96)，弹窗启用一次性 0.8 到 1 入场动画并走 var(--sage-motion)。",
+          "constraints": [
+            "样式表禁止残留 focus outline",
+            "prefers-reduced-motion 下动画时长归 0.01ms",
+            "空闲 60 秒零产品帧"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "ui/icons.tsx 统一 strokeWidth=1.5 与 16/18px 尺寸，全应用文本 ✓/✕ 替换为线性 Icon；消除卡片嵌套与列表双层阴影，未开放企业管理页合并为即将推出说明。",
+          "constraints": [
+            "不得伪造空状态数据或同比指标"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "本批占用 ADR-0575 并保持与 ADR-0546 Phase-2 M1 及 G-09/G-12 并行零冲突。",
+          "constraints": [
+            "后续并行批次 ADR 从 ADR-0576 起编号"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0576",
+      "title": "ADR-0576 · slash 命令 attempt 由自身 command/done 闭合；context 位通知不阻塞首发",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "slash 命令发送继续开 attempt，并由该命令自身持久化的 command/done 闭合。",
+          "constraints": [
+            "不以 commands/execute 的应答直接闭合",
+            "success 记 attempt-succeeded",
+            "error 记 runtime 来源的 attempt-failed"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Host commands/execute 原样回传执行器 commandId；不合格的标识不回传，不截断。",
+          "constraints": [
+            "非空",
+            "不超过 200 字符",
+            "无首尾空白与控制字符"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "会话通道按派生请求 id 在进程内保存 commandId，最多 64 条；重启后由 orphan-process-restart 裁决负责。",
+          "constraints": [
+            "不按最新命令推断配对"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "session/durable-command 是只读 Host 端点，只证明 seq 处存在同一 commandId 的 command/done 并返回 kind。",
+          "constraints": [
+            "不返回命令正文",
+            "provider 缺失回答 bridge-provider-unavailable"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "send reconcile 在回合执行检查之后调用命令闭合器；reconcile 自身不写闭合事件。",
+          "constraints": [
+            "执行中的回合不被打断"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "isIdleFirstSend 只把 queued 与 steering 占位视为阻塞，context 占位不阻塞首发。",
+          "constraints": [
+            "待继续项与 pending-store 读失败仍阻塞"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0577",
+      "title": "ADR-0577 原子写 bytes primitive 与 sealed/预序列化族归一",
+      "status": "",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "writeAtomicBytes0600 逐字节写入调用方 payload，与 JSON 变体共用同一原子机械（父目录 0700、uuid tmp、0600、wx 排他、rename、失败尽力清理）。",
+          "constraints": [
+            "不重序列化",
+            "不加末尾换行",
+            "密封字节形状不变"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "sealer.seal(...) 的求值保留在各写点的写失败折叠边界内；封缄失败与写失败折叠为同一结果。",
+          "constraints": [
+            "false/undefined/swallow 族外层保留 try/catch",
+            "throw 族维持抛出契约"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "throw 族写失败抛 synthetic Error；原 fs 错误对象不可观察——draft-store 与 pending-inputs 的 write 无 catch，调用方只分支抛否；org-policy 唯一调用点折叠为 write-failed。",
+          "constraints": [
+            "不新增 throwing canonical 变体"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "schedule-source bindings 是普通 JSON value 写，收敛到 canonical 字节形状（两格缩进加末尾换行）。",
+          "constraints": [
+            "该文档只被 JSON.parse 消费",
+            "无字节级比较"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "ATOMIC_WRITE_DEBT 收缩到 5 个文件：commerce-session-bridge、plugin-install、artifacts 归 AW-05，knowledge-store 与 trial-root-marker 归 AW-04。",
+          "constraints": [
+            "draft-store 的 device-key 直接写不是原子写点，留 AW-05/AW-06 登记"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0578",
+      "title": "ADR-0578 O_NOFOLLOW 硬化归一与 trial-root-marker 永久例外",
+      "status": "",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "canonical 两条耐久路径统一经 openSync O_NOFOLLOW 建临时文件。",
+          "constraints": [
+            "字节形状不变",
+            "失败语义不变",
+            "O_EXCL 保证全新创建"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "knowledge-store 三个写点迁入 writeAtomicJson0600，字节逐字节相同。",
+          "constraints": [
+            "writeKnowledgeBases 维持抛出契约",
+            "appendKnowledgeEntries 折叠结构不变",
+            "writeNotebookEntriesAtomically 保持 boolean"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "profile/trial-root-marker.ts 登记为永久例外，不迁移。",
+          "constraints": [
+            "层规则成环风险",
+            "base 层零 IO 性质不变",
+            "marker 是安全关键启动工件"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "门禁新增 ATOMIC_WRITE_EXCEPTIONS 登记面，与债务名单同一纪律。",
+          "constraints": [
+            "文件不再手写时条目过期判红",
+            "一个文件不得同时登记债务与例外"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0579",
+      "title": "ADR-0579 原子写债务清空——raw/轮转写点归一与用户文件写回例外登记（AW-05）",
+      "status": "",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "artifacts.ts 两个写点迁入 canonical，符号链接拒绝原样保留。",
+          "constraints": [
+            "lstat 判定在写之前执行",
+            "写失败仍折叠为 artifact-restore-failed",
+            "注册表字节增加末尾换行"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "plugin-install.ts 三个写点迁入 canonical，同步孪生升到 fsync 耐久。",
+          "constraints": [
+            "异步签名保留仅为 await 兼容",
+            "轮转失败仍跳过 append",
+            "appendFile 与 corrupt backup 不动"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "commerce-session-bridge.ts 登记永久例外，不迁移。",
+          "constraints": [
+            "写回保留用户文件既有 mode",
+            "不创建缺失父目录",
+            "目标是用户文件不是应用状态"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "两个 detector 盲点文件转入 AW-06 输入。",
+          "constraints": [
+            "plugin-generation-inputs 受层规则阻挡",
+            "detector 签名盲点需复核"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "全仓无生产固定 tmp 写点。",
+          "constraints": [
+            "Date.now tmp 随 D4 转 AW-06"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "ATOMIC_WRITE_DEBT 清空，例外两项。",
+          "constraints": [
+            "例外 stale 判红纪律不变"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0580",
+      "title": "ADR-0580 数据文件路径收敛与 detector 盲点处置（AW-06a）",
+      "status": "",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "新建 persistence/data-files.ts 作为 56 个数据文件路径的唯一字面量家。",
+          "constraints": [
+            "frozen DATA_FILES",
+            "机械 camelCase 键零冲突",
+            "模块零 import"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "94 处内联构造点全部迁移为 DATA_FILES 引用，行为零变化。",
+          "constraints": [
+            "纯字面量替换",
+            "读侧构造点同样收敛",
+            "残留扫描为零"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "门禁禁止 data-files.ts 外的内联数据文件字面量对。",
+          "constraints": [
+            "不设例外机制",
+            "未来真实非数据根用例按证据加指名例外"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "workspace-links 迁 canonical，generation-inputs 就地修 randomUUID tmp，detector 射程维持现状。",
+          "constraints": [
+            "写失败形状不变",
+            "层规则冲突族不写 canonical",
+            "补偿控制是路径规则与写者登记"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "schedule-bindings/schedule-state/sessions-bindings 的多写者候选事实转 AW-06b，本批不下结论。",
+          "constraints": [
+            "T15 有意共享注释在案",
+            "读写性质需逐个读码判定"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "AW-06 拆分为 AW-06a 与 AW-06b，票据结构同步修订。",
+          "constraints": [
+            "AW-02A/AW-02B 拆分先例"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0581",
+      "title": "ADR-0581 数据文件唯一写者登记与封闭写者集（AW-06b）",
+      "status": "",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "DATA_FILE_WRITERS 逐键登记 56 个数据文件的唯一写者模块，写者=写实现所在模块。",
+          "constraints": [
+            "门禁校验键覆盖/stale/写者存在/写信号四族",
+            "writeEnvelope 与 savePersistedArray 计入写信号"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "写者集封闭：注册写者与 UNENUMERATED 清单外不得使用 canonical 写 helper。",
+          "constraints": [
+            "新写者必须显式登记",
+            "不设例外机制"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "read-only 哨兵标记应用从不写的文件。",
+          "constraints": [
+            "webhook-sources 外部声明",
+            "trial-org-policy 安装期模板"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "未枚举族登记 UNENUMERATED_DATA_FILE_WRITERS，AW-06c 收口。",
+          "constraints": [
+            "清单只减不增",
+            "腐烂条目判红"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "qoder-domain-stores 跨域直写如实登记为现状。",
+          "constraints": [
+            "不判违规",
+            "域对齐留后续评审"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "逐文件排他性为评审时属性，门禁不谎称静态证明。",
+          "constraints": [
+            "deps 注入写目标为运行时属性",
+            "能力边界写入决策块"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0582",
+      "title": "ADR-0582: 未枚举数据文件写者清零与共享根/动态路径归属（AW-06c）",
+      "status": "accepted（2026-12-01）",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将 preferencesDisplayPrefs、matterLinksWorkspacePaths、knowledgeBasesIndex、extensionsSkills/Connectors/Agents、logsPluginInstall 与 organizationPolicy 并入 DATA_FILES 与 DATA_FILE_WRITERS 并迁移构造点。",
+          "constraints": [
+            "保持 linksDir 与 policyPath 的测试注入接口兼容性",
+            "组织策略 organizationPolicy 路径值与 profile/paths.ts ORGANIZATION_POLICY_FILE 严格一致"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增 SHARED_ROOT_FILE_WRITERS 登记 cordis.local.patch.yml 的四方互斥分区写者。",
+          "constraints": [
+            "每个共享写者条目必须对应真实存在且带写信号的模块"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增 DYNAMIC_OR_NON_DATA_ROOT_WRITERS 登记动态 id 存储与 electron logsDir boot-health 写者。",
+          "constraints": [
+            "禁止使用未登记模块执行 canonical 写 helper"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "清空 UNENUMERATED_DATA_FILE_WRITERS 为空数组并更新 sage-architecture-rules 校验全部五份注册表。",
+          "constraints": [
+            "UNENUMERATED_DATA_FILE_WRITERS 只减不增且当前为 0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0583",
+      "title": "ADR-0583: 运行面环境变量唯一账本与未登记读取阻断门禁（N8 / G-12A）",
+      "status": "accepted（2026-12-01）",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 apps/sage-shell/src/base/env-registry.ts 建立零外部依赖的 SAGE_ENV_REGISTRY 全量运行面环境变量账本（37 键）。",
+          "constraints": [
+            "base 层严禁新增任何外部或跨层 import（ADR-0563）",
+            "每个键必须声明 layer、category、defaultValue、parser、secret、passedToHost、scrubbed、owner"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "G-12A 维持严格零运行期行为变化，不修改 main/runtime/runtime.ts 的 scrub 边界与现有读取点。",
+          "constraints": [
+            "不得将 scripts/ 脚手架环境变量并入运行面 SAGE_ENV_REGISTRY",
+            "不得在 base/env-registry.ts 中引入违反 sage-data-isolation 门禁的遗留控制前缀字面量"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 sage-architecture-rules 门禁中扫描命名 process.env 与 injected env 读取，凡未在 SAGE_ENV_REGISTRY 登记者即判红。",
+          "constraints": [
+            "缺注册表或新增未登记 env 读取时必须输出 Red 违规"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0584",
+      "title": "ADR-0584: 运行面 probe/debug 日志原语归一与防回归门禁（N8 / G-12B）",
+      "status": "accepted（2026-12-01）",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "新建零值导入的 apps/sage-shell/src/base/probe-log.ts 并将其纳入 HOST_LIB_FILES 闭包。",
+          "constraints": [
+            "仅允许 type-only import ./env-registry.js（ADR-0563）",
+            "每次读取动态检查 globalThis.process?.env 以兼容测试期开关切换"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "迁移 8 个运行面模块使用统一探针原语并保留原 tag、惰性求值与 stdout/stderr 分流；禁止吸收 JSON-RPC stdout、env scrub 与 writeLog。",
+          "constraints": [
+            "commerce-mcp-server.ts 与 main/runtime/runtime.ts 严禁修改",
+            "持久化文件日志与 crashReporter 留待 NA-06 票据在 main/observability/ 实施"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 sage-architecture-rules 登记探针规范原语并阻断门禁外直读 5 个 probe 开关及裸调探针 console 输出。",
+          "constraints": [
+            "直读 probe 开关或裸输出 *-PROBE / [prepare-*] / [turn-close] 均须判红"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0585",
+      "title": "ADR-0585: 会话层 Chat-UI/UX 与动态执行面全维度优化",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "以 ADR-0546 与 G-Design（BR-08 45 帧为壳 + ADR-0546 装配为里）融合 ADR-0575 静态视觉语言与流式/动态卡规范，由 ADR-0585 承接增量权威。",
+          "constraints": [
+            "保留已合入的 X-C01–X-C06 与 X-C14 代码成果不重写",
+            "BR-08 45 帧分母仍以 2026-11-26-billing-accounts-desktop-surface-map.json 为准",
+            "不修改 vendor/dsh-desktop.pin 与 @deepseek-ai/dsh-*@0.2.2-rc.5 基座"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "确立 Editorial Task Canvas 视觉体系：用户气泡改用 --sage-bubble + --sage-ink 轻底，动态卡片按 Level 0/1/2 分级，全量替换为 1.5px 线性 <Icon>。",
+          "constraints": [
+            "不新增任何 theme-tokens.ts token，兼容既有 35 主题与 6 套视觉风格",
+            "Level 2 仅用单边框 + 3px 语义左色条 + color-mix 浅顶带，仅 Action Dock 保留阴影",
+            "深色模式下卡片正文与徽标文字必须消费 --sage-ink 或 --sage-muted，禁直接用 --sage-warning/--sage-success 作深底小字",
+            "全会话遵循 4px 栅格、7 级字号、4 级圆角、box-shadow 焦环与 scale(0.96) 按压，.reply-body code 垂直内距为 0"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "建立 Settling Bridge（idle/thinking/streaming/settling/durable）与 rAF 帧合并实现零闪烁流式闭环，Phase C 在 main 层增发 SSE tool/attention 提示帧。",
+          "constraints": [
+            "SSE 结束进入 settling 保持展示并立即 refresh('background')，收到耐久 turns 或 4,000ms/切任务兜底后释放缓冲（严守 C2）",
+            "非执行态禁止挂载 animation 与 requestAnimationFrame，确保 sage-idle-render 60 秒 productFrames <= 2",
+            "MarkdownText 补齐代码块 language-* 语言头、表格 tabular-nums 稳态与行高修正",
+            "Phase C SSE 提示帧仅做 250ms 节流加速重读 /.sage/state，不充当状态真相"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "实施三层空间收口：底部 Action Dock 独占审批/澄清拍板、主列经 session-card-registry.tsx 统一渲染 13 类 ConversationNode、过程详情收进 turn-status 与右栏进度。",
+          "constraints": [
+            "pending 审批/澄清时 Action Dock 替换输入框并保留草稿与光标，审批永排澄清前，Esc 不关闭 Dock",
+            "同一 callId 在默认主列 DOM 最多渲染 1 次，[data-tech-detail] 外默认视图零工程禁词",
+            "保持兼容契约 C1–C12，预留交付物契约齐备度、MGT-001–003 顾问标与本机 token 上限告警槽"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "侧聊转为右栏覆层抽屉严守 6-Tab 上限，新增会话样式落入 session/styles-session.ts，包体采用 Phase B 先删旧块瘦身再评估预算策略。",
+          "constraints": [
+            "严守 ARTIFACT_RAIL_TAB_LIMIT = 6 与 C6 用户显式带回主会话",
+            "新增文件只入 MODULE_ROSTERS 已登记目录，styles.ts/session-view.tsx/desktop-composer.tsx/page.tsx < 800 行，main/index.ts < 1680 行",
+            "仅当 Phase B 删旧 4 处过程块后实测仍超 5,430,000 字节时，才按 ADR-0547 先例独立立 ADR 上调至 5,460,000 字节"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "按 Phase A（CUX-01–07 零冲突预制）→ Phase B（CUX-08–11 待 BR-03 解锁并含 45 帧验收）→ Phase C（CUX-12–17 待 main/L2 收口）三阶段推进。",
+          "constraints": [
+            "Phase A 严禁触碰 session-view.tsx、page.tsx、main/ 与 appservice/，与 BR-54–78 / AW-06b / NA-00–11 零交集",
+            "CUX-08–11 实施前必须确认 BR-03 解锁并按 Sanbao#1 条款如实登记真机审批补验边界",
+            "Phase C 触碰 L2 路由授权矩阵的票据（CUX-13→CUX-16）严格串行合入"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0586",
+      "title": "ADR-0586: Native Agent 缺口治理与基座兼容架构裁决",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "NA-01/03 采用分层本机 token 拦截（无人值守强拦并启用 step 级 stop，用户当场只告警入 ADR-0585 槽）、v1 遥测补全后台全入口与 Playbook 运行级累计；NA-02 可选排最后。",
+          "constraints": [
+            "runs.jsonl 维持 sage.run-telemetry.v1（追加 agentPreset，优先读 header.agentPreset），下沉 recordTurnEnd 覆盖 UI、Playbook 与 Automation/Domain 后台",
+            "Playbook 按 playbook:<playbookRef>:<runRef>: 前缀合并统计单次运行 token，domainEngine.dispatch 纳入无人值守边界拦截",
+            "不内置默认上限数值，unavailable 不拦截，不读云端 Credits，新增数据路径入 DATA_FILES 并走 writeAtomicJson0600"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "保留 MGT-001–003 为顾问会话（修订 ADR-0432 D3 放行 Host 桥 mgt-001..003），并在 Playbook、Automation 与 domainEngine.dispatch 三处具名拒绝 mgt-*。",
+          "constraints": [
+            "Host session/create 仅放行 mgt-001..003，未知 preset 仍报 bridge-agent-preset-unknown",
+            "MGT 技能包保持为空、preset 工具清单不变，UI 对接 ADR-0585 预留「顾问 · 决策由您本人作出」标注",
+            "严格遵循 L1 串行锁点并显式改写 host-bridge-endpoints.spec.ts 原断言"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "NA-05 采用独立行正则严格 fail-closed 并补齐 [VERIFIER_PASS] 指令；NA-04 确认 7 级尾部降级顺序且预算含头行与包装标签。",
+          "constraints": [
+            "NA-05 仅当出现独立行 [VERIFIER_PASS] 且无独立行 [VERIFIER_REJECT] 时判 succeeded",
+            "NA-04 先丢序为 电商评估→插件→记忆→知识卡→SOP→工作区规则→专家，极限连头行超限时整条 contexts 归空",
+            "不改变用户原文 16384 边界与 commerce-session-bridge.ts 用户文件写回例外"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "NA-06 新建 main-logger.ts 复用 writeLog 接缝对齐 G-12，启用 uploadToServer=false 本地崩溃转储（上限 10 份），保持 DiagnosticBundle 四键封闭经 checks 输出清单。",
+          "constraints": [
+            "严禁将 commerce-mcp-server.ts stdout 协议帧或 runtime.ts env scrub 并入日志模块",
+            "遵循 sage-data-isolation.mjs crashDumps 路径门禁，导出结果绝不含转储内容，UI 文案入 ui/copy-catalog.ts"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "沿用四席试点评测与 role-records.json 编译 suffix（禁 {{}}），将 docs/eval/ 纳入 evolution-verifier 保护，NA-10 stdio MCP 强锁 global 作用域。",
+          "constraints": [
+            "evolution-verifier.ts 增补 docs/eval/ 不可变规则",
+            "NA-09 试点 suffix <=400 字符且禁止 {{ 与 }}，prefix 与非试点 49 席逐字节不变",
+            "NA-10 只读 stdio MCP 强锁 activeWorkspaceRef=null 仅查 global，杜绝模型入参工作区越权"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "将本轮核清的 6 项上游 0.2.2-rc.5 实码证据写入规格 §2 与 Note，取消 NA-00 并闭合 NA-D1，登记 ADR-0586 解除虚设阻塞。",
+          "constraints": [
+            "禁止修改任何 @deepseek-ai/* 上游包或 vendor/dsh-desktop.pin",
+            "后续每张实施票仍须遵循 MODULE_ROSTERS、L1/L2 串行锁与 ADR-0015 独立实施 ADR/Note 留痕"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0587",
+      "title": "ADR-0587: 桌面端「工作区」页面双视图架构重构与基座兼容升级",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将工作区页重构为「工作区总览矩阵 + 单工作区详情工作台（任务/规则/文件与草稿三 Tab）」双视图，隐藏未接入的成员共享入口。",
+          "constraints": [
+            "总览页仅服务本机目录列表展示、筛选与接入入口，不渲染成员共享（audit 08 保持 BR-01 deferred）",
+            "点击工作区卡片或侧栏具体工作区均直接进入对应单工作区详情工作台",
+            "严格保留 Host workspace/* 桥协议与 vendor/dsh-desktop.pin 只读边界（L1 零改动）"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "删除底部常驻外观大表单，统一为「先选目录预览 → 点确认再登记」弹层，由 Main 侧只读 POST /.sage/workspace/pick 铸造一次性内存 candidateToken。",
+          "constraints": [
+            "取消选文件夹或关闭接入弹层时 workspace/create 调用次数必须为 0",
+            "前端不得直传磁盘路径创建工作区，commit 时必须消耗并重验 candidateToken、授权指纹与 overlapsDataRoot",
+            "POST /.sage/workspace/adopt 必须 100% 向后兼容空参与 mode: 'unassigned' 调用"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "按三段式规范卡片与独立 styles-workspace.ts 收敛视觉与无障碍，消除 li 嵌套交互、事件冒泡误触与四层阴影套娃。",
+          "constraints": [
+            "零新增 theme-tokens.ts token，普通卡片零 box-shadow（仅弹窗留 var(--sage-shadow)），遵循 4px 栅格与焦环规范",
+            "外层卡片为非交互容器，编辑/移除/规则/排序通过独立按钮或「⋯」菜单与 ui/dialog.tsx 承载，移除弹窗声明保留磁盘文件",
+            "styles.ts < 800、page.tsx < 800、workspace-and-matter-pages.tsx 精简至 < 300，新文件仅入 MODULE_ROSTERS 已登记模块目录"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "移出总览页底部 Composer、无关会话错误条、全局归档批处理与全局 EditDraftsSection；单工作区「任务」Tab 保活 .matter-roster 与「新建事项」探针契约。",
+          "constraints": [
+            "page.tsx 移除工作区页常驻 composerSurface，改为详情顶栏「在此工作区新建任务」跳转到会话页",
+            "adopt 确认后落地该工作区「任务」Tab，保证 desktop-first-run-probe.mjs 可达 .matter-roster 与 button[aria-label=\"新建事项\"]",
+            "本区文件夹只读列举（workspaceFiles/list）与本区 EditDraftsSection 收纳至「文件与草稿」Tab"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "在单工作区独立「规则」Tab 建设左清单右编辑的双栏工作台（BR-12），完整保留 16,384 字正文与 50 版 append-only 非破坏回滚。",
+          "constraints": [
+            "严禁按原型 200 字限制截断既有或新建长规则，回滚必须追加新版本",
+            "显式提示规则随本工作区任务自动注入及超长时的 ADR-0586 NA-04 保留优先级"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "整合升版 BR-11 与 BR-12 为 Phase A（WSX-01–04 零冲突预制）→ Phase B（WSX-05–09 待 BR-03 解锁并含 10 帧验收）两阶段排期。",
+          "constraints": [
+            "Phase A 禁止触碰 page.tsx、desktop-sidebar-shell.tsx、main/ 与 appservice/",
+            "WSX-06 须占用 L2 串行窗口；WSX-08/09 完成单测迁移与 10 帧×6 风格×亮暗×800/1024/1440px 全量核验"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0588",
+      "title": "ADR-0588: 外部 MCP 知识库接入、专家专属知识库绑定与分层审批架构",
+      "status": "accepted（2026-12-01）",
+      "date": "2026-12-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "外部 MCP 鉴权走 Host MCP_* write-only 凭据库与上游 ${credential:*} 模板展开，补齐 JSON 完整导入、mcp/probe 连通探测、中文别名与受控重启。",
+          "constraints": [
+            "credentials/describe|set|unset 仅放行 /^MCP_[A-Z0-9_]{2,60}$/u，禁止加入 PLATFORM_CREDENTIAL_NAMES 或 credentials/resolve",
+            "cordis.local.patch.yml 保持 ADR-0518 世代封口且仅保存 ${credential:*} 引用符，expandTemplates 自动设 true",
+            "bridge-endpoints.ts 新增只读 mcp/probe 调用 dsh-mcp-client probeServer，所有诊断文本自动脱敏"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "stdio MCP 默认保持 cwd + /tmp 严格只读，通过显式 additionalWritableRoots 白名单按需放行 staging 等目录，并将原配置独立存盘解耦。",
+          "constraints": [
+            "additionalWritableRoots 上限 4 项、校验物理存在非符号链接目录并硬拒绝 $SAGE_ROOT 及系统根目录",
+            "extensions/mcp-metadata.json 保留未施加 sandbox-exec 包装的原始配置供无损二次编辑",
+            "wrapStdioConfig 仅在写 cordis.local.patch.yml 与执行 mcp/probe 时动态包装"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "扩展 knowledge-store.ts 为 local/mcp 双形态并在知识中心与 Composer 资料菜单统一展示与勾选，连接参数仍单一归口扩展页。",
+          "constraints": [
+            "sage.knowledge.bases.v1 新增可选 kind?: 'local' | 'mcp' 与 mcpBinding，旧本地知识库记录 100% 兼容",
+            "严格遵循 P-07 单一事实家，知识中心不存储 MCP 命令/URL/Header 副本",
+            "Composer 选用知识库通过持久化选区 Pill 展示并兼容旧 【关联知识库：...】 文本格式"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "建立 53 位内置专家与自建 USR-* 专家的个人岗位知识库映射机制，并预置广告投放与 NativeAgent 双库默认推荐绑定。",
+          "constraints": [
+            "kb-agent-qa 默认主绑定 AGT-032 并协同绑定 MGT-002/AGT-021/022/023/030/031/035",
+            "kb-nativo 默认主绑定 AGT-002/047/048/049/050 并协同绑定 MGT-001/003/AGT-004/005/009/045/046",
+            "用户可在专家资料页与知识库详情页自由增删覆盖且绑定表存于 DATA_FILES.knowledgeExpertBindings"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "保持上游全局 MCP 注册，通过会话绑定持久化 activePresetId 与已选知识库并在 <sage_context_bar> 按 NA-04 第 4 级注入精简使用规程与降级声明。",
+          "constraints": [
+            "不改变 session-bindings.ts { matterRef: sessionId } 既有单射表，新增 DATA_FILES.sessionsContextBindings",
+            "单库规程 <= 1600 字、总计 <= 3200 字，归入 ADR-0586 NA-04 第 4 级有序降级并保留前置 KV Cache 稳定",
+            "未挂载/无工具时必须基于 mcp/tools 实证注入不可用降级声明，并修正 expert-tool-policy.ts 纳入 mcp 类别"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "审批授权账本扩展 toolClass（readonly/feedback/write）三分层且对未知工具 fail-closed 判 write，按 Phase A/B 两阶段执行 MKB-01–MKB-10。",
+          "constraints": [
+            "approval-grants.ts 向后兼容扩展 toolClass，仅允许 readonly（及显式允许的 feedback）颁发连接器长效放行，禁止 write 长效免审",
+            "classifyMcpToolClass 对 kb_ingest_propose 及所有未识别工具名严格归入 write 触发高风险逐次确认",
+            "Phase A（MKB-01–04）不碰 page.tsx/main/appservice/DATA_FILES/L2；Phase B（MKB-05–10）待并行会话收口后串行接线"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0589",
+      "title": "ADR-0589: Sage.app 静态页面 UI/UX 全域 MECE 优化与左侧栏两分类恢复",
+      "status": "accepted（2026-12-01）",
+      "date": "2026-12-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "恢复左侧导航栏「工作（进行中/收件/成果）+ 资源（专家/知识中心/扩展/自动化）」两分类并同批原子升级出货契约与门禁，同时隐藏就绪态 ReadStatus 与重复套餐占位。",
+          "constraints": [
+            "figma-final-surface-contract.json 与 figma-surface-alignment.mjs 严禁在 SUI-05 代码落地前提前修改，必须同提交升级并校验 navigation 顺序与 group 归属",
+            "分隔线下方仅保留 工作区 与 全部任务，移除孤立的 进行中 行",
+            "UsageEntry 与 AccountEntry 不得重复渲染未开通的套餐额度占位卡，ReadStatus 仅在 loading/blocked/unavailable 异常态显示"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "实施三级海拔体系、统一 20px 功能页 PageHeader、补齐全集内容列宽并收敛 sageDialogEnter 动效。",
+          "constraints": [
+            "普通静态卡片/表单/表格执行 Level 1 零 box-shadow，仅浮层与聚焦 Composer 留 var(--sage-shadow)",
+            "仅首页问候与登录/首启保持 28px 标题，其余功能页通过 desktop/ui/page-header.tsx 统一 20px H1",
+            "不新增 theme-tokens.ts token，全部新建文件只入 MODULE_ROSTERS 已登记子目录且单文件严格小于 800 行"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "首页静息态锁定 780px 居中聚焦舱，合并恢复芯片与双事项区为「待关注事项」，开工确认卡默认折叠 7 段草稿并去掉 5 个一级页冗余返回钮。",
+          "constraints": [
+            "保留 requiredHomeTokens（试试这些）与 2x2 建议卡布局",
+            "KickoffPlanSections 7 段计划以默认折叠 details 留在 DOM 中且键盘可达",
+            "收件/进行中/成果/通知中心/用量与账单移除冗余返回任务输入按钮"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "重构工作流清单：收件首屏直出待办并将渠道接入收进右上角抽屉，成果拆双 Tab，全部任务新增「项目与工单」Tab 收编孤儿协作页并统一 TaskRow。",
+          "constraints": [
+            "本批零触碰 workspace-and-matter-pages.tsx（工作区归属 ADR-0587）",
+            "收编协作页后必须保持 navigate('协作') 与 ⌘K 搜索向后兼容直达项目与工单 Tab",
+            "InboxChannelsDrawer 复用既有 InboxChannelsSection 与凭据桥逻辑，焦点关闭必返回触发按钮"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "清理专家页不可点击助手死卡片与二次新建气泡，设置导航收敛为 3 组卖家语义+折叠企业管理，用量页突出本地真实读数与单行占位条。",
+          "constraints": [
+            "settings-view.tsx 新 3+1 分组必须 100% 覆盖既有 15 个 SettingsPane 且不破坏 initialPane 深链与关键词检索",
+            "usage-billing-page.tsx 移除空 4 列按任务明细表格，顶部仅展示有真实数据源的本地指标与阈值",
+            "experts.tsx 与 observed-pages.tsx 中为 ADR-0588 个人知识库与 MCP 组件保留干净插槽边界"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "执行严格 MECE 分域边界与 Phase A（SUI-01–04 零冲突预制）→ Phase B（SUI-05 首切片起串行接线与 6 风格总验）两阶段路线。",
+          "constraints": [
+            "Phase A 严禁修改 desktop-sidebar-shell.tsx、page.tsx、styles.ts、styles-overhaul.ts 与契约 JSON",
+            "Phase B SUI-10 必须通过 pnpm run gate:full 及 6 风格 x 亮暗 x 800/1024/1440px x 双密度全量回归"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0590",
+      "title": "ADR-0590: Sage.app 全页面待接线与未闭环功能 MECE 审计及端到端闭环架构",
+      "status": "accepted（2026-12-01）",
+      "date": "2026-12-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完整闭环 Bucket A 全部 14 项本机可执行能力（8 P0 + 6 P1），打通自动化 run-now 与全量 CRUD、领域监听源、收件箱转待办、知识图谱与知识库/Playbook 删改、扩展市场及快捷键实装。",
+          "constraints": [
+            "automation-store run-now 严禁继续写入 skipped/executor-not-wired，必须复用 createAutomationPlaybookExecutor 执行并闭合 running 状态",
+            "新增持久化文件必须先登记 apps/sage-shell/src/persistence/data-files.ts（DATA_FILES）并遵守 writeAtomicJson0600 原子写"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "废除 main/index.ts 中 repoWiki 空数组硬编码，实施按需触发扫描的 POST /.sage/knowledge/wiki/generate 与本地持久索引。",
+          "constraints": [
+            "严禁在 /.sage/state 读路径触发目录扫描，必须由显式 generate 动作驱动",
+            "扫描必须遵守 lstatSync + O_NOFOLLOW 拒绝符号链接逃逸，且受单仓文件数与字节上限保护"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "企业微信改用复用 ADR-0485 的本地 Webhook 回调接入，局域网手机审批桥补齐 opt-in LAN 绑定、真实 URL 与纯 TS 标准 QR SVG 并统一入口。",
+          "constraints": [
+            "mobile-approval-bridge 默认必须保持 127.0.0.1 不变，仅在用户显式启用 LAN 授权后开放局域网绑定",
+            "企业微信凭据与验签 token 必须走凭据库，严禁明文落盘或回显"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "将自建专家 USR-* 全部声明字段（skills/tools/knowledge）接入运行时上下文，并打通自建团队 TEAM-* 会话联动与一键转 Playbook。",
+          "constraints": [
+            "USR-* 工具声明必须经过 resolveExpertToolPolicy 校验，knowledge 文本必须裹入 untrusted_reference 护栏",
+            "编排视图步骤专家下拉必须合并内置专家与 USR-* 自建专家"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "执行 Bucket E 5 项精准清理：下线无消费 settingsLeaves 轮询、移除孤儿 mobile-page、修正安全页 2 行与源码 2 处过时注释、移除 MCP SSE 与僵尸节点，并将无词典英文开关收敛入 FeatureGate。",
+          "constraints": [
+            "清理不得破坏 settings-view 15 个面板的既有深链跳转与关键词检索（ADR-0589）",
+            "Bucket E 执行前须先确认 ADR-0588 与 ADR-0589 对应热文件锁窗已释放"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "建立集中 FeatureGate 真相表（product/feature-gate.ts）统筹 Bucket B（衔接 ADR-0541/0542/0543）与 Bucket D 诚实降级，并清零 route-authority-matrix.json 6 条 violation 路由与 CB1 4 项绑定缺失。",
+          "constraints": [
+            "FeatureGate 稳定后禁止渲染层在注册表外散落硬编码 即将推出",
+            "E2E-14 验收后 route-authority-matrix.json violation 必须归零且 CB1 四项缺失校验全部补全"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0591",
+      "title": "ADR-0591 · CUX-01–CUX-04 使渲染包预算上调至 5,460,000 字节",
+      "status": "accepted（2026-12-01）",
+      "date": "2026-12-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "桌面渲染包预算由5,430,000字节上调至5,460,000字节（CUX-01..04实测超限3,197字节，保留build-renderer.mjs硬校验）。",
+          "constraints": [
+            "超预算构建必须失败并报告实际值、预算与超出量",
+            "不得以裁剪正当功能或破坏隔离边界规避预算校验",
+            "当前实测5,433,197字节，余量26,803字节，后续若再超须新增ADR"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0592",
+      "title": "ADR-0592 · MKB-09 四面 UI 接线使渲染包预算上调至 5,495,000 字节",
+      "status": "accepted（2026-12-01）",
+      "date": "2026-12-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "桌面渲染包预算由5,460,000字节上调至5,495,000字节（MKB-09实测5,480,100字节超限20,100字节，仍低于paper-tiger 5,500,000字节上限并保留build-renderer.mjs硬校验）。",
+          "constraints": [
+            "超预算构建必须失败并报告实际值、预算与超出量",
+            "上限严格保持低于paper-tiger的5,500,000字节天花板",
+            "当前实测5,480,100字节，余量14,900字节，后续若再超须新增ADR"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0593",
+      "title": "ADR-0593 · NA-11 MGT 顾问会话全栈对齐与 NA-03 本机 token 上限执行闭环",
+      "status": "accepted（2026-12-01）",
+      "date": "2026-12-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "NA-11落地ADR-0586 D2：Host bridge session/create放行mgt-001..003（未知mgt-*仍报bridge-agent-preset-unknown），Playbook/Automation/domainEngine.dispatch三入口统一以mgt-advisory-only-unattended-forbidden拒绝MGT，桌面UI渲染「顾问 · 决策由您本人作出」且保持MGT技能包为空。",
+          "constraints": [
+            "未知mgt-*或未知preset仍必须返回bridge-agent-preset-unknown",
+            "Playbook与Automation与domainEngine.dispatch三入口均不得放行MGT无人值守执行",
+            "MGT-001..MGT-003的coreSkills保持空数组"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "NA-03落地ADR-0586 D1：注册observability/token-limits.json与observability/token-limit-alerts.json于DATA_FILES并走writeAtomicJson0600，不设默认上限，Playbook按playbook:<pb>:<run>:前缀聚合，Automation/Domain/Playbook超限具名拒发并支持回合内step级stop，用户发送永不拦截并经ComposerHints与POST /.sage/settings tokenLimits闭环。",
+          "constraints": [
+            "dailyTokenLimit与sessionTokenLimit未设置时必须为null且禁止内置默认数值",
+            "store或telemetry状态unavailable时绝不阻塞任何执行入口或用户输入",
+            "界面与状态文案严禁用「额度」或「Credits」，严禁读取云端Credits，严禁在DesktopSessionView默认子树输出token字样"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0594",
+      "title": "ADR-0594 · SUI-05 左侧栏两分类与门禁原子升级及 SUI-06 静态视觉收敛与构建期 CSS 压缩",
+      "status": "accepted（2026-12-01）",
+      "date": "2026-12-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "SUI-05落地ADR-0589 D1：左侧栏恢复「工作（进行中/收件/成果）」与「资源（专家/知识中心/扩展/自动化）」两分类并挂载SidebarNavGroups（删除分隔线下冗余进行中行），同提交原子升级figma-final-surface-contract.json与figma-surface-alignment.mjs组归属双向断言；ReadStatus在runtime=ready返回null并在.sage-desktop保留data-desktop-read探针锚点；UsageEntry迁出至ui/sidebar-usage-entry.tsx并与AccountEntry去重占位文案，使desktop-sidebar-shell.tsx维持于720行以内。",
+          "constraints": [
+            "desktop-sidebar-shell.tsx的const navigation顺序与group归属必须与figma-final-surface-contract.json完全一致",
+            "ReadStatus仅在state.kind==='read'&&state.runtime.status==='ready'返回null，非ready态必须保留#desktop-read-status与#desktop-read-retry",
+            "desktop-sidebar-shell.tsx保持<750行且顶层desktop/名单零新增"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "SUI-06落地ADR-0589 D2/D3：在styles-shell.ts末尾挂载SAGE_DESKTOP_STATIC_SURFACE_CSS并清除styles.ts/styles-overhaul.ts/styles-lifecycle.ts的Level 1静态卡片阴影与死样式.sg-plan，收敛sageDialogEnter为translateY(4px) scale(0.97)并对齐4页data-content-width宽度；同时在css-comment-strip.mjs扩展构建期esbuild CSS静态模板压缩（保持含${...}或反斜杠模板原样与5,495,000字节预算不变）。",
+          "constraints": [
+            "Level 2浮层（菜单/弹窗/抽屉/Composer）的var(--sage-shadow)不得被误删",
+            "apps/sage-shell/lib/main/desktop-bundle.js构建产物严格<=5,495,000字节且所有desktop样式源文件<800行",
+            "css-comment-strip.mjs仅压缩静态CSS模板字面量，禁止改写含${...}插值模板"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0595",
+      "title": "ADR-0595 · SUI-07 首页静息聚焦任务舱与 SUI-08 Zone 2 工作流分区重构与收编",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "SUI-07落地ADR-0589 Zone 1：home-matter-sections.ts改为向HomeAttentionCard直传完整活跃action与in-progress项（去掉page.tsx内联resumableMatters），desktop-home-content.tsx删除.workspace-chips与双卡拆分为单HomeAttentionCard并将KickoffPlanSections收进默认折叠原生<details className=\"sg-kickoff-plan-fold\">，styles-shell.ts显式指定.home-attention-card flex order:7并清理死规则。",
+          "constraints": [
+            "HomeAttentionCard必须拥有styles-shell.ts中的flex order:7定位，禁止因display:contents回到order:0而越位到问候语或输入框上方",
+            "sg-kickoff-plan-fold在确认卡初始渲染必须保持default-closed（open===false）且完整保留DOM内七段AI草稿文本",
+            "desktop-home-content.tsx保留.welcome-suggestions与requiredHomeTokens（试试这些）保活"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "SUI-08落地ADR-0589 Zone 2：matter-partition-page.tsx统一PageHeader、TaskRow（超3徽标路由/成果说明外溢trailing并用:has(> .sg-task-row)防双重边框）、收件InboxChannelsDrawer与成果双Tab；all-tasks-page.tsx/entry.tsx通过PageHeader与「事项/项目与工单」双Tab收编CollaborationPage并合并page.tsx路由；notification-center-page.tsx与usage-billing-page.tsx统一PageHeader并去冗余返回按钮。",
+          "constraints": [
+            "收件页在非action分区或drawer关闭态禁止在页面主文档流渲染InboxMessagesSection/InboxChannelsSection",
+            "AllTasksPage模式Tab「项目与工单」必须保留aria-label=\"查看项目与工单\"且page==='全部任务'||page==='协作'同归AllTasksEntry同步initialTab",
+            "禁止在本票触碰workspace-and-matter-pages.tsx（WSX-07）及非SUI-08的搜索/自动化返回按钮"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0596",
+      "title": "ADR-0596 · SUI-09 Zone 3 能力目录统一、专家资料抽离与 Zone 4 设置 3+1 及用量聚焦",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "SUI-09落地ADR-0589 Zone 3：扩展PageHeader.subtitleId?并抽离experts/expert-profile-view.tsx使experts.tsx降至314行（<520）；ExpertsPage删除顶部.usage-card并增设onAskAssistant、将#expert-catalogue-note合入PageHeader.subtitle、静息隐藏.experts-result-count，且onCreateExpert存在时直达向导；KnowledgePage/AutomationPage/ExtensionsPage/SearchPage统一PageHeader与.sg-toolbar。",
+          "constraints": [
+            "experts.tsx必须保持<520行且experts-tools.sg-toolbar内筛选/搜索/经营域DOM顺序与box-shadow焦环不得改动",
+            "KnowledgePage必须保留.page-tools[aria-label=\"知识库工具\"]，AutomationPage保留返回首页，SearchPage保留返回任务输入",
+            "所有可见文案必须通过desktop-copy-voice.spec.ts零Host/Matter/Issue/Token/Qoder检查"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "SUI-09落地ADR-0589 Zone 4：settings-view.tsx删除本地旧PANES/NAV_GROUPS，完全委托settings-nav-schema.ts提供「个人与外观/能力与安全/系统与支持/企业管理（折叠）」3+1分组与15个Pane搜索；usage-billing-page.tsx仅在usage.state==='read'渲染本期额度卡，移除空账单卡与4列明细表并挂载UsageCompactStatus。",
+          "constraints": [
+            "SETTINGS_PANES全部15个SettingsPane键值、默认外观落点及initialPane深链必须100%保留",
+            "usage-billing-page.tsx禁止重新渲染4列空白按任务明细table，且usage unavailable原因码只允许写入data-reason"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0597",
+      "title": "ADR-0597 · WSX-05/07/08 桌面端工作区双视图切换、先选后确认弹层与探针对齐",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "WSX-05基于ui/dialog Modal实现WorkspaceAdoptDialog：选择文件夹仅调用只读/.sage/workspace/pick preview并铸造一次性candidateToken，取消或关闭零adopt写入，确认后才消费candidateToken并按需串联rename/meta写回。",
+          "constraints": [
+            "取消选目录、关闭弹层或pick被拒绝时/.sage/workspace/adopt调用次数必须严格为0",
+            "workspace-pick-expired或workspace-authority-stale拒答后必须清理已失效candidateToken并经explainRefusal+data-reason提示重选",
+            "forbidden词（Host/Matter/Issue/Token/Qoder）与原始kebab原因码禁止进入任何可见文案"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "WSX-07/08将MatterSection迁入matter/matter-section.tsx（保留再导出），切换workspace-and-matter-pages.tsx（289行<300）为overview/detail双视图协调器，接入styles-workspace.ts至styles.ts（773行），在page.tsx（781行）移除工作区Composer并接线Sidebar具体工作区直达，同步迁移单测与first-run/send Electron探针。",
+          "constraints": [
+            "workspace-and-matter-pages.tsx必须<300行且page.tsx、styles.ts与全部desktop/**/*.ts*严格<800行",
+            "desktop/顶层白名单MODULE_ROSTERS不得新增文件，desktop-bundle.js保持<=5,495,000字节",
+            "adopt确认后必须落地该工作区tasks Tab并保留.matter-roster与新建事项按钮及自动link/set-default/select契约"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0598",
+      "title": "ADR-0598 · E2E-07 收件/企微闭环、MKB 回归核验与 SUI-10/WSX-09 实窗视觉总验",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "E2E-07打通InboxWakeFunnelCard真实channels传参、消息一键转为新任务及linkedDraftId持久化，并仅对wecom类型开放本机127.0.0.1 Webhook回调模式（经WECOM_APP_CREDENTIAL验签入账并回填webhookEndpoint）。",
+          "constraints": [
+            "非wecom通道创建或更新请求传wakePolicy.mode==='webhook'必须被route-skeleton/inbox-channel-store拒绝",
+            "消息转为新任务只调用/.sage/draft/create并记录linkedDraftId，不得绕过新任务发送前确认栅栏",
+            "WECOM_APP_CREDENTIAL凭据明文值不得写入inbox-channels读取投影或renderer本地状态"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "不提高BUNDLE_BUDGET_BYTES（维持5,495,000字节），通过按3处插值拆段styles.ts（774行）启用css-comment-strip压缩；并修复styles-lifecycle.ts窄860px图标侧栏层叠覆盖与.sg-dialog/.sg-field工作区弹窗内边距样式缺陷。",
+          "constraints": [
+            "styles.ts、styles-lifecycle.ts、styles-workspace.ts与全部desktop/**/*.ts*严格<800行",
+            "desktop-bundle.js构建产物体积必须<=5,495,000字节且不放宽build-renderer.mjs/css-comment-strip.mjs",
+            "窄窗口@media(max-width:860px)块必须位于基础.product-sidebar .sidebar-row规则之后并保留.mobile-expanded展开还原"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "完成capture-sui10-wsx09-visual.mjs实窗Electron总验（WSX-09 20张截图+SUI-10 72矩阵单元/864页次检查/90设置面板检查）及4项全栈Electron探针并更新DESIGN.md与Wave 2D治理记录；surface-map.json保持锁定待BR-03解锁。",
+          "constraints": [
+            "不得提前修改docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json中pending帧状态",
+            "all-pages-sweep、desktop-experts-window、desktop-first-run与desktop-send探针必须全通过",
+            "全量单测与pnpm run gate:full必须在最后一次改动后按序全部通过"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0599",
+      "title": "ADR-0599 · Wave 2E Part 1（CUX-08/09/10）Chat 动态主列切换与包体预算门禁暂缓",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "CUX-08将DesktopSessionView主列切换为SessionMainColumn统一渲染13类ConversationNode并退场SessionStageRail/SessionTurnStream/顶部.session-pending等重复过程块，同时以SessionComposerSlot在待审批或待澄清时原位替换为SessionActionDock并保留恢复草稿与光标选区。",
+          "constraints": [
+            "desktop/**/*.ts*与session/*.ts*严格<800行且styles-session.ts<=240行",
+            "Settling Bridge与BR-08终态映射保持单向诚实转换，禁止failed->waiting或skipped->done",
+            "只读展示态SessionActionDock不得渲染可交互澄清选项按钮或输入文本框"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "CUX-09与CUX-10在session-view.tsx正式接线useArtifactAutopen、6-Tab硬上限右栏、SessionSideChatDrawer覆层抽屉、SessionRailTechDetail技术细节折叠（移除顶栏协作流程按钮并支持活动会话内⌘⇧G展开技术详情）、超12轮折叠展开、scrollTop<40自动分页及真实专家核心技能空态模板。",
+          "constraints": [
+            "侧聊抽屉不得占用ARTIFACT_RAIL_TAB_LIMIT=6名额且带回主会话须显式触发发送",
+            "滚顶自动分页必须带防重入锁、scrollHeight防跳动补偿与游标失效单次兜底",
+            "Sanbao#1未合入期间严禁将单测通过夸大为真机审批闭环且不得改动surface-map.json"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "依据用户裁决暂时解除build-renderer.mjs中5,495,000字节及paper-tiger中5,500,000字节包体硬门禁，保留</script与<!--安全转义检查及分项字节输出，并在DESIGN.md与路线图登记后续SAGE_EXPERT_AVATARS与SAGE_FONT_FILES体积优化专项。",
+          "constraints": [
+            "build-renderer.mjs必须继续校验并拦截未转义</script与<!--且输出bundle/avatars/fonts/file字节数",
+            "必须在完成SAGE_EXPERT_AVATARS与SAGE_FONT_FILES体积占比优化后重新设定并恢复包体预算硬门禁"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0600",
+      "title": "ADR-0600 · Wave 2E Part 2（CUX-11）Chat 动态面实窗视觉总验与 6 项界面缺陷修复",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完成CUX-11 S8删除按钮字面×清理与Frame 761:2额度耗尽Action Dock接线，并同步固化单元测试与session/composer字面符号禁止回流静态断言。",
+          "constraints": [
+            "composer-context-extras.tsx与composer-knowledge-chips.tsx删除控件必须使用Icon close组件",
+            "额度total===0继续视为未知用量不得误触发Frame 761:2额度不足Dock",
+            "page.tsx保持严格<800行"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "通过横向user-message-actions与末尾加载的styles-session.ts统一修复窄屏输入舱对齐、右栏6-Tab换行省略、桌面输入舱避让右栏、额度Dock单框化、details原生箭头去重及SideChatDrawer窄栏排版等6项实窗视觉缺陷。",
+          "constraints": [
+            "styles-session.ts<=240行且所有padding/margin/gap像素必须为4px整数倍",
+            "不得破坏styles-overhaul.ts中被paper-tiger兼容检查锁定的既有选择器子串"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "通过独立Electron脚本capture-cux11-visual.mjs实证34个可达audit-04帧+2项CUX-10场景及16项多维风格视口矩阵零报错零黑屏，同时严格保留11个未就绪帧、Sanbao#1真机审批、BR-03锁表与Wave 2E/2F后置瘦身的诚实边界。",
+          "constraints": [
+            "严禁为未实现的2273:2及10态用量估算帧伪造通过状态",
+            "BR-03解锁前严禁修改surface-map.json",
+            "SAGE_EXPERT_AVATARS与SAGE_FONT_FILES包体瘦身延后至全部Wave 2E与Wave 2F票据完成后执行"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0601",
+      "title": "ADR-0601 · Wave 2E 第三批（CUX-12/13/14）SSE 工具与关注提示帧、后端审批摘要投影及模型后续建议",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完成CUX-12 SSE工具与关注提示帧编排、未知帧静默忽略与客户端250ms节流刷新，保持轮询投影唯一权威与断线2s回退。",
+          "constraints": [
+            "main侧SSE与建议编排收口在main/session/session-ux-wiring.ts且main/index.ts保持<1680行",
+            "SSE hint不得直接写入或覆写ConversationNodes耐久状态",
+            "控制器销毁或流中止时必须清理hint节流定时器"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "完成CUX-13后端审批摘要投影approval-summary.ts，提取basename或hostname并剥离绝对路径、shell链与凭据后经ActionDock优先消费。",
+          "constraints": [
+            "summary的action、target、scope每字段严格<=120字符且绝不外露rawArgs或敏感凭据",
+            "优先消费card.summary并在缺失时退回本地formatApprovalSummary"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "完成CUX-14 POST /.sage/session/suggestions只读准入与权限矩阵对齐、scratch工具会话与禁词过滤、session/projections用量统计及AppearancePane开关与额度说明。",
+          "constraints": [
+            "promptSuggestions关闭或回合未completed或runSeq不匹配时零bridge请求",
+            "单次建议调用受10s超时cancel与每回合内存缓存约束，过滤工程禁词且仅保留<=3条<=24字建议",
+            "PROJECTION_READ_OPERATIONS、route-authority-matrix、trial模板与provisioning文档同步对齐21项read操作"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0602",
+      "title": "ADR-0602 · Wave 2E 第四批（CUX-15/16/17）等你处理聚合与深链、首轮专家固化与标题同步及运行中插话",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完成CUX-15 GET /.sage/attention跨任务聚合与local-system准入、侧栏等你处理入口及OS通知深链聚焦Action Dock，并回归A12未接通MCP零工具泄漏与即将推出文案。",
+          "constraints": [
+            "route-authority-matrix升级至98路径110记录45条local-system，且isAttentionSummaryView键列表保持字典序",
+            "useDesktopAttention仅在accountRead已登录且非引导态且存在active matter或待办时按状态指纹读取，静息零轮询",
+            "侧栏点击与通知deepLink共用useAttentionDeepLink的post-commit聚焦trigger"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "完成CUX-16首轮结构化agentPreset发送与服务端session创建一次性固化、二轮切换忽略并剥离legacy前缀、C11已建会话专家锁定及C14双端标题同步。",
+          "constraints": [
+            "POST /.sage/session/send对agentPreset校验合法字符与长度且受4096字节请求体上限约束",
+            "ensureSessionTracked仅在新建session时绑定activePresetId，已建会话后UI锁死为专家在任务开始时确定"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "完成CUX-17芯片带拆分为composer-chip-strip.tsx使desktop-composer.tsx降至755行，并在运行非暂停且有草稿时并行渲染插话按钮发送mode为steer。",
+          "constraints": [
+            "暂停态与空闲态严禁渲染data-composer-action为steer的按钮",
+            "desktop-composer.tsx保留追加到队列aria-label与expandSlashCommand并在800行红线以内"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0603",
+      "title": "ADR-0603 · Wave 2E 第五批（E2E-06/08/09/10）自动化单按钮与执行闭环、图谱四动词、自建专家与连接器目录收口",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完成E2E-06自动化运行面板收敛为单一立即运行主按钮、清除自动执行尚未开放文案并实证run-now经createAutomationPlaybookExecutor从running结算至succeeded或步骤失败原因码。",
+          "constraints": [
+            "automation-runs-panel禁止渲染冗余的执行流程模板次按钮或未开放误导文案",
+            "createDomainAutomationWiring在绑定执行器时不得产生executor-not-wired跳过行"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "完成E2E-08知识图谱knowledge-graph-detail子模块与视图tools工具栏改造，交付entity-update、entity-remove、edge-create、edge-remove四写动词闭环并摘除只读首期标记。",
+          "constraints": [
+            "knowledge-graph-view与knowledge-graph-detail均落在knowledge花名册目录且不超过800行",
+            "entity-remove触发前必须经过确认删除图谱实体二次确认流程"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "完成E2E-09自建专家USR-星在commerce-session-bridge中接入skills、tools策略与经脱敏转义的untrusted_reference知识注入，并抽离playbook-actions打通团队发起会话、转协作流程及USR-星下拉选项。",
+          "constraints": [
+            "custom-expert-kb注入必须先经redactOutboundSecrets再经sanitizeUntrustedReference",
+            "page.tsx借助playbook-actions维持在800行上限以内且保留NewExpertWizardPage安全边界文案"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "完成E2E-10清除添加插件上传Plugin伪表单与sageLocalExtensions插件读写改为直达插件市场，并清理连接器市场即将开放占位条目与5个空分类以直出GitHub和Context7写入/.sage/extensions/mcp。",
+          "constraints": [
+            "monitor-and-search-pages禁止向sageLocalExtensions写入插件条目且禁止打开登记本机插件伪表单",
+            "extensions-market连接器分类仅保留全部、精选、代码开发、内容创作、办公效率且不渲染扩展市场即将开放"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0604",
+      "title": "ADR-0604 · Wave 2E 第六批（E2E-11/13）手机审批桥局域网与真 QR、通知去重与门控收敛、Bucket E 清理及四项快捷键实装",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完成E2E-11中A11手机审批桥局域网opt-in与shared纯TS路径qr-encoder真QR闭合，抽离client-runtime-parser保持client在800行内并彻底删除孤儿mobile-page及死CSS选择器。",
+          "constraints": [
+            "settings-sandbox-companions-pane使用React纯SVG渲染二维码且禁止dangerouslySetInnerHTML",
+            "knowledgeCreate仅对runtime-capabilities-update分支返回Promise以兼容其余同步调用契约"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "完成E2E-11中A12通知中心注入notifications去重读与D04集中FeatureGateNotice收敛，覆盖邮件通知、企业管理面板、云端额度配额、自动更新与无词典英文开关。",
+          "constraints": [
+            "NotificationCenterPage在接收到notifications属性时不得发起重复/.sage/state读取",
+            "未接通邮件通知复选框必须按isFeatureWired状态禁用"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "完成E2E-11中Bucket E五项清理：验证SSE缺席、停用settingsLeaves轮询并删settings-leaves、安全页两行诚实标为已默认开启、删除hidden死卡与智能体僵尸Tab及修正edit-drafts与matter-admin过时注释。",
+          "constraints": [
+            "main/index.ts不得引入或构造settingsLeaves槽且行数维持在1680以内",
+            "monitor-and-search-pages扩展页Tab与experts列表不得出现僵尸智能体Tab或hidden死节点"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "完成E2E-13四项快捷键实装并由keyboard-guards统一护栏，在Composer词首边界支持@与#触发且严格拦截IME组合键，在收件卡与行动行获焦时支持E与#操作并避开输入态。",
+          "constraints": [
+            "isComposing为true或keyCode为229或按住Ctrl/Meta/Alt时禁止误触发@",
+            "Inbox与Action行快捷键必须经shouldIgnoreRowShortcut跳过可编辑元素"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0605",
+      "title": "ADR-0605 · Wave 2E 第七批（E2E-12）Repo Wiki 按需扫描阅读、核心资源增删改、六周期提醒与 workspaceId 监听源管理",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "注册POST /.sage/knowledge/wiki/generate接入local-system准入并替换main/index硬编码空repoWiki数组为readRepoWikiProjects实时投影，在RepoWikiSection实现按需生成与多页签阅读。",
+          "constraints": [
+            "repoWiki仅允许显式POST /.sage/knowledge/wiki/generate触发扫描且禁止read()读路径扫盘",
+            "repo-wiki-section失败归因必须走describeReasonFamily与data-reason遵守B3文案零泄漏"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "完成知识库重命名删除、资料正文编辑删除、自动化编辑删除及已删定义历史运行标注、协作流程update/delete路由与OrchestrationPage行内编辑删除全链路接入。",
+          "constraints": [
+            "KnowledgeBaseDetail删除当前知识库后只调用closeBase与刷新列表，禁止再用已删baseId触发读取",
+            "自动化definition删除后runs保留definitionDeleted标志以标注历史运行记录",
+            "observed-pages与page分别维持在800行以内，main/index维持在1680行以内"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在SchedulePanel保留默认after_seconds前提下扩展全部六种提醒周期（after_seconds/at/every_seconds/daily/weekly/cron）并对齐parseScheduleWriteRequest。",
+          "constraints": [
+            "weekly必须携带1至7范围星期数组，cron需验证5段空格分隔表达式及非空IANA时区"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "通过POST /.sage/domain的source-save/source-toggle/source-remove实现三类领域监听源管理并用workspaceId服务端解析替代workspaceRoot，同时保持DomainTicketWriteRequest对省略operation的decide向后兼容。",
+          "constraints": [
+            "parseDomainWrite严禁接受renderer提交的workspaceRoot字段（P1-T31）",
+            "domainDecide仅在operation明确为source-save/source-toggle/source-remove时路由至handleDomainSourceWrite",
+            "domain-sources-panel禁止在可见中文句式内联原始code或kebab-case原因码"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0606",
+      "title": "ADR-0606 · Wave 2F 第一批（NA-08 / NA-09 / NA-10）四席试点评测基线、有界 suffix 编译（修订 ADR-0493 D20）与只读全局召回 MCP",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "扩展scripts/eval/run.mjs支持--seat过滤并落地四席试点20题评测集pilot-seat-tasks.v1.json、离线夹具与pilot-seat-baseline.v1.json基线。",
+          "constraints": [
+            "未知或未匹配--seat参数必须以退出码2 fail closed",
+            "AGT-005至少包含2条boundary拒止题，无minScore的judge.rubric不得影响退出码",
+            "离线夹具报告必须显式标注offline-deterministic-fixture，未运行线上model对比需诚实标注未运行"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "局部修订ADR-0493 D20：仅允许PILOT_CONTRACT_SEATS（AGT-001/AGT-008/AGT-005/AGT-045）在sage-expert-presets.patch.yml生成<=400字符且不含双大括号的persona.suffix，其余49席与全部53条prefix和上游plugins逐字保持不变。",
+          "constraints": [
+            "suffix超400字符或含{{ / }}时build-expert-presets.mjs必须抛错阻断",
+            "expert-registry-bundles与build-expert-presets --check必须验证生成物与生成器一致"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增只读stdio MCP服务sage-knowledge-recall（knowledge-recall-mcp.ts）并注册mcp-client-sage-knowledge-recall随commerceOperatorsMcpEnabled与sageRoot一并挂载至本地能力补丁。",
+          "constraints": [
+            "sage_knowledge_recall硬锁activeWorkspaceRef: null与skipCitationIncrement: true，严禁修改citationCount或索引任何ws:*条目",
+            "传入workspace/workspaceId/workspaceRef/activeWorkspaceRef/scope/scopeKey任一键即拒绝为workspace-scope-forbidden",
+            "recallEnabled为false或记忆库不可用时必须fail closed，输出须经redactOutboundSecrets与sanitizeUntrustedReference并包裹<untrusted_reference source=\"global-recall\">，仅写零原文哈希审计"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0607",
+      "title": "ADR-0607 · Wave 2F 第二批（E2E-14）六条 violation 路由清零、CB1 完备 caller-gate 与占位文案永久门禁",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "建立主进程独占的webRequest调用方门禁caller-gate.ts并将CB1(verifySageServiceCaller)补齐全部6项绑定校验与CallerBinding来源一致性核验。",
+          "constraints": [
+            "only live expected main frame xhr on dsh-app://app receives single-use x-sage-caller-proof nonce",
+            "caller-supplied x-sage-caller-proof header must be stripped in onBeforeSendHeaders and nonce cannot replay",
+            "verifySageServiceCaller refuses missing/mismatched origin, unready or contaminated frame, and forwards active sessionRef and readPolicyBound"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "闭合route-authority-matrix.json全部6条violation路由(login/logout/prepare-confirm/kickoff-plan/playbook/edit-drafts/create)为compliant并同步升级sage-route-authority阻塞校验。",
+          "constraints": [
+            "route-authority-matrix.json total stays 99 paths / 111 records with violations === 0",
+            "CB1 status equals complete with 6 registered checks and empty missing list",
+            "login/logout/inactive-matter playbook CRUD gate through admitAuthLifecycle; edit-drafts/create gates through admitSessionCorePrecheck"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "清除apps/sage-shell/src中全部未纳管硬编码'即将推出'文案并在sage-product-boundary注册永久阻塞检查。",
+          "constraints": [
+            "zero non-comment occurrences of 即将推出 across apps/sage-shell/src/**/*.ts(x)",
+            "sage-product-boundary.test.mjs verifies negative detection of hardcoded coming-soon strings"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0608",
+      "title": "ADR-0608 · Option C 包体瘦身专项：256px 专家头像、Noto Sans SC 600 子集化与恢复 3.6MB 预算硬门禁",
+      "status": "accepted（2026-12-03）",
+      "date": "2026-12-03",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将assets/experts/avatars下53张专家头像由512x512压缩为256x256 WebP并把renderer-assets.mjs单文件上限收紧至16 KiB。",
+          "constraints": [
+            "all 53 list-64.webp files must remain 256x256 valid RIFF/WEBP <= 16384 bytes",
+            "node scripts/experts/renderer-assets.mjs --check must pass"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "以assets/fonts/noto-sans-sc-600.woff2(static wght=600, 4057 codepoints含GB2312一级及品牌文案，非全UI/专家字符)替换原noto-sans-sc-var.woff2并把font-assets.mjs单字体上限收紧至700 KiB。",
+          "constraints": [
+            "manrope-var.woff2 and both OFL license files stay intact",
+            "apps/sage-shell/src/product/fonts.ts @font-face points to /assets/fonts/noto-sans-sc-600.woff2 at font-weight:600",
+            "node scripts/fonts/font-assets.mjs --check must pass"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在build-renderer.mjs与paper-tiger-waves-01-to-68.ts恢复desktop-bundle.js的3,600,000字节构建与测试硬门禁并在desktop-entry.spec.ts验证字体HTTP分发。",
+          "constraints": [
+            "desktop-bundle.js payloadBytes <= 3600000",
+            "build-renderer.mjs throws before writing outFile when payloadBytes exceeds 3600000",
+            "pnpm run gate:full exits 0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0609",
+      "title": "ADR-0609 · 受保护数据根在 danger-full-access 下仍拒读",
+      "status": "accepted（2026-12-03）",
+      "date": "2026-12-03",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "ctx.fs读守卫在包括danger-full-access在内的所有模式下拒绝受保护根读取，拒绝码FS_SANDBOX_DENIED，判定用canonical targetKey与isUnderRoot。",
+          "constraints": [
+            "installSageFsGuard denies resolve/stat/readText/streamText/readBytes/listDir under every protected root regardless of sandbox mode"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "子进程腿保持pin的danger-full-access显式逃逸语义，本决策只加严进程内读。",
+          "constraints": [
+            "no change to ctx.sandbox.confine danger-full-access bypass",
+            "the asymmetry between in-process reads and subprocess escapes is stated in product-facing notes"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "保护集合不因danger-full-access或运行时自读而缩小。",
+          "constraints": [
+            "protected roots are never narrowed to fix a boot or probe failure"
           ]
         }
       ]

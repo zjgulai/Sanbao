@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { ROUTING_POLICY_SCHEMA, readRoutingPolicy, resolveRouteChain, routingPolicyPath } from '../src/main/model-routing.js'
+import { ROUTING_POLICY_SCHEMA, readRoutingPolicy, resolveRouteChain, routingPolicyPath } from '../src/main/settings/model-routing.js'
 
 /** A17 ①: task kinds are presets; a miss keeps the deployment default instead of inventing one. */
 
@@ -60,7 +60,7 @@ describe('per-preset routing policy (A17)', () => {
 
 describe('writing the routing policy (A17)', () => {
   it('round-trips a valid set and rejects the invalid ones without touching the file', async () => {
-    const { writeRoutingPolicy } = await import('../src/main/model-routing.js')
+    const { writeRoutingPolicy } = await import('../src/main/settings/model-routing.js')
     const dir = mkdtempSync(join(tmpdir(), 'sage-routing-w-'))
     try {
       expect(writeRoutingPolicy(dir, [rule('agt-001', 'deepseek-reasoner')])).toEqual({ ok: true })

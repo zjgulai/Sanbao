@@ -9,7 +9,8 @@
 import type { ReactNode } from 'react'
 import { FirstRunFrame } from './first-run-frame.js'
 import { PRODUCT_CLAIMS } from './product-claims.js'
-import { Icon } from './icons.js'
+import { DESKTOP_COPY } from './ui/copy-catalog.js'
+import { Icon } from './ui/icons.js'
 
 export function LoginPage({ busy, notice, onLogin, onTrial }: {
   readonly busy: boolean
@@ -19,17 +20,17 @@ export function LoginPage({ busy, notice, onLogin, onTrial }: {
 }): ReactNode {
   return <FirstRunFrame screen="S001" className="login-page">
     <div className="first-run-panel">
-      <h1>登录 Sage</h1>
-      <p className="first-run-lede">用你的 Sage 账号登录，或先在这台电脑上试用。</p>
-      <button type="button" className="login-primary" aria-label="使用账号登录" disabled={busy} onClick={onLogin}>
+      <h1>{DESKTOP_COPY.firstRun.loginTitle}</h1>
+      <p className="first-run-lede">{DESKTOP_COPY.firstRun.loginSubtitle}</p>
+      <button type="button" className="login-primary" aria-label={DESKTOP_COPY.firstRun.loginAction} disabled={busy} onClick={onLogin}>
         <Icon name="user" size={18} />
-        {busy ? '等待授权…' : '使用账号登录'}
+        {busy ? DESKTOP_COPY.firstRun.loginWaiting : DESKTOP_COPY.firstRun.loginAction}
       </button>
-      <p className="login-hint">会打开系统浏览器完成授权，完成后自动回到这里。</p>
+      <p className="login-hint">{DESKTOP_COPY.firstRun.loginHint}</p>
       {notice !== null && notice !== '' ? <p className="login-note" role="status">{notice}</p> : null}
       <hr className="login-divider" />
-      <button type="button" className="login-trial" aria-label="以本机试用身份进入" onClick={onTrial}>
-        先试用，不登录
+      <button type="button" className="login-trial" aria-label="先试用，不登录" onClick={onTrial}>
+        {DESKTOP_COPY.firstRun.trialAction}
       </button>
       <p className="login-hint">{`试用身份的任务和${PRODUCT_CLAIMS.dataLocality}`}</p>
       <p className="login-terms">继续即表示同意《服务条款》与《隐私政策》。</p>

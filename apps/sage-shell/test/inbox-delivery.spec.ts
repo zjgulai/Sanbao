@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { InboxChannelRecord } from '../src/main/inbox-channel-store.js'
-import { createInboxArrivalDelivery } from '../src/main/inbox-delivery.js'
-import type { InboxInboundMessage } from '../src/main/inbox-poller.js'
+import type { InboxChannelRecord } from '../src/main/inbox/inbox-channel-store.js'
+import { createInboxArrivalDelivery } from '../src/main/inbox/inbox-delivery.js'
+import type { InboxInboundMessage } from '../src/main/inbox/inbox-poller.js'
 
 const channel = (deliveryMode: InboxChannelRecord['deliveryMode']): InboxChannelRecord => ({
   channelId: 'INB-AAAAAAAA',

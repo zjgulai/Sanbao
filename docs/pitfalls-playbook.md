@@ -1797,6 +1797,7 @@
   `script:apps/sage-shell/test/support/all-pages-sweep-probe.mjs` 与 `script:apps/sage-shell/test/all-pages-sweep.spec.ts` 的页面清单改从同一契约读；
   `script:apps/sage-shell/test/product-app/desktop-page.spec.tsx` 的 5 条正向断言改为反向断言。批 0 提交时门禁**必须红**，红项全部是批 1 删除项（[ADR-0448](adr/ADR-0448.md) D10）。
 - **下一版默认动作**：决策要求「删除 X」时，同一提交里先把钉 X 的正向断言改成反向断言，再建一条从**设计稿或契约**读期望值的门禁，确认它红，然后才删 X。
+  **同族续例**：[Option C 接力](notes/implemented/surface/2026-12-03-option-c-avatar-font-bundle-slimming.md#verification)改变头像规格时，只改资产测试标题却漏改实窗解码期望。`gate:sage-shell-quality` 的真实窗口探针与资产尺寸负例共同校验新契约；标题、魔数或文件体积不代替解码和尺寸证据。
   任何「页面清单 / 导航集合 / 文案集合」类的测试期望，禁止从实现生成；凡注释里写着 mirroring 实现的期望表，视为 P-02 复发点。
 
 ## P-81 · 照着通行工具的做法写 DMG 版式：系统小版本一升，背景图静默消失，图标位置照常
@@ -1868,3 +1869,36 @@
 - **下一版默认动作**：凡「把 durable 事件折叠成有序视图」的代码，上线前必须拿一份
   真实会话日志按 seq 手工走一遍，确认每个事件落在声称的位置；wire 上同型事件
   （user/message）必须按 `source.kind` 区分用户发言与注入上下文，不得靠类型合并。
+
+## P-85 · 移动源文件后，相对 import 之外的位置依赖没有编译器替你找
+
+- **症状**：一批文件换目录后类型检查与大部分单测通过，但维护脚本、打包脚本或探针指向不存在的
+  构建产物；以目录为基准的 `import.meta.url` 路径少算一层；门禁里拼接出来的源码路径读不到文件；
+  「不得 import 某相对路径」的文本断言因相对层数变化而恒真；只读目录顶层的枚举继续通过却不再
+  检查被移走的文件。同一根因在两批迁移里各出现一次（[第一批记录](notes/implemented/architecture/2026-11-29-module-family-subdirectories.md)、
+  [第二批记录](notes/implemented/architecture/2026-11-29-module-directories-and-roster.md)）。
+- **根因类**：P-02 与 P-04 同族——把「编译通过」当成「引用都改对了」。编译器只解析 import 说明符；
+  经 helper 拼出的路径、指向目录的路径、字符串拼接、被钉住的源码文本与目录枚举都在它的视野之外，
+  而且这些位置大多不在任何门禁的执行路径上。旧位置的构建产物不会自动删除，还会让探针继续
+  加载到旧文件，把没改对的路径掩盖掉。
+- **已落地机制**：`gate:sage-shell-quality`（test 段跑 `scripts-lib-imports.spec.ts`：脚本、探针与
+  打包脚本里每条构建产物路径都必须有源文件；`test:electron` 段在真实进程里走被移动的启动路径）；
+  `gate:sage-architecture-rules`（`MODULE_ROSTERS`：顶层名单与模块目录名）；
+  `gate:sage-route-authority-selftest` 与 `gate:sage-data-isolation-selftest`（被钉的源码路径与
+  import 文本失配即判红）。
+- **下一版默认动作**：移动源文件前先列出五类位置依赖并逐类核对——helper 或拼接出来的构建产物
+  路径、`import.meta.url` 的目录基准、门禁里的源码路径常量、钉住 import 文本的断言（含否定断言）、
+  按目录顶层的枚举；验证前删除旧位置的构建产物再重建；带摘要封印的追踪文件不改写。
+
+## P-86 · 门禁对象注册了却没进 allowlist：分母不变，新检查永远缺席
+
+- **症状**：新门禁对象在 `scripts/gate.mjs` 的 `CHECKS` 注册、本地直接调用通过、完整门禁 65/65 绿，
+  但输出里始终没有它的名字——`SAGE_CHECK_NAMES` 是显式 allowlist，漏登的对象永远不会运行。
+  `base-version-single-source` 引入当天即实例：对象在册、验证过 red-green、allowlist 漏登，
+  一轮完整门禁绿灯通过而它全程缺席。
+- **根因类**：P-02 同族——「写了但从没跑到」。单向校验（allowlist 指向不存在的检查会响亮报错）
+  只管住「名单里有幽灵」，管不住「有检查没进名单」；分母 65 不变时绿灯看起来毫无异常。
+- **已落地机制**：`script:scripts/gate.mjs`（`checksForScope` 反向校验——注册了却不在 allowlist
+  的检查在门禁启动前响亮退出，ADR-0571 同批）。
+- **下一版默认动作**：新增门禁对象时同一次编辑完成三件事——注册进 `CHECKS`、登记进
+  `SAGE_CHECK_NAMES`、跑一轮 quick 确认输出里出现它的名字（数分母，不只看出退出码）。

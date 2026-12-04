@@ -131,6 +131,6 @@ describe('tail card gutter and radius agree across all five cards', () => {
     const lastCardRuleIndex = overhaul.lastIndexOf('.sage-desktop .tool-results-section {')
     expect(mediaIndex, 'the mobile gutter block is missing').toBeGreaterThan(0)
     expect(mediaIndex).toBeGreaterThan(lastCardRuleIndex)
-    expect(overhaul.slice(mediaIndex)).toContain('margin: 0 13px 12px;')
+    expect(overhaul.slice(mediaIndex)).toContain('margin: 0 12px 12px;')
   })
 })

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
-import { createPlans } from '../src/main/plans.js'
-import type { PlanPremiseReading } from '../src/main/plans.js'
+import { createPlans } from '../src/main/session/plans.js'
+import type { PlanPremiseReading } from '../src/main/session/plans.js'
 
 /**
  * Ticket 032, the plan deliverable (US-165~167).

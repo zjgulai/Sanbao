@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { createActiveMatterContext, type ActiveMatterContextInput } from '../src/main/active-matter-context.js'
+import { createActiveMatterContext, type ActiveMatterContextInput } from '../src/main/matter/active-matter-context.js'
 import {
   selectActiveMatter,
   type ActiveMatterSelectionPorts,
-} from '../src/main/active-matter-selection.js'
+} from '../src/main/matter/active-matter-selection.js'
 
 const first: ActiveMatterContextInput = {
   actorScopeRef: 'actor:old',

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { approvalConnectorId, createApprovalGrantStore } from '../src/main/approval-grants.js'
+import { approvalConnectorId, createApprovalGrantStore } from '../src/main/authority/approval-grants.js'
 
 /**
  * TODO-B03: the device-local approval-grant ledger.

@@ -17,34 +17,40 @@ import type {
   ArtifactDiff,
   ArtifactVersionList,
   AttachmentThumbnail,
+  AttentionSummaryView,
   AutomationWriteOutcome,
   AutomationWriteRequest,
   DiagnosticBundle,
+  DiagnosticsOpenCrashDumpsOutcome,
   DomainTicketWriteOutcome,
   DomainTicketWriteRequest,
   KnowledgeBaseDetail,
   NotificationWriteOutcome,
   NotificationWriteRequest,
+  RepoWikiGenerateOutcome,
+  RepoWikiGenerateRequest,
+  WorkspacePickExisting,
+  WorkspacePickOutcome,
   WorkspaceRuleRecord,
   WorkspaceRuleWriteOutcome,
   WorkspaceRuleWriteRequest,
 } from '../appservice/contracts.js'
-import { isArtifactDiff, isArtifactVersionList } from './artifact-versions.js'
-import { isDiagnosticBundle } from './diagnostics-bundle.js'
-import type { FramePolicyState } from './frame-policy.js'
+import { isArtifactDiff, isArtifactVersionList } from './matter/artifact-versions.js'
+import { isDiagnosticBundle } from './settings/diagnostics-bundle.js'
+import type { FramePolicyState } from './shell/frame-policy.js'
 import type { McpRouteWriteRequest, PluginInstallRouteRequest } from '../appservice/contracts.js'
-import type { McpSaveRequest, McpServersStatus, McpWriteOutcome } from './mcp.js'
-import type { PluginInstallStatus, PluginInstallWriteOutcome } from './plugin-install.js'
+import type { McpProbeRequest, McpSaveRequest, McpServersStatus, McpWriteOutcome } from './extensions/mcp.js'
+import { isCredentialRefHeaderValue, isMcpProbeResultView, isSensitiveHeaderName } from './extensions/mcp-config-codec.js'
+import type { PluginInstallStatus, PluginInstallWriteOutcome } from './extensions/plugin-install.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
+import { isRecord } from '../base/record.js'
 
 /** The narrow option surface these runners read; `SageAppServiceOptions` satisfies it. */
 export interface LocalSystemRunnerOptions {
   readonly callerBinding?: { readonly correlation: string } | null
   readonly framePolicySnapshot?: () => FramePolicyState
   readonly knowledgeRead?: (request: { readonly baseId: string }) => KnowledgeBaseDetail | undefined
+  readonly repoWikiGenerate?: (request: RepoWikiGenerateRequest) => Promise<RepoWikiGenerateOutcome> | RepoWikiGenerateOutcome
   readonly acceptanceDecide?: (request: AcceptanceDecisionRequest) => AcceptanceDecideOutcome
   readonly notificationWrite?: (request: NotificationWriteRequest) => NotificationWriteOutcome
   readonly approvalGrantRevoke?: (request: ApprovalGrantRevokeRequest) => ApprovalGrantRevokeOutcome
@@ -52,6 +58,10 @@ export interface LocalSystemRunnerOptions {
   /** T9: the domain Ticket decide port; async because confirm runs the Assignment dispatch. */
   readonly domainDecide?: (request: DomainTicketWriteRequest) => Promise<DomainTicketWriteOutcome>
   readonly diagnosticsExport?: () => DiagnosticBundle | undefined
+  readonly diagnosticsOpenCrashDumps?: () => Promise<DiagnosticsOpenCrashDumpsOutcome>
+  /** CUX-15: cross-matter attention summary read behind device-local admission. */
+  readonly attentionRead?: () => Promise<AttentionSummaryView | undefined> | AttentionSummaryView | undefined
+  readonly pickWorkspace?: () => Promise<WorkspacePickOutcome>
   readonly artifactVersions?: (request: { readonly artifactId: string }) => ArtifactVersionList | undefined
   readonly artifactDiff?: (request: {
     readonly artifactId: string
@@ -66,10 +76,12 @@ export interface LocalSystemRunnerOptions {
     readonly capturedAt: string
   } | undefined
   readonly workspaceRulesStoreWrite?: (request: WorkspaceRuleWriteRequest) => WorkspaceRuleWriteOutcome | undefined
-  /** Ticket T6: the MCP server layer — patch rows + live registry fold, save/delete writes. */
+  /** Ticket T6 + MKB-05/06: the MCP server layer — patch rows + live registry fold, save/delete/probe/restart writes. */
   readonly mcpCatalog?: () => Promise<McpServersStatus>
   readonly mcpSave?: (request: McpSaveRequest) => Promise<McpWriteOutcome>
-  readonly mcpDelete?: (id: string) => Promise<McpWriteOutcome>
+  readonly mcpDelete?: (id: string, options?: { readonly clearCredentials?: boolean }) => Promise<McpWriteOutcome>
+  readonly mcpProbe?: (request: McpProbeRequest) => Promise<McpWriteOutcome>
+  readonly mcpRestartHost?: (request: { readonly force: boolean }) => Promise<McpWriteOutcome>
   /** T17 (ADR-0486): the generational plugin-install store — status read + install write. */
   readonly pluginInstallStatus?: () => Promise<PluginInstallStatus>
   readonly pluginInstall?: (request: import('../appservice/contracts.js').PluginInstallLegacyRequest) => Promise<PluginInstallWriteOutcome>
@@ -160,7 +172,22 @@ export function createAcceptanceDecideRunner(options: LocalSystemRunnerOptions):
   }
 }
 
-/** R8: the detail DTO is closed — a base summary plus entries, or the named unavailable. */
+function hasOnlyAllowedKeys(record: Record<string, unknown>, required: readonly string[], optional: readonly string[]): boolean {
+  const keys = Object.keys(record)
+  return required.every((k) => keys.includes(k)) && keys.every((k) => required.includes(k) || optional.includes(k))
+}
+
+function isValidMcpBindingView(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (!hasOnlyAllowedKeys(value, ['mcpServerName', 'usageProtocol', 'unavailableFallbackText'], ['recommendedPresetRef', 'connectorRemoved'])) return false
+  return typeof value.mcpServerName === 'string' && value.mcpServerName !== ''
+    && typeof value.usageProtocol === 'string'
+    && typeof value.unavailableFallbackText === 'string'
+    && (value.recommendedPresetRef === undefined || typeof value.recommendedPresetRef === 'string')
+    && (value.connectorRemoved === undefined || typeof value.connectorRemoved === 'boolean')
+}
+
+/** R8 + MKB-06: the detail DTO is closed — a base summary plus entries, or the named unavailable. */
 function isKnowledgeBaseDetail(value: unknown): value is KnowledgeBaseDetail {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
@@ -171,7 +198,13 @@ function isKnowledgeBaseDetail(value: unknown): value is KnowledgeBaseDetail {
   if (record.state !== 'read' || !hasExactKeys(record, ['base', 'entries', 'state'])) return false
   const base = record.base
   if (base === null || typeof base !== 'object' || Array.isArray(base)) return false
-  if (!hasExactKeys(base as Record<string, unknown>, ['baseId', 'documentCount', 'name', 'path', 'scope', 'updatedAt', 'workspaceRefs'])) return false
+  const baseRec = base as Record<string, unknown>
+  if (!hasOnlyAllowedKeys(baseRec, ['baseId', 'documentCount', 'name', 'path', 'scope', 'updatedAt', 'workspaceRefs'], ['citationEnabled', 'kind', 'mcpBinding'])) {
+    return false
+  }
+  if (baseRec.citationEnabled !== undefined && typeof baseRec.citationEnabled !== 'boolean') return false
+  if (baseRec.kind !== undefined && baseRec.kind !== 'local' && baseRec.kind !== 'mcp') return false
+  if (baseRec.mcpBinding !== undefined && !isValidMcpBindingView(baseRec.mcpBinding)) return false
   if (!Array.isArray(record.entries)) return false
   return record.entries.every((entry) => {
     if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return false
@@ -449,10 +482,14 @@ function isAutomationWriteOutcome(value: unknown): value is AutomationWriteOutco
   }
   if (record.state === 'refused') {
     return hasExactKeys(record, ['code', 'state'])
-      && (record.code === 'automation-not-found' || record.code === 'automation-no-playbook' || record.code === 'automation-invalid')
+      && (record.code === 'automation-not-found' || record.code === 'automation-no-playbook' || record.code === 'automation-invalid' || record.code === 'mgt-advisory-only-unattended-forbidden')
   }
   if (record.state === 'saved') {
     return hasExactKeys(record, ['definition', 'state']) && isAutomationDefinition(record.definition)
+  }
+  if (record.state === 'deleted') {
+    return hasExactKeys(record, ['definitionId', 'state'])
+      && typeof record.definitionId === 'string' && record.definitionId !== ''
   }
   return record.state === 'ran' && hasExactKeys(record, ['run', 'state']) && isAutomationRun(record.run)
 }
@@ -464,6 +501,25 @@ function isDomainTicketRecord(value: unknown): boolean {
     && (value.state === 'pending' || value.state === 'confirmed' || value.state === 'running' || value.state === 'ended')
 }
 
+function isDomainSourceView(value: unknown): boolean {
+  if (!isRecord(value) || typeof value.armed !== 'boolean'
+    || (value.reason !== null && typeof value.reason !== 'string')) return false
+  if (value.kind === 'fs-watch') {
+    return hasExactKeys(value, ['armed', 'directory', 'kind', 'reason', 'watchId'])
+      && typeof value.watchId === 'string' && value.watchId !== ''
+      && typeof value.directory === 'string'
+  }
+  if (value.kind === 'schedule') {
+    return hasExactKeys(value, ['armed', 'kind', 'reason', 'scheduleId'])
+      && typeof value.scheduleId === 'string' && value.scheduleId !== ''
+  }
+  if (value.kind === 'webhook') {
+    return hasExactKeys(value, ['armed', 'kind', 'reason', 'sourceId'])
+      && typeof value.sourceId === 'string' && value.sourceId !== ''
+  }
+  return false
+}
+
 function isDomainTicketWriteOutcome(value: unknown): value is DomainTicketWriteOutcome {
   if (!isRecord(value)) return false
   if (value.state === 'unavailable') {
@@ -471,11 +527,93 @@ function isDomainTicketWriteOutcome(value: unknown): value is DomainTicketWriteO
   }
   if (value.state === 'refused') {
     return hasExactKeys(value, ['code', 'state'])
-      && (value.code === 'ticket-not-found' || value.code === 'ticket-not-pending')
+      && (value.code === 'ticket-not-found'
+        || value.code === 'ticket-not-pending'
+        || value.code === 'source-not-found'
+        || value.code === 'source-invalid'
+        || value.code === 'workspace-path-not-adoptable')
+  }
+  if (value.state === 'sources-saved') {
+    return hasExactKeys(value, ['sources', 'state'])
+      && Array.isArray(value.sources)
+      && value.sources.every(isDomainSourceView)
   }
   return value.state === 'saved'
     && hasExactKeys(value, ['state', 'ticket'])
     && isDomainTicketRecord(value.ticket)
+}
+
+function isRepoWikiProjectValue(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (typeof value.workspaceId !== 'string' || value.workspaceId === '') return false
+  if (typeof value.title !== 'string' || value.title === '') return false
+  if (value.status !== 'ungenerated' && value.status !== 'generated' && value.status !== 'failed') return false
+  if (typeof value.pageCount !== 'number' || !Number.isSafeInteger(value.pageCount) || value.pageCount < 0) return false
+  if (typeof value.cardCount !== 'number' || !Number.isSafeInteger(value.cardCount) || value.cardCount < 0) return false
+  if (value.failureCode !== undefined && typeof value.failureCode !== 'string') return false
+  if (value.updatedAt !== undefined && typeof value.updatedAt !== 'string') return false
+  if (value.scannedFiles !== undefined && (!Number.isSafeInteger(value.scannedFiles) || (value.scannedFiles as number) < 0)) return false
+  if (value.skippedSymlinks !== undefined && (!Number.isSafeInteger(value.skippedSymlinks) || (value.skippedSymlinks as number) < 0)) return false
+  if (value.truncated !== undefined && typeof value.truncated !== 'boolean') return false
+  return true
+}
+
+function isRepoWikiGenerateOutcome(value: unknown): value is RepoWikiGenerateOutcome {
+  if (!isRecord(value)) return false
+  if (value.state === 'unavailable') {
+    return hasExactKeys(value, ['reason', 'state']) && value.reason === 'repo-wiki-store-unavailable'
+  }
+  if (value.state === 'refused') {
+    return hasExactKeys(value, ['code', 'state'])
+      && (value.code === 'workspace-not-found' || value.code === 'workspace-path-not-adoptable')
+  }
+  if (value.state === 'failed') {
+    return hasExactKeys(value, ['code', 'project', 'state'])
+      && typeof value.code === 'string' && value.code !== ''
+      && isRepoWikiProjectValue(value.project)
+  }
+  return value.state === 'generated'
+    && hasExactKeys(value, ['project', 'state'])
+    && isRepoWikiProjectValue(value.project)
+}
+
+/** A07 / E2E-12: on-demand repoWiki generation behind local-system write admission. */
+export function createRepoWikiGenerateRunner(options: LocalSystemRunnerOptions): (request: RepoWikiGenerateRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<RepoWikiGenerateOutcome>({
+      correlation,
+      unavailableCode: 'repo-wiki-store-unavailable',
+      validatesWriteValue: isRepoWikiGenerateOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = await options.repoWikiGenerate?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
 }
 
 /** T9: the domain decide write. The engine's own refusal codes (`ticket-not-found`,
@@ -544,6 +682,212 @@ export function createDiagnosticsExportRunner(options: LocalSystemRunnerOptions)
           const bundle = options.diagnosticsExport?.()
           if (bundle === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: bundle }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function isNonNegativeSafeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+/** CUX-15: strict validator for cross-matter attention summary payloads. */
+export function isAttentionSummaryView(value: unknown): value is AttentionSummaryView {
+  if (!isRecord(value)) return false
+  if (!hasExactKeys(value, ['counts', 'items', 'state', 'total', 'updatedAt'])) return false
+  if (value.state !== 'read' || !isNonNegativeSafeInt(value.total) || !isCanonicalIsoTimestamp(value.updatedAt)) return false
+  if (!isRecord(value.counts) || !hasExactKeys(value.counts, ['approval', 'clarification', 'failed'])) return false
+  const { approval, clarification, failed } = value.counts
+  if (!isNonNegativeSafeInt(approval) || !isNonNegativeSafeInt(clarification) || !isNonNegativeSafeInt(failed)) return false
+  if (approval + clarification + failed !== value.total) return false
+  if (!Array.isArray(value.items) || value.items.length !== value.total) return false
+  return value.items.every((item) => {
+    if (!isRecord(item) || !hasExactKeys(item, ['kind', 'label', 'matterRef', 'matterTitle', 'requestId', 'updatedAt'])) return false
+    if (item.kind !== 'approval' && item.kind !== 'clarification' && item.kind !== 'failed') return false
+    if (typeof item.matterRef !== 'string' || item.matterRef === '') return false
+    if (typeof item.matterTitle !== 'string' || typeof item.label !== 'string') return false
+    if (item.requestId !== null && (typeof item.requestId !== 'string' || item.requestId === '')) return false
+    return isCanonicalIsoTimestamp(item.updatedAt)
+  })
+}
+
+/** CUX-15 (B5): cross-matter attention summary behind local-system read admission. */
+export function createAttentionReadRunner(options: LocalSystemRunnerOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<AttentionSummaryView>({
+      correlation,
+      unavailableCode: 'attention-unavailable',
+      validatesReadValue: isAttentionSummaryView,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const summary = await options.attentionRead?.()
+          if (summary === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: summary }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function isDiagnosticsOpenCrashDumpsOutcome(value: unknown): value is DiagnosticsOpenCrashDumpsOutcome {
+  if (!isRecord(value)) return false
+  if (value.state === 'opened') return hasExactKeys(value, ['state'])
+  if (value.state === 'refused') {
+    return hasExactKeys(value, ['code', 'state']) && typeof value.code === 'string' && value.code !== ''
+  }
+  return false
+}
+
+/** NA-06: reveal the main-owned crash-dumps directory behind the same local-system read admission. */
+export function createDiagnosticsOpenCrashDumpsRunner(options: LocalSystemRunnerOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<DiagnosticsOpenCrashDumpsOutcome>({
+      correlation,
+      unavailableCode: 'diagnostics-unavailable',
+      validatesReadValue: isDiagnosticsOpenCrashDumpsOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const open = options.diagnosticsOpenCrashDumps
+          if (open === undefined) return { state: 'unavailable' as const }
+          const outcome = await open().catch(() => undefined)
+          return outcome === undefined
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: outcome }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function isWorkspacePickExisting(value: unknown): value is WorkspacePickExisting {
+  if (!isRecord(value)) return false
+  for (const key of Object.keys(value)) {
+    if (key !== 'workspaceId' && key !== 'title' && key !== 'icon' && key !== 'color' && key !== 'description') {
+      return false
+    }
+  }
+  if (typeof value.workspaceId !== 'string' || value.workspaceId === '') return false
+  if (typeof value.title !== 'string' || value.title === '') return false
+  if (value.icon !== undefined && typeof value.icon !== 'string') return false
+  if (value.color !== undefined && typeof value.color !== 'string') return false
+  if (value.description !== undefined && typeof value.description !== 'string') return false
+  return true
+}
+
+function isWorkspacePickOutcome(value: unknown): value is WorkspacePickOutcome {
+  if (!isRecord(value)) return false
+  if (value.state === 'cancelled') return hasExactKeys(value, ['state'])
+  if (value.state === 'refused') {
+    return hasExactKeys(value, ['code', 'state']) && typeof value.code === 'string' && value.code !== ''
+  }
+  if (value.state === 'picked') {
+    for (const key of Object.keys(value)) {
+      if (
+        key !== 'state'
+        && key !== 'candidateToken'
+        && key !== 'suggestedTitle'
+        && key !== 'displayPath'
+        && key !== 'alreadyAdopted'
+        && key !== 'existingWorkspace'
+      ) {
+        return false
+      }
+    }
+    if (
+      typeof value.candidateToken !== 'string' || value.candidateToken === ''
+      || typeof value.suggestedTitle !== 'string' || value.suggestedTitle === ''
+      || typeof value.displayPath !== 'string' || value.displayPath === ''
+      || typeof value.alreadyAdopted !== 'boolean'
+    ) {
+      return false
+    }
+    if (value.existingWorkspace !== undefined && !isWorkspacePickExisting(value.existingWorkspace)) {
+      return false
+    }
+    return true
+  }
+  return false
+}
+
+/** WSX-06 (ADR-0587 D2): main-owned workspace directory pick behind local-system read admission. */
+export function createWorkspacePickRunner(options: LocalSystemRunnerOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<WorkspacePickOutcome>({
+      correlation,
+      unavailableCode: 'workspace-pick-unavailable',
+      validatesReadValue: isWorkspacePickOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const pick = options.pickWorkspace
+          if (pick === undefined) return { state: 'unavailable' as const }
+          const outcome = await pick().catch(() => undefined)
+          return outcome === undefined
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: outcome }
         },
         checkPostReadFreshness: async (frameGeneration) => {
           const frame = options.framePolicySnapshot?.()
@@ -812,15 +1156,53 @@ export function createWorkspaceRulesWriteRunner(options: LocalSystemRunnerOption
  *  Same device-local admission family as the extensions read; a missing port answers the named
  *  `mcp-store-unavailable` denial, never an empty server list. */
 
+function isMcpEditableConfigView(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (value.transport === 'stdio') {
+    return hasExactKeys(value, ['additionalWritableRoots', 'args', 'command', 'cwd', 'envKeys', 'transport'])
+      && typeof value.command === 'string' && typeof value.cwd === 'string'
+      && Array.isArray(value.args) && value.args.every((item) => typeof item === 'string')
+      && Array.isArray(value.envKeys) && value.envKeys.every((item) => typeof item === 'string')
+      && Array.isArray(value.additionalWritableRoots) && value.additionalWritableRoots.every((item) => typeof item === 'string')
+  }
+  if (value.transport === 'streamable-http') {
+    if (!hasExactKeys(value, ['headerEntries', 'transport', 'url']) || typeof value.url !== 'string' || !Array.isArray(value.headerEntries)) {
+      return false
+    }
+    return value.headerEntries.every((entry) => {
+      if (!isRecord(entry) || typeof entry.name !== 'string' || entry.name === '') return false
+      if (!Object.keys(entry).every((k) => ['name', 'value', 'credentialRef', 'configured'].includes(k))) return false
+      if (isSensitiveHeaderName(entry.name) && entry.value !== undefined) return false
+      if (entry.value !== undefined && (typeof entry.value !== 'string' || isCredentialRefHeaderValue(entry.value))) return false
+      if (entry.credentialRef !== undefined && typeof entry.credentialRef !== 'string') return false
+      if (entry.configured !== undefined && typeof entry.configured !== 'boolean') return false
+      return true
+    })
+  }
+  return false
+}
+
 function isMcpServerView(value: unknown): boolean {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  return hasExactKeys(record, ['id', 'serverName', 'state', 'tools', 'transport'])
-    && typeof record.id === 'string' && record.id !== ''
+  if (!hasOnlyAllowedKeys(
+    record,
+    ['id', 'serverName', 'state', 'tools', 'transport'],
+    ['displayName', 'expandTemplates', 'credentialRefs', 'boundKnowledgeBaseId', 'editableConfig', 'allowFeedbackWithReadonly'],
+  )) {
+    return false
+  }
+  return typeof record.id === 'string' && record.id !== ''
     && typeof record.serverName === 'string' && record.serverName !== ''
     && (record.transport === 'stdio' || record.transport === 'streamable-http')
     && (record.state === 'saved' || record.state === 'mounted' || record.state === 'saved-no-tools')
     && Array.isArray(record.tools) && record.tools.every((tool) => typeof tool === 'string')
+    && (record.displayName === undefined || typeof record.displayName === 'string')
+    && (record.expandTemplates === undefined || typeof record.expandTemplates === 'boolean')
+    && (record.credentialRefs === undefined || (Array.isArray(record.credentialRefs) && record.credentialRefs.every((r) => typeof r === 'string')))
+    && (record.boundKnowledgeBaseId === undefined || record.boundKnowledgeBaseId === null || typeof record.boundKnowledgeBaseId === 'string')
+    && (record.editableConfig === undefined || isMcpEditableConfigView(record.editableConfig))
+    && (record.allowFeedbackWithReadonly === undefined || typeof record.allowFeedbackWithReadonly === 'boolean')
 }
 
 function isMcpReadValue(value: unknown): value is { readonly state: 'read', readonly servers: readonly unknown[], readonly mountNote: string } {
@@ -836,10 +1218,19 @@ function isMcpWriteOutcome(value: unknown): value is McpWriteOutcome {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   if (record.state === 'saved') {
-    return hasExactKeys(record, ['server', 'state']) && isMcpServerView(record.server)
+    return hasOnlyAllowedKeys(record, ['server', 'state'], ['restartRequired', 'createdBaseId'])
+      && isMcpServerView(record.server)
+      && (record.restartRequired === undefined || typeof record.restartRequired === 'boolean')
+      && (record.createdBaseId === undefined || (typeof record.createdBaseId === 'string' && record.createdBaseId !== ''))
   }
   if (record.state === 'deleted') {
     return hasExactKeys(record, ['id', 'state']) && typeof record.id === 'string' && record.id !== ''
+  }
+  if (record.state === 'probed') {
+    return hasExactKeys(record, ['result', 'state']) && isMcpProbeResultView(record.result)
+  }
+  if (record.state === 'restarting') {
+    return hasExactKeys(record, ['state'])
   }
   if (record.state === 'refused' || record.state === 'unavailable') {
     return hasExactKeys(record, ['code', 'state']) && typeof record.code === 'string' && record.code !== ''
@@ -913,7 +1304,11 @@ export function createMcpWriteRunner(options: LocalSystemRunnerOptions): (reques
           const beforeStatus = options.vault?.status()
           const written = request.action === 'save'
             ? options.mcpSave === undefined ? undefined : await options.mcpSave(request)
-            : options.mcpDelete === undefined ? undefined : await options.mcpDelete(request.id)
+            : request.action === 'delete'
+              ? options.mcpDelete === undefined ? undefined : await options.mcpDelete(request.id, request.clearCredentials === undefined ? undefined : { clearCredentials: request.clearCredentials })
+              : request.action === 'probe'
+                ? options.mcpProbe === undefined ? undefined : await options.mcpProbe(request)
+                : options.mcpRestartHost === undefined ? undefined : await options.mcpRestartHost({ force: request.force === true })
           if (written === undefined
             || (beforeStatus !== undefined && options.vault?.status() !== beforeStatus)) {
             return { state: 'unavailable' as const }

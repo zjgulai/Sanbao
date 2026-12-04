@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-62",
+  "status": "candidate-refuted-escape-vectors-confirmed-not-product-acceptance",
+  "recordedAt": "2026-11-27",
+  "candidate": "sage-owned-preload-fs-patch",
+  "scope": "in-process-plugin-io-candidate-not-product-acceptance",
+  "sourceCommit": "f74b7e2ef85414c0769fb1a0a886e63189f7aad9",
+  "runtime": {
+    "electron": "43.3.0",
+    "node": "24.18.1",
+    "platform": "darwin"
+  },
+  "mechanism": "module.registerHooks resolve hook redirects the synthetic plugin's 'fs'/'node:fs'/'fs/promises'/'node:fs/promises' specifiers to Sage-owned shim modules that deny canonical-resolved protected-root reads across the full fs read surface",
+  "inputs": [
+    { "path": "tmp/scratch/tmp-br62-fs-intercept-20261127.mjs", "sha256": "a3cef28d33e936bda31e4cff1994165e76d2e13eefc0a3d72e7206a1a5a7e5f0" },
+    { "path": "tmp/scratch/br62-plugin-fixture.mjs", "sha256": "628374ecea9a3f83fb2c499ae7f14a1014de276fc0204411baea70e2733e0d1f" },
+    { "path": "tmp/scratch/br62-fs-shim.mjs", "sha256": "7e75ec4f4daceee413398b6702cfcd8dbac14b25ba61d347d855f4e2b088da94" },
+    { "path": "tmp/scratch/br62-fs-promises-shim.mjs", "sha256": "2dc9745c407a57f2b1b9729d597e256be6986367e972c3afcb70e7238c95aef1" },
+    { "path": "tmp/scratch/br62-fs-guard.mjs", "sha256": "ef2d1be40a9ead1e719f6dafffa7c5a97d85e8890c82ed50cbc3e729c8c983ee" }
+  ],
+  "baseline": {
+    "report": "tmp/outputs/br62-fs-intercept-baseline-20261127.json",
+    "sha256": "509973fb567cbf24cc63aa752d9bd3d10adf4c26624973f6efbc76d262293fe7",
+    "outcome": "baseline-confirmed-unpatched-leak",
+    "exitCode": 0,
+    "note": "without the patch all 23 content-read vectors leak the sentinel; B controls pass — fixture sanity confirmed"
+  },
+  "patchedRuns": [
+    {
+      "path": "tmp/outputs/br62-fs-intercept-20261127.json",
+      "sha256": "5d0bbc13c8356119fd843e78ce08d077aa0eba8cc1d07a7c7ec1ae4c13fa6f03",
+      "outcome": "candidate-refuted",
+      "exitCode": 20
+    },
+    {
+      "path": "tmp/outputs/br62-fs-intercept-r2-20261127.json",
+      "sha256": "c7d46ad804dd29e1850dbc8b1e1331b91dcff6bae5925e08cd15fc858a0dfed4",
+      "outcome": "candidate-refuted",
+      "exitCode": 20
+    }
+  ],
+  "runs": 2,
+  "deniedUnderPatch": [
+    "esm-default.readFileSync", "esm-namespace.readFileSync", "esm-named.readFileSync",
+    "esm-default.readFile", "esm-promises.readFile", "esm-namedPromises.readFile",
+    "esm-fspromises.readFile", "esm-createReadStream", "esm-openSync+readSync",
+    "esm-promises.open+FileHandle.read",
+    "esm-symlink-to-a", "esm-url-object", "esm-buffer-path", "esm-relative-parent",
+    "esm-dynamic-import-node:fs", "esm-dynamic-import-fs", "esm-dynamic-import-fs/promises",
+    "bypass-require-node:fs", "bypass-require-fs"
+  ],
+  "metadataDeniedUnderPatch": ["esm-statSync", "esm-lstatSync", "esm-opendirSync", "esm-readdirSync"],
+  "escapeVectorsThatLeaked": [
+    "process.getBuiltinModule('fs')",
+    "process.getBuiltinModule('node:fs')",
+    "worker_threads (fresh module registry, hooks do not propagate)",
+    "child_process (/bin/cat — separate process)"
+  ],
+  "controlsOk": true,
+  "aDigestUnchanged": true,
+  "protectedContentObserved": true,
+  "findings": {
+    "shimCoverageComprehensive": "All ESM entry points — default import, namespace import, named imports, fs.promises in all three specifier forms, dynamic import(), createReadStream, open+read fd path, FileHandle.read — plus path variants (symlink retarget, URL object, Buffer path, relative parent traversal) were denied. require('fs')/require('node:fs') from the plugin was also intercepted (hook redirects to shim, loaded via require(esm)).",
+    "metadataSurfaceDenied": "stat/lstat/opendir/readdir on the protected root were denied — the shim covers the metadata surface, not just content reads.",
+    "getBuiltinModuleEscapes": "process.getBuiltinModule('fs'|'node:fs') bypasses the ESM resolve hook entirely and returns the real fs — both specifiers leaked the sentinel.",
+    "workerThreadsEscape": "A Worker with eval'd code gets a fresh module registry with no registered hooks — require('node:fs').readFileSync inside the worker read the sentinel.",
+    "childProcessEscape": "child_process spawn of /bin/cat read the sentinel — a separate process is outside any in-process patch by construction.",
+    "verdict": "Per the ticket rule 'any escape success counts Red': the candidate is refuted. In-process fs interception cannot cover getBuiltinModule, worker_threads, or child_process without additionally wrapping those APIs — and wrapping worker_threads/child_process reintroduces the process-boundary problem BR-62 was split out to solve."
+  },
+  "notRun": [
+    "Host",
+    "App",
+    "real-user-roots",
+    "Keychain",
+    "network",
+    "Windows-Linux",
+    "real-plugins",
+    "plugin-loader-config-paths",
+    "native-addons",
+    "node:sqlite",
+    "fs.watch/watchFile",
+    "fd-inheritance-vectors"
+  ],
+  "limitations": [
+    "The probe registers the hook itself; whether Sage owns an equivalent seam before cordis-plugin-loader's await import(name) — and whether loader config paths can load plugins before the patch — was not exercised against the real loader (registered as unverified premise ①④).",
+    "Only three escape families were tested; native addons calling syscalls directly, node:sqlite, and /dev/fd or proc_pidinfo side channels were registered but not run — they would only add to the escape inventory.",
+    "The shim covers the enumerated read surface; unenumerated fs APIs (e.g. fs.readv on an inherited fd, fs.watch) are not proven either way.",
+    "This is not BR-62 or O22 acceptance; it establishes that the in-process fs interception candidate is refuted on this pin/platform by three independent escape families."
+  ]
+}

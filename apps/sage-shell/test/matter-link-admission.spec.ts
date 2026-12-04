@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createMatterLinkAdmission, type MatterLinkAdmissionPorts } from '../src/main/matter-link-admission.js'
-import { createMatterLinkStore, type MatterLinkStore } from '../src/main/matter-workspace-links.js'
+import { createMatterLinkAdmission, type MatterLinkAdmissionPorts } from '../src/main/matter/matter-link-admission.js'
+import { createMatterLinkStore, type MatterLinkStore } from '../src/main/matter/matter-workspace-links.js'
 import type { MatterLinkState, WorkspaceListStatus } from '../src/appservice/contracts.js'
 
 const request = { action: 'link' as const, matterRef: 'matter:one', workspaceRef: 'ws-one' }

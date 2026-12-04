@@ -2,40 +2,41 @@
  *  Lifted out of app-service.ts under the ADR-0426 2000-line ceiling: the runner bodies and
  *  their admission contracts stay pinned in the assembly module; the options surface they read
  *  lives here. Consumers keep importing from app-service.js, which re-exports this type. */
-import type { AcceptanceDecideOutcome, AcceptanceDecisionRequest, AcceptanceStatus, ActiveMatterSelectionOutcome, ActiveMatterSelectionRequest, ApprovalAnswerOutcome, ApprovalGrantRevokeOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactDiff, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactVersionList, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentThumbnail, AttachmentUploadOutcome, AutomationStatus, AutomationWriteOutcome, AutomationWriteRequest, DomainStatus, DomainTicketWriteOutcome, DomainTicketWriteRequest, BillingWriteRequest, CallerBinding, ClarificationAnswerOutcome, ClarificationStatus, CollaborationWriteRequest, CredentialOutcome, DiagnosticBundle, DraftCallerScope, DraftConversionRequest, DraftStatus, EditDraftCreatePreparation, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExpertDirectoryWriteRequest, ExtensionsRuntimeState, ExtensionsStoreStatus, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, InputSelectionOutcome, InputSelectionsStatus, JobOutputOutcome, JobsStatus, KickoffPlanOutcome, KnowledgeBaseCreateRequest, KnowledgeBaseDetail, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, MemoryWriteRequest, ModelConfigOutcome, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteOutcome, NotificationWriteRequest, OnboardingGateStatus, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PlaybookListStatus, PlaybookOutcome, PlaybookRunRecord, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReviewStatus, ReviewWriteRequest, RunLogOutcome, RunMonitorView, RuntimeCapabilitiesStatus, ScheduleCatalogStatus, ScheduleWriteOutcome, SearchOutcome, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SettingsStatus, SettingsWriteRequest, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, WorkspaceRuleWriteRequest } from '../appservice/contracts.js'
+import type { AcceptanceDecideOutcome, AcceptanceDecisionRequest, AcceptanceStatus, ActiveMatterSelectionOutcome, ActiveMatterSelectionRequest, ApprovalAnswerOutcome, ApprovalGrantRevokeOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactDiff, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactVersionList, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentThumbnail, AttachmentUploadOutcome, AttentionSummaryView, AutomationStatus, AutomationWriteOutcome, AutomationWriteRequest, DomainStatus, DomainTicketWriteOutcome, DomainTicketWriteRequest, BillingWriteRequest, CallerBinding, ClarificationAnswerOutcome, ClarificationStatus, CollaborationWriteRequest, CredentialOutcome, DiagnosticBundle, DiagnosticsOpenCrashDumpsOutcome, DraftCallerScope, DraftConversionRequest, DraftStatus, EditDraftCreatePreparation, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExpertDirectoryWriteRequest, ExtensionsRuntimeState, ExtensionsStoreStatus, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, ImportSourcePickOutcome, InputSelectionKind, InputSelectionOutcome, InputSelectionsStatus, JobOutputOutcome, JobsStatus, KickoffPlanOutcome, KnowledgeBaseCreateRequest, KnowledgeBaseDetail, LocalTokenLimitStatus, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, MemoryWriteRequest, ModelConfigOutcome, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteOutcome, NotificationWriteRequest, OnboardingGateStatus, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PlaybookListStatus, PlaybookOutcome, PlaybookRunRecord, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReviewStatus, ReviewWriteRequest, RunLogOutcome, RunMonitorView, RuntimeCapabilitiesStatus, ScheduleCatalogStatus, ScheduleWriteOutcome, SearchOutcome, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SessionSuggestionsOutcome, SessionSuggestionsRequest, SettingsLeaf, SettingsStatus, SettingsWriteRequest, SideChatCreateOutcome, SkillSourcePickOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, WorkspaceAdoptOutcome, WorkspaceAdoptRequest, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, WorkspacePickOutcome, WorkspaceRuleWriteRequest } from '../appservice/contracts.js'
 import type { ActionConfirmationsWiring } from '../appservice/action-confirmations.js'
-import type { ActiveMatterContext } from './active-matter-context.js'
-import type { BillingRead, BillingWriteOutcome } from './billing-store.js'
+import type { ActiveMatterContext } from './matter/active-matter-context.js'
+import type { BillingRead, BillingWriteOutcome } from './commerce/billing-store.js'
 import type { CollaborationWriteOutcome } from './app-service-verdicts.js'
 import type { CommandPipelinePorts, SageDispatchIntent } from '../appservice/command-contracts.js'
-import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from './publication-bundle.js'
+import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from './runtime/publication-bundle.js'
+import type { SessionRenameOutcome } from './session/session-channel.js'
 import type { SagePaths } from '../profile/paths.js'
-import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
-import type { FramePolicyState } from './frame-policy.js'
-import type { GraphWriteOutcome, KnowledgeGraphProjection } from './graph-store.js'
-import type { InboxChannelRecord, InboxChannelWriteOutcome } from './inbox-channel-store.js'
-import type { InboxMessageRead, InboxMessageWriteOutcome } from './inbox-message-store.js'
-import type { KnowledgeBaseCreate } from './knowledge-store.js'
-import type { MatterLinkAdmissionPorts } from './matter-link-admission.js'
-import type { McpSaveRequest, McpServersStatus, McpWriteOutcome } from './mcp.js'
-import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory-store.js'
-import type { OidcAdapter } from './oidc-adapter.js'
-import type { PluginCatalogRead } from './plugin-catalog.js'
-import type { PluginInstallStatus, PluginInstallWriteOutcome } from './plugin-install.js'
+import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './extensions/expert-directory-store.js'
+import type { FramePolicyState } from './shell/frame-policy.js'
+import type { GraphWriteOutcome, KnowledgeGraphProjection } from './knowledge/graph-store.js'
+import type { InboxChannelRecord, InboxChannelWriteOutcome } from './inbox/inbox-channel-store.js'
+import type { InboxMessageRead, InboxMessageWriteOutcome } from './inbox/inbox-message-store.js'
+import type { KnowledgeBaseCreate } from './knowledge/knowledge-store.js'
+import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js'
+import type { McpProbeRequest, McpSaveRequest, McpServersStatus, McpWriteOutcome } from './extensions/mcp.js'
+import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory/memory-store.js'
+import type { OidcAdapter } from './authority/oidc-adapter.js'
+import type { PluginCatalogRead } from './extensions/plugin-catalog.js'
+import type { PluginInstallStatus, PluginInstallWriteOutcome } from './extensions/plugin-install.js'
 import type { ProjectionReadOperation } from '../appservice/projection-read-admission.js'
-import type { RegistrySnapshotPort, RuntimeInventoryProvider } from './runtime-inventory-provider.js'
-import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './review-store.js'
+import type { RegistrySnapshotPort, RuntimeInventoryProvider } from './runtime/runtime-inventory-provider.js'
+import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './matter/review-store.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
-import type { RuntimeInventoryObservation } from './session-prompt-compatibility.js'
-import type { RuntimeInventoryReadinessPort } from './runtime-inventory-readiness.js'
+import type { RuntimeInventoryObservation } from './session/session-prompt-compatibility.js'
+import type { RuntimeInventoryReadinessPort } from './runtime/runtime-inventory-readiness.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import type { SageViewState } from '../product/contracts.js'
-import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
-import type { SessionSendReconcile } from './session-send-reconcile.js'
-import type { SessionSendState } from './session-prompt-dispatch.js'
-import type { StrictRehydratePort } from './matter-rehydrate-port.js'
-import type { TokenVault } from './token-vault.js'
-import type { WorkspaceRuleRecord, WorkspaceRuleWriteOutcome } from './workspace-rules-store.js'
+import type { SessionPromptAttemptStorePort } from './session/session-prompt-attempt-store.js'
+import type { SessionSendReconcile } from './session/session-send-reconcile.js'
+import type { SessionSendState } from './session/session-prompt-dispatch.js'
+import type { StrictRehydratePort } from './matter/matter-rehydrate-port.js'
+import type { TokenVault } from './authority/token-vault.js'
+import type { WorkspaceRuleRecord, WorkspaceRuleWriteOutcome } from './workspace/workspace-rules-store.js'
 
 /** QDR.P07: what the collaboration store port hands back.
  *
@@ -52,6 +53,11 @@ export interface SageAppServiceOptions {
   readonly callerBinding?: CallerBinding | null
   readonly activeMatterContext?: ActiveMatterContext
   readonly framePolicySnapshot?: () => FramePolicyState
+  /** BR-71/78: one device-level end path for sign-out and identity loss; main wires it
+   *  to the device-auth facade so a later business gate cannot outlive the session. */
+  readonly onSessionEnded?: (reason: 'sign-out' | 'identity-lost') => void
+  /** BR-71: a completed device-level sign-in re-arms business availability. */
+  readonly onSessionStarted?: () => void
   /** CTX-01B: the only path that may replace the active matter tuple. */
   readonly selectActiveMatter?: (request: ActiveMatterSelectionRequest) => Promise<ActiveMatterSelectionOutcome>
   /** READ-01A: authentication is not read authority. This independent provider must bind one
@@ -120,6 +126,8 @@ export interface SageAppServiceOptions {
   readonly sessionAttemptStatus?: () => Promise<SessionAttemptStatus>
   /** ADR-0298: the live session stream (SSE) builder; absent keeps the route honest. */
   readonly sessionStream?: () => Promise<Response>
+  /** CUX-14: model-generated follow-up suggestions per completed turn. */
+  readonly sessionSuggestions?: (request: SessionSuggestionsRequest) => Promise<SessionSuggestionsOutcome>
   /** Ticket 030: main-owned read of the live runtime roster (the same observation the inventory
    *  provider uses); absent keeps the capability surface at 未核验 rather than inventing rows. */
   readonly runtimeEffective?: () => RuntimeEffectiveObservation | undefined
@@ -135,8 +143,10 @@ export interface SageAppServiceOptions {
   /** A17 ①: the per-preset routing rules. */
   readonly routingRead?: () => { readonly state: 'read', readonly rules: readonly unknown[] } | { readonly state: 'unavailable' }
   readonly modelConfig?: () => ModelConfigStatus | Promise<ModelConfigStatus>
+  /** WSX-06 (ADR-0587 D2): main-owned read-only workspace pick + candidateToken ledger. */
+  readonly pickWorkspace?: () => Promise<WorkspacePickOutcome>
   /** Ticket 010: main-owned adoption (pick + create over the bridge); absent reports it unwired. */
-  readonly adoptWorkspace?: () => Promise<WorkspaceAdoptOutcome>
+  readonly adoptWorkspace?: (request?: WorkspaceAdoptRequest) => Promise<WorkspaceAdoptOutcome>
   /** Ticket 012: main-owned folded workspace list; absent reports it unread. */
   readonly workspaceList?: () => Promise<WorkspaceListStatus>
   /** Ticket 012 (write half): main-owned workspace mutations; absent refuses with its own code. */
@@ -177,7 +187,7 @@ export interface SageAppServiceOptions {
   readonly draftSettleAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) => boolean
   /** Ticket 005: the session channel read + send halves. */
   readonly sessionChannel?: () => Promise<SessionChannelStatus>
-  readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer' }) => Promise<SessionSendOutcome>
+  readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string }) => Promise<SessionSendOutcome>
   /** Ticket 046: the eleven leaf rows. */
   readonly settingsLeaves?: () => readonly SettingsLeaf[]
   /** B03 (ADR-0526): the runtime-capabilities state-poll read; absent answers the named
@@ -186,18 +196,27 @@ export interface SageAppServiceOptions {
   /** Ticket 020: the device preferences read + save halves. */
   readonly preferences?: () => PreferencesStatus
   readonly preferencesSave?: (request: Partial<PreferencesStatus['requested']>) => PreferencesStatus | undefined
-  /** ADR-0441 / B6: Playbook read halves and the two write ports (save / run). */
+  /** ADR-0441 / B6 + E2E-12: Playbook read halves and the four write ports. */
   readonly playbooks?: () => PlaybookListStatus
   readonly playbookRuns?: () => readonly PlaybookRunRecord[]
   readonly playbookSave?: (request: unknown) => PlaybookOutcome
+  readonly playbookUpdate?: (request: unknown) => PlaybookOutcome
+  readonly playbookDelete?: (request: unknown) => PlaybookOutcome
   readonly playbookRun?: (request: unknown) => PlaybookOutcome | Promise<PlaybookOutcome>
   /** The local settings store halves behind `/.sage/settings`. */
   readonly settings?: () => SettingsStatus
   readonly settingsSave?: (request: SettingsWriteRequest) => SettingsStatus | undefined
+  /** NA-03: local device token limits & current consumption / exceed status. */
+  readonly localTokenLimits?: () => LocalTokenLimitStatus
   /** T12: the local knowledge-base create port; absent keeps the named store denial. */
-  readonly knowledgeCreate?: (request: KnowledgeBaseCreateRequest) => KnowledgeBaseCreate | undefined
+  readonly knowledgeCreate?: (request: KnowledgeBaseCreateRequest) => KnowledgeBaseCreate | Promise<KnowledgeBaseCreate | undefined> | undefined
   /** R8: the knowledge detail port (one named base + its entries); absent keeps the same denial. */
   readonly knowledgeRead?: (request: { readonly baseId: string }) => KnowledgeBaseDetail | undefined
+  /** A07 / E2E-12: explicit on-demand repoWiki generator port. */
+  readonly repoWikiGenerate?: (request: import('../appservice/contracts.js').RepoWikiGenerateRequest) => Promise<import('../appservice/contracts.js').RepoWikiGenerateOutcome> | import('../appservice/contracts.js').RepoWikiGenerateOutcome
+  /** BR-65: main-owned source picks for document-import and skill bundles. */
+  readonly importSourcePick?: () => Promise<ImportSourcePickOutcome>
+  readonly skillSourcePick?: () => Promise<SkillSourcePickOutcome>
   /** R5: the acceptance read half (the state slot) and the one decision write. */
   readonly acceptance?: () => AcceptanceStatus
   readonly acceptanceDecide?: (request: AcceptanceDecisionRequest) => AcceptanceDecideOutcome
@@ -213,6 +232,10 @@ export interface SageAppServiceOptions {
   readonly domainDecide?: (request: DomainTicketWriteRequest) => Promise<DomainTicketWriteOutcome>
   /** R12: the exportable diagnostics bundle (versions, platform, check tri-states only). */
   readonly diagnosticsExport?: () => DiagnosticBundle | undefined
+  /** NA-06: reveal the main-owned crash-dumps directory in the OS file manager. */
+  readonly diagnosticsOpenCrashDumps?: () => Promise<DiagnosticsOpenCrashDumpsOutcome>
+  /** CUX-15 (B5): cross-matter attention summary across pending approvals, clarifications and failures. */
+  readonly attentionRead?: () => Promise<AttentionSummaryView | undefined> | AttentionSummaryView | undefined
   /** R13: artifact version history and the two-version diff over the one observed version. */
   readonly artifactVersions?: (request: { readonly artifactId: string }) => ArtifactVersionList | undefined
   readonly artifactDiff?: (request: { readonly artifactId: string, readonly fromVersion: string, readonly toVersion: string }) => ArtifactDiff | undefined
@@ -235,11 +258,13 @@ export interface SageAppServiceOptions {
   readonly pluginInstallStatus?: () => Promise<PluginInstallStatus>
   /** Wave M3 (ADR-0533): unified multi-source market controller for v2 catalog & two-phase preview/confirm. */
   readonly marketController?: ReturnType<typeof import('./market/market-controller.js').createMarketController>
-  /** Ticket T6: the MCP server layer — the local-patch rows merged with the live tool
-   *  registry, plus the save/delete writes that edit those rows. */
+  /** Ticket T6 + MKB-05/06: the MCP server layer — patch rows merged with live tool registry,
+   *  plus save/delete/probe/restart-host writes. */
   readonly mcpCatalog?: () => Promise<McpServersStatus>
   readonly mcpSave?: (request: McpSaveRequest) => Promise<McpWriteOutcome>
-  readonly mcpDelete?: (id: string) => Promise<McpWriteOutcome>
+  readonly mcpDelete?: (id: string, options?: { readonly clearCredentials?: boolean }) => Promise<McpWriteOutcome>
+  readonly mcpProbe?: (request: McpProbeRequest) => Promise<McpWriteOutcome>
+  readonly mcpRestartHost?: (request: { readonly force: boolean }) => Promise<McpWriteOutcome>
   /** Figma expert directory: custom experts + user teams under the data root. Absent keeps the
    *  named store denial. Same local-system family as the collaboration write — device-local
    *  catalogue data that binds no matter, session or external system. */
@@ -258,7 +283,7 @@ export interface SageAppServiceOptions {
     /** A16: the proposal ledger, or null when its file is unreadable. */
     readonly proposals: readonly import('../appservice/contracts.js').MemoryProposalView[] | null
     /** A19: auto-distilled memory candidates awaiting human confirmation. */
-    readonly candidates?: readonly import('./memory-candidates.js').MemoryCandidateRecord[] | null
+    readonly candidates?: readonly import('./memory/memory-candidates.js').MemoryCandidateRecord[] | null
     readonly capturedAt: string
   } | undefined
   readonly memoryStoreWrite?: (request: MemoryWriteRequest) => MemoryWriteOutcome | undefined
@@ -319,6 +344,8 @@ export interface SageAppServiceOptions {
   /** Ticket 006: stop/resume and the pending-item edits. */
   readonly sessionStop?: (request: { readonly matterRef: string }) => Promise<SessionControlOutcome>
   readonly sessionResume?: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<SessionControlOutcome>
+  /** C14 (ADR-0546 B3): the session-title rename act — wired to `sessionChannel.rename`. */
+  readonly sessionTitle?: (request: { readonly matterRef: string, readonly title: string }) => Promise<SessionRenameOutcome>
   readonly pendingUpdate?: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }, matterRef: string) => { readonly ok: boolean, readonly code?: string }
   readonly queueItemUpdate?: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }, matterRef: string) => QueueItemOutcome | Promise<QueueItemOutcome>
   readonly sessionHistory?: () => SessionHistoryStatus
@@ -329,10 +356,10 @@ export interface SageAppServiceOptions {
   /** Ticket 034: the clarification loop — the live pending cards plus the one answer write. */
   readonly sessionClarifications?: () => Promise<ClarificationStatus>
   readonly sessionClarificationAnswer?: (request: { readonly matterRef: string, readonly requestId: string, readonly answers: readonly unknown[] }) => Promise<ClarificationAnswerOutcome>
-  /** Ticket 038: the input-area selectors — read-only lists plus select/clear of carried refs. */
+  /** Ticket 038 / MKB-08: the input-area selectors — read-only lists plus select/clear of carried refs. */
   readonly inputSelections?: () => Promise<InputSelectionsStatus>
-  readonly inputSelectionsSelect?: (request: { readonly action: 'select', readonly kind: 'skill' | 'plugin', readonly ref: string }, admittedMatterRef?: string) => InputSelectionOutcome
-  readonly inputSelectionsClear?: (request: { readonly action: 'clear', readonly kind: 'skill' | 'plugin', readonly ref?: string }, admittedMatterRef?: string) => InputSelectionOutcome
+  readonly inputSelectionsSelect?: (request: { readonly action: 'select', readonly kind: InputSelectionKind, readonly ref: string }, admittedMatterRef?: string) => InputSelectionOutcome
+  readonly inputSelectionsClear?: (request: { readonly action: 'clear', readonly kind: InputSelectionKind, readonly ref?: string }, admittedMatterRef?: string) => InputSelectionOutcome
   /** Ticket 039: the plan/goal mode projection plus the one named switch (no default write). */
   readonly sessionPlanMode?: () => Promise<SessionPlanModeStatus>
   readonly sessionPlanModeSwitch?: (request: { readonly active: boolean }, admittedMatterRef?: string) => Promise<PlanModeSwitchReceipt>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { readSubRuns } from '../src/main/session-sub-runs.js'
+import { readSubRuns } from '../src/main/session/session-sub-runs.js'
 
 /**
  * A10: a child is discoverable only through the parent's `subagent` tool result, and readable only

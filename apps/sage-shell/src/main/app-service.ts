@@ -15,20 +15,20 @@ import { admitDeviceAggregateRead, admitProjectionRead } from '../appservice/pro
 import type { ProjectionReadScope } from '../appservice/projection-read-admission.js'
 import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'
 import { isMatterStoreFailureCode } from '../appservice/command-contracts.js'
-import { createSageAuthorityRuntime } from './authority-runtime.js'
-import { createMatterLinkAdmission } from './matter-link-admission.js'
-import { sessionCoreIdentityFacts } from './session-core-identity.js'
-import { assembleSessionCoreAuthorizationRequest } from './authorization-assembly.js'
-import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
-import { loadOrganizationPolicy } from './organization-policy.js'
+import { createSageAuthorityRuntime } from './authority/authority-runtime.js'
+import { createMatterLinkAdmission } from './matter/matter-link-admission.js'
+import { sessionCoreIdentityFacts } from './session/session-core-identity.js'
+import { assembleSessionCoreAuthorizationRequest } from './authority/authorization-assembly.js'
+import { ACTION_AUTHORITY_TABLE } from './authority/action-authority-table.js'
+import { loadOrganizationPolicy } from './authority/organization-policy.js'
 import type { ActiveMatterContextStatus, CollaborationWriteRequest, ExpertDirectoryWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, BillingWriteRequest, GraphWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
-import { projectionReadScope } from './projection-read-scope.js'
-import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
-import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory-store.js'
-import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './review-store.js'
-import type { GraphWriteOutcome, KnowledgeGraphProjection } from './graph-store.js'
-import type { BillingRead, BillingWriteOutcome } from './billing-store.js'
-import { createAcceptanceDecideRunner, createApprovalGrantRevokeRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAttachmentThumbnailRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createDomainWriteRunner, createKnowledgeReadRunner, createMcpReadRunner, createMcpWriteRunner, createNotificationWriteRunner, createPluginInstallReadRunner, createPluginInstallWriteRunner, createWorkspaceRulesReadRunner, createWorkspaceRulesWriteRunner } from './local-system-runners.js'
+import { projectionReadScope } from './authority/projection-read-scope.js'
+import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './extensions/expert-directory-store.js'
+import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory/memory-store.js'
+import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './matter/review-store.js'
+import type { GraphWriteOutcome, KnowledgeGraphProjection } from './knowledge/graph-store.js'
+import type { BillingRead, BillingWriteOutcome } from './commerce/billing-store.js'
+import { createAcceptanceDecideRunner, createApprovalGrantRevokeRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAttachmentThumbnailRunner, createAttentionReadRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createDiagnosticsOpenCrashDumpsRunner, createDomainWriteRunner, createKnowledgeReadRunner, createMcpReadRunner, createMcpWriteRunner, createNotificationWriteRunner, createPluginInstallReadRunner, createPluginInstallWriteRunner, createRepoWikiGenerateRunner, createWorkspacePickRunner, createWorkspaceRulesReadRunner, createWorkspaceRulesWriteRunner } from './local-system-runners.js'
 import { createInboxChannelsReadRunner, createInboxChannelsWriteRunner, createInboxMessagesReadRunner, createInboxMessagesWriteRunner } from './app-service-inbox-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 import { collaborationRejectionBody, isBillingWriteOutcome, isCollaborationRejection, isCollaborationWriteOutcome, isExpertDirectorySliceRead, isExpertDirectoryWriteOutcome, isExtensionsStoredRead, isKnowledgeGraphReadValue, isGraphWriteOutcome, isKnowledgeWriteOutcome, isLocalSystemBootstrapState, isMemoryReadValue, isMemoryWriteOutcome, isPluginCatalogReadValue, isReviewReadValue, isReviewWriteOutcome, isSettingsSavedReceipt, skillInstallRejection } from './app-service-verdicts.js'
@@ -102,15 +102,21 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
             : { state: 'allowed' as const, value: { bindingRef: binding.correlation } },
           verifyIdentitySession: async () => {
             const session = options.vault.identitySession()
-            return session === null
-              ? { state: 'unavailable' as const }
-              : { state: 'allowed' as const, value: { sessionRef: session.sessionRef } }
+            if (session === null) return { state: 'unavailable' as const }
+            if (binding?.sessionRef !== undefined && (binding.sessionRef === null || session.sessionRef !== binding.sessionRef)) {
+              return { state: 'unavailable' as const }
+            }
+            return { state: 'allowed' as const, value: { sessionRef: session.sessionRef } }
           },
           verifyFrame: async () => {
             const frame = options.framePolicySnapshot?.()
-            return frame === undefined || !frame.ready || frame.contaminated
-              ? { state: 'unavailable' as const }
-              : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+            if (frame === undefined || !frame.ready || frame.contaminated) {
+              return { state: 'unavailable' as const }
+            }
+            if (binding?.frameGeneration !== undefined && frame.generation !== binding.frameGeneration) {
+              return { state: 'unavailable' as const }
+            }
+            return { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
           },
           read: async () => {
             const value = await read(null)
@@ -145,6 +151,9 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
             return { state: 'unavailable' as const }
           }
           if (identitySession.sessionRef !== snapshot.sessionRef) return { state: 'stale' as const }
+          if (binding.sessionRef !== undefined && (binding.sessionRef === null || identitySession.sessionRef !== binding.sessionRef)) {
+            return { state: 'unavailable' as const }
+          }
           return {
             state: 'allowed' as const,
             value: {
@@ -158,6 +167,7 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
           }
         },
         authorizeRead: async ({ operation, initialContext }) => {
+          if (options.callerBinding?.readPolicyBound === false) return { state: 'unavailable' as const }
           const decision = await options.authorizeProjectionRead?.({
             sessionRef: initialContext.sessionRef,
             matterId: initialContext.matterRef,
@@ -187,6 +197,7 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
             || snapshot.contextGeneration !== initialContext.contextGeneration
             || snapshot.frameGeneration !== initialContext.frameGeneration
             || snapshot.frameGeneration !== frame.generation
+            || (options.callerBinding?.frameGeneration !== undefined && frame.generation !== options.callerBinding.frameGeneration)
             || snapshot.actorScopeRef !== readPolicy.actorScopeRef
           ) return { state: 'stale' as const }
 
@@ -477,7 +488,7 @@ function createSettingsReadRunner(options: SageAppServiceOptions): () => Promise
 function createSettingsWriteRunner(options: SageAppServiceOptions): (request: SettingsWriteRequest) => Promise<Response> {
   return async (request) => {
     const correlation = options.callerBinding?.correlation ?? randomUUID()
-    const result = await admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications', readonly savedAt: string | null }>({
+    const result = await admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications' | 'tokenLimits', readonly savedAt: string | null }>({
       correlation,
       unavailableCode: 'settings-unavailable',
       validatesWriteValue: isSettingsSavedReceipt,
@@ -587,14 +598,23 @@ function createKnowledgeWriteRunner(options: SageAppServiceOptions): (request: K
         },
         write: async () => {
           const saved = options.knowledgeCreate?.(request)
-          if (saved === undefined) return { state: 'unavailable' as const }
-          if (saved.state === 'saved') {
-            return { state: 'allowed' as const, value: { state: 'saved' as const, baseId: saved.baseId, savedAt: saved.savedAt } }
+          const outcome = saved === undefined ? undefined : await saved
+          if (outcome === undefined) return { state: 'unavailable' as const }
+          if (outcome.state === 'saved') {
+            return {
+              state: 'allowed' as const,
+              value: {
+                state: 'saved' as const,
+                baseId: outcome.baseId,
+                savedAt: outcome.savedAt,
+                ...(outcome.pairing === undefined ? {} : { pairing: outcome.pairing }),
+              },
+            }
           }
           // W9-B-2: deterministic skill-payload refusals are receipts, not outages —
           // they reach the caller under their own code instead of the generic store code.
-          if (saved.reason !== 'knowledge-store-unavailable') {
-            return { state: 'allowed' as const, value: skillInstallRejection(saved.reason) }
+          if (outcome.reason !== 'knowledge-store-unavailable') {
+            return { state: 'allowed' as const, value: skillInstallRejection(outcome.reason) }
           }
           return { state: 'unavailable' as const }
         },
@@ -611,6 +631,63 @@ function createKnowledgeWriteRunner(options: SageAppServiceOptions): (request: K
   }
 }
 
+
+/** BR-65: a source pick is a device-local read+token act — same local-system admission
+ *  family as the extensions read (caller binding, ready uncontaminated frame, post-read
+ *  freshness). The pick's own outcome — picked/cancelled/refused — is the read value;
+ *  an absent provider or a thrown pick collapses to the admission's named denial. */
+function isSourcePickOutcome(value: unknown): value is import('../appservice/contracts.js').ImportSourcePickOutcome | import('../appservice/contracts.js').SkillSourcePickOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'cancelled') return true
+  if (record.state === 'refused') return typeof record.code === 'string' && record.code !== ''
+  if (record.state !== 'picked') return false
+  return typeof record.token === 'string' && record.token !== ''
+}
+
+function createSourcePickRunner(
+  options: SageAppServiceOptions,
+  pick: (() => Promise<import('../appservice/contracts.js').ImportSourcePickOutcome | import('../appservice/contracts.js').SkillSourcePickOutcome>) | undefined,
+  unavailableCode: 'import-source-pick-unavailable' | 'skill-source-pick-unavailable',
+): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<import('../appservice/contracts.js').ImportSourcePickOutcome | import('../appservice/contracts.js').SkillSourcePickOutcome>({
+      correlation,
+      unavailableCode,
+      validatesReadValue: isSourcePickOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          if (pick === undefined) return { state: 'unavailable' as const }
+          const outcome = await pick().catch(() => undefined)
+          return outcome === undefined
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: outcome }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
 
 function isDevicePreferencesState(value: unknown): value is DevicePreferencesState {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
@@ -1275,12 +1352,18 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     settingsWrite: createSettingsWriteRunner(options),
     knowledgeWrite: createKnowledgeWriteRunner(options),
     knowledgeRead: createKnowledgeReadRunner(options),
+    repoWikiGenerate: createRepoWikiGenerateRunner(options),
+    importSourcePick: createSourcePickRunner(options, options.importSourcePick, 'import-source-pick-unavailable'),
+    skillSourcePick: createSourcePickRunner(options, options.skillSourcePick, 'skill-source-pick-unavailable'),
     acceptanceDecide: createAcceptanceDecideRunner(options),
     notificationWrite: createNotificationWriteRunner(options),
     approvalGrantRevoke: createApprovalGrantRevokeRunner(options),
     automationWrite: createAutomationWriteRunner(options),
     domainWrite: createDomainWriteRunner(options),
     diagnosticsExport: createDiagnosticsExportRunner(options),
+    diagnosticsOpenCrashDumps: createDiagnosticsOpenCrashDumpsRunner(options),
+    attentionRead: createAttentionReadRunner(options),
+    pickWorkspace: createWorkspacePickRunner(options),
     artifactVersions: createArtifactVersionsRunner(options),
     artifactDiff: createArtifactDiffRunner(options),
     attachmentThumbnail: createAttachmentThumbnailRunner(options),
@@ -1312,6 +1395,17 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     protectedEffectPorts: sessionCoreAssembly.ports,
     matterGovernancePorts: sessionCoreAssembly.matterPorts,
     draftCustodyPorts: sessionCoreAssembly.draftPorts,
+    authLifecyclePorts: {
+      verifyCaller: async () => options.callerBinding === undefined || options.callerBinding === null
+        ? { state: 'unavailable' as const }
+        : { state: 'allowed' as const, value: { bindingRef: options.callerBinding.correlation } },
+      verifyFrame: async () => {
+        const frame = options.framePolicySnapshot?.()
+        return frame === undefined || !frame.ready || frame.contaminated
+          ? { state: 'unavailable' as const }
+          : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+      },
+    },
     ...(sessionCoreAssembly.prepareSessionPrompt === undefined
       ? {}
       : { prepareSessionPrompt: sessionCoreAssembly.prepareSessionPrompt }),
@@ -1351,6 +1445,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
                 sessionId: outcome.sessionId,
                 requestId: outcome.requestId,
                 mode: outcome.mode,
+                ...(outcome.agentPreset === undefined ? {} : { agentPreset: outcome.agentPreset }),
               }
             }
             if (outcome.state === 'refused') return { state: 'refused' as const, code: outcome.code }
@@ -1359,6 +1454,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
         }),
     ...(options.sessionAttemptStatus === undefined ? {} : { sessionAttemptStatus: options.sessionAttemptStatus }),
     ...(options.sessionStream === undefined ? {} : { sessionStream: options.sessionStream }),
+    ...(options.sessionSuggestions === undefined ? {} : { sessionSuggestions: options.sessionSuggestions }),
     protectedEffectCorrelation: () => options.callerBinding?.correlation ?? randomUUID(),
     ...(options.fixtureProjection === undefined ? {} : { fixtureProjection: options.fixtureProjection }),
     ...(options.runtimeEffective === undefined ? {} : { runtimeEffective: options.runtimeEffective }),
@@ -1391,6 +1487,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.playbooks === undefined ? {} : { playbooks: options.playbooks }),
     ...(options.playbookRuns === undefined ? {} : { playbookRuns: options.playbookRuns }),
     ...(options.playbookSave === undefined ? {} : { playbookSave: options.playbookSave }),
+    ...(options.playbookUpdate === undefined ? {} : { playbookUpdate: options.playbookUpdate }),
+    ...(options.playbookDelete === undefined ? {} : { playbookDelete: options.playbookDelete }),
     ...(options.playbookRun === undefined ? {} : { playbookRun: options.playbookRun }),
     ...(options.credentials === undefined ? {} : { credentials: options.credentials }),
     ...(options.modelRoutes === undefined ? {} : { modelRoutes: options.modelRoutes }),
@@ -1518,11 +1616,13 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.toolResults === undefined ? {} : { toolResults: options.toolResults }),
     ...(options.reviews === undefined ? {} : { reviews: options.reviews }),
     ...(options.onboarding === undefined ? {} : { onboarding: options.onboarding }),
+    ...(options.localTokenLimits === undefined ? {} : { localTokenLimits: options.localTokenLimits }),
     ...(options.authority === undefined
       ? {}
       : { commandPorts: createAuthorizationCommandPorts({ ...options, authority: options.authority }) }),
     login: async () => {
       const outcome = await adapter.startLogin(vault)
+      if (outcome.ok) options.onSessionStarted?.()
       return serviceJson(
         outcome.ok
           ? { auth: 'signed-in', displayName: outcome.displayName }
@@ -1556,6 +1656,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
         })
       }
       vault.signOut()
+      options.onSessionEnded?.('sign-out')
       return serviceJson({ auth: 'signed-out' }, 200)
     },
   })

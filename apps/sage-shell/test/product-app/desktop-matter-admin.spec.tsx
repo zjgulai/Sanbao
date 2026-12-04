@@ -1,11 +1,12 @@
 /** @vitest-environment jsdom */
-import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
-import { act, createElement } from 'react'
+import { recentRefusals } from '../../src/product/app/desktop/ui/reason-copy.js'
+import { act, createElement, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DesktopPage } from '../../src/product/app/desktop/page.js'
-import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { DesktopPage, MatterSection } from '../../src/product/app/desktop/page.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
+import type { DesktopReadState } from '../../src/product/app/desktop/session/session-controller.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 const cleanups: Array<() => void> = []
@@ -26,6 +27,24 @@ async function mount(readState: () => Promise<DesktopRead>) {
   await act(async () => {
     root.render(createElement(DesktopPage, { readState, readBootstrap: unavailableBootstrap, preferencesController: inertPreferencesController }))
   })
+  cleanups.push(() => { act(() => root.unmount()); container.remove() })
+  return container
+}
+
+async function mountMatterSection(readState: () => Promise<DesktopRead>) {
+  function Harness() {
+    const [state, setState] = useState<DesktopReadState>({ kind: 'loading' })
+    const load = useCallback(() => { void readState().then(setState) }, [])
+    useEffect(() => { load() }, [load])
+    const currentMatterRef = state.kind === 'read'
+      ? (state.session?.context.matterRef ?? (state.activeContext?.state === 'active' ? state.activeContext.matterId : undefined))
+      : undefined
+    return createElement(MatterSection, { state, currentMatterRef, refresh: load })
+  }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  await act(async () => { root.render(createElement(Harness)) })
   cleanups.push(() => { act(() => root.unmount()); container.remove() })
   return container
 }
@@ -77,8 +96,7 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
       } })
     })
     vi.stubGlobal('fetch', fetcher)
-    const container = await mount(read)
-    await click(control(container, '工作区'))
+    const container = await mountMatterSection(read)
     const matter = container.querySelector<HTMLSelectElement>('select[aria-label="关联事项"]')
     const workspace = container.querySelector<HTMLSelectElement>('select[aria-label="关联工作区"]')
     expect(Array.from(matter?.options ?? []).map(option => option.value)).toEqual(['', 'matter:one'])
@@ -131,8 +149,7 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
       } })
     })
     vi.stubGlobal('fetch', fetcher)
-    const container = await mount(read)
-    await click(control(container, '工作区'))
+    const container = await mountMatterSection(read)
     await click(control(container, '关联并开始 走查事项'))
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
       '/.sage/matter/link', '/.sage/matter/link', '/.sage/context/select',
@@ -155,8 +172,7 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     const read = vi.fn(async () => initial)
     const fetcher = vi.fn(async () => Response.json({ state: 'read', links: [], trail: [] }))
     vi.stubGlobal('fetch', fetcher)
-    const container = await mount(read)
-    await click(control(container, '工作区'))
+    const container = await mountMatterSection(read)
     const matter = container.querySelector<HTMLSelectElement>('select[aria-label="关联事项"]')!
     const workspace = container.querySelector<HTMLSelectElement>('select[aria-label="关联工作区"]')!
     await act(async () => {
@@ -188,8 +204,7 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
       return Response.json({ state: 'unavailable', links: [], trail: [], code: 'matter-link-access-denied' })
     })
     vi.stubGlobal('fetch', fetcher)
-    const container = await mount(read)
-    await click(control(container, '工作区'))
+    const container = await mountMatterSection(read)
     const matter = container.querySelector<HTMLSelectElement>('select[aria-label="关联事项"]')!
     const workspace = container.querySelector<HTMLSelectElement>('select[aria-label="关联工作区"]')!
     await act(async () => {
@@ -220,8 +235,7 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
       state: 'active', contextGeneration: 5, matterId: 'matter:one', revisionId: 'revision:new', workspaceRef: 'workspace:one', frameGeneration: 5,
     } }))
     vi.stubGlobal('fetch', fetcher)
-    const container = await mount(read)
-    await click(control(container, '工作区'))
+    const container = await mountMatterSection(read)
     expect(control(container, '设为当前 走查事项').disabled).toBe(false)
     expect(container.querySelector('button[aria-label="设为当前 已归档事项"]')).toBeNull()
     expect(fetcher).not.toHaveBeenCalled()
@@ -230,7 +244,6 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     expect(fetcher.mock.calls[0]?.[0]).toBe('/.sage/context/select')
     expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({ matterId: 'matter:one', expectedContextGeneration: 4 })
     expect(read).toHaveBeenCalledTimes(2)
-    expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
     expect(control(container, '当前事项 走查事项').disabled).toBe(true)
   })
 
@@ -242,22 +255,18 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     const fetcher = vi.fn(async () => Response.json({ state: 'refused', code: 'active-context-stale', retryable: true }))
     vi.stubGlobal('fetch', fetcher)
     const read = vi.fn(async () => initial)
-    const container = await mount(read)
-    await click(control(container, '工作区'))
+    const container = await mountMatterSection(read)
     await click(control(container, '设为当前 走查事项'))
     expect(container.textContent).not.toContain('active-context-stale')
     expect(recentRefusals().some((item) => item.code === 'active-context-stale')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(read).toHaveBeenCalledTimes(1)
-    // The session view only renders on the task page — probe there, where minted local context
-    // would actually surface (on 工作区 the element is absent regardless of state).
-    await click(control(container, '新任务'))
-    expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="当前事项 走查事项"]')).toBeNull()
+    expect(control(container, '设为当前 走查事项').disabled).toBe(false)
   })
 
   it('renders the roster, the administration read-backs and the real action entries for the current matter', async () => {
     const read = classifyDesktopState({ ...desktopSessionPayload(), ...MATTER_PAYLOAD })
-    const container = await mount(async () => read)
-    await click(control(container, '工作区'))
+    const container = await mountMatterSection(async () => read)
     const section = container.querySelector('[aria-label="事项"]')
     expect(section).not.toBeNull()
     // ADR-0438 D8 / B1: the three partitions became their own pages, so this section links to them
@@ -268,19 +277,15 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     expect(section?.textContent).toContain('走查事项')
     expect(section?.textContent).toContain('触发：待继续输入×2')
     expect(section?.textContent).toContain('已归档')
-    expect(section?.textContent).toContain('已完成归档')
-    expect(section?.textContent).toContain('最近重命名：旧名 → 走查事项（以服务回读为准）')
-    expect(section?.textContent).toContain('最近批量（归档）：共 1 · 受理 1 / 拒绝 0')
-    // 桌面审计 F-007：卡片文案面向用户，接线事实不再出现在界面上。
+    expect(section?.textContent).toContain('已完成')
+    expect(section?.textContent).toContain('最近改名：旧名 → 走查事项')
+    expect(section?.textContent).toContain('最近批量（归档）：共 1 项 · 成功 1 / 未成功 0')
     expect(section?.textContent).toContain('归档后的事项可以在这里恢复')
     expect(section?.textContent).not.toContain('均已接通')
-    // L1-A.2: the current matter (fixture session context = matter:one) carries the real entries —
-    // rename + the two archive grounds; matter:two is archived but NOT current, so no restore here.
-    expect(section?.querySelector('button[aria-label="重命名当前事项"]')).not.toBeNull()
-    // 桌面审计 F-007：一个归档主操作 + 归档依据字段，不再是两个同权重按钮。
-    expect(section?.querySelector('button[aria-label="归档当前事项"]')).not.toBeNull()
-    expect(section?.querySelector('select[aria-label="归档依据"]')).not.toBeNull()
-    expect(section?.querySelector('button[aria-label="恢复当前事项"]')).toBeNull()
+    expect(section?.querySelector('button[aria-label="重命名当前任务"]')).not.toBeNull()
+    expect(section?.querySelector('button[aria-label="归档当前任务"]')).not.toBeNull()
+    expect(section?.querySelector('select[aria-label="归档原因"]')).not.toBeNull()
+    expect(section?.querySelector('button[aria-label="恢复当前任务"]')).toBeNull()
   })
 
   it('posts the admitted actions with the current matter ref and re-reads the read-backs', async () => {
@@ -291,26 +296,25 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     vi.stubGlobal('fetch', fetcher)
     const read = classifyDesktopState({ ...desktopSessionPayload(), ...MATTER_PAYLOAD })
     const readState = vi.fn(async () => read)
-    const container = await mount(readState)
-    await click(control(container, '工作区'))
+    const container = await mountMatterSection(readState)
 
     const input = container.querySelector<HTMLInputElement>('input[aria-label="事项新名称"]')!
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '  新名称  ')
     await act(async () => { input.dispatchEvent(new Event('input', { bubbles: true })) })
     const clicksBefore = readState.mock.calls.length
-    await click(control(container, '重命名当前事项'))
+    await click(control(container, '重命名当前任务'))
     const rename = fetcher.mock.calls.find(([url]) => url === '/.sage/matter-admin')
     expect(JSON.parse(String(rename?.[1]?.body))).toEqual({ action: 'rename', matterRef: 'matter:one', title: '新名称' })
-    expect(container.textContent).toContain('重命名已提交（以服务回读为准）。')
+    expect(container.textContent).toContain('已提交改名。')
     expect(readState.mock.calls.length).toBeGreaterThan(clicksBefore)
 
     await act(async () => {
-      const select = container.querySelector<HTMLSelectElement>('select[aria-label="归档依据"]')!
+      const select = container.querySelector<HTMLSelectElement>('select[aria-label="归档原因"]')!
       const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
       setter?.call(select, 'stopped')
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })
-    await click(control(container, '归档当前事项'))
+    await click(control(container, '归档当前任务'))
     const archive = fetcher.mock.calls.filter(([url]) => url === '/.sage/matter-admin').at(-1)
     expect(JSON.parse(String(archive?.[1]?.body))).toEqual({ action: 'archive', matterRef: 'matter:one', ground: 'stopped' })
   })
@@ -332,13 +336,12 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
       },
     }
     const read = classifyDesktopState({ ...desktopSessionPayload(), ...payload })
-    const container = await mount(async () => read)
-    await click(control(container, '工作区'))
+    const container = await mountMatterSection(async () => read)
 
     // The current matter is archived: the restore entry replaces the archive pair.
-    expect(container.querySelector('button[aria-label="恢复当前事项"]')).not.toBeNull()
-    expect(container.querySelector('button[aria-label="归档当前事项"]')).toBeNull()
-    await click(control(container, '恢复当前事项'))
+    expect(container.querySelector('button[aria-label="恢复当前任务"]')).not.toBeNull()
+    expect(container.querySelector('button[aria-label="归档当前任务"]')).toBeNull()
+    await click(control(container, '恢复当前任务'))
     const restore = fetcher.mock.calls.find(([url]) => url === '/.sage/matter-admin')
     expect(JSON.parse(String(restore?.[1]?.body))).toEqual({ action: 'restore', matterRef: 'matter:one' })
     expect(container.textContent).toContain('当前没有执行该操作的授权；未记录任何改动。')
@@ -349,8 +352,7 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
       ...desktopSessionPayload(),
       matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
     })
-    const container = await mount(async () => unavailable)
-    await click(control(container, '工作区'))
+    const container = await mountMatterSection(async () => unavailable)
     const section = container.querySelector('[aria-label="事项"]')
     // B4: a failed roster read is the unavailable state panel — never an empty list — with a retry.
     expect(section?.textContent).toContain('任务列表暂时读不出来')
@@ -360,8 +362,7 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
 
     const malformed = classifyDesktopState({ ...desktopSessionPayload(), matterList: { state: 'read' } })
     expect('matterList' in malformed).toBe(false)
-    const second = await mount(async () => malformed)
-    await click(control(second, '工作区'))
+    const second = await mountMatterSection(async () => malformed)
     expect(second.querySelector('[aria-label="事项"]')).toBeNull()
   })
 })
@@ -375,7 +376,7 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
 // projection that drops the active row fails closed here: no candidate, never a bare matterRef
 // title. matter-selection.ts accepts `selected` only when the generation strictly advances.
 describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => {
-  const NO_CONTEXT_REFUSAL = '发送尚未接通：当前没有可用会话上下文（会话投影不可读或格式不合法），本次未发送，草稿已保留。'
+  const NO_CONTEXT_REFUSAL = '当前对话还没有准备好，本次没发出去，草稿已保留。'
   const rosterRow = (matterRef: string, title: string, updatedAt: string) => ({
     itemId: matterRef, matterRef, title, partition: 'in-progress', triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt,
   })
@@ -448,8 +449,11 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
     const container = await mount(async () => malformed)
     expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
     await click(control(container, '工作区'))
+    await click(control(container, '进入工作区 工作区'))
     expect(container.querySelector('[aria-label="事项"]')).toBeNull()
+    expect(container.querySelector('[aria-label="本工作区任务列表"]')).toBeNull()
 
+    await click(control(container, '新任务'))
     const field = await sendDraft(container, '这一草稿必须保留')
     expect(fetcher).not.toHaveBeenCalled()
     expect(container.textContent).toContain(NO_CONTEXT_REFUSAL)
@@ -471,8 +475,10 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
     const container = await mount(async () => signedOut)
     expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
     await click(control(container, '工作区'))
-    expect(container.querySelector('[aria-label="事项列表"]')?.textContent).toContain('走查事项')
+    await click(control(container, '进入工作区 工作区'))
+    expect(container.querySelector('[aria-label="本工作区任务列表"]')?.textContent).toContain('走查事项')
 
+    await click(control(container, '新任务'))
     const field = await sendDraft(container, '退出态草稿')
     expect(fetcher).not.toHaveBeenCalled()
     expect(container.textContent).toContain(NO_CONTEXT_REFUSAL)
@@ -507,8 +513,10 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
     const container = await mount(async () => wrongWorkspace)
     expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
     await click(control(container, '工作区'))
-    expect(container.querySelector('[aria-label="事项列表"]')?.textContent).toContain('走查事项')
+    await click(control(container, '进入工作区 工作区二'))
+    expect(container.querySelector('[aria-label="本工作区任务列表"]')?.textContent).toContain('走查事项')
 
+    await click(control(container, '新任务'))
     const field = await sendDraft(container, '错绑定草稿')
     expect(fetcher).not.toHaveBeenCalled()
     expect(container.textContent).toContain(NO_CONTEXT_REFUSAL)
@@ -545,13 +553,13 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
     const container = await mount(async () => capped)
     expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
     await click(control(container, '工作区'))
-    expect(container.querySelectorAll('[aria-label="事项列表"] .matter-row')).toHaveLength(50)
-    expect(container.textContent).toContain('按状态查看事项')
-    expect(container.textContent).not.toContain('待我处理 0 · 进行中 50 · 验收 0')
-    expect(container.querySelector('button[aria-label^="当前事项"]')).toBeNull()
+    await click(control(container, '进入工作区 工作区'))
+    expect(container.querySelectorAll('[aria-label="未归属工作区的事项"] .ws-files-row')).toHaveLength(50)
+    expect(container.querySelector('[aria-label="本工作区任务列表"]')).toBeNull()
     // The absent matter's bare ref must never surface as a title.
     expect(container.textContent).not.toContain('matter:one')
 
+    await click(control(container, '新任务'))
     const field = await sendDraft(container, '旧事项草稿')
     expect(fetcher).not.toHaveBeenCalled()
     expect(container.textContent).toContain(NO_CONTEXT_REFUSAL)
@@ -565,16 +573,16 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
     })
     const cInactive = await mount(async () => inactive)
     await sendDraft(cInactive, '无活动事项草稿')
-    expect(cInactive.textContent).toContain('发送尚未接通：当前没有活动事项。先接入工作区并创建事项，本次未发送，草稿已保留。')
+    expect(cInactive.textContent).toContain('请先选一个工作区并创建任务后再发送，草稿已保留。')
 
     const cBlocked = await mount(async () => ({ kind: 'blocked', code: 'projection-read-unavailable' }))
     await sendDraft(cBlocked, '阻断态草稿')
     // 桌面审计 F-014：拒绝文案不直出原始码，给出查看路径。
-    expect(cBlocked.textContent).toContain('发送尚未接通：状态读取被拒绝，本次未发送，草稿已保留。可在「帮助与诊断」查看原因。')
+    expect(cBlocked.textContent).toContain('连接异常，本次没发出去，草稿已保留。可在「帮助与诊断」导出排查包。')
     expect(cBlocked.textContent).not.toContain('状态读取被拒绝（projection-read-unavailable）')
     const cSignedOut = await mount(async () => ({ kind: 'blocked', code: 'identity-refresh-unavailable' }))
     await sendDraft(cSignedOut, '签出态草稿')
-    expect(cSignedOut.textContent).toContain('发送尚未接通：尚未登录或登录状态未就绪，打开「账号与设置」完成登录后重新发送')
+    expect(cSignedOut.textContent).toContain('请先登录后再发送：在左下角「账号与设置」登录')
   })
 
   it('refuses a selected receipt that does not advance the generation without switching locally', async () => {
@@ -589,8 +597,7 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
       state: 'active', contextGeneration: 4, matterId: 'matter:one', revisionId: 'revision:one', workspaceRef: 'workspace:one', frameGeneration: 4,
     } }))
     vi.stubGlobal('fetch', fetcher)
-    const container = await mount(read)
-    await click(control(container, '工作区'))
+    const container = await mountMatterSection(read)
     await click(control(container, '设为当前 走查事项'))
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(fetcher.mock.calls[0]?.[0]).toBe('/.sage/context/select')

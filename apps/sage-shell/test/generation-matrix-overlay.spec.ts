@@ -18,7 +18,7 @@ import {
   GENERATION_MATRIX_OVERLAY_FILE,
   createGenerationMatrixOverlayMinter,
   loadGenerationMatrixOverlay,
-} from '../src/main/generation-matrix-overlay.js'
+} from '../src/main/runtime/generation-matrix-overlay.js'
 import {
   SESSION_PROMPT_CAPABILITY_REGISTRY_REL_PATH,
   SESSION_PROMPT_MATRIX_BUNDLE_REL_PATH,
@@ -26,11 +26,11 @@ import {
   SESSION_PROMPT_REQUIREMENT_BUNDLE_REL_PATH,
   loadSessionPromptCompatibilityPublication,
   loadSessionPromptRequirementBundle,
-} from '../src/main/publication-bundle.js'
-import { createHostLiveInventoryProjectionProvider } from '../src/main/runtime-inventory.js'
-import { createRuntimeInventoryProvider } from '../src/main/runtime-inventory-provider.js'
-import { scanAgentPresetRegistryDefault } from '../src/main/runtime-inventory-pmap.js'
-import { computeTargetSemanticFromRequirement } from '../src/main/target-requirement-candidate.js'
+} from '../src/main/runtime/publication-bundle.js'
+import { createHostLiveInventoryProjectionProvider } from '../src/main/runtime/runtime-inventory.js'
+import { createRuntimeInventoryProvider } from '../src/main/runtime/runtime-inventory-provider.js'
+import { scanAgentPresetRegistryDefault } from '../src/main/runtime/runtime-inventory-pmap.js'
+import { computeTargetSemanticFromRequirement } from '../src/main/runtime/target-requirement-candidate.js'
 import {
   canonicalizeCompatibilityMatrixV2,
   computeCompatibilityMatrixIdV2,

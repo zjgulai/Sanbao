@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { explainTurnFailure, rawTurnFailureLine, turnFailureSentence } from '../src/product/app/turn-failure.js'
-import { explainDesktopTurnFailure } from '../src/product/app/desktop/session-view.js'
+import { explainDesktopTurnFailure } from '../src/product/app/desktop/session/session-view.js'
 
 describe('turn failure explanation (QDR.S12)', () => {
   it('maps the codes the durable log actually carries', () => {

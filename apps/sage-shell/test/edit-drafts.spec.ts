@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
 import type { FileReferenceRecord } from '../src/appservice/contracts.js'
-import { createEditDrafts } from '../src/main/edit-drafts.js'
+import { createEditDrafts } from '../src/main/session/edit-drafts.js'
 
 /**
  * Ticket 027, the edit drafts (US-140~145) — S5: real bytes on a local temporary directory.

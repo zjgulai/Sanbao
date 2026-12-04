@@ -1,6 +1,4 @@
 import { createHash } from 'node:crypto'
-import { types as utilTypes } from 'node:util'
-
 import {
   parseCompatibilityMatrixRevocationSourceV2,
   type CompatibilityMatrixRevocationSourceV2,
@@ -10,6 +8,12 @@ import {
   computeCompatibilityMatrixIdV2,
   type CompatibilityMatrixV2,
 } from './compatibility.js'
+import { freezeDeep } from '../base/freeze.js'
+import { canonicalJson } from '../base/canonical-json.js'
+import { hashUrn } from './hash-urn.js'
+import { exactString } from '../base/exact-string.js'
+import { parseExactTimestamp } from '../base/exact-timestamp.js'
+import { exactRecord } from './exact-record.js'
 
 export type CompatibilityEvaluationEvidenceOutcomeV1 =
   | 'equivalent'
@@ -160,7 +164,6 @@ const ACTION_SCOPE = /^[a-z][a-z0-9._:-]{0,127}$/u
 const RULE_ID = /^[a-z][a-z0-9._:-]{0,127}$/u
 const REASON_CODE = /^[a-z][a-z0-9._-]{0,63}$/u
 const IDENTIFIER = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,255}$/u
-const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u
 const MAX_REASON_LENGTH = 1_024
 const MAX_MATRIX_BYTES = 4_000_000
 const LIFECYCLE_STATES: readonly CompatibilityEvaluationEvidenceLifecycleStateV1[] = [
@@ -190,39 +193,12 @@ const FAILURE_REASONS: Readonly<Record<CompatibilityEvaluationEvidenceFailureCod
   'evaluation-reason-mismatch': 'The historical matrix reason does not match the evidence.',
 }
 
-interface PlainRecordSnapshot {
-  readonly values: Readonly<Record<string, unknown>>
-  readonly keys: readonly string[]
-}
-
 type ParseResult<T> =
   | Readonly<{ readonly ok: true; readonly value: T }>
   | Readonly<{ readonly ok: false; readonly code: CompatibilityEvaluationEvidenceFailureCodeV1 }>
 
-interface ParsedTimestamp {
-  readonly text: string
-  readonly milliseconds: number
-}
-
-function compareCodeUnits(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
-function hashUrn(namespace: string, canonical: string): string {
-  return `urn:sage:${namespace}:sha256:${createHash('sha256').update(canonical, 'utf8').digest('hex')}`
-}
-
 function contentDigest(value: string): string {
   return `sha256:${createHash('sha256').update(value, 'utf8').digest('hex')}`
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) freezeDeep(descriptor.value)
-  }
-  return Object.freeze(value)
 }
 
 function success<T>(value: T): CompatibilityEvaluationEvidenceResultV1<T> {
@@ -239,98 +215,6 @@ function parsed<T>(value: T): ParseResult<T> {
 
 function rejected<T>(code: CompatibilityEvaluationEvidenceFailureCodeV1): ParseResult<T> {
   return { ok: false, code }
-}
-
-function inspectPlainRecord(value: unknown): PlainRecordSnapshot | undefined {
-  try {
-    if (
-      typeof value !== 'object' ||
-      value === null ||
-      Array.isArray(value) ||
-      utilTypes.isProxy(value) ||
-      Object.getPrototypeOf(value) !== Object.prototype
-    ) return undefined
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<PropertyKey, PropertyDescriptor>
-    const keys = Reflect.ownKeys(descriptors)
-    if (keys.some((key) => typeof key !== 'string')) return undefined
-    const values: Record<string, unknown> = Object.create(null)
-    const names: string[] = []
-    for (const key of keys) {
-      if (typeof key !== 'string') return undefined
-      const descriptor = descriptors[key]
-      if (descriptor === undefined || !Object.hasOwn(descriptor, 'value') || descriptor.enumerable !== true) {
-        return undefined
-      }
-      names.push(key)
-      values[key] = descriptor.value
-    }
-    return { values, keys: names }
-  } catch {
-    return undefined
-  }
-}
-
-function exactRecord(
-  value: unknown,
-  requiredKeys: readonly string[],
-  optionalKeys: readonly string[] = [],
-): Readonly<Record<string, unknown>> | undefined {
-  const snapshot = inspectPlainRecord(value)
-  if (snapshot === undefined) return undefined
-  const allowed = new Set([...requiredKeys, ...optionalKeys])
-  if (
-    requiredKeys.some((key) => !snapshot.keys.includes(key)) ||
-    snapshot.keys.some((key) => !allowed.has(key))
-  ) return undefined
-  return snapshot.values
-}
-
-function exactString(value: unknown, pattern?: RegExp, maxLength = 256): string | undefined {
-  if (typeof value !== 'string' || value.length === 0 || value.length > maxLength || value.trim() !== value) {
-    return undefined
-  }
-  return pattern !== undefined && !pattern.test(value) ? undefined : value
-}
-
-function isLeapYear(year: number): boolean {
-  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
-}
-
-function parseTimestamp(value: unknown): ParsedTimestamp | undefined {
-  const text = exactString(value, ISO_UTC_TIMESTAMP, 24)
-  if (text === undefined) return undefined
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{3}))?Z$/u.exec(text)
-  if (match === null) return undefined
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const hour = Number(match[4])
-  const minute = Number(match[5])
-  const second = Number(match[6])
-  const milliseconds = Number(match[7] ?? '0')
-  const daysInMonth = [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
-  if (
-    daysInMonth === undefined ||
-    month < 1 || month > 12 ||
-    day < 1 || day > daysInMonth ||
-    hour > 23 || minute > 59 || second > 59
-  ) return undefined
-  const utcMilliseconds = Date.UTC(year, month - 1, day, hour, minute, second, milliseconds)
-  return Number.isFinite(utcMilliseconds) ? { text, milliseconds: utcMilliseconds } : undefined
-}
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map((member) => canonicalJson(member)).join(',')}]`
-  if (typeof value !== 'object' || value === null) {
-    const encoded = JSON.stringify(value)
-    if (encoded === undefined) throw new TypeError('Canonical value is invalid.')
-    return encoded
-  }
-  const record = value as Record<string, unknown>
-  return `{${Object.keys(record)
-    .sort(compareCodeUnits)
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
-    .join(',')}}`
 }
 
 function parseContentDigest(value: unknown): string | undefined {
@@ -452,25 +336,25 @@ function parseBody(value: unknown): ParseResult<CompatibilityEvaluationEvidenceB
     record.schemaVersion !== EVIDENCE_SCHEMA_VERSION ||
     record.canonicalizationVersion !== CANONICALIZATION_VERSION
   ) return rejected('evaluation-schema-unsupported')
-  const evaluationId = exactString(record.evaluationId, EVALUATION_ID)
-  const attemptId = exactString(record.attemptId, ATTEMPT_ID)
-  const matterId = exactString(record.matterId, IDENTIFIER)
-  const revisionId = exactString(record.revisionId, IDENTIFIER)
+  const evaluationId = exactString(record.evaluationId, EVALUATION_ID, 256)
+  const attemptId = exactString(record.attemptId, ATTEMPT_ID, 256)
+  const matterId = exactString(record.matterId, IDENTIFIER, 256)
+  const revisionId = exactString(record.revisionId, IDENTIFIER, 256)
   const revisionDigest = parseContentDigest(record.revisionDigest)
-  const actionScope = exactString(record.actionScope, ACTION_SCOPE)
+  const actionScope = exactString(record.actionScope, ACTION_SCOPE, 256)
   const actionIntentDigest = parseContentDigest(record.actionIntentDigest)
   const targetSemanticDigest = parseUrn(record.targetSemanticDigest, TARGET_SEMANTIC_DIGEST)
   const targetEvidenceDigest = parseUrn(record.targetEvidenceDigest, TARGET_EVIDENCE_DIGEST)
   const runtimeDescriptorDigest = parseUrn(record.runtimeDescriptorDigest, RUNTIME_DESCRIPTOR_DIGEST)
   const inventoryEvidenceDigest = parseUrn(record.inventoryEvidenceDigest, INVENTORY_EVIDENCE_DIGEST)
-  const matchedRuleId = exactString(record.matchedRuleId, RULE_ID)
-  const reasonCode = exactString(record.reasonCode, REASON_CODE)
+  const matchedRuleId = exactString(record.matchedRuleId, RULE_ID, 256)
+  const reasonCode = exactString(record.reasonCode, REASON_CODE, 256)
   const reason = exactString(record.reason, undefined, MAX_REASON_LENGTH)
-  const evaluatedAt = parseTimestamp(record.evaluatedAt)
+  const evaluatedAt = parseExactTimestamp(record.evaluatedAt)
   const matrixArtifact = parseMatrixArtifactReference(record.matrixArtifact)
   const providerProvenance = parseProviderProvenance(record.providerProvenance)
   const revocationSource = parseRevocationSourceReference(record.revocationSource)
-  const lifecycleState = exactString(record.lifecycleState)
+  const lifecycleState = exactString(record.lifecycleState, undefined, 256)
   if (
     evaluationId === undefined || attemptId === undefined || matterId === undefined || revisionId === undefined ||
     revisionDigest === undefined || actionScope === undefined || actionIntentDigest === undefined ||
@@ -672,7 +556,7 @@ function replayInternal(value: unknown): ParseResult<CompatibilityEvaluationStri
     sourceLineageDigest(historicalMatrix.value.revocationSource) !== evidence.value.revocationSource.sourceLineageDigest) {
     return rejected('evaluation-revocation-reference-invalid')
   }
-  const evaluatedAt = parseTimestamp(evidence.value.evaluatedAt)
+  const evaluatedAt = parseExactTimestamp(evidence.value.evaluatedAt)
   if (evaluatedAt === undefined || evaluatedAt.milliseconds < Date.parse(matrix.validFrom) || evaluatedAt.milliseconds >= Date.parse(matrix.expiresAt)) {
     return rejected('evaluation-matrix-not-active')
   }

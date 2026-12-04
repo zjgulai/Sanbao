@@ -8,7 +8,7 @@ import {
   expertTeamsPath,
   mutateExpertDirectory,
   readExpertDirectory,
-} from '../src/main/expert-directory-store.js'
+} from '../src/main/extensions/expert-directory-store.js'
 import type { ExpertDirectoryWriteRequest } from '../src/appservice/contracts.js'
 
 const roots: string[] = []

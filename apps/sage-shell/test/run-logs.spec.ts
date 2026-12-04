@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createRunLogs } from '../src/main/run-logs.js'
+import { createRunLogs } from '../src/main/observability/run-logs.js'
 
 /**
  * Ticket 031, the run-log reader (US-164) — S5: real bytes on a local temporary directory.

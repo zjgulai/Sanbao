@@ -13,7 +13,7 @@ import {
   mutateGraphStore,
   readGraphStore,
   readKnowledgeGraphProjection,
-} from '../src/main/graph-store.js'
+} from '../src/main/knowledge/graph-store.js'
 
 const roots: string[] = []
 const root = (): string => {

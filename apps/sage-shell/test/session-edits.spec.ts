@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createSessionEdits } from '../src/main/session-edits.js'
+import { createSessionEdits } from '../src/main/session/session-edits.js'
 
 /**
  * Ticket 036 (US-185~187) at the module and route seams.

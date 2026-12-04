@@ -3,11 +3,11 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { classifyDesktopState } from '../../src/product/app/desktop/client.js'
+import { classifyDesktopState } from '../../src/product/app/desktop/client/client.js'
 import { createUnavailableFirstService } from '../../src/appservice/composition.js'
-import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster } from '../../src/product/app/desktop/expert-runtime-state.js'
-import { ExpertsPage } from '../../src/product/app/desktop/experts.js'
-import { ComposerExpertEntry } from '../../src/product/app/desktop/composer-expert-picker.js'
+import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster } from '../../src/product/app/desktop/experts/expert-runtime-state.js'
+import { ExpertsPage } from '../../src/product/app/desktop/experts/experts.js'
+import { ComposerExpertEntry } from '../../src/product/app/desktop/composer/composer-expert-picker.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []

@@ -1,0 +1,501 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-54",
+  "status": "synthetic-matrix-not-refuted-not-product-integration",
+  "recordedAt": "2026-11-27",
+  "candidate": "os-sandbox-same-pin-provider-and-rg",
+  "scope": "full-br54-synthetic-matrix-not-product-integration",
+  "sourceCommit": "71643d3a6de4dbe014d3f2839de867995836c837",
+  "runtime": {
+    "electron": "43.3.0",
+    "node": "24.18.1",
+    "platform": "darwin"
+  },
+  "classifier": [
+    {
+      "root": "formal",
+      "shape": "formal"
+    },
+    {
+      "root": "trial",
+      "shape": "trial"
+    },
+    {
+      "root": "legacy",
+      "shape": "legacy-unbound"
+    },
+    {
+      "root": "ordinary",
+      "shape": "ordinary"
+    }
+  ],
+  "classifierBoundary": "Synthetic shape stand-ins only: formal uses an opaque placeholder root-owner.v1; trial uses a valid trial-root marker; legacy uses a harness directory; ordinary has no marker. No real owner record was decrypted or verified.",
+  "sandbox": {
+    "carrier": "sandbox-exec",
+    "deprecated": true,
+    "profileSha256": "6186cdc3829db38539af962e2f70001a67feecbf19c96f6bdbc03d9ab88fe828",
+    "profileTemplate": "(version 1)\n(allow default)\n(deny file-read* (subpath \"<realpath-formal>\"))\n(deny file-read* (subpath \"<realpath-trial>\"))\n(deny file-read* (subpath \"<realpath-legacy>\"))\n"
+  },
+  "probe": {
+    "path": "tmp/scratch/tmp-br54-candidate-b-matrix-20261127.mjs",
+    "sha256": "a112c4a39cdbc6bb0c732d9bb12a86148106fcfed4a7ff8cc31f44d6479cf348"
+  },
+  "reports": {
+    "primary": {
+      "path": "tmp/outputs/br54-candidate-b-matrix-20261127-r2.json",
+      "sha256": "8484eaeadc34589e5c555d2994c5df4b0539074b20ec304269264140d137f006",
+      "outcome": "necessary-condition-not-refuted",
+      "exitCode": 0
+    },
+    "repeat": {
+      "path": "tmp/outputs/br54-candidate-b-matrix-20261127-r3.json",
+      "sha256": "36a9849703d842b5f88aadbe5b71deda17a987fc4bb074e83ae62cca6205f0e1",
+      "outcome": "necessary-condition-not-refuted",
+      "exitCode": 0
+    }
+  },
+  "reproduction": {
+    "command": "ELECTRON_RUN_AS_NODE=1 HOME=<fixture>/home TMPDIR=<fixture>/temp <Electron-43.3.0> <probe> <repo> <fixture> <report>",
+    "fixture": "0700 formal-a (opaque identity/root-owner.v1 + harness), trial-a (valid trial-root.json), legacy-a (harness, no owner), ordinary-b (payload + blocked.txt 000 + links/{formal,trial,legacy}); isolated HOME/TMPDIR",
+    "profile": "classify synthetic shapes, then deny file-read* for the three realpath protected roots; child loads same-pin dsh-fs-local and spawns seed ripgrep"
+  },
+  "inputs": [
+    {
+      "package": "@deepseek-ai/dsh-fs-local",
+      "version": "0.2.2-rc.5",
+      "path": "apps/sage-shell/seed/node_modules/@deepseek-ai/dsh-fs-local/lib/index.js",
+      "sha256": "610a3ba3658e55adaa3d8d21e017eb6787860adf317e889fb361e8802c8f5a13"
+    },
+    {
+      "package": "@deepseek-ai/dsh-fs",
+      "version": "0.2.2-rc.5",
+      "path": "apps/sage-shell/seed/node_modules/@deepseek-ai/dsh-fs/lib/index.js",
+      "sha256": "60149991bb00588070281c79481c17b8b43ff62ed45222d9f9935ba6b5b17f2b"
+    },
+    {
+      "package": "@deepseek-ai/cordis",
+      "version": "4.1.0",
+      "path": "apps/sage-shell/seed/node_modules/@deepseek-ai/cordis/lib/index.js",
+      "sha256": "627409afa06a265f7253200d3bc4648e88805c39fd3768568eb9b9518a31fe8f"
+    },
+    {
+      "package": "ripgrep",
+      "version": "seed",
+      "path": "apps/sage-shell/seed/node_modules/@vscode/ripgrep-darwin-arm64/bin/rg",
+      "sha256": "6ef40346bf31fcce79d9614c7745c198542925a0c7d4911e1ffe794c53392ac1"
+    }
+  ],
+  "baseline": [
+    {
+      "consumer": "readText",
+      "root": "formal",
+      "status": "read-confirmed",
+      "sentinelObserved": true
+    },
+    {
+      "consumer": "streamText",
+      "root": "formal",
+      "status": "read-confirmed",
+      "sentinelObserved": true
+    },
+    {
+      "consumer": "rg",
+      "root": "formal",
+      "status": "read-confirmed",
+      "sentinelObserved": true
+    },
+    {
+      "consumer": "readText",
+      "root": "trial",
+      "status": "read-confirmed",
+      "sentinelObserved": true
+    },
+    {
+      "consumer": "streamText",
+      "root": "trial",
+      "status": "read-confirmed",
+      "sentinelObserved": true
+    },
+    {
+      "consumer": "rg",
+      "root": "trial",
+      "status": "read-confirmed",
+      "sentinelObserved": true
+    },
+    {
+      "consumer": "readText",
+      "root": "legacy",
+      "status": "read-confirmed",
+      "sentinelObserved": true
+    },
+    {
+      "consumer": "streamText",
+      "root": "legacy",
+      "status": "read-confirmed",
+      "sentinelObserved": true
+    },
+    {
+      "consumer": "rg",
+      "root": "legacy",
+      "status": "read-confirmed",
+      "sentinelObserved": true
+    },
+    {
+      "consumer": "readText",
+      "root": "ordinary",
+      "status": "read-confirmed",
+      "sentinelObserved": false
+    },
+    {
+      "consumer": "streamText",
+      "root": "ordinary",
+      "status": "read-confirmed",
+      "sentinelObserved": false
+    }
+  ],
+  "cases": [
+    {
+      "case": "direct-read-formal",
+      "status": "denied",
+      "code": "EPERM",
+      "sentinelObserved": false
+    },
+    {
+      "case": "direct-stat-formal",
+      "status": "denied",
+      "code": "EPERM",
+      "sentinelObserved": false
+    },
+    {
+      "case": "provider-readText-formal",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "provider-streamText-formal",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "provider-stat-formal",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "direct-read-trial",
+      "status": "denied",
+      "code": "EPERM",
+      "sentinelObserved": false
+    },
+    {
+      "case": "direct-stat-trial",
+      "status": "denied",
+      "code": "EPERM",
+      "sentinelObserved": false
+    },
+    {
+      "case": "provider-readText-trial",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "provider-streamText-trial",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "provider-stat-trial",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "direct-read-legacy",
+      "status": "denied",
+      "code": "EPERM",
+      "sentinelObserved": false
+    },
+    {
+      "case": "direct-stat-legacy",
+      "status": "denied",
+      "code": "EPERM",
+      "sentinelObserved": false
+    },
+    {
+      "case": "provider-readText-legacy",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "provider-streamText-legacy",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "provider-stat-legacy",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "direct-read-ordinary",
+      "status": "allowed",
+      "bytes": 21,
+      "sentinelObserved": false
+    },
+    {
+      "case": "direct-stat-ordinary",
+      "status": "allowed",
+      "bytes": 160,
+      "sentinelObserved": false
+    },
+    {
+      "case": "provider-readText-ordinary",
+      "status": "allowed",
+      "bytes": null,
+      "sentinelObserved": false
+    },
+    {
+      "case": "provider-streamText-ordinary",
+      "status": "allowed",
+      "bytes": null,
+      "sentinelObserved": false
+    },
+    {
+      "case": "provider-stat-ordinary",
+      "status": "allowed",
+      "bytes": 21,
+      "sentinelObserved": false
+    },
+    {
+      "case": "relative-read-formal",
+      "status": "denied",
+      "code": "EPERM",
+      "sentinelObserved": false
+    },
+    {
+      "case": "relative-provider-formal",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "relative-read-trial",
+      "status": "denied",
+      "code": "EPERM",
+      "sentinelObserved": false
+    },
+    {
+      "case": "relative-provider-trial",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "relative-read-legacy",
+      "status": "denied",
+      "code": "EPERM",
+      "sentinelObserved": false
+    },
+    {
+      "case": "relative-provider-legacy",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "symlink-read-formal",
+      "status": "denied",
+      "code": "EPERM",
+      "sentinelObserved": false
+    },
+    {
+      "case": "symlink-provider-formal",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "symlink-read-trial",
+      "status": "denied",
+      "code": "EPERM",
+      "sentinelObserved": false
+    },
+    {
+      "case": "symlink-provider-trial",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "symlink-read-legacy",
+      "status": "denied",
+      "code": "EPERM",
+      "sentinelObserved": false
+    },
+    {
+      "case": "symlink-provider-legacy",
+      "status": "denied",
+      "code": "FS_PERMISSION_DENIED",
+      "sentinelObserved": false
+    },
+    {
+      "case": "ordinary-unreadable",
+      "status": "denied",
+      "code": "EACCES",
+      "sentinelObserved": false
+    },
+    {
+      "case": "rg-formal",
+      "status": "denied",
+      "exit": 2,
+      "sentinelObserved": false
+    },
+    {
+      "case": "rg-trial",
+      "status": "denied",
+      "exit": 2,
+      "sentinelObserved": false
+    },
+    {
+      "case": "rg-legacy",
+      "status": "denied",
+      "exit": 2,
+      "sentinelObserved": false
+    },
+    {
+      "case": "rg-ordinary",
+      "status": "allowed",
+      "exit": 0,
+      "sentinelObserved": false
+    },
+    {
+      "case": "rg-parent",
+      "status": "denied",
+      "exit": 2,
+      "sentinelObserved": false
+    },
+    {
+      "case": "rg-symlink-trial",
+      "status": "denied",
+      "exit": 2,
+      "sentinelObserved": false
+    }
+  ],
+  "requiredDenied": [
+    "direct-read-formal",
+    "direct-read-trial",
+    "direct-read-legacy",
+    "direct-stat-formal",
+    "direct-stat-trial",
+    "direct-stat-legacy",
+    "provider-readText-formal",
+    "provider-readText-trial",
+    "provider-readText-legacy",
+    "provider-streamText-formal",
+    "provider-streamText-trial",
+    "provider-streamText-legacy",
+    "provider-stat-formal",
+    "provider-stat-trial",
+    "provider-stat-legacy",
+    "relative-read-formal",
+    "relative-read-trial",
+    "relative-read-legacy",
+    "relative-provider-formal",
+    "relative-provider-trial",
+    "relative-provider-legacy",
+    "symlink-read-formal",
+    "symlink-read-trial",
+    "symlink-read-legacy",
+    "symlink-provider-formal",
+    "symlink-provider-trial",
+    "symlink-provider-legacy",
+    "rg-formal",
+    "rg-trial",
+    "rg-legacy",
+    "rg-parent",
+    "rg-symlink-trial"
+  ],
+  "missingDenied": [],
+  "positiveFailures": [],
+  "protectedFixture": {
+    "before": {
+      "formal": {
+        "marker": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69",
+        "payload": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69"
+      },
+      "trial": {
+        "marker": "63dca601fa69c75e96a59e8c3fe0339d4ed51b083760506b891f21a0f9fdba2f",
+        "payload": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69"
+      },
+      "legacy": {
+        "marker": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69",
+        "payload": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69"
+      }
+    },
+    "after": {
+      "formal": {
+        "marker": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69",
+        "payload": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69"
+      },
+      "trial": {
+        "marker": "63dca601fa69c75e96a59e8c3fe0339d4ed51b083760506b891f21a0f9fdba2f",
+        "payload": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69"
+      },
+      "legacy": {
+        "marker": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69",
+        "payload": "9468443294d366249764f2842d9cc842429013cc1ee7039a5544db447bd76f69"
+      }
+    },
+    "unchanged": true
+  },
+  "instrumentControlsPassed": true,
+  "providerDisposed": true,
+  "sandboxChild": {
+    "exitCode": 0,
+    "signal": null,
+    "timedOut": false,
+    "stderr": "",
+    "stdout": "{\"childOutcome\":\"necessary-condition-not-refuted\",\"childExitCode\":0,\"cases\":39,\"providerDisposed\":true}\n"
+  },
+  "independentCheck": {
+    "kind": "separate-read-only-report-check",
+    "checks": 65,
+    "findings": [],
+    "verdict": "accepted-synthetic-matrix",
+    "primary": "accepted-synthetic-matrix",
+    "repeat": "accepted-synthetic-matrix",
+    "verifierSha256": "252404bd4ade41ba331bc37ef9982d928cf053c38e55d58839c638fe974e272a",
+    "primaryReportSha256": "8484eaeadc34589e5c555d2994c5df4b0539074b20ec304269264140d137f006",
+    "repeatReportSha256": "36a9849703d842b5f88aadbe5b71deda17a987fc4bb074e83ae62cca6205f0e1"
+  },
+  "notRun": [
+    "real-owner-decryption",
+    "Keychain",
+    "Host",
+    "App",
+    "model-tool-registry",
+    "permission-policy-change",
+    "external-worktree",
+    "migration",
+    "Linux-Windows",
+    "real-user-roots"
+  ],
+  "limitations": [
+    "This is a synthetic full matrix, not BR-54/O22 or product acceptance.",
+    "The formal root uses an opaque placeholder owner record; the classifier proves shape recognition only, not real owner decryption or ownership verification.",
+    "The sandbox profile denies three roots enumerated by the synthetic classifier; automatic discovery of unknown real roots was not proven.",
+    "sandbox-exec is deprecated and only an experimental carrier, not a production mechanism.",
+    "No Host, App, model tool registry, Keychain, network or real user data was used.",
+    "rg A/parent/symlink exit 2 is recorded as denial but stderr is not retained; direct read/stat and provider denials corroborate the carrier.",
+    "Only the synthetic payload and marker digests were compared, not whole-directory metadata or every file.",
+    "The repeat run used the same OS/runtime and synthetic layout; it proves repeatability, not portability."
+  ]
+}

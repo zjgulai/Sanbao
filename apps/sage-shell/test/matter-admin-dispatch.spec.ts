@@ -2,7 +2,7 @@
  *  re-verification subset, and the provider-result mapping over the family detail. */
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMatterAdminDispatchPort } from '../src/main/matter-admin-dispatch.js'
+import { createMatterAdminDispatchPort } from '../src/main/matter/matter-admin-dispatch.js'
 import type { MatterGovernanceIntent } from '../src/appservice/matter-governance-admission.js'
 
 const MATTER = 'matter:sage.matter-admin-dispatch-1'

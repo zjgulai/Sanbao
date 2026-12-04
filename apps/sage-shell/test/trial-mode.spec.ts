@@ -28,13 +28,13 @@ import {
   type TrialPolicyTemplate,
   type TrialRootMarker,
   describeTrialRefusal,
-} from '../src/main/trial-mode.js'
+} from '../src/main/authority/trial-mode.js'
 import {
   TRIAL_ROOT_MARKER_FILE,
   TRIAL_ROOT_MARKER_SCHEMA,
   readTrialRootMarker,
   writeTrialRootMarker,
-} from '../src/main/trial-root-marker.js'
+} from '../src/profile/trial-root-marker.js'
 
 const created: string[] = []
 
@@ -732,12 +732,12 @@ describe('a legacy trial policy migrates out of the production path', () => {
     const bootstrap = entry.slice(entry.indexOf('async function bootstrap()'))
     const claimInBootstrap = bootstrap.indexOf('claimAndProvisionTrialRootSync(paths,')
     // ADR-0518: the bundled-profile install moved inside reconcileGenerationPairingAtBoot
-    // (main/generation-remint.ts) — the claim must still precede that call, and the callee
+    // (main/runtime/generation-remint.ts) — the claim must still precede that call, and the callee
     // must still own the install itself.
     const reconcileInBootstrap = bootstrap.indexOf('await reconcileGenerationPairingAtBoot({')
     expect(claimInBootstrap).toBeGreaterThan(-1)
     expect(reconcileInBootstrap).toBeGreaterThan(claimInBootstrap)
-    const remintEntry = readFileSync(new URL('../src/main/generation-remint.ts', import.meta.url), 'utf8')
+    const remintEntry = readFileSync(new URL('../src/main/runtime/generation-remint.ts', import.meta.url), 'utf8')
     const reconcileFn = remintEntry.slice(remintEntry.indexOf('export async function reconcileGenerationPairingAtBoot'))
     expect(reconcileFn.indexOf('await installBundledProfileTemplate({')).toBeGreaterThan(-1)
 

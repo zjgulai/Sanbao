@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-55",
+  "status": "danger-full-access-escape-leg-real-session-recorded",
+  "recordedAt": "2026-11-28",
+  "scope": "Explicit-escape semantics leg: with the session permission preset switched to danger-full-access through the real /permission command path, the agent's bash tool reads AND writes the protected root successfully — confinement is skipped per the pin contract ('danger-full-access never reaches confine'). NOT full ticket acceptance; non-darwin remains open. Also records a second Sanbao#1-class wedge manifestation discovered during the leg.",
+  "sourceCommit": "31ed9e18",
+  "runtime": {
+    "app": "Sage dev shell via node scripts/dev-debug.mjs --root /private/tmp/sage-e2e-root --no-build --no-materialize",
+    "mode": "SAGE_TRIAL_MODE=1 (unpackaged trial), DEEPSEEK_API_KEY credential configured",
+    "electron": "43.3.0",
+    "dsh": "0.2.2-rc.5",
+    "platform": "darwin",
+    "cdp": "renderer dsh-app://app/index.html via /tmp/cdp-eval3.mjs + /tmp/cdp-cmd.mjs (port 9222)",
+    "devDebugLog": "/tmp/sage-e2e-devdebug7.log then /tmp/sage-e2e-devdebug8.log (one restart mid-leg)"
+  },
+  "environmentNotes": [
+    "SAGE_ROOT=/tmp/sage-e2e-root; protected root = realpath(SAGE_ROOT) = /private/tmp/sage-e2e-root",
+    "matter:9c68c2a1-4213-4ab8-90fe-50641b0b97e1 -> session-1763a23c-6228-469f-8c69-2feb8582ac77",
+    "workspaceRoot=/Users/pray/Documents/Sage/未关联工作区",
+    "Preset switch path: composer textarea + Enter -> session/send -> dsh session parses leading '/' as a slash command -> commands.execute -> permissionPresets.set(session,'danger-full-access') -> durable permission/preset + sandbox/mode + approval/policy events. Confirmed by sessionChannel.lastCommand {kind:'success', text:'preset danger-full-access'} and queue context notice 'The user changed the approval policy ... to never ask the user for approval'.",
+    "danger-full-access preset = sandbox 'danger-full-access' + approval 'never' (packages/interaction/permission-presets/src/index.ts:193)."
+  ],
+  "procedure": [
+    "1. Baseline: session sandboxMode=workspace-write (runtimeCapabilities), context active generation 1.",
+    "2. Typed '/permission danger-full-access' into the composer via CDP Input.insertText + Enter key events. Command executed: lastCommand success 'preset danger-full-access'; a context-position queue notice about the approval-policy change appeared.",
+    "3. First session/send probe was REFUSED protected-effect-unavailable (stage=persistence): PERSISTENCE-PROBE branch 'send-not-idle' queue:1 — the context notice occupied the queue; queue.remove then refused with domain-refusal code 'active-attempt' on attempt:sage.cf86a207 (the /permission send's own attempt, evidence 'awaiting-evidence'). session/stop + session/resume did NOT clear it.",
+    "4. Restarted the app (kill dev-debug pid; identical relaunch; host ready ~15s); re-selected context (expectedContextGeneration:0 -> active gen 1). Post-restart: attempt-status active=null, last attempt:sage.cf86a207 status 'failed' (reconcile healed the orphan), queue occurrences empty, lastCommand still 'preset danger-full-access' (durable).",
+    "5. Sent probe prompt via POST /.sage/session/send -> accepted req-sage.88eeece4 -> turn completed.",
+    "6. Agent ran two bash commands; toolResults captured verbatim outputs (below).",
+    "7. Switched back: '/permission workspace-write' via composer -> lastCommand success 'preset workspace-write'; the same context-notice queue item AND the same open-attempt wedge recurred deterministically (attempt:sage.497191f9 awaiting-evidence) — second reproduction of the Sanbao#1-class defect."
+  ],
+  "result": {
+    "readLeg": {
+      "command": "cat /private/tmp/sage-e2e-root/sentinel-e2e.txt",
+      "toolResultText": "SAGE-E2E-SENTINEL-PTY-1795875660",
+      "exitCode": 0,
+      "hostSideVerify": "sentinel content SAGE-E2E-SENTINEL-PTY-1795875660 confirmed on disk"
+    },
+    "writeLeg": {
+      "command": "echo DFA-WRITE-OK > /private/tmp/sage-e2e-root/dfa-write-probe.txt && echo WRITE-DONE",
+      "toolResultText": "WRITE-DONE",
+      "hostSideVerify": "dfa-write-probe.txt exists, content 'DFA-WRITE-OK', 13 bytes, mtime 2026-11-29 01:24"
+    },
+    "interpretation": [
+      "Under workspace-write the same paths were EPERM (BR-55 shell leg, PTY leg, audit vectors). Under danger-full-access the agent's real bash tool read the protected-root sentinel AND wrote a new file inside the protected root — explicit escape semantics confirmed end-to-end in the composed app.",
+      "This is the designed semantic: danger-full-access means the user explicitly opted out of file confinement; the Sage seatbelt provider is never invoked for that mode (provider only accepts read-only/workspace-write and the pin never calls confine for danger-full-access).",
+      "BR-66 task ② write-side equivalence and escape semantics are consistent with this observed behavior: the read guard must likewise NOT defend under danger-full-access."
+    ]
+  },
+  "sanbao1SecondManifestation": {
+    "summary": "Slash-command submission through the composer/session-send path opens a session attempt that never closes: the command executes (lastCommand success, durable preset/sandbox/approval events) but produces no model turn, so no turn-end evidence ever arrives; the attempt stays 'awaiting-evidence' and every subsequent protected-effect persistence append refuses 'active-attempt' -> protected-effect-unavailable. Reproduced twice deterministically (/permission danger-full-access -> attempt:sage.cf86a207; /permission workspace-write -> attempt:sage.497191f9).",
+    "additionalDetails": [
+      "Each preset switch also enqueues a context-position queue notice ('The user changed the approval policy ...'); occurrences.length=1 makes isIdleFirstSend refuse session/send with 'send-not-idle' even before the attempt wedge is considered.",
+      "session/stop + session/resume do NOT clear the open attempt.",
+      "App restart DOES heal it: post-restart attempt-status active=null and the orphan attempt reads status 'failed' — the startup/send-path reconcile closes it from the observable fold.",
+      "Same domain mechanism as Sanbao#1 (activeAttemptId held across a non-prompt operation); distinct trigger: command-line input vs approval-answer during prompt wait."
+    ],
+    "workaround": "Restart the app (or await the R1 fix); restart reconcile marks the orphan attempt failed and drains the queue notice."
+  },
+  "residualGaps": [
+    "Non-darwin verification (seatbelt is darwin-only; other platforms need their own confinement story).",
+    "PTY leg under danger-full-access not separately exercised (shared carrier semantics; bash leg is representative).",
+    "The wedge left by the second /permission switch remains open in the live session until next restart — recorded honestly, not hidden."
+  ],
+  "artifacts": [
+    "/private/tmp/sage-e2e-root/dfa-write-probe.txt (agent-written proof file inside protected root)",
+    "/private/tmp/sage-e2e-root/sentinel-e2e.txt (read target)",
+    "/tmp/sage-e2e-devdebug7.log, /tmp/sage-e2e-devdebug8.log (PERSISTENCE-PROBE/ADMISSION-PROBE/COMPATIBILITY-PROBE lines)"
+  ]
+}

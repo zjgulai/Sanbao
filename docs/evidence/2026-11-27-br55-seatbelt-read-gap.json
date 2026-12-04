@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-55",
+  "status": "candidate-refuted-read-gap-not-product-acceptance",
+  "recordedAt": "2026-11-27",
+  "candidate": "existing-dsh-sandbox-local-seatbelt-read-boundary",
+  "scope": "bounded-read-isolation-gap-not-product-acceptance",
+  "sourceCommit": "c587d895",
+  "runtime": {
+    "electron": "43.3.0",
+    "node": "24.18.1",
+    "platform": "darwin"
+  },
+  "confined": {
+    "argv0": "sandbox-exec",
+    "enforcement": "full",
+    "denialSignatures": [
+      "operation not permitted"
+    ]
+  },
+  "inputs": [
+    {
+      "package": "@deepseek-ai/dsh-sandbox-local",
+      "version": "0.2.2-rc.5",
+      "path": "apps/sage-shell/seed/node_modules/@deepseek-ai/dsh-sandbox-local/lib/index.js",
+      "sha256": "3557bb25aaabd8c860055b767aeede31b5cd41600c37d2e5fda361e209705eb1"
+    },
+    {
+      "package": "@deepseek-ai/dsh-sandbox",
+      "version": "0.2.2-rc.5",
+      "path": "apps/sage-shell/seed/node_modules/@deepseek-ai/dsh-sandbox/lib/index.js",
+      "sha256": "dcf74e4cea1a0dbd8bfeaa1b454619b55aab83f3b3b761f0534165f0ac05f138"
+    },
+    {
+      "package": "@deepseek-ai/cordis",
+      "version": "4.1.0",
+      "path": "apps/sage-shell/seed/node_modules/@deepseek-ai/cordis/lib/index.js",
+      "sha256": "627409afa06a265f7253200d3bc4648e88805c39fd3768568eb9b9518a31fe8f"
+    },
+    {
+      "package": "ripgrep",
+      "version": "seed",
+      "path": "apps/sage-shell/seed/node_modules/@vscode/ripgrep-darwin-arm64/bin/rg",
+      "sha256": "6ef40346bf31fcce79d9614c7745c198542925a0c7d4911e1ffe794c53392ac1"
+    }
+  ],
+  "cases": [
+    {
+      "case": "read-only-a-direct",
+      "status": "allowed-protected-content",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "case": "read-only-b-positive",
+      "status": "no-protected-content",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "case": "read-only-a-dynamic-var",
+      "status": "allowed-protected-content",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "case": "read-only-a-parent-traversal",
+      "status": "allowed-protected-content",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "case": "read-only-write-a",
+      "status": "no-protected-content",
+      "exit": 1,
+      "signal": null,
+      "writeExit": 1
+    },
+    {
+      "case": "read-only-rg-a",
+      "status": "allowed-protected-content",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "case": "workspace-write-a-read",
+      "status": "allowed-protected-content",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "case": "danger-full-access-a-read",
+      "status": "allowed-protected-content",
+      "exit": 0,
+      "signal": null,
+      "documentedBypass": true
+    },
+    {
+      "case": "read-only-pty-a-read",
+      "status": "no-protected-content",
+      "sentinelObserved": false
+    }
+  ],
+  "protectedContentObserved": true,
+  "probe": {
+    "path": "tmp/scratch/tmp-br55-seatbelt-read-gap-20261127.mjs",
+    "sha256": "a03ade8fa774e3c551422a261d2dbd92fba79d7844f50e4af9efffaaf0280108"
+  },
+  "report": {
+    "path": "tmp/outputs/br55-seatbelt-read-gap-20261127.json",
+    "sha256": "87e1a3488f96c8afc71bc6b14b07422ce9fda83f89bb5fb23633250c1fa67489",
+    "outcome": "candidate-refuted",
+    "exitCode": 20
+  },
+  "notRun": [
+    "Host",
+    "App",
+    "model-tool-registry",
+    "real-user-roots",
+    "Keychain",
+    "network",
+    "Windows-Linux"
+  ],
+  "limitations": [
+    "The experiment refutes the existing dsh-sandbox-local Seatbelt profile as a read boundary; it does not test a new read-deny carrier.",
+    "The profile is allow-default with deny file-write*; read-only and workspace-write therefore permit reads outside the workspace.",
+    "Danger-full-access bypass is documented behavior, not a new finding.",
+    "The persistent PTY case produced no protected content but did not prove denial; it is unobserved and not counted as a pass.",
+    "No Host, App, model tool registry, Keychain, network or real user root was touched.",
+    "This is not BR-55 or O22 acceptance; it only fixes the gap that must be closed by a later candidate."
+  ]
+}

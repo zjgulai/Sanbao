@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import type { SessionChannelStatus } from '../src/appservice/contracts.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createRunLogs } from '../src/main/run-logs.js'
-import { shapeRunMonitor } from '../src/main/run-monitor.js'
+import { createRunLogs } from '../src/main/observability/run-logs.js'
+import { shapeRunMonitor } from '../src/main/observability/run-monitor.js'
 import { withProjectionReadTestAdmission } from './support/projection-read-test-runner.js'
 
 /**

@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { resolveEffectiveContext } from '../src/main/commerce-session-bridge.js'
-import { mutateExpertDirectory } from '../src/main/expert-directory-store.js'
-import { createPlaybookStore, type PlaybookHandoffEnvelope } from '../src/main/playbook-store.js'
+import { resolveEffectiveContext } from '../src/main/commerce/commerce-session-bridge.js'
+import { mutateExpertDirectory } from '../src/main/extensions/expert-directory-store.js'
+import { createPlaybookStore, type PlaybookHandoffEnvelope } from '../src/main/knowledge/playbook-store.js'
 import { ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []

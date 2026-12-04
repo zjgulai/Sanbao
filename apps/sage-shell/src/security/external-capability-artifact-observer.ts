@@ -2,12 +2,17 @@ import { constants, type BigIntStats } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { lstat, open, readdir, readlink, realpath } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve } from 'node:path'
-import { types as utilTypes } from 'node:util'
-
 import {
   sealExternalCapabilityArtifactSubject,
   type ExternalCapabilityArtifactSubjectV1,
 } from './external-capability.js'
+import { compareCodeUnits } from '../base/ordering.js'
+import { freezeDeep } from '../base/freeze.js'
+import { canonicalJson } from '../base/canonical-json.js'
+import { exactString } from '../base/exact-string.js'
+import { hashUrn } from './hash-urn.js'
+import { exactArray } from './exact-array.js'
+import { exactRecord } from './exact-record.js'
 
 export type ExternalCapabilityArtifactObserverFailureCode =
   | 'artifact-manifest-invalid'
@@ -128,11 +133,6 @@ const FAILURE_REASONS: Readonly<Record<ExternalCapabilityArtifactObserverFailure
   'artifact-observation-invalid': 'The external capability artifact observation is invalid.',
 }
 
-interface PlainRecord {
-  readonly values: Readonly<Record<string, unknown>>
-  readonly keys: readonly string[]
-}
-
 interface ParsedManifest {
   readonly value: ExternalCapabilityExecutionManifestV1
 }
@@ -173,103 +173,12 @@ interface ComponentObservation {
   readonly artifactDigest: string
 }
 
-function compareCodeUnits(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(member => canonicalJson(member)).join(',')}]`
-  if (typeof value !== 'object' || value === null) {
-    const encoded = JSON.stringify(value)
-    if (encoded === undefined) throw new TypeError('Canonical value is invalid.')
-    return encoded
-  }
-  const record = value as Record<string, unknown>
-  return `{${Object.keys(record).sort(compareCodeUnits)
-    .map(key => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(',')}}`
-}
-
 function hash(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex')
 }
 
 function contentDigest(value: string): string {
   return `sha256:${hash(value)}`
-}
-
-function urnDigest(namespace: string, value: string): string {
-  return `urn:sage:${namespace}:sha256:${hash(value)}`
-}
-
-function inspectPlainRecord(value: unknown): PlainRecord | undefined {
-  try {
-    if (typeof value !== 'object' || value === null || Array.isArray(value)
-      || utilTypes.isProxy(value) || Object.getPrototypeOf(value) !== Object.prototype) {
-      return undefined
-    }
-    const descriptors = Object.getOwnPropertyDescriptors(value)
-    const keys = Reflect.ownKeys(descriptors)
-    if (keys.some(key => typeof key !== 'string')) return undefined
-    const values: Record<string, unknown> = Object.create(null)
-    const names: string[] = []
-    for (const key of keys) {
-      if (typeof key !== 'string') return undefined
-      const descriptor = descriptors[key]
-      if (descriptor === undefined
-        || !Object.hasOwn(descriptor, 'value') || descriptor.enumerable !== true) {
-        return undefined
-      }
-      values[key] = descriptor.value
-      names.push(key)
-    }
-    return { values, keys: names }
-  } catch {
-    return undefined
-  }
-}
-
-function exactRecord(
-  value: unknown,
-  requiredKeys: readonly string[],
-  optionalKeys: readonly string[] = [],
-): Readonly<Record<string, unknown>> | undefined {
-  const inspected = inspectPlainRecord(value)
-  if (inspected === undefined) return undefined
-  const allowed = new Set([...requiredKeys, ...optionalKeys])
-  if (requiredKeys.some(key => !inspected.keys.includes(key))
-    || inspected.keys.some(key => !allowed.has(key))) return undefined
-  return inspected.values
-}
-
-function exactArray(value: unknown): readonly unknown[] | undefined {
-  try {
-    if (!Array.isArray(value) || utilTypes.isProxy(value)
-      || Object.getPrototypeOf(value) !== Array.prototype) return undefined
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<string, PropertyDescriptor>
-    const lengthDescriptor = descriptors.length
-    if (lengthDescriptor === undefined || !Object.hasOwn(lengthDescriptor, 'value')
-      || typeof lengthDescriptor.value !== 'number' || !Number.isSafeInteger(lengthDescriptor.value)
-      || lengthDescriptor.value < 0 || Reflect.ownKeys(descriptors).length !== lengthDescriptor.value + 1) {
-      return undefined
-    }
-    const result: unknown[] = []
-    for (let index = 0; index < lengthDescriptor.value; index += 1) {
-      const descriptor = descriptors[String(index)]
-      if (descriptor === undefined || !Object.hasOwn(descriptor, 'value') || descriptor.enumerable !== true) {
-        return undefined
-      }
-      result.push(descriptor.value)
-    }
-    return result
-  } catch {
-    return undefined
-  }
-}
-
-function exactString(value: unknown, pattern: RegExp, maxLength = 512): string | undefined {
-  if (typeof value !== 'string' || value.length === 0 || value.length > maxLength
-    || value.trim() !== value || !pattern.test(value)) return undefined
-  return value
 }
 
 function literalRelativePath(value: unknown): string | undefined {
@@ -378,15 +287,6 @@ function success<T>(value: T): ExternalCapabilityArtifactObserverResult<T> {
 
 function failure<T>(code: ExternalCapabilityArtifactObserverFailureCode): ExternalCapabilityArtifactObserverResult<T> {
   return Object.freeze({ ok: false as const, code, reason: FAILURE_REASONS[code] })
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) freezeDeep(descriptor.value)
-  }
-  return Object.freeze(value)
 }
 
 function fingerprint(stat: BigIntStats): FileFingerprint {
@@ -583,7 +483,7 @@ async function observe(input: ObserveExternalCapabilityArtifactInputV1, manifest
     }))
     componentObservations.push({ component, entries, artifactDigest })
   }
-  const manifestDigest = urnDigest('external-capability-execution-manifest', canonicalJson(manifest))
+  const manifestDigest = hashUrn('external-capability-execution-manifest', canonicalJson(manifest))
   if (!MANIFEST_DIGEST.test(manifestDigest)) throw new ObserverError('artifact-observation-invalid')
   const components = componentObservations.map(({ component, artifactDigest }) => ({
     logicalRole: component.logicalRole,
@@ -610,7 +510,7 @@ async function observe(input: ObserveExternalCapabilityArtifactInputV1, manifest
     executablePolicyDigest,
     linkTopologyDigest,
   })
-  const launchEvidenceDigest = urnDigest('external-capability-launch-evidence', canonicalJson({
+  const launchEvidenceDigest = hashUrn('external-capability-launch-evidence', canonicalJson({
     executionManifestDigest: manifestDigest,
     launch: manifest.launch,
   }))
@@ -622,7 +522,7 @@ async function observe(input: ObserveExternalCapabilityArtifactInputV1, manifest
     launchEvidenceDigest,
     artifactSubject,
   }
-  const artifactEvidenceDigest = urnDigest('external-capability-artifact-evidence', canonicalJson(body))
+  const artifactEvidenceDigest = hashUrn('external-capability-artifact-evidence', canonicalJson(body))
   if (!ARTIFACT_EVIDENCE_DIGEST.test(artifactEvidenceDigest)) throw new ObserverError('artifact-observation-invalid')
   return {
     ...body,
@@ -651,7 +551,7 @@ export function canonicalizeExternalCapabilityExecutionManifest(value: unknown):
 }
 
 export function computeExternalCapabilityExecutionManifestDigest(value: unknown): string {
-  return urnDigest('external-capability-execution-manifest', canonicalizeExternalCapabilityExecutionManifest(value))
+  return hashUrn('external-capability-execution-manifest', canonicalizeExternalCapabilityExecutionManifest(value))
 }
 
 export function createExternalCapabilityArtifactObserver(): Readonly<{

@@ -3,8 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
-import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 const cleanups: Array<() => void> = []
@@ -165,7 +165,12 @@ describe('Stage 4 creation and observation loops (workspace reorder, edit-draft 
     const container = await mount(async () => read)
     await click(control(container, '工作区'))
 
-    await click(control(container, '上移工作区 工作区B'))
+    await click(control(container, '更多操作 工作区B'))
+    const moveUp = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[aria-label="工作区操作 工作区B"] [role="menuitem"]'),
+    ).find((button) => button.textContent?.trim() === '上移')
+    expect(moveUp, 'menu item 上移 for 工作区B').toBeDefined()
+    await click(moveUp!)
     const reorderCall = fetcher.mock.calls.find(([url]) => String(url).endsWith('/.sage/workspace/mutate'))
     expect(JSON.parse(String(reorderCall?.[1]?.body))).toEqual({
       kind: 'reorder',

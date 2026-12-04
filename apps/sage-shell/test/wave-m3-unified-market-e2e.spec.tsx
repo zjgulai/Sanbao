@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createMarketController } from '../src/main/market/market-controller.js'
 import { ExtensionsPage } from '../src/product/app/desktop/page.js'
-import type { ExtensionsController, ExtensionsRead } from '../src/product/app/desktop/extensions-controller.js'
+import type { ExtensionsController, ExtensionsRead } from '../src/product/app/desktop/extensions/extensions-controller.js'
 
 const tempDirs: string[] = []
 const cleanups: Array<() => void> = []

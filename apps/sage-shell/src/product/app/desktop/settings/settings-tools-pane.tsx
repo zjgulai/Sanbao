@@ -1,0 +1,86 @@
+import { useState, type ReactNode } from 'react'
+
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import type { DesktopToolCatalogEntry, DesktopToolsCatalog } from './tools-catalog-parser.js'
+
+const FILTERS = [
+  { id: 'all', label: '全部' },
+  { id: 'mcp', label: '外部连接工具' },
+  { id: 'shared', label: '内置工具' },
+] as const
+
+type SourceFilter = typeof FILTERS[number]['id']
+
+function approvalText(entry: DesktopToolCatalogEntry): string {
+  if (entry.connectorId === null) return '权限：按任务或工作区单独确认'
+  if (entry.connectorGrants === null) return `连接器 ${entry.connectorId}：授权状态待读取`
+  return entry.connectorGrants === 0
+    ? `连接器 ${entry.connectorId}：未授权`
+    : `连接器 ${entry.connectorId}：已授权 ${String(entry.connectorGrants)} 项`
+}
+
+function parameterText(entry: DesktopToolCatalogEntry): string {
+  if (entry.parameterNames.length === 0) return '输入参数：无'
+  const required = new Set(entry.requiredParameters)
+  const parts = entry.parameterNames.map((name) => (required.has(name) ? `${name}（必填）` : name))
+  return `输入参数：${parts.join('、')}`
+}
+
+export function ToolsCatalogPane({ toolsCatalog }: { readonly toolsCatalog?: DesktopToolsCatalog | null }): ReactNode {
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<SourceFilter>('all')
+  if (toolsCatalog === undefined || toolsCatalog === null) {
+    return <section className="settings-observed" aria-label={DESKTOP_COPY.settings.toolsTitle}>
+      <h2>{DESKTOP_COPY.settings.toolsTitle}</h2>
+      <p className="settings-observed-note">还没加载到工具目录。</p>
+    </section>
+  }
+  if (toolsCatalog.state === 'unavailable') {
+    return <section className="settings-observed" aria-label={DESKTOP_COPY.settings.toolsTitle}>
+      <h2>{DESKTOP_COPY.settings.toolsTitle}</h2>
+      <p className="settings-observed-note" role="status" data-reason={toolsCatalog.code}>
+        {DESKTOP_COPY.common.unavailableFallback}
+      </p>
+    </section>
+  }
+  const q = query.trim().toLowerCase()
+  const entries = toolsCatalog.entries.filter((entry) =>
+    (filter === 'all' || entry.source === filter)
+    && (q === '' || entry.name.toLowerCase().includes(q) || entry.description.toLowerCase().includes(q)))
+  const mcpCount = toolsCatalog.entries.filter((entry) => entry.source === 'mcp').length
+  return <section className="settings-observed" aria-label={DESKTOP_COPY.settings.toolsTitle}>
+    <header>
+      <h2>{DESKTOP_COPY.settings.toolsTitle}</h2>
+      <p>{`共有 ${String(toolsCatalog.entries.length)} 个可用工具（其中外部连接 ${String(mcpCount)} 个）。`}</p>
+    </header>
+    <div className="settings-observed-group settings-observed-card">
+      <div className="settings-observed-row">
+        <label className="settings-row-text">
+          <strong>搜索工具</strong>
+          <input type="search" value={query} aria-label="搜索工具名或说明"
+            placeholder="输入工具名或用途" onChange={(event) => setQuery(event.currentTarget.value)} />
+        </label>
+        <span role="group" aria-label="按来源筛选">
+          {FILTERS.map((item) => <button key={item.id} type="button" className="text-button"
+            aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</button>)}
+        </span>
+      </div>
+      {toolsCatalog.grantsState === 'unavailable'
+        ? <p className="settings-observed-note" role="status">授权记录暂时没加载出来，各连接器授权数暂不可见。</p>
+        : null}
+      {entries.length === 0
+        ? <p className="settings-observed-note">没有找到匹配的工具。</p>
+        : <ul className="settings-observed-note" aria-label="工具列表">
+          {entries.map((entry) => <li className="settings-observed-row" key={entry.name}>
+            <span className="settings-row-text">
+              <strong>{entry.name}</strong>
+              {entry.description === '' ? null : <small>{entry.description}</small>}
+              <small>{parameterText(entry)}</small>
+              <small>{approvalText(entry)}</small>
+            </span>
+            <span className="settings-observed-state">{entry.source === 'mcp' ? '外部连接' : '内置'}</span>
+          </li>)}
+        </ul>}
+    </div>
+  </section>
+}

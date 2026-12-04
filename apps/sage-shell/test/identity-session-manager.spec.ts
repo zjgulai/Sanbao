@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createIdentitySessionManager } from '../src/main/identity-session-manager.js'
-import { createTokenVault, type TokenVault, type VaultSession } from '../src/main/token-vault.js'
+import { createIdentitySessionManager } from '../src/main/authority/identity-session-manager.js'
+import { createTokenVault, type TokenVault, type VaultSession } from '../src/main/authority/token-vault.js'
 
 const NOW = 1_800_000_000
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString()

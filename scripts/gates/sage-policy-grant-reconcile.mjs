@@ -23,11 +23,11 @@ import { readFileSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const TABLE_REL_PATH = 'apps/sage-shell/src/main/action-authority-table.ts'
+export const TABLE_REL_PATH = 'apps/sage-shell/src/main/authority/action-authority-table.ts'
 export const NOTE_REL_PATH = 'docs/notes/implemented/security/2026-10-15-fresh-root-provisioning-p0-5-t3.md'
 export const READ_OPERATIONS_REL_PATH = 'apps/sage-shell/src/appservice/projection-read-admission.ts'
 export const TRIAL_TEMPLATE_REL_PATH = 'apps/sage-shell/config/trial-organization-policy.template.json'
-export const RECONCILE_MODULE_REL_PATH = 'apps/sage-shell/src/main/organization-policy-reconcile.ts'
+export const RECONCILE_MODULE_REL_PATH = 'apps/sage-shell/src/main/authority/organization-policy-reconcile.ts'
 export const TRIAL_WITHHELD_OPERATIONS = Object.freeze(['start-attempt'])
 
 const selfPath = fileURLToPath(import.meta.url)

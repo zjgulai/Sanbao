@@ -4,12 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { ACTION_AUTHORITY_TABLE } from '../src/main/action-authority-table.js'
+import { ACTION_AUTHORITY_TABLE } from '../src/main/authority/action-authority-table.js'
 import {
   expectedOrganizationPolicyGrants,
   reconcileOrganizationPolicyGrants,
-} from '../src/main/organization-policy-reconcile.js'
-import { loadOrganizationPolicy } from '../src/main/organization-policy.js'
+} from '../src/main/authority/organization-policy-reconcile.js'
+import { loadOrganizationPolicy } from '../src/main/authority/organization-policy.js'
 import { PROJECTION_READ_OPERATIONS } from '../src/appservice/projection-read-admission.js'
 
 const ROLE = 'role:owner'

@@ -1,25 +1,38 @@
-import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, BillingWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest, WorkspaceRuleWriteRequest } from '../appservice/contracts.js'
+import { canonicalProtectedRoots } from './source/source-admission.js'
+import { verifySourceToken } from './source/source-token-store.js'
+import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, BillingWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, RepoWikiGenerateOutcome, RepoWikiGenerateRequest, RepoWikiProjectSummary, ReviewWriteRequest, WorkspaceListStatus, WorkspaceRuleWriteRequest } from '../appservice/contracts.js'
+import { MARKET_SKILL_INSTALL_PAYLOADS } from '../product/market-install-payloads.js'
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
-import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/commerce-runtime-contracts.js'
-import { readExtensionsUserLayer, removeExtensionsCategoryEntry, writeExtensionsCategoryLayer } from './extensions.js'
-import { readExpertDirectory, mutateExpertDirectory } from './expert-directory-store.js'
-import { mutateMemoryStore, readMemoryStore } from './memory-store.js'
-import { distillTurnMemoryCandidates, readMemoryCandidates } from './memory-candidates.js'
-import { mutateReviewStore, readReviewStore } from './review-store.js'
-import { mutateGraphStore, readKnowledgeGraphProjection } from './graph-store.js'
-import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
-import { installSkillFiles, skillBodyExists, uninstallSkillFiles } from './skill-install.js'
-import { readProposals } from './proposal-store.js'
-import { inboxDropDir } from './inbox-provider-file.js'
-import { mutateBillingStore, readBillingStore } from './billing-store.js'
-import { mutateWorkspaceRules, readWorkspaceRules } from './workspace-rules-store.js'
-import { createKnowledgeBase } from './knowledge-store.js'
-import { createMobileApprovalBridge, type MobileApprovalBridgeDeps } from './mobile-approval-bridge.js'
-import { applyRuntimeCapabilitiesSync } from './runtime-capabilities-store.js'
+import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/experts/expert-skill-bundles.js'
+import { readExtensionsUserLayer, removeExtensionsCategoryEntry, writeExtensionsCategoryLayer } from './extensions/extensions.js'
+import { readExpertDirectory, mutateExpertDirectory } from './extensions/expert-directory-store.js'
+import { mutateMemoryStore, readMemoryStore } from './memory/memory-store.js'
+import { distillTurnMemoryCandidates, readMemoryCandidates } from './memory/memory-candidates.js'
+import { mutateReviewStore, readReviewStore } from './matter/review-store.js'
+import { mutateGraphStore, readKnowledgeGraphProjection } from './knowledge/graph-store.js'
+import { mutateInboxChannels, readInboxChannels } from './inbox/inbox-channel-store.js'
+import { installSkillFiles, skillBodyExists, uninstallSkillFiles } from './extensions/skill-install.js'
+import { readProposals } from './knowledge/proposal-store.js'
+import { inboxDropDir } from './inbox/inbox-provider-file.js'
+import { mutateBillingStore, readBillingStore } from './commerce/billing-store.js'
+import { mutateWorkspaceRules, readWorkspaceRules } from './workspace/workspace-rules-store.js'
+import { createKnowledgeBase } from './knowledge/knowledge-store.js'
+import { createRepoWikiStore } from './knowledge/repo-wiki-store.js'
+import { adoptablePath } from './domain/declaration-fields.js'
+import { removeExpertKnowledgeBinding, setExpertKnowledgeBinding } from './knowledge/expert-kb-bindings.js'
+import { createSourcePickWiring } from './source/source-pick-wiring.js'
+import { createMobileApprovalBridge, type MobileApprovalBridgeDeps } from './session/mobile-approval-bridge.js'
+import { applyRuntimeCapabilitiesSync } from './runtime/runtime-capabilities-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
+  // BR-65: canonical protected root for source admission — same root the sandbox
+  // profile denies reads on.
+  const protectedRoots: readonly string[] = canonicalProtectedRoots(paths.root)
+  // BR-65: the pick providers issue the tokens knowledgeCreate verifies below —
+  // issuer and verifier share this wiring unit and the same protectedRoots.
+  const sourcePickWiring = createSourcePickWiring(paths)
   let approvalPorts: Pick<MobileApprovalBridgeDeps, 'listPendingApprovals' | 'answerApproval'> = {
     listPendingApprovals: () => [],
     answerApproval: () => ({ ok: false, code: 'no-active-approval-session' }),
@@ -41,13 +54,38 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
         }
         // ADR-0517 D2 / W9-B-2: a skills payload materializes the bundle into the
         // runtime-discovered root first; the declaration row below stays a receipt.
-        if (request.category === 'skills' && request.files !== undefined) {
-          const installed = installSkillFiles(paths.harnessHome, request.id, request.files)
-          if (installed.state === 'refused') {
-            return { state: 'unavailable' as const, reason: installed.code }
+        // BR-65: bytes must carry provenance — `catalogRef` resolves the first-party
+        // payload here, `sourceToken` re-verifies the main-issued pick (per-file
+        // digest/stat compare, single-use); bare `files` is byte-only and refused.
+        // Provenance fields are skills-only.
+        if ((request.catalogRef !== undefined || request.sourceToken !== undefined) && request.category !== 'skills') {
+          return { state: 'unavailable' as const, reason: 'source-admission-required' as const }
+        }
+        if (request.category === 'skills') {
+          let effectiveFiles: readonly { readonly path: string, readonly content: string }[] | undefined
+          if (request.catalogRef !== undefined) {
+            const payload = MARKET_SKILL_INSTALL_PAYLOADS[request.catalogRef]
+            if (payload === undefined || payload.id !== request.id) {
+              return { state: 'unavailable' as const, reason: 'catalog-ref-unknown' as const }
+            }
+            effectiveFiles = payload.files
+          } else if (request.sourceToken !== undefined) {
+            const verified = verifySourceToken(request.sourceToken, 'skill-bundle', protectedRoots)
+            if (verified.state === 'refused') {
+              return { state: 'unavailable' as const, reason: verified.code }
+            }
+            effectiveFiles = verified.files
+          } else if (request.files !== undefined) {
+            return { state: 'unavailable' as const, reason: 'source-admission-required' as const }
           }
-          if (installed.state === 'unavailable') {
-            return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+          if (effectiveFiles !== undefined) {
+            const installed = installSkillFiles(paths.harnessHome, request.id, effectiveFiles)
+            if (installed.state === 'refused') {
+              return { state: 'unavailable' as const, reason: installed.code }
+            }
+            if (installed.state === 'unavailable') {
+              return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+            }
           }
         }
         const cat = request.category
@@ -72,17 +110,53 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
           : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
       }
       if (request.kind === 'runtime-capabilities-update') {
-        const applied = applyRuntimeCapabilitiesSync(paths, request)
-        if (!applied.ok) return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
-        if (request.mobilePairingAction === 'mint' && applied.config.mobilePairing.pairingCode !== null) {
-          void mobileBridge.mintPairing(applied.config.mobilePairing.pairingCode).catch(() => undefined)
-        } else if (request.mobilePairingAction === 'revoke') {
-          void mobileBridge.revoke().catch(() => undefined)
+        return (async () => {
+          const applied = applyRuntimeCapabilitiesSync(paths, request)
+          if (!applied.ok) return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+          const allowLan = applied.config.mobilePairing.allowLan === true
+          let pairing: { readonly url: string | null; readonly expiresAt: string | null; readonly lanEnabled: boolean } | undefined
+          if (request.mobilePairingAction === 'mint' && applied.config.mobilePairing.pairingCode !== null) {
+            const bridge = await mobileBridge.mintPairing(applied.config.mobilePairing.pairingCode, { allowLan }).catch(() => null)
+            if (bridge !== null) pairing = { url: bridge.url, expiresAt: bridge.expiresAt, lanEnabled: bridge.lanEnabled === true }
+          } else if (request.mobilePairingAction === 'revoke') {
+            await mobileBridge.revoke().catch(() => undefined)
+          } else if (request.mobilePairingAllowLan !== undefined && applied.config.mobilePairing.enabled && applied.config.mobilePairing.pairingCode !== null) {
+            const bridge = await mobileBridge.mintPairing(applied.config.mobilePairing.pairingCode, { allowLan }).catch(() => null)
+            if (bridge !== null) pairing = { url: bridge.url, expiresAt: bridge.expiresAt, lanEnabled: bridge.lanEnabled === true }
+          }
+          const activeCode = (request.mobilePairingAction === 'mint' || request.mobilePairingAllowLan !== undefined)
+            && applied.config.mobilePairing.enabled
+            && applied.config.mobilePairing.pairingCode !== null
+            ? applied.config.mobilePairing.pairingCode
+            : null
+          const baseId = activeCode !== null ? `PAIR:${activeCode}` : 'runtime-capabilities'
+          return {
+            state: 'saved' as const,
+            baseId,
+            savedAt: applied.config.updatedAt,
+            ...(pairing === undefined ? {} : { pairing }),
+          }
+        })()
+      }
+      // BR-65: document-import must carry a main-issued source token; main re-reads
+      // the bound file, compares the pick-time fingerprint and uses its own text —
+      // the renderer's `text` echo is never the content authority.
+      if (request.kind === 'document-import') {
+        const verified = verifySourceToken(request.sourceToken, 'document-import', protectedRoots)
+        if (verified.state === 'refused') {
+          return { state: 'unavailable' as const, reason: verified.code }
         }
-        const baseId = request.mobilePairingAction === 'mint' && applied.config.mobilePairing.pairingCode !== null
-          ? `PAIR:${applied.config.mobilePairing.pairingCode}`
-          : 'runtime-capabilities'
-        return { state: 'saved' as const, baseId, savedAt: applied.config.updatedAt }
+        const admittedText = verified.files[0]?.content
+        if (admittedText === undefined) {
+          return { state: 'unavailable' as const, reason: 'source-token-unknown' as const }
+        }
+        return createKnowledgeBase(paths.root, { ...request, text: admittedText })
+      }
+      if (request.kind === 'expert-binding-set') {
+        return setExpertKnowledgeBinding(paths.root, request)
+      }
+      if (request.kind === 'expert-binding-remove') {
+        return removeExpertKnowledgeBinding(paths.root, request)
       }
       // note-append and document-import both live in the store (A06): one write面 for entries.
       return createKnowledgeBase(paths.root, request)
@@ -245,6 +319,11 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
+  let wecomPortGetter: () => number | null = () => null
+  const bindInboxWebhookPort = (getter: () => number | null): void => {
+    wecomPortGetter = getter
+  }
+
   /** Figma inbox-channel domain (S051/S052): channel configuration and wake policy.
    *  Same device-local family — credential VALUES stay in the instance-credential
    *  store; this file carries only the credentialsRef name. */
@@ -252,12 +331,16 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     inboxChannelsStoreRead: () => {
       const store = readInboxChannels(paths.root)
       if (store.state !== 'read') return undefined
-      // A13: file-source channels carry their drop directory so the surface can tell the
-      // user where to put a JSON file. Derived at read time — never persisted.
+      const webhookPort = wecomPortGetter()
+      // A13 + E2E-07: file-source channels carry their drop directory and WeCom webhook
+      // channels carry their loopback callback endpoint. Derived at read time — never persisted.
       return {
         channels: store.channels.map((channel) => ({
           ...channel,
           dropDirectory: channel.source === 'file' ? inboxDropDir(paths.root, channel.channelId) : null,
+          webhookEndpoint: channel.type === 'wecom' && channel.wakePolicy.mode === 'webhook' && webhookPort !== null
+            ? `http://127.0.0.1:${String(webhookPort)}/wecom/${channel.channelId}`
+            : null,
         })),
         capturedAt: store.capturedAt,
       }
@@ -297,7 +380,23 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
-  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring, bindMobileApprovalPorts, revokeMobileBridge }
+  const readMobileBridgeStatus = () => mobileBridge.status()
+  const repoWikiStore = createRepoWikiStore(paths.root)
+  const readRepoWikiProjects = (): readonly RepoWikiProjectSummary[] => {
+    const snap = repoWikiStore.read()
+    return snap.state === 'read' ? snap.projects : []
+  }
+  const createRepoWikiGenerate = (
+    listWorkspaces: () => Promise<WorkspaceListStatus> | WorkspaceListStatus,
+  ) => async (request: RepoWikiGenerateRequest): Promise<RepoWikiGenerateOutcome> => {
+    const list = await listWorkspaces()
+    if (list.state !== 'read') return { state: 'refused', code: 'workspace-not-found' }
+    const entry = list.entries.find((item) => item.workspaceId === request.workspaceId)
+    if (entry === undefined) return { state: 'refused', code: 'workspace-not-found' }
+    if (!adoptablePath(entry.path)) return { state: 'refused', code: 'workspace-path-not-adoptable' }
+    return repoWikiStore.generate({ workspaceId: entry.workspaceId, title: entry.title, repoRoot: entry.path })
+  }
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge, readMobileBridgeStatus, readRepoWikiProjects, createRepoWikiGenerate }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {

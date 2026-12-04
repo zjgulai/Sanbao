@@ -3,13 +3,13 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ArtifactRail } from '../../src/product/app/desktop/session-artifact-rail.js'
+import { ArtifactRail } from '../../src/product/app/desktop/session/session-artifact-rail.js'
 import {
   SessionCompanionBrowserPanel,
   fenceCompanionExcerpt,
   validateCompanionBrowserUrl,
-} from '../../src/product/app/desktop/session-companion-browser.js'
-import { SettingsSandboxCompanionsSection } from '../../src/product/app/desktop/settings-sandbox-companions-pane.js'
+} from '../../src/product/app/desktop/session/session-companion-browser.js'
+import { SettingsSandboxCompanionsSection } from '../../src/product/app/desktop/settings/settings-sandbox-companions-pane.js'
 
 const cleanups: Array<() => void> = []
 const fetchMock = vi.fn()
@@ -75,9 +75,9 @@ describe('Phase 2 UI: B03b+ Sandboxed Companion Browser + A22+ Commerce MCP Sett
   it('toggles A22+ Commerce Operators Stdio MCP via SettingsSandboxCompanionsSection', async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ state: 'saved', baseId: 'runtime-capabilities', savedAt: '2026-11-22T16:00:00.000Z' }), { status: 200 }))
     const dom = mount(createElement(SettingsSandboxCompanionsSection, {}))
-    const mcpToggle = dom.querySelector<HTMLInputElement>('input[aria-label="启用跨境确定性核算算子 MCP"]')!
+    const mcpToggle = dom.querySelector<HTMLInputElement>('input[aria-label="启用跨境电商计算工具"]')!
     expect(mcpToggle.checked).toBe(false)
     await act(async () => { mcpToggle.click(); await Promise.resolve() })
-    expect(dom.textContent).toContain('已挂载跨境确定性核算算子 MCP')
+    expect(dom.textContent).toContain('已开启跨境计算工具')
   })
 })

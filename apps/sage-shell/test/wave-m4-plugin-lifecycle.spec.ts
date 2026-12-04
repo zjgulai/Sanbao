@@ -16,12 +16,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { createPluginInstallStore } from '../src/main/plugin-install.js'
+import { createPluginInstallStore } from '../src/main/extensions/plugin-install.js'
 import type { MaterializedProfile, MaterializeProfileInput } from '../src/profile/materialize.js'
 import type { PackagedGenerationMaterializeInput } from '../src/profile/packaged-plugin-generation.js'
 import { PluginInstallError, readPluginInstallLedger, writePluginInstallLedger } from '../src/profile/plugin-generation-inputs.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
-import { computeDesiredDependencies, updateVerdict, type NpmLatestVerdict } from '../src/main/plugin-lifecycle.js'
+import { computeDesiredDependencies, updateVerdict, type NpmLatestVerdict } from '../src/main/extensions/plugin-lifecycle.js'
 
 const NOW = '2026-11-23T00:00:00.000Z'
 

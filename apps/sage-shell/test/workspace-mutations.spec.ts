@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
+import { createWorkspaceMutations } from '../src/main/workspace/workspace-mutations.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import type { WorkspaceMutationRequest } from '../src/appservice/contracts.js'

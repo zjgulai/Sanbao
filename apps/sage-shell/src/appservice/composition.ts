@@ -1,8 +1,9 @@
 /** Unavailable-first composition: no provider assembled, stable denials (spec §3.2). */
 import { randomUUID } from 'node:crypto'
+import { isProbeEnabled, writeProbeStderr } from '../base/probe-log.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
-import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ApprovalAnswerOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, DomainStatus, DomainTicketWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, KickoffPlanOutcome, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, JobOutputOutcome, JobsStatus, ScheduleCatalogStatus, ScheduleWriteOutcome, McpRouteWriteRequest, PluginInstallRouteRequest, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, WorkspaceRuleWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, RuntimeCapabilitiesStatus, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
+import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ApprovalAnswerOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, DomainStatus, DomainTicketWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, KickoffPlanOutcome, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionKind, InputSelectionOutcome, InputSelectionsStatus, JobOutputOutcome, JobsStatus, LocalTokenLimitStatus, ScheduleCatalogStatus, ScheduleWriteOutcome, McpRouteWriteRequest, PluginInstallRouteRequest, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, WorkspaceRuleWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, RuntimeCapabilitiesStatus, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SessionSuggestionsOutcome, SessionSuggestionsRequest, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceAdoptRequest, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
 import { DEFAULT_DISPLAY_PREFERENCE_VALUES, PlaybookListStatus, PlaybookRunRecord, PlaybookOutcome} from './contracts.js'
 import type {
   EditDraftCreatePreparation,
@@ -28,6 +29,11 @@ import {
   type MatterGovernanceAdmissionPorts,
   type MatterGovernanceAdmissionResult,
 } from './matter-governance-admission.js'
+import {
+  admitAuthLifecycle,
+  type AuthLifecycleOperation,
+  type AuthLifecyclePorts,
+} from './auth-lifecycle-admission.js'
 import { admitSessionCorePrecheck } from './protected-effect-admission.js'
 import { admitProtectedEffect } from './protected-effect-admission.js'
 import type {
@@ -74,6 +80,11 @@ export interface ServiceOptions {
   readonly knowledgeWrite?: (request: KnowledgeBaseCreateRequest) => Promise<Response>
   /** R8: the knowledge detail read; absent keeps the same named denial as its write half. */
   readonly knowledgeRead?: (request: { readonly baseId: string }) => Promise<Response>
+  /** A07 / E2E-12: bounded on-demand repoWiki generator behind local-system write admission. */
+  readonly repoWikiGenerate?: (request: import('./contracts.js').RepoWikiGenerateRequest) => Promise<Response>
+  /** BR-65: main-owned source picks; absent keeps the named pick denial. */
+  readonly importSourcePick?: () => Promise<Response>
+  readonly skillSourcePick?: () => Promise<Response>
   /** R5: the acceptance write half; absent keeps the named store denial. */
   readonly acceptanceDecide?: (request: AcceptanceDecisionRequest) => Promise<Response>
   /** R10: the notification write half; absent keeps the named store denial. */
@@ -84,6 +95,10 @@ export interface ServiceOptions {
   readonly domainWrite?: (request: DomainTicketWriteRequest) => Promise<Response>
   /** R12: the exportable diagnostic bundle; absent keeps the named diagnostics denial. */
   readonly diagnosticsExport?: () => Promise<Response>
+  /** NA-06: open crash-dumps folder in OS file manager; absent keeps the named diagnostics denial. */
+  readonly diagnosticsOpenCrashDumps?: () => Promise<Response>
+  /** CUX-15: cross-matter attention summary; absent keeps the named attention denial. */
+  readonly attentionRead?: () => Promise<Response>
   /** R13: the artifact version history and the two-version diff; absent keeps the named denial. */
   readonly artifactVersions?: (request: { readonly artifactId: string }) => Promise<Response>
   readonly artifactDiff?: (request: { readonly artifactId: string, readonly fromVersion: string, readonly toVersion: string }) => Promise<Response>
@@ -171,7 +186,7 @@ export interface ServiceOptions {
      *  `steer` -> `agent.steer`. Sage passes the user's own choice through unchanged. */
     readonly mode: 'queue' | 'steer'
   }) => Promise<
-    | { readonly state: 'accepted'; readonly sessionId: string, readonly requestId: string, readonly mode: 'queue' | 'steer' }
+    | { readonly state: 'accepted'; readonly sessionId: string, readonly requestId: string, readonly mode: 'queue' | 'steer', readonly agentPreset?: string | null }
     | { readonly state: 'refused'; readonly code: string }
   >
   /** The verified request binding owns this correlation when assembled by Electron main. */
@@ -186,8 +201,10 @@ export interface ServiceOptions {
   readonly toolsCatalog?: () => import('./contracts.js').ToolsCatalogStatus | Promise<import('./contracts.js').ToolsCatalogStatus>
   /** A17 ①: the per-preset routing rules read from the local policy file. */
   readonly routingRead?: () => { readonly state: 'read', readonly rules: readonly unknown[] } | { readonly state: 'unavailable' }
+  /** WSX-06: read-only directory picker issuing a single-use candidateToken without calling Host. */
+  readonly pickWorkspace?: () => Promise<Response>
   /** Ticket 010: main-owned adoption over the bridge; absent reports the workspace custodian as unwired. */
-  readonly adoptWorkspace?: (mode?: 'unassigned') => Promise<WorkspaceAdoptOutcome>
+  readonly adoptWorkspace?: (request?: WorkspaceAdoptRequest) => Promise<WorkspaceAdoptOutcome>
   /** Ticket 012: main-owned read of the folded workspace list; absent reports it unread. */
   readonly workspaceList?: () => Promise<WorkspaceListStatus>
   /** Ticket 012 (write half): main-owned rename / delete-registration / reorder; absent refuses with its own code. */
@@ -202,6 +219,8 @@ export interface ServiceOptions {
   readonly fileReferences?: () => readonly FileReferenceRecord[]
   /** ADR-0438 / B2: the plan quota read. Absent keeps the honest unavailable. */
   readonly usage?: () => UsageStatus
+  /** NA-03: local device token limits & current consumption status. */
+  readonly localTokenLimits?: () => LocalTokenLimitStatus
   /** R5: the device's acceptance decisions and locks. Absent answers the named store unavailable. */
   readonly acceptance?: () => AcceptanceStatus
   /** R10: the device's notifications and the unread count computed from them. */
@@ -214,8 +233,10 @@ export interface ServiceOptions {
   readonly playbooks?: () => PlaybookListStatus
   /** ADR-0441 / B6: the runs a Playbook actually started. */
   readonly playbookRuns?: () => readonly PlaybookRunRecord[]
-  /** ADR-0441 / B6: the two write ports. Absent answers `playbook-store-unavailable`. */
+  /** ADR-0441 / B6 + E2E-12: the four Playbook writes. Absent answers `playbook-store-unavailable`. */
   readonly playbookSave?: (request: unknown) => PlaybookOutcome
+  readonly playbookUpdate?: (request: unknown) => PlaybookOutcome
+  readonly playbookDelete?: (request: unknown) => PlaybookOutcome
   readonly playbookRun?: (request: unknown) => PlaybookOutcome | Promise<PlaybookOutcome>
   /** Ticket 026: one main-owned read of the four rear read-only families. */
   readonly readout?: ReadoutProvider
@@ -243,7 +264,7 @@ export interface ServiceOptions {
   readonly draftSettleAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) => boolean
   /** Ticket 005: the session channel's two verbs — read the projection, send one prompt. */
   readonly sessionChannel?: () => Promise<SessionChannelStatus>
-  readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer' }) => Promise<SessionSendOutcome>
+  readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string }) => Promise<SessionSendOutcome>
   /** Ticket 014: the attachment chain — this run's items, and the pick/upload/cancel acts. */
   readonly attachments?: () => AttachmentStatus
   readonly attachmentsPick?: () => Promise<AttachmentPickOutcome>
@@ -267,13 +288,15 @@ export interface ServiceOptions {
   readonly sessionAttemptStatus?: () => Promise<SessionAttemptStatus>
   /** ADR-0298: the live session stream builder (absent keeps its honest unavailable). */
   readonly sessionStream?: () => Promise<Response>
+  /** CUX-14: model-generated follow-up suggestions (absent keeps honest unavailable). */
+  readonly sessionSuggestions?: (request: SessionSuggestionsRequest) => Promise<SessionSuggestionsOutcome>
   /** Ticket 034: the clarification loop — the live pending cards plus the one answer write. */
   readonly sessionClarifications?: () => Promise<ClarificationStatus>
   readonly sessionClarificationAnswer?: (request: { readonly matterRef: string, readonly requestId: string, readonly answers: readonly unknown[] }) => Promise<ClarificationAnswerOutcome>
-  /** Ticket 038: the input-area selectors — read-only lists plus select/clear of carried refs. */
+  /** Ticket 038 / MKB-08: the input-area selectors — read-only lists plus select/clear of carried refs. */
   readonly inputSelections?: () => Promise<InputSelectionsStatus>
-  readonly inputSelectionsSelect?: (request: { readonly action: 'select', readonly kind: 'skill' | 'plugin', readonly ref: string }, admittedMatterRef?: string) => InputSelectionOutcome
-  readonly inputSelectionsClear?: (request: { readonly action: 'clear', readonly kind: 'skill' | 'plugin', readonly ref?: string }, admittedMatterRef?: string) => InputSelectionOutcome
+  readonly inputSelectionsSelect?: (request: { readonly action: 'select', readonly kind: InputSelectionKind, readonly ref: string }, admittedMatterRef?: string) => InputSelectionOutcome
+  readonly inputSelectionsClear?: (request: { readonly action: 'clear', readonly kind: InputSelectionKind, readonly ref?: string }, admittedMatterRef?: string) => InputSelectionOutcome
   /** Ticket 039: the plan/goal mode projection plus the one named switch (no default write). */
   readonly sessionPlanMode?: () => Promise<SessionPlanModeStatus>
   readonly sessionPlanModeSwitch?: (request: { readonly active: boolean }, admittedMatterRef?: string) => Promise<PlanModeSwitchReceipt>
@@ -361,6 +384,12 @@ export interface ServiceOptions {
   /** Ticket 020/047: the device preferences read + save halves (eight items, one record). */
   readonly preferences?: () => PreferencesStatus
   readonly preferencesSave?: (request: Partial<PreferencesStatus['requested']>) => PreferencesStatus | undefined
+  /** C14 (ADR-0546 B3): the session-title rename act — main forwards the admitted ask over its
+   *  bridge to the base's own `session/title` durable event. A metadata write; absent ⇒ the
+   *  route answers its own unavailable code. */
+  readonly sessionTitle?: (request: { readonly matterRef: string, readonly title: string }) =>
+    | { readonly state: 'renamed' | 'refused', readonly code: string | null }
+    | Promise<{ readonly state: 'renamed' | 'refused', readonly code: string | null }>
   /** ADR-0334: the instance credential surface. Both directions are main-owned: describe never
    *  carries a value, set is write-only, and the assembly refuses while no identity session
    *  exists (a signed-out app must not accept secrets). Absent ⇒ the route answers its own
@@ -414,6 +443,7 @@ export interface ServiceOptions {
    *  dispatch path at its pre-025 shape; present makes a valid, unconsumed confirmation the
    *  necessary condition for each external-effect dispatch (the retry probe is not one). */
   readonly actionConfirmations?: ActionConfirmationsWiring
+  readonly authLifecyclePorts?: AuthLifecyclePorts
 }
 
 /** The custody intent a confirmed draft produces; one home so prepare and convert fingerprint
@@ -475,6 +505,10 @@ type SessionCoreProtectedEffectOperation =
   | 'session.edits.save'
   | 'session.edits.resend'
   | 'session.edits.verify'
+  // C14 (ADR-0546 B3): the session-title rename — a session-core effect because the title is
+  // Session-bound Host state written through the base's own durable event, same family as the
+  // pending/queue edits (never a second title home beside the matter goal).
+  | 'session.title.rename'
   | 'session.message-flags.flag'
   | 'session.message-flags.unflag'
   | 'session.plan-mode.switch'
@@ -489,6 +523,8 @@ type SessionCoreProtectedEffectOperation =
   // business commands over Sage-owned local state with the same caller/context/candidate/identity
   // chain — not a fourth kind of authority.
   | 'playbook.save'
+  | 'playbook.update'
+  | 'playbook.delete'
   | 'playbook.run'
   | 'session.attachment.upload'
   | 'session.attachment.cancel'
@@ -706,6 +742,60 @@ async function admitDraftCustodyProtectedEffect(
   })
 }
 
+async function precheckLocalPlaybookWrite(
+  options: ServiceOptions,
+  operation: 'playbook.save' | 'playbook.update' | 'playbook.delete',
+  request: unknown,
+): Promise<Response | undefined> {
+  if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined && options.activeMatterContext?.()?.state === 'active') {
+    const precheck = await admitSessionCorePrecheck({
+      intent: {
+        family: 'session-core',
+        requestId: randomUUID(),
+        operation,
+        candidate: { kind: 'active-session' },
+        payload: request === null ? {} : { ...(request as Record<string, unknown>) },
+      },
+      correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+      ports: options.protectedEffectPorts,
+    })
+    if (precheck.state !== 'allowed') {
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
+    }
+    return undefined
+  }
+  if (options.authLifecyclePorts !== undefined) {
+    const admission = await admitAuthLifecycle({
+      operation,
+      correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+      ports: options.authLifecyclePorts,
+    })
+    if (admission.state !== 'admitted') {
+      return serviceJson({ state: 'refused', code: admission.code } satisfies PlaybookOutcome, 200)
+    }
+  }
+  return undefined
+}
+
+async function precheckAuthLifecycleRoute(
+  options: ServiceOptions,
+  operation: Extract<AuthLifecycleOperation, 'auth.login' | 'auth.logout'>,
+): Promise<Response | undefined> {
+  if (options.authLifecyclePorts === undefined) return undefined
+  const admission = await admitAuthLifecycle({
+    operation,
+    correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+    ports: options.authLifecyclePorts,
+  })
+  if (admission.state === 'admitted') return undefined
+  return serviceJson({
+    code: admission.code,
+    stage: admission.stage,
+    retryable: admission.retryable,
+    correlation: admission.correlation,
+  }, 200)
+}
+
 /** Ticket 030: classify the main-observed roster once. A failed row keeps its own state and loses
  *  the base's free text — the surface receives a code it owns wording for (no paths or secrets). */
 function capabilityStatus(observation: RuntimeEffectiveObservation | undefined): CapabilityStatus {
@@ -822,6 +912,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       retryable: true,
       correlation: randomUUID(),
     }, 200)),
+    importSourcePick: options.importSourcePick ?? (async (): Promise<Response> => serviceJson({ state: 'refused', code: 'source-pick-unavailable' }, 200)),
+    skillSourcePick: options.skillSourcePick ?? (async (): Promise<Response> => serviceJson({ state: 'refused', code: 'source-pick-unavailable' }, 200)),
     acceptanceDecide: options.acceptanceDecide ?? (async (): Promise<Response> => serviceJson({
       code: 'acceptance-store-unavailable',
       stage: 'local-system',
@@ -855,6 +947,30 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     }, 200)),
     diagnosticsExport: options.diagnosticsExport ?? (async (): Promise<Response> => serviceJson({
       code: 'diagnostics-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    diagnosticsOpenCrashDumps: options.diagnosticsOpenCrashDumps ?? (async (): Promise<Response> => serviceJson({
+      code: 'diagnostics-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    attentionRead: options.attentionRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'attention-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    repoWikiGenerate: options.repoWikiGenerate ?? (async (): Promise<Response> => serviceJson({
+      code: 'repo-wiki-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    pickWorkspace: options.pickWorkspace ?? (async (): Promise<Response> => serviceJson({
+      code: 'workspace-pick-unavailable',
       stage: 'local-system',
       retryable: true,
       correlation: randomUUID(),
@@ -1147,6 +1263,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         feedback: options.feedback?.() ?? { state: 'read' as const, receipts: [] },
         matterList: options.matterList?.() ?? { state: 'unavailable' as const, code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
         usage: options.usage?.() ?? { state: 'unavailable' as const, reason: 'usage-provider-unavailable' },
+        ...(options.localTokenLimits === undefined ? {} : { localTokenLimits: options.localTokenLimits() }),
         // R5: the acceptance read rides the same state poll as the artifact cards it decides on.
         acceptance: options.acceptance?.() ?? { state: 'unavailable' as const, reason: 'acceptance-store-unavailable' },
         // R10: records and the unread count they imply share one slot, so they cannot disagree.
@@ -1219,7 +1336,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           }))
       return serviceJson(outcome, 200)
     },
-    async adoptWorkspace(request?: { readonly mode: 'unassigned' }): Promise<Response> {
+    async adoptWorkspace(request?: WorkspaceAdoptRequest): Promise<Response> {
       const adopt = options.adoptWorkspace
       if (adopt === undefined && options.protectedEffectPorts?.resolveIdentityPolicy !== undefined) {
         const outcome: WorkspaceAdoptOutcome = {
@@ -1234,7 +1351,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         : { state: 'refused', code: 'workspace-adoption-failed' }
       if (adopt !== undefined) {
         try {
-          outcome = await adopt(request?.mode)
+          outcome = await adopt(request)
         } catch {
           outcome = { state: 'refused', code: 'workspace-adoption-failed' }
         }
@@ -1515,7 +1632,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const card = confirmations.store.prepare(intent, confirmations.facts(intent))
       return serviceJson({ state: 'prepared', card } satisfies ActionConfirmationPrepareOutcome, 200)
     },
-    async sendSessionPrompt(request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer' }): Promise<Response> {
+    async sendSessionPrompt(request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string }): Promise<Response> {
       // P0-5-T2b: run the front ports BEFORE the two pre-admission repairs below. Both repairs
       // read the Sage-owned matter store, and opening that store creates
       // `data/business-matter/business-matter-v1.sqlite3` when it is absent — so a send on a
@@ -1528,7 +1645,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           requestId: randomUUID(),
           operation: 'session.send',
           candidate: { kind: 'matter', matterRef: request.matterRef },
-          payload: { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }) },
+          payload: { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }), ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }) },
         },
         correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
         ports: options.protectedEffectPorts ?? {},
@@ -1568,8 +1685,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           } catch (error) {
             // The channel outcome is uncertain: the base may or may not have admitted the text.
             // ADR-0401 D5 keeps that its own named answer rather than a generic collapse.
-            if (process.env.SAGE_DISPATCH_PROBE === '1') {
-              console.error('FOLLOWUP-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
+            if (isProbeEnabled('SAGE_DISPATCH_PROBE')) {
+              writeProbeStderr('FOLLOWUP-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
             }
             return serviceJson({ state: 'unknown', code: 'session-followup-outcome-unknown' } satisfies SessionSendOutcome, 200)
           }
@@ -1581,6 +1698,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
             sessionId: followed.sessionId,
             requestId: followed.requestId,
             mode: followed.mode,
+            ...(followed.agentPreset === undefined ? {} : { agentPreset: followed.agentPreset }),
           } satisfies SessionSendOutcome, 200)
         }
         if (midTurn.state === 'unavailable') {
@@ -1599,8 +1717,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           // 2026-10-28 a second send on a prepared matter was refused with exactly that code and
           // the real reason was unreadable. Keep the refusal (the send must still fail closed) but
           // make the cause retrievable under the same probe switch the admission probe uses.
-          if (process.env.SAGE_DISPATCH_PROBE === '1') {
-            console.error('PREPARE-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
+          if (isProbeEnabled('SAGE_DISPATCH_PROBE')) {
+            writeProbeStderr('PREPARE-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
           }
           prepared = { state: 'refused' as const, code: 'protected-effect-unavailable' }
         }
@@ -1612,12 +1730,12 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         options,
         'session.send',
         { kind: 'matter', matterRef: request.matterRef },
-        { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }) },
+        { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }), ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }) },
       )
       // ADR-0289: a dispatched receipt speaks with the channel's own outcome detail. A receipt
       // without detail (or any pre-dispatch failure) stays on the conservative refusal path; the
       // renderer's no-retry rule for protected-effect-outcome-unknown remains the last resort.
-      if (process.env.SAGE_DISPATCH_PROBE === '1') console.error('ADMISSION-PROBE', JSON.stringify(admission))
+      if (isProbeEnabled('SAGE_DISPATCH_PROBE')) writeProbeStderr('ADMISSION-PROBE', JSON.stringify(admission))
       const outcome: SessionSendOutcome = admission.state === 'dispatched'
         ? admission.detail?.kind === 'session-send-accepted'
           ? {
@@ -1625,6 +1743,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
               sessionId: admission.detail.sessionId,
               requestId: admission.detail.requestId,
               mode: admission.detail.mode,
+              ...(admission.detail.agentPreset === undefined ? {} : { agentPreset: admission.detail.agentPreset }),
             }
           : admission.detail?.kind === 'session-send-deferred'
             ? { state: 'deferred', itemId: admission.detail.itemId }
@@ -1655,23 +1774,29 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       }
       return serviceJson({ state: 'refused', code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'preferences.save', { kind: 'active-session' }, { ...request })) } satisfies PreferencesSaveOutcome, 200)
     },
-    /** ADR-0441 / B6: save a Playbook. Saving grants no execution authority. */
+    /** ADR-0441 / B6 + E2E-14: save a Playbook behind active-session precheck or device caller/frame admission. */
     async savePlaybook(request): Promise<Response> {
       const save = options.playbookSave
       if (save === undefined) return serviceJson({ state: 'refused', code: 'playbook-store-unavailable' }, 200)
-      // ADR-0441 / B6: the precheck half of the session-core admission — it decides allow/deny
-      // without dispatching anything, because this route's own store does the write. The
-      // dispatching helper would run an operation this route does not have, and its accepted state
-      // is `dispatched`, not `allowed`.
-      if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined && options.activeMatterContext?.()?.state === 'active') {
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'playbook.save', candidate: { kind: 'active-session' }, payload: request === null ? {} : { ...(request as Record<string, unknown>) } },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state !== 'allowed') return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
-      }
+      const blocked = await precheckLocalPlaybookWrite(options, 'playbook.save', request)
+      if (blocked !== undefined) return blocked
       return serviceJson(save(request), 200)
+    },
+    /** E2E-12 + E2E-14: update a saved Playbook in-place behind session-core precheck or device caller/frame admission. */
+    async updatePlaybook(request): Promise<Response> {
+      const update = options.playbookUpdate
+      if (update === undefined) return serviceJson({ state: 'refused', code: 'playbook-store-unavailable' }, 200)
+      const blocked = await precheckLocalPlaybookWrite(options, 'playbook.update', request)
+      if (blocked !== undefined) return blocked
+      return serviceJson(update(request), 200)
+    },
+    /** E2E-12 + E2E-14: remove an idle saved Playbook behind session-core precheck or device caller/frame admission. */
+    async deletePlaybook(request): Promise<Response> {
+      const remove = options.playbookDelete
+      if (remove === undefined) return serviceJson({ state: 'refused', code: 'playbook-store-unavailable' }, 200)
+      const blocked = await precheckLocalPlaybookWrite(options, 'playbook.delete', request)
+      if (blocked !== undefined) return blocked
+      return serviceJson(remove(request), 200)
     },
     /** ADR-0441 / B6: start one run. `started` says the run was recorded, not that it finished. */
     async runPlaybook(request): Promise<Response> {
@@ -1749,6 +1874,40 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       )
       return serviceJson(outcome, 200)
     },
+    async renameSession(request: { readonly matterRef: string, readonly title: string }): Promise<Response> {
+      // C14 (ADR-0546 B3): the rename rides the session-core FRONT chain (precheck) like its
+      // sibling metadata writes (plan-mode switch, pending/queue edits): caller → context →
+      // candidate → identity-policy, then the provider executes. Deliberately NOT the full
+      // protected-effect chain — the title is a metadata write, and the full chain's persistence
+      // step carries the known approval-answer wedge (Sanbao#1, activeAttemptId
+      // singleton) that would wedge every rename behind an open send attempt. The precheck
+      // pattern is the family precedent (ADR-0351 ordering note).
+      const rename = options.sessionTitle
+      if (rename === undefined) {
+        return serviceJson({ state: 'refused', code: 'session-title-unavailable', retryable: true }, 200)
+      }
+      const precheck = await admitSessionCorePrecheck({
+        intent: {
+          family: 'session-core',
+          requestId: randomUUID(),
+          operation: 'session.title.rename',
+          candidate: { kind: 'matter', matterRef: request.matterRef },
+          payload: { title: request.title },
+        },
+        correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+        ports: options.protectedEffectPorts ?? {},
+      })
+      if (precheck.state !== 'allowed') {
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck), retryable: true }, 200)
+      }
+      let outcome: { readonly state: 'refused' | 'renamed', readonly code: string | null }
+      try {
+        outcome = await rename({ matterRef: request.matterRef, title: request.title })
+      } catch {
+        outcome = { state: 'refused', code: 'session-title-failed' }
+      }
+      return serviceJson(outcome, 200)
+    },
     async updatePendingInput(request): Promise<Response> {
       const admission = await admitSessionCoreProtectedEffect(
         options,
@@ -1787,6 +1946,13 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return build === undefined
         ? serviceJson({ state: 'unavailable', code: 'session-stream-unavailable' }, 200)
         : await build().catch((): Response => serviceJson({ state: 'unavailable', code: 'session-stream-unavailable' }, 200))
+    },
+    async sessionSuggestions(request: SessionSuggestionsRequest): Promise<Response> {
+      const run = options.sessionSuggestions
+      const outcome: SessionSuggestionsOutcome = run === undefined
+        ? { state: 'unavailable', items: [], code: 'session-suggestions-unavailable' }
+        : await run(request).catch((): SessionSuggestionsOutcome => ({ state: 'unavailable', items: [], code: 'session-suggestions-failed' }))
+      return serviceJson(outcome, 200)
     },
     /** A10: the active matter's session subagent children; unavailable-first without a runner. */
     async sessionSubRuns(): Promise<Response> {
@@ -1836,7 +2002,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       }
       return serviceJson(outcome, 200)
     },
-    async inputSelectionsSelect(request: { readonly action: 'select', readonly kind: 'skill' | 'plugin', readonly ref: string }): Promise<Response> {
+    async inputSelectionsSelect(request: { readonly action: 'select', readonly kind: InputSelectionKind, readonly ref: string }): Promise<Response> {
       const select = options.inputSelectionsSelect
       if (select !== undefined) {
         if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(select(request), 200)
@@ -1862,7 +2028,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'session.selections.select', { kind: 'active-session' }, { kind: request.kind, ref: request.ref })),
       } satisfies InputSelectionOutcome, 200)
     },
-    async inputSelectionsClear(request: { readonly action: 'clear', readonly kind: 'skill' | 'plugin', readonly ref?: string }): Promise<Response> {
+    async inputSelectionsClear(request: { readonly action: 'clear', readonly kind: InputSelectionKind, readonly ref?: string }): Promise<Response> {
       const clear = options.inputSelectionsClear
       if (clear !== undefined) {
         if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(clear(request), 200)
@@ -2617,6 +2783,22 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async prepareEditDraftCreate(request: { readonly referenceId: string, readonly matterRef: string }): Promise<ProjectionReadValue> {
       const run = options.editDraftPrepareCreate
+      if (run !== undefined && options.protectedEffectPorts?.resolveIdentityPolicy !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'edit-drafts.create',
+            candidate: { kind: 'matter', matterRef: request.matterRef },
+            payload: { referenceId: request.referenceId },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state !== 'allowed') {
+          return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) }, 200)
+        }
+      }
       const preparation: EditDraftCreatePreparation = run === undefined
         ? { state: 'refused', code: 'edit-draft-unavailable' }
         : await run(request).catch((): EditDraftCreatePreparation => ({ state: 'refused', code: 'edit-draft-create-failed' }))
@@ -2908,10 +3090,14 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(state ?? { state: 'unavailable', code: 'matter-link-unavailable', links: [], trail: [] }, 200)
     },
     async login(): Promise<Response> {
+      const blocked = await precheckAuthLifecycleRoute(options, 'auth.login')
+      if (blocked !== undefined) return blocked
       if (options.login !== undefined) return options.login()
       return serviceJson({ auth: 'signed-out' }, 200)
     },
     async logout(): Promise<Response> {
+      const blocked = await precheckAuthLifecycleRoute(options, 'auth.logout')
+      if (blocked !== undefined) return blocked
       if (options.logout !== undefined) return options.logout()
       return serviceJson({ auth: 'signed-out' }, 200)
     },

@@ -13,7 +13,7 @@ import { PRODUCTION_FAIL_CLOSED_PORTS } from '../src/appservice/composition.js'
 
 import type { SageDispatchIntent } from '../src/appservice/command-contracts.js'
 import { projectBusinessMatter } from '../src/domain/business-matter.js'
-import { createMatterCustody } from '../src/main/matter-custody.js'
+import { createMatterCustody } from '../src/main/matter/matter-custody.js'
 import { BusinessMatterEventStoreError, openBusinessMatterEventStore } from '../src/persistence/business-matter-event-store.js'
 import { resolveSagePaths, type SagePaths } from '../src/profile/paths.js'
 

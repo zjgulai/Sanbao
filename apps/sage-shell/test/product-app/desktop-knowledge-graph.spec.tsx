@@ -6,8 +6,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { KnowledgeGraphView } from '../../src/product/app/desktop/knowledge-graph-view.js'
-import { parseKnowledgeGraph } from '../../src/product/app/desktop/graph-directory.js'
+import { KnowledgeGraphView } from '../../src/product/app/desktop/knowledge/knowledge-graph-view.js'
+import { parseKnowledgeGraph } from '../../src/product/app/desktop/knowledge/graph-directory.js'
 
 const cleanups: Array<() => void> = []
 afterEach(() => {
@@ -62,7 +62,8 @@ describe('knowledge graph view (S042)', () => {
     const container = await mountWith(projection)
     expect(container.querySelector('input[aria-label="搜索实体"]')).not.toBeNull()
     expect(container.textContent).toContain('4 个实体')
-    expect(container.textContent).toContain('只读 · 首期')
+    expect(container.textContent).not.toContain('只读 · 首期')
+    expect(container.querySelector('.knowledge-graph-readonly')).toBeNull()
     expect(container.textContent).toContain('法规 1')
     expect(container.textContent).toContain('市场 1')
     // The superseded entity is hidden until the validity toggle is on (its full title
@@ -143,6 +144,88 @@ describe('knowledge graph view (S042)', () => {
       title: '法国站 EPR',
       facts: [{ text: '包装法回收申报必填', status: 'current' }],
     }])
+  })
+
+  it('supports entity-update, edge-create, edge-remove, and entity-remove with in-use refusal (E2E-08)', async () => {
+    const postBodies: Array<Record<string, unknown>> = []
+    let blockedRemove = true
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>
+        postBodies.push(body)
+        if (body.action === 'entity-remove' && blockedRemove) {
+          blockedRemove = false
+          return new Response(JSON.stringify({ state: 'rejected', code: 'entity-in-use', message: '该实体仍被关系引用，请先删除相关边。' }), { status: 200 })
+        }
+        return new Response(JSON.stringify({ state: 'saved', entity: 'entity', id: 'GEDG-NEW00001' }), { status: 200 })
+      }
+      return new Response(JSON.stringify(projection), { status: 200 })
+    }))
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(KnowledgeGraphView)) })
+    cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
+
+    // 1. Select WEEE entity and test entity-update
+    const node = [...container.querySelectorAll<SVGGElement>('.kg-node')]
+      .find((candidate) => candidate.getAttribute('aria-label')?.includes('WEEE 注册'))!
+    await act(async () => { node.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="编辑图谱实体"]')!.click() })
+
+    const titleInput = container.querySelector<HTMLInputElement>('input[aria-label="编辑实体名称"]')!
+    const summaryInput = container.querySelector<HTMLInputElement>('input[aria-label="编辑实体摘要"]')!
+    const newFactInput = container.querySelector<HTMLInputElement>('input[aria-label="新增一条实体事实"]')!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(titleInput, 'WEEE 2026 注册')
+    act(() => { titleInput.dispatchEvent(new Event('input', { bubbles: true })) })
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(summaryInput, '已更新回收阈值')
+    act(() => { summaryInput.dispatchEvent(new Event('input', { bubbles: true })) })
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(newFactInput, '新增年度续费提醒')
+    act(() => { newFactInput.dispatchEvent(new Event('input', { bubbles: true })) })
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="切换事实状态 1"]')!.click() })
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="保存实体修改"]')!.click() })
+
+    expect(postBodies[0]).toMatchObject({
+      action: 'entity-update',
+      entityId: 'GENT-AAAAAAAA',
+      title: 'WEEE 2026 注册',
+      summary: '已更新回收阈值',
+      facts: [
+        { text: '注册周期 4–6 周', status: 'superseded' },
+        { text: '旧口径约 8 周', status: 'superseded' },
+        { text: '新增年度续费提醒', status: 'current' },
+      ],
+    })
+
+    // 2. Test edge-create via toolbar form (sending edgeKind)
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="新增图谱关系"]')!.click() })
+    const kindSelect = container.querySelector<HTMLSelectElement>('select[aria-label="关系类型"]')!
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(kindSelect, 'requires')
+    act(() => { kindSelect.dispatchEvent(new Event('change', { bubbles: true })) })
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="保存图谱关系"]')!.click() })
+
+    expect(postBodies[1]).toEqual({
+      action: 'edge-create',
+      fromId: 'GENT-AAAAAAAA',
+      toId: 'GENT-BBBBBBBB',
+      edgeKind: 'requires',
+    })
+
+    // 3. Test edge-remove from detail panel
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="解除关系 属于 德国市场"]')!.click() })
+    expect(postBodies[2]).toEqual({ action: 'edge-remove', edgeId: 'GEDG-AAAAAAAA' })
+
+    // 4. Test entity-remove refusal feedback followed by confirmed deletion
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="删除图谱实体"]')!.click() })
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="确认删除图谱实体"]')!.click() })
+    expect(postBodies[3]).toEqual({ action: 'entity-remove', entityId: 'GENT-AAAAAAAA' })
+    expect(container.querySelector('.knowledge-graph-detail [role="status"]')?.textContent).toContain('仍被关系引用')
+
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="删除图谱实体"]')!.click() })
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="确认删除图谱实体"]')!.click() })
+    expect(postBodies[4]).toEqual({ action: 'entity-remove', entityId: 'GENT-AAAAAAAA' })
+    expect(container.querySelector('.knowledge-graph-detail')?.textContent).toContain('选择一个实体查看事实')
   })
 })
 

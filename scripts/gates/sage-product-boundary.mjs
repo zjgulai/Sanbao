@@ -64,6 +64,10 @@ const PRODUCT_TOKENS = [
   '../host/',
 ]
 
+const FORBIDDEN_PLACEHOLDER_TOKENS = [
+  '即将推出',
+]
+
 export function stripCommentsPreservingStrings(src) {
   let out = ''
   let i = 0
@@ -169,6 +173,9 @@ export function checkSageProductBoundary({ files }) {
   for (const [path, text] of byPath) {
     for (const token of UPSTREAM_TOKENS) {
       if (hasToken(text, token)) violations.push(path + ' still contains retired upstream token ' + JSON.stringify(token))
+    }
+    for (const token of FORBIDDEN_PLACEHOLDER_TOKENS) {
+      if (hasToken(text, token)) violations.push(path + ' still contains un-gated placeholder copy ' + JSON.stringify(token))
     }
     if (path.startsWith(HOST_CONSUMER_ROOT)) continue
     if (hasToken(text, 'ctx.get(')) {

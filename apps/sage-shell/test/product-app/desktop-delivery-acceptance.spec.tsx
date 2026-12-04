@@ -2,9 +2,9 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DeliveryAcceptanceCard } from '../../src/product/app/desktop/delivery-acceptance-card.js'
-import { DesktopSessionView } from '../../src/product/app/desktop/session-view.js'
-import type { DesktopArtifacts } from '../../src/product/app/desktop/client.js'
+import { DeliveryAcceptanceCard } from '../../src/product/app/desktop/session/delivery-acceptance-card.js'
+import { DesktopSessionView } from '../../src/product/app/desktop/session/session-view.js'
+import type { DesktopArtifacts } from '../../src/product/app/desktop/client/client.js'
 
 /** R5 (ADR-0438 frame 08): the delivery-acceptance card is the only place an acceptance is written.
  *
@@ -81,8 +81,8 @@ describe('delivery acceptance card (frame 08)', () => {
     vi.stubGlobal('fetch', fetcher)
     const container = mount({ artifacts: cards(2), matterRef: 'matter:one' })
     const section = container.querySelector('[aria-label="交付验收"]')!
-    expect(section.textContent).toContain('2 个候选产物')
-    expect(section.querySelectorAll('[aria-label="候选产物"] li')).toHaveLength(2)
+    expect(section.textContent).toContain('2 份成果')
+    expect(section.querySelectorAll('[aria-label="待验收成果"] li')).toHaveLength(2)
     expect(section.querySelectorAll('button')).toHaveLength(4)
     // A rendered transcript is not an acceptance: only an explicit click may call the route.
     expect(fetcher).not.toHaveBeenCalled()
@@ -164,7 +164,7 @@ describe('delivery acceptance card (frame 08)', () => {
     const fetcher = vi.fn()
     vi.stubGlobal('fetch', fetcher)
     const container = mount({ artifacts: cards(1) })
-    expect(container.textContent).toContain('当前会话未绑定事项')
+    expect(container.textContent).toContain('先选定或创建一个任务，才能做验收决定')
     expect(button(container, '验收通过 产物-0.md').disabled).toBe(true)
     expect(button(container, '退回修改 产物-0.md').disabled).toBe(true)
     await click(button(container, '验收通过 产物-0.md'))

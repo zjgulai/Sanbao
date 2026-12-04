@@ -1,7 +1,7 @@
 import { createSign, generateKeyPairSync, type KeyObject } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 
-import { createOidcAdapter } from '../src/main/oidc-adapter.js'
+import { createOidcAdapter } from '../src/main/authority/oidc-adapter.js'
 import { OIDC_CLIENT_ID, OIDC_ISSUER, OIDC_RESOURCE, TEST_OIDC_CONFIG } from './fixtures/oidc-config.js'
 
 const NOW = 1_800_000_000
@@ -40,10 +40,10 @@ const PREVIOUS = {
   nonce: 'nonce-1',
 } as const
 
-function makeAdapter(idp: Idp, token: (body: URLSearchParams) => Response) {
+function makeAdapter(idp: Idp, token: (body: URLSearchParams) => Response, config = TEST_OIDC_CONFIG) {
   const requests: Array<{ url: string, body: URLSearchParams }> = []
   const adapter = createOidcAdapter({
-    config: TEST_OIDC_CONFIG,
+    config,
     fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
       const u = String(url)
       if (u.includes('.well-known/openid-configuration')) {
@@ -98,6 +98,21 @@ describe('OIDC refresh (A3)', () => {
       ['client_id', OIDC_CLIENT_ID],
       ['resource', OIDC_RESOURCE],
     ])
+  })
+
+  it('rejects a refreshed access token missing the requested resource scope', async () => {
+    const idp = fakeIdp()
+    const config = { ...TEST_OIDC_CONFIG, scopes: 'openid profile offline_access desktop.commerce.read' }
+    const missing = makeAdapter(idp, () => Response.json({
+      access_token: idp.accessToken({ sub: 'subject-1', scope: 'openid profile offline_access' }),
+      expires_in: 3600,
+    }), config)
+    expect(await missing.adapter.refreshSession(material())).toEqual({ ok: false, code: 'identity-refresh-rejected' })
+    const granted = makeAdapter(idp, () => Response.json({
+      access_token: idp.accessToken({ sub: 'subject-1', scope: 'openid profile offline_access desktop.commerce.read' }),
+      expires_in: 3600,
+    }), config)
+    expect(await granted.adapter.refreshSession(material())).toMatchObject({ ok: true })
   })
 
   it('rotates the refresh token when returned and keeps it when omitted', async () => {

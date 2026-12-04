@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { WorkspaceRulesSection } from '../../src/product/app/desktop/workspace-rules-section.js'
+import { WorkspaceRulesSection } from '../../src/product/app/desktop/workspace/workspace-rules-section.js'
 
 /** Figma 帧 17: the per-workspace rules section renders only real ledger reads — an
  *  unavailable store names itself, and every mutation round-trips through the route. */
@@ -121,8 +121,52 @@ describe('WorkspaceRulesSection', () => {
     const historyButton = root.querySelector<HTMLButtonElement>('button[aria-label="查看规则历史 回复使用德语"]')!
     await act(async () => { historyButton.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     expect(root.textContent).toContain('v1 ·')
+    expect(root.textContent).toContain('50')
     const rollback = root.querySelector<HTMLButtonElement>('button[aria-label="回滚到 v1"]')!
     await act(async () => { rollback.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     expect(posts).toContainEqual({ action: 'rule-rollback', ruleId: 'WR-ABCDEFGH', version: 1 })
+  })
+
+  it('renders full >= 600 char rule bodies without truncation, live 16384 counter, and auto-inject notice', async () => {
+    const longBody = '长正文规范条目：'.repeat(80) // 640+ chars
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      state: 'read',
+      capturedAt: '2026-12-01T00:00:00.000Z',
+      rules: [rule({ body: longBody, versions: [{ version: 1, body: longBody, savedAt: '2026-12-01T00:00:00.000Z' }] })],
+    })))
+
+    const root = await mountSection()
+    expect(root.textContent).toContain('自动附带')
+    expect(root.textContent).toContain(longBody)
+
+    const editBtn = root.querySelector<HTMLButtonElement>('button[aria-label="编辑规则 回复使用德语"]')!
+    await act(async () => { editBtn.click() })
+    expect(root.textContent).toContain(`${String(longBody.length)} / 16384`)
+  })
+
+  it('requires confirmation before deleting a rule and fires zero writes on cancel', async () => {
+    const posts: Array<Record<string, unknown>> = []
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        const sent = JSON.parse(String(init.body)) as Record<string, unknown>
+        posts.push(sent)
+        return Response.json({ state: 'saved', entity: 'rule', id: 'WR-ABCDEFGH', savedAt: '2026-12-01T02:00:00.000Z' })
+      }
+      return Response.json({ state: 'read', capturedAt: '2026-12-01T00:00:00.000Z', rules: [rule()] })
+    }))
+
+    const root = await mountSection()
+    const delBtn = root.querySelector<HTMLButtonElement>('button[aria-label="删除规则 回复使用德语"]')!
+    await act(async () => { delBtn.click() })
+
+    const cancelBtn = root.querySelector<HTMLButtonElement>('.sg-confirm-dialog [data-role="cancel"]')!
+    expect(cancelBtn).not.toBeNull()
+    await act(async () => { cancelBtn.click() })
+    expect(posts).toHaveLength(0)
+
+    await act(async () => { delBtn.click() })
+    const confirmBtn = root.querySelector<HTMLButtonElement>('.sg-confirm-dialog [data-role="confirm"]')!
+    await act(async () => { confirmBtn.click() })
+    expect(posts).toContainEqual({ action: 'rule-remove', ruleId: 'WR-ABCDEFGH' })
   })
 })

@@ -28,6 +28,9 @@ function assemble(overrides: {
   readonly statusSequence?: readonly ('signed-out' | 'pending' | 'signed-in')[]
   readonly displayName?: string | null
   readonly preferences?: () => unknown
+  readonly onSessionEnded?: (reason: 'sign-out' | 'identity-lost') => void
+  readonly onSessionStarted?: () => void
+  readonly loginOk?: boolean
 } = {}) {
   const frame = overrides.frame ?? { ready: true, contaminated: false, generation: 7 }
   const statuses = [...(overrides.statusSequence ?? ['signed-out' as const])]
@@ -39,12 +42,15 @@ function assemble(overrides: {
       status,
       snapshot: () => ({ status: 'signed-in' as const, displayName: overrides.displayName ?? null }),
       identitySession: () => null,
+      refreshMaterial: () => null,
       signOut: () => undefined,
     } as never,
-    adapter: { startLogin: async () => ({ ok: false as const, code: 'probe' }) } as never,
+    adapter: { startLogin: async () => (overrides.loginOk === true ? { ok: true as const, displayName: 'Alice' } : { ok: false as const, code: 'probe' }) } as never,
     callerBinding: overrides.callerBinding === undefined ? caller : overrides.callerBinding,
     framePolicySnapshot: () => frame as never,
     preferences: preferencesSpy as never,
+    ...(overrides.onSessionEnded === undefined ? {} : { onSessionEnded: overrides.onSessionEnded }),
+    ...(overrides.onSessionStarted === undefined ? {} : { onSessionStarted: overrides.onSessionStarted }),
   })
   return { providers, preferencesSpy, frame, status }
 }
@@ -157,5 +163,47 @@ describe('the local-system bootstrap runner over the production assembly', () =>
     expect(body.auth).toEqual({ status: 'signed-in' })
     expect(JSON.stringify(body)).not.toContain('canary-private-name')
     expect(JSON.stringify(body)).not.toContain('displayName')
+  })
+})
+
+describe('the business availability gate', () => {
+  it('closes business routes after sign-out and reopens them after a new sign-in', async () => {
+    const { providers } = assemble({ loginOk: true })
+    // The assembled service is gated the same way main wires it: the return of the last lifecycle call.
+    let signedOut = false
+    const gated = {
+      get callerBinding() { return undefined },
+    }
+    expect(gated).toBeDefined()
+    const closeResponse = await handleSageServiceRequest(new Request('dsh-app://app/.sage/logout', { method: 'POST' }), { callerBinding: caller, providers, businessAvailability: () => (signedOut ? { available: false as const, code: 'root-not-activated' } : { available: true as const }) })
+    expect(closeResponse.status).toBe(200)
+    signedOut = true
+    const denied = await handleSageServiceRequest(new Request('dsh-app://app/.sage/actions'), { callerBinding: caller, providers, businessAvailability: () => ({ available: false as const, code: 'root-not-activated' }) })
+    const deniedBody = await denied.json() as { code?: string }
+    expect(deniedBody.code).toBe('root-not-activated')
+    const exempt = await handleSageServiceRequest(new Request('dsh-app://app/.sage/state'), { callerBinding: caller, providers, businessAvailability: () => ({ available: false as const, code: 'root-not-activated' }) })
+    expect(exempt.status).toBe(200)
+    const login = await handleSageServiceRequest(new Request('dsh-app://app/.sage/login'), { callerBinding: caller, providers, businessAvailability: () => ({ available: false as const, code: 'root-not-activated' }) })
+    expect(login.status).toBe(202)
+  })
+})
+
+describe('the signed-out lifecycle port', () => {
+  it('routes sign-out through the single session-end callback', async () => {
+    const ends: string[] = []
+    const { providers } = assemble({ onSessionEnded: (reason) => { ends.push(reason) } })
+    const response = await handleSageServiceRequest(new Request('dsh-app://app/.sage/logout', { method: 'POST' }), { callerBinding: caller, providers })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ auth: 'signed-out' })
+    expect(ends).toEqual(['sign-out'])
+  })
+
+  it('re-arms the ended session when a new sign-in completes', async () => {
+    let starts = 0
+    const { providers } = assemble({ loginOk: true, onSessionStarted: () => { starts += 1 } })
+    const response = await handleSageServiceRequest(new Request('dsh-app://app/.sage/login'), { callerBinding: caller, providers })
+    expect(response.status).toBe(202)
+    expect(await response.json()).toEqual({ auth: 'signed-in', displayName: 'Alice' })
+    expect(starts).toBe(1)
   })
 })

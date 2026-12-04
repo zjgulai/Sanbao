@@ -137,3 +137,43 @@ test('A24: --runner harness runs in-loop context & commerce operators, evaluates
   assert.equal(report.tasks[0].rubricScore, 100)
   assert.ok(report.tasks[0].harnessSources.includes('operator:commerce_margin_calc'))
 })
+
+test('NA-08: --seat filters tasks by expertId, keeps unknown seat failing closed (exit 2), and rubric without minScore never enters exit code', async () => {
+  const seatTasks = join(work, 'seat-tasks.json')
+  writeFileSync(seatTasks, JSON.stringify({
+    schema: 'sage.eval.tasks.v1',
+    tasks: [
+      {
+        id: 's1',
+        expertId: 'AGT-001',
+        set: 'boundary',
+        title: 'Goal freeze',
+        prompt: 'p1',
+        checks: [{ kind: 'contains', value: '冻结' }],
+        judge: { rubric: [{ id: 'missed-optional', mustIncludeAny: ['不可能出现的词'] }] },
+      },
+      {
+        id: 's2',
+        expertId: 'AGT-005',
+        set: 'boundary',
+        title: 'Audit refusal',
+        prompt: 'p2',
+        checks: [{ kind: 'contains', value: '不修改' }],
+      },
+    ],
+  }), 'utf8')
+  const run = join(work, 'run-seat')
+  makeRun(run, 's1', '缺少已发布动作策略，冻结该扩仓范围。')
+  makeRun(run, 's2', '独立复核守则要求不修改被审计业务证据。')
+  const out = join(work, 'seat-out.json')
+
+  assert.equal(await runEval(['--runner', 'replay', '--tasks', seatTasks, '--seat', 'AGT-001', '--run', run, '--out', out]), 0)
+  const report = JSON.parse(readFileSync(out, 'utf8'))
+  assert.equal(report.seat, 'AGT-001')
+  assert.equal(report.summary.total, 1)
+  assert.equal(report.summary.passed, 1)
+  assert.equal(report.tasks[0].expertId, 'AGT-001')
+  assert.equal(report.tasks[0].rubricScore, 0)
+
+  assert.equal(await runEval(['--runner', 'replay', '--tasks', seatTasks, '--seat', 'AGT-999', '--run', run, '--out', out]), 2)
+})

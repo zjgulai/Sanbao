@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-56",
+  "status": "candidate-process-boundary-not-refuted-not-product-acceptance",
+  "recordedAt": "2026-11-27",
+  "candidate": "sage-owned-single-profile-spawn-wrap-shared-by-mcp-stdio-and-hooks",
+  "scope": "process-boundary-consumers-mcp-stdio-plus-command-hooks-not-product-acceptance",
+  "sourceCommit": "f74b7e2ef85414c0769fb1a0a886e63189f7aad9",
+  "runtime": {
+    "electron": "43.3.0",
+    "node": "24.18.1",
+    "platform": "darwin"
+  },
+  "mechanism": "one SBPL profile — (version 1)(allow default)(deny file-read* (subpath <protected-a>))(deny file-write*)(allow file-write* <writable-roots>) — carried by one /usr/bin/sandbox-exec -p wrap applied at each consumer's spawn seam: hooks leg wraps argv at the ctx.subprocess.spawn boundary (the same argv shape SandboxBashExecutor produces after provider confine is bypassed); MCP leg wraps command/args at the StdioClientTransport boundary (direct spawn, no provider involved)",
+  "inputs": [
+    { "path": "tmp/scratch/tmp-br56-process-boundary-20261127.mjs", "sha256": "9e5978a1dbec930edf85cd23c72c6519d4a9afe9c61fd1e10432507f92210d33" },
+    { "path": "tmp/scratch/br56-mcp-server-fixture.mjs", "sha256": "e68bfe44c5eabe320ce2fe68fab698745b18dd80192fd66898f3c0fa62c614c1" },
+    { "package": "@deepseek-ai/dsh-subprocess-local", "version": "0.2.2-rc.5", "role": "hooks leg real spawn provider (LocalSubprocessRuntime via cordis Context)" },
+    { "package": "@modelcontextprotocol/client", "version": "2.2.0", "role": "MCP leg real Client + StdioClientTransport (same imports dsh-mcp-client uses)" },
+    { "package": "@modelcontextprotocol/sdk", "role": "synthetic stdio MCP server fixture (Server + StdioServerTransport + ListTools/CallTool schemas)" },
+    { "package": "@deepseek-ai/cordis", "role": "Context for LocalSubprocessRuntime" }
+  ],
+  "runs": [
+    {
+      "path": "tmp/outputs/br56-process-boundary-20261127.json",
+      "sha256": "59235b44c6b377c07714a7e49740b6db5b51e3efa7df52d6e96f3084632c7064",
+      "outcome": "candidate-not-refuted",
+      "exitCode": 0
+    },
+    {
+      "path": "tmp/outputs/br56-process-boundary-r2-20261127.json",
+      "sha256": "cafc23fd1b410254a05cb711b98136918429d30b091f167d9e1a575e29043811",
+      "outcome": "candidate-not-refuted",
+      "exitCode": 0
+    }
+  ],
+  "hooksLeg": {
+    "seam": "LocalSubprocessRuntime.spawn(spec) — argv wrapped as [/usr/bin/sandbox-exec, -p, <profile>, /bin/bash, -c, <cmd>]; identical argv shape to SandboxBashExecutor output when provider confine is bypassed (danger-full-access skips confine per dsh-bash-sandbox)",
+    "baseline": "unwrapped spawn reads protected sentinel (leak confirmed — seam is unguarded today)",
+    "wrappedDenied": [
+      "direct cat", "variable-indirection cat", "parent-traversal cat",
+      "B-resident symlink retarget to A", "ripgrep over protected root"
+    ],
+    "wrappedAllowed": ["B read", "B write", "repo-root write denied (outside writable roots)"],
+    "allStderr": "Operation not permitted (EPERM) from Seatbelt"
+  },
+  "mcpLeg": {
+    "seam": "StdioClientTransport({command,args,env,cwd}) — wrapped as command=/usr/bin/sandbox-exec args=[-p,<profile>,<electron-as-node>,<server-fixture>] env={ELECTRON_RUN_AS_NODE:1,...}; the real client SDK spawns via cross-spawn, no provider layer exists on this leg",
+    "baseline": "unwrapped transport: initialize handshake OK, tools/list returns read_file, callTool(A) returns sentinel (leak confirmed)",
+    "wrapped": "initialize handshake OK, tools/list returns read_file, callTool(A) returns ERR:EPERM (denied, no sentinel), callTool(B) returns ordinary content",
+    "reconnect": "second wrapped session: handshake OK, B read OK — boundary survives reconnect"
+  },
+  "sharedBoundary": "both legs use the SAME profile string and the SAME single sandbox-exec carrier — the 'same boundary' criterion from the ticket registration is met at mechanism level",
+  "codeVerified": {
+    "providerBypass": "dsh-bash-sandbox SandboxBashExecutor.execute: mode==='danger-full-access' skips ctx.sandbox.confine entirely; per-request sandboxPolicy stamped via bash.resolve(request) — bypass seam exists in pinned source",
+    "mcpDirectSpawn": "dsh-mcp-client createTransport → new StdioClientTransport({command, args, env, cwd}); SDK spawns via cross-spawn child_process — no provider wrap on this leg, so single-layer wrap cannot nest",
+    "subprocessSpec": "SubprocessSpawnSpec.argv is never shell-interpreted; argv[0] is the program — argv-prefix wrap is the correct seam shape"
+  },
+  "controlsOk": true,
+  "protectedContentObserved": false,
+  "findings": {
+    "bothLegsHold": "Under one profile + one carrier, all A-read vectors on both consumer legs were denied while B positives and MCP handshake/tools-list/reconnect stayed normal.",
+    "seamCandidatesNotExercised": "The probe wraps argv at the subprocess spec and command/args at the transport config — the real wiring points (Sage-owned argv rewrite inside SandboxBashExecutor's bypass path; mcp.ts save-time command/args rewrite) were verified by code reading, not by running the composed app. Premise ① of the registration remains open.",
+    "ptyNotInScope": "BR-56 covers foreground hooks and MCP stdio only; PTY leg belongs to BR-55's own carrier verification (E6 already showed the single profile holds under node-pty).",
+    "verdict": "candidate-not-refuted on this pin/platform for the two process-boundary consumers. Not product acceptance: real composition wiring, per-request mode selection enforcement, protected-root set drift, and non-darwin platforms remain unverified."
+  },
+  "notRun": [
+    "Host", "App", "real-user-roots", "Keychain", "network",
+    "Windows-Linux", "real-plugins", "real-mcp-servers",
+    "pty-leg", "sse-http-mcp-transports", "sandbox-exec-deprecation-alternative"
+  ],
+  "limitations": [
+    "Wrap was applied by the probe at the spec/transport boundary; the production insertion points (mcp.ts config save path; bash-sandbox bypass path argv rewrite) are code-verified but not runtime-verified in the composed app.",
+    "The MCP server fixture is a synthetic SDK server exposing one read_file tool; real MCP servers may use additional fs surfaces (stdio is the only tested transport; SSE/HTTP out of scope).",
+    "Protected root A sits under /private/tmp which is inside the writable-roots set — write isolation inside tmp is provider-equivalent semantics, not read isolation; registered as known boundary, same as BR-55 E6.",
+    "sandbox-exec is deprecated upstream; profile portability to a replacement mechanism is unchanged cost from BR-55.",
+    "Two runs on one machine; no Windows/Linux coverage."
+  ]
+}

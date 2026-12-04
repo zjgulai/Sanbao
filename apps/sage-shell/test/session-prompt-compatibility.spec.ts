@@ -18,9 +18,9 @@ import {
   SESSION_PROMPT_MATRIX_REVOCATION_REL_PATH,
   loadSessionPromptCompatibilityPublication,
   loadSessionPromptRequirementBundle,
-} from '../src/main/publication-bundle.js'
-import { computeTargetSemanticFromRequirement } from '../src/main/target-requirement-candidate.js'
-import { createSessionPromptCompatibilityPort } from '../src/main/session-prompt-compatibility.js'
+} from '../src/main/runtime/publication-bundle.js'
+import { computeTargetSemanticFromRequirement } from '../src/main/runtime/target-requirement-candidate.js'
+import { createSessionPromptCompatibilityPort } from '../src/main/session/session-prompt-compatibility.js'
 import {
   canonicalizeCompatibilityMatrixV2,
   computeCompatibilityMatrixIdV2,
@@ -35,10 +35,10 @@ import {
 } from '../src/security/compatibility-matrix-provider.js'
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const MATRIX_ID = 'urn:sage:compatibility-matrix:sha256:fdf14954c302b492ba340f1618079306cf514ced841231eaab9c7a167c299105'
-const BUNDLE_ID = 'urn:sage:compatibility-matrix-bundle:sha256:5f4563da6805fed4787377fbf0c165ea6bd00a044883c288482c2e1e9f20a31e'
+const MATRIX_ID = 'urn:sage:compatibility-matrix:sha256:6339c6beaae8c64fe878eec7798dd3b9f0875c693cd33502c8dca7a3bc60d94d'
+const BUNDLE_ID = 'urn:sage:compatibility-matrix-bundle:sha256:da39923108d7f7800b32ad20ebff8dbed6051fa3e12ec9e8d78cac9a375a57a5'
 const REVOCATION_SOURCE_ID = 'urn:sage:compatibility-matrix-revocation-source:sha256:9837c233d165e19c205a31c80962917102b16768475ecef3e03bd5806ae2d5a1'
-const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:4c3ed55f80c1c70d6fd428689a3ac4136d70c70ea58bbc0ca461108148bfcb81'
+const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:ac056f91d756aa547b9b0ae947765d9b3edad9b812269167f91b02316c72bfaa'
 
 const reobs = JSON.parse(readFileSync(new URL('./support/reobs-runtime-inventory.json', import.meta.url), 'utf8')) as {
   kind: string

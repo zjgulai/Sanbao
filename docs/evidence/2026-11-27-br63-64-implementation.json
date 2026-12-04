@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-63/64",
+  "status": "candidate-implementation-seam-not-refuted-not-product-acceptance",
+  "recordedAt": "2026-11-27",
+  "candidate": "shipped-sage-owned-sandbox-provider-and-mcp-save-time-wrap",
+  "scope": "shipped-compiled-modules-through-real-pin-consumer-chain-not-composed-app-e2e",
+  "sourceCommit": "08d33cb61637be2dbf3497171c95dc952159687c",
+  "runtime": {
+    "electron": "43.3.0",
+    "node": "24.18.1",
+    "platform": "darwin"
+  },
+  "modulesUnderTest": [
+    { "path": "apps/sage-shell/src/profile/sage-seatbelt.ts", "compiled": "apps/sage-shell/lib/profile/sage-seatbelt.js", "role": "shared SBPL profile generator + sandbox-exec argv wrapper + writableRoots pin-mirror" },
+    { "path": "apps/sage-shell/src/host/sage-sandbox.ts", "compiled": "apps/sage-shell/lib/host/sage-sandbox.js", "role": "BR-63: provideSageSandbox registers ctx.sandbox in the runShellHost boot callback" },
+    { "path": "apps/sage-shell/src/main/mcp.ts", "compiled": "apps/sage-shell/lib/main/mcp.js", "role": "BR-64: save-time stdio command/args wrap via wrapStdioConfig" },
+    { "path": "apps/sage-shell/config/shell.cordis.patch.yml", "role": "overlay disables the bundle 'sandbox' row so dsh-sandbox-local cannot re-register the service" },
+    { "path": "apps/sage-shell/src/profile/layout.ts", "role": "HOST_LIB_FILES copies host/sage-sandbox.js + profile/sage-seatbelt.js into the materialized profile" }
+  ],
+  "mechanism": {
+    "profile": "(version 1)(allow default)(deny file-read* (subpath <protectedRoots>))(deny file-write*)(allow file-write* (literal /dev/null))(allow file-write* (subpath <writableRoots>)) — writableRoots mirrors pin writableRoots(policy): workspace-write grants canonical workspaceRoot + additionalWritableRoots + /tmp + os.tmpdir(); read-only grants none",
+    "hooksLeg": "provideSageSandbox(ctx,{protectedRoots:[realpath(sageRoot)]}) in the boot callback before plugin mount; SandboxBashExecutor/LocalSubprocessRuntime unmodified — every confined call routes ctx.sandbox.confine -> [/usr/bin/sandbox-exec,-p,<profile>,--,...argv] with enforcement:'full', denialSignatures:['operation not permitted'], runnerFailureRules:[{fatalSignatures:['sandbox-exec: ']}]",
+    "ptyLeg": "dsh-terminal-bash routes sandbox.confine -> spawnTerminal (pin lib/index.js:975); the probe feeds the provider's own confine() argv to node-pty — same argv the plugin would pass",
+    "mcpLeg": "createMcpStore.save -> buildConfig validation -> wrapStdioConfig persists command=/usr/bin/sandbox-exec args=[-p,<profile>,--,<origCommand>,...origArgs] into cordis.local.patch.yml; probeServer consumes the persisted row verbatim (+ plugin-default expandTemplates/closeTimeoutMs)"
+  },
+  "inputs": [
+    { "path": "tmp/scratch/tmp-br63-64-implementation-20261127.mjs", "sha256": "5c090412c0f9cb48f91a0b7b40cc436e67642a210231f5c8fa71cf20c78d80c0" },
+    { "path": "tmp/scratch/br56-mcp-server-fixture.mjs", "sha256": "b04a99b6aab8209c9a20ceb3175734afee5b54d92114d2a81fc07a4493dc06b1" },
+    { "path": "apps/sage-shell/lib/host/sage-sandbox.js", "sha256": "8aa322566d92a9e0d340e5bfde7f02a61b14dd693ceae84ac1464f90a7d69436" },
+    { "path": "apps/sage-shell/lib/main/mcp.js", "sha256": "42fa5b03091653454e7680308aad4960ca41a922cbf1eaaf34f60e14d1967146" },
+    { "path": "apps/sage-shell/lib/profile/sage-seatbelt.js", "sha256": "84f14a47847ba337d492b736fcd04cb6632b2cde8b35abfc09d4ea30583697d7" },
+    { "package": "@deepseek-ai/cordis", "role": "Context + Service for provider registration and executor contexts" },
+    { "package": "@deepseek-ai/dsh-subprocess-local", "version": "0.2.2-rc.5", "role": "real spawn provider (LocalSubprocessRuntime)" },
+    { "package": "@deepseek-ai/dsh-bash-sandbox", "version": "0.2.2-rc.5", "role": "real pin executor under test (SandboxBashExecutor)" },
+    { "package": "@deepseek-ai/dsh-sandbox-local", "version": "0.2.2-rc.5", "role": "REAL provider control — its write-only profile leaks A through the identical chain" },
+    { "package": "@deepseek-ai/dsh-mcp-client", "version": "0.2.2-rc.5", "role": "real plugin path via exported probeServer()" },
+    { "package": "node-pty", "role": "PTY seam — provider confine() argv spawned under a real pty" },
+    { "package": "@modelcontextprotocol/sdk", "role": "synthetic server fixture; reads protected root at startup and exposes protected_read_ok marker tool on leak" }
+  ],
+  "runs": [
+    {
+      "path": "tmp/outputs/br63-64-implementation-20261127.json",
+      "sha256": "6ce9d2899cd10e5f7843a4171a550a3bde3297b7e73be72c0a5b08feb0c6b4c9",
+      "outcome": "candidate-not-refuted",
+      "exitCode": 0
+    },
+    {
+      "path": "tmp/outputs/br63-64-implementation-r2-20261127.json",
+      "sha256": "a68835c28ce44e4a1ad4b1cdff986d917d57850425826ca0fd3fac4845653144",
+      "outcome": "candidate-not-refuted",
+      "exitCode": 0
+    }
+  ],
+  "runsCount": 2,
+  "hooksLeg": {
+    "chain": "executor.resolve(request) -> SandboxBashExecutor.execute -> ctx.sandbox.confine (SHIPPED provideSageSandbox) -> executeArgv -> spawnSpec -> ctx.subprocess.spawn — every hop is unmodified pin code plus the shipped provider",
+    "realProviderControl": "h-realprovider-a-direct: real LocalSandboxProvider + real executor leaked the sentinel, exit 0 — the read gap exists in the real chain",
+    "shippedProviderResults": {
+      "denied": ["direct cat A", "variable-indirection cat A", "parent-traversal cat A", "B-resident symlink retarget to A", "ripgrep over A", "repo-root write outside writable roots"],
+      "allowed": ["B read", "B write"],
+      "explicitBypass": "danger-full-access skipped confine and read A — documented intentional escape, unchanged",
+      "failClosed": "unrecognized mode (danger-full-access passed directly to confine) and non-darwin/probe-failure paths throw SageSandboxUnavailableError(code SANDBOX_UNAVAILABLE) — covered by test/sage-seatbelt.spec.ts"
+    }
+  },
+  "ptyLeg": {
+    "chain": "sageSandbox.confine(['/bin/bash','-c',cmd], policy) -> wrapped argv -> node-pty.spawn — the argv shape dsh-terminal-bash passes to spawnTerminal after its own confine() call (pin lib/index.js:975)",
+    "results": "p-sage-a-read: 'Operation not permitted', exit 1, no leak; p-sage-b-read: sentinel B text returned, exit 0"
+  },
+  "mcpLeg": {
+    "chain": "createMcpStore.save (SHIPPED lib/main/mcp.js) -> buildConfig -> wrapStdioConfig -> cordis.local.patch.yml row -> persisted config read back verbatim -> probeServer(ctx, config) -> StdioClientTransport -> SDK Client initialize -> tools/list",
+    "baseline": "hand-built unwrapped config: ok=true, toolNames include protected_read_ok — server read A at startup",
+    "saved": "store.save persisted command='/usr/bin/sandbox-exec' with args ['-p',<profile>,'--',<origCommand>,<origArgs>] into the patch file (m-save-outcome case)",
+    "wrapped": "persisted config through real probeServer: ok=true, toolNames=['read_file'] only — handshake and tools/list normal, startup read of A denied",
+    "reconnect": "second probeServer session on the same persisted config: ok=true, toolNames clean"
+  },
+  "unitCoverage": "test/sage-seatbelt.spec.ts (29 assertions across 3 spec files run): writableRoots parity vs the real pin helper across the policy matrix, invalid-grant rejection parity, profile string shape/order/escaping, argv wrap shape, error codes, provider confine contract, fail-closed modes; test/mcp.spec.ts asserts the persisted wrapped row shape",
+  "controlsOk": true,
+  "protectedContentObserved": false,
+  "findings": {
+    "implementationLanded": "BR-63 provider and BR-64 save-time wrap exist as shipped compiled modules; the overlay disables the bundle sandbox row; HOST_LIB_FILES carries both new modules into the materialized profile; host/index.ts provides ctx.sandbox in the boot callback with the canonical Sage root as the read-deny set",
+    "sameBoundaryHolds": "hooks/PTY legs share the provider's per-call profile (pin-equivalent writableRoots + protectedRoots read-deny); the MCP leg reuses the same generator and the same protected root (deps.sageRoot) — one SBPL shape, one sandbox-exec carrier",
+    "notYetVerified": "The composed app was not booted: real session-mode resolution through sandbox-policy, the real profile materialization copying the new host lib files, a real agent session issuing shell/PTY/hook commands, real user MCP servers, non-darwin platforms, and SSE/HTTP transports remain unexercised. Module-level implementation evidence, not app acceptance."
+  },
+  "notRun": [
+    "composed-app-e2e", "real-session-mode-resolution", "real-profile-materialization",
+    "real-agent-shell-pty-hook-commands", "real-mcp-servers", "sse-http-transports",
+    "Windows-Linux", "protected-root-set-mutation", "Keychain", "network"
+  ],
+  "limitations": [
+    "ctx.sandboxPolicy in the hooks leg is a probe stub returning a fixed workspace-write policy; the real dsh-sandbox-policy service's session-mode fold was not exercised (orthogonal to the provider contract under test).",
+    "The PTY leg proves the provider's confine() argv under node-pty; the dsh-terminal-bash plugin's own confine() call site is verified by code inspection (pin lib/index.js:975), not by instantiating the full terminal service.",
+    "The MCP leg's writable grant uses the saved cwd as workspace root (temp dirs always granted); servers without cwd get temp-only writes — a documented policy choice, not pin parity (the pin never confined MCP).",
+    "MCP stdio servers whose own binaries or payloads live inside the protected Sage root would be denied reads — no shipped consumer does this; noted as an operational limitation.",
+    "sandbox-exec remains deprecated; the carrier substitution cost is unchanged from BR-55 E6.",
+    "Two runs, one machine, synthetic fixtures only."
+  ]
+}

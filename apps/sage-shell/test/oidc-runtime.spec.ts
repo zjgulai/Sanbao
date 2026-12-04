@@ -1,8 +1,8 @@
 import type { IncomingMessage, Server } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createLoopbackTransport, createProductionAdapter, guardOpenExternalCloseListen } from '../src/main/oidc-runtime.js'
+import { createLoopbackTransport, createProductionAdapter, guardOpenExternalCloseListen } from '../src/main/authority/oidc-runtime.js'
 import { TEST_OIDC_CONFIG } from './fixtures/oidc-config.js'
-import { createTokenVault } from '../src/main/token-vault.js'
+import { createTokenVault } from '../src/main/authority/token-vault.js'
 
 /**
  * Production deps assembly (WT-02B.2B D1 wiring): the loopback transport is exercised

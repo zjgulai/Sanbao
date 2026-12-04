@@ -3,9 +3,9 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, protocol } from 'electron'
 import { exitProbe } from './probe-exit.mjs'
-import { FramePolicy } from '../../lib/main/frame-policy.js'
-import { createSageWindow, loadTrustedUrl } from '../../lib/main/window.js'
-import { serveDesktopDocument } from '../../lib/main/desktop-document.js'
+import { FramePolicy } from '../../lib/main/shell/frame-policy.js'
+import { createSageWindow, loadTrustedUrl } from '../../lib/main/shell/window.js'
+import { serveDesktopDocument } from '../../lib/main/shell/desktop-document.js'
 import { SAGE_APP_ORIGIN } from '../../lib/product/contracts.js'
 
 const root = process.env.SAGE_EXPERTS_PROBE_ROOT
@@ -84,12 +84,20 @@ async function run() {
   await command('Accessibility.enable')
   await evaluate(`globalThis.__expertCspViolations = []; document.addEventListener('securitypolicyviolation', event => __expertCspViolations.push(event.violatedDirective))`)
   await waitFor('document.querySelector(\'[data-sage-desktop-mounted="true"]\') !== null', 'desktop mount')
+  const brandFonts = await evaluate(`Promise.all([
+    document.fonts.load('600 28px "Noto Sans SC"', '跨境卖家的经营助手'),
+    document.fonts.load('600 28px Manrope', 'Sage AI'),
+  ]).then(groups => groups.map(faces => faces.map(face => ({ family: face.family, status: face.status }))))`)
+  assert.ok(brandFonts.every(faces => faces.length > 0 && faces.every(face => face.status === 'loaded')))
+  evidence.brandFonts = brandFonts
+  await screenshot('brand-home.png')
   await click('button[aria-label="专家"]')
   await waitFor('document.querySelectorAll(".expert-card").length === 53', 'expert catalogue')
-  await waitFor('[...document.querySelectorAll(".expert-avatar")].every(img => img.complete && img.naturalWidth === 512)', 'all avatar decodes')
+  await evaluate('Promise.all([...document.querySelectorAll(".expert-avatar")].map(img => img.decode()))')
+  await waitFor('[...document.querySelectorAll(".expert-avatar")].every(img => img.complete && img.naturalWidth === 256 && img.naturalHeight === 256)', 'all avatar decodes')
   const avatars = await evaluate('[...document.querySelectorAll(".expert-avatar")].map(img => ({src:img.currentSrc,width:img.naturalWidth,height:img.naturalHeight}))')
   assert.equal(avatars.length, 53)
-  assert.ok(avatars.every(img => img.width === 512 && img.height === 512 && img.src.startsWith(`${SAGE_APP_ORIGIN}/assets/experts/`)))
+  assert.ok(avatars.every(img => img.width === 256 && img.height === 256 && img.src.startsWith(`${SAGE_APP_ORIGIN}/assets/experts/`)))
   evidence.avatars = avatars.length
 
   const filter = index => `.experts-filters button:nth-child(${index})`
@@ -113,8 +121,8 @@ async function run() {
   assert.equal(await evaluate('document.activeElement.textContent'), '我创建的 0')
   await key('Tab')
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '搜索专家')
-  const outline = await evaluate('getComputedStyle(document.activeElement).outlineStyle')
-  assert.equal(outline, 'solid')
+  const focusRing = await evaluate('getComputedStyle(document.activeElement).boxShadow')
+  assert.ok(focusRing && focusRing !== 'none' && focusRing.includes('2px'), `expected box-shadow focus ring, got: ${focusRing}`)
   await key('Tab', 8)
   assert.equal(await evaluate('document.activeElement.textContent'), '我创建的 0')
   await key('Tab')

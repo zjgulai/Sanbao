@@ -197,6 +197,17 @@ describe('createDomainScheduleSource', () => {
 })
 
 describe('schedule binding writers', () => {
+  it('writes the canonical byte shape: two-space JSON plus a trailing newline (ADR-0577)', () => {
+    const { bindingsFile } = fixture()
+    expect(saveDomainScheduleBinding(bindingsFile, {
+      scheduleId: 'sched-9', workspaceRoot: '/tmp/ws', expertRef: 'agt-001', matterRef: null,
+    })).toBe(true)
+    const text = readFileSync(bindingsFile, 'utf8')
+    expect(text.endsWith('\n')).toBe(true)
+    expect(text).toContain('\n  "bindings"')
+    expect(JSON.parse(text)).toMatchObject({ version: 'sage.domain.schedule-binding.v1' })
+  })
+
   it('save upserts by scheduleId and refuses a corrupt document without clobbering', () => {
     const { bindingsFile } = fixture()
     expect(saveDomainScheduleBinding(bindingsFile, {

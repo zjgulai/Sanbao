@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { applyWorkspaceFrame, readWorkspaceList } from '../src/main/workspace-list.js'
+import { applyWorkspaceFrame, readWorkspaceList } from '../src/main/workspace/workspace-list.js'
 import { resolveBridgeStreamCall } from '../src/host/bridge-endpoints.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'

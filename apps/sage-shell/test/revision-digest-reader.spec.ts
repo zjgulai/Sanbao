@@ -11,7 +11,7 @@ import {
   openBusinessMatterEventStore,
 } from '../src/persistence/business-matter-event-store.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
-import { createRevisionDigestReader } from '../src/main/revision-digest-reader.js'
+import { createRevisionDigestReader } from '../src/main/runtime/revision-digest-reader.js'
 
 const cleanups: Array<() => void | Promise<void>> = []
 

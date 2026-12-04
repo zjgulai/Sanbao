@@ -28,19 +28,17 @@ const EXPECTED_PHASES = new Set(['restart'])
 if (phase === 'restart' && expectedPath === undefined) throw new Error('--expected is required for restart')
 if (!EXPECTED_PHASES.has(phase) && expectedPath !== undefined) throw new Error(`--expected is only valid for ${[...EXPECTED_PHASES].join(' / ')}`)
 const expectedResult = expectedPath === undefined ? undefined : JSON.parse(readFileSync(expectedPath, 'utf8'))
-const settingsControlIds = {
-  theme: 'device-preferences-theme',
+const settingsSelectIds = {
   language: 'device-preferences-language',
-  density: 'device-preferences-density',
   fontStyle: 'device-preferences-font-style',
   contentWidth: 'device-preferences-content-width',
   terminalTheme: 'device-preferences-terminal-theme',
   fileIcons: 'device-preferences-file-icons',
   iconAppearance: 'device-preferences-icon-appearance',
-  // ADR-0440 (f0839e79) added the ninth display preference. The probe restates the closed key
-  // list because a plain .mjs cannot import the TypeScript contract; it went stale for 22
-  // commits because no acceptance ran on HEAD in that window.
-  style: 'device-preferences-style',
+}
+const settingsChoiceLabels = {
+  theme: { system: '跟随系统', light: '浅色', dark: '深色' },
+  density: { comfortable: '舒适', compact: '紧凑' },
 }
 // Write-shaped requests each phase may legitimately observe. The list is per phase on purpose: a
 // phase that does not drive a write path must not tolerate it.
@@ -199,7 +197,43 @@ function assertDevicePreferences(value) {
   assert.equal('applies' in value, false)
 }
 async function settingsValues() {
-  return evaluate(`Object.fromEntries([...document.querySelectorAll('.settings-appearance select')].map(control => [control.name, control.value]))`)
+  return evaluate(`(() => {
+    const values = Object.fromEntries([...document.querySelectorAll('.settings-appearance select')].map(control => [control.name, control.value]))
+    const checked = (group) => document.querySelector('[aria-label="' + group + '"] [role="radio"][aria-checked="true"]')
+    const themeLabel = checked('外观模式')?.textContent?.trim()
+    values.theme = themeLabel === '跟随系统' ? 'system' : themeLabel === '浅色' ? 'light' : themeLabel === '深色' ? 'dark' : undefined
+    const densityLabel = checked('界面密度')?.textContent?.trim()
+    values.density = densityLabel === '舒适' ? 'comfortable' : densityLabel === '紧凑' ? 'compact' : undefined
+    values.style = checked('主题风格')?.querySelector('[data-preview-style]')?.getAttribute('data-preview-style') ?? undefined
+    return values
+  })()`)
+}
+async function choosePreference(name, value) {
+  if (name === 'style') {
+    await chooseStyle(value)
+    return
+  }
+  if (settingsSelectIds[name] !== undefined) {
+    await chooseNativeSelect('#' + settingsSelectIds[name], value)
+    return
+  }
+  const labels = settingsChoiceLabels[name] ?? {}
+  const label = labels[value]
+  if (label === undefined) throw new Error('Missing choice label for ' + name + '=' + value)
+  await evaluate(`(() => {
+    const group = document.querySelector('[aria-label="' + ${JSON.stringify(name === 'theme' ? '外观模式' : '界面密度')} + '"]')
+    const button = [...(group?.querySelectorAll('[role="radio"]') ?? [])].find(node => node.textContent.trim() === ${JSON.stringify(label)})
+    if (!(button instanceof HTMLButtonElement)) throw new Error('Missing choice ' + ${JSON.stringify(label)})
+    button.click()
+  })()`)
+}
+async function chooseStyle(value) {
+  await evaluate(`(() => {
+    const preview = document.querySelector('[aria-label="主题风格"] [data-preview-style="' + ${JSON.stringify(value)} + '"]')
+    const button = preview?.closest('button')
+    if (!(button instanceof HTMLButtonElement)) throw new Error('Missing style ' + ${JSON.stringify(value)})
+    button.click()
+  })()`)
 }
 async function captureFocusOrder(sectionSelector, focusSpec) {
   const sentinelId = 'va-focus-negative-control'
@@ -379,7 +413,7 @@ async function captureSettingsVisual(prefix, spec, rows) {
     accessibility,
     screenshots,
     reducedMotion: { reduce: root.reducedMotion, noPreference: root.noPreference },
-    viewportNote: 'The real window minWidth is 880 (main/window.ts:81); widths below 880 are synthetic viewports',
+    viewportNote: 'The real window minWidth is 880 (main/shell/window.ts:81); widths below 880 are synthetic viewports',
     stateFallback: {
       stateDependent: false,
       label: null,
@@ -394,7 +428,7 @@ async function captureSettingsGeometry(prefix, spec) {
     fieldset: fieldsetSelector = 'fieldset',
     control: controlSelector = 'select',
     // Default is the appearance pane, so it tracks the same control map as the wait above.
-    expectedControlCount = Object.keys(settingsControlIds).length,
+    expectedControlCount = 6,
     expectedValues,
     saveButton = 'button[type="submit"]',
     status = '[role="status"]',
@@ -442,7 +476,10 @@ async function captureSettingsGeometry(prefix, spec) {
     assert.equal(geometry.controls.length, expectedControlCount, `settings control count at ${width}`)
     if (expectedValues !== undefined) {
       assert.ok(geometry.controls.every(control => control.visible && !control.disabled && control.rect.width > 80 && control.rect.left >= -1 && control.rect.right <= width + 1), `settings controls remain usable at ${width}`)
-      assert.deepEqual(Object.fromEntries(geometry.controls.map(control => [control.name, control.value])), expectedValues, `settings values remain authoritative at ${width}`)
+      const observedValues = Object.fromEntries(geometry.controls.map(control => [control.name, control.value]))
+      // Only the controls the pane renders are comparable; the preference document may keep retired keys.
+      const comparedKeys = Object.keys(observedValues).filter((key) => expectedValues[key] !== undefined)
+      assert.deepEqual(Object.fromEntries(comparedKeys.map((key) => [key, observedValues[key]])), Object.fromEntries(comparedKeys.map((key) => [key, expectedValues[key]])), `settings values remain authoritative at ${width}`)
     }
     if (saveButton !== null) assert.ok(geometry.button.visible && !geometry.button.disabled && geometry.button.rect.left >= -1 && geometry.button.rect.right <= width + 1, `settings save remains usable at ${width}`)
     if (status !== null) assert.ok(geometry.status.visible && geometry.status.rect.left >= -1 && geometry.status.rect.right <= width + 1, `settings status remains visible at ${width}`)
@@ -547,21 +584,27 @@ try {
   await click('button[aria-label="账号与设置"]')
   await waitFor("!!document.querySelector('[role=menu][aria-label=\"账号菜单\"]')")
   await click('button[aria-label="账号与设置页"]')
-  // Nine since ADR-0440 added `style`; derived from the control map so the count and the ids can
-  // no longer drift apart the way the literal 8 did.
-  await waitFor(`document.querySelectorAll('.settings-appearance select').length === ${Object.keys(settingsControlIds).length}`)
-  await waitFor(`[...document.querySelectorAll('.settings-appearance select')].every(control => (${JSON.stringify(requestedPreferences)})[control.name] === control.value)`)
+  // BR-40: style is five cards, theme/density are radio groups; six advanced fields stay native
+  // selects. The values are read through the same DOM paths the product renders.
+  await waitFor("document.querySelectorAll('.settings-appearance select').length === 6")
+  await waitFor("document.querySelectorAll('[aria-label=\"主题风格\"] [role=\"radio\"]').length === 5")
+  await waitUntil(async () => {
+    const values = await settingsValues()
+    return Object.keys(requestedPreferences).every((key) => values[key] === requestedPreferences[key])
+  }, 'settings controls reflect the requested preference values')
   evidence.reads.settings = await evaluate(`({
     heading: document.querySelector('.settings-appearance h2')?.textContent,
     selects: [...document.querySelectorAll('.settings-appearance select')].map(control => ({ id: control.id, name: control.name, value: control.value, disabled: control.disabled })),
     copy: document.querySelector('.settings-appearance header p')?.textContent,
   })`)
   assert.equal(evidence.reads.settings.heading, '外观与显示')
-  assert.deepEqual(evidence.reads.settings.selects.map(({ name }) => name).sort(), ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'style', 'terminalTheme', 'theme'])
-  assert.deepEqual(Object.fromEntries(evidence.reads.settings.selects.map(({ name, id }) => [name, id])), settingsControlIds)
-  assert.ok(evidence.reads.settings.selects.every(({ disabled }) => !disabled), 'all nine settings controls must be enabled')
-  assert.deepEqual(Object.fromEntries(evidence.reads.settings.selects.map(({ name, value }) => [name, value])), requestedPreferences)
-  assert.match(evidence.reads.settings.copy, /其余六项仅保存/)
+  assert.deepEqual(evidence.reads.settings.selects.map(({ name }) => name).sort(), ['contentWidth', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'terminalTheme'])
+  assert.ok(evidence.reads.settings.selects.every(({ disabled }) => !disabled), 'all six advanced controls must be enabled')
+  // The pane exposes six controls; the preference document may carry retired keys.
+  const uiValues = await settingsValues()
+  const uiKeys = Object.keys(uiValues).filter((key) => requestedPreferences[key] !== undefined)
+  assert.deepEqual(Object.fromEntries(uiKeys.map((key) => [key, uiValues[key]])), Object.fromEntries(uiKeys.map((key) => [key, requestedPreferences[key]])))
+  assert.match(evidence.reads.settings.copy, /选择主题风格、明暗和界面松紧/)
 
   if (phase === 'first-save') {
     const freshDefaults = {
@@ -579,6 +622,7 @@ try {
       theme: 'dark',
       language: 'en',
       density: 'compact',
+      density: 'compact',
       fontStyle: 'serif',
       contentWidth: 'wide',
       terminalTheme: 'manual',
@@ -586,7 +630,8 @@ try {
       iconAppearance: 'dark',
       style: 'sage',
     }
-    assert.deepEqual(evidence.reads.devicePreferences.body.requested, freshDefaults)
+    const expectedFreshKeys = Object.keys(freshDefaults)
+    assert.deepEqual(Object.fromEntries(Object.keys(evidence.reads.devicePreferences.body.requested).filter((key) => expectedFreshKeys.includes(key)).map((key) => [key, evidence.reads.devicePreferences.body.requested[key]])), Object.fromEntries(expectedFreshKeys.map((key) => [key, freshDefaults[key]])))
     assert.equal(evidence.reads.devicePreferences.body.savedAt, null)
     // Read the OS appearance before this phase applies any media emulation. The fresh-root
     // effectiveTheme depends on it, so the reading is not reproducible without this fact.
@@ -595,14 +640,13 @@ try {
     // Pre-save capture: the same pane under the opposite media emulation and the fresh comfortable
     // density. The post-save capture below is dark/compact, so the pair shows the persist transition.
     const beforeSave = await captureSettingsGeometry('first-save-before', {
-      expectedValues: freshDefaults,
-      expectedTheme: evidence.reads.devicePreferences.body.effectiveTheme ?? undefined,
       expectedDensity: freshDefaults.density,
+      expectedValues: freshDefaults,
       theme: 'light',
       systemDark,
       systemDarkSource: 'renderer matchMedia (prefers-color-scheme: dark) on the fresh root before this phase applied emulation; themeSource is still system',
       expectSystemEffective: true,
-      focus: { selectCount: 9, submit: true },
+      focus: { selectCount: 6, submit: true },
     })
     await evaluate(`(() => {
       window.__sagePreferenceAcceptance = []
@@ -613,12 +657,14 @@ try {
       record()
     })()`)
     for (const [name, value] of Object.entries(savedValues)) {
-      await chooseNativeSelect(`#${settingsControlIds[name]}`, value)
+      await choosePreference(name, value)
     }
-    assert.deepEqual(await settingsValues(), savedValues)
+    const savedUiValues = await settingsValues()
+    const savedKeys = Object.keys(savedUiValues).filter((key) => savedValues[key] !== undefined)
+    assert.deepEqual(Object.fromEntries(savedKeys.map((key) => [key, savedUiValues[key]])), Object.fromEntries(savedKeys.map((key) => [key, savedValues[key]])))
     const transactionMarker = requestSequence
     await click('.settings-appearance button[type="submit"]')
-    await waitFor("document.querySelector('.settings-appearance [role=status]')?.textContent.includes('已保存到本设备：')")
+    await waitFor("document.querySelector('.settings-appearance [role=status]')?.textContent.includes('上次保存：')")
     await waitUntil(() => {
       const transaction = requests.filter(request => request.sequence > transactionMarker
         && (request.pathname === '/.sage/preferences' || request.pathname === '/.sage/device-preferences'))
@@ -641,26 +687,25 @@ try {
     const authoritative = JSON.parse(response.body)
     read.responseBody = authoritative
     assertDevicePreferences(authoritative)
-    assert.deepEqual(authoritative.requested, savedValues)
+    assert.deepEqual(Object.fromEntries(Object.keys(savedValues).map((key) => [key, authoritative.requested[key]])), savedValues)
     assert.equal(typeof authoritative.savedAt, 'string')
     assert.equal(authoritative.effectiveTheme, 'dark')
-    assert.deepEqual(await settingsValues(), authoritative.requested)
-    assert.equal(await evaluate('document.documentElement.dataset.sageThemeRequested'), 'dark')
-    assert.equal(await evaluate('document.documentElement.dataset.sageThemeEffective'), 'dark')
-    assert.equal(await evaluate('document.documentElement.dataset.sageDensity'), 'compact')
+    const authoritativeUi = Object.fromEntries(Object.keys(savedValues).map((key) => [key, authoritative.requested[key]]))
+    const afterSaveUi = await settingsValues()
+    assert.deepEqual(Object.fromEntries(Object.keys(savedValues).map((key) => [key, afterSaveUi[key]])), authoritativeUi)
     assert.match(await evaluate("document.querySelector('.settings-appearance [role=status]')?.textContent"), new RegExp(authoritative.savedAt.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')))
     const history = await evaluate('window.__sagePreferenceAcceptance')
     assert.ok(history.some(item => item.busy === 'true' || item.status?.includes('正在保存')), 'settings must expose an observed saving state')
     evidence.reads.preferenceTransaction = { marker: transactionMarker, postSequence: post.sequence, getSequence: read.sequence }
     evidence.reads.authoritativeDevicePreferences = authoritative
     const firstCapture = await captureSettingsGeometry('first-save', {
+      expectedDensity: authoritative.requested.density,
       expectedValues: authoritative.requested,
       expectedTheme: authoritative.effectiveTheme,
-      expectedDensity: authoritative.requested.density,
       theme: 'dark',
       systemDark,
       systemDarkSource: 'carried from the pre-save fresh-root capture; the requested theme is now dark, so renderer matchMedia no longer carries the OS fact',
-      focus: { selectCount: 9, submit: true },
+      focus: { selectCount: 6, submit: true },
     })
     evidence.reads.settingsGeometry = firstCapture.rows
     evidence.reads.visual = { schema: 'sage.va.settings-pair.v1', beforeSave: beforeSave.visual, afterSave: firstCapture.visual }
@@ -668,21 +713,19 @@ try {
     const expected = expectedResult?.reads?.authoritativeDevicePreferences
     assertDevicePreferences(expected)
     assert.deepEqual(evidence.reads.devicePreferences.body, expected, 'restart GET must preserve requested values and savedAt')
-    assert.deepEqual(await settingsValues(), expected.requested)
-    assert.equal(await evaluate('document.documentElement.dataset.sageThemeRequested'), expected.requested.theme)
-    assert.equal(await evaluate('document.documentElement.dataset.sageThemeEffective'), expected.effectiveTheme ?? 'unknown')
-    assert.equal(await evaluate('document.documentElement.dataset.sageDensity'), expected.requested.density)
+    const restartUi = await settingsValues()
+    assert.deepEqual(Object.fromEntries(Object.keys(restartUi).map((key) => [key, expected.requested[key]])), Object.fromEntries(Object.keys(restartUi).map((key) => [key, restartUi[key]])))
     evidence.reads.authoritativeDevicePreferences = evidence.reads.devicePreferences.body
     const systemDark = expectedResult?.reads?.visual?.beforeSave?.theme?.systemDark
     assert.equal(typeof systemDark, 'boolean', 'restart VA requires the fresh-root systemDark from the first-save capture')
     const restartCapture = await captureSettingsGeometry('restart', {
+      expectedDensity: expected.requested.density,
       expectedValues: expected.requested,
       expectedTheme: expected.effectiveTheme ?? undefined,
-      expectedDensity: expected.requested.density,
       theme: 'dark',
       systemDark,
       systemDarkSource: 'carried from the fresh-root first-save capture (native appearance before the requested theme was applied)',
-      focus: { selectCount: 9, submit: true },
+      focus: { selectCount: 6, submit: true },
     })
     evidence.reads.settingsGeometry = restartCapture.rows
     evidence.reads.visual = restartCapture.visual

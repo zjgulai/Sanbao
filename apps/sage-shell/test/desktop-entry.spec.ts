@@ -2,12 +2,17 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { SAGE_DOCUMENT_CSP } from '../src/product/contracts.js'
 
-const bundle = vi.hoisted(() => ({ script: 'window.desktopTest = true;', avatars: {} as Record<string, string> }))
+const bundle = vi.hoisted(() => ({
+  script: 'window.desktopTest = true;',
+  avatars: {} as Record<string, string>,
+  fonts: {} as Record<string, string>,
+}))
 vi.mock('../src/main/desktop-bundle.js', () => ({
   get SAGE_DESKTOP_BUNDLE() { return bundle.script },
   get SAGE_EXPERT_AVATARS() { return bundle.avatars },
+  get SAGE_FONT_FILES() { return bundle.fonts },
 }))
-import { assertDesktopBundleAvailable, serveDesktopDocument } from '../src/main/desktop-document.js'
+import { assertDesktopBundleAvailable, serveDesktopDocument } from '../src/main/shell/desktop-document.js'
 
 const request = (path: string, method = 'GET') => new Request(`dsh-app://app${path}`, { method })
 
@@ -66,6 +71,35 @@ describe('default desktop document', () => {
     }
   })
 
+  it('serves the bundled Manrope and slimmed Noto Sans SC 600 WOFF2 fonts cleanly and rejects unknown font paths', async () => {
+    const { loadFontRendererAssets } = await import('../../../scripts/fonts/font-assets.mjs')
+    const { fontAssets } = loadFontRendererAssets()
+    bundle.fonts = fontAssets
+    try {
+      expect(Object.keys(fontAssets).sort()).toEqual([
+        '/assets/fonts/manrope-var.woff2',
+        '/assets/fonts/noto-sans-sc-600.woff2',
+      ])
+      for (const [path, base64] of Object.entries(fontAssets) as Array<[string, string]>) {
+        const response = serveDesktopDocument(request(path))!
+        expect(response.status, path).toBe(200)
+        expect(response.headers.get('content-type')).toBe('font/woff2')
+        expect(response.headers.get('content-security-policy')).toBe(SAGE_DOCUMENT_CSP)
+        const bytes = Buffer.from(await response.arrayBuffer())
+        expect(bytes.subarray(0, 4).toString('ascii')).toBe('wOF2')
+        expect(bytes).toEqual(Buffer.from(base64, 'base64'))
+        const head = serveDesktopDocument(request(path, 'HEAD'))!
+        expect(head.status).toBe(200)
+        expect(head.body).toBeNull()
+        expect(serveDesktopDocument(request(path, 'POST'))?.status).toBe(405)
+      }
+      expect(serveDesktopDocument(request('/assets/fonts/noto-sans-sc-var.woff2'))?.status).toBe(404)
+      expect(serveDesktopDocument(request('/assets/fonts/unknown.woff2'))?.status).toBe(404)
+    } finally {
+      bundle.fonts = {}
+    }
+  })
+
   it('never intercepts service paths or accepts alternate document origins', () => {
     expect(serveDesktopDocument(request('/.sage/state'))).toBeNull()
     expect(serveDesktopDocument(request('/unknown'))?.status).toBe(404)
@@ -114,7 +148,7 @@ describe('default desktop document', () => {
     const guard = bootstrap.indexOf('assertDesktopBundleAvailable()')
     const configure = bootstrap.indexOf('configureElectronPaths(paths)')
     // ADR-0518: the bundled-profile install moved inside reconcileGenerationPairingAtBoot
-    // (main/generation-remint.ts); the call site is the ordering marker now.
+    // (main/runtime/generation-remint.ts); the call site is the ordering marker now.
     const generationReconcile = bootstrap.indexOf('await reconcileGenerationPairingAtBoot({')
     const ready = bootstrap.indexOf('await app.whenReady()')
     expect(guard).toBeGreaterThan(-1)
@@ -133,7 +167,7 @@ describe('default desktop document', () => {
     expect(generationReconcile).toBeLessThan(ready)
     // The callee must still own both facts the old inline block guaranteed: the install is
     // packaged-gated and actually calls installBundledProfileTemplate.
-    const remintEntry = readFileSync(new URL('../src/main/generation-remint.ts', import.meta.url), 'utf8')
+    const remintEntry = readFileSync(new URL('../src/main/runtime/generation-remint.ts', import.meta.url), 'utf8')
     const reconcileFn = remintEntry.slice(remintEntry.indexOf('export async function reconcileGenerationPairingAtBoot'))
     expect(reconcileFn).toContain('if (input.packaged)')
     expect(reconcileFn.indexOf('await installBundledProfileTemplate({')).toBeGreaterThan(-1)

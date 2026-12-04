@@ -9,9 +9,9 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readActiveProfile, resolveSagePaths } from '../src/profile/paths.js'
 import { overlayPath } from '../src/profile/layout.js'
-import { createHostLiveInventoryProjectionProvider } from '../src/main/runtime-inventory.js'
-import { collectPmapEvidence } from '../src/main/runtime-inventory-pmap.js'
-import { createRuntimeInventoryProvider } from '../src/main/runtime-inventory-provider.js'
+import { createHostLiveInventoryProjectionProvider } from '../src/main/runtime/runtime-inventory.js'
+import { collectPmapEvidence } from '../src/main/runtime/runtime-inventory-pmap.js'
+import { createRuntimeInventoryProvider } from '../src/main/runtime/runtime-inventory-provider.js'
 import {
   canonicalizeCompatibilityMatrixV2,
   computeCompatibilityMatrixIdV2,

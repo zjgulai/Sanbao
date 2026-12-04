@@ -21,17 +21,17 @@ import { fileURLToPath } from 'node:url'
 const shellRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lib = (relative) => import(`file://${join(shellRoot, 'lib', relative)}`)
 
-const { capabilityFaceOf } = await lib('main/session-controls-publication.js')
+const { capabilityFaceOf } = await lib('main/session/session-controls-publication.js')
 const {
   loadSessionPromptRequirementBundle,
   loadSessionPromptCapabilityRegistry,
   loadSessionPromptCompatibilityPublication,
   SESSION_PROMPT_MATRIX_BUNDLE_REL_PATH,
-} = await lib('main/publication-bundle.js')
-const { computeTargetSemanticFromRequirement } = await lib('main/target-requirement-candidate.js')
-const { createSessionPromptTargetPort } = await lib('main/session-prompt-target.js')
-const { createSessionPromptRegistryPort } = await lib('main/session-prompt-registry.js')
-const { contentDigestOf } = await lib('main/capability-entry-derivation.js')
+} = await lib('main/runtime/publication-bundle.js')
+const { computeTargetSemanticFromRequirement } = await lib('main/runtime/target-requirement-candidate.js')
+const { createSessionPromptTargetPort } = await lib('main/session/session-prompt-target.js')
+const { createSessionPromptRegistryPort } = await lib('main/session/session-prompt-registry.js')
+const { contentDigestOf } = await lib('main/runtime/capability-entry-derivation.js')
 const { parseCapabilityRegistrySnapshot } = await lib('security/capability-registry.js')
 const {
   canonicalizeCompatibilityMatrixV2,
@@ -169,7 +169,7 @@ mkdirSync(join(rootDir, 'publications'), { recursive: true })
 writeFileSync(join(rootDir, SESSION_PROMPT_MATRIX_BUNDLE_REL_PATH), JSON.stringify(nextBundle, null, 2) + '\n')
 if (!write) {
   // The loader wants all three artifacts beside each other in the dry tree.
-  const { SESSION_PROMPT_REQUIREMENT_BUNDLE_REL_PATH, SESSION_PROMPT_CAPABILITY_REGISTRY_REL_PATH } = await lib('main/publication-bundle.js')
+  const { SESSION_PROMPT_REQUIREMENT_BUNDLE_REL_PATH, SESSION_PROMPT_CAPABILITY_REGISTRY_REL_PATH } = await lib('main/runtime/publication-bundle.js')
   writeFileSync(join(rootDir, SESSION_PROMPT_REQUIREMENT_BUNDLE_REL_PATH), readFileSync(join(shellRoot, SESSION_PROMPT_REQUIREMENT_BUNDLE_REL_PATH)))
   writeFileSync(join(rootDir, SESSION_PROMPT_CAPABILITY_REGISTRY_REL_PATH), readFileSync(join(shellRoot, SESSION_PROMPT_CAPABILITY_REGISTRY_REL_PATH)))
   writeFileSync(join(rootDir, 'publications', 'session-prompt.matrix-revocation-source.json'), readFileSync(join(shellRoot, 'publications', 'session-prompt.matrix-revocation-source.json')))

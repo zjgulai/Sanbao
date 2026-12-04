@@ -2,8 +2,8 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 
 /** B5 (ADR-0438 D6/D5): the enterprise panes and the style-matrix note.
  *
@@ -46,8 +46,8 @@ describe('enterprise panes (frames 75-78)', () => {
       await click(button(container, label))
       const pane = container.querySelector(`section[aria-label="${title}"]`)
       expect(pane, title).not.toBeNull()
-      expect(pane?.textContent).toContain('企业管理尚未接通')
-      expect(pane?.textContent).toContain('不显示任何成员、额度或离职记录')
+      expect(pane?.querySelector('[data-feature-gate-id="enterprise.admin-panes"]')).not.toBeNull()
+      expect(pane?.textContent).toContain('后续版本开放')
     }
   })
 
@@ -55,7 +55,7 @@ describe('enterprise panes (frames 75-78)', () => {
     const container = mount()
     await click(button(container, '设置项 成员与部门'))
     const pane = container.querySelector('section[aria-label="成员与部门"]')!
-    expect(pane.textContent).toContain('组织成员名册')
+    expect(pane.textContent).toContain('管理团队成员')
     // No fabricated member rows: the only list is the "what this page needs" card.
     expect(pane.querySelectorAll('[aria-label="成员与部门 成员列表"]')).toHaveLength(0)
   })
@@ -63,7 +63,7 @@ describe('enterprise panes (frames 75-78)', () => {
   it('says the admin-only gate is also unbuilt instead of pretending to hide', async () => {
     const container = mount()
     await click(button(container, '设置项 企业额度'))
-    expect(container.querySelector('section[aria-label="额度"]')?.textContent).toContain('管理员可见性也未建立')
+    expect(container.querySelector('section[aria-label="额度"]')?.textContent).toContain('按部门或成员分配每月使用额度')
   })
 })
 
@@ -73,8 +73,10 @@ describe('style matrix note (frames 80-81)', () => {
     await click(button(container, '设置项 外观与显示'))
     const note = container.querySelector('[aria-label="风格矩阵说明"]')
     expect(note).not.toBeNull()
-    // ADR-0440 landed the named styles; the note must not contradict the live style select.
-    expect(note?.textContent).toContain('已通过「风格」偏好落地')
+    // BR-40: the note names the five cards and the separate appearance mode; it must not
+    // contradict the live card selector.
+    expect(note?.textContent).toContain('五种预置风格')
+    expect(note?.textContent).toContain('明暗由「外观模式」独立控制')
     expect(note?.textContent).toContain('参数组合继续独立可调')
     expect(note?.textContent).not.toContain('尚未接入')
     expect(note?.textContent).not.toContain('本轮不实现')

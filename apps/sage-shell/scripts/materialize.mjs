@@ -12,7 +12,7 @@ import {
   compareArtifactSetDigest,
   readRecordedArtifactSetDigest,
 } from '../lib/profile/artifact-set-recording.js'
-import { createGenerationMatrixOverlayMinter } from '../lib/main/generation-matrix-overlay.js'
+import { createGenerationMatrixOverlayMinter } from '../lib/main/runtime/generation-matrix-overlay.js'
 
 const shellRoot = fileURLToPath(new URL('..', import.meta.url))
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))

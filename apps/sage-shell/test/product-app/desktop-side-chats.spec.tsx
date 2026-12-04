@@ -3,8 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
-import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 const cleanups: Array<() => void> = []
@@ -33,10 +33,12 @@ const control = (container: HTMLElement, label: string) => {
   return button!
 }
 const click = async (node: HTMLElement) => { await act(async () => { node.click() }) }
-// B2 (ADR-0491 D8): the rail starts closed — the 侧聊 roster lives inside it.
+// B2 (ADR-0491 D8) + CUX-09: rail starts closed; side-chats live in the overlay drawer toggled from 进度.
 const openRail = async (container: HTMLElement) => {
-  if (container.querySelector('.artifact-rail')) return
-  await click(control(container, '侧面板'))
+  if (!container.querySelector('.artifact-rail')) await click(control(container, '侧面板'))
+  if (!container.querySelector('.sage-side-chat-drawer') && container.querySelector('button[aria-label="打开侧聊抽屉"]')) {
+    await click(control(container, '打开侧聊抽屉'))
+  }
 }
 const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
@@ -118,17 +120,17 @@ describe('the session side-chat roster and actions (ADR-0316 / ADR-0428)', () =>
       input!.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await click(control(container, '发送到侧聊 side:1'))
-    expect(container.textContent).toContain('已发送到侧聊 side:1（回执 req:side-send-1）。')
+    expect(container.textContent).toContain('已发到侧聊 side:1（回执 req:side-send-1）。')
 
     await click(control(container, '单独回看 side:1'))
-    expect(container.textContent).toContain('已读取侧聊 side:1（共 2 条消息）。')
+    expect(container.textContent).toContain('已打开侧聊 side:1（共 2 条消息）。')
     expect(container.textContent).toContain('侧聊独立结论')
 
     await click(control(container, '带回主对话 side:1'))
-    expect(container.textContent).toContain('已从侧聊 side:1 带回主对话（主会话回执 req:main-return-1）。')
+    expect(container.textContent).toContain('已从侧聊 side:1 带回主对话（记录 req:main-return-1）。')
 
     await click(control(container, '新建侧聊'))
-    expect(container.textContent).toContain('已新建侧聊 side:2（派生自 session:two）。')
+    expect(container.textContent).toContain('已开侧聊 side:2。')
   })
 
   it('names an unavailable read and keeps an empty read distinct from it', async () => {
@@ -139,7 +141,7 @@ describe('the session side-chat roster and actions (ADR-0316 / ADR-0428)', () =>
     const first = await mount(async () => unavailable)
     await openRail(first)
     expect(first.querySelector('[aria-label="侧聊"]')?.textContent)
-      .toContain('侧聊暂时读不出来——不据此断言无侧聊。')
+      .toContain('侧聊列表暂时没加载出来。')
     const empty = classifyDesktopState({
       ...desktopSessionPayload(),
       sideChats: { state: 'read', code: null, items: [] },

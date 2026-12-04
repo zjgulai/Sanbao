@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LoginPage } from '../../src/product/app/desktop/login-page.js'
-import { OnboardingPage } from '../../src/product/app/desktop/onboarding-page.js'
+import { OnboardingPage } from '../../src/product/app/desktop/settings/onboarding-page.js'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 import {
   GENERAL_SETTINGS_DEFAULTS,
@@ -17,14 +17,14 @@ import {
   type DesktopBootstrapRead,
   type DesktopOnboarding,
   type DesktopRead,
-} from '../../src/product/app/desktop/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import type { InstanceCredentialController } from '../../src/product/app/desktop/instance-credential.js'
+} from '../../src/product/app/desktop/client/client.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
+import type { InstanceCredentialController } from '../../src/product/app/desktop/settings/instance-credential.js'
 import type {
   SettingsController,
   SettingsRead,
   SettingsState,
-} from '../../src/product/app/desktop/settings-controller.js'
+} from '../../src/product/app/desktop/settings/settings-controller.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 /** S001 登录 + S002 首次引导 + 侧栏「检查更新」。These specs pin the lifecycle surfaces the
@@ -135,7 +135,7 @@ describe('S001 登录页', () => {
     const container = mountElement(createElement(LoginPage, { busy: false, notice: null, onLogin, onTrial }))
     expect(container.querySelector('[data-sage-screen="S001"]')).not.toBeNull()
     expect(container.textContent).toContain('登录 Sage')
-    expect(container.textContent).toContain('出海品牌的 AI 数字同事与多专家协作工作台')
+    expect(container.textContent).toContain('跨境卖家的 AI 经营助手多岗位专家协同工作台')
     expect(container.textContent).toContain('继续即表示同意《服务条款》与《隐私政策》。')
     // 2026-11-15: the trial entry is a full button with its consequence stated beside it.
     expect(container.textContent).toContain('先试用，不登录')
@@ -146,7 +146,7 @@ describe('S001 登录页', () => {
     expect(fetch).not.toHaveBeenCalled()
     await click(button(container, '使用账号登录'))
     expect(onLogin).toHaveBeenCalledTimes(1)
-    await click(button(container, '以本机试用身份进入'))
+    await click(button(container, '先试用，不登录'))
     expect(onTrial).toHaveBeenCalledTimes(1)
   })
 
@@ -154,7 +154,7 @@ describe('S001 登录页', () => {
     const container = mountElement(createElement(LoginPage, {
       busy: true, notice: '登录未受理（idp-unreachable）；本地状态未改变。', onLogin: vi.fn(), onTrial: vi.fn(),
     }))
-    const cta = button(container, '等待授权…')
+    const cta = button(container, '等待浏览器授权…')
     expect(cta.disabled).toBe(true)
     expect(container.querySelector('[role="status"]')?.textContent).toContain('idp-unreachable')
   })
@@ -176,7 +176,7 @@ describe('S002 首次引导', () => {
     // Hydrated at step 3 with the saved picks already pressed. Pick queries scope to
     // `.onboarding-groups` so preset chips (which mention the same option words) cannot match first.
     expect(container.textContent).toContain('第 3 步，共 3 步')
-    expect(container.textContent).toContain('你的业务与第一个任务')
+    expect(container.textContent).toContain('你的经营范围')
     const picks = container.querySelector('.onboarding-groups') as HTMLElement
     expect(button(picks, '美国').getAttribute('aria-pressed')).toBe('true')
     expect(button(picks, '德国').getAttribute('aria-pressed')).toBe('false')
@@ -212,8 +212,8 @@ describe('S002 首次引导', () => {
     expect(container.textContent).toContain('第 2 步，共 3 步')
 
     // Step 2: the credential card is the same surface the settings models pane renders.
-    expect(container.textContent).toContain('接通模型')
-    expect(container.textContent).toContain('未配置：真实模型回合需要实例 API Key。')
+    expect(container.textContent).toContain('连接 AI 模型')
+    expect(container.textContent).toContain('未设置：填入 API Key 后才能调用模型。')
     await click(button(container, '下一步'))
     await settle()
     expect(saves.at(-1)).toEqual({ step: 3, markets: [], channels: [], categories: [] })
@@ -255,7 +255,7 @@ describe('S002 首次引导', () => {
       credential: fakeCredentialController(true), onFinished: vi.fn(),
     }))
     await settle()
-    expect(container.textContent).toContain('已配置（来源：本机凭据文件）。')
+    expect(container.textContent).toContain('已设置（保存在本机）。')
     const input = container.querySelector('input[aria-label="实例 API Key 输入"]') as HTMLInputElement
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
     await act(async () => {
@@ -264,7 +264,7 @@ describe('S002 首次引导', () => {
     })
     await click(button(container, '保存实例 API Key'))
     await settle()
-    expect(container.textContent).toContain('已保存；值不回显')
+    expect(container.textContent).toContain('已保存')
   })
 
   it('使用其他模型服务 completes the guide and asks the host for 设置 › 模型', async () => {
@@ -321,7 +321,7 @@ describe('S002 首次引导', () => {
     await click(button(container, '上一步'))
     await settle()
     expect(container.textContent).toContain('第 2 步，共 3 步')
-    expect(container.textContent).toContain('接通模型')
+    expect(container.textContent).toContain('连接 AI 模型')
     expect(saves.at(-1)).toMatchObject({ step: 2 })
   })
 
@@ -441,12 +441,12 @@ describe('侧栏「检查更新」', () => {
     }))
     await settle()
     // Signed-out opens S001; trial entry reaches the shell where the account menu lives.
-    await click(button(container, '以本机试用身份进入'))
+    await click(button(container, '先试用，不登录'))
     await settle()
     await click(button(container, '账号与设置'))
     await click(button(container, '检查更新'))
     const note = container.querySelector('p.account-menu-status')
-    expect(note?.textContent).toContain('当前版本不包含应用内更新')
+    expect(note?.textContent).toContain('暂不检查更新')
     expect(fetcher.mock.calls.some(([url]) => String(url).includes('update'))).toBe(false)
   })
 })

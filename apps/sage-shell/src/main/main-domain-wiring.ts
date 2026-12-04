@@ -6,24 +6,30 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
-import { createAutomationWiring, type AutomationExecutionResult } from './automation-scheduler.js'
+import { createAutomationWiring, type AutomationExecutionResult } from './domain/automation-scheduler.js'
 import { createDomainEngine, type DomainNotifyInput } from './domain/engine.js'
 import { createDomainScheduleSource } from './domain/schedule-source.js'
 import { createDomainTicketStore } from './domain/ticket-store.js'
 import { createDomainWatchSource } from './domain/watch-source.js'
 import { createDomainWebhookSource } from './domain/webhook-source.js'
+import { handleDomainSourceWrite } from './domain/domain-source-mutations.js'
 import type { DomainScope, DomainTicket } from './domain/types.js'
-import type { DomainStatus, DomainTicketRecord, DomainTicketWriteRequest, DomainTicketWriteOutcome, PlaybookOutcome } from '../appservice/contracts.js'
+import type { DomainStatus, DomainTicketRecord, DomainTicketWriteRequest, DomainTicketWriteOutcome, PlaybookOutcome, SessionChannelStatus, WorkspaceListStatus } from '../appservice/contracts.js'
 import { isRuntimeEffectiveObservation, type RuntimeEffectiveObservation } from '../protocol.js'
-import type { ShellHostProcess } from './host-process.js'
+import type { ShellHostProcess } from './runtime/host-process.js'
 import type { SagePaths } from '../profile/paths.js'
-import type { SessionChannel } from './session-channel.js'
-import type { BridgeCaller } from './workspace-adoption.js'
+import type { SessionChannel } from './session/session-channel.js'
+import type { BridgeCaller } from './runtime/bridge-answer.js'
+import { DATA_FILES } from '../persistence/data-files.js'
+import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../product/experts/mgt-advisory.js'
+import { totalTokensOf } from './observability/run-telemetry.js'
+import { TOKEN_LIMIT_EXCEEDED_CODE, type TokenLimitStore } from './observability/token-limit-store.js'
 
 export interface DomainAutomationDeps {
   readonly paths: SagePaths
   readonly notify: (input: DomainNotifyInput) => void
   readonly send: SessionChannel['send']
+  readonly stop?: SessionChannel['stop']
   /** T15a: the schedule bridge polls `schedule/catalog` through the same host
    *  bridge the Automation page's management read uses. */
   readonly callBridge: BridgeCaller
@@ -33,6 +39,15 @@ export interface DomainAutomationDeps {
   readonly runtimeEffective?: () => RuntimeEffectiveObservation | undefined
   /** A08: the Playbook executor. Absent keeps the honest `executor-not-wired` firing row. */
   readonly execute?: (playbookRef: string) => Promise<AutomationExecutionResult>
+  /** NA-01: background turn-end observation & telemetry recording for Domain dispatches. */
+  readonly readStatus?: (request: { readonly matterRef: string }) => Promise<SessionChannelStatus>
+  readonly onTurnEnd?: (matterRef: string, status: SessionChannelStatus, meta?: { readonly agentPreset?: string | null }) => void
+  /** NA-03: local token limit evaluator & alert logger. */
+  readonly tokenLimits?: Pick<TokenLimitStore, 'evaluate' | 'recordAlert'>
+  /** E2E-12 (P1-T31): resolves workspaceId -> verified workspace path on server side. */
+  readonly listWorkspaces?: () => Promise<WorkspaceListStatus> | WorkspaceListStatus
+  readonly pollIntervalMs?: number
+  readonly turnTimeoutMs?: number
 }
 
 /**
@@ -95,12 +110,67 @@ function toTicketRecord(ticket: DomainTicket): DomainTicketRecord {
 }
 
 export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
+  let stopped = false
+  const activeTimers = new Set<ReturnType<typeof setTimeout>>()
+  const pollIntervalMs = deps.pollIntervalMs ?? 500
+  const turnTimeoutMs = deps.turnTimeoutMs ?? 600_000
+
+  const scheduleTurnObservation = (input: {
+    readonly matterRef: string
+    readonly baseline: string | null
+    readonly agentPreset: string
+    readonly beforeTokens: number
+  }): void => {
+    const readStatus = deps.readStatus
+    const onTurnEnd = deps.onTurnEnd
+    if (readStatus === undefined || (onTurnEnd === undefined && deps.tokenLimits === undefined) || stopped) return
+    const deadline = Date.now() + turnTimeoutMs
+    const tick = (): void => {
+      if (stopped || Date.now() >= deadline) return
+      const timer = setTimeout(() => {
+        activeTimers.delete(timer)
+        if (stopped) return
+        void readStatus({ matterRef: input.matterRef })
+          .then((status) => {
+            if (stopped) return
+            if (status.state === 'read' && status.lastTurnEndEdge !== null && status.lastTurnEndEdge !== input.baseline) {
+              try {
+                onTurnEnd?.(input.matterRef, status, { agentPreset: input.agentPreset })
+              } catch {
+                // Telemetry write errors must not affect domain scheduling.
+              }
+              return
+            }
+            if (status.state === 'read' && deps.tokenLimits !== undefined) {
+              const liveTokens = totalTokensOf(status.tokenUsage)
+              const liveDelta = liveTokens === null ? 0 : Math.max(0, liveTokens - input.beforeTokens)
+              if (liveDelta > 0) {
+                const check = deps.tokenLimits.evaluate({ matterRef: input.matterRef, liveAdditionalTokens: liveDelta })
+                if (check.status === 'exceeded') {
+                  deps.tokenLimits.recordAlert({ matterRef: input.matterRef, source: 'domain', exceededKinds: check.exceededKinds })
+                  void deps.stop?.({ matterRef: input.matterRef }).catch(() => undefined)
+                  return
+                }
+              }
+            }
+            if (!stopped && Date.now() < deadline) tick()
+          })
+          .catch(() => {
+            if (!stopped && Date.now() < deadline) tick()
+          })
+      }, pollIntervalMs)
+      timer.unref()
+      activeTimers.add(timer)
+    }
+    tick()
+  }
+
   // T9: the domain engine sits on the same firing facts — every due Run row becomes a
   // Trigger, the rule gate decides, an accepted Trigger becomes a Ticket + immutable
   // Mandate, and the NotificationCenter carries the 待确认 card.
   const domainEngine = createDomainEngine({
     store: createDomainTicketStore({
-      file: join(deps.paths.root, 'domain', 'tickets.v1'),
+      file: join(deps.paths.root, DATA_FILES.domainTickets),
       now: () => new Date().toISOString(),
       nextId: () => randomUUID(),
       randomKey: () => randomBytes(32),
@@ -122,18 +192,37 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
         if (observed === undefined) return { ok: false, code: 'executor-preset-unavailable' }
         agentPreset = observed.defaultPresetId
       }
+      if (isMgtAdvisoryRef(agentPreset)) return { ok: false, code: MGT_ADVISORY_FORBIDDEN_CODE }
       if (observed !== undefined) {
         const row = observed.presets.find((preset) => preset.id === agentPreset)
         if (row === undefined) return { ok: false, code: 'executor-preset-unknown' }
         if (row.broken !== undefined) return { ok: false, code: 'executor-preset-broken' }
       }
+      const matterRef = ticket.mandate.scope.matterRef ?? derivedMatterRef(ticket.mandate.scope)
+      if (deps.tokenLimits !== undefined) {
+        const preCheck = deps.tokenLimits.evaluate({ matterRef })
+        if (preCheck.status === 'exceeded') {
+          deps.tokenLimits.recordAlert({ matterRef, source: 'domain', exceededKinds: preCheck.exceededKinds })
+          return { ok: false, code: TOKEN_LIMIT_EXCEEDED_CODE }
+        }
+      }
+      const before = deps.readStatus === undefined
+        ? undefined
+        : await deps.readStatus({ matterRef }).catch(() => undefined)
+      const baseline = before !== undefined && before.state === 'read' ? before.lastTurnEndEdge : null
+      const beforeTokens = before !== undefined && before.state === 'read'
+        ? (totalTokensOf(before.tokenUsage) ?? 0)
+        : 0
       const outcome = await deps.send({
-        matterRef: ticket.mandate.scope.matterRef ?? derivedMatterRef(ticket.mandate.scope),
+        matterRef,
         workspaceRoot,
         text: ticket.instruction,
         agentPreset,
       })
-      if (outcome.state === 'accepted') return { ok: true, sessionId: outcome.sessionId }
+      if (outcome.state === 'accepted') {
+        scheduleTurnObservation({ matterRef, baseline, agentPreset, beforeTokens })
+        return { ok: true, sessionId: outcome.sessionId }
+      }
       if (outcome.state === 'deferred') return { ok: true }
       return { ok: false, code: outcome.state === 'refused' ? outcome.code : outcome.state }
     },
@@ -142,8 +231,8 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
   // `domain/watch-sources.json`; the Source holds its read position in the
   // sealed `domain/watch-state.v1` so a restart never replays seen files.
   const watchSource = createDomainWatchSource({
-    rulesFile: join(deps.paths.root, 'domain', 'watch-sources.json'),
-    stateFile: join(deps.paths.root, 'domain', 'watch-state.v1'),
+    rulesFile: join(deps.paths.root, DATA_FILES.domainWatchSources),
+    stateFile: join(deps.paths.root, DATA_FILES.domainWatchState),
     ingest: (trigger) => { domainEngine.ingest(trigger) },
     now: () => new Date().toISOString(),
     randomKey: () => randomBytes(32),
@@ -153,8 +242,8 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
   // live in `domain/schedule-bindings.json`; the read position (each bound
   // schedule's last observed delivery) sits in sealed `domain/schedule-state.v1`.
   const scheduleSource = createDomainScheduleSource({
-    bindingsFile: join(deps.paths.root, 'domain', 'schedule-bindings.json'),
-    stateFile: join(deps.paths.root, 'domain', 'schedule-state.v1'),
+    bindingsFile: join(deps.paths.root, DATA_FILES.domainScheduleBindings),
+    stateFile: join(deps.paths.root, DATA_FILES.domainScheduleState),
     callBridge: deps.callBridge,
     ingest: (trigger) => { domainEngine.ingest(trigger) },
     now: () => new Date().toISOString(),
@@ -164,12 +253,17 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
   // T15b fourth Source: declared webhook ingresses. Zero declared sources means
   // no listener exists at all — the HTTP edge is strictly opt-in.
   const webhookSource = createDomainWebhookSource({
-    sourcesFile: join(deps.paths.root, 'domain', 'webhook-sources.json'),
+    sourcesFile: join(deps.paths.root, DATA_FILES.domainWebhookSources),
     ingest: (trigger) => { domainEngine.ingest(trigger) },
     now: () => new Date().toISOString(),
   })
   webhookSource.start()
-  const automationWiring = createAutomationWiring(deps.paths, { ingest: (trigger) => { domainEngine.ingest(trigger) } }, deps.execute)
+  const automationWiring = createAutomationWiring(
+    deps.paths,
+    { ingest: (trigger) => { domainEngine.ingest(trigger) } },
+    deps.execute,
+    deps.tokenLimits,
+  )
   return {
     providers: {
       ...automationWiring.providers,
@@ -188,6 +282,9 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
           }
       },
       domainDecide: async (request: DomainTicketWriteRequest): Promise<DomainTicketWriteOutcome> => {
+        if (request.operation === 'source-save' || request.operation === 'source-toggle' || request.operation === 'source-remove') {
+          return handleDomainSourceWrite({ root: deps.paths.root, ...(deps.listWorkspaces === undefined ? {} : { listWorkspaces: deps.listWorkspaces }), watchSource, scheduleSource, webhookSource }, request)
+        }
         const outcome = await domainEngine.decide(request.ticketId, request.action)
         if (outcome.state === 'refused') {
           return outcome.code === 'ticket-store-unavailable'
@@ -201,6 +298,9 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
      *  drives one poll cycle instead of waiting on the interval. */
     domainSources: { schedule: scheduleSource, watch: watchSource, webhook: webhookSource },
     stop: () => {
+      stopped = true
+      for (const timer of activeTimers) clearTimeout(timer)
+      activeTimers.clear()
       webhookSource.stop()
       scheduleSource.stop()
       watchSource.stop()

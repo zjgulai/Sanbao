@@ -1,7 +1,7 @@
 /** Materializes an immutable Sage profile generation, then atomically activates it. */
 
 import { spawn } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { copyFile, cp, lstat, mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, sep } from 'node:path'
@@ -28,6 +28,8 @@ import {
   createRuntimeArtifactAttestation,
   verifyRuntimeArtifactAttestation,
 } from './runtime-artifact-attestation.js'
+import { compareCodeUnits } from '../base/ordering.js'
+import { sha256Hex } from './digest.js'
 
 export const PROFILE_MANIFEST_SCHEMA_VERSION = 1
 const GENERATION_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/u
@@ -92,22 +94,15 @@ interface ProfileReceipt {
   readonly files: readonly ProfileReceiptFile[]
 }
 
-function sha256(content: Uint8Array): string {
-  return createHash('sha256').update(content).digest('hex')
-}
-
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
 
 export function computeOwnedProfileDigest(files: readonly ProfileReceiptFile[]): string {
   const canonical = JSON.stringify({
     schemaVersion: 'sage.owned-profile-file-set.v1',
     files: [...files]
-      .sort((left, right) => compareStrings(left.path, right.path))
+      .sort((left, right) => compareCodeUnits(left.path, right.path))
       .map(file => ({ path: file.path, sha256: file.sha256 })),
   })
-  return `sha256:${sha256(Buffer.from(canonical, 'utf8'))}`
+  return `sha256:${sha256Hex(Buffer.from(canonical, 'utf8'))}`
 }
 
 function isLiteralRelativePath(value: string): boolean {
@@ -248,7 +243,7 @@ async function snapshotOwnedFiles(profileDir: string, plan: CopyPlan): Promise<r
     assertRegularFile(path)
     const relativePath = relative(profileDir, path)
     if (!isLiteralRelativePath(relativePath)) throw new Error(`sage shell: unsafe profile receipt path ${path}`)
-    return { path: relativePath, sha256: sha256(await readFile(path)) }
+    return { path: relativePath, sha256: sha256Hex(await readFile(path)) }
   }))
 }
 
@@ -256,7 +251,7 @@ export async function assertOwnedFilesMatch(profileDir: string, files: readonly 
   for (const file of files) {
     const path = join(profileDir, file.path)
     assertRegularFile(path)
-    if (sha256(await readFile(path)) !== file.sha256) {
+    if (sha256Hex(await readFile(path)) !== file.sha256) {
       throw new Error(`sage shell: materialized profile changed an owned file during install: ${file.path}`)
     }
   }
@@ -271,7 +266,7 @@ export async function writeProfileReceipt(profileDir: string, generation: string
   const receiptPath = join(profileDir, PROFILE_MANIFEST_FILE)
   await writeFile(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, { mode: 0o600 })
   assertRegularFile(receiptPath)
-  return sha256(await readFile(receiptPath))
+  return sha256Hex(await readFile(receiptPath))
 }
 
 /** The receipt-seal half of `validateProfileReceipt`, split so the packaged clone
@@ -332,7 +327,7 @@ export async function validateSealedProfileReceipt(
     }
   }
   await assertOwnedFilesMatch(profileDir, expectedFiles)
-  return sha256(await readFile(receiptPath))
+  return sha256Hex(await readFile(receiptPath))
 }
 
 async function validateProfileReceipt(
@@ -511,13 +506,13 @@ export async function materializeProfile(input: MaterializeProfileInput): Promis
       }
       const absolute = join(stage, file.path)
       assertRegularFile(absolute)
-      return { path: file.path, sha256: sha256(readFileSync(absolute)) }
+      return { path: file.path, sha256: sha256Hex(readFileSync(absolute)) }
     })
     const receiptFiles = [
       ...expectedFiles,
-      { path: RUNTIME_ARTIFACT_ATTESTATION_FILE, sha256: sha256(await readFile(attestationPath)) },
+      { path: RUNTIME_ARTIFACT_ATTESTATION_FILE, sha256: sha256Hex(await readFile(attestationPath)) },
       ...overlayFiles,
-    ].sort((left, right) => compareStrings(left.path, right.path))
+    ].sort((left, right) => compareCodeUnits(left.path, right.path))
     const manifestSha256 = await writeProfileReceipt(stage, generation, receiptFiles)
     const verifiedManifestSha256 = await validateProfileReceipt(stage, generation, plan, receiptFiles)
     if (manifestSha256 !== verifiedManifestSha256) {

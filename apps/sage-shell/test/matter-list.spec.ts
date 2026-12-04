@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { createMatterList, type MatterListDeps, type MatterListDraftFact } from '../src/main/matter-list.js'
-import { createActiveMatterContext, type ActiveMatterContextInput } from '../src/main/active-matter-context.js'
+import { createMatterList, type MatterListDeps, type MatterListDraftFact } from '../src/main/matter/matter-list.js'
+import { createActiveMatterContext, type ActiveMatterContextInput } from '../src/main/matter/active-matter-context.js'
 
 /**
  * Ticket 022 (FW-015, US-090~096): the action-need derivation.

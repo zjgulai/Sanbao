@@ -1,7 +1,7 @@
 /** The Sage ribbon mark as plain path data — the one home of the brand geometry.
  *
- *  Two renderers draw it: the React icons (`app/desktop/icons.tsx`) and the main-owned boot
- *  document (`main/desktop-document.ts`), which paints before any bundle code runs and so cannot
+ *  Two renderers draw it: the React icons (`app/desktop/ui/icons.tsx`) and the main-owned boot
+ *  document (`main/shell/desktop-document.ts`), which paints before any bundle code runs and so cannot
  *  use a component. Both read these strings; neither keeps its own copy. */
 export const SAGE_MARK_TRANSFORM = 'translate(2 10) scale(.771 .72)'
 

@@ -1,0 +1,8 @@
+{
+  "source": "offline-deterministic-fixture",
+  "tokens": {
+    "uncachedInputTokens": 320,
+    "outputTokens": 146
+  },
+  "latencyMs": 120
+}

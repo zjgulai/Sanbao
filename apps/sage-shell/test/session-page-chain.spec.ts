@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { readSessionPages } from '../src/main/session-page-chain.js'
+import { readSessionPages } from '../src/main/session/session-page-chain.js'
 
 const event = (seq: number, type = 'turn/start', data: Record<string, unknown> = { turn: 1 }) => ({
   type: 'event',

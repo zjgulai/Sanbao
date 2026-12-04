@@ -20,7 +20,7 @@ import {
   writeDmgWindowLayout,
 } from '../scripts/dmg-window-layout.mjs'
 import { DMG_WINDOW_BACKGROUND_FILL, backgroundSvg } from '../scripts/render-dmg-window-background.mjs'
-import { FIRST_RUN_COPY_SOURCE, renderDmgGuideText } from '../scripts/render-dmg-guide.mjs'
+import { FIRST_RUN_COPY_SOURCE, adjustDmgGuideChannel, renderDmgGuideText } from '../scripts/render-dmg-guide.mjs'
 
 const productConfig = JSON.parse(readFileSync(fileURLToPath(new URL('../product.json', import.meta.url)), 'utf8'))
 
@@ -152,7 +152,7 @@ try {
   // in-app first-run surfaces share (the channel claim matching this batch's notarization
   // state, data locality, diagnostics entry).
   const firstRunCopy = JSON.parse(readFileSync(FIRST_RUN_COPY_SOURCE, 'utf8'))
-  const renderedGuide = renderDmgGuideText(firstRunCopy)
+  const renderedGuide = renderDmgGuideText(adjustDmgGuideChannel(firstRunCopy, productConfig.signing.notarized))
   assert.equal(
     readFileSync(DMG_WINDOW_GUIDE_SOURCE, 'utf8'),
     renderedGuide,

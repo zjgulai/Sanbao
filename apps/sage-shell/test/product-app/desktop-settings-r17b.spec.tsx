@@ -9,8 +9,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -64,8 +64,8 @@ describe('R17-B: the models page (QDR.P06.settings.models)', () => {
     click(button(container, '设置项 模型'))
     const pane = container.querySelector('[aria-label="模型"]')!
     expect(pane.querySelector('h2')!.textContent).toBe('模型')
-    expect(pane.textContent).toContain('使用自有 API Key 管理自定义模型。')
-    expect(pane.textContent).toContain('暂无自定义模型，点击添加模型开始使用')
+    expect(pane.textContent).toContain('管理自带 API Key 的模型')
+    expect(pane.textContent).toContain('还没有添加自定义模型')
 
     click(button(pane, '添加模型'))
     const dialog = container.querySelector('[role="dialog"]')!
@@ -82,7 +82,7 @@ describe('R17-B: the models page (QDR.P06.settings.models)', () => {
     const apiKey = dialog.querySelector<HTMLInputElement>('input[aria-label="API Key"]')!
     expect(apiKey.readOnly).toBe(true)
     expect(apiKey.value).toBe('')
-    expect(dialog.textContent).toContain('API Key 未接线')
+    expect(dialog.textContent).toContain('当前不可录入或保存密钥')
   })
 
   it('reproduces the observed provider menu and switches to DeepSeek (QB20-03/04)', () => {
@@ -182,7 +182,7 @@ describe('R17-B: the models page (QDR.P06.settings.models)', () => {
     click(button(container, '取消'))
     click(button(container, '放弃更改') ?? button(container.querySelector('[aria-label="放弃未保存的模型配置？"]') as HTMLElement, '放弃更改'))
     expect(container.querySelector('[role="dialog"]')).toBeNull()
-    expect(container.querySelector('[aria-label="模型"]')!.textContent).toContain('暂无自定义模型')
+    expect(container.querySelector('[aria-label="模型"]')!.textContent).toContain('还没有添加自定义模型')
     expect((container.querySelector('[aria-label="供应商"]') ?? null)).toBeNull()
   })
 
@@ -193,6 +193,6 @@ describe('R17-B: the models page (QDR.P06.settings.models)', () => {
     // Unmodified default form: 取消 closes directly (QB20-02 exit, AX/图一致).
     click(button(container, '取消'))
     expect(container.querySelector('[role="dialog"]')).toBeNull()
-    expect(container.querySelector('[aria-label="模型"]')!.textContent).toContain('暂无自定义模型')
+    expect(container.querySelector('[aria-label="模型"]')!.textContent).toContain('还没有添加自定义模型')
   })
 })

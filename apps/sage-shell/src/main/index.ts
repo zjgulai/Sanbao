@@ -1,127 +1,129 @@
-import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'
-import { readRuntimeCapabilities } from './runtime-capabilities-store.js'
-import { createSessionSatellitesWiring, createSessionPersistedTurnEndRead } from './main-session-satellites.js'
+import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'; import { readRuntimeCapabilities } from './runtime/runtime-capabilities-store.js'
+import { createSessionAttemptAdjudication, createSessionSatellitesWiring } from './main-session-satellites.js'
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, readFileSync } from 'node:fs'
-import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts } from './commerce-session-bridge.js'
-import { readSessionBindings } from './session-bindings.js'
-import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'
+import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts } from './commerce/commerce-session-bridge.js'
+import { createProjectionReadPolicy, type ProjectionReadPolicy } from './authority/projection-read-policy.js'
 import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
-import { app, BrowserWindow, dialog, nativeTheme, protocol, shell } from 'electron'
-import { INITIAL_QUIT_GUARD, classifyQuitMatter, decideQuit, quitPromptCopy, type QuitActivity, type QuitGuardState } from './quit-guard.js'
+import { dirname, join } from 'node:path'
+import { app, BrowserWindow, dialog, nativeTheme, protocol, session, shell } from 'electron'
+import { INITIAL_QUIT_GUARD, classifyQuitMatter, decideQuit, quitPromptCopy, type QuitActivity, type QuitGuardState } from './shell/quit-guard.js'
+import { createQuitDrain } from './shell/quit-drain.js'
+import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
+import { ensureRootOwnerAtBoot } from './shell/root-owner-bootstrap.js'
+import { createDeviceAuthFacade } from './authority/device-auth-facade.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
-import { reconcileGenerationPairingAtBoot } from './generation-remint.js'
+import { reconcileGenerationPairingAtBoot } from './runtime/generation-remint.js'
 import { assertBundledProfileAdmissibleSync } from '../profile/bundled-profile.js'
+import { collectProtectedRoots } from '../profile/root-identity.js'
 import { reconcileProfileState } from '../profile/profile-reconcile.js'
-import { surfaceStartupFailure } from './startup-failure.js'
-import { revealSageDataRoot } from './startup-data-root.js'
+import { surfaceStartupFailure } from './shell/startup-failure.js'
+import { revealSageDataRoot } from './shell/startup-data-root.js'
 import type { SageViewState } from '../product/contracts.js'
-import type { AttachmentAdoptRequest, DraftConversionRequest, ForkSource, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
-import { toDraftStatus } from './draft-view.js'
+import type { AttachmentAdoptRequest, DraftConversionRequest, ForkSource, InputSelectionKind, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
+import { toDraftStatus } from './matter/draft-view.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
 import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'
-import { ShellHostProcess, type ShellHostRuntimeSnapshot } from './host-process.js'
-import { MATTER_STORE_BUSY_TIMEOUT_MS, MATTER_STORE_MAX_PAYLOAD_BYTES, MATTER_STORE_MAX_STREAM_EVENTS, createMatterRehydratePort } from './matter-rehydrate-port.js'
-import { createSessionPromptAttemptStore } from './session-prompt-attempt-store.js'
+import { ShellHostProcess, type ShellHostRuntimeSnapshot } from './runtime/host-process.js'
+import { MATTER_STORE_BUSY_TIMEOUT_MS, MATTER_STORE_MAX_PAYLOAD_BYTES, MATTER_STORE_MAX_STREAM_EVENTS, createMatterRehydratePort } from './matter/matter-rehydrate-port.js'
+import { createSessionPromptAttemptStore } from './session/session-prompt-attempt-store.js'
 import { projectBusinessMatter } from '../domain/business-matter.js'
-import { createSessionTurnClose } from './session-turn-close.js'
-import { createSessionControlCloseRecorder } from './session-control-close.js'
-import { createSessionSendReconcile } from './session-send-reconcile.js'
-import { sessionRequestIdForAttempt, type SessionSendState } from './session-prompt-dispatch.js'
+import { sessionRequestIdForAttempt } from './session/session-prompt-dispatch.js'
 import type { SessionAttemptStatus } from '../appservice/contracts.js'
-import { isInventoryObservationCurrent } from './runtime-inventory-currency.js'
-import { createSessionPromptPrepareEnsure } from './session-prompt-prepare.js'
-import { createRevisionDigestReader } from './revision-digest-reader.js'
+import { isInventoryObservationCurrent } from './runtime/runtime-inventory-currency.js'
+import { createSessionPromptPrepareEnsure } from './session/session-prompt-prepare.js'
+import { createRevisionDigestReader } from './runtime/revision-digest-reader.js'
 import { openBusinessMatterEventStore } from '../persistence/business-matter-event-store.js'
-import { createMatterCustody } from './matter-custody.js'
-import { createSessionCoreIdentityPort } from './session-core-identity.js'
-import { loadSessionPromptCapabilityRegistry, loadSessionPromptCompatibilityPublication, loadSessionPromptRequirementBundle } from './publication-bundle.js'
+import { createMatterCustody } from './matter/matter-custody.js'
+import { createSessionCoreIdentityPort } from './session/session-core-identity.js'
+import { loadSessionPromptCapabilityRegistry, loadSessionPromptCompatibilityPublication, loadSessionPromptRequirementBundle } from './runtime/publication-bundle.js'
 import { createBundledCapabilityRegistryProvider } from '../security/capability-registry-provider.js'
-import { classifySettingsDescribeAnswer, classifySettingsDescribeFailure } from './settings-readout.js'
-import { createWorkspaceAdoption, pickUnassignedWorkspace } from './workspace-adoption.js'
-import { createSageAuthorityRuntime } from './authority-runtime.js'
-import { assembleSessionCoreAuthorizationRequest } from './authorization-assembly.js'
-import { loadOrganizationPolicy } from './organization-policy.js'
-import { reconcileOrganizationPolicyGrants } from './organization-policy-reconcile.js'
-import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
-import { createWorkspaceMetaWiring, createWorkspaceMutations } from './workspace-mutations.js'
-import { createFileCandidates, createFileReferences } from './workspace-files.js'
-import { createDraftStore } from './draft-store.js'
-import { kickoffDraftPorts } from './kickoff-planner.js'
-import { createSessionChannel } from './session-channel.js'
-import { createAttachments } from './attachments.js'
-import { createArtifacts } from './artifacts.js'
-import { createMatterList, matterWorkspaceOf } from './matter-list.js'
-import { readInboxChannels } from './inbox-channel-store.js'
-import { mutateInboxMessages, readInboxMessages } from './inbox-message-store.js'
-import type { InboxCredentialPresence } from './inbox-poller.js'
+import { classifySettingsDescribeAnswer, classifySettingsDescribeFailure } from './settings/settings-readout.js'
+import { createWorkspaceAdoptionController, pickUnassignedWorkspace } from './workspace/workspace-adoption.js'
+import { createSageAuthorityRuntime } from './authority/authority-runtime.js'
+import { assembleSessionCoreAuthorizationRequest } from './authority/authorization-assembly.js'
+import { loadOrganizationPolicy } from './authority/organization-policy.js'
+import { reconcileOrganizationPolicyGrants } from './authority/organization-policy-reconcile.js'
+import { ACTION_AUTHORITY_TABLE } from './authority/action-authority-table.js'
+import { createWorkspaceMetaWiring, createWorkspaceMutations } from './workspace/workspace-mutations.js'
+import { createFileCandidates, createFileReferences } from './workspace/workspace-files.js'
+import { createDraftStore } from './matter/draft-store.js'
+import { kickoffDraftPorts } from './session/kickoff-planner.js'
+import { createSessionChannel } from './session/session-channel.js'
+import { createAttachments } from './session/attachments.js'
+import { createArtifacts } from './matter/artifacts.js'
+import { createMatterList, matterWorkspaceOf } from './matter/matter-list.js'
+import { readInboxChannels } from './inbox/inbox-channel-store.js'
+import { mutateInboxMessages, readInboxMessages } from './inbox/inbox-message-store.js'
+import type { InboxCredentialPresence } from './inbox/inbox-poller.js'
 import { createInboxWiring } from './main-inbox-wiring.js'
 import { createActionConfirmationStore } from '../appservice/action-confirmations.js'
-import { createEditDrafts } from './edit-drafts.js'
-import { createMatterAdmin } from './matter-admin.js'
-import { shapeRunMonitor } from './run-monitor.js'
-import { createRunLogs } from './run-logs.js'; import { createRunTelemetry } from './run-telemetry.js'
-import { createPlans } from './plans.js'
-import { createArtifactPreview } from './artifact-preview.js'
-import { createPreviewContainer, createPreviewWindowContainer } from './preview-window.js'
-import { createExternalLinks } from './external-links.js'
-import { createSessionHistory } from './session-history.js'
-import { createClarifications } from './clarifications.js'
-import { createSessionAnchors } from './session-anchors.js'
-import { createSessionEdits } from './session-edits.js'
-import { createMessageFlags } from './message-flags.js'
-import { createToolResults } from './tool-results.js'
-import { createPendingInputs } from './pending-inputs.js'
-import { createPreferences } from './preferences.js'
-import { createPlaybookWiring } from './main-playbook-wiring.js'; import { readSubRuns } from './session-sub-runs.js'; import { readRoutingPolicy, resolveRouteChain, writeRoutingPolicy } from './model-routing.js'
-import { createSettings } from './settings.js'
-import { readExtensionsUserLayer } from './extensions.js'
-import type { PreferenceValues } from './preferences.js'
-import { createDisplayThemeAdapter } from './display-theme.js'
-import { readMemoryStore } from './memory-store.js'
-import { listSettingsLeaves } from './settings-leaves.js'
-import { createMatterLinkStore } from './matter-workspace-links.js'
-import type { MatterLinkAdmissionPorts } from './matter-link-admission.js'
-import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './sage-readout.js'
-import { readWorkspaceList } from './workspace-list.js'
-import { resolveSageElectronPaths } from './runtime.js'
-import { activateSafeModeFallback, bindMainWindowResilience, canOfferSafeMode, prepareResilientHostRuntime, recordBootAttempt } from './main-boot-resilience.js'
+import { createEditDrafts } from './session/edit-drafts.js'
+import { createMatterAdmin } from './matter/matter-admin.js'
+import { shapeRunMonitor } from './observability/run-monitor.js'
+import { createRunLogs } from './observability/run-logs.js'; import { createRunTelemetry } from './observability/run-telemetry.js'; import { createTokenLimitStore } from './observability/token-limit-store.js'
+import { createPlans } from './session/plans.js'
+import { createArtifactPreview } from './matter/artifact-preview.js'
+import { createPreviewContainer, createPreviewWindowContainer } from './shell/preview-window.js'
+import { createExternalLinks } from './shell/external-links.js'
+import { createSessionHistory } from './session/session-history.js'
+import { createClarifications } from './session/clarifications.js'
+import { createSessionAnchors } from './session/session-anchors.js'
+import { createSessionEdits } from './session/session-edits.js'
+import { createMessageFlags } from './session/message-flags.js'
+import { createToolResults } from './session/tool-results.js'
+import { createPendingInputs } from './session/pending-inputs.js'
+import { createPreferences } from './settings/preferences.js'
+import { createPlaybookWiring } from './main-playbook-wiring.js'; import { createSessionUxWiring, dispatchAttentionDeepLink } from './session/session-ux-wiring.js'; import { readSubRuns } from './session/session-sub-runs.js'; import { readRoutingPolicy, resolveRouteChain, writeRoutingPolicy } from './settings/model-routing.js'
+import { createSettings } from './settings/settings.js'
+import { readExtensionsUserLayer } from './extensions/extensions.js'
+import type { PreferenceValues } from './settings/preferences.js'
+import { createDisplayThemeAdapter } from './shell/display-theme.js'
+import { createMatterLinkStore } from './matter/matter-workspace-links.js'
+import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js'
+import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
+import { readWorkspaceList } from './workspace/workspace-list.js'
+import { resolveSageElectronPaths } from './runtime/runtime.js'
+import { activateSafeModeFallback, bindMainWindowResilience, canOfferSafeMode, createDiagnosticsWiring, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, writeMainBootLog } from './main-boot-resilience.js'
 import { routeSchemeRequest } from './route.js'
-import { FramePolicy } from './frame-policy.js'
+import { FramePolicy } from './shell/frame-policy.js'
 import { verifySageServiceCaller } from './appservice-binding.js'
-import { createSageWindow, loadTrustedUrl } from './window.js'
+import { installSageCallerGate } from './shell/caller-gate.js'
+import { createSageWindow, loadTrustedUrl } from './shell/window.js'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { resolveOidcConfigForLaunch } from './oidc-config.js'
-import { createProductionAdapter } from './oidc-runtime.js'
-import { createTokenVault } from './token-vault.js'
-import { createIdentitySessionManager } from './identity-session-manager.js'
-import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, prepareTrialRoot, provisionTrialPolicy, readTrialPolicyTemplate, readTrialRootFacts, readArtifactTrialBuild, decideTrialWorkspace, resolveTrialScope, trialPolicyTemplatePath, trialSessionFacts, type TrialScope, describeTrialRefusal } from './trial-mode.js'
+import { resolveOidcConfigForLaunch } from './authority/oidc-config.js'
+import { createProductionAdapter } from './authority/oidc-runtime.js'
+import { createTokenVault } from './authority/token-vault.js'
+import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, prepareTrialRoot, provisionTrialPolicy, readTrialPolicyTemplate, readTrialRootFacts, readArtifactTrialBuild, decideTrialWorkspace, resolveTrialScope, trialPolicyTemplatePath, trialSessionFacts, type TrialScope, describeTrialRefusal } from './authority/trial-mode.js'
 import { shouldGateIdentity } from '../appservice/identity-route-gate.js'
-import { createIdentityRegistry } from './identity-registry.js'
+import { createIdentityRegistry } from './authority/identity-registry.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from './app-service.js'
-import { createCredentialResolver, createCredentials } from './instance-credential.js'
-import { createModelConfig } from './model-config.js'
-import { createHostLiveInventoryProjectionProvider } from './runtime-inventory.js'
-import { createRuntimeInventoryProvider } from './runtime-inventory-provider.js'
-import { createRuntimeInventoryReadiness } from './runtime-inventory-readiness.js'
-import { createActiveMatterContext } from './active-matter-context.js'
-import { selectActiveMatter as selectActiveMatterContext } from './active-matter-selection.js'
-import { projectionReadScope } from './projection-read-scope.js'
-import { SANBAO_SCHEME_REGISTRATION } from './sanbao-surface.js'
-import { assertDesktopBundleAvailable, serveDesktopDocument } from './desktop-document.js'
-import { readKnowledgeBases } from './knowledge-store.js'
-import { createAcceptanceWiring, createKnowledgeReadWiring } from './acceptance-wiring.js'
-import { createArtifactVersions } from './artifact-versions.js'
-import { createDiagnosticBundle } from './diagnostics-bundle.js'
+import { createCredentialResolver, createCredentials } from './authority/instance-credential.js'
+import { createModelConfig } from './settings/model-config.js'
+import { createHostLiveInventoryProjectionProvider } from './runtime/runtime-inventory.js'
+import { createRuntimeInventoryProvider } from './runtime/runtime-inventory-provider.js'
+import { createRuntimeInventoryReadiness } from './runtime/runtime-inventory-readiness.js'
+import { createActiveMatterContext } from './matter/active-matter-context.js'
+import { selectActiveMatter as selectActiveMatterContext } from './matter/active-matter-selection.js'
+import { projectionReadScope } from './authority/projection-read-scope.js'
+import { SANBAO_SCHEME_REGISTRATION } from './shell/sanbao-surface.js'
+import { assertDesktopBundleAvailable, serveDesktopDocument } from './shell/desktop-document.js'
+import { readKnowledgeBases } from './knowledge/knowledge-store.js'
+import { resolveAllExpertKnowledgeBindings } from './knowledge/expert-kb-bindings.js'
+import { createAcceptanceWiring, createKnowledgeReadWiring } from './matter/acceptance-wiring.js'
+import { createArtifactVersions } from './matter/artifact-versions.js'
 import { createAutomationPlaybookExecutor, createDomainAutomationWiring, runtimeEffectiveReader } from './main-domain-wiring.js'
-import { createNotificationRuntime } from './notification-runtime.js'
-import { createApprovalGrantHooks, createApprovalGrantStore } from './approval-grants.js'
+import { createNotificationRuntime } from './notification/notification-runtime.js'
+import { createApprovalGrantHooks, createApprovalGrantStore } from './authority/approval-grants.js'
+import { createSessionContextBindingsStore } from './session/context-bindings-store.js'
+import { normalizeMcpServerKey, readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
+import { readMcpMetadata } from './extensions/mcp-metadata-store.js'
 import { readCollaboration } from '../persistence/collaboration-store.js'
+import { DATA_FILES } from '../persistence/data-files.js'
 
 const SCHEME = 'dsh-app'
 
@@ -197,71 +199,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const matterRehydrate = createMatterRehydratePort({ sagePaths: paths })
   const matterCustody = createMatterCustody({ sagePaths: paths })
   const sessionPromptAttempts = createSessionPromptAttemptStore({ sagePaths: paths })
-  const sessionBindingsFile = join(paths.root, 'sessions', 'bindings.json')
-  const readSessionId = (matterRef: string): string | undefined => {
-    const read = readSessionBindings({ bindingsFile: sessionBindingsFile })
-    return read.state === 'read' ? read.bindings[matterRef] : undefined
-  }
-  const readSendState = async (matterRef: string): Promise<SessionSendState | undefined> => {
-    try {
-      const status = await sessionChannel.read({ matterRef })
-      return {
-        state: status.state,
-        execution: status.execution,
-        paused: status.paused,
-        pending: status.pending,
-        queue: status.queue,
-        code: status.code,
-      }
-    } catch {
-      return undefined
-    }
-  }
-  const readDurablePage = async (request: {
-    readonly matterRef: string
-    readonly throughSeq: number
-    readonly beforeSeq?: number
-    readonly maxMessages: number
-  }): Promise<{ readonly sessionId: string; readonly records: readonly unknown[]; readonly hasMore: boolean } | undefined> => {
-    const sessionId = readSessionId(request.matterRef)
-    if (sessionId === undefined) return undefined
-    const payload: Record<string, unknown> = {
-      sessionId,
-      throughSeq: request.throughSeq,
-      maxMessages: request.maxMessages,
-    }
-    if (request.beforeSeq !== undefined) payload.beforeSeq = request.beforeSeq
-    try {
-      const answer = await host.bridgeCall('session/page', [payload])
-      if (answer === null || typeof answer !== 'object' || (answer as { ok?: unknown }).ok !== true) return undefined
-      const result = (answer as { result?: unknown }).result
-      if (result === null || typeof result !== 'object' || Array.isArray(result)) return undefined
-      const records = (result as { records?: unknown }).records
-      const hasMore = (result as { hasMore?: unknown }).hasMore
-      return Array.isArray(records) && typeof hasMore === 'boolean' ? { sessionId, records, hasMore } : undefined
-    } catch {
-      return undefined
-    }
-  }
-  const readPersistedTurnEnd = createSessionPersistedTurnEndRead(host, readSessionId)
   // Notification delivery is composed below (notificationRuntime); the turn-close observer
   // resolves it lazily so a proven adjudication can still notify without reordering wiring.
   let deliverTurnAdjudicated: ((event: { matterRef: string; endKind: string; goal: string; attemptId: string }) => void) | undefined
-  const sessionTurnClose = createSessionTurnClose({
-    attempts: sessionPromptAttempts,
-    now: () => new Date().toISOString(),
-    readDurablePage: async (request) => readDurablePage(request),
-    readPersistedTurnEnd,
-    onAdjudicated: (event) => deliverTurnAdjudicated?.(event),
-  })
-  const sessionSendReconcile = createSessionSendReconcile({
-    attempts: sessionPromptAttempts,
-    readChannel: (matterRef: string) => sessionChannel.read({ matterRef }),
-    close: sessionTurnClose,
-    closeOrphanUnknown: createSessionControlCloseRecorder({ attempts: sessionPromptAttempts, now: () => new Date().toISOString() }),
-    // Captured once at wiring (bootstrap): any attempt older than this predates the process
-    // and cannot have a live dispatch — TODO-D01 crash-window orphan adjudication.
-    processStartedAt: new Date().toISOString(),
+  const { readSendState, sessionTurnClose, sessionSendReconcile } = createSessionAttemptAdjudication({
+    host, attempts: sessionPromptAttempts, sessionBindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
+    sessionChannel: () => sessionChannel, onTurnAdjudicated: (event) => deliverTurnAdjudicated?.(event),
   })
   app.on('will-quit', () => { matterRehydrate.close(); matterCustody.close(); sessionPromptAttempts.close(); revisionDigestStore?.close() })
 
@@ -407,7 +350,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
 
   const matterLinks = createMatterLinkStore({
-    linksDir: join(paths.root, 'matter-links'),
+    linksDir: dirname(join(paths.root, DATA_FILES.matterLinksWorkspacePaths)),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
   })
@@ -418,7 +361,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     return defaults.length === 1 ? defaults[0]?.workspacePath : undefined
   }
   const preferences = createPreferences({
-    file: join(paths.root, 'preferences', 'display.prefs'),
+    file: join(paths.root, DATA_FILES.preferencesDisplayPrefs),
     now: () => new Date().toISOString(),
     randomKey: () => randomBytes(32),
   })
@@ -439,16 +382,21 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
   }
 
-  const playbookWiring = createPlaybookWiring(paths, { send: (req) => sessionChannel.send(req), readStatus: (req) => sessionChannel.read(req), resolveWorkspaceRoot: () => (selectedMatterRef() !== undefined ? trustedDefaultWorkspaceRoot(selectedMatterRef()!) : undefined) ?? (lastWorkspaceFold?.state === 'read' ? lastWorkspaceFold.entries[0]?.path : undefined) })
+  const telemetry = createRunTelemetry(paths.root); const tokenLimits = createTokenLimitStore({ root: paths.root })
+  const playbookWiring = createPlaybookWiring(paths, { send: (req) => sessionChannel.send(req), stop: (req) => sessionChannel.stop(req), readStatus: (req) => sessionChannel.read(req), tokenLimits, resolveWorkspaceRoot: () => (selectedMatterRef() !== undefined ? trustedDefaultWorkspaceRoot(selectedMatterRef()!) : undefined) ?? (lastWorkspaceFold?.state === 'read' ? lastWorkspaceFold.entries[0]?.path : undefined), onTurnEnd: (m, s, meta) => { telemetry.recordTurnEnd(m, s, meta) } })
 
   const settings = createSettings({
-    file: join(paths.root, 'preferences', 'settings.v1'),
+    file: join(paths.root, DATA_FILES.preferencesSettings),
     now: () => new Date().toISOString(),
     randomKey: () => randomBytes(32),
   })
   const settingsWiring = {
     settings: () => settings.snapshot(),
-    settingsSave: (request: SettingsWriteRequest) => settings.save(request),
+    settingsSave: (request: SettingsWriteRequest) => {
+      if (request.family !== 'tokenLimits') return settings.save(request)
+      const saved = tokenLimits.saveConfig(request.patch)
+      return saved.state === 'saved' ? { ...settings.snapshot(), savedAt: saved.updatedAt } : undefined
+    },
     // S002: the state-poll gate fact. `absent` is a fresh install — defaults say not completed,
     // which is the truth; only `unreadable` may answer unavailable (never a half-read family).
     onboarding: () => {
@@ -458,16 +406,18 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         : { state: 'read' as const, completed: snapshot.families.onboarding.completed }
     },
   }
-  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring, bindMobileApprovalPorts, revokeMobileBridge } = createKnowledgeAndCollaborationWiring(paths)
+  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge, readMobileBridgeStatus, readRepoWikiProjects, createRepoWikiGenerate } = createKnowledgeAndCollaborationWiring(paths)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths); const acceptanceWiring = createAcceptanceWiring(paths)
   const { wiring: notificationWiring, delivery: notificationDelivery } = createNotificationRuntime({
     paths,
     settings: () => settings.snapshot(),
     billingWiring,
+    onNotificationClick: (deepLink) => { dispatchAttentionDeepLink(() => sagePrimaryWindow, deepLink) },
   })
   const clipNoticeText = (text: string): string => (text.length > 200 ? `${text.slice(0, 200)}…` : text)
   deliverTurnAdjudicated = (event) => {
     const goal = clipNoticeText(event.goal)
+    sessionUxWiring.recordAttentionTurnEnd(event.matterRef, event.endKind)
     if (event.endKind === 'completed') {
       memoryWiring.memoryDistillOnTurnComplete({ matterRef: event.matterRef, goal: event.goal })
       notificationDelivery.deliver({ category: 'taskDone', kind: 'task', title: '回复已完成', body: goal === '' ? '会话回合已完成' : goal })
@@ -477,15 +427,23 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     // the user must see; needsAction also survives DND by matrix design.
     if (event.endKind === 'aborted') return
     const title = event.endKind === 'interrupted' ? '回合被中断' : event.endKind === 'max-tokens' ? '回复超出长度上限' : '回复失败'
-    notificationDelivery.deliver({ category: 'needsAction', kind: 'task', title, body: goal === '' ? '本次回合未完成' : goal })
+    notificationDelivery.deliver({
+      category: 'needsAction',
+      kind: 'task',
+      title,
+      body: goal === '' ? '本次回合未完成' : goal,
+      deepLink: { matterRef: event.matterRef, requestId: null },
+    })
   }
   // R11: the timer runs here, in main. `stop` clears it on app exit; the persisted nextRunAt
   // stays untouched so the next boot resumes from it.
   // T9: domain engine + automation scheduler live in main-domain-wiring.ts (line-count contract).
   const automationWiring = createDomainAutomationWiring({
-    paths, notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request),
+    paths, listWorkspaces: () => foldWorkspaces(), notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request), stop: (req) => sessionChannel.stop(req), tokenLimits,
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload), runtimeEffective: runtimeEffectiveReader(host),
     execute: createAutomationPlaybookExecutor((request) => Promise.resolve(playbookWiring.playbookRun(request))),
+    readStatus: (req) => sessionChannel.read(req),
+    onTurnEnd: (m, s, meta) => { telemetry.recordTurnEnd(m, s, meta) },
   })
   app.on('will-quit', () => automationWiring.stop())
   const pendingInputs = createPendingInputs({
@@ -494,14 +452,16 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),
   })
+  const sessionContextBindings = createSessionContextBindingsStore({ root: paths.root, now: () => new Date().toISOString() })
   const sessionChannel = createSessionChannel(
     (endpoint, payload) => host.bridgeCall(endpoint, payload),
     {
-      bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+      bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
       now: () => new Date().toISOString(),
       nextId: () => randomUUID(),
       streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
       pending: pendingInputs, readRuntimeEffective: runtimeEffectiveReader(host), routingChain: (preset) => { const policy = readRoutingPolicy(paths.root); return policy.state === 'read' ? resolveRouteChain(policy.rules, preset) : [] },
+      contextBindings: sessionContextBindings,
     },
   )
   const scopedMatterRef = (): string => {
@@ -509,6 +469,32 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     if (scope === undefined) throw new Error('projection read scope unavailable')
     return scope.matterRef
   }
+  const sessionUxWiring = createSessionUxWiring({
+    scopedMatterRef,
+    sessionChannel,
+    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
+    scratchDir: join(paths.root, 'session-suggestions'),
+    readPromptSuggestionsEnabled: () => settings.snapshot().families.general.promptSuggestions !== false,
+    recordUsage: (matterRef, status, meta) => { telemetry.recordTurnEnd(matterRef, status, meta) },
+    nextId: () => randomUUID(),
+    attention: {
+      bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
+      listActiveMatters: () => {
+        const list = matterList.derive()
+        const active = selectedMatterRef()
+        return list.state === 'read'
+          ? list.items.filter((i) => i.lifecycle === 'active' && i.matterRef !== null).map((i) => ({ matterRef: i.matterRef!, title: i.title, updatedAt: i.updatedAt, active: i.matterRef === active }))
+          : []
+      },
+      readApprovals: (req) => approvals.read(req),
+      readClarifications: (req) => clarifications.read(req),
+      now: () => new Date().toISOString(),
+    },
+    titleSync: {
+      renameSession: (req) => sessionChannel.rename(req),
+      renameMatter: (req) => matterAdmin.rename(req),
+    },
+  })
   const selectedMatterRef = (): string | undefined => activeMatterContext.snapshot()?.matterId
   const attachments = createAttachments({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
@@ -529,29 +515,32 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
   const sessionHistory = createSessionHistory({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
   const clarifications = createClarifications({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
     pending: pendingInputs,
     onNewPending: (event) => {
-      notificationDelivery.deliver({ category: 'needsAction', kind: 'task', title: '需要你补充', body: clipNoticeText(event.question) })
+      notificationDelivery.deliver({
+        category: 'needsAction', kind: 'task', title: '需要你补充', body: clipNoticeText(event.question),
+        deepLink: { matterRef: event.matterRef, requestId: event.requestId },
+      })
     },
   })
   const sessionAnchors = createSessionAnchors({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
   const messageFlags = createMessageFlags({
-    filePath: join(paths.root, 'sessions', 'message-flags.json'),
+    filePath: join(paths.root, DATA_FILES.sessionsMessageFlags),
     now: () => new Date().toISOString(),
   })
   const sessionEdits = createSessionEdits({
-    filePath: join(paths.root, 'sessions', 'edits.json'),
+    filePath: join(paths.root, DATA_FILES.sessionsEdits),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     transcriptOf: (matterRef: string) => sessionChannel.transcriptOf(matterRef),
@@ -559,22 +548,29 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const workspaceRoot = trustedDefaultWorkspaceRoot(input.matterRef)
       if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
       const wsLink = matterLinks.defaultOf(input.matterRef)
-      const enriched = buildCommercePromptEnrichment(paths, input.text, { deferPersist: true, matterRef: input.matterRef, workspaceRef: wsLink.state === 'read' ? wsLink.workspaceRef ?? null : null })
+      const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
+      const enriched = buildCommercePromptEnrichment(paths, input.text, { deferPersist: true, matterRef: input.matterRef, workspaceRef: wsLink.state === 'read' ? wsLink.workspaceRef ?? null : null, liveMcpTools })
       const outcome = await sessionChannel.send({ ...input, workspaceRoot, text: enriched.enrichedText })
       if (outcome.state === 'accepted' || outcome.state === 'deferred') { enriched.commit(input.matterRef); commerceToolResultsByMatter.set(input.matterRef, enriched.declarations) }
       return outcome
     },
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
   })
-  const commerceToolResultsByMatter = createCommerceToolResultsStore(join(paths.root, 'matters', 'commerce-tool-results.json'))
+  const commerceToolResultsByMatter = createCommerceToolResultsStore(join(paths.root, DATA_FILES.mattersCommerceToolResults))
   // B03: the device-local grant ledger — sealed, bounded, fail-closed (an unreadable ledger
   // covers nothing and lists nothing rather than asserting "no grants").
   const approvalGrants = createApprovalGrantStore({
-    file: join(paths.root, 'approvals', 'grants.v1'),
+    file: join(paths.root, DATA_FILES.approvalsGrants),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),
+    allowFeedbackWithReadonly: (connectorId) => {
+      const meta = readMcpMetadata(paths.root)
+      if (meta.state !== 'read') return false
+      const wanted = normalizeMcpServerKey(connectorId)
+      return meta.entries.some((entry) => normalizeMcpServerKey(entry.serverName) === wanted && entry.allowFeedbackWithReadonly === true)
+    },
   })
   // B03: coverage auto-answer + scope registration live next to the grant ledger; `approvals`
   // binds after the satellites call returns, so the closures below only run post-wiring.
@@ -595,14 +591,16 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     signedIn,
     scopedMatterRef,
     commerceToolResultsByMatter,
+    tokenLimits,
     approvalGrants,
+    sessionContextBindings,
     workspaceRootOf: trustedDefaultWorkspaceRoot,
     onApprovalPending: approvalGrantHooks.onApprovalPending,
     onApprovalGrantScopes: approvalGrantHooks.onApprovalGrantScopes,
   })
   bindMobileApprovalPorts({ listPendingApprovals: async () => { const m = selectedMatterRef(); if (m === undefined) return []; const s = await approvals.read({ matterRef: m }); return s.state === 'read' ? s.pending.map((p) => ({ requestId: p.requestId, toolName: p.toolName, reason: p.reason })) : [] }, answerApproval: async ({ requestId, outcome }) => { const m = selectedMatterRef(); if (m === undefined) return { ok: false, code: 'no-active-matter' }; const r = await approvals.answer({ matterRef: m, requestId, outcome }); return r.state === 'recorded' ? { ok: true } : { ok: false, code: r.code } } })
   const matterAdmin = createMatterAdmin({
-    filePath: join(paths.root, 'matters', 'admin.json'),
+    filePath: join(paths.root, DATA_FILES.mattersAdmin),
     now: () => new Date().toISOString(),
     knownMatter: (matterRef) => matterList.derive().items.some((item) => item.matterRef === matterRef),
     renameMatter: ({ matterRef, title }) => drafts.renameConvertedMatter(matterRef, title, signedIn()),
@@ -698,12 +696,16 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     attachmentsThumbnail: (request: { readonly itemId: string }) => attachments.thumbnail(request),
   }
   let sageWindow: BrowserWindow | null = null
+  // BR-68: one canonical protected-root set shared by every in-process consumer below.
+  // Derived from the same paths.root every other owner uses (one fact, one home).
+  const protectedRoots = collectProtectedRoots({ formalRoot: paths.root })
   const artifacts = createArtifacts({
-    filePath: join(paths.root, 'matters', 'artifacts.json'),
+    filePath: join(paths.root, DATA_FILES.mattersArtifacts),
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
+    protectedRoots,
   })
   const artifactPreview = createArtifactPreview({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
@@ -751,9 +753,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     artifactFullscreen: (request: { readonly on: boolean }) => artifactPreview.setExpanded(request.on),
   }
   const artifactVersionPorts = createArtifactVersions((artifactId) => artifacts.recordFor(artifactId))
-  // R12: the bundle is built per request from the same snapshot facts the readout serves; the
-  // raw data root is scrubbed inside the builder, never exported as-is.
-  const diagnosticsExport = () => createDiagnosticBundle({ generatedAt: new Date().toISOString(), appVersion: app.getVersion(), platform: process.platform, snapshot: host.readSnapshot(), dataRoot: paths.root })
+  // R12 / NA-06: the bundle is built per request and paths stay scrubbed; opening crash-dumps dir delegates to shell.openPath.
+  const diagnosticsWiring = createDiagnosticsWiring({ appVersion: () => app.getVersion(), platform: process.platform, readSnapshot: () => host.readSnapshot(), paths, openPath: (dir) => shell.openPath(dir) })
   const toolResults = createToolResults({
     declarations: () => {
       const mRef = scopedMatterRef()
@@ -777,19 +778,21 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       if (status.state === 'read') observePostTurn(matterRef, status.lastTurnEndEdge, status.lastTurnEnd)
       return status
     },
-    sessionSend: async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly requestId?: string }) => {
+    sessionSend: async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly requestId?: string }) => {
       const stored = attachments.storedFor(request.matterRef)
       const outcome = await sendWithSelections({
         ...request,
         ...(stored.length === 0 ? {} : { attachments: stored }),
       })
-      if (outcome.state === 'accepted' && stored.length > 0) {
-        attachments.markSent(stored.map((attachment) => attachment.receiptId), outcome.requestId)
+      if (outcome.state === 'accepted') {
+        sessionUxWiring.clearAttentionFailure(request.matterRef)
+        if (stored.length > 0) attachments.markSent(stored.map((attachment) => attachment.receiptId), outcome.requestId)
       }
       return outcome
     },
     sessionStop: (request: { readonly matterRef: string }) => sessionChannel.stop(request),
     sessionResume: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => sessionChannel.resume(request),
+    sessionTitle: sessionUxWiring.sessionTitle,
     sessionHistory: () => sessionHistory.status(scopedMatterRef()),
     sessionHistoryList: (request: { readonly beforeSeq?: number }) => sessionHistory.list({ matterRef: scopedMatterRef(), ...request }),
     sessionHistoryDetail: (request: { readonly runSeq: number }) => sessionHistory.detail({ matterRef: scopedMatterRef(), runSeq: request.runSeq }),
@@ -799,13 +802,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     sessionAnchorsRead: () => sessionAnchors.read({ matterRef: scopedMatterRef() }),
     sessionAnchorLocate: (request: { readonly action: 'locate', readonly runSeq: number }) => sessionAnchors.locate({ matterRef: scopedMatterRef(), runSeq: request.runSeq }),
     inputSelections: () => inputSelections.read({ matterRef: scopedMatterRef() }),
-    inputSelectionsSelect: (request: { readonly action: 'select', readonly kind: 'skill' | 'plugin', readonly ref: string }, admittedMatterRef?: string) => {
+    inputSelectionsSelect: (request: { readonly action: 'select', readonly kind: InputSelectionKind, readonly ref: string }, admittedMatterRef?: string) => {
       const matterRef = admittedMatterRef ?? selectedMatterRef()
       return matterRef === undefined
         ? { state: 'refused' as const, code: 'input-selections-unavailable' }
         : inputSelections.select({ matterRef, kind: request.kind, ref: request.ref })
     },
-    inputSelectionsClear: (request: { readonly action: 'clear', readonly kind: 'skill' | 'plugin', readonly ref?: string }, admittedMatterRef?: string) => {
+    inputSelectionsClear: (request: { readonly action: 'clear', readonly kind: InputSelectionKind, readonly ref?: string }, admittedMatterRef?: string) => {
       const matterRef = admittedMatterRef ?? selectedMatterRef()
       return matterRef === undefined
         ? { state: 'refused' as const, code: 'input-selections-unavailable' }
@@ -904,7 +907,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       binding: [session.sessionRef, frame.generation, resolution.authoritySnapshot.policy.digest].join('\u0000'),
     }
   }
-  const adoptWorkspace = createWorkspaceAdoption((endpoint, payload) => host.bridgeCall(endpoint, payload), {
+  const workspaceAdoption = createWorkspaceAdoptionController((endpoint, payload) => host.bridgeCall(endpoint, payload), {
     pickDirectory: async (mode) => {
       if (mode === 'unassigned') return pickUnassignedWorkspace(app.getPath('documents'), mkdir)
       const trialWorkspace = await decideTrialWorkspace({
@@ -926,6 +929,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     readWorkspaces: () => foldWorkspaces(),
     authorize: authorizeWorkspaceAdoption,
     sageRoot: paths.root,
+    protectedRoots,
   })
 
   const actionConfirmations = {
@@ -999,7 +1003,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
 
   // Ticket 013: one in-process reference store
   const fileReferences = createFileReferences((endpoint, payload) => host.bridgeCall(endpoint, payload), {
-    filePath: join(paths.root, 'matters', 'file-references.json'),
+    filePath: join(paths.root, DATA_FILES.mattersFileReferences),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
   })
@@ -1020,7 +1024,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
 
   const editDrafts = createEditDrafts((endpoint, payload) => host.bridgeCall(endpoint, payload), {
-    filePath: join(paths.root, 'matters', 'edit-drafts.json'),
+    filePath: join(paths.root, DATA_FILES.mattersEditDrafts),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     references: fileReferences.list,
@@ -1037,9 +1041,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     editDraftScope: editDrafts.scopeOf,
   }
 
-  const runLogs = createRunLogs((endpoint, payload) => host.bridgeCall(endpoint, payload)), telemetry = createRunTelemetry(paths.root)
+  const runLogs = createRunLogs((endpoint, payload) => host.bridgeCall(endpoint, payload))
   const plans = createPlans({
-    filePath: join(paths.root, 'matters', 'plans.json'),
+    filePath: join(paths.root, DATA_FILES.mattersPlans),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     premises: (matterRef) => {
@@ -1057,7 +1061,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const workspaceRoot = trustedDefaultWorkspaceRoot(intent.matterId)
       if (workspaceRoot === undefined) return { denied: 'session-workspace-unavailable' }
       const title = typeof intent.payload?.title === 'string' ? intent.payload.title : `步骤 ${String(intent.payload?.stepNo ?? 1)}`
-      const enriched = buildCommercePromptEnrichment(paths, `请执行已确认计划步骤：${title}`, { deferPersist: true, matterRef: intent.matterId })
+      const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
+      const enriched = buildCommercePromptEnrichment(paths, `请执行已确认计划步骤：${title}`, { deferPersist: true, matterRef: intent.matterId, liveMcpTools })
       const outcome = await sessionChannel.send({ matterRef: intent.matterId, workspaceRoot, text: enriched.enrichedText })
       if (outcome.state === 'accepted' || outcome.state === 'deferred') {
         enriched.commit(intent.matterId)
@@ -1091,7 +1096,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     matterAdminArchive: matterAdmin.archive,
     matterAdminRestore: matterAdmin.restore,
     matterAdminBatch: matterAdmin.batch,
-    matterAdminRename: matterAdmin.rename,
+    matterAdminRename: sessionUxWiring.matterAdminRename,
   }
   const vault = createTokenVault({ mintSessionRef: () => randomBytes(32).toString('base64url') })
   if (trialScope.mode === 'active') {
@@ -1135,6 +1140,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     messageDeps: inboxMessageDeps,
   })
   inboxPoller.start()
+  bindInboxWebhookPort(() => inboxPoller.webhookPort())
+  void inboxPoller.startWebhook().catch(() => undefined)
   app.on('will-quit', () => inboxPoller.stop())
   const prepareEnsure = createSessionPromptPrepareEnsure({
     identityPolicy: createSessionCoreIdentityPort({
@@ -1172,19 +1179,28 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     openExternal: (url) => shell.openExternal(url),
     resolveIdentity: (input) => identityRegistry.resolve(input),
   })
-  const identitySessions = createIdentitySessionManager({
+  const deviceAuth = createDeviceAuthFacade({ isRootActive: () => true, isSignedIn: () => vault.identitySession() !== null }); const rootEligibility = createRootEligibility(); rootEligibility.activate(paths.root); const identitySessions = createIdentitySessionManager({
     vault,
     refresh: (material) => adapter.refreshSession(material),
     now: () => Math.floor(Date.now() / 1000),
-    invalidate: invalidateActiveMatterContext,
+    invalidate: () => { deviceAuth.endSession('identity-lost'); invalidateActiveMatterContext() },
   })
+
+  const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow)
 
   protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url)
     const route = routeSchemeRequest(url)
     if (route.target === 'reject') return Promise.resolve(new Response(null, { status: 404 }))
     if (isSageServicePath(url.pathname)) {
-      const callerBinding = verifySageServiceCaller(url, request, framePolicy)
+      const callerBinding = verifySageServiceCaller(url, request, framePolicy, {
+        readVerifiedOrigin: (req) => callerGate.resolveVerifiedOrigin(req),
+        readActiveSession: () => {
+          const session = vault.identitySession()
+          return session === null ? null : { sessionRef: session.sessionRef }
+        },
+        hasReadPolicy: () => readPolicyFor() !== null,
+      })
       const viewState = toSageViewState(host.readSnapshot())
       const providers = createSageAppServiceProviders({
         viewState,
@@ -1194,6 +1210,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         identityFailure: () => identitySessions.lastFailure(''),
         callerBinding,
         activeMatterContext,
+        onSessionEnded: (reason) => deviceAuth.endSession(reason), onSessionStarted: () => deviceAuth.beginSession(),
         framePolicySnapshot: () => framePolicy.snapshot(),
         selectActiveMatter: async (candidate) => {
           const result = await selectActiveMatterContext({
@@ -1265,34 +1282,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         revisionDigest: revisionDigestFor,
         capabilityRegistry: bundledRegistry,
         sessionPromptAttempts,
-        sessionStream: async (): Promise<Response> => {
-          const matterRef = scopedMatterRef()
-          const abort = new AbortController()
-          const encoder = new TextEncoder()
-          const stream = new ReadableStream<Uint8Array>({
-            start(streamController) {
-              // T7: two payload keys on one stream — `{text}` is the answer, `{reasoning,block}`
-              // is a 思考过程 delta keyed by its model block index.
-              const write = (payload: Record<string, unknown>): void => {
-                try { streamController.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)) } catch { /* cancelled */ }
-              }
-              void sessionChannel.followLive({
-                matterRef,
-                signal: abort.signal,
-                onDelta: (text) => write({ text }),
-                onReasoning: (text, block) => write({ reasoning: text, block }),
-              }).then(() => {
-                try { streamController.close() } catch { /* already cancelled */ }
-              })
-            },
-            cancel() {
-              abort.abort()
-            },
-          })
-          return new Response(stream, {
-            headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' },
-          })
-        },
+        sessionStream: sessionUxWiring.sessionStream,
+        sessionSuggestions: sessionUxWiring.sessionSuggestions,
+        attentionRead: sessionUxWiring.attentionRead,
+        repoWikiGenerate: createRepoWikiGenerate(() => foldWorkspaces()),
         sessionAttemptStatus: async (): Promise<SessionAttemptStatus> => {
           const matterRef = scopedMatterRef()
           const readMatter = sessionPromptAttempts.readMatter(matterRef)
@@ -1358,7 +1351,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         readSendState,
         sessionSendReconcile,
         matterRehydrate: matterRehydrate.strictRehydrate,
-        adoptWorkspace,
+        pickWorkspace: workspaceAdoption.pick,
+        adoptWorkspace: workspaceAdoption.adopt,
         workspaceList: () => foldWorkspaces(),
         mutateWorkspace: async (request) => {
           const outcome = await createWorkspaceMutations((endpoint, payload) => host.bridgeCall(endpoint, payload), workspaceMeta.store)(request)
@@ -1370,23 +1364,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           ) invalidateActiveMatterContext()
           return outcome
         },
-        settingsLeaves: () => {
-          const snapshot = host.readSnapshot()
-          const policy = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) })
-          const folded = lastWorkspaceFold
-          const memory = readMemoryStore(paths.root)
-          return listSettingsLeaves({
-            host: { kind: snapshot.kind === 'active' ? 'active' : 'unavailable' },
-            organizationRef: policy.kind === 'loaded' ? policy.policy.organizationId : null,
-            workspaceCount: folded?.state === 'read' ? folded.entries.length : 0,
-            workspaceFoldRead: folded?.state === 'read',
-            memory: memory.state === 'read'
-              ? { state: 'read', itemCount: memory.items.length, autoMemory: memory.settings.autoMemory }
-              : { state: 'unavailable' },
-          })
-        },
         runtimeCapabilities: () => {
           const caps = readRuntimeCapabilities(paths.root)
+          const bridge = readMobileBridgeStatus()
           return {
             state: 'read' as const,
             sandboxMode: caps.sandboxMode,
@@ -1397,19 +1377,24 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
             companionBrowserEnabled: caps.companionBrowserEnabled,
             pairingCode: caps.mobilePairing.pairingCode,
             pairingExpiresAt: caps.mobilePairing.expiresAt,
+            pairingAllowLan: caps.mobilePairing.allowLan === true,
+            pairingUrl: bridge.running ? bridge.url : null,
+            pairingLanEnabled: bridge.running && bridge.lanEnabled === true,
+            pairingQrSvg: bridge.running ? (bridge.qrSvg ?? null) : null,
           }
         },
         ...preferenceWiring,
         ...playbookWiring,
         ...settingsWiring,
+        localTokenLimits: () => tokenLimits.evaluate({ matterRef: selectedMatterRef() ?? null }),
         ...knowledgeWiring, knowledgeCreate: (req) => req.kind === 'artifact-restore-version' ? (() => { const r = artifacts.restoreVersion?.(req.artifactId, req.targetVersion); return r?.state === 'restored' ? { state: 'saved' as const, baseId: r.version, savedAt: new Date().toISOString() } : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const } })() : knowledgeWiring.knowledgeCreate(req),
-        ...knowledgeReadWiring,
+        ...sourcePickWiring, ...knowledgeReadWiring,
         sessionSubRuns: async () => { const matterRef = selectedMatterRef(); if (matterRef === undefined) return Response.json({ state: 'unavailable', code: 'session-sub-runs-no-matter' }); const sessionId = (await sessionChannel.read({ matterRef })).sessionId; return Response.json(sessionId === null ? { state: 'unavailable', code: 'session-sub-runs-no-session' } : await readSubRuns((endpoint, payload) => host.bridgeCall(endpoint, payload), sessionId)) },
         acceptance: acceptanceWiring.acceptance, acceptanceDecide: acceptanceWiring.acceptanceDecide,
         ...notificationWiring,
         ...automationWiring.providers,
         ...artifactVersionPorts,
-        diagnosticsExport,
+        ...diagnosticsWiring,
         ...collaborationWiring,
         ...expertDirectoryWiring,
         ...memoryWiring,
@@ -1457,7 +1442,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
               ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase }
               : { kind: 'unavailable' }),
             knowledge: knowledge.state === 'read'
-              ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: [] } }
+              ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: readRepoWikiProjects() }, expertKnowledgeBindings: resolveAllExpertKnowledgeBindings(paths.root, knowledge.bases) }
               : knowledge,
             collaboration: collaboration.state === 'read'
               ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues, discussions: collaboration.discussions, workItems: collaboration.workItems }
@@ -1499,7 +1484,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           }), { status: 200, headers: { 'content-type': 'application/json' } })
         }
       }
-      return handleSageServiceRequest(request, { callerBinding, providers })
+      return handleSageServiceRequest(request, { callerBinding, providers, businessAvailability: () => { const admitted = rootEligibility.admit(); if (admitted.state === 'refused') return { available: false as const, code: admitted.code }; const g = deviceAuth.businessGate(); return g.state === 'available' ? { available: true as const } : { available: false as const, code: g.code } } })
     }
     return serveDesktopDocument(request) ?? new Response(null, { status: 404 })
   })
@@ -1559,10 +1544,18 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     }
   }
 
+  const stopCoordinator = createQuitDrain({
+    stopInbox: () => inboxPoller.stop(),
+    stopAutomation: () => automationWiring.stop(),
+    revokeMobileBridge,
+    stopHost: () => host.stop(),
+    releaseLock: releaseStartupLock,
+  })
+
   app.on('before-quit', (event) => {
     const gate = decideQuit(quitGuard, undefined)
     if (gate === 'proceed') {
-      void Promise.allSettled([revokeMobileBridge(), host.stop()]).finally(() => { app.exit(0) })
+      void Promise.allSettled([stopCoordinator.stop('quit')]).finally(() => { app.exit(0) })
       return
     }
     if (quitGuard.asked) {
@@ -1576,7 +1569,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const copy = quitPromptCopy(activity, 'quit')
       if (copy === null) {
         quitGuard = { asked: true, decided: 'proceed' }
-        void host.stop().finally(() => { app.exit(0) })
+        void stopCoordinator.stop('quit').finally(() => { app.exit(0) })
         return
       }
       const window = BrowserWindow.getAllWindows()[0]
@@ -1598,7 +1591,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         return
       }
       quitGuard = { asked: true, decided: 'proceed' }
-      void host.stop().finally(() => { app.exit(0) })
+      void stopCoordinator.stop('quit').finally(() => { app.exit(0) })
     })()
   })
 }
@@ -1633,6 +1626,7 @@ async function bootstrap(): Promise<void> {
   ensureSageDirectoriesSync(paths)
   sageBootPaths = paths; recordBootAttempt(paths)
   configureElectronPaths(paths)
+  initMainObservability(paths)
   assertDesktopBundleAvailable()
   if (app.isPackaged && !app.requestSingleInstanceLock()) {
     process.stdout.write('sage shell: second instance refused\n')
@@ -1663,12 +1657,18 @@ async function bootstrap(): Promise<void> {
     write: (line) => { process.stdout.write(line) },
   })
   await app.whenReady()
+  const rootLock = acquireStartupLock(paths.root)
+  // shortcut: owner sealing is deferred on every build — safeStorage blocks the first window behind
+  // a Keychain prompt; until the owner record gates anything (BR-72/78), do not ask for it at boot.
+  void ensureRootOwnerAtBoot({ canonicalRoot: paths.root, mode: 'formal', isPackaged: false, sealIdentity: () => { throw new Error('deferred') } })
+  if (rootLock.state === 'refused') { dialog.showErrorBox('Sage 无法启动', `${rootLock.problem}\n锁文件：${rootLock.lockPath}`); app.exit(2); return }
   await main(paths, trialScope)
 }
 
 void bootstrap().catch(async (error: unknown) => {
+  releaseStartupLock()
   await surfaceStartupFailure(error, {
-    writeLog: (line) => { process.stderr.write(line) },
+    writeLog: writeMainBootLog,
     whenReady: () => app.whenReady(),
     showMessageBox: (options) => dialog.showMessageBox(options),
     revealDataRoot: revealSageDataRoot,

@@ -1,10 +1,10 @@
 /** @vitest-environment jsdom */
-import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
+import { recentRefusals } from '../../src/product/app/desktop/ui/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { NewMatterPanel } from '../../src/product/app/desktop/new-matter.js'
+import { NewMatterPanel } from '../../src/product/app/desktop/matter/new-matter.js'
 
 const CARD = {
   confirmationId: 'confirmation-1',

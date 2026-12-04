@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createToolsCatalogReader } from '../src/main/tool-catalog.js'
+import { createToolsCatalogReader } from '../src/main/session/tool-catalog.js'
 
 const grants = (rows: readonly unknown[] | null) => ({ list: () => rows as never })
 
@@ -23,7 +23,17 @@ describe('A11 tool catalog reader', () => {
     if (status.state !== 'read') return
     expect(status.grantsState).toBe('read')
     expect(status.entries).toEqual([
-      { name: 'mcp__files__read', description: 'Read a file', parameterNames: ['path'], requiredParameters: ['path'], source: 'mcp', connectorId: 'files', connectorGrants: 1 },
+      {
+        name: 'mcp__files__read',
+        description: 'Read a file',
+        parameterNames: ['path'],
+        requiredParameters: ['path'],
+        source: 'mcp',
+        connectorId: 'files',
+        connectorGrants: 1,
+        toolClass: 'readonly',
+        connectorGrantsByClass: { readonly: 0, feedback: 0, write: 0, all: 1 },
+      },
       { name: 'bash', description: 'Run a command', parameterNames: ['command'], requiredParameters: [], source: 'shared', connectorId: null, connectorGrants: null },
     ])
   })

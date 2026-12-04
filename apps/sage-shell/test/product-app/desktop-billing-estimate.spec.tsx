@@ -6,7 +6,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { BillingEstimateSection } from '../../src/product/app/desktop/billing-estimate-section.js'
+import { BillingEstimateSection } from '../../src/product/app/desktop/settings/billing-estimate-section.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -87,7 +87,7 @@ describe('billing estimate section (S064/S066)', () => {
   it('renders estimate records with period, amount, status and breakdown', async () => {
     stubFetch()
     const container = await mountSection()
-    const region = container.querySelector('[aria-label="本地用量估算"]') as HTMLElement
+    const region = container.querySelector('[aria-label="本地用量预估"]') as HTMLElement
     expect(region).not.toBeNull()
     expect(region.textContent).toContain('2026 年 11 月')
     expect(region.textContent).toContain('CNY 8.50')
@@ -97,14 +97,13 @@ describe('billing estimate section (S064/S066)', () => {
     expect(details.textContent).toContain('审核报告')
     expect(details.textContent).toContain('BILL-AAAABBBB')
     // The honest framing: estimate, not invoice; no third-party payment.
-    expect(region.textContent).toContain('不是厂商账单或发票')
-    expect(region.textContent).toContain('无第三方支付')
+    expect(region.textContent).toContain('非官方扣费账单')
   })
 
   it('生成估算 posts billing-generate with the picked period and re-reads', async () => {
     const calls = stubFetch()
     const container = await mountSection()
-    const region = container.querySelector('[aria-label="本地用量估算"]') as HTMLElement
+    const region = container.querySelector('[aria-label="本地用量预估"]') as HTMLElement
     const readsBefore = calls.filter((call) => call.method === 'GET').length
     act(() => { button(region, '生成账期估算').click() })
     await act(async () => {})
@@ -117,7 +116,7 @@ describe('billing estimate section (S064/S066)', () => {
   it('保存单价 posts price-book-update with all four units and re-reads', async () => {
     const calls = stubFetch()
     const container = await mountSection()
-    const region = container.querySelector('[aria-label="本地用量估算"]') as HTMLElement
+    const region = container.querySelector('[aria-label="本地用量预估"]') as HTMLElement
     const priceInput = region.querySelector<HTMLInputElement>('input[aria-label="专家流程运行单价"]')!
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
     act(() => {
@@ -136,7 +135,7 @@ describe('billing estimate section (S064/S066)', () => {
   it('shows the honest empty state when no records exist', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ state: 'read', records: [], priceBook: PRICE_BOOK, capturedAt: '2026-11-10T00:00:00.000Z' }), { status: 200, headers: { 'content-type': 'application/json' } })))
     const container = await mountSection()
-    const region = container.querySelector('[aria-label="本地用量估算"]') as HTMLElement
+    const region = container.querySelector('[aria-label="本地用量预估"]') as HTMLElement
     expect(region.textContent).toContain('还没有估算记录')
     expect(region.textContent).toContain('生成估算')
   })
@@ -144,9 +143,9 @@ describe('billing estimate section (S064/S066)', () => {
   it('shows the named unavailable code instead of an empty list', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'billing-unavailable' }), { status: 200 })))
     const container = await mountSection()
-    const region = container.querySelector('[aria-label="本地用量估算"]') as HTMLElement
+    const region = container.querySelector('[aria-label="本地用量预估"]') as HTMLElement
     // B4: the sentence speaks the user's language; the code is machine-readable only.
-    expect(region.textContent).toContain('估算记录暂时读不出来')
+    expect(region.textContent).toContain('估算记录没加载出来')
     expect(region.textContent).not.toContain('billing-unavailable')
     expect(region.querySelector('[data-reason="billing-unavailable"]')).not.toBeNull()
     expect(region.textContent).not.toContain('还没有估算记录')

@@ -3,10 +3,10 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
-import { classifyAttachmentThumbnailOutcome } from '../../src/product/app/desktop/attachments.js'
-import { MaterialsSection } from '../../src/product/app/desktop/session-rail-sections.js'
-import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { classifyAttachmentThumbnailOutcome } from '../../src/product/app/desktop/composer/attachments.js'
+import { MaterialsSection } from '../../src/product/app/desktop/session/session-rail-sections.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 const cleanups: Array<() => void> = []
@@ -132,11 +132,11 @@ describe('desktop composer attachment pick -> upload -> cancel lifecycle', () =>
     await click(control(container, '上传附件 spec.pdf'))
     expect(chip?.getAttribute('data-attachment-stage')).toBe('stored')
     expect(chip?.textContent).toContain('已就绪（随下条消息发送）')
-    expect(container.textContent).toContain('附件「spec.pdf」已上传就绪')
+    expect(container.textContent).toContain('附件「spec.pdf」已准备好')
 
     await click(control(container, '取消附件 spec.pdf'))
     expect(container.querySelector('[aria-label="附件 spec.pdf"]')).toBeNull()
-    expect(container.textContent).toContain('已取消附件「spec.pdf」。')
+    expect(container.textContent).toContain('已移出附件「spec.pdf」。')
   })
 
   it('adopts a pasted file through open/chunk and auto-uploads it to stored', async () => {
@@ -232,7 +232,7 @@ describe('MaterialsSection thumbnails (T7)', () => {
     const container = await mountSection(createElement(MaterialsSection, {
       attachments: { state: 'read', items: [stored('att-broken', 'gone.png')] },
     }))
-    expect(container.textContent).toContain('预览不可用：找不到或读不到对应的内容')
+    expect(container.textContent).toContain('预览不可用：找不到对应内容')
     expect(container.querySelector('img.attachment-thumb')).toBeNull()
   })
 

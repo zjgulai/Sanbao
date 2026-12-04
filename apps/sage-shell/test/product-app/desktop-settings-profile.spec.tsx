@@ -16,8 +16,8 @@ import {
   createDevicePreferencesController,
   type DevicePreferenceValues,
   type DevicePreferencesState,
-} from '../../src/product/app/desktop/device-preferences.js'
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
+} from '../../src/product/app/desktop/settings/device-preferences.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
 
 const initial: DevicePreferencesState = {
   requested: {
@@ -86,18 +86,17 @@ describe('the profile settings pane (QDR.P06.settings.profile)', () => {
   it('renders the observed sections and the identity session state', async () => {
     const container = await mountProfile(account())
     expect(container.querySelector('section[aria-label="个人资料"]')).not.toBeNull()
-    for (const label of ['身份', '账户计量', '订阅']) {
+    for (const label of ['身份', '订阅']) {
       expect(container.querySelector(`section[aria-label="${label}"]`), label).not.toBeNull()
     }
     expect(container.textContent).toContain('已登录')
-    expect(container.textContent).toContain('Sage 身份会话（本机）')
+    expect(container.textContent).toContain('Sage 桌面账号')
   })
 
   it('names what is unwired instead of showing invented numbers', async () => {
     const container = await mountProfile(account())
-    // The honest negative: metering has no service, so the pane says so rather than rendering
-    // a plausible figure.
-    expect(container.textContent).toContain('用量与活跃统计未接线')
+    expect(container.querySelector('[data-feature-gate-id="billing.cloud-quota"]')).not.toBeNull()
+    expect(container.textContent).toContain('当前版本尚未连接云端商业账户服务')
     expect(container.textContent).not.toMatch(/\d+\s*(次|个|条)/u)
   })
 

@@ -3,13 +3,13 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ComposerPreSendPreviewBar, ComposerSlashMenu } from '../../src/product/app/desktop/composer-slash-and-preview.js'
-import { ComposerInputsEntry } from '../../src/product/app/desktop/composer-inputs-entry.js'
-import { ApprovalPendingCard } from '../../src/product/app/desktop/session-control-sections.js'
-import { SessionHistoryBanner } from '../../src/product/app/desktop/session-history-banner.js'
-import { SessionParallelSubRunsCard } from '../../src/product/app/desktop/session-parallel-subruns.js'
-import { ArtifactRail } from '../../src/product/app/desktop/session-artifact-rail.js'
-import { DesktopSessionView } from '../../src/product/app/desktop/session-view.js'
+import { ComposerPreSendPreviewBar, ComposerSlashMenu } from '../../src/product/app/desktop/composer/composer-slash-and-preview.js'
+import { ComposerInputsEntry } from '../../src/product/app/desktop/composer/composer-inputs-entry.js'
+import { ApprovalPendingCard } from '../../src/product/app/desktop/session/session-control-sections.js'
+import { SessionHistoryBanner } from '../../src/product/app/desktop/session/session-history-banner.js'
+import { SessionParallelSubRunsCard } from '../../src/product/app/desktop/session/session-parallel-subruns.js'
+import { ArtifactRail } from '../../src/product/app/desktop/session/session-artifact-rail.js'
+import { DesktopSessionView } from '../../src/product/app/desktop/session/session-view.js'
 
 const cleanups: Array<() => void> = []
 const fetchMock = vi.fn()
@@ -106,7 +106,7 @@ describe('Wave 4 F02: Task Detail 69-Frame Full State Closure', () => {
     }))
     expect(approvalDom.querySelector('button')).toBeNull()
     expect(approvalDom.querySelector('summary[aria-label^="查看执行范围与消耗估算 "]')).not.toBeNull()
-    expect(approvalDom.textContent).toContain('预计消耗与范围')
+    expect(approvalDom.textContent).toContain('预计影响与范围')
     expect(approvalDom.textContent).toContain('/work/de-shop')
 
     // ⌘⇧F shortcut triggers forkDesktopDraft on active session

@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { INBOX_CHANNELS_SCHEMA, inboxChannelsPath, mutateInboxChannels, readInboxChannels } from '../src/main/inbox-channel-store.js'
-import { readInboxMessages } from '../src/main/inbox-message-store.js'
+import { INBOX_CHANNELS_SCHEMA, inboxChannelsPath, mutateInboxChannels, readInboxChannels } from '../src/main/inbox/inbox-channel-store.js'
+import { readInboxMessages } from '../src/main/inbox/inbox-message-store.js'
 import { createInboxWiring } from '../src/main/main-inbox-wiring.js'
 
 const roots: string[] = []

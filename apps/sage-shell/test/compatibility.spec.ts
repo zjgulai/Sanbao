@@ -745,9 +745,13 @@ describe('WT-02C.1 compatibility resolver kernel', () => {
       /(?:from\s+|import\s*)['"]([^'"]+)['"]/gu,
     )].map((match) => match[1])
     expect(importSpecifiers).toEqual([
-      'node:crypto',
-      'node:util',
       '../domain/business-matter.js',
+      '../base/ordering.js',
+      '../base/exact-string.js',
+      '../base/exact-timestamp.js',
+      './exact-array.js',
+      './exact-key-record.js',
+      './hash-urn.js',
     ])
     expect(source).toMatch(/import type \{[\s\S]*?from '\.\.\/domain\/business-matter\.js'/u)
     expect(source).not.toMatch(/\bimport\s*\(|\brequire\s*\(|process\.env|Date\.now|\bfetch\s*\(/u)

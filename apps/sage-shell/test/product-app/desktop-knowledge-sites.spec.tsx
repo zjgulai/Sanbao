@@ -5,9 +5,9 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
-import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
+import { recentRefusals } from '../../src/product/app/desktop/ui/reason-copy.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
@@ -81,6 +81,8 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(tabs?.querySelector('[role="tab"][aria-label="知识库"]')?.getAttribute('aria-selected')).toBe('true')
     expect(tabs?.querySelector('[role="tab"][aria-label="知识图谱"]')).not.toBeNull()
     expect(tabs?.querySelector('[role="tab"][aria-label="Repo Wiki"]')).toBeNull()
+    expect(page.querySelector('.sg-page-header')).not.toBeNull()
+    expect(page.querySelector('.sg-toolbar')).not.toBeNull()
     const tools = page.querySelector('[aria-label="知识库工具"]')
     expect(tools?.textContent).toContain('创建知识库')
     // K1/K4: the 卡片/列表 layout toggle is gone — bases render as one matrix grid.
@@ -115,7 +117,7 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(page.textContent).not.toContain('还没有知识库')
   })
 
-  it('renders the Repo Wiki projection as a read-only section with real status and counts (K1)', async () => {
+  it('renders the Repo Wiki projection with real status, counts, and on-demand generate buttons (K1 / E2E-12)', async () => {
     const container = await mount(async () => knowledgeSnapshot({
       state: 'read',
       bases: [],
@@ -133,8 +135,9 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(wiki?.textContent).toContain('12 页')
     expect(wiki?.textContent).toContain('美东仓')
     expect(wiki?.textContent).toContain('未生成')
-    // Read-only surface: no action buttons inside the wiki rows.
-    expect(wiki?.querySelectorAll('button')).toHaveLength(0)
+    // E2E-12 (A07): each workspace offers only an explicit on-demand scan trigger (never auto-scans on read).
+    expect(wiki?.querySelector('[aria-label="重新生成 Wiki 欧洲仓"]')).not.toBeNull()
+    expect(wiki?.querySelector('[aria-label="生成 Wiki 美东仓"]')).not.toBeNull()
     // The empty bases StatePanel still renders beside the wiki section.
     expect(page.textContent).toContain('还没有知识库')
   })
@@ -298,7 +301,7 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     vi.stubGlobal('fetch', fetcher)
     await click(control(dialog, '创建'))
     // The named cause reaches the user in words, and the code lives in diagnostics.
-    expect(dialog.textContent).toContain('知识库创建未生效：服务暂时不可用')
+    expect(dialog.textContent).toContain('知识库创建未生效：服务暂时连不上')
     expect(recentRefusals().some((item) => item.code === 'knowledge-store-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(dialog.textContent).not.toContain('已创建')
     expect(page.querySelector('[role="dialog"]')).not.toBeNull()
@@ -371,6 +374,15 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
           sessions: { state: 'available', items: [], hasMore: false },
         })
       }
+      if (url === '/.sage/workspace/pick') {
+        return Response.json({
+          state: 'picked',
+          candidateToken: 'tok-ks-1',
+          suggestedTitle: '示例目录',
+          displayPath: '/tmp/example-dir',
+          alreadyAdopted: false,
+        })
+      }
       if (url === '/.sage/workspace/adopt') {
         return Response.json({ state: 'adopted', workspaceId: 'workspace:two', path: '/tmp/example-dir', title: '示例目录' })
       }
@@ -420,7 +432,7 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     // AUTO-IA: the form writes a real definition — name + Playbook + schedule; the fake
     // 工作区/任务内容 fields are gone rather than silently dropped.
     expect(autoDialog.querySelector('input[aria-label="自动化名称"]')).not.toBeNull()
-    expect(autoDialog.querySelector('select[aria-label="运行内容 Playbook"]')).not.toBeNull()
+    expect(autoDialog.querySelector('select[aria-label="选择协作流程"]')).not.toBeNull()
     expect(autoDialog.querySelector('input[aria-label="工作区"]')).toBeNull()
     await click(control(autoDialog as HTMLElement, '取消'))
 
@@ -437,16 +449,21 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(searchArea, 'no-hit')
     await act(async () => { searchArea.dispatchEvent(new Event('input', { bubbles: true })) })
     await click(control(container, '执行搜索'))
-    expect(container.textContent).toContain('没有事项命中。')
+    expect(container.textContent).toContain('没有找到匹配的任务。')
     expect(container.textContent).toContain('没有会话命中。')
 
-    // 6. QDR.P13.create.empty / create.ready
+    // 6. QDR.P13.create.empty / create.ready + WSX-05/07 unified adopt dialog flow
     await click(control(container, '工作区'))
     const wsPage = section(container, '工作区')
-    expect(wsPage.textContent).toContain('未选择文件夹')
-    await click(control(wsPage, '选择文件夹'))
+    await click(control(wsPage, '接入工作区'))
+    const adoptDialog = container.querySelector<HTMLElement>('[role="dialog"][aria-label="接入工作区"]')!
+    expect(adoptDialog.textContent).toContain('先选择这台电脑上的目标文件夹')
+    await click(control(adoptDialog, '选择本机文件夹'))
+    expect(adoptDialog.textContent).toContain('示例目录')
+    expect(adoptDialog.textContent).toContain('已验证本机目录')
+    await click(control(adoptDialog, '确认接入'))
     expect(wsPage.textContent).toContain('示例目录')
-    expect(wsPage.querySelector('[aria-label="主要"]')?.textContent).toBe('主要')
+    expect(wsPage.querySelector('.ws-detail[data-workspace-id="workspace:two"]')).not.toBeNull()
 
     // Negative control: when state slots are unavailable, none of the read-only indicators appear
     wire = {

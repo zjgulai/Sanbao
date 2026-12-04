@@ -576,10 +576,10 @@ async function produce() {
       )
     }
     const providerModule = await import(
-      pathToFileURL(join(shellRoot, 'lib', 'main', 'runtime-inventory-provider.js')).href
+      pathToFileURL(join(shellRoot, 'lib', 'main', 'runtime', 'runtime-inventory-provider.js')).href
     )
     const publicationModule = await import(
-      pathToFileURL(join(shellRoot, 'lib', 'main', 'publication-bundle.js')).href
+      pathToFileURL(join(shellRoot, 'lib', 'main', 'runtime', 'publication-bundle.js')).href
     )
     const registryModule = await import(
       pathToFileURL(join(shellRoot, 'lib', 'security', 'capability-registry.js')).href
@@ -612,10 +612,10 @@ async function produce() {
     )
     if (overlayCapabilityMismatch !== null) throw new Error(overlayCapabilityMismatch)
     const pmapModule = await import(
-      pathToFileURL(join(shellRoot, 'lib', 'main', 'runtime-inventory-pmap.js')).href
+      pathToFileURL(join(shellRoot, 'lib', 'main', 'runtime', 'runtime-inventory-pmap.js')).href
     )
     const targetCandidateModule = await import(
-      pathToFileURL(join(shellRoot, 'lib', 'main', 'target-requirement-candidate.js')).href
+      pathToFileURL(join(shellRoot, 'lib', 'main', 'runtime', 'target-requirement-candidate.js')).href
     )
     const recordedRaw = JSON.parse(readFileSync(join(repoRoot, recordingModule.REOBSERVATION_FIXTURE_REL_PATH), 'utf8'))
     const pmapRows = await pmapModule.collectPmapEvidence({

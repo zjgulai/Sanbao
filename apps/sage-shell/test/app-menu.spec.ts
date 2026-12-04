@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editContextMenuTemplate, sageMenuTemplate } from '../src/main/app-menu.js'
+import { editContextMenuTemplate, sageMenuTemplate } from '../src/main/shell/app-menu.js'
 
 const actions = { openSettings: () => {}, newTask: () => {}, openHelp: () => {} }
 const labels = (items: ReadonlyArray<{ label?: string }>) => items.map(i => i.label)

@@ -7,10 +7,10 @@
 import { chmodSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PlaybookOutcome, PlaybookRunStepRecord, SessionChannelStatus } from '../src/appservice/contracts.js'
-import { createPlaybookWiring } from '../src/main/main-playbook-wiring.js'
+import { createPlaybookWiring, evaluateVerifierReply } from '../src/main/main-playbook-wiring.js'
 import type { SagePaths } from '../src/profile/paths.js'
 
 const roots: string[] = []
@@ -132,5 +132,87 @@ describe('Playbook step completion (ADR-0493 D12)', () => {
     expect(step.status).toBe('failed')
     expect(step.reason).toBe('completion-unobservable')
     expect(step.ackRef).toBe('request:one')
+  })
+})
+
+describe('Playbook verifier fail-closed verdict (ADR-0586 NA-05)', () => {
+  async function runVerifierStep(replyText: string): Promise<{
+    readonly step: PlaybookRunStepRecord
+    readonly sentText: string
+  }> {
+    const root = tempRoot()
+    const perMatterCalls = new Map<string, number>()
+    const sendSpy = vi.fn(async () => accepted)
+    const wiring = createPlaybookWiring({ root } as SagePaths, {
+      resolveWorkspaceRoot: () => root,
+      turnTimeoutMs: 120,
+      pollIntervalMs: 10,
+      send: sendSpy as never,
+      readStatus: async ({ matterRef }) => {
+        const count = (perMatterCalls.get(matterRef) ?? 0) + 1
+        perMatterCalls.set(matterRef, count)
+        if (count === 1) return status({})
+        if (matterRef.endsWith(':step-1')) {
+          return status({
+            lastTurnEndEdge: '1:completed',
+            lastTurnEnd: 'completed',
+            reply: { text: '执行步骤结论（无 verifier 标记）', endKind: 'completed', failed: false, actions: [] },
+          })
+        }
+        return status({
+          lastTurnEndEdge: '2:completed',
+          lastTurnEnd: 'completed',
+          reply: { text: replyText, endKind: 'completed', failed: false, actions: [] },
+        })
+      },
+    })
+    const saved = wiring.playbookSave({
+      name: 'VerifierGateTwo',
+      steps: [
+        { ordinal: 1, instruction: '生成结果', expertRef: 'AGT-008', role: 'executor' },
+        { ordinal: 2, instruction: '独立审校', expertRef: 'AGT-012', role: 'verifier' },
+      ],
+    })
+    if (saved.state !== 'saved') throw new Error('setup failed')
+    const outcome = (await wiring.playbookRun({ playbookRef: saved.playbook.playbookRef })) as PlaybookOutcome
+    if (outcome.state !== 'started') throw new Error('run did not start')
+    const verifierSendCall = sendSpy.mock.calls.find((c) => (c[0] as { matterRef: string }).matterRef.endsWith(':step-2'))
+    return {
+      step: outcome.run.steps![1]!,
+      sentText: (verifierSendCall?.[0] as { text: string } | undefined)?.text ?? '',
+    }
+  }
+
+  it('requires standalone [VERIFIER_PASS] and passes when present without reject', async () => {
+    const { step, sentText } = await runVerifierStep('全部核查通过。\n[VERIFIER_PASS]\n')
+    expect(sentText).toContain('[VERIFIER_PASS]')
+    expect(sentText).toContain('[VERIFIER_REJECT]')
+    expect(step.status).toBe('succeeded')
+    expect(step.reason).toBeNull()
+  })
+
+  it('fails closed as verifier-rejected when standalone [VERIFIER_REJECT] appears alone or alongside pass', async () => {
+    const onlyReject = await runVerifierStep('发现金额矛盾。\n  [VERIFIER_REJECT]  ')
+    expect(onlyReject.step.status).toBe('failed')
+    expect(onlyReject.step.reason).toBe('verifier-rejected')
+
+    const both = await runVerifierStep('[VERIFIER_PASS]\n但是缺凭证\n[VERIFIER_REJECT]')
+    expect(both.step.status).toBe('failed')
+    expect(both.step.reason).toBe('verifier-rejected')
+  })
+
+  it('fails closed as verifier-verdict-missing when verdict line is omitted, inline, or only inside fenced code', async () => {
+    const omitted = await runVerifierStep('全部核查通过，没有任何问题。')
+    expect(omitted.step.status).toBe('failed')
+    expect(omitted.step.reason).toBe('verifier-verdict-missing')
+
+    const inlineMention = await runVerifierStep('结论：尚不满足 [VERIFIER_PASS] 条件，请人工核对。')
+    expect(inlineMention.step.status).toBe('failed')
+    expect(inlineMention.step.reason).toBe('verifier-verdict-missing')
+
+    const fencedOnly = await runVerifierStep('模板示例：\n```text\n[VERIFIER_PASS]\n```\n正文未给判决。')
+    expect(fencedOnly.step.status).toBe('failed')
+    expect(fencedOnly.step.reason).toBe('verifier-verdict-missing')
+    expect(evaluateVerifierReply('~~~\n[VERIFIER_REJECT]\n~~~\n核查正常\n[VERIFIER_PASS]')).toEqual({ ok: true })
   })
 })

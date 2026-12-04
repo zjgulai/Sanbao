@@ -1,9 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { describeReasonFamily, explainRefusal, recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
+import { describeReasonFamily, explainRefusal, recentRefusals } from '../../src/product/app/desktop/ui/reason-copy.js'
 
 /** B3 (2026-11-15): page copy speaks the user's language. A machine reason code must not be
  *  interpolated into a visible sentence (`…（${x.code}）`); it goes through `explainRefusal`
@@ -17,6 +17,19 @@ import { describeReasonFamily, explainRefusal, recentRefusals } from '../../src/
  *    这几种不带括号或变量名不含 code/reason 的写法已在本批逐点改走 explainRefusal /
  *    recordRefusal / data-reason，由人工复核覆盖，正则不保证穷尽。 */
 const desktopDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'product', 'app', 'desktop')
+const productDir = join(desktopDir, '..', '..')
+
+/** Every file whose strings can reach the screen: the UI tree with its module subdirectories,
+ *  plus the shared product logic ADR-0556 moved out of the UI tree. A scan that only listed the
+ *  top of `desktop/` would silently stop reading most of the copy. */
+function copySources(keep: (file: string) => boolean): Array<{ readonly name: string, readonly source: string }> {
+  const roots = [desktopDir, ...['experts', 'commerce', 'models'].map((dir) => join(productDir, dir))]
+  const sources = roots.flatMap((root) => (readdirSync(root, { recursive: true }) as string[])
+    .filter(keep)
+    .map((file) => ({ name: file, source: readFileSync(join(root, file), 'utf8') })))
+  expect(sources.length).toBeGreaterThan(100)
+  return sources
+}
 // Three shapes: a bracket that opens with the code, 「原因码 ${…}」, and 「（原因 ${…}」. The first
 // version required the bracket to close right after the expression and missed `（${code} · …）`.
 const CODE_IN_COPY = /[（(]\$\{[^}]*(?:code|reason)|原因码 ?\$\{|（原因 \$\{/gu
@@ -51,8 +64,8 @@ function stripComments(source: string): string {
 describe('desktop copy voice (B3)', () => {
   it('keeps reason codes out of visible sentences, file by file', () => {
     const over: string[] = []
-    for (const name of readdirSync(desktopDir).filter((file) => /\.tsx?$/u.test(file))) {
-      const count = readFileSync(join(desktopDir, name), 'utf8').match(CODE_IN_COPY)?.length ?? 0
+    for (const { name, source } of copySources((file) => /\.tsx?$/u.test(file))) {
+      const count = source.match(CODE_IN_COPY)?.length ?? 0
       if (count > 0) over.push(`${name}: ${String(count)}`)
     }
     expect(over, 'use explainRefusal(what, code) instead of interpolating the code').toEqual([])
@@ -60,8 +73,8 @@ describe('desktop copy voice (B3)', () => {
 
   it('keeps kebab-case reason codes out of .tsx copy, comments excluded', () => {
     const over: string[] = []
-    for (const name of readdirSync(desktopDir).filter((file) => file.endsWith('.tsx'))) {
-      const count = stripComments(readFileSync(join(desktopDir, name), 'utf8')).match(KEBAB_CODE_IN_COPY)?.length ?? 0
+    for (const { name, source } of copySources((file) => file.endsWith('.tsx'))) {
+      const count = stripComments(source).match(KEBAB_CODE_IN_COPY)?.length ?? 0
       if (count > 0) over.push(`${name}: ${String(count)}`)
     }
     expect(over, 'a literal reason code in brackets is still a reason code — use data-reason or explainRefusal').toEqual([])
@@ -69,8 +82,8 @@ describe('desktop copy voice (B3)', () => {
 
   it('keeps JSX expression containers from leaking codes into copy', () => {
     const over: string[] = []
-    for (const name of readdirSync(desktopDir).filter((file) => file.endsWith('.tsx'))) {
-      const count = stripComments(readFileSync(join(desktopDir, name), 'utf8')).match(JSX_CODE_IN_COPY)?.length ?? 0
+    for (const { name, source } of copySources((file) => file.endsWith('.tsx'))) {
+      const count = stripComments(source).match(JSX_CODE_IN_COPY)?.length ?? 0
       if (count > 0) over.push(`${name}: ${String(count)}`)
     }
     expect(over, '（{x.code}）/：{x.reason} render the raw code — route through explainRefusal or data-reason').toEqual([])
@@ -78,8 +91,8 @@ describe('desktop copy voice (B3)', () => {
 
   it('keeps internal domain terms out of quoted copy and JSX text', () => {
     const over: string[] = []
-    for (const name of readdirSync(desktopDir).filter((file) => /\.tsx?$/u.test(file) && !TERM_SCAN_EXEMPT.test(file))) {
-      const source = stripComments(readFileSync(join(desktopDir, name), 'utf8'))
+    for (const { name, source: raw } of copySources((file) => /\.tsx?$/u.test(file) && !TERM_SCAN_EXEMPT.test(basename(file)))) {
+      const source = stripComments(raw)
       const hits = [...source.matchAll(new RegExp(`${TERM_IN_LITERAL.source}|${TERM_IN_JSX_TEXT.source}`, 'gu'))]
       if (hits.length > 0) over.push(`${name}: ${String(hits.length)}`)
     }
@@ -88,13 +101,13 @@ describe('desktop copy voice (B3)', () => {
 
   it('names the cause by family and never echoes the code', () => {
     expect(describeReasonFamily('identity-refresh-unavailable')).toBe('需要先登录')
-    expect(describeReasonFamily('matter-link-access-denied')).toBe('当前账号没有这个操作的权限')
-    expect(describeReasonFamily('active-context-stale')).toBe('页面内容已过期，请重新读取后再试')
-    expect(describeReasonFamily('duplicate-id')).toBe('已存在相同的内容，请换一个名称或编号')
-    expect(describeReasonFamily('input-selections-limit-reached')).toBe('已达到数量上限，请减少后重试')
-    expect(describeReasonFamily('something-never-seen')).toBe('系统没有受理这次操作，请重试')
-    const sentence = explainRefusal('保存被拒绝', 'collaboration-store-unavailable', '——列表未改变。')
-    expect(sentence).toBe('保存被拒绝：服务暂时不可用，请稍后重试。列表未改变。')
+    expect(describeReasonFamily('matter-link-access-denied')).toBe('当前账号没有操作权限')
+    expect(describeReasonFamily('active-context-stale')).toBe('页面内容已过期，请刷新后再试')
+    expect(describeReasonFamily('duplicate-id')).toBe('已经存在相同内容，请换个名称或编号')
+    expect(describeReasonFamily('input-selections-limit-reached')).toBe('已经达到数量上限，请精简后再试')
+    expect(describeReasonFamily('something-never-seen')).toBe('这次操作没成功，请重试')
+    const sentence = explainRefusal('保存没成功', 'collaboration-store-unavailable', '——列表未改变。')
+    expect(sentence).toBe('保存没成功：服务暂时连不上，请稍后重试。列表未改变。')
     expect(sentence).not.toContain('collaboration-store-unavailable')
   })
 

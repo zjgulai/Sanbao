@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from '../src/main/app-service.js'
 import { createSageFixtureViewState, SAGE_FIXTURE_STAGES } from '../src/product/view-state.js'
-import { createTokenVault } from '../src/main/token-vault.js'
+import { createTokenVault } from '../src/main/authority/token-vault.js'
 
 /**
  * WT-02D.1: the real request chain (route kernel + production provider assembly) in both

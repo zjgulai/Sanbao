@@ -13,7 +13,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { dshPeerOk, type DshPeerStatus } from '../dsh-peer-compat.js'
+import { SAGE_DSH_PEER_VERSION } from '../../base/dsh-peer-version.js'
+import { dshPeerOk, type DshPeerStatus } from '../../profile/dsh-peer-compat.js'
 import { PLUGIN_MARKET_REGISTRY } from '../../product/plugin-market-registry.generated.js'
 import { CURATED_MARKET_SKILLS } from './curated-skills.js'
 import {
@@ -22,6 +23,7 @@ import {
   type MarketSourceRecord,
 } from './market-sources-store.js'
 import { safeFetchJson, validateMarketHttpsUrl, type MarketFetchImpl } from './safe-fetch.js'
+import { isRecord } from '../../base/record.js'
 
 const VALID_NPM_PACKAGE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]{0,213}$/u
 const STRICT_1024_ADD_CMD = /^dsh\s+plugin(?:\s+--profile\s+[A-Za-z0-9._-]+)?\s+add\s+((?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]{0,213})$/u
@@ -100,10 +102,6 @@ function asText(v: unknown, max = 300): string | null {
   return typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, max) : null
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v)
-}
-
 /** Strictly extract an npm package name from a benign `dsh plugin [--profile X] add <pkg>` command string. */
 export function extractStrict1024NpmPackage(command: unknown): string | null {
   if (typeof command !== 'string') return null
@@ -179,7 +177,7 @@ function normalizeRemotePluginRecord(
     nonInstallableReason = '该条目未提供唯一合法 npm 包名（仅 GitHub 仓库或非标准格式），仅支持浏览。'
   } else if (peerStatus === 'incompatible') {
     installable = false
-    nonInstallableReason = `声明的引擎范围（${enginesDsh ?? '未知'}）与当前基座 0.2.2-rc.5 不兼容。`
+    nonInstallableReason = `声明的引擎范围（${enginesDsh ?? '未知'}）与当前基座 ${SAGE_DSH_PEER_VERSION} 不兼容。`
   }
 
   return {
@@ -298,7 +296,7 @@ export function createUnifiedMarketCatalogService(deps: {
           peerStatus: entry.peerOk,
           installable: blacklistedReason === null && entry.peerOk !== 'incompatible',
           installSpec: entry.installSpec,
-          nonInstallableReason: blacklistedReason ?? (entry.peerOk === 'incompatible' ? '与当前基座 0.2.2-rc.5 不兼容。' : null),
+          nonInstallableReason: blacklistedReason ?? (entry.peerOk === 'incompatible' ? `与当前基座 ${SAGE_DSH_PEER_VERSION} 不兼容。` : null),
           blacklistedReason,
           exclusiveOwnerWarning: lookupExclusiveWarning(entry.name),
           permissions: entry.permissions,

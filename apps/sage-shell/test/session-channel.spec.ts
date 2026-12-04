@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createSessionChannel, foldSessionFrames, turnEndError, turnProcessView, turnStreamsView } from '../src/main/session-channel.js'
+import { createSessionChannel, foldSessionFrames, turnEndError, turnProcessView, turnStreamsView } from '../src/main/session/session-channel.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 
@@ -989,7 +989,7 @@ describe('attachments ride the one send path (014)', () => {
     const bindingsFile = join(dir, 'sessions', 'bindings.json')
     await mkdir(join(dir, 'sessions'), { recursive: true })
     await writeFile(bindingsFile, '{corrupt-bindings', 'utf8')
-    const { createPendingInputs } = await import('../src/main/pending-inputs.js')
+    const { createPendingInputs } = await import('../src/main/session/pending-inputs.js')
     const { randomBytes } = await import('node:crypto')
     const pending = createPendingInputs({
       pendingDir: join(dir, 'pending'),
@@ -1191,6 +1191,17 @@ describe('batch C: session title, command outcomes and the web_fetch link card',
     expect(outcome).toMatchObject({ state: 'accepted', sessionId: 'session-1' })
     expect(calls.filter((call) => call.endpoint === 'session/prompt')).toHaveLength(0)
     expect(calls.filter((call) => call.endpoint === 'commands/execute')).toHaveLength(1)
+  })
+
+  it('keeps the command pairing id for the send request id that ran it (ADR-0576)', async () => {
+    const { channel: instance } = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'commands/execute': { ok: true, result: { kind: 'success', text: 'done', commandId: 'cmd-7' } },
+    })
+    const outcome = await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '/permission read-only', requestId: 'req-sage.x' })
+    expect(outcome).toMatchObject({ state: 'accepted', requestId: 'req-sage.x' })
+    expect(instance.commandOf?.('req-sage.x')).toBe('cmd-7')
+    expect(instance.commandOf?.('req-other')).toBeUndefined()
   })
 
   it('refuses an unresolved command by name without sending anything to the model', async () => {

@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import {
   CONTRACT_REL_PATH,
   checkFigmaSurfaceAlignment,
+  extractNavigationEntries,
   extractNavigationLabels,
   extractPageUnion,
   stripComments,
@@ -17,15 +18,19 @@ import {
 
 const SIDEBAR = 'apps/sage-shell/src/product/app/desktop/desktop-sidebar-shell.tsx'
 const HOME = 'apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx'
-const COMPOSER = 'apps/sage-shell/src/product/app/desktop/desktop-composer.tsx'
+const COMPOSER = 'apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx'
 const PAGE = 'apps/sage-shell/src/product/app/desktop/page.tsx'
 
 function contract(overrides = {}) {
   return {
     sidebar: {
       brandRow: ['新任务'],
-      navigation: ['搜索', '专家', '知识中心', '扩展', '收件', '成果', '自动化'],
-      belowDivider: ['进行中', '工作区', '全部任务'],
+      navigation: ['搜索', '进行中', '收件', '成果', '专家', '知识中心', '扩展', '自动化'],
+      groups: [
+        { label: '工作', items: ['进行中', '收件', '成果'] },
+        { label: '资源', items: ['专家', '知识中心', '扩展', '自动化'] },
+      ],
+      belowDivider: ['工作区', '全部任务'],
     },
     forbidden: [
       { token: '编程', figmaHits: 0, decision: 'D4' },
@@ -43,19 +48,20 @@ function contract(overrides = {}) {
 
 const GOOD_SIDEBAR = `
 const navigation = [
-  { label: '搜索', icon: 'search' },
-  { label: '专家', icon: 'expert' },
-  { label: '知识中心', icon: 'book' },
-  { label: '扩展', icon: 'puzzle' },
-  { label: '收件', icon: 'bell' },
-  { label: '成果', icon: 'check' },
-  { label: '自动化', icon: 'clock' },
+  { label: '搜索', icon: 'search', group: null },
+  { label: '进行中', icon: 'progress', group: 'work' },
+  { label: '收件', icon: 'bell', group: 'work' },
+  { label: '成果', icon: 'check', group: 'work' },
+  { label: '专家', icon: 'expert', group: 'resources' },
+  { label: '知识中心', icon: 'book', group: 'resources' },
+  { label: '扩展', icon: 'puzzle', group: 'resources' },
+  { label: '自动化', icon: 'clock', group: 'resources' },
 ] as const
 export function Sidebar() {
   // 旧注释可以提到 运行模式 与 工作区待接入，注释不是渲染
   return <nav>
     <button aria-label="新任务">新任务</button>
-    {row('进行中', 'progress')}
+    <SidebarNavGroups items={[]} activeLabel="新任务" onSelect={() => {}} />
     <div className="sidebar-label">工作区<button aria-label="全部任务">全部任务</button></div>
   </nav>
 }
@@ -86,7 +92,7 @@ function good(extra = {}) {
 test('与契约一致的实现判绿，并报出分母', () => {
   const result = checkFigmaSurfaceAlignment({ repoRoot: '/x', readFile: fs(good()) })
   assert.equal(result.passed, true, result.violations.join('\n'))
-  assert.match(result.note, /导航 7 项定序一致/)
+  assert.match(result.note, /导航 8 项定序一致/)
   assert.match(result.note, /4 个禁止词 0 出现/)
 })
 
@@ -119,17 +125,60 @@ test('Page 联合仍含禁止值必须判红', () => {
 })
 
 test('侧栏定序与契约不同必须判红（顺序也算）', () => {
-  const files = good({ [SIDEBAR]: GOOD_SIDEBAR.replace("{ label: '搜索', icon: 'search' },\n  { label: '专家', icon: 'expert' },", "{ label: '专家', icon: 'expert' },\n  { label: '搜索', icon: 'search' },") })
+  const files = good({
+    [SIDEBAR]: GOOD_SIDEBAR.replace(
+      "{ label: '搜索', icon: 'search', group: null },\n  { label: '进行中', icon: 'progress', group: 'work' },",
+      "{ label: '进行中', icon: 'progress', group: 'work' },\n  { label: '搜索', icon: 'search', group: null },",
+    ),
+  })
   const result = checkFigmaSurfaceAlignment({ repoRoot: '/x', readFile: fs(files) })
   assert.equal(result.passed, false)
   assert.ok(result.violations.some((v) => v.includes('侧栏导航定序与契约不一致')))
 })
 
-test('侧栏缺契约要求的入口必须判红', () => {
-  const files = good({ [SIDEBAR]: GOOD_SIDEBAR.replace("{row('进行中', 'progress')}", '') })
+test('侧栏分组归属错位或缺失 group 必须判红', () => {
+  const wrongGroup = good({
+    [SIDEBAR]: GOOD_SIDEBAR.replace(
+      "{ label: '进行中', icon: 'progress', group: 'work' }",
+      "{ label: '进行中', icon: 'progress', group: 'resources' }",
+    ),
+  })
+  const wrongRes = checkFigmaSurfaceAlignment({ repoRoot: '/x', readFile: fs(wrongGroup) })
+  assert.equal(wrongRes.passed, false)
+  assert.ok(wrongRes.violations.some((v) => v.includes('侧栏分组归属与契约不一致')))
+
+  const missingGroup = good({
+    [SIDEBAR]: GOOD_SIDEBAR.replace(
+      "{ label: '收件', icon: 'bell', group: 'work' }",
+      "{ label: '收件', icon: 'bell' }",
+    ),
+  })
+  const missingRes = checkFigmaSurfaceAlignment({ repoRoot: '/x', readFile: fs(missingGroup) })
+  assert.equal(missingRes.passed, false)
+  assert.ok(missingRes.violations.some((v) => v.includes('缺少 group 声明：收件')))
+
+  const flatMount = good({
+    [SIDEBAR]: GOOD_SIDEBAR.replace('<SidebarNavGroups', '<div data-flat'),
+  })
+  const flatRes = checkFigmaSurfaceAlignment({ repoRoot: '/x', readFile: fs(flatMount) })
+  assert.equal(flatRes.passed, false)
+  assert.ok(flatRes.violations.some((v) => v.includes('未挂载 SidebarNavGroups')))
+})
+
+test('belowDivider 与 navigation 重复入口必须判红', () => {
+  const bad = contract()
+  bad.sidebar.belowDivider = ['进行中', '工作区', '全部任务']
+  const files = good({ [CONTRACT_REL_PATH]: JSON.stringify(bad) })
   const result = checkFigmaSurfaceAlignment({ repoRoot: '/x', readFile: fs(files) })
   assert.equal(result.passed, false)
-  assert.ok(result.violations.some((v) => v.includes('缺少契约要求的入口「进行中」')))
+  assert.ok(result.violations.some((v) => v.includes('存在重复入口「进行中」')))
+})
+
+test('侧栏缺契约要求的入口必须判红', () => {
+  const files = good({ [SIDEBAR]: GOOD_SIDEBAR.replace('<button aria-label="全部任务">全部任务</button>', '') })
+  const result = checkFigmaSurfaceAlignment({ repoRoot: '/x', readFile: fs(files) })
+  assert.equal(result.passed, false)
+  assert.ok(result.violations.some((v) => v.includes('缺少契约要求的入口「全部任务」')))
 })
 
 test('首页缺必备词必须判红', () => {
@@ -173,7 +222,12 @@ test('navigation 常量找不到必须判红而不是静默跳过', () => {
 
 test('辅助函数：注释剥离、导航抽取、Page 抽取', () => {
   assert.equal(stripComments("a // b\n/* c */ d 'https://x' // e").replace(/\s+/g, ' ').trim(), "a d 'https://x'")
-  assert.deepEqual(extractNavigationLabels(GOOD_SIDEBAR), ['搜索', '专家', '知识中心', '扩展', '收件', '成果', '自动化'])
+  assert.deepEqual(extractNavigationLabels(GOOD_SIDEBAR), ['搜索', '进行中', '收件', '成果', '专家', '知识中心', '扩展', '自动化'])
+  assert.deepEqual(extractNavigationEntries(GOOD_SIDEBAR)?.slice(0, 3), [
+    { label: '搜索', group: null },
+    { label: '进行中', group: 'work' },
+    { label: '收件', group: 'work' },
+  ])
   assert.deepEqual(extractPageUnion(GOOD_HOME).slice(0, 3), ['新任务', '搜索', '工作区'])
   assert.equal(extractPageUnion('const x = 1'), undefined)
 })

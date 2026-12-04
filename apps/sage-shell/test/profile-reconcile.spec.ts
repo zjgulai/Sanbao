@@ -9,8 +9,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { assertBundledProfileAdmissibleSync, installBundledProfileTemplate } from '../src/profile/bundled-profile.js'
 import { ensureSageDirectoriesSync, generationProfileDir, LOCAL_PATCH_FILE, readActiveProfile, type SagePaths } from '../src/profile/paths.js'
 import { ProfileReconcileError, reconcileProfileState } from '../src/profile/profile-reconcile.js'
-import { GENERATION_MATRIX_OVERLAY_FILE } from '../src/main/generation-matrix-overlay.js'
-import { applyLocalPatchRemint } from '../src/main/generation-remint.js'
+import { GENERATION_MATRIX_OVERLAY_FILE } from '../src/main/runtime/generation-matrix-overlay.js'
+import { applyLocalPatchRemint } from '../src/main/runtime/generation-remint.js'
 import { cleanupTemporaryRoots, createTemplate, testPaths } from './support/profile-fixtures.js'
 
 afterEach(() => {

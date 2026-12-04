@@ -24,7 +24,7 @@ source: human+ai
 ## Decision
 
 1. **存储层顺序执行机（`playbook-store.ts`）**：
-   - 在 [playbook-store.ts](../../../../apps/sage-shell/src/main/playbook-store.ts) 的 `PlaybookStoreDeps` 中扩展可选 `validateExpertRef` 与 `executeStep` 端口，`PlaybookStore.run` 支持同步或异步（`PlaybookOutcome | Promise<PlaybookOutcome>`）返回。
+   - 在 [playbook-store.ts](../../../../apps/sage-shell/src/main/knowledge/playbook-store.ts) 的 `PlaybookStoreDeps` 中扩展可选 `validateExpertRef` 与 `executeStep` 端口，`PlaybookStore.run` 支持同步或异步（`PlaybookOutcome | Promise<PlaybookOutcome>`）返回。
    - 未注入执行器时（如纯存储测试），保持 `P1` 行为，各步骤初始化为 `unrun` 并同步返回。
    - 注入 `validateExpertRef` / `executeStep` 时，`run()` 顺序遍历 `playbook.steps`：
      - 先将当前步骤置为 `status: 'running'`、记录 `startedAt` 并原子落盘；
@@ -34,7 +34,7 @@ source: human+ai
    - 在 [main-playbook-wiring.ts](../../../../apps/sage-shell/src/main/main-playbook-wiring.ts) 中接入 `EXPERT_REGISTRY` 与 `readExpertDirectory(paths.root)` 联合校验 `expertRef`（同时支持内置 `AGT-*` 与自建 `USR-*` 专家），并通过 `sessionChannel.send` 顺序派发每步指令（绑定专家时注入 `[@preset:...]` 前缀，未绑定时走默认通道），将 `requestId / sessionId / itemId` 记录为 `outputRef`。
    - 在 [app-service-options.ts](../../../../apps/sage-shell/src/main/app-service-options.ts) 与 [composition.ts](../../../../apps/sage-shell/src/appservice/composition.ts) 支持异步 `playbookRun` 等待顺序执行落盘后返回。
 3. **编排视图立即运行与产出展示（`orchestration-page.tsx` & `page.tsx`）**：
-   - 在 [orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/orchestration-page.tsx) 与 [page.tsx](../../../../apps/sage-shell/src/product/app/desktop/page.tsx) 为已保存 Playbook 列表行增加「立即运行」按钮，并在「最近运行记录（步级状态）」中展示已完成步骤的 `产出 <outputRef>` 与失败/跳过原因码。
+   - 在 [orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/experts/orchestration-page.tsx) 与 [page.tsx](../../../../apps/sage-shell/src/product/app/desktop/page.tsx) 为已保存 Playbook 列表行增加「立即运行」按钮，并在「最近运行记录（步级状态）」中展示已完成步骤的 `产出 <outputRef>` 与失败/跳过原因码。
 
 ## Alternatives considered
 

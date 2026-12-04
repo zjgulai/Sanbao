@@ -5,24 +5,23 @@ import { PRODUCTION_FAIL_CLOSED_PORTS } from '../appservice/composition.js'
 import type { WorkspaceListStatus, PreparedEditDraftResponse } from '../appservice/contracts.js'
 import type { ProjectionReadIdentityFailureCode, ProjectionReadScope } from '../appservice/projection-read-admission.js'
 import { isMatterStoreFailureCode, CommandPipelinePorts } from '../appservice/command-contracts.js'
-import { createSageAuthorityRuntime } from './authority-runtime.js'
-import { assembleAuthorizationRequest } from './authorization-assembly.js'
-import { createSessionCoreIdentityPort } from './session-core-identity.js'
+import { createSageAuthorityRuntime } from './authority/authority-runtime.js'
+import { assembleAuthorizationRequest } from './authority/authorization-assembly.js'
+import { createSessionCoreIdentityPort } from './session/session-core-identity.js'
 import { isDeviceDraftId, DraftCustodyAdmissionPorts } from '../appservice/draft-custody-admission.js'
 import type { MatterGovernanceAdmissionPorts } from '../appservice/matter-governance-admission.js'
-import { createDraftCustodyDispatchPort } from './draft-custody-dispatch.js'
-import { createMatterAdminDispatchPort } from './matter-admin-dispatch.js'
-import { createSessionPromptDispatchPort } from './session-prompt-dispatch.js'
-import { createSessionPromptPersistencePort } from './session-prompt-persistence.js'
-import { createSessionControlCloseRecorder } from './session-control-close.js'
-import { createSessionDispatchUnknownRecorder } from './session-dispatch-unknown.js'
-import { createSessionPromptPrepareRunner, SessionPrepareRunner } from './session-prompt-prepare.js'
-import { createSessionPromptPreflightPort } from './session-prompt-preflight.js'
-import { createSessionPromptRegistryPort } from './session-prompt-registry.js'
-import { createSessionPromptTargetPort } from './session-prompt-target.js'
-import { createSessionPromptCompatibilityPort } from './session-prompt-compatibility.js'
-import { createGenerationMatrixOverlayLoader } from './generation-matrix-overlay.js'
-import { loadOrganizationPolicy } from './organization-policy.js'
+import { createDraftCustodyDispatchPort } from './matter/draft-custody-dispatch.js'
+import { createMatterAdminDispatchPort } from './matter/matter-admin-dispatch.js'
+import { createSessionPromptDispatchPort } from './session/session-prompt-dispatch.js'
+import { createSessionPromptPersistencePort } from './session/session-prompt-persistence.js'
+import { createSessionDispatchUnknownRecorder } from './session/session-dispatch-unknown.js'
+import { createSessionPromptPrepareRunner, SessionPrepareRunner } from './session/session-prompt-prepare.js'
+import { createSessionPromptPreflightPort } from './session/session-prompt-preflight.js'
+import { createSessionPromptRegistryPort } from './session/session-prompt-registry.js'
+import { createSessionPromptTargetPort } from './session/session-prompt-target.js'
+import { createSessionPromptCompatibilityPort } from './session/session-prompt-compatibility.js'
+import { createGenerationMatrixOverlayLoader } from './runtime/generation-matrix-overlay.js'
+import { loadOrganizationPolicy } from './authority/organization-policy.js'
 import type { ProtectedEffectAdmissionPorts } from '../appservice/protected-effect-admission.js'
 import type { SageAppServiceOptions } from './app-service.js'
 import type { IdentityPolicyResolution } from '../security/identity-policy.js'
@@ -475,10 +474,6 @@ export function createSessionCoreProtectedEffectPorts(
             ...(options.readSendState === undefined ? {} : { readSendState: options.readSendState }),
             now: options.authority.now,
             recordDispatchUnknown: createSessionDispatchUnknownRecorder({
-              attempts: options.sessionPromptAttempts,
-              now: options.authority.now,
-            }),
-            recordControlClosed: createSessionControlCloseRecorder({
               attempts: options.sessionPromptAttempts,
               now: options.authority.now,
             }),

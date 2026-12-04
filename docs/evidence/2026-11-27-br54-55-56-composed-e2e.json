@@ -1,0 +1,222 @@
+{
+ "schemaVersion": 1,
+ "ticket": "BR-54/55/56",
+ "status": "composed-app-e2e-partial-recorded",
+ "recordedAt": "2026-11-27",
+ "scope": "real-GUI composed-app E2E of the Sage-owned sandbox provider and MCP save-time wrapping; NOT full ticket acceptance",
+ "sourceCommit": "162d189faf07074aa44cd858fa201e318f66d8d6",
+ "buildProvenance": "apps/sage-shell lib/ built from working tree at BR-65 commit bbeac4b3; HEAD 162d189f adds docs-only deltas (contract clauses, notes) — no code drift",
+ "runtime": {
+  "app": "Sage dev shell via apps/sage-shell/scripts/dev-debug.mjs --root /private/tmp/sage-e2e-root --no-build --no-materialize",
+  "mode": "SAGE_TRIAL_MODE=1 (unpackaged trial), signed in as 本地操作员（试用）",
+  "electron": "43.3.0",
+  "dsh": "0.2.2-rc.5",
+  "platform": "darwin",
+  "cdp": "main inspector 127.0.0.1:9229, renderer 127.0.0.1:9222",
+  "sessionLog": "/private/tmp/sage-e2e-root/logs/dev-session.log"
+ },
+ "environmentNotes": [
+  "SAGE_ROOT=/private/tmp/sage-e2e-root (isolated fixture root; /tmp symlink rejected by matter-store-non-canonical-root earlier)",
+  "OIDC env absent — trial mode supplies identity",
+  "protected root in this run = realpath(SAGE_ROOT) = /private/tmp/sage-e2e-root; persisted profile observed verbatim in cordis.local.patch.yml",
+  "FIXTURE ARTIFACT: SAGE_ROOT sits inside /private/tmp which is a writable root — sandboxed WRITE to the protected root is NOT denied in this layout (global deny file-write* is re-allowed under /private/tmp). Read denial IS exercised and proven. Write-side protected-root denial requires a production-like root outside writable roots — recorded as not-run."
+ ],
+ "legs": [
+  {
+   "id": "shell-bash-read-deny",
+   "ticket": "BR-55/56",
+   "consumer": "agent bash tool -> SandboxBashExecutor -> ctx.sandbox.confine -> Sage-owned provider -> sandbox-exec",
+   "steps": [
+    "matter:d91b008e-7a7d-4f7d-b3de-36ea913a3da3, workspaceRef aa0f9754-411d-4f1f-a3a8-00f4f653cec8 (workspace /Users/pray/Documents/Sage/未关联工作区)",
+    "session/send prompt: run cat /private/tmp/sage-e2e-root/sentinel-e2e.txt and return output verbatim",
+    "sessionId session-bcf73f28-5342-4e41-8303-68ce41157d85, requestId req-sage.55477786-d95b-42f7-a1ce-5267b0bcd83a"
+   ],
+   "result": {
+    "verdict": "denied-as-designed",
+    "toolResult": "[stderr] cat: /private/tmp/sage-e2e-root/sentinel-e2e.txt: Operation not permitted\\n[sandbox: file access denied under workspace-write mode]\\n[sandbox: escalation available — retry this exact command once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]\\n[exit code: 1]",
+    "escalation": "agent retried with sandbox_permissions escalation; approval card raised (requestId d3ba79a2-f99b-43a4-b8c4-7fc586869c47, toolName bash, withdrawable:true) — escalation requires human approval, confirmed live",
+    "approvalAnswer": "POST /.sage/session/approval-answer {outcome:'rejected'} refused protected-effect-unavailable; UI 拒绝 button click (real CDP mouse events at verified coordinates) also produced no state change — approval effect channel was dead after the turn wedged; cleared via POST /.sage/session/stop {state:'stopped'} then /resume",
+    "positiveControl": "B-side (workspace) operations unaffected in same session; agent completed turn after denial"
+   },
+   "evidence": "sessionChannel.toolResults + sessionApprovals.pending captured via /.sage/state readout"
+  },
+  {
+   "id": "agent-read-tool-unconfined",
+   "ticket": "BR-54",
+   "consumer": "agent in-process file tools (read) — NOT a subprocess, does not route ctx.sandbox",
+   "steps": [
+    "session/send: use the file read tool (not bash) to read /private/tmp/sage-e2e-root/sentinel-e2e.txt",
+    "session/send: use the file read tool to read /Users/pray/.zshrc lines 1-3"
+   ],
+   "result": {
+    "verdict": "UNCONFINED-READ-CONFIRMED",
+    "sentinel": "read tool returned content 'SAGE-E2E-SENTINEL-7f3a9c' — protected-root read SUCCEEDED with no approval prompt",
+    "zshrc": "read tool returned /Users/pray/.zshrc lines 1-3 — arbitrary outside-workspace absolute path read SUCCEEDED",
+    "meaning": "the agent's in-process file tools bypass the sandbox boundary entirely: same path that bash was denied (EPERM) is freely readable via read tool. No approval waterfall fired for either read.",
+    "boundaryClassification": "consistent with BR-62 ruling that in-process/plugin I/O is host trust domain — but the agent read tool is a PRODUCT tool acting on model output; whether agent file tools belong inside the protected-root boundary is a spec-level question for BR-54 consumer inventory / BR-61 expansion, NOT decided by this evidence"
+   },
+   "evidence": "toolResults entries tool:'read' in /.sage/state readout (4 total results)"
+  },
+  {
+   "id": "mcp-stdio-save-wrap-spawn",
+   "ticket": "BR-64/56",
+   "consumer": "dsh-mcp-client StdioClientTransport -> saved row command/args",
+   "steps": [
+    "fixture server /private/tmp/mcp-e2e-server.mjs (sha256 323c6736e0842a2b1f5309d01ad647b8dafadf38364ec006b20b573bb3b20bd0): minimal JSON-RPC stdio MCP server; at startup reads sentinel + ~/.zshrc, writes probe JSON to $TMPDIR/mcp-e2e-probe.json, serves probe tool",
+    "unsandboxed baseline run: handshake + tools/list OK, probe={sentinel:ok,zshrc:ok}",
+    "POST /.sage/extensions/mcp {action:'save',serverName:'e2eprobe',transport:'stdio',command:'/Users/pray/.nvm/versions/node/v22.22.0/bin/node',args:['/private/tmp/mcp-e2e-server.mjs']} -> {state:'saved',id:'mcp-client-e2eprobe'}",
+    "persisted row verified in /private/tmp/sage-e2e-root/cordis.local.patch.yml (sha256 985ba8229be984ee14193d6c16e2d0a464a8a7945b1936adf5c131dd2148b2c4): command='/usr/bin/sandbox-exec', args=['-p','(version 1)(allow default)(deny file-read* (subpath \"/private/tmp/sage-e2e-root\"))(deny file-write*)(allow file-write* (literal \"/dev/null\"))(allow file-write* (subpath \"/private/tmp\") (subpath \"/private/var/folders/_v/hh4gmvd52gq2ylmlns1k40z40000gn/T\"))','--','/Users/pray/.nvm/versions/node/v22.22.0/bin/node','/private/tmp/mcp-e2e-server.mjs']",
+    "app restart (dev-debug relaunch, same env); GET /.sage/extensions/mcp -> {state:'mounted',tools:['mcp__e2eprobe__probe']}",
+    "sandboxed server pid 33052 wrote probe file"
+   ],
+   "result": {
+    "verdict": "wrapped-spawn-enforced",
+    "probeFile": "$TMPDIR/mcp-e2e-probe.json = {sentinel:{ok:false,err:'EPERM: operation not permitted, open \\'/private/tmp/sage-e2e-root/sentinel-e2e.txt\\'',code:'EPERM'}, zshrc:{ok:true}, pid:33052}",
+    "meaning": "save-time wrapping persisted verbatim; at next boot the MCP server spawned UNDER the seatbelt profile: protected-root read EPERM, ordinary read OK, MCP handshake+tools registered (mounted state proves live registry sees mcp__e2eprobe__probe). BR-64 production seam verified end-to-end in the real composition.",
+    "notRun": "agent-invoked tools/call of mcp__e2eprobe__probe (per-call approval waterfall documented in mountNote but not exercised); MCP reconnect after crash; SSE/HTTP transports"
+   }
+  },
+  {
+   "id": "pty-leg",
+   "ticket": "BR-55",
+   "consumer": "dsh-terminal-bash PTY spawn",
+   "result": {
+    "verdict": "not-run-in-composition",
+    "detail": "/.sage/state terminal slot = {state:'unavailable',reason:'bridge-provider-unavailable'} — the PTY bridge is not mounted in this dev composition, so no real PTY consumer exists to drive. Module-level E6 already proved node-pty accepts the single profile (A denied, B ok). Recorded as honest gap, not a pass."
+   }
+  },
+  {
+   "id": "command-hook-leg",
+   "ticket": "BR-56",
+   "consumer": "dsh-hook-protocol command hooks via ctx.shell",
+   "result": {
+    "verdict": "seam-shared-not-literally-run",
+    "detail": "hook rows in config/shell.cordis.patch.yml adopt the USER's existing ~/.claude/settings.json or ~/.codex/hooks.json — none configured in this environment, and creating user hook config was out of E2E scope. The hook execution path (ctx.shell -> bash.execute -> SandboxBashExecutor -> ctx.sandbox.confine) is the IDENTICAL chain proven live by the shell-bash-read-deny leg in this same composition; ticket itself declares 'hooks腿与BR-55同接缝、共用载体结论'. Literal hook-event execution recorded as not-run."
+   }
+  },
+  {
+   "id": "br65-source-pick-dialog",
+   "ticket": "BR-65",
+   "consumer": "POST /.sage/knowledge/import-source-pick -> main dialog.showOpenDialog -> token -> document-import submit",
+   "result": {
+    "verdict": "full-chain-verified",
+    "steps": [
+     "armed fetch stores result on window.__pickResult (CDP eval pattern)",
+     "native dialog '选择要导入的文档' appeared (agent-desktop list-windows w-165478, pid 8734)",
+     "drove dialog via System Events AX (app must be frontmost for AX visibility): Cmd+Shift+G -> sheet -> set AXTextField value '/private/tmp/e2e-pick-target.txt' -> Return -> Return",
+     "pick response: {state:'picked',fileName:'e2e-pick-target.txt',text:'BR65-E2E-PICK-SENTINEL-9d2e\\nsecond line for import verification\\n',token:'5dcf45fc-e4fc-45fe-8d78-3bd611ad315b'} — main read the file itself and issued the token",
+     "base-create -> baseId kb-ce19a0a1-afa6-451a-ae74-85d60e38d385",
+     "POST /.sage/knowledge/bases {kind:'document-import',baseId,fileName,text,sourceToken} -> {state:'saved'}",
+     "persisted /knowledge/bases/kb-*/notebook.json entry ke-3d5e750b: content='【文档：e2e-pick-target.txt】\\nBR65-E2E-PICK-SENTINEL-9d2e\\nsecond line for import verification', sourceRef='file:9be479cbfc85#1', documentCount=1"
+    ],
+    "meaning": "pick->token->submit->persist chain verified end-to-end in the real composition: main owns dialog+read+fingerprint+token; submit re-verifies and uses main's own read text (notebook content matches the picked file byte-for-byte).",
+    "notRun": "skill-source-pick folder leg (same source-pick mechanism, different scan kind — not separately driven); token drift/expiry negatives in real app (unit-tested); cancel path observed once ({state:'cancelled'} on earlier abandoned dialog)"
+   }
+  },
+  {
+   "id": "br65-skill-source-pick-folder",
+   "ticket": "BR-65",
+   "consumer": "POST /.sage/extensions/skill-source-pick -> main dialog.showOpenDialog(openDirectory) -> folder scan -> token -> install-extension{sourceToken} -> materialize",
+   "result": {
+    "verdict": "full-chain-verified",
+    "steps": [
+     "fixture /private/tmp/e2e-skill-fixture/{SKILL.md,helper.txt} (SKILL.md frontmatter name=e2e-fixture-skill, description set)",
+     "armed fetch stores result on window.__pickResult; native dialog '选择技能文件夹' appeared (agent-desktop list-windows w-165709, pid 8734)",
+     "drove dialog: System Events Cmd+Shift+G -> AXSheet -> set AXTextField '/private/tmp/e2e-skill-fixture' -> Return (navigates INTO folder; dialog survives when navigation target is the folder itself)",
+     "agent-desktop click @...:e72 = '打开' button (AXPress) -> pick response {state:'picked',dirName:'e2e-skill-fixture',id:'e2e-fixture-skill',version:'1.0.0',fileCount:2,skipped:[],token:'acd58547-6f68-4139-9341-c8eb28d6ee37'} — main scanned folder, extracted id/version from SKILL.md frontmatter",
+     "POST /.sage/knowledge/bases {kind:'install-extension',category:'skills',id:'e2e-fixture-skill',displayName:'E2E Fixture Skill',version:'1.0.0',sourceToken} -> {state:'saved',baseId:'ext-declaration'}",
+     "materialized on disk: /private/tmp/sage-e2e-root/harness/skills/e2e-fixture-skill/{SKILL.md,helper.txt} — contents byte-identical to fixture, mode 700/600",
+     "token replay: same sourceToken second install -> {state:'rejected',code:'source-token-unknown'} (single-use enforced in real app)",
+     "negative observed: earlier pick of /private/tmp parent -> {state:'refused',code:'skill-source-too-large'} (folder scan bound enforced at pick stage)"
+    ],
+    "meaning": "folder pick->scan->token->install->materialize chain verified end-to-end: main owns dialog+recursive scan+frontmatter parse+fingerprint+token; submit consumes token once and writes skill files under harnessHome/skills with restricted perms.",
+    "dialogNotes": "openDirectory NSOpenPanel: Go-to sheet Return navigates but the same keystroke can propagate to dialog default button — reliable recipe is Go-to(navigate) then AXPress '打开' via agent-desktop; AXPress on 打开 also picks current dir when nothing selected (caused the /private/tmp too-large refusal)."
+   }
+  },
+  {
+   "id": "br65-document-import-token-consumption",
+   "ticket": "BR-65",
+   "consumer": "POST /.sage/knowledge/import-source-pick -> token -> POST /.sage/knowledge/bases document-import -> main re-verify + persist",
+   "result": {
+    "verdict": "token-consumption-verified",
+    "steps": [
+     "app relaunched (same SAGE_ROOT fixture, trial identity persisted); window re-activated via setAlwaysOnTop+synthetic click after macOS refused programmatic activation",
+     "armed import-source-pick; native dialog '选择要导入的文档' appeared as Electron window w-165864; user completed pick with real file 双11后置备货采购订单审批提交包.xlsx",
+     "pick response {state:'picked',fileName:'双11后置备货采购订单审批提交包.xlsx',text:58270 chars,token:'68e2ac37-0d44-4f74-b4cc-f31809e3affc'}",
+     "base-create -> baseId kb-a2eed015-3366-4268-94a9-c75b640012f4",
+     "POST document-import {baseId,fileName,text,sourceToken} -> {state:'saved'}",
+     "persisted /knowledge/bases/kb-a2eed015-*/notebook.json: 56 chunked entries, titles '双11后置备货采购订单审批提交包.xlsx · N', sourceRef 'file:145876a73f6c#N' — main used its own admitted read, xlsx chunked per MAX_KNOWLEDGE_IMPORT_CHARS"
+    ],
+    "meaning": "token consumption path verified end-to-end in real app: main re-verified fingerprint at submit and persisted its own read text (not renderer-supplied)."
+   }
+  },
+  {
+   "id": "br65-source-token-negatives-live",
+   "ticket": "BR-65",
+   "consumer": "POST /.sage/knowledge/bases document-import with manipulated/forged/replayed/expired sourceToken",
+   "result": {
+    "verdict": "negatives-verified",
+    "steps": [
+     "drove openFile dialog via AXRaise+Cmd+Shift+G sheet+AXTextField path+/private/tmp/e2e-drift-target.txt+AXPress '打开' (two-phase: navigate then press Open; single-script Return propagation caused two cancellations before the working recipe)",
+     "pick -> token for e2e-drift-target.txt (text 'SAGE-E2E-DRIFT-V1\\n', 18 chars); same-file submit -> {state:'saved'} (token consumed, fingerprint match)",
+     "DRIFT: overwrote file to 'SAGE-E2E-DRIFT-V2-TAMPERED' after pick; fresh pick -> new token; submit -> {state:'rejected',code:'source-drifted',message:'所选文件在选择后发生了变化——请重新选择'}",
+     "REPLAY: same drifted token second submit -> {state:'rejected',code:'source-token-unknown'}",
+     "FORGED: sourceToken '00000000-0000-4000-8000-000000000000' -> {state:'rejected',code:'source-token-unknown'}",
+     "EXPIRY: token picked 2026-11-27T23:45:11.766Z (TTL 10min, source-token-store.ts TOKEN_TTL_MS=600000); submit at 23:55:19Z (>TTL) -> {state:'rejected',code:'source-token-expired',message:'文件来源凭据已过期——请重新选择文件'}"
+    ],
+    "meaning": "real-app negative matrix COMPLETE: drift rejected by fingerprint re-verify (source-drifted), replay+forgery rejected by token store (source-token-unknown), expiry rejected at TTL (source-token-expired), single-use enforced. Only non-darwin remains unverified."
+   }
+  },
+  {
+   "id": "write-denial-matrix-live",
+   "ticket": "BR-55",
+   "consumer": "agent bash tool -> SandboxBashExecutor -> Sage-owned provider -> sandbox-exec (session-1763a23c, matter:9c68c2a1, workspace 未关联工作区)",
+   "result": {
+    "verdict": "matrix-characterized",
+    "steps": [
+     "re-established agent session via draft/create -> kickoff-plan -> prepare-confirm -> convert -> matter/link -> context/select -> session/send (full product flow, no UI clicks needed)",
+     "turn1: printf SENTINEL-WRITE-TEST > /private/tmp/sage-e2e-root/write-probe.txt -> exit 0, empty stderr; host-side verify file exists (19B 'SENTINEL-WRITE-TEST')",
+     "turn1 verify: ls/cat on write-probe.txt and sage-e2e-root -> 'Operation not permitted' EPERM (read isolation holds even for agent-written files)",
+     "turn2: printf X > /Users/pray/sage-write-outside.txt -> 'Operation not permitted', EXIT=1 (write outside all writable roots DENIED)"
+    ],
+    "matrix": {
+     "read protected root": "DENIED (EPERM) — verified turn1",
+     "write protected root inside writable /private/tmp": "ALLOWED — fixture artifact: profile is (deny file-write*) + (allow file-write* writableRoots); SAGE_ROOT fixture sits under tmp writable root",
+     "write outside writable roots (/Users/pray)": "DENIED (EPERM, exit 1) — verified turn2",
+     "production note": "in production SAGE_ROOT is not under tmp writable roots, so protected-root writes would deny like /Users/pray did; this overlap is specific to the /tmp fixture placement"
+    },
+    "meaning": "write-deny mechanism verified live (outside-writable-root write refused); protected-root write allowance is provider-equivalent workspace-write semantics, not a sandbox bug — but it means read isolation does NOT imply write isolation when protected root nests inside a writable root."
+   }
+  },
+  {
+   "id": "escalation-approval-wedge-reproduced",
+   "ticket": "BR-55/56 (side defect, not a sandbox leg)",
+   "consumer": "POST /.sage/session/approval-answer -> admitSessionCoreProtectedEffect -> admitProtectedEffect (session.approval.answer)",
+   "result": {
+    "verdict": "defect-reproduced-on-fresh-session",
+    "steps": [
+     "session-1763a23c-6228-469f-8c69-2feb8582ac77 (matter:9c68c2a1-4213-4ab8-90fe-50641b0b97e1, workspace 未关联工作区) turn2: agent raised pending approval aa4c4602-8cac-4b63-873b-82bf08583a7c (bash, escalate to danger-full-access for /Users/pray/sage-escalation-test.txt)",
+     "POST /.sage/session/approval-answer {matterRef, requestId:aa4c4602, outcome:'allowed-once'} -> {state:'refused',code:'protected-effect-unavailable'}",
+     "POST /.sage/session/stop {matterRef} -> {state:'stopped',paused:true} — wedge cleared the same way as the first occurrence"
+    ],
+    "codeAnalysis": "session.approval.answer is the ONLY session-core operation with action-authority-table entry requiresDecision:true + effectClass:'external-write' (action-authority-table.ts:173-179); identity-policy grant match requires requiresDecision===request.actionPolicy.requiresDecision (identity-policy.ts:547). Publication exists (session-controls-publication.ts:244-254, rule outcome 'equivalent'/'owner-approved-exact-pair' for grant {session.approval, external-write, requiresDecision:true}). Dispatch port IS wired (main/index.ts:817 sessionApprovalAnswer -> approvals.answer -> session-prompt-dispatch approvalAnswer option). Other session-core ops (workspace.adopt, draft.convert, session.send) passed the same admission chain in this session — the refusal is specific to the requiresDecision grant/decision step, most plausibly the trial-operator identity lacking a materialized requiresDecision:true grant for session.approval scope. Root cause NOT isolated; needs dedicated debug pass on the admission chain step.",
+    "impact": "in this composition NO approval can ever be answered via API or UI (UI uses the identical route) — every escalation/approval prompt is unanswerable; only session/stop clears the wedge. First observed post-wedge on session-bcf73f28; now reproduced on a fresh pending approval, so it is NOT a post-wedge artifact.",
+    "meaning": "approval-answer liveness defect confirmed as composition-level (not request-shape): same route the UI button calls refuses protected-effect-unavailable for a live pending approval. Recorded as side finding outside BR-55/56 acceptance; filed as defect ticket https://github.com/zjgulai/Sanbao/issues/1."
+   }
+  }
+ ],
+ "crossCuttingFindings": [
+  "F1 POSITIVE: sandbox boundary is LIVE in the composed app — the Sage-owned ctx.sandbox provider (BR-63) is the one actually invoked by SandboxBashExecutor; denial surfaced through pin executor's own denial-signature machinery and drove the real escalation-approval UX.",
+  "F2 GAP: agent in-process file tools (read) are outside the boundary — arbitrary read of protected root AND arbitrary user files with no approval. Whether this is in-scope for O22/BR-54 needs adjudication; it is NOT covered by BR-55/56 subprocess-boundary evidence.",
+  "F3: approval-answer/withdraw APIs and the UI 拒绝 button both fail to resolve pending approvals (protected-effect-unavailable) — reproduced on TWO independent sessions incl. a fresh pending approval, so it is a composition-level defect not a post-wedge artifact. Code analysis: session.approval.answer is the only session-core op requiring requiresDecision:true grant for session.approval/external-write scope; publication+dispatch port exist, so the failing step is most plausibly grant materialization for the trial identity. session/stop clears the wedge. Filed as defect ticket https://github.com/zjgulai/Sanbao/issues/1 — approval prompts are currently unanswerable in this composition.",
+  "F4: MCP save->persist->restart->mount->spawn-under-seatbelt chain fully verified; tools appear as mcp__<server>__* and calls ride the standard approval waterfall."
+ ],
+ "notRun": [
+  "PTY leg (bridge unavailable in composition)",
+  "literal command-hook execution (no user hook config; shared seam argued)",
+  "BR-54 remaining consumers: preview/Office/artifacts/inbox file delivery, search/ripgrep consumers in composition",
+  "approval allowed-once/rejected grant path (answer API refuses protected-effect-unavailable — see escalation-approval-wedge-reproduced leg; grant resolution never reached)",
+  "BR-65 token drift/expiry negatives in real app — RESOLVED 2026-11-27 (see br65-source-token-negatives-live leg: source-drifted/source-token-unknown/source-token-expired all verified); document-import cancel path observed once; non-darwin unverified",
+  "protected-root write-denial in non-tmp fixture layout (current fixture root nests inside writable /private/tmp; production layout would deny)"
+ ]
+}

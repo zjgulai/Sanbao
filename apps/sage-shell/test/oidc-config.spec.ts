@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { resolveOidcConfig, resolveOidcConfigFile, resolveOidcConfigForLaunch } from '../src/main/oidc-config.js'
+import { resolveOidcConfig, resolveOidcConfigFile, resolveOidcConfigForLaunch } from '../src/main/authority/oidc-config.js'
 
 const ENV = {
   SAGE_OIDC_ISSUER: 'https://auth.example.test/oidc',

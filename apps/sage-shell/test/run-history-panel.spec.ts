@@ -11,7 +11,7 @@ import {
   runOutcomeLabel,
   runSummaryLine,
   type RunSummary,
-} from '../src/product/app/desktop/run-history-panel.js'
+} from '../src/product/app/desktop/session/run-history-panel.js'
 
 const run = (over: Partial<RunSummary> = {}): RunSummary => ({
   runSeq: 4, turn: 1, provider: 'deepseek-official', model: 'deepseek-flash',

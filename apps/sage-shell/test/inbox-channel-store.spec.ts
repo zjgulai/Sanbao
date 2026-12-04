@@ -9,7 +9,7 @@ import {
   inboxChannelsPath,
   mutateInboxChannels,
   readInboxChannels,
-} from '../src/main/inbox-channel-store.js'
+} from '../src/main/inbox/inbox-channel-store.js'
 
 const roots: string[] = []
 const root = (): string => {

@@ -52,6 +52,7 @@ function emptyProfile(): { profileDir: string; overlayPatchPath: string } {
     overlayPatchPath,
     home: join(base, 'home'),
     settingsPatchPath: join(base, 'cordis.settings.patch.yml'),
+    sageRoot: base,
   }
 }
 
@@ -63,6 +64,7 @@ function hostInput(profileDir: string): Parameters<typeof runShellHost>[0] {
     overlayPatchPath: overlay,
     home: join(tmpdir(), 'sage-host-entry-home'),
     settingsPatchPath: join(tmpdir(), 'sage-host-entry-settings.patch.yml'),
+    sageRoot: tmpdir(),
     writeResponse,
   }
 }

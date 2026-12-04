@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { resolveEffectiveContext, sanitizeUntrustedReference } from '../src/main/commerce-session-bridge.js'
-import { mutateMemoryStore } from '../src/main/memory-store.js'
-import { foldSessionRecords } from '../src/main/session-channel-fold.js'
-import { stripInjectedUserContext } from '../src/product/app/desktop/session-message-items.js'
+import { appendKnowledgeEntry, createKnowledgeBase } from '../src/main/knowledge/knowledge-store.js'
+import { resolveEffectiveContext, sanitizeUntrustedReference } from '../src/main/commerce/commerce-session-bridge.js'
+import { mutateMemoryStore } from '../src/main/memory/memory-store.js'
+import { foldSessionRecords } from '../src/main/session/session-channel-fold.js'
+import { mutateWorkspaceRules } from '../src/main/workspace/workspace-rules-store.js'
+import { stripInjectedUserContext } from '../src/product/app/desktop/session/session-message-items.js'
 import { ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []
@@ -62,5 +64,160 @@ describe('A18: KV cache prefix stability, untrusted reference isolation & image/
       { type: 'event', event: { seq: 2, type: 'image/offload', data: {} } },
     ])
     expect(fold.imageOffloadCount).toBe(3)
+  })
+})
+
+describe('NA-04: 7-level ordered degradation of <sage_context_bar>', () => {
+  function seedAllSevenCategories(rootDir: string): void {
+    const kb = createKnowledgeBase(rootDir, { kind: 'base-create', name: '合规手册库', scope: 'user', workspaceRefs: [] })
+    if (kb.state !== 'saved') throw new Error('kb create failed')
+    for (let i = 1; i <= 4; i += 1) {
+      appendKnowledgeEntry(rootDir, {
+        baseId: kb.baseId,
+        title: `德国合规条目${String(i)}`,
+        content: `德国站点电子产品与玩具需核验 LUCID 与 CE 认证文件，确保标签合规且可追溯（第${String(i)}条详细指引）。`.repeat(4),
+      })
+    }
+    mutateWorkspaceRules(rootDir, {
+      kind: 'rule-create',
+      workspaceRef: 'ws-de',
+      title: '德语合规回复规则',
+      body: '所有发往德国站客户与审核团队的说明必须附带德语条款编号与合规证明核对表。'.repeat(5),
+    })
+    mutateMemoryStore(rootDir, {
+      kind: 'item-create',
+      category: 'lessons',
+      content: '德国站退货质检与毛利复核必须在 48 小时内完成，避免仓租与 FBA 滞纳费用继续扩大损失。'.repeat(2),
+    })
+  }
+
+  it('preserves byte-parity (zero omitted marker) when under 16,384 chars', () => {
+    const base = mkdtempSync(join(tmpdir(), 'sage-na04-under-'))
+    tempDirs.push(base)
+    const paths = resolveSagePaths({ home: join(base, 'home'), platform: 'darwin', root: join(base, 'root') })
+    ensureSageDirectoriesSync(paths)
+    seedAllSevenCategories(paths.root)
+
+    const prompt = '请调用 [/skill:cross-border-margin-audit] 与 [/plugin:mcp-amazon-sp] 为 AGT-002 核算售价 $29.99 采购 ¥45 并结合【关联知识库：合规手册库】核查德国站退货与毛利'
+    const res = resolveEffectiveContext(paths, prompt, { deferPersist: true, workspaceRef: 'ws-de' })
+    expect(res.enrichedText.length).toBeLessThanOrEqual(16_384)
+    expect(res.enrichedText).not.toContain('omitted:')
+    expect(res.omittedCount).toBe(0)
+    expect(res.omittedCategories).toEqual([])
+    expect(res.contextBarDropped).toBe(false)
+    expect(res.sources).toEqual(expect.arrayContaining([
+      'expert:agt-002',
+      'skill:cross-border-margin-audit',
+      'plugin:mcp-amazon-sp',
+      'operator:commerce_margin_calc',
+      'rule:' + res.sources.find((s) => s.startsWith('rule:'))!.slice('rule:'.length),
+    ]))
+  })
+
+  it('degrades <sage_context_bar> in exact 7-level order to keep 15,000+2,000 prompt within 16,384 chars and strips cleanly', () => {
+    const base = mkdtempSync(join(tmpdir(), 'sage-na04-trim-'))
+    tempDirs.push(base)
+    const paths = resolveSagePaths({ home: join(base, 'home'), platform: 'darwin', root: join(base, 'root') })
+    ensureSageDirectoriesSync(paths)
+    seedAllSevenCategories(paths.root)
+
+    const triggerPrefix = '请调用 [/skill:cross-border-margin-audit] 与 [/plugin:mcp-amazon-sp] 为 AGT-002 核算售价 $29.99 采购 ¥45 并结合【关联知识库：合规手册库】核查德国站退货质检与毛利：'
+    // First confirm unconstrained meta is > 1500 chars so 15,000 + meta exceeds 16,384
+    const baselineUnconstrained = resolveEffectiveContext(paths, triggerPrefix, { deferPersist: true, workspaceRef: 'ws-de' })
+    const baselineTail = baselineUnconstrained.enrichedText.slice(triggerPrefix.length)
+    expect(baselineTail.length).toBeGreaterThan(1500)
+
+    const padLen = 15_000 - triggerPrefix.length
+    const largePrompt = triggerPrefix + '测'.repeat(padLen)
+    expect(largePrompt.length).toBe(15_000)
+
+    const res = resolveEffectiveContext(paths, largePrompt, { deferPersist: true, workspaceRef: 'ws-de' })
+    expect(res.enrichedText.startsWith(largePrompt)).toBe(true)
+    expect(res.enrichedText.length).toBeLessThanOrEqual(16_384)
+    expect(res.contextBarDropped).toBe(false)
+    expect(res.omittedCount).toBeGreaterThan(0)
+    // Drop order: 1. commerce -> 2. plugin -> 3. memory -> 4. kb -> 5. sop -> 6. rule -> 7. expert
+    const omittedNames = res.omittedCategories?.map((o) => o.category) ?? []
+    expect(omittedNames[0]).toBe('commerce')
+    // Expert stays highest priority when still fits
+    expect(res.sources).toContain('expert:agt-002')
+    expect(res.enrichedText).toContain(' | omitted:')
+
+    // Dropped categories must also be absent from res.sources
+    if (omittedNames.includes('commerce')) {
+      expect(res.sources.some((s) => s.startsWith('operator:') || s.startsWith('tool:') || s.startsWith('rework:'))).toBe(false)
+    }
+    if (omittedNames.includes('plugin')) {
+      expect(res.sources.some((s) => s.startsWith('plugin:'))).toBe(false)
+    }
+
+    // Header hash & sources strip cleanly in UI parser
+    const stripped = stripInjectedUserContext(res.enrichedText)
+    expect(stripped.displayUserText).toBe(largePrompt)
+    expect(stripped.ecHash).toBe(res.contextHash)
+    expect(stripped.ecSources).toEqual(res.sources)
+  })
+
+  it('follows full 7-level drop sequence up to expert as remaining budget shrinks', () => {
+    const base = mkdtempSync(join(tmpdir(), 'sage-na04-seq-'))
+    tempDirs.push(base)
+    const paths = resolveSagePaths({ home: join(base, 'home'), platform: 'darwin', root: join(base, 'root') })
+    ensureSageDirectoriesSync(paths)
+    seedAllSevenCategories(paths.root)
+
+    const triggerPrefix = '请调用 [/skill:cross-border-margin-audit] 与 [/plugin:mcp-amazon-sp] 为 AGT-002 核算售价 $29.99 采购 ¥45 并结合【关联知识库：合规手册库】核查德国站退货质检与毛利：'
+    // Pad to 15,950 chars (~434 char budget: enough for header + wrapper + expertLine ~369 chars, not rule)
+    const keepExpertPrompt = triggerPrefix + '试'.repeat(15_950 - triggerPrefix.length)
+    const keepExpertRes = resolveEffectiveContext(paths, keepExpertPrompt, { deferPersist: true, workspaceRef: 'ws-de' })
+    expect(keepExpertRes.enrichedText.length).toBeLessThanOrEqual(16_384)
+    expect(keepExpertRes.omittedCategories?.map((o) => o.category)).toEqual(['commerce', 'plugin', 'memory', 'kb', 'sop', 'rule'])
+    expect(keepExpertRes.sources).toEqual(['expert:agt-002'])
+    expect(keepExpertRes.contextBarDropped).toBe(false)
+
+    // Pad further to 16,180 chars (~204 char budget: too small even for expertLine, so all 7 drop in exact order while omitted header remains)
+    const dropAllPrompt = triggerPrefix + '试'.repeat(16_180 - triggerPrefix.length)
+    const dropAllRes = resolveEffectiveContext(paths, dropAllPrompt, { deferPersist: true, workspaceRef: 'ws-de' })
+    expect(dropAllRes.enrichedText.length).toBeLessThanOrEqual(16_384)
+    expect(dropAllRes.omittedCategories?.map((o) => o.category)).toEqual(['commerce', 'plugin', 'memory', 'kb', 'sop', 'rule', 'expert'])
+    expect(dropAllRes.sources).toEqual([])
+    expect(dropAllRes.enrichedText).toContain(' | omitted:commerce(')
+    const stripped = stripInjectedUserContext(dropAllRes.enrichedText)
+    expect(stripped.displayUserText).toBe(dropAllPrompt)
+    expect(stripped.ecSources).toEqual([])
+  })
+
+  it('drops the entire <sage_context_bar> cleanly when even the header exceeds remaining budget', () => {
+    const base = mkdtempSync(join(tmpdir(), 'sage-na04-extreme-'))
+    tempDirs.push(base)
+    const paths = resolveSagePaths({ home: join(base, 'home'), platform: 'darwin', root: join(base, 'root') })
+    ensureSageDirectoriesSync(paths)
+    seedAllSevenCategories(paths.root)
+
+    const triggerPrefix = '请调用 [/skill:cross-border-margin-audit] 与 [/plugin:mcp-amazon-sp] 为 AGT-002 核算售价 $29.99 采购 ¥45 并结合【关联知识库：合规手册库】核查德国站退货质检与毛利：'
+    const nearCapPrompt = triggerPrefix + '极'.repeat(16_370 - triggerPrefix.length)
+    expect(nearCapPrompt.length).toBe(16_370)
+
+    const res = resolveEffectiveContext(paths, nearCapPrompt, { deferPersist: true, workspaceRef: 'ws-de' })
+    expect(res.enrichedText).toBe(nearCapPrompt)
+    expect(res.enrichedText.length).toBe(16_370)
+    expect(res.contextBarDropped).toBe(true)
+    expect(res.omittedCount).toBeGreaterThan(0)
+    expect(res.sources).toEqual([])
+    expect(res.omittedCategories?.map((o) => o.category)).toEqual(['commerce', 'plugin', 'memory', 'kb', 'sop', 'rule', 'expert'])
+  })
+
+  it('leaves user prompts already over 16,384 chars untouched so session-channel refuses them', () => {
+    const base = mkdtempSync(join(tmpdir(), 'sage-na04-oversize-'))
+    tempDirs.push(base)
+    const paths = resolveSagePaths({ home: join(base, 'home'), platform: 'darwin', root: join(base, 'root') })
+    ensureSageDirectoriesSync(paths)
+
+    const overCapPrompt = '为 AGT-002 核对：' + '超'.repeat(16_490)
+    expect(overCapPrompt.length).toBeGreaterThan(16_384)
+    const res = resolveEffectiveContext(paths, overCapPrompt, { deferPersist: true })
+    expect(res.enrichedText).toBe(overCapPrompt)
+    expect(res.enrichedText.length).toBeGreaterThan(16_384)
+    expect(res.contextBarDropped).toBe(true)
+    expect(res.sources).toEqual([])
   })
 })

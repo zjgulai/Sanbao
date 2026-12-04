@@ -9,7 +9,18 @@ import { describe, expect, it } from 'vitest'
  *  The ceilings are a ratchet. A sheet not listed has a ceiling of 0. Avatar-initial glyphs
  *  scale with the avatar, not with text. `styles-overhaul.ts` reached 0 on 2026-11-16 (B7c). */
 const desktopDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'product', 'app', 'desktop')
-const SHEETS = ['styles.ts', 'styles-lifecycle.ts', 'styles-sidebar.ts', 'styles-shell.ts', 'styles-overhaul.ts']
+const SHEETS = [
+  'styles.ts',
+  'styles-lifecycle.ts',
+  'styles-sidebar.ts',
+  'styles-shell.ts',
+  'styles-overhaul.ts',
+  'styles-ui.ts',
+  'ui/styles-static-surface.ts',
+  'workspace/styles-workspace.ts',
+  'extensions/styles-mcp.ts',
+  'session/styles-session.ts',
+]
 const FONT_SCALE = new Set([11, 12, 13, 14, 16, 20, 28])
 const RADIUS_SCALE = new Set([6, 10, 14, 999])
 const CEILING: Readonly<Record<string, { readonly font: number, readonly radius: number }>> = {}
@@ -37,5 +48,15 @@ describe('desktop design scale (DESIGN.md)', () => {
       if (radius > ceiling.radius) over.push(`${name}: ${String(radius)} off-scale radii > ${String(ceiling.radius)}`)
     }
     expect(over, 'use a value from the DESIGN.md scale').toEqual([])
+  })
+
+  it('keeps the appearance style cards responsive at narrow windows', () => {
+    const source = readFileSync(join(desktopDir, 'styles.ts'), 'utf8')
+    expect(source).toContain('.settings-appearance .style-card-grid')
+    expect(source).toContain('grid-template-columns: repeat(auto-fit, minmax(160px, 1fr))')
+    expect(source).toContain('@media (max-width: 920px)')
+    expect(source).toContain('@media (max-width: 620px)')
+    const lifecycle = readFileSync(join(desktopDir, 'styles-lifecycle.ts'), 'utf8')
+    expect(lifecycle).toContain('@media (max-width: 700px) { .sage-desktop .settings-nav { position: static; max-height: none; } }')
   })
 })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ProjectionReadScope } from '../src/appservice/projection-read-admission.js'
-import { projectionReadScope } from '../src/main/projection-read-scope.js'
+import { projectionReadScope } from '../src/main/authority/projection-read-scope.js'
 
 const firstScope: ProjectionReadScope = {
   matterRef: 'matter:first',

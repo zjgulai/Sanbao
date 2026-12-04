@@ -13,7 +13,6 @@ import {
   isCallerFact,
   isIdentityPolicyFact,
   isMatchedCandidateFact,
-  isRecord,
   isRef,
   type CallerAdmissionFact,
   type FreshIdentityPolicyFact,
@@ -23,6 +22,7 @@ import {
   type ProtectedEffectStepResult,
   type RequestScopedActiveContext,
 } from './protected-effect-admission.js'
+import { isRecord } from '../base/record.js'
 
 export type DraftCustodyOperation =
   | 'draft.create'

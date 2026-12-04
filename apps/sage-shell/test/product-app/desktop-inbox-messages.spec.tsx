@@ -6,7 +6,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { InboxMessagesSection } from '../../src/product/app/desktop/inbox-messages-section.js'
+import { InboxMessagesSection } from '../../src/product/app/desktop/inbox/inbox-messages-section.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -254,5 +254,85 @@ describe('inbox messages section (S047–S053)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('passes real active channels to InboxWakeFunnelCard instead of hardcoded 0 (E2E-07)', async () => {
+    stubFetch()
+    const channels = [
+      {
+        channelId: 'INB-11111111', type: 'feishu' as const, source: 'file' as const, name: '飞书1',
+        chatId: null, credentialsRef: null, wakePolicy: { mode: 'poll' as const, intervalSec: 300 },
+        deliveryMode: 'realtime' as const, status: 'active' as const, lastPollAt: null, lastError: null,
+        dropDirectory: '/tmp/a', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+      },
+      {
+        channelId: 'INB-22222222', type: 'wecom' as const, source: 'platform' as const, name: '企微2',
+        chatId: null, credentialsRef: 'WECOM_APP_CREDENTIAL', wakePolicy: { mode: 'webhook' as const, intervalSec: 300 },
+        deliveryMode: 'realtime' as const, status: 'active' as const, lastPollAt: null, lastError: null,
+        dropDirectory: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+      },
+      {
+        channelId: 'INB-33333333', type: 'feishu' as const, source: 'file' as const, name: '已暂停',
+        chatId: null, credentialsRef: null, wakePolicy: { mode: 'poll' as const, intervalSec: 300 },
+        deliveryMode: 'silent' as const, status: 'paused' as const, lastPollAt: null, lastError: null,
+        dropDirectory: '/tmp/c', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+      },
+    ]
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    act(() => { root.render(createElement(InboxMessagesSection, { matters: MATTERS, channels })) })
+    cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
+    await act(async () => {})
+    await act(async () => {})
+    expect(container.querySelector('[aria-label="收件四级唤醒漏斗"]')?.textContent).toContain('已启用 2 个渠道')
+  })
+
+  it('一键转为新任务 creates a guarded draft, persists linkedDraftId, and navigates cleanly on前往新任务 (E2E-07)', async () => {
+    const calls: Array<{ url: string; method: string; body?: unknown }> = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      const method = init?.method ?? 'GET'
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as unknown : undefined
+      calls.push({ url, method, body })
+      if (url === '/.sage/draft/create') {
+        return Response.json({ state: 'created', draft: { draftId: 'draft:inbox-42' } })
+      }
+      if (url === '/.sage/inbox/channels') {
+        return Response.json({ state: 'read', channels: [], capturedAt: '2026-12-02T00:00:00.000Z' })
+      }
+      if (method === 'GET') {
+        return Response.json({ state: 'read', messages: MESSAGES, capturedAt: '2026-12-02T00:00:00.000Z' })
+      }
+      return Response.json({ state: 'saved', entity: 'message', id: 'MSG-AAAABBBB', deduplicated: false, savedAt: '2026-12-02T00:00:00.000Z' })
+    }))
+    const onNavigate = vi.fn()
+    const onCloseDrawer = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    act(() => { root.render(createElement(InboxMessagesSection, { matters: MATTERS, onNavigate, onCloseDrawer })) })
+    cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
+    await act(async () => {})
+    await act(async () => {})
+
+    act(() => { button(container, '转为新任务 王芳').click() })
+    await act(async () => {})
+    await act(async () => {})
+    const draftCall = calls.find((call) => call.url === '/.sage/draft/create')
+    expect(draftCall?.body).toMatchObject({
+      deliverable: '收件消息处置任务',
+    })
+    expect(String((draftCall?.body as Record<string, unknown>).goal)).toContain('[来自收件箱: 飞书/王芳]')
+    expect(calls.filter((call) => call.url === '/.sage/inbox/messages' && call.method === 'POST').map((c) => c.body)).toContainEqual({
+      action: 'message-update',
+      messageId: 'MSG-AAAABBBB',
+      linkedDraftId: 'draft:inbox-42',
+    })
+    expect(container.textContent).toContain('已转为新任务草稿 draft:inbox-42（确认后才开工）')
+
+    act(() => { button(container, '前往新任务 王芳').click() })
+    expect(onCloseDrawer).toHaveBeenCalledTimes(1)
+    expect(onNavigate).toHaveBeenCalledWith('新任务')
   })
 })

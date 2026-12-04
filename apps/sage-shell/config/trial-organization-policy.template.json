@@ -203,6 +203,13 @@
     },
     {
       "roleRef": "role:owner",
+      "operation": "session.suggestions.generate",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
       "operation": "session.job.read",
       "actionScope": "projection.read",
       "effectClass": "local-read",
@@ -430,6 +437,13 @@
       "operation": "session.queue.remove",
       "actionScope": "session.queue",
       "effectClass": "external-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.title.rename",
+      "actionScope": "session.title",
+      "effectClass": "local-write",
       "requiresDecision": false
     },
     {

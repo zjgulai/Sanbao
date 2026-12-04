@@ -18,8 +18,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useDesktopSession } from '../../src/product/app/desktop/session-controller.js'
-import type { DesktopRead } from '../../src/product/app/desktop/client.js'
+import { useDesktopSession } from '../../src/product/app/desktop/session/session-controller.js'
+import type { DesktopRead } from '../../src/product/app/desktop/client/client.js'
 
 const mounted: Array<() => void> = []
 afterEach(() => {

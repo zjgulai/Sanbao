@@ -6,6 +6,7 @@
  * pre-read freshness have all passed. The returned value stays private until a second freshness
  * check succeeds, so a context change during I/O cannot escape as a stale projection.
  */
+import { isRecord } from '../base/record.js'
 
 export const PROJECTION_READ_OPERATIONS = [
   'state.read',
@@ -21,6 +22,7 @@ export const PROJECTION_READ_OPERATIONS = [
   'session.job.read',
   'session.attempt.status',
   'session.stream.follow',
+  'session.suggestions.generate',
   'search.query',
   'artifacts.observe',
   'artifacts.open',
@@ -213,10 +215,6 @@ type ProjectionReadFailureState = 'unavailable' | 'denied' | 'stale'
 type CheckedStep<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly state: ProjectionReadFailureState }
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function isRef(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0

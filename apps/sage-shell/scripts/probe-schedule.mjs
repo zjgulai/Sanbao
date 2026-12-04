@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { isHostEvent, SHELL_HOST_PROTOCOL_VERSION } from '../lib/protocol.js'
 import { readActiveProfile, resolveSagePaths } from '../lib/profile/paths.js'
-import { resolveHostRuntime } from '../lib/main/runtime.js'
+import { resolveHostRuntime } from '../lib/main/runtime/runtime.js'
 
 const paths = resolveSagePaths({ home: homedir(), ...(process.env.SAGE_ROOT === undefined ? {} : { root: process.env.SAGE_ROOT }) })
 const activeProfile = await readActiveProfile(paths)

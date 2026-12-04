@@ -33,6 +33,7 @@
 | `sage-product-boundary` | 是 | Sage renderer 只消费固定 `/.sage/*` 合同；Capability Adapter 是唯一允许访问 host connection 的产品接缝（[ADR-0159](adr/ADR-0159.md)） |
 | `sage-data-isolation` | 是 | Sage 资料根、Electron 数据目录、host `DSH_HOME` 与 active profile generation 必须与旧 DSH 数据隔离（[ADR-0159](adr/ADR-0159.md)） |
 | `sage-appservice-import-firewall` | 是 | Application Service 编排面的导入防火墙 |
+| `sage-architecture-rules` | 是 | `apps/sage-shell/src` 的层归属、依赖方向（含 type-only 与指名接缝）、文件级值导入环、规范原语唯一定义、Host 运行时闭包与 `HOST_LIB_FILES` 对账；既有违规为只减不增的豁免（[ADR-0549](adr/ADR-0549.md)、[ADR-0550](adr/ADR-0550.md)） |
 | `sage-route-authority` | 是 | 91 条 `/.sage/*` route 与 checked-in authority matrix 对钉；method/classification/provider/准入 source fact 和 mutation 负控防止 read/effect 或 local-system route 协调漂移（[ADR-0270](adr/ADR-0270.md)） |
 | `sage-sanbao-state-matrix` | 是 | Sanbao pin 下 59 组/237 状态逐行校验 UI、Application Service、Host、Electron、视觉五维；Pages、prototype observation、fixture、ignored candidate 与 DMG 都不能把行伪升为 integrated（[ADR-0269](adr/ADR-0269.md)） |
 | `sage-progress-taxonomy` | 是 | 产品进度分类台账 `docs/specs/sage-product-progress-taxonomy.json` 逐行对钉 |
@@ -118,8 +119,53 @@ Tier E 于 2026-11-14 删除，本节原模块地图整体退役；决策与形�
 
 当前活动面：
 
-- 产品壳与宿主：`apps/sage-shell/`（Electron 主进程、Capability Adapter、profile 装配）
+- 产品壳与宿主：`apps/sage-shell/`（Electron 主进程、Capability Adapter、profile 装配；分层见下表）
 - 内测打包：`packaging-sage/`（produce-inputs → assemble → sign-local → dmg → verify）
 - 门禁与脚本：`scripts/gate.mjs` + `scripts/gates/`（Sage-only 注册表）
 - 治理资产：`assets/`（figma 参照、experts 源数据）、`docs/`（ADR/notes/specs/plans）
 - vendor 参照：`vendor/dsh-desktop/`（只读基座）、`vendor/sanbao-prototype/`（Sanbao 矩阵来源）
+
+### 3.1 `apps/sage-shell/src` 分层
+
+依赖方向的唯一事实源是 `scripts/gates/sage-architecture-rules.mjs` 的 `LAYER_RULES`（[ADR-0549](adr/ADR-0549.md)）；本表只写职责与运行位置，不复述方向表。主链路：renderer → `/.sage/*` 合同 → appservice → main 的 provider → host 桥 / 本地数据根。
+
+| 层 | 路径 | 职责 | 运行位置 |
+| --- | --- | --- | --- |
+| base | `src/base/` | 零外部依赖的语言级原语；只可 import 本层（[ADR-0563](adr/ADR-0563.md)） | 全部 |
+| protocol | `src/protocol.ts` | 壳与 Host 子进程之间的版本化控制消息与帧协议 | main、host |
+| domain | `src/domain/` | 经营事项状态机与编解码、协作对象、上游包身份常量 | 全部 |
+| security | `src/security/` | 身份策略、Capability Registry、兼容矩阵、外部能力证据的判定内核；OIDC 协议原语 | main |
+| profile | `src/profile/` | Sage 数据根路径、profile 物化与代际、运行时制品 attestation、沙箱 profile 生成、基座 pin 兼容判定、trial 根标记 | main、host、打包脚本 |
+| persistence | `src/persistence/` | 事项事件库、协作库、兼容评估证据库 | main |
+| host | `src/host/` | Cordis Host 子进程：启动 profile、受控方法桥端点、审批与澄清中继、沙箱 provider；唯一允许读 Cordis 服务的源码树（[ADR-0198](adr/ADR-0198.md)） | host 子进程 |
+| product | `src/product/`（不含 `app/`） | renderer 与 main 共用的产品合同与业务逻辑：`/.sage/*` 路径常量、视图状态 schema、主题 token、品牌与字体、生成的专家与市场注册表；`experts/`（技能包、SOP 目录、工具策略）、`commerce/`（跨境电商规则引擎）、`models/`（中转站与模型路由引擎） | main、renderer |
+| appservice | `src/appservice/` | Application Service：`/.sage/*` 路由骨架、DTO 合同、准入内核、命令管线、unavailable-first 组合 | main |
+| renderer | `src/product/app/` | Sage 自有 React 界面；只经 `/.sage/*` 合同取数；不被 main 依赖（[ADR-0556](adr/ADR-0556.md)）；`desktop/` 的业务文件住模块子目录，见 3.1.1 | Electron renderer |
+| main | `src/main/` | Electron 主进程：窗口与启动、Host 进程管理、Application Service 的 provider 接线、本地 store、会话通道与各产品能力；业务文件住模块子目录，见 3.1.1 | Electron main |
+
+### 3.1.1 `main/` 与 `desktop/` 的模块目录
+
+模块目录名与允许留在顶层的文件名单的唯一事实源是 `scripts/gates/sage-architecture-rules.mjs` 的 `MODULE_ROSTERS`（[ADR-0560](adr/ADR-0560.md)）；本表只写职责。新文件必须放进一个模块目录；顶层只留组合根、接线、入口与跨模块共用件。
+
+| 模块 | `src/main/` 里的职责 | `src/product/app/desktop/` 里的职责 |
+| --- | --- | --- |
+| （顶层） | `index.ts` 组合根、`app-service*` 与 `main-*` 接线、本地系统 runner、进程入口（MCP server、preload）、共用存储原语 | `main.tsx` 入口、`page.tsx` 页面壳、首页与侧栏壳、样式表、跨模块动作 |
+| `shell/` | 窗口、启动序、进程环境、Sanbao surface | — |
+| `runtime/` | Host 运行时与进程、运行时清单、代际、兼容 publication | — |
+| `authority/` | 身份、授权、组织策略、OIDC、trial、凭证 | — |
+| `session/` | 会话通道、提示准入链、审批、澄清、计划、排程、队列与会话旁的 store | 会话视图、任务、计划、运行记录、产物与验收 |
+| `matter/` | 活跃事项、草稿托管、验收、产物、复核 | 事项页、事项动作、新建事项 |
+| `workspace/` | 工作区采纳、文件、变更、规则 | 工作区页与规则 |
+| `inbox/`、`notification/` | 消息渠道、投递、通知 | 消息与通知页 |
+| `memory/`、`knowledge/` | 记忆、知识库、图谱、进化提案、Playbook | 协作、知识、图谱、搜索、监测 |
+| `extensions/`、`market/` | 插件、技能、MCP、专家目录、市场 | 扩展目录、插件、MCP、预设技能、市场 |
+| `commerce/` | 电商算子、计费、领域数据 | — |
+| `domain/` | 自动化与领域能力的来源与引擎 | — |
+| `source/` | 来源准入与选取 | — |
+| `settings/` | 设备设置、模型配置、读数、诊断 | 设置各页、模型路由、用量与计费、引导 |
+| `observability/` | 运行日志、监控、遥测、路由指标 | — |
+| `composer/` | — | 输入区、附件、编辑草稿、参数、快速开始 |
+| `experts/` | — | 专家、团队、编排 |
+| `automation/` | — | 自动化表单与运行面板 |
+| `client/` | — | `/.sage/*` 请求客户端与读数解析 |
+| `ui/` | — | 跨模块的界面原语与文案工具 |

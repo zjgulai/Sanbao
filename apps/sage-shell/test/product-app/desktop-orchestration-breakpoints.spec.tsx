@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { OrchestrationPage } from '../../src/product/app/desktop/orchestration-page.js'
+import { OrchestrationPage } from '../../src/product/app/desktop/experts/orchestration-page.js'
 
 /** B6/B7 (ADR-0438 D9): the orchestration page's honest skeleton and the two pinned breakpoints.
  *
@@ -30,29 +30,20 @@ function mount() {
 describe('orchestration page (frames 21-22)', () => {
   it('names the missing facts instead of drawing placeholder lanes', () => {
     const container = mount()
-    const page = container.querySelector('[aria-label="编排视图"]')!
+    const page = container.querySelector('[aria-label="协作流程"]')!
     expect(page).not.toBeNull()
-    expect(page.textContent).toContain('编排视图尚未接通')
-    // ADR-0441 / B6: the Playbook store now exists, so the honest sentence names only what is
-    // still missing — the multi-expert execution runtime — instead of also denying the store.
-    expect(page.textContent).toContain('没有多专家并行执行的运行时记录')
-    expect(page.textContent).not.toContain('也没有 Playbook 存储')
+    expect(page.textContent).toContain('配置好专家顺序和分工后')
     // A lane canvas is still absent, and that has to stay visible rather than implied.
-    expect(page.textContent).toContain('泳道编排')
-    // Q3-19: internal frame/feature codenames are gone from the page body.
     expect(page.textContent).not.toContain('帧 22')
     expect(page.textContent).not.toContain('WakerFlow 七要素草稿')
   })
 
   it('offers save-as-Playbook only as a real write, and still no fabricated lane canvas', () => {
     const container = mount()
-    // Without a store the save control is still present but disabled and explained: a button that
-    // cannot write must not look like it can.
-    const save = container.querySelector<HTMLButtonElement>('button[aria-label="存为 Playbook"]')
+    const save = container.querySelector<HTMLButtonElement>('button[aria-label="存为协作流程"]')
     expect(save).not.toBeNull()
     expect(save!.disabled).toBe(true)
-    expect(container.textContent).toContain('Playbook 存储不可用，因此不能保存')
-    // The lane canvas is still not drawn: there is no runtime to draw it from.
+    expect(container.textContent).toContain('暂不能保存流程')
     expect(container.querySelector('[aria-label="泳道"]')).toBeNull()
   })
 
@@ -78,18 +69,15 @@ describe('orchestration page (frames 21-22)', () => {
       }))
     })
     cleanups.push(() => { act(() => root.unmount()); container.remove() })
-    const list = container.querySelector('[aria-label="Playbook 运行记录列表"]')?.textContent ?? ''
+    const list = container.querySelector('[aria-label="流程运行记录列表"]')?.textContent ?? ''
     expect(list).toContain('失败 · turn-timeout · 已投递 request:ack-1')
     expect(list).not.toContain('已完成')
   })
 
   it('separates what works today from what is still missing', () => {
     const container = mount()
-    expect(container.textContent).toContain('现在可以做什么')
-    expect(container.textContent).toContain('那是一段提示词文本，不是可保存的编排对象')
-    // ADR-0441 made the store real; the needs list must name execution gaps, not deny storage.
-    expect(container.textContent).toContain('步骤执行')
-    expect(container.textContent).not.toContain('Playbook 存储：可命名保存')
+    expect(container.textContent).toContain('如何使用协作流程')
+    expect(container.textContent).toContain('定时运行')
   })
 
   it('binds experts per step and renders saved Playbooks with step-expert labels (S6 & ADR-0493 P2)', async () => {
@@ -131,24 +119,24 @@ describe('orchestration page (frames 21-22)', () => {
     })
     cleanups.push(() => { act(() => root.unmount()); container.remove() })
 
-    expect(container.querySelector('[aria-label="已保存 Playbook 列表"]')?.textContent).toContain('新品上架巡检')
-    expect(container.querySelector('[aria-label="已保存 Playbook 列表"]')?.textContent).toContain('核对库存与价格')
-    expect(container.querySelector('[aria-label="Playbook 运行记录列表"]')?.textContent).toContain('核对库存与价格（已完成 · 产出 req-101）')
+    expect(container.querySelector('[aria-label="已保存协作流程列表"]')?.textContent).toContain('新品上架巡检')
+    expect(container.querySelector('[aria-label="已保存协作流程列表"]')?.textContent).toContain('核对库存与价格')
+    expect(container.querySelector('[aria-label="流程运行记录列表"]')?.textContent).toContain('核对库存与价格（已完成 · 产出 req-101）')
 
-    const swimlaneCanvas = container.querySelector('[aria-label="编排泳道画布"]')
+    const swimlaneCanvas = container.querySelector('[aria-label="协作流程图"]')
     expect(swimlaneCanvas).not.toBeNull()
     const swimlaneSvg = swimlaneCanvas!.querySelector('svg[role="img"]')
     expect(swimlaneSvg).not.toBeNull()
-    expect(swimlaneSvg!.getAttribute('aria-label')).toContain('1 条专家泳道，1 个步骤')
+    expect(swimlaneSvg!.getAttribute('aria-label')).toContain('1 位专家，1 个步骤')
     expect(swimlaneCanvas!.querySelector('[data-step-ordinal="1"]')?.getAttribute('data-step-status')).toBe('succeeded')
 
-    const runBtn = container.querySelector<HTMLButtonElement>('button[aria-label="运行 Playbook 新品上架巡检"]')!
+    const runBtn = container.querySelector<HTMLButtonElement>('button[aria-label="运行流程 新品上架巡检"]')!
     expect(runBtn).not.toBeNull()
     await act(async () => { runBtn.click() })
     expect(runRefs).toEqual(['PB-001'])
 
-    const nameInput = container.querySelector<HTMLInputElement>('input[aria-label="Playbook 名称"]')!
-    const stepsInput = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Playbook 步骤"]')!
+    const nameInput = container.querySelector<HTMLInputElement>('input[aria-label="流程名称"]')!
+    const stepsInput = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="流程步骤"]')!
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(nameInput, '跨境周报编排')
     act(() => { nameInput.dispatchEvent(new Event('input', { bubbles: true })) })
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(stepsInput, '第一步收集销量\n第二步核算毛利')
@@ -159,12 +147,12 @@ describe('orchestration page (frames 21-22)', () => {
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(step1Select, 'AGT-001')
     act(() => { step1Select.dispatchEvent(new Event('change', { bubbles: true })) })
 
-    const step2DepSelect = container.querySelector<HTMLSelectElement>('select[aria-label="步骤 2 依赖关系"]')!
+    const step2DepSelect = container.querySelector<HTMLSelectElement>('select[aria-label="步骤 2 执行顺序"]')!
     expect(step2DepSelect).not.toBeNull()
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(step2DepSelect, 'parallel')
     act(() => { step2DepSelect.dispatchEvent(new Event('change', { bubbles: true })) })
 
-    const saveBtn = container.querySelector<HTMLButtonElement>('button[aria-label="存为 Playbook"]')!
+    const saveBtn = container.querySelector<HTMLButtonElement>('button[aria-label="存为协作流程"]')!
     await act(async () => { saveBtn.click() })
     expect(savedPayloads).toEqual([{
       name: '跨境周报编排',

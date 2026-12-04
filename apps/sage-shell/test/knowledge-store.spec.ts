@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createKnowledgeBase, importKnowledgeDocument, knowledgeBasesIndexPath, readKnowledgeBases, readKnowledgeEntries, writeKnowledgeBases } from '../src/main/knowledge-store.js'
+import { createKnowledgeBase, importKnowledgeDocument, knowledgeBasesIndexPath, readKnowledgeBases, readKnowledgeEntries, writeKnowledgeBases } from '../src/main/knowledge/knowledge-store.js'
 
 const roots: string[] = []
 const root = (): string => {

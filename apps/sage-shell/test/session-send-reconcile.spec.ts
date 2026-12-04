@@ -6,10 +6,10 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createSessionSendReconcile } from '../src/main/session-send-reconcile.js'
-import { createSessionTurnClose } from '../src/main/session-turn-close.js'
-import { createSessionControlCloseRecorder } from '../src/main/session-control-close.js'
-import { createSessionPromptAttemptStore } from '../src/main/session-prompt-attempt-store.js'
+import { createSessionSendReconcile } from '../src/main/session/session-send-reconcile.js'
+import { createSessionTurnClose } from '../src/main/session/session-turn-close.js'
+import { createSessionControlCloseRecorder } from '../src/main/session/session-control-close.js'
+import { createSessionPromptAttemptStore } from '../src/main/session/session-prompt-attempt-store.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import {

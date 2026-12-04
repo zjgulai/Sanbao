@@ -1,25 +1,27 @@
-import { describeControlRefusal } from '../src/product/app/desktop/session-controls.js'
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { describeControlRefusal } from '../src/product/app/desktop/session/session-controls.js'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
-import { createArtifacts } from '../src/main/artifacts.js'
+import { createArtifacts } from '../src/main/matter/artifacts.js'
 import {
   appendBoundedJsonArray0600,
   readJsonArrayWithCorruptBackup,
   savePersistedArray,
   writeAtomicJson0600,
-} from '../src/main/atomic-json-store.js'
-import { createCommerceToolResultsStore } from '../src/main/commerce-session-bridge.js'
-import { createEditDrafts } from '../src/main/edit-drafts.js'
-import { createFeedback } from '../src/main/feedback.js'
-import { createInputSelections } from '../src/main/input-selections.js'
-import { createMatterAdmin } from '../src/main/matter-admin.js'
-import { createPlans } from '../src/main/plans.js'
-import { persistQoderDomainArtifacts } from '../src/main/qoder-domain-stores.js'
-import { createSessionEdits } from '../src/main/session-edits.js'
-import { createFileReferences } from '../src/main/workspace-files.js'
+  writeAtomicJson0600Fsync,
+} from '../src/persistence/atomic-json-store.js'
+import { createCommerceToolResultsStore } from '../src/main/commerce/commerce-session-bridge.js'
+import { createEditDrafts } from '../src/main/session/edit-drafts.js'
+import { createFeedback } from '../src/main/session/feedback.js'
+import { createInputSelections } from '../src/main/session/input-selections.js'
+import { createMatterAdmin } from '../src/main/matter/matter-admin.js'
+import { createPlans } from '../src/main/session/plans.js'
+import { persistQoderDomainArtifacts } from '../src/main/commerce/qoder-domain-stores.js'
+import { createSessionEdits } from '../src/main/session/session-edits.js'
+import { createFileReferences } from '../src/main/workspace/workspace-files.js'
+import { writeExtensionsCategoryLayer } from '../src/main/extensions/extensions.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []
@@ -82,8 +84,34 @@ describe('B3-4 / B3-5 / B3-6: structured write failure across all 10 stores and 
     const dir = makeTempDir()
     const target = blockedStorePath(dir, 'atomic.json')
     expect(writeAtomicJson0600(target, { a: 1 })).toEqual({ ok: false, code: 'persistence-unavailable' })
+    expect(writeAtomicJson0600Fsync(target, { a: 1 })).toEqual({ ok: false, code: 'persistence-unavailable' })
     expect(appendBoundedJsonArray0600(target, { a: 1 })).toEqual({ ok: false, code: 'persistence-unavailable' })
     expect(savePersistedArray(target, 'rows', [{ a: 1 }])).toEqual({ ok: false, code: 'persistence-unavailable' })
+  })
+
+  it('writes identical canonical bytes at mode 0600 in both durability variants', () => {
+    const dir = makeTempDir()
+    for (const [name, write] of [
+      ['plain', writeAtomicJson0600],
+      ['fsync', writeAtomicJson0600Fsync],
+    ] as const) {
+      const target = join(dir, `${name}.json`)
+      expect(write(target, { a: 1 })).toEqual({ ok: true })
+      expect(readFileSync(target, 'utf8')).toBe('{\n  "a": 1\n}\n')
+      expect(statSync(target).mode & 0o777).toBe(0o600)
+    }
+    expect(readdirSync(dir).filter((name) => name.includes('.tmp'))).toEqual([])
+  })
+
+  it('writes an extensions category layer in the canonical JSON byte shape', () => {
+    const dir = makeTempDir()
+    expect(writeExtensionsCategoryLayer({ root: dir } as never, 'skills', [{ id: 'skill-one', name: 'One' }])).toBe(true)
+    const target = join(dir, 'extensions', 'skills.json')
+    const text = readFileSync(target, 'utf8')
+    expect(text.endsWith('\n')).toBe(true)
+    expect(JSON.parse(text)).toEqual([{ insert: [{ id: 'skill-one', name: 'One' }] }])
+    expect(statSync(target).mode & 0o777).toBe(0o600)
+    expect(readdirSync(join(dir, 'extensions')).filter((name) => name.includes('.tmp'))).toEqual([])
   })
 
   it('returns persistence-unavailable and rolls back memory across all 10 stores when persistence fails', async () => {

@@ -3,7 +3,7 @@
  *  now a real message box with 「打开数据目录」/「退出」 so agent-desktop can snapshot it. */
 import { describe, expect, it } from 'vitest'
 
-import { STARTUP_FAILURE_TITLE, surfaceStartupFailure, type StartupFailureMessageBox } from '../src/main/startup-failure.js'
+import { STARTUP_FAILURE_TITLE, surfaceStartupFailure, type StartupFailureMessageBox } from '../src/main/shell/startup-failure.js'
 
 function deps(overrides: Partial<Parameters<typeof surfaceStartupFailure>[1]> = {}) {
   const events: string[] = []

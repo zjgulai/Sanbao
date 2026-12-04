@@ -68,7 +68,7 @@ const contract = JSON.parse(
 )
 const ANCHORS = {
   // Frame 03 copy (ADR-0448 batch 1 replaced the mode-dependent kicker).
-  '新任务': { group: 'primary', anchor: '今天先推进最重要的一件事。' },
+  '新任务': { group: 'primary', anchor: '写下今天要推进的事' },
   '搜索': { group: 'primary', anchor: '执行搜索' },
   '专家': { group: 'navigation', anchor: '岗位专家' },
   // B4-03 (ADR-0442 Q3-09): the Repo Wiki tab is gone; 知识库 is the page's only tab.
@@ -79,7 +79,7 @@ const ANCHORS = {
   '自动化': { group: 'navigation', anchor: '运行记录' },
   '进行中': { group: 'navigation', anchor: '你交办的事进展如何' },
   '工作区': { group: 'primary', anchor: '接入工作区' },
-  '全部任务': { group: 'navigation', anchor: '事项名册的全部入口' },
+  '全部任务': { group: 'navigation', anchor: '查看全部任务' },
   '账号与设置': { group: 'account', anchor: '外观与显示' },
 }
 const PAGES = contract.sweepPages.map((label) => {

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createPlanMode } from '../src/main/plan-mode.js'
+import { createPlanMode } from '../src/main/session/plan-mode.js'
 
 /**
  * Ticket 039 (US-192~194) at the module and route seams.

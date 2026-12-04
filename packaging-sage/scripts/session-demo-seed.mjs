@@ -24,7 +24,7 @@ const pathsModule = await import(`file://${join(shellLib, 'profile/paths.js')}`)
 const domainModule = await import(`file://${join(shellLib, 'domain/business-matter.js')}`)
 const codecModule = await import(`file://${join(shellLib, 'domain/business-matter-codec.js')}`)
 const storeModule = await import(`file://${join(shellLib, 'persistence/business-matter-event-store.js')}`)
-const draftStoreModule = await import(`file://${join(shellLib, 'main/draft-store.js')}`)
+const draftStoreModule = await import(`file://${join(shellLib, 'main/matter/draft-store.js')}`)
 const { randomBytes, randomUUID } = await import('node:crypto')
 
 const args = process.argv.slice(2)

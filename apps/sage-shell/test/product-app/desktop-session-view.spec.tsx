@@ -2,8 +2,9 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DesktopSessionView, TerminalSection, type DesktopSessionViewProps } from '../../src/product/app/desktop/session-view.js'
-import type { DesktopTerminal } from '../../src/product/app/desktop/session.js'
+import { DesktopSessionView, TerminalSection, type DesktopSessionViewProps } from '../../src/product/app/desktop/session/session-view.js'
+import { ToolResultsSection } from '../../src/product/app/desktop/session/session-control-sections.js'
+import type { DesktopTerminal } from '../../src/product/app/desktop/session/session.js'
 import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
 import { renderSageThemeTokenCss } from '../../src/product/theme-tokens.js'
 
@@ -138,7 +139,7 @@ describe('desktop session reads source projections instead of prototype observat
     // Sage-owned panels (编排/档案/侧聊/终端) are session tools, not context tabs — they render
     // as collapsible sections inside 进度.
     expect([...node.querySelectorAll('[role="tablist"][aria-label="会话侧栏视图"] [role="tab"]')].map((tab) => tab.textContent)).toEqual(['进度', '成果', '资料'])
-    expect([...node.querySelectorAll('.rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['档案', '编排'])
+    expect([...node.querySelectorAll('.rail-thread [data-tech-detail="true"] .rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['档案', '协作流程'])
     expect(node.querySelector('section[aria-label="环境信息"], section[aria-label="来源"]')).toBeNull()
     // No `artifacts` prop means the state slot was never read. The rail used to fabricate an
     // empty `read` here and say 尚无观察到产出物, which claims "there are none" from "we did not
@@ -218,10 +219,10 @@ describe('desktop session reads source projections instead of prototype observat
         receipts: [],
       },
     })
-    const section = node.querySelector('.clarifications-section')
+    const section = node.querySelector('.sage-action-dock[data-dock-kind="clarification"]')
     expect(section).not.toBeNull()
     expect(section?.textContent).toContain('这次优先验证哪一部分？')
-    expect(section?.querySelector('button')).toBeNull()
+    expect(section?.querySelector('button, textarea')).toBeNull()
   })
 
   it('labels a blocked turn end as 被阻断结束 (ADR-0313 S06)', () => {
@@ -229,16 +230,17 @@ describe('desktop session reads source projections instead of prototype observat
       execution: 'idle', lastTurnEnd: 'blocked',
       turnProcess: { durationMs: null, endedAt: null, iterations: null, fileWrites: [] },
     })
-    expect(node.querySelector('.turn-process-label')?.textContent).toContain('被阻断结束')
+    expect(node.querySelector('.session-turn-status')?.textContent).toContain('被阻断结束')
   })
 
   it('renders approval waits for a display-only consumer without dead controls (ADR-0313 review)', () => {
     const node = renderSession({
       approvals: { state: 'read', code: null, pending: [{ requestId: 'approval:1', toolName: 'run_shell', reason: null, withdrawable: true }] },
     })
-    const section = node.querySelector('.approvals-section')
+    const section = node.querySelector('.sage-action-dock.sage-approval-card')
     expect(section).not.toBeNull()
-    expect(section?.textContent).toContain('run_shell')
+    expect(section?.getAttribute('data-approval-tool')).toBe('run_shell')
+    expect(section?.textContent).toContain('执行步骤')
     expect(section?.querySelector('button')).toBeNull()
   })
 
@@ -275,7 +277,7 @@ describe('desktop session reads source projections instead of prototype observat
     expect(section?.querySelector('[data-reason]')?.getAttribute('data-reason')).toBe('session-bindings-unreadable') // B3: the code rides data-reason
   })
 
-  it('preserves the 3px solid --sage-warning left border on .approvals-section inside .session-pending across light and dark themes (Contract §8.1)', () => {
+  it('preserves the 3px solid --sage-warning left border on .sage-action-dock.sage-approval-card across light and dark themes (Contract §8.1)', () => {
     const style = document.createElement('style')
     style.textContent = `${renderSageThemeTokenCss()}\n${SAGE_DESKTOP_CSS}`
     document.head.append(style)
@@ -286,7 +288,7 @@ describe('desktop session reads source projections instead of prototype observat
     const node = renderSession({
       approvals: { state: 'read', code: null, pending: [{ requestId: 'approval:1', toolName: 'run_shell', reason: '读取配置', withdrawable: true }] },
     })
-    const section = node.querySelector('.session-pending .approvals-section') as HTMLElement | null
+    const section = node.querySelector('.sage-action-dock.sage-approval-card') as HTMLElement | null
     expect(section).not.toBeNull()
     for (const theme of ['light', 'dark'] as const) {
       document.documentElement.setAttribute('data-sage-theme-effective', theme)
@@ -303,84 +305,78 @@ describe('desktop session reads source projections instead of prototype observat
     }
   })
 
-  it('shows terminal rows and tool results without inventing controls for a display-only consumer (ADR-0314)', async () => {
+  it('shows terminal rows inside folded tech detail without inventing controls for a display-only consumer (ADR-0314)', async () => {
     const node = renderSession({
       execution: 'idle',
       terminal: { state: 'read', reason: null, terminals: [{ terminalId: 't-1', name: null, type: 'shell', status: { kind: 'running' } }] },
-      toolResults: { state: 'read', results: [
-        { resultId: 'r1', tool: 'bash', title: 'bash', at: '', turn: null, state: 'read', fields: [{ kind: 'key-values', entries: [{ name: '退出码', value: '0' }] }] },
-      ] },
     })
     await openRail(node)
+    const techSummary = node.querySelector<HTMLElement>('.rail-thread details.sage-tech-detail > summary')!
+    await act(async () => { techSummary.click() })
     const terminal = node.querySelector('[aria-label="集成终端"]')
     expect(terminal?.textContent).toContain('t-1 · shell')
     expect(terminal?.textContent).toContain('运行中')
     // No onTerminalRead handler: the row renders, but there is no dead open control.
     expect(terminal?.querySelector('button')).toBeNull()
-    const results = node.querySelector('[aria-label="工具结果"]')
-    // B2: the row names the action in user terms, not the raw tool id.
-    expect(results?.textContent).toContain('运行命令')
-    expect(results?.textContent).not.toContain('bash')
-    expect(results?.textContent).toContain('退出码：0')
   })
 
-  it('folds tool results into turn groups in the tail and renders the same nodes flat in the 进度 trajectory (A1+A2)', async () => {
+  it('renders unified TurnStatus per turn in the stream and flat turn trajectory in the 进度 rail (CUX-08 / CUX-09)', async () => {
     const node = renderSession({
       execution: 'idle',
-      toolResults: { state: 'read', results: [
-        { resultId: 'r1', tool: 'bash', title: 'bash', at: '', turn: 1, state: 'read', fields: [{ kind: 'key-values', entries: [{ name: '退出码', value: '0' }] }] },
-        { resultId: 'r2', tool: 'web_search', title: 'web_search', at: '', turn: 2, state: 'read', fields: [{ kind: 'text', text: 'hit' }] },
-      ] },
+      turns: [
+        {
+          runSeq: 1, turn: 1, startedAt: 100, endedAt: 1100, endKind: 'completed', endError: null, partsTruncated: false,
+          parts: [
+            { kind: 'user', requestId: 'req-1', text: '先查一下', files: [], seq: 0 },
+            { kind: 'tool', callId: 'c-1', name: 'bash', file: null, turn: 1, step: 1, state: 'done', startedAt: 200, endedAt: 300, added: null, removed: null, hunks: [], resultType: null, resultText: null, seq: 1 },
+            { kind: 'text', turn: 1, step: 1, text: '第一步完成', interrupted: false, seq: 2 },
+          ],
+        },
+        {
+          runSeq: 2, turn: 2, startedAt: 2000, endedAt: 4000, endKind: 'completed', endError: null, partsTruncated: false,
+          parts: [
+            { kind: 'user', requestId: 'req-2', text: '再搜一下', files: [], seq: 3 },
+            { kind: 'tool', callId: 'c-2', name: 'web_search', file: null, turn: 2, step: 1, state: 'done', startedAt: 2100, endedAt: 2500, added: null, removed: null, hunks: [], resultType: null, resultText: null, seq: 4 },
+            { kind: 'text', turn: 2, step: 1, text: '第二步完成', interrupted: false, seq: 5 },
+          ],
+        },
+      ],
     })
-    // Conversation tail: one collapsed disclosure per turn.
-    const groups = node.querySelectorAll('.conversation-tail details.process-turn')
-    expect(groups).toHaveLength(2)
-    expect(groups[0]?.hasAttribute('open')).toBe(false)
-    expect(groups[0]?.querySelector('summary')?.textContent).toContain('第 1 回合')
-    // 进度 tab: the same folded nodes rendered flat — the trajectory view.
+    const statuses = node.querySelectorAll('.message-scroll .session-turn-status')
+    expect(statuses).toHaveLength(2)
+    expect(statuses[0]?.querySelector('details.session-turn-steps')?.hasAttribute('open')).toBe(false)
     await openRail(node)
-    const trajectory = node.querySelector('.rail-thread .process-trajectory')
+    expect(node.querySelector('[data-rail-turn-summary="true"]')?.textContent).toContain('已完成')
+    const trajectory = node.querySelector('.rail-thread .sage-turn-trajectory')
     expect(trajectory).not.toBeNull()
-    expect(trajectory?.querySelectorAll('li.tool-result-row')).toHaveLength(2)
-    expect(trajectory?.textContent).toContain('第 1 回合 · 处理了 1 项 · 运行命令×1')
-    expect(trajectory?.textContent).toContain('第 2 回合 · 处理了 1 项 · 检索网页×1')
+    expect(trajectory?.querySelectorAll('li.matter-row')).toHaveLength(2)
+    expect(trajectory?.textContent).toContain('第 1 轮')
+    expect(trajectory?.textContent).toContain('第 2 轮')
   })
 
-  it('folds the settled last turn’s process into its reply and keeps older turns in the tail (B2)', () => {
-    const node = renderSession({
+  it('keeps flat turnProcess unified in .session-turn-status and switches between complete and running (CUX-08)', () => {
+    const settled = renderSession({
       execution: 'idle',
       lastTurnEnd: 'completed',
-      turnProcess: { turn: 2, durationMs: 61_000, endedAt: null, iterations: 3, retries: 0, fileWrites: [] },
-      toolResults: { state: 'read', results: [
-        { resultId: 'r1', tool: 'bash', title: 'bash', at: '', turn: 1, state: 'read', fields: [{ kind: 'text', text: 'old' }] },
-        { resultId: 'r2', tool: 'web_search', title: 'web_search', at: '', turn: 2, state: 'read', fields: [{ kind: 'text', text: 'hit' }] },
-      ] },
+      turnProcess: { turn: 2, durationMs: 61_000, endedAt: null, iterations: 3, retries: 0, fileWrites: [{ name: 'web_search', file: null, state: 'done', durationMs: 500, added: null, removed: null, hunks: [] }] },
     })
-    // Turn 2's disclosure lives inside the assistant reply it produced — compact, no turn label.
-    const inline = node.querySelector('.assistant-message details.process-turn.process-turn-inline')
-    expect(inline).not.toBeNull()
-    expect(inline?.getAttribute('data-process-turn')).toBe('2')
-    expect(inline?.querySelector('summary')?.textContent).toContain('处理了 1 项 · 检索网页×1')
-    expect(inline?.querySelector('summary')?.textContent).toContain('耗时 1m1s · 3 步')
-    expect(inline?.querySelector('[data-process-tool="web_search"] .tool-result-head')?.textContent).toBe('检索网页')
-    // Turn 1's reply is not on screen, so its process stays grouped in the tail.
-    const tailGroups = node.querySelectorAll('.conversation-tail details.process-turn')
-    expect(tailGroups).toHaveLength(1)
-    expect(tailGroups[0]?.getAttribute('data-process-turn')).toBe('1')
-    // While the turn executes there is no reply to attach to — everything stays in the tail.
+    const statusNode = settled.querySelector('.message-scroll .session-turn-status[data-status="complete"]')
+    expect(statusNode).not.toBeNull()
+    expect(statusNode?.textContent).toContain('1 分 1 秒')
+    expect(statusNode?.textContent).toContain('3 步')
+
     const live = renderSession({
       execution: 'executing',
       lastTurnEnd: null,
-      turnProcess: { turn: 2, durationMs: null, endedAt: null, iterations: 3, retries: 0, fileWrites: [] },
-      toolResults: { state: 'read', results: [
-        { resultId: 'r2', tool: 'web_search', title: 'web_search', at: '', turn: 2, state: 'read', fields: [{ kind: 'text', text: 'hit' }] },
-      ] },
+      turnProcess: { turn: 2, durationMs: null, endedAt: null, iterations: 3, retries: 0, fileWrites: [{ name: 'edit', file: 'demo.html', state: 'running', durationMs: null, added: null, removed: null, hunks: [] }] },
     })
-    expect(live.querySelector('.assistant-message details.process-turn-inline')).toBeNull()
-    expect(live.querySelectorAll('.conversation-tail details.process-turn')).toHaveLength(1)
+    const liveStatus = live.querySelector('.message-scroll .session-turn-status[data-status="running"]')
+    expect(liveStatus).not.toBeNull()
+    expect(liveStatus?.getAttribute('data-executing')).toBe('true')
+    expect(live.querySelector('.assistant-message.sage-chat-answer')?.textContent).toContain('Sage')
   })
 
-  it('keeps side chats, the integrated terminal and the archive in the right rail, not the conversation column (ADR-0458 / F-024)', async () => {
+  it('keeps side chats drawer, the integrated terminal and the archive in the right rail, not the conversation column (ADR-0458 / F-024 / CUX-09)', async () => {
     const node = renderSession({
       execution: 'idle',
       sideChats: { state: 'read', code: null, items: [{
@@ -394,24 +390,23 @@ describe('desktop session reads source projections instead of prototype observat
     const rail = node.querySelector('.artifact-rail')
     expect(conversation).not.toBeNull()
     expect(rail).not.toBeNull()
+    const techSummary = rail!.querySelector<HTMLElement>('.rail-thread details.sage-tech-detail > summary')!
+    await act(async () => { techSummary.click() })
+    await act(async () => { rail!.querySelector<HTMLButtonElement>('button[aria-label="打开侧聊抽屉"]')?.click() })
     for (const label of ['侧聊', '集成终端', '会话档案']) {
       expect(conversation?.querySelector(`[aria-label="${label}"]`)).toBeNull()
       expect(rail?.querySelector(`[aria-label="${label}"]`)).not.toBeNull()
     }
     const tabs = [...(rail?.querySelectorAll('[role="tab"]') ?? [])].map((tab) => tab.textContent)
-    // Figma 05/13: the strip holds only the context tabs; the 侧聊 count moved into its
-    // collapsible section label inside 进度.
     expect(tabs).toEqual(['进度', '成果', '资料'])
-    expect([...rail!.querySelectorAll('.rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['侧聊 1', '终端', '档案', '编排'])
-    // The follow sentinel marks the real bottom of the conversation column, after the tail.
+    expect([...rail!.querySelectorAll('.rail-thread [data-tech-detail="true"] .rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['终端', '档案', '协作流程'])
     const tail = conversation?.querySelector('.conversation-tail')
     expect(tail?.lastElementChild?.hasAttribute('data-transcript-end')).toBe(true)
-    // Unread slots keep their sections out of 进度 rather than fabricating an empty panel.
     const bare = renderSession({ execution: 'idle' })
     await openRail(bare)
     const bareTabs = [...(bare.querySelectorAll('.artifact-rail [role="tab"]') ?? [])].map((tab) => tab.textContent)
     expect(bareTabs).toEqual(['进度', '成果', '资料'])
-    expect([...bare.querySelectorAll('.rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['档案', '编排'])
+    expect([...bare.querySelectorAll('.rail-thread [data-tech-detail="true"] .rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['档案', '协作流程'])
   })
 
   it('renders the 资料 tab with honest attachment states and the 编排 entry (ADR-0459)', async () => {
@@ -435,7 +430,7 @@ describe('desktop session reads source projections instead of prototype observat
     expect(materials?.textContent).toContain('2 KB')
     expect(materials?.textContent).toContain('已发送')
     expect(materials?.textContent).toContain('截图.png')
-    expect(materials?.textContent).toContain('失败：提交的内容不符合要求')
+    expect(materials?.textContent).toContain('失败：填写内容不符合格式要求，请检查后再试')
     // Unread / unavailable / confirmed-empty stay three different facts — and the count
     // appears only for a real read (「资料 0」 is a fact; bare 「资料」 means never read).
     const findTab = (root: ParentNode, label: string) => [...root.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]')]
@@ -460,46 +455,51 @@ describe('desktop session reads source projections instead of prototype observat
     // an in-rail orchestration claim.
     await act(async () => { tab('进度').click() })
     const openTool = async (root: ParentNode, label: string) => {
-      const summary = [...root.querySelectorAll<HTMLElement>('.rail-thread-tool > summary')].find((el) => el.textContent === label)!
+      const techSummary = root.querySelector<HTMLElement>('.rail-thread details.sage-tech-detail > summary')
+      const techDetails = techSummary?.parentElement as HTMLDetailsElement | null
+      if (techSummary && techDetails && !techDetails.open) await act(async () => { techSummary.click() })
+      const summary = [...root.querySelectorAll<HTMLElement>('.rail-thread [data-tech-detail="true"] .rail-thread-tool > summary')].find((el) => el.textContent === label)!
       await act(async () => { summary.click() })
-      return root.querySelector('section[aria-label="编排"]')
+      return root.querySelector('section[aria-label="协作流程"]')
     }
-    const orchestration = await openTool(rail, '编排')
-    expect(orchestration?.textContent).toContain('编排视图是独立页面')
-    const open = [...(orchestration?.querySelectorAll('button') ?? [])].find((b) => b.textContent === '打开编排视图')!
+    const orchestration = await openTool(rail, '协作流程')
+    expect(orchestration?.textContent).toContain('在独立页面查看和编辑多专家协作步骤')
+    const open = [...(orchestration?.querySelectorAll('button') ?? [])].find((b) => b.textContent === '打开协作流程')!
     await act(async () => { open.click() })
     expect(opened).toEqual(['orchestration'])
     // Without the callback the card still names the destination but offers no dead control.
     const headless = renderSession({ execution: 'idle' })
     await openRail(headless)
     await act(async () => { findTab(headless, '进度').click() })
-    const headlessSection = await openTool(headless, '编排')
+    const headlessSection = await openTool(headless, '协作流程')
     expect(headlessSection?.querySelector('button')).toBeNull()
   })
 
   it('collapses raw tool text output behind a disclosure and keeps short text inline (F-019)', () => {
-    const node = renderSession({
-      execution: 'idle',
-      toolResults: { state: 'read', results: [
-        { resultId: 'r-long', tool: 'bash', title: 'bash', at: '', turn: null, state: 'read',
-          fields: [{ kind: 'text', text: 'total 0\ndrwxr-xr-x@ 2 pray  staff  64 Nov  9 23:59 .\ndrwxr-xr-x@ 3 pray  staff  96 Nov  9 23:59 ..\n---\n' }] },
-        { resultId: 'r-short', tool: 'bash', title: 'bash', at: '', turn: null, state: 'read',
-          fields: [{ kind: 'text', text: 'OK' }] },
-      ] },
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const container = document.createElement('div')
+    container.className = 'sage-desktop'
+    document.body.append(container)
+    const root = createRoot(container)
+    act(() => {
+      root.render(createElement(ToolResultsSection, {
+        toolResults: { state: 'read', results: [
+          { resultId: 'r-long', tool: 'bash', title: 'bash', at: '', turn: null, state: 'read',
+            fields: [{ kind: 'text', text: 'total 0\ndrwxr-xr-x@ 2 pray  staff  64 Nov  9 23:59 .\ndrwxr-xr-x@ 3 pray  staff  96 Nov  9 23:59 ..\n---\n' }] },
+          { resultId: 'r-short', tool: 'bash', title: 'bash', at: '', turn: null, state: 'read',
+            fields: [{ kind: 'text', text: 'OK' }] },
+        ] },
+      }))
     })
-    // A1 dual view renders the same nodes twice — tail groups + rail trajectory — so the
-    // raw-output disclosure counts are scoped to the conversation tail.
-    const tail = node.querySelector('.conversation-tail')
-    const raws = tail?.querySelectorAll('details.tool-result-raw')
+    mounted.push(() => { act(() => root.unmount()); container.remove() })
+    const raws = container.querySelectorAll('details.tool-result-raw')
     expect(raws).toHaveLength(1)
-    expect(raws?.[0]?.querySelector('summary')?.textContent).toBe('原始输出 · 5 行')
-    expect(raws?.[0]?.querySelector('pre.tool-result-text')?.textContent).toContain('drwxr-xr-x')
-    const pres = tail?.querySelectorAll('pre.tool-result-text')
+    expect(raws[0]?.querySelector('summary')?.textContent).toBe('原始输出 · 5 行')
+    expect(raws[0]?.querySelector('pre.tool-result-text')?.textContent).toContain('drwxr-xr-x')
+    const pres = container.querySelectorAll('pre.tool-result-text')
     expect(pres).toHaveLength(2)
-    expect(pres?.[1]?.textContent).toBe('OK')
-    // A1: the item sits inside its class disclosure, but short text is still not wrapped
-    // in its own raw-output details — that F-019 contract is unchanged.
-    expect(pres?.[1]?.closest('details.tool-result-raw')).toBeNull()
+    expect(pres[1]?.textContent).toBe('OK')
+    expect(pres[1]?.closest('details.tool-result-raw')).toBeNull()
   })
 
   it('keeps the service-scheduled retry delay exact (500ms is 0.5s, never rounded) (ADR-0313 review)', () => {
@@ -520,13 +520,10 @@ describe('desktop session reads source projections instead of prototype observat
     await openRail(node)
     expect(node.querySelector('.assistant-message')).toBeNull()
     expect(node.querySelector('.user-message')).toBeNull()
-    expect(node.textContent).toContain('当前会话尚无可读消息')
-    // The ordinary side-panel entry exists on this page (observed); nothing else is synthesized.
+    expect(node.textContent).toContain('你好，告诉我这次要处理什么任务')
     expect(node.querySelector('textarea, input')).toBeNull()
-    // An empty live transcript must not grow a send control or a fabricated action. The cold
-    // archive is the one legal exception: its buttons issue reads the user explicitly asked
-    // for, and it is exactly where a user looks when the live transcript is empty. Name them
-    // precisely — a new unrelated button here should still fail this test.
+    const techSummary = node.querySelector<HTMLElement>('.rail-thread details.sage-tech-detail > summary')!
+    await act(async () => { techSummary.click() })
     const otherButtons = [...node.querySelectorAll('button')]
       .filter((button) => button.getAttribute('aria-label') !== '侧面板')
       .map((button) => button.getAttribute('aria-label'))

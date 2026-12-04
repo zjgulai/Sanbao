@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-41",
+  "recordedAt": "2026-11-27",
+  "status": "green-shortcut-single-source",
+  "prototype": {
+    "commit": "lillian-maker/Sage-2.0@aecc23cbe39d7fb6e8e64454ac7a3592fa9e93f7",
+    "source": "app/src/screens/settings-shortcuts/index.tsx",
+    "frame": "675:2",
+    "groups": ["全局", "输入框", "任务", "收件"],
+    "rows": 15,
+    "note": "The prototype shows defaults read-only; this ticket keeps Sage's real edit/dispatch path and only opens editing where a dispatcher exists."
+  },
+  "sourceChanges": {
+    "files": [
+      "apps/sage-shell/src/product/app/desktop/settings-observed.ts",
+      "apps/sage-shell/src/product/app/desktop/settings-shortcuts.tsx",
+      "apps/sage-shell/src/product/app/desktop/session-window-bag.ts",
+      "apps/sage-shell/src/product/app/desktop/page.tsx",
+      "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
+      "apps/sage-shell/test/product-app/settings-controller-general.spec.tsx",
+      "apps/sage-shell/test/product-app/desktop-page.spec.tsx"
+    ],
+    "behavior": [
+      "The shortcuts pane and the global key handler read the same row.command table.",
+      "Only the seven commands with a real dispatcher are editable: 新任务, 搜索, 显示 / 隐藏侧栏, 打开设置, 查看快捷键, 切换编排视图, 发送任务.",
+      "Rows without a dispatcher render the Kbd caps with 内置 state and no edit control.",
+      "A refused save (duplicate key) leaves the previous device value in place.",
+      "恢复默认 writes an empty binding list through saveShortcuts and clears the local map.",
+      "The recorder and the global key handler ignore IME composition.",
+      "发送任务 maps to the existing composer preference; the old 发送消息 label remains readable."
+    ]
+  },
+  "red": {
+    "command": "cd apps/sage-shell && node scripts/test.mjs run test/product-app/desktop-settings-r17c.spec.tsx test/product-app/desktop-page.spec.tsx --maxWorkers=3",
+    "result": "4 failed before the fix: editable row with no dispatcher, conflict save left the local value, IME recorded a chord, IME opened search through the default ⌘K path"
+  },
+  "green": {
+    "targeted": "cd apps/sage-shell && node scripts/test.mjs run test/product-app/desktop-settings-r17c.spec.tsx test/product-app/desktop-page.spec.tsx --maxWorkers=3 -> 101/101",
+    "settingsFamily": "settings/page/device-preferences/paper-tiger regression -> 348/348",
+    "fullUnit": "cd apps/sage-shell && node scripts/test.mjs run --maxWorkers=3 -> 373 files, 4027 passed, 1 skipped",
+    "typecheck": "cd apps/sage-shell && pnpm run typecheck -> tsc --noEmit exit 0",
+    "gate": "repo root pnpm run gate -> 63/63, objects expected=1256 discovered=1256 checked=1256 skipped=0 failed=0, exit 0; only full/strict sage-release-worktree-clean and sage-idle-render not covered"
+  },
+  "limits": [
+    "No Electron native keyboard pass was run; jsdom covers modifier matching, IME composition, conflict refusal and default restoration.",
+    "The page does not prefetch settings at startup. A saved custom binding is dispatchable after the shortcuts pane has read the settings family; startup prefetch remains outside this ticket.",
+    "The prototype lists context keys such as @, #, /, Esc and inbox actions; those rows are displayed read-only because this build has no global dispatcher for them."
+  ]
+}

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-/** Ticket 016 的容量实测：本机、本次运行，用出货解析器（lib/main/csv.js）量解析与建表成本。
+/** Ticket 016 的容量实测：本机、本次运行，用出货解析器（lib/main/commerce/csv.js）量解析与建表成本。
  *  产物上限从这张表里选（留出余量），而不是照抄基座默认值。 */
 import { performance } from 'node:perf_hooks'
-import { parseCsv, buildCsvDocument } from '../lib/main/csv.js'
+import { parseCsv, buildCsvDocument } from '../lib/main/commerce/csv.js'
 
 const CAPS = { maxRows: 2000, maxColumns: 64, maxCellCharacters: 200 }
 

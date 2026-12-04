@@ -24,16 +24,16 @@ source: human+ai
 ## Decision
 
 1. **步骤前置依赖声明（`dependsOn?: readonly number[]`）**：
-   - 在 [contracts.ts](../../../../apps/sage-shell/src/appservice/contracts.ts) 的 `PlaybookStep` 与 `PlaybookRunStepRecord`、以及 [client.ts](../../../../apps/sage-shell/src/product/app/desktop/client.ts) / [client-readout-parsers.ts](../../../../apps/sage-shell/src/product/app/desktop/client-readout-parsers.ts) 中扩展可选字段 `dependsOn?: readonly number[]`。
+   - 在 [contracts.ts](../../../../apps/sage-shell/src/appservice/contracts.ts) 的 `PlaybookStep` 与 `PlaybookRunStepRecord`、以及 [client.ts](../../../../apps/sage-shell/src/product/app/desktop/client/client.ts) / [client-readout-parsers.ts](../../../../apps/sage-shell/src/product/app/desktop/client/client-readout-parsers.ts) 中扩展可选字段 `dependsOn?: readonly number[]`。
    - 向后兼容语义：未声明 `dependsOn` 时默认依赖前一步 `[ordinal - 1]`（保持 `P2` 顺序语义）；声明 `dependsOn: []` 表示无前置依赖（从第 1 波次并行启动）；声明 `dependsOn: [1, 2]` 表示等待步骤 1 和步骤 2 均 `succeeded` 后启动。
-   - 在 [playbook-store.ts](../../../../apps/sage-shell/src/main/playbook-store.ts) 的 `parseSteps` 中执行严格 DAG 拓扑校验：每个依赖编号必须是严格小于当前 `ordinal` 的正整数（`1 <= dep < ordinal`），从保存入口根除自环、环路与越界引用（违者返回 `invalid-playbook-steps`）。
+   - 在 [playbook-store.ts](../../../../apps/sage-shell/src/main/knowledge/playbook-store.ts) 的 `parseSteps` 中执行严格 DAG 拓扑校验：每个依赖编号必须是严格小于当前 `ordinal` 的正整数（`1 <= dep < ordinal`），从保存入口根除自环、环路与越界引用（违者返回 `invalid-playbook-steps`）。
 2. **多专家拓扑波次并行调度器（`runWave`）**：
-   - 在 [playbook-store.ts](../../../../apps/sage-shell/src/main/playbook-store.ts) 中实现统一波次调度器：每轮波次先将前置依赖已 `failed` 或 `skipped` 的未执行步骤级联标记为 `status: 'skipped'`（`reason: 'previous-step-failed'`），再收集所有前置依赖均已 `succeeded` 的就绪步骤，同步置为 `running` 并通过 `Promise.all` 并发调用 `executeStep`。
+   - 在 [playbook-store.ts](../../../../apps/sage-shell/src/main/knowledge/playbook-store.ts) 中实现统一波次调度器：每轮波次先将前置依赖已 `failed` 或 `skipped` 的未执行步骤级联标记为 `status: 'skipped'`（`reason: 'previous-step-failed'`），再收集所有前置依赖均已 `succeeded` 的就绪步骤，同步置为 `running` 并通过 `Promise.all` 并发调用 `executeStep`。
    - 在 [main-playbook-wiring.ts](../../../../apps/sage-shell/src/main/main-playbook-wiring.ts) 中将会话通道键细化为 `playbook:${playbookRef}:${runRef}:step-${ordinal}`，使同一波次的不同步骤拥有独立会话上下文，互不排队阻塞。
 3. **图谱 DAG 交接边精确投影（`graph-store.ts`）**：
-   - 在 [graph-store.ts](../../../../apps/sage-shell/src/main/graph-store.ts) 的 `readKnowledgeGraphProjection` 中，按步骤的 `dependsOn`（未声明时回退为 `[ordinal - 1]`）计算 `executed-handoff`：并行无依赖步骤（`dependsOn: []`）之间只产生双向 `executed-collaborates` 而不伪造交接边，汇聚步骤则从其所有已成功的前置依赖专家生成有向 `executed-handoff`。
+   - 在 [graph-store.ts](../../../../apps/sage-shell/src/main/knowledge/graph-store.ts) 的 `readKnowledgeGraphProjection` 中，按步骤的 `dependsOn`（未声明时回退为 `[ordinal - 1]`）计算 `executed-handoff`：并行无依赖步骤（`dependsOn: []`）之间只产生双向 `executed-collaborates` 而不伪造交接边，汇聚步骤则从其所有已成功的前置依赖专家生成有向 `executed-handoff`。
 4. **编排视图依赖配置与展示（`orchestration-page.tsx`）**：
-   - 在 [orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/orchestration-page.tsx) 为步骤 2+ 提供依赖关系选择器（顺承上一步 / 无前置依赖并行启动 / 汇聚全部前序 / 指定单步依赖），并在已保存列表与运行记录中展示 `[∥并行]` 与 `[依赖#...]` 标签。
+   - 在 [orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/experts/orchestration-page.tsx) 为步骤 2+ 提供依赖关系选择器（顺承上一步 / 无前置依赖并行启动 / 汇聚全部前序 / 指定单步依赖），并在已保存列表与运行记录中展示 `[∥并行]` 与 `[依赖#...]` 标签。
 
 ## Alternatives considered
 

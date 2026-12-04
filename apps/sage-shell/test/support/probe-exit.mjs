@@ -73,7 +73,7 @@ export function exitProbe({ writeStdout, writeFiles, destroy, exit, code = 0 }) 
  *
  * 机制（每条都有出处，不含训练记忆）：
  * 1. `writeFileSync(1, …)` 抛的是**同步** EPIPE——已被 exitProbe 接住。
- * 2. `child.stdout.pipe(process.stdout)`（src/main/host-process.ts:198）在目的流被
+ * 2. `child.stdout.pipe(process.stdout)`（src/main/runtime/host-process.ts:198）在目的流被
  *    destroy 后，会触发**异步** `'error'`。
  * 3. **`pipe()` 确实会注册内部 error 监听**（仓内 pinned Electron Framework 内嵌
  *    `node:internal/streams/readable`：`prependListener(dest, 'error', onerror)`）。

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createApprovals } from '../src/main/approvals.js'
+import { createApprovals } from '../src/main/session/approvals.js'
 
 /**
  * Ticket 041 (US-197~199) at the module and route seams.
@@ -27,7 +27,7 @@ afterEach(async () => {
   }
 })
 
-async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void, readonly onGrantScopes?: (input: { readonly scopes: readonly { readonly scope: string, readonly ref: string, readonly allowedOnce: boolean, readonly expiresAt: string | null }[], readonly matterRef: string, readonly requestId: string, readonly toolName: string }) => void, readonly grants?: import('../src/main/approval-grants.js').ApprovalGrantStore, readonly workspaceRootOf?: (matterRef: string) => string | undefined } = {}) {
+async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void, readonly onGrantScopes?: (input: { readonly scopes: readonly { readonly scope: string, readonly ref: string, readonly allowedOnce: boolean, readonly expiresAt: string | null }[], readonly matterRef: string, readonly requestId: string, readonly toolName: string }) => void, readonly grants?: import('../src/main/authority/approval-grants.js').ApprovalGrantStore, readonly workspaceRootOf?: (matterRef: string) => string | undefined } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-approvals-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -105,6 +105,11 @@ describe('the approvals store (ticket 041)', () => {
     expect(read.pending).toEqual([{
       requestId: 'appr-1', toolName: 'mcp__shell__run', callId: 'call-1',
       reason: '该工具将执行受控命令', withdrawable: true, raisedAt: '2026-10-03T11:59:00.000Z',
+      summary: {
+        action: '执行本地命令：该工具将执行受控命令',
+        target: '当前工作区',
+        scope: '当前任务会话',
+      },
     }])
     expect(h.calls).toEqual([{ endpoint: 'session/approvals', payload: [{ sessionId: 'session-1' }] }, { endpoint: 'session/page', payload: [{ sessionId: 'session-1', maxMessages: 200 }] }])
 
@@ -270,7 +275,15 @@ describe('the approvals store (ticket 041)', () => {
     const read = await h.store.read({ matterRef: 'matter:1' })
     expect(read.pending).toEqual([])
     const { sessionId: _sessionId, ...cardView } = card()
-    expect(read.lapsed).toEqual([{ ...cardView, lapse: 'gone' }])
+    expect(read.lapsed).toEqual([{
+      ...cardView,
+      summary: {
+        action: '执行本地命令：该工具将执行受控命令',
+        target: '当前工作区',
+        scope: '当前任务会话',
+      },
+      lapse: 'gone',
+    }])
 
     // While paused, an answer cannot be dispatched and nothing is recorded (resume stays possible).
     const h2 = await harness({ paused: true })

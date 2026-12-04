@@ -11,12 +11,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { createActiveMatterContext } from '../src/main/active-matter-context.js'
-import { selectActiveMatter } from '../src/main/active-matter-selection.js'
-import { createSessionPromptAttemptStore } from '../src/main/session-prompt-attempt-store.js'
-import { createSessionPromptPrepareEnsure } from '../src/main/session-prompt-prepare.js'
-import { createSessionCoreIdentityPort } from '../src/main/session-core-identity.js'
-import { loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
+import { createActiveMatterContext } from '../src/main/matter/active-matter-context.js'
+import { selectActiveMatter } from '../src/main/matter/active-matter-selection.js'
+import { createSessionPromptAttemptStore } from '../src/main/session/session-prompt-attempt-store.js'
+import { createSessionPromptPrepareEnsure } from '../src/main/session/session-prompt-prepare.js'
+import { createSessionCoreIdentityPort } from '../src/main/session/session-core-identity.js'
+import { loadSessionPromptRequirementBundle } from '../src/main/runtime/publication-bundle.js'
 import { createBundledCapabilityRegistryProvider } from '../src/security/capability-registry-provider.js'
 import { createBusinessMatter, enterEvidence, failAttempt, projectBusinessMatter, startAttempt } from '../src/domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../src/domain/business-matter-codec.js'
@@ -38,7 +38,7 @@ import type { RuntimeEffectiveObservation } from '../src/protocol.js'
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const MATTER_ID = 'matter:sage.ensure-1'
-const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:4c3ed55f80c1c70d6fd428689a3ac4136d70c70ea58bbc0ca461108148bfcb81'
+const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:ac056f91d756aa547b9b0ae947765d9b3edad9b812269167f91b02316c72bfaa'
 
 const reobs = JSON.parse(readFileSync(join(APP_ROOT, 'test/support/reobs-runtime-inventory.json'), 'utf8')) as {
   kind: string

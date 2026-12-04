@@ -1,9 +1,9 @@
 import { createSign, generateKeyPairSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { createOidcAdapter, extractCandidateOrgRefs } from '../src/main/oidc-adapter.js'
+import { createOidcAdapter, extractCandidateOrgRefs } from '../src/main/authority/oidc-adapter.js'
 import { OIDC_CLIENT_ID, OIDC_ISSUER, OIDC_REDIRECT_URI, OIDC_RESOURCE, TEST_OIDC_CONFIG } from './fixtures/oidc-config.js'
-import type { OidcAdapterDeps } from '../src/main/oidc-adapter.js'
-import { createTokenVault } from '../src/main/token-vault.js'
+import type { OidcAdapterDeps } from '../src/main/authority/oidc-adapter.js'
+import { createTokenVault } from '../src/main/authority/token-vault.js'
 
 // Real crypto, fake network: the mock IdP signs real ES384 tokens with a real P-384 key.
 const NOW = 1_800_000_000
@@ -126,6 +126,32 @@ describe('oidc-adapter happy path', () => {
       authenticatedAt: '2027-01-15T08:00:00.000Z',
       expiresAt: '2027-01-15T09:00:00.000Z',
     })
+  })
+
+  it('rejects an access token missing a requested resource scope and names re-authorization', async () => {
+    const idp = await fakeIdp()
+    const deps = makeDeps(idp, {
+      config: { ...TEST_OIDC_CONFIG, scopes: 'openid profile offline_access desktop.commerce.read' },
+    })
+    deps.setTokenResponse({
+      access_token: idp.accessToken({ sub: 'user-1', scope: 'openid profile offline_access' }),
+      id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }),
+    })
+    const { result } = await driveLogin(deps)
+    expect(result).toEqual({ ok: false, code: 'login-scope-missing' })
+  })
+
+  it('accepts an access token that carries the requested resource scope', async () => {
+    const idp = await fakeIdp()
+    const deps = makeDeps(idp, {
+      config: { ...TEST_OIDC_CONFIG, scopes: 'openid profile offline_access desktop.commerce.read' },
+    })
+    deps.setTokenResponse({
+      access_token: idp.accessToken({ sub: 'user-1', scope: 'openid profile offline_access desktop.commerce.read' }),
+      id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }),
+    })
+    const { result } = await driveLogin(deps)
+    expect(result).toEqual({ ok: true, displayName: 'Alice' })
   })
 
   it('falls back to username when name claim is absent', async () => {

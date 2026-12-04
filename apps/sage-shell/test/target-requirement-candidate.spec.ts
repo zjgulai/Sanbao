@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildTargetRequirementCandidate, sealCandidateTargetRequirement } from '../src/main/target-requirement-candidate.js'
+import { buildTargetRequirementCandidate, sealCandidateTargetRequirement } from '../src/main/runtime/target-requirement-candidate.js'
 import {
   canonicalizeCompatibilityMatrixV2,
   computeCompatibilityMatrixIdV2,

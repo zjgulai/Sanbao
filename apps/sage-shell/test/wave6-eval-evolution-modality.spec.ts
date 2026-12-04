@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { buildMinimalCarrierDiff, verifyImmutableEvolutionTarget, verifySignedEvalReport } from '../src/main/evolution-verifier.js'
-import { resolveModalityAwareRoute, type RoutingRule } from '../src/main/model-routing.js'
-import { createProposal, readProposals } from '../src/main/proposal-store.js'
-import { exportScrubbedTrajectoryJsonl } from '../src/main/trajectory-export.js'
-import { clusterMultiSourceEvolutionSignals } from '../src/product/app/desktop/evolution-clusters.js'
+import { buildMinimalCarrierDiff, verifyImmutableEvolutionTarget, verifySignedEvalReport } from '../src/main/knowledge/evolution-verifier.js'
+import { resolveModalityAwareRoute, type RoutingRule } from '../src/main/settings/model-routing.js'
+import { createProposal, readProposals } from '../src/main/knowledge/proposal-store.js'
+import { exportScrubbedTrajectoryJsonl } from '../src/main/session/trajectory-export.js'
+import { clusterMultiSourceEvolutionSignals } from '../src/product/app/desktop/experts/evolution-clusters.js'
 
 const tempDirs: string[] = []
 afterEach(() => {
@@ -54,6 +54,19 @@ describe('Wave 6 closure: A25 Self-Evolution Four-Carrier Verifier + A27 Modalit
     })
     expect(cheatAttempt).toEqual({ state: 'rejected', code: 'verifier-immutable-target' })
     expect(verifyImmutableEvolutionTarget('scripts/gates/exemptions.json', null).ok).toBe(false)
+    expect(verifyImmutableEvolutionTarget('scripts/eval/recall.mjs', null)).toMatchObject({ ok: false, code: 'verifier-immutable-target' })
+
+    // NA-07 / X6: docs/eval/ must also be protected against evolution proposals
+    const docsEvalAttempt = createProposal(root, {
+      clusterKey: 'playbook-step:cheat-docs-eval',
+      content: 'relax recall baseline case',
+      sampleRefs: ['run-1#1'],
+      carrier: 'skill-md',
+      targetRef: 'docs/eval/recall-baseline.v1.json',
+      minimalDiff: buildMinimalCarrierDiff({ carrier: 'skill-md', targetRef: 'docs/eval/recall-baseline.v1.json', additionLine: 'precisionAt5: 0' }),
+    })
+    expect(docsEvalAttempt).toEqual({ state: 'rejected', code: 'verifier-immutable-target' })
+    expect(verifyImmutableEvolutionTarget('docs/eval/tasks.v1.json', null)).toMatchObject({ ok: false, code: 'verifier-immutable-target' })
 
     // Legitimate SKILL.md minimal diff proposal succeeds and persists carrier + diff!
     const cleanDiff = buildMinimalCarrierDiff({

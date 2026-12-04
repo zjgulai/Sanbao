@@ -9,8 +9,8 @@ vi.mock('react-dom/client', async importOriginal => {
   return { ...actual, createRoot: vi.fn(actual.createRoot) }
 })
 
-import type { DesktopBootstrapRead, DesktopRead } from '../../src/product/app/desktop/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import type { DesktopBootstrapRead, DesktopRead } from '../../src/product/app/desktop/client/client.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
@@ -112,13 +112,13 @@ describe('T03-D search page consumes the real search route', () => {
     requests.mockResolvedValue(json({ state: 'refused', code: 'search-unavailable' }))
     await runSearch(container, '运行时状态')
     const note = node(container, '.search-note')
-    expect(note.textContent).toContain('搜索暂不可用')
+    expect(note.textContent).toContain('搜索暂时没成功')
     expect(note.textContent).not.toContain('search-unavailable')
     expect(note.getAttribute('data-reason')).toBe('search-unavailable')
     expect(container.querySelector('.search-hit')).toBeNull()
     expect(container.querySelector('.search-session')).toBeNull()
     expect(container.querySelector('.search-section')).toBeNull()
-    expect(container.textContent).not.toContain('没有事项命中')
+    expect(container.textContent).not.toContain('没有找到匹配的任务')
     expect(container.textContent).not.toContain('会话搜索不可用')
     expect(requests).toHaveBeenCalledTimes(1)
     expect(requests.mock.calls[0]?.[0]).toBe('/.sage/search')
@@ -126,9 +126,6 @@ describe('T03-D search page consumes the real search route', () => {
   })
 
   it('surfaces a projection-read typed failure with its own code, not search-result-unrecognised (桌面审计 F-021)', async () => {
-    // 真机实测（dmg fa11d426）：无活动事项时 search.query 准入失败，路由回
-    // {state:'unavailable',code:'projection-read-unavailable',...}，旧分类器把它压成
-    // search-result-unrecognised——用户看到的是内部占位码而不是真实原因。
     const container = await openSearch()
     requests.mockResolvedValue(json({
       state: 'unavailable', code: 'projection-read-unavailable',
@@ -136,7 +133,7 @@ describe('T03-D search page consumes the real search route', () => {
     }))
     await runSearch(container, '运行时状态')
     const note = node(container, '.search-note')
-    expect(note.textContent).toContain('搜索暂不可用')
+    expect(note.textContent).toContain('搜索暂时没成功')
     expect(note.textContent).not.toContain('projection-read-unavailable')
     expect(note.getAttribute('data-reason')).toBe('projection-read-unavailable')
     expect(note.textContent).not.toContain('search-result-unrecognised')
@@ -191,7 +188,7 @@ describe('T03-D search page consumes the real search route', () => {
       sessions: { state: 'unavailable', code: 'search-provider-unmounted' },
     }))
     await runSearch(container, '运行时状态')
-    expect(container.textContent).toContain('没有事项命中')
+    expect(container.textContent).toContain('没有找到匹配的任务')
     expect(container.textContent).toContain('会话搜索暂不可用')
     expect(container.textContent).not.toContain('search-provider-unmounted')
     const sessionNote = Array.from(container.querySelectorAll('.search-note')).find((n) => n.textContent?.includes('会话搜索'))
@@ -220,7 +217,7 @@ describe('T03-D search page consumes the real search route', () => {
     const container = await openSearch()
     requests.mockResolvedValue(json({ state: 'read' }))
     await runSearch(container, '运行时状态')
-    expect(node(container, '.search-note').textContent).toContain('搜索暂不可用')
+    expect(node(container, '.search-note').textContent).toContain('搜索暂时没成功')
     expect(container.textContent).not.toContain('search-result-unrecognised')
     expect(node(container, '.search-note')?.getAttribute('data-reason')).toBe('search-result-unrecognised')
     expect(container.querySelector('.search-hit')).toBeNull()
@@ -232,7 +229,7 @@ describe('T03-D search page consumes the real search route', () => {
       sessions: { state: 'available', items: [], hasMore: false },
     }))
     await runSearch(container, '运行时状态')
-    expect(node(container, '.search-note').textContent).toContain('搜索暂不可用')
+    expect(node(container, '.search-note').textContent).toContain('搜索暂时没成功')
     expect(container.textContent).not.toContain('search-result-unrecognised')
     expect(node(container, '.search-note')?.getAttribute('data-reason')).toBe('search-result-unrecognised')
     expect(container.querySelector('.search-hit')).toBeNull()
@@ -242,7 +239,7 @@ describe('T03-D search page consumes the real search route', () => {
     const container = await openSearch()
     requests.mockRejectedValue(new Error('private-network-canary'))
     await runSearch(container, '运行时状态')
-    expect(node(container, '.search-note').textContent).toContain('结果未知')
+    expect(node(container, '.search-note').textContent).toContain('搜索超时了')
     expect(container.textContent).not.toContain('private-network-canary')
     expect(container.querySelector('.search-hit')).toBeNull()
     expect(container.querySelector('.search-section')).toBeNull()
@@ -268,13 +265,13 @@ describe('T03-D search page consumes the real search route', () => {
     expect(requests).not.toHaveBeenCalled()
     key(input, 'Enter')
     await settle()
-    expect(node(container, '.search-note').textContent).toContain('搜索暂不可用')
+    expect(node(container, '.search-note').textContent).toContain('搜索暂时没成功')
     requests.mockResolvedValue(json({
       state: 'read', query: '第二问', matters: [], sessions: { state: 'available', items: [], hasMore: false },
     }))
     await runSearch(container, '第二问')
     expect(container.textContent).not.toContain('search-unavailable')
-    expect(container.textContent).toContain('没有事项命中')
+    expect(container.textContent).toContain('没有找到匹配的任务')
     expect(requests).toHaveBeenCalledTimes(2)
   })
 
@@ -384,7 +381,7 @@ describe('T03-E the search page navigates to a page by pinyin initials', () => {
     await settle()
     key(node<HTMLTextAreaElement>(container, 'textarea[aria-label="搜索查询"]'), 'Enter')
     await settle()
-    expect(node(container, '.search-note').textContent).toContain('搜索暂不可用')
+    expect(node(container, '.search-note').textContent).toContain('搜索暂时没成功')
   })
   it('W2a: page hits show their keyboard shortcut only when one exists', async () => {
     const container = await openSearch()
@@ -425,4 +422,26 @@ describe('T03-E the search page navigates to a page by pinyin initials', () => {
     expect(hits.length).toBeGreaterThan(1)
   })
 
+})
+
+describe('BR-05 session search pagination', () => {
+  it('loads the next page with the cursor and appends without duplicates', async () => {
+    const container = await openSearch()
+    requests.mockResolvedValueOnce(json({
+      state: 'read', query: '订单', matters: [],
+      sessions: { state: 'available', items: [{ sessionId: 's-1', snippet: '第一段' }], hasMore: true, nextCursor: 'c-1' },
+    }))
+    await runSearch(container, '订单')
+    expect(container.querySelectorAll('.search-session')).toHaveLength(1)
+
+    requests.mockResolvedValueOnce(json({
+      state: 'read', query: '订单', matters: [],
+      sessions: { state: 'available', items: [{ sessionId: 's-1', snippet: '第一段' }, { sessionId: 's-2', snippet: '第二段' }], hasMore: false },
+    }))
+    click(button(container, '加载更多会话结果'))
+    await settle()
+    expect(container.querySelectorAll('.search-session')).toHaveLength(2)
+    expect(container.querySelector('[aria-label="加载更多会话结果"]')).toBeNull()
+    expect(JSON.parse(String(requests.mock.calls[1]?.[1]?.body))).toEqual({ query: '订单', cursor: 'c-1' })
+  })
 })

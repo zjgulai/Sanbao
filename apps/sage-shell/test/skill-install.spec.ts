@@ -5,15 +5,19 @@
  * write lands real files, refuses unsafe payloads under named codes, and that the skills
  * roster treats a declaration row as invocable only while its body exists.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { SagePaths } from '../src/profile/paths.js'
-import { installSkillFiles, skillBodyExists } from '../src/main/skill-install.js'
-import { writeExtensionsCategoryLayer } from '../src/main/extensions.js'
+import { installSkillFiles, skillBodyExists } from '../src/main/extensions/skill-install.js'
+import { writeExtensionsCategoryLayer } from '../src/main/extensions/extensions.js'
 import { buildLocalSkillsRoster, createKnowledgeAndCollaborationWiring } from '../src/main/main-collaboration-knowledge-wiring.js'
+import { canonicalProtectedRoots } from '../src/main/source/source-admission.js'
+import { pickSkillSource } from '../src/main/source/source-pick.js'
+import { issueSourceToken, type SourceTokenEntry } from '../src/main/source/source-token-store.js'
 
 const cleanups: Array<() => void> = []
 afterEach(() => {
@@ -93,8 +97,60 @@ describe('installSkillFiles — materialization into the runtime skills root', (
   })
 })
 
-describe('install-extension wiring — files payload materializes, declaration stays a receipt', () => {
-  it('writes the bundle to disk AND the declaration row, answering saved', () => {
+describe('install-extension wiring — provenance-carrying payloads materialize, declaration stays a receipt', () => {
+  /** BR-65: a bundle enters through a main-issued source token — the pick itself
+   *  is main-owned (dialog + admission + fingerprint), the submit only carries the nonce. */
+  function pickBundleToken(root: string, dir: string): string {
+    const outcome = pickSkillSource(canonicalProtectedRoots(root), dir)
+    if (outcome.state !== 'picked') {
+      throw new Error(`pick refused: ${outcome.state === 'refused' ? outcome.code : 'cancelled'}`)
+    }
+    return outcome.token
+  }
+
+  function freshBundleDir(files: Record<string, string>): string {
+    const dir = mkdtempSync(join(tmpdir(), 'sage-skill-source-'))
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }))
+    for (const [rel, content] of Object.entries(files)) {
+      const abs = join(dir, rel)
+      mkdirSync(join(abs, '..'), { recursive: true })
+      writeFileSync(abs, content)
+    }
+    return dir
+  }
+
+  /** Fingerprint helper for tokens that must bind a path admission would refuse
+   *  (protected root) — issueSourceToken does not re-admit, verify does. */
+  function tokenEntryFor(abs: string, rel: string): SourceTokenEntry {
+    const canonicalPath = realpathSync(abs)
+    const stats = statSync(canonicalPath)
+    const bytes = readFileSync(canonicalPath)
+    return {
+      rel, canonicalPath,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      size: bytes.length, mtimeMs: stats.mtimeMs,
+    }
+  }
+
+  it('writes the bundle to disk AND the declaration row via a verified source token, answering saved', () => {
+    const { paths, root, harnessHome } = freshPaths()
+    const sourceDir = freshBundleDir({ 'SKILL.md': SKILL_MD, 'references/guide.md': '# Guide\n' })
+    const token = pickBundleToken(root, sourceDir)
+    const wiring = createKnowledgeAndCollaborationWiring(paths)
+    const outcome = wiring.knowledgeWiring.knowledgeCreate({
+      kind: 'install-extension',
+      category: 'skills',
+      id: 'deep-research',
+      displayName: '深入研究',
+      version: '1.0.0',
+      sourceToken: token,
+    })
+    expect(outcome).toMatchObject({ state: 'saved', baseId: 'ext-declaration' })
+    expect(readFileSync(join(harnessHome, 'skills', 'deep-research', 'SKILL.md'), 'utf8')).toBe(SKILL_MD)
+    expect(readFileSync(join(harnessHome, 'skills', 'deep-research', 'references', 'guide.md'), 'utf8')).toBe('# Guide\n')
+  })
+
+  it('resolves catalogRef to the first-party payload without any wire bytes', () => {
     const { paths, harnessHome } = freshPaths()
     const wiring = createKnowledgeAndCollaborationWiring(paths)
     const outcome = wiring.knowledgeWiring.knowledgeCreate({
@@ -103,10 +159,55 @@ describe('install-extension wiring — files payload materializes, declaration s
       id: 'deep-research',
       displayName: '深入研究',
       version: '1.0.0',
-      files: [{ path: 'SKILL.md', content: SKILL_MD }],
+      catalogRef: 'deep-research',
     })
     expect(outcome).toMatchObject({ state: 'saved', baseId: 'ext-declaration' })
-    expect(readFileSync(join(harnessHome, 'skills', 'deep-research', 'SKILL.md'), 'utf8')).toBe(SKILL_MD)
+    expect(readFileSync(join(harnessHome, 'skills', 'deep-research', 'SKILL.md'), 'utf8')).toContain('name: deep-research')
+  })
+
+  it('refuses byte-only files, forged/drifted/wrong-kind tokens, protected-root tokens, and unknown catalog refs under named codes', () => {
+    const { paths, root, harnessHome } = freshPaths()
+    const wiring = createKnowledgeAndCollaborationWiring(paths)
+    const base = { kind: 'install-extension' as const, category: 'skills' as const, id: 'probe-skill', displayName: '探针' }
+    expect(wiring.knowledgeWiring.knowledgeCreate({ ...base, files: [{ path: 'SKILL.md', content: SKILL_MD }] }))
+      .toEqual({ state: 'unavailable', reason: 'source-admission-required' })
+    // Forged nonce — never issued.
+    expect(wiring.knowledgeWiring.knowledgeCreate({ ...base, sourceToken: 'forged-nonce' }))
+      .toEqual({ state: 'unavailable', reason: 'source-token-unknown' })
+    // Wrong kind: a document-import token cannot install a skill bundle.
+    const docFile = join(mkdtempSync(join(tmpdir(), 'sage-doc-src-')), 'note.md')
+    cleanups.push(() => rmSync(join(docFile, '..'), { recursive: true, force: true }))
+    writeFileSync(docFile, 'doc\n')
+    const docToken = issueSourceToken('document-import', [tokenEntryFor(docFile, '')])
+    expect(wiring.knowledgeWiring.knowledgeCreate({ ...base, sourceToken: docToken }))
+      .toEqual({ state: 'unavailable', reason: 'source-token-kind' })
+    // Protected root: a token binding a file inside the data root is refused at verify.
+    const insideFile = join(root, 'inside.md')
+    writeFileSync(insideFile, 'protected bytes\n')
+    const protectedToken = issueSourceToken('skill-bundle', [tokenEntryFor(insideFile, 'SKILL.md')])
+    expect(wiring.knowledgeWiring.knowledgeCreate({ ...base, sourceToken: protectedToken }))
+      .toEqual({ state: 'unavailable', reason: 'source-protected-root' })
+    // Drift: pick a real bundle, then mutate a bound file before submit.
+    const driftDir = freshBundleDir({ 'SKILL.md': SKILL_MD })
+    const driftToken = pickBundleToken(root, driftDir)
+    writeFileSync(join(driftDir, 'SKILL.md'), `${SKILL_MD}tampered\n`)
+    expect(wiring.knowledgeWiring.knowledgeCreate({ ...base, sourceToken: driftToken }))
+      .toEqual({ state: 'unavailable', reason: 'source-drifted' })
+    expect(wiring.knowledgeWiring.knowledgeCreate({ ...base, catalogRef: 'no-such-skill' }))
+      .toEqual({ state: 'unavailable', reason: 'catalog-ref-unknown' })
+    expect(existsSync(join(harnessHome, 'skills'))).toBe(false)
+  })
+
+  it('single-use: a verified token cannot be replayed for a second install', () => {
+    const { paths, root, harnessHome } = freshPaths()
+    const sourceDir = freshBundleDir({ 'SKILL.md': SKILL_MD })
+    const token = pickBundleToken(root, sourceDir)
+    const wiring = createKnowledgeAndCollaborationWiring(paths)
+    const base = { kind: 'install-extension' as const, category: 'skills' as const, id: 'deep-research', displayName: '深入研究' }
+    expect(wiring.knowledgeWiring.knowledgeCreate({ ...base, sourceToken: token })).toMatchObject({ state: 'saved' })
+    expect(wiring.knowledgeWiring.knowledgeCreate({ ...base, id: 'second-skill', sourceToken: token }))
+      .toEqual({ state: 'unavailable', reason: 'source-token-unknown' })
+    expect(existsSync(join(harnessHome, 'skills', 'second-skill'))).toBe(false)
   })
 
   it('keeps a files-less skills write as declaration receipt only — no bundle appears', () => {
@@ -122,15 +223,17 @@ describe('install-extension wiring — files payload materializes, declaration s
     expect(existsSync(join(harnessHome, 'skills'))).toBe(false)
   })
 
-  it('answers the named refusal and writes nothing when the payload is refused', () => {
-    const { paths, harnessHome } = freshPaths()
+  it('answers the named refusal and writes nothing when the admitted payload is refused', () => {
+    const { paths, root, harnessHome } = freshPaths()
+    const sourceDir = freshBundleDir({ 'SKILL.md': SKILL_MD })
+    const token = pickBundleToken(root, sourceDir)
     const wiring = createKnowledgeAndCollaborationWiring(paths)
     const outcome = wiring.knowledgeWiring.knowledgeCreate({
       kind: 'install-extension',
       category: 'skills',
       id: 'Bad_Id',
       displayName: '坏编号',
-      files: [{ path: 'SKILL.md', content: SKILL_MD }],
+      sourceToken: token,
     })
     expect(outcome).toEqual({ state: 'unavailable', reason: 'skill-id-refused' })
     expect(existsSync(join(harnessHome, 'skills'))).toBe(false)

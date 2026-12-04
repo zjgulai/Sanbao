@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createExternalLinks, readExternalUrl } from '../src/main/external-links.js'
+import { createExternalLinks, readExternalUrl } from '../src/main/shell/external-links.js'
 
 /**
  * Ticket 033 (US-172, D-036): the controlled external-link entry.

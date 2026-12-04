@@ -3,12 +3,12 @@ import { act, createElement, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
-import { classifyDesktopState, type DesktopBootstrapRead, type DesktopMatterList, type DesktopRead } from '../../src/product/app/desktop/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import type { InstanceCredentialController } from '../../src/product/app/desktop/instance-credential.js'
-import { ARTIFACT_RAIL_TAB_LIMIT, ArtifactRail } from '../../src/product/app/desktop/session-artifact-rail.js'
-import { MatterPartitionPage } from '../../src/product/app/desktop/matter-partition-page.js'
-import { InstanceCredentialCard } from '../../src/product/app/desktop/settings-models-controls.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopMatterList, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
+import type { InstanceCredentialController } from '../../src/product/app/desktop/settings/instance-credential.js'
+import { ARTIFACT_RAIL_TAB_LIMIT, ArtifactRail } from '../../src/product/app/desktop/session/session-artifact-rail.js'
+import { MatterPartitionPage } from '../../src/product/app/desktop/matter/matter-partition-page.js'
+import { InstanceCredentialCard } from '../../src/product/app/desktop/settings/settings-models-controls.js'
 import { SAGE_DESKTOP_LIFECYCLE_CSS } from '../../src/product/app/desktop/styles-lifecycle.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
@@ -65,7 +65,7 @@ describe('gap 1 (D10): global shortcuts', () => {
     await key(window, 'T', { metaKey: true, shiftKey: true })
     expect(container.querySelector('section[aria-label="全部任务"]'), '全部任务').not.toBeNull()
     await key(window, 'G', { metaKey: true, shiftKey: true })
-    expect(container.querySelector('section[aria-label="编排视图"]'), '编排视图').not.toBeNull()
+    expect(container.querySelector('section[aria-label="协作流程"]'), '协作流程').not.toBeNull()
   })
 
   it('maps ⌘/ to the shortcuts pane of 账号与设置', async () => {
@@ -137,13 +137,16 @@ describe('gap 2 (frame 13): right-rail tabs', () => {
     // 成果/资料 carry their real counts; 参与者 counts real rows; the preview joins last.
     expect(tabLabels(container, '会话侧栏视图')).toEqual(['进度', '成果 1', '资料 3', '参与者 2', '报告.md'])
     expect(container.querySelectorAll('[role="tab"]')).toHaveLength(5)
-    // The preview tab's panel holds the opened state and its real controls.
+    // CUX-09 S6: an already-ready preview auto-selects its tab on open, and switches cleanly with 进度.
     const previewPanel = container.querySelector<HTMLElement>('#artifact-rail-panel-preview-a-1')
-    expect(previewPanel?.hidden).toBe(true)
-    await act(async () => { [...container.querySelectorAll<HTMLElement>('[role="tab"]')].at(-1)?.click() })
     expect(previewPanel?.hidden).toBe(false)
     expect(previewPanel?.textContent).toContain('已在右侧打开：报告.md')
     expect(previewPanel?.querySelector('[aria-label="关闭预览"]')).not.toBeNull()
+    const railTabs = [...container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="会话侧栏视图"] [role="tab"]')]
+    await act(async () => { railTabs[0]?.click() })
+    expect(previewPanel?.hidden).toBe(true)
+    await act(async () => { railTabs.at(-1)?.click() })
+    expect(previewPanel?.hidden).toBe(false)
     // The participants panel lists only the supplied rows — no fabricated entries.
     const participantsPanel = container.querySelector<HTMLElement>('#artifact-rail-panel-participants')
     expect(participantsPanel?.textContent).toContain('望野')
@@ -359,7 +362,7 @@ describe('gap 5 (frame 20): 全部任务 in the 工作区 header', () => {
     expect(container.querySelector('section[aria-label="全部任务"]')).not.toBeNull()
   })
 
-  it('keeps the pinned primary navigation order unchanged', async () => {
+  it('keeps the pinned primary navigation order in the SUI-05 two-group sequence', async () => {
     const container = await mountPage()
     // Bound workspaces render as tree rows (.workspace-row) under the 工作区 header; they are data,
     // not navigation, so the pinned order excludes them.

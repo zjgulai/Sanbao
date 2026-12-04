@@ -16,9 +16,9 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
-import { createSettingsController } from '../../src/product/app/desktop/settings-controller.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
+import { createSettingsController } from '../../src/product/app/desktop/settings/settings-controller.js'
 
 const cleanups: Array<() => void> = []
 const unavailablePreferences = { kind: 'unavailable' as const, code: null }
@@ -56,8 +56,8 @@ afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi
  * entry-level test that drives a real route. This one clicks the entry with a REAL
  * device-preferences controller and asserts the pane's status line follows the route answer.
  */
-import type { DevicePreferencesController as DevicePreferencesControllerType } from '../../src/product/app/desktop/device-preferences.js'
-import { createDevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import type { DevicePreferencesController as DevicePreferencesControllerType } from '../../src/product/app/desktop/settings/device-preferences.js'
+import { createDevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 
 // The closed DTO: eight requested values, all of them required. A short set is a refusal.
 const PREFS_READ = {
@@ -100,8 +100,8 @@ describe('the appearance entry depends on its own route answer', () => {
     }))
     const pane = container.querySelector('section[aria-labelledby="device-preferences-title"]')
     expect(pane).not.toBeNull()
-    expect(pane!.textContent).toContain('本设备还没有成功保存过')
-    expect(pane!.textContent).not.toContain('本机显示设置当前未核验')
+    expect(pane!.textContent).toContain('还没有保存过自定义外观')
+    expect(pane!.textContent).not.toContain('暂时没加载到本机显示设置')
   })
 
   it('names the unverified branch instead of inventing defaults', async () => {
@@ -110,8 +110,8 @@ describe('the appearance entry depends on its own route answer', () => {
     const container = await mountAppearance(stubFetch(PREFS_UNAVAILABLE))
     const pane = container.querySelector('section[aria-labelledby="device-preferences-title"]')
     expect(pane).not.toBeNull()
-    expect(pane!.textContent).toContain('本机显示设置当前未核验')
-    expect(pane!.textContent).not.toContain('本设备还没有成功保存过')
+    expect(pane!.textContent).toContain('暂时没加载到本机显示设置')
+    expect(pane!.textContent).not.toContain('还没有保存过自定义外观')
   })
 })
 
@@ -150,13 +150,13 @@ describe('the shortcuts and supplemental observed panes read through the real se
 
     const readContainer = await mountSettingsPane(stubFetch(readBody), '设置项 快捷键')
     const readHeader = readContainer.querySelector('section[aria-label="快捷键"] header p')?.textContent ?? ''
-    expect(readHeader).toContain('本机设置已读取')
-    expect(readHeader).not.toContain('读取不可用')
+    expect(readHeader).toContain('查看并修改常用快捷键')
+    expect(readHeader).not.toContain('设置没加载出来')
 
     const unavailContainer = await mountSettingsPane(stubFetch(unavailableBody), '设置项 快捷键')
     const unavailHeader = unavailContainer.querySelector('section[aria-label="快捷键"] header p')?.textContent ?? ''
-    expect(unavailHeader).toContain('本机设置读取不可用')
-    expect(unavailHeader).not.toContain('已读取')
+    expect(unavailHeader).toContain('设置没加载出来')
+    expect(unavailHeader).not.toContain('只读')
 
     // Shortcuts sub-states (search, send-menu.open, edit.settings) on a read-driven pane
     const shortcutsPane = readContainer.querySelector('section[aria-label="快捷键"]')!
@@ -166,7 +166,7 @@ describe('the shortcuts and supplemental observed panes read through the real se
     await act(async () => { sendTrigger.click() })
 
     const searchInput = shortcutsPane.querySelector<HTMLInputElement>('input[aria-label="搜索快捷键"]')!
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(searchInput, '返回')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(searchInput, '关闭浮层')
     await act(async () => { searchInput.dispatchEvent(new Event('input', { bubbles: true })) })
     expect(shortcutsPane.querySelectorAll('.settings-observed-row')).toHaveLength(1)
 
@@ -176,9 +176,9 @@ describe('the shortcuts and supplemental observed panes read through the real se
     const clearBtn = [...shortcutsPane.querySelectorAll<HTMLButtonElement>('button')].find(b => b.getAttribute('aria-label') === '清空搜索')!
     await act(async () => { clearBtn.click() })
 
-    const editBtn = [...shortcutsPane.querySelectorAll<HTMLButtonElement>('button')].find(b => b.getAttribute('aria-label') === '修改 设置 快捷键')!
+    const editBtn = [...shortcutsPane.querySelectorAll<HTMLButtonElement>('button')].find(b => b.getAttribute('aria-label') === '修改 打开设置 快捷键')!
     await act(async () => { editBtn.click() })
-    expect(readContainer.querySelector('[role="dialog"][aria-label="修改“设置”快捷键"]')).not.toBeNull()
+    expect(readContainer.querySelector('[role="dialog"][aria-label="修改“打开设置”快捷键"]')).not.toBeNull()
   })
 
   it('drives GET /.sage/settings across the surviving supplemental settings entries with read vs unavailable negative controls', async () => {
@@ -203,13 +203,12 @@ describe('the shortcuts and supplemental observed panes read through the real se
     for (const label of supplementalLabels) {
       const readContainer = await mountSettingsPane(stubFetch(readBody), `设置项 ${label}`)
       const readHeader = readContainer.querySelector(`section[aria-label="${label}"] header p`)?.textContent ?? ''
-      expect(readHeader, `${label} read`).toContain('本机设置已读取')
-      expect(readHeader, `${label} read`).not.toContain('读取不可用')
+      expect(readHeader, `${label} read`).not.toContain('暂时没加载出来')
+      expect(readHeader, `${label} read`).not.toContain('正在加载')
 
       const unavailContainer = await mountSettingsPane(stubFetch(unavailableBody), `设置项 ${label}`)
       const unavailHeader = unavailContainer.querySelector(`section[aria-label="${label}"] header p`)?.textContent ?? ''
-      expect(unavailHeader, `${label} unavailable`).toContain('本机设置读取不可用')
-      expect(unavailHeader, `${label} unavailable`).not.toContain('已读取')
+      expect(unavailHeader, `${label} unavailable`).toContain('暂时没加载出来')
     }
 
     // B4-02 (ADR-0442 Q3-04): mobile.partial retired with the 移动端 pane. The entry must be

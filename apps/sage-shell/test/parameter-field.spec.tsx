@@ -8,7 +8,7 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ParameterField, type ParameterFieldProps } from '../src/product/app/desktop/parameter-field.js'
+import { ParameterField, type ParameterFieldProps } from '../src/product/app/desktop/composer/parameter-field.js'
 
 const cleanups: Array<() => void> = []
 afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals() })

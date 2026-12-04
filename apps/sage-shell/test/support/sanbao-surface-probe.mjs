@@ -24,8 +24,8 @@ import {
   SANBAO_SURFACE_ORIGIN,
   createSanbaoSurface,
   resolveServedAssetPath,
-} from '../../lib/main/sanbao-surface.js'
-import { resolveSanbaoSurfaceRoot } from '../../lib/main/sanbao-surface-root.js'
+} from '../../lib/main/shell/sanbao-surface.js'
+import { resolveSanbaoSurfaceRoot } from '../../lib/main/shell/sanbao-surface-root.js'
 
 const RESULT_PREFIX = 'SAGE_SANBAO_SURFACE_RESULT '
 const READ_PREFIX = 'SAGE_SANBAO_SURFACE_READ '

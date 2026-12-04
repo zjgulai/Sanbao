@@ -18,7 +18,7 @@
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { execFileSync, execSync } from 'node:child_process'
 
-import { dirname, join, relative, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkAdrIndex, checkAdrNoteLinks, checkGitignoreWhitelist, checkPinConsistency } from './gates/checks.mjs'
 import { checkSageShellPin } from './gates/sage-shell-pin.mjs'
@@ -26,8 +26,10 @@ import { checkSageReleaseWorktreeClean } from './gates/sage-release-worktree-cle
 import { checkSageReleaseEvidence } from './gates/sage-release-evidence.mjs'
 import { checkSageProductBoundary, collectSageProductBoundaryFiles } from './gates/sage-product-boundary.mjs'
 import { checkSageAppServiceImportFirewall, collectSageAppServiceFiles } from './gates/sage-appservice-import-firewall.mjs'
+import { checkSageArchitectureRules, collectSageArchitectureFiles } from './gates/sage-architecture-rules.mjs'
 import { checkSageRouteAuthority } from './gates/sage-route-authority.mjs'
 import { checkPluginMarketRegistry } from './gates/plugin-market-registry.mjs'
+import { checkBaseVersionSingleSource } from './gates/base-version-single-source.mjs'
 import { checkSageHookOrder } from './gates/sage-hook-order.mjs'
 import { checkPolicyGrantReconcile } from './gates/sage-policy-grant-reconcile.mjs'
 import { MATRIX_REL_PATH as SAGE_SANBAO_MATRIX_PATH, checkMatrixFile as checkSageSanbaoStateMatrix } from './gates/sage-sanbao-state-matrix.mjs'
@@ -58,6 +60,7 @@ import { checkSageIdleRender } from './gates/sage-idle-render.mjs'
 import { checkNodeInterpreter } from './gates/node-interpreter.mjs'
 
 import { checkFigmaSurfaceAlignment } from './gates/figma-surface-alignment.mjs'
+import { checkBillingDesktopReuseAdmission } from './gates/billing-desktop-reuse-admission.mjs'
 import {
   checkPitfallsPlaybook,
   PLAYBOOK_BACKLINK_PATHS,
@@ -401,6 +404,27 @@ const CHECKS = [
     },
   },
   {
+    name: 'sage-architecture-rules',
+    remediation:
+      '按违规行改正 apps/sage-shell/src 的依赖方向：低层不得 import 高层（层表与指名接缝在 scripts/gates/sage-architecture-rules.mjs 的 LAYER_RULES）；'
+      + '新增顶层目录先在 LAYER_PREFIXES 登记；值导入环拆成单向；规范原语只在归属模块定义、其余位置改为 import。'
+      + 'Host 入口值导入闭包里的模块必须列入 apps/sage-shell/src/profile/layout.ts 的 HOST_LIB_FILES，否则物化后的 profile 缺件、Host 子进程启动即崩（ADR-0550）。'
+      + 'LAYER_EXCEPTIONS 只减不增：import 消失后删除条目，新增条目必须另有决策记录（ADR-0549）。'
+      + 'src/main 与 src/product/app/desktop 的新文件放进模块子目录；顶层名单与模块目录名在 MODULE_ROSTERS，只减不增（ADR-0560）。',
+    run() {
+      return checkSageArchitectureRules({ files: collectSageArchitectureFiles(repoRoot) })
+    },
+  },
+  {
+    name: 'sage-architecture-rules-selftest',
+    remediation:
+      '跑 node --test scripts/gates/sage-architecture-rules.test.mjs；反向依赖、type-only 跨层、越过指名接缝、未登记目录、base 层 import、'
+      + '值导入环、规范原语重复定义、已退役同义名、Host 运行时闭包缺件、过期豁免与空射程都必须判红，注释与字符串不得误报。',
+    run() {
+      return runNodeTestFile('scripts/gates/sage-architecture-rules.test.mjs', '架构规则判据的反向自测失败')
+    },
+  },
+  {
     name: 'sage-route-authority',
     remediation:
       '修正 route-authority-matrix.json 与 route-skeleton.ts、composition.ts、appservice-binding.ts、main/app-service.ts、main/index.ts 的事实漂移；'
@@ -422,7 +446,7 @@ const CHECKS = [
         ].map(readRepoText).join('\n'),
         localSystemRunnersText: readRepoText('apps/sage-shell/src/main/local-system-runners.ts'),
         projectionReadAdmissionText: readRepoText('apps/sage-shell/src/appservice/projection-read-admission.ts'),
-        hostProcessText: readRepoText('apps/sage-shell/src/main/host-process.ts'),
+        hostProcessText: readRepoText('apps/sage-shell/src/main/runtime/host-process.ts'),
         hostEntryText: readRepoText('apps/sage-shell/src/host/index.ts'),
         // index.ts session-satellite wiring was extracted to main-session-satellites.ts
         // for the same line-count contract; the gate sees the assembled main() surface.
@@ -430,37 +454,38 @@ const CHECKS = [
           'apps/sage-shell/src/main/index.ts',
           'apps/sage-shell/src/main/main-session-satellites.ts',
         ].map(readRepoText).join('\n'),
-        matterCustodyText: readRepoText('apps/sage-shell/src/main/matter-custody.ts'),
-        sessionCoreIdentityText: readRepoText('apps/sage-shell/src/main/session-core-identity.ts'),
-        actionAuthorityTableText: readRepoText('apps/sage-shell/src/main/action-authority-table.ts'),
+        matterCustodyText: readRepoText('apps/sage-shell/src/main/matter/matter-custody.ts'),
+        sessionCoreIdentityText: readRepoText('apps/sage-shell/src/main/session/session-core-identity.ts'),
+        actionAuthorityTableText: readRepoText('apps/sage-shell/src/main/authority/action-authority-table.ts'),
         capabilityRegistryProviderText: readRepoText('apps/sage-shell/src/security/capability-registry-provider.ts'),
-        sessionPromptPublicationText: readRepoText('apps/sage-shell/src/main/session-prompt-publication.ts'),
-        sessionPromptTargetText: readRepoText('apps/sage-shell/src/main/session-prompt-target.ts'),
-        sessionPromptCompatibilityText: readRepoText('apps/sage-shell/src/main/session-prompt-compatibility.ts'),
-        sessionPromptRegistryText: readRepoText('apps/sage-shell/src/main/session-prompt-registry.ts'),
-        sessionPromptPreflightText: readRepoText('apps/sage-shell/src/main/session-prompt-preflight.ts'),
-        sessionPromptPersistenceText: readRepoText('apps/sage-shell/src/main/session-prompt-persistence.ts'),
-        sessionPromptAttemptStoreText: readRepoText('apps/sage-shell/src/main/session-prompt-attempt-store.ts'),
-        sessionPromptEvaluationEvidenceText: readRepoText('apps/sage-shell/src/main/session-prompt-evaluation-evidence.ts'),
-        sessionPromptReverifyText: readRepoText('apps/sage-shell/src/main/session-prompt-reverify.ts'),
-        sessionPromptDispatchText: readRepoText('apps/sage-shell/src/main/session-prompt-dispatch.ts'),
+        sessionPromptPublicationText: readRepoText('apps/sage-shell/src/main/session/session-prompt-publication.ts'),
+        sessionPromptTargetText: readRepoText('apps/sage-shell/src/main/session/session-prompt-target.ts'),
+        sessionPromptCompatibilityText: readRepoText('apps/sage-shell/src/main/session/session-prompt-compatibility.ts'),
+        sessionPromptRegistryText: readRepoText('apps/sage-shell/src/main/session/session-prompt-registry.ts'),
+        sessionPromptPreflightText: readRepoText('apps/sage-shell/src/main/session/session-prompt-preflight.ts'),
+        sessionPromptPersistenceText: readRepoText('apps/sage-shell/src/main/session/session-prompt-persistence.ts'),
+        sessionPromptAttemptStoreText: readRepoText('apps/sage-shell/src/main/session/session-prompt-attempt-store.ts'),
+        sessionPromptEvaluationEvidenceText: readRepoText('apps/sage-shell/src/main/session/session-prompt-evaluation-evidence.ts'),
+        sessionPromptReverifyText: readRepoText('apps/sage-shell/src/main/session/session-prompt-reverify.ts'),
+        sessionPromptDispatchText: readRepoText('apps/sage-shell/src/main/session/session-prompt-dispatch.ts'),
         protectedEffectAdmissionText: readRepoText('apps/sage-shell/src/appservice/protected-effect-admission.ts'),
-        sessionPromptPrepareText: readRepoText('apps/sage-shell/src/main/session-prompt-prepare.ts'),
-        activeMatterSelectionText: readRepoText('apps/sage-shell/src/main/active-matter-selection.ts'),
-        sessionTurnCloseText: readRepoText('apps/sage-shell/src/main/session-turn-close.ts'),
-        sessionSendReconcileText: readRepoText('apps/sage-shell/src/main/session-send-reconcile.ts'),
-        matterLinkAdmissionText: readRepoText('apps/sage-shell/src/main/matter-link-admission.ts'),
+        sessionPromptPrepareText: readRepoText('apps/sage-shell/src/main/session/session-prompt-prepare.ts'),
+        activeMatterSelectionText: readRepoText('apps/sage-shell/src/main/matter/active-matter-selection.ts'),
+        sessionTurnCloseText: readRepoText('apps/sage-shell/src/main/session/session-turn-close.ts'),
+        sessionSendReconcileText: readRepoText('apps/sage-shell/src/main/session/session-send-reconcile.ts'),
+        matterLinkAdmissionText: readRepoText('apps/sage-shell/src/main/matter/matter-link-admission.ts'),
         protocolText: readRepoText('apps/sage-shell/src/protocol.ts'),
-        sessionDispatchUnknownText: readRepoText('apps/sage-shell/src/main/session-dispatch-unknown.ts'),
-        sessionControlCloseText: readRepoText('apps/sage-shell/src/main/session-control-close.ts'),
+        sessionDispatchUnknownText: readRepoText('apps/sage-shell/src/main/session/session-dispatch-unknown.ts'),
+        sessionControlCloseText: readRepoText('apps/sage-shell/src/main/session/session-control-close.ts'),
         matterGovernanceAdmissionText: readRepoText('apps/sage-shell/src/appservice/matter-governance-admission.ts'),
-        runtimeInventoryCurrencyText: readRepoText('apps/sage-shell/src/main/runtime-inventory-currency.ts'),
-        sageReadoutText: readRepoText('apps/sage-shell/src/main/sage-readout.ts'),
-        sessionChannelText: readRepoText('apps/sage-shell/src/main/session-channel.ts'),
-        sessionChannelFoldText: readRepoText('apps/sage-shell/src/main/session-channel-fold.ts'),
-        capabilityEntryDerivationText: readRepoText('apps/sage-shell/src/main/capability-entry-derivation.ts'),
-        runtimeInventoryProviderText: readRepoText('apps/sage-shell/src/main/runtime-inventory-provider.ts'),
-        publicationBundleText: readRepoText('apps/sage-shell/src/main/publication-bundle.ts'),
+        runtimeInventoryCurrencyText: readRepoText('apps/sage-shell/src/main/runtime/runtime-inventory-currency.ts'),
+        sageReadoutText: readRepoText('apps/sage-shell/src/main/settings/sage-readout.ts'),
+        sessionChannelText: readRepoText('apps/sage-shell/src/main/session/session-channel.ts'),
+        sessionChannelFoldText: readRepoText('apps/sage-shell/src/main/session/session-channel-fold.ts'),
+        capabilityEntryDerivationText: readRepoText('apps/sage-shell/src/main/runtime/capability-entry-derivation.ts'),
+        runtimeInventoryProviderText: readRepoText('apps/sage-shell/src/main/runtime/runtime-inventory-provider.ts'),
+        publicationBundleText: readRepoText('apps/sage-shell/src/main/runtime/publication-bundle.ts'),
+        authLifecycleAdmissionText: readRepoText('apps/sage-shell/src/appservice/auth-lifecycle-admission.ts'),
       })
     },
   },
@@ -759,6 +784,14 @@ const CHECKS = [
     },
   },
   {
+    name: 'base-version-single-source',
+    remediation:
+      '基座版本只有一个家：apps/sage-shell/package.json 的 @deepseek-ai/dsh-* pin。同步编辑 src/base/dsh-peer-version.ts 镜像与 assets/plugin-market/plugin-market-registry.json 的 harnessPeerVersion；代码内一律 import SAGE_DSH_PEER_VERSION 并插值（ADR-0571）',
+    run() {
+      return checkBaseVersionSingleSource()
+    },
+  },
+  {
     name: 'plugin-market-registry',
     remediation:
       '运行 node scripts/plugin-market/build-plugin-market-registry.mjs --check；修复 plugin-market-registry.json（schema/pinned peer/枚举/installSpec allowlist/peerNote/官方 experimental spec）或重跑 --write 同步 plugin-market-registry.generated.ts；卡片内容只能由 registry 驱动（ADR-0477）',
@@ -873,6 +906,20 @@ const CHECKS = [
     },
   },
   {
+    name: 'billing-desktop-reuse-admission',
+    remediation: '核对 BR-01 冻结来源、60/229 分母、逐帧责任与状态、素材路径和权利依据；不得用 demo、暂缓页或设计板冒充产品就绪。准入通过不证明产品运行。',
+    run() {
+      return checkBillingDesktopReuseAdmission({ repoRoot })
+    },
+  },
+  {
+    name: 'billing-desktop-reuse-admission-selftest',
+    remediation: '跑 node --test scripts/gates/billing-desktop-reuse-admission.test.mjs；遗漏、重复、分母伪缩、假验收与许可缺失必须判红。',
+    run() {
+      return runNodeTestFile('scripts/gates/billing-desktop-reuse-admission.test.mjs', 'BR-01 离线准入反向自测失败')
+    },
+  },
+  {
     name: 'figma-surface-alignment',
     remediation:
       '桌面壳层（desktop-sidebar-shell / desktop-home-content / desktop-composer / page）必须与 '
@@ -933,6 +980,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-service-consumption-selftest',
   'sage-appservice-import-firewall',
   'sage-appservice-import-firewall-selftest',
+  'sage-architecture-rules',
+  'sage-architecture-rules-selftest',
   'sage-route-authority',
   'sage-route-authority-selftest',
   'sage-hook-order',
@@ -960,17 +1009,27 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-manual-storage-claims',
   'expert-registry-bundles',
   'expert-registry-bundles-selftest',
+  'base-version-single-source',
   'plugin-market-registry',
   'plugin-market-registry-selftest',
+  'billing-desktop-reuse-admission',
+  'billing-desktop-reuse-admission-selftest',
   'figma-surface-alignment',
   'figma-surface-alignment-selftest',
 ])
 
-function checksForScope(scope) {
+export function checksForScope(scope) {
   const byName = new Map(CHECKS.map((check) => [check.name, check]))
   const missing = SAGE_CHECK_NAMES.filter((name) => !byName.has(name))
   if (missing.length > 0) {
     throw new Error(`Sage gate allowlist 指向不存在的检查：${missing.join('、')}`)
+  }
+  // 反方向同样响亮（ADR-0571 旁证）：注册了对象却没进 allowlist 时它永远跑不到——
+  // 「写了但从没跑到」正是总账 P-02。base-version-single-source 引入当天即实例：
+  // 对象在册、allowlist 漏登，完整门禁 65/65 绿而该对象缺席。
+  const unlisted = CHECKS.map((check) => check.name).filter((name) => !SAGE_CHECK_NAMES.includes(name))
+  if (unlisted.length > 0) {
+    throw new Error(`已注册的检查不在 Sage gate allowlist 里（永远不会运行）：${unlisted.join('、')}——登记进 SAGE_CHECK_NAMES 或删除注册`)
   }
   return SAGE_CHECK_NAMES.map((name) => byName.get(name))
 }
@@ -1435,7 +1494,7 @@ async function main() {
     }
 
     // 汇总行（含「未核对 N 项（不是通过）」的独立句）由 `gate-result.mjs` 渲染：
-    // 写在本文件里的逻辑**没有任何门禁测得到**（导入即执行 `main()`），P-17 的
+    // CLI 摘要不会由注册回调自测覆盖，P-17 的
     // 修复必须由 `gate-result-selftest` 守着，否则下一次被顺手删掉时不会有红灯。
     // 分母的另一半（本模式没跑到的项）用 `MODES` 的反集算，而不是写死「full」——
     // 射程随模式集合变化，写死会在加第三个模式时静默说谎（P-06）。
@@ -1450,7 +1509,7 @@ async function main() {
   process.exitCode = report.exitCode
 }
 
-main().catch((failure) => {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((failure) => {
   // An awaited check can reject outside the per-check try/catch (e.g. the runner itself throws).
   // Exit non-zero: a gate that could not run must never read as a pass (P-01).
   process.stderr.write(`门禁运行失败：${failure?.message ?? String(failure)}\n`)

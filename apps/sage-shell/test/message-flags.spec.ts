@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createMessageFlags, messageFlagKey } from '../src/main/message-flags.js'
+import { createMessageFlags, messageFlagKey } from '../src/main/session/message-flags.js'
 
 /**
  * A2-5 (Figma 回复菜单「标为重要」) at the store and route seams.

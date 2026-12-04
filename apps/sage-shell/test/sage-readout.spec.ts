@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { classifyDiagnostics, classifyPlugins, classifyVisibility, shortenDigest } from '../src/main/sage-readout.js'
-import type { RuntimeInventoryResult } from '../src/main/runtime-inventory-provider.js'
+import { classifyDiagnostics, classifyPlugins, classifyVisibility, shortenDigest } from '../src/main/settings/sage-readout.js'
+import type { RuntimeInventoryResult } from '../src/main/runtime/runtime-inventory-provider.js'
 
 /**
  * Ticket 026, the four rear read-only families (US-129~139).

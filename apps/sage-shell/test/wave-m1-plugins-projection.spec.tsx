@@ -6,11 +6,11 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { isReservedSystemPatchId, readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions.js'
-import { applyRuntimeCapabilitiesSync } from '../src/main/runtime-capabilities-store.js'
+import { isReservedSystemPatchId, readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions/extensions.js'
+import { applyRuntimeCapabilitiesSync } from '../src/main/runtime/runtime-capabilities-store.js'
 import { buildPluginInventoryProjection } from '../src/product/plugin-inventory-projection.js'
 import { ExtensionsPage } from '../src/product/app/desktop/page.js'
-import type { ExtensionsController, ExtensionsRead } from '../src/product/app/desktop/extensions-controller.js'
+import type { ExtensionsController, ExtensionsRead } from '../src/product/app/desktop/extensions/extensions-controller.js'
 import { LOCAL_PATCH_FILE, ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []

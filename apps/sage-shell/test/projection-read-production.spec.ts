@@ -5,10 +5,10 @@ import type { FileReferenceRecord, ProjectionReadCandidate } from '../src/appser
 import type { ProjectionReadIntent, ProjectionReadScope } from '../src/appservice/projection-read-admission.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders, type SageAppServiceOptions } from '../src/main/app-service.js'
-import { createActiveMatterContext, type ActiveMatterContext } from '../src/main/active-matter-context.js'
-import { createEditDrafts } from '../src/main/edit-drafts.js'
-import { projectionReadScope } from '../src/main/projection-read-scope.js'
-import { createTokenVault, type TokenVault } from '../src/main/token-vault.js'
+import { createActiveMatterContext, type ActiveMatterContext } from '../src/main/matter/active-matter-context.js'
+import { createEditDrafts } from '../src/main/session/edit-drafts.js'
+import { projectionReadScope } from '../src/main/authority/projection-read-scope.js'
+import { createTokenVault, type TokenVault } from '../src/main/authority/token-vault.js'
 
 const ACTIVE_SCOPE = {
   actorScopeRef: 'actor:policy',

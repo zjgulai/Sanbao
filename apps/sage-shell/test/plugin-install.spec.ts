@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { createPluginInstallStore } from '../src/main/plugin-install.js'
+import { createPluginInstallStore } from '../src/main/extensions/plugin-install.js'
 import type { MaterializedProfile, MaterializeProfileInput } from '../src/profile/materialize.js'
 import { PluginInstallError, readPluginInstallLedger } from '../src/profile/plugin-generation-inputs.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
@@ -76,9 +76,14 @@ describe('main/plugin-install store', () => {
 
   it('accepts a valid install: ledger + mount row commit before the transaction, job reports running', async () => {
     let release!: (profile: MaterializedProfile) => void
+    let markEntered!: () => void
+    const entered = new Promise<void>((resolve) => {
+      markEntered = resolve
+    })
     const materialize = (input: MaterializeProfileInput) => new Promise<MaterializedProfile>((resolve) => {
       void input
       release = resolve
+      markEntered()
     })
     const { store, root, profile } = fixture({ materialize })
     const outcome = await store.install(REQUEST)
@@ -94,6 +99,7 @@ describe('main/plugin-install store', () => {
     // Busy: a second install while one generation transaction runs is a named refusal.
     expect(await store.install({ name: 'other-plugin', spec: '1.0.0', mountId: 'other' }))
       .toEqual({ state: 'refused', code: 'plugin-install-busy' })
+    await entered
     release(profile)
     await settle(store)
     const status = await store.status()

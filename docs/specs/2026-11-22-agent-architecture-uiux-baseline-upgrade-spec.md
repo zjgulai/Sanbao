@@ -5,12 +5,14 @@ module: sage-shell
 topic: agent-architecture-figma-uiux-baseline-upgrade
 status: stable
 created: 2026-11-22
-updated: 2026-11-22
+updated: 2026-11-26
 owner: self
 source: human+ai
 ---
 
 # Sage AI Agent 全模块缺口、Figma 主权威 UI/UX 接线与基座升级架构规格
+
+> 2026-11-26 后续：本文件保留二期实施时的基线。本次桌面复用升级的目标权威与生效边界以[ADR-0542](../adr/ADR-0542.md)和[新规格](2026-11-26-billing-accounts-desktop-reuse-spec.md)为准。下文历史缺口不构成当前源码缺口证据。
 
 - 日期：2026-11-22
 - 状态：已落地基线（`stable`；全部 7 个波次 26 张票据已完成实施并留痕至 [ADR-0519](../adr/ADR-0519.md)–[ADR-0527](../adr/ADR-0527.md)）

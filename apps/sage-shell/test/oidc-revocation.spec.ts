@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createOidcAdapter } from '../src/main/oidc-adapter.js'
+import { createOidcAdapter } from '../src/main/authority/oidc-adapter.js'
 import { TEST_OIDC_CONFIG } from './fixtures/oidc-config.js'
 
 function adapter(fetchImpl: typeof fetch) {

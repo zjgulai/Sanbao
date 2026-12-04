@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { sageWindowBackgroundColor, sageWindowChromeOptions } from '../src/main/window-chrome.js'
+import { sageWindowBackgroundColor, sageWindowChromeOptions } from '../src/main/shell/window-chrome.js'
 import { SAGE_THEME_TOKENS } from '../src/product/theme-tokens.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 

@@ -6,8 +6,8 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createSessionControlCloseRecorder } from '../src/main/session-control-close.js'
-import { createSessionPromptAttemptStore } from '../src/main/session-prompt-attempt-store.js'
+import { createSessionControlCloseRecorder } from '../src/main/session/session-control-close.js'
+import { createSessionPromptAttemptStore } from '../src/main/session/session-prompt-attempt-store.js'
 import {
   createBusinessMatter,
   enterEvidence,

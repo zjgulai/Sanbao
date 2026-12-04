@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyPlanOutcome } from '../src/product/app/desktop/plans.js'
+import { classifyPlanOutcome } from '../src/product/app/desktop/session/plans.js'
 
 describe('classifyPlanOutcome (B5-B4a)', () => {
   it('classifies state=ok with planId as ok without requiring a redundant plans status payload', () => {

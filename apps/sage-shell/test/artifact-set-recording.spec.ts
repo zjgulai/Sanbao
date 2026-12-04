@@ -25,13 +25,13 @@ import {
   computeLaunchPolicyDigest,
   computeOverlayPolicyDigest,
   computeProtocolContractDigest,
-} from '../src/main/runtime-inventory-provider.js'
+} from '../src/main/runtime/runtime-inventory-provider.js'
 import {
   loadSessionPromptCapabilityRegistry,
   loadSessionPromptCompatibilityPublication,
   loadSessionPromptRequirementBundle,
-} from '../src/main/publication-bundle.js'
-import { computeTargetSemanticFromRequirement } from '../src/main/target-requirement-candidate.js'
+} from '../src/main/runtime/publication-bundle.js'
+import { computeTargetSemanticFromRequirement } from '../src/main/runtime/target-requirement-candidate.js'
 import { parseCapabilityRegistrySnapshot } from '../src/security/capability-registry.js'
 import type { RuntimeDescriptorV2 } from '../src/security/compatibility.js'
 import { buildProductionLibrary } from './support/build-production-library.js'

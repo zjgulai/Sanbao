@@ -11,42 +11,55 @@ import { app } from 'electron'
 
 import { isRuntimeEffectiveObservation } from '../protocol.js'
 
-import { buildCommercePromptEnrichment } from './commerce-session-bridge.js'
-import type { createCommerceToolResultsStore } from './commerce-session-bridge.js'
-import type { createDraftStore } from './draft-store.js'
-import { readExtensionsUserLayer } from './extensions.js'
-import { createFeedback } from './feedback.js'
-import type { ShellHostProcess } from './host-process.js'
-import { createInputSelections } from './input-selections.js'
+import { buildCommercePromptEnrichment } from './commerce/commerce-session-bridge.js'
+import type { createCommerceToolResultsStore } from './commerce/commerce-session-bridge.js'
+import type { createDraftStore } from './matter/draft-store.js'
+import { readExtensionsUserLayer } from './extensions/extensions.js'
+import { createFeedback } from './session/feedback.js'
+import type { ShellHostProcess } from './runtime/host-process.js'
+import { readSessionBindings } from './session/session-bindings.js'
+import { createSessionTurnClose } from './session/session-turn-close.js'
+import { createSessionControlCloseRecorder } from './session/session-control-close.js'
+import { createSessionSendReconcile } from './session/session-send-reconcile.js'
+import { createSessionCommandClose } from './session/session-command-close.js'
+import type { SessionSendState } from './session/session-prompt-dispatch.js'
+import type { SessionPromptAttemptStorePort } from './session/session-prompt-attempt-store.js'
+import { createInputSelections } from './session/input-selections.js'
 import { buildLocalSkillsRoster } from './main-collaboration-knowledge-wiring.js'
-import { createApprovals } from './approvals.js'
-import { createModelQueue } from './model-queue.js'
-import { createPlanMode } from './plan-mode.js'
-import type { createPendingInputs } from './pending-inputs.js'
-import { classifyPlugins } from './sage-readout.js'
-import { createSearch } from './search.js'
-import type { SessionAttachmentInput, SessionChannel } from './session-channel.js'
-import { createSideChats } from './side-chats.js'
-import { createTerminal } from './terminal.js'
-import { createJobs } from './jobs.js'
-import { createSchedule, type ScheduleSelector } from './schedule.js'
-import { createMcpStore, type McpSaveRequest } from './mcp.js'
-import { createToolsCatalogReader } from './tool-catalog.js'
-import { createPluginCatalogReader } from './plugin-catalog.js'
-import { createPluginInstallStore } from './plugin-install.js'
-import { createPackagedPnpmInstall } from './packaged-pnpm.js'
+import { createApprovals } from './session/approvals.js'
+import { createModelQueue } from './session/model-queue.js'
+import { createPlanMode } from './session/plan-mode.js'
+import type { createPendingInputs } from './session/pending-inputs.js'
+import { classifyPlugins } from './settings/sage-readout.js'
+import { createSearch } from './settings/search.js'
+import type { SessionAttachmentInput, SessionChannel } from './session/session-channel.js'
+import { createSideChats } from './session/side-chats.js'
+import { createTerminal } from './shell/terminal.js'
+import { createJobs } from './session/jobs.js'
+import { createSchedule, type ScheduleSelector } from './session/schedule.js'
+import { createMcpStore, type McpProbeRequest, type McpSaveRequest } from './extensions/mcp.js'
+import { createMcpKnowledgeBase, deleteKnowledgeBaseBinding, readKnowledgeBases } from './knowledge/knowledge-store.js'
+import { loadStaticExpertKbRecommendations, resolveExpertKnowledgeBases, setExpertKnowledgeBinding } from './knowledge/expert-kb-bindings.js'
+import { readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
+import type { SessionContextBindingsStore } from './session/context-bindings-store.js'
+import { createToolsCatalogReader } from './session/tool-catalog.js'
+import { createPluginCatalogReader } from './extensions/plugin-catalog.js'
+import { createPluginInstallStore } from './extensions/plugin-install.js'
+import { createPackagedPnpmInstall } from './runtime/packaged-pnpm.js'
 import { createMarketController } from './market/market-controller.js'
-import { installSkillFiles } from './skill-install.js'
-import { writeExtensionsCategoryLayer } from './extensions.js'
+import { installSkillFiles } from './extensions/skill-install.js'
+import { writeExtensionsCategoryLayer } from './extensions/extensions.js'
 import { generationProfileDir } from '../profile/paths.js'
-import { createGenerationMatrixOverlayMinter, GENERATION_MATRIX_OVERLAY_FILE } from './generation-matrix-overlay.js'
+import { createGenerationMatrixOverlayMinter, GENERATION_MATRIX_OVERLAY_FILE } from './runtime/generation-matrix-overlay.js'
 import { materializePackagedPluginGeneration } from '../profile/packaged-plugin-generation.js'
-import { resolveLoginShellPath } from './login-shell-env.js'
+import { resolveLoginShellPath } from './shell/login-shell-env.js'
 import { compareArtifactSetDigest, readRecordedArtifactSetDigest } from '../profile/artifact-set-recording.js'
 import { isExtensionsRuntimeState } from './app-service-verdicts.js'
 import type { ExtensionsRuntimeState } from '../appservice/contracts.js'
 import type { SagePaths } from '../profile/paths.js'
-import type { createRuntimeInventoryReadiness } from './runtime-inventory-readiness.js'
+import type { createRuntimeInventoryReadiness } from './runtime/runtime-inventory-readiness.js'
+import type { TokenLimitStore } from './observability/token-limit-store.js'
+import { DATA_FILES } from '../persistence/data-files.js'
 
 export interface SessionSatellitesDeps {
   readonly paths: SagePaths
@@ -75,9 +88,118 @@ export interface SessionSatellitesDeps {
     readonly toolName: string
   }) => void
   /** B03: the device-local grant ledger + the matter's workspace resolver. */
-  readonly approvalGrants?: import('./approval-grants.js').ApprovalGrantStore
+  readonly approvalGrants?: import('./authority/approval-grants.js').ApprovalGrantStore
+  readonly sessionContextBindings?: SessionContextBindingsStore
   readonly workspaceRootOf?: (matterRef: string) => string | undefined
   readonly workspaceRefOf?: (matterRef: string) => string | null
+  readonly hasActiveSessionTurn?: () => Promise<boolean>
+  readonly scheduleHostRestart?: () => void
+  /** NA-03: non-blocking local token limit evaluator & alert logger for user-initiated sends. */
+  readonly tokenLimits?: Pick<TokenLimitStore, 'evaluate' | 'recordAlert'>
+}
+
+// Session attempt adjudication relocated from `index.ts` under the same line-count contract:
+// the matter → session binding read, the send-state read, the durable page and persisted-end
+// reads, the turn-close observer runner and the send-path reconcile that reuses it. The
+// channel is read lazily because `index.ts` declares it after this assembly.
+export function createSessionAttemptAdjudication(deps: {
+  readonly host: Pick<ShellHostProcess, 'bridgeCall'>
+  readonly attempts: SessionPromptAttemptStorePort
+  readonly sessionBindingsFile: string
+  readonly sessionChannel: () => SessionChannel
+  readonly onTurnAdjudicated: (event: { matterRef: string; endKind: string; goal: string; attemptId: string }) => void
+}) {
+  const readSessionId = (matterRef: string): string | undefined => {
+    const read = readSessionBindings({ bindingsFile: deps.sessionBindingsFile })
+    return read.state === 'read' ? read.bindings[matterRef] : undefined
+  }
+  const readSendState = async (matterRef: string): Promise<SessionSendState | undefined> => {
+    try {
+      const status = await deps.sessionChannel().read({ matterRef })
+      return {
+        state: status.state,
+        execution: status.execution,
+        paused: status.paused,
+        pending: status.pending,
+        queue: status.queue,
+        code: status.code,
+      }
+    } catch {
+      return undefined
+    }
+  }
+  const readDurablePage = async (request: {
+    readonly matterRef: string
+    readonly throughSeq: number
+    readonly beforeSeq?: number
+    readonly maxMessages: number
+  }): Promise<{ readonly sessionId: string; readonly records: readonly unknown[]; readonly hasMore: boolean } | undefined> => {
+    const sessionId = readSessionId(request.matterRef)
+    if (sessionId === undefined) return undefined
+    const payload: Record<string, unknown> = {
+      sessionId,
+      throughSeq: request.throughSeq,
+      maxMessages: request.maxMessages,
+    }
+    if (request.beforeSeq !== undefined) payload.beforeSeq = request.beforeSeq
+    try {
+      const answer = await deps.host.bridgeCall('session/page', [payload])
+      if (answer === null || typeof answer !== 'object' || (answer as { ok?: unknown }).ok !== true) return undefined
+      const result = (answer as { result?: unknown }).result
+      if (result === null || typeof result !== 'object' || Array.isArray(result)) return undefined
+      const records = (result as { records?: unknown }).records
+      const hasMore = (result as { hasMore?: unknown }).hasMore
+      return Array.isArray(records) && typeof hasMore === 'boolean' ? { sessionId, records, hasMore } : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const readPersistedTurnEnd = createSessionPersistedTurnEndRead(deps.host, readSessionId)
+  const sessionTurnClose = createSessionTurnClose({
+    attempts: deps.attempts,
+    now: () => new Date().toISOString(),
+    readDurablePage: async (request) => readDurablePage(request),
+    readPersistedTurnEnd,
+    onAdjudicated: deps.onTurnAdjudicated,
+  })
+  // ADR-0576: the `/`-command attempt closes on its own durable command/done.
+  const latestPage = async (matterRef: string): Promise<{ readonly sessionId: string, readonly records: readonly unknown[] } | undefined> => {
+    const sessionId = readSessionId(matterRef)
+    if (sessionId === undefined) return undefined
+    try {
+      const answer = await deps.host.bridgeCall('session/page', [{ sessionId, maxMessages: 200 }]) as { ok?: unknown, result?: { records?: unknown } }
+      return answer?.ok === true && Array.isArray(answer.result?.records) ? { sessionId, records: answer.result.records } : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const closeCommand = createSessionCommandClose({
+    attempts: deps.attempts,
+    now: () => new Date().toISOString(),
+    commandOf: (requestId) => deps.sessionChannel().commandOf?.(requestId),
+    readLatestPage: latestPage,
+    readPersistedCommandDone: async ({ matterRef, sessionId, seq, commandId }) => {
+      if (readSessionId(matterRef) !== sessionId) return undefined
+      try {
+        const answer = await deps.host.bridgeCall('session/durable-command', [{ sessionId, seq, commandId }]) as { ok?: unknown, result?: { persisted?: unknown, kind?: unknown } }
+        const kind = answer?.ok === true && answer.result?.persisted === true ? answer.result.kind : undefined
+        return kind === 'success' || kind === 'error' ? kind : undefined
+      } catch {
+        return undefined
+      }
+    },
+  })
+  const sessionSendReconcile = createSessionSendReconcile({
+    attempts: deps.attempts,
+    closeCommand,
+    readChannel: (matterRef: string) => deps.sessionChannel().read({ matterRef }),
+    close: sessionTurnClose,
+    closeOrphanUnknown: createSessionControlCloseRecorder({ attempts: deps.attempts, now: () => new Date().toISOString() }),
+    // Captured once at wiring (bootstrap): any attempt older than this predates the process
+    // and cannot have a live dispatch — TODO-D01 crash-window orphan adjudication.
+    processStartedAt: new Date().toISOString(),
+  })
+  return { readSendState, sessionTurnClose, sessionSendReconcile }
 }
 
 // ADR-0296/0347: persisted-end proof for turn-close, relocated from `index.ts` under the
@@ -114,7 +236,7 @@ export function createSessionPersistedTurnEndRead(
 export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
   const { paths, host, runtimeInventoryReadiness, pendingInputs, sessionChannel, trustedDefaultWorkspaceRoot, drafts, signedIn, scopedMatterRef, commerceToolResultsByMatter } = deps
   const inputSelections = createInputSelections({
-    filePath: join(paths.root, 'sessions', 'input-selections.json'),
+    filePath: join(paths.root, DATA_FILES.sessionsInputSelections),
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     now: () => new Date().toISOString(),
     plugins: () => {
@@ -131,10 +253,37 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       return { state: 'read', rows: [...baseRows, ...userPluginRows.filter((u) => !seen.has(u.identity))] }
     },
     localSkills: () => buildLocalSkillsRoster(paths),
+    ...(deps.sessionContextBindings === undefined ? {} : { contextBindings: deps.sessionContextBindings }),
+    knowledgeBases: () => {
+      const read = readKnowledgeBases(paths.root)
+      return read.state === 'read'
+        ? { state: 'read' as const, baseIds: read.bases.map((b) => b.baseId) }
+        : { state: 'unavailable' as const, code: 'knowledge-store-unavailable' }
+    },
+    isExpertDefaultKnowledgeBase: (matterRef, baseId) => {
+      const preset = deps.sessionContextBindings?.get(matterRef)?.activePresetId ?? null
+      if (preset === null || !/^(?:mgt|agt|usr)-[a-z0-9_-]{1,32}$/iu.test(preset.trim())) return false
+      const expertId = preset.trim().replace(/^(?:mgt|agt|usr)-/iu, (p) => p.toUpperCase())
+      return resolveExpertKnowledgeBases(paths.root, expertId).some((b) => b.baseId === baseId && b.enabled)
+    },
   })
-  const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
+  const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
+    if (deps.tokenLimits !== undefined) {
+      const check = deps.tokenLimits.evaluate({ matterRef: request.matterRef })
+      if (check.status === 'exceeded') {
+        deps.tokenLimits.recordAlert({ matterRef: request.matterRef, source: 'user-send', exceededKinds: check.exceededKinds })
+      }
+    }
     const prefix = inputSelections.carryPrefix(request.matterRef)
-    const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, { deferPersist: true, matterRef: request.matterRef, workspaceRef: deps.workspaceRefOf?.(request.matterRef) ?? null })
+    const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
+    const boundPreset = deps.sessionContextBindings?.get(request.matterRef)?.activePresetId ?? null
+    const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, {
+      deferPersist: true,
+      matterRef: request.matterRef,
+      workspaceRef: deps.workspaceRefOf?.(request.matterRef) ?? null,
+      activePresetId: boundPreset ?? request.agentPreset ?? null,
+      liveMcpTools,
+    })
     const outcome = await sessionChannel.send({ ...request, text: enriched.enrichedText })
     if (outcome.state === 'accepted' || outcome.state === 'deferred') {
       enriched.commit(request.matterRef)
@@ -145,12 +294,12 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
   }
   const planMode = createPlanMode({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
   const approvals = createApprovals({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
     pending: pendingInputs,
     ...(deps.onApprovalPending === undefined ? {} : { onNewPending: deps.onApprovalPending }),
@@ -160,27 +309,27 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
   })
   const modelQueue = createModelQueue({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
   const terminal = createTerminal({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
   const jobs = createJobs({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
   })
   const schedule = createSchedule({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     // T15: the Executor-binding write path — the same schedule-bindings document
     // the domain Source polls, the matter's trusted default workspace, and the
     // live preset roster for honest ref-validation.
     executor: {
-      bindingsFile: join(paths.root, 'domain', 'schedule-bindings.json'),
-      stateFile: join(paths.root, 'domain', 'schedule-state.v1'),
+      bindingsFile: join(paths.root, DATA_FILES.domainScheduleBindings),
+      stateFile: join(paths.root, DATA_FILES.domainScheduleState),
       workspaceRootOf: trustedDefaultWorkspaceRoot,
       runtimeEffective: () => {
         const observation = host.readRuntimeEffective()
@@ -190,7 +339,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     },
   })
   const feedback = createFeedback({
-    filePath: join(paths.root, 'feedback', 'feedback.json'),
+    filePath: join(paths.root, DATA_FILES.feedbackFeedback),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
   })
@@ -227,7 +376,8 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     sendToMain: async (matterRef, text) => {
       const workspaceRoot = trustedDefaultWorkspaceRoot(matterRef)
       if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
-      const enriched = buildCommercePromptEnrichment(paths, text, { deferPersist: true, matterRef, workspaceRef: deps.workspaceRefOf?.(matterRef) ?? null })
+      const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
+      const enriched = buildCommercePromptEnrichment(paths, text, { deferPersist: true, matterRef, workspaceRef: deps.workspaceRefOf?.(matterRef) ?? null, liveMcpTools })
       const outcome = await sessionChannel.send({ matterRef, workspaceRoot, text: enriched.enrichedText })
       if (outcome.state === 'accepted' || outcome.state === 'deferred') { enriched.commit(matterRef); commerceToolResultsByMatter.set(matterRef, enriched.declarations) }
       if (outcome.state === 'accepted') return { state: 'accepted' as const, requestId: outcome.requestId }
@@ -238,7 +388,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     isPaused: (matterRef) => pendingInputs.isPaused(matterRef),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
-    file: join(paths.root, 'sessions', 'side-chats.json'),
+    file: join(paths.root, DATA_FILES.sessionsSideChats),
   })
   const sideChatWiring = {
     sideChats: () => sideChats.list(scopedMatterRef()),
@@ -248,9 +398,72 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     sideChatReturn: (request: { readonly sideChatId: string, readonly text: string }) => sideChats.returnToMain(request),
     sideChatScope: sideChats.scopeOf,
   }
-  // T6: the MCP layer — one saved server IS one plugin row in the instance-local patch file;
-  // the live mount state rides the `mcp/tools` bridge read of ctx.tools.
-  const mcpStore = createMcpStore({ sageRoot: paths.root, paths, callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload) })
+  const normalizeMcpKey = (name: string): string => name.trim().toLowerCase().replace(/-/g, '_')
+  // T6 + MKB-05/06: one saved server IS one plugin row in cordis.local.patch.yml plus unwrapped
+  // metadata and optional linked external MCP knowledge base.
+  const mcpStore = createMcpStore({
+    sageRoot: paths.root,
+    paths,
+    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
+    findBoundKnowledgeBaseId: (serverName) => {
+      const read = readKnowledgeBases(paths.root)
+      if (read.state !== 'read') return null
+      const wanted = normalizeMcpKey(serverName)
+      const matched = read.bases.find((b) => (
+        b.kind === 'mcp'
+        && b.mcpBinding !== undefined
+        && b.mcpBinding.connectorRemoved !== true
+        && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
+      ))
+      return matched?.baseId ?? null
+    },
+    onAutoCreateKnowledgeBase: (serverName, autoKb) => {
+      const wanted = normalizeMcpKey(serverName)
+      const read = readKnowledgeBases(paths.root)
+      const existing = read.state === 'read'
+        ? read.bases.find((b) => (
+          b.kind === 'mcp'
+          && b.mcpBinding !== undefined
+          && b.mcpBinding.connectorRemoved !== true
+          && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
+        ))
+        : undefined
+      let baseId = existing?.baseId
+      if (baseId === undefined) {
+        const created = createMcpKnowledgeBase(paths.root, {
+          name: autoKb.name,
+          mcpServerName: serverName,
+          scope: 'user',
+          workspaceRefs: [],
+          ...(autoKb.usageProtocol === undefined ? {} : { usageProtocol: autoKb.usageProtocol }),
+          ...(autoKb.unavailableFallbackText === undefined ? {} : { unavailableFallbackText: autoKb.unavailableFallbackText }),
+          ...(autoKb.recommendedPresetRef === undefined ? {} : { recommendedPresetRef: autoKb.recommendedPresetRef }),
+        })
+        if (created.state !== 'saved') return undefined
+        baseId = created.baseId
+      }
+      if (autoKb.bindRecommendedExperts === true) {
+        const recs = loadStaticExpertKbRecommendations()
+        const refKey = normalizeMcpKey(autoKb.recommendedPresetRef ?? serverName)
+        const matchedRec = recs.find((rec) => normalizeMcpKey(rec.serverName) === refKey || normalizeMcpKey(rec.serverName) === wanted)
+        if (matchedRec !== undefined) {
+          for (const seat of matchedRec.seats) {
+            setExpertKnowledgeBinding(paths.root, {
+              expertId: seat.expertId,
+              baseId,
+              role: seat.role,
+              enabled: true,
+              origin: 'recommended',
+            })
+          }
+        }
+      }
+      return baseId
+    },
+    onServerDeleted: (serverName) => {
+      deleteKnowledgeBaseBinding(paths.root, serverName)
+    },
+  })
   // T17 (ADR-0486): the generational install store — one owner for the busy flag, the
   // install ledger, the mount row and the whole-generation transaction. The pair-drift
   // read is informational: a successful install DOES move the artifact set, and the
@@ -383,7 +596,32 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     },
     mcpCatalog: () => mcpStore.catalog(),
     mcpSave: (request: McpSaveRequest) => mcpStore.save(request),
-    mcpDelete: (id: string) => mcpStore.remove(id),
+    mcpDelete: (id: string, deleteOptions?: { readonly clearCredentials?: boolean }) => mcpStore.remove(id, deleteOptions),
+    mcpProbe: (request: McpProbeRequest) => mcpStore.probe(request),
+    mcpRestartHost: async ({ force }: { readonly force: boolean }) => {
+      if (!force) {
+        let busy = false
+        if (deps.hasActiveSessionTurn !== undefined) {
+          busy = await deps.hasActiveSessionTurn()
+        } else {
+          const matterRef = scopedMatterRef()
+          if (matterRef !== '') {
+            const status = await sessionChannel.read({ matterRef }).catch(() => undefined)
+            busy = status?.state === 'read' && status.execution === 'executing'
+          }
+        }
+        if (busy) return { state: 'refused' as const, code: 'session-busy-confirm-required' }
+      }
+      if (deps.scheduleHostRestart !== undefined) {
+        deps.scheduleHostRestart()
+      } else {
+        setTimeout(() => {
+          app.relaunch()
+          app.exit(0)
+        }, 120)
+      }
+      return { state: 'restarting' as const }
+    },
     // A11: the global tool catalog + the connector-grant footnote. The reader never consumes
     // grants (list() is the revocation surface); an absent ledger reports `grantsState:
     // unavailable`, never "no grants".

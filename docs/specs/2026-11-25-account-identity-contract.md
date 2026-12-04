@@ -5,7 +5,7 @@ module: security
 topic: account-identity-contract
 status: stable
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-11-26
 owner: self
 source: human+ai
 ---
@@ -41,6 +41,8 @@ source: human+ai
 上述事项各自需要 ADR。不得借本契约把它们一并上线。
 
 ## 2. 权威矩阵
+
+后续桌面复用升级见[ADR-0542](../adr/ADR-0542.md)及[规格](2026-11-26-billing-accounts-desktop-reuse-spec.md)：新增个人商务适配与跨主体禁止自动接管的目标边界；不改变本契约的IdP、Token和本地授权权威。完整多账号分区、云业务同步和售卖批准仍不在账号统一范围。具体数据根归属设计见[ADR-0543](../adr/ADR-0543.md)与[正式规格](2026-11-26-sage-root-ownership-spec.md)；该签认不证明守卫已经实现。
 
 | 事实 | 唯一权威 | 明确不拥有 |
 | --- | --- | --- |
@@ -101,6 +103,7 @@ source: human+ai
 | API resource | `https://api.sagegogo.com` |
 | 官网 Scopes | `openid profile email phone`；不使用 `offline_access` |
 | App Scopes | `openid profile offline_access`；organization scope 可选，且只作提示 |
+| Desktop resource scope | `desktop.commerce.read`（BR-52 在 API resource 登记并授权给 `sage-desktop`；BR-19 资源服务器只接受该 scope） |
 
 规则：
 
@@ -140,6 +143,9 @@ source: human+ai
 - 不得接受 cookie、session、query token 或 body token。
 - 不得把原始 token 写入日志、审计或响应。
 - 无有效 token、账号 disabled、subject 无映射、映射歧义时一律 fail closed。
+- BR-19 的资源服务器实现读取 `SAGE_DESKTOP_OIDC_ISSUER`、`SAGE_DESKTOP_OIDC_JWKS_URI`、`SAGE_DESKTOP_OIDC_AUDIENCE`（默认 `https://api.sagegogo.com`）、`SAGE_DESKTOP_OIDC_CLIENT_ID`（默认 `sage-desktop`）与 `SAGE_DESKTOP_OIDC_SCOPE`（默认 `desktop.commerce.read`）。issuer/JWKS 的实际登记与测试用户授权由 BR-52 在隔离 IdP 完成；本契约不授权修改生产 Logto。
+- 最小账户读取为 `GET /api/desktop/account`，只返回 Django 用户 id、displayName 与 email；余额、订阅、订单与用量读取归 BR-20。
+- BR-20 只读资源：`GET /api/desktop/billing`、`/orders`、`/orders/<id>`、`/subscriptions`、`/usage`。订单与用量用 `offset`/`next_offset` 分页；金额为整数最小货币单位并带 `CNY`；来源标 `django-commerce`。任何请求参数都不能替代身份选择账户；空列表与未建档拒绝分开。
 
 ## 6. 绑定与生命周期
 

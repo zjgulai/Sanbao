@@ -24,6 +24,7 @@
  * - The request/answer shapes mirror `@deepseek-ai/dsh-user-questions/lib/types/types.d.ts`
  *   (structural copies: that package is a runtime dependency of the profile, not of this app).
  */
+import { isRecord } from '../base/record.js'
 
 /** Mirrors `AskUserQuestionOption`. */
 export interface RelayQuestionOption {
@@ -109,10 +110,6 @@ const MAX_LABEL_CHARS = 256
 const MAX_DESCRIPTION_CHARS = 512
 const MAX_SELECTED = 32
 const MAX_CUSTOM_CHARS = 8192
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function boundedText(value: unknown, max: number, allowEmpty = false): string | undefined {
   if (typeof value !== 'string') return undefined

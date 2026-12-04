@@ -29,7 +29,7 @@ function mutateCatalog(assets: string, mutate: (catalog: any) => void): void {
 }
 
 describe('EP-1 bundled expert assets', () => {
-  it('builds 53 same-origin 512x512 WebP avatars and a design-only renderer projection from the repository', () => {
+  it('builds 53 same-origin 256x256 WebP avatars and a design-only renderer projection from the repository', () => {
     const result = loadExpertRendererAssets(assetsRoot)
     expect(result.registry.counts).toEqual({ managers: 3, agents: 50, total: 53 })
     expect(result.registry.experts).toHaveLength(53)
@@ -47,6 +47,62 @@ describe('EP-1 bundled expert assets', () => {
       expect(expert).not.toHaveProperty('soulDigest')
       expect(expert).not.toHaveProperty('productionAuthorized')
     }
+  })
+
+  it.each(['width', 'height', 'truncated', 'truncated-with-length'] as const)('rejects a %s mismatch before sealing an avatar', (mismatch) => {
+    const { assets } = fixture()
+    const avatar = join(assets, 'avatars/agt-001/light/list-64.webp')
+    const bytes = readFileSync(avatar)
+    expect(bytes.toString('ascii', 12, 16)).toBe('VP8 ')
+    if (mismatch === 'truncated') writeFileSync(avatar, bytes.subarray(0, 29))
+    else if (mismatch === 'truncated-with-length') {
+      const truncated = Buffer.from(bytes.subarray(0, 29))
+      truncated.writeUInt32LE(truncated.length - 8, 4)
+      writeFileSync(avatar, truncated)
+    } else {
+      bytes.writeUInt16LE(512, mismatch === 'width' ? 26 : 28)
+      writeFileSync(avatar, bytes)
+    }
+    expect(() => loadExpertRendererAssets(assets)).toThrow(/WebP avatar/)
+  })
+
+  it('rejects a canvas-only WebP without image data', () => {
+    const { assets } = fixture()
+    const bytes = Buffer.alloc(30)
+    bytes.write('RIFF', 0)
+    bytes.writeUInt32LE(22, 4)
+    bytes.write('WEBPVP8X', 8)
+    bytes.writeUInt32LE(10, 16)
+    bytes.writeUIntLE(255, 24, 3)
+    bytes.writeUIntLE(255, 27, 3)
+    writeFileSync(join(assets, 'avatars/agt-001/light/list-64.webp'), bytes)
+    expect(() => loadExpertRendererAssets(assets)).toThrow(/WebP avatar/)
+  })
+
+  it.each(['VP8L', 'VP8X'] as const)('checks the declared dimensions of a %s container', (kind) => {
+    const { assets } = fixture()
+    const avatar = join(assets, 'avatars/agt-001/light/list-64.webp')
+    const image = Buffer.from('UklGRiQAAABXRUJQVlA4TBgAAAAv/8A/AAdQwAIWsP8BAEX6/58i+p/6338=', 'base64')
+    const bytes = kind === 'VP8L' ? Buffer.from(image) : Buffer.concat([image.subarray(0, 12), Buffer.alloc(18), image.subarray(12)])
+    bytes.writeUInt32LE(bytes.length - 8, 4)
+    if (kind === 'VP8X') {
+      bytes.write('VP8X', 12)
+      bytes.writeUInt32LE(10, 16)
+    }
+    const setSize = (width: number, height: number): void => {
+      if (kind === 'VP8L') bytes.writeUInt32LE((width - 1) | ((height - 1) << 14), 21)
+      else {
+        bytes.writeUIntLE(width - 1, 24, 3)
+        bytes.writeUIntLE(height - 1, 27, 3)
+      }
+      writeFileSync(avatar, bytes)
+    }
+    setSize(256, 256)
+    expect(() => loadExpertRendererAssets(assets)).not.toThrow()
+    setSize(512, 256)
+    expect(() => loadExpertRendererAssets(assets)).toThrow(/WebP avatar/)
+    setSize(256, 512)
+    expect(() => loadExpertRendererAssets(assets)).toThrow(/WebP avatar/)
   })
 
   it('rejects a stale generated module without rewriting it', () => {

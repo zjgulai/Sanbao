@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { createRunTelemetry } from '../src/main/run-telemetry.js'
+import { createRunTelemetry } from '../src/main/observability/run-telemetry.js'
 
 /** A17: a telemetry row names the default route observed when the turn ended, and a row written
  *  before the field existed resolves to null — never to a guessed route. */

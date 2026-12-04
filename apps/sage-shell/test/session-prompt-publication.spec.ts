@@ -8,7 +8,7 @@ import {
   SESSION_PROMPT_PUBLICATION_DECISION,
   buildSessionPromptPublication,
   canonicalTargetPolicyDocument,
-} from '../src/main/session-prompt-publication.js'
+} from '../src/main/session/session-prompt-publication.js'
 import {
   computeRuntimeDescriptorDigestV2,
   type RuntimeDescriptorBodyV2,
@@ -163,7 +163,7 @@ describe('the first session-prompt publication (ADR-0278)', () => {
     const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs')
     const { tmpdir } = await import('node:os')
     const { join } = await import('node:path')
-    const { loadSessionPromptRequirementBundle } = await import('../src/main/publication-bundle.js')
+    const { loadSessionPromptRequirementBundle } = await import('../src/main/runtime/publication-bundle.js')
 
     const baseDir = mkdtempSync(join(tmpdir(), 'sage-pub-utf8-'))
     try {

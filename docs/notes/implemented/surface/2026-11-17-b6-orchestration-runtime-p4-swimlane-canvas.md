@@ -30,7 +30,7 @@ source: human+ai
    - 编排泳道拓扑具有二维确定性网格结构：纵轴（Y）为各负责专家泳道（或默认通道），横轴（X）为按 `dependsOn` 拓扑深度计算的执行波次列（`waveIndex = 0 .. maxWave`）。
    - 与 `KnowledgeGraphView` 保持同一工程原则：使用原生确定性手写 SVG（`buildSwimlaneLayout` + 三次贝塞尔依赖连线 `M x1 y1 C cx y1, cx y2, x2 y2`），仅约 95 行代码即可完整呈现专家泳道、波次列、步骤状态卡片、产出回执与 DAG 依赖边，零第三方依赖膨胀、零供应链新增审计面，`package.json` 保持不变。
 2. **真实数据驱动的专家泳道与 DAG 拓扑画布（`orchestration-page.tsx`）**：
-   - 在 [orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/orchestration-page.tsx) 新增 `buildSwimlaneLayout(steps)` 与 `[aria-label="编排泳道画布"]` 区域：
+   - 在 [orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/experts/orchestration-page.tsx) 新增 `buildSwimlaneLayout(steps)` 与 `[aria-label="编排泳道画布"]` 区域：
      - 当既无已保存 `playbooks` 也无 `playbookRuns` 时，不渲染空白伪画布（守住诚实空态契约）；
      - 当存在 `playbookRuns` 或 `playbooks` 时，渲染专家泳道行、按拓扑波次排列的步骤卡片（含 `#序号`、指令摘要、状态文本、`outputRef` 或失败 `reason`）以及跨波次/跨专家的三次贝塞尔依赖连线，并提供下拉切换查看不同运行记录或 Playbook 定义。
 

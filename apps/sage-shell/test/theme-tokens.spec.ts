@@ -186,8 +186,13 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
   it('keeps palette literals and token declarations in the sole token owner across shipped desktop styles (B4-5)', () => {
     const desktopStyles = readFileSync(join(PRODUCT_SOURCE, 'app/desktop/styles.ts'), 'utf8')
     const desktopStylesOverhaul = readFileSync(join(PRODUCT_SOURCE, 'app/desktop/styles-overhaul.ts'), 'utf8')
-    const desktopDocument = readFileSync(join(PRODUCT_SOURCE, '../main/desktop-document.ts'), 'utf8')
-    const consumers = `${desktopStyles}\n${desktopStylesOverhaul}`
+    const desktopStylesUi = readFileSync(join(PRODUCT_SOURCE, 'app/desktop/styles-ui.ts'), 'utf8')
+    const desktopStylesStaticSurface = readFileSync(join(PRODUCT_SOURCE, 'app/desktop/ui/styles-static-surface.ts'), 'utf8')
+    const desktopStylesWorkspace = readFileSync(join(PRODUCT_SOURCE, 'app/desktop/workspace/styles-workspace.ts'), 'utf8')
+    const desktopStylesMcp = readFileSync(join(PRODUCT_SOURCE, 'app/desktop/extensions/styles-mcp.ts'), 'utf8')
+    const desktopStylesSession = readFileSync(join(PRODUCT_SOURCE, 'app/desktop/session/styles-session.ts'), 'utf8')
+    const desktopDocument = readFileSync(join(PRODUCT_SOURCE, '../main/shell/desktop-document.ts'), 'utf8')
+    const consumers = `${desktopStyles}\n${desktopStylesOverhaul}\n${desktopStylesUi}\n${desktopStylesStaticSurface}\n${desktopStylesWorkspace}\n${desktopStylesMcp}\n${desktopStylesSession}`
     const declaredTheme = new Set<string>(SAGE_THEME_TOKEN_NAMES)
     const declaredDensity = new Set<string>(SAGE_DENSITY_TOKEN_NAMES)
     const usedTheme = [...consumers.matchAll(/var\(--sage-(?!density-)([a-z-]+)\)/gu)].map((match) => match[1]!)
@@ -196,6 +201,7 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
     expect(desktopDocument).toContain('renderSageThemeTokenCss()')
     expect(desktopDocument).toContain('renderSageDensityTokenCss()')
     expect(desktopStyles).toContain('SAGE_DESKTOP_OVERHAUL_CSS')
+    expect(desktopStyles).toContain('SAGE_DESKTOP_UI_CSS')
     expect(consumers).not.toMatch(/#[0-9a-f]{3,8}(?![0-9a-z_-])/iu)
     expect(consumers).not.toMatch(/\b(?:rgb|rgba|hsl|hsla)\(/iu)
     expect(consumers).not.toMatch(/(?:linear|radial)-gradient\(/iu)

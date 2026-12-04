@@ -3,8 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
-import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 /** B1 (ADR-0438 D1/D8): 收件 / 进行中 / 成果 are three views over ONE `matterList` projection.
@@ -124,7 +124,7 @@ describe('lifecycle pages over one matterList projection (ADR-0438 D1/D8)', () =
     expect(container.querySelector('button[aria-label="进行中"] .sidebar-badge')).toBeNull()
   })
 
-  it('pins the seven navigation entries in the prototype order', async () => {
+  it('pins the navigation entries in the two-group SUI-05 order', async () => {
     const container = await mount(withList(THREE_WAY))
     // Bound workspaces render as tree rows (.workspace-row) under the 工作区 header; they are data,
     // not navigation, so the pinned order excludes them.
@@ -134,5 +134,46 @@ describe('lifecycle pages over one matterList projection (ADR-0438 D1/D8)', () =
     // Frame 16/20: 工作区 is the group header (with 全部任务 beside it), not a navigation row; the
     // header is the entry when no workspace is bound, and bound workspaces list under it as tree rows.
     expect(container.querySelector('nav[aria-label="主导航"] .sidebar-label button[aria-label="工作区"]')).not.toBeNull()
+  })
+
+  it('SUI-08: unifies partition headers on PageHeader, moves inbox setup to InboxChannelsDrawer, and adds deliverables dual Tab', async () => {
+    const container = await mount(withList(THREE_WAY))
+
+    await click(control(container, '收件'))
+    const inbox = page(container, '收件')!
+    expect(inbox.querySelector('.sg-page-header')).not.toBeNull()
+    expect(inbox.querySelector('button[aria-label="返回任务输入"]')).toBeNull()
+    expect(inbox.querySelector('button.sg-task-row-main')).not.toBeNull()
+    expect(inbox.querySelector('.inbox-channels')).toBeNull()
+    expect(inbox.querySelector('[role="dialog"][aria-label="收件渠道接入"]')).toBeNull()
+
+    await click(control(inbox, '渠道接入'))
+    const drawer = container.querySelector<HTMLElement>('[role="dialog"][aria-label="收件渠道接入"]')
+    expect(drawer).not.toBeNull()
+    expect(drawer?.textContent).toContain('渠道接入与外部消息')
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(container.querySelector('[role="dialog"][aria-label="收件渠道接入"]')).toBeNull()
+
+    await click(control(container, '进行中'))
+    const progress = page(container, '进行中')!
+    expect(progress.querySelector('.sg-page-header')).not.toBeNull()
+    expect(progress.querySelector('button[aria-label="返回任务输入"]')).toBeNull()
+
+    await click(control(container, '成果'))
+    const deliverables = page(container, '成果')!
+    expect(deliverables.querySelector('.sg-page-header')).not.toBeNull()
+    expect(deliverables.querySelector('button[aria-label="返回任务输入"]')).toBeNull()
+    const tabs = [...deliverables.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="成果视图"] [role="tab"]')]
+    expect(tabs.map(t => t.textContent)).toEqual(['待验收事项', '产物资产库'])
+    expect(tabs[0]?.getAttribute('aria-selected')).toBe('true')
+    expect(deliverables.textContent).toContain('事项 c1')
+
+    await click(tabs[1]!)
+    expect(tabs[1]?.getAttribute('aria-selected')).toBe('true')
+    expect(deliverables.textContent).toContain('还没有产物资产。')
+    await click(tabs[0]!)
+    expect(deliverables.textContent).toContain('事项 c1')
   })
 })

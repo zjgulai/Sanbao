@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
 import {
   evaluateParameterExpression as evaluate,
   evaluateParameterExpressionOrNull as evaluateOrNull,
-} from '../src/product/app/desktop/parameter-expression.js'
+} from '../src/product/app/desktop/composer/parameter-expression.js'
 
 describe('the parameter expression evaluator', () => {
   it('resolves the arithmetic a user actually types', () => {
@@ -126,7 +126,7 @@ describe('the parameter expression evaluator', () => {
 
   it('cannot reach the JavaScript engine', () => {
     // The rule that keeps a keystroke from becoming code execution, held by a reading.
-    const source = readFileSync(join(import.meta.dirname, '../src/product/app/desktop/parameter-expression.ts'), 'utf8')
+    const source = readFileSync(join(import.meta.dirname, '../src/product/app/desktop/composer/parameter-expression.ts'), 'utf8')
     expect(source).not.toMatch(/\beval\s*\(/u)
     expect(source).not.toMatch(/\bnew\s+Function\b/u)
     expect(source).not.toMatch(/\bFunction\s*\(/u)

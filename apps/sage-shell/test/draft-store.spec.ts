@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
-import { createDraftStore, type DraftStore } from '../src/main/draft-store.js'
+import { createDraftStore, type DraftStore } from '../src/main/matter/draft-store.js'
 import { createUnavailableFirstService, PRODUCTION_FAIL_CLOSED_PORTS } from '../src/appservice/composition.js'
 import { draftCustodyTestPorts } from './support/draft-custody-ports.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
@@ -241,7 +241,7 @@ describe('the device lock (US-011)', () => {
   })
 
   it('has no network dependency: nothing in the module can sync a draft', async () => {
-    const source = await readFile(new URL('../src/main/draft-store.ts', import.meta.url), 'utf8')
+    const source = await readFile(new URL('../src/main/matter/draft-store.ts', import.meta.url), 'utf8')
     for (const banned of ['fetch(', 'node:http', 'node:https', 'node:net', 'node:dgram', 'WebSocket']) {
       expect(source.includes(banned), banned).toBe(false)
     }
@@ -653,7 +653,7 @@ describe('the pipeline keeps an unconfirmed creation unretryable (US-119)', () =
 
   it('keeps createDeviceSealer.open() read-only when .device-key is absent and writes drafts with non-predictable wx temp files (ADR-0426 D5)', async () => {
     const { dir, store } = await freshStore()
-    const { createDeviceSealer } = await import('../src/main/draft-store.js')
+    const { createDeviceSealer } = await import('../src/main/matter/draft-store.js')
     const { existsSync, readFileSync, symlinkSync } = await import('node:fs')
     const keyFile = join(dir, '.device-key')
     const sealer = createDeviceSealer({

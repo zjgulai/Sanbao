@@ -1,129 +1,57 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
-import type { DesktopBootstrapRead, DesktopMatterListItem, DesktopWorkspaceEntry } from './client.js'
-import type { MatterAdminActionResult } from './matter-admin-actions.js'
-import { formatRelativeTime } from './relative-time.js'
+import type { DesktopBootstrapRead, DesktopMatterListItem, DesktopWorkspaceEntry } from './client/client.js'
+import type { MatterAdminActionResult } from './matter/matter-admin-actions.js'
+import { formatRelativeTime } from './ui/relative-time.js'
 import type { WorkspaceMutationRequest } from '../../../appservice/contracts.js'
-import type { DesktopWorkspaceMutationOutcome } from './workspace-mutations.js'
+import type { DesktopWorkspaceMutationOutcome } from './workspace/workspace-mutations.js'
 import type { Page } from './desktop-home-content.js'
-import { DEVICE_PREFERENCE_OPTIONS, DEVICE_PREFERENCE_OPTION_LABELS, type DevicePreferencePatch, type DevicePreferencesController } from './device-preferences.js'
-import { Icon, SageBrandLogo, SageBrandMark, type DesktopIconName } from './icons.js'
-import type { DesktopReadState } from './session-controller.js'
-import { explainRefusal } from './reason-copy.js'
-import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
+import { DEVICE_PREFERENCE_OPTIONS, DEVICE_PREFERENCE_OPTION_LABELS, type DevicePreferencePatch, type DevicePreferencesController } from './settings/device-preferences.js'
+import { Icon, SageBrandLogo, SageBrandMark } from './ui/icons.js'
+import type { DesktopReadState } from './session/session-controller.js'
+import { DESKTOP_COPY } from './ui/copy-catalog.js'
+import { explainRefusal } from './ui/reason-copy.js'
+import { SidebarNavGroups, type SidebarNavItemSpec } from './ui/sidebar-nav-groups.js'
+import { attentionBadgeForMatter, SidebarAttention, type DesktopAttentionItem, type DesktopAttentionSummary } from './ui/sidebar-attention.js'
+import { UsageEntry, type DesktopMonitorSummary } from './ui/sidebar-usage-entry.js'
+import { workspaceGlyph, workspaceTone } from './workspace/workspace-appearance.js'
 
-// ADR-0491 D4 (supersedes ADR-0438 D8): the sidebar is grouped by what the user is doing, not by
-// frame order. 搜索 stays directly under 新任务; 「工作」 is the task lifecycle (in progress →
-// needs me → to accept); 「资源」 is what a task draws on. 新任务 lives under the logo, outside
-// this list. The figma-surface-alignment gate reads this array's order.
+export { UsageEntry, type DesktopMonitorSummary } from './ui/sidebar-usage-entry.js'
+
+// ADR-0589 D1 / SUI-05 (restoring ADR-0491 D4 two-group IA, superseding ADR-0542 BR-05 flat order):
+// 搜索 stays ungrouped under 新任务; 「工作」 is the matter lifecycle (进行中 / 收件 / 成果);
+// 「资源」 holds tools & assets (专家 / 知识中心 / 扩展 / 自动化). 新任务 lives above this list.
+// The figma-surface-alignment gate verifies both order and group membership from this array.
 const navigation = [
-  { label: '搜索', icon: 'search', group: 'top' },
+  { label: '搜索', icon: 'search', group: null },
   { label: '进行中', icon: 'progress', group: 'work' },
   { label: '收件', icon: 'bell', group: 'work' },
   { label: '成果', icon: 'check', group: 'work' },
-  { label: '专家', icon: 'expert', group: 'resource' },
-  { label: '知识中心', icon: 'book', group: 'resource' },
-  { label: '扩展', icon: 'puzzle', group: 'resource' },
-  { label: '自动化', icon: 'clock', group: 'resource' },
+  { label: '专家', icon: 'expert', group: 'resources' },
+  { label: '知识中心', icon: 'book', group: 'resources' },
+  { label: '扩展', icon: 'puzzle', group: 'resources' },
+  { label: '自动化', icon: 'clock', group: 'resources' },
 ] as const
-const NAV_GROUPS = [{ id: 'top', title: null }, { id: 'work', title: '工作' }, { id: 'resource', title: '资源' }] as const
 
 export function ReadStatus({ state, retry, busy }: { readonly state: DesktopReadState; readonly retry: () => void; readonly busy: boolean }): ReactNode {
+  if (state.kind === 'read' && state.runtime.status === 'ready') return null
   let content: ReactNode
   switch (state.kind) {
-    case 'loading': content = <><strong>正在读取服务状态</strong><span>草稿可继续编辑。</span></>; break
-    // ADR-0401 exposed a state the generic wording made unusable: after a failed turn the matter
-    // gets a NEW revision, so the renderer's cached context generation no longer matches and every
-    // projection read answers `projection-read-stale`. "重新读取" cannot fix that — the generation
-    // is the stale part — so the honest instruction is to re-select the matter. Naming that action
-    // is the whole difference between a blocked screen and a recoverable one.
+    case 'loading': content = <><strong>{DESKTOP_COPY.shell.statusLoadingTitle}</strong><span>{DESKTOP_COPY.shell.statusLoadingHint}</span></>; break
     case 'blocked': content = state.code === 'projection-read-stale'
-      ? <><strong>事项已更新，需要重新选择</strong><span>本轮的修订已变化（失败后重新确认会产生新修订），当前页面持有的上下文已过期。请在「全部任务」中重新打开该事项，再继续操作。</span></>
+      ? <><strong>{DESKTOP_COPY.shell.statusStaleTitle}</strong><span>{DESKTOP_COPY.shell.statusStaleHint}</span></>
       : state.code.startsWith('identity')
-        ? <><strong>尚未登录</strong><span data-reason={state.code}>状态读取需要登录身份；打开「账号与设置」完成登录后重新读取。</span></>
-        : <><strong>读取被拒绝</strong><span data-reason={state.code}>服务未允许本次状态读取；原因可在「帮助与诊断」查看。</span></>; break
-    case 'unavailable': content = <><strong>服务状态不可用</strong><span>未能取得可用读数，可以重新读取。</span></>; break
-    case 'read': content = <><strong>运行时状态：{({ ready: '已连接', recovering: '恢复中', unavailable: '不可用' } as const)[state.runtime.status]}</strong><span>{state.runtime.message}</span></>; break
+        ? <><strong>{DESKTOP_COPY.shell.statusSignedOutTitle}</strong><span data-reason={state.code}>{DESKTOP_COPY.shell.statusSignedOutHint}</span></>
+        : <><strong>{DESKTOP_COPY.shell.statusBlockedTitle}</strong><span data-reason={state.code}>{DESKTOP_COPY.shell.statusBlockedHint}</span></>; break
+    case 'unavailable': content = <><strong>{DESKTOP_COPY.shell.statusUnavailableTitle}</strong><span>{DESKTOP_COPY.shell.statusUnavailableHint}</span></>; break
+    case 'read': content = <><strong>服务状态：{({ ready: '已连接', recovering: '恢复中', unavailable: '未连接' } as const)[state.runtime.status]}</strong><span>{state.runtime.message}</span></>; break
   }
   return <section className="desktop-read" data-desktop-read={state.kind} aria-label="服务状态">
     <div id="desktop-read-status" role="status" aria-live="polite">{content}</div>
-    <button id="desktop-read-retry" className="text-button" aria-label="重新读取状态" disabled={busy || state.kind === 'loading'} onClick={retry}>重新读取</button>
+    <button id="desktop-read-retry" className="text-button" aria-label="重试连接" disabled={busy || state.kind === 'loading'} onClick={retry}>{DESKTOP_COPY.common.retry}</button>
   </section>
 }
 
-
-/** ADR-0493 D13 (A02): the monitor facts the sidebar renders — steps plus optional real usage. */
-interface DesktopMonitorSummary {
-  readonly state: 'read' | 'unavailable'
-  readonly steps: { readonly state: string; readonly observedRecords: number }
-  readonly usage?: {
-    readonly uncachedInputTokens: number
-    readonly outputTokens: number
-    readonly cacheReadTokens: number | null
-    readonly cacheWriteTokens: number | null
-    readonly at: string
-  } | null
-  readonly contextUsage?: {
-    readonly systemTokens: number
-    readonly toolsTokens: number
-    readonly messageTokens: number
-    readonly at: string
-  } | null
-}
-
-export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Page; readonly monitor?: DesktopMonitorSummary; readonly onOpenUsage?: () => void } = {}): ReactNode {
-  const [open, setOpen] = useState(false)
-  const [note, setNote] = useState('')
-  const root = useRef<HTMLDivElement>(null)
-  const dialog = useRef<HTMLDivElement>(null)
-  const opener = useRef<HTMLButtonElement>(null)
-  const close = () => { setOpen(false); setNote(''); opener.current?.focus() }
-  // Navigating away must never leave the popover stuck over the sidebar navigation.
-  useEffect(() => { setOpen(false); setNote('') }, [page])
-  useEffect(() => {
-    if (!open) return
-    dialog.current?.querySelector<HTMLButtonElement>('button')?.focus()
-    // Both pointerdown and click: synthetic clicks and pointer-only presses outside the
-    // popover must both land on the close path.
-    const outside = (event: Event) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) { setOpen(false); setNote('') }
-    }
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('click', outside)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('click', outside)
-    }
-  }, [open])
-  const monitorStatus = monitor?.state === 'read' ? `运行监控已读（记录 ${String(monitor.steps.observedRecords)} 条）` : null
-  // ADR-0493 D13 (A02): real token counts and context composition, shown only when recorded.
-  const usageLine = monitor?.usage === undefined || monitor.usage === null ? null
-    : `本轮 tokens：输入 ${String(monitor.usage.uncachedInputTokens)} · 输出 ${String(monitor.usage.outputTokens)}${monitor.usage.cacheReadTokens === null ? '' : ` · 缓存读 ${String(monitor.usage.cacheReadTokens)}`}`
-  const contextLine = monitor?.contextUsage === undefined || monitor.contextUsage === null ? null
-    : `上下文构成：系统 ${String(monitor.contextUsage.systemTokens)} · 工具 ${String(monitor.contextUsage.toolsTokens)} · 消息 ${String(monitor.contextUsage.messageTokens)}`
-  return <div className="usage-root" ref={root}
-    onKeyDown={open ? (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() } } : undefined}>
-    <button type="button" ref={opener} className="sidebar-row" aria-label="用量" title="用量" aria-haspopup="dialog" aria-expanded={open}
-      onClick={() => { if (open) close(); else setOpen(true) }}><Icon name="chart" />用量</button>
-    {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-label="用量"
-      data-usage-monitor={monitor?.state ?? 'unverified'}>
-      <p className="usage-heading">套餐额度</p>
-      <p className="usage-row" role="status" data-reason="usage-provider-unavailable">本版本暂不显示套餐用量</p>
-      {monitorStatus !== null ? <p className="usage-row">{monitorStatus}</p> : null}
-      {usageLine !== null ? <p className="usage-row" aria-label="本轮 tokens">{usageLine}</p> : null}
-      {contextLine !== null ? <p className="usage-row" aria-label="上下文构成">{contextLine}</p> : null}
-      <p className="usage-heading">资源包</p>
-      <p className="usage-row">本版本暂不显示资源包用量</p>
-      <div className="usage-actions">
-        <button type="button" className="text-button" aria-label="用量详情"
-          disabled={onOpenUsage === undefined}
-          onClick={() => { if (onOpenUsage === undefined) { setNote('用量详情暂时打不开。'); return } setOpen(false); onOpenUsage() }}>详情</button>
-      </div>
-      {note !== '' ? <p className="usage-row" role="status">{note}</p> : null}
-    </div> : null}
-  </div>
-}
-
-type WorkspaceSummaryCard = { readonly bound: true; readonly title: string; readonly path: string } | { readonly bound: false }
+type WorkspaceSummaryCard = { readonly bound: true; readonly workspaceId: string; readonly title: string; readonly path: string } | { readonly bound: false }
 
 /** Frame 03 workspace tree: icon'd rows are workspaces, plain rows are their matters; matters
  *  without a workspace link collect under the 未关联工作区 bucket. `undefined` input means the
@@ -182,7 +110,7 @@ export function workspaceSummaryOf(state: DesktopReadState): WorkspaceSummaryCar
   const link = matterLinks.links.find(item => item.matterRef === activeContext.matterId && item.isDefault)
   if (link === undefined || link.workspaceRef !== activeContext.workspaceRef) return { bound: false }
   const entry = workspaces.entries.find(item => item.workspaceId === activeContext.workspaceRef)
-  return entry === undefined ? { bound: false } : { bound: true, title: entry.title, path: entry.path }
+  return entry === undefined ? { bound: false } : { bound: true, workspaceId: entry.workspaceId, title: entry.title, path: entry.path }
 }
 
 export interface DesktopAccountState {
@@ -267,27 +195,24 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
     ? ({ 'signed-in': '已登录', 'signed-out': '未登录', pending: '登录中' } as const)[account.read.state.auth]
     : '身份状态未知'
   const runtime = account.read.kind === 'read'
-    ? ({ ready: '已连接', recovering: '恢复中', unavailable: '不可用' } as const)[account.read.state.runtime]
+    ? ({ ready: '已连接', recovering: '恢复中', unavailable: '未连接' } as const)[account.read.state.runtime]
     : null
   return <div className="account-root" ref={root} onKeyDown={open ? keys : undefined}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
     <button className="account-row" ref={opener} aria-label="账号与设置" title="账号与设置" aria-haspopup="menu"
       aria-expanded={open} aria-controls={open ? 'sage-account-menu' : undefined}
       onClick={() => { if (open) close(); else setOpen(true) }}>
-      <span className="avatar" aria-hidden="true">S</span><span><strong>账号与设置</strong><small>{identity}</small></span><Icon name="down" size={14} />
+      <span className="avatar" aria-hidden="true">S</span><span><strong>账号与设置</strong><small>{identity}</small></span><Icon name="down" size={16} />
     </button>
     {open && <div className="small-menu account-menu sg-account-menu" id="sage-account-menu" ref={menu} role="menu" aria-label="账号菜单">
       <div className="sg-account-profile">
         <span className="avatar sg-account-avatar" aria-hidden="true">S</span>
         <div>
           <strong>Sage 桌面账号</strong>
-          <small className="account-menu-status">身份：{identity}{runtime === null ? '' : ` · 运行时：${runtime}`}</small>
+          <small className="account-menu-status">账号：{identity}{runtime === null ? '' : ` · 服务：${runtime}`}</small>
         </div>
       </div>
-      <div className="sg-plan">
-        <strong>套餐状态</strong>
-        <p>用量待同步</p>
-      </div>
+      <small className="account-menu-status">套餐状态：{DESKTOP_COPY.shell.accountPlanHint}</small>
       {account.read.kind === 'read' && (account.read.state.identityFailure === 'identity-refresh-unavailable'
         || account.read.state.identityFailure === 'identity-refresh-rejected')
         ? <p className="account-menu-status" role="status">会话自动续期失败，请重新登录。</p>
@@ -301,7 +226,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
       {account.read.kind === 'read' && account.read.state.auth === 'pending' && <button type="button" className="sg-menu-item" role="menuitem" aria-label="重新读取身份状态"
         disabled={account.busy} onClick={() => { void account.onRefresh() }}><Icon name="refresh" size={18} />重新读取身份状态</button>}
       <button type="button" className="sg-menu-item" role="menuitem" aria-label="外观" aria-haspopup="menu" aria-expanded={appearanceOpen}
-        onClick={() => setAppearanceOpen(value => !value)}><Icon name="theme" size={18} />外观<Icon name="right" size={14} /></button>
+        onClick={() => setAppearanceOpen(value => !value)}><Icon name="theme" size={18} />外观<Icon name="right" size={16} /></button>
       {appearanceOpen && <div className="small-menu appearance-menu" role="menu" aria-label="快捷外观">
         {preferenceState.read.kind !== 'read'
           ? <p className="appearance-note" data-reason={preferenceState.read.code ?? 'device-preferences-unavailable'}>偏好暂时读不出来。</p>
@@ -318,7 +243,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
           </label>)}
       </div>}
       <button type="button" className="sg-menu-item" role="menuitem" aria-label="检查更新"
-        onClick={() => setUpdateNote('当前版本不包含应用内更新；新版本请通过分发渠道获取。')}><Icon name="refresh" size={18} />检查更新</button>
+        onClick={() => setUpdateNote(DESKTOP_COPY.shell.updateUnavailable)}><Icon name="refresh" size={18} />检查更新</button>
       {updateNote !== null && <p className="account-menu-status" role="status">{updateNote}</p>}
       <button type="button" className="sg-menu-item" role="menuitem" aria-label="关于 Sage"
         onClick={openAbout}><Icon name="info" size={18} />关于 Sage</button>
@@ -345,7 +270,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
   </div>
 }
 
-export function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, onOpenUsage, matterGroups, onOpenMatter, onWorkspaceMutate, onMatterAction, onMatterBatch, onNewInWorkspace }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: DesktopMonitorSummary; readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly onOpenUsage?: () => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void
+export function Sidebar({ page, navigate, account, preferences, workspaceId, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, attention, onSelectAttention, onOpenUsage, matterGroups, onOpenMatter, onOpenWorkspace, onWorkspaceMutate, onMatterAction, onMatterBatch, onNewInWorkspace }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; readonly workspaceId?: string; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: DesktopMonitorSummary; readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly attention?: DesktopAttentionSummary | null; readonly onSelectAttention?: (item: DesktopAttentionItem) => void; readonly onOpenUsage?: () => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void; readonly onOpenWorkspace?: (workspaceId: string) => void
   /** Figma 24 「…」菜单的真实写路径：rename/delete 走 workspace/mutate；未提供时菜单不渲染。 */
   readonly onWorkspaceMutate?: (request: WorkspaceMutationRequest) => Promise<DesktopWorkspaceMutationOutcome>
   /** Figma 25 任务行交互：右键菜单/双击重命名/悬停归档/置顶分区的写路径；未提供时全部不渲染。 */
@@ -400,8 +325,8 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
     setWsDialogBusy(false)
     if (outcome.state === 'settled') { closeWsDialog(); return }
     setWsDialogNote(outcome.state === 'refused'
-      ? explainRefusal('操作被拒绝', outcome.code, '——工作区状态未改变。')
-      : '操作结果未知（网络或超时）——请重新读取侧栏确认工作区状态，勿重复提交。')
+      ? explainRefusal('无法修改工作区', outcome.code, '工作区没有改动。')
+      : '还没收到确认结果，请刷新侧栏后再试，不要重复操作。')
   }
   // Figma 25: the task-row context menu, its move-to-workspace expansion, and the
   // rename/archive dialog. Every item maps to a real write — nothing renders without
@@ -484,7 +409,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
       : { op: 'archive', matterRef: matterDialog.matterRef, ground: matterArchiveGround })
     setMatterDialogBusy(false)
     if (result.ok) { setMatterDialog(null); return }
-    setMatterDialogNote(explainRefusal('操作未受理', result.code ?? 'unknown', '——任务状态未改变，请重新读取侧栏确认。'))
+    setMatterDialogNote(explainRefusal('操作没成功', result.code ?? 'unknown', '任务没有改动，请刷新侧栏核对。'))
   }
   // Frame 102: below 860 the sidebar is an icon rail; ⌘\ must widen it back to 256px. The page's
   // own ⌘\ handler leaves the narrow case to this component (it only clicks when >=860).
@@ -501,18 +426,13 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
   }, [hoveredWs])
   const positive = (count: number | null | undefined): number | null => count !== undefined && count !== null && count > 0 ? count : null
   const navBadge = (label: string): number | null => label === '收件' ? positive(inboxCount) : label === '进行中' ? positive(inProgressCount) : null
-  const row = (label: Page, icon: DesktopIconName, badge: number | null = null, trigger?: RefObject<HTMLButtonElement | null>) => <button type="button"
-    {...(trigger === undefined ? {} : { ref: trigger })}
-    className={`sidebar-row ${page === label ? 'active' : ''}`} aria-label={label} title={label}
-    aria-current={page === label ? 'page' : undefined} onClick={() => navigate(label)}><Icon name={icon} />{label}
-    {label === '搜索' ? <kbd className="sidebar-kbd">⌘K</kbd> : null}
-    {badge === null ? null : <span className="sidebar-badge" aria-label={`${String(badge)} 项`}>{String(badge)}</span>}</button>
   // Figma 25: 单击打开并标为已读（仅当投影 unread）；双击标题开重命名；右键开菜单；
   // 悬停把状态点让位给真实 updatedAt 与归档钮。draft 行（matterRef=null）不可交互。
   const renderMatterRow = (item: DesktopMatterListItem, showWorkspace = false) => {
     const openable = onOpenMatter !== undefined && item.matterRef !== null && item.lifecycle === 'active'
     const actionable = onMatterAction !== undefined && item.matterRef !== null
     const stamp = formatRelativeTime(item.updatedAt)
+    const attnBadge = attentionBadgeForMatter(attention, item.matterRef)
     return <button type="button" key={item.itemId} className="sidebar-tree-matter" title={item.title}
       aria-label={item.title} data-unread={item.unread ? 'true' : undefined}
       disabled={!openable}
@@ -531,6 +451,9 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
       } : undefined}>
       <span className={`sidebar-tree-dot ${item.partition === 'in-progress' ? 'live' : ''}`} aria-hidden="true" />
       <span className="sidebar-tree-matter-title">{item.title}</span>
+      {attnBadge !== null
+        ? <span className="sidebar-attention-badge" data-attention-kind={attnBadge.kind}>{attnBadge.label}</span>
+        : null}
       {showWorkspace && item.workspaceTitle !== null
         ? <span className="sidebar-tree-ws-tag">{item.workspaceTitle}</span> : null}
       {stamp === null ? null : <span className="sidebar-tree-time" aria-hidden="true" title={item.updatedAt}>{stamp}</span>}
@@ -542,7 +465,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
               setMatterArchiveGround('completed')
               setMatterDialog({ kind: 'archive', matterRef: item.matterRef as string, title: item.title })
               setMatterDialogNote('')
-            }}><Icon name="archive" size={13} /></span>
+            }}><Icon name="archive" size={16} /></span>
         : null}
     </button>
   }
@@ -564,11 +487,23 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
       </div>
       <div className="sidebar-primary">
         <button className={`sidebar-row new-task ${page === '新任务' ? 'active' : ''}`} aria-label="新任务" title="新任务" aria-current={page === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务<kbd className="sidebar-kbd">⌘N</kbd></button>
-        {NAV_GROUPS.map(group => <div key={group.id} className="sidebar-group" role="group" {...(group.title === null ? {} : { 'aria-label': group.title })}>
-          {group.title === null ? null : <div className="sidebar-group-label" aria-hidden="true">{group.title}</div>}
-          {navigation.filter(item => item.group === group.id).map(item => <div key={item.label}>{row(item.label, item.icon,
-            navBadge(item.label), item.label === '搜索' ? searchTrigger : undefined)}</div>)}
-        </div>)}
+        <SidebarAttention summary={attention} onSelectItem={(item) => { if (onSelectAttention !== undefined) onSelectAttention(item); else onOpenMatter?.(item.matterRef) }} />
+        <SidebarNavGroups
+          items={navigation.map((item): SidebarNavItemSpec => {
+            const badge = navBadge(item.label)
+            return {
+              label: item.label,
+              icon: item.icon,
+              group: item.group,
+              ...(badge === null ? {} : { badge }),
+              ...(item.label === '搜索'
+                ? { shortcut: '⌘K', ...(searchTrigger === undefined ? {} : { buttonRef: searchTrigger }) }
+                : {}),
+            }
+          })}
+          activeLabel={page}
+          onSelect={(label) => navigate(label as Page)}
+        />
         <div className="sidebar-divider" />
         <div className="sidebar-label"><button type="button" className="sidebar-label-link" aria-label="工作区" title="工作区" aria-current={page === '工作区' ? 'page' : undefined} onClick={() => navigate('工作区')}>工作区</button><span className="sidebar-label-actions">
           <button type="button" className="sidebar-label-link" aria-label="全部任务" onClick={() => navigate('全部任务')}>全部任务</button>
@@ -611,7 +546,8 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
                   <button type="button" className="sidebar-tree-workspace" aria-label={`工作区 ${group.label}`} title={group.label}
                     aria-expanded={expanded}
                     onClick={() => {
-                      navigate('工作区')
+                      if (group.key !== '__unassigned__' && onOpenWorkspace !== undefined) onOpenWorkspace(group.key)
+                      else navigate('工作区')
                       setExpandedGroups((current) => {
                         const next = new Set(current)
                         if (next.has(group.key)) next.delete(group.key); else next.add(group.key)
@@ -619,15 +555,15 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
                       })
                     }}><span className="sidebar-tree-ws-glyph" aria-hidden="true"
                       {...(group.icon === undefined ? {} : { 'data-icon': group.icon })}
-                      {...(workspaceTone(group.color) === undefined ? {} : { 'data-tone': workspaceTone(group.color) })}><Icon name={workspaceGlyph(group.icon)} size={15} /></span><span>{group.label}</span></button>
+                      {...(workspaceTone(group.color) === undefined ? {} : { 'data-tone': workspaceTone(group.color) })}><Icon name={workspaceGlyph(group.icon)} size={16} /></span><span>{group.label}</span></button>
                   {group.key !== '__unassigned__' && onNewInWorkspace !== undefined
                     ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`在 ${group.label} 新建任务`} title="在此工作区新建任务（⌘⇧N）"
-                      onClick={() => onNewInWorkspace(group.key, group.label)}><Icon name="compose" size={13} /></button>
+                      onClick={() => onNewInWorkspace(group.key, group.label)}><Icon name="compose" size={16} /></button>
                     : null}
                   {workspaceMutable
                     ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`工作区 ${group.label} 操作`}
                       aria-haspopup="menu" aria-expanded={wsMenu === group.key}
-                      onClick={() => { setWsMenu((current) => current === group.key ? null : group.key); setWsDialogNote('') }}><Icon name="more" size={14} /></button>
+                      onClick={() => { setWsMenu((current) => current === group.key ? null : group.key); setWsDialogNote('') }}><Icon name="more" size={16} /></button>
                     : null}
                 </div>
                 {hoveredWs === group.key && wsMenu !== group.key
@@ -667,7 +603,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
           </>
           : workspaceTitle === undefined
             ? null
-            : <button className="sidebar-row workspace-row" aria-label={`工作区 ${workspaceTitle}`} title={workspaceTitle} onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={14} /></span><span>{workspaceTitle}</span><Icon name="down" size={12} /></button>}
+            : <button className="sidebar-row workspace-row" aria-label={`工作区 ${workspaceTitle}`} title={workspaceTitle} onClick={() => { if (workspaceId !== undefined && onOpenWorkspace !== undefined) onOpenWorkspace(workspaceId); else navigate('工作区') }}><span className="workspace-mark"><Icon name="folder" size={16} /></span><span>{workspaceTitle}</span><Icon name="down" size={16} /></button>}
       </div>
       <div className="sidebar-bottom">
         <UsageEntry page={page} {...(monitor === undefined ? {} : { monitor })} {...(onOpenUsage === undefined ? {} : { onOpenUsage })} />

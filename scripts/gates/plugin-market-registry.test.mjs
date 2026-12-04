@@ -81,5 +81,7 @@ test('T16: loadPluginMarketRegistry emits the projection consumed by the rendere
   const { registry, moduleSource } = loadPluginMarketRegistry()
   assert.equal(registry.entries.length, 8)
   assert.ok(moduleSource.includes('PLUGIN_MARKET_REGISTRY'))
-  assert.ok(moduleSource.includes("SAGE_DSH_PEER_VERSION = '0.2.2-rc.5'"))
+  // ADR-0571: the generated projection must NOT restate the base version — the single
+  // runtime home is src/base/dsh-peer-version.ts, verified by base-version-single-source.
+  assert.ok(!moduleSource.includes('SAGE_DSH_PEER_VERSION'))
 })

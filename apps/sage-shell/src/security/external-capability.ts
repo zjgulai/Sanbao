@@ -1,5 +1,10 @@
-import { createHash } from 'node:crypto'
 import { types as utilTypes } from 'node:util'
+import { compareCodeUnits } from '../base/ordering.js'
+import { freezeDeep } from '../base/freeze.js'
+import { canonicalJson } from '../base/canonical-json.js'
+import { exactRecord } from './exact-record.js'
+import { hashUrn } from './hash-urn.js'
+import { inspectPlainRecord } from './inspect-plain-record.js'
 
 export type ExternalCapabilityKernelFailureCode =
   | 'capability-artifact-unclassifiable'
@@ -259,33 +264,11 @@ const FAILURE_REASONS: Readonly<
     'The external capability descriptor is invalid.',
 }
 
-interface PlainRecordSnapshot {
-  readonly values: Readonly<Record<string, unknown>>
-  readonly keys: readonly string[]
-}
-
 type ToolParseIssue = 'invalid' | 'extension'
 
 type ToolParseResult<T> =
   | Readonly<{ readonly ok: true; readonly value: T }>
   | Readonly<{ readonly ok: false; readonly issue: ToolParseIssue }>
-
-function compareCodeUnits(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) {
-    return value
-  }
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) {
-      freezeDeep(descriptor.value)
-    }
-  }
-  return Object.freeze(value)
-}
 
 function success<T>(value: T): ExternalCapabilityKernelResult<T> {
   return Object.freeze({ ok: true as const, value: freezeDeep(value) })
@@ -299,63 +282,6 @@ function failure<T>(
     code,
     reason: FAILURE_REASONS[code],
   })
-}
-
-function inspectPlainRecord(value: unknown): PlainRecordSnapshot | undefined {
-  try {
-    if (
-      typeof value !== 'object' ||
-      value === null ||
-      Array.isArray(value) ||
-      utilTypes.isProxy(value) ||
-      Object.getPrototypeOf(value) !== Object.prototype
-    ) {
-      return undefined
-    }
-
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const ownKeys = Reflect.ownKeys(descriptors)
-    if (ownKeys.some((key) => typeof key !== 'string')) return undefined
-
-    const values: Record<string, unknown> = Object.create(null)
-    const keys: string[] = []
-    for (const key of ownKeys) {
-      if (typeof key !== 'string') return undefined
-      const descriptor = descriptors[key]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) {
-        return undefined
-      }
-      keys.push(key)
-      values[key] = descriptor.value
-    }
-    return { values, keys }
-  } catch {
-    return undefined
-  }
-}
-
-function exactRecord(
-  value: unknown,
-  requiredKeys: readonly string[],
-  optionalKeys: readonly string[] = [],
-): Readonly<Record<string, unknown>> | undefined {
-  const snapshot = inspectPlainRecord(value)
-  if (snapshot === undefined) return undefined
-  const allowed = new Set([...requiredKeys, ...optionalKeys])
-  if (
-    requiredKeys.some((key) => !snapshot.keys.includes(key)) ||
-    snapshot.keys.some((key) => !allowed.has(key))
-  ) {
-    return undefined
-  }
-  return snapshot.values
 }
 
 function inspectExactArray(value: unknown): readonly unknown[] | undefined {
@@ -470,29 +396,6 @@ function detachJsonObject(value: unknown): ExternalCapabilityJsonObject | undefi
     return undefined
   }
   return detached as ExternalCapabilityJsonObject
-}
-
-function canonicalJson(value: ExternalCapabilityJsonValue): string {
-  if (Array.isArray(value)) {
-    return `[${value.map((member) => canonicalJson(member)).join(',')}]`
-  }
-  if (typeof value !== 'object' || value === null) return JSON.stringify(value)
-
-  const record = value as ExternalCapabilityJsonObject
-  return `{${Object.keys(record)
-    .sort(compareCodeUnits)
-    .map((key) => {
-      const member = record[key]
-      if (member === undefined) throw new TypeError('Canonical value is invalid.')
-      return `${JSON.stringify(key)}:${canonicalJson(member)}`
-    })
-    .join(',')}}`
-}
-
-function digest(namespace: string, canonical: string): string {
-  return `urn:sage:${namespace}:sha256:${createHash('sha256')
-    .update(canonical, 'utf8')
-    .digest('hex')}`
 }
 
 function hasOwn(record: Readonly<Record<string, unknown>>, key: string): boolean {
@@ -1411,7 +1314,7 @@ export function canonicalizeExternalCapabilityArtifactSubject(
 export function computeExternalCapabilityArtifactSubjectDigest(
   value: unknown,
 ): string {
-  return digest(
+  return hashUrn(
     ARTIFACT_DIGEST_NAMESPACE,
     canonicalizeExternalCapabilityArtifactSubject(value),
   )
@@ -1443,7 +1346,7 @@ export function canonicalizeExternalCapabilityLaunchContract(
 export function computeExternalCapabilityLaunchContractDigest(
   value: unknown,
 ): string {
-  return digest(
+  return hashUrn(
     LAUNCH_DIGEST_NAMESPACE,
     canonicalizeExternalCapabilityLaunchContract(value),
   )
@@ -1475,7 +1378,7 @@ export function canonicalizeExternalCapabilityBridgeContract(
 export function computeExternalCapabilityBridgeContractDigest(
   value: unknown,
 ): string {
-  return digest(
+  return hashUrn(
     BRIDGE_DIGEST_NAMESPACE,
     canonicalizeExternalCapabilityBridgeContract(value),
   )
@@ -1507,7 +1410,7 @@ export function canonicalizeExternalCapabilityToolContract(
 export function computeExternalCapabilityToolContractDigest(
   value: unknown,
 ): string {
-  return digest(
+  return hashUrn(
     TOOL_DIGEST_NAMESPACE,
     canonicalizeExternalCapabilityToolContract(value),
   )
@@ -1593,7 +1496,7 @@ export function canonicalizeExternalCapabilityDescriptor(value: unknown): string
 }
 
 export function computeExternalCapabilityDescriptorDigest(value: unknown): string {
-  return digest(
+  return hashUrn(
     DESCRIPTOR_DIGEST_NAMESPACE,
     canonicalizeExternalCapabilityDescriptor(value),
   )

@@ -3,9 +3,9 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
-import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import { formatRelativeTime } from '../../src/product/app/desktop/relative-time.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
+import { formatRelativeTime } from '../../src/product/app/desktop/ui/relative-time.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 /** B2 (ADR-0438) + R10: the notification centre reads the device ledger, and the usage page.
@@ -240,7 +240,7 @@ describe('notification centre (frame 61 / R10)', () => {
     const target = records[0]
     records = []
     await click(button(container, `标记已读 ${target?.title ?? ''}`))
-    expect(section(container, '通知中心')?.textContent).toContain('标记已读被拒绝：找不到或读不到对应的内容')
+    expect(section(container, '通知中心')?.textContent).toContain('标记已读没成功：找不到对应内容')
     expect(button(container, '未读').textContent).toContain('1')
   })
 
@@ -252,7 +252,7 @@ describe('notification centre (frame 61 / R10)', () => {
     const container = await mount(withState({ matterList: LIST }))
     await click(button(container, '通知中心'))
     await click(button(container, '全部已读'))
-    expect(section(container, '通知中心')?.textContent).toContain('已标记 2 条为已读。')
+    expect(section(container, '通知中心')?.textContent).toContain('已把 2 条提醒设为已读。')
     expect(button(container, '未读').textContent).toContain('0')
     expect(button(container, '全部已读').disabled).toBe(true)
   })
@@ -284,10 +284,10 @@ describe('notification centre (frame 61 / R10)', () => {
     const container = await mount(withState({ matterList: LIST }))
     await click(button(container, '通知中心'))
     const text = section(container, '通知中心')?.textContent ?? ''
-    expect(text).toContain('通知读取不可用')
+    expect(text).toContain('通知没加载出来')
     expect(text).not.toContain('notification-store-unavailable')  // F-003: 原因码只进 data-reason，不进正文
     expect(container.querySelector('[data-reason="notification-store-unavailable"]')).not.toBeNull()
-    expect(text).toContain('不据此断言没有通知')
+    expect(text).toContain('请重试')
     expect(button(container, '全部').textContent).toBe('全部')
     expect(button(container, '未读').textContent).toBe('未读')
   })
@@ -296,7 +296,11 @@ describe('notification centre (frame 61 / R10)', () => {
     records = [notificationItem('n1', 'task', { title: '构建完成' })]
     const container = await mount(withState({ matterList: LIST }))
     await click(button(container, '通知中心'))
-    expect(section(container, '通知中心')?.textContent).toContain('另有 1 项待处理事项。')
+    const center = section(container, '通知中心')!
+    expect(center.classList.contains('notifications-page')).toBe(true)
+    expect(center.querySelector('.sg-page-header')).not.toBeNull()
+    expect(center.querySelector('button[aria-label="返回任务输入"]')).toBeNull()
+    expect(center.textContent).toContain('另有 1 项待处理事项。')
     await click(button(container, '前往收件页'))
     expect(section(container, '收件')).not.toBeNull()
   })
@@ -318,10 +322,9 @@ describe('usage and billing (frames 62-66)', () => {
     const container = await mount(withState({ usage: { state: 'unavailable', reason: 'usage-provider-unavailable' } }))
     await openUsagePage(container)
     const text = section(container, '用量与账单')?.textContent ?? ''
-    expect(text).toContain('用量暂时读不出来')
+    expect(text).toContain('线上额度暂未接入')
     expect(text).not.toContain('usage-provider-unavailable')  // F-003
     expect(container.querySelector('[data-reason="usage-provider-unavailable"]')).not.toBeNull()
-    expect(text).toContain('这不代表额度充足或已用完')
     expect(text).not.toContain('0%')
   })
 
@@ -329,8 +332,9 @@ describe('usage and billing (frames 62-66)', () => {
     const container = await mount(withState({ usage: undefined }))
     await openUsagePage(container)
     const text = section(container, '用量与账单')?.textContent ?? ''
-    expect(text).toContain('还没有读到用量')
-    expect(text).not.toContain('用量暂时读不出来')
+    expect(container.querySelector('[data-feature-gate-id="billing.cloud-quota"]')).not.toBeNull()
+    expect(text).toContain('当前版本尚未连接云端商业账户服务')
+    expect(text).not.toContain('线上额度暂未接入')
   })
 
   it('shows the tokens this turn actually consumed, from the same projection as the chip', async () => {
@@ -338,7 +342,7 @@ describe('usage and billing (frames 62-66)', () => {
       usageTokens: { state: 'read', pressureTokens: 6335, contextWindow: 1000000, readAt: '2026-11-06T10:00:00Z' },
     }))
     await openUsagePage(container)
-    const text = section(container, '本回合消耗')?.textContent ?? ''
+    const text = section(container, '本轮对话用量')?.textContent ?? ''
     expect(text).toContain('6335')
     expect(text).toContain('1000000')
   })
@@ -348,9 +352,8 @@ describe('usage and billing (frames 62-66)', () => {
       usageTokens: { state: 'read', pressureTokens: 6335, contextWindow: 1000000, readAt: '2026-11-06T10:00:00Z' },
     }))
     await openUsagePage(container)
-    const text = section(container, '本回合消耗')?.textContent ?? ''
-    expect(text).toContain('不等于套餐额度')
-    expect(text).toContain('不代表账单金额')
+    const text = section(container, '本轮对话用量')?.textContent ?? ''
+    expect(text).toContain('不计入套餐扣费')
     // A consumption figure rendered as a percentage of quota is the exact misreading to prevent.
     expect(text).not.toContain('%')
   })
@@ -358,10 +361,10 @@ describe('usage and billing (frames 62-66)', () => {
   it('carries the token read failure reason instead of zero tokens', async () => {
     const container = await mount(withState({ usageTokens: { state: 'unavailable', reason: 'context-usage-unavailable' } }))
     await openUsagePage(container)
-    const text = section(container, '本回合消耗')?.textContent ?? ''
+    const text = section(container, '本轮对话用量')?.textContent ?? ''
     expect(text).not.toContain('context-usage-unavailable')  // F-003
     expect(container.querySelector('[data-reason="context-usage-unavailable"]')).not.toBeNull()
-    expect(text).toContain('这不代表没有消耗')
+    expect(text).toContain('本轮用量没加载出来')
     expect(text).not.toContain('0 tokens')
   })
 
@@ -370,7 +373,7 @@ describe('usage and billing (frames 62-66)', () => {
       usageTokens: { state: 'read', pressureTokens: 6335, contextWindow: null, readAt: '2026-11-06T10:00:00Z' },
     }))
     await openUsagePage(container)
-    const text = section(container, '本回合消耗')?.textContent ?? ''
+    const text = section(container, '本轮对话用量')?.textContent ?? ''
     expect(text).toContain('6335')
     expect(text).not.toContain('上下文窗口')
   })
@@ -378,20 +381,25 @@ describe('usage and billing (frames 62-66)', () => {
   it('distinguishes a never-read token slot from an unavailable one', async () => {
     const container = await mount(withState({ usageTokens: undefined }))
     await openUsagePage(container)
-    const text = section(container, '本回合消耗')?.textContent ?? ''
-    expect(text).toContain('还没有读到本回合消耗')
+    const text = section(container, '本轮对话用量')?.textContent ?? ''
+    expect(text).toContain('还没加载到本轮用量')
     expect(text).not.toContain('context-usage-unavailable')
   })
 
   it('states that third-party billing has no endpoint instead of showing placeholder money', async () => {
     const container = await mount(withState({ usage: { state: 'unavailable', reason: 'usage-provider-unavailable' } }))
     await openUsagePage(container)
-    const text = section(container, '用量与账单')?.textContent ?? ''
-    // Q-L1/Q-L2: local estimates ride /.sage/billing; vendor invoices and the
-    // official-site purchase link stay unconnected — no placeholder money either way.
-    expect(text).toContain('第三方账单、发票申请与官网加购未接入')
-    expect(text).toContain('本地用量估算')
+    // Q-L1/Q-L2 + SUI-09: local estimates ride /.sage/billing; vendor invoices and per-task tables
+    // collapse into UsageCompactStatus with no placeholder money or empty 4-column table.
+    const usagePage = section(container, '用量与账单')!
+    const text = usagePage.textContent ?? ''
+    expect(text).toContain('账号服务接入后开启')
+    expect(text).toContain('本地用量预估')
+    expect(usagePage.querySelector('.usage-compact-status')).not.toBeNull()
+    expect(usagePage.querySelector('section[aria-label="本期消耗明细"]')).toBeNull()
     expect(text).not.toMatch(/¥|CNY|USD|\$\d/)
+    expect(section(container, '用量与账单')?.querySelector('.sg-page-header')).not.toBeNull()
+    expect(section(container, '用量与账单')?.querySelector('button[aria-label="返回首页"]')).toBeNull()
   })
 })
 

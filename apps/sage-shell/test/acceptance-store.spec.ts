@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createAcceptanceStore } from '../src/main/acceptance-store.js'
+import { createAcceptanceStore } from '../src/main/matter/acceptance-store.js'
 
 /**
  * TODO-B02 / R5: the device-local acceptance ledger's store-level invariants.

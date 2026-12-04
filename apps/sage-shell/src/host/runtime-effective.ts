@@ -11,16 +11,13 @@ import {
   type RuntimeEffectiveObservation,
   type RuntimeEffectivePresetRow,
 } from '../protocol.js'
+import { isRecord } from '../base/record.js'
 
 /** Structural view of the live `agentPresets` service; only the read members. */
 interface AgentPresetRegistryLike {
   readonly defaultId: string
   /** Bound reader: the service's own method must run with the service as its receiver. */
   readonly readRoster: () => Promise<unknown>
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function liveRegistry(ctx: unknown): AgentPresetRegistryLike | undefined {

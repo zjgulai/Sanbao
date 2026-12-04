@@ -1,0 +1,400 @@
+/**
+ * R11: the two sealed automation ledgers and the rule surface behind `POST /.sage/automation`.
+ *
+ * Definitions live at `<root>/automation/definitions.v1`, runs at `<root>/automation/runs.v1`
+ * (schemas `sage.automation.definitions.v1` / `sage.automation.runs.v1`, mode 0600, one shared
+ * device key, one atomic rename per file). `nextRunAt` is owned here: the store computes it from
+ * the schedule at save/enable time and the scheduler advances it, so no caller can display a
+ * scheduled time the timer does not actually honour.
+ */
+import {  } from 'node:crypto'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
+import { join } from 'node:path'
+
+import type {
+  AutomationDefinition,
+  AutomationRun,
+  AutomationRunOutcome,
+  AutomationSchedule,
+  AutomationSchedulerState,
+  AutomationStatus,
+  AutomationWriteOutcome,
+  AutomationWriteRequest,
+} from '../../appservice/contracts.js'
+
+import { createDeviceSealer } from '../matter/draft-store.js'
+import { isRecord } from '../../base/record.js'
+import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../../product/experts/mgt-advisory.js'
+import { TOKEN_LIMIT_EXCEEDED_CODE } from '../observability/token-limit-store.js'
+
+const DEFINITIONS_VERSION = 'sage.automation.definitions.v1'
+const RUNS_VERSION = 'sage.automation.runs.v1'
+// shortcut: one sealed document per family, no paging. Raise this or add monthly files when a
+// long-lived root approaches the size guard.
+const MAX_FILE_BYTES = 256 * 1024
+// Run ledger cap: the newest 500 runs by `startedAt` survive. A run ledger is an audit trail;
+// unbounded growth would make the whole document unreadable at the size guard above.
+const MAX_RUNS = 500
+
+export interface AutomationLedger {
+  readonly definitions: readonly AutomationDefinition[]
+  readonly runs: readonly AutomationRun[]
+}
+
+export interface AutomationStoreDeps {
+  readonly definitionsFile: string
+  readonly runsFile: string
+  readonly now: () => string
+  /** One definition or run id; injected so tests stay deterministic. */
+  readonly nextId: () => string
+  readonly randomKey: () => Buffer
+  /** NA-03: daily token limit check; returns true when run-now must be blocked. */
+  readonly checkTokenLimit?: (definitionId: string) => boolean
+  /** E2E-03: optional async executor for `run-now`; absent preserves `executor-not-wired`. */
+  readonly execute?: (playbookRef: string) => Promise<
+    | { readonly ok: true; readonly runRef: string }
+    | { readonly ok: false; readonly reason: string; readonly runRef?: string }
+  >
+}
+
+export interface AutomationStore {
+  readonly read: () => AutomationLedger | null
+  readonly commit: (ledger: AutomationLedger) => boolean
+  readonly snapshot: (schedulerState: AutomationSchedulerState) => AutomationStatus
+  readonly writeRequest: (request: AutomationWriteRequest) => AutomationWriteOutcome
+}
+
+const isOutcome = (value: unknown): value is AutomationRunOutcome =>
+  value === 'running' || value === 'succeeded' || value === 'failed' || value === 'skipped'
+
+function parseSchedule(value: unknown): AutomationSchedule | null {
+  if (!isRecord(value)) return null
+  if (value.kind === 'manual') return Object.keys(value).length === 1 ? { kind: 'manual' } : null
+  if (value.kind !== 'minutes') return null
+  const { everyMinutes } = value
+  if (!Number.isSafeInteger(everyMinutes) || (everyMinutes as number) < 1 || (everyMinutes as number) > 10080) return null
+  return { kind: 'minutes', everyMinutes: everyMinutes as number }
+}
+
+type AutomationExecutor = NonNullable<AutomationDefinition['executor']>
+
+/** T9: the optional Executor binding. Absent stays absent — a stored definition
+ *  that never declared one must not gain a fabricated binding on read. */
+function parseExecutor(value: unknown): AutomationExecutor | null | 'invalid' {
+  if (value === undefined || value === null) return null
+  if (!isRecord(value)) return 'invalid'
+  const { workspaceRoot, expertRef, matterRef } = value
+  // A08: the binding becomes a session cwd, so it obeys the same rule as every other Domain
+  // source — an absolute path with no NUL, never a bare word that the channel could resolve
+  // somewhere else.
+  if (typeof workspaceRoot !== 'string' || !workspaceRoot.startsWith('/') || workspaceRoot.includes('\u0000') || workspaceRoot.length > 4096) return 'invalid'
+  if (typeof expertRef !== 'string' || expertRef === '' || expertRef.length > 256) return 'invalid'
+  if (matterRef !== undefined && matterRef !== null && (typeof matterRef !== 'string' || matterRef === '' || matterRef.length > 256)) return 'invalid'
+  return { workspaceRoot, expertRef, ...(matterRef === undefined ? {} : { matterRef }) }
+}
+
+function parseDefinition(value: unknown): AutomationDefinition | null {
+  if (!isRecord(value)) return null
+  const { definitionId, name, schedule, playbookRef, enabled, nextRunAt } = value
+  if (typeof definitionId !== 'string' || definitionId === '' || definitionId.length > 128) return null
+  if (typeof name !== 'string' || name.trim() === '' || name.length > 200) return null
+  const parsedSchedule = parseSchedule(schedule)
+  if (parsedSchedule === null) return null
+  if (playbookRef !== null && (typeof playbookRef !== 'string' || playbookRef === '' || playbookRef.length > 256)) return null
+  if (typeof enabled !== 'boolean') return null
+  if (nextRunAt !== null && (typeof nextRunAt !== 'string' || nextRunAt === '')) return null
+  const executor = parseExecutor(value.executor)
+  if (executor === 'invalid') return null
+  return { definitionId, name, schedule: parsedSchedule, playbookRef, enabled, nextRunAt, ...(executor === null ? {} : { executor }) }
+}
+
+function parseRun(value: unknown): AutomationRun | null {
+  if (!isRecord(value)) return null
+  const { runId, definitionId, startedAt, endedAt, outcome, reason } = value
+  if (typeof runId !== 'string' || runId === '' || runId.length > 128) return null
+  if (typeof definitionId !== 'string' || definitionId === '' || definitionId.length > 128) return null
+  if (typeof startedAt !== 'string' || startedAt === '') return null
+  if (endedAt !== null && (typeof endedAt !== 'string' || endedAt === '')) return null
+  if (!isOutcome(outcome)) return null
+  if (reason !== null && (typeof reason !== 'string' || reason === '' || reason.length > 200)) return null
+  if (outcome === 'running' && endedAt !== null) return null
+  const playbookRunRef = value.playbookRunRef
+  if (playbookRunRef !== undefined && playbookRunRef !== null && (typeof playbookRunRef !== 'string' || playbookRunRef.length > 128)) return null
+  const definitionDeleted = value.definitionDeleted
+  if (definitionDeleted !== undefined && typeof definitionDeleted !== 'boolean') return null
+  return {
+    runId,
+    definitionId,
+    startedAt,
+    endedAt,
+    outcome,
+    reason,
+    ...(playbookRunRef === undefined ? {} : { playbookRunRef }),
+    ...(definitionDeleted === undefined ? {} : { definitionDeleted }),
+  }
+}
+
+function parseArray<T>(value: unknown, parse: (entry: unknown) => T | null): readonly T[] | null {
+  if (!Array.isArray(value)) return null
+  const rows: T[] = []
+  for (const entry of value) {
+    const row = parse(entry)
+    if (row === null) return null
+    rows.push(row)
+  }
+  return rows
+}
+
+/** The next tick after `from`, from the definition's own schedule. Manual schedules have none. */
+export function computeNextRunAt(schedule: AutomationSchedule, from: string): string | null {
+  if (schedule.kind !== 'minutes') return null
+  return new Date(Date.parse(from) + schedule.everyMinutes * 60_000).toISOString()
+}
+
+const instantRun = (runId: string, definitionId: string, now: string, outcome: AutomationRunOutcome, reason: string | null): AutomationRun =>
+  ({ runId, definitionId, startedAt: now, endedAt: now, outcome, reason })
+
+export function createAutomationStore(deps: AutomationStoreDeps): AutomationStore {
+  const directory = join(deps.definitionsFile, '..')
+  const sealer = createDeviceSealer({ keyFile: join(directory, '.device-key'), directory, randomKey: deps.randomKey })
+
+  const readDocument = (file: string, version: string): Record<string, unknown> | null => {
+    if (!existsSync(file)) return Object.freeze({})
+    try {
+      if (statSync(file).size > MAX_FILE_BYTES) return null
+      const opened = sealer.open(readFileSync(file))
+      if (!isRecord(opened) || opened.schemaVersion !== version) return null
+      return opened
+    } catch {
+      return null
+    }
+  }
+
+  const writeDocument = (file: string, version: string, body: Record<string, unknown>): boolean => {
+    try {
+      return writeAtomicBytes0600(file, sealer.seal({ schemaVersion: version, ...body })).ok
+    } catch {
+      return false
+    }
+  }
+
+  /** `null` is the named unavailable state: every non-absent failure folds here, never to empty. */
+  const read = (): AutomationLedger | null => {
+    const definitionsDocument = readDocument(deps.definitionsFile, DEFINITIONS_VERSION)
+    if (definitionsDocument === null) return null
+    const runsDocument = readDocument(deps.runsFile, RUNS_VERSION)
+    if (runsDocument === null) return null
+    const definitions = parseArray(definitionsDocument.definitions ?? [], parseDefinition)
+    if (definitions === null) return null
+    const runs = parseArray(runsDocument.runs ?? [], parseRun)
+    if (runs === null) return null
+    return { definitions, runs }
+  }
+
+  const commit = (ledger: AutomationLedger): boolean => {
+    // Order is deliberate: definitions (the next schedule fact) are durable first, then the run
+    // rows. The two files cannot share one rename; a failure between them leaves a schedule that
+    // moved without its audit row, never a duplicate execution from a replayed tick.
+    const runs = ledger.runs.length <= MAX_RUNS
+      ? ledger.runs
+      : [...ledger.runs]
+        .map((run, index) => ({ run, index }))
+        .sort((left, right) => left.run.startedAt === right.run.startedAt
+          ? left.index - right.index
+          : (left.run.startedAt < right.run.startedAt ? -1 : 1))
+        .slice(-MAX_RUNS)
+        .map((entry) => entry.run)
+    if (!writeDocument(deps.definitionsFile, DEFINITIONS_VERSION, { definitions: ledger.definitions })) return false
+    return writeDocument(deps.runsFile, RUNS_VERSION, { runs })
+  }
+
+  const nextRunAtFor = (definition: Pick<AutomationDefinition, 'schedule' | 'playbookRef' | 'enabled'>, now: string): string | null =>
+    definition.enabled && definition.playbookRef !== null
+      ? computeNextRunAt(definition.schedule, now)
+      : null
+
+  const save = (request: Extract<AutomationWriteRequest, { operation: 'save' }>, ledger: AutomationLedger): AutomationWriteOutcome => {
+    const incoming = request.definition
+    // The route checks this; the store repeats it because a definition that fails the read
+    // parser would turn the WHOLE definitions document into unavailable on the next boot.
+    if (typeof incoming.name !== 'string' || incoming.name.trim() === '' || incoming.name.length > 200) {
+      return { state: 'refused', code: 'automation-invalid' }
+    }
+    if (incoming.schedule.kind === 'minutes'
+      && (!Number.isSafeInteger(incoming.schedule.everyMinutes)
+        || incoming.schedule.everyMinutes < 1 || incoming.schedule.everyMinutes > 10080)) {
+      return { state: 'refused', code: 'automation-invalid' }
+    }
+    if (incoming.schedule.kind !== 'manual' && incoming.schedule.kind !== 'minutes') {
+      return { state: 'refused', code: 'automation-invalid' }
+    }
+    if (incoming.playbookRef !== null && (typeof incoming.playbookRef !== 'string' || incoming.playbookRef === '' || incoming.playbookRef.length > 256)) {
+      return { state: 'refused', code: 'automation-invalid' }
+    }
+    if (typeof incoming.enabled !== 'boolean') return { state: 'refused', code: 'automation-invalid' }
+    const executor = parseExecutor(incoming.executor)
+    if (executor === 'invalid') return { state: 'refused', code: 'automation-invalid' }
+    if (executor !== null && isMgtAdvisoryRef(executor.expertRef)) {
+      return { state: 'refused', code: MGT_ADVISORY_FORBIDDEN_CODE }
+    }
+    const existing = incoming.definitionId === undefined
+      ? undefined
+      : ledger.definitions.find((entry) => entry.definitionId === incoming.definitionId)
+    // The store mints ids. A caller-supplied id is only an update reference; an unknown one is a
+    // named refusal instead of an implicit create under a caller-chosen identity.
+    if (incoming.definitionId !== undefined && existing === undefined) return { state: 'refused', code: 'automation-not-found' }
+    if (incoming.enabled && incoming.playbookRef === null) return { state: 'refused', code: 'automation-no-playbook' }
+    const definitionId = existing?.definitionId ?? `automation-${deps.nextId()}`
+    const now = deps.now()
+    const definition: AutomationDefinition = {
+      definitionId,
+      name: incoming.name,
+      schedule: incoming.schedule,
+      playbookRef: incoming.playbookRef,
+      enabled: incoming.enabled,
+      nextRunAt: nextRunAtFor(incoming, now),
+      // A save is a full replacement of the declared shape: absent clears an
+      // earlier executor rather than keeping a binding the caller removed.
+      ...(executor === null ? {} : { executor }),
+    }
+    const definitions = existing === undefined
+      ? [...ledger.definitions, definition]
+      : ledger.definitions.map((entry) => entry.definitionId === definitionId ? definition : entry)
+    return commit({ definitions, runs: ledger.runs })
+      ? { state: 'saved', definition }
+      : { state: 'unavailable', reason: 'automation-store-unavailable' }
+  }
+
+  const update = (
+    request: Extract<AutomationWriteRequest, { operation: 'enable' | 'disable' }>,
+    ledger: AutomationLedger,
+  ): AutomationWriteOutcome => {
+    const existing = ledger.definitions.find((entry) => entry.definitionId === request.definitionId)
+    if (existing === undefined) return { state: 'refused', code: 'automation-not-found' }
+    if (request.operation === 'enable' && existing.playbookRef === null) {
+      return { state: 'refused', code: 'automation-no-playbook' }
+    }
+    if (request.operation === 'enable' && existing.executor != null && isMgtAdvisoryRef(existing.executor.expertRef)) {
+      return { state: 'refused', code: MGT_ADVISORY_FORBIDDEN_CODE }
+    }
+    const now = deps.now()
+    const definition: AutomationDefinition = request.operation === 'enable'
+      ? { ...existing, enabled: true, nextRunAt: nextRunAtFor({ ...existing, enabled: true }, now) }
+      : { ...existing, enabled: false, nextRunAt: null }
+    const definitions = ledger.definitions.map((entry) => entry.definitionId === definition.definitionId ? definition : entry)
+    return commit({ definitions, runs: ledger.runs })
+      ? { state: 'saved', definition }
+      : { state: 'unavailable', reason: 'automation-store-unavailable' }
+  }
+
+  const remove = (
+    request: Extract<AutomationWriteRequest, { operation: 'delete' }>,
+    ledger: AutomationLedger,
+  ): AutomationWriteOutcome => {
+    if (typeof request.definitionId !== 'string' || request.definitionId === '') {
+      return { state: 'refused', code: 'automation-invalid' }
+    }
+    const existing = ledger.definitions.find((entry) => entry.definitionId === request.definitionId)
+    if (existing === undefined) return { state: 'refused', code: 'automation-not-found' }
+    const definitions = ledger.definitions.filter((entry) => entry.definitionId !== request.definitionId)
+    const runs = ledger.runs.map((run) => (
+      run.definitionId === request.definitionId
+        ? { ...run, definitionDeleted: true }
+        : run
+    ))
+    return commit({ definitions, runs })
+      ? { state: 'deleted', definitionId: request.definitionId }
+      : { state: 'unavailable', reason: 'automation-store-unavailable' }
+  }
+
+  const finishRunNow = async (runId: string, playbookRef: string): Promise<void> => {
+    const execute = deps.execute
+    if (execute === undefined) return
+    let result: { readonly ok: true; readonly runRef: string } | { readonly ok: false; readonly reason: string; readonly runRef?: string }
+    try {
+      result = await execute(playbookRef)
+    } catch {
+      result = { ok: false, reason: 'executor-failed' }
+    }
+    const latest = read()
+    if (latest === null) return
+    const runs = latest.runs.map((run) => run.runId === runId
+      ? {
+        ...run,
+        endedAt: deps.now(),
+        outcome: result.ok ? 'succeeded' as const : 'failed' as const,
+        reason: result.ok ? null : result.reason,
+        playbookRunRef: result.runRef ?? null,
+      }
+      : run)
+    commit({ definitions: latest.definitions, runs })
+  }
+
+  const runNow = (
+    request: Extract<AutomationWriteRequest, { operation: 'run-now' }>,
+    ledger: AutomationLedger,
+  ): AutomationWriteOutcome => {
+    if (typeof request.definitionId !== 'string' || request.definitionId === '') {
+      return { state: 'refused', code: 'automation-invalid' }
+    }
+    const definition = ledger.definitions.find((entry) => entry.definitionId === request.definitionId)
+    if (definition === undefined) return { state: 'refused', code: 'automation-not-found' }
+    if (definition.executor != null && isMgtAdvisoryRef(definition.executor.expertRef)) {
+      return { state: 'refused', code: MGT_ADVISORY_FORBIDDEN_CODE }
+    }
+    if (definition.playbookRef !== null && deps.checkTokenLimit?.(definition.definitionId) === true) {
+      const blocked = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'failed', TOKEN_LIMIT_EXCEEDED_CODE)
+      return commit({ definitions: ledger.definitions, runs: [...ledger.runs, blocked] })
+        ? { state: 'ran', run: blocked }
+        : { state: 'unavailable', reason: 'automation-store-unavailable' }
+    }
+    if (deps.execute === undefined) {
+      const run = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'executor-not-wired')
+      return commit({ definitions: ledger.definitions, runs: [...ledger.runs, run] })
+        ? { state: 'ran', run }
+        : { state: 'unavailable', reason: 'automation-store-unavailable' }
+    }
+    if (definition.playbookRef === null) {
+      return { state: 'refused', code: 'automation-no-playbook' }
+    }
+    if (ledger.runs.some((r) => r.definitionId === definition.definitionId && r.outcome === 'running')) {
+      const skipped = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'previous-run-in-flight')
+      return commit({ definitions: ledger.definitions, runs: [...ledger.runs, skipped] })
+        ? { state: 'ran', run: skipped }
+        : { state: 'unavailable', reason: 'automation-store-unavailable' }
+    }
+    const runningRun: AutomationRun = {
+      runId: `automation-run-${deps.nextId()}`,
+      definitionId: definition.definitionId,
+      startedAt: deps.now(),
+      endedAt: null,
+      outcome: 'running',
+      reason: null,
+    }
+    if (!commit({ definitions: ledger.definitions, runs: [...ledger.runs, runningRun] })) {
+      return { state: 'unavailable', reason: 'automation-store-unavailable' }
+    }
+    void finishRunNow(runningRun.runId, definition.playbookRef)
+    return { state: 'ran', run: runningRun }
+  }
+
+  return {
+    read,
+    commit,
+    snapshot(schedulerState) {
+      const ledger = read()
+      return ledger === null
+        ? { state: 'unavailable', reason: 'automation-store-unavailable' }
+        : { state: 'read', definitions: ledger.definitions, runs: ledger.runs, schedulerState }
+    },
+    writeRequest(request) {
+      const ledger = read()
+      if (ledger === null) return { state: 'unavailable', reason: 'automation-store-unavailable' }
+      if (request.operation === 'save') return save(request, ledger)
+      if (request.operation === 'enable' || request.operation === 'disable') return update(request, ledger)
+      if (request.operation === 'delete') return remove(request, ledger)
+      return runNow(request, ledger)
+    },
+  }
+}

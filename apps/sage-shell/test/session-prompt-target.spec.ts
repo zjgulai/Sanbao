@@ -10,12 +10,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { createActiveMatterContext } from '../src/main/active-matter-context.js'
+import { createActiveMatterContext } from '../src/main/matter/active-matter-context.js'
 import {
   SESSION_PROMPT_REQUIREMENT_BUNDLE_REL_PATH,
   loadSessionPromptRequirementBundle,
-} from '../src/main/publication-bundle.js'
-import { createSessionPromptTargetPort } from '../src/main/session-prompt-target.js'
+} from '../src/main/runtime/publication-bundle.js'
+import { createSessionPromptTargetPort } from '../src/main/session/session-prompt-target.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
 import type { ServiceProviders } from '../src/appservice/contracts.js'
 

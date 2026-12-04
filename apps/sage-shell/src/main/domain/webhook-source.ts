@@ -27,6 +27,9 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 
 import type { DomainTrigger } from './types.js'
+import { adoptablePath, nullableString } from './declaration-fields.js'
+import { isRecord } from '../../base/record.js'
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 const SOURCES_VERSION = 'sage.domain.webhook.v1'
 const MAX_FILE_BYTES = 256 * 1024
@@ -43,6 +46,8 @@ export interface DomainWebhookSource {
   readonly matterRef: string | null
   /** Optional instruction prefix prepended to every Trigger this source mints. */
   readonly prompt: string | null
+  /** E2E-04: absent means enabled; explicit `false` disables ingress without deleting the row. */
+  readonly enabled?: boolean
 }
 
 export interface DomainWebhookStatusEntry {
@@ -54,6 +59,7 @@ export interface DomainWebhookStatusEntry {
 export interface DomainWebhookSourceHandle {
   readonly start: () => void
   readonly stop: () => void
+  readonly reload: () => void
   readonly status: () => readonly DomainWebhookStatusEntry[]
   /** The bound port once listening — `null` before start / after stop, and when
    *  no sources are declared (no listener exists to report). */
@@ -67,56 +73,104 @@ export interface DomainWebhookSourceDeps {
   readonly port?: number
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 const bounded = (value: unknown, max = 512): value is string =>
   typeof value === 'string' && value !== '' && value.length <= max
 
-const nullableString = (value: unknown, max = 512): value is string | null =>
-  value === null || (typeof value === 'string' && value.length <= max)
+type WebhookSourcesDocumentRead =
+  | { readonly state: 'absent' }
+  | { readonly state: 'unreadable' }
+  | { readonly state: 'read'; readonly port: number; readonly sources: readonly DomainWebhookSource[] }
 
-const adoptablePath = (value: unknown): value is string =>
-  typeof value === 'string' && value.startsWith('/') && !value.includes('\u0000') && value.length <= 4096
+function parseWebhookSourceEntry(entry: unknown): DomainWebhookSource | null {
+  if (!isRecord(entry)) return null
+  const { sourceId, kind, secret, workspaceRoot, expertRef, matterRef, prompt, enabled } = entry
+  if (!bounded(sourceId, 64) || !/^[a-z0-9][a-z0-9-]*$/u.test(sourceId)) return null
+  if (kind !== 'github') return null
+  if (!bounded(secret, 256)) return null
+  const root = workspaceRoot ?? null
+  const expert = expertRef ?? null
+  const ref = matterRef ?? null
+  const prefix = prompt ?? null
+  if (!nullableString(root, 4096) || !nullableString(expert, 256) || !nullableString(ref, 256) || !nullableString(prefix, 4000)) return null
+  if (root !== null && !adoptablePath(root)) return null
+  if (enabled !== undefined && typeof enabled !== 'boolean') return null
+  return {
+    sourceId,
+    kind: 'github',
+    secret,
+    workspaceRoot: root,
+    expertRef: expert,
+    matterRef: ref,
+    prompt: prefix,
+    ...(typeof enabled === 'boolean' ? { enabled } : {}),
+  }
+}
 
-/** Same discipline as the other Source declaration files: plain JSON, device-
- *  local, never minted by the app. Invalid document = zero sources = no
- *  listener. The `secret` is a shared HMAC key the user declares for THEIR
- *  ingress — it lives in the profile root beside the other domain declarations,
- *  not in the repository. */
-export function loadDomainWebhookSources(sourcesFile: string): { readonly port: number; readonly sources: readonly DomainWebhookSource[] } {
-  const empty = { port: DEFAULT_PORT, sources: [] as const }
+function readWebhookSourcesDocument(sourcesFile: string): WebhookSourcesDocumentRead {
   let value: unknown
   try {
-    if (!existsSync(sourcesFile)) return empty
-    if (statSync(sourcesFile).size > MAX_FILE_BYTES) return empty
+    if (!existsSync(sourcesFile)) return { state: 'absent' }
+    if (statSync(sourcesFile).size > MAX_FILE_BYTES) return { state: 'unreadable' }
     value = JSON.parse(readFileSync(sourcesFile, 'utf8'))
   } catch {
-    return empty
+    return { state: 'unreadable' }
   }
-  if (!isRecord(value) || value.version !== SOURCES_VERSION || !Array.isArray(value.sources)) return empty
-  if (value.sources.length > MAX_SOURCES) return empty
+  if (!isRecord(value) || value.version !== SOURCES_VERSION || !Array.isArray(value.sources)) return { state: 'unreadable' }
+  if (value.sources.length > MAX_SOURCES) return { state: 'unreadable' }
   const port = typeof value.port === 'number' && Number.isInteger(value.port) && value.port > 0 && value.port <= 65535
     ? value.port
     : DEFAULT_PORT
   const sources: DomainWebhookSource[] = []
   const seen = new Set<string>()
   for (const entry of value.sources) {
-    if (!isRecord(entry)) return empty
-    const { sourceId, kind, secret, workspaceRoot, expertRef, matterRef, prompt } = entry
-    if (!bounded(sourceId, 64) || !/^[a-z0-9][a-z0-9-]*$/u.test(sourceId) || seen.has(sourceId)) return empty
-    seen.add(sourceId)
-    if (kind !== 'github') return empty
-    if (!bounded(secret, 256)) return empty
-    const root = workspaceRoot ?? null
-    const expert = expertRef ?? null
-    const ref = matterRef ?? null
-    const prefix = prompt ?? null
-    if (!nullableString(root, 4096) || !nullableString(expert, 256) || !nullableString(ref, 256) || !nullableString(prefix, 4000)) return empty
-    if (root !== null && !adoptablePath(root)) return empty
-    sources.push({ sourceId, kind: 'github', secret, workspaceRoot: root, expertRef: expert, matterRef: ref, prompt: prefix })
+    const parsed = parseWebhookSourceEntry(entry)
+    if (parsed === null || seen.has(parsed.sourceId)) return { state: 'unreadable' }
+    seen.add(parsed.sourceId)
+    sources.push(parsed)
   }
-  return { port, sources }
+  return { state: 'read', port, sources }
+}
+
+/** Same discipline as the other Source declaration files: plain JSON, device-
+ *  local. Invalid document = zero sources = no listener. */
+export function loadDomainWebhookSources(sourcesFile: string): { readonly port: number; readonly sources: readonly DomainWebhookSource[] } {
+  const doc = readWebhookSourcesDocument(sourcesFile)
+  return doc.state === 'read'
+    ? { port: doc.port, sources: doc.sources }
+    : { port: DEFAULT_PORT, sources: [] }
+}
+
+function writeWebhookSourcesDocument(sourcesFile: string, port: number, sources: readonly DomainWebhookSource[]): boolean {
+  return writeAtomicJson0600(sourcesFile, { version: SOURCES_VERSION, port, sources }).ok
+}
+
+export function upsertDomainWebhookSource(sourcesFile: string, source: DomainWebhookSource, port?: number): boolean {
+  const parsed = parseWebhookSourceEntry(source)
+  if (parsed === null) return false
+  const doc = readWebhookSourcesDocument(sourcesFile)
+  if (doc.state === 'unreadable') return false
+  const existing = doc.state === 'read' ? doc.sources : []
+  if (!existing.some((item) => item.sourceId === parsed.sourceId) && existing.length >= MAX_SOURCES) return false
+  const effectivePort = port !== undefined && Number.isInteger(port) && port > 0 && port <= 65535
+    ? port
+    : (doc.state === 'read' ? doc.port : DEFAULT_PORT)
+  const merged = [...existing.filter((item) => item.sourceId !== parsed.sourceId), parsed]
+  return writeWebhookSourcesDocument(sourcesFile, effectivePort, merged)
+}
+
+export function toggleDomainWebhookSource(sourcesFile: string, sourceId: string, enabled: boolean): boolean {
+  const doc = readWebhookSourcesDocument(sourcesFile)
+  if (doc.state !== 'read') return false
+  if (!doc.sources.some((item) => item.sourceId === sourceId)) return false
+  const next = doc.sources.map((item) => (item.sourceId === sourceId ? { ...item, enabled } : item))
+  return writeWebhookSourcesDocument(sourcesFile, doc.port, next)
+}
+
+export function removeDomainWebhookSource(sourcesFile: string, sourceId: string): boolean {
+  const doc = readWebhookSourcesDocument(sourcesFile)
+  if (doc.state === 'unreadable') return false
+  if (doc.state !== 'read' || !doc.sources.some((item) => item.sourceId === sourceId)) return true
+  return writeWebhookSourcesDocument(sourcesFile, doc.port, doc.sources.filter((item) => item.sourceId !== sourceId))
 }
 
 /** `sha256=<hex>` over the RAW body — comparing decoded bytes, never the hex
@@ -135,18 +189,28 @@ function repositoryLabel(payload: unknown): string | null {
 }
 
 export function createDomainWebhookSource(deps: DomainWebhookSourceDeps): DomainWebhookSourceHandle {
-  const { sources } = loadDomainWebhookSources(deps.sourcesFile)
-  const byId = new Map(sources.map((source) => [source.sourceId, source]))
+  let loaded = loadDomainWebhookSources(deps.sourcesFile)
+  let byId = new Map(loaded.sources.filter((s) => s.enabled !== false).map((source) => [source.sourceId, source]))
   let server: Server | undefined
   let boundPort: number | null = null
   let listenFailure: string | null = null
 
+  const refreshConfig = (): void => {
+    loaded = loadDomainWebhookSources(deps.sourcesFile)
+    byId = new Map(loaded.sources.filter((s) => s.enabled !== false).map((source) => [source.sourceId, source]))
+  }
+
   const status = (): readonly DomainWebhookStatusEntry[] => {
-    if (sources.length === 0) return []
-    if (server === undefined) {
-      return sources.map((source) => ({ sourceId: source.sourceId, armed: false, reason: listenFailure ?? 'webhook-not-started' }))
-    }
-    return sources.map((source) => ({ sourceId: source.sourceId, armed: true, reason: null }))
+    if (loaded.sources.length === 0) return []
+    return loaded.sources.map((source) => {
+      if (source.enabled === false) {
+        return { sourceId: source.sourceId, armed: false, reason: 'webhook-disabled' }
+      }
+      if (server === undefined) {
+        return { sourceId: source.sourceId, armed: false, reason: listenFailure ?? 'webhook-not-started' }
+      }
+      return { sourceId: source.sourceId, armed: true, reason: null }
+    })
   }
 
   const handle = async (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse): Promise<void> => {
@@ -211,25 +275,39 @@ export function createDomainWebhookSource(deps: DomainWebhookSourceDeps): Domain
     send(202, 'accepted')
   }
 
-  return {
-    start() {
-      if (sources.length === 0 || server !== undefined) return
-      const declared = deps.port ?? loadDomainWebhookSources(deps.sourcesFile).port
-      server = createServer((req, res) => { void handle(req, res) })
-      server.on('error', () => {
-        listenFailure = 'webhook-bind-failed'
-        try { server?.close() } catch {}
+  const start = (): void => {
+    refreshConfig()
+    if (byId.size === 0 || server !== undefined) return
+    const declared = deps.port ?? loaded.port
+    const srv = createServer((req, res) => { void handle(req, res) })
+    server = srv
+    srv.on('error', () => {
+      listenFailure = 'webhook-bind-failed'
+      try { srv.close() } catch {}
+      if (server === srv) {
         server = undefined
-      })
-      server.listen(declared, '127.0.0.1', () => {
-        boundPort = (server?.address() as { port: number } | null)?.port ?? declared
-      })
-    },
-    stop() {
-      const current = server
-      server = undefined
-      boundPort = null
-      current?.close()
+        boundPort = null
+      }
+    })
+    srv.listen(declared, '127.0.0.1', () => {
+      boundPort = (srv.address() as { port: number } | null)?.port ?? declared
+    })
+  }
+
+  const stop = (): void => {
+    const current = server
+    server = undefined
+    boundPort = null
+    current?.close()
+  }
+
+  return {
+    start,
+    stop,
+    reload() {
+      stop()
+      listenFailure = null
+      start()
     },
     status,
     port: () => boundPort,

@@ -76,7 +76,7 @@ test('CR-SB-003: rejects hand-edited expert-skill-bundles.ts that diverges from 
   try {
     const fakeBundle = join(tmp, 'expert-skill-bundles.ts')
     const current = readFileSync(
-      join(repoRoot, 'apps/sage-shell/src/product/app/desktop/expert-skill-bundles.ts'),
+      join(repoRoot, 'apps/sage-shell/src/product/experts/expert-skill-bundles.ts'),
       'utf8',
     )
     writeFileSync(fakeBundle, current.replace('"coreSkills": []', '"coreSkills": ["dangling-skill"]'), 'utf8')

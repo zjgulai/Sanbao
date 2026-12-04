@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { resolveHostRuntime, resolveSageElectronPaths } from '../src/main/runtime.js'
+import { resolveHostRuntime, resolveSageElectronPaths } from '../src/main/runtime/runtime.js'
 import { resolveSagePaths, type ActiveProfile } from '../src/profile/paths.js'
 
 const paths = resolveSagePaths({

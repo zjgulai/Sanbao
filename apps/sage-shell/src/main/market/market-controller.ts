@@ -5,7 +5,7 @@
  * governed entry point consumable by `/.sage/extensions/catalog` and `/.sage/extensions/install`
  * without expanding the 91-route authority matrix.
  */
-import type { PluginInstallRequest, PluginInstallWriteOutcome } from '../plugin-install.js'
+import type { PluginInstallRequest, PluginInstallWriteOutcome } from '../extensions/plugin-install.js'
 import {
   createUnifiedMarketCatalogService,
   type MarketCatalogPageRequest,

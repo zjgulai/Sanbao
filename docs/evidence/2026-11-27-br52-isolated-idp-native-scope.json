@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-52",
+  "recordedAt": "2026-11-27",
+  "status": "green-scope-issuance-and-frozen-app-login",
+  "idp": {
+    "tenant": "isolated staging Logto",
+    "issuer": "https://auth.staging.sagegogo.com/oidc",
+    "apiResource": "https://api.staging.sagegogo.com",
+    "nativeApplication": "sage-desktop-staging",
+    "scope": "desktop.commerce.read",
+    "role": "Sage desktop commerce reader",
+    "testUser": "staging Sage Test (sage_test)",
+    "productionLogtoChanged": false,
+    "googleEnabled": false
+  },
+  "sourceChanges": {
+    "files": [
+      "apps/sage-shell/src/main/oidc-adapter.ts",
+      "apps/sage-shell/test/oidc-adapter.spec.ts",
+      "apps/sage-shell/test/oidc-refresh.spec.ts"
+    ],
+    "behavior": "Access tokens must carry every requested non-OIDC scope; a missing commerce scope returns login-scope-missing instead of signing in. The refresh grant applies the same check and rejects the grant.",
+    "standardScopesExcluded": [
+      "openid",
+      "profile",
+      "email",
+      "phone",
+      "offline_access",
+      "urn:logto:scope:organizations"
+    ]
+  },
+  "tests": {
+    "command": "cd apps/sage-shell && node scripts/test.mjs run test/oidc-*.spec.ts test/identity-*.spec.ts",
+    "result": "15 test files passed, 122 tests passed",
+    "typecheck": "cd apps/sage-shell && pnpm run typecheck -> tsc --noEmit exit 0",
+    "scopeCases": [
+      "access token missing desktop.commerce.read -> login-scope-missing",
+      "access token carrying desktop.commerce.read -> signed in",
+      "refreshed access token missing desktop.commerce.read -> identity-refresh-rejected",
+      "refreshed access token carrying desktop.commerce.read -> accepted"
+    ]
+  },
+  "frozenApp": {
+    "path": "packaging-sage/staging/br52b/Sage.app",
+    "bundleId": "com.lute.sage",
+    "version": "0.2.2",
+    "build": "1",
+    "architecture": "arm64",
+    "distribution": "internal",
+    "signingMode": "developer-id",
+    "signer": "Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)",
+    "certificateSha256": "9de5a8e61bf417997a5fd4a62cf3417a4e92492c39b699390156b624545d62e9",
+    "signedAppTreeSha256": "13c03839e6d57d43590060c56ba9156b9483deae91a03b3e38a99d21f0a2c130",
+    "signingPlanSha256": "09cab36f9b6a854c2f62129a1e3c0dae1d8645bef5e2bfdf29b5164dcea7fad2",
+    "signedManifestSha256": "cf25294d0f62eb3b4061bdf5365f5e63b7d940b229fc7c76983defd92fc13b7a",
+    "embeddedOidcConfigSha256": "1673c7facffef5147493f759f4233451dee8af0a2f85f19ddc1f96aa850d4357",
+    "embeddedOidcConfig": {
+      "issuer": "https://auth.staging.sagegogo.com/oidc",
+      "redirectUri": "http://127.0.0.1:3000/callback",
+      "resource": "https://api.staging.sagegogo.com",
+      "scopes": "openid profile offline_access desktop.commerce.read"
+    },
+    "sourceCommit": "8a4fbf09ab0d6bd1d77949c8062a46551039ebd3",
+    "relevantTrackedWorktreeClean": false,
+    "notarized": false,
+    "publicReleaseEvidence": false
+  },
+  "appLoginPositive": {
+    "observedAt": "2026-11-27T04:43Z",
+    "flow": "Frozen App opened the system browser; authorization code + PKCE completed; UI reached 已登录 with 登录成功 copy.",
+    "screenshot": "assets/sage-reference/screenshots/2026-11-27-br52-native-scope/br52-frozen-app-signed-in.png",
+    "screenshotSha256": "551d59ee303c246347bec0aba8c5cac98702c1e1d1f6b5b70fa6520c9fdb9a88"
+  },
+  "appLoginNegative": {
+    "observedAt": "2026-11-27T04:42Z",
+    "setup": "Role removed from the staging test user; same frozen App started a new login.",
+    "observed": "登录未受理：需要先登录。本地状态未改变。",
+    "localStateUnchanged": true,
+    "roleRestored": true
+  },
+  "nativeProtocolEvidence": {
+    "observedAt": "2026-11-27T04:45Z",
+    "flow": "Real Native authorization code with PKCE and prompt=consent; then refresh_token grant.",
+    "authorizationCode": {
+      "accessAudience": "https://api.staging.sagegogo.com",
+      "accessScope": "desktop.commerce.read",
+      "accessExpiresAt": "2026-11-27T04:46:15Z",
+      "idTokenAudience": "sage-desktop-staging",
+      "idTokenExpiresAt": "2026-11-27T05:45:15Z",
+      "expiresInSeconds": 60,
+      "refreshTokenIssued": true
+    },
+    "refreshToken": {
+      "accessAudience": "https://api.staging.sagegogo.com",
+      "accessScope": "desktop.commerce.read",
+      "accessExpiresAt": "2026-11-27T04:46:15Z",
+      "expiresInSeconds": 60,
+      "refreshTokenIssued": true
+    },
+    "tokenValuesRecorded": false
+  },
+  "restoration": {
+    "roleAssignment": "restored to staging Sage Test",
+    "apiResourceTokenTtlSeconds": 3600,
+    "appSession": "logged out; local state withdrawn",
+    "temporarySshTunnel": "closed",
+    "temporaryPrivateKeyCopy": "deleted"
+  },
+  "limits": [
+    "The frozen App login path was exercised end to end. The App-level refresh timer was not reached because the vault anchors session expiry to the ID token (one hour), not the short access-token TTL used for the protocol probe.",
+    "Refresh correctness is covered by the real IdP refresh grant above and the adapter refresh unit tests; it is not claimed as an App-UI expiry walkthrough.",
+    "The App was built from HEAD plus uncommitted changes; build metadata records relevantTrackedWorktreeClean=false.",
+    "Developer ID signing is internal, not notarized; this record is not public release evidence."
+  ]
+}

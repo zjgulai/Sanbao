@@ -14,9 +14,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions.js'
-import { createPluginCatalogReader } from '../src/main/plugin-catalog.js'
-import { createPluginInstallStore } from '../src/main/plugin-install.js'
+import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions/extensions.js'
+import { createPluginCatalogReader } from '../src/main/extensions/plugin-catalog.js'
+import { createPluginInstallStore } from '../src/main/extensions/plugin-install.js'
 
 const caller = { correlation: 'extensions:one' } as const
 

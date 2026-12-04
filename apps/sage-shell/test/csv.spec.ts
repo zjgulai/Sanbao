@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildCsvDocument, buildCsvEmptyDocument, CSV_PREVIEW_CAPS, parseCsv } from '../src/main/csv.js'
+import { buildCsvDocument, buildCsvEmptyDocument, CSV_PREVIEW_CAPS, parseCsv } from '../src/main/commerce/csv.js'
 
 /**
  * Ticket 016 (US-039): the CSV parser and table document.

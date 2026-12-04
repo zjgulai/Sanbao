@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-40",
+  "recordedAt": "2026-11-27",
+  "status": "green-appearance-preview-and-budget",
+  "prototype": {
+    "commit": "lillian-maker/Sage-2.0@aecc23cbe39d7fb6e8e64454ac7a3592fa9e93f7",
+    "source": "app/src/screens/settings-appearance/index.tsx",
+    "frame": "730:2",
+    "notes": "Five style cards plus separate appearance mode and density; the prototype's selected-card navigation is explicitly rejected by the ticket as Red."
+  },
+  "mapping": {
+    "styleCards": [
+      "sage → 商务 · 稳重",
+      "sharp-electric → 新锐 · 电光",
+      "fashion-editorial → 时尚 · 编辑",
+      "comfortable-legible → 舒适 · 易读",
+      "minimal-focus → 极简 · 专注"
+    ],
+    "legacyDark": "Stored style=dark is read as style=sage plus theme=dark and shows 旧版深色组合; the stored value changes only when the user saves.",
+    "density": "The existing comfortable/compact values are mapped to the segmented control; the prototype's follow-style density value was not added to the storage contract.",
+    "advanced": "language, fontStyle, contentWidth, terminalTheme, fileIcons and iconAppearance remain native selects."
+  },
+  "sourceChanges": {
+    "files": [
+      "apps/sage-shell/src/product/app/desktop/settings-view.tsx",
+      "apps/sage-shell/src/product/app/desktop/styles.ts",
+      "apps/sage-shell/src/product/app/desktop/styles-lifecycle.ts",
+      "apps/sage-shell/scripts/build-renderer.mjs",
+      "apps/sage-shell/DESIGN.md",
+      "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
+      "apps/sage-shell/test/product-app/desktop-design-scale.spec.ts",
+      "apps/sage-shell/test/product-app/desktop-enterprise-style.spec.tsx",
+      "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
+      "apps/sage-shell/test/support/desktop-live-check.mjs",
+      "docs/adr/ADR-0545.md",
+      "docs/notes/implemented/architecture/2026-11-27-desktop-bundle-budget-br40.md"
+    ],
+    "behavior": [
+      "Style cards preview in place and never navigate away from settings.",
+      "取消预览 restores the authoritative snapshot and issues no POST.",
+      "Submitting sends the nine requested values and adopts only the authoritative GET readback.",
+      "The legacy dark composite is displayed without silently rewriting the stored value.",
+      "At <=920px labels stack and cards use two columns; at <=620px cards use one column.",
+      "At <=700px the settings navigation stops being sticky, so 200% zoom can reach the pane controls."
+    ]
+  },
+  "red": {
+    "command": "cd apps/sage-shell && node scripts/test.mjs run test/product-app/desktop-settings-view.spec.tsx --maxWorkers=3",
+    "result": "2 failed: five-card preview/cancel test and legacy dark mapping test"
+  },
+  "green": {
+    "targeted": "desktop-settings-view + desktop-design-scale -> 18/18",
+    "pageAndAppearance": "desktop-page + desktop-settings-view -> 110/110",
+    "fullUnit": "cd apps/sage-shell && node scripts/test.mjs run --maxWorkers=3 -> 373 files, 4030 passed, 1 skipped",
+    "typecheck": "cd apps/sage-shell && pnpm run typecheck -> tsc --noEmit exit 0",
+    "gate": "repo root pnpm run gate -> 63/63, objects expected=1256 discovered=1256 checked=1256 skipped=0 failed=0, exit 0; only full/strict sage-release-worktree-clean and sage-idle-render not covered",
+    "commitTree": "HEAD worktree at BR-40 commit: pnpm tsc --noEmit pass; build-renderer wrote 5,413,180 bytes; 143 targeted tests passed"
+  },
+  "windowChecks": [
+    {
+      "width": 880,
+      "height": 900,
+      "innerWidth": 880,
+      "scrollWidth": 880,
+      "overflowX": false,
+      "styleCardColumns": "158.898px 158.906px",
+      "styleCards": 5,
+      "settingsNavPosition": "sticky",
+      "result": "two columns, no horizontal overflow"
+    },
+    {
+      "width": 440,
+      "height": 900,
+      "mode": "200% zoom equivalent CSS viewport",
+      "innerWidth": 440,
+      "scrollWidth": 440,
+      "overflowX": false,
+      "styleCardColumns": "314px",
+      "styleCards": 5,
+      "settingsNavPosition": "static",
+      "result": "one column, settings navigation no longer overlays the pane, no horizontal overflow"
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "assets/sage-reference/screenshots/2026-11-27-br40-appearance/br40-appearance-880.png",
+      "sha256": "434c830cbfde449337424f488da359ed358d7ef097d8048f616b1011124fbd3b",
+      "width": 738,
+      "height": 2800,
+      "environment": "dev Electron 43.3.0 at 880x900"
+    },
+    {
+      "path": "assets/sage-reference/screenshots/2026-11-27-br40-appearance/br40-appearance-440-controls.png",
+      "sha256": "4c41798f2ca3192144947e0bfd7a3d0e1c6d7833d3820b755cff298e7f45d4a5",
+      "width": 712,
+      "height": 2800,
+      "environment": "dev Electron 43.3.0 at 440x900 (200% equivalent)"
+    }
+  ],
+  "budget": {
+    "adr": "ADR-0545",
+    "previousBytes": 5410000,
+    "newBytes": 5420000,
+    "actualBytes": 5413180,
+    "marginBytes": 6820,
+    "decision": "User selected 上调到 5,420,000.",
+    "workingTreeWithUncommittedBr41Bytes": 5415444,
+    "workingTreeMarginBytes": 4556
+  },
+  "limits": [
+    "Window checks used a development Electron 43.3.0 app, not a packaged/signed App; they prove the source layout, not release bytes.",
+    "The packaged first-run live probe was updated to the new control model but was not run in this ticket; its skip-by-default spec needs a packaged artifact.",
+    "Density keeps the existing comfortable/compact values; no new theme-follow storage value was introduced.",
+    "Save/restart consistency is covered by controller unit tests and the GET readback; no real restart was performed for this ticket.",
+    "The 63/63 quick gate was run on the full working tree that still contained the uncommitted BR-41 shortcut slice; the BR-40 commit tree was verified separately by typecheck, build and 143 targeted tests, not by a full gate."
+  ]
+}

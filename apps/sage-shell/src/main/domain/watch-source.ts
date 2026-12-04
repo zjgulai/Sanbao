@@ -26,13 +26,16 @@
  * `<root>/domain/watch-sources.json` (plain JSON, `sage.domain.watch.v1`) and
  * are read at arm time; editing them needs a restart — the honest MVP limit.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import {  } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { writeAtomicBytes0600, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { join, resolve } from 'node:path'
 
 import type { DomainTrigger } from './types.js'
+import { adoptablePath, nullableString } from './declaration-fields.js'
 
-import { createDeviceSealer } from '../draft-store.js'
+import { createDeviceSealer } from '../matter/draft-store.js'
+import { isRecord } from '../../base/record.js'
 
 const RULES_VERSION = 'sage.domain.watch.v1'
 const STATE_VERSION = 'sage.domain.watch-state.v1'
@@ -56,6 +59,8 @@ export interface DomainWatchRule {
   readonly expertRef: string | null
   /** Optional session-binding key; dispatch derives `domain:fs-watch:<id>` when null. */
   readonly matterRef: string | null
+  /** E2E-04: absent means enabled; explicit `false` disarms this rule without deleting it. */
+  readonly enabled?: boolean
 }
 
 export interface DomainWatchStatusEntry {
@@ -68,6 +73,7 @@ export interface DomainWatchStatusEntry {
 export interface DomainWatchSource {
   readonly start: () => void
   readonly stop: () => void
+  readonly reload: () => void
   readonly status: () => readonly DomainWatchStatusEntry[]
 }
 
@@ -79,52 +85,92 @@ export interface DomainWatchSourceDeps {
   readonly randomKey: () => Buffer
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 const bounded = (value: unknown, max = 512): value is string =>
   typeof value === 'string' && value !== '' && value.length <= max
 
-const nullableString = (value: unknown, max = 512): value is string | null =>
-  value === null || (typeof value === 'string' && value.length <= max)
+type WatchRulesDocumentRead =
+  | { readonly state: 'absent' }
+  | { readonly state: 'unreadable' }
+  | { readonly state: 'read'; readonly rules: readonly DomainWatchRule[] }
 
-const adoptablePath = (value: unknown): value is string =>
-  typeof value === 'string' && value.startsWith('/') && !value.includes('\u0000') && value.length <= 4096
+function parseWatchRule(entry: unknown): DomainWatchRule | null {
+  if (!isRecord(entry)) return null
+  const { watchId, name, directory, instruction, workspaceRoot, expertRef, matterRef, enabled } = entry
+  if (!bounded(watchId, 128) || !/^[a-z0-9][a-z0-9-]*$/u.test(watchId)) return null
+  if (name !== undefined && name !== null && !bounded(name, 200)) return null
+  if (!adoptablePath(directory)) return null
+  if (typeof instruction !== 'string' || instruction.length > 4000) return null
+  if (!nullableString(workspaceRoot, 4096) || !nullableString(expertRef, 256) || !nullableString(matterRef, 256)) return null
+  if (workspaceRoot !== null && !adoptablePath(workspaceRoot)) return null
+  if (enabled !== undefined && typeof enabled !== 'boolean') return null
+  return {
+    watchId,
+    name: typeof name === 'string' ? name : null,
+    directory: resolve(directory),
+    instruction,
+    workspaceRoot,
+    expertRef,
+    matterRef,
+    ...(typeof enabled === 'boolean' ? { enabled } : {}),
+  }
+}
 
-/** Rules are a device-local config: plain JSON, never minted by the app. An
- *  unreadable or invalid document is an empty rule set — the Source reports it
- *  honestly through `status` rather than watching something undeclared. */
-export function loadDomainWatchRules(rulesFile: string): readonly DomainWatchRule[] {
+function readWatchRulesDocument(rulesFile: string): WatchRulesDocumentRead {
   let value: unknown
   try {
-    if (!existsSync(rulesFile)) return []
-    if (statSync(rulesFile).size > MAX_FILE_BYTES) return []
+    if (!existsSync(rulesFile)) return { state: 'absent' }
+    if (statSync(rulesFile).size > MAX_FILE_BYTES) return { state: 'unreadable' }
     value = JSON.parse(readFileSync(rulesFile, 'utf8'))
   } catch {
-    return []
+    return { state: 'unreadable' }
   }
-  if (!isRecord(value) || value.version !== RULES_VERSION || !Array.isArray(value.rules)) return []
+  if (!isRecord(value) || value.version !== RULES_VERSION || !Array.isArray(value.rules)) return { state: 'unreadable' }
   const rules: DomainWatchRule[] = []
+  const seen = new Set<string>()
   for (const entry of value.rules) {
-    if (!isRecord(entry)) return []
-    const { watchId, name, directory, instruction, workspaceRoot, expertRef, matterRef } = entry
-    if (!bounded(watchId, 128) || !/^[a-z0-9][a-z0-9-]*$/u.test(watchId)) return []
-    if (name !== undefined && name !== null && !bounded(name, 200)) return []
-    if (!adoptablePath(directory)) return []
-    if (typeof instruction !== 'string' || instruction.length > 4000) return []
-    if (!nullableString(workspaceRoot, 4096) || !nullableString(expertRef, 256) || !nullableString(matterRef, 256)) return []
-    if (workspaceRoot !== null && !adoptablePath(workspaceRoot)) return []
-    rules.push({
-      watchId,
-      name: typeof name === 'string' ? name : null,
-      directory: resolve(directory),
-      instruction,
-      workspaceRoot,
-      expertRef,
-      matterRef,
-    })
+    const parsed = parseWatchRule(entry)
+    if (parsed === null || seen.has(parsed.watchId)) return { state: 'unreadable' }
+    seen.add(parsed.watchId)
+    rules.push(parsed)
   }
-  return rules
+  return { state: 'read', rules }
+}
+
+/** Rules are a device-local config: plain JSON. An unreadable or invalid document
+ *  returns an empty rule set — the Source reports it honestly through `status`
+ *  rather than watching something undeclared. */
+export function loadDomainWatchRules(rulesFile: string): readonly DomainWatchRule[] {
+  const doc = readWatchRulesDocument(rulesFile)
+  return doc.state === 'read' ? doc.rules : []
+}
+
+function writeWatchRulesDocument(rulesFile: string, rules: readonly DomainWatchRule[]): boolean {
+  return writeAtomicJson0600(rulesFile, { version: RULES_VERSION, rules }).ok
+}
+
+export function upsertDomainWatchRule(rulesFile: string, rule: DomainWatchRule): boolean {
+  const parsed = parseWatchRule(rule)
+  if (parsed === null) return false
+  const doc = readWatchRulesDocument(rulesFile)
+  if (doc.state === 'unreadable') return false
+  const existing = doc.state === 'read' ? doc.rules : []
+  const merged = [...existing.filter((r) => r.watchId !== parsed.watchId), parsed]
+  return writeWatchRulesDocument(rulesFile, merged)
+}
+
+export function toggleDomainWatchRule(rulesFile: string, watchId: string, enabled: boolean): boolean {
+  const doc = readWatchRulesDocument(rulesFile)
+  if (doc.state !== 'read') return false
+  if (!doc.rules.some((r) => r.watchId === watchId)) return false
+  const next = doc.rules.map((r) => (r.watchId === watchId ? { ...r, enabled } : r))
+  return writeWatchRulesDocument(rulesFile, next)
+}
+
+export function removeDomainWatchRule(rulesFile: string, watchId: string): boolean {
+  const doc = readWatchRulesDocument(rulesFile)
+  if (doc.state === 'unreadable') return false
+  if (doc.state !== 'read' || !doc.rules.some((r) => r.watchId === watchId)) return true
+  return writeWatchRulesDocument(rulesFile, doc.rules.filter((r) => r.watchId !== watchId))
 }
 
 /** One directory listing entry's version token — mtime+size is the Source's own
@@ -199,16 +245,10 @@ export function createDomainWatchSource(deps: DomainWatchSourceDeps): DomainWatc
   }
 
   const writeState = (document: WatchStateDocument): boolean => {
-    const temporary = `${deps.stateFile}.${randomUUID()}.tmp`
     try {
-      mkdirSync(stateDirectory, { recursive: true, mode: 0o700 })
-      writeFileSync(temporary, sealer.seal({ schemaVersion: STATE_VERSION, ...document }), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, deps.stateFile)
-      return true
+      return writeAtomicBytes0600(deps.stateFile, sealer.seal({ schemaVersion: STATE_VERSION, ...document })).ok
     } catch {
       return false
-    } finally {
-      try { rmSync(temporary, { force: true }) } catch {}
     }
   }
 
@@ -281,41 +321,54 @@ export function createDomainWatchSource(deps: DomainWatchSourceDeps): DomainWatc
     }, DEBOUNCE_MS))
   }
 
-  return {
-    start() {
-      const rules = loadDomainWatchRules(deps.rulesFile)
-      const state = readState()
-      for (const rule of rules) {
-        // Path containment: a rule may only watch directories under itself —
-        // resolve() above already dropped `..`; a symlinked directory is the
-        // user's own declared fact, same contract as workspace adoption.
-        if (!existsSync(rule.directory) || !statSync(rule.directory).isDirectory()) {
-          statuses.push({ watchId: rule.watchId, directory: rule.directory, armed: false, reason: 'watch-directory-missing' })
-          continue
-        }
-        // Arm position first: a file dropped between diff and watch-open is seen
-        // by the NEXT event's diff (its version differs from the snapshot).
-        diff(rule, state)
-        try {
-          const watcher = watch(rule.directory, { persistent: false }, () => scheduleDiff(rule, state))
-          watcher.on('error', () => {
-            const entry = statuses.find((item) => item.watchId === rule.watchId)
-            if (entry !== undefined) {
-              statuses.splice(statuses.indexOf(entry), 1, { ...entry, armed: false, reason: 'watch-error' })
-            }
-          })
-          watchers.set(rule.watchId, watcher)
-          statuses.push({ watchId: rule.watchId, directory: rule.directory, armed: true, reason: null })
-        } catch {
-          statuses.push({ watchId: rule.watchId, directory: rule.directory, armed: false, reason: 'watch-unsupported' })
-        }
+  const start = (): void => {
+    statuses.length = 0
+    const rules = loadDomainWatchRules(deps.rulesFile)
+    const state = readState()
+    for (const rule of rules) {
+      if (rule.enabled === false) {
+        statuses.push({ watchId: rule.watchId, directory: rule.directory, armed: false, reason: 'watch-disabled' })
+        continue
       }
-    },
-    stop() {
-      for (const timer of pending.values()) clearTimeout(timer)
-      pending.clear()
-      for (const watcher of watchers.values()) watcher.close()
-      watchers.clear()
+      // Path containment: a rule may only watch directories under itself —
+      // resolve() above already dropped `..`; a symlinked directory is the
+      // user's own declared fact, same contract as workspace adoption.
+      if (!existsSync(rule.directory) || !statSync(rule.directory).isDirectory()) {
+        statuses.push({ watchId: rule.watchId, directory: rule.directory, armed: false, reason: 'watch-directory-missing' })
+        continue
+      }
+      // Arm position first: a file dropped between diff and watch-open is seen
+      // by the NEXT event's diff (its version differs from the snapshot).
+      diff(rule, state)
+      try {
+        const watcher = watch(rule.directory, { persistent: false }, () => scheduleDiff(rule, state))
+        watcher.on('error', () => {
+          const entry = statuses.find((item) => item.watchId === rule.watchId)
+          if (entry !== undefined) {
+            statuses.splice(statuses.indexOf(entry), 1, { ...entry, armed: false, reason: 'watch-error' })
+          }
+        })
+        watchers.set(rule.watchId, watcher)
+        statuses.push({ watchId: rule.watchId, directory: rule.directory, armed: true, reason: null })
+      } catch {
+        statuses.push({ watchId: rule.watchId, directory: rule.directory, armed: false, reason: 'watch-unsupported' })
+      }
+    }
+  }
+
+  const stop = (): void => {
+    for (const timer of pending.values()) clearTimeout(timer)
+    pending.clear()
+    for (const watcher of watchers.values()) watcher.close()
+    watchers.clear()
+  }
+
+  return {
+    start,
+    stop,
+    reload() {
+      stop()
+      start()
     },
     status: () => [...statuses],
   }

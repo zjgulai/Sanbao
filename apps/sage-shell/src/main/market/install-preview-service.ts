@@ -12,9 +12,11 @@
  */
 import { randomBytes } from 'node:crypto'
 
-import { dshPeerOk, type DshPeerStatus } from '../dsh-peer-compat.js'
+import { dshPeerOk, type DshPeerStatus } from '../../profile/dsh-peer-compat.js'
 import { SAGE_PLUGIN_BLACKLIST, type MarketCatalogItem } from './catalog-service.js'
 import { safeFetchJson, safeFetchText, type MarketFetchImpl } from './safe-fetch.js'
+import { isRecord } from '../../base/record.js'
+import { SAGE_DSH_PEER_VERSION } from '../../base/dsh-peer-version.js'
 
 const PREVIEW_TTL_MS = 5 * 60_000
 const MAX_SKILL_MD_BYTES = 256 * 1024
@@ -54,10 +56,6 @@ export type InstallPreviewOutcome =
 export type InstallPreviewConsumeOutcome =
   | { readonly ok: true; readonly preview: InstallPreviewRecord }
   | { readonly ok: false; readonly code: 'preview-not-found' | 'preview-expired' | 'stale-preview'; readonly message: string }
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v)
-}
 
 /** Safe relative `dsh.bundle.patch` validation: no leading `/`, no `..`, no NUL or backslashes. */
 export function isSafeRelativeBundlePatch(value: unknown): value is string {
@@ -219,7 +217,7 @@ export function createInstallPreviewService(deps: {
         : null
       const peerStatus = dshPeerOk(enginesDsh)
       if (peerStatus === 'incompatible') {
-        return { ok: false, code: 'incompatible-version', message: `包 ${item.name}@${version} 声明的 engines.dsh（${enginesDsh ?? ''}）与当前基座 0.2.2-rc.5 不兼容。` }
+        return { ok: false, code: 'incompatible-version', message: `包 ${item.name}@${version} 声明的 engines.dsh（${enginesDsh ?? ''}）与当前基座 ${SAGE_DSH_PEER_VERSION} 不兼容。` }
       }
 
       const previewId = `prv_${randomBytes(16).toString('hex')}`

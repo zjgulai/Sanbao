@@ -1,7 +1,7 @@
 /** Installs the signed, build-time materialized profile on a packaged first run. */
 
 import { execFile } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { existsSync, readdirSync } from 'node:fs'
 import { cp, lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
@@ -15,7 +15,8 @@ import {
   type SagePaths,
 } from './paths.js'
 import { verifyRuntimeArtifactAttestation } from './runtime-artifact-attestation.js'
-import { readTrialRootMarker, TRIAL_ROOT_MARKER_FILE } from '../main/trial-root-marker.js'
+import { readTrialRootMarker, TRIAL_ROOT_MARKER_FILE } from './trial-root-marker.js'
+import { sha256Hex } from './digest.js'
 
 export const BUNDLED_PROFILE_TEMPLATE_MANIFEST = 'template-manifest.json'
 export const BUNDLED_PROFILE_TEMPLATE_PROFILE_DIR = 'profile'
@@ -39,9 +40,6 @@ export type BundledProfileInstallResult =
   | { readonly state: 'installed'; readonly profile: ActiveProfile }
   | { readonly state: 'upgraded'; readonly profile: ActiveProfile }
 
-function sha256(content: Uint8Array): string {
-  return createHash('sha256').update(content).digest('hex')
-}
 
 function isInside(root: string, candidate: string): boolean {
   const distance = relative(root, candidate)
@@ -297,7 +295,7 @@ async function stageTemplateGeneration(
   await mkdir(transaction, { recursive: false, mode: 0o700 })
   await copyProfileTreeForStage(source, stage)
   const profileManifest = await readFile(join(stage, 'profile-manifest.json'))
-  if (sha256(profileManifest) !== manifest.profileManifestSha256) {
+  if (sha256Hex(profileManifest) !== manifest.profileManifestSha256) {
     throw new Error('sage shell: bundled profile receipt does not match its signed template manifest')
   }
   const activatedAt = (input.now ?? (() => new Date().toISOString()))()

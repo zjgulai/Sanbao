@@ -5,12 +5,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { mutateGraphStore } from '../src/main/graph-store.js'
-import { appendKnowledgeEntry, createKnowledgeBase, importKnowledgeDocument, readKnowledgeEntries, setKnowledgeCitationEnabled } from '../src/main/knowledge-store.js'
+import { mutateGraphStore } from '../src/main/knowledge/graph-store.js'
+import { appendKnowledgeEntry, createKnowledgeBase, importKnowledgeDocument, readKnowledgeEntries, setKnowledgeCitationEnabled } from '../src/main/knowledge/knowledge-store.js'
 import { createKnowledgeAndCollaborationWiring } from '../src/main/main-collaboration-knowledge-wiring.js'
-import { distillTurnMemoryCandidates, readMemoryCandidates } from '../src/main/memory-candidates.js'
-import { recallMemory } from '../src/main/memory-recall.js'
-import { mutateMemoryStore, readMemoryStore } from '../src/main/memory-store.js'
+import { distillTurnMemoryCandidates, readMemoryCandidates } from '../src/main/memory/memory-candidates.js'
+import { recallMemory } from '../src/main/memory/memory-recall.js'
+import { mutateMemoryStore, readMemoryStore } from '../src/main/memory/memory-store.js'
 import { ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []

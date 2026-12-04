@@ -45,6 +45,13 @@
   config:
     enabled: false
 
+# BR-63（根归属 O22）：`ctx.sandbox` provider 由 Sage 自有实现提供——
+# `sage-host/host/sage-sandbox.js` 在 boot 回调中、插件树挂载前注册；其单份
+# SBPL profile 在 provider 等价写约束之上追加受保护根 file-read* 拒绝。
+# bundle 的 dsh-sandbox-local 行必须保持禁用，否则它会重复注册 'sandbox'。
+- id: sandbox
+  disabled: true
+
 - insert:
     - id: shell-directory-picker
       name: '@deepseek-ai/dsh-host-directory-picker-browse'
@@ -71,6 +78,18 @@
     # all resolve inside the same train.
     - id: translator
       name: '@deepseek-ai/dsh-experimental-translator'
+    # BR-55/56 PTY 腿（根归属 O22）：持久终端栈按 dsh-sdk-minimal 已证扁平形状挂载——
+    # `dsh-terminal` 在根 ctx 提供非隔离 `terminals` 服务（`session/terminals` bridge
+    # 与 ticket-043 只读面板的唯一可读对象）；`dsh-terminal-bash` 注册 shell PTY 后端，
+    # 其 spawn 路由 `sandbox.confine` → Sage-owned provider；`dsh-tool-terminal` 是
+    # agent 侧 `terminal_*` 工具面。实验 bundle 的隔离组形状不可用：`isolate` 使
+    # 根 ctx 永远读不到该服务，且组内缺后端——故不走 bundle 准入，走本 overlay。
+    - id: pty
+      name: '@deepseek-ai/dsh-terminal'
+    - id: terminal-bash
+      name: '@deepseek-ai/dsh-terminal-bash'
+    - id: tool-terminal
+      name: '@deepseek-ai/dsh-tool-terminal'
     # T10 (batch C): preset-level capabilities mounted host-plane. `ctx.tools` /
     # `ctx.skills` / `ctx.commands` registries are layered — a host-plane
     # registration lands in the global layer every agent scope inherits, so the

@@ -6,6 +6,7 @@
  * untouched under its own named code.
  */
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -13,9 +14,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { readExtensionsUserLayer } from '../src/main/extensions.js'
-import { createKnowledgeBase, knowledgeBasesIndexPath, readKnowledgeBases, readKnowledgeEntries } from '../src/main/knowledge-store.js'
+import { readExtensionsUserLayer } from '../src/main/extensions/extensions.js'
+import { createKnowledgeBase, knowledgeBasesIndexPath, readKnowledgeBases, readKnowledgeEntries } from '../src/main/knowledge/knowledge-store.js'
 import { createKnowledgeAndCollaborationWiring } from '../src/main/main-collaboration-knowledge-wiring.js'
+import { canonicalProtectedRoots } from '../src/main/source/source-admission.js'
+import { pickImportSource } from '../src/main/source/source-pick.js'
 
 const caller = { correlation: 'knowledge:one' } as const
 
@@ -291,7 +294,10 @@ describe('document import through the route (A06)', () => {
     expect(createdBody.state).toBe('saved')
 
     const text = Array.from({ length: 5 }, (_, i) => `第 ${String(i + 1)} 节：${'跨境退货说明'.repeat(40)}`).join('\n\n')
-    const imported = await call(providers, { kind: 'document-import', baseId: createdBody.baseId, fileName: '退货.md', text })
+    // BR-65: the wire requires the main-issued token; this route spec drives the raw
+    // store port, so any well-formed nonce parses — token verification is proven in
+    // skill-install.spec.ts and source-token-store.spec.ts against the real wiring.
+    const imported = await call(providers, { kind: 'document-import', baseId: createdBody.baseId, fileName: '退货.md', text, sourceToken: 'route-probe' })
     const importedBody = await imported.json() as { state: string, baseId: string }
     expect(importedBody.state).toBe('saved')
     expect(importedBody.baseId).toBe(createdBody.baseId)
@@ -301,10 +307,12 @@ describe('document import through the route (A06)', () => {
     expect(entries.every((entry) => entry.title.startsWith('退货.md · '))).toBe(true)
 
     // Exactly the declared members; an unknown key, an empty file name and empty text all refuse.
-    expect((await call(providers, { kind: 'document-import', baseId: createdBody.baseId, fileName: 'x.md', text: '正文', extra: 1 })).status).toBe(400)
-    expect((await call(providers, { kind: 'document-import', baseId: createdBody.baseId, fileName: '  ', text: '正文' })).status).toBe(400)
-    expect((await call(providers, { kind: 'document-import', baseId: createdBody.baseId, fileName: 'x.md', text: '   ' })).status).toBe(400)
-    expect((await call(providers, { kind: 'document-import', baseId: '../etc', fileName: 'x.md', text: '正文' })).status).toBe(400)
+    expect((await call(providers, { kind: 'document-import', baseId: createdBody.baseId, fileName: 'x.md', text: '正文', sourceToken: 'route-probe', extra: 1 })).status).toBe(400)
+    expect((await call(providers, { kind: 'document-import', baseId: createdBody.baseId, fileName: '  ', text: '正文', sourceToken: 'route-probe' })).status).toBe(400)
+    expect((await call(providers, { kind: 'document-import', baseId: createdBody.baseId, fileName: 'x.md', text: '   ', sourceToken: 'route-probe' })).status).toBe(400)
+    expect((await call(providers, { kind: 'document-import', baseId: '../etc', fileName: 'x.md', text: '正文', sourceToken: 'route-probe' })).status).toBe(400)
+    // BR-65: a byte-only import (no token) is a grammar violation, not a store refusal.
+    expect((await call(providers, { kind: 'document-import', baseId: createdBody.baseId, fileName: 'x.md', text: '正文' })).status).toBe(400)
   })
 })
 
@@ -334,5 +342,89 @@ describe('runtime-capabilities-update receipt honesty (CDP walkthrough finding)'
 
     const caps = JSON.parse(await readFile(join(root, 'preferences', 'runtime-capabilities.json'), 'utf8')) as Record<string, unknown>
     expect(caps.companionBrowserEnabled).toBe(true)
+  })
+})
+
+describe('document-import source admission through the real wiring (BR-65)', () => {
+  async function wiringProviders(root: string) {
+    const paths = { root, extensionsDir: join(root, 'extensions') } as never
+    const wiring = createKnowledgeAndCollaborationWiring(paths)
+    return createSageAppServiceProviders({
+      viewState: { status: 'ready', message: 'ok', retryable: false },
+      vault: {
+        status: () => 'signed-out',
+        snapshot: () => ({ status: 'signed-out' as const, displayName: null }),
+        identitySession: () => null,
+        signOut: () => undefined,
+      } as never,
+      adapter: { startLogin: async () => ({ ok: false as const, code: 'probe' }) } as never,
+      callerBinding: caller,
+      framePolicySnapshot: () => ({ ready: true, contaminated: false, generation: 7 }) as never,
+      knowledgeCreate: wiring.knowledgeWiring.knowledgeCreate,
+    })
+  }
+
+  it('main re-reads the picked file — admitted bytes win over the renderer echo', async () => {
+    const root = await freshRoot()
+    const providers = await wiringProviders(root)
+    const created = await call(providers, { kind: 'base-create', name: '导入库', scope: 'user', workspaceRefs: [] })
+    const createdBody = await created.json() as { state: string, baseId: string }
+    expect(createdBody.state).toBe('saved')
+
+    const sourceDir = await mkdtemp(join(tmpdir(), 'sage-doc-src-'))
+    cleanups.push(() => rm(sourceDir, { recursive: true, force: true }))
+    const sourceFile = join(sourceDir, 'real.md')
+    writeFileSync(sourceFile, 'MAIN-READ-CONTENT\n')
+    const pick = pickImportSource(canonicalProtectedRoots(root), sourceFile)
+    if (pick.state !== 'picked') throw new Error(`pick refused: ${pick.state === 'refused' ? pick.code : 'cancelled'}`)
+
+    const imported = await call(providers, {
+      kind: 'document-import', baseId: createdBody.baseId,
+      fileName: pick.fileName, text: 'RENDERER-ECHO-SHOULD-NOT-WIN', sourceToken: pick.token,
+    })
+    const body = await imported.json() as Record<string, unknown>
+    expect(body.state).toBe('saved')
+    const entries = readKnowledgeEntries(root, createdBody.baseId) ?? []
+    expect(entries.length).toBeGreaterThan(0)
+    expect(entries.some((entry) => entry.content.includes('MAIN-READ-CONTENT'))).toBe(true)
+    expect(entries.some((entry) => entry.content.includes('RENDERER-ECHO-SHOULD-NOT-WIN'))).toBe(false)
+  })
+
+  it('refuses a forged token under source-token-unknown and writes nothing', async () => {
+    const root = await freshRoot()
+    const providers = await wiringProviders(root)
+    const created = await call(providers, { kind: 'base-create', name: '导入库', scope: 'user', workspaceRefs: [] })
+    const createdBody = await created.json() as { state: string, baseId: string }
+    const before = readKnowledgeEntries(root, createdBody.baseId) ?? []
+
+    const imported = await call(providers, {
+      kind: 'document-import', baseId: createdBody.baseId,
+      fileName: 'x.md', text: '正文', sourceToken: 'forged-nonce',
+    })
+    const body = await imported.json() as Record<string, unknown>
+    expect(body).toMatchObject({ state: 'rejected', code: 'source-token-unknown' })
+    expect(readKnowledgeEntries(root, createdBody.baseId) ?? []).toEqual(before)
+  })
+
+  it('refuses drift — a file mutated after the pick answers source-drifted', async () => {
+    const root = await freshRoot()
+    const providers = await wiringProviders(root)
+    const created = await call(providers, { kind: 'base-create', name: '导入库', scope: 'user', workspaceRefs: [] })
+    const createdBody = await created.json() as { state: string, baseId: string }
+
+    const sourceDir = await mkdtemp(join(tmpdir(), 'sage-doc-src-'))
+    cleanups.push(() => rm(sourceDir, { recursive: true, force: true }))
+    const sourceFile = join(sourceDir, 'drift.md')
+    writeFileSync(sourceFile, 'before\n')
+    const pick = pickImportSource(canonicalProtectedRoots(root), sourceFile)
+    if (pick.state !== 'picked') throw new Error('pick refused')
+    writeFileSync(sourceFile, 'after-tamper\n')
+
+    const imported = await call(providers, {
+      kind: 'document-import', baseId: createdBody.baseId,
+      fileName: pick.fileName, text: pick.text, sourceToken: pick.token,
+    })
+    expect(await imported.json()).toMatchObject({ state: 'rejected', code: 'source-drifted' })
+    expect(readKnowledgeEntries(root, createdBody.baseId) ?? []).toEqual([])
   })
 })

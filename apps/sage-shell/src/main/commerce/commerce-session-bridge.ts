@@ -1,0 +1,489 @@
+/**
+ * Wave 48–49 (ADR-0429 D47): High-cohesion Commerce Session Bridge & Durable Tool Results Store.
+ *
+ * 1. Persists `commerceToolResultsByMatter` to `$SAGE_ROOT/matters/commerce-tool-results.json` (0600)
+ *    so generated cross-border deterministic tables survive app restarts and are not wiped by
+ *    subsequent plain-text turns.
+ * 2. Encapsulates outbound secret redaction, skill SOP injection, MCP schema injection,
+ *    expert preset matching, and commerce tool evaluation out of `main/index.ts`.
+ */
+import { createHash, randomUUID } from 'node:crypto'
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { appendBoundedJsonArray0600, readJsonArrayWithCorruptBackup, writeAtomicJson0600, type WriteResult } from '../../persistence/atomic-json-store.js'
+import { readExtensionsUserLayer } from '../extensions/extensions.js'
+import { readExpertDirectory } from '../extensions/expert-directory-store.js'
+import { EXPERT_REGISTRY } from '../../product/expert-registry.generated.js'
+import { appendZeroContentAuditLog, persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog } from './qoder-domain-stores.js'
+export { persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog }
+import { resolveSessionKnowledgeInjection, type LiveMcpToolsSnapshot } from '../knowledge/session-kb-context.js'
+import { getSessionContextBinding } from '../session/context-bindings-store.js'
+import { forgetRecallIndex, recallMemory, recallPromptLines } from '../memory/memory-recall.js'
+import { readMemoryStore } from '../memory/memory-store.js'
+import { readWorkspaceRules } from '../workspace/workspace-rules-store.js'
+import type { SagePaths } from '../../profile/paths.js'
+import {
+  BUILTIN_MCP_TOOL_SCHEMAS,
+  evaluateCommercePromptTools,
+  evaluateListingWritebackGuard,
+  summarizeListingRework,
+} from '../../product/commerce/overseas-commerce-engine.js'
+import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../product/experts/expert-skill-bundles.js'
+import { redactOutboundSecrets } from '../../product/models/relay-hub-engine.js'
+import { resolveExpertToolPolicy } from '../../product/experts/expert-tool-policy.js'
+import { executeCommerceOperatorCall } from './commerce-operator-service.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
+
+export interface CommerceToolResultsStore {
+  readonly get: (matterRef: string) => readonly Record<string, unknown>[]
+  readonly set: (matterRef: string, declarations: readonly Record<string, unknown>[]) => WriteResult
+}
+
+export function createCommerceToolResultsStore(filePath: string): CommerceToolResultsStore {
+  const map = new Map<string, readonly Record<string, unknown>[]>()
+  try {
+    if (existsSync(filePath)) {
+      const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
+      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const entries = (parsed as { entries?: unknown }).entries
+        if (entries !== null && typeof entries === 'object' && !Array.isArray(entries)) {
+          for (const [k, v] of Object.entries(entries as Record<string, unknown>)) {
+            if (Array.isArray(v)) map.set(k, v as readonly Record<string, unknown>[])
+          }
+        }
+      }
+    }
+  } catch {
+    try { renameSync(filePath, `${filePath}.corrupt-${randomUUID()}`) } catch {}
+  }
+
+  const persist = (): WriteResult => {
+    const entries: Record<string, readonly Record<string, unknown>[]> = {}
+    for (const [k, v] of map.entries()) entries[k] = v
+    return writeAtomicJson0600(filePath, { schemaVersion: 'sage.commerce.tool-results.v1', entries })
+  }
+
+  return {
+    get: (matterRef) => map.get(matterRef) ?? [],
+    set: (matterRef, declarations) => {
+      if (declarations.length === 0) return { ok: true }
+      const prev = map.get(matterRef)
+      map.set(matterRef, declarations)
+      const res = persist()
+      if (!res.ok) {
+        if (prev === undefined) map.delete(matterRef)
+        else map.set(matterRef, prev)
+      }
+      return res
+    },
+  }
+}
+
+export const MAX_ENRICHED_PROMPT_CHARS = 16_384
+
+export type ContextBarCategory = 'commerce' | 'plugin' | 'memory' | 'kb' | 'sop' | 'rule' | 'expert'
+
+export interface ContextBarOmission {
+  readonly category: ContextBarCategory
+  readonly count: number
+}
+
+const CONTEXT_BAR_DROP_ORDER: readonly ContextBarCategory[] = ['commerce', 'plugin', 'memory', 'kb', 'sop', 'rule', 'expert']
+const CONTEXT_BAR_LINE_ORDER: readonly ContextBarCategory[] = ['expert', 'sop', 'plugin', 'kb', 'rule', 'memory', 'commerce']
+const CONTEXT_BAR_SOURCE_ORDER: readonly ContextBarCategory[] = ['expert', 'sop', 'plugin', 'commerce', 'kb', 'rule', 'memory']
+
+export interface EffectiveContextResolution {
+  readonly enrichedText: string
+  readonly declarations: readonly Record<string, unknown>[]
+  readonly contextHash: string
+  readonly sources: readonly string[]
+  readonly omittedCategories?: readonly ContextBarOmission[]
+  readonly omittedCount?: number
+  readonly contextBarDropped?: boolean
+  readonly commit: (matterRef?: string | null) => void
+}
+
+/** A18: escape structural fence tags inside untrusted retrieved corpus text so an adversarial
+ *  document or recalled card cannot prematurely close `<untrusted_reference>` or `<sage_context_bar>`. */
+export function sanitizeUntrustedReference(text: string): string {
+  return text
+    .replaceAll('</untrusted_reference>', '‹/untrusted_reference›')
+    .replaceAll('<untrusted_reference', '‹untrusted_reference')
+    .replaceAll('</sage_context_bar>', '‹/sage_context_bar›')
+    .replaceAll('<sage_context_bar', '‹sage_context_bar')
+}
+
+export interface EffectiveContextOptions {
+  readonly deferPersist?: boolean
+  readonly matterRef?: string | null
+  readonly workspaceRef?: string | null
+  readonly activePresetId?: string | null
+  readonly liveMcpTools?: LiveMcpToolsSnapshot
+}
+
+export function resolveEffectiveContext(
+  paths: SagePaths,
+  rawCombinedText: string,
+  options?: EffectiveContextOptions,
+): EffectiveContextResolution {
+  const combined = redactOutboundSecrets(rawCombinedText).redactedText
+  const persistedBinding = typeof options?.matterRef === 'string' && options.matterRef.trim() !== ''
+    ? getSessionContextBinding(paths.root, options.matterRef)
+    : null
+  const expertSources: string[] = []
+  const sopSources: string[] = []
+  const pluginSources: string[] = []
+  const commerceSources: string[] = []
+  const ruleSources: string[] = []
+  const memorySources: string[] = []
+  const skillMatches = [...new Set([...combined.matchAll(/\[\/skill:([^\]]+)\]/gu)].map((m) => m[1]!))]
+  const pluginMatches = [...new Set([...combined.matchAll(/\[\/plugin:([^\]]+)\]/gu)].map((m) => m[1]!))]
+  const extLayer = readExtensionsUserLayer(paths).entries
+  const userSkillMap = new Map(extLayer.skills.state === 'read' ? extLayer.skills.items.map((s) => [s.id, s.displayName]) : [])
+  const lowerCombined = combined.toLowerCase()
+  const expertMatch = Object.entries(EXPERT_PRESET_BUNDLES).find(([id, b]) => lowerCombined.includes(id.toLowerCase()) || lowerCombined.includes(b.presetId.toLowerCase()))
+  const expertPolicy = expertMatch !== undefined ? resolveExpertToolPolicy(`${expertMatch[0]} ${expertMatch[1].presetId}`) : undefined
+  const expertLine: string[] = expertMatch !== undefined
+    ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')} · ${expertPolicy!.promptDirective}】`]
+    : []
+  if (expertMatch !== undefined) expertSources.push(`expert:${expertMatch[1].presetId}`)
+
+  // A26 + F04 + E2E-09: activate user-created experts (`USR-*`, including declared skills/tools/knowledge)
+  // & collaborative teams (`TEAM-*`) at runtime.
+  let matchedCustomExpertId: string | null = null
+  const customDir = readExpertDirectory(paths.root)
+  const seenCustomIds = new Set<string>()
+  const customSkillsQueue: string[] = []
+  const customKbQueue: { readonly expertId: string; readonly name: string; readonly knowledge: string }[] = []
+  const appendCustomExpertContext = (usr: {
+    readonly expertId: string
+    readonly name: string
+    readonly role: string
+    readonly duty: string
+    readonly style: string
+    readonly skills: readonly string[]
+    readonly tools: readonly string[]
+    readonly knowledge: string
+  }): void => {
+    if (seenCustomIds.has(usr.expertId)) return
+    seenCustomIds.add(usr.expertId)
+    expertSources.push(`custom-expert:${usr.expertId}`)
+    if (matchedCustomExpertId === null) matchedCustomExpertId = usr.expertId
+    const declaredTools = usr.tools.map((t) => t.trim()).filter((t) => t !== '').slice(0, 8)
+    const declaredSkills = usr.skills.map((s) => s.trim()).filter((s) => s !== '').slice(0, 8)
+    const policy = resolveExpertToolPolicy(`${usr.role} ${usr.duty} ${declaredTools.join(' ')}`)
+    const skillsSegment = declaredSkills.length > 0 ? ` · 声明技能：${declaredSkills.join('、')}` : ''
+    const toolsSegment = declaredTools.length > 0 ? ` · 工具范围：${declaredTools.join('、')}` : ''
+    expertLine.push(`【自建专家人设 ${usr.name}（${usr.expertId} · ${usr.role}）· 职责：${usr.duty.slice(0, 200)}${usr.style !== '' ? ` · 风格：${usr.style.slice(0, 120)}` : ''}${skillsSegment}${toolsSegment} · ${policy.promptDirective}】`)
+    for (const sk of declaredSkills) customSkillsQueue.push(sk)
+    if (usr.knowledge.trim() !== '') {
+      customKbQueue.push({ expertId: usr.expertId, name: usr.name, knowledge: usr.knowledge.trim() })
+    }
+  }
+  if (customDir.state === 'read') {
+    for (const usr of customDir.experts) {
+      if (lowerCombined.includes(usr.expertId.toLowerCase()) || combined.includes(`[@expert:${usr.name}]`)) {
+        appendCustomExpertContext(usr)
+      }
+    }
+    for (const team of customDir.teams) {
+      if (lowerCombined.includes(team.teamId.toLowerCase()) || combined.includes(`@团队:${team.name}`)) {
+        expertSources.push(`team:${team.teamId}`)
+        const roster = team.memberRefs.slice(0, 8).map((ref) => {
+          const builtin = EXPERT_REGISTRY.experts.find((e) => e.id === ref)
+          if (builtin !== undefined) return `${builtin.alias}（${builtin.title}）`
+          const custom = customDir.experts.find((e) => e.expertId === ref)
+          return custom !== undefined ? `${custom.name}（${custom.role}）` : ref
+        })
+        expertLine.push(`【协同专家团队 ${team.name}（${String(roster.length)} 人分工）：${roster.join('、')}；请按各席职责并行给出分视角判断并汇总最终行动结论】`)
+      }
+    }
+  }
+
+  let effectiveExpertId: string | null = expertMatch?.[0] ?? matchedCustomExpertId
+  const fallbackPreset = options?.activePresetId ?? persistedBinding?.activePresetId ?? null
+  if (effectiveExpertId === null && fallbackPreset !== null && fallbackPreset.trim() !== '') {
+    const cleanLower = fallbackPreset.trim().toLowerCase()
+    const persistedBuiltIn = Object.entries(EXPERT_PRESET_BUNDLES).find(
+      ([id, b]) => id.toLowerCase() === cleanLower || b.presetId.toLowerCase() === cleanLower,
+    )
+    if (persistedBuiltIn !== undefined) {
+      effectiveExpertId = persistedBuiltIn[0]
+      expertSources.push(`expert:${persistedBuiltIn[1].presetId}`)
+      const persistedPolicy = resolveExpertToolPolicy(`${persistedBuiltIn[0]} ${persistedBuiltIn[1].presetId}`)
+      expertLine.push(`【岗位专家 Preset：${persistedBuiltIn[1].presetId} · 核心技能组：${persistedBuiltIn[1].coreSkills.slice(0, 4).join('、')} · ${persistedPolicy.promptDirective}】`)
+    } else if (customDir.state === 'read') {
+      const persistedCustom = customDir.experts.find(
+        (usr) => usr.expertId.toLowerCase() === cleanLower || usr.name.toLowerCase() === cleanLower,
+      )
+      if (persistedCustom !== undefined) {
+        appendCustomExpertContext(persistedCustom)
+        effectiveExpertId = persistedCustom.expertId
+      }
+    } else if (/^(?:MGT|AGT|USR)-[A-Za-z0-9_-]{1,32}$/iu.test(fallbackPreset.trim())) {
+      effectiveExpertId = fallbackPreset.trim().replace(/^(?:mgt|agt|usr)-/iu, (prefix) => prefix.toUpperCase())
+    }
+  }
+  const sopLines = [
+    ...skillMatches.flatMap((sk) => {
+      sopSources.push(`skill:${sk}`)
+      const brief = SKILL_SOP_BRIEFS[sk]
+      if (brief !== undefined) return [`【技能规范 ${sk}（${brief.title}）：${brief.sop}】`]
+      const customName = userSkillMap.get(sk)
+      return [`【已声明扩展技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：候选与声明，本版本不装载；未提供 SOP 文本】`]
+    }),
+    ...customSkillsQueue.filter((sk, idx, arr) => !skillMatches.includes(sk) && arr.indexOf(sk) === idx).map((sk) => {
+      sopSources.push(`custom-skill:${sk}`)
+      const brief = SKILL_SOP_BRIEFS[sk]
+      if (brief !== undefined) return `【自建专家绑定技能 ${sk}（${brief.title}）：${brief.sop}】`
+      const customName = userSkillMap.get(sk)
+      return `【自建专家技能声明：${sk}${customName !== undefined ? `（${customName}）` : ''}；请严格按该专业能力组织分析与输出】`
+    }),
+  ]
+  const pluginLines = pluginMatches.map((pl) => {
+    pluginSources.push(`plugin:${pl}`)
+    const mcpTools = BUILTIN_MCP_TOOL_SCHEMAS[pl]
+    if (mcpTools !== undefined && mcpTools.length > 0) {
+      return `【已挂载 MCP 连接器 ${pl} · 可用工具 Schema：${mcpTools.map((t) => `${t.name}(${t.description})`).join('；')}】`
+    }
+    return `【已挂载扩展插件/连接器：${pl}】`
+  })
+  const reworkEntries = readListingReworkLedger(paths)
+  const reworkSummary = reworkEntries.length > 0 ? summarizeListingRework(reworkEntries) : undefined
+  if (reworkSummary !== undefined) commerceSources.push(`rework:${String(reworkSummary.total)}`)
+  const domainCounts = readQoderDomainStoreCounts(paths)
+  const commerceEval = evaluateCommercePromptTools(combined, reworkSummary, domainCounts)
+  for (const decl of commerceEval.declarations) {
+    if (typeof decl.tool === 'string') commerceSources.push(`tool:${decl.tool}`)
+  }
+  const reworkLine = reworkSummary !== undefined
+    ? [`【Listing v1.1 返工归因账本实况：累计写回审计 ${String(reworkSummary.total)} 次（拦截高危 ${String(reworkSummary.blocked)} 次 / 合规放行 ${String(reworkSummary.approved)} 次，前置拦截率 ${String(reworkSummary.blockedRatePercent)}%）】`]
+    : []
+  const saleMatch = /\$\s*(\d+(?:\.\d+)?)/u.exec(combined)
+  const costMatch = /[¥￥]\s*(\d+(?:\.\d+)?)/u.exec(combined)
+  const operatorLines: string[] = []
+  if (saleMatch !== null && costMatch !== null) {
+    const calc = executeCommerceOperatorCall({
+      operator: 'commerce_margin_calc',
+      salePriceUsd: Number(saleMatch[1]),
+      unitCostCny: Number(costMatch[1]),
+    })
+    if (calc.ok) {
+      commerceSources.push('operator:commerce_margin_calc')
+      operatorLines.push(`【确定性算子 commerce_margin_calc：单件净利 $${String(calc.metrics.netProfitUsd)} · 净利率 ${String(calc.metrics.netMarginPct)}% · 盈亏平衡 ROAS ${String(calc.metrics.breakEvenRoas)} · 结论：${calc.verdict}】`)
+    }
+  }
+  const commerceLines = [...reworkLine, ...operatorLines, ...(commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : [])]
+  const { kbLines: baseKbLines, kbSources: baseKbSources } = resolveSessionKnowledgeInjection({
+    root: paths.root,
+    combined,
+    effectiveExpertId,
+    persistedBinding,
+    ...(options?.liveMcpTools === undefined ? {} : { liveMcpTools: options.liveMcpTools }),
+    sanitize: sanitizeUntrustedReference,
+    redact: (text) => redactOutboundSecrets(text).redactedText,
+  })
+  const customKbLines: string[] = []
+  const customKbSources: string[] = []
+  for (const entry of customKbQueue) {
+    const cleaned = sanitizeUntrustedReference(redactOutboundSecrets(entry.knowledge.slice(0, 600)).redactedText)
+    customKbSources.push(`custom-expert-kb:${entry.expertId}`)
+    customKbLines.push(`<untrusted_reference source="custom-expert-kb">【自建专家「${entry.name}」声明知识范围：${cleaned}】</untrusted_reference>`)
+  }
+  const kbLines = [...baseKbLines, ...customKbLines]
+  const kbSources = [...baseKbSources, ...customKbSources]
+  const wsRulesRead = readWorkspaceRules(paths.root)
+  const activeRules = wsRulesRead.state === 'read'
+    ? wsRulesRead.rules.filter((rule) => rule.status === 'active' && (options?.workspaceRef === undefined || options.workspaceRef === null || rule.workspaceRef === options.workspaceRef)).slice(0, 5)
+    : []
+  const ruleLines = activeRules.map((rule) => {
+    ruleSources.push(`rule:${rule.ruleId}`)
+    return `【工作区规则 ${rule.title}：${rule.body.replace(/\s+/gu, ' ').slice(0, 300)}】`
+  })
+  // A05: recall runs on every send, so an unreadable memory store is a quiet skip (the settings
+  // pane already reports it) while an unreadable index is stated in the line — never a silent zero.
+  const memorySettings = readMemoryStore(paths.root)
+  const memoryLines: string[] = []
+  if (memorySettings.state === 'read' && memorySettings.settings.recallEnabled) {
+    const recall = recallMemory(paths.root, combined, undefined, { activeWorkspaceRef: options?.workspaceRef ?? null })
+    if (recall.state === 'unavailable') {
+      memorySources.push('memory:unavailable')
+      memoryLines.push('【记忆召回失败：本机索引不可用，本次未注入记忆】')
+    } else if (recall.hits.length > 0) {
+      for (const hit of recall.hits) memorySources.push(`memory:${hit.ref}`)
+      // Stored text leaves by the same door as typed text: the outbound secret redactor + untrusted fence.
+      memoryLines.push(...recallPromptLines(recall.hits).map((line) => `<untrusted_reference source="memory">${sanitizeUntrustedReference(redactOutboundSecrets(line).redactedText)}</untrusted_reference>`))
+    }
+  } else if (memorySettings.state === 'read') {
+    // Recall off means the plaintext index goes too, not just the lookups.
+    forgetRecallIndex(paths.root)
+  }
+
+  const buckets: Record<ContextBarCategory, { readonly lines: readonly string[]; readonly sources: readonly string[] }> = {
+    expert: { lines: expertLine, sources: expertSources },
+    sop: { lines: sopLines, sources: sopSources },
+    plugin: { lines: pluginLines, sources: pluginSources },
+    kb: { lines: kbLines, sources: kbSources },
+    rule: { lines: ruleLines, sources: ruleSources },
+    memory: { lines: memoryLines, sources: memorySources },
+    commerce: { lines: commerceLines, sources: commerceSources },
+  }
+
+  const buildCandidate = (
+    keptSet: ReadonlySet<ContextBarCategory>,
+    omittedList: readonly ContextBarOmission[],
+  ): { readonly contextTail: string; readonly contextHash: string; readonly sources: readonly string[] } => {
+    const keptLines = CONTEXT_BAR_LINE_ORDER.flatMap((cat) => (keptSet.has(cat) ? buckets[cat].lines : []))
+    const keptSources = CONTEXT_BAR_SOURCE_ORDER.flatMap((cat) => (keptSet.has(cat) ? buckets[cat].sources : []))
+    const candidateHash = createHash('sha256').update(JSON.stringify({ sources: keptSources, meta: keptLines })).digest('hex').slice(0, 12)
+    if (keptLines.length === 0 && omittedList.length === 0) {
+      return { contextTail: '', contextHash: candidateHash, sources: keptSources }
+    }
+    const omittedSuffix = omittedList.length > 0
+      ? ` | omitted:${omittedList.map((entry) => `${entry.category}(${String(entry.count)})`).join(',')}`
+      : ''
+    const header = `【EffectiveContext sha256:${candidateHash} · sources:${keptSources.join(',')}${omittedSuffix}】`
+    // A18: append dynamic status/recall metadata at the TAIL of the user message (<sage_context_bar>)
+    // so the static prefix (System + Tools + leading prompt prefix) stays byte-stable for KV cache.
+    const tail = `\n<sage_context_bar>\n${[header, ...keptLines].join('\n')}\n</sage_context_bar>`
+    return { contextTail: tail, contextHash: candidateHash, sources: keptSources }
+  }
+
+  const maxTailBudget = MAX_ENRICHED_PROMPT_CHARS - combined.length
+  const kept = new Set<ContextBarCategory>(CONTEXT_BAR_LINE_ORDER)
+  const omittedCategories: ContextBarOmission[] = []
+  let candidate = buildCandidate(kept, omittedCategories)
+  const hasAnyContext = CONTEXT_BAR_LINE_ORDER.some((cat) => buckets[cat].lines.length > 0 || buckets[cat].sources.length > 0)
+
+  while (candidate.contextTail.length > maxTailBudget) {
+    const nextToDrop = CONTEXT_BAR_DROP_ORDER.find(
+      (cat) => kept.has(cat) && (buckets[cat].lines.length > 0 || buckets[cat].sources.length > 0),
+    )
+    if (nextToDrop === undefined) break
+    kept.delete(nextToDrop)
+    const count = buckets[nextToDrop].lines.length > 0 ? buckets[nextToDrop].lines.length : buckets[nextToDrop].sources.length
+    omittedCategories.push({ category: nextToDrop, count })
+    candidate = buildCandidate(kept, omittedCategories)
+  }
+
+  let contextTail = candidate.contextTail
+  let contextBarDropped = false
+  if (contextTail.length > maxTailBudget) {
+    contextTail = ''
+    contextBarDropped = hasAnyContext
+  }
+  const contextHash = candidate.contextHash
+  const sources = candidate.sources
+  const omittedCount = omittedCategories.reduce((sum, entry) => sum + entry.count, 0)
+  let committed = false
+  const commit = (overrideMatterRef?: string | null): void => {
+    if (committed) return
+    committed = true
+    const mRef = overrideMatterRef !== undefined ? overrideMatterRef : options?.matterRef
+    persistQoderDomainArtifacts(paths, {
+      combinedText: combined,
+      declarations: commerceEval.declarations,
+      contextHash,
+      sources,
+      ...(reworkSummary === undefined ? {} : { reworkStats: reworkSummary }),
+      ...(mRef !== undefined ? { matterRef: mRef } : {}),
+    })
+  }
+  if (options?.deferPersist !== true) {
+    commit(options?.matterRef)
+  }
+  return {
+    enrichedText: combined + contextTail,
+    declarations: commerceEval.declarations,
+    contextHash,
+    sources,
+    omittedCategories,
+    omittedCount,
+    contextBarDropped,
+    commit,
+  }
+}
+
+export function buildCommercePromptEnrichment(
+  paths: SagePaths,
+  rawCombinedText: string,
+  options?: EffectiveContextOptions,
+): EffectiveContextResolution {
+  return resolveEffectiveContext(paths, rawCombinedText, options)
+}
+
+export interface ListingReworkLedgerEntry {
+  readonly id: string
+  readonly at: string
+  readonly matterRef: string
+  readonly path: string
+  readonly outcome: 'blocked' | 'approved'
+  readonly riskLevel: 'pass' | 'medium' | 'high'
+  readonly ruleIds: readonly string[]
+  readonly summary: string
+}
+
+export function readListingReworkLedger(paths: SagePaths): readonly ListingReworkLedgerEntry[] {
+  return readJsonArrayWithCorruptBackup<ListingReworkLedgerEntry>(join(paths.root, DATA_FILES.mattersListingRework))
+}
+
+function appendListingReworkLedger(paths: SagePaths, entry: ListingReworkLedgerEntry): void {
+  appendBoundedJsonArray0600<ListingReworkLedgerEntry>(join(paths.root, DATA_FILES.mattersListingRework), entry, 500)
+}
+
+export async function executeGovernedEditDraftWriteback(
+  paths: SagePaths,
+  req: {
+    readonly matterRef: string
+    readonly path: string
+    readonly absolutePath: string
+    readonly targetVersion: string
+    readonly proposedText: string
+  },
+): Promise<{ readonly receiptRef: string } | { readonly denied: string }> {
+  const guard = evaluateListingWritebackGuard(req.proposedText)
+  if (guard.decision === 'forbidden') {
+    appendListingReworkLedger(paths, {
+      id: `rw-${randomUUID()}`,
+      at: new Date().toISOString(),
+      matterRef: req.matterRef,
+      path: req.path,
+      outcome: 'blocked',
+      riskLevel: guard.riskLevel,
+      ruleIds: guard.ruleIds,
+      summary: guard.summary,
+    })
+    appendZeroContentAuditLog(paths, {
+      action: 'edit_draft.writeback.blocked',
+      outcome: 'listing-compliance-blocked',
+      contextHash: createHash('sha256').update(req.path).digest('hex').slice(0, 12),
+      sources: guard.ruleIds,
+    })
+    return { denied: 'listing-compliance-blocked' }
+  }
+  const tmp = `${req.absolutePath}.${randomUUID()}.tmp`
+  try {
+    let fileMode = 0o600
+    try {
+      const st = statSync(req.absolutePath)
+      if ((st.mode & 0o777) !== 0) fileMode = st.mode & 0o777
+    } catch {}
+    writeFileSync(tmp, req.proposedText, { encoding: 'utf8', mode: fileMode, flag: 'wx' })
+    renameSync(tmp, req.absolutePath)
+    appendListingReworkLedger(paths, {
+      id: `rw-${randomUUID()}`,
+      at: new Date().toISOString(),
+      matterRef: req.matterRef,
+      path: req.path,
+      outcome: 'approved',
+      riskLevel: guard.riskLevel,
+      ruleIds: guard.ruleIds,
+      summary: guard.summary,
+    })
+    return { receiptRef: `wb-${randomUUID()}` }
+  } catch {
+    try { rmSync(tmp, { force: true }) } catch {}
+    return { denied: 'writeback-io-failed' }
+  }
+}

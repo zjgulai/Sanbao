@@ -12,7 +12,7 @@ import {
   readReviewStore,
   reviewFindingsPath,
   reviewReportsPath,
-} from '../src/main/review-store.js'
+} from '../src/main/matter/review-store.js'
 import type { ReviewWriteRequest } from '../src/appservice/contracts.js'
 
 const roots: string[] = []

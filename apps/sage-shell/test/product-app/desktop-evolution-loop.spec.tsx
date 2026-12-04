@@ -5,9 +5,9 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { OrchestrationEvolutionSection } from '../../src/product/app/desktop/orchestration-evolution-section.js'
-import { MemoryPane } from '../../src/product/app/desktop/settings-memory-pane.js'
-import type { DesktopPlaybookRun } from '../../src/product/app/desktop/client.js'
+import { OrchestrationEvolutionSection } from '../../src/product/app/desktop/experts/orchestration-evolution-section.js'
+import { MemoryPane } from '../../src/product/app/desktop/settings/settings-memory-pane.js'
+import type { DesktopPlaybookRun } from '../../src/product/app/desktop/client/client.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -55,13 +55,13 @@ describe('A16 orchestration failure clusters', () => {
       return Response.json({ state: 'saved', entity: 'proposal', id: 'PROP-AAAAAAAA', savedAt: '2026-11-19T00:00:00.000Z' })
     }))
     const { container } = mount(createElement(OrchestrationEvolutionSection, { runs: RUNS }))
-    const section = container.querySelector('[aria-label="失败聚类与经验提案"]')!
+    const section = container.querySelector('[aria-label="失败汇总与改进建议"]')!
     expect(section.textContent).toContain('turn-timeout')
     expect(section.textContent).toContain('1 次')
 
     await act(async () => { button(section as HTMLElement, '生成提案 turn-timeout').click() })
     const draft = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="提案内容 turn-timeout"]')!
-    expect(draft.value).toContain('失败「turn-timeout」')
+    expect(draft.value).toContain('问题「turn-timeout」')
     const edited = '超时先检查网络与模型路由，再重试该步骤。'
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(draft, edited)
     await act(async () => { draft.dispatchEvent(new Event('input', { bubbles: true })) })
@@ -73,12 +73,12 @@ describe('A16 orchestration failure clusters', () => {
       content: edited,
       sampleRefs: ['run:1#1'],
     })
-    expect(section.textContent).toContain('提案已保存为草案')
+    expect(section.textContent).toContain('已存为改进建议')
   })
 
   it('says no failed steps when the retained runs carry none', () => {
     const { container } = mount(createElement(OrchestrationEvolutionSection, { runs: [] }))
-    expect(container.textContent).toContain('保留的运行记录里没有失败步骤')
+    expect(container.textContent).toContain('运行记录里没有失败的步骤')
   })
 })
 
@@ -119,7 +119,7 @@ describe('A16 memory proposals', () => {
     const { container } = mount(createElement(MemoryPane))
     await act(async () => {})
     await act(async () => {})
-    const section = container.querySelector('[aria-label="经验提案"]')!
+    const section = container.querySelector('[aria-label="经验建议"]')!
     expect(section.textContent).toContain('超时先检查网络与模型路由。')
     expect(section.textContent).toContain('草案')
     expect(section.textContent).toContain('已晋级 → MEM-A1B2C3D4')
@@ -131,7 +131,7 @@ describe('A16 memory proposals', () => {
     const { container } = mount(createElement(MemoryPane))
     await act(async () => {})
     await act(async () => {})
-    const section = container.querySelector('[aria-label="经验提案"]') as HTMLElement
+    const section = container.querySelector('[aria-label="经验建议"]') as HTMLElement
 
     const promote = button(section, '批准晋级 PROP-AAAAAAAA')
     expect(promote.disabled).toBe(true)
@@ -158,6 +158,6 @@ describe('A16 memory proposals', () => {
     const { container } = mount(createElement(MemoryPane))
     await act(async () => {})
     await act(async () => {})
-    expect(container.querySelector('[aria-label="经验提案"]')?.textContent).toContain('提案账本读不出来')
+    expect(container.querySelector('[aria-label="经验建议"]')?.textContent).toContain('建议列表暂时没加载出来')
   })
 })

@@ -15,7 +15,7 @@ import {
 
 const repoRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const registryPath = join(repoRoot, 'assets/plugin-market/plugin-market-registry.json')
-const marketComponentPath = join(repoRoot, 'apps/sage-shell/src/product/app/desktop/plugin-market.tsx')
+const marketComponentPath = join(repoRoot, 'apps/sage-shell/src/product/app/desktop/extensions/plugin-market.tsx')
 
 export function checkPluginMarketRegistry() {
   const violations = []

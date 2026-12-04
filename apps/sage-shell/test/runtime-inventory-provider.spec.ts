@@ -11,8 +11,8 @@ import {
 import {
   loadSessionPromptCompatibilityPublication,
   loadSessionPromptRequirementBundle,
-} from '../src/main/publication-bundle.js'
-import { computeTargetSemanticFromRequirement } from '../src/main/target-requirement-candidate.js'
+} from '../src/main/runtime/publication-bundle.js'
+import { computeTargetSemanticFromRequirement } from '../src/main/runtime/target-requirement-candidate.js'
 import {
   LOCAL_PATCH_FILE,
   ensureSageDirectories,
@@ -23,17 +23,17 @@ import { overlayPath } from '../src/profile/layout.js'
 import {
   createHostLiveInventoryProjectionProvider,
   type HostLiveInventorySnapshot,
-} from '../src/main/runtime-inventory.js'
+} from '../src/main/runtime/runtime-inventory.js'
 import {
   collectPmapEvidence,
   type PmapComponentEvidence,
-} from '../src/main/runtime-inventory-pmap.js'
+} from '../src/main/runtime/runtime-inventory-pmap.js'
 import {
   computeConstantFace,
   computeDescriptorBody,
   createRuntimeInventoryProvider,
   readPresetsManifest,
-} from '../src/main/runtime-inventory-provider.js'
+} from '../src/main/runtime/runtime-inventory-provider.js'
 import {
   computeInventoryEvidenceDigestV2,
   computeRuntimeDescriptorDigestV2,

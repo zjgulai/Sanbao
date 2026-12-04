@@ -188,6 +188,33 @@ async function adoptViaProduct() {
   const entry = await evaluate(`document.querySelector('button[aria-label="接入工作区"]') !== null`).catch(() => false)
   if (!entry) { evidence.adopt = { attempted: false, reason: 'adopt-entry-missing', known }; return false }
   await clickSelector('button[aria-label="接入工作区"]')
+  const pickReady = await evaluate(`(() => {
+    const start = Date.now()
+    return new Promise((resolve) => {
+      const check = () => {
+        if (document.querySelector('button[aria-label="选择本机文件夹"]') !== null) { resolve(true); return }
+        if (Date.now() - start > 5000) { resolve(false); return }
+        setTimeout(check, 50)
+      }
+      check()
+    })
+  })()`).catch(() => false)
+  if (!pickReady) { evidence.adopt = { attempted: false, reason: 'adopt-pick-entry-missing', known }; return false }
+  await clickSelector('button[aria-label="选择本机文件夹"]')
+  const confirmReady = await evaluate(`(() => {
+    const start = Date.now()
+    return new Promise((resolve) => {
+      const check = () => {
+        const b = document.querySelector('button[aria-label="确认接入"]')
+        if (b !== null && !b.disabled) { resolve(true); return }
+        if (Date.now() - start > 5000) { resolve(false); return }
+        setTimeout(check, 50)
+      }
+      check()
+    })
+  })()`).catch(() => false)
+  if (!confirmReady) { evidence.adopt = { attempted: false, reason: 'adopt-confirm-disabled', known }; return false }
+  await clickSelector('button[aria-label="确认接入"]')
   const end = Date.now() + 20_000
   while (Date.now() < end) {
     const current = await readState()
@@ -205,7 +232,7 @@ async function adoptViaProduct() {
 }
 
 /** Mirror of the renderer's own submit gate (`parseDesktopSession` in
- *  src/product/app/desktop/session.ts): an absent slot is not a claim, only an explicit
+ *  src/product/app/desktop/session/session.ts): an absent slot is not a claim, only an explicit
  *  unverified/not-ready claim blocks, and the precedence is stream-broken -> capability ->
  *  runtime -> matter. Mirroring the old `matter === null -> true` rule would stop this probe
  *  from testing what the product actually does (the renderer blocks the send locally under an
@@ -310,8 +337,21 @@ async function run() {
       if (adopted !== null) Object.assign(surface, classify(adopted))
       evidence.stateAfterAdopt = adopted === null ? null : { workspaces: adopted.workspaces ?? null, activeContext: adopted.activeContext ?? null }
     }
-    await clickSelector('button[aria-label="工作区"]').catch(() => {})
-    await delay(200)
+    const alreadyInDetail = await evaluate(`document.querySelector('.ws-detail') !== null`).catch(() => false)
+    if (!alreadyInDetail) {
+      await clickSelector('button[aria-label="工作区"]').catch(() => {})
+      await delay(200)
+      const hasEnter = await evaluate(`document.querySelector('article.ws-card button[aria-label^="进入工作区"]') !== null`).catch(() => false)
+      if (hasEnter) {
+        await clickSelector('article.ws-card button[aria-label^="进入工作区"]').catch(() => {})
+      }
+    }
+    const rosterWaitEnd = Date.now() + 5000
+    while (Date.now() < rosterWaitEnd) {
+      const ready = await evaluate(`document.querySelector('.matter-roster') !== null`).catch(() => false)
+      if (ready) break
+      await delay(100)
+    }
     evidence.dom = await evaluate(`(() => {
       const buttons = [...document.querySelectorAll('button[aria-label^=\\"选择事项\\"]')];
       return {
@@ -426,7 +466,18 @@ async function run() {
     await delay(prewait)
   }
 
-  // Real input: focus the textarea by a real click, insert text, then click the real send button.
+  // Real input: leave workspace detail into the session surface if needed, focus textarea, insert text, send.
+  const hasTextarea = await evaluate(`document.querySelector('textarea[aria-label="任务输入"]') !== null`).catch(() => false)
+  if (!hasTextarea) {
+    const hasEnterSession = await evaluate(`document.querySelector('button[aria-label="进入当前事项会话"]') !== null`).catch(() => false)
+    if (hasEnterSession) await clickSelector('button[aria-label="进入当前事项会话"]').catch(() => {})
+    else await clickSelector('button[aria-label="新任务"]').catch(() => {})
+    const inputEnd = Date.now() + 5000
+    while (Date.now() < inputEnd) {
+      if (await evaluate(`document.querySelector('textarea[aria-label="任务输入"]') !== null`).catch(() => false)) break
+      await delay(100)
+    }
+  }
   await clickSelector('textarea[aria-label="任务输入"]')
   await command('Input.insertText', { text: 'P1-T13 真机发送探针' })
   await delay(120)

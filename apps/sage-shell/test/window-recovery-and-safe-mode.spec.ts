@@ -11,9 +11,9 @@ import {
   readBootHealth,
   recordBootAttempt,
   recordBootHealthy,
-} from '../src/main/safe-mode.js'
-import { surfaceStartupFailure } from '../src/main/startup-failure.js'
-import { CHROMIUM_ERR_ABORTED, attachMainWindowRecovery, type RecoveryWebContentsLike } from '../src/main/window-recovery.js'
+} from '../src/main/shell/safe-mode.js'
+import { surfaceStartupFailure } from '../src/main/shell/startup-failure.js'
+import { CHROMIUM_ERR_ABORTED, attachMainWindowRecovery, type RecoveryWebContentsLike } from '../src/main/shell/window-recovery.js'
 import { writeActivePointer } from '../src/profile/materialize.js'
 import { ensureSageDirectoriesSync, generationProfileDir, readActiveProfilePointer, resolveSagePaths } from '../src/profile/paths.js'
 import { REMINT_CONTEXT_FILE } from '../src/profile/remint-context.js'

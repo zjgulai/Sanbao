@@ -1,11 +1,14 @@
-import { types as utilTypes } from 'node:util'
-
 import type {
   ActionPolicy,
   EffectClass,
   HumanRoleRef,
   VersionedIdentity,
 } from '../domain/business-matter.js'
+import { freezeDeep } from '../base/freeze.js'
+import { exactString } from '../base/exact-string.js'
+import { exactTimestamp } from '../base/exact-timestamp.js'
+import { exactArray } from './exact-array.js'
+import { exactKeyRecord } from './exact-key-record.js'
 
 export type IdentityPolicyDenialCode =
   | 'invalid-request'
@@ -155,18 +158,6 @@ const DENIAL_REASONS: Readonly<Record<IdentityPolicyDenialCode, string>> = {
   'policy-decision-requirement-denied': 'The organization policy does not match the declared decision requirement.',
 }
 
-const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) {
-    return value
-  }
-  for (const key of Reflect.ownKeys(value)) {
-    freezeDeep(Reflect.get(value, key))
-  }
-  return Object.freeze(value)
-}
-
 function denied(code: IdentityPolicyDenialCode): DeniedIdentityPolicyResolution {
   return Object.freeze({
     kind: 'denied' as const,
@@ -175,115 +166,8 @@ function denied(code: IdentityPolicyDenialCode): DeniedIdentityPolicyResolution 
   })
 }
 
-function exactRecord(
-  value: unknown,
-  expectedKeys: readonly string[],
-): Readonly<Record<string, unknown>> | undefined {
-  try {
-    if (
-      typeof value !== 'object' ||
-      value === null ||
-      Array.isArray(value) ||
-      utilTypes.isProxy(value)
-    ) {
-      return undefined
-    }
-    const prototype = Object.getPrototypeOf(value)
-    if (prototype !== Object.prototype && prototype !== null) return undefined
-
-    const descriptors = Object.getOwnPropertyDescriptors(value)
-    const keys = Reflect.ownKeys(descriptors)
-    if (
-      keys.length !== expectedKeys.length ||
-      keys.some((key) => typeof key !== 'string' || !expectedKeys.includes(key))
-    ) {
-      return undefined
-    }
-
-    const snapshot: Record<string, unknown> = Object.create(null)
-    for (const key of expectedKeys) {
-      const descriptor = descriptors[key]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) {
-        return undefined
-      }
-      snapshot[key] = descriptor.value
-    }
-    return snapshot
-  } catch {
-    return undefined
-  }
-}
-
-function exactArray(value: unknown): readonly unknown[] | undefined {
-  try {
-    if (!Array.isArray(value) || utilTypes.isProxy(value)) return undefined
-    if (Object.getPrototypeOf(value) !== Array.prototype) return undefined
-
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const lengthDescriptor = descriptors.length
-    if (
-      lengthDescriptor === undefined ||
-      !Object.hasOwn(lengthDescriptor, 'value') ||
-      typeof lengthDescriptor.value !== 'number' ||
-      !Number.isSafeInteger(lengthDescriptor.value) ||
-      lengthDescriptor.value < 0
-    ) {
-      return undefined
-    }
-
-    const length = lengthDescriptor.value
-    const keys = Reflect.ownKeys(descriptors)
-    if (keys.length !== length + 1) return undefined
-
-    const snapshot: unknown[] = []
-    for (let index = 0; index < length; index += 1) {
-      const descriptor = descriptors[String(index)]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) {
-        return undefined
-      }
-      snapshot.push(descriptor.value)
-    }
-    return snapshot
-  } catch {
-    return undefined
-  }
-}
-
-function exactString(value: unknown): string | undefined {
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value !== value.trim()
-  ) {
-    return undefined
-  }
-  return value
-}
-
-function exactTimestamp(value: unknown): string | undefined {
-  const timestamp = exactString(value)
-  if (timestamp === undefined || !ISO_UTC_TIMESTAMP.test(timestamp)) return undefined
-  const milliseconds = Date.parse(timestamp)
-  if (Number.isNaN(milliseconds)) return undefined
-  const normalized = timestamp.includes('.')
-    ? timestamp
-    : timestamp.replace(/Z$/u, '.000Z')
-  return new Date(milliseconds).toISOString() === normalized ? timestamp : undefined
-}
-
 function parseVersionedIdentity(value: unknown): VersionedIdentity | undefined {
-  const record = exactRecord(value, ['identity', 'version', 'digest'])
+  const record = exactKeyRecord(value, ['identity', 'version', 'digest'])
   if (record === undefined) return undefined
   const identity = exactString(record.identity)
   const version = exactString(record.version)
@@ -295,7 +179,7 @@ function parseVersionedIdentity(value: unknown): VersionedIdentity | undefined {
 }
 
 function parseActionPolicy(value: unknown): ActionPolicy | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'actionScope',
     'effectClass',
     'requiresDecision',
@@ -318,7 +202,7 @@ function parseActionPolicy(value: unknown): ActionPolicy | undefined {
 }
 
 function parseRequest(value: unknown): ActionAuthorizationRequest | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'sessionId',
     'requestedOrganizationRef',
     'requiredRoleRef',
@@ -350,7 +234,7 @@ function parseRequest(value: unknown): ActionAuthorizationRequest | undefined {
 }
 
 function parseIdentityAssertion(value: unknown): IdentityAssertion | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'issuer',
     'identityHandle',
     'audience',
@@ -388,7 +272,7 @@ function parseIdentityAssertion(value: unknown): IdentityAssertion | undefined {
 function parseRoleAssignment(
   value: unknown,
 ): OrganizationRoleAssignment | undefined {
-  const record = exactRecord(value, ['identityHandle', 'roleRef'])
+  const record = exactKeyRecord(value, ['identityHandle', 'roleRef'])
   if (record === undefined) return undefined
   const identityHandle = exactString(record.identityHandle)
   const roleRef = exactString(record.roleRef)
@@ -397,7 +281,7 @@ function parseRoleAssignment(
 }
 
 function parsePolicyGrant(value: unknown): OrganizationPolicyGrant | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'roleRef',
     'operation',
     'actionScope',
@@ -428,7 +312,7 @@ function parsePolicyGrant(value: unknown): OrganizationPolicyGrant | undefined {
 }
 
 function parsePolicySnapshot(value: unknown): OrganizationPolicySnapshot | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'policy',
     'organizationId',
     'validFrom',

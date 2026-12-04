@@ -6,8 +6,8 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createSessionTurnClose } from '../src/main/session-turn-close.js'
-import { createSessionPromptAttemptStore } from '../src/main/session-prompt-attempt-store.js'
+import { createSessionTurnClose } from '../src/main/session/session-turn-close.js'
+import { createSessionPromptAttemptStore } from '../src/main/session/session-prompt-attempt-store.js'
 import {
   createBusinessMatter,
   enterEvidence,

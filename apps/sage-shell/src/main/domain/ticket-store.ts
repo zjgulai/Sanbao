@@ -14,13 +14,15 @@
  * `null` from `read` is the named unavailable state, matching the automation
  * store's convention: a corrupt or oversized document is never read as empty.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {  } from 'node:crypto'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
 import type { DomainTicket } from './types.js'
 
-import { createDeviceSealer } from '../draft-store.js'
+import { createDeviceSealer } from '../matter/draft-store.js'
+import { isRecord } from '../../base/record.js'
 
 const STORE_VERSION = 'sage.domain.tickets.v1'
 const MAX_FILE_BYTES = 512 * 1024
@@ -47,9 +49,6 @@ export interface DomainTicketStore {
   readonly seen: (key: string, ledger: DomainTicketLedger) => boolean
   readonly remember: (keys: readonly string[], ledger: DomainTicketLedger) => DomainTicketLedger
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const BOUNDED = 512
 
@@ -157,16 +156,10 @@ export function createDomainTicketStore(deps: DomainTicketStoreDeps): DomainTick
   }
 
   const writeDocument = (body: Record<string, unknown>): boolean => {
-    const temporary = `${deps.file}.${randomUUID()}.tmp`
     try {
-      mkdirSync(directory, { recursive: true, mode: 0o700 })
-      writeFileSync(temporary, sealer.seal({ schemaVersion: STORE_VERSION, ...body }), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, deps.file)
-      return true
+      return writeAtomicBytes0600(deps.file, sealer.seal({ schemaVersion: STORE_VERSION, ...body })).ok
     } catch {
       return false
-    } finally {
-      try { rmSync(temporary, { force: true }) } catch {}
     }
   }
 

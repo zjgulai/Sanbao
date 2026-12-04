@@ -1,0 +1,27 @@
+/**
+ * MKB-03: Dedicated styles for `McpFormV2` (kept <= 220 lines, strictly on DESIGN.md scale,
+ * using existing `--sage-*` semantic variables and zero shadows on ordinary cards).
+ */
+export const SAGE_DESKTOP_MCP_CSS: string = `
+.sage-desktop .sg-mcp-v2 { display: flex; flex-direction: column; gap: 16px; }
+.sage-desktop .sg-mcp-preset-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.sage-desktop .sg-mcp-preset-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); text-align: left; }
+.sage-desktop .sg-mcp-preset-card.is-active { border-color: var(--sage-brand-border); background: var(--sage-raised); }
+.sage-desktop .sg-mcp-preset-title { font-size: 13px; font-weight: 500; color: var(--sage-ink); }
+.sage-desktop .sg-mcp-preset-desc { font-size: 12px; line-height: 1.5; color: var(--sage-muted); }
+.sage-desktop .sg-mcp-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border: 1px solid var(--sage-brand-border); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .sg-mcp-banner-copy { min-width: 0; font-size: 13px; line-height: 1.5; color: var(--sage-ink); }
+.sage-desktop .sg-mcp-kv-list { display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .sg-mcp-kv-row { display: grid; grid-template-columns: 160px 1fr auto; gap: 8px; align-items: center; }
+.sage-desktop .sg-mcp-cred-badge { display: inline-flex; align-items: center; padding: 4px 8px; border-radius: 999px; background: var(--sage-raised); border: 1px solid var(--sage-border-tertiary); color: var(--sage-success); font-size: 11px; font-weight: 500; white-space: nowrap; }
+.sage-desktop .sg-mcp-advanced { padding: 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .sg-mcp-advanced summary { font-size: 12px; font-weight: 500; color: var(--sage-muted); cursor: pointer; }
+.sage-desktop .sg-mcp-probe-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .sg-mcp-probe-card[data-ok="true"] { border-color: var(--sage-success); }
+.sage-desktop .sg-mcp-probe-card[data-ok="false"] { border-color: var(--sage-danger); }
+.sage-desktop .sg-mcp-probe-meta { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .sg-mcp-tool-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sage-desktop .sg-mcp-tool-chip { padding: 4px 8px; border-radius: 6px; background: var(--sage-raised); border: 1px solid var(--sage-border-tertiary); color: var(--sage-ink); font-size: 11px; }
+.sage-desktop .sg-mcp-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .sg-approval-tier-note { margin: 4px 0 0; font-size: 12px; color: var(--sage-muted); }
+`

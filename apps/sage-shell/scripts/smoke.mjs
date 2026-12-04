@@ -13,7 +13,7 @@ import {
   isHostEvent,
 } from '../lib/protocol.js'
 import { readActiveProfile, resolveSagePaths } from '../lib/profile/paths.js'
-import { resolveHostRuntime } from '../lib/main/runtime.js'
+import { resolveHostRuntime } from '../lib/main/runtime/runtime.js'
 
 const root = process.env.SAGE_ROOT
 const paths = resolveSagePaths({

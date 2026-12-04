@@ -9,8 +9,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveSagePaths } from '../src/profile/paths.js'
 
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { createActiveMatterContext } from '../src/main/active-matter-context.js'
-import { createMatterLinkStore } from '../src/main/matter-workspace-links.js'
+import { createActiveMatterContext } from '../src/main/matter/active-matter-context.js'
+import { createMatterLinkStore } from '../src/main/matter/matter-workspace-links.js'
 
 /**
  * Loop repair (ticket 033): the assembly point in `main/app-service.ts` was silently dropping
@@ -59,6 +59,8 @@ describe('the production assembly forwards every wired family (ticket 033 repair
       activeMatterContext: context,
       selectActiveMatter,
       vault: { ...vault, signOut },
+      callerBinding: { correlation: 'wiring-caller' },
+      framePolicySnapshot: () => ({ generation: 4, ready: true, contaminated: false, contaminationReasons: [] }),
     })
 
     expect((await (await service.readState()).json() as { activeContext: unknown }).activeContext)
@@ -97,6 +99,8 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     const service = assemble({
       vault: { ...vault, signOut, refreshMaterial: () => ({ refreshToken: 'rt-logout' }) },
       adapter: { ...adapter, revokeRefreshToken },
+      callerBinding: { correlation: 'wiring-caller-2' },
+      framePolicySnapshot: () => ({ generation: 1, ready: true, contaminated: false, contaminationReasons: [] }),
     })
     const response = await service.logout()
     expect(revokeRefreshToken).toHaveBeenCalledWith('rt-logout')
@@ -648,9 +652,11 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     expect(mainSource).not.toContain('ensureSession: (matterRef, workspaceRoot) => sessionChannel.ensureSession(matterRef, workspaceRoot)')
     expect(mainSource).not.toContain('send: (input) => sessionChannel.send(input)')
     expect(mainSource).not.toContain('workspaceRoot: request.workspaceRoot')
-    const readSendBlock = mainSource.slice(
-      mainSource.indexOf('const readSendState ='),
-      mainSource.indexOf('const readDurablePage ='),
+    // The attempt-adjudication reads moved to main-session-satellites.ts (line-count contract).
+    const satellitesSource = readFileSync(new URL('../src/main/main-session-satellites.ts', import.meta.url), 'utf8')
+    const readSendBlock = satellitesSource.slice(
+      satellitesSource.indexOf('const readSendState ='),
+      satellitesSource.indexOf('const readDurablePage ='),
     )
     expect(readSendBlock).toContain('code: status.code,')
     expect(readSendBlock).not.toContain("status.state !== 'read'")

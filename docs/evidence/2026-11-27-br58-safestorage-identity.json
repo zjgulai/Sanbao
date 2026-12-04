@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-58",
+  "status": "candidate-necessary-conditions-not-refuted-not-product-acceptance",
+  "recordedAt": "2026-11-27",
+  "candidate": "same-signer-safestorage-continuity",
+  "scope": "signed-identity-os-storage-not-product-acceptance",
+  "sourceCommit": "f01c1a24",
+  "runtime": { "electron": "43.3.0", "node": "24.18.1", "platform": "darwin" },
+  "signer": "Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)",
+  "teamId": "KUCMBTLGS8",
+  "bundleId": "com.lute.sage.br58-probe",
+  "productName": "SageBR58Probe",
+  "versions": ["0.0.1", "0.0.2"],
+  "isolation": "same macOS account, distinct bundleId/productName; user approved 2026-11-27. HOME override makes isEncryptionAvailable()=false, so env isolation is bundleId-level only.",
+  "cases": [
+    { "case": "unsigned-control", "available": true, "note": "availability-only-not-counted" },
+    { "case": "fake-home-keychain-unavailable", "available": false, "code": "encryption-unavailable-or-basic-text", "note": "isEncryptionAvailable tracks real Keychain access" },
+    { "case": "signed-v1-seal", "ok": true, "available": true, "plaintextLeak": false },
+    { "case": "signed-v1-open-restart", "ok": true, "available": true },
+    { "case": "signed-v1-open-corrupt", "ok": false, "code": "decrypt-failed", "available": true },
+    { "case": "signed-v1-open-garbage", "ok": false, "code": "decrypt-failed", "available": true },
+    { "case": "signed-v2-open-upgrade", "ok": true, "available": true, "version": "0.0.2" }
+  ],
+  "signing": {
+    "v1": { "authority": "Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)", "teamId": "KUCMBTLGS8" },
+    "v2": { "authority": "Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)", "teamId": "KUCMBTLGS8" },
+    "entitlements": "packaging-sage/entitlements.plist (allow-jit, allow-unsigned-executable-memory, disable-library-validation)",
+    "order": "inside-out leaf-to-root per packaging-sage convention; --timestamp=none (no network)",
+    "hardenedRuntime": true
+  },
+  "findings": {
+    "availabilitySemantics": "isEncryptionAvailable()=true does NOT imply decryptability: corrupt/garbage ciphertext still reports available=true while decryptString throws. Root-owner module must treat availability and actual decrypt as separate failure classes (O15).",
+    "fakeHome": "Overriding HOME makes isEncryptionAvailable()=false — availability correctly tracks real Keychain access, not a constant.",
+    "backendApi": "getSelectedStorageBackend() is linux-only; on darwin it is not exposed. basic_text downgrade is a Linux concern; on macOS the backend is Keychain or unavailable.",
+    "continuity": "v0.0.1-sealed ciphertext decrypts under v0.0.2 with same signer+bundleId (upgrade continuity). Same-version cold restart also passes.",
+    "noPlaintext": "ciphertext (51 bytes for 29-byte payload) contains no plaintext; no basic_text fallback observed."
+  },
+  "probe": {
+    "script": "tmp/scratch/tmp-br58-safestorage-identity-20261127.mjs",
+    "sha256": "21aaa0b4b6eebf623ccd5a6b788fce020f323a2df7e0fa7f3f1cee65729fcf2a",
+    "appSource": "tmp/scratch/br58-safestorage-probe/{main.js,package.v1.json,package.v2.json}",
+    "builtApps": "tmpdir br58-* fixture (disposable, may be cleaned)"
+  },
+  "report": {
+    "path": "tmp/outputs/br58-safestorage-identity-20261127.json",
+    "sha256": "bd6b61a05613d2a99699e7b8cb6d8878f0c0c6df59be53e0ae13f247ec1aa196",
+    "outcome": "necessary-condition-not-refuted",
+    "exitCode": 0
+  },
+  "keychainResidue": "safeStorage created a Keychain item for com.lute.sage.br58-probe in the login keychain. Per ticket stop rules it was NOT deleted; removal needs a separate confirmed itemized list.",
+  "notRun": [
+    "production-Sage.app-signing",
+    "real-com.lute.sage-bundleId",
+    "business-Host",
+    "async-safeStorage-variants",
+    "notarization",
+    "Windows-Linux",
+    "keychain-item-deletion"
+  ],
+  "limitations": [
+    "Probe bundleId/productName differ from production com.lute.sage/Sage; results prove the mechanism under same signer, not the production app's exact keychain item.",
+    "codesign used --timestamp=none (no network); production chain uses --timestamp. DR/keychain binding is unaffected.",
+    "Only sync safeStorage API exercised; async variants notRun.",
+    "Tamper case covered bit-flip and garbage; truncation/partial-write and keychain-item-deletion scenarios notRun.",
+    "This is not BR-58 or O05/O15 acceptance; it only shows one candidate's necessary conditions survived the bounded matrix."
+  ]
+}

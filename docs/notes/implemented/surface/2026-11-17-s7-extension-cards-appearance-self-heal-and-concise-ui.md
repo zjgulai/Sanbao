@@ -31,16 +31,16 @@ source: human+ai
 ## Decision
 
 1. **251 项预置技能 100% 补齐功能简介与 SOP 详情 + 等高三段式矩阵卡片**：
-   - 新增 [skill-sop-catalog-c.ts](../../../../apps/sage-shell/src/product/app/desktop/skill-sop-catalog-c.ts) 从 `paper2skills.json`、`skill-evidence-corpus.json` 与 `role-assignments.json` 补齐全部 159 项缺失技能的中文职责摘要，在 [preset-skills.ts](../../../../apps/sage-shell/src/product/app/desktop/preset-skills.ts) 与 [preset-skills-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/preset-skills-view.tsx) 中实现 251/251（100%）覆盖；[build-renderer.mjs](../../../../apps/sage-shell/scripts/build-renderer.mjs) 开启 `charset: 'utf8'` 使渲染包体积降至 1.69 MB。
-   - 在 [extension-items.tsx](../../../../apps/sage-shell/src/product/app/desktop/extension-items.tsx) 与 [styles-overhaul.ts](../../../../apps/sage-shell/src/product/app/desktop/styles-overhaul.ts) 重构 `.market-snapshot-card.extension-card`：统一 `min-height: 152px; height: 100%` 三段式布局（单行标题+右侧紧凑徽标、固定两行 `.extension-card-desc` 功能简介、贴底对齐 `.market-card-actions`），内置连接器卡片同步展示工具契约简介。
+   - 新增 [skill-sop-catalog-c.ts](../../../../apps/sage-shell/src/product/experts/skill-sop-catalog-c.ts) 从 `paper2skills.json`、`skill-evidence-corpus.json` 与 `role-assignments.json` 补齐全部 159 项缺失技能的中文职责摘要，在 [preset-skills.ts](../../../../apps/sage-shell/src/product/app/desktop/extensions/preset-skills.ts) 与 [preset-skills-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/extensions/preset-skills-view.tsx) 中实现 251/251（100%）覆盖；[build-renderer.mjs](../../../../apps/sage-shell/scripts/build-renderer.mjs) 开启 `charset: 'utf8'` 使渲染包体积降至 1.69 MB。
+   - 在 [extension-items.tsx](../../../../apps/sage-shell/src/product/app/desktop/extensions/extension-items.tsx) 与 [styles-overhaul.ts](../../../../apps/sage-shell/src/product/app/desktop/styles-overhaul.ts) 重构 `.market-snapshot-card.extension-card`：统一 `min-height: 152px; height: 100%` 三段式布局（单行标题+右侧紧凑徽标、固定两行 `.extension-card-desc` 功能简介、贴底对齐 `.market-card-actions`），内置连接器卡片同步展示工具契约简介。
    - 在技能卡片与详情页新增「使用技能 / 在对话中使用此技能」按钮（调用 `selectDesktopInput` 并填入会话草稿），在扩展页添加菜单接入本机扩展登记表单。
 2. **外观与显示实时生效、深色风格正交叠加与损坏自愈**：
-   - 在 [preferences.ts](../../../../apps/sage-shell/src/main/preferences.ts) 中，当收到完整 9 项配置提交且原记录 `unreadable` 时，自动将损坏文件重命名备份为 `.corrupt-*` 并写入新配置。
+   - 在 [preferences.ts](../../../../apps/sage-shell/src/main/settings/preferences.ts) 中，当收到完整 9 项配置提交且原记录 `unreadable` 时，自动将损坏文件重命名备份为 `.corrupt-*` 并写入新配置。
    - 在 [composition.ts](../../../../apps/sage-shell/src/appservice/composition.ts) 中，`savePreferences` 在 `precheck.state === 'stale'` 时仍允许写入本机显示偏好。
    - 在 [theme-tokens.ts](../../../../apps/sage-shell/src/product/theme-tokens.ts) 中新增 `html[data-sage-theme-effective="dark"][data-sage-style="..."]` 深色画布合成规则，使 4 套命名视觉风格在深色模式下保持深色底色与各自品牌强调色。
-   - 在 [settings-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/settings-view.tsx) 新增「视觉风格快选」芯片组与 `applyDraftPreview` 下拉实时预览；在 [styles-overhaul.ts](../../../../apps/sage-shell/src/product/app/desktop/styles-overhaul.ts) 补齐 `data-content-width="standard" | "wide"` 对全站所有页面容器的宽度控制与 `serif` 衬线字体全局覆盖。
+   - 在 [settings-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/settings/settings-view.tsx) 新增「视觉风格快选」芯片组与 `applyDraftPreview` 下拉实时预览；在 [styles-overhaul.ts](../../../../apps/sage-shell/src/product/app/desktop/styles-overhaul.ts) 补齐 `data-content-width="standard" | "wide"` 对全站所有页面容器的宽度控制与 `serif` 衬线字体全局覆盖。
 3. **全站冗余文案折叠精简与安全面板开关接线**：
-   - 在 [settings-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/settings-view.tsx)、[orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/orchestration-page.tsx) 与 [page.tsx](../../../../apps/sage-shell/src/product/app/desktop/page.tsx) 将参考性长说明收进默认折叠的 `<details>`，精简分区页副标题，并为「设置 › 安全」三层扫描行接入本机持久化开关。
+   - 在 [settings-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/settings/settings-view.tsx)、[orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/experts/orchestration-page.tsx) 与 [page.tsx](../../../../apps/sage-shell/src/product/app/desktop/page.tsx) 将参考性长说明收进默认折叠的 `<details>`，精简分区页副标题，并为「设置 › 安全」三层扫描行接入本机持久化开关。
 
 ## Alternatives considered
 

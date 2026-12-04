@@ -1,11 +1,14 @@
-import { createHash } from 'node:crypto'
-import { types as utilTypes } from 'node:util'
-
 import type {
   ActionPolicy,
   EffectClass,
   VersionedIdentity,
 } from '../domain/business-matter.js'
+import { compareCodeUnits } from '../base/ordering.js'
+import { exactString } from '../base/exact-string.js'
+import { exactTimestamp } from '../base/exact-timestamp.js'
+import { exactArray } from './exact-array.js'
+import { exactKeyRecord } from './exact-key-record.js'
+import { hashUrn } from './hash-urn.js'
 
 export type CompatibilityUnknownCode =
   | 'invalid-request'
@@ -192,7 +195,6 @@ const MATRIX_SCHEMA_VERSION = 'sage.compatibility-matrix.v1'
 const CANONICALIZATION_VERSION = 'sage.compatibility-canonical-json.v1'
 const MATRIX_SEMANTIC_VERSION = '1.0.0'
 const MATRIX_AUTHORITY_IDENTITY = 'authority:sage-compatibility'
-const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u
 const TARGET_DIGEST = /^urn:sage:compatibility-target:sha256:[0-9a-f]{64}$/u
 const INVENTORY_DIGEST = /^urn:sage:runtime-inventory:sha256:[0-9a-f]{64}$/u
 const MATRIX_ID = /^urn:sage:compatibility-matrix:sha256:[0-9a-f]{64}$/u
@@ -205,113 +207,6 @@ interface ParsedRequest {
   readonly matrix: unknown
 }
 
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
-function exactRecord(
-  value: unknown,
-  expectedKeys: readonly string[],
-): Readonly<Record<string, unknown>> | undefined {
-  try {
-    if (
-      typeof value !== 'object' ||
-      value === null ||
-      Array.isArray(value) ||
-      utilTypes.isProxy(value)
-    ) {
-      return undefined
-    }
-    const prototype = Object.getPrototypeOf(value)
-    if (prototype !== Object.prototype && prototype !== null) return undefined
-
-    const descriptors = Object.getOwnPropertyDescriptors(value)
-    const keys = Reflect.ownKeys(descriptors)
-    if (
-      keys.length !== expectedKeys.length ||
-      keys.some((key) => typeof key !== 'string' || !expectedKeys.includes(key))
-    ) {
-      return undefined
-    }
-
-    const snapshot: Record<string, unknown> = Object.create(null)
-    for (const key of expectedKeys) {
-      const descriptor = descriptors[key]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) {
-        return undefined
-      }
-      snapshot[key] = descriptor.value
-    }
-    return snapshot
-  } catch {
-    return undefined
-  }
-}
-
-function exactArray(value: unknown): readonly unknown[] | undefined {
-  try {
-    if (!Array.isArray(value) || utilTypes.isProxy(value)) return undefined
-    if (Object.getPrototypeOf(value) !== Array.prototype) return undefined
-
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const lengthDescriptor = descriptors.length
-    if (
-      lengthDescriptor === undefined ||
-      !Object.hasOwn(lengthDescriptor, 'value') ||
-      typeof lengthDescriptor.value !== 'number' ||
-      !Number.isSafeInteger(lengthDescriptor.value) ||
-      lengthDescriptor.value < 0
-    ) {
-      return undefined
-    }
-
-    const length = lengthDescriptor.value
-    const keys = Reflect.ownKeys(descriptors)
-    if (keys.length !== length + 1) return undefined
-
-    const snapshot: unknown[] = []
-    for (let index = 0; index < length; index += 1) {
-      const descriptor = descriptors[String(index)]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) {
-        return undefined
-      }
-      snapshot.push(descriptor.value)
-    }
-    return snapshot
-  } catch {
-    return undefined
-  }
-}
-
-function exactString(value: unknown): string | undefined {
-  if (typeof value !== 'string' || value.length === 0 || value !== value.trim()) {
-    return undefined
-  }
-  return value
-}
-
-function exactTimestamp(value: unknown): string | undefined {
-  const timestamp = exactString(value)
-  if (timestamp === undefined || !ISO_UTC_TIMESTAMP.test(timestamp)) return undefined
-  const milliseconds = Date.parse(timestamp)
-  if (Number.isNaN(milliseconds)) return undefined
-  const normalized = timestamp.includes('.')
-    ? timestamp
-    : timestamp.replace(/Z$/u, '.000Z')
-  return new Date(milliseconds).toISOString() === normalized ? timestamp : undefined
-}
-
 function exactNonNegativeInteger(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
     ? value
@@ -319,7 +214,7 @@ function exactNonNegativeInteger(value: unknown): number | undefined {
 }
 
 function parseVersionedIdentity(value: unknown): VersionedIdentity | undefined {
-  const record = exactRecord(value, ['identity', 'version', 'digest'])
+  const record = exactKeyRecord(value, ['identity', 'version', 'digest'])
   if (record === undefined) return undefined
   const identity = exactString(record.identity)
   const version = exactString(record.version)
@@ -331,7 +226,7 @@ function parseVersionedIdentity(value: unknown): VersionedIdentity | undefined {
 }
 
 function parseActionPolicy(value: unknown): ActionPolicy | undefined {
-  const record = exactRecord(value, ['actionScope', 'effectClass', 'requiresDecision'])
+  const record = exactKeyRecord(value, ['actionScope', 'effectClass', 'requiresDecision'])
   if (record === undefined) return undefined
   const actionScope = exactString(record.actionScope)
   if (
@@ -361,9 +256,9 @@ function parseActionPolicies(value: unknown): readonly ActionPolicy[] | undefine
     policies.push(policy)
   }
   return policies.sort((left, right) => {
-    const byScope = compareStrings(left.actionScope, right.actionScope)
+    const byScope = compareCodeUnits(left.actionScope, right.actionScope)
     if (byScope !== 0) return byScope
-    const byEffect = compareStrings(left.effectClass, right.effectClass)
+    const byEffect = compareCodeUnits(left.effectClass, right.effectClass)
     if (byEffect !== 0) return byEffect
     return Number(left.requiresDecision) - Number(right.requiresDecision)
   })
@@ -372,7 +267,7 @@ function parseActionPolicies(value: unknown): readonly ActionPolicy[] | undefine
 function parseTargetCapability(
   value: unknown,
 ): CompatibilityCapabilityRequirement | undefined {
-  const record = exactRecord(value, ['identity', 'version', 'digest', 'contractDigest'])
+  const record = exactKeyRecord(value, ['identity', 'version', 'digest', 'contractDigest'])
   if (record === undefined) return undefined
   const identity = exactString(record.identity)
   const version = exactString(record.version)
@@ -402,11 +297,11 @@ function parseTargetCapabilities(
     identities.add(capability.identity)
     capabilities.push(capability)
   }
-  return capabilities.sort((left, right) => compareStrings(left.identity, right.identity))
+  return capabilities.sort((left, right) => compareCodeUnits(left.identity, right.identity))
 }
 
 function parseRuntimeCapability(value: unknown): RuntimeCapabilityIdentity | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'identity',
     'version',
     'digest',
@@ -444,11 +339,11 @@ function parseRuntimeCapabilities(
     identities.add(capability.identity)
     capabilities.push(capability)
   }
-  return capabilities.sort((left, right) => compareStrings(left.identity, right.identity))
+  return capabilities.sort((left, right) => compareCodeUnits(left.identity, right.identity))
 }
 
 function parseTargetBody(value: unknown): CompatibilityTargetBody | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'matterId',
@@ -510,7 +405,7 @@ function parseTargetBody(value: unknown): CompatibilityTargetBody | undefined {
 }
 
 function parseTarget(value: unknown): CompatibilityTarget | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'matterId',
@@ -548,7 +443,7 @@ function parseTarget(value: unknown): CompatibilityTarget | undefined {
 }
 
 function parseInventoryBody(value: unknown): RuntimeInventoryBody | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'activeGeneration',
@@ -623,7 +518,7 @@ function parseInventoryBody(value: unknown): RuntimeInventoryBody | undefined {
 }
 
 function parseInventory(value: unknown): RuntimeInventory | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'activeGeneration',
@@ -667,7 +562,7 @@ function parseInventory(value: unknown): RuntimeInventory | undefined {
 }
 
 function parseRule(value: unknown): CompatibilityMatrixRule | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'ruleId',
     'targetDigest',
     'inventoryDigest',
@@ -712,14 +607,14 @@ function compareRules(left: CompatibilityMatrixRule, right: CompatibilityMatrixR
     'reasonCode',
     'reason',
   ] as const) {
-    const compared = compareStrings(left[key], right[key])
+    const compared = compareCodeUnits(left[key], right[key])
     if (compared !== 0) return compared
   }
   return 0
 }
 
 function parseMatrix(value: unknown): CompatibilityMatrix | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'semanticVersion',
@@ -853,11 +748,6 @@ function canonicalMatrixBody(matrix: CompatibilityMatrix): CompatibilityMatrix {
   }
 }
 
-function hashUrn(namespace: string, canonical: string): string {
-  const digest = createHash('sha256').update(canonical, 'utf8').digest('hex')
-  return `urn:sage:${namespace}:sha256:${digest}`
-}
-
 export function computeCompatibilityTargetDigest(target: CompatibilityTargetBody): string {
   const parsed = parseTargetBody(target)
   if (parsed === undefined) throw new TypeError('Invalid compatibility target body.')
@@ -883,7 +773,7 @@ export function computeCompatibilityMatrixId(canonicalMatrix: string): string {
 function parseCurrentRevision(
   value: unknown,
 ): CompatibilityResolveInput['currentRevision'] | undefined {
-  const record = exactRecord(value, ['matterId', 'revisionId', 'digest'])
+  const record = exactKeyRecord(value, ['matterId', 'revisionId', 'digest'])
   if (record === undefined) return undefined
   const matterId = exactString(record.matterId)
   const revisionId = exactString(record.revisionId)
@@ -894,7 +784,7 @@ function parseCurrentRevision(
 }
 
 function parseRequest(value: unknown): ParsedRequest | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'evaluatedAt',
     'currentRevision',
     'target',
@@ -922,7 +812,7 @@ function parseRevocations(
   const revocations: CompatibilityMatrixRevocation[] = []
   const matrixIds = new Set<string>()
   for (const candidate of values) {
-    const record = exactRecord(candidate, ['matrixId', 'revokedAt', 'reasonCode'])
+    const record = exactKeyRecord(candidate, ['matrixId', 'revokedAt', 'reasonCode'])
     if (record === undefined) return undefined
     const matrixId = exactString(record.matrixId)
     const revokedAt = exactTimestamp(record.revokedAt)
@@ -939,14 +829,14 @@ function parseRevocations(
     matrixIds.add(matrixId)
     revocations.push({ matrixId, revokedAt, reasonCode })
   }
-  return revocations.sort((left, right) => compareStrings(left.matrixId, right.matrixId))
+  return revocations.sort((left, right) => compareCodeUnits(left.matrixId, right.matrixId))
 }
 
 function parseProviderResult(value: unknown): CompatibilityMatrixProviderResult | undefined {
-  const unavailable = exactRecord(value, ['kind'])
+  const unavailable = exactKeyRecord(value, ['kind'])
   if (unavailable?.kind === 'unavailable') return { kind: 'unavailable' }
 
-  const available = exactRecord(value, [
+  const available = exactKeyRecord(value, [
     'kind',
     'matrixId',
     'canonicalMatrix',
@@ -1455,7 +1345,7 @@ function parseImmutableVersionV2(value: unknown): string | undefined {
 function parseComponentRequirementV2(
   value: unknown,
 ): CompatibilityComponentRequirementV2 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'identity',
     'version',
     'artifactDigest',
@@ -1491,7 +1381,7 @@ function parseComponentRequirementV2(
 function parseCapabilityRequirementV2(
   value: unknown,
 ): CompatibilityCapabilityRequirementV2 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'identity',
     'version',
     'artifactDigest',
@@ -1545,7 +1435,7 @@ function parseCapabilityRequirementsV2(
     identities.add(capability.identity)
     capabilities.push(capability)
   }
-  return capabilities.sort((left, right) => compareStrings(left.identity, right.identity))
+  return capabilities.sort((left, right) => compareCodeUnits(left.identity, right.identity))
 }
 
 function parseRuntimeCapabilitiesV2(
@@ -1561,13 +1451,13 @@ function parseRuntimeCapabilitiesV2(
     identities.add(capability.identity)
     capabilities.push(capability)
   }
-  return capabilities.sort((left, right) => compareStrings(left.identity, right.identity))
+  return capabilities.sort((left, right) => compareCodeUnits(left.identity, right.identity))
 }
 
 function parseTargetSemanticBodyV2(
   value: unknown,
 ): CompatibilityTargetSemanticBodyV2 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'actionPolicies',
@@ -1629,7 +1519,7 @@ function parseTargetSemanticBodyV2(
 }
 
 function parseTargetSemanticV2(value: unknown): CompatibilityTargetSemanticV2 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'actionPolicies',
@@ -1674,7 +1564,7 @@ function parseTargetSemanticV2(value: unknown): CompatibilityTargetSemanticV2 | 
 function parseTargetEvidenceBodyV2(
   value: unknown,
 ): CompatibilityTargetEvidenceBodyV2 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'targetSemanticDigest',
@@ -1747,7 +1637,7 @@ function parseTargetEvidenceBodyV2(
 }
 
 function parseTargetEvidenceV2(value: unknown): CompatibilityTargetEvidenceV2 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'targetSemanticDigest',
@@ -1791,7 +1681,7 @@ function parseTargetEvidenceV2(value: unknown): CompatibilityTargetEvidenceV2 | 
 }
 
 function parseRuntimeDescriptorBodyV2(value: unknown): RuntimeDescriptorBodyV2 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'host',
@@ -1849,7 +1739,7 @@ function parseRuntimeDescriptorBodyV2(value: unknown): RuntimeDescriptorBodyV2 |
 }
 
 function parseRuntimeDescriptorV2(value: unknown): RuntimeDescriptorV2 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'host',
@@ -1892,7 +1782,7 @@ function parseRuntimeDescriptorV2(value: unknown): RuntimeDescriptorV2 | undefin
 function parseInventoryEvidenceBodyV2(
   value: unknown,
 ): RuntimeInventoryEvidenceBodyV2 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'runtimeDescriptorDigest',
@@ -1974,7 +1864,7 @@ function parseInventoryEvidenceBodyV2(
 }
 
 function parseInventoryEvidenceV2(value: unknown): RuntimeInventoryEvidenceV2 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'runtimeDescriptorDigest',
@@ -2023,7 +1913,7 @@ function parseInventoryEvidenceV2(value: unknown): RuntimeInventoryEvidenceV2 | 
 }
 
 function parseMatrixIssuerV2(value: unknown): VersionedIdentity | undefined {
-  const record = exactRecord(value, ['identity', 'version', 'digest'])
+  const record = exactKeyRecord(value, ['identity', 'version', 'digest'])
   if (record === undefined) return undefined
   const identity = exactString(record.identity)
   const version = parseImmutableVersionV2(record.version)
@@ -2039,7 +1929,7 @@ function parseMatrixIssuerV2(value: unknown): VersionedIdentity | undefined {
 }
 
 function parseMatrixRuleV2(value: unknown): CompatibilityMatrixRuleV2 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'ruleId',
     'targetSemanticDigest',
     'runtimeDescriptorDigest',
@@ -2087,14 +1977,14 @@ function compareMatrixRulesV2(
     'reasonCode',
     'reason',
   ] as const) {
-    const compared = compareStrings(left[key], right[key])
+    const compared = compareCodeUnits(left[key], right[key])
     if (compared !== 0) return compared
   }
   return 0
 }
 
 function parseMatrixV2(value: unknown): CompatibilityMatrixV2 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'semanticVersion',
@@ -2152,7 +2042,7 @@ function parseMatrixRevocationsV2(
   const revocations: CompatibilityMatrixV2Revocation[] = []
   const matrixIds = new Set<string>()
   for (const candidate of values) {
-    const record = exactRecord(candidate, [
+    const record = exactKeyRecord(candidate, [
       'matrixId',
       'revokedAt',
       'reasonCode',
@@ -2176,16 +2066,16 @@ function parseMatrixRevocationsV2(
     matrixIds.add(matrixId)
     revocations.push({ matrixId, revokedAt, reasonCode, provenanceDigest })
   }
-  return revocations.sort((left, right) => compareStrings(left.matrixId, right.matrixId))
+  return revocations.sort((left, right) => compareCodeUnits(left.matrixId, right.matrixId))
 }
 
 function parseMatrixProviderResultV2(
   value: unknown,
 ): CompatibilityMatrixV2ProviderResult | undefined {
-  const unavailable = exactRecord(value, ['kind'])
+  const unavailable = exactKeyRecord(value, ['kind'])
   if (unavailable?.kind === 'unavailable') return { kind: 'unavailable' }
 
-  const available = exactRecord(value, [
+  const available = exactKeyRecord(value, [
     'kind',
     'matrixId',
     'canonicalMatrix',
@@ -2220,7 +2110,7 @@ function parseMatrixProviderResultV2(
 function parseCurrentRevisionV2(
   value: unknown,
 ): CompatibilityResolveInputV2['currentRevision'] | undefined {
-  const record = exactRecord(value, ['matterId', 'revisionId', 'digest'])
+  const record = exactKeyRecord(value, ['matterId', 'revisionId', 'digest'])
   if (record === undefined) return undefined
   const matterId = exactString(record.matterId)
   const revisionId = exactString(record.revisionId)
@@ -2231,7 +2121,7 @@ function parseCurrentRevisionV2(
 }
 
 function parseRequestV2(value: unknown): ParsedRequestV2 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'evaluatedAt',
     'currentRevision',
     'targetSemantic',

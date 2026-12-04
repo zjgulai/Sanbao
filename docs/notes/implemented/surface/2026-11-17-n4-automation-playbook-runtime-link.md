@@ -27,11 +27,11 @@ source: human+ai
 ## Decision
 
 1. **自动化定义行内绑定名称解析与一键触发（`automation-runs-panel.tsx`）**：
-   - 在 [automation-runs-panel.tsx](../../../../apps/sage-shell/src/product/app/desktop/automation-runs-panel.tsx) 中接收 `playbooks` 与 `onRunPlaybook`。
+   - 在 [automation-runs-panel.tsx](../../../../apps/sage-shell/src/product/app/desktop/automation/automation-runs-panel.tsx) 中接收 `playbooks` 与 `onRunPlaybook`。
    - 将定义行的 `运行内容` 解析为人类可读的 `${playbook.name}（${playbookRef}）`。
    - 当定义已绑定 `playbookRef` 且 `onRunPlaybook` 可用时，在行内操作区提供「执行流程模板」按钮（`aria-label="执行流程模板 <规则名>"`），点击直接触发 `POST /.sage/playbook` `run` 并刷新台账。
 2. **自动化页步级运行记录联动与泳道跳转（`observed-pages.tsx` / `page.tsx`）**：
-   - 在 [observed-pages.tsx](../../../../apps/sage-shell/src/product/app/desktop/observed-pages.tsx) 与 [page.tsx](../../../../apps/sage-shell/src/product/app/desktop/page.tsx) 向 `AutomationPage` 传入 `playbookRuns`。
+   - 在 [observed-pages.tsx](../../../../apps/sage-shell/src/product/app/desktop/knowledge/observed-pages.tsx) 与 [page.tsx](../../../../apps/sage-shell/src/product/app/desktop/page.tsx) 向 `AutomationPage` 传入 `playbookRuns`。
    - 在「运行内容 › Playbook」区块渲染 `[aria-label="自动化 Playbook 步级运行记录"]`，展示每次运行的步数与 `已完成 / 失败 / 跳过` 计数，并提供「查看泳道」按钮一键跳转至「编排视图」查看专家泳道拓扑。
 
 ## Alternatives considered

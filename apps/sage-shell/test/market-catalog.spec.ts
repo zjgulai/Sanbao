@@ -9,7 +9,7 @@ import {
   SKILLS_FEATURED,
   SKILLS_LATEST,
   type MarketEntry,
-} from '../src/product/app/desktop/market-catalog.js'
+} from '../src/product/app/desktop/market/market-catalog.js'
 
 const ALL_SKILL_ENTRIES: readonly MarketEntry[] = [...SKILLS_DEFAULT, ...SKILLS_FEATURED, ...SKILLS_LATEST]
 const ALL_ENTRIES: readonly MarketEntry[] = [...ALL_SKILL_ENTRIES, ...CONNECTOR_ENTRIES]
@@ -47,7 +47,8 @@ describe('market catalog install payloads (ADR-0517 D5 + ADR-0521 F06)', () => {
     expect(mcpPayloads.map((e) => e.name)).toEqual(['GitHub', 'Context7'])
 
     const payloadLess = ALL_ENTRIES.filter((entry) => entry.install === undefined)
-    expect(payloadLess.length).toBeGreaterThanOrEqual(2)
+    expect(payloadLess.length).toBeGreaterThanOrEqual(1)
+    expect(CONNECTOR_ENTRIES.every((entry) => entry.install?.kind === 'mcp-save')).toBe(true)
     for (const entry of payloadLess) {
       expect(entry.detail, `${entry.name} must not expose a detail page without payload`).toBeUndefined()
     }

@@ -230,7 +230,7 @@ const wired = coverage()
  * Self-tests. These answers are known independently of this script:
  *   - `/.sage/session/send` carries every real turn; the acceptance runs prove it executes.
  *   - `/.sage/feedback` gained a real sink and submit/verify pair in governance.ts
- *     (main/feedback.ts persists to feedback/feedback.json); it is wired.
+ *     (main/session/feedback.ts persists to feedback/feedback.json); it is wired.
  * If any disagrees, the instrument is broken and the number below is meaningless.
  */
 const SELF_TESTS = [
@@ -239,7 +239,7 @@ const SELF_TESTS = [
   { path: '/.sage/state', expected: true, why: 'the whole page polls it (shared contracts.ts constant)' },
   { path: '/.sage/matter/link', expected: true, why: 'page.tsx calls it (route literal inline in the function body)' },
   { path: '/.sage/plans', expected: true, why: 'the monitor plan panel writes it (module-local, non-exported component)' },
-  { path: '/.sage/feedback', expected: true, why: 'governance.ts submits and verifies through PATHS.feedback; main/feedback.ts is the sink' },
+  { path: '/.sage/feedback', expected: true, why: 'governance.ts submits and verifies through PATHS.feedback; main/session/feedback.ts is the sink' },
   { path: '/.sage/inbox/messages', expected: false, why: 'main serves it (inbox-message-store + admission) but no renderer module references the path' },
 ]
 

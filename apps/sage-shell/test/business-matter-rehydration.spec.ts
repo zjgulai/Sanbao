@@ -4,11 +4,13 @@ import {
   createBusinessMatter,
   enterEvidence,
   failAttempt,
+  markDispatchUnknown,
   projectBusinessMatter,
   reconfirmRevision,
   recordArtifact,
   recordDecision,
   recordReceipt,
+  recordSessionDecision,
   requestClarification,
   revokeDecision,
   startAttempt,
@@ -69,6 +71,15 @@ const snapshot = {
 }
 const equivalent = { outcome: 'equivalent' as const, matrixId: 'matrix:1', reason: 'Equivalent.' }
 
+/** ADR-0293 D5 / ADR-0548 D7: the independent vocabulary pin. It is written out here, not read
+ *  from the codec, so a type added to the codec without fixtures turns these suites red. */
+const ALL_EVENT_TYPES = [
+  'matter-created', 'revision-entered', 'clarification-requested', 'decision-recorded',
+  'session-op-recorded', 'decision-revoked', 'attempt-started', 'attempt-failed',
+  'attempt-succeeded', 'attempt-dispatch-unknown', 'revision-reconfirmed', 'artifact-recorded',
+  'receipt-recorded', 'matter-stopped',
+] as const
+
 function allEventHistories(): readonly BusinessMatter[] {
   const protectedRevision = enterEvidence(createBusinessMatter({
     matterId: 'matter:all-1', eventId: 'all:create', occurredAt: '2026-09-27T01:00:00Z',
@@ -108,7 +119,15 @@ function allEventHistories(): readonly BusinessMatter[] {
   const lightRun = startAttempt(matter(), { eventId: 'light:attempt-1', occurredAt: '2026-09-27T00:02:00Z', attemptId: 'attempt:1', revisionId: 'revision:1', actionScopes: ['draft.prepare'], decisionIds: [], executionSnapshot: snapshot, compatibility: equivalent })
   const lightDone = succeedAttempt(lightRun, { eventId: 'light:succeeded-1', occurredAt: '2026-09-27T00:03:00Z', attemptId: 'attempt:1' })
   const lightRun2 = startAttempt(lightDone, { eventId: 'light:attempt-2', occurredAt: '2026-09-27T00:04:00Z', attemptId: 'attempt:2', revisionId: 'revision:1', actionScopes: ['draft.prepare'], decisionIds: [], executionSnapshot: snapshot, compatibility: equivalent })
-  const lightDone2 = succeedAttempt(lightRun2, { eventId: 'light:succeeded-2', occurredAt: '2026-09-27T00:05:00Z', attemptId: 'attempt:2' })
+  // ADR-0548: the zero-state marker lands WHILE attempt:2 is active — an approval answer always
+  // arrives during its parent attempt. ADR-0296: the dispatch-unknown note rides the same attempt.
+  const lightOp = recordSessionDecision(lightRun2, {
+    eventId: 'light:op-1', occurredAt: '2026-09-27T00:04:10Z', revisionId: 'revision:1',
+    op: 'session.approval.answer', requestId: 'request-light-1', outcome: 'allowed-once',
+    parentAttemptId: 'attempt:2', actor: { kind: 'human', roleRef: 'role:owner' },
+  })
+  const lightUnknown = markDispatchUnknown(lightOp, { eventId: 'light:unknown-2', occurredAt: '2026-09-27T00:04:20Z', attemptId: 'attempt:2' })
+  const lightDone2 = succeedAttempt(lightUnknown, { eventId: 'light:succeeded-2', occurredAt: '2026-09-27T00:05:00Z', attemptId: 'attempt:2' })
   return [completed, stopped, lightDone2]
 }
 
@@ -199,13 +218,8 @@ describe('BusinessMatter WT-02A.1 codec and strict rehydration', () => {
     expect(projectBusinessMatter(restored)).toEqual(projectBusinessMatter(original))
   })
 
-  it('round-trips three histories whose independent expected set covers all 12 event types', () => {
-    const expected = new Set([
-      'matter-created', 'revision-entered', 'clarification-requested',
-      'decision-recorded', 'decision-revoked', 'attempt-started', 'attempt-failed',
-      'attempt-succeeded', 'revision-reconfirmed', 'artifact-recorded', 'receipt-recorded',
-      'matter-stopped',
-    ])
+  it('round-trips three histories whose independent expected set covers all 14 event types', () => {
+    const expected = new Set(ALL_EVENT_TYPES)
     const actual = new Set<string>()
     for (const history of allEventHistories()) {
       const envelopes = encodeBusinessMatterEvents(history)
@@ -456,6 +470,8 @@ describe('BusinessMatter WT-02A.1 codec and strict rehydration', () => {
       },
       'attempt-failed': (payload) => { payload.source = 'mystery' },
       'attempt-succeeded': (payload) => { payload.attemptId = 7 },
+      'attempt-dispatch-unknown': (payload) => { payload.attemptId = 7 },
+      'session-op-recorded': (payload) => { payload.outcome = 'maybe' },
       'revision-reconfirmed': (payload) => {
         ;(payload.compatibility as Record<string, unknown>).outcome = 'mystery'
       },
@@ -468,7 +484,8 @@ describe('BusinessMatter WT-02A.1 codec and strict rehydration', () => {
       'matter-stopped': (payload) => { payload.revisionId = 7 },
     }
 
-    it('validates event-specific fields for all 11 event types before replay', () => {
+    it('validates event-specific fields for all 14 event types before replay', () => {
+      expect(Object.keys(malformedByEventType).sort()).toEqual([...ALL_EVENT_TYPES].sort())
       const envelopes = allEventHistories().flatMap((history) => encodeBusinessMatterEvents(history))
       for (const [eventType, mutate] of Object.entries(malformedByEventType)) {
         const envelope = envelopes.find((candidate) => candidate.eventType === eventType)
@@ -482,8 +499,9 @@ describe('BusinessMatter WT-02A.1 codec and strict rehydration', () => {
       }
     })
 
-    it('rejects unknown fields for all 11 v1 payload shapes', () => {
+    it('rejects unknown fields for all 14 v1 payload shapes', () => {
       const envelopes = allEventHistories().flatMap((history) => encodeBusinessMatterEvents(history))
+      expect(new Set(envelopes.map((event) => event.eventType))).toEqual(new Set(ALL_EVENT_TYPES))
       for (const eventType of new Set(envelopes.map((event) => event.eventType))) {
         const envelope = envelopes.find((candidate) => candidate.eventType === eventType)!
         expectCodecError(
@@ -643,5 +661,57 @@ describe('BusinessMatter WT-02A.1 codec and strict rehydration', () => {
       )
       expect(error.domainCode).toBe('invalid-input')
     })
+  })
+
+  it('round-trips session-op-recorded byte for byte and leaves the state machine untouched (ADR-0548 D2/D4)', () => {
+    const running = startAttempt(matter(), {
+      eventId: 'op:attempt', occurredAt: '2026-09-27T00:02:00Z', attemptId: 'attempt:1',
+      revisionId: 'revision:1', actionScopes: ['draft.prepare'], decisionIds: [], executionSnapshot: snapshot, compatibility: equivalent,
+    })
+    const withOps = recordSessionDecision(recordSessionDecision(running, {
+      eventId: 'op:answer', occurredAt: '2026-09-27T00:03:00Z', revisionId: 'revision:1',
+      op: 'session.approval.answer', requestId: 'request-1', outcome: 'rejected',
+      parentAttemptId: 'attempt:1', actor: { kind: 'human', roleRef: 'role:owner' },
+    }), {
+      // The optional fields are absent here: both spellings must survive the round trip.
+      eventId: 'op:queue', occurredAt: '2026-09-27T00:03:30Z', revisionId: 'revision:1',
+      op: 'session.queue.edit', requestId: 'request-2', outcome: 'recorded',
+      parentAttemptId: undefined, actor: undefined,
+    })
+
+    const before = projectBusinessMatter(running)
+    const after = projectBusinessMatter(withOps)
+    expect({ ...after, sessionOps: [] }).toEqual({ ...before, sessionOps: [] })
+    expect(after.sessionOps).toEqual([
+      { requestId: 'request-1', revisionId: 'revision:1', op: 'session.approval.answer', outcome: 'rejected', parentAttemptId: 'attempt:1', actor: { kind: 'human', roleRef: 'role:owner' }, recordedAt: '2026-09-27T00:03:00Z' },
+      { requestId: 'request-2', revisionId: 'revision:1', op: 'session.queue.edit', outcome: 'recorded', parentAttemptId: undefined, actor: undefined, recordedAt: '2026-09-27T00:03:30Z' },
+    ])
+
+    const envelopes = encodeBusinessMatterEvents(withOps)
+    const restored = rehydrateBusinessMatter(envelopes)
+    expect(restored.events).toEqual(withOps.events)
+    expect(encodeBusinessMatterEvents(restored).map((event) => [...event.payloadBytes]))
+      .toEqual(envelopes.map((event) => [...event.payloadBytes]))
+    expect(projectBusinessMatter(restored)).toEqual(after)
+  })
+
+  it('rejects session-op-recorded payloads outside the ADR-0548 D4 grammar', () => {
+    const envelopes = allEventHistories().flatMap((history) => encodeBusinessMatterEvents(history))
+    const envelope = envelopes.find((candidate) => candidate.eventType === 'session-op-recorded')!
+    const mutations: ReadonlyArray<(payload: Record<string, unknown>) => void> = [
+      (payload) => { delete payload.requestId },
+      (payload) => { delete payload.revisionId },
+      (payload) => { payload.op = 7 },
+      (payload) => { payload.outcome = 'approved' },
+      (payload) => { payload.parentAttemptId = 7 },
+      (payload) => { payload.actor = { kind: 'agent', roleRef: 'role:owner' } },
+      (payload) => { payload.decisionId = 'decision:1' },
+    ]
+    for (const mutate of mutations) {
+      expectCodecError(
+        () => rehydrateBusinessMatter([replacePayload({ ...envelope, streamVersion: 1 }, mutate)]),
+        'invalid-payload',
+      )
+    }
   })
 })

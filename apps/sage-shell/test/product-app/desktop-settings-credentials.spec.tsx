@@ -3,12 +3,12 @@
  *  controller is supplied (same narrow seam as the preferences controller); a save clears the
  *  draft and re-reads, a refusal keeps the draft and names the cause, and no state ever
  *  renders the value back. */
-import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
+import { recentRefusals } from '../../src/product/app/desktop/ui/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
 import {
   INSTANCE_CREDENTIAL_NAME,
   classifyCredentialDescribe,
@@ -17,8 +17,8 @@ import {
   type InstanceCredentialController,
   type InstanceCredentialRead,
   type InstanceCredentialSaveOutcome,
-} from '../../src/product/app/desktop/instance-credential.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+} from '../../src/product/app/desktop/settings/instance-credential.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -95,7 +95,7 @@ describe('ADR-0334: the instance API Key card', () => {
     const controller = stubController({})
     const { container } = await mount(controller)
     const card = container.querySelector('[aria-label="实例 API Key"]')!
-    expect(card.textContent).toContain('未配置：真实模型回合需要实例 API Key。')
+    expect(card.textContent).toContain('未设置：填入 API Key 后才能调用模型。')
     expect(card.textContent).toContain(INSTANCE_CREDENTIAL_NAME)
 
     const save = Array.from(card.querySelectorAll('button')).find(item => item.getAttribute('aria-label') === '保存实例 API Key')!
@@ -106,7 +106,7 @@ describe('ADR-0334: the instance API Key card', () => {
     await act(async () => { save.click() })
     expect(controller.saveMock).toHaveBeenCalledWith(SECRET)
     expect(controller.readMock).toHaveBeenCalledTimes(2)
-    expect(card.textContent).toContain('已保存；值不回显。')
+    expect(card.textContent).toContain('已保存')
     expect(container.querySelector<HTMLInputElement>('input[aria-label="实例 API Key 输入"]')!.value).toBe('')
     expect(container.textContent).not.toContain(SECRET)
   })
@@ -119,7 +119,7 @@ describe('ADR-0334: the instance API Key card', () => {
     await act(async () => {
       Array.from(card.querySelectorAll('button')).find(item => item.getAttribute('aria-label') === '保存实例 API Key')!.click()
     })
-    expect(card.textContent).toContain('当前值由启动环境变量提供（只读）')
+    expect(card.textContent).toContain('当前密钥来自系统环境变量')
     expect(container.querySelector<HTMLInputElement>('input[aria-label="实例 API Key 输入"]')!.value).toBe(SECRET)
   })
 
@@ -133,16 +133,16 @@ describe('ADR-0334: the instance API Key card', () => {
   it('reports the env source as read-only and a file source as configured', async () => {
     const env = stubController({ read: { kind: 'read', configured: true, source: 'env', writable: false } })
     const first = await mount(env)
-    expect(first.container.querySelector('[aria-label="实例 API Key"]')!.textContent).toContain('启动环境变量；只读')
+    expect(first.container.querySelector('[aria-label="实例 API Key"]')!.textContent).toContain('系统环境变量；需在终端修改')
     const file = stubController({ read: { kind: 'read', configured: true, source: 'file', writable: true } })
     const second = await mount(file)
-    expect(second.container.querySelector('[aria-label="实例 API Key"]')!.textContent).toContain('来源：本机凭据文件')
+    expect(second.container.querySelector('[aria-label="实例 API Key"]')!.textContent).toContain('已设置（保存在本机）')
   })
 
   it('names an unreachable read instead of inventing a state', async () => {
     const controller = stubController({ read: { kind: 'unavailable', code: 'unreachable' } })
     const { container } = await mount(controller)
-    expect(container.querySelector('[aria-label="实例 API Key"]')!.textContent).toContain('凭据状态读取失败：')
+    expect(container.querySelector('[aria-label="实例 API Key"]')!.textContent).toContain('密钥状态没读到：')
     expect(recentRefusals().some((item) => item.code === 'unreachable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
   })
 })

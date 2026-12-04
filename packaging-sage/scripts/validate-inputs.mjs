@@ -143,7 +143,9 @@ function validateRuntime(input) {
   if (JSON.stringify(closureFiles.map(row => row.path)) !== JSON.stringify(graph.files)) {
     throw new Error('app runtime closure file list does not match the reachable module graph')
   }
-  const actualLibFiles = rows.filter(row => row.kind === 'file' && row.relative.startsWith('lib/')).map(row => row.relative)
+  // walkTree walks directories before files, so `commerce/…` precedes `commerce-mcp-server.js`;
+  // the reachable graph is a plain lexicographic list. Compare the same order.
+  const actualLibFiles = rows.filter(row => row.kind === 'file' && row.relative.startsWith('lib/')).map(row => row.relative).sort()
   if (JSON.stringify(actualLibFiles) !== JSON.stringify(graph.files)) {
     throw new Error('app runtime lib contains files outside the reachable production graph')
   }

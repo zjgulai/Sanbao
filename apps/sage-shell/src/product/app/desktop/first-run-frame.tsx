@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react'
-import { Icon, SageBrandLogo, type DesktopIconName } from './icons.js'
+import { DESKTOP_COPY } from './ui/copy-catalog.js'
+import { Icon, SageBrandLogo, type DesktopIconName } from './ui/icons.js'
 
 /** What Sage does, in the user's words. Each line is backed by a shipped capability: the
  *  kickoff confirmation card, the 53-seat expert catalogue (a catalogue, not a multi-expert
  *  runtime — so the line says "find", not "collaborate"), and the approval / acceptance flow. */
 const POINTS: readonly { readonly icon: DesktopIconName, readonly title: string, readonly detail: string }[] = [
-  { icon: 'compose', title: '交办一件事', detail: '写下目标，Sage 先和你确认计划，再开工。' },
-  { icon: 'team', title: '按岗位找专家', detail: '53 位内置专家，覆盖选品、投放、供应链与合规。' },
-  { icon: 'check', title: '每一步都有交代', detail: '需要你决定时会停下来等你；成果由你验收。' },
+  { icon: 'compose', title: '交办一件事', detail: '写下目标，Sage 先和你核对方案再开始做。' },
+  { icon: 'team', title: '按岗位找专家', detail: '53 位内置专家，覆盖选品、广告、供应链与合规。' },
+  { icon: 'check', title: '关键步骤你拍板', detail: '拿不准的决定会停下来问你，成果确认后再收尾。' },
 ]
 
 /** The first-run frame shared by 登录 (S001) and 首次引导 (S002): a brand column that says what
@@ -22,10 +23,10 @@ export function FirstRunFrame({ screen, className, children }: {
     <aside className="first-run-brand" aria-label="Sage 简介">
       <SageBrandLogo width={110} height={48} />
       {/* Two spans keep the sentence contiguous in text while breaking it at a phrase boundary. */}
-      <p className="first-run-tagline"><span>出海品牌的 AI 数字同事</span><span>与多专家协作工作台</span></p>
+      <p className="first-run-tagline"><span>{DESKTOP_COPY.firstRun.brandTaglineTop}</span><span>{DESKTOP_COPY.firstRun.brandTaglineBottom}</span></p>
       <ul className="first-run-points">
         {POINTS.map((point) => <li key={point.title}>
-          <Icon name={point.icon} size={20} />
+          <Icon name={point.icon} size={18} />
           <div><strong>{point.title}</strong><span>{point.detail}</span></div>
         </li>)}
       </ul>

@@ -6,6 +6,7 @@ import test from 'node:test'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { nodeCommand } from './lib/real-node.mjs'
+import { checksForScope } from './gate.mjs'
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const gate = join(repoRoot, 'scripts', 'gate.mjs')
@@ -44,6 +45,8 @@ const REQUIRED_SAGE_CHECKS = [
   'sage-service-consumption-selftest',
   'sage-appservice-import-firewall',
   'sage-appservice-import-firewall-selftest',
+  'sage-architecture-rules',
+  'sage-architecture-rules-selftest',
   'sage-route-authority',
   'sage-route-authority-selftest',
   'sage-hook-order',
@@ -71,8 +74,11 @@ const REQUIRED_SAGE_CHECKS = [
   'sage-manual-storage-claims',
   'expert-registry-bundles',
   'expert-registry-bundles-selftest',
+  'base-version-single-source',
   'plugin-market-registry',
   'plugin-market-registry-selftest',
+  'billing-desktop-reuse-admission',
+  'billing-desktop-reuse-admission-selftest',
   'figma-surface-alignment',
   'figma-surface-alignment-selftest',
 ]
@@ -160,4 +166,15 @@ test('根命令默认走 Sage，legacy scope 与 gate:legacy* 脚本均已移除
   const workflowGateLines = workflow.split('\n').filter((line) => line.includes('node scripts/gate.mjs'))
   assert.equal(workflowGateLines.length, 4)
   for (const line of workflowGateLines) assert.match(line, /--scope sage/u)
+})
+
+// Run the actual registry callbacks, not a second imitation registration.
+test('BR-01 Sage 注册真实执行准入与 selftest', () => {
+  const checks = checksForScope('sage')
+  for (const name of ['billing-desktop-reuse-admission', 'billing-desktop-reuse-admission-selftest']) {
+    const check = checks.find((entry) => entry.name === name)
+    assert.ok(check, name)
+    const result = check.run()
+    assert.equal(result.passed, true, result.violations.join('\n'))
+  }
 })

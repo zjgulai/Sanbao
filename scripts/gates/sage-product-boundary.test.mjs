@@ -108,3 +108,16 @@ test('fails loud on an empty scan', () => {
   assert.equal(result.passed, false)
   assert.match(result.violations[0], /no readable source/u)
 })
+
+test('E2E-14: rejects un-gated hardcoded coming-soon copy outside comments', () => {
+  const bad = checkSageProductBoundary({
+    files: withFile('apps/sage-shell/src/product/app/desktop/main.tsx', 'export const label = "这项功能即将推出"'),
+  })
+  assert.equal(bad.passed, false)
+  assert.ok(bad.violations.some((v) => v.includes('即将推出')))
+
+  const commentOnly = checkSageProductBoundary({
+    files: withFile('apps/sage-shell/src/product/app/desktop/main.tsx', '// 即将推出 must never appear in literals'),
+  })
+  assert.equal(commentOnly.passed, true)
+})

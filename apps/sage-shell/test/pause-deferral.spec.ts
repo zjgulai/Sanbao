@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createPendingInputs } from '../src/main/pending-inputs.js'
-import { createSessionChannel } from '../src/main/session-channel.js'
+import { createPendingInputs } from '../src/main/session/pending-inputs.js'
+import { createSessionChannel } from '../src/main/session/session-channel.js'
 
 /**
  * Ticket 007 (US-020/021): the paused-send deferral and the send/resume race.

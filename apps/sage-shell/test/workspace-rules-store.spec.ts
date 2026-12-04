@@ -9,7 +9,7 @@ import {
   mutateWorkspaceRules,
   readWorkspaceRules,
   workspaceRulesPath,
-} from '../src/main/workspace-rules-store.js'
+} from '../src/main/workspace/workspace-rules-store.js'
 import type { WorkspaceRuleWriteRequest } from '../src/appservice/contracts.js'
 
 const roots: string[] = []

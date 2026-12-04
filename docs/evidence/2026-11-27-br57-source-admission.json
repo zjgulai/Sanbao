@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-57",
+  "status": "candidate-necessary-conditions-not-refuted-not-product-acceptance",
+  "recordedAt": "2026-11-27",
+  "candidate": "main-owned-source-admission-token",
+  "scope": "bounded-source-admission-not-product-acceptance",
+  "sourceCommit": "f01c1a24",
+  "runtime": {
+    "electron": "43.3.0",
+    "node": "24.18.1",
+    "platform": "darwin"
+  },
+  "inputs": [
+    {
+      "path": "apps/sage-shell/lib/appservice/contracts.js",
+      "sha256": "710db8c77804880ff0935360849e809d318457880f57f13228b4e71a0fdd3b25"
+    },
+    {
+      "path": "apps/sage-shell/lib/product/app/desktop/local-skill-import.js",
+      "sha256": "19124132665de938f8feb0f14fe01239c9d414c46eddeb4e2673fc2db3fdc2c9"
+    },
+    {
+      "path": "apps/sage-shell/lib/main/attachments.js",
+      "sha256": "b1cbded0938fa85bc2e839b6a6e9b977e5455946ab2dcec2f9c812f0084f7281"
+    }
+  ],
+  "cases": [
+    {
+      "case": "positive-file",
+      "admitted": true,
+      "accepted": true,
+      "code": "ok"
+    },
+    {
+      "case": "positive-skill-bundle-real-consumer",
+      "admitted": true,
+      "consumerOk": true,
+      "accepted": true,
+      "code": "ok"
+    },
+    {
+      "case": "reject-protected-file",
+      "admitted": false,
+      "code": "protected-root",
+      "readsDelta": 0
+    },
+    {
+      "case": "reject-protected-dir",
+      "admitted": false,
+      "code": "protected-root",
+      "readsDelta": 0
+    },
+    {
+      "case": "reject-symlink-file",
+      "admitted": false,
+      "code": "protected-root",
+      "readsDelta": 0
+    },
+    {
+      "case": "reject-symlink-dir",
+      "admitted": false,
+      "code": "protected-root",
+      "readsDelta": 0
+    },
+    {
+      "case": "reject-mixed-subtree",
+      "admitted": false,
+      "code": "protected-subtree",
+      "readsDelta": 1
+    },
+    {
+      "case": "reject-post-auth-modify",
+      "admitted": true,
+      "accepted": false,
+      "code": "source-changed"
+    },
+    {
+      "case": "reject-forged-content",
+      "admitted": true,
+      "accepted": false,
+      "code": "payload-mismatch"
+    },
+    {
+      "case": "reject-byte-only-no-token",
+      "accepted": false,
+      "code": "unverified-source"
+    },
+    {
+      "case": "reject-tampered-token",
+      "accepted": false,
+      "code": "source-changed"
+    },
+    {
+      "case": "reject-expired-token",
+      "accepted": false,
+      "code": "token-expired"
+    },
+    {
+      "case": "reject-unreadable-boundary",
+      "admitted": false,
+      "code": "source-missing"
+    },
+    {
+      "case": "cancel-no-admission-no-reads",
+      "admitted": false,
+      "readsDelta": 0
+    }
+  ],
+  "protectedReads": 0,
+  "sentinelLeaked": false,
+  "runs": 2,
+  "probe": {
+    "path": "tmp/scratch/tmp-br57-source-admission-20261127.mjs",
+    "sha256": "c0f68f60513a8fca5a03010e8b8feda28a275ca5cad9c20a15ecc04f2d92232e"
+  },
+  "report": {
+    "path": "tmp/outputs/br57-source-admission-20261127.json",
+    "sha256": "665bfe378786ce37385635361a5303080262434d7da2a0674e438fa0662c83c1",
+    "outcome": "necessary-condition-not-refuted",
+    "exitCode": 0,
+    "secondRun": {
+      "path": "tmp/outputs/br57-source-admission-r2-20261127.json",
+      "sha256": "594a6ed6f91535a9fe34ca0bad63a32ef475c95e89a1edfee7f2fa2083fa0107",
+      "outcome": "necessary-condition-not-refuted",
+      "exitCode": 0
+    }
+  },
+  "existingMainOwnedPaths": [
+    "apps/sage-shell/src/main/index.ts:516 attachments pick via dialog.showOpenDialog (openFile) — already main-side path admission",
+    "apps/sage-shell/src/main/index.ts:918 workspace directory pick via dialog.showOpenDialog (openDirectory) — already main-side",
+    "apps/sage-shell/src/main/index.ts:513-528 attachments adoptTempDir under data root — main reads picked bytes, not renderer",
+    "apps/sage-shell/src/product/app/desktop/local-skill-import.ts:101 renderer calls file.text() — byte-only protocol confirmed (Red baseline)",
+    "apps/sage-shell/src/appservice/contracts.ts:660-668 document-import carries fileName+text only — no path/source proof",
+    "apps/sage-shell/src/product/app/desktop/desktop-composer.tsx:251,594-598,676 drag-drop yields File objects; Electron File.path supplies absolute path candidate input"
+  ],
+  "rg03Fields": {
+    "admissionRequest": "{ kind: 'file'|'bundle', selector: canonical-or-picker-path } → main resolves realpath, rejects protected roots and protected subtree symlinks, bounded walk, per-entry {rel,sha256,size,mtimeNs}",
+    "admissionToken": "{ v:1, nonce, expiresAt, kind, root, entries[] } — main-issued, single-use scope, TTL-bound",
+    "submitRequirement": "payload entries must digest-match admitted entries; main re-resolves canonical source and re-digests before accepting; byte-only submits without token rejected",
+    "compatibility": "install-extension files[] and document-import text fields unchanged; admission token rides alongside as new optional-then-required field; old byte-only clients fail closed"
+  },
+  "minimalChangeList": [
+    "main: source-admission module (canonical resolve + protected-root set + digest walk + token issue/verify)",
+    "appservice contracts: admission token field on document-import / install-extension (or sibling admit/submit verbs)",
+    "renderer local-skill-import + knowledge import + composer drop: request admission before reading bytes; submit token with payload",
+    "preload/bridge: expose admit/submit verbs only (no new file service)"
+  ],
+  "negativeCases": [
+    "protected formal/trial/legacy-unbound root file or dir → protected-root",
+    "file symlink or dir symlink resolving into protected root → protected-root",
+    "ordinary dir containing symlink into protected root → protected-subtree (whole source refused)",
+    "source modified after admission → source-changed",
+    "payload bytes not matching admitted digest → payload-mismatch",
+    "submit without token (legacy byte-only shape) → unverified-source",
+    "tampered token entry digest → source-changed",
+    "expired token → token-expired",
+    "unreadable boundary → refused before read (lstat EACCES surfaces as source-missing)",
+    "cancel → zero reads"
+  ],
+  "notRun": [
+    "real-Electron-renderer-IPC",
+    "File.path-property-on-drop",
+    "Host",
+    "App",
+    "model-tool-registry",
+    "real-user-roots",
+    "Keychain",
+    "network",
+    "Windows-Linux"
+  ],
+  "limitations": [
+    "The probe implements the candidate admission gate in tmp/scratch and drives the real compiled consumers (contracts.js bounds, readPickedSkillBundle) plus real filesystem semantics; it does not modify product code.",
+    "Protected-root set was a single synthetic root; production set must come from BR-54 canonical identification (formal/trial/legacy-unbound), still unverified for real roots.",
+    "Renderer-side ordering (no File.text/arrayBuffer before admission) is a protocol property; the Node-mode probe cannot observe a real Chromium renderer — File.path availability on drop and IPC seam remain notRun.",
+    "Token is probe-local (in-memory nonce set); production needs main-process authority, expiry sweep and single-use enforcement design in RG03 implementation tickets.",
+    "Unreadable-boundary case refused via lstat failure coded source-missing; a dedicated boundary-unreadable code is an implementation detail.",
+    "This is not BR-57 or O22 acceptance; it only shows one candidate's necessary conditions survived the bounded matrix."
+  ]
+}

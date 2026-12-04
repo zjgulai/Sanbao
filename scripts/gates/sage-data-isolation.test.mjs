@@ -7,9 +7,9 @@ import { checkSageDataIsolation, collectSageDataIsolationFiles } from './sage-da
 
 const PATHS_FILE = 'apps/sage-shell/src/profile/paths.ts'
 const LAYOUT_FILE = 'apps/sage-shell/src/profile/layout.ts'
-const RUNTIME_FILE = 'apps/sage-shell/src/main/runtime.ts'
+const RUNTIME_FILE = 'apps/sage-shell/src/main/runtime/runtime.ts'
 const MAIN_FILE = 'apps/sage-shell/src/main/index.ts'
-const HOST_PROCESS_FILE = 'apps/sage-shell/src/main/host-process.ts'
+const HOST_PROCESS_FILE = 'apps/sage-shell/src/main/runtime/host-process.ts'
 const HOST_FILE = 'apps/sage-shell/src/host/index.ts'
 const MATERIALIZE_SCRIPT = 'apps/sage-shell/scripts/materialize.mjs'
 const PREVIEW_SCRIPT = 'apps/sage-shell/scripts/preview.mjs'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createFileCandidates, createFileReferences, isWorkspaceRelativePath } from '../src/main/workspace-files.js'
+import { createFileCandidates, createFileReferences, isWorkspaceRelativePath } from '../src/main/workspace/workspace-files.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { withProjectionReadTestAdmission } from './support/projection-read-test-runner.js'
@@ -137,7 +137,7 @@ describe('using a reference re-checks the version before reading', () => {
   })
 
   it('turns thrown BridgeCallError into named refusals across file references, candidates, and run logs (ADR-0426 D8)', async () => {
-    const { createRunLogs } = await import('../src/main/run-logs.js')
+    const { createRunLogs } = await import('../src/main/observability/run-logs.js')
     let shouldThrow = false
     const throwingBridge = async () => {
       if (shouldThrow) {

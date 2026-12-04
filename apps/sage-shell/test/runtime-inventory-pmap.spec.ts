@@ -7,7 +7,7 @@ import {
   collectPmapEvidence,
   type PmapComponentEvidence,
   type PmapFsPorts,
-} from '../src/main/runtime-inventory-pmap.js'
+} from '../src/main/runtime/runtime-inventory-pmap.js'
 
 const NOW = '2026-10-02T12:00:00Z'
 const BASE_BUNDLE = '@deepseek-ai/dsh-base'

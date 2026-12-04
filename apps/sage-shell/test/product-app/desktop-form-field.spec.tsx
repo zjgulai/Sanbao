@@ -6,7 +6,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { FormField } from '../../src/product/app/desktop/form-field.js'
+import { FormField } from '../../src/product/app/desktop/ui/form-field.js'
 
 beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
 const cleanups: Array<() => void> = []

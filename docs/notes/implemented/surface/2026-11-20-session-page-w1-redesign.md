@@ -15,7 +15,7 @@ source: human+ai
 - 日期：2026-11-20
 - 状态：implemented
 - 决策记录：[ADR-0505](../../../adr/ADR-0505.md)
-- 关联：[优化迭代计划](../../../plans/2026-11-20-sage-desktop-uiux-deep-optimization.md) W1、[页面×状态总账](../../../specs/2026-11-20-sage-page-state-ledger.md)、[方向稿](../../../../drafts/design/session-directions-2026-11-20.html)
+- 关联：[优化迭代计划](../../../plans/2026-11-20-sage-desktop-uiux-deep-optimization.md) W1、[页面×状态总账](../../../specs/2026-11-20-sage-page-state-ledger.md)、方向稿 `drafts/design/session-directions-2026-11-20.html`（本机草稿，未入库）
 
 ## Problem
 

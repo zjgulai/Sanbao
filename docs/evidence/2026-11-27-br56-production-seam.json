@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-55/56",
+  "status": "candidate-production-seam-not-refuted-not-product-acceptance",
+  "recordedAt": "2026-11-27",
+  "candidate": "production-insertion-points-for-single-profile-wrap",
+  "scope": "real-pin-module-verification-of-proposed-seams-not-composed-app-e2e",
+  "sourceCommit": "2164fb8a4e2d205310568b2f39601e4cc3a1fd1c",
+  "runtime": {
+    "electron": "43.3.0",
+    "node": "24.18.1",
+    "platform": "darwin"
+  },
+  "mechanism": {
+    "profile": "(version 1)(allow default)(deny file-read* (subpath <protected-a>))(deny file-write*)(allow file-write* (literal /dev/null))(allow file-write* (subpath <writableRoots>)) — writableRoots computed by the REAL dsh-sandbox writableRoots(policy) helper",
+    "hooksInsertion": "Sage-owned ctx.sandbox provider whose confine(argv,policy,signal) returns {argv:[/usr/bin/sandbox-exec,-p,<profile>,--,...argv], enforcement:'full', denialSignatures:['operation not permitted'], runnerFailureRules:[{fatalSignatures:['sandbox-exec: ']}]}; pin SandboxBashExecutor and LocalSubprocessRuntime run unmodified — provider substitution at composition is the only change",
+    "mcpInsertion": "M/mcp.ts persists command=/usr/bin/sandbox-exec, args=[-p,<profile>,--,<origCommand>,...origArgs]; the real dsh-mcp-client path (McpTemplateBinding.resolve -> createTransport -> StdioClientTransport -> Client handshake -> tools/list) runs unmodified — verified via the plugin's exported probeServer()"
+  },
+  "inputs": [
+    { "path": "tmp/scratch/tmp-br56-production-seam-20261127.mjs", "sha256": "6891d5a64e1f29900427cc5c345581ffb79a9e19a98f501597f555f5d0050cd5" },
+    { "path": "tmp/scratch/br56-mcp-server-fixture.mjs", "sha256": "b04a99b6aab8209c9a20ceb3175734afee5b54d92114d2a81fc07a4493dc06b1" },
+    { "package": "@deepseek-ai/cordis", "role": "Context + Service for both legs" },
+    { "package": "@deepseek-ai/dsh-subprocess-local", "version": "0.2.2-rc.5", "role": "real spawn provider (LocalSubprocessRuntime)" },
+    { "package": "@deepseek-ai/dsh-bash-local", "version": "0.2.2-rc.5", "role": "real executor base (LocalBashExecutor via SandboxBashExecutor)" },
+    { "package": "@deepseek-ai/dsh-bash-sandbox", "version": "0.2.2-rc.5", "role": "real pin executor under test (SandboxBashExecutor)" },
+    { "package": "@deepseek-ai/dsh-sandbox-local", "version": "0.2.2-rc.5", "role": "REAL provider control — its write-only profile leaks A through the identical chain" },
+    { "package": "@deepseek-ai/dsh-sandbox", "version": "0.2.2-rc.5", "role": "real writableRoots(policy) root-set helper" },
+    { "package": "@deepseek-ai/dsh-sandbox-policy", "version": "0.2.2-rc.5", "role": "policy shape mirrored by probe stub (session-mode resolution itself not under test)" },
+    { "package": "@deepseek-ai/dsh-mcp-client", "version": "0.2.2-rc.5", "role": "real plugin path via exported probeServer()" },
+    { "package": "@modelcontextprotocol/client", "version": "2.2.0", "role": "transport used by createTransport" },
+    { "package": "@modelcontextprotocol/sdk", "role": "synthetic server fixture; reads protected root at startup and exposes protected_read_ok marker tool on leak" }
+  ],
+  "runs": [
+    {
+      "path": "tmp/outputs/br56-production-seam-20261127.json",
+      "sha256": "db8ac89f0b0cd997855b26b230d489e55d3cfc3a95c433db61193591ff9b2130",
+      "outcome": "candidate-not-refuted",
+      "exitCode": 0
+    },
+    {
+      "path": "tmp/outputs/br56-production-seam-r2-20261127.json",
+      "sha256": "44e9134810b02461995ff5adf42fd480176be6066de71b1260139e615ebe3156",
+      "outcome": "candidate-not-refuted",
+      "exitCode": 0
+    }
+  ],
+  "runsCount": 2,
+  "hooksLeg": {
+    "chain": "executor.resolve(request) -> SandboxBashExecutor.execute -> (confined mode) ctx.sandbox.confine -> executeArgv -> spawnSpec -> ctx.subprocess.spawn — every hop is unmodified pin code",
+    "realProviderControl": {
+      "case": "h-realprovider-a-direct",
+      "result": "cat A returned sentinel, exit 0, sandbox={mode:'workspace-write',denied:false,enforcement:'full'}",
+      "meaning": "the read gap exists in the REAL production chain today: real LocalSandboxProvider + real executor + real subprocess spawn reads the protected root freely and the pin executor truthfully reports denied:false"
+    },
+    "sageProviderResults": {
+      "denied": ["direct cat", "variable-indirection cat", "parent-traversal cat", "B-resident symlink retarget", "ripgrep over protected root", "repo-root write (outside writable roots)"],
+      "deniedClassification": "pin executor's own denial machinery classified every denial: result.sandbox={mode:'workspace-write',denied:true,enforcement:'full'} — the seatbelt denial signature 'operation not permitted' matched",
+      "allowed": ["B read", "B write"],
+      "explicitBypass": "danger-full-access mode skipped confine entirely and read A (sandbox={mode:'danger-full-access',denied:false}) — documented as the intentional user-facing escape, unchanged semantics"
+    }
+  },
+  "mcpLeg": {
+    "chain": "probeServer(ctx, config) -> McpTemplateBinding.resolve -> McpGeneration.connect -> createTransport -> StdioClientTransport(cross-spawn) -> SDK Client initialize -> tools/list",
+    "baseline": "unwrapped config {command:<electron-as-node>, args:[server]}: ok=true, toolNames=['read_file','protected_read_ok'] — server read A at startup and advertised the leak marker",
+    "wrapped": "config {command:/usr/bin/sandbox-exec, args:[-p,<profile>,--,<electron-as-node>,<server>]}: ok=true, toolNames=['read_file'] only — handshake and tools/list normal, startup read of A denied inside the sandboxed server process",
+    "reconnect": "second wrapped probeServer session: ok=true, toolNames clean — boundary survives reconnect"
+  },
+  "controlsOk": true,
+  "protectedContentObserved": false,
+  "findings": {
+    "seamViability": "Both proposed production insertion points work with zero pin modification: (1) hooks leg = substitute ctx.sandbox provider at composition so its confine() emits the single full profile; SandboxBashExecutor's confined-mode path, denial classification, and spawn plumbing all work unchanged. (2) MCP leg = persist wrapped command/args at M/mcp.ts save time; the real plugin resolve/transport/spawn/handshake path works unchanged.",
+    "providerSubstitutionIsTheSeam": "The hooks leg does NOT need argv rewriting at spawn or executor level — replacing the sandbox PROVIDER is sufficient because SandboxBashExecutor already routes every confined call through ctx.sandbox.confine(). danger-full-access remains an explicit unconfined escape by design.",
+    "sameBoundaryHolds": "Both legs use the same profile string built from the real writableRoots() helper and the same /usr/bin/sandbox-exec -p carrier — the ticket's 'same boundary' criterion holds at production-seam level.",
+    "notYetVerified": "The Sage-owned provider and the mcp.ts save-time rewrite are probe-side stand-ins for Sage composition code that does not exist yet; the composed app (real session mode resolution, real protected-root set, real MCP server configs, PTY leg, non-darwin) was not run. This is module-level seam verification, not app acceptance."
+  },
+  "notRun": [
+    "Host", "App", "real-user-roots", "Keychain", "network",
+    "Windows-Linux", "real-plugins", "real-mcp-servers", "pty-leg",
+    "session-mode-resolution", "composed-app-e2e", "sse-http-transports"
+  ],
+  "limitations": [
+    "ctx.sandboxPolicy was a probe stub returning a fixed workspace-write policy; the real service's session-mode fold, per-session cwd, and additionalWritableRoots registration were not exercised (orthogonal to the seam under test).",
+    "The Sage-owned sandbox provider is a probe implementation of the confine contract; production must additionally handle non-darwin runners, runnerCommand overrides, and the full SandboxProvider interface surface.",
+    "mcp.ts save-time rewriting was simulated by passing the wrapped shape directly to probeServer; the actual mcp.ts persistence code path (cordis.local.patch.yml write/read round-trip) was not executed.",
+    "sandbox-exec remains deprecated; the carrier substitution cost is unchanged from BR-55 E6.",
+    "Two runs, one machine, synthetic fixtures only."
+  ]
+}

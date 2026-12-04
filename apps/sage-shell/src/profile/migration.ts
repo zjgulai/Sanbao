@@ -1,8 +1,8 @@
 /** Fail-closed fixture-only import harness for a later, explicitly approved legacy migration. */
 
-import { createHash } from 'node:crypto'
 import { copyFile, lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { sha256Hex } from './digest.js'
 
 /** A fixture root must carry this marker before the import harness will touch it. */
 export const FIXTURE_IMPORT_MARKER = '.sage-fixture-import'
@@ -37,9 +37,6 @@ export interface FixtureImportReceipt {
   readonly files: readonly FixtureImportReceiptFile[]
 }
 
-function sha256(content: Uint8Array): string {
-  return createHash('sha256').update(content).digest('hex')
-}
 
 function isInside(root: string, target: string): boolean {
   const distance = relative(root, target)
@@ -201,7 +198,7 @@ export async function stageFixtureOnlyImport(input: FixtureOnlyImportInput): Pro
       const sourceBytes = await readFile(from)
       const targetBytes = await readFile(to)
       if (!sourceBytes.equals(targetBytes)) throw new Error(`sage shell: fixture import checksum mismatch: ${relativePath}`)
-      files.push({ path: relativePath, bytes: targetBytes.byteLength, sha256: sha256(targetBytes) })
+      files.push({ path: relativePath, bytes: targetBytes.byteLength, sha256: sha256Hex(targetBytes) })
     }
     return writeReceipt(destination, files)
   } catch (cause) {
@@ -253,7 +250,7 @@ export async function verifyFixtureOnlyImport(input: {
     const file = await lstat(path)
     if (file.isSymbolicLink() || !file.isFile()) throw new Error(`sage shell: fixture import receipt file is unsafe: ${item.path}`)
     const bytes = await readFile(path)
-    if (bytes.byteLength !== item.bytes || sha256(bytes) !== item.sha256) {
+    if (bytes.byteLength !== item.bytes || sha256Hex(bytes) !== item.sha256) {
       throw new Error(`sage shell: fixture import receipt checksum mismatch: ${item.path}`)
     }
   }

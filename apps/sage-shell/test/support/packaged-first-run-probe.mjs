@@ -728,7 +728,7 @@ async function collectVisualReadings(call, evaluate) {
     : { present: true, channelState, pressureTokens: rawUsage.pressureTokens ?? null, contextWindow: rawUsage.contextWindow ?? null }
 
   // Why the renderer has no `session` at all — the chip cannot render without one.
-  // `parseDesktopSession` (product/app/desktop/session.ts) returns null on the FIRST failing
+  // `parseDesktopSession` (product/app/desktop/session/session.ts) returns null on the FIRST failing
   // precondition, so the useful reading is not "session is absent" but "which condition refused
   // it". The checks below are a transcription of that function's guards; each is reported by
   // name so the next step is a fix, not another round of guessing.
@@ -874,7 +874,7 @@ async function collectVisualReadings(call, evaluate) {
     status: candidates.status,
     state: candidates.body?.state ?? null,
     code: candidates.body?.code ?? null,
-    // The route's own field is `entries` (main/workspace-files.ts createFileCandidates →
+    // The route's own field is `entries` (main/workspace/workspace-files.ts createFileCandidates →
     // FileCandidateStatus). Reading `items` here counted nothing on every run and would have
     // recorded a working listing as an empty one.
     entryCount: Array.isArray(candidates.body?.entries) ? candidates.body.entries.length : null,

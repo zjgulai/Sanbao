@@ -7,7 +7,7 @@
  */
 import type { DraftStatus } from '../../src/appservice/contracts.js'
 import type { DraftCustodyAdmissionPorts } from '../../src/appservice/draft-custody-admission.js'
-import { createDraftCustodyDispatchPort } from '../../src/main/draft-custody-dispatch.js'
+import { createDraftCustodyDispatchPort } from '../../src/main/matter/draft-custody-dispatch.js'
 
 type ReconcileAnswer =
   | { readonly state: 'settled', readonly matterRef: string }

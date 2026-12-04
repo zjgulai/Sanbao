@@ -5,11 +5,8 @@
  *  the state read — take an acceptance decision, open one knowledge base, fork a draft from a
  *  message. Types and parsers stay next to their calls so a wire change cannot update one half. */
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import { parseKnowledgeBase, type DesktopKnowledgeBase } from './client-readout-parsers.js'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
+import { parseKnowledgeBase, type DesktopKnowledgeBase } from './client/client-readout-parsers.js'
+import { isRecord } from '../../../base/record.js'
 
 /** R5: one stored acceptance decision. `reason` is the user's own words (empty only on an
  *  acceptance), and `artifactVersion` is null when the decision named no version. */
@@ -292,6 +289,7 @@ export interface DesktopAutomationRun {
   readonly outcome: 'running' | 'succeeded' | 'failed' | 'skipped'
   readonly reason: string | null
   readonly playbookRunRef?: string | null
+  readonly definitionDeleted?: boolean
 }
 
 /** R11: the state slot. `schedulerState` is main's live timer fact. */
@@ -361,7 +359,8 @@ function parseAutomationRun(input: unknown): DesktopAutomationRun | null {
     || (input.endedAt !== null && (typeof input.endedAt !== 'string' || input.endedAt === ''))
     || (input.outcome !== 'running' && input.outcome !== 'succeeded' && input.outcome !== 'failed' && input.outcome !== 'skipped')
     || (input.reason !== null && typeof input.reason !== 'string')
-    || (input.playbookRunRef !== undefined && input.playbookRunRef !== null && typeof input.playbookRunRef !== 'string')) return null
+    || (input.playbookRunRef !== undefined && input.playbookRunRef !== null && typeof input.playbookRunRef !== 'string')
+    || (input.definitionDeleted !== undefined && typeof input.definitionDeleted !== 'boolean')) return null
   return {
     runId: input.runId,
     definitionId: input.definitionId,
@@ -370,6 +369,7 @@ function parseAutomationRun(input: unknown): DesktopAutomationRun | null {
     outcome: input.outcome,
     reason: input.reason,
     ...(input.playbookRunRef === undefined ? {} : { playbookRunRef: input.playbookRunRef }),
+    ...(input.definitionDeleted === undefined ? {} : { definitionDeleted: input.definitionDeleted }),
   }
 }
 
@@ -448,10 +448,12 @@ export type DesktopAutomationWriteRequest =
   | { readonly operation: 'enable'; readonly definitionId: string }
   | { readonly operation: 'disable'; readonly definitionId: string }
   | { readonly operation: 'run-now'; readonly definitionId: string }
+  | { readonly operation: 'delete'; readonly definitionId: string }
 
 export type DesktopAutomationWriteOutcome =
   | { readonly kind: 'saved'; readonly definition: DesktopAutomationDefinition }
   | { readonly kind: 'ran'; readonly run: DesktopAutomationRun }
+  | { readonly kind: 'deleted'; readonly definitionId: string }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unavailable' }
 
@@ -471,6 +473,9 @@ export async function writeDesktopAutomation(request: DesktopAutomationWriteRequ
     if (result.state === 'ran') {
       const run = parseAutomationRun(result.run)
       return run === null ? { kind: 'unavailable' } : { kind: 'ran', run }
+    }
+    if (result.state === 'deleted' && typeof result.definitionId === 'string' && result.definitionId !== '') {
+      return { kind: 'deleted', definitionId: result.definitionId }
     }
     if (result.state === 'refused' && typeof result.code === 'string' && result.code !== '') {
       return { kind: 'refused', code: result.code }
@@ -540,11 +545,21 @@ export function parseScheduleCatalog(input: unknown): DesktopScheduleCatalog | n
   return { state: 'read', entries }
 }
 
-/** T4: the two schedule writes share one session-core route. `after_seconds` is the only
- *  selector the Automation surface offers — the other kinds stay host/API-only for now.
- *  T15: `executorRef` declares an Executor (`'default'` or a preset id); absent = 仅回投提醒. */
+/** T4 + E2E-12 (A02): all six declared schedule selectors (`after_seconds`, `at`, `every_seconds`, `daily`, `weekly`, `cron`) plus `delete`. */
 export type DesktopScheduleWriteRequest =
-  | { readonly action: 'create'; readonly matterRef: string; readonly title: string; readonly prompt: string; readonly after_seconds: number; readonly executorRef?: string }
+  | {
+    readonly action: 'create'
+    readonly matterRef: string
+    readonly title: string
+    readonly prompt: string
+    readonly executorRef?: string
+    readonly after_seconds?: number
+    readonly at?: string | { readonly date: string; readonly time: string; readonly time_zone: string }
+    readonly every_seconds?: number
+    readonly daily?: { readonly time: string; readonly time_zone: string }
+    readonly weekly?: { readonly time: string; readonly time_zone: string; readonly weekdays: readonly number[] }
+    readonly cron?: { readonly expression: string; readonly time_zone: string }
+  }
   | { readonly action: 'delete'; readonly matterRef: string; readonly sessionId: string; readonly id: string }
 
 export type DesktopScheduleWriteOutcome =
@@ -581,107 +596,13 @@ export async function writeDesktopSchedule(request: DesktopScheduleWriteRequest)
   }
 }
 
-/** T6 (dsh-mcp-client 挂载): one saved MCP server as main reports it — `saved` means the
- *  plugin row is durable and mounts at next launch; `mounted` means the live tool registry
- *  carries `mcp__<serverName>__*` rows (the same list the model sees); `saved-no-tools` means
- *  the row mounted but the namespace holds no tools (server down or sync failed). */
-export interface DesktopMcpServer {
-  readonly id: string
-  readonly serverName: string
-  readonly transport: 'stdio' | 'streamable-http'
-  readonly state: 'saved' | 'mounted' | 'saved-no-tools'
-  readonly tools: readonly string[]
-}
-
-export type DesktopMcpCatalog =
-  | { readonly state: 'read'; readonly servers: readonly DesktopMcpServer[]; readonly mountNote: string }
-  | { readonly state: 'unavailable'; readonly code: string }
-
-function parseMcpServer(input: unknown): DesktopMcpServer | null {
-  if (!isRecord(input)
-    || typeof input.id !== 'string' || input.id === ''
-    || typeof input.serverName !== 'string' || input.serverName === ''
-    || (input.transport !== 'stdio' && input.transport !== 'streamable-http')
-    || (input.state !== 'saved' && input.state !== 'mounted' && input.state !== 'saved-no-tools')
-    || !Array.isArray(input.tools) || !input.tools.every((tool) => typeof tool === 'string')) return null
-  return {
-    id: input.id,
-    serverName: input.serverName,
-    transport: input.transport,
-    state: input.state,
-    tools: input.tools as readonly string[],
-  }
-}
-
-export async function readDesktopMcpServers(): Promise<DesktopMcpCatalog> {
-  try {
-    const response = await fetch('/.sage/extensions/mcp', {
-      method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
-    })
-    const result: unknown = await response.json().catch(() => undefined)
-    if (!isRecord(result)) return { state: 'unavailable', code: 'mcp-read-malformed' }
-    if (result.state === 'read' && Array.isArray(result.servers) && typeof result.mountNote === 'string') {
-      const servers: DesktopMcpServer[] = []
-      for (const entry of result.servers) {
-        const parsed = parseMcpServer(entry)
-        if (parsed === null) return { state: 'unavailable', code: 'mcp-read-malformed' }
-        servers.push(parsed)
-      }
-      return { state: 'read', servers, mountNote: result.mountNote }
-    }
-    return { state: 'unavailable', code: typeof result.code === 'string' && result.code !== '' ? result.code : 'mcp-store-unavailable' }
-  } catch {
-    return { state: 'unavailable', code: 'mcp-store-unavailable' }
-  }
-}
-
-export type DesktopMcpWriteRequest =
-  | {
-    readonly action: 'save'
-    readonly serverName: string
-    readonly transport: 'stdio' | 'streamable-http'
-    readonly command?: string
-    readonly args?: readonly string[]
-    readonly env?: Record<string, string>
-    readonly cwd?: string
-    readonly url?: string
-    readonly headers?: Record<string, string>
-  }
-  | { readonly action: 'delete'; readonly id: string }
-
-export type DesktopMcpWriteOutcome =
-  | { readonly kind: 'saved'; readonly server: DesktopMcpServer }
-  | { readonly kind: 'deleted'; readonly id: string }
-  | { readonly kind: 'refused'; readonly code: string }
-  | { readonly kind: 'unavailable'; readonly code: string }
-
-export async function writeDesktopMcp(request: DesktopMcpWriteRequest): Promise<DesktopMcpWriteOutcome> {
-  try {
-    const response = await fetch('/.sage/extensions/mcp', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(request),
-      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
-    })
-    const result: unknown = await response.json().catch(() => undefined)
-    if (!isRecord(result)) return { kind: 'unavailable', code: 'mcp-store-unavailable' }
-    if (result.state === 'saved') {
-      const server = parseMcpServer(result.server)
-      return server === null ? { kind: 'unavailable', code: 'mcp-read-malformed' } : { kind: 'saved', server }
-    }
-    if (result.state === 'deleted' && typeof result.id === 'string') return { kind: 'deleted', id: result.id }
-    // Refused/unavailable arrive either as the store's own outcome or as the admission's
-    // `{code, stage, retryable}` envelope — both carry `code`, never a bare transport error.
-    const code = typeof result.code === 'string' && result.code !== '' ? result.code : 'mcp-store-unavailable'
-    if (result.state === 'refused' || result.state === 'unavailable') return { kind: result.state, code }
-    return { kind: 'unavailable', code }
-  } catch {
-    return { kind: 'unavailable', code: 'mcp-store-unavailable' }
-  }
-}
+// T6 (dsh-mcp-client + MKB-09) lives in extensions/mcp-actions.ts (800-line ceiling);
+// re-exported here so existing callers via lifecycle-actions.js / client.js stay intact.
+export * from './extensions/mcp-actions.js'
 
 // T9 domain Ticket family lives in domain-actions.ts (800-line contract);
 // re-exported here so client.ts's star export keeps one import surface.
-export * from './domain-actions.js'
+export * from './matter/domain-actions.js'
 
 /** A10: the active session's subagent children. Reads `/.sage/session/history`'s third action —
  *  the active matter is bound by that route's admission, so nothing is passed besides the action. */

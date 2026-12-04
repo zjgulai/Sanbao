@@ -1,6 +1,9 @@
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync, lstatSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { createArtifacts, kindOf } from '../src/main/artifacts.js'
+import { createArtifacts, kindOf } from '../src/main/matter/artifacts.js'
 
 /**
  * Ticket 015 (US-031~038/040/042): cards from the session's own observation feed.
@@ -13,7 +16,7 @@ import { createArtifacts, kindOf } from '../src/main/artifacts.js'
 const change = (path: string, version: string) => ({ kind: 'change', change: { absolutePath: path, version } })
 const gone = (path: string) => ({ kind: 'change', change: { absolutePath: path, absent: true } })
 
-function store(frames: readonly unknown[], statAnswers: Record<string, unknown>) {
+function store(frames: readonly unknown[], statAnswers: Record<string, unknown>, protectedRoots?: readonly string[]) {
   const calls: Array<{ readonly endpoint: string, readonly payload: readonly unknown[] }> = []
   let counter = 0
   const instance = createArtifacts({
@@ -29,6 +32,7 @@ function store(frames: readonly unknown[], statAnswers: Record<string, unknown>)
     },
     now: () => '2026-10-02T12:00:00.000Z',
     nextId: () => String(++counter),
+    ...(protectedRoots === undefined ? {} : { protectedRoots }),
   })
   return { instance, calls }
 }
@@ -36,6 +40,20 @@ function store(frames: readonly unknown[], statAnswers: Record<string, unknown>)
 const statOk = (version: string, bytes: number) => ({ ok: true, result: { absolutePath: '/w/x', version, bytes } })
 
 describe('artifact cards come from confirmed clues', () => {
+  it('refuses a clue inside a protected root by name, never as an empty card (BR-68)', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'sage-artifact-protected-'))
+    const secret = join(root, 'secret.md')
+    writeFileSync(secret, '# hidden\n')
+    try {
+      const { instance } = store([{ kind: 'ready' }, change(secret, 'v1')], { [secret]: statOk('v1', 9) }, [realpathSync(root)])
+      await expect(instance.observe({ matterRef: 'm', workspaceRoot: '/work' }))
+        .resolves.toEqual({ state: 'refused', code: 'artifact-source-protected' })
+      expect(instance.cardsFor('m')).toEqual([])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('confirms every clue with a fresh stat and only then writes a ready card at that version', async () => {
     const { instance, calls } = store(
       [{ kind: 'ready' }, change('/work/q3/report.md', 'v7'), change('/work/q3/chart.png', 'v3')],
@@ -190,5 +208,49 @@ describe('kind selection is explicit and extension-based (US-038/040)', () => {
     expect(kindOf('a.csv')).toBe('csv')
     expect(kindOf('a.docx')).toBe('office')
     expect(kindOf('archive.zip')).toBe('binary')
+  })
+})
+
+describe('artifact restore symlink refusal (AW-05 regression)', () => {
+  it('refuses to write through a symlinked artifact path and leaves the link untouched', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'sage-art-symlink-'))
+    try {
+      const ws = join(base, 'ws')
+      mkdirSync(ws, { recursive: true })
+      const storeFile = join(base, 'artifacts.json')
+      const docPath = join(ws, 'report.md')
+      let currentVersion = 'v1'
+      writeFileSync(docPath, '# v1\n', 'utf8')
+      const instance = createArtifacts({
+        filePath: storeFile,
+        callBridge: async () => ({ ok: true, result: { version: currentVersion, bytes: 5 } }),
+        streamCall: async (_ep, _payload, onFrame) => {
+          onFrame({ kind: 'change', change: { absolutePath: docPath, version: currentVersion } })
+          onFrame({ kind: 'ready' })
+          return { ok: true, result: {} }
+        },
+        now: () => '2026-11-30T12:00:00.000Z',
+        nextId: () => '001',
+      })
+      await instance.observe({ matterRef: 'm', workspaceRoot: ws })
+      currentVersion = 'v2'
+      writeFileSync(docPath, '# v2\n', 'utf8')
+      await instance.observe({ matterRef: 'm', workspaceRoot: ws })
+      const artId = instance.cardsFor('m')[0]!.artifactId
+
+      // Replace the artifact path with a symlink to an outside victim file.
+      const victim = join(base, 'victim.md')
+      writeFileSync(victim, 'victim-content\n', 'utf8')
+      rmSync(docPath)
+      symlinkSync(victim, docPath)
+
+      const restored = instance.restoreVersion!(artId, 'v1')
+      expect(restored).toEqual({ state: 'unavailable', reason: 'artifact-symlink-refused' })
+      // The link itself is untouched — no bytes were written through it.
+      expect(lstatSync(docPath).isSymbolicLink()).toBe(true)
+      expect(readFileSync(victim, 'utf8')).toBe('victim-content\n')
+    } finally {
+      rmSync(base, { recursive: true, force: true })
+    }
   })
 })

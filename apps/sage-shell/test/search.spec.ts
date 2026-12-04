@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createSearch, matchMatters, type MatterSearchFact } from '../src/main/search.js'
+import { createSearch, matchMatters, type MatterSearchFact } from '../src/main/settings/search.js'
 
 /**
  * Ticket 021 (US-085~089): one query, two sections — local matters and the base's session search.
@@ -61,6 +61,18 @@ describe('the query is read-only and layered (US-086/087/088)', () => {
     expect(calls).toEqual([{ endpoint: 'session/search', payload: [{ query: '订单' }] }])
   })
 
+  it('passes a continuation cursor and preserves the next cursor', async () => {
+    const { instance, calls } = searcher(async () => ({ ok: true, result: { items: [{ sessionId: 's-2', snippet: '…下一段…' }], hasMore: true, nextCursor: 'c-2' } }))
+    const outcome = await instance.search('订单', 'c-1')
+    expect(outcome).toMatchObject({ sessions: { state: 'available', items: [{ sessionId: 's-2', snippet: '…下一段…' }], hasMore: true, nextCursor: 'c-2' } })
+    expect(calls).toEqual([{ endpoint: 'session/search', payload: [{ query: '订单', cursor: 'c-1' }] }])
+  })
+
+  it('returns every local matter hit instead of a silent 20-row cap', () => {
+    const many = Array.from({ length: 25 }, (_, index) => ({ matterRef: `m-${String(index)}`, goal: `订单 ${String(index)}`, deliverable: '', responsibility: '' }))
+    expect(matchMatters(many, '订单')).toHaveLength(25)
+  })
+
   it('keeps the missing engine its own state while local matching still answers (US-087)', async () => {
     const { instance } = searcher(async () => ({ ok: false, code: 'bridge-search-unavailable' }))
     const outcome = await instance.search('订单')
@@ -87,6 +99,8 @@ describe('the query is read-only and layered (US-086/087/088)', () => {
   it('validates the base answer shape instead of trusting it', async () => {
     const bad = searcher(async () => ({ ok: true, result: { items: [{ sessionId: 's-1' }], hasMore: false } }))
     await expect(bad.instance.search('订单')).resolves.toMatchObject({ sessions: { state: 'failed', code: 'bridge-answer-unrecognised' } })
+    const badCursor = searcher(async () => ({ ok: true, result: { items: [], hasMore: true, nextCursor: 7 } }))
+    await expect(badCursor.instance.search('订单')).resolves.toMatchObject({ sessions: { state: 'failed', code: 'bridge-answer-unrecognised' } })
     const notPage = searcher(async () => ({ ok: true, result: { items: [] } }))
     await expect(notPage.instance.search('订单')).resolves.toMatchObject({ sessions: { state: 'failed', code: 'bridge-answer-unrecognised' } })
   })

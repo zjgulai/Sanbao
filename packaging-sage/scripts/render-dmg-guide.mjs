@@ -19,6 +19,24 @@ import { DMG_WINDOW_GUIDE_SOURCE } from './dmg-window-layout.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 export const FIRST_RUN_COPY_SOURCE = resolve(here, '..', '..', 'apps', 'sage-shell', 'config', 'first-run-copy.json')
 
+// The title's channel claim follows the build's own signing posture.
+export function adjustDmgGuideChannel(copy, notarized) {
+  const next = structuredClone(copy)
+  if (notarized === true) {
+    next.dmgGuide.title = next.dmgGuide.title.replace('{{claims.internalChannel}}', '{{claims.releaseChannel}}')
+    next.dmgGuide.blocks[0].text = '{{claims.notarizedDisclosure}}。按以下步骤打开：'
+    // 方法二 只存在于未公证的拦截说明；公证构建不要保留它。
+    const keep = []
+    for (let index = 0; index < next.dmgGuide.blocks.length; index += 1) {
+      const block = next.dmgGuide.blocks[index]
+      if (block.type === 'heading' && block.text === '方法二') { index += 1; continue }
+      keep.push(block)
+    }
+    next.dmgGuide.blocks = keep
+  }
+  return next
+}
+
 export function renderDmgGuideText(copy) {
   const claims = copy.claims
   const fill = (text) => text.replace(/\{\{claims\.([A-Za-z]+)\}\}/gu, (_match, key) => {
@@ -55,6 +73,7 @@ export function renderDmgGuideText(copy) {
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const copy = JSON.parse(readFileSync(FIRST_RUN_COPY_SOURCE, 'utf8'))
-  writeFileSync(DMG_WINDOW_GUIDE_SOURCE, renderDmgGuideText(copy))
+  const product = JSON.parse(readFileSync(new URL('../product.json', import.meta.url), 'utf8'))
+  writeFileSync(DMG_WINDOW_GUIDE_SOURCE, renderDmgGuideText(adjustDmgGuideChannel(copy, product.signing.notarized)))
   process.stdout.write(`[sage-packaging] rendered ${DMG_WINDOW_GUIDE_SOURCE}\n`)
 }

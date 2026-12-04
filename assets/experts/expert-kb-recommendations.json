@@ -1,0 +1,122 @@
+{
+  "schemaVersion": "sage.expert-kb-recommendations.v1",
+  "source": "docs/specs/2026-12-01-mcp-external-kb-expert-binding-spec.md",
+  "recommendations": [
+    {
+      "serverName": "kb-agent-qa",
+      "mcpNamespacePrefix": "mcp__kb_agent_qa__",
+      "displayName": "广告投放知识库",
+      "unavailableFallbackText": "广告投放知识库暂不可用，请仅基于已提供的投放报表作答并说明口径边界。",
+      "seats": [
+        {
+          "expertId": "AGT-032",
+          "role": "primary",
+          "rationale": "效果广告投放（点火）主绑定广告投放方法论、诊断框架、本体图谱与历史案例检索"
+        },
+        {
+          "expertId": "MGT-002",
+          "role": "secondary",
+          "rationale": "首席增长官 CGO（地利）参考广告归因口径与投放增长复盘证据"
+        },
+        {
+          "expertId": "AGT-021",
+          "role": "secondary",
+          "rationale": "Amazon 业务经营（北辰）检索站内广告结构与经营联动经验"
+        },
+        {
+          "expertId": "AGT-022",
+          "role": "secondary",
+          "rationale": "Amazon 商品与搜索运营（觅位）检索搜索词、关键词与Listing 转化协同口径"
+        },
+        {
+          "expertId": "AGT-023",
+          "role": "secondary",
+          "rationale": "独立站经营与转化（自航）检索站外引流归因与漏斗诊断案例"
+        },
+        {
+          "expertId": "AGT-030",
+          "role": "secondary",
+          "rationale": "内容与创意策划（叙事）对照历史广告创意测试结论"
+        },
+        {
+          "expertId": "AGT-031",
+          "role": "secondary",
+          "rationale": "视觉视频与素材生产（绘影）参考高CTR/转化素材复盘结论"
+        },
+        {
+          "expertId": "AGT-035",
+          "role": "secondary",
+          "rationale": "增长实验与增量评估（试真）核对投放归因冲突口径与增量实验方法"
+        }
+      ]
+    },
+    {
+      "serverName": "kb-nativo",
+      "mcpNamespacePrefix": "mcp__kb_nativo__",
+      "displayName": "NativeAgent知识库",
+      "unavailableFallbackText": "项目知识库暂不可用，请仅基于当前可验证上下文作答，禁止凭常识补全项目事实。",
+      "seats": [
+        {
+          "expertId": "AGT-002",
+          "role": "primary",
+          "rationale": "场景自主编排与异常协调（枢衡）主依据场景工单、八阶段协同协议与岗位契约"
+        },
+        {
+          "expertId": "AGT-047",
+          "role": "primary",
+          "rationale": "系统集成与业务工具（接桥）主依据 MCP 接入、工具契约与工程方法规范"
+        },
+        {
+          "expertId": "AGT-048",
+          "role": "primary",
+          "rationale": "知识技能与 Playbook 治理（积知）主依据 Role Playbook、Preset Blueprint 与质量回执"
+        },
+        {
+          "expertId": "AGT-049",
+          "role": "primary",
+          "rationale": "Agent 平台与可靠运行（稳行）主依据运行边界、状态恢复与底座工程方法"
+        },
+        {
+          "expertId": "AGT-050",
+          "role": "primary",
+          "rationale": "信息安全与权限（门卫）主依据安全约束、最小授权与边界口径"
+        },
+        {
+          "expertId": "MGT-001",
+          "role": "secondary",
+          "rationale": "首席执行官 CEO（天時）对齐 AI 组织变革全局目标与价值流口径"
+        },
+        {
+          "expertId": "MGT-003",
+          "role": "secondary",
+          "rationale": "首席治理官 CGOv（人和）核对制度边界、八阶段门禁与 Sage 案例口径"
+        },
+        {
+          "expertId": "AGT-004",
+          "role": "secondary",
+          "rationale": "组织能力与人事行政（知人）检索 AI 岗位角色定义与人机协同要求"
+        },
+        {
+          "expertId": "AGT-005",
+          "role": "secondary",
+          "rationale": "内控审计与独立复核（守衡）检索阶段门禁、独立验收标准与冲突口径"
+        },
+        {
+          "expertId": "AGT-009",
+          "role": "secondary",
+          "rationale": "产品定义与商业立项（定形）对照 Sage 产品对照案例与项目边界约束"
+        },
+        {
+          "expertId": "AGT-045",
+          "role": "secondary",
+          "rationale": "业务口径与主数据（同尺）查询价值流主口径与跨岗位语义一致性标准"
+        },
+        {
+          "expertId": "AGT-046",
+          "role": "secondary",
+          "rationale": "数据工程与质量（清源）检索知识检索工程方法与数据接入边界"
+        }
+      ]
+    }
+  ]
+}

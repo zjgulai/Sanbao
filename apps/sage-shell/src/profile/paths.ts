@@ -1,9 +1,9 @@
 /** Sage-owned filesystem layout and active-profile pointer validation. */
 
-import { createHash } from 'node:crypto'
 import { chmodSync, existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs'
 import { lstat, readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
+import { sha256Hex } from './digest.js'
 
 /** Profile name shown only inside the Sage-owned data root. */
 export const PROFILE_LABEL = 'sage-shell'
@@ -120,9 +120,6 @@ function assertGeneration(generation: string): void {
   }
 }
 
-function sha256(content: Uint8Array): string {
-  return createHash('sha256').update(content).digest('hex')
-}
 
 function isLiteralReceiptPath(value: string): boolean {
   return value.trim() === value && value !== '' && !value.includes('\\') && !value.includes('\u0000')
@@ -358,7 +355,7 @@ export async function readGenerationProfile(
   const manifestPath = join(profileDir, PROFILE_MANIFEST_FILE)
   await assertRegularFile(manifestPath)
   const manifest = await readFile(manifestPath)
-  if (sha256(manifest) !== manifestSha256) {
+  if (sha256Hex(manifest) !== manifestSha256) {
     throw new Error(`sage shell: active profile manifest checksum does not match pointer for ${generation}`)
   }
   let receipt: unknown
@@ -391,7 +388,7 @@ export async function readGenerationProfile(
       throw new Error(`sage shell: active profile receipt path escapes its generation: ${file.path}`)
     }
     await assertRegularFile(path)
-    if (sha256(await readFile(path)) !== file.sha256) {
+    if (sha256Hex(await readFile(path)) !== file.sha256) {
       throw new Error(`sage shell: active profile file checksum does not match receipt: ${file.path}`)
     }
     if (file.path === RECEIPT_RUNTIME_ARTIFACT_ATTESTATION_FILE) {

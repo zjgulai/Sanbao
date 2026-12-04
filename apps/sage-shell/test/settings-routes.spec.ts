@@ -24,9 +24,9 @@ import {
 } from '../src/appservice/contracts.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createDeviceSealer } from '../src/main/draft-store.js'
+import { createDeviceSealer } from '../src/main/matter/draft-store.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { createSettings } from '../src/main/settings.js'
+import { createSettings } from '../src/main/settings/settings.js'
 
 const caller = { correlation: 'settings:one' } as const
 

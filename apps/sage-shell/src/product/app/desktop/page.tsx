@@ -1,57 +1,63 @@
-import { Composer, receiptCode } from './desktop-composer.js'
-import { homeMatterSections } from './home-matter-sections.js'
-export { MatterSection, WorkspacePage } from './workspace-and-matter-pages.js'
-import { WorkspacePage } from './workspace-and-matter-pages.js'
-export { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
-import { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
+import { receiptCode } from './composer/desktop-composer.js'
+import { tokenLimitHintOf } from './composer/composer-hints.js'
+import { SessionComposerSlot } from './session/session-composer-slot.js'
+import { commitSessionTitle } from './session/session-title-edit.js'
+import { homeMatterSections } from './matter/home-matter-sections.js'
+export { MatterSection, WorkspacePage } from './workspace/workspace-and-matter-pages.js'
+import { WorkspacePage } from './workspace/workspace-and-matter-pages.js'
+export { ExtensionsPage, SearchPage } from './knowledge/monitor-and-search-pages.js'
+import { ExtensionsPage, SearchOverlay } from './knowledge/monitor-and-search-pages.js'
 import { ReadStatus, Sidebar, sidebarMatterGroups, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
+import { useDesktopAttention } from './ui/sidebar-attention.js'
+import { useAttentionDeepLink } from './session/use-attention-deeplink.js'
 export type { DesktopAccountState }
 import { HomeContent } from './desktop-home-content.js'
-import { useQuickStart } from './use-quick-start.js'
-import { useComposerWorkspacePick } from './composer-workspace-pick.js'
-import { createSidebarMatterAction, createSidebarMatterBatch } from './sidebar-matter-actions.js'
+import { useQuickStart } from './composer/use-quick-start.js'
+import { useComposerWorkspacePick } from './composer/composer-workspace-pick.js'
+import { createSidebarMatterAction, createSidebarMatterBatch } from './matter/sidebar-matter-actions.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS, type SageRuntimeStatus } from '../../contracts.js'
-import { readDesktopBootstrapState, readDesktopState, type DesktopBootstrapRead, type DesktopRead } from './client.js'
-import { selectDesktopMatter } from './matter-selection.js'
-import { restoreDesktopMatter } from './matter-admin-actions.js'
-import { mutateDesktopWorkspace } from './workspace-mutations.js'
-import { Icon } from './icons.js'
-import { createDevicePreferencesController, type DevicePreferencesController } from './device-preferences.js'
-import { createInstanceCredentialController } from './instance-credential.js'
-import { createModelRoutesController } from './model-routes.js'
-import { createSettingsController } from './settings-controller.js'
-import { createExtensionsController } from './extensions-controller.js'
-import { useHomeGuideFacts } from './home-guide.js'
-import { DesktopSettingsView, type SettingsPane } from './settings-view.js'
-import { useDesktopSession } from './session-controller.js'
-import { describeControlRefusal } from './session-controls.js'
-import type { DesktopClarificationAnswer } from './session.js'
-import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
-import { ExpertsPage, buildExpertAssignmentPrompt } from './experts.js'
+import { readDesktopBootstrapState, readDesktopState, type DesktopBootstrapRead, type DesktopRead } from './client/client.js'
+import { selectDesktopMatter } from './matter/matter-selection.js'
+import { restoreDesktopMatter } from './matter/matter-admin-actions.js'
+import { mutateDesktopWorkspace } from './workspace/workspace-mutations.js'
+import { Icon } from './ui/icons.js'
+import { createDevicePreferencesController, type DevicePreferencesController } from './settings/device-preferences.js'
+import { createInstanceCredentialController } from './settings/instance-credential.js'
+import { createModelRoutesController } from './settings/model-routes.js'
+import { createSettingsController } from './settings/settings-controller.js'
+import { createExtensionsController } from './extensions/extensions-controller.js'
+import { useHomeGuideFacts } from './settings/home-guide.js'
+import { DesktopSettingsView, type SettingsPane } from './settings/settings-view.js'
+import { useDesktopSession } from './session/session-controller.js'
+import { describeControlRefusal, answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, revokeDesktopApprovalGrant, withdrawDesktopApproval, type SessionControlResult } from './session/session-controls.js'
+import type { DesktopClarificationAnswer } from './session/session.js'
+import { EXPERT_PRESET_BUNDLES } from '../../experts/expert-skill-bundles.js'
+import { ExpertsPage, buildExpertAssignmentPrompt } from './experts/experts.js'
+import { applyKnowledgeBasePick, syncExpertSessionSelections } from './experts/expert-kb-bridge.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
-import { AutomationPage, KnowledgePage } from './observed-pages.js'
-import { explainRefusal } from './reason-copy.js'
-import { AllTasksEntry } from './all-tasks-entry.js'
-import { CollaborationPage } from './collaboration-page.js'
-import { MatterPartitionPage } from './matter-partition-page.js'
-import { ExpertNetworkPage, ExpertTeamsPage } from './expert-teams-page.js'
-import { NewExpertWizardPage } from './new-expert-wizard-page.js'
-import { OrchestrationPage } from './orchestration-page.js'
-import { NotificationCenterPage } from './notification-center-page.js'
+import { AutomationPage, KnowledgePage } from './knowledge/observed-pages.js'
+import { explainRefusal } from './ui/reason-copy.js'
+import { DESKTOP_COPY } from './ui/copy-catalog.js'
+import { AllTasksEntry } from './session/all-tasks-entry.js'
+import { MatterPartitionPage } from './matter/matter-partition-page.js'
+import { ExpertNetworkPage, ExpertTeamsPage } from './experts/expert-teams-page.js'
+import { NewExpertWizardPage } from './experts/new-expert-wizard-page.js'
+import { OrchestrationPage } from './experts/orchestration-page.js'
+import { buildTeamPlaybookDraft, deleteDesktopPlaybook, runDesktopPlaybook, saveDesktopPlaybook, updateDesktopPlaybook, type PlaybookDraft } from './experts/playbook-actions.js'
+import { NotificationCenterPage } from './inbox/notification-center-page.js'
 import { LoginPage } from './login-page.js'
-import { OnboardingPage } from './onboarding-page.js'
-import { UsageBillingPage } from './usage-billing-page.js'
-import { DesktopSessionView } from './session-view.js'
-import { stripInjectedUserContext } from './session-message-items.js'
-import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
-import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, revokeDesktopApprovalGrant, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
-import { readDesktopJobOutput } from './jobs.js'
-import { readDesktopTerminal } from './terminal.js'
-import { observeDesktopArtifacts, type DesktopObserveOutcome } from './run-log.js'
-import { openDesktopExternalLink } from './governance.js'
-import { createDesktopPlan } from './plans.js'
+import { OnboardingPage } from './settings/onboarding-page.js'
+import { UsageBillingPage } from './settings/usage-billing-page.js'
+import { DesktopSessionView } from './session/session-view.js'
+import { stripInjectedUserContext } from './session/session-message-items.js'
+import { handleShortcutKey } from './settings/settings-observed.js'
+import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './session/artifacts.js'
+import { readDesktopJobOutput } from './session/jobs.js'
+import { readDesktopTerminal } from './session/terminal.js'
+import { observeDesktopArtifacts, type DesktopObserveOutcome } from './session/run-log.js'
+import { openDesktopExternalLink } from './session/governance.js'
+import { createDesktopPlan } from './session/plans.js'
 import {
   clearDesktopInput,
   locateDesktopAnchor,
@@ -62,14 +68,13 @@ import {
   type DesktopAnchorOutcome,
   type DesktopRunOutcome,
   type DesktopSelectedRef,
-} from './session-family.js'
+} from './session/session-family.js'
 
 // P7-O1: how long the desktop keeps re-reading the account after a login click, and how often.
 // Bound mirrors the OIDC consent window (main-side OIDC_LOGIN_TIMEOUT_MS = 5 min); the poll only
 // reads bootstrap, never fires login (ADR-0266 D4).
 const ACCOUNT_CONVERGENCE_INTERVAL_MS = 2_000
 const ACCOUNT_CONVERGENCE_MAX_ATTEMPTS = 150
-
 // W2c (2026-11-20): the topline status chip's short labels. `runtime.message` stays the long
 // form for state panels; a 11px chip needs the three-word answer, same terms.
 const SHELL_RUNTIME_LABEL: Record<SageRuntimeStatus, string> = {
@@ -88,7 +93,9 @@ export function DesktopPage({
   readonly readBootstrap?: () => Promise<DesktopBootstrapRead>
   readonly preferencesController?: DevicePreferencesController
 }): ReactNode {
-  const [page, setPage] = useState<Page>('新任务')
+  const [page, setPage] = useState<Page>('新任务'); const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null); const [searchOpen, setSearchOpen] = useState(false); const [focusTaskInput, setFocusTaskInput] = useState(0); const [openRailOrchestrationTick, setOpenRailOrchestrationTick] = useState(0)
+  useEffect(() => { setSearchOpen(false) }, [page])
+  useEffect(() => { if (focusTaskInput > 0) document.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')?.focus({ preventScroll: true }) }, [focusTaskInput])
   const [activeExpert, setActiveExpert] = useState<ExpertRecord | null>(null)
   const [preferencesController] = useState(() => suppliedPreferencesController ?? createDevicePreferencesController())
   const [preferencesSnapshot, setPreferencesSnapshot] = useState(() => preferencesController.snapshot())
@@ -100,7 +107,8 @@ export function DesktopPage({
   const [settingsController] = useState(() => createSettingsController())
   // P04: the extensions store controller behind the installed-plugins tab.
   const [extensionsController] = useState(() => createExtensionsController())
-  const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, streamingText, streamingReasoning, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
+  const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, streamingText, streamingReasoning, streamPhase, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
+  const sessionRailShortcutRef = useRef(false)
   // ADR-0300: one action path for the artifact rail — the route answers, then the projection
   // is re-read; a refusal leaves the surface as-is (the card state still tells the truth).
   const runArtifactAction = (action: () => Promise<boolean>): Promise<boolean> => action().then((ok) => { refreshNow(); return ok })
@@ -138,12 +146,12 @@ export function DesktopPage({
     try {
       const outcome = await observeDesktopArtifacts(matterRef, workspaceRoot)
       if (outcome.kind === 'observed') {
-        setObserveNote(`已观察 ${String(outcome.observed)} 条文件变化线索，核验后现有 ${String(outcome.cards)} 张产物卡。`)
+        setObserveNote(`发现 ${String(outcome.observed)} 处文件变化，已同步 ${String(outcome.cards)} 个产物。`)
         refreshNow()
       } else if (outcome.kind === 'unknown') {
-        setObserveNote('观察未完成（网络或超时）——产物未核验。')
+        setObserveNote('检查文件变化超时，请稍后重试。')
       } else {
-        setObserveNote(explainRefusal('观察被拒绝', outcome.code, '不据此断言没有产出物。'))
+        setObserveNote(explainRefusal('检查文件变化没成功', outcome.code, '当前产物列表未更新。'))
       }
       return outcome
     } finally {
@@ -185,8 +193,8 @@ export function DesktopPage({
     const gen = state.activeContext?.contextGeneration ?? null
     if (gen === null) return
     void selectDesktopMatter(matterRef, gen).then((outcome) => {
-      if (outcome.state === 'selected') { setComposeNew(false); setNotice(`已恢复事项「${matterRef}」会话上下文。`); refreshNow() }
-      else if (outcome.state === 'refused') setNotice(explainRefusal('恢复事项未受理', outcome.code))
+      if (outcome.state === 'selected') { setComposeNew(false); setNotice('已打开任务对话。'); refreshNow() }
+      else if (outcome.state === 'refused') setNotice(explainRefusal('打不开这个任务', outcome.code))
     })
   }
   /**
@@ -196,9 +204,9 @@ export function DesktopPage({
    */
   const runOpenExternal = (url: string) => {
     void openDesktopExternalLink(url).then((outcome) => {
-      if (outcome.kind === 'opened') setNotice(`已在系统浏览器打开 ${outcome.target.scheme}://${outcome.target.host}`)
-      else if (outcome.kind === 'unknown') setNotice('打开链接未完成（网络或超时）——未确认是否已打开。')
-      else setNotice(explainRefusal('打开链接被拒绝', outcome.code))
+      if (outcome.kind === 'opened') setNotice(`已在浏览器打开 ${outcome.target.host}`)
+      else if (outcome.kind === 'unknown') setNotice('没确认链接是否打开，请再试一次。')
+      else setNotice(explainRefusal('打不开这个链接', outcome.code))
     })
   }
   const [accountRead, setAccountRead] = useState<DesktopBootstrapRead | { readonly kind: 'loading' }>({ kind: 'loading' })
@@ -207,17 +215,23 @@ export function DesktopPage({
   // F-002 (2026-11-10 desktop audit): the sidebar「新任务」must always open the task composer, even when a
   // matter is active. `composeNew` holds that intent until a (new) session is selected.
   const [composeNew, setComposeNew] = useState(false)
-  // The intent only means anything on the task surface; on every other page the composer keeps its
-  // pre-F-002 behaviour (2026-11-10 real-turn probe: a stray composeNew made the 工作区 composer create silent drafts).
+  const [pendingKbIds, setPendingKbIds] = useState<readonly string[]>([])
+  const [extensionsInitialTab, setExtensionsInitialTab] = useState<'插件' | '技能' | '连接器'>('插件')
+  const [initialExpertId, setInitialExpertId] = useState<string | null>(null)
+  const [pendingPlaybookDraft, setPendingPlaybookDraft] = useState<PlaybookDraft | null>(null)
   const composing = composeNew && page === '新任务'
+  sessionRailShortcutRef.current = page === '新任务' && session !== undefined && !composing
   const canQuickStart = state.kind === 'read' && (state.activeContext?.state === 'inactive' || composing)
     && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in'
   // C1: a directory picked via 资料→添加文件夹 becomes the next matter's default workspace
   // at kickoff — the session's cwd is fixed at creation, so the choice only counts pre-session.
+  const selectedPresetId = activeExpert === null ? undefined : (EXPERT_PRESET_BUNDLES[activeExpert.id]?.presetId ?? activeExpert.id)
+  const expertLocked = session !== undefined && !composing && session.context.sessionId !== null
   const workspacePick = useComposerWorkspacePick({ sessionActive: session !== undefined && !composing, setNotice })
   const { begin: beginQuickStart, view: quickStartView } = useQuickStart({
     state, session, actOnSession, refreshNow, setNotice,
     pendingWorkspace: workspacePick.pendingWorkspace, clearWorkspacePick: workspacePick.clearWorkspacePick,
+    ...(selectedPresetId === undefined ? {} : { agentPreset: selectedPresetId }),
   })
   const sessionKey = session?.context.matterRef ?? null
   useEffect(() => { setComposeNew(false) }, [sessionKey])
@@ -261,20 +275,17 @@ export function DesktopPage({
       && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
     let gPressedAt = 0
     const onGlobalKey = (ev: globalThis.KeyboardEvent) => {
+      if (ev.isComposing) return
       const snap = settingsController.snapshot()
       const customBindings = snap.read.kind === 'read' ? snap.read.value.shortcuts.bindings : []
-      if (customBindings.length > 0 && !['Meta', 'Control', 'Alt', 'Shift'].includes(ev.key)) {
-        const parts = [...(ev.metaKey ? ['⌘'] : []), ...(ev.ctrlKey ? ['Ctrl'] : []), ...(ev.altKey ? ['Option'] : []), ...(ev.shiftKey ? ['Shift'] : [])]
-        const combo = parts.length > 0 ? [...parts, ev.key.length === 1 ? ev.key.toUpperCase() : ev.key].join(' + ') : null
-        const matched = combo === null ? undefined : customBindings.find((b) => b.keys === combo)
-        if (matched !== undefined) {
-          if (matched.command === '设置') { ev.preventDefault(); setSettingsInitialPane('appearance'); setPage('账号与设置'); return }
-          if (matched.command === '新任务') { ev.preventDefault(); setComposeNew(true); setPage('新任务'); return }
-          if (matched.command === '切换任务' || matched.command === '搜索当前任务') { ev.preventDefault(); setPage('搜索'); return }
-          if (matched.command === '打开或关闭左侧栏') { ev.preventDefault(); document.querySelector<HTMLButtonElement>('[aria-label="展开侧栏"], [aria-label="收起侧栏"]')?.click(); return }
-          if (matched.command === '打开或关闭右侧栏') { ev.preventDefault(); document.querySelector<HTMLButtonElement>('button[aria-label="侧面板"]')?.click(); return }
-        }
-      }
+      if (customBindings.length > 0 && handleShortcutKey(ev, customBindings, {
+        openSettings: () => { setSettingsInitialPane('appearance'); setPage('账号与设置') },
+        openShortcuts: () => { setSettingsInitialPane('shortcuts'); setPage('账号与设置') },
+        newTask: () => { setComposeNew(true); setPage('新任务') },
+        search: () => setSearchOpen(true),
+        toggleLeftRail: () => document.querySelector<HTMLButtonElement>('[aria-label="展开侧栏"], [aria-label="收起侧栏"]')?.click(),
+        toggleOrchestration: () => { if (sessionRailShortcutRef.current) setOpenRailOrchestrationTick((n) => n + 1); else setPage('编排视图') },
+      })) return
       const meta = ev.metaKey || ev.ctrlKey
       if (!meta && !ev.altKey) {
         if (isEditable(ev.target)) { gPressedAt = 0; return }
@@ -294,7 +305,7 @@ export function DesktopPage({
         setPage('全部任务')
       } else if (ev.shiftKey && ev.key.toLowerCase() === 'g') {
         ev.preventDefault()
-        setPage('编排视图')
+        if (sessionRailShortcutRef.current) setOpenRailOrchestrationTick((n) => n + 1); else setPage('编排视图')
       } else if (ev.shiftKey && (ev.key === '?' || ev.key === '/')) {
         // 帮助菜单「Sage 帮助与诊断」通过 ⌘⇧/ 进入（ADR-0451）；必须排在 ⌘/ 之前。
         ev.preventDefault()
@@ -306,7 +317,7 @@ export function DesktopPage({
         setPage('账号与设置')
       } else if (ev.key.toLowerCase() === 'k') {
         ev.preventDefault()
-        setPage('搜索')
+        setSearchOpen(true)
       } else if (ev.key === ',') {
         ev.preventDefault()
         setSettingsInitialPane('appearance')
@@ -378,14 +389,18 @@ export function DesktopPage({
         // read a refusal as success. Classify by the receipt: a named code is the honest refusal;
         // only the signed-in receipt (or a truly opaque ok) is "accepted".
         const code = receiptCode(receipt)
-        setLoginConverging(false)
         if (code !== null) {
+          setLoginConverging(false)
           setNotice(explainRefusal('登录未受理', code, '本地状态未改变。'))
         } else if (receipt !== null && typeof receipt === 'object'
           && (receipt as { readonly auth?: unknown }).auth === 'signed-in') {
+          // DEF-AUTH-01: a signed-in receipt is not proof the bootstrap read already says so — the
+          // one refresh in `finally` can still land before the projection settles (or return a
+          // stale signed-out). Keep converging; the poll clears itself on the first signed-in read.
           setNotice('登录成功；正在同步状态。')
           withdraw()
         } else {
+          setLoginConverging(false)
           setNotice('登录请求已发出；完成情况以系统浏览器为准，状态将自动收敛。')
         }
       } else if (response.ok && receipt !== null && typeof receipt === 'object'
@@ -408,7 +423,9 @@ export function DesktopPage({
     if (next === '新任务' && draft.length > 0) setNotice('草稿已保留；返回输入不会创建任务，也不会清空已有内容。')
     if (next === '新任务') setComposeNew(true)
     setSettingsInitialPane(settingsPane)
-    setPage(next)
+    setSelectedWorkspaceId(null)
+    if (next === '搜索') { setSearchOpen(true); return }
+    setSearchOpen(false); setPage(next)
     if (typeof document !== 'undefined') {
       const surface = document.querySelector<HTMLElement>('.product-surface')
       if (surface !== null) surface.scrollTop = 0
@@ -463,11 +480,13 @@ export function DesktopPage({
   const searchTrigger = useRef<HTMLButtonElement>(null)
   const boundWorkspace = workspaceSummaryOf(state)
   const boundWorkspaceTitle = boundWorkspace.bound ? boundWorkspace.title : undefined
+  const attention = useDesktopAttention(state, accountRead.kind === 'read' && accountRead.state.auth === 'signed-in' && onboardingGate !== 'show')
+  const onSelectAttention = useAttentionDeepLink({ openMatter: openMatterFromRoster, activeMatterRef: activeMatterId, onShowTaskSurface: () => { setComposeNew(false); setPage('新任务') } })
   const availableWorkspaces = state.kind === 'read' && state.workspaces?.state === 'read'
     ? state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title }))
     : []
   const taskSurface = page === '新任务'
-  const composerSurface = taskSurface || page === '工作区'
+  const composerSurface = taskSurface
   const prefVals = preferencesSnapshot.read.kind === 'read' ? preferencesSnapshot.read.value.requested : undefined
   // Frame 03 workspace tree: same matterList projection the roster pages read — one source.
   const sidebarGroups = state.kind === 'read' && state.matterList?.state === 'read'
@@ -476,6 +495,7 @@ export function DesktopPage({
   const sidebarOpenMatter = state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration != null
     ? (matterRef: string) => openMatterFromRoster(matterRef) : undefined
   const expertRoster = state.kind === 'read' ? state.expertRoster : undefined
+  const readoutKnowledge = state.kind === 'read' ? state.readoutKnowledge : undefined
   const homeGuideVisible = taskSurface && (session === undefined || composing)
   const { catalogDefault, credentialGuide, onboardingProfile, refreshCatalog } = useHomeGuideFacts({
     ready: state.kind === 'read',
@@ -500,8 +520,8 @@ export function DesktopPage({
     return <OnboardingPage controller={settingsController} preferences={preferencesController} credential={credentialController}
       onFinished={() => { setOnboardingFinished(true); setOnboardingGate('hide') }} onConfigureModels={() => navigate('账号与设置', 'models')} />
   }
-  return <div className="sage-desktop product-window" data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'} data-terminal-theme={prefVals?.terminalTheme ?? 'follow'} data-icon-appearance={prefVals?.iconAppearance ?? 'system'} data-file-icons={prefVals?.fileIcons ?? 'product'} data-sage-language={prefVals?.language ?? 'zh'}>
-    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })}
+  return <div className="sage-desktop product-window" data-desktop-read={state.kind} data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'} data-terminal-theme={prefVals?.terminalTheme ?? 'follow'} data-icon-appearance={prefVals?.iconAppearance ?? 'system'} data-file-icons={prefVals?.fileIcons ?? 'product'} data-sage-language={prefVals?.language ?? 'zh'}>
+    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspace.bound ? { workspaceId: boundWorkspace.workspaceId } : {})} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} attention={attention} onSelectAttention={onSelectAttention} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })} onOpenWorkspace={(workspaceId) => { setSelectedWorkspaceId(workspaceId); setSearchOpen(false); setPage('工作区') }}
       onWorkspaceMutate={async (request) => { const outcome = await mutateDesktopWorkspace(request); if (outcome.state === 'settled') refreshNow(); return outcome }}
       onNewInWorkspace={(_wsKey, label) => { setComposeNew(true); setNotice(`已定位工作区「${label}」，输入目标后即可开始。`); setPage('新任务') }}
       onMatterAction={createSidebarMatterAction(refreshNow)} onMatterBatch={createSidebarMatterBatch(refreshNow)} />
@@ -536,13 +556,7 @@ export function DesktopPage({
               {...(credentialGuide === undefined ? {} : { credentialGuide })}
               {...(quickStartView === undefined ? {} : { quickStart: quickStartView })}
               {...(onboardingProfile === undefined ? {} : { onboardingProfile })}
-              {...homeMatterSections(state, () => setPage('收件'), () => setPage('进行中'), openMatterFromHome)}
-              resumableMatters={state.kind === 'read' && (state.activeContext?.state === 'inactive' || composing) && state.matterList?.state === 'read' && state.matterLinks?.state === 'read'
-                ? state.matterList.items
-                    .filter((item) => item.lifecycle === 'active' && item.matterRef !== null && item.matterRef !== '' && state.matterLinks!.links.some((l) => l.matterRef === item.matterRef && l.isDefault))
-                    .map((item) => ({ matterRef: item.matterRef!, title: item.title }))
-                : []}
-              onResumeMatter={openMatterFromHome} />
+              {...homeMatterSections(state, () => setPage('收件'), () => setPage('进行中'), openMatterFromHome)} />
             : <DesktopSessionView title={session.title} execution={session.execution} lastTurnEnd={session.lastTurnEnd}
               paused={session.paused} streamBroken={session.streamBroken} messages={session.messages}
               turns={session.turns}
@@ -553,8 +567,7 @@ export function DesktopPage({
               onMessageFlagsChanged={() => refreshNow()}
               {...(session.replyError === undefined ? {} : { replyError: session.replyError })}
               {...(session.lastCommand === null ? {} : { lastCommand: session.lastCommand })}
-              streaming={streamingText}
-              streamingReasoning={streamingReasoning}
+              streaming={streamingText} streamPhase={streamPhase} streamingReasoning={streamingReasoning} dockInComposer={true} openRailOrchestrationTick={openRailOrchestrationTick} currentDraft={draft} localTokenWarning={state.kind === 'read' ? tokenLimitHintOf(state.localTokenLimits) : null} {...((r) => r.kind === 'read' ? { promptSuggestionsEnabled: r.value.general.promptSuggestions !== false } : {})(settingsController.snapshot().read)}
               turnProcess={session.turnProcess}
               approvals={session.approvals}
               clarifications={session.clarifications}
@@ -566,7 +579,8 @@ export function DesktopPage({
               toolResults={session.toolResults}
               sideChats={session.sideChats}
               matterRef={session.context.matterRef}
-              sessionId={session.context.sessionId}
+              sessionId={session.context.sessionId} agentPreset={session.agentPreset ?? (state.kind === 'read' ? state.inputSelections?.activePresetId ?? null : null) ?? activeExpert?.id ?? null}
+              onTitleCommit={async (nextTitle) => { const outcome = await commitSessionTitle(session.context.matterRef, nextTitle); if (outcome.ok) refreshNow(); return outcome }}
               onSideChatChanged={() => refreshNow()}
               {...(state.kind === 'read' && state.reviews !== undefined ? { reviews: state.reviews, onReviewsChanged: () => refreshNow() } : {})}
               {...(boundWorkspace.bound ? { workspace: { title: boundWorkspace.title, path: boundWorkspace.path } } : {})}
@@ -603,15 +617,10 @@ export function DesktopPage({
               onOpenOrchestration={() => navigate('编排视图')}
               {...archive} />)
           : page === '专家'
-            ? <ExpertsPage {...(expertRoster === undefined ? {} : { expertRoster })} onOpenTeams={() => navigate('专家团队')} onOpenNetwork={() => navigate('专家协作网络')} onCreateExpert={() => navigate('新建专家')} onStartChat={(expert, promptText) => {
+            ? <ExpertsPage {...(expertRoster === undefined ? {} : { expertRoster })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} onKnowledgeChanged={refreshNow} onOpenConnectorSetup={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }} onOpenTeams={() => navigate('专家团队')} onOpenNetwork={() => navigate('专家协作网络')} onCreateExpert={() => navigate('新建专家')} onAskAssistant={() => { setComposeNew(true); setPage('新任务') }} initialExpertId={initialExpertId} onConsumedInitialExpert={() => setInitialExpertId(null)} onStartChat={(expert, promptText, _presetId, boundBaseIds) => {
               setActiveExpert(expert)
               changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`)
-              const explicitSkill = /^\[\/skill:([^\]]+)\]/u.exec(promptText)?.[1]
-              const bundle = EXPERT_PRESET_BUNDLES[expert.id]
-              const targetSkill = explicitSkill ?? bundle?.coreSkills[0]
-              if (session !== undefined && targetSkill !== undefined) {
-                void selectDesktopInput({ kind: 'skill', ref: targetSkill }).then(() => refreshNow())
-              }
+              syncExpertSessionSelections({ hasSession: session !== undefined, expert, promptText, ...(boundBaseIds === undefined ? {} : { boundBaseIds }), setPendingKbIds, refreshNow })
               setNotice(`已选择专家「${expert.alias}（${expert.title}）」，交办目标已填入草稿，确认后可发送。`)
               // F-013 (2026-11-11 desktop audit, user decision A): 与 X 对话 opens a NEW matter —
               // composeNew keeps the task surface on HomeContent so send walks the quick-start
@@ -633,7 +642,7 @@ export function DesktopPage({
               { setComposeNew(false); setPage('新任务') }
             }} />
           : page === '扩展'
-            ? <ExtensionsPage controller={extensionsController} onCreateViaChat={(extKind) => {
+            ? <ExtensionsPage controller={extensionsController} initialTab={extensionsInitialTab} onKnowledgeChanged={refreshNow} onCreateViaChat={(extKind) => {
               const prompt = extKind === '技能' ? '请协助我创建一个新的本机技能包（包含标准 frontmatter 与触发条件说明的 SKILL.md），目标场景是：' : '请协助我梳理本机插件扩展需求与接口方案，目标场景是：'
               changeDraft(draft.trim() === '' ? prompt : `${draft}\n${prompt}`); setNotice(`已填入${extKind}创建引导草稿，补充目标场景后即可发送。`); setComposeNew(true); setPage('新任务')
             }} onUseSkill={(skill) => {
@@ -645,15 +654,12 @@ export function DesktopPage({
           : page === '知识中心'
             ? <KnowledgePage
               onKnowledgeChanged={refreshNow}
+              onOpenConnectors={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }}
               onUseKnowledgeBase={(base) => {
-                const injectedCount = base.notes?.length ?? 0
-                const noteSuffix = injectedCount > 0 ? `\n知识条目：${base.notes!.join('；')}` : ''
-                const tag = `【关联知识库：${base.name}（路径：${base.path}）】${noteSuffix}`
-                changeDraft(draft.trim() === '' ? tag : `${tag}\n${draft}`)
-                setNotice(`已将知识库「${base.name}」带入会话草稿（已注入 ${String(injectedCount)} 张（共 ${String(injectedCount)} 张））。`)
+                applyKnowledgeBasePick({ base, hasSession: session !== undefined && !composing, draft, changeDraft, setNotice, setPendingKbIds, refreshNow })
                 { setComposeNew(false); setPage('新任务') }
               }}
-              {...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {})}
+              {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
                 : {})}
@@ -684,58 +690,52 @@ export function DesktopPage({
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />
           : page === '专家团队'
-            ? <ExpertTeamsPage onBack={() => navigate('专家')} />
+            ? <ExpertTeamsPage
+              onBack={() => navigate('专家')}
+              onOpenExpert={(expert) => { setInitialExpertId(expert.id); setPage('专家') }}
+              onStartTeamChat={(team) => {
+                const tag = `[@team:${team.teamId}] @团队:${team.name} `
+                changeDraft(draft.trim() === '' ? tag : `${tag}${draft}`)
+                setNotice(`已载入协同团队「${team.name}」（${String(team.memberRefs.length)} 位成员），输入目标后即可交办。`)
+                setComposeNew(true); setPage('新任务')
+              }}
+              onConvertTeamToPlaybook={(team, members) => {
+                setPendingPlaybookDraft(buildTeamPlaybookDraft(team, members))
+                setPage('编排视图')
+              }} />
           : page === '专家协作网络'
-            ? <ExpertNetworkPage onBack={() => navigate('专家')} />
+            ? <ExpertNetworkPage onBack={() => navigate('专家')} onOpenExpert={(expert) => { setInitialExpertId(expert.id); setPage('专家') }} />
           : page === '新建专家'
             ? <NewExpertWizardPage onBack={() => navigate('专家')} />
           : page === '编排视图'
             ? <OrchestrationPage
               navigate={navigate}
+              initialDraft={pendingPlaybookDraft}
+              onConsumedDraft={() => setPendingPlaybookDraft(null)}
               {...(state.kind === 'read' && state.playbooks?.state === 'read' ? { playbooks: state.playbooks.playbooks } : {})}
               {...(state.kind === 'read' && state.playbookRuns !== undefined ? { playbookRuns: state.playbookRuns } : {})}
-              {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: async (playbookRef: string) => {
-                const res = await fetch('/.sage/playbook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'run', playbookRef }) }).catch(() => null)
-                if (res === null || !res.ok) return 'playbook-request-failed'
-                const out = await res.json().catch(() => null) as { state?: string, code?: string } | null
-                if (out?.state !== 'started') return out?.code ?? 'playbook-not-started'
-                refreshNow()
-                return null
-              } })}
-              onSaved={async (request) => {
-                // ADR-0441: the save goes through the one product route; a refusal carries its code
-                // so the page can say which one rather than "something failed".
-                const response = await fetch('/.sage/playbook', {
-                  method: 'POST',
-                  headers: { 'content-type': 'application/json' },
-                  body: JSON.stringify({ action: 'save', name: request.name, steps: request.steps, savedFrom: 'orchestration' }),
-                }).catch(() => null)
-                if (response === null || !response.ok) return 'playbook-request-failed'
-                const outcome = await response.json().catch(() => null) as { state?: string, code?: string } | null
-                if (outcome?.state !== 'saved') return outcome?.code ?? 'playbook-not-saved'
-                refreshNow()
-                return null
-              }}
+              {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: (playbookRef: string) => runDesktopPlaybook(playbookRef, refreshNow) })}
+              onSaved={(request) => saveDesktopPlaybook(request, refreshNow)}
+              onUpdated={(request) => updateDesktopPlaybook(request, refreshNow)}
+              onDeleted={(playbookRef) => deleteDesktopPlaybook(playbookRef, refreshNow)}
             />
-          : page === '全部任务'
-            ? <AllTasksEntry state={state} navigate={navigate} onRetry={retry} onChanged={refreshNow}
-              openMatter={openMatterFromRoster} onRestoreMatter={restoreMatterFromRoster} />
+          : page === '全部任务' || page === '协作'
+            ? <AllTasksEntry state={state} initialTab={page === '协作' ? 'collaboration' : 'tasks'}
+              navigate={navigate} onRetry={retry} onChanged={refreshNow}
+              openMatter={openMatterFromRoster} onRestoreMatter={restoreMatterFromRoster}
+              onCarryToSession={(collabText) => {
+                changeDraft(draft.trim() === '' ? collabText : `${draft}\n${collabText}`)
+                setNotice('已将协作项填入会话草稿，确认后可发送。')
+                setComposeNew(false)
+                setPage('新任务')
+              }} />
           : page === '通知中心'
-            ? <NotificationCenterPage list={state.kind === 'read' ? state.matterList : undefined} navigate={navigate} onRefresh={refreshNow}
+            ? <NotificationCenterPage list={state.kind === 'read' ? state.matterList : undefined} notifications={state.kind === 'read' ? state.notifications : undefined} navigate={navigate} onRefresh={refreshNow}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />
           : page === '用量与账单'
-            ? <UsageBillingPage usage={state.kind === 'read' ? state.usage : undefined} {...(state.kind === 'read' && state.usageTokens !== undefined ? { tokens: state.usageTokens } : {})} navigate={navigate} settings={settingsController} />
-          : page === '协作'
-            ? <CollaborationPage
-              onChanged={refreshNow}
-              onCarryToSession={(collabText) => {
-                changeDraft(draft.trim() === '' ? collabText : `${draft}\n${collabText}`)
-                setNotice('已将协作项填入会话草稿，确认后可发送。')
-                { setComposeNew(false); setPage('新任务') }
-              }}
-              {...(state.kind === 'read' && state.readoutCollaboration !== undefined ? { readoutCollaboration: state.readoutCollaboration } : {})} />
+            ? <UsageBillingPage usage={state.kind === 'read' ? state.usage : undefined} {...(state.kind === 'read' && state.usageTokens !== undefined ? { tokens: state.usageTokens } : {})} {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})} onRefreshState={() => { void refreshNow() }} navigate={navigate} settings={settingsController} />
           : page === '自动化'
             ? <AutomationPage onBack={() => navigate('新任务')} onOpenOrchestration={() => navigate('编排视图')}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
@@ -748,38 +748,27 @@ export function DesktopPage({
               {...(state.kind === 'read' && state.scheduleCatalog !== undefined ? { schedule: state.scheduleCatalog } : {})}
               {...(state.kind === 'read' ? { scheduleMatterRef: state.activeContext?.state === 'active' ? state.activeContext.matterId : null } : {})}
               onAutomationChanged={() => { void refreshNow() }}
-              {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: async (playbookRef: string) => {
-                const res = await fetch('/.sage/playbook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'run', playbookRef }) }).catch(() => null)
-                if (res === null || !res.ok) return 'playbook-request-failed'
-                const out = await res.json().catch(() => null) as { state?: string, code?: string } | null
-                if (out?.state !== 'started') return out?.code ?? 'playbook-not-started'
-                refreshNow()
-                return null
-              } })} />
+              {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: (playbookRef: string) => runDesktopPlaybook(playbookRef, refreshNow) })} />
           : page === '工作区'
-            ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate} />
-            : page === '搜索'
-              ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => openMatterFromRoster(targetMatterRef)} federated={{ ...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {}), ...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {}), ...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {}), onRetrySource: () => refreshNow() }} />
-              : page === '账号与设置'
+            ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate} selectedWorkspaceId={selectedWorkspaceId} onSelectWorkspace={setSelectedWorkspaceId} onOpenMatter={openMatterFromRoster} onEnterActiveSession={() => { setComposeNew(false); setPage('新任务') }} onNewTaskInWorkspace={(_wsKey, label) => { setComposeNew(true); setNotice(`已定位工作区「${label}」，输入目标后即可开始。`); setPage('新任务') }} />
+            : page === '账号与设置'
                 ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController} settings={settingsController} routeMetrics={state.kind === 'read' ? state.modelConfig?.routeMetrics ?? null : null} {...(state.kind === 'read' && state.modelConfig?.routing !== undefined ? { routing: state.modelConfig.routing } : {})}
                   initialPane={settingsInitialPane}
-                  {...(state.kind === 'read' && state.toolsCatalog !== undefined ? { toolsCatalog: state.toolsCatalog } : {})}
-                  {...(state.kind === 'read' && state.runtimeCapabilities !== undefined ? { runtimeCapabilities: state.runtimeCapabilities } : {})}
-                  {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})}
-                  onBack={() => navigate('新任务')}
-                  onNavigatePage={(target) => navigate(target)}
-                  {...(accountRead.kind === 'read'
-                    ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } }
-                    : {})} />
-                : <section className="welcome-content outstanding-feature"><h1>{page}</h1><p>本页尚未接通。</p>
-                  <button className="text-button" onClick={() => navigate('新任务')}>返回任务输入</button></section>}
-        {composerSurface ? <Composer draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
+            {...(state.kind === 'read' && state.toolsCatalog !== undefined ? { toolsCatalog: state.toolsCatalog } : {})}
+            {...(state.kind === 'read' && state.runtimeCapabilities !== undefined ? { runtimeCapabilities: state.runtimeCapabilities } : {})}
+            {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})}
+            onBack={() => navigate('新任务')} onNavigatePage={(target) => navigate(target)}
+            {...(accountRead.kind === 'read' ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } } : {})} />
+                : <section className="welcome-content outstanding-feature"><h1>{page}</h1><p>{DESKTOP_COPY.common.featureUnavailable}</p>
+                  <button className="text-button" onClick={() => navigate('新任务')}>{DESKTOP_COPY.common.backHome}</button></section>}
+        {composerSurface ? <SessionComposerSlot draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
           busy={busy} uncertain={uncertain} hasSession={session !== undefined && !composing}
           {...(session === undefined ? {} : { canSubmit: session.canSubmit, submitBlocked: session.submitBlocked ?? null })}
-          executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} workspaceRoot={session?.context.workspaceRoot}
-          onAction={(kind) => kind === 'send' && taskSurface && (session === undefined || composing) && canQuickStart ? beginQuickStart(draft) : actOnSession(kind)}
-          modelRoutesController={modelRoutesController}
-          onConfigureModels={() => navigate('账号与设置', 'models')}
+          executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})} workspaceRoot={session?.context.workspaceRoot}
+          approvals={session?.approvals ?? null} clarifications={session?.clarifications ?? null} {...(state.kind === 'read' && state.usage !== undefined ? { usage: state.usage } : {})} onOpenBilling={() => navigate('用量与账单')} onDockSettled={() => refreshNow()}
+          {...(session === undefined ? {} : { onAnswerApproval: (requestId, outcome, grantScopes) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome, grantScopes)), onWithdrawApproval: (requestId) => runSessionControl(() => withdrawDesktopApproval(session.context.matterRef, requestId)), onAnswerClarification: (requestId, answers: readonly DesktopClarificationAnswer[]) => runSessionControl(() => answerDesktopClarification(session.context.matterRef, requestId, answers)) })}
+          onAction={(kind, actionOpts) => kind === 'send' && taskSurface && (session === undefined || composing) && canQuickStart ? beginQuickStart(draft) : actOnSession(kind, { ...(actionOpts ?? {}), ...(!expertLocked && selectedPresetId !== undefined ? { agentPreset: selectedPresetId } : {}) })}
+          expertLocked={expertLocked} modelRoutesController={modelRoutesController} onConfigureModels={() => navigate('账号与设置', 'models')}
           {...(catalogDefault !== undefined ? { catalogDefault } : {})}
           {...(state.kind === 'read' && state.inputSelections !== undefined ? { inputSelections: state.inputSelections } : {})}
           {...(state.kind === 'read' && state.sessionPlanMode !== undefined ? { sessionPlanMode: state.sessionPlanMode } : {})}
@@ -787,12 +776,11 @@ export function DesktopPage({
           {...(state.kind === 'read' && state.artifacts !== undefined ? { observedArtifactCount: state.artifacts.cards.length } : {})}
           {...(session?.plans?.state === 'read' ? { acceptedPlanStepCount: session.plans.plans.filter((p) => p.state === 'accepted').reduce((acc, p) => acc + p.steps.length, 0) } : {})}
           {...(session === undefined ? {} : { matterRef: session.context.matterRef, queue: session.queue, sessionCommands: session.commands, sessionGoal: session.goal })} sessionColumn={taskSurface && session !== undefined && !composing}
-          onAddWorkspace={workspacePick.addWorkspaceFolder}
-          pendingWorkspace={workspacePick.pendingWorkspace} onClearWorkspacePick={workspacePick.clearWorkspacePick}
-          activeExpert={activeExpert} {...(expertRoster === undefined ? {} : { expertRoster })}
-          onClearExpert={() => setActiveExpert(null)} onPickExpert={(expert) => setActiveExpert(expert)}
-          onRefreshState={() => refreshNow()} /> : null}
+          onAddWorkspace={workspacePick.addWorkspaceFolder} pendingWorkspace={workspacePick.pendingWorkspace} onClearWorkspacePick={workspacePick.clearWorkspacePick}
+          activeExpert={activeExpert} {...(expertRoster === undefined ? {} : { expertRoster })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} pendingKnowledgeBaseIds={pendingKbIds} onClearPendingKnowledgeBaseIds={() => setPendingKbIds([])}
+          onClearExpert={() => setActiveExpert(null)} onPickExpert={(expert) => setActiveExpert(expert)} onRefreshState={() => refreshNow()} /> : null}
       </div>
+      {searchOpen ? <SearchOverlay navigate={(next) => { setSearchOpen(false); navigate(next) }} onClose={() => { setSearchOpen(false); searchTrigger.current?.focus() }} onReturnToTask={() => { setSearchOpen(false); setPage('新任务'); setComposeNew(true); setFocusTaskInput(n => n + 1) }} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => { setSearchOpen(false); openMatterFromRoster(targetMatterRef) }} federated={{ ...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {}), ...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {}), ...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {}), onRetrySource: () => refreshNow() }} /> : null}
     </main>
   </div>
 }

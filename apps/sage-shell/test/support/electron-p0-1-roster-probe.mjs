@@ -20,7 +20,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
 
-import { createMatterList, unavailableMatterList } from '../../lib/main/matter-list.js'
+import { createMatterList, unavailableMatterList } from '../../lib/main/matter/matter-list.js'
 
 const RESULT_PREFIX = 'SAGE_P0_1_ROSTER_PROBE_RESULT '
 const probeRoot = process.env.SAGE_P0_1_ROSTER_PROBE_ROOT

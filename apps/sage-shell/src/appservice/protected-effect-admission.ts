@@ -12,6 +12,7 @@ import type {
   CompatibilityEvaluationEvidenceV1,
   CompatibilityEvaluationHistoricalMatrixV1,
 } from '../security/compatibility-evaluation-evidence.js'
+import { isRecord } from '../base/record.js'
 
 export interface SessionCoreProtectedEffectIntent {
   readonly family: 'session-core'
@@ -150,6 +151,7 @@ export type SessionCoreDispatchDetail =
       readonly sessionId: string
       readonly requestId: string
       readonly mode: 'queue' | 'steer'
+      readonly agentPreset?: string | null
     }
   | {
       /** The channel held the text as a 待继续 item; the send did not reach the inbox. */
@@ -302,10 +304,6 @@ type CheckedStep<T> =
    *  Absent = the generic `protected-effect-*` code for that state. */
   | { readonly ok: false; readonly state: PreDispatchFailureState; readonly code?: string }
 
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 export function isRef(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0
 }
@@ -374,6 +372,7 @@ function isSessionCoreDispatchDetail(value: unknown): value is SessionCoreDispat
   if (value.kind === 'session-send-accepted') {
     return isRef(value.sessionId) && isRef(value.requestId)
       && (value.mode === 'queue' || value.mode === 'steer')
+      && (value.agentPreset === undefined || value.agentPreset === null || typeof value.agentPreset === 'string')
   }
   if (value.kind === 'session-send-deferred') return isRef(value.itemId)
   if (value.kind === 'approval-answer-recorded' || value.kind === 'approval-withdraw-recorded') {

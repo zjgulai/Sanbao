@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { readArtifactBuildStamp } from '../src/main/build-stamp.js'
+import { readArtifactBuildStamp } from '../src/main/shell/build-stamp.js'
 
 const roots: string[] = []
 

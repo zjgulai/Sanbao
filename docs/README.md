@@ -28,7 +28,10 @@
 | [architecture.md](architecture.md) | 平台架构与维护/生效语义（含万物互联与出海技能当前产品形态，2026-09-09 对齐） |
 | [plans/2026-09-24-sage-self-owned-desktop-execution-plan.md](plans/2026-09-24-sage-self-owned-desktop-execution-plan.md) | Sage 自有桌面端的阶段边界与验收出口；accepted 不等于全部已实现 |
 | [plans/2026-10-05-sanbao-in-sage-integration-tickets.md](plans/2026-10-05-sanbao-in-sage-integration-tickets.md) | **当前任务入口**：T01–T14 与 DMG-INTERNAL 的范围 / 依赖 / 验收；进度只读 [tracked 矩阵](specs/2026-09-27-sanbao-to-sage-ui-state-map.json) 逐行事实，票据文字不承载状态 |
-| [specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md](specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md) | **AI Agent 全模块、Figma 主权威 UI/UX 接线与基座升级架构规格**（以 Figma `8LZxd2KgLGVNfBwlmjCzMr` 为唯一 UI 权威，对照 `any2skill/sources`、`dsh-desktop v0.14.0` 与 `DSH NEXT 2.0.24-next`） |
+| [specs/2026-11-26-billing-accounts-desktop-reuse-spec.md](specs/2026-11-26-billing-accounts-desktop-reuse-spec.md) | **当前桌面升级规范**：[ADR-0542](adr/ADR-0542.md)；billing-accounts 界面复用、本地业务与云商务边界；方案已接受，产品未实施 |
+| [plans/2026-11-26-billing-accounts-desktop-reuse-tickets.md](plans/2026-11-26-billing-accounts-desktop-reuse-tickets.md) | **桌面升级执行入口**：有界票据、依赖、允许文件、Red/Green、停止与回退；主责分母见 [surface-map](specs/2026-11-26-billing-accounts-desktop-surface-map.json) |
+| [specs/2026-11-26-sage-root-ownership-spec.md](specs/2026-11-26-sage-root-ownership-spec.md) | **BR-02已签认设计**：[ADR-0543](adr/ADR-0543.md)；单数据根归属、跨主体拒绝、独占与恢复边界；BR-03未实施 |
+| [specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md](specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md) | 二期已实施架构基线；本次桌面升级的目标参照与切换边界见 ADR-0542，不把旧缺口说明当当前验收 |
 | [specs/2026-11-25-account-identity-contract.md](specs/2026-11-25-account-identity-contract.md) | **账号与身份跨仓契约**：自建 Logto 单一 IdP、Django 保留账号与计费数据权威、`ExternalIdentity(issuer, subject)` 绑定、G0–G7 迁移与验证门禁（[ADR-0541](adr/ADR-0541.md)） |
 | [plans/2026-11-25-account-unification-logto-tickets.md](plans/2026-11-25-account-unification-logto-tickets.md) | **账号统一 G1–G7 实施票据（draft）**：自建 Logto staging、`ExternalIdentity` 与旧用户导入、连接器、官网 RP、App issuer/audience、生产切换与旧认证清退；每票带依赖、允许文件、Red/Green 与停止条件 |
 | [plans/2026-11-22-agent-architecture-uiux-execution-tickets.md](plans/2026-11-22-agent-architecture-uiux-execution-tickets.md) | **二期执行计划与票据基线**：7 波次路线图与 26 张票据（`S01`–`S05`、`A18`–`A27`、`F01`–`F08`、`B01`–`B03`） |

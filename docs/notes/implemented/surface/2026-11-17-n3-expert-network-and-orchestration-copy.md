@@ -21,8 +21,8 @@ source: human+ai
 
 在 `ADR-0493 P1–P4`（`D6–D9`）完成后，存在两处界面与读模型事实未对齐的尾巴：
 
-1. [expert-teams-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/expert-teams-page.tsx) 的 `ExpertNetworkPage`（帧 29）仍只渲染注册表静态分组，未消费 `/.sage/knowledge/graph` 已经产出的运行时协作边（`executed-collaborates` / `executed-handoff`）与事项声明协作边（`collaborates` / `handoff`）。
-2. [orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/orchestration-page.tsx) 的顶部提示与底部「现在可以做什么 / 还需要什么」仍保留 `P1` 之前的旧话术（「Playbook 运行目前只产生运行记录，不逐步执行步骤」），未反映已落地的步骤依赖 DAG、波次并发执行与专家泳道拓扑图。
+1. [expert-teams-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/experts/expert-teams-page.tsx) 的 `ExpertNetworkPage`（帧 29）仍只渲染注册表静态分组，未消费 `/.sage/knowledge/graph` 已经产出的运行时协作边（`executed-collaborates` / `executed-handoff`）与事项声明协作边（`collaborates` / `handoff`）。
+2. [orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/experts/orchestration-page.tsx) 的顶部提示与底部「现在可以做什么 / 还需要什么」仍保留 `P1` 之前的旧话术（「Playbook 运行目前只产生运行记录，不逐步执行步骤」），未反映已落地的步骤依赖 DAG、波次并发执行与专家泳道拓扑图。
 
 ## Decision
 

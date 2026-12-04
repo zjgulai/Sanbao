@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createDeviceSealer } from '../src/main/draft-store.js'
-import { createPendingInputs } from '../src/main/pending-inputs.js'
-import { createSessionChannel } from '../src/main/session-channel.js'
+import { createDeviceSealer } from '../src/main/matter/draft-store.js'
+import { createPendingInputs } from '../src/main/session/pending-inputs.js'
+import { createSessionChannel } from '../src/main/session/session-channel.js'
 
 /**
  * Ticket 006 (US-014~019, 022/023).

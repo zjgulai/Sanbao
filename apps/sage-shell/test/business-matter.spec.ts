@@ -11,6 +11,7 @@ import {
   recordArtifact,
   recordDecision,
   recordReceipt,
+  recordSessionDecision,
   requestClarification,
   revokeDecision,
   startAttempt,
@@ -21,6 +22,7 @@ import {
   type EffectClass,
   type EnterEvidenceInput,
   type ExecutionSnapshot,
+  type RecordSessionDecisionInput,
   type StartAttemptInput,
 } from '../src/domain/business-matter.js'
 
@@ -880,6 +882,102 @@ describe('BusinessMatter WT-01 domain kernel', () => {
         }),
       'invalid-transition',
     )
+  })
+
+  describe('session-op-recorded (ADR-0548)', () => {
+    function sessionOp(overrides: Partial<RecordSessionDecisionInput> = {}): RecordSessionDecisionInput {
+      return {
+        eventId: 'event:session-op-1',
+        occurredAt: '2026-09-27T00:02:30Z',
+        revisionId: 'revision:1',
+        op: 'session.approval.answer',
+        requestId: 'request-1',
+        outcome: 'allowed-once',
+        parentAttemptId: 'attempt:1',
+        actor: RESPONSIBLE,
+        ...overrides,
+      }
+    }
+
+    it('lands while the parent attempt runs and moves nothing in the state machine', () => {
+      const running = startReadyAttempt()
+      const recorded = recordSessionDecision(running, sessionOp())
+      const before = projectBusinessMatter(running)
+      const after = projectBusinessMatter(recorded)
+
+      expect(after.stage).toBe('running')
+      expect(after.activeAttemptId).toBe('attempt:1')
+      expect(after.pendingClarification).toBe(before.pendingClarification)
+      expect(after.decisions).toEqual(before.decisions)
+      expect(after.attempts).toEqual(before.attempts)
+      expect(after.sessionOps).toEqual([{
+        requestId: 'request-1',
+        revisionId: 'revision:1',
+        op: 'session.approval.answer',
+        outcome: 'allowed-once',
+        parentAttemptId: 'attempt:1',
+        actor: RESPONSIBLE,
+        recordedAt: '2026-09-27T00:02:30Z',
+      }])
+
+      // The attempt singleton is untouched: a second attempt is still refused.
+      expectDomainError(
+        () => startReadyAttempt(recorded, { eventId: 'event:attempt-2', attemptId: 'attempt:2' }),
+        'active-attempt',
+      )
+    })
+
+    it('never becomes a decision: an allowed-once answer cannot satisfy a decision-gated action', () => {
+      const gated = readyRevision(createdMatter(), {
+        actionPolicies: [{ actionScope: 'catalog.publish', effectClass: 'external-write', requiresDecision: true }],
+      })
+      const recorded = recordSessionDecision(gated, sessionOp({ requestId: 'decision:forged', parentAttemptId: undefined }))
+
+      expect(projectBusinessMatter(recorded).decisions).toEqual([])
+      expectDomainError(
+        () => startReadyAttempt(recorded, { actionScopes: ['catalog.publish'], decisionIds: ['decision:forged'] }),
+        'decision-invalid',
+      )
+    })
+
+    it('records without a parent attempt and without an actor', () => {
+      const recorded = recordSessionDecision(readyRevision(), sessionOp({
+        op: 'session.queue.edit', outcome: 'recorded', parentAttemptId: undefined, actor: undefined,
+      }))
+      expect(projectBusinessMatter(recorded).stage).toBe('evidence')
+      expect(projectBusinessMatter(recorded).sessionOps[0]).toMatchObject({
+        op: 'session.queue.edit', outcome: 'recorded', parentAttemptId: undefined, actor: undefined,
+      })
+    })
+
+    it('keeps the recordDecision guard subset and adds no stage gate', () => {
+      const running = startReadyAttempt()
+      const once = recordSessionDecision(running, sessionOp())
+
+      expectDomainError(() => recordSessionDecision(once, sessionOp({ eventId: 'event:session-op-2' })), 'duplicate-id')
+      expectDomainError(() => recordSessionDecision(once, sessionOp({ requestId: 'request-2' })), 'duplicate-id')
+      expectDomainError(() => recordSessionDecision(running, sessionOp({ revisionId: 'revision:0' })), 'reference-mismatch')
+      expectDomainError(() => recordSessionDecision(running, sessionOp({ parentAttemptId: 'attempt:absent' })), 'reference-mismatch')
+      expectDomainError(() => recordSessionDecision(running, sessionOp({ op: ' ' })), 'invalid-input')
+      expectDomainError(() => recordSessionDecision(running, sessionOp({ requestId: '' })), 'invalid-input')
+      expectDomainError(
+        () => recordSessionDecision(running, sessionOp({ outcome: 'approved' as RecordSessionDecisionInput['outcome'] })),
+        'invalid-input',
+      )
+      expectDomainError(
+        () => recordSessionDecision(running, sessionOp({ actor: { kind: 'agent', roleRef: 'role:x' } as unknown as RecordSessionDecisionInput['actor'] })),
+        'invalid-input',
+      )
+
+      const stopped = stopMatter(failAttempt(running, {
+        eventId: 'event:failed', occurredAt: '2026-09-27T00:03:00Z', attemptId: 'attempt:1',
+        source: 'runtime', reason: 'Stopped.', impact: 'None.',
+      }), { eventId: 'event:stopped', occurredAt: '2026-09-27T00:04:00Z', revisionId: 'revision:1', reason: 'Stop.' })
+      expectDomainError(
+        () => recordSessionDecision(stopped, sessionOp({ occurredAt: '2026-09-27T00:05:00Z' })),
+        'invalid-transition',
+      )
+    })
   })
 
   it('records an explicit stopped conclusion only from failure/retry', () => {

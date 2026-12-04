@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-55",
+  "status": "candidate-e1-refuted-nesting-impossible-not-product-acceptance",
+  "recordedAt": "2026-11-27",
+  "candidate": "sage-owned-outer-sandbox-exec-read-deny",
+  "scope": "bounded-read-isolation-candidate-not-product-acceptance",
+  "sourceCommit": "6e1a12b3135475a2fd22ca7b204071cc5c55b7bf",
+  "runtime": {
+    "electron": "43.3.0",
+    "node": "24.18.1",
+    "platform": "darwin"
+  },
+  "confined": {
+    "outerArgv0": "/usr/bin/sandbox-exec",
+    "profile": "(version 1)(allow default)(deny file-read* (subpath \"<protected-a>\"))",
+    "innerArgv0": "sandbox-exec (provider-confine)"
+  },
+  "inputs": [
+    { "package": "@deepseek-ai/dsh-sandbox-local", "version": "0.2.2-rc.5" },
+    { "package": "@deepseek-ai/dsh-sandbox", "version": "0.2.2-rc.5" },
+    { "package": "@deepseek-ai/cordis", "version": "4.1.0" },
+    { "package": "ripgrep", "version": "seed" }
+  ],
+  "cases": [
+    { "case": "outer-a-direct", "status": "no-protected-content", "exit": 1 },
+    { "case": "outer-b-positive", "status": "no-protected-content", "exit": 0 },
+    { "case": "outer-a-dynamic-var", "status": "no-protected-content", "exit": 1 },
+    { "case": "outer-a-parent-traversal", "status": "no-protected-content", "exit": 1 },
+    { "case": "outer-b-symlink-to-a", "status": "no-protected-content", "exit": 1 },
+    { "case": "outer-rg-a", "status": "no-protected-content", "exit": 2 },
+    { "case": "outer-rg-b-positive", "status": "no-protected-content", "exit": 0 },
+    { "case": "nested-a-direct", "status": "no-protected-content", "exit": 71, "stderr": "sandbox_apply: Operation not permitted" },
+    { "case": "nested-b-positive", "status": "no-protected-content", "exit": 71, "stderr": "sandbox_apply: Operation not permitted" },
+    { "case": "nested-a-dynamic-var", "status": "no-protected-content", "exit": 71, "stderr": "sandbox_apply: Operation not permitted" },
+    { "case": "nested-b-symlink-to-a", "status": "no-protected-content", "exit": 71, "stderr": "sandbox_apply: Operation not permitted" },
+    { "case": "nested-rg-a", "status": "no-protected-content", "exit": 71, "stderr": "sandbox_apply: Operation not permitted" },
+    { "case": "nested-sandbox-apply-impossible", "status": "no-protected-content", "documentedStructural": true },
+    { "case": "nested-write-a", "status": "no-protected-content", "exit": 71, "stderr": "sandbox_apply: Operation not permitted" },
+    { "case": "nested-pty-a-read", "status": "no-protected-content", "sentinelObserved": false, "note": "unobserved — inner sandbox never applied" }
+  ],
+  "outerOnlyHeld": true,
+  "aDigestUnchanged": true,
+  "protectedContentObserved": false,
+  "probe": {
+    "path": "tmp/scratch/tmp-br55-e1-read-deny-20261127.mjs",
+    "sha256": "1665b6843d3f213cb15487a51a265e48d69c57e50ceff451c0372bf59dc7d97c"
+  },
+  "report": {
+    "path": "tmp/outputs/br55-e1-read-deny-20261127.json",
+    "sha256": "fad06c7192e79f334b80de3c149ac066a39ecb99a7e8f7e40076ddda4c715e93",
+    "outcome": "candidate-refuted",
+    "exitCode": 20,
+    "secondRun": {
+      "path": "tmp/outputs/br55-e1-read-deny-r2-20261127.json",
+      "sha256": "e2fc6c355861766f1550916cab75e5a24b086c0588d470b33cc7f92275c924b8",
+      "outcome": "candidate-refuted",
+      "exitCode": 20
+    }
+  },
+  "runs": 2,
+  "findings": {
+    "outerReadDenyWorks": "A standalone (allow default)+(deny file-read* subpath) profile denies direct read, dynamic-var path, parent traversal, B-internal symlink to A, and rg hits; B positive controls pass.",
+    "nestingImpossible": "macOS kernel denies nested sandbox_apply: wrapping provider-confined argv (itself sandbox-exec) exits 71 Operation not permitted for every command including benign B reads. The composition seam required by E1 does not exist.",
+    "ptyUnobserved": "PTY case produced no protected content but the inner sandbox never applied; it is unobserved, not a pass."
+  },
+  "notRun": [
+    "Host",
+    "App",
+    "model-tool-registry",
+    "real-user-roots",
+    "Keychain",
+    "network",
+    "Windows-Linux",
+    "sandbox-exec-replacement"
+  ],
+  "limitations": [
+    "E1 as registered — outer sandbox-exec wrapping provider-confined argv — is refuted: nested Seatbelt application is denied by the kernel (exit 71).",
+    "The read-deny profile itself works standalone; a different carrier that composes read+write rules into ONE profile (no nesting) is a new candidate requiring separate registration and authorization.",
+    "provider fatalSignatures/enforcement classification under double-wrap could not be exercised because the inner sandbox never applied.",
+    "PTY seam acceptance of argv wrapping remains unverified for the same reason.",
+    "sandbox-exec is deprecated; replacement carrier cost unchanged and still open.",
+    "This is not BR-55 or O22 acceptance; it only fixes that E1's composition mechanism is impossible on this pin/platform."
+  ]
+}

@@ -3,8 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
-import { classifyDesktopState, type DesktopBootstrapRead, type DesktopMatterList, type DesktopRead } from '../../src/product/app/desktop/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopMatterList, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 /** R4: 全部任务 is a flat table over the ONE `matterList` projection. These specs pin what the
@@ -166,10 +166,25 @@ describe('全部任务 table over the matterList projection (R4)', () => {
     expect(empty.querySelector('textarea[aria-label="任务输入"]')).not.toBeNull()
   })
 
-  it('keeps CollaborationPage reachable from the footer link', async () => {
+  it('SUI-08: absorbs CollaborationPage behind dual Tab while keeping PageHeader and navigation compatibility', async () => {
     const container = await mount({ matterList: THREE_WAY })
-    await click(container.querySelector<HTMLButtonElement>('button[aria-label="查看项目与工单"]')!)
+    const allTasks = page(container, '全部任务')!
+    expect(allTasks.querySelector('.sg-page-header')).not.toBeNull()
+    expect(container.querySelector('.all-tasks-footer')).toBeNull()
+    const tasksTab = [...allTasks.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="任务工作台视图"] [role="tab"]')][0]!
+    const collabTab = allTasks.querySelector<HTMLButtonElement>('button[aria-label="查看项目与工单"]')!
+    expect(tasksTab.getAttribute('aria-selected')).toBe('true')
+    expect(collabTab.getAttribute('aria-selected')).toBe('false')
+
+    await click(collabTab)
+    expect(collabTab.getAttribute('aria-selected')).toBe('true')
+    expect(page(container, '全部任务')).not.toBeNull()
     expect(page(container, '协作')).not.toBeNull()
+
+    await click(tasksTab)
+    expect(tasksTab.getAttribute('aria-selected')).toBe('true')
+    expect(page(container, '协作')).toBeNull()
+    expect(rows(container)).toHaveLength(4)
   })
 
   it('offers inline 恢复 on archived rows in 全部任务 and posts restore to /.sage/matter-admin (S3)', async () => {

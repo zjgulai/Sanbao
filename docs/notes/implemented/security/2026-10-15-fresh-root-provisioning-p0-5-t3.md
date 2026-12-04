@@ -182,6 +182,13 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
     },
     {
       "roleRef": "role:owner",
+      "operation": "session.title.rename",
+      "actionScope": "session.title",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
       "operation": "schedule.create",
       "actionScope": "session.queue",
       "effectClass": "external-write",
@@ -659,6 +666,13 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
     {
       "roleRef": "role:owner",
       "operation": "session.stream.follow",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.suggestions.generate",
       "actionScope": "projection.read",
       "effectClass": "local-read",
       "requiresDecision": false

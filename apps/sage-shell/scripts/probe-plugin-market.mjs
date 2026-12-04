@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { isHostEvent } from '../lib/protocol.js'
 import { readActiveProfile, resolveSagePaths } from '../lib/profile/paths.js'
-import { resolveHostRuntime } from '../lib/main/runtime.js'
+import { resolveHostRuntime } from '../lib/main/runtime/runtime.js'
 
 const paths = resolveSagePaths({ home: homedir(), ...(process.env.SAGE_ROOT === undefined ? {} : { root: process.env.SAGE_ROOT }) })
 const activeProfile = await readActiveProfile(paths)

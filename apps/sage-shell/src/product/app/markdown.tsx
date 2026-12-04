@@ -6,6 +6,7 @@ import type { Emitter, HighlightResult, HLJSOptions, LanguageFn } from 'highligh
 import { toText } from 'hast-util-to-text'
 import { visit } from 'unist-util-visit'
 import type { Element, ElementContent, Root } from 'hast'
+import { Icon } from './desktop/ui/icons.js'
 // T7: `rehype-highlight` is the maintained plugin for this job, but it imports `common` from
 // lowlight — whose index re-exports `all` (~190 grammars, >1 MB of bundle input) and declares
 // no `sideEffects`, so the inlined-bundle byte budget cannot carry it. The plugin below keeps
@@ -187,9 +188,26 @@ function CiteStrip({ 'data-cites': data, onOpenExternal }: {
   return <div className="md-cites">{cites.map(cite => (
     <button key={cite.n} type="button" className="md-cite-chip" title={cite.url}
       onClick={onOpenExternal === undefined ? undefined : () => { onOpenExternal(cite.url) }}>
-      [{cite.n}] {cite.label}
+      <Icon name="file" size={12} />[{cite.n}] {cite.label}
     </button>
   ))}</div>
+}
+
+function extractCodeLanguage(node: ReactNode): string | null {
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const found = extractCodeLanguage(item)
+      if (found !== null) return found
+    }
+    return null
+  }
+  if (node !== null && typeof node === 'object' && 'props' in node) {
+    const className = (node as { readonly props?: { readonly className?: unknown } }).props?.className
+    const classes = Array.isArray(className) ? className.join(' ') : typeof className === 'string' ? className : ''
+    const match = /\blanguage-([a-z0-9_+.-]+)/iu.exec(classes)
+    return match !== null ? match[1]!.toLowerCase() : null
+  }
+  return null
 }
 
 function extractCodeText(node: ReactNode): string {
@@ -204,9 +222,11 @@ function extractCodeText(node: ReactNode): string {
 
 function CodeBlockPre({ children }: { readonly children?: ReactNode }): ReactNode {
   const [copied, setCopied] = useState(false)
+  const lang = extractCodeLanguage(children)
   const rawCode = extractCodeText(children).replace(/\n$/u, '')
   return <div className="md-code-block">
     <div className="md-code-header">
+      {lang !== null ? <span className="md-code-lang">{lang}</span> : null}
       <button type="button" className="text-button md-copy-btn" aria-label="复制代码"
         onClick={() => {
           if (typeof navigator !== 'undefined' && navigator.clipboard !== undefined) {

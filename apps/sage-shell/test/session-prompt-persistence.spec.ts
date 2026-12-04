@@ -15,11 +15,12 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { createActiveMatterContext } from '../src/main/active-matter-context.js'
-import { createSessionPromptPersistencePort } from '../src/main/session-prompt-persistence.js'
-import { createSessionPromptAttemptStore } from '../src/main/session-prompt-attempt-store.js'
-import { buildSessionPromptEvaluationEvidence } from '../src/main/session-prompt-evaluation-evidence.js'
-import { loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
+import { createActiveMatterContext } from '../src/main/matter/active-matter-context.js'
+import { createSessionPromptPersistencePort } from '../src/main/session/session-prompt-persistence.js'
+import { ACTION_AUTHORITY_TABLE } from '../src/main/authority/action-authority-table.js'
+import { createSessionPromptAttemptStore } from '../src/main/session/session-prompt-attempt-store.js'
+import { buildSessionPromptEvaluationEvidence } from '../src/main/session/session-prompt-evaluation-evidence.js'
+import { loadSessionPromptRequirementBundle } from '../src/main/runtime/publication-bundle.js'
 import {
   createBusinessMatter,
   enterEvidence,
@@ -209,7 +210,11 @@ function seed(store: BusinessMatterEventStore): void {
 }
 
 /** The evidence the compatibility step would have admitted, built through the real codec. */
-function buildEvidence(publication: ReturnType<typeof testPublication>, revisionDigest: string) {
+function buildEvidence(
+  publication: ReturnType<typeof testPublication>,
+  revisionDigest: string,
+  identity: { readonly requestId: string, readonly actionScope: string } = { requestId: 'persist-fixture-1', actionScope: 'session.prompt' },
+) {
   const matrixResult = publication.publication.provider.resolve({
     schemaVersion: 'sage.compatibility-matrix-provider-request.v2',
     targetSemanticDigest: TARGET_SEMANTIC_DIGEST,
@@ -220,12 +225,12 @@ function buildEvidence(publication: ReturnType<typeof testPublication>, revision
   if (matrixResult.kind !== 'available') throw new Error('test publication must resolve')
 
   const built = buildSessionPromptEvaluationEvidence({
-    evaluationId: EVALUATION_ID,
-    attemptId: ATTEMPT_ID,
+    evaluationId: `evaluation:sage.${identity.requestId}`,
+    attemptId: `attempt:sage.${identity.requestId}`,
     matterId: MATTER_ID,
     revisionId: REVISION_ID,
     revisionDigest,
-    actionScope: 'session.prompt',
+    actionScope: identity.actionScope,
     actionIntentDigest: `sha256:${hexPlaceholder('intent')}`,
     targetSemanticDigest: TARGET_SEMANTIC_DIGEST,
     targetEvidenceDigest: `urn:sage:target-evidence:sha256:${hexPlaceholder('target-evidence')}`,
@@ -252,14 +257,17 @@ const CONTEXT = {
   generation: '7',
 }
 
-function requestWith(evidence: unknown) {
+function requestWith(
+  evidence: unknown,
+  intent: { readonly requestId?: string, readonly operation?: string, readonly payload?: Readonly<Record<string, unknown>> } = {},
+) {
   return {
     intent: {
       family: 'session-core',
-      requestId: 'persist-fixture-1',
-      operation: 'session.send',
+      requestId: intent.requestId ?? 'persist-fixture-1',
+      operation: intent.operation ?? 'session.send',
       candidate: { kind: 'matter', matterRef: MATTER_ID },
-      payload: { text: 'run' },
+      payload: intent.payload ?? { text: 'run' },
     },
     correlation: 'caller:session-core',
     caller: { bindingRef: 'caller:session-core' },
@@ -326,7 +334,17 @@ async function seededHarness(name: string) {
   if (revisionDigest === undefined) throw new Error('seeded revision must have a digest')
   const publication = testPublication()
   const { evidence } = buildEvidence(publication, revisionDigest)
-  return { root, home, raw, publication, evidence }
+  /** A request of another operation, with evidence minted for that same request identity. */
+  const requestFor = (
+    requestId: string,
+    operation: string,
+    actionScope: string,
+    payload: Readonly<Record<string, unknown>> = {},
+  ) => requestWith(
+    buildEvidence(publication, revisionDigest, { requestId, actionScope }).evidence,
+    { requestId, operation, payload },
+  )
+  return { root, home, raw, publication, evidence, revisionDigest, requestFor }
 }
 
 describe('the real persistence step (ADR-0288)', () => {
@@ -617,6 +635,166 @@ describe('the real persistence step (ADR-0288)', () => {
       state: 'unavailable',
       code: 'storage-boundary-violation',
     })
+  })
+})
+
+describe('the persist fork (ADR-0548)', () => {
+  function loadProjection(harness: { readonly root: string, readonly home: string }) {
+    const reopened = openRawStore(harness.root, harness.home)
+    const loaded = reopened.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    return { reopened, matter: loaded.matter, projection: projectBusinessMatter(loaded.matter) }
+  }
+
+  it('records approval, pending, queue and schedule operations while the parent attempt stays active', async () => {
+    const harness = await seededHarness('fork-decisions')
+    const port = assemblePort({ root: harness.root, home: harness.home, publication: harness.publication.publication })
+    expect((await port(requestWith(harness.evidence))).state).toBe('allowed')
+
+    const operations = [
+      ['fork-answer', 'session.approval.answer', 'session.approval', { requestId: 'approval-1', outcome: 'allowed-once' }, 'allowed-once', ATTEMPT_ID],
+      ['fork-reject', 'session.approval.answer', 'session.approval', { requestId: 'approval-2', outcome: 'rejected' }, 'rejected', ATTEMPT_ID],
+      ['fork-withdraw', 'session.approval.withdraw', 'session.approval', { requestId: 'approval-3' }, 'withdrawn', ATTEMPT_ID],
+      ['fork-pending', 'session.pending.edit', 'session.pending', {}, 'recorded', undefined],
+      ['fork-queue', 'session.queue.edit', 'session.queue', {}, 'recorded', undefined],
+      ['fork-schedule', 'schedule.create', 'session.queue', {}, 'recorded', undefined],
+    ] as const
+    for (const [requestId, operation, actionScope, payload] of operations) {
+      expect(await port(harness.requestFor(requestId, operation, actionScope, payload)), operation).toEqual({
+        state: 'allowed',
+        value: { operationRef: `operation:sage.${requestId}`, dispatchRef: `dispatch:sage.${requestId}` },
+      })
+    }
+
+    const { reopened, matter, projection } = loadProjection(harness)
+    // No second attempt, no pseudo attempt-started: the one attempt is still the active one.
+    expect(matter.events.map((event) => event.type).slice(2)).toEqual([
+      'attempt-started', ...operations.map(() => 'session-op-recorded'),
+    ])
+    expect(projection.attempts.map((attempt) => attempt.attemptId)).toEqual([ATTEMPT_ID])
+    expect(projection.activeAttemptId).toBe(ATTEMPT_ID)
+    expect(projection.stage).toBe('running')
+    expect(projection.decisions).toEqual([])
+    expect(projection.sessionOps).toEqual(operations.map(([requestId, operation, , , outcome, parentAttemptId]) => ({
+      requestId,
+      revisionId: REVISION_ID,
+      op: operation,
+      outcome,
+      parentAttemptId,
+      actor: { kind: 'human', roleRef: 'role:owner' },
+      recordedAt: '2026-10-10T15:00:00.000Z',
+    })))
+    // Each operation sealed its own evidence in the same transaction as its event.
+    for (const [requestId] of operations) {
+      expect(reopened.compatibilityEvaluationEvidence.load(`evaluation:sage.${requestId}`).kind, requestId).toBe('loaded')
+    }
+  })
+
+  it('still refuses a second session.send while an attempt is active', async () => {
+    const harness = await seededHarness('fork-send')
+    const port = assemblePort({ root: harness.root, home: harness.home, publication: harness.publication.publication })
+    expect((await port(requestWith(harness.evidence))).state).toBe('allowed')
+    expect(await port(harness.requestFor('fork-send-2', 'session.send', 'session.prompt', { text: 'again' })))
+      .toEqual({ state: 'unavailable' })
+
+    const { reopened, projection } = loadProjection(harness)
+    expect(projection.attempts.map((attempt) => attempt.attemptId)).toEqual([ATTEMPT_ID])
+    expect(reopened.compatibilityEvaluationEvidence.load('evaluation:sage.fork-send-2').kind).toBe('not-found')
+  })
+
+  it('does not read the turn-end edge on the decision branch, and names no parent without an active attempt', async () => {
+    const harness = await seededHarness('fork-edge')
+    const readObservedTurnEndEdge = vi.fn(async () => undefined)
+    const port = assemblePort({ root: harness.root, home: harness.home, publication: harness.publication.publication, readObservedTurnEndEdge })
+    expect((await port(harness.requestFor('fork-edge-1', 'session.approval.withdraw', 'session.approval'))).state).toBe('allowed')
+    expect(readObservedTurnEndEdge).not.toHaveBeenCalled()
+    // The same unreadable fold still stops a send.
+    expect(await port(requestWith(harness.evidence))).toEqual({ state: 'unavailable' })
+    expect(readObservedTurnEndEdge).toHaveBeenCalledTimes(1)
+
+    const { projection } = loadProjection(harness)
+    expect(projection.attempts).toEqual([])
+    expect(projection.sessionOps.map((op) => [op.op, op.outcome, op.parentAttemptId]))
+      .toEqual([['session.approval.withdraw', 'withdrawn', undefined]])
+  })
+
+  it('keeps attempt and decision writes in separate appendId and eventId namespaces, and replays idempotently', async () => {
+    const harness = await seededHarness('fork-namespace')
+    const realAttempts = createSessionPromptAttemptStore({
+      sagePaths: resolveSagePaths({ home: harness.home, root: harness.root, platform: process.platform }),
+    })
+    cleanups.push(() => realAttempts.close())
+    const appendAttempt = vi.fn((request: Parameters<typeof realAttempts.appendAttempt>[0]) => realAttempts.appendAttempt(request))
+    const attempts = Object.freeze({ ...realAttempts, appendAttempt })
+    const port = assemblePort({ root: harness.root, home: harness.home, publication: harness.publication.publication, attempts: attempts as never })
+
+    expect((await port(requestWith(harness.evidence))).state).toBe('allowed')
+    const decision = harness.requestFor('fork-ns-1', 'session.queue.edit', 'session.queue')
+    expect((await port(decision)).state).toBe('allowed')
+    expect(appendAttempt.mock.calls.map(([request]) => [request.appendId, request.events.map((event) => event.eventId)])).toEqual([
+      ['session-prompt-attempt:attempt:sage.persist-fixture-1', ['attempt-started:attempt:sage.persist-fixture-1']],
+      ['session-op:fork-ns-1', ['session-op:fork-ns-1']],
+    ])
+
+    // A retry of the same request is refused by the kernel as a duplicate, never written twice.
+    expect(await port(decision)).toEqual({ state: 'unavailable' })
+    expect(loadProjection(harness).projection.sessionOps).toHaveLength(1)
+  })
+
+  it('keeps the requirement declaration gate for scopes the shipped snapshot does not declare (D6)', async () => {
+    const harness = await seededHarness('fork-undeclared')
+    const port = assemblePort({ root: harness.root, home: harness.home, publication: harness.publication.publication })
+    for (const [requestId, operation, actionScope] of [
+      ['fork-pref', 'preferences.save', 'preferences'],
+      ['fork-feedback', 'feedback.submit', 'feedback'],
+      ['fork-plan', 'plan.create', 'plan'],
+    ] as const) {
+      expect(await port(harness.requestFor(requestId, operation, actionScope)), operation).toEqual({ state: 'unavailable' })
+    }
+    const { reopened, projection } = loadProjection(harness)
+    expect(projection.sessionOps).toEqual([])
+    expect(reopened.compatibilityEvaluationEvidence.load('evaluation:sage.fork-pref').kind).toBe('not-found')
+  })
+
+  it('declares a requirement scope for every operation the dispatch step can execute (D6)', () => {
+    // The declaration gate refuses an undeclared scope for every operation. That is only safe
+    // while each operation with a real dispatch handler has its scope in the shipped snapshot:
+    // a new handler without a declared scope would be dead on arrival. Operations that have no
+    // dispatch handler never depend on this step — they run through the precheck and a
+    // main-owned runner — so an undeclared scope costs them nothing.
+    const dispatchSource = readFileSync(join(APP_ROOT, 'src/main/session/session-prompt-dispatch.ts'), 'utf8')
+    const start = dispatchSource.indexOf('function prepareDispatch(')
+    const prepare = dispatchSource.slice(start, dispatchSource.indexOf('\nexport function createSessionPromptDispatchPort('))
+    const executable = [...new Set([...prepare.matchAll(/case '([a-z][a-z0-9.-]+)'/gu)].map((match) => match[1]!))].sort()
+    expect(executable).toEqual([
+      'schedule.create', 'schedule.delete',
+      'session.approval.answer', 'session.approval.withdraw',
+      'session.pending.edit', 'session.pending.remove',
+      'session.queue.edit', 'session.queue.remove',
+      'session.send',
+    ])
+
+    const bundle = loadSessionPromptRequirementBundle()
+    if (!bundle.ok) throw new Error(bundle.reason)
+    const declared = new Set(bundle.snapshot.entries.flatMap((entry) => entry.actionRequirements.map((action) => action.actionScope)))
+    expect([...declared].sort()).toEqual(['session.approval', 'session.pending', 'session.prompt', 'session.queue'])
+    expect(executable.filter((operation) => !declared.has(ACTION_AUTHORITY_TABLE[operation]?.actionScope ?? ''))).toEqual([])
+  })
+
+  it('fails closed on an answer outside the vocabulary and on evidence minted for another request', async () => {
+    const harness = await seededHarness('fork-closed')
+    const port = assemblePort({ root: harness.root, home: harness.home, publication: harness.publication.publication })
+    expect(await port(harness.requestFor('fork-bad-answer', 'session.approval.answer', 'session.approval', { requestId: 'approval-1', outcome: 'approved' })))
+      .toEqual({ state: 'unavailable' })
+    expect(await port(harness.requestFor('fork-no-answer', 'session.approval.answer', 'session.approval', { requestId: 'approval-1' })))
+      .toEqual({ state: 'unavailable' })
+    // The evidence belongs to persist-fixture-1; the intent claims another request identity.
+    expect(await port(requestWith(harness.evidence, { requestId: 'fork-other', operation: 'session.pending.edit', payload: {} })))
+      .toEqual({ state: 'unavailable' })
+
+    const { projection } = loadProjection(harness)
+    expect(projection.sessionOps).toEqual([])
+    expect(projection.attempts).toEqual([])
   })
 })
 

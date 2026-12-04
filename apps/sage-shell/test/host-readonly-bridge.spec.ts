@@ -6,13 +6,13 @@ const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }))
 
 vi.mock('node:child_process', () => ({ spawn: spawnMock }))
 
-import { ShellHostProcess } from '../src/main/host-process.js'
+import { ShellHostProcess } from '../src/main/runtime/host-process.js'
 import {
   SHELL_HOST_PROTOCOL_VERSION,
   isHostCommand,
   isHostEvent,
 } from '../src/protocol.js'
-import type { HostRuntime } from '../src/main/runtime.js'
+import type { HostRuntime } from '../src/main/runtime/runtime.js'
 
 class FakeChild extends EventEmitter {
   readonly stdout = new PassThrough()
@@ -117,7 +117,7 @@ describe('main-side read-only bridge', () => {
     expect(isHostEvent(answer)).toBe(true)
     child.emit('message', answer)
     // ADR-0325: the client resolves the declared ANSWER shape every consumer parses via its
-    // own asAnswer — a bare `message.result` resolved every request-path reader as
+    // `asBridgeAnswer` — a bare `message.result` resolved every request-path reader as
     // 'bridge-answer-unrecognised'.
     await expect(call).resolves.toEqual({ ok: true, result: { namespaces: [] } })
     expect(bridgeFrames(child)).toHaveLength(1)

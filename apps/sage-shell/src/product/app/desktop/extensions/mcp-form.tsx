@@ -1,0 +1,135 @@
+/**
+ * MKB-09 (ADR-0588): MCP Connector modal/panel wrapper over `McpFormV2`.
+ * Replaces the legacy form + retired SSE selector while preserving `/.sage/extensions/mcp`
+ * persistence, prefill support (`initialName`), editing (`editingServer`), probe, and host restart.
+ */
+import type { ReactNode } from 'react'
+
+import { Icon } from '../ui/icons.js'
+import { explainRefusal } from '../ui/reason-copy.js'
+import {
+  mcpFormV2DraftToWriteRequest,
+  mcpServerToFormV2Draft,
+  restartDesktopMcpHost,
+  writeDesktopMcp,
+  type DesktopMcpServer,
+} from './mcp-actions.js'
+import { McpFormV2, type McpProbeOutcome, type McpSaveV2Outcome } from './mcp-form-v2.js'
+import type { McpFormV2Draft } from './mcp-preset-templates.js'
+
+/** Preserved for Wave 118 census guard & serverName normalization preview. */
+export const MCP_JSON_PARSE_ERROR_NOTICE = 'JSON 语法解析失败；本次修改不会保存或导入。'
+
+export function serverNamePreview(name: string): string {
+  return name.replaceAll('-', '_')
+}
+
+export interface McpFormProps {
+  /** Called after discard confirmation or when clean close / delete succeeds. */
+  readonly onClose: () => void
+  readonly initialName?: string
+  readonly editingServer?: DesktopMcpServer
+  readonly onSaved?: () => void
+  readonly onDeleted?: () => void
+}
+
+export function McpForm({
+  onClose,
+  initialName,
+  editingServer,
+  onSaved,
+  onDeleted,
+}: McpFormProps): ReactNode {
+  const editingDraft = editingServer === undefined ? undefined : mcpServerToFormV2Draft(editingServer)
+
+  const handleProbe = async (draft: McpFormV2Draft): Promise<McpProbeOutcome> => {
+    const req = mcpFormV2DraftToWriteRequest('probe', draft)
+    const outcome = await writeDesktopMcp(req)
+    if (outcome.kind === 'probed') {
+      return {
+        ok: outcome.result.ok,
+        durationMs: outcome.result.durationMs,
+        ...(outcome.result.stage === undefined ? {} : { stage: outcome.result.stage }),
+        ...(outcome.result.message === undefined ? {} : { message: outcome.result.message }),
+        ...(outcome.result.toolNames === undefined ? {} : { toolNames: outcome.result.toolNames }),
+        ...(outcome.result.truncated === undefined ? {} : { truncated: outcome.result.truncated }),
+      }
+    }
+    if (outcome.kind === 'refused' || outcome.kind === 'unavailable') {
+      return {
+        ok: false,
+        stage: 'connect',
+        message: explainRefusal('连接测试未通过', outcome.code),
+        durationMs: 0,
+      }
+    }
+    return {
+      ok: false,
+      stage: 'connect',
+      message: MCP_JSON_PARSE_ERROR_NOTICE,
+      durationMs: 0,
+    }
+  }
+
+  const handleSave = async (draft: McpFormV2Draft): Promise<McpSaveV2Outcome> => {
+    const req = mcpFormV2DraftToWriteRequest('save', draft)
+    const outcome = await writeDesktopMcp(req)
+    if (outcome.kind === 'saved') {
+      onSaved?.()
+      return {
+        ok: true,
+        serverName: outcome.server.serverName,
+        restartRequired: outcome.restartRequired !== false,
+      }
+    }
+    return {
+      ok: false,
+      code: outcome.kind === 'refused' || outcome.kind === 'unavailable'
+        ? outcome.code
+        : 'mcp-store-unavailable',
+    }
+  }
+
+  const handleDelete = async (serverName: string): Promise<{ readonly ok: boolean; readonly code?: string }> => {
+    const targetId = editingServer?.id ?? `mcp-client-${serverName}`
+    const outcome = await writeDesktopMcp({ action: 'delete', id: targetId, clearCredentials: true })
+    if (outcome.kind === 'deleted') {
+      onDeleted?.()
+      onClose()
+      return { ok: true }
+    }
+    return {
+      ok: false,
+      code: outcome.kind === 'refused' || outcome.kind === 'unavailable'
+        ? outcome.code
+        : 'mcp-store-unavailable',
+    }
+  }
+
+  const handleRestartHost = async (): Promise<{ readonly ok: boolean; readonly code?: string }> => {
+    const first = await restartDesktopMcpHost(false)
+    if (first.ok) return first
+    if (first.code === 'session-busy-confirm-required') {
+      return restartDesktopMcpHost(true)
+    }
+    return first
+  }
+
+  return <div className="mcp-form" role="dialog" aria-label={editingServer === undefined ? '添加自定义 MCP' : '编辑自定义 MCP'}>
+    <header className="mcp-form-header">
+      <h2>{editingServer === undefined ? '添加 MCP 连接器' : `编辑 ${editingServer.displayName ?? editingServer.serverName}`}</h2>
+      <button type="button" className="icon-button" aria-label="取消" onClick={onClose}>
+        <Icon name="close" size={16} />
+      </button>
+    </header>
+    <McpFormV2
+      {...(editingDraft === undefined ? {} : { editingServer: editingDraft })}
+      {...(editingDraft === undefined && initialName !== undefined ? { initialServerName: initialName } : {})}
+      onClose={onClose}
+      onProbe={handleProbe}
+      onSave={handleSave}
+      {...(editingServer === undefined ? {} : { onDelete: handleDelete })}
+      onRestartHost={handleRestartHost}
+    />
+  </div>
+}

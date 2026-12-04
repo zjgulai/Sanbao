@@ -5,14 +5,14 @@
  *  only touches listed rows), `mcp-layer-unreadable` (a file we cannot parse is unavailable,
  *  never an empty list), and the mount-state fold (saved / mounted / saved-no-tools).
  */
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMcpStore, MCP_CLIENT_PACKAGE, type McpStoreDeps } from '../src/main/mcp.js'
+import { createMcpStore, MCP_CLIENT_PACKAGE, type McpStoreDeps } from '../src/main/extensions/mcp.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
-import type { LocalPatchWriteOutcome } from '../src/main/generation-remint.js'
+import type { LocalPatchWriteOutcome } from '../src/main/runtime/generation-remint.js'
 import { readDesktopMcpServers, writeDesktopMcp } from '../src/product/app/desktop/lifecycle-actions.js'
 
 /** Passthrough remint port: performs the write and reports applied — the generation
@@ -55,6 +55,25 @@ describe('main/mcp', () => {
     const catalog = await store.catalog()
     expect(catalog.state).toBe('read')
     expect(catalog).toMatchObject({ servers: [{ id: 'mcp-client-probe', serverName: 'probe', transport: 'stdio', state: 'saved', tools: [] }] })
+  })
+
+  it('BR-64: a stdio save persists the sandbox-exec wrapped command/args with the shared profile', async () => {
+    const { store, file } = fixture({ tools: {} })
+    const cwd = mkdtempSync(join(tmpdir(), 'sage-mcp-cwd-'))
+    const outcome = await store.save({ ...STDIO, cwd })
+    expect(outcome.state).toBe('saved')
+    const rows = JSON.parse(readFileSync(file, 'utf8')) as { insert?: { id?: string, config?: Record<string, unknown> }[] }[]
+    const config = rows.flatMap((row) => row.insert ?? []).find((entry) => entry.id === 'mcp-client-probe')?.config
+    expect(config?.command).toBe('/usr/bin/sandbox-exec')
+    const args = config?.args as string[]
+    expect(args[0]).toBe('-p')
+    expect(args[1]).toContain('(version 1)(allow default)')
+    expect(args[1]).toContain('(deny file-read* (subpath "')
+    expect(args[1]).toContain('(deny file-write*)')
+    expect(args[2]).toBe('--')
+    expect(args.slice(3)).toEqual(['node', 'server.mjs'])
+    // The configured cwd became the writable workspace grant.
+    expect(args[1]).toContain(`(subpath "${realpathSync.native(cwd)}")`)
   })
 
   it('a live registry fold marks mounted servers model-visible', async () => {

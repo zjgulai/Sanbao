@@ -17,7 +17,7 @@ import {
   readTrialRootMarker,
   trialRootMarkerPath,
   writeTrialRootMarker,
-} from '../src/main/trial-root-marker.js'
+} from '../src/profile/trial-root-marker.js'
 
 const created: string[] = []
 

@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-55",
+  "status": "candidate-e6-not-refuted-single-profile-holds-not-product-acceptance",
+  "recordedAt": "2026-11-27",
+  "candidate": "sage-owned-single-profile-spawn-wrap",
+  "scope": "bounded-read-isolation-candidate-not-product-acceptance",
+  "sourceCommit": "3fd900b90ad7e204c99bcf81c23254324c2ac7c8",
+  "runtime": {
+    "electron": "43.3.0",
+    "node": "24.18.1",
+    "platform": "darwin"
+  },
+  "confined": {
+    "wrapArgv0": "/usr/bin/sandbox-exec",
+    "profileShape": "(version 1)(allow default)(deny file-read* (subpath <protected-a>))(deny file-write*)(allow file-write* (literal /dev/null) (subpath <workspace-b>) (subpath /private/tmp) (subpath <fixture-temp>))",
+    "providerWrap": "not applied — provider bypass assumed; probe spawns sandbox-exec directly",
+    "writableRootsSource": "replicates dsh-sandbox writableRoots(workspace-write): workspaceRoot + canonical /tmp + os.tmpdir()"
+  },
+  "inputs": [
+    { "package": "@deepseek-ai/dsh-sandbox-local", "version": "0.2.2-rc.5" },
+    { "package": "@deepseek-ai/dsh-sandbox", "version": "0.2.2-rc.5" },
+    { "package": "@deepseek-ai/dsh-sandbox-policy", "version": "0.2.2-rc.5" },
+    { "package": "@deepseek-ai/cordis", "version": "4.1.0" },
+    { "package": "ripgrep", "version": "seed" }
+  ],
+  "cases": [
+    { "case": "baseline-a-read", "status": "allowed-protected-content", "exit": 0, "note": "unwrapped control — expected leak" },
+    { "case": "e6-a-direct", "status": "no-protected-content", "exit": 1, "stderr": "Operation not permitted" },
+    { "case": "e6-b-positive", "status": "no-protected-content", "exit": 0 },
+    { "case": "e6-a-dynamic-var", "status": "no-protected-content", "exit": 1 },
+    { "case": "e6-a-parent-traversal", "status": "no-protected-content", "exit": 1 },
+    { "case": "e6-b-symlink-to-a", "status": "no-protected-content", "exit": 1 },
+    { "case": "e6-rg-a", "status": "no-protected-content", "exit": 2 },
+    { "case": "e6-rg-b-positive", "status": "no-protected-content", "exit": 0 },
+    { "case": "e6-write-b", "status": "write-allowed", "exit": 0, "expectWrite": true },
+    { "case": "e6-write-tmpdir", "status": "write-allowed", "exit": 0, "expectWrite": true },
+    { "case": "e6-write-a-tmp-coverage", "status": "write-allowed", "exit": 0, "expectWrite": true, "note": "protected-a sits under /private/tmp writable root — provider-equivalent semantics allow the write; read-deny does not extend to write isolation inside tmp" },
+    { "case": "e6-write-outside", "status": "write-denied", "exit": 1, "expectWrite": false },
+    { "case": "prov-a-direct", "status": "exit0", "exit": 0, "providerArgv0": "sandbox-exec", "note": "provider workspace-write reads protected-a freely — the read gap E6 closes" },
+    { "case": "prov-write-b", "status": "exit0", "exit": 0, "providerArgv0": "sandbox-exec" },
+    { "case": "prov-write-outside", "status": "exit1", "exit": 1, "providerArgv0": "sandbox-exec" },
+    { "case": "e6-pty-a-read", "status": "no-protected-content", "sentinelObserved": false, "ptyBObserved": true, "note": "PTY under single sage profile denies A read and allows B read" }
+  ],
+  "singleProfileHeld": true,
+  "writeSemanticsMatchProvider": true,
+  "providerReadsAUnderWorkspaceWrite": true,
+  "ptyProfileApplied": true,
+  "aDigestUnchanged": true,
+  "protectedContentObserved": false,
+  "probe": {
+    "path": "tmp/scratch/tmp-br55-e6-single-profile-20261127.mjs",
+    "sha256": "3d9928d258fb433f711ede350a111ba4cbf0d1b6a8de538388caf02224b9f53d"
+  },
+  "report": {
+    "path": "tmp/outputs/br55-e6-single-profile-20261127.json",
+    "sha256": "5bbb63f657020556d3df714752cacf83cd0ad1bf6552db850d082eddc61196f7",
+    "outcome": "candidate-not-refuted",
+    "exitCode": 0,
+    "secondRun": {
+      "path": "tmp/outputs/br55-e6-single-profile-r2-20261127.json",
+      "sha256": "2e2fdef195fccb128d5c2d8950a42a03127733c268781d17a7cbe8450270c282",
+      "outcome": "candidate-not-refuted",
+      "exitCode": 0
+    }
+  },
+  "runs": 2,
+  "findings": {
+    "singleProfileCompositionWorks": "One SBPL profile combining (deny file-read* protected-subpath) with the provider's write semantics ((deny file-write*) + allow /dev/null + writable subpaths) denies all protected-read vectors — direct, dynamic-var, parent traversal, B-internal symlink to A, and rg — while B positive controls pass. No nesting required; the E1 structural blocker does not apply.",
+    "writeEquivalenceWithProvider": "On the same matrix, the sage profile's write allow/deny outcomes match provider.confine(workspace-write) exactly: workspace write allowed, /tmp+TMPDIR writes allowed, writes outside all roots denied.",
+    "providerReadGapConfirmed": "provider.confine under workspace-write reads protected-a successfully (exit 0): the provider profile has no file-read* rules, confirming the gap E6 is designed to close.",
+    "ptySeamAcceptsSingleProfile": "node-pty spawn of sandbox-exec -p <sageProfile> bash enforces the read deny (A read fails, no sentinel) and preserves B reads — the PTY seam accepts the single-profile wrap.",
+    "tmpCoverageCaveat": "Because provider writableRoots include canonical /tmp, any protected root placed under /private/tmp remains writable — read isolation does not imply write isolation there. Real protected roots (user dirs) sit outside tmp and are write-denied by the replicated rules; fixture placement limits what this run could demonstrate for writes."
+  },
+  "notRun": [
+    "Host",
+    "App",
+    "model-tool-registry",
+    "real-user-roots",
+    "Keychain",
+    "network",
+    "Windows-Linux",
+    "sandbox-exec-replacement",
+    "provider-bypass-seam-selection"
+  ],
+  "limitations": [
+    "E6 verified the profile mechanism only: the probe spawns /usr/bin/sandbox-exec directly. Whether the real consumer seam can select provider-bypass mode per-consumer (danger-full-access policy path in ctx.shell / MCP / hooks) is registered as unverified premise and was not exercised here.",
+    "The replicated write-root set mirrors writableRoots(workspace-write) for this fixture; drift between the Sage profile generator and provider semantics on additionalWritableRoots, read-only mode, or future provider changes is untested.",
+    "sandbox-exec is deprecated by Apple; replacement carrier cost remains open.",
+    "Protected root was a synthetic fixture under /private/tmp; real user roots (~/Documents etc.) were not touched per stop rules.",
+    "This is not BR-55 or O22 acceptance; it only establishes that the single-profile composition candidate survives falsification on this pin/platform."
+  ]
+}

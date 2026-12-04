@@ -1,6 +1,3 @@
-import { createHash } from 'node:crypto'
-import { types as utilTypes } from 'node:util'
-
 import {
   canonicalizeCompatibilityMatrixV2,
   computeCompatibilityMatrixIdV2,
@@ -8,6 +5,13 @@ import {
   type CompatibilityMatrixV2ProviderResult,
   type CompatibilityMatrixV2Revocation,
 } from './compatibility.js'
+import { compareCodeUnits } from '../base/ordering.js'
+import { freezeDeep } from '../base/freeze.js'
+import { hashUrn } from './hash-urn.js'
+import { exactString } from '../base/exact-string.js'
+import { exactTimestamp } from '../base/exact-timestamp.js'
+import { exactArray } from './exact-array.js'
+import { exactRecord } from './exact-record.js'
 
 export interface CompatibilityMatrixBundleArtifactV2 {
   readonly matrixId: string
@@ -111,7 +115,6 @@ const REVOCATION_SOURCE_ID =
   /^urn:sage:compatibility-matrix-revocation-source:sha256:[0-9a-f]{64}$/u
 const TARGET_SEMANTIC_DIGEST = /^urn:sage:target-semantic:sha256:[0-9a-f]{64}$/u
 const RUNTIME_DESCRIPTOR_DIGEST = /^urn:sage:runtime-descriptor:sha256:[0-9a-f]{64}$/u
-const ISO_UTC_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{3})?Z$/u
 const MAX_MATRIX_BYTES = 4_000_000
 const MAX_ARTIFACTS = 256
 const MAX_REVOCATIONS = 1_024
@@ -150,11 +153,6 @@ const PROVIDER_FAILURE_REASONS: Readonly<
     'The requested matrix does not declare the requested stable digest pair.',
 }
 
-interface PlainRecordSnapshot {
-  readonly values: Readonly<Record<string, unknown>>
-  readonly keys: readonly string[]
-}
-
 interface ParsedMatrixArtifact extends CompatibilityMatrixBundleArtifactV2 {
   readonly matrix: CompatibilityMatrixV2
 }
@@ -165,26 +163,6 @@ interface ParsedBundleState {
 }
 
 type ParsedResult<T> = CompatibilityMatrixProviderParseResultV2<T>
-
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
-function hashUrn(namespace: string, canonical: string): string {
-  const digest = createHash('sha256').update(canonical, 'utf8').digest('hex')
-  return `urn:sage:${namespace}:sha256:${digest}`
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) {
-      freezeDeep(descriptor.value)
-    }
-  }
-  return Object.freeze(value)
-}
 
 function success<T>(value: T): ParsedResult<T> {
   return Object.freeze({ ok: true as const, value: freezeDeep(value) })
@@ -202,138 +180,6 @@ function providerFailure(
     code,
     reason: PROVIDER_FAILURE_REASONS[code],
   })
-}
-
-function inspectPlainRecord(value: unknown): PlainRecordSnapshot | undefined {
-  try {
-    if (
-      typeof value !== 'object' ||
-      value === null ||
-      Array.isArray(value) ||
-      utilTypes.isProxy(value) ||
-      Object.getPrototypeOf(value) !== Object.prototype
-    ) {
-      return undefined
-    }
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const keys = Reflect.ownKeys(descriptors)
-    if (keys.some((key) => typeof key !== 'string')) return undefined
-    const values: Record<string, unknown> = Object.create(null)
-    const names: string[] = []
-    for (const key of keys) {
-      if (typeof key !== 'string') return undefined
-      const descriptor = descriptors[key]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) {
-        return undefined
-      }
-      values[key] = descriptor.value
-      names.push(key)
-    }
-    return { values, keys: names }
-  } catch {
-    return undefined
-  }
-}
-
-function exactRecord(
-  value: unknown,
-  requiredKeys: readonly string[],
-  optionalKeys: readonly string[] = [],
-): Readonly<Record<string, unknown>> | undefined {
-  const inspected = inspectPlainRecord(value)
-  if (inspected === undefined) return undefined
-  const allowed = new Set([...requiredKeys, ...optionalKeys])
-  if (
-    requiredKeys.some((key) => !inspected.keys.includes(key)) ||
-    inspected.keys.some((key) => !allowed.has(key))
-  ) {
-    return undefined
-  }
-  return inspected.values
-}
-
-function exactArray(value: unknown, maxLength: number): readonly unknown[] | undefined {
-  try {
-    if (!Array.isArray(value) || utilTypes.isProxy(value)) return undefined
-    if (Object.getPrototypeOf(value) !== Array.prototype) return undefined
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const keys = Reflect.ownKeys(descriptors)
-    const lengthDescriptor = descriptors.length
-    if (
-      lengthDescriptor === undefined ||
-      !Object.hasOwn(lengthDescriptor, 'value') ||
-      typeof lengthDescriptor.value !== 'number' ||
-      !Number.isSafeInteger(lengthDescriptor.value) ||
-      lengthDescriptor.value < 0 ||
-      lengthDescriptor.value > maxLength ||
-      keys.length !== lengthDescriptor.value + 1 ||
-      keys.some((key) => key !== 'length' && !/^\d+$/u.test(String(key)))
-    ) {
-      return undefined
-    }
-    const result: unknown[] = []
-    for (let index = 0; index < lengthDescriptor.value; index += 1) {
-      const descriptor = descriptors[index]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) {
-        return undefined
-      }
-      result.push(descriptor.value)
-    }
-    return result
-  } catch {
-    return undefined
-  }
-}
-
-function exactString(value: unknown, pattern?: RegExp, maxLength = 256): string | undefined {
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value.length > maxLength ||
-    value.trim() !== value
-  ) {
-    return undefined
-  }
-  if (pattern !== undefined && !pattern.test(value)) return undefined
-  return value
-}
-
-function exactTimestamp(value: unknown): string | undefined {
-  const timestamp = exactString(value, ISO_UTC_TIMESTAMP, 24)
-  if (timestamp === undefined) return undefined
-  const match = ISO_UTC_TIMESTAMP.exec(timestamp)
-  if (match === null) return undefined
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const hour = Number(match[4])
-  const minute = Number(match[5])
-  const second = Number(match[6])
-  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
-  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-  return month >= 1 &&
-    month <= 12 &&
-    day >= 1 &&
-    day <= daysInMonth[month - 1]! &&
-    hour <= 23 &&
-    minute <= 59 &&
-    second <= 59
-    ? timestamp
-    : undefined
 }
 
 function exactDigest(value: unknown): string | undefined {
@@ -377,7 +223,7 @@ function parseMatrixArtifact(
 ): CompatibilityMatrixProviderParseResultV2<ParsedMatrixArtifact> {
   const record = exactRecord(value, ['matrixId', 'canonicalMatrix'])
   if (record === undefined) return failure('matrix-bundle-artifact-invalid')
-  const matrixId = exactString(record.matrixId, MATRIX_ID)
+  const matrixId = exactString(record.matrixId, MATRIX_ID, 256)
   const canonicalMatrix = exactString(record.canonicalMatrix, undefined, MAX_MATRIX_BYTES)
   if (matrixId === undefined || canonicalMatrix === undefined) {
     return failure('matrix-bundle-artifact-invalid')
@@ -435,7 +281,7 @@ function normalizeBundleBody(
     matrixIds.add(parsed.value.matrixId)
     artifacts.push(parsed.value)
   }
-  artifacts.sort((left, right) => compareStrings(left.matrixId, right.matrixId))
+  artifacts.sort((left, right) => compareCodeUnits(left.matrixId, right.matrixId))
   const body: CompatibilityMatrixBundleBodyV2 = {
     schemaVersion: BUNDLE_SCHEMA_VERSION,
     canonicalizationVersion: BUNDLE_CANONICALIZATION_VERSION,
@@ -457,9 +303,9 @@ function parseRevocationEntry(
 ): CompatibilityMatrixProviderParseResultV2<CompatibilityMatrixV2Revocation> {
   const record = exactRecord(value, ['matrixId', 'revokedAt', 'reasonCode', 'provenanceDigest'])
   if (record === undefined) return failure('matrix-revocation-source-invalid')
-  const matrixId = exactString(record.matrixId, MATRIX_ID)
+  const matrixId = exactString(record.matrixId, MATRIX_ID, 256)
   const revokedAt = exactTimestamp(record.revokedAt)
-  const reasonCode = exactString(record.reasonCode)
+  const reasonCode = exactString(record.reasonCode, undefined, 256)
   const provenanceDigest = exactDigest(record.provenanceDigest)
   if (
     matrixId === undefined ||
@@ -495,7 +341,7 @@ function normalizeRevocationSourceBody(
   const supersedesSourceId =
     record.supersedesSourceId === undefined
       ? undefined
-      : exactString(record.supersedesSourceId, REVOCATION_SOURCE_ID)
+      : exactString(record.supersedesSourceId, REVOCATION_SOURCE_ID, 256)
   if (
     createdAt === undefined ||
     sourceProvenanceDigest === undefined ||
@@ -515,7 +361,7 @@ function normalizeRevocationSourceBody(
     matrixIds.add(parsed.value.matrixId)
     entries.push(parsed.value)
   }
-  entries.sort((left, right) => compareStrings(left.matrixId, right.matrixId))
+  entries.sort((left, right) => compareCodeUnits(left.matrixId, right.matrixId))
   const body: CompatibilityMatrixRevocationSourceBodyV2 = {
     schemaVersion: REVOCATION_SOURCE_SCHEMA_VERSION,
     canonicalizationVersion: REVOCATION_SOURCE_CANONICALIZATION_VERSION,
@@ -549,14 +395,14 @@ function parseProviderRequest(
   if (record === undefined || record.schemaVersion !== PROVIDER_REQUEST_SCHEMA_VERSION) {
     return undefined
   }
-  const targetSemanticDigest = exactString(record.targetSemanticDigest, TARGET_SEMANTIC_DIGEST)
+  const targetSemanticDigest = exactString(record.targetSemanticDigest, TARGET_SEMANTIC_DIGEST, 256)
   const runtimeDescriptorDigest = exactString(
     record.runtimeDescriptorDigest,
     RUNTIME_DESCRIPTOR_DIGEST,
   )
   const evaluatedAt = exactTimestamp(record.evaluatedAt)
   const matrixId =
-    record.matrixId === undefined ? undefined : exactString(record.matrixId, MATRIX_ID)
+    record.matrixId === undefined ? undefined : exactString(record.matrixId, MATRIX_ID, 256)
   if (
     targetSemanticDigest === undefined ||
     runtimeDescriptorDigest === undefined ||

@@ -6,7 +6,7 @@
  * 成功的答复。根因是 `turn/start` 清了 `lastTurnEnd` 却留着 `assistantText`。
  */
 import { describe, expect, it } from 'vitest'
-import { foldSessionFrames, turnEndError, turnEndKind } from '../src/main/session-channel.js'
+import { foldSessionFrames, turnEndError, turnEndKind } from '../src/main/session/session-channel.js'
 import { explainTurnFailure, rawTurnFailureLine } from '../src/product/app/turn-failure.js'
 
 const event = (seq: number, type: string, data: Record<string, unknown> = {}) => ({ type: 'event', event: { seq, type, data, at: '2026-10-27T00:00:00.000Z' } })

@@ -12,7 +12,7 @@ import {
   memorySettingsPath,
   mutateMemoryStore,
   readMemoryStore,
-} from '../src/main/memory-store.js'
+} from '../src/main/memory/memory-store.js'
 import type { MemoryWriteRequest } from '../src/appservice/contracts.js'
 
 const roots: string[] = []

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createMatterLinkStore, foldLinks, type MatterLinkRecord } from '../src/main/matter-workspace-links.js'
+import { createMatterLinkStore, foldLinks, type MatterLinkRecord } from '../src/main/matter/matter-workspace-links.js'
 import { createUnavailableFirstService, PRODUCTION_FAIL_CLOSED_PORTS } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { withProjectionReadTestAdmission } from './support/projection-read-test-runner.js'
@@ -346,7 +346,7 @@ describe('the link route and its assertions', () => {
 describe('linking is a metadata-only act (US-070) and leaves references alone', () => {
   it('never touches the file surface: neither the store nor its wiring names workspaceFiles', async () => {
     const { readFile } = await import('node:fs/promises')
-    const storeSource = await readFile(new URL('../src/main/matter-workspace-links.ts', import.meta.url), 'utf8')
+    const storeSource = await readFile(new URL('../src/main/matter/matter-workspace-links.ts', import.meta.url), 'utf8')
     const wiringSource = await readFile(new URL('../src/main/index.ts', import.meta.url), 'utf8')
     const wiring = wiringSource.slice(wiringSource.indexOf('const foldWorkspaces'), wiringSource.indexOf('// Ticket 013: one in-process reference store'))
     expect(wiring).toContain('foldWorkspaces')
@@ -360,7 +360,7 @@ describe('linking is a metadata-only act (US-070) and leaves references alone', 
 
   it('keeps an existing reference pointing at its original source version after an unlink', async () => {
     const { store: links } = await freshStore()
-    const { createFileReferences } = await import('../src/main/workspace-files.js')
+    const { createFileReferences } = await import('../src/main/workspace/workspace-files.js')
     const calls: string[] = []
     const references = createFileReferences(async (endpoint) => {
       calls.push(endpoint)

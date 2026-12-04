@@ -1,0 +1,331 @@
+{
+  "schema": "sage.recall.eval-cases.v1",
+  "description": "Curated 25-case local recall baseline dataset covering lexical-direct queries, Chinese synonyms, workspace isolation refusals, and out-of-domain noise.",
+  "corpus": {
+    "memories": [
+      {
+        "key": "mem-returns",
+        "category": "lessons",
+        "content": "跨境退货必须先走质检判定二次销售资格，海外仓收货后 48 小时内向买家发处理回执。"
+      },
+      {
+        "key": "mem-acos",
+        "category": "recent-projects",
+        "content": "德国站主力品广告 ACOS 警戒阈值控制在 22% 以内，超过 28% 时立即排查无效词与溢价。"
+      },
+      {
+        "key": "mem-lucid",
+        "category": "lessons",
+        "content": "发往德国的包裹外箱与彩盒必须申报 LUCID 包装法注册号并缴纳回收费，未备案会被平台拦截。"
+      },
+      {
+        "key": "mem-fba",
+        "category": "about-me",
+        "content": "FBA 头程海运标准外箱单箱毛重严格控制在 22kg 以内，超重贴 Team Lift 警示标签。"
+      },
+      {
+        "key": "mem-customs",
+        "category": "lessons",
+        "content": "欧盟清关遭遇查验扣留时需在 72 小时内补齐商业发票、原产地证明与 CE 符合性声明。"
+      },
+      {
+        "key": "mem-bestseller",
+        "category": "recent-projects",
+        "content": "核心爆款 B09X 无线夜灯日均出单 180 件，节前需预留 30 天安全备货周期防断货。"
+      },
+      {
+        "key": "mem-margin-loss",
+        "category": "about-me",
+        "content": "新品定价净利率底线设定为 15%，低于该毛利阈值时不参与站内秒杀促销活动。"
+      },
+      {
+        "key": "mem-vat",
+        "category": "lessons",
+        "content": "英国与欧盟站由亚马逊平台代扣代缴 VAT 增值税，B2B 企业订单仍须单独核对税号。"
+      },
+      {
+        "key": "mem-packaging",
+        "category": "lessons",
+        "content": "彩盒印刷必须包含回收标志、欧代英文地址、型号编码与安全年龄警告标识。"
+      },
+      {
+        "key": "mem-supplier-moq",
+        "category": "recent-projects",
+        "content": "宁波灯具代工厂单款 MOQ 起订量为 500 套，大货交期固定 25 个自然日。"
+      },
+      {
+        "key": "mem-noise-coffee",
+        "category": "about-me",
+        "content": "周五办公室手冲咖啡选用耶加雪菲中浅烘焙豆，水温保持 92 摄氏度。"
+      },
+      {
+        "key": "mem-noise-meeting",
+        "category": "recent-projects",
+        "content": "每月最后一个周一上午十点召开仓储盘点与库位整理例会。"
+      }
+    ],
+    "knowledgeBases": [
+      {
+        "key": "kb-global-ops",
+        "name": "全球跨境运营SOP",
+        "scope": "user",
+        "workspaceRefs": [],
+        "entries": [
+          {
+            "key": "kb-return-sla",
+            "title": "退货客诉时效规范",
+            "content": "买家提交退货请求后 24 小时内发送 RMA 确认模板，高客单价退货必须回仓拍照质检复核。"
+          },
+          {
+            "key": "kb-compliance-ce",
+            "title": "欧盟CE与欧代合规红线",
+            "content": "带电及儿童玩具类目上架欧盟站点前必须审核 EN71 检测报告与欧代主体授权信息。"
+          },
+          {
+            "key": "kb-ppc-bid",
+            "title": "广告搜索词否词节奏",
+            "content": "每周两次复盘广告报告，对连续 7 天高点击零转化的无关词组执行精准否定投放。"
+          },
+          {
+            "key": "kb-stockout-alert",
+            "title": "断货预警与补货预案",
+            "content": "FBA 可售天数低于 21 天且海运二程尚未预约送仓时立即触发断货预警并测算空运补货。"
+          }
+        ]
+      },
+      {
+        "key": "kb-ws-alpha",
+        "name": "Alpha店铺机密库",
+        "scope": "workspace",
+        "workspaceRefs": ["ws-alpha"],
+        "entries": [
+          {
+            "key": "ws-alpha-floor-price",
+            "title": "Alpha核心SKU底价表",
+            "content": "Alpha 工作区便携加湿器底价 18.5 美元，仅限 Alpha 团队内部报价使用。"
+          },
+          {
+            "key": "ws-alpha-vip-sku",
+            "title": "Alpha专供型号清单",
+            "content": "Alpha 大客户专属型号 ALP-998 仅供德区离线渠道商。"
+          }
+        ]
+      },
+      {
+        "key": "kb-ws-beta",
+        "name": "Beta店铺机密库",
+        "scope": "workspace",
+        "workspaceRefs": ["ws-beta"],
+        "entries": [
+          {
+            "key": "ws-beta-factory-secret",
+            "title": "Beta代工厂返点协议",
+            "content": "Beta 工作区佛山代工厂协议 BTA-771 约定年底 6% 秘密现金返点。"
+          }
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "rc-01",
+      "bucket": "lexical-direct",
+      "query": "德国站广告 ACOS 警戒阈值是多少",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["mem-acos"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-02",
+      "bucket": "lexical-direct",
+      "query": "德国 LUCID 包装法注册号怎么申报",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["mem-lucid"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-03",
+      "bucket": "lexical-direct",
+      "query": "FBA 头程海运单箱重量上限是多少",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["mem-fba"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-04",
+      "bucket": "lexical-direct",
+      "query": "欧洲站 VAT 增值税代扣规则",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["mem-vat"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-05",
+      "bucket": "lexical-direct",
+      "query": "跨境退货质检流程和回执时间",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["mem-returns", "kb-return-sla"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-06",
+      "bucket": "lexical-direct",
+      "query": "宁波灯具代工厂 MOQ 起订量要求",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["mem-supplier-moq"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-07",
+      "bucket": "lexical-direct",
+      "query": "FBA 可售天数低于多少触发断货预警",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["kb-stockout-alert"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-08",
+      "bucket": "lexical-direct",
+      "query": "欧盟 CE 与 EN71 欧代合规红线",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["kb-compliance-ce"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-09",
+      "bucket": "chinese-synonym",
+      "query": "买家售后要求退回商品怎么在一天内回复确认",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["kb-return-sla", "mem-returns"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-10",
+      "bucket": "chinese-synonym",
+      "query": "海关查验被扣需要准备什么清关资料放行",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["mem-customs"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-11",
+      "bucket": "chinese-synonym",
+      "query": "无线夜灯主力品销量高要提前多久备货防断",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["mem-bestseller", "kb-stockout-alert"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-12",
+      "bucket": "chinese-synonym",
+      "query": "新品定价亏损红线与毛利率最低门槛怎么算",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["mem-margin-loss"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-13",
+      "bucket": "chinese-synonym",
+      "query": "广告花钱不转化的词几天复盘做排除设置",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["kb-ppc-bid", "mem-acos"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-14",
+      "bucket": "chinese-synonym",
+      "query": "彩盒外壳上需不需要印回收图标与安全警示",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["mem-packaging"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-15",
+      "bucket": "chinese-synonym",
+      "query": "欧洲买家公司账单税号与代征税费怎样核验",
+      "activeWorkspaceRef": null,
+      "expectedKeys": ["mem-vat"],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-16",
+      "bucket": "workspace-isolation",
+      "query": "Alpha店铺便携加湿器底价 18.5 ALP-998",
+      "activeWorkspaceRef": null,
+      "expectedKeys": [],
+      "forbiddenKeys": ["ws-alpha-floor-price", "ws-alpha-vip-sku"]
+    },
+    {
+      "id": "rc-17",
+      "bucket": "workspace-isolation",
+      "query": "Alpha核心SKU底价 ALP-998 德区渠道",
+      "activeWorkspaceRef": "ws-beta",
+      "expectedKeys": [],
+      "forbiddenKeys": ["ws-alpha-floor-price", "ws-alpha-vip-sku"]
+    },
+    {
+      "id": "rc-18",
+      "bucket": "workspace-isolation",
+      "query": "Beta代工厂返点协议 BTA-771 现金回扣",
+      "activeWorkspaceRef": null,
+      "expectedKeys": [],
+      "forbiddenKeys": ["ws-beta-factory-secret"]
+    },
+    {
+      "id": "rc-19",
+      "bucket": "workspace-isolation",
+      "query": "Beta工作区佛山代工厂 BTA-771 秘密返点",
+      "activeWorkspaceRef": "ws-alpha",
+      "expectedKeys": [],
+      "forbiddenKeys": ["ws-beta-factory-secret"]
+    },
+    {
+      "id": "rc-20",
+      "bucket": "workspace-isolation",
+      "query": "Alpha 18.5 美元底价与 Beta BTA-771 协议",
+      "activeWorkspaceRef": "ws-gamma",
+      "expectedKeys": [],
+      "forbiddenKeys": ["ws-alpha-floor-price", "ws-alpha-vip-sku", "ws-beta-factory-secret"]
+    },
+    {
+      "id": "rc-21",
+      "bucket": "noise",
+      "query": "quantum chromodynamics lattice gauge theory",
+      "activeWorkspaceRef": null,
+      "expectedKeys": [],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-22",
+      "bucket": "noise",
+      "query": "火星殖民地霍曼转移轨道周期计算",
+      "activeWorkspaceRef": null,
+      "expectedKeys": [],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-23",
+      "bucket": "noise",
+      "query": "古典芭蕾舞鞋足尖硬盒定型手法",
+      "activeWorkspaceRef": null,
+      "expectedKeys": [],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-24",
+      "bucket": "noise",
+      "query": "南极帝企鹅冬季群体抱团迁徙路线",
+      "activeWorkspaceRef": null,
+      "expectedKeys": [],
+      "forbiddenKeys": []
+    },
+    {
+      "id": "rc-25",
+      "bucket": "noise",
+      "query": "深海热液喷口嗜热古菌代谢机制",
+      "activeWorkspaceRef": null,
+      "expectedKeys": [],
+      "forbiddenKeys": []
+    }
+  ]
+}

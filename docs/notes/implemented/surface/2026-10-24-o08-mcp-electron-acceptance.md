@@ -57,7 +57,7 @@ Sage 当前的产品事实不同：
 
 ## 3. 逐行 EA 四项
 
-所有拒绝读数都来自真实坐标点击。`code=null` 是产品事实：当前只给一句拒答文案，没有机器可读 code（[mcp-form.tsx](../../../../apps/sage-shell/src/product/app/desktop/mcp-form.tsx) 第 65-67 行）。T10 是 ticket 名，不是 code。
+所有拒绝读数都来自真实坐标点击。`code=null` 是产品事实：当前只给一句拒答文案，没有机器可读 code（[mcp-form.tsx](../../../../apps/sage-shell/src/product/app/desktop/extensions/mcp-form.tsx) 第 65-67 行）。T10 是 ticket 名，不是 code。
 
 | 行 | 输入（实测） | 结果（实测） | 拒绝/失效 | 重启 |
 | --- | --- | --- | --- | --- |

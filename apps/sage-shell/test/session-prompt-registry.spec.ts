@@ -11,14 +11,14 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { createActiveMatterContext } from '../src/main/active-matter-context.js'
-import { createSessionPromptRegistryPort } from '../src/main/session-prompt-registry.js'
+import { createActiveMatterContext } from '../src/main/matter/active-matter-context.js'
+import { createSessionPromptRegistryPort } from '../src/main/session/session-prompt-registry.js'
 import {
   capabilityAdapterMappingDigest,
   capabilityRegistryDescriptorDigest,
   contentDigestOf,
-} from '../src/main/capability-entry-derivation.js'
-import { loadSessionPromptCapabilityRegistry, loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
+} from '../src/main/runtime/capability-entry-derivation.js'
+import { loadSessionPromptCapabilityRegistry, loadSessionPromptRequirementBundle } from '../src/main/runtime/publication-bundle.js'
 import {
   sealCapabilityRegistrySnapshot,
   type CapabilityRegistryEntryBodyV1,

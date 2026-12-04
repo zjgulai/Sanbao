@@ -4,7 +4,7 @@
 - 状态：WT-02C.2B revision 17 已在当前未提交工作树关闭官方 smoke 与 `sage-shell-pin` 验收接缝；核心源码、隔离真实 Host、全量回归与 Sage quick gate 均已通过，C2C / C2D / C3 / WT-02D 和产品接线仍未开始
 - ADR：[ADR-0168](../../../adr/ADR-0168.md)
 - 关联：[ADR-0165 · Sage Compatibility Authority](../../../adr/ADR-0165.md)、[ADR-0166 · Compatibility 双层 exact-digest](../../../adr/ADR-0166.md)、[ADR-0167 · Runtime Artifact Attestation](../../../adr/ADR-0167.md)
-- 实现：[runtime-inventory.ts](../../../../apps/sage-shell/src/main/runtime-inventory.ts)、[host-process.ts](../../../../apps/sage-shell/src/main/host-process.ts)、[protocol.ts](../../../../apps/sage-shell/src/protocol.ts)、[host/index.ts](../../../../apps/sage-shell/src/host/index.ts)、[paths.ts](../../../../apps/sage-shell/src/profile/paths.ts)
+- 实现：[runtime-inventory.ts](../../../../apps/sage-shell/src/main/runtime/runtime-inventory.ts)、[host-process.ts](../../../../apps/sage-shell/src/main/runtime/host-process.ts)、[protocol.ts](../../../../apps/sage-shell/src/protocol.ts)、[host/index.ts](../../../../apps/sage-shell/src/host/index.ts)、[paths.ts](../../../../apps/sage-shell/src/profile/paths.ts)
 - 测试：[runtime-inventory.spec.ts](../../../../apps/sage-shell/test/runtime-inventory.spec.ts)、[host-process.spec.ts](../../../../apps/sage-shell/test/host-process.spec.ts)、[protocol.spec.ts](../../../../apps/sage-shell/test/protocol.spec.ts)、[host-entry.spec.ts](../../../../apps/sage-shell/test/host-entry.spec.ts)
 
 ## Problem

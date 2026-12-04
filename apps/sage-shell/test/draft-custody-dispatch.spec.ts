@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { createDraftCustodyDispatchPort } from '../src/main/draft-custody-dispatch.js'
+import { createDraftCustodyDispatchPort } from '../src/main/matter/draft-custody-dispatch.js'
 import type { DraftCustodyIntent } from '../src/appservice/draft-custody-admission.js'
 import { buildProductionLibrary } from './support/build-production-library.js'
 
@@ -62,12 +62,12 @@ const intent = (operation: string, payload: Readonly<Record<string, unknown>>): 
 /** RD-2: `lib/` is gitignored build output. A top-level static import binds whatever bytes were
  *  on disk when the worker started — the assertions could then run against a stale build. Build
  *  first, then import under a per-run cache identity so this module instance is the one just
- *  compiled from `src/main/draft-custody-dispatch.ts`. `@vite-ignore` keeps the specifier a
+ *  compiled from `src/main/matter/draft-custody-dispatch.ts`. `@vite-ignore` keeps the specifier a
  *  runtime value; without it Vite rejects the template literal as an unknown variable import. */
-async function importCompiledDispatch(): Promise<typeof import('../src/main/draft-custody-dispatch.js')> {
+async function importCompiledDispatch(): Promise<typeof import('../src/main/matter/draft-custody-dispatch.js')> {
   buildProductionLibrary()
   const cacheIdentity = `${Date.now()}-${process.pid}`
-  return await import(/* @vite-ignore */ `../lib/main/draft-custody-dispatch.js?build=${cacheIdentity}`) as typeof import('../src/main/draft-custody-dispatch.js')
+  return await import(/* @vite-ignore */ `../lib/main/matter/draft-custody-dispatch.js?build=${cacheIdentity}`) as typeof import('../src/main/matter/draft-custody-dispatch.js')
 }
 
 describe('the draft-custody dispatch step (ADR-0323)', () => {
@@ -204,14 +204,14 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
 
   it('runs no-stale-mutation against the compiled lib for settled and failed custodian answers', async () => {
     const compiled = await importCompiledDispatch()
-    const libFile = new URL('../lib/main/draft-custody-dispatch.js', import.meta.url)
+    const libFile = new URL('../lib/main/matter/draft-custody-dispatch.js', import.meta.url)
     const libHash = () => createHash('sha256').update(readFileSync(libFile)).digest('hex')
     const before = libHash()
     // RD-2 (2026-10-20): the lib hash alone does not say WHICH source produced those bytes.
     // Record the three facts a reader needs to reproduce this run: the commit the working tree
     // sat on, the source hash, and the compiled hash. `before`/`after` still prove the run did
     // not mutate the artifact; these three prove what the artifact was.
-    const srcFile = new URL('../src/main/draft-custody-dispatch.ts', import.meta.url)
+    const srcFile = new URL('../src/main/matter/draft-custody-dispatch.ts', import.meta.url)
     const srcHash = createHash('sha256').update(readFileSync(srcFile)).digest('hex')
     const head = execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
       cwd: fileURLToPath(new URL('../', import.meta.url)),
@@ -269,7 +269,7 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
     }
 
     expect(libHash()).toBe(before)
-    console.info(`B1-T4 lib/main/draft-custody-dispatch.js SHA-256: ${before}`)
+    console.info(`B1-T4 lib/main/matter/draft-custody-dispatch.js SHA-256: ${before}`)
     // The forced build this case needs costs ~4.5 s and may queue behind another worker's
     // build lock; vitest's 5 s default is below that, and a timeout here would read as a
     // product regression instead of a queued build.

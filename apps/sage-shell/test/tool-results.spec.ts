@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ArtifactRecord } from '../src/main/artifacts.js'
-import { createToolResults } from '../src/main/tool-results.js'
+import type { ArtifactRecord } from '../src/main/matter/artifacts.js'
+import { createToolResults } from '../src/main/session/tool-results.js'
 
 /**
  * Ticket 033 (US-175/176, D-048): typed tool results through Sage-owned components.

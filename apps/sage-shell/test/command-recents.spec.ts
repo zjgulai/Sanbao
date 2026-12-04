@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { readCommandRecents, recordCommandPick } from '../src/product/app/desktop/command-recents.js'
+import { readCommandRecents, recordCommandPick } from '../src/product/app/desktop/composer/command-recents.js'
 
 const globals = globalThis as { window?: { name: string } }
 const BAG_PREFIX = 'sage-settings-session:'

@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ExpertsPage } from '../../src/product/app/desktop/experts.js'
+import { ExpertsPage } from '../../src/product/app/desktop/experts/experts.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -57,7 +57,7 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     expect(container.querySelectorAll('.expert-card[data-role-kind="MGT"]')).toHaveLength(3)
     expect(container.querySelectorAll('.expert-card[data-role-kind="AGT"]')).toHaveLength(50)
     expect(container.textContent).toContain('内置专家 53')
-    expect(container.textContent).toContain('设计目录')
+    expect(container.textContent).toContain('按经营岗位挑选专家')
     expect(container.textContent).toContain('天時')
     expect(container.textContent).toContain('管理身份 · 首席执行官 CEO')
     expect(container.textContent).toContain('衡远')
@@ -144,12 +144,12 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     const fetch = vi.spyOn(globalThis, 'fetch')
     const storage = vi.spyOn(Storage.prototype, 'setItem')
     const container = mount()
-    expect(container.querySelector('.expert-create-card')).not.toBeNull()
+    expect(container.querySelector('.expert-create-card')).toBeNull()
     const conversations = Array.from(container.querySelectorAll<HTMLButtonElement>('.expert-card .expert-actions button'))
     expect(conversations).toHaveLength(53)
     expect(conversations.every(item => item.disabled)).toBe(true)
     const reason = container.querySelector('#expert-catalogue-note')
-    expect(reason?.textContent).toContain('暂不支持新建或对话')
+    expect(reason?.textContent).toContain('按经营岗位挑选专家')
     for (const control of conversations) {
       expect(control.getAttribute('aria-describedby')).toBe('expert-catalogue-note')
       click(control)
@@ -215,15 +215,15 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     click(button(container, '查看小满资料'))
     expect(container.querySelector('.sg-profile-hero .expert-avatar-initial')).not.toBeNull()
     expect(container.textContent).toContain('自建专家')
-    // 向导收集的 skills/tools/knowledge 是已持久化的用户声明，资料页必须读得回来，
-    // 且如实标注它们不代表运行时授权。
+    // 向导收集的 skills/tools/knowledge 已接通运行时上下文注入，资料页准确反映权限档位。
     expect(container.textContent).toContain('自建技能')
     expect(container.textContent).toContain('需求分析')
     expect(container.textContent).toContain('工具与连接')
     expect(container.textContent).toContain('外部连接')
     expect(container.textContent).toContain('知识范围')
     expect(container.textContent).toContain('产品文档、经营周报')
-    expect(container.textContent).toContain('不代表已授予的运行时能力')
+    expect(container.textContent).toContain('运行时已接入上下文')
+    expect(container.textContent).not.toContain('不代表已授予的运行时能力')
   })
 
   it('groups the catalogue into 管理身份 + 经营域 sections with real counts (E1)', () => {
@@ -310,5 +310,21 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     })
     expect(container.querySelectorAll('.expert-card')).toHaveLength(8)
     expect(container.querySelector('.experts-group[aria-label="自建专家"]')).toBeNull()
+  })
+
+  it('SUI-09: mounts PageHeader, removes assistant usage card, offers onAskAssistant, and launches wizard directly when wired', () => {
+    const onCreateExpert = vi.fn()
+    const onAskAssistant = vi.fn()
+    const container = mount({ onCreateExpert, onAskAssistant })
+    expect(container.querySelector('.sg-page-header')).not.toBeNull()
+    expect(container.querySelector('section.usage-card[aria-label="Sage 助手"]')).toBeNull()
+    expect(container.querySelector('.experts-result-count')?.classList.contains('sg-sr-only')).toBe(true)
+
+    click(button(container, '去问 Sage 助手'))
+    expect(onAskAssistant).toHaveBeenCalledTimes(1)
+
+    click(button(container, '新建专家'))
+    expect(onCreateExpert).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('#expert-create-notice')).toBeNull()
   })
 })

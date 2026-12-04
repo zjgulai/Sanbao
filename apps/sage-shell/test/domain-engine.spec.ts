@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createDomainEngine, DOMAIN_POLICY_VERSION, type DomainDispatchOutcome, type DomainNotifyInput } from '../src/main/domain/engine.js'
 import { createDomainTicketStore } from '../src/main/domain/ticket-store.js'
 import type { DomainTrigger } from '../src/main/domain/types.js'
-import { triggerFromAutomationRun } from '../src/main/automation-scheduler.js'
+import { triggerFromAutomationRun } from '../src/main/domain/automation-scheduler.js'
 import type { AutomationDefinition, AutomationRun } from '../src/appservice/contracts.js'
 
 const roots: string[] = []

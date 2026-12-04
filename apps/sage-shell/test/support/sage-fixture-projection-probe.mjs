@@ -10,17 +10,18 @@
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { app, nativeTheme, protocol } from 'electron'
+import { app, nativeTheme, protocol, session } from 'electron'
 import { SAGE_APP_ORIGIN } from '../../lib/product/contracts.js'
-import { FramePolicy } from '../../lib/main/frame-policy.js'
-import { createSageWindow, loadTrustedUrl } from '../../lib/main/window.js'
+import { FramePolicy } from '../../lib/main/shell/frame-policy.js'
+import { createSageWindow, loadTrustedUrl } from '../../lib/main/shell/window.js'
+import { installSageCallerGate } from '../../lib/main/shell/caller-gate.js'
 import { verifySageServiceCaller } from '../../lib/main/appservice-binding.js'
 import { handleSageServiceRequest, isSageServicePath } from '../../lib/appservice/route-skeleton.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from '../../lib/main/app-service.js'
-import { createDisplayThemeAdapter } from '../../lib/main/display-theme.js'
-import { createPreferences } from '../../lib/main/preferences.js'
-import { createTokenVault } from '../../lib/main/token-vault.js'
-import { serveDesktopDocument } from '../../lib/main/desktop-document.js'
+import { createDisplayThemeAdapter } from '../../lib/main/shell/display-theme.js'
+import { createPreferences } from '../../lib/main/settings/preferences.js'
+import { createTokenVault } from '../../lib/main/authority/token-vault.js'
+import { serveDesktopDocument } from '../../lib/main/shell/desktop-document.js'
 
 const RESULT_PREFIX = 'SAGE_FIXTURE_PROJECTION_RESULT '
 const PROBE_TIMEOUT_MS = 80_000
@@ -133,10 +134,17 @@ async function run() {
     },
   }
 
+  let activeWindow = null
+  const callerGate = installSageCallerGate(session.defaultSession, () => activeWindow)
+
   protocol.handle('dsh-app', (request) => {
     const url = new URL(request.url)
     if (isSageServicePath(url.pathname)) {
-      const callerBinding = verifySageServiceCaller(url, request, policy)
+      const callerBinding = verifySageServiceCaller(url, request, policy, {
+        readVerifiedOrigin: (req) => callerGate.resolveVerifiedOrigin(req),
+        readActiveSession: () => vault.identitySession(),
+        hasReadPolicy: () => true,
+      })
       const providers = createSageAppServiceProviders({
         viewState: PROBE_VIEW_STATE,
         vault,
@@ -155,6 +163,7 @@ async function run() {
   })
 
   const window = createSageWindow(policy)
+  activeWindow = window
   window.setContentSize(1440, 900)
   const loadedUrl = `${SAGE_APP_ORIGIN}/index.html`
   await loadTrustedUrl(window, policy, loadedUrl)

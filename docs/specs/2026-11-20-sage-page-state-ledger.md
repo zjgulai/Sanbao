@@ -12,7 +12,7 @@
 | 前置面（未登录/首启） | 3 | `login-page.tsx`、`onboarding-page.tsx`、`first-run-frame.tsx` |
 | 会话工作台 | 1 | `session-view.tsx`（`新任务`/`工作区` 内嵌） |
 | 常驻 composer | 1 | `desktop-composer.tsx`（`新任务`/`工作区` 底部） |
-| route 权威矩阵 | 91 | `route-authority-matrix.json`（denominator.expected=91） |
+| route 权威矩阵 | 93 | `route-authority-matrix.json`（denominator.expected=93） |
 | renderer 字面引用 | 85 | `src/product/app/desktop/` grep `/.sage/*` |
 | 页面级 spec | 62 | `test/product-app/*.spec.*` |
 

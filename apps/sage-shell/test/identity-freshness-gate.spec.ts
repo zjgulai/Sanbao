@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createActiveMatterContext } from '../src/main/active-matter-context.js'
+import { createActiveMatterContext } from '../src/main/matter/active-matter-context.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 
 const SESSION = {

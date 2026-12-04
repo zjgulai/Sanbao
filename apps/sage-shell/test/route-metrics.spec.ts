@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { aggregateRouteMetrics } from '../src/main/route-metrics.js'
-import type { RunTelemetryRecord } from '../src/main/run-telemetry.js'
+import { aggregateRouteMetrics } from '../src/main/observability/route-metrics.js'
+import type { RunTelemetryRecord } from '../src/main/observability/run-telemetry.js'
 
 /** A17 step 2: buckets are per observed route; an unattributed row is counted as its own fact. */
 
@@ -72,7 +72,7 @@ describe('reading the ledger (A17)', () => {
     const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs')
     const { tmpdir } = await import('node:os')
     const { join } = await import('node:path')
-    const { readRouteMetrics } = await import('../src/main/run-telemetry.js')
+    const { readRouteMetrics } = await import('../src/main/observability/run-telemetry.js')
     const dir = mkdtempSync(join(tmpdir(), 'sage-route-read-'))
     try {
       mkdirSync(join(dir, 'telemetry'), { recursive: true })
@@ -97,7 +97,7 @@ describe('reading the ledger (A17)', () => {
     const { mkdtempSync, rmSync } = await import('node:fs')
     const { tmpdir } = await import('node:os')
     const { join } = await import('node:path')
-    const { readRouteMetrics } = await import('../src/main/run-telemetry.js')
+    const { readRouteMetrics } = await import('../src/main/observability/run-telemetry.js')
     const dir = mkdtempSync(join(tmpdir(), 'sage-route-read-'))
     try {
       expect(readRouteMetrics(dir)).toEqual({ state: 'read', report: { routes: [], unattributedTurns: 0 } })

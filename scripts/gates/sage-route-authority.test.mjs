@@ -21,46 +21,47 @@ const baseline = Object.freeze({
   ].map(read).join('\n'),
   localSystemRunnersText: read('apps/sage-shell/src/main/local-system-runners.ts'),
   projectionReadAdmissionText: read('apps/sage-shell/src/appservice/projection-read-admission.ts'),
-  hostProcessText: read('apps/sage-shell/src/main/host-process.ts'),
+  hostProcessText: read('apps/sage-shell/src/main/runtime/host-process.ts'),
   hostEntryText: read('apps/sage-shell/src/host/index.ts'),
   mainIndexText: [
     'apps/sage-shell/src/main/index.ts',
     'apps/sage-shell/src/main/main-session-satellites.ts',
   ].map(read).join('\n'),
-  matterCustodyText: read('apps/sage-shell/src/main/matter-custody.ts'),
-  sessionCoreIdentityText: read('apps/sage-shell/src/main/session-core-identity.ts'),
-  actionAuthorityTableText: read('apps/sage-shell/src/main/action-authority-table.ts'),
+  matterCustodyText: read('apps/sage-shell/src/main/matter/matter-custody.ts'),
+  sessionCoreIdentityText: read('apps/sage-shell/src/main/session/session-core-identity.ts'),
+  actionAuthorityTableText: read('apps/sage-shell/src/main/authority/action-authority-table.ts'),
   capabilityRegistryProviderText: read('apps/sage-shell/src/security/capability-registry-provider.ts'),
-  sessionPromptPublicationText: read('apps/sage-shell/src/main/session-prompt-publication.ts'),
-  sessionPromptTargetText: read('apps/sage-shell/src/main/session-prompt-target.ts'),
-  publicationBundleText: read('apps/sage-shell/src/main/publication-bundle.ts'),
-  sessionPromptCompatibilityText: read('apps/sage-shell/src/main/session-prompt-compatibility.ts'),
-  sessionPromptRegistryText: read('apps/sage-shell/src/main/session-prompt-registry.ts'),
-  capabilityEntryDerivationText: read('apps/sage-shell/src/main/capability-entry-derivation.ts'),
-  runtimeInventoryProviderText: read('apps/sage-shell/src/main/runtime-inventory-provider.ts'),
-  sessionPromptPreflightText: read('apps/sage-shell/src/main/session-prompt-preflight.ts'),
-  sessionPromptPersistenceText: read('apps/sage-shell/src/main/session-prompt-persistence.ts'),
-  sessionPromptAttemptStoreText: read('apps/sage-shell/src/main/session-prompt-attempt-store.ts'),
-  sessionPromptEvaluationEvidenceText: read('apps/sage-shell/src/main/session-prompt-evaluation-evidence.ts'),
-  sessionPromptReverifyText: read('apps/sage-shell/src/main/session-prompt-reverify.ts'),
-  sessionPromptDispatchText: read('apps/sage-shell/src/main/session-prompt-dispatch.ts'),
+  sessionPromptPublicationText: read('apps/sage-shell/src/main/session/session-prompt-publication.ts'),
+  sessionPromptTargetText: read('apps/sage-shell/src/main/session/session-prompt-target.ts'),
+  publicationBundleText: read('apps/sage-shell/src/main/runtime/publication-bundle.ts'),
+  sessionPromptCompatibilityText: read('apps/sage-shell/src/main/session/session-prompt-compatibility.ts'),
+  sessionPromptRegistryText: read('apps/sage-shell/src/main/session/session-prompt-registry.ts'),
+  capabilityEntryDerivationText: read('apps/sage-shell/src/main/runtime/capability-entry-derivation.ts'),
+  runtimeInventoryProviderText: read('apps/sage-shell/src/main/runtime/runtime-inventory-provider.ts'),
+  sessionPromptPreflightText: read('apps/sage-shell/src/main/session/session-prompt-preflight.ts'),
+  sessionPromptPersistenceText: read('apps/sage-shell/src/main/session/session-prompt-persistence.ts'),
+  sessionPromptAttemptStoreText: read('apps/sage-shell/src/main/session/session-prompt-attempt-store.ts'),
+  sessionPromptEvaluationEvidenceText: read('apps/sage-shell/src/main/session/session-prompt-evaluation-evidence.ts'),
+  sessionPromptReverifyText: read('apps/sage-shell/src/main/session/session-prompt-reverify.ts'),
+  sessionPromptDispatchText: read('apps/sage-shell/src/main/session/session-prompt-dispatch.ts'),
   protectedEffectAdmissionText: read('apps/sage-shell/src/appservice/protected-effect-admission.ts'),
-  sessionPromptPrepareText: read('apps/sage-shell/src/main/session-prompt-prepare.ts'),
-  activeMatterSelectionText: read('apps/sage-shell/src/main/active-matter-selection.ts'),
-  sessionTurnCloseText: read('apps/sage-shell/src/main/session-turn-close.ts'),
-  sessionChannelText: read('apps/sage-shell/src/main/session-channel.ts'),
-  sessionChannelFoldText: read('apps/sage-shell/src/main/session-channel-fold.ts'),
-  sessionSendReconcileText: read('apps/sage-shell/src/main/session-send-reconcile.ts'),
-  matterLinkAdmissionText: read('apps/sage-shell/src/main/matter-link-admission.ts'),
+  sessionPromptPrepareText: read('apps/sage-shell/src/main/session/session-prompt-prepare.ts'),
+  activeMatterSelectionText: read('apps/sage-shell/src/main/matter/active-matter-selection.ts'),
+  sessionTurnCloseText: read('apps/sage-shell/src/main/session/session-turn-close.ts'),
+  sessionChannelText: read('apps/sage-shell/src/main/session/session-channel.ts'),
+  sessionChannelFoldText: read('apps/sage-shell/src/main/session/session-channel-fold.ts'),
+  sessionSendReconcileText: read('apps/sage-shell/src/main/session/session-send-reconcile.ts'),
+  matterLinkAdmissionText: read('apps/sage-shell/src/main/matter/matter-link-admission.ts'),
   protocolText: read('apps/sage-shell/src/protocol.ts'),
-  sessionDispatchUnknownText: read('apps/sage-shell/src/main/session-dispatch-unknown.ts'),
-  sessionControlCloseText: read('apps/sage-shell/src/main/session-control-close.ts'),
+  sessionDispatchUnknownText: read('apps/sage-shell/src/main/session/session-dispatch-unknown.ts'),
+  sessionControlCloseText: read('apps/sage-shell/src/main/session/session-control-close.ts'),
   matterGovernanceAdmissionText: read('apps/sage-shell/src/appservice/matter-governance-admission.ts'),
-  runtimeInventoryCurrencyText: read('apps/sage-shell/src/main/runtime-inventory-currency.ts'),
-  sageReadoutText: read('apps/sage-shell/src/main/sage-readout.ts'),
+  runtimeInventoryCurrencyText: read('apps/sage-shell/src/main/runtime/runtime-inventory-currency.ts'),
+  sageReadoutText: read('apps/sage-shell/src/main/settings/sage-readout.ts'),
   deviceInstanceConfigAdmissionText: read('apps/sage-shell/src/appservice/device-instance-config-admission.ts'),
-  instanceCredentialText: read('apps/sage-shell/src/main/instance-credential.ts'),
-  modelConfigText: read('apps/sage-shell/src/main/model-config.ts'),
+  authLifecycleAdmissionText: read('apps/sage-shell/src/appservice/auth-lifecycle-admission.ts'),
+  instanceCredentialText: read('apps/sage-shell/src/main/authority/instance-credential.ts'),
+  modelConfigText: read('apps/sage-shell/src/main/settings/model-config.ts'),
 })
 
 const check = (patch = {}) => checkSageRouteAuthority({ ...baseline, ...patch })
@@ -105,7 +106,7 @@ const cancelCheck = (patch = {}) => checkSageRouteAuthority({
 })
 const expectNamedFailure = (result, needle) => {
   assert.equal(result.status, 'fail', JSON.stringify(result))
-  assert.equal(result.expected, 91)
+  assert.equal(result.expected, 99)
   assert.equal(result.expected, result.checked + result.skipped + result.failed)
   assert.ok(result.violations.some((violation) => violation.includes(needle)), JSON.stringify(result.violations))
 }
@@ -149,18 +150,18 @@ test('missing or false protectedAdmission on the conversion-pipeline routes fail
   }
 })
 
-test('current 91-path registry (103 method records) matches source without claiming product availability', () => {
+test('current 99-path registry (111 method records) matches source without claiming product availability', () => {
   const result = check()
   assert.equal(result.status, 'pass', JSON.stringify(result))
   assert.deepEqual(
     { expected: result.expected, discovered: result.discovered, checked: result.checked, skipped: result.skipped, failed: result.failed },
-    { expected: 91, discovered: 91, checked: 91, skipped: 0, failed: 0 },
+    { expected: 99, discovered: 99, checked: 99, skipped: 0, failed: 0 },
   )
-  assert.match(result.reason, /91 Sage routes match/)
-  assert.match(result.note, /16 read-only routes enter projection-read admission/)
-  assert.match(result.note, /40 local-system route records enter device-local admission/)
-  assert.match(result.note, /41 protected-effect routes enter unavailable-first admission/)
-  assert.match(result.note, /6 protected-effect bypasses remain registered as violations/)
+  assert.match(result.reason, /99 Sage routes match/)
+  assert.match(result.note, /17 read-only routes enter projection-read admission/)
+  assert.match(result.note, /46 local-system route records enter device-local admission/)
+  assert.match(result.note, /45 protected-effect routes enter/)
+  assert.match(result.note, /0 protected-effect bypasses remain registered as violations/)
   assert.match(result.note, /0 direct-provider bypasses/)
   assert.match(result.note, /Matter link \(ADR-0348\)/)
   assert.match(result.note, /file-reference is the only admitted opaque resolver/)
@@ -515,8 +516,8 @@ test('the settings local-system route cannot drift from its exact read/write con
   expectNamedFailure(check({ mainAppServiceText: bypassedRead }), '/.sage/settings')
 
   const bypassedWrite = baseline.mainAppServiceText.replace(
-    "admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications', readonly savedAt: string | null }>({",
-    "bypassLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications', readonly savedAt: string | null }>({",
+    "admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications' | 'tokenLimits', readonly savedAt: string | null }>({",
+    "bypassLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications' | 'tokenLimits', readonly savedAt: string | null }>({",
   )
   assert.notEqual(bypassedWrite, baseline.mainAppServiceText)
   expectNamedFailure(check({ mainAppServiceText: bypassedWrite }), '/.sage/settings')
@@ -663,7 +664,7 @@ test('the projection-read owner cannot drift from the authorised read-policy wir
   expectNamedFailure(check({ mainIndexText: unwiredMatterRead }), 'production read-policy wiring drifted')
 
   const droppedImport = baseline.mainIndexText.replace(
-    "import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'",
+    "import { createProjectionReadPolicy, type ProjectionReadPolicy } from './authority/projection-read-policy.js'",
     "import { createProjectionReadPolicy } from './somewhere-else.js'",
   )
   assert.notEqual(droppedImport, baseline.mainIndexText)
@@ -1522,6 +1523,56 @@ test('the closure baseline cannot drift (ADR-0296)', () => {
   assert.notEqual(equalityDrop, baseline.sessionTurnCloseText)
   expectNamedFailure(check({ sessionTurnCloseText: equalityDrop }), 'the closure must bind a newer edge to the durable request, turn and assistant reply')
 
+  // ADR-0548: the persist fork and its three guards.
+  const forkDrop = baseline.sessionPromptPersistenceText.replace(
+    ': recordSessionDecision(reverified.matter, {',
+    ': startAttempt(reverified.matter, {',
+  )
+  assert.notEqual(forkDrop, baseline.sessionPromptPersistenceText)
+  expectNamedFailure(check({ sessionPromptPersistenceText: forkDrop }), 'only session.send may mint an attempt; every other operation must record session-op-recorded through the domain kernel (ADR-0548)')
+
+  const namespaceShare = baseline.sessionPromptPersistenceText.replace(
+    ': `session-op:${intent.requestId}`,',
+    ': `session-prompt-attempt:${evidence.attemptId}`,',
+  )
+  assert.notEqual(namespaceShare, baseline.sessionPromptPersistenceText)
+  expectNamedFailure(check({ sessionPromptPersistenceText: namespaceShare }), 'a decision-class write must use the session-op namespace and bind the sealed evidence to the request identity (ADR-0548 D5)')
+
+  const identityUnbound = baseline.sessionPromptPersistenceText.replace(
+    ' || evidence.attemptId !== `attempt:sage.${intent.requestId}`',
+    '',
+  )
+  assert.notEqual(identityUnbound, baseline.sessionPromptPersistenceText)
+  expectNamedFailure(check({ sessionPromptPersistenceText: identityUnbound }), 'a decision-class write must use the session-op namespace and bind the sealed evidence to the request identity (ADR-0548 D5)')
+
+  const declarationSendOnly = baseline.sessionPromptPersistenceText.replace(
+    'const requirement = declaring.length === 1 ? declaring[0] : undefined\n    if (requirement === undefined) {',
+    'const requirement = declaring.length === 1 ? declaring[0] : undefined\n    if (createsAttempt && requirement === undefined) {',
+  )
+  assert.notEqual(declarationSendOnly, baseline.sessionPromptPersistenceText)
+  expectNamedFailure(check({ sessionPromptPersistenceText: declarationSendOnly }), 'the requirement declaration gate must stay for every operation (ADR-0548 D6)')
+
+  const baselineForEveryOp = baseline.sessionPromptPersistenceText.replace(
+    'const observedTurnEndEdge = createsAttempt\n      ? await options.readObservedTurnEndEdge(context.matterRef)\n      : null',
+    'const observedTurnEndEdge = await options.readObservedTurnEndEdge(context.matterRef)',
+  )
+  assert.notEqual(baselineForEveryOp, baseline.sessionPromptPersistenceText)
+  expectNamedFailure(check({ sessionPromptPersistenceText: baselineForEveryOp }), 'the persistence step must record the fold edge baseline or fail closed')
+
+  const controlClosureBack = baseline.sessionPromptDispatchText.replace(
+    "        return {\n          state: 'receipt',\n          receiptRef: `receipt:session-approval-answer:${prepared.requestId}`,",
+    "        await closeControl({ state: 'succeeded' })\n        return {\n          state: 'receipt',\n          receiptRef: `receipt:session-approval-answer:${prepared.requestId}`,",
+  )
+  assert.notEqual(controlClosureBack, baseline.sessionPromptDispatchText)
+  expectNamedFailure(check({ sessionPromptDispatchText: controlClosureBack }), 'a control operation owns no attempt; dispatch must not carry a control closure (ADR-0548)')
+
+  const unknownMarkerForControl = baseline.sessionPromptDispatchText.replace(
+    "      : Promise.resolve({ state: 'outcome-unknown' })",
+    '      : answerUnknown(context.matterRef, evidence.attemptId)',
+  )
+  assert.notEqual(unknownMarkerForControl, baseline.sessionPromptDispatchText)
+  expectNamedFailure(check({ sessionPromptDispatchText: unknownMarkerForControl }), 'only session.send may write the dispatch-unknown attempt marker (ADR-0548)')
+
   const failClosedDrop = baseline.sessionPromptPersistenceText.replace(
     "if (observedTurnEndEdge === undefined) return { state: 'unavailable' }",
     '',
@@ -1658,16 +1709,27 @@ test('removing runCommand from dispatch fails even if the route registry still c
   expectNamedFailure(check({ compositionText }), '/.sage/actions')
 })
 
-test('CB1 cannot be promoted beyond its source checks', () => {
+test('CB1 cannot be demoted or lose any of its 6 source checks', () => {
   const matrix = JSON.parse(baseline.matrixText)
-  matrix.callerBindings.CB1.status = 'complete'
+  matrix.callerBindings.CB1.status = 'partial'
   expectNamedFailure(check({ matrixText: JSON.stringify(matrix) }), 'CB1')
 
-  const callerBindingText = baseline.callerBindingText.replace(
-    "if (origin !== null && origin !== SAGE_APP_ORIGIN) return null",
-    "if (origin !== SAGE_APP_ORIGIN) return null",
-  )
-  expectNamedFailure(check({ callerBindingText }), 'CB1 source')
+  for (const [needle, replacement] of [
+    ['if (resolvedOrigin !== SAGE_APP_ORIGIN) return null', 'if (false && resolvedOrigin !== SAGE_APP_ORIGIN) return null'],
+    ['if (!frame.ready || frame.contaminated) return null', 'if (frame.contaminated) return null'],
+    ['authority?.readActiveSession?.()', 'undefined'],
+    ['authority?.hasReadPolicy?.() === true', 'true'],
+  ]) {
+    const callerBindingText = baseline.callerBindingText.replace(needle, replacement)
+    assert.notEqual(callerBindingText, baseline.callerBindingText)
+    expectNamedFailure(check({ callerBindingText }), 'CB1 source')
+  }
+
+  for (const needle of ['installSageCallerGate(', 'readVerifiedOrigin:', 'readActiveSession:', 'hasReadPolicy:']) {
+    const mainIndexText = baseline.mainIndexText.replace(needle, '/* removed */')
+    assert.notEqual(mainIndexText, baseline.mainIndexText)
+    expectNamedFailure(check({ mainIndexText }), 'CB1 source')
+  }
 })
 
 test('mixed unsupported operations are immutable policy facts', () => {
@@ -1797,8 +1859,8 @@ test('ADR-0422: current-artifact resolver and failedScope wiring cannot drift fr
 
 test('ADR-0423: readSendState unavailable forwarding, pending-store-* idle guard, and dispatch named-code forwarding are pinned', () => {
   const dropUnavailableForward = baseline.mainIndexText.replace(
-    '    try {\n      const status = await sessionChannel.read({ matterRef })\n      return {',
-    "    try {\n      const status = await sessionChannel.read({ matterRef })\n      if (status.state !== 'read' && status.state !== 'no-session') return undefined\n      return {",
+    '    try {\n      const status = await deps.sessionChannel().read({ matterRef })\n      return {',
+    "    try {\n      const status = await deps.sessionChannel().read({ matterRef })\n      if (status.state !== 'read' && status.state !== 'no-session') return undefined\n      return {",
   )
   assert.notEqual(dropUnavailableForward, baseline.mainIndexText)
   expectNamedFailure(
@@ -1891,4 +1953,62 @@ test('ADR-0426 D3: provenReceipt load boundary error mapping in matter-custody.t
     check({ matterCustodyText: dropProvenReceiptBoundary }),
     'matter-custody.ts must map BusinessMatterEventStoreError through publicStoreFailure on both open and append (ADR-0424)',
   )
+})
+
+test('WSX-06: the /.sage/workspace/pick local-system runner forwarding cannot be dropped', () => {
+  const dropForward = baseline.mainAppServiceText.replace(
+    'pickWorkspace: createWorkspacePickRunner(options),',
+    '// pickWorkspace removed',
+  )
+  assert.notEqual(dropForward, baseline.mainAppServiceText)
+  expectNamedFailure(
+    check({ mainAppServiceText: dropForward }),
+    'the service assembly must forward pickWorkspace: createWorkspacePickRunner(options)',
+  )
+})
+
+test('E2E-12: the /.sage/knowledge/wiki/generate local-system runner forwarding cannot be dropped', () => {
+  const dropForward = baseline.mainAppServiceText.replace(
+    'repoWikiGenerate: createRepoWikiGenerateRunner(options),',
+    '// repoWikiGenerate removed',
+  )
+  assert.notEqual(dropForward, baseline.mainAppServiceText)
+  expectNamedFailure(
+    check({ mainAppServiceText: dropForward }),
+    'the service assembly must forward repoWikiGenerate: createRepoWikiGenerateRunner(options)',
+  )
+})
+
+test('E2E-14: auth-lifecycle admission, playbook precheck, edit-drafts/create precheck & zero violations are enforced', () => {
+  const dropAuthHelper = baseline.compositionText.replace(
+    "const blocked = await precheckAuthLifecycleRoute(options, 'auth.login')",
+    'const blocked = undefined',
+  )
+  assert.notEqual(dropAuthHelper, baseline.compositionText)
+  expectNamedFailure(check({ compositionText: dropAuthHelper }), 'login must invoke precheckAuthLifecycleRoute')
+
+  const dropMainAuthPorts = baseline.mainAppServiceText.replace(
+    'authLifecyclePorts: {',
+    '/* dropped */ unusedPorts: {',
+  )
+  assert.notEqual(dropMainAuthPorts, baseline.mainAppServiceText)
+  expectNamedFailure(check({ mainAppServiceText: dropMainAuthPorts }), 'authLifecyclePorts')
+
+  const dropPlaybookHelper = baseline.compositionText.replace(
+    "const blocked = await precheckLocalPlaybookWrite(options, 'playbook.save', request)",
+    'const blocked = undefined',
+  )
+  assert.notEqual(dropPlaybookHelper, baseline.compositionText)
+  expectNamedFailure(check({ compositionText: dropPlaybookHelper }), "savePlaybook must run precheckLocalPlaybookWrite('playbook.save')")
+
+  const dropEditCreatePrecheck = baseline.compositionText.replace(
+    "operation: 'edit-drafts.create',",
+    "operation: 'noop',",
+  )
+  assert.notEqual(dropEditCreatePrecheck, baseline.compositionText)
+  expectNamedFailure(check({ compositionText: dropEditCreatePrecheck }), 'prepareEditDraftCreate must run admitSessionCorePrecheck')
+
+  const reintroducedViolation = JSON.parse(baseline.matrixText)
+  reintroducedViolation.routes.find((r) => r.path === '/.sage/playbook').currentAuthority = { status: 'violation', mode: 'prepare-only-bypass' }
+  expectNamedFailure(check({ matrixText: JSON.stringify(reintroducedViolation) }), '/.sage/playbook')
 })

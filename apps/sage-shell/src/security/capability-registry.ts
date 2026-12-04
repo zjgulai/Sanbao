@@ -1,7 +1,12 @@
-import { createHash } from 'node:crypto'
-import { types as utilTypes } from 'node:util'
-
 import type { EffectClass } from '../domain/business-matter.js'
+import { compareCodeUnits } from '../base/ordering.js'
+import { freezeDeep } from '../base/freeze.js'
+import { canonicalJson } from '../base/canonical-json.js'
+import { exactString } from '../base/exact-string.js'
+import { exactTimestamp } from '../base/exact-timestamp.js'
+import { hashUrn } from './hash-urn.js'
+import { exactArray } from './exact-array.js'
+import { exactRecord } from './exact-record.js'
 
 export type CapabilityRegistryStateV1 =
   | 'candidate'
@@ -130,7 +135,6 @@ const OPERATION_ID = /^[a-z][a-z0-9._-]{0,127}$/u
 const DATA_BOUNDARY = /^[a-z][a-z0-9._:-]{0,127}$/u
 const DECISION_ID = /^decision:sage\.[a-z0-9][a-z0-9._-]*$/u
 const OWNER_ID = /^owner:sage\.[a-z0-9][a-z0-9._-]*$/u
-const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u
 const SEMANTIC_VERSION =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u
 const EFFECT_CLASSES: readonly EffectClass[] = [
@@ -166,29 +170,9 @@ const FAILURE_REASONS: Readonly<Record<CapabilityRegistryFailureCode, string>> =
   'registry-revoked': 'A revoked capability registry entry cannot be reactivated.',
 }
 
-interface PlainRecordSnapshot {
-  readonly values: Readonly<Record<string, unknown>>
-  readonly keys: readonly string[]
-}
-
 type ParseResult<T> =
   | Readonly<{ readonly ok: true; readonly value: T }>
   | Readonly<{ readonly ok: false; readonly code: CapabilityRegistryFailureCode }>
-
-function compareCodeUnits(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) {
-      freezeDeep(descriptor.value)
-    }
-  }
-  return Object.freeze(value)
-}
 
 function success<T>(value: T): CapabilityRegistryKernelResult<T> {
   return Object.freeze({ ok: true as const, value: freezeDeep(value) })
@@ -204,124 +188,6 @@ function parsed<T>(value: T): ParseResult<T> {
 
 function rejected<T>(code: CapabilityRegistryFailureCode): ParseResult<T> {
   return { ok: false, code }
-}
-
-function inspectPlainRecord(value: unknown): PlainRecordSnapshot | undefined {
-  try {
-    if (
-      typeof value !== 'object' ||
-      value === null ||
-      Array.isArray(value) ||
-      utilTypes.isProxy(value) ||
-      Object.getPrototypeOf(value) !== Object.prototype
-    ) return undefined
-
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const ownKeys = Reflect.ownKeys(descriptors)
-    if (ownKeys.some((key) => typeof key !== 'string')) return undefined
-    const values: Record<string, unknown> = Object.create(null)
-    const keys: string[] = []
-    for (const key of ownKeys) {
-      if (typeof key !== 'string') return undefined
-      const descriptor = descriptors[key]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) return undefined
-      keys.push(key)
-      values[key] = descriptor.value
-    }
-    return { values, keys }
-  } catch {
-    return undefined
-  }
-}
-
-function exactRecord(
-  value: unknown,
-  requiredKeys: readonly string[],
-  optionalKeys: readonly string[] = [],
-): Readonly<Record<string, unknown>> | undefined {
-  const snapshot = inspectPlainRecord(value)
-  if (snapshot === undefined) return undefined
-  const allowed = new Set([...requiredKeys, ...optionalKeys])
-  if (
-    requiredKeys.some((key) => !snapshot.keys.includes(key)) ||
-    snapshot.keys.some((key) => !allowed.has(key))
-  ) return undefined
-  return snapshot.values
-}
-
-function exactArray(value: unknown): readonly unknown[] | undefined {
-  try {
-    if (!Array.isArray(value) || utilTypes.isProxy(value)) return undefined
-    if (Object.getPrototypeOf(value) !== Array.prototype) return undefined
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const ownKeys = Reflect.ownKeys(descriptors)
-    if (ownKeys.some((key) => typeof key !== 'string')) return undefined
-    const lengthDescriptor = descriptors.length
-    if (
-      lengthDescriptor === undefined ||
-      !Object.hasOwn(lengthDescriptor, 'value') ||
-      typeof lengthDescriptor.value !== 'number' ||
-      !Number.isSafeInteger(lengthDescriptor.value) ||
-      lengthDescriptor.value < 0 ||
-      ownKeys.length !== lengthDescriptor.value + 1
-    ) return undefined
-    const values: unknown[] = []
-    for (let index = 0; index < lengthDescriptor.value; index += 1) {
-      const descriptor = descriptors[String(index)]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) return undefined
-      values.push(descriptor.value)
-    }
-    return values
-  } catch {
-    return undefined
-  }
-}
-
-function exactString(value: unknown, pattern?: RegExp, maxLength = 512): string | undefined {
-  if (typeof value !== 'string' || value.length === 0 || value.length > maxLength || value.trim() !== value) {
-    return undefined
-  }
-  return pattern !== undefined && !pattern.test(value) ? undefined : value
-}
-
-function exactTimestamp(value: unknown): string | undefined {
-  const timestamp = exactString(value, ISO_UTC_TIMESTAMP, 24)
-  if (timestamp === undefined) return undefined
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{3}))?Z$/u.exec(timestamp)
-  if (match === null) return undefined
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const hour = Number(match[4])
-  const minute = Number(match[5])
-  const second = Number(match[6])
-  const daysInMonth = [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
-  return daysInMonth !== undefined &&
-    month >= 1 && month <= 12 &&
-    day >= 1 && day <= daysInMonth &&
-    hour >= 0 && hour <= 23 &&
-    minute >= 0 && minute <= 59 &&
-    second >= 0 && second <= 59
-    ? timestamp
-    : undefined
-}
-
-function isLeapYear(year: number): boolean {
-  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
 }
 
 function exactVersion(value: unknown): string | undefined {
@@ -342,24 +208,6 @@ function parseEffectClass(value: unknown): EffectClass | undefined {
   return typeof value === 'string' && EFFECT_CLASSES.includes(value as EffectClass)
     ? (value as EffectClass)
     : undefined
-}
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map((member) => canonicalJson(member)).join(',')}]`
-  if (typeof value !== 'object' || value === null) {
-    const encoded = JSON.stringify(value)
-    if (encoded === undefined) throw new TypeError('Canonical value is invalid.')
-    return encoded
-  }
-  const record = value as Record<string, unknown>
-  return `{${Object.keys(record)
-    .sort(compareCodeUnits)
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
-    .join(',')}}`
-}
-
-function digest(namespace: string, canonical: string): string {
-  return `urn:sage:${namespace}:sha256:${createHash('sha256').update(canonical, 'utf8').digest('hex')}`
 }
 
 function hasOwn(record: Readonly<Record<string, unknown>>, key: string): boolean {
@@ -704,7 +552,7 @@ function parseSealedSnapshot(value: unknown): ParseResult<CapabilityRegistrySnap
   if (body.ok === false) return body
   const snapshotId = exactDigest(record.snapshotId, REGISTRY_DIGEST)
   if (snapshotId === undefined) return rejected('registry-snapshot-invalid')
-  const expected = digest('capability-registry', canonicalJson(canonicalSnapshot(body.value)))
+  const expected = hashUrn('capability-registry', canonicalJson(canonicalSnapshot(body.value)))
   if (snapshotId !== expected) return rejected('registry-snapshot-digest-mismatch')
   return parsed({ ...body.value, snapshotId })
 }
@@ -756,7 +604,7 @@ export function canonicalizeCapabilityRegistryEntry(entry: CapabilityRegistryEnt
 }
 
 export function computeCapabilityRegistryEntryDigest(entry: CapabilityRegistryEntryBodyV1): string {
-  return digest('capability-registry-entry', canonicalizeCapabilityRegistryEntry(entry))
+  return hashUrn('capability-registry-entry', canonicalizeCapabilityRegistryEntry(entry))
 }
 
 export function canonicalizeCapabilityRegistrySnapshot(snapshot: CapabilityRegistrySnapshotBodyV1): string {
@@ -766,7 +614,7 @@ export function canonicalizeCapabilityRegistrySnapshot(snapshot: CapabilityRegis
 }
 
 export function computeCapabilityRegistrySnapshotId(snapshot: CapabilityRegistrySnapshotBodyV1): string {
-  return digest('capability-registry', canonicalizeCapabilityRegistrySnapshot(snapshot))
+  return hashUrn('capability-registry', canonicalizeCapabilityRegistrySnapshot(snapshot))
 }
 
 export function sealCapabilityRegistrySnapshot(
@@ -774,7 +622,7 @@ export function sealCapabilityRegistrySnapshot(
 ): CapabilityRegistryKernelResult<CapabilityRegistrySnapshotV1> {
   const parsedSnapshot = parseSnapshotBody(snapshot)
   if (parsedSnapshot.ok === false) return failure(parsedSnapshot.code)
-  const snapshotId = digest('capability-registry', canonicalJson(canonicalSnapshot(parsedSnapshot.value)))
+  const snapshotId = hashUrn('capability-registry', canonicalJson(canonicalSnapshot(parsedSnapshot.value)))
   return success({ ...parsedSnapshot.value, snapshotId })
 }
 

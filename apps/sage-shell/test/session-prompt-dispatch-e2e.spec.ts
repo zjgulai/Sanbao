@@ -15,11 +15,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { createActiveMatterContext } from '../src/main/active-matter-context.js'
-import { createSessionPromptAttemptStore } from '../src/main/session-prompt-attempt-store.js'
-import { loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
+import { createActiveMatterContext } from '../src/main/matter/active-matter-context.js'
+import { createSessionPromptAttemptStore } from '../src/main/session/session-prompt-attempt-store.js'
+import { loadSessionPromptRequirementBundle } from '../src/main/runtime/publication-bundle.js'
 import { createBundledCapabilityRegistryProvider } from '../src/security/capability-registry-provider.js'
-import { createBusinessMatter, enterEvidence, failAttempt, projectBusinessMatter } from '../src/domain/business-matter.js'
+import { createBusinessMatter, enterEvidence, failAttempt, projectBusinessMatter, startAttempt } from '../src/domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../src/domain/business-matter-codec.js'
 import { openBusinessMatterEventStore } from '../src/persistence/business-matter-event-store.js'
 import {
@@ -38,7 +38,7 @@ import { resolveSagePaths } from '../src/profile/paths.js'
 import { MATTER_ID, OBSERVED, REVISION_ID } from './support/session-prompt-dispatch-fixtures.js'
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:4c3ed55f80c1c70d6fd428689a3ac4136d70c70ea58bbc0ca461108148bfcb81'
+const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:ac056f91d756aa547b9b0ae947765d9b3edad9b812269167f91b02316c72bfaa'
 
 const reobs = JSON.parse(readFileSync(join(APP_ROOT, 'test/support/reobs-runtime-inventory.json'), 'utf8')) as {
   kind: string
@@ -82,7 +82,7 @@ describe('the ten-step chain answers real operations end to end', () => {
         // The three control scopes (ADR-0317 stage 2): same pairing, their own shipped semantics.
         {
           ruleId: 'rule:sage-session-approval-v1',
-          targetSemanticDigest: 'urn:sage:target-semantic:sha256:6ef9ec4964c13357a23de8bc00551d5df584e6b5a036a09f0210b6da50a873fd',
+          targetSemanticDigest: 'urn:sage:target-semantic:sha256:6369099caff1229dab7775d500ae0bb6faf0ab04d1cd7de947ddf5c9f9ca3158',
           runtimeDescriptorDigest: reobs.descriptor.runtimeDescriptorDigest,
           outcome: 'equivalent',
           reasonCode: 'owner-approved-exact-pair',
@@ -90,7 +90,7 @@ describe('the ten-step chain answers real operations end to end', () => {
         },
         {
           ruleId: 'rule:sage-session-pending-v1',
-          targetSemanticDigest: 'urn:sage:target-semantic:sha256:991e3211b0f860460346bcfe61ac3b8d8cf4f1ac545f0eb47668f99fad6cfaa4',
+          targetSemanticDigest: 'urn:sage:target-semantic:sha256:9a5822dfa72b1d7d2328b767e70e531fcbeec9c6b500df1098212c1c14808f74',
           runtimeDescriptorDigest: reobs.descriptor.runtimeDescriptorDigest,
           outcome: 'equivalent',
           reasonCode: 'owner-approved-exact-pair',
@@ -98,7 +98,7 @@ describe('the ten-step chain answers real operations end to end', () => {
         },
         {
           ruleId: 'rule:sage-session-queue-v1',
-          targetSemanticDigest: 'urn:sage:target-semantic:sha256:ccd14a51790f353b8fef9c156d46cce8d30864a74be305a011005f24ca2c9db9',
+          targetSemanticDigest: 'urn:sage:target-semantic:sha256:05876ce9f21b45893a718a385a7e0c1af58f21ebca411c3fcde727eb86d6084e',
           runtimeDescriptorDigest: reobs.descriptor.runtimeDescriptorDigest,
           outcome: 'equivalent',
           reasonCode: 'owner-approved-exact-pair',
@@ -325,7 +325,10 @@ describe('the ten-step chain answers real operations end to end', () => {
     expect(sessionSend).toHaveBeenCalledTimes(1)
   })
 
-  it('answers a real approval end to end over the admitted chain (ADR-0317 stage 3)', async () => {
+  // ADR-0548 / Sanbao#1: the second row is the defect itself — an approval is only ever pending
+  // while its parent send attempt is active, and the answer must be recorded beside that attempt.
+  it.each([false, true])('answers a real approval end to end over the admitted chain (ADR-0317 stage 3; parent attempt active: %s)', async (activeParent) => {
+    const PARENT_ATTEMPT_ID = 'attempt:sage.parent-send-1'
     const container = await mkdtemp(join(await realpath(tmpdir()), 'sage-dispatch-approval-e2e-'))
     cleanups.push(() => rm(container, { recursive: true, force: true }))
     const root = join(container, 'Sage')
@@ -391,7 +394,24 @@ describe('the ten-step chain answers real operations end to end', () => {
         { actionScope: 'session.approval', effectClass: 'external-write', requiresDecision: false },
       ],
     })
-    const seedEvents = encodeBusinessMatterEvents(withRevision).map((event) => ({
+    const versioned = (identity: string) => ({ identity, version: '1', digest: `sha256:${identity}` })
+    const seeded = activeParent
+      ? startAttempt(withRevision, {
+          eventId: `attempt-started:${PARENT_ATTEMPT_ID}`,
+          occurredAt: '2026-10-10T10:02:00Z',
+          attemptId: PARENT_ATTEMPT_ID,
+          revisionId: REVISION_ID,
+          actionScopes: ['session.prompt'],
+          decisionIds: [],
+          observedTurnEndEdge: null,
+          executionSnapshot: {
+            provider: versioned('provider:p'), model: versioned('model:m'), agent: versioned('agent:a'),
+            preset: versioned('preset:p'), capabilities: [versioned('capability:c')],
+          },
+          compatibility: { outcome: 'equivalent', matrixId: 'matrix:parent', reason: 'Seeded parent send attempt.' },
+        })
+      : withRevision
+    const seedEvents = encodeBusinessMatterEvents(seeded).map((event) => ({
       matterId: event.matterId,
       eventId: event.eventId,
       eventType: event.eventType,
@@ -507,11 +527,19 @@ describe('the ten-step chain answers real operations end to end', () => {
     expect(sessionApprovalAnswer).toHaveBeenCalledTimes(1)
     expect(sessionApprovalAnswer).toHaveBeenCalledWith({ matterRef: MATTER_ID, requestId: 'approval:1', outcome: 'allowed-once' })
 
-    // Stage 4: the answer closed its attempt synchronously — no turn ever runs for a control op,
-    // so without the closure the open attempt would lock the matter for every later attempt.
+    // ADR-0548: the answer is a decision about an attempt, not an attempt. The matter stream
+    // gains one zero-state marker with the user's answer and no attempt event; a parent attempt
+    // stays the one active attempt and is named as the answer's parent.
     const read = attempts.readMatter(MATTER_ID)
     if (read === undefined || 'denied' in read) throw new Error('matter must read')
-    expect(read.matter.events.some((event) => event.type === 'attempt-succeeded')).toBe(true)
+    const parent = activeParent ? PARENT_ATTEMPT_ID : undefined
+    expect(read.matter.events.map((event) => event.type).slice(2))
+      .toEqual([...(activeParent ? ['attempt-started'] : []), 'session-op-recorded'])
+    const afterAnswer = projectBusinessMatter(read.matter)
+    expect(afterAnswer.attempts.map((attempt) => attempt.attemptId)).toEqual(activeParent ? [PARENT_ATTEMPT_ID] : [])
+    expect(afterAnswer.activeAttemptId).toBe(parent)
+    expect(afterAnswer.sessionOps.map((op) => [op.op, op.outcome, op.parentAttemptId]))
+      .toEqual([['session.approval.answer', 'allowed-once', parent]])
 
     const second = await handleSageServiceRequest(new Request('dsh-app://app/.sage/session/approval-answer', {
       method: 'POST',
