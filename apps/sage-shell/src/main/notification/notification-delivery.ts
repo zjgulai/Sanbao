@@ -6,7 +6,7 @@
  *
  *   inApp  → the sealed notification ledger (the center list IS the in-app reminder)
  *   push   → the OS notification surface (Electron `Notification`, injected by index.ts)
- *   email  → no adapter exists; the pref stays stored but delivery never claims it
+ *   email  → injected relay (BC-19); without one the pref stays stored and delivery never claims it
  *
  * Rules this file keeps:
  *  1. Preferences are read fresh on every delivery — a settings save applies to the next
@@ -49,6 +49,9 @@ export interface NotificationDeliveryDeps {
   readonly settings: () => SettingsSnapshot
   /** OS push surface; absent means the platform cannot notify (honest gap, not an error). */
   readonly push?: (title: string, body: string, deepLink?: NotificationDeepLink) => void
+  /** BC-19: outbound email relay. Absent means no relay is configured — the pref stays stored but
+   *  delivery never claims it (fail-closed named skip, not an error). A throwing relay is isolated. */
+  readonly email?: (title: string, body: string, deepLink?: NotificationDeepLink) => void
   /** Dock badge setter; count 0 clears. Absent means the platform has no badge. */
   readonly setBadge?: (count: number) => void
   /** Wall clock for the DND window; tests inject a fixed instant. */
@@ -75,9 +78,9 @@ export interface NotificationDelivery {
   readonly refreshBadge: (pendingActionCount: number | null) => void
 }
 
-type MatrixChannelKey = `${NotificationCategory}${'InApp' | 'Push'}`
+type MatrixChannelKey = `${NotificationCategory}${'InApp' | 'Push' | 'Email'}`
 
-const matrixKey = (category: NotificationCategory, channel: 'InApp' | 'Push'): MatrixChannelKey =>
+const matrixKey = (category: NotificationCategory, channel: 'InApp' | 'Push' | 'Email'): MatrixChannelKey =>
   `${category}${channel}`
 
 function inDndWindow(values: Pick<NotificationSettingsValues, 'dndEnabled' | 'dndStart' | 'dndEnd'>, at: Date): boolean {
@@ -118,6 +121,13 @@ export function createNotificationDelivery(deps: NotificationDeliveryDeps): Noti
       const dndSilences = inDndWindow(prefs, now()) && input.category !== 'needsAction'
       if (prefs[matrixKey(input.category, 'Push')] && !dndSilences && deps.push !== undefined) {
         deps.push(input.title, input.body, input.deepLink)
+      }
+      if (prefs[matrixKey(input.category, 'Email')] && !dndSilences && deps.email !== undefined) {
+        try {
+          deps.email(input.title, input.body, input.deepLink)
+        } catch {
+          // A failing relay must not block the ledger or push that already ran.
+        }
       }
     },
     refreshBadge,

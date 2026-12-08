@@ -25449,6 +25449,39 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0647",
+      "title": "ADR-0647 · BC-19 云端商务客户端传输层与邮件投递通道（生产联调前置）",
+      "status": "accepted（2026-12-08；传输层与通道已实现，生产联调与开闸未做）",
+      "date": "2026-12-08",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "cloud-commerce-client.ts 为 main-owned https 传输层：令牌只入 Authorization 头，超时/大小/偏移有界，根代次变更丢弃迟到回包，拒绝仅带具名码，DTO 严格校验。",
+          "constraints": [
+            "no cookie, query or body token",
+            "refusals never carry token, URL or server message",
+            "no default-to-empty on malformed DTO"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "notification-delivery.ts 增加可选 email 注入端口，沿用 category+Email 偏好键与勿扰规则；未注入不声明投递，端口异常被隔离。",
+          "constraints": [
+            "needsAction exempt from DND",
+            "email failure never blocks ledger or push"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "本批不新增 /.sage/* 路由、不注入生产邮件中继、不翻转 FEATURE_GATES；订单字段待资源服务器可达后对照实测钉死。",
+          "constraints": [
+            "route matrix stays at 99",
+            "cloud-pending gates unchanged until live verification"
+          ]
+        }
+      ]
     }
   ]
 }
