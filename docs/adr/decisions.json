@@ -25308,6 +25308,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0643",
+      "title": "ADR-0643 · Sage 0.2.5 发布批次升版、双公证重打包与实机真链验收（SRG-07）",
+      "status": "accepted（2026-12-08）",
+      "date": "2026-12-08",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "packaging-sage 产品版本由 0.2.4 递增至 0.2.5（build 1，arm64，distribution=release，developer-id，notarized=true）。",
+          "constraints": [
+            "version and DMG locator match product.json",
+            "no legacy packaging invocation"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "采用先冻结干净源提交、后执行双公证 DMG 构建与 DMG-06 验收晋级的两段式证据链。",
+          "constraints": [
+            "relevantTrackedWorktreeClean must be true",
+            "source.commit must be ancestor of HEAD"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "同批执行 release-update-feed.sh 更新源构建与 DeepSeek + 飞书 BoBo 隔离根多轮真链取证，严禁密钥入库。",
+          "constraints": [
+            "notarized stapled app required for update feed",
+            "zero plaintext secrets in repo or evidence"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "produce-inputs.mjs 离线安装移除 --dev，使 dependencies 与 devDependencies 共同进入隔离根后再按可达图精确裁剪。",
+          "constraints": [
+            "pruneInstalledDependencyClosure retains only reachable externalPackages",
+            "offline frozen-lockfile install preserved"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "assertBundledProfileAdmissibleSync 以 O_NOFOLLOW 与精确 3 键校验仅豁免当前进程持有的 root-lock.json，其余锁残留或符号链接维持 fail-closed。",
+          "constraints": [
+            "single literal home for ROOT_LOCK_FILE in bundled-profile.ts",
+            "foreign pid or malformed root-lock.json must throw not pristine"
+          ]
+        }
+      ]
     }
   ]
 }

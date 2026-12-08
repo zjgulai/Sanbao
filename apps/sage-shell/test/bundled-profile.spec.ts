@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   BUNDLED_PROFILE_TEMPLATE_MANIFEST,
   BUNDLED_PROFILE_TEMPLATE_PROFILE_DIR,
+  ROOT_LOCK_FILE,
   assertBundledProfileAdmissibleSync,
   copyProfileTreeForStage,
   installBundledProfileTemplate,
@@ -208,5 +209,45 @@ describe('installBundledProfileTemplate', () => {
     expect(readFileSync(join(dst, 'sub', 'file.txt'), 'utf8')).toBe('ok\n')
     expect(readlinkSync(join(dst, 'rel-link'))).toBe('sub/file.txt')
     await expect(copyProfileTreeForStage(src, dst)).rejects.toThrow(/refusing to overwrite existing staging generation/u)
+  })
+
+  it('ADR-0643 D5: admits active process root-lock.json on packaged first run while rejecting foreign, malformed, or symlinked root locks', () => {
+    const paths = testPaths('admission-root-lock')
+    ensureSageDirectoriesSync(paths)
+    const lockPath = join(paths.root, ROOT_LOCK_FILE)
+
+    // Current process startup lock acquired before bundled-profile admission is admissible.
+    writeFileSync(lockPath, `${JSON.stringify({
+      token: '00000000-0000-4000-8000-000000000001',
+      pid: process.pid,
+      acquiredAt: '2026-12-08T03:00:00.000Z',
+    })}\n`)
+    expect(() => assertBundledProfileAdmissibleSync(paths)).not.toThrow()
+
+    // Foreign PID residue fails closed.
+    expect(() => assertBundledProfileAdmissibleSync(paths, process.pid + 1)).toThrow(/not pristine/u)
+
+    // Extra fields or malformed lock payload fail closed.
+    writeFileSync(lockPath, `${JSON.stringify({
+      token: '00000000-0000-4000-8000-000000000001',
+      pid: process.pid,
+      acquiredAt: '2026-12-08T03:00:00.000Z',
+      extra: true,
+    })}\n`)
+    expect(() => assertBundledProfileAdmissibleSync(paths)).toThrow(/not pristine/u)
+
+    writeFileSync(lockPath, '{not json\n')
+    expect(() => assertBundledProfileAdmissibleSync(paths)).toThrow(/not pristine/u)
+
+    // Symlinked root-lock.json fails closed even if target holds valid holder JSON.
+    const outsideTarget = join(paths.electronDir, 'fake-lock.json')
+    writeFileSync(outsideTarget, `${JSON.stringify({
+      token: '00000000-0000-4000-8000-000000000001',
+      pid: process.pid,
+      acquiredAt: '2026-12-08T03:00:00.000Z',
+    })}\n`)
+    rmSync(lockPath)
+    symlinkSync(outsideTarget, lockPath)
+    expect(() => assertBundledProfileAdmissibleSync(paths)).toThrow(/not pristine/u)
   })
 })

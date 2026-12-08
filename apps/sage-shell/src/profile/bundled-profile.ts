@@ -2,7 +2,7 @@
 
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, readdirSync } from 'node:fs'
+import { closeSync, constants, existsSync, fstatSync, openSync, readdirSync, readFileSync } from 'node:fs'
 import { cp, lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { promisify } from 'node:util'
@@ -20,6 +20,51 @@ import { sha256Hex } from './digest.js'
 
 export const BUNDLED_PROFILE_TEMPLATE_MANIFEST = 'template-manifest.json'
 export const BUNDLED_PROFILE_TEMPLATE_PROFILE_DIR = 'profile'
+export const ROOT_LOCK_FILE = 'root-lock.json'
+
+export interface RootLockHolder {
+  readonly token: string
+  readonly pid: number
+  readonly acquiredAt: string
+}
+
+const MAX_ROOT_LOCK_BYTES = 4096
+
+export function parseRootLockHolder(raw: string): RootLockHolder | null {
+  try {
+    const record = JSON.parse(raw) as Partial<RootLockHolder> | null
+    if (record === null || typeof record !== 'object' || Array.isArray(record)) return null
+    if (typeof record.token !== 'string' || record.token === '') return null
+    if (typeof record.pid !== 'number' || !Number.isSafeInteger(record.pid) || record.pid <= 0) return null
+    if (typeof record.acquiredAt !== 'string' || Number.isNaN(Date.parse(record.acquiredAt))) return null
+    return { token: record.token, pid: record.pid, acquiredAt: record.acquiredAt }
+  } catch {
+    return null
+  }
+}
+
+function isActiveProcessRootLock(lockPath: string, expectedPid: number): boolean {
+  let fd: number
+  try {
+    fd = openSync(lockPath, constants.O_RDONLY | constants.O_NOFOLLOW)
+  } catch {
+    return false
+  }
+  try {
+    const stat = fstatSync(fd)
+    if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_ROOT_LOCK_BYTES) return false
+    const raw = readFileSync(fd, 'utf8')
+    const parsed = JSON.parse(raw) as Record<string, unknown> | null
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return false
+    if (Object.keys(parsed).length !== 3) return false
+    const holder = parseRootLockHolder(raw)
+    return holder !== null && holder.pid === expectedPid
+  } catch {
+    return false
+  } finally {
+    closeSync(fd)
+  }
+}
 
 const TEMPLATE_SCHEMA = 'sage.bundled-profile-template.v1'
 const GENERATION = /^[a-z0-9][a-z0-9-]{0,63}$/u
@@ -152,7 +197,7 @@ const TOLERATED_ROOT_NAMES = new Set([
  * symlink still fails closed, because all Sage-owned state (drafts, preferences, sessions,
  * policy) lives at the root level or under harness/**.
  */
-export function assertBundledProfileAdmissibleSync(paths: SagePaths): void {
+export function assertBundledProfileAdmissibleSync(paths: SagePaths, activeLockPid: number = process.pid): void {
   const expected = expectedEmptyDirectories(paths)
   const opaque = relative(paths.root, paths.electronDir)
   // TRT-4 (#2): trial mode claims the root (`trial-root.json` + `trial-organization-policy.json`)
@@ -169,6 +214,15 @@ export function assertBundledProfileAdmissibleSync(paths: SagePaths): void {
       if (portable === opaque) continue
       if (TOLERATED_JUNK_NAMES.has(entry.name)) continue
       if (atRoot && TOLERATED_ROOT_NAMES.has(entry.name)) continue
+      if (
+        atRoot
+        && entry.name === ROOT_LOCK_FILE
+        && !entry.isSymbolicLink()
+        && entry.isFile()
+        && isActiveProcessRootLock(path, activeLockPid)
+      ) {
+        continue
+      }
       if (
         atRoot
         && trialClaimed

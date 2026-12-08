@@ -11,14 +11,9 @@
 import { closeSync, openSync, readFileSync, unlinkSync, writeSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+import { parseRootLockHolder, ROOT_LOCK_FILE, type RootLockHolder } from '../../profile/bundled-profile.js'
 
-export const ROOT_LOCK_FILE = 'root-lock.json'
-
-export interface RootLockHolder {
-  readonly token: string
-  readonly pid: number
-  readonly acquiredAt: string
-}
+export { ROOT_LOCK_FILE, type RootLockHolder }
 
 export type RootLockAcquisition =
   | { readonly state: 'held', readonly holder: RootLockHolder, readonly release: () => boolean }
@@ -48,16 +43,7 @@ function readHolder(lockPath: string): RootLockHolder | null {
   } catch {
     return null
   }
-  try {
-    const record = JSON.parse(raw) as Partial<RootLockHolder> | null
-    if (record === null || typeof record !== 'object') return null
-    if (typeof record.token !== 'string' || record.token === '') return null
-    if (typeof record.pid !== 'number' || !Number.isSafeInteger(record.pid) || record.pid <= 0) return null
-    if (typeof record.acquiredAt !== 'string' || Number.isNaN(Date.parse(record.acquiredAt))) return null
-    return { token: record.token, pid: record.pid, acquiredAt: record.acquiredAt }
-  } catch {
-    return null
-  }
+  return parseRootLockHolder(raw)
 }
 
 function createExclusive(lockPath: string, holder: RootLockHolder): boolean {

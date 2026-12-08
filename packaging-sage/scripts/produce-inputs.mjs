@@ -445,7 +445,6 @@ async function produce() {
     run('pnpm', [
       'install',
       '--dir', dependencyInstall,
-      '--dev',
       '--offline',
       '--frozen-lockfile',
       '--ignore-scripts',
