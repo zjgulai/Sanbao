@@ -1,0 +1,116 @@
+{
+  "schema": "sage.bc18.signed-0-2-5-root-ownership-verification.v1",
+  "verifiedAt": "2026-12-08T05:13:10.783Z",
+  "binary": {
+    "locator": "packaging-sage/staging/Sage.app",
+    "version": "0.2.5",
+    "build": "1",
+    "architecture": "arm64",
+    "bundleId": "com.lute.sage",
+    "sourceCommit": "d7c8caefbbad9b0628060b81a71d2f628113e6f3",
+    "profileGeneration": "sage-0-2-5-build-1-arm64",
+    "signingMode": "developer-id",
+    "notarized": true,
+    "codesignStrictVerified": true,
+    "staplerValidated": true
+  },
+  "isolationGuarantees": {
+    "dailyUserRootTouched": false,
+    "productionLoginKeychainModified": false,
+    "allFixturesUnderIsolatedTmpdir": true
+  },
+  "legs": {
+    "leg1LiveSignedGuiLockAndDrain": {
+      "guiMounted": true,
+      "lockModeOctal": "0600",
+      "secondProcessExactRoot": "refused",
+      "secondProcessSymlinkAlias": "refused",
+      "crashResidueDeadPid": "refused",
+      "crashResidueTokenPreserved": true,
+      "cleanQuitExitCode": 0,
+      "lockUnlinkedAfterDrain": true
+    },
+    "leg2RootOwner": {
+      "written": true,
+      "zeroPlaintextOnDisk": true,
+      "sealFailureRefused": true,
+      "tamperRejected": true
+    },
+    "leg3TokenVaultPersistence": {
+      "formalSealed0600": true,
+      "trialNeverPersisted": true,
+      "coldRestartHydratedWithRotatedHandle": true,
+      "signOutUnlinked": true,
+      "corruptCiphertextWiped": true
+    },
+    "leg4BootAndMaintenance": {
+      "malformedOwnerRefused": "root-owner-invalid",
+      "deletionLockBeforeClear": true,
+      "postDeletionBootRefused": "root-migration-required",
+      "recoveryWithoutProofRefused": "recovery-proof-missing",
+      "mixedTrialFormalRefused": "root-mixed-state",
+      "cleanRootRestartEnforced": true
+    },
+    "leg5AppServiceAndDrain": {
+      "closedRootSearchRefused": "root-not-eligible",
+      "midReadGenerationBumpRefused": "root-generation-stale",
+      "failedHostStopRetainsLock": "lock-kept",
+      "drainOrder": [
+        "inbox",
+        "automation",
+        "mobile-bridge",
+        "oidc-loopback",
+        "session-streams",
+        "companion-browser"
+      ]
+    },
+    "leg6RollbackGuard": {
+      "legacyTargetRefused": "target-lacks-root-guard"
+    },
+    "leg7ProtectedRootIsolation": {
+      "workspacePickRefusals": {
+        "exact": "workspace-overlaps-sage-root",
+        "subdir": "workspace-overlaps-sage-root",
+        "symlink": "workspace-overlaps-sage-root",
+        "ordinaryAllowed": true
+      },
+      "hostFsGuard": {
+        "exactDenied": "FS_SANDBOX_DENIED",
+        "symlinkDenied": "FS_SANDBOX_DENIED",
+        "ordinaryAllowed": true
+      },
+      "seatbeltProcessBoundary": {
+        "exactExit": 1,
+        "symlinkExit": 1,
+        "ordinaryExit": 0,
+        "sentinelLeaked": false,
+        "sentinelDigestUnchanged": true
+      },
+      "mcpWritableRootGuard": {
+        "protectedRejected": true,
+        "symlinkRejected": true,
+        "ordinaryAllowed": true
+      }
+    }
+  },
+  "honestScopeBoundary": {
+    "verifiedScenarios": [
+      "O02 (atomic sealed root-owner write)",
+      "O03 (cross-process & symlink root-lock contention on live signed 0.2.5 GUI)",
+      "O04 (seal/write failure & crash residue fail-closed retention)",
+      "O05 (cold-restart TokenVault hydration with rotated runtime identityHandle)",
+      "O06/O10/O11/O12/O13 (rootEligibility closed-root refusal, mid-read generation TOCTOU refusal, ordered 6-owner drain & lock-kept on stop failure)",
+      "O07/O08/O16/O17 (legacy migration 4-check gate, lock-before-clear mapping deletion without raw subject, controlled recovery proof gate)",
+      "O09 (trial session non-persistence & mixed trial/formal boot refusal)",
+      "O15 (tampered/truncated ciphertext refusal & corrupt vault wipe)",
+      "O18 (Safe Mode rollback guard rejecting pre-guard generation targets)",
+      "O19/O21 (clean-root restart empty-target & lock-release preconditions)",
+      "O22 (workspace adoption, Host ctx.fs read guard, Seatbelt subprocess/MCP confinement & MCP extra-root validation)"
+    ],
+    "remainingForFullBr03Unblock": [
+      "BR-76 interactive operator approval UX for legacy unbound user roots",
+      "BR-78 enabling enforcePackagedSeal=true on production formal startup once legacy-root migration UX is wired"
+    ]
+  },
+  "passed": true
+}

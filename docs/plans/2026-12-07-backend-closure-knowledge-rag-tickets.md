@@ -99,4 +99,4 @@ source: human+ai
 ## Wave C–D · 核心交互与长期演进票据索引
 
 - **Wave C（`BC-11`–`BC-17`）**：已完成 Wave C1（`BC-12`、`BC-16`、`BC-17`）与 Wave C2（`BC-11`、`BC-13`–`BC-15`）；规格详述见规格 §4。
-- **Wave D（`BC-18`–`BC-22`）**：已完成 `BC-20`、`BC-21` 与 `BC-18` 代码接线批（`BR-72`–`78` 本地接线）；`BC-18`（待签名 App `BR-58` / `O01`–`O22`）、`BC-19`、`BC-22` 保持 `blocked`，规格详述见规格 §5。
+- **Wave D（`BC-18`–`BC-22`）**：已完成 `BC-20`、`BC-21`、`ADR-0629` Sub-100MB 专项 Go/No-Go 终审止损收口（[ADR-0644](../adr/ADR-0644.md)）及 `BC-18` 代码接线与公证签名版 `0.2.5` 隔离根 7 腿实测（[2026-12-08-signed-0-2-5-root-ownership-verification.json](../evidence/2026-12-08-signed-0-2-5-root-ownership-verification.json)）；`BC-18`（仅余旧未绑定根交互迁移 UX 与 `enforcePackagedSeal=true` 生产开启）、`BC-19`（云网关上线）、`BC-22`（`ADR-0500` Computer Use 未授权实现）继续诚实保持 `blocked`，规格详述见规格 §5。

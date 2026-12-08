@@ -24836,7 +24836,7 @@
     {
       "id": "ADR-0629",
       "title": "ADR-0629 · Sage 突破 100 MB 常驻内存上限架构立项（Cordis 懒加载与原生壳评估）",
-      "status": "proposed（2026-12-06，用户已确认单独立项；仅立项设计与分期评估，未改动现行出货运行时）",
+      "status": "superseded（2026-12-08，由 [ADR-0644](ADR-0644.md) 完成 Go/No-Go 终审止损并收口轨道 A 主线收益）",
       "date": "2026-12-06",
       "decisions": [
         {
@@ -25353,6 +25353,37 @@
           "constraints": [
             "single literal home for ROOT_LOCK_FILE in bundled-profile.ts",
             "foreign pid or malformed root-lock.json must throw not pristine"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0644",
+      "title": "ADR-0644 · Sub-100MB 架构专项 Go/No-Go 终审止损与轨道 A 减重成果主线收口（MEM100-08）",
+      "status": "accepted（2026-12-08，替代 [ADR-0629](ADR-0629.md)）",
+      "date": "2026-12-08",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "对 WebView 原生换壳（Swift WKWebView / Tauri v2）与 Electron 外置脚本作出 No-Go 止损裁决，MEM100-06 与 MEM100-07 按止损结项，维持现行 Electron 出货壳与 SAGE_DOCUMENT_CSP。",
+          "constraints": [
+            "no WebView shell migration under >100 MB physical floor",
+            "preserve inline script and strict SAGE_DOCUMENT_CSP"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "将轨道 A 已验证的 53 席专家按需懒挂载（-79.1 MB）固化于 Electron 主线，dsh-web-app 裁剪归入 SRG-08 随下次基座 pin 升级协同执行。",
+          "constraints": [
+            "respect ADR-0008 read-only base boundary",
+            "defer dsh-web-app removal to next base pin window"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "将 ADR-0629 更新为 superseded；严格 <=100 MB 目标仅在未来纯原生 SwiftUI/AppKit（零 WebKit）配合上游 <=55 MB 轻量化 Host 时另行立项。",
+          "constraints": [
+            "ADR-0629 marked superseded by ADR-0644"
           ]
         }
       ]
