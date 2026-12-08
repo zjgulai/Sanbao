@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "sage.notarization-receipt.v1",
+  "product": "Sage",
+  "bundleId": "com.lute.sage",
+  "version": "0.2.5",
+  "build": "1",
+  "targetKind": "dmg",
+  "targetName": "Sage-0.2.5-arm64.dmg",
+  "targetSha256": "0a580f15654b1628cf6dcadc694de1cea1d7a2ef468c511d6b31b1a551a9e67a",
+  "submissionId": "47a79ac9-3d5f-4c6b-9450-3b1d1ef08e8f",
+  "status": "Accepted",
+  "keychainProfile": "sage-notary",
+  "stapledAt": "2026-12-08T04:00:10.874Z"
+}

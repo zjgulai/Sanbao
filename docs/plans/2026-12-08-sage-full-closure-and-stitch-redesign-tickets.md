@@ -40,7 +40,7 @@ source: human+ai
 | **SRG-W1** | `SRG-04` | `AutomationForm` 空流程智能默认 `instruction` 模式与首页开工卡文案诚实化 | 本地实施 | **done** | 无 |
 | **SRG-W2** | `SRG-05` | `packaging-sage/release-update-feed.sh` 公证 `.zip` 与 Squirrel 更新源串联 | 本地实施 | **done** | 无 |
 | **SRG-W2** | `SRG-06` | 4 项跨境核心试点技能并入离线精选市场 `CURATED_MARKET_SKILLS` | 本地实施 | **done** | 无 |
-| **SRG-W3** | `SRG-07` | `0.2.5` `Sage.app` / DMG 重打包验收与 DeepSeek + 飞书 `BoBo` 多轮在环取证 | 打包取证 | **pending** | `SRG-01..06` 合入 |
+| **SRG-W3** | `SRG-07` | `0.2.5` `Sage.app` / DMG 重打包验收与 DeepSeek + 飞书 `BoBo` 多轮在环取证 | 打包取证 | **done** | `SRG-01..06` 合入 |
 | **SRG-W3** | `SRG-08` | 随下次基座 pin 升级与兼容矩阵重签裁剪 `dsh-web-app`（预计再降 `-43 MB`） | 基座换代 | **pending** | 下次基座 pin 窗口 |
 | **SRG-W4** | `SRG-09` | Gate 1 外部租户实测：`BC-18` 三大业务 MCP 生产租户 `O01–O22` 端到端签认 | 外部联调 | **blocked** | 生产租户业务 Token |
 | **SRG-W4** | `SRG-10` | Gate 2 公开发布解锁：`BC-19` 云账号计费、`BC-22` 公网 Webhook 与商标法务终审 | 外部发布 | **blocked** | 云端域名/商户号/法务签字 |
@@ -117,6 +117,6 @@ source: human+ai
 
 ## 3. 后续波次执行契约（`SRG-W3` 与 `SRG-W4`）
 
-1. **`SRG-07`（`0.2.5` 打包与真机在环证据）**：在 `SRG-01..06` 通过 `pnpm run gate:full` 后，按 `packaging-sage/README.md` 顺序运行 `produce-inputs.sh` → `assemble.sh` → `sign-local.sh`（内测）或 `sign.sh` + `notarize.sh` + `release-update-feed.sh`（公证发布）→ `dmg.sh` → `accept-dmg.mjs`，并运行 `verify:candidate` 归档多轮会话与工具调用证据。
+1. **`SRG-07`（`0.2.5` 打包与真机在环证据，已完成，[ADR-0643](../adr/ADR-0643.md)）**：基于源提交 `d7c8caefbbad9b0628060b81a71d2f628113e6f3` 完成 `produce-inputs.sh` → `assemble.sh` → `sign.sh` → `notarize.sh --app`（`89bb12e6-0c3a-4b90-978a-b916e85339d5`，`Accepted`）→ `dmg.sh` → `notarize.sh --dmg`（`47a79ac9-3d5f-4c6b-9450-3b1d1ef08e8f`，`Accepted`）→ `release-update-feed.sh`（`Sage-0.2.5-mac.zip` `sha256:ac580f0c759162b3b47aa06b3551bc754bf2942942ecbb4511bc20c6aab8f0d2`）→ `accept-dmg.mjs`（`passed: true`）→ `promote-evidence.mjs`（证据包 `0a580f15654b1628cf6dcadc694de1cea1d7a2ef468c511d6b31b1a551a9e67a-6273f97b5f03d91a`），并在隔离根跑通 DeepSeek 两轮真实对话、冷重启 `uiSession` 草稿恢复与飞书 `BoBo` WebSocket `wss://` 握手重连。
 2. **`SRG-08`（`dsh-web-app` `-43 MB` 内存裁剪）**：与下一次基座版本观察窗满 2 周后的 pin 升级同批执行，同步更新 `seed/package.json`、`shell.cordis.patch.yml` 并重录签名兼容矩阵（遵循 [ADR-0634](../adr/ADR-0634.md) D4）。
 3. **`SRG-09` & `SRG-10`（外部前置解锁）**：待业务租户生产 MCP Token、Logto/Django/支付回调域名、企微公网 HTTPS 出口与 `assets/sage/manifest.json` 商标法务签字齐备后逐项验收。

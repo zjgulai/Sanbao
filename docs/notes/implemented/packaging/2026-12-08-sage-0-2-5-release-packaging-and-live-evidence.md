@@ -44,3 +44,20 @@ source: human+ai
 
 - `Sage-0.2.5-arm64.dmg` 与 `Sage-0.2.5-mac.zip` / `latest-mac.json` 在 `packaging-sage/release/` 就位（二进制不入 Git），`current-release-manifest.json` 晋级指向 `0.2.5` 双公证验收证据包。
 - 公证批次仍受 [ADR-0539](../../../adr/ADR-0539.md) 边界约束：代表本机 Developer ID + Apple Notarization + `DMG-06` 安装后验收通过，不等同于云端计费（`SRG-10`）与外部租户生产 MCP 签认（`SRG-09`）完成。
+
+## Verification
+
+1. **源提交与单测基线**：
+   - 冻结源提交：`d7c8caefbbad9b0628060b81a71d2f628113e6f3`（`relevantTrackedWorktreeClean: true`）。
+   - `bundled-profile.spec.ts` / `root-lock.spec.ts` / `root-lock-cross-process.spec.ts` / `desktop-entry.spec.ts` / `profile-reconcile.spec.ts` 共 `50/50` 单测通过；`sage-architecture-rules` 扫描 `623` 个源文件、`948` 条跨层导入零违规。
+2. **双公证 DMG 与更新源产物（`packaging-sage/release/`）**：
+   - `Sage.app`（`0.2.5` build `1`，`arm64`，`appTreeSha256: 37d0c81e00290c9be09b5c29cfba109fdc98c4738d3c0231d052a9c5ee9a1d85`）：Developer ID 证书 `9de5a8e61bf417997a5fd4a62cf3417a4e92492c39b699390156b624545d62e9` 签名，Apple Notary 提交 `89bb12e6-0c3a-4b90-978a-b916e85339d5` `Accepted` 并装订票据。
+   - `Sage-0.2.5-arm64.dmg`（`640,104,888` bytes，`sha256: 0a580f15654b1628cf6dcadc694de1cea1d7a2ef468c511d6b31b1a551a9e67a`）：Apple Notary 提交 `47a79ac9-3d5f-4c6b-9450-3b1d1ef08e8f` `Accepted` 并装订票据，`spctl` 返回 `accepted (source=Notarized Developer ID)`。
+   - `Sage-0.2.5-mac.zip`（`471,331,222` bytes，`sha256: ac580f0c759162b3b47aa06b3551bc754bf2942942ecbb4511bc20c6aab8f0d2`）与 `latest-mac.json`（`pub_date: 2026-12-08T04:01:28.376Z`）由 `release-update-feed.sh --execute` 校验公证回执后原子写出。
+3. **`DMG-06` 安装后验收与证据晋级**：
+   - `accept-dmg.mjs` 对全新空 `SAGE_ROOT` 完成首启（`bundled profile installed`）、同根重启、知识页与 macOS Gatekeeper `open` 验收（`passed: true`）。
+   - `promote-evidence.mjs --replace` 将 17 份证据晋级至 [current-release-manifest.json](evidence/current-release-manifest.json) 与目录 `evidence/0a580f15654b1628cf6dcadc694de1cea1d7a2ef468c511d6b31b1a551a9e67a-6273f97b5f03d91a/`。
+4. **隔离根多轮真链在环验证（零密钥落盘）**：
+   - DeepSeek 官方通道（`deepseek-flash`）：第一轮（`26:completed`，实测 `.sg-kickoff-card` / `.composer` / `.sage-chat-user-bubble` 计算 `borderRadius = 14px`）与冷重启后第二轮（`36:completed`）真实对话全部完成。
+   - `uiSession` 跨冷启恢复：完全终止进程后冷启动，`data-sage-ui-session` 完整恢复 `__home__` 与事项级未发草稿（`persistedDraftMatched: true`、`textareaRestoredMatched: true`）。
+   - 飞书自建应用 `BoBo`（`cli_aa2837964878dbe4`）：首启与冷重启两次均完成 `pbbp2.Frame` WebSocket `wss://` 长连接握手（`channelId: INB-7334DF34`，`wakeMode: "websocket"`，`status: "active"`，`lastError: null`）。
