@@ -7,7 +7,7 @@ copy, or reinterpret the legacy `packaging/` chain.
 
 - product: `Sage`
 - bundle identifier: `com.lute.sage`
-- product version / build: read from `product.json` (currently `0.2.5` / `1`)
+- product version / build: read from `product.json` (currently `0.2.6` / `1`)
 - architecture: `arm64`
 - distribution: `release` for the notarized batch; `internal` remains valid for self-signed batches
 - signing: `developer-id` mode with secure timestamp and hardened runtime (ADR-0538)
@@ -322,7 +322,7 @@ For notarized `distribution: release` batches (`signing.notarized: true`), gener
 ```bash
 bash packaging-sage/release-update-feed.sh \
   --app packaging-sage/staging/Sage.app \
-  --url https://downloads.example.com/releases/Sage-0.2.5-mac.zip \
+  --url https://downloads.example.com/releases/Sage-0.2.6-mac.zip \
   --plan
 ```
 

@@ -25419,6 +25419,36 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0646",
+      "title": "ADR-0646 · Sage 0.2.6 发布批次升版、生产根封印真机验收与双公证证据晋级",
+      "status": "accepted（2026-12-08）",
+      "date": "2026-12-08",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "packaging-sage 产品版本由 0.2.5 递增至 0.2.6（build 1，arm64，distribution=release，developer-id，notarized=true）。",
+          "constraints": [
+            "product.json, lib.mjs, and README.md version synchronized to 0.2.6/1"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在干净冻结源提交上完成 0.2.6 双公证构建、Squirrel 更新源生成与 DMG-06 首启密封/重启钥匙串解封验收并晋级证据。",
+          "constraints": [
+            "relevantTrackedWorktreeClean must be true",
+            "accept-dmg exercises enforcePackagedSeal=true end-to-end"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "将公证版 0.2.6 安装至 /Applications/Sage.app 并校验 spctl，不由自动化脚本代签或改写用户日常数据根。",
+          "constraints": [
+            "preserve user daily root untouched until interactive custodian confirmation"
+          ]
+        }
+      ]
     }
   ]
 }
