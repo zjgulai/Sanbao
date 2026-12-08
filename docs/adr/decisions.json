@@ -25453,7 +25453,7 @@
     {
       "id": "ADR-0647",
       "title": "ADR-0647 · BC-19 云端商务客户端传输层与邮件投递通道（生产联调前置）",
-      "status": "accepted（2026-12-08；传输层与通道已实现，生产联调与开闸未做）",
+      "status": "accepted（2026-12-08；D1 的 DTO 形状与 D3 的订单字段表述已被 [ADR-0648](ADR-0648.md) 取代，D2 仍有效）",
       "date": "2026-12-08",
       "decisions": [
         {
@@ -25479,6 +25479,54 @@
           "constraints": [
             "route matrix stays at 99",
             "cloud-pending gates unchanged until live verification"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0648",
+      "title": "ADR-0648 · BC-19 云端商务客户端按 staging 实测契约重写",
+      "status": "accepted（2026-12-08；切片 A 传输层与会话已实现，切片 B 路由与引导界面未做）",
+      "date": "2026-12-08",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "云端商务基址只来自注入变量 SAGE_CLOUD_COMMERCE_BASE_URL（origin-only 公网 https），打包版无基址，代码不含任何服务地址。",
+          "constraints": [
+            "no hardcoded production or staging base URL",
+            "api.*.sagegogo.com are audience strings, never base URLs"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "20 个服务端拒绝码为封闭表，仅在文档 HTTP 状态下原样透传；未知码、状态不符、非信封一律 cloud-response-invalid；网站 catch-all 命名为 cloud-route-missing。",
+          "constraints": [
+            "never remap or relax refusal codes",
+            "catch-all means route missing, not auth failure"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "订单与支付 amount_minor 为 JSON 整数，退款与余额金额为字符串，DTO 精确键集校验；契约文字与 S2 源码的差异已报告用户。",
+          "constraints": [
+            "amount_minor unsafe integers rejected",
+            "no dual-type acceptance"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "客户端无重试，登出后本地拒绝且不发请求；不设计立即踢下线；billing.capabilities 固定且界面不开发票、支付方式、退款入口。",
+          "constraints": [
+            "revocation does not end issued access tokens before exp",
+            "refresh token stays in the sealed keychain path only"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "desktop-account-not-linked 原样透传并由切片 B 引导先完成一次网站登录，不自动建档、不绕过。",
+          "constraints": [
+            "no silent provisioning",
+            "no production writes without separate user confirmation"
           ]
         }
       ]
