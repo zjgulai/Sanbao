@@ -21,6 +21,8 @@ import { sha256Hex } from './digest.js'
 export const BUNDLED_PROFILE_TEMPLATE_MANIFEST = 'template-manifest.json'
 export const BUNDLED_PROFILE_TEMPLATE_PROFILE_DIR = 'profile'
 export const ROOT_LOCK_FILE = 'root-lock.json'
+const BOOT_ROOT_OWNER_FILE = 'root-owner.json'
+const BOOT_ROOT_OWNER_SCHEMA = 'sage.root-owner.v1'
 
 export interface RootLockHolder {
   readonly token: string
@@ -197,7 +199,38 @@ const TOLERATED_ROOT_NAMES = new Set([
  * symlink still fails closed, because all Sage-owned state (drafts, preferences, sessions,
  * policy) lives at the root level or under harness/**.
  */
-export function assertBundledProfileAdmissibleSync(paths: SagePaths, activeLockPid: number = process.pid): void {
+function isAdmissibleBootRootOwner(ownerPath: string, expectedMode: 'formal' | 'trial'): boolean {
+  let fd: number
+  try {
+    fd = openSync(ownerPath, constants.O_RDONLY | constants.O_NOFOLLOW)
+  } catch {
+    return false
+  }
+  try {
+    const stat = fstatSync(fd)
+    if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_ROOT_LOCK_BYTES) return false
+    if ((stat.mode & 0o077) !== 0) return false
+    const raw = readFileSync(fd, 'utf8')
+    const parsed = JSON.parse(raw) as Record<string, unknown> | null
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return false
+    if (Object.keys(parsed).length !== 4) return false
+    if (parsed.schemaVersion !== BOOT_ROOT_OWNER_SCHEMA) return false
+    if (parsed.mode !== expectedMode) return false
+    if (typeof parsed.sealedIdentity !== 'string' || parsed.sealedIdentity === '') return false
+    if (typeof parsed.createdAt !== 'string' || Number.isNaN(Date.parse(parsed.createdAt))) return false
+    return true
+  } catch {
+    return false
+  } finally {
+    closeSync(fd)
+  }
+}
+
+function scanPristineSageDataRootSync(
+  paths: SagePaths,
+  activeLockPid: number,
+  admitRootOwner: boolean,
+): void {
   const expected = expectedEmptyDirectories(paths)
   const opaque = relative(paths.root, paths.electronDir)
   // TRT-4 (#2): trial mode claims the root (`trial-root.json` + `trial-organization-policy.json`)
@@ -206,6 +239,7 @@ export function assertBundledProfileAdmissibleSync(paths: SagePaths, activeLockP
   // production launch with `trial-root.json` was already refused by `decideTrialRoot` before
   // reaching admission.
   const trialClaimed = readTrialRootMarker(paths.root).state === 'trial'
+  const expectedOwnerMode: 'formal' | 'trial' = trialClaimed ? 'trial' : 'formal'
   const visit = (directory: string): void => {
     const atRoot = relative(paths.root, directory) === ''
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -225,6 +259,16 @@ export function assertBundledProfileAdmissibleSync(paths: SagePaths, activeLockP
       }
       if (
         atRoot
+        && admitRootOwner
+        && entry.name === BOOT_ROOT_OWNER_FILE
+        && !entry.isSymbolicLink()
+        && entry.isFile()
+        && isAdmissibleBootRootOwner(path, expectedOwnerMode)
+      ) {
+        continue
+      }
+      if (
+        atRoot
         && trialClaimed
         && !entry.isSymbolicLink()
         && entry.isFile()
@@ -239,6 +283,23 @@ export function assertBundledProfileAdmissibleSync(paths: SagePaths, activeLockP
     }
   }
   visit(paths.root)
+}
+
+export function isPristineSageDataRootSync(
+  paths: SagePaths,
+  activeLockPid: number = process.pid,
+  options?: { readonly admitRootOwner?: boolean },
+): boolean {
+  try {
+    scanPristineSageDataRootSync(paths, activeLockPid, options?.admitRootOwner === true)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function assertBundledProfileAdmissibleSync(paths: SagePaths, activeLockPid: number = process.pid): void {
+  scanPristineSageDataRootSync(paths, activeLockPid, true)
 }
 
 async function writeVerificationPointer(path: string, manifest: BundledProfileTemplateManifest, activatedAt: string): Promise<void> {

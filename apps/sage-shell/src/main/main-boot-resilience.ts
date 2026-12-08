@@ -6,11 +6,15 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
-import { app, BrowserWindow, crashReporter, dialog, screen, session } from 'electron'
+import { app, BrowserWindow, crashReporter, dialog, safeStorage, screen, session } from 'electron'
 import type { FramePolicy } from './shell/frame-policy.js'
 import { resolveLoginShellPath } from './shell/login-shell-env.js'
 import { resolveHostRuntime, type HostRuntime } from './runtime/runtime.js'
+import { createSafeStorageOwnerCipher } from './shell/root-boot-controller.js'
+import { releaseStartupLock } from './shell/root-lock-startup.js'
+import { runStartupRootGate } from './shell/root-startup-gate.js'
 import { activateSafeModeFallback, canOfferSafeMode, recordBootAttempt, recordBootHealthy } from './shell/safe-mode.js'
+import { buildCleanRootRelaunchArgs, revealSageDataRoot } from './shell/startup-data-root.js'
 import { resolveSystemProxyEnv } from './shell/system-proxy.js'
 import { loadTrustedUrl } from './shell/window.js'
 import { attachWindowStatePersistence } from './shell/window-state.js'
@@ -155,6 +159,26 @@ export async function refuseDuplicateRootLaunch(problem: string, lockPath: strin
   await app.whenReady()
   dialog.showErrorBox('Sage 无法启动', `${problem}\n锁文件：${lockPath}`)
   app.exit(2)
+}
+
+export async function enforceElectronStartupRootGate(paths: SagePaths, trialMode: boolean): Promise<boolean> {
+  const outcome = await runStartupRootGate({
+    paths,
+    trialMode,
+    isPackaged: app.isPackaged,
+    cipher: createSafeStorageOwnerCipher(safeStorage),
+    whenReady: () => app.whenReady(),
+    showMessageBox: (options) => dialog.showMessageBox(options),
+    showOpenDialog: (options) => dialog.showOpenDialog(options),
+    revealDataRoot: () => revealSageDataRoot(paths.root),
+    releaseLock: releaseStartupLock,
+    relaunch: (targetRoot) => {
+      app.relaunch({ args: buildCleanRootRelaunchArgs(process.argv.slice(1), targetRoot) })
+    },
+    exit: (code) => { app.exit(code) },
+    writeLog: writeMainBootLog,
+  })
+  return outcome.state === 'proceed'
 }
 
 export function bindMainQuitLifecycle(input: {

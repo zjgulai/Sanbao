@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "sage.root-ownership-startup-migration-seal-evidence.v1",
+  "verifiedAt": "2026-12-08T06:47:54.109Z",
+  "platform": "darwin",
+  "arch": "arm64",
+  "signedHostBinary": {
+    "version": "0.2.5",
+    "bundleId": "com.lute.sage",
+    "codesignStrictVerified": true,
+    "notarizationStapleValidated": true,
+    "electronVersion": "43.3.0",
+    "nodeVersion": "24.18.1"
+  },
+  "passed": true,
+  "legs": {
+    "leg1PristineFirstBootAndUnseal": {
+      "preSealPristine": true,
+      "bundledProfileAdmittedAfterOwnerSeal": true,
+      "ownerFileModeOctal": "0600",
+      "zeroPlaintextInOwnerRecord": true,
+      "coldRestartSameCipher": "ready",
+      "foreignCipherRefusal": {
+        "state": "refused",
+        "code": "root-owner-invalid",
+        "reason": "owner-unseal-failed"
+      }
+    },
+    "leg2LegacyUnboundRefusalAndCancel": {
+      "directActivationWithoutApproval": {
+        "state": "refused",
+        "code": "root-migration-required",
+        "reason": "legacy-unbound-root"
+      },
+      "cancelOutcome": {
+        "state": "exited",
+        "exitCode": 2,
+        "reason": "migration-cancelled"
+      },
+      "legacyTreeUnchangedOnCancel": true,
+      "zeroSecretLeakInDialogDetail": true
+    },
+    "leg3CleanEmptyRootRelaunch": {
+      "relaunchOutcome": {
+        "state": "exited",
+        "exitCode": 0,
+        "reason": "clean-root-relaunch"
+      },
+      "legacyTreeUnchangedOnRelaunch": true,
+      "cliOverrideResolvedCleanRoot": true,
+      "cleanRootFirstBootSealed": true
+    },
+    "leg4ApprovedLegacyMigration": {
+      "migratedProceeded": true,
+      "backupReceiptModeOctal": "0600",
+      "backupSchema": "sage.root-migration-backup.v1",
+      "zeroSecretsOrSubjectInBackupReceipt": true,
+      "roundTripUnsealVerified": true
+    },
+    "leg5MappingDeletionLockedHardRefusal": {
+      "deletionOrder": [
+        "write-lock-record",
+        "clear-ciphertext"
+      ],
+      "migrationApprovalButtonSuppressed": true,
+      "lockedRefusal": {
+        "state": "exited",
+        "exitCode": 2,
+        "reason": "root-migration-required"
+      }
+    }
+  }
+}

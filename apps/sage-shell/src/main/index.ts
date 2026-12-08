@@ -11,7 +11,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, nativeTheme, protocol, safeStorage, session, shell } from 'electron'
 import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
-import { evaluateStartupRootActivation } from './shell/root-boot-controller.js'; import { createMainAutoUpdater } from './shell/auto-updater.js'
+import { createMainAutoUpdater } from './shell/auto-updater.js'
 import { createRootLifecycleController, handleBootFailureShutdown } from './shell/root-lifecycle.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
 import { reconcileGenerationPairingAtBoot } from './runtime/generation-remint.js'
@@ -19,7 +19,7 @@ import { assertBundledProfileAdmissibleSync } from '../profile/bundled-profile.j
 import { collectProtectedRoots } from '../profile/root-identity.js'
 import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './shell/startup-failure.js'
-import { revealSageDataRoot } from './shell/startup-data-root.js'
+import { resolveRequestedSageRoot, revealSageDataRoot } from './shell/startup-data-root.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { AttachmentAdoptRequest, DraftConversionRequest, ForkSource, InputSelectionKind, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
 import { toDraftStatus } from './matter/draft-view.js'
@@ -86,7 +86,7 @@ import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
 import { readWorkspaceList } from './workspace/workspace-list.js'
 import { resolveSageElectronPaths } from './runtime/runtime.js'
-import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, classifyQuitMatter, createDiagnosticsWiring, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type QuitActivity } from './main-boot-resilience.js'
+import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, classifyQuitMatter, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type QuitActivity } from './main-boot-resilience.js'
 import { routeSchemeRequest } from './route.js'
 import { FramePolicy } from './shell/frame-policy.js'
 import { verifySageServiceCaller } from './appservice-binding.js'
@@ -1599,7 +1599,7 @@ async function bootstrap(): Promise<void> {
     app.exit(2)
     return
   }
-  const root = process.env.SAGE_ROOT
+  const root = resolveRequestedSageRoot(process.argv, process.env.SAGE_ROOT)
   const paths = resolveSagePaths({ home: homedir(), platform: process.platform, ...(root === undefined ? {} : { root }) })
   const trialRootDecision = decideTrialRoot({
     trialActive: trialScope.mode === 'active',
@@ -1628,8 +1628,8 @@ async function bootstrap(): Promise<void> {
   if (rootLock.state === 'refused') {
     return refuseDuplicateRootLaunch(rootLock.problem, rootLock.lockPath)
   }
-  const rootActivation = evaluateStartupRootActivation({ paths, trialMode: trialScope.mode === 'active', isPackaged: app.isPackaged })
-  if (rootActivation.state === 'refused') { releaseStartupLock(); return refuseDuplicateRootLaunch(rootActivation.code, paths.root) }
+  const rootAdmitted = await enforceElectronStartupRootGate(paths, trialScope.mode === 'active')
+  if (!rootAdmitted) return
   sageBootPaths = paths; recordBootAttempt(paths)
   initMainObservability(paths)
   app.on('second-instance', (_event, commandLine) => {

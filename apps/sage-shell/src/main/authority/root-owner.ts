@@ -130,6 +130,34 @@ export function quarantineInvalidRootOwner(canonicalRoot: string): void {
   quarantineCorruptFile(path)
 }
 
+const ADMISSIBLE_UNSEALED_IDENTITY = /^(?:device:[A-Za-z0-9._:-]{1,200}|[^\s|\u0000-\u001f\u007f]+\|[^\s|\u0000-\u001f\u007f]+|[A-Za-z0-9][A-Za-z0-9._:@/-]{0,255})$/u
+
+export type RootOwnerSealVerification =
+  | { readonly ok: true; readonly identity: string }
+  | { readonly ok: false; readonly reason: 'owner-unseal-failed' | 'owner-identity-malformed' }
+
+/** BR-58 / O15: verify OS cipher can unseal `sealedIdentity` to a non-empty valid owner subject. */
+export function verifyRootOwnerSeal(
+  owner: Pick<RootOwnerRecord, 'sealedIdentity'>,
+  unsealIdentity: (sealed: string) => string,
+): RootOwnerSealVerification {
+  let plaintext: string
+  try {
+    plaintext = unsealIdentity(owner.sealedIdentity)
+  } catch {
+    return { ok: false, reason: 'owner-unseal-failed' }
+  }
+  if (
+    typeof plaintext !== 'string'
+    || plaintext === ''
+    || plaintext.includes('\uFFFD')
+    || !ADMISSIBLE_UNSEALED_IDENTITY.test(plaintext)
+  ) {
+    return { ok: false, reason: 'owner-identity-malformed' }
+  }
+  return { ok: true, identity: plaintext }
+}
+
 /** BR-76: remove `root-owner.json` only through the single-writer owner module after lock write. */
 export function clearRootOwnerFile(
   canonicalRoot: string,

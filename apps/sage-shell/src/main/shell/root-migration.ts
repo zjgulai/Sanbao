@@ -7,11 +7,16 @@
  *  Controlled recovery needs the lock held AND independent ownership proof; a backup owner
  *  is history, not proof. Real operations are approved separately.
  */
-import { existsSync, readFileSync, unlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, unlinkSync } from 'node:fs'
+import { join, relative } from 'node:path'
 
+import { compareCodeUnits } from '../../base/ordering.js'
+import { isRecord } from '../../base/record.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
+import { ROOT_LOCK_FILE } from '../../profile/bundled-profile.js'
+import { sha256Hex } from '../../profile/digest.js'
+import { ACTIVE_PROFILE_FILE } from '../../profile/paths.js'
 import {
   clearRootOwnerFile,
   quarantineInvalidRootOwner,
@@ -23,6 +28,28 @@ import {
 } from '../authority/root-owner.js'
 
 export const ROOT_OWNER_LOCK_SCHEMA = 'sage.root-owner-lock.v1'
+export const ROOT_MIGRATION_BACKUP_SCHEMA = 'sage.root-migration-backup.v1'
+
+export interface LegacyRootInspectionSummary {
+  readonly canonicalRoot: string
+  readonly activeProfileGeneration: string | null
+  readonly topLevelEntries: readonly string[]
+  readonly regularFileCount: number
+  readonly directoryCount: number
+  readonly metadataDigestSha256: string
+}
+
+export interface RootMigrationBackupRecord {
+  readonly schemaVersion: typeof ROOT_MIGRATION_BACKUP_SCHEMA
+  readonly canonicalRoot: string
+  readonly mode: RootOwnerMode
+  readonly recordedAt: string
+  readonly activeProfileGeneration: string | null
+  readonly topLevelEntries: readonly string[]
+  readonly regularFileCount: number
+  readonly directoryCount: number
+  readonly metadataDigestSha256: string
+}
 
 export interface RootOwnerLockRecord {
   readonly schemaVersion: typeof ROOT_OWNER_LOCK_SCHEMA
@@ -74,6 +101,128 @@ export function decideControlledRecovery(input: {
 
 export function rootOwnerLockPath(canonicalRoot: string): string {
   return join(canonicalRoot, DATA_FILES.rootOwnerLock)
+}
+
+export function rootMigrationBackupPath(canonicalRoot: string): string {
+  return join(canonicalRoot, DATA_FILES.rootMigrationBackup)
+}
+
+const IGNORED_INSPECTION_NAMES = new Set(['.DS_Store', ROOT_LOCK_FILE, 'electron', 'node_modules', '.pnpm'])
+const MAX_INSPECTION_DEPTH = 3
+
+function readActiveGenerationSummary(canonicalRoot: string): string | null {
+  const pointerPath = join(canonicalRoot, ACTIVE_PROFILE_FILE)
+  try {
+    const st = lstatSync(pointerPath)
+    if (st.isSymbolicLink() || !st.isFile() || st.size <= 0 || st.size > 16_384) return null
+    const parsed = JSON.parse(readFileSync(pointerPath, 'utf8')) as unknown
+    if (!isRecord(parsed) || typeof parsed.generation !== 'string' || parsed.generation === '') return null
+    return parsed.generation
+  } catch {
+    return null
+  }
+}
+
+/** BR-76: read-only metadata inventory & digest of an unbound legacy root (zero file content reads). */
+export function inspectLegacyRootForMigration(
+  rootPath: string,
+): { readonly state: 'inspected'; readonly summary: LegacyRootInspectionSummary } | { readonly state: 'refused'; readonly reason: string } {
+  let rootStat
+  try {
+    rootStat = lstatSync(rootPath)
+  } catch {
+    return { state: 'refused', reason: 'root-unreadable' }
+  }
+  if (rootStat.isSymbolicLink()) return { state: 'refused', reason: 'root-is-symlink' }
+  if (!rootStat.isDirectory()) return { state: 'refused', reason: 'root-not-directory' }
+  let canonicalRoot: string
+  try {
+    canonicalRoot = realpathSync(rootPath)
+  } catch {
+    return { state: 'refused', reason: 'root-unresolvable' }
+  }
+
+  const topLevelEntries: string[] = []
+  const rows: string[] = []
+  let regularFileCount = 0
+  let directoryCount = 0
+
+  const walk = (dir: string, depth: number): void => {
+    const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => compareCodeUnits(a.name, b.name))
+    for (const entry of entries) {
+      if (IGNORED_INSPECTION_NAMES.has(entry.name)) continue
+      if (depth === 0 && entry.name === DATA_FILES.rootMigrationBackup) continue
+      const fullPath = join(dir, entry.name)
+      const rel = relative(canonicalRoot, fullPath).split('\\').join('/')
+      if (depth === 0) topLevelEntries.push(entry.name)
+      const st = lstatSync(fullPath)
+      if (st.isSymbolicLink()) {
+        rows.push(`L:${rel}`)
+        continue
+      }
+      if (st.isDirectory()) {
+        directoryCount += 1
+        rows.push(`D:${rel}`)
+        if (depth + 1 < MAX_INSPECTION_DEPTH) walk(fullPath, depth + 1)
+        continue
+      }
+      if (st.isFile()) {
+        regularFileCount += 1
+        rows.push(`F:${rel}:${String(st.size)}`)
+      }
+    }
+  }
+
+  try {
+    walk(canonicalRoot, 0)
+  } catch {
+    return { state: 'refused', reason: 'root-walk-failed' }
+  }
+
+  return {
+    state: 'inspected',
+    summary: {
+      canonicalRoot,
+      activeProfileGeneration: readActiveGenerationSummary(canonicalRoot),
+      topLevelEntries,
+      regularFileCount,
+      directoryCount,
+      metadataDigestSha256: sha256Hex(rows.join('\n')),
+    },
+  }
+}
+
+/** BR-76: atomically write 0600 metadata-only backup receipt after verifying zero TOCTOU drift. */
+export function recordLegacyRootBackupReceipt(input: {
+  readonly summary: LegacyRootInspectionSummary
+  readonly mode: RootOwnerMode
+  readonly now?: () => string
+}):
+  | { readonly state: 'recorded'; readonly path: string; readonly metadataDigestSha256: string }
+  | { readonly state: 'refused'; readonly code: 'migration-digest-drifted' | 'migration-backup-write-failed' } {
+  const fresh = inspectLegacyRootForMigration(input.summary.canonicalRoot)
+  if (
+    fresh.state !== 'inspected'
+    || fresh.summary.canonicalRoot !== input.summary.canonicalRoot
+    || fresh.summary.metadataDigestSha256 !== input.summary.metadataDigestSha256
+  ) {
+    return { state: 'refused', code: 'migration-digest-drifted' }
+  }
+  const path = rootMigrationBackupPath(input.summary.canonicalRoot)
+  const record: RootMigrationBackupRecord = {
+    schemaVersion: ROOT_MIGRATION_BACKUP_SCHEMA,
+    canonicalRoot: input.summary.canonicalRoot,
+    mode: input.mode,
+    recordedAt: (input.now ?? (() => new Date().toISOString()))(),
+    activeProfileGeneration: input.summary.activeProfileGeneration,
+    topLevelEntries: [...input.summary.topLevelEntries],
+    regularFileCount: input.summary.regularFileCount,
+    directoryCount: input.summary.directoryCount,
+    metadataDigestSha256: input.summary.metadataDigestSha256,
+  }
+  const written = writeAtomicJson0600(path, record)
+  if (!written.ok) return { state: 'refused', code: 'migration-backup-write-failed' }
+  return { state: 'recorded', path, metadataDigestSha256: record.metadataDigestSha256 }
 }
 
 export function readMappingDeletionLock(canonicalRoot: string): MappingDeletionLockRead {

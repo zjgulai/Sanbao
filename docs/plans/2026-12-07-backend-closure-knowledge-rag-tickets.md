@@ -99,4 +99,4 @@ source: human+ai
 ## Wave C–D · 核心交互与长期演进票据索引
 
 - **Wave C（`BC-11`–`BC-17`）**：已完成 Wave C1（`BC-12`、`BC-16`、`BC-17`）与 Wave C2（`BC-11`、`BC-13`–`BC-15`）；规格详述见规格 §4。
-- **Wave D（`BC-18`–`BC-22`）**：已完成 `BC-20`、`BC-21`、`ADR-0629` Sub-100MB 专项 Go/No-Go 终审止损收口（[ADR-0644](../adr/ADR-0644.md)）及 `BC-18` 代码接线与公证签名版 `0.2.5` 隔离根 7 腿实测（[2026-12-08-signed-0-2-5-root-ownership-verification.json](../evidence/2026-12-08-signed-0-2-5-root-ownership-verification.json)）；`BC-18`（仅余旧未绑定根交互迁移 UX 与 `enforcePackagedSeal=true` 生产开启）、`BC-19`（云网关上线）、`BC-22`（`ADR-0500` Computer Use 未授权实现）继续诚实保持 `blocked`，规格详述见规格 §5。
+- **Wave D（`BC-18`–`BC-22`）**：已完成 `BC-20`、`BC-21`、`ADR-0629` Sub-100MB 专项 Go/No-Go 终审止损收口（[ADR-0644](../adr/ADR-0644.md)）、`BC-18` 全部 macOS 本机产品代码接线（含 [ADR-0645](../adr/ADR-0645.md) 落地的 `BR-76` 旧未绑定根 Host 前交互式归属迁移确认流与 `BR-78` `enforcePackagedSeal=true` 生产封印激活）及两批公证签名版运行时隔离实证（[7 腿实证](../evidence/2026-12-08-signed-0-2-5-root-ownership-verification.json)、[启动迁移与封印 5 腿实证](../evidence/2026-12-08-br76-br78-startup-migration-seal-verification.json)）；`BC-18`（仅余 `BR-54`–`BR-60` 非 darwin 跨平台前置与 `BR-03` 台账汇总解锁）、`BC-19`（云网关上线）、`BC-22`（`ADR-0500` Computer Use 未授权实现）继续诚实保持 `blocked`，规格详述见规格 §5。

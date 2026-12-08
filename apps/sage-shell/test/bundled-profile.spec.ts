@@ -9,6 +9,7 @@ import {
   assertBundledProfileAdmissibleSync,
   copyProfileTreeForStage,
   installBundledProfileTemplate,
+  isPristineSageDataRootSync,
 } from '../src/profile/bundled-profile.js'
 import { ensureSageDirectoriesSync, generationProfileDir, readActiveProfile } from '../src/profile/paths.js'
 import { cleanupTemporaryRoots, createTemplate, testPaths } from './support/profile-fixtures.js'
@@ -248,6 +249,34 @@ describe('installBundledProfileTemplate', () => {
     })}\n`)
     rmSync(lockPath)
     symlinkSync(outsideTarget, lockPath)
+    expect(() => assertBundledProfileAdmissibleSync(paths)).toThrow(/not pristine/u)
+  })
+
+  it('ADR-0645: distinguishes pre-owner pristine root from legacy root and admits 0600 root-owner.json during packaged first-run profile install', () => {
+    const paths = testPaths('admission-root-owner')
+    ensureSageDirectoriesSync(paths)
+    expect(isPristineSageDataRootSync(paths)).toBe(true)
+
+    const ownerPath = join(paths.root, 'root-owner.json')
+    writeFileSync(ownerPath, `${JSON.stringify({
+      schemaVersion: 'sage.root-owner.v1',
+      mode: 'formal',
+      sealedIdentity: 'c2VhbGVkLWlkZW50aXR5',
+      createdAt: '2026-12-08T06:00:00.000Z',
+    })}\n`, { mode: 0o600 })
+
+    // Pre-owner pristine check treats an already-present file as non-pristine unless admitRootOwner is enabled;
+    // bundled-profile admission admits a valid 0600 formal root-owner.json sealed earlier in the same first boot.
+    expect(isPristineSageDataRootSync(paths)).toBe(false)
+    expect(() => assertBundledProfileAdmissibleSync(paths)).not.toThrow()
+
+    // Trial owner inside non-trial formal root or symlinked/world-readable owner fails closed.
+    writeFileSync(ownerPath, `${JSON.stringify({
+      schemaVersion: 'sage.root-owner.v1',
+      mode: 'trial',
+      sealedIdentity: 'c2VhbGVkLWlkZW50aXR5',
+      createdAt: '2026-12-08T06:00:00.000Z',
+    })}\n`, { mode: 0o600 })
     expect(() => assertBundledProfileAdmissibleSync(paths)).toThrow(/not pristine/u)
   })
 })

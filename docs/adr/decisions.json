@@ -25387,6 +25387,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0645",
+      "title": "ADR-0645 · 生产启动根封印激活与旧未绑定数据根 Host 前交互式归属迁移（BR-76 / BR-78）",
+      "status": "accepted（2026-12-08）",
+      "date": "2026-12-08",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "bundled-profile.ts 导出 isPristineSageDataRootSync 并与 assertBundledProfileAdmissibleSync 共用单一空根扫描器；准入打包首启写入的 0600 非符号链接 sage.root-owner.v1，非空无 owner 目录在生产封印模式下判为 legacy-unbound。",
+          "constraints": [
+            "single pristine root scanner in profile/bundled-profile.ts",
+            "reject symlinked, world-readable, or mode-mismatched root-owner.json"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "生产打包启动开启 enforcePackagedSeal=true，通过 createSafeStorageOwnerCipher 执行 encryptString+decryptString 往返密封，并通过 verifyRootOwnerSeal 在每次启动核验解封主体语法，失败返回 root-owner-invalid 且不改写原文件。",
+          "constraints": [
+            "round-trip decrypt check on seal and boot",
+            "unsigned unpackaged dev builds remain deferred without keychain prompts"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "root-startup-gate.ts 在持锁且早于 profile 物化与 Host 启动阶段拦截 legacy-unbound-root，提供确认绑定（先写 0600 root-migration-backup.json 元数据摘要再密封 owner）、--sage-root 独立空目录重启及零改动取消退出三分支；root-owner-lock.json 映射删除锁根维持硬拒绝。",
+          "constraints": [
+            "rootMigrationBackup registered in DATA_FILES under single writer main/shell/root-migration.ts",
+            "zero bytes written to legacy root on cancel or clean-root relaunch"
+          ]
+        }
+      ]
     }
   ]
 }
