@@ -40,6 +40,7 @@ import { ToolsCatalogPane } from './settings-tools-pane.js'
 import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
 import { SETTINGS_FOLDED_GROUPS, SETTINGS_NAV_GROUPS, filterSettingsPanes, type SettingsNavPaneId } from './settings-nav-schema.js'
 import { NotificationsPane } from './settings-notifications-pane.js'
+import { StoreCreditsSection } from './store-credits-section.js'
 import { SettingsSandboxCompanionsSection } from './settings-sandbox-companions-pane.js'
 
 export interface DesktopSettingsViewProps {
@@ -615,6 +616,7 @@ function ProfilePane({ account, settings }: {
           : null}
       </div>
     </section>
+    <StoreCreditsSection />
     {scopeItems.length > 0
       ? <section className="settings-observed-group settings-observed-card" aria-label="业务范围">
         <h3>业务范围</h3>

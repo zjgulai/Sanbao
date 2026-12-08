@@ -19,6 +19,7 @@ import {
   type PlaybookDraft,
 } from '../experts/playbook-actions.js'
 import type { ExtensionsController } from '../extensions/extensions-controller.js'
+import { StoreRunsPanel } from '../extensions/store-runs-panel.js'
 import { NotificationCenterPage } from '../inbox/notification-center-page.js'
 import { ExtensionsPage } from '../knowledge/monitor-and-search-pages.js'
 import { AutomationPage, KnowledgePage } from '../knowledge/observed-pages.js'
@@ -243,17 +244,20 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
           : {})}
       />
     case '进行中':
-      return <MatterPartitionPage
-        page="in-progress"
-        title="进行中"
-        note="你交办的事进展如何；需要你决定的事项在收件中。"
-        list={state.kind === 'read' ? state.matterList : undefined}
-        navigate={navigate}
-        onRetry={retry}
-        {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
-          ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
-          : {})}
-      />
+      return <>
+        <StoreRunsPanel />
+        <MatterPartitionPage
+          page="in-progress"
+          title="进行中"
+          note="你交办的事进展如何；需要你决定的事项在收件中。"
+          list={state.kind === 'read' ? state.matterList : undefined}
+          navigate={navigate}
+          onRetry={retry}
+          {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
+            ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
+            : {})}
+        />
+      </>
     case '成果':
       return <MatterPartitionPage
         page="acceptance"

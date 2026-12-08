@@ -78,4 +78,23 @@ export const SAGE_DESKTOP_STORE_CSS: string = `
 .sage-desktop .store-run-textarea { width: 100%; min-height: 88px; padding: 8px 10px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); color: var(--sage-ink); font: inherit; font-size: var(--sage-fs-body-sm); resize: vertical; }
 .sage-desktop .store-run-textarea[aria-invalid="true"] { border-color: var(--sage-danger); }
 .sage-desktop .store-run-summary { margin: 0; font-size: var(--sage-fs-sm); line-height: 18px; color: var(--sage-muted); overflow-wrap: anywhere; }
+.sage-desktop .store-runs-panel { display: flex; flex-direction: column; gap: 10px; }
+.sage-desktop .store-runs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sage-desktop .store-runs-title { margin: 0; font-size: var(--sage-fs-section); line-height: 24px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .store-runs-note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; font-size: var(--sage-fs-sm); line-height: 18px; color: var(--sage-muted); }
+.sage-desktop .store-runs-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.sage-desktop .store-runs-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 12px; border-radius: 10px; background: var(--sage-sidebar); }
+.sage-desktop .store-runs-row-main { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.sage-desktop .store-runs-row-main > strong { font-size: var(--sage-fs-body-sm); line-height: 20px; font-weight: 600; color: var(--sage-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sage-desktop .store-runs-row-main > small { font-size: var(--sage-fs-sm); line-height: 18px; color: var(--sage-muted); }
+.sage-desktop .store-tag[data-tone="warning"] { background: var(--sage-raised); background: color-mix(in oklab, var(--sage-warning) 14%, var(--sage-raised)); color: var(--sage-warning); }
+.sage-desktop .store-credits { display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .store-credits-kv { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.sage-desktop .store-credits-kv > div { display: flex; justify-content: space-between; gap: 12px; font-size: var(--sage-fs-body-sm); line-height: 20px; }
+.sage-desktop .store-credits-kv dt { color: var(--sage-faint); }
+.sage-desktop .store-credits-kv dd { margin: 0; color: var(--sage-ink); font-variant-numeric: tabular-nums; }
+.sage-desktop .store-credits-detail > summary { cursor: pointer; font-size: var(--sage-fs-body-sm); color: var(--sage-brand); }
+.sage-desktop .store-credits-items { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0; padding-left: 18px; font-size: var(--sage-fs-sm); line-height: 18px; color: var(--sage-muted); }
+.sage-desktop .store-credits-actions { display: flex; gap: 8px; }
+.sage-desktop .store-credits-note { margin: 0; font-size: var(--sage-fs-sm); line-height: 18px; color: var(--sage-faint); }
 `
