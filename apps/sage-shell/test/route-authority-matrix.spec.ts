@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-type Classification = 'read-only' | 'local-preference' | 'local-system' | 'protected-effect' | 'unsupported'
+type Classification = 'read-only' | 'local-preference' | 'local-system' | 'protected-effect' | 'personal-cloud' | 'unsupported'
 
 interface RouteAuthorityRow {
   readonly sourceConstant: string
@@ -37,11 +37,11 @@ interface RouteAuthorityMatrix {
 const matrix = JSON.parse(readFileSync(new URL('../src/appservice/route-authority-matrix.json', import.meta.url), 'utf8')) as RouteAuthorityMatrix
 
 describe('route authority truth matrix', () => {
-  it('pins the full 99-path denominator (111 method records) and five policy classes', () => {
+  it('pins the full 100-path denominator (113 method records) and six policy classes', () => {
     expect(matrix.schemaVersion).toBe(1)
     expect(matrix.sourceCommit).toBe('eeff8967190815c7b5018f7d11b748818d487d37')
     expect(matrix.denominator).toEqual({
-      expected: 99,
+      expected: 100,
       sourcePath: 'apps/sage-shell/src/appservice/route-skeleton.ts',
       constantPattern: '^const SAGE_.*_PATH',
     })
@@ -58,13 +58,13 @@ describe('route authority truth matrix', () => {
     // local-system pick record (workspace/pick); CUX-14 adds one POST-only read-only record
     // (session/suggestions); CUX-15 adds one GET-only local-system record (attention); E2E-12
     // adds one POST-only local-system record (knowledge/wiki/generate).
-    expect(matrix.routes).toHaveLength(111)
-    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(99)
-    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(99)
-    expect(Object.fromEntries(['read-only', 'local-preference', 'local-system', 'protected-effect', 'unsupported'].map((classification) => [
+    expect(matrix.routes).toHaveLength(113)
+    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(100)
+    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(100)
+    expect(Object.fromEntries(['read-only', 'local-preference', 'local-system', 'protected-effect', 'personal-cloud', 'unsupported'].map((classification) => [
       classification,
       matrix.routes.filter((route) => route.classification === classification).length,
-    ]))).toEqual({ 'read-only': 17, 'local-preference': 0, 'local-system': 46, 'protected-effect': 48, unsupported: 0 })
+    ]))).toEqual({ 'read-only': 17, 'local-preference': 0, 'local-system': 46, 'protected-effect': 48, 'personal-cloud': 2, unsupported: 0 })
   })
 
   it('records every authority dimension instead of treating route presence as authority', () => {

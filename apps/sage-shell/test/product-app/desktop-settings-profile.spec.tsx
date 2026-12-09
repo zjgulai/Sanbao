@@ -47,6 +47,7 @@ type AccountProps = NonNullable<Parameters<typeof DesktopSettingsView>[0]['accou
 
 async function mountProfile(account?: AccountProps, onBack?: () => void) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ state: 'refused', code: 'cloud-not-configured' })))
   const controller = createDevicePreferencesController({
     root: null,
     createSignal: signal,
@@ -70,7 +71,7 @@ async function mountProfile(account?: AccountProps, onBack?: () => void) {
   const navButton = [...container.querySelectorAll('button')]
     .find((button) => button.getAttribute('aria-label') === '设置项 个人资料')
   if (navButton === undefined) throw new Error('profile nav entry is missing')
-  act(() => { navButton.click() })
+  await act(async () => { navButton.click() })
   mounted.push(() => { act(() => root.unmount()); container.remove() })
   return container
 }
@@ -86,7 +87,7 @@ describe('the profile settings pane (QDR.P06.settings.profile)', () => {
   it('renders the observed sections and the identity session state', async () => {
     const container = await mountProfile(account())
     expect(container.querySelector('section[aria-label="个人资料"]')).not.toBeNull()
-    for (const label of ['身份', '订阅']) {
+    for (const label of ['身份', '云账号', '订阅']) {
       expect(container.querySelector(`section[aria-label="${label}"]`), label).not.toBeNull()
     }
     expect(container.textContent).toContain('已登录')

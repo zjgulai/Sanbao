@@ -22,6 +22,7 @@ function classifyForbiddenSpecifier(spec) {
   if (spec.startsWith('@deepseek-ai/')) return '@deepseek-ai/*（cordis 系运行时）'
   if (spec.includes('packages/') || spec.includes('vendor/') || spec.includes('node_modules/')) return '仓库旁路来源'
   const rel = spec.replace(/^(?:\.\.\/)+/u, '').replace(/^\.\//u, '')
+  if (/^main\/commerce\/cloud-commerce(?:[-/.]|$)/u.test(rel)) return '云商务 main 实现路径（仅允许 appservice 类型合同）'
   if (/^(?:renderer|product\/renderer|product\/component-renderer)(?:[/.][^/]*)*$/u.test(rel)) return 'renderer 实现路径'
   return null
 }

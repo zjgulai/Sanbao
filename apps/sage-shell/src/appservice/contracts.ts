@@ -4637,6 +4637,8 @@ export interface ServiceProviders {
   /** Figma billing domain (S064/S066): local-estimate records and the editable price
    *  book, device-local behind local-system admission. Reads answer records plus the
    *  effective price book; writes are the two named acts above. */
+  readonly cloudCommerceRead: (request: import('./cloud-commerce-contracts.js').CloudCommerceRequest) => Promise<Response>
+  readonly cloudCommerceOpenWebsite: () => Promise<Response>
   readonly billingRead: () => Promise<Response>
   readonly billingWrite: (request: BillingWriteRequest) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */

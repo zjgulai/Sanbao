@@ -1,3 +1,4 @@
+import { createCloudCommerceSessionService } from './commerce/cloud-commerce-session-service.js'
 import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'; import { readRuntimeCapabilities } from './runtime/runtime-capabilities-store.js'
 import { createSessionAttemptAdjudication, createSessionSatellitesWiring } from './main-session-satellites.js'
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
@@ -1211,10 +1212,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     // BUG-2.2a: successful token rotation must NOT revoke rootLifecycle with 'identity-lost';
     // only an actual identity loss ends the device auth session and drains dispatchers.
     invalidate: (reason) => {
-      if (reason !== 'refreshed') void rootLifecycle.onSessionEnded('identity-lost')
+      if (reason !== 'refreshed') { cloudCommerce.cancelPending(); void rootLifecycle.onSessionEnded('identity-lost') }
       else invalidateActiveMatterContext()
     },
   })
+  const cloudCommerce = createCloudCommerceSessionService({ isPackaged: app.isPackaged, env: process.env, vault, identitySessions, rootEligibility, openExternal: (url) => shell.openExternal(url) })
   if (hydratedFromDisk) void identitySessions.ensureFresh().catch(() => undefined)
 
   const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow)
@@ -1224,11 +1226,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const invariantProviderOptions: Omit<SageAppServiceOptions, 'viewState' | 'callerBinding'> = {
     vault,
     adapter,
+    cloudCommerceRead: cloudCommerce.read,
+    cloudCommerceOpenWebsite: cloudCommerce.openWebsite,
     identityFreshness: () => identitySessions.ensureFresh(),
     identityFailure: () => identitySessions.lastFailure(''),
     activeMatterContext,
     rootEligibility,
-    onSessionEnded: (reason) => { void rootLifecycle.onSessionEnded(reason) },
+    onSessionEnded: (reason) => { cloudCommerce.cancelPending(); void rootLifecycle.onSessionEnded(reason) },
     onSessionStarted: () => rootLifecycle.onSessionStarted(paths.root),
     framePolicySnapshot: () => framePolicy.snapshot(),
     selectActiveMatter: async (candidate) => {

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 99,
+    "expected": 100,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -3446,6 +3446,63 @@
       "currentAuthority": {
         "status": "compliant",
         "mode": "protected-effect-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_CLOUD_COMMERCE_PATH",
+      "path": "/.sage/cloud-commerce",
+      "method": "GET",
+      "classification": "personal-cloud",
+      "policyProfile": "personal-cloud",
+      "operations": [
+        "account",
+        "billing",
+        "orders",
+        "order-detail",
+        "subscriptions",
+        "usage"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "personal-session; no matter; server bearer scope authorization",
+      "providers": [
+        "cloudCommerceRead"
+      ],
+      "persistence": "none in appservice; cloud authority remains server-owned",
+      "runtimeLevel": "main-owned personal cloud provider; unavailable without explicit configuration",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "personal-cloud-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_CLOUD_COMMERCE_PATH",
+      "path": "/.sage/cloud-commerce",
+      "method": "POST",
+      "classification": "personal-cloud",
+      "policyProfile": "personal-cloud",
+      "operations": [
+        "open-website"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "personal-session; no matter; main-configured fixed website",
+      "providers": [
+        "cloudCommerceOpenWebsite"
+      ],
+      "persistence": "none in appservice; cloud authority remains server-owned",
+      "runtimeLevel": "main-owned personal cloud provider; unavailable without explicit configuration",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "personal-cloud-unavailable-first"
       }
     }
   ]

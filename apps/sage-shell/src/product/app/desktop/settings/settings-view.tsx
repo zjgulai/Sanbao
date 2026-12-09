@@ -1,3 +1,4 @@
+import { CloudAccountSection } from './cloud-account-section.js'
 import { ShortcutsPane } from './settings-shortcuts.js'
 import { DiagnosticsExportSection, type DiagnosticsTrajectoryInput } from './diagnostics-export-section.js'
 import { RecentRefusalsSection } from './recent-refusals-section.js'
@@ -615,6 +616,7 @@ function ProfilePane({ account, settings }: {
           : null}
       </div>
     </section>
+    {account !== undefined ? <CloudAccountSection auth={account.auth} busy={account.busy} /> : null}
     {scopeItems.length > 0
       ? <section className="settings-observed-group settings-observed-card" aria-label="业务范围">
         <h3>业务范围</h3>

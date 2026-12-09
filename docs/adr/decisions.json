@@ -25530,6 +25530,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0649",
+      "title": "ADR-0649 · BC-19 独立云商务路由与网站登录引导",
+      "status": "accepted；已实现切片，完整本地验收未完成。",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "云商务采用独立 personal-cloud 路由，保留本机 billing 接口。",
+          "constraints": [
+            "no identity exemption",
+            "no renderer URL or token"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "请求绑定当前 session lease 与根 generation；包括合法刷新在内的代次变化拒绝旧请求，用户显式重读。",
+          "constraints": [
+            "no automatic retry",
+            "cancel pending reads on sign-out"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "API 与网站 origin 从 main 显式配置注入；打包版拒绝；仅 staging 是操作授权范围。",
+          "constraints": [
+            "no hardcoded service address",
+            "never derive base from audience"
+          ]
+        }
+      ]
     }
   ]
 }

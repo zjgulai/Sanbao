@@ -35,6 +35,9 @@ test('renderer 实现路径 / cordis / packages / vendor 均红', () => {
     `import { ctx } from '@deepseek-ai/cordis'`,
     `import { y } from 'packages/capabilities/foo'`,
     `import { z } from '../../vendor/dsh-desktop'`,
+    `import { x } from '../main/commerce/cloud-commerce-client.js'`,
+    `const x = await import('../main/commerce/cloud-commerce-session-service.js')`,
+    `const x = require('../main/commerce/cloud-commerce-runner.js')`,
   ]) {
     const t = mkdtempSync(join(tmpdir(), 'fw-'))
     try {

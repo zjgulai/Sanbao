@@ -189,6 +189,9 @@ describe('matter projection slot (WT-02D.1)', () => {
       'bootstrapRead',
       'cancelAttachment',
       'closeArtifact',
+      // BC-19: personal cloud read and main-configured website opening.
+      'cloudCommerceOpenWebsite',
+      'cloudCommerceRead',
       'collaborationWrite',
       'convertDraft',
       'createDraft',

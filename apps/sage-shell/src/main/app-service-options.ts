@@ -1,3 +1,4 @@
+import type { CloudCommerceRequest } from '../appservice/cloud-commerce-contracts.js'
 /** The single options contract for every provider the app-service assembly wires.
  *  Lifted out of app-service.ts under the ADR-0426 2000-line ceiling: the runner bodies and
  *  their admission contracts stay pinned in the assembly module; the options surface they read
@@ -47,6 +48,8 @@ import type { WorkspaceRuleRecord, WorkspaceRuleWriteOutcome } from './workspace
  *  can answer with the domain code instead of collapsing every failure into store-unavailable. */
 export interface SageAppServiceOptions {
   readonly viewState: SageViewState
+  readonly cloudCommerceRead?: (request: CloudCommerceRequest) => Promise<Response>
+  readonly cloudCommerceOpenWebsite?: () => Promise<Response>
   readonly vault: TokenVault
   readonly adapter: OidcAdapter
   /** AUTH-02A: request-local caller and main-owned active context. Neither may be reconstructed

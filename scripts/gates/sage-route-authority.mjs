@@ -22,8 +22,9 @@ const readDefaultRepoText = (relPath) => {
 // Unique route paths / source constants. A path may register one record per method — the
 // settings route carries GET (read) and POST (save) records — so `routes.length` may exceed
 // this denominator while the unique-path count must match it exactly.
-const EXPECTED_ROUTES = 99
+const EXPECTED_ROUTES = 100
 const CLASSIFICATION_COUNTS = Object.freeze({
+  'personal-cloud': 2,
   'read-only': 17,
   'local-preference': 0,
   'local-system': 46,
@@ -392,6 +393,7 @@ function unique(values) {
 }
 
 function classificationFor(path) {
+  if (path === '/.sage/cloud-commerce') return 'personal-cloud'
   if (READ_ONLY_PATHS.has(path)) return 'read-only'
   if (LOCAL_PREFERENCE_PATHS.has(path)) return 'local-preference'
   if (LOCAL_SYSTEM_PATHS.has(path)) return 'local-system'
@@ -400,6 +402,7 @@ function classificationFor(path) {
 }
 
 function policyProfileFor(path, classification) {
+  if (classification === 'personal-cloud') return 'personal-cloud'
   const mixed = MIXED_POLICY.get(path)
   if (mixed !== undefined) return mixed.policyProfile
   if (CONTEXT_SELECTION_PATHS.has(path)) return 'context-selection'
@@ -412,6 +415,7 @@ function policyProfileFor(path, classification) {
 }
 
 function authorityFor(path, classification) {
+  if (classification === 'personal-cloud') return { status: 'compliant', mode: 'personal-cloud-unavailable-first' }
   if (classification === 'unsupported') return { status: 'unsupported', mode: 'named-unavailable' }
   if (classification === 'local-system') return { status: 'compliant', mode: 'local-system-admission-unavailable-first' }
   if (classification === 'read-only') return { status: 'compliant', mode: 'projection-read-admission-unavailable-first' }
@@ -482,7 +486,7 @@ function discoverRouteBranches(text) {
       const guarded = unique([...source.matchAll(/request\.method !== '(GET|POST)'/gu)].map((match) => match[1]))
       const methods = admitted.length > 0 ? unique([...admitted, ...guarded]) : guarded
       const providers = unique([...source.matchAll(/deps\.providers\.([A-Za-z0-9_]+)/gu)].map((match) => match[1]))
-      return { constants, methods, providers, projectionRead: source.includes('runProjectionRead(') }
+      return { source, constants, methods, providers, projectionRead: source.includes('runProjectionRead(') }
     }).filter((branch) => branch.constants.length > 0)
   })
 }
@@ -3044,6 +3048,33 @@ export function checkSageRouteAuthority(input) {
       }
     } else if (rawRoute.contextSelection !== undefined) {
       failRoute(path, 'contextSelection is only valid for the explicit context selection route')
+    }
+    if (expectedClassification === 'personal-cloud') {
+      const expectedProvider = rawRoute.method === 'GET' ? 'cloudCommerceRead' : 'cloudCommerceOpenWebsite'
+      const operations = rawRoute.method === 'GET' ? ['account', 'billing', 'orders', 'order-detail', 'subscriptions', 'usage'] : ['open-website']
+      const context = rawRoute.method === 'GET' ? 'personal-session; no matter; server bearer scope authorization' : 'personal-session; no matter; main-configured fixed website'
+      if (!sameStrings(rawRoute.providers, [expectedProvider])) failRoute(path, 'personal-cloud provider drift')
+      if (!sameStrings(rawRoute.operations, operations)) failRoute(path, 'personal-cloud operations drift')
+      if (rawRoute.activeContext !== context) failRoute(path, 'personal-cloud authority context drift')
+      const identity = input.identityRouteGateText ?? readDefaultRepoText('apps/sage-shell/src/appservice/identity-route-gate.ts')
+      if (identity.includes("'/.sage/cloud-commerce'")) failRoute(path, 'personal-cloud must not be identity-exempt')
+      const branch = branchByConstant.get('SAGE_CLOUD_COMMERCE_PATH')?.source ?? ''
+      for (const required of ['parseCloudCommerceRequest(url.searchParams)', 'if (parsed === undefined) return transportDenial(400)', 'if (url.searchParams.size !== 0) return transportDenial(400)', 'if (!isCloudCommerceWebsiteAction(body)) return transportDenial(400)', 'return deps.providers.cloudCommerceRead(parsed)', 'return deps.providers.cloudCommerceOpenWebsite()']) {
+        if (!branch.includes(required)) failRoute(path, 'personal-cloud sealed route grammar drift')
+      }
+      for (const provider of ['cloudCommerceRead', 'cloudCommerceOpenWebsite']) {
+        if (!input.compositionText.includes(`${provider}: options.${provider} ?? (async () => Response.json({ state: 'refused', code: 'cloud-not-configured' }))`)) failRoute(path, 'personal-cloud fail-closed composition drift')
+      }
+    }
+    if (expectedClassification === 'personal-cloud') {
+      const runner = input.cloudCommerceRunnerText ?? readDefaultRepoText('apps/sage-shell/src/main/commerce/cloud-commerce-runner.ts')
+      const service = input.cloudCommerceSessionText ?? readDefaultRepoText('apps/sage-shell/src/main/commerce/cloud-commerce-session-service.ts')
+      const runnerChecks = ['const root = options.rootEligibility?.current()', "const lease = typeof options.vault?.sessionLease === 'function' ? options.vault.sessionLease() : null", 'binding === undefined || binding === null', '!frame.ready || frame.contaminated', 'frame.generation !== binding.frameGeneration', "options.rootEligibility?.admit(root.generation).state !== 'admitted'", 'binding.sessionRef !== lease.sessionRef', 'current.epoch !== lease.epoch', 'const refused = admission(); if (refused !== null) return refused', 'return admission() ?? response']
+      if (!runnerChecks.every(part => runner.includes(part)) || !input.mainAppServiceText.includes('...createCloudCommerceRunners(options)')) failRoute(path, 'personal-cloud caller/frame/root/lease runner drift')
+      if ((runner.match(/return admission\(\) \?\? response/gu) ?? []).length !== 2) failRoute(path, 'personal-cloud final runner drift')
+      const serviceChecks = ['await deps.identitySessions.ensureFresh()', "if (fresh.state !== 'fresh')", 'if (!sameLease(lease) ||', "deps.rootEligibility.admit(root.generation).state !== 'admitted'", 'controller.signal.aborted', 'controller.abort()', 'accessToken: () => sameLease(lease)', 'SAGE_CLOUD_COMMERCE_WEBSITE_URL', 'await deps.openExternal(config.baseUrl)']
+      if (!serviceChecks.every(part => service.includes(part))) failRoute(path, 'personal-cloud fresh-session/fixed-website service drift')
+      if ((service.match(/deps\.rootEligibility\.admit\(root\.generation\)/gu) ?? []).length !== 2 || (service.match(/if \(!sameLease\(lease\)/gu) ?? []).length !== 2) failRoute(path, 'personal-cloud pre/post freshness checks drift')
     }
     const expectedLocalSystem = LOCAL_SYSTEM_PATHS.has(path)
     if (expectedLocalSystem) {

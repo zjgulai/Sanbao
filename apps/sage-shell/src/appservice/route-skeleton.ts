@@ -1,3 +1,4 @@
+import { parseCloudCommerceRequest, isCloudCommerceWebsiteAction } from './cloud-commerce-contracts.js'
 /** Pure route skeleton for the main-owned /.sage/* surface (spec §3.1). */
 import type {
   AcceptanceDecisionRequest,
@@ -210,6 +211,7 @@ const SAGE_KNOWLEDGE_GRAPH_PATH = '/.sage/knowledge/graph'
 const SAGE_INBOX_CHANNELS_PATH = '/.sage/inbox/channels'
 const SAGE_INBOX_MESSAGES_PATH = '/.sage/inbox/messages'
 const SAGE_BILLING_PATH = '/.sage/billing'
+const SAGE_CLOUD_COMMERCE_PATH = '/.sage/cloud-commerce'
 
 /** WT-02D.1 routing predicate: every /.sage/* pathname is terminated by the main-owned app service (single owner). */
 export function isSageServicePath(pathname: string): boolean {
@@ -649,6 +651,22 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-inbox-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.inboxMessagesWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_CLOUD_COMMERCE_PATH) {
+    if (request.method === 'GET') {
+      const parsed = parseCloudCommerceRequest(url.searchParams)
+      if (parsed === undefined) return transportDenial(400)
+      return deps.providers.cloudCommerceRead(parsed)
+    }
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    if (url.searchParams.size !== 0) return transportDenial(400)
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    if (!isCloudCommerceWebsiteAction(body)) return transportDenial(400)
+    return deps.providers.cloudCommerceOpenWebsite()
   }
 
   if (url.pathname === SAGE_BILLING_PATH) {

@@ -112,6 +112,16 @@ export const SAGE_ENV_REGISTRY = Object.freeze({
     scrubbed: true,
     owner: 'main/shell/auto-updater.ts',
   },
+  SAGE_CLOUD_COMMERCE_WEBSITE_URL: {
+    layer: 'main',
+    category: 'injected',
+    defaultValue: null,
+    parser: 'origin-only public https URL; ignored by packaged builds',
+    secret: false,
+    passedToHost: false,
+    scrubbed: true,
+    owner: 'main/commerce/cloud-commerce-session-service.ts',
+  },
   SAGE_CLOUD_COMMERCE_BASE_URL: {
     layer: 'main',
     category: 'injected',

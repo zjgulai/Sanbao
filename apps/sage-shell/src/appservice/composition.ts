@@ -138,6 +138,8 @@ export interface ServiceOptions {
   readonly inboxChannelsWrite?: (request: InboxChannelWriteRequest) => Promise<Response>
   readonly inboxMessagesRead?: () => Promise<Response>
   readonly inboxMessagesWrite?: (request: InboxMessageWriteRequest) => Promise<Response>
+  readonly cloudCommerceRead?: (request: import('./cloud-commerce-contracts.js').CloudCommerceRequest) => Promise<Response>
+  readonly cloudCommerceOpenWebsite?: () => Promise<Response>
   readonly billingRead?: () => Promise<Response>
   readonly billingWrite?: (request: BillingWriteRequest) => Promise<Response>
   /** Figma review domain (S023): the state-poll read of reports + findings. */
@@ -928,6 +930,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     inboxChannelsWrite: options.inboxChannelsWrite ?? localSystemFallback('inbox-channels-unavailable'),
     inboxMessagesRead: options.inboxMessagesRead ?? localSystemFallback('inbox-messages-unavailable'),
     inboxMessagesWrite: options.inboxMessagesWrite ?? localSystemFallback('inbox-messages-unavailable'),
+    cloudCommerceRead: options.cloudCommerceRead ?? (async () => Response.json({ state: 'refused', code: 'cloud-not-configured' })),
+    cloudCommerceOpenWebsite: options.cloudCommerceOpenWebsite ?? (async () => Response.json({ state: 'refused', code: 'cloud-not-configured' })),
     billingRead: options.billingRead ?? localSystemFallback('billing-unavailable'),
     billingWrite: options.billingWrite ?? localSystemFallback('billing-unavailable'),
     async readBlockedState(): Promise<Response> {

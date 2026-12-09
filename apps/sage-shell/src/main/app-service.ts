@@ -1,3 +1,4 @@
+import { createCloudCommerceRunners } from './commerce/cloud-commerce-runner.js'
 /** The single assembly point for main's /.sage/* providers (WT-02D.1): main wiring and the
  * real-window fixture probe both consume this module, so the injection logic under test is
  * the production logic. WT-02D.2A adds the authorization-path assembly: a real step-2 port
@@ -1098,6 +1099,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
         : { state: 'active', ...projection }
     },
     ...(options.selectActiveMatter === undefined ? {} : { selectActiveMatter: options.selectActiveMatter }),
+    ...createCloudCommerceRunners(options),
     runProjectionRead: createProjectionReadRunner(options),
     bootstrapRead: createLocalSystemBootstrapRunner(options),
     devicePreferencesRead: createDevicePreferencesRunner(options),

@@ -200,6 +200,7 @@ export interface CloudCommerceClientDeps {
   readonly accessToken: () => string | null
   readonly rootGeneration: () => number | null
   readonly timeoutMs?: number
+  readonly signal?: AbortSignal
 }
 
 export type CloudBaseUrlResolution =
@@ -504,7 +505,7 @@ export function createCloudCommerceClient(deps: CloudCommerceClientDeps): CloudC
         redirect: 'manual',
         credentials: 'omit',
         headers: { accept: 'application/json', authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: deps.signal === undefined ? AbortSignal.timeout(timeoutMs) : AbortSignal.any([deps.signal, AbortSignal.timeout(timeoutMs)]),
       })
       text = await readBounded(response)
     } catch {
