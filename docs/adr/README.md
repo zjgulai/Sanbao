@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0650 | README 业务价值前置与仓库公开定位：首屏说明用途、场景、能力与边界（D1）；当前出货版本只引用 `packaging-sage/product.json`，Legacy 与未确认分发渠道降级为历史或待确认（D2）；GitHub 仓库说明与 README 使用同一句话定位（D3）。 | accepted（2026-12-10） | [Note](../notes/implemented/process/2026-12-10-readme-public-positioning.md) |
 | ADR-0649 | BC-19 独立云商务路由、会话与根代次防迟到、显式网站配置及账号引导。 | accepted（2026-12-09；完整验收未完成） | [Note](../notes/implemented/architecture/2026-12-09-bc19-cloud-route-and-account-guidance.md) |
 | ADR-0648 | `BC-19` 云端商务客户端按 staging 实测契约重写（取代 `ADR-0647` 的 D1/D3 形状假设）：基址只来自注入变量且打包版无基址、不写死任何服务地址（D1）；20 个服务端拒绝码为封闭表并绑定 HTTP 状态原样透传，网站 catch-all 命名为 `cloud-route-missing`（D2）；订单与支付 `amount_minor` 为整数、退款与余额为字符串，契约文字与 S2 源码的差异已报告（D3）；无重试、不做立即踢下线、能力位固定（D4）；`desktop-account-not-linked` 为已知限制由切片 B 引导（D5）。 | accepted（2026-12-08） | [Note](../notes/implemented/architecture/2026-12-08-bc19-cloud-commerce-client-contract-rewrite.md) |
 | ADR-0647 | `BC-19` 云端商务客户端传输层与邮件投递通道（生产联调前置）：`cloud-commerce-client.ts` 为 main-owned https 传输层，令牌仅入 `Authorization` 头、超时/大小/偏移有界、根代次变更丢弃迟到回包、拒绝仅带具名码（D1）；`notification-delivery.ts` 增加可选 `email` 注入端口并沿用偏好矩阵与勿扰规则（D2）；不新增路由、不开闸，订单字段待资源服务器可达后对照实测（D3）。 | accepted（2026-12-08；D1/D3 已被 ADR-0648 取代） | [Note](../notes/implemented/architecture/2026-12-08-bc19-cloud-commerce-client-and-email-channel.md) |

@@ -1,73 +1,210 @@
 # Sage
 
-Sage 是面向跨境电商经营的桌面 AgenticOS。当前仓库以自有 `apps/sage-shell/` 为产品壳，通过 Capability Adapter 消费 Harness runtime；Sanbao 原型提供交互输入，Career 提供经营事项语义，历史插件暂时隔离、按需重新接入。
+**Sage 是面向跨境电商经营的桌面 AgenticOS。** 它把经营事项、智能协作、本地资料和垂类业务能力放进同一个桌面工作台，让团队从「提出目标」走到「审查交付物」。
 
-> 当前开发状态：**Sanbao 完整复刻面是 Sage 默认桌面**（[ADR-0265](docs/adr/ADR-0265.md)～[ADR-0267](docs/adr/ADR-0267.md)），206 状态接线进行中（[tracked 矩阵](docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json)）；Sage 0.1.0 已有本机自签内测 DMG 链（[ADR-0271](docs/adr/ADR-0271.md)），无 Developer ID / 公证 / 公开发布资格。异机交接与本轮清理边界见 [交接记录](docs/notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md)；BASE-01～05 的恢复与隔离边界见 [ADR-0160](docs/adr/ADR-0160.md)。
->
-> 历史本地制品最高见 **v2.5.0**（DSH 2.0.10 / runtime 0.1.5-rc.2）；其正式发布状态与唯一分发渠道仍待核验。legacy 产品线已于 2026-11-14 随 Tier E 从仓库退役删除（见下节），相关 DMG 仅存在于已发货制品与 GitHub Releases 历史附件，不代表 Sage 已完成发布。
+当前产品运行于 **macOS Apple Silicon（`arm64`）**。出货版本、签名与公证配置以 [`packaging-sage/product.json`](packaging-sage/product.json) 为唯一机器可读来源。
 
-## 当前主线
+| 项目 | 当前事实 |
+| --- | --- |
+| 产品形态 | Electron 桌面应用 + 内嵌 Host 子进程 |
+| 当前版本 | `0.2.6` / build `1` |
+| 运行平台 | macOS `arm64` |
+| 数据根 | `$SAGE_ROOT`，默认 `~/Library/Application Support/Sage` |
+| 源码许可 | [MIT](LICENSE) |
+| 仓库 | [`zjgulai/Sanbao`](https://github.com/zjgulai/Sanbao) |
 
-| 模块 | 目录 | 当前边界 |
+## 业务价值与使用场景
+
+Sage 面向需要同时处理商品、供应链、营销、财务和合规的跨境电商团队。它把分散在聊天、表格、文档和本地文件夹中的工作组织成可追踪的**经营事项**，再由 AI 专家和确定性业务工具协助执行。
+
+| 使用者 | Sage 解决的问题 | 获得的交付物 |
 | --- | --- | --- |
-| Sage 产品壳 | `apps/sage-shell/` | Electron 壳、产品状态、Capability Adapter、独立 profile / 数据根；本批不新增 UI |
-| Sage 候选资产 | `assets/sage/` | 仅供内部工程验收；权属、商标、视觉批准和 release gate 仍未通过 |
-| Harness runtime 参照 | `vendor/dsh-desktop/` | pin 的只读能力底座，不拥有 Sage 产品 UI |
-| 产品决策 | `docs/adr/ADR-0159.md`、`docs/adr/ADR-0160.md` | 自有桌面端、活动仓基线、历史能力隔离与验收边界 |
-| Sanbao 承载面来源 | `vendor/sanbao-prototype/`（`vendor/sanbao-prototype.pin`） | 收纳副本：surface、矩阵再生成与 crawl 的仓内默认来源；Sage 同级快照仓仅为历史回退 |
-| 当前任务入口 | [集成票据](docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md) + [tracked 矩阵](docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json) | T01–T14 与 DMG-INTERNAL；票据只写范围与依赖，进度只读矩阵逐行事实 |
+| 运营与增长团队 | 将竞品资料、产品目标和营销动作放进同一事项，减少上下文反复搬运 | 分析结论、执行计划、Listing 与素材草稿 |
+| 采购与供应链团队 | 统一保存供应商资料、报价和箱规数据，并用确定性计算复核成本 | 阶梯报价、材积重与运费测算、毛利核算 |
+| 财务与合规团队 | 将财务口径、合规检查和人工审批留在可审计流程中 | 毛利与保本 ROAS 表、合规风险清单、审批记录 |
+| 团队负责人 | 按目标、责任角色和交付结果分派工作，随时查看待办与产物 | 事项看板、计划进度、文件修改稿与回写记录 |
+| 知识负责人 | 将确认有效的规则、模板和历史资料沉淀到本地知识库 | 可检索知识、可复用模板、带引用的检索结果 |
 
-## Legacy 产品线（已退役）
+一次典型工作流：
 
-旧 DSH/LUTE 产品线已于 2026-11-14 随 Tier E 剪枝从仓库删除：`packages/`（装配包
-`dsh-task-board-local` 后于同日裁决退出 `COMPOSED_PACKAGES` 并删除，装配机制见
-`apps/sage-shell/src/profile/layout.ts`）、
-`packaging/`、`dsh-patches/`、`brand/`、`shared/`、`vendor/dsh-worktable`、
-`vendor/worldpilot.pin`、legacy 门禁注册表与 `scripts/` 下全部 legacy 工具。
-历史决策与理由保留在 `docs/adr/` 与 `docs/notes/`；退役边界记录见
-[notes/implemented/process/2026-11-14-tier-e2b-legacy-scripts-retirement.md](docs/notes/implemented/process/2026-11-14-tier-e2b-legacy-scripts-retirement.md)。
+1. 接入本机业务文件夹并创建经营事项。
+2. 绑定目标、交付结果、责任角色和工作区。
+3. 选择跨境专家、技能、模型和必要的连接器。
+4. 查看执行过程，处理审批或澄清。
+5. 审查文件修改稿，确认后原子回写源文件。
+6. 将确认有效的结果沉淀到知识中心。
 
-| 模块 | 目录 | 当前边界 |
-| --- | --- | --- |
-| 文档 | `docs/`（ADR/架构/计划/白屏排查手册） | 决策与知识资产；指向已删路径的叙述按历史记录保留 |
-| 发布清单 | `release/` | legacy DMG 的 sha256 完整性清单，保留作已发货制品证据（ADR-0057/0058） |
+完整产品定义见 [Sage 用户手册](docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md)。
 
-## 历史安装资料（非 Sage.app，仅存量 DMG 持有者）
+## 核心能力与产品边界
 
-### 客户安装（legacy DMG）
+### 核心能力
 
-1. 从 [Releases](https://github.com/zjgulai/lute-dsh-platform/releases) 下载 `DSH-Desktop-LUTE-<版本>-mac-arm64.dmg`
-2. 双击挂载 → 终端 `cd "/Volumes/DSH Desktop LUTE <版本>" && bash install.sh`；或双击 `LUTE Setup.app` 走向导
-3. 安装后重启 DSH Desktop，重新授权 TCC：只需 **辅助功能** 与 **屏幕录制** 两项
-   （不要授「输入监控」，它并非必需；「自动化」同样不生效）
+| 能力 | 当前用途 |
+| --- | --- |
+| 经营事项 | 以目标、交付结果和责任角色管理业务工作 |
+| Agent 会话 | 流式对话、计划、审批、澄清、侧聊与执行记录 |
+| 跨境专家 | 53 位岗位专家与三步标准交付模板 |
+| 垂类技能 | 202 项内置跨境 SOP，可按事项挂载 |
+| 确定性核算 | 毛利与保本 ROAS、头程材积重、Listing 合规、1688 阶梯报价 |
+| 本地知识库 | 本地资料登记、检索、引用与 Repo Wiki |
+| 文件修改稿 | 基于文件版本生成 Diff，经确认后原子回写 |
+| 扩展与连接器 | 插件、技能、自定义 Agent 与 MCP 连接器 |
+| 数据与安全 | 本地数据根、OS 凭证加密、身份与授权校验、诊断导出 |
 
-> 仅支持 Apple 芯片 Mac（arm64，macOS 13+）。签名身份为固定自签证书（`LUTE Code Signing`）但**未公证**，
-> 首启会被 Gatekeeper 拦（右键 → 打开）；**未公证与签名身份是两件事**：前者决定放行，后者决定 TCC 授权能否跨版本存活。
-> 原安装手册/安装卡随 `packaging/` 退役删除；DMG 内附安装说明仍可用。
-- 故障排查：`docs/dsh-desktop-white-screen-playbook.md`（DSH Desktop 白屏等二次开发常见故障速查，索引见 `docs/README.md`）。
+### 明确边界
 
-## 历史版本与发布（legacy，已退役）
+| Sage 当前是什么 | Sage 当前不是什么 |
+| --- | --- |
+| 单机 macOS 桌面工作台 | 浏览器-only SaaS |
+| 本机优先的数据与执行环境 | 多租户服务端平台 |
+| 可连接模型与外部工具 | 内置所有模型和所有业务系统 |
+| Electron + Host 进程架构 | 容器编排平台 |
+| 运行时保持解包，保留原生模块可见性 | 自定义 ASAR 发行格式 |
+| 经营事项与文件交付闭环 | 通用聊天记录堆叠 |
 
-- 版本：平台侧使用单一版本 `vX.Y.Z`（git tag = 打包版本）；`CHANGELOG.md`（根）汇总变更。
-- 发布链：`packaging/` 构建 DMG → GitHub Releases 附件 + `release/<version>.sha256` 入库清单的流程已随 Tier E 退役；`release/` 既有清单保留。
-- Sage 内测 DMG：`packaging-sage/` 独立链（本机自签 `Sage Local Code Signing`、未公证、仅内测），流程见 [ADR-0271](docs/adr/ADR-0271.md) 与 `packaging-sage/README.md`。
+产品架构与数据边界见 [docs/architecture.md](docs/architecture.md)。身份与安全决策见 [ADR-0164](docs/adr/ADR-0164.md)。
+
+## 产品展示
+
+![Sage 桌面工作台](assets/sage-reference/screenshots/2026-11-27-br52-native-scope/br52-frozen-app-signed-in.png)
+
+*Sage 已登录桌面首屏。图片来源：仓内界面验收资产。*
+
+更多界面验收记录见 [docs/design-loop/](docs/design-loop/)。
+
+## 工作原理与仓库结构
+
+Sage 由三层组成：
+
+1. **Electron main**：负责窗口、身份、凭证、路由、权限和数据根。
+2. **内嵌 Host 子进程**：提供 Agent runtime、工具执行和插件能力。
+3. **React renderer**：通过 `dsh-app://app` 加载产品界面，只消费 main 暴露的受控路由。
+
+```mermaid
+flowchart LR
+    UI[React renderer] -->|受控路由| MAIN[Electron main]
+    MAIN -->|身份 / 授权 / 数据根| LOCAL[本地 Sage 数据根]
+    MAIN -->|子进程通道| HOST[Host runtime]
+    HOST -->|模型 / 工具 / MCP| EXT[外部能力]
+    MAIN -->|safeStorage| OS[macOS 钥匙串]
+```
+
+| 目录 | 职责 |
+| --- | --- |
+| `apps/sage-shell/` | Sage 产品壳、main、renderer、Host 集成、领域模型与测试 |
+| `packaging-sage/` | Sage 唯一打包命名空间；构建、签名、公证、DMG 与验收 |
+| `scripts/` | BASE 门禁、评测、验收与维护工具 |
+| `docs/` | 架构地图、ADR、决策记录、规格、票据与用户手册 |
+| `assets/` | 图标、字体与界面验收资产 |
+| `vendor/dsh-desktop/` | pin 的只读 Harness 参照；不拥有 Sage 产品 UI |
+| `release/` | 历史已发货制品清单，不代表 Sage 当前发布状态 |
+
+运行架构详见 [架构地图](docs/architecture.md)。打包结构详见 [packaging-sage README](packaging-sage/README.md)。
+
+## 快速开始
+
+### 环境要求
+
+| 依赖 | 要求 |
+| --- | --- |
+| 操作系统 | macOS |
+| 架构 | Apple Silicon / `arm64` |
+| Node.js | `^22.19.0 || >=24.0.0` |
+| pnpm | `11.8.0` |
+| 模型 | 至少配置一个可用的模型提供方 |
+
+### 从源码运行
+
+```bash
+git clone https://github.com/zjgulai/Sanbao.git
+cd Sanbao
+pnpm install
+cd apps/sage-shell
+pnpm dev
+```
+
+开发模式会构建 TypeScript 与 renderer，然后启动 Electron。首次使用需要在应用内配置模型与账号。
+
+### 使用打包版
+
+仓库内已有 `0.2.6` 的 Developer ID 签名与 Apple 公证批次证据。公开下载入口、自动更新分发渠道和商店上架尚未由本仓库确认，因此不要把历史 Releases 中的 DSH/LUTE 附件当作 Sage 安装包。
+
+维护者的构建与验收入口见 [packaging-sage README](packaging-sage/README.md)。
 
 ## 开发与验收
 
-```bash
-pnpm run gate               # Sage BASE 提交前门禁：壳质量、边界、数据隔离、路径与 ADR
-pnpm run gate:full          # Sage BASE 推送前门禁；当前与 quick 使用同一必跑集合
-pnpm run test:gate          # Sage BASE 门禁自身的反向测试
-```
+| 命令 | 用途 |
+| --- | --- |
+| `pnpm run gate` | 提交前 Sage BASE 快速门禁 |
+| `pnpm run gate:full` | 推送前 Sage BASE 完整门禁与评测报告 |
+| `pnpm run gate:strict` | 完整门禁，并要求无 skip |
+| `pnpm run gate:list` | 列出当前 scope 的真实门禁射程 |
+| `pnpm run test:gate` | 运行门禁自身的反向测试 |
+| `cd apps/sage-shell && pnpm typecheck` | TypeScript 类型检查 |
+| `cd apps/sage-shell && pnpm test` | 运行 Sage Shell 测试 |
 
-规则与分层见 [AGENTS.md](AGENTS.md)；门禁校验项与阻塞级别见 [docs/architecture.md](docs/architecture.md) 第 0 节。
+仓库规则见 [AGENTS.md](AGENTS.md)。门禁契约见 [docs/architecture.md](docs/architecture.md) 第 0 节。
 
-## 决策与贡献
+## 数据与安全
 
-- 架构决策：`docs/adr/`（ADR-NNNN，模板与索引见目录内 README）。
-- 贡献：PR 制（main 分支保护），Conventional Commits，PR 模板见 `.github/`。
-- 安全红线：凭证不进仓库（.env/credentials 已被 .gitignore），提交前执行 secret 扫描。
+| 对象 | 存储与保护方式 |
+| --- | --- |
+| 业务数据根 | 默认 `~/Library/Application Support/Sage`，可通过 `$SAGE_ROOT` 指定 |
+| 本地配置与记录 | Sage-owned JSON 文件，目录 `0700`、文件 `0600`，原子写 |
+| 凭证 | Electron `safeStorage` 与 main-owned vault；不进入 renderer、日志或事件账本 |
+| 身份 | 自托管 Logto，OIDC Authorization Code + PKCE |
+| 业务事件与召回索引 | SQLite 仅用于业务事件账本和评测召回索引 |
+| 文件回写 | 基于版本生成修改稿，用户确认后原子替换 |
+| 生产数据根 | 打包版启用启动根封印与解封核验 |
 
-## License
+安全决策与未完成边界见 [身份与数据治理记录](docs/notes/proposed/architecture/2026-09-28-real-identity-and-authority-data-governance.md)、[ADR-0543](docs/adr/ADR-0543.md) 和 [ADR-0645](docs/adr/ADR-0645.md)。
 
-[MIT](LICENSE)
+不要在 Issue、PR、日志或文档中写入 API Key、refresh token、`.p8` 内容或其他凭证。
+
+## 发布状态与版本策略
+
+| 层面 | 当前事实 |
+| --- | --- |
+| 产品版本 | `0.2.6` / build `1` |
+| 唯一版本源 | [`packaging-sage/product.json`](packaging-sage/product.json) |
+| 签名 | Developer ID + hardened runtime |
+| 公证 | `signing.notarized: true` |
+| 安装包 | `Sage-0.2.6-arm64.dmg` |
+| 更新包 | `Sage-0.2.6-mac.zip` + `latest-mac.json` |
+| 公开发布 | 仓库源码公开；产品分发渠道与公开下载入口尚未确认 |
+
+根包的 `2.0.0` 是仓库工程版本。`apps/sage-shell/package.json` 的 `0.1.11` 是壳包版本。二者都不是 Sage 出货版本。
+
+发布证据见 [0.2.6 发布记录](docs/notes/implemented/packaging/2026-12-08-sage-0-2-6-release-packaging-and-root-seal-acceptance.md)。
+
+## 路线图、贡献方式与 License
+
+### 当前重点
+
+| 方向 | 目标 |
+| --- | --- |
+| 云商务 | 完成真实账号、订单、刷新与生产环境验收 |
+| 知识与检索 | 补齐知识条目管理、真实文档计数与检索体验 |
+| 自动化 | 将草稿升级为可持久化、可恢复的执行计划 |
+| 站点 | 在模板能力之外接通可用的建站服务 |
+| 发布 | 明确公开下载、更新 feed 与分发渠道 |
+
+执行票据见 [后端闭环票据](docs/plans/2026-12-07-backend-closure-knowledge-rag-tickets.md) 和 [用户手册路线图](docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md)。
+
+### 贡献方式
+
+1. 先检查现有 Issue、ADR 和票据，避免重复决策。
+2. 小步提交，遵循 Conventional Commits。
+3. 非机械改动同时提交决策 Note 与 ADR。
+4. 提交前运行相关测试与 `pnpm run gate`。
+5. 推送前运行 `pnpm run gate:full`。
+6. PR 中说明变更、证据、未验证项和回退方式。
+
+### 历史资料
+
+旧 DSH/LUTE 产品线已退役。历史安装说明和旧发布附件不代表 Sage 当前状态。相关边界见 [Tier E 退役记录](docs/notes/implemented/process/2026-11-14-tier-e2b-legacy-scripts-retirement.md)。
+
+### License
+
+Sage 源码采用 [MIT License](LICENSE)。第三方组件与其许可证见 [THIRD_PARTY_NOTICES.md](apps/sage-shell/THIRD_PARTY_NOTICES.md)。

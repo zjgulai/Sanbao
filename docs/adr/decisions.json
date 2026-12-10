@@ -25562,6 +25562,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0650",
+      "title": "ADR-0650 · README 业务价值前置与仓库公开定位",
+      "status": "accepted（2026-12-10）",
+      "date": "2026-12-10",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "README 以业务价值、使用场景、核心能力和产品边界开头，工程信息逐层展开。",
+          "constraints": [
+            "external value before engineering detail",
+            "legacy installation moved to history"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "当前出货版本只引用 packaging-sage/product.json；未确认的公开下载和分发渠道不得写成已发布事实。",
+          "constraints": [
+            "single product version source",
+            "notarization is not public distribution evidence"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "GitHub 仓库说明与 README 使用同一句话定位。",
+          "constraints": [
+            "repository description matches README positioning"
+          ]
+        }
+      ]
     }
   ]
 }
