@@ -26,6 +26,8 @@
 | 文档 | 说明 |
 | --- | --- |
 | [architecture.md](architecture.md) | 平台架构与维护/生效语义（含万物互联与出海技能当前产品形态，2026-09-09 对齐） |
+| [diagrams/sage-architecture-components.md](diagrams/sage-architecture-components.md) | **组件级架构图**：运行拓扑、源码分层与依赖方向、一次写路径的准入链、治理与出货面。只画结构，每个数字标注真值源文件 |
+| [diagrams/sage-product-capabilities.md](diagrams/sage-product-capabilities.md) | **功能地图与模块映射**：十个能力域、首单黄金路径时序图、能力域到 renderer/main 模块与路由段的映射表、诚实边界 |
 | `外部 MCP 接入标准`（已归档） · `构建与接入 SOP`（已归档） | 外部产品向 Sage 提供服务的规范、输入模板和验收清单；标准已确认，不代表具体服务已准入（[ADR-0613](adr/ADR-0613.md)） |
 | `plans/2026-09-24-sage-self-owned-desktop-execution-plan.md`（已归档） | Sage 自有桌面端的阶段边界与验收出口；accepted 不等于全部已实现 |
 | [plans/2026-10-05-sanbao-in-sage-integration-tickets.md](plans/2026-10-05-sanbao-in-sage-integration-tickets.md) | **当前任务入口**：T01–T14 与 DMG-INTERNAL 的范围 / 依赖 / 验收；进度只读 [tracked 矩阵](specs/2026-09-27-sanbao-to-sage-ui-state-map.json) 逐行事实，票据文字不承载状态 |

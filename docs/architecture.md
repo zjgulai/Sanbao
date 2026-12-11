@@ -169,3 +169,12 @@ Tier E 于 2026-11-14 删除，本节原模块地图整体退役；决策与形�
 | `automation/` | — | 自动化表单与运行面板 |
 | `client/` | — | `/.sage/*` 请求客户端与读数解析 |
 | `ui/` | — | 跨模块的界面原语与文案工具 |
+
+### 3.2 结构图
+
+图面由 Mermaid 承载，放在 `docs/diagrams/`，本页只给入口不复述内容：
+
+- [Sage 组件级架构图](diagrams/sage-architecture-components.md)：运行拓扑、`LAYER_RULES` 依赖方向、写路径准入链、治理与出货面。
+- [Sage 功能地图与模块映射](diagrams/sage-product-capabilities.md)：能力域地图、首单黄金路径、能力域到模块与路由段的映射。
+
+两张图的数字均为 2026-12-11 实测读数。源文件与本页冲突时以源文件为准。
