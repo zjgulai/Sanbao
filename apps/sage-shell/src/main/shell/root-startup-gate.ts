@@ -110,6 +110,8 @@ function formatLegacyMigrationDetail(summary: LegacyRootInspectionSummary): stri
     `目录概况：顶层 ${String(summary.topLevelEntries.length)} 项（文件 ${String(summary.regularFileCount)}，子目录 ${String(summary.directoryCount)}）`,
     `元数据摘要：${summary.metadataDigestSha256.slice(0, 16)}`,
     '',
+    '安全承诺：确认绑定仅向系统钥匙串写入当前账号的目录归属签名，原数据零字节改动。',
+    '',
     '• 选择「确认归属并绑定此目录」：先写入 0600 迁移元数据备份回执，再密封本机归属记录，不改动原业务文件。',
     '• 选择「选择独立新空目录启动」：释放当前目录锁并改用全新空目录启动，原目录保持零改动。',
     '• 选择「取消并退出」：不做任何写入并安全退出。',
@@ -121,8 +123,10 @@ function describeRefusalMessage(code: string, reason: string, rootPath: string):
   switch (code) {
     case 'root-owner-invalid':
       return {
-        message: '数据目录归属记录无法在本机验证（root-owner-invalid）',
-        detail: `目录：${rootPath}\n原因：${reason}\n该目录可能来自其他设备、Keychain 密钥不匹配或归属记录已损坏。Sage 未改动任何既有文件。`,
+        // The machine code stays in `data-reason` and the log; the headline states the fact the
+        // user must act on. Stitch 01b: 无法验证此数据目录归属.
+        message: '无法验证此数据目录归属',
+        detail: `目录：${rootPath}\n系统钥匙串未能解封该目录的本地归属凭证。为避免未授权账号读取历史会话与本地知识库，Sage 已中止自动加载并保持原目录只读封存。\n原因：${reason}\n完整诊断信息已写入本机诊断包。Sage 未改动任何既有文件。`,
       }
     case 'root-mixed-state':
       return {
