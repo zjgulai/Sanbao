@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createDesktopKnowledgeBase, pickDesktopSkillSource } from '../client/client.js'
+import type { DesktopReadoutKnowledge } from '../client/client.js'
 import { readPluginInstallStatus, type ExtensionsController } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { buildPluginInventoryProjection } from '../../../plugin-inventory-projection.js'
@@ -7,6 +8,7 @@ import { InstalledPluginDetail, InstalledPluginsSection, type PluginLifecycleAct
 import { postMarketV2Action } from '../market/market-v2-client.js'
 import { McpForm } from './mcp-form.js'
 import { presetSkillCatalog } from './preset-skills.js'
+import { buildPresetSkillDependencies } from './preset-skill-dependencies.js'
 import { PresetSkillDetail, PresetSkillGroups } from './preset-skills-view.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS } from '../../../commerce/overseas-commerce-engine.js'
 import { readSessionWindowBag, writeSessionWindowBag } from '../settings/settings-view.js'
@@ -92,7 +94,7 @@ function extensionsUnavailableText(code: string | null): string {
  *  and form are preserved inside the connector tab; the form is a local unsaved draft (see
  *  mcp-form.tsx). The market button switches to the observed market shell (see
  *  extensions-market.tsx); 刷新 is local only — no provider is polled, no text changes. */
-export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onUseSkill, onCreateViaChat }: { readonly controller?: ExtensionsController; readonly initialTab?: ExtensionTab; readonly onKnowledgeChanged?: () => void; readonly onUseSkill?: (skill: PresetSkill) => void; readonly onCreateViaChat?: (kind: '扩展包' | '技能') => void } = {}): ReactNode {
+export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onUseSkill, onCreateViaChat, readoutKnowledge, onOpenConnectorSetup, onReturnToSession }: { readonly controller?: ExtensionsController; readonly initialTab?: ExtensionTab; readonly onKnowledgeChanged?: () => void; readonly onUseSkill?: (skill: PresetSkill) => void; readonly onCreateViaChat?: (kind: '扩展包' | '技能') => void; readonly readoutKnowledge?: DesktopReadoutKnowledge; readonly onOpenConnectorSetup?: () => void; readonly onReturnToSession?: () => void } = {}): ReactNode {
   const [tab, setTab] = useState<ExtensionTab>(initialTab ?? '扩展包')
   // `市场` is a browse surface; the installed panels always need a concrete kind, and the
   // market keeps its own browse kind so its category tabs never leave the market shell.
@@ -109,6 +111,10 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   const [localId, setLocalId] = useState('')
   const [localSkillPick, setLocalSkillPick] = useState<LocalSkillPick | null>(null)
   const [localSkillNote, setLocalSkillNote] = useState('')
+  // T-W2-04 / WP8.2: the first-connect guide writes this marker before opening 连接器 so the
+  // user can return to the same session with one click after authorization. It is session-window
+  // scoped, never a routing authority.
+  const [returnToSession, setReturnToSession] = useState(() => readSessionWindowBag().sageReturnToSession === true)
   const [localItems, setLocalItems] = useState<Readonly<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>>(() => {
     const p = readSessionWindowBag() as { sageLocalExtensions?: Record<string, unknown> }
     if (p.sageLocalExtensions && typeof p.sageLocalExtensions === "object") {
@@ -205,7 +211,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
     return () => { cancelled = true }
   }, [runtimeAvailable, market])
   useEffect(() => {
-    if (kind !== '连接器') return
+    if (kind !== '连接器' && kind !== '技能') return
     let cancelled = false
     void readDesktopMcpServers().then((catalog) => { if (!cancelled) setMcpCatalog(catalog) })
     return () => { cancelled = true }
@@ -309,7 +315,13 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   if (detail !== null && detail.kind !== 'mcp-server') {
     return <section className="extensions-page" aria-label="扩展详情">
       {detail.kind === 'skill'
-        ? <PresetSkillDetail skill={detail.skill} onBack={() => setDetail(null)} {...(onUseSkill === undefined ? {} : { onUseSkill })} />
+        ? <PresetSkillDetail skill={detail.skill} onBack={() => setDetail(null)} {...(onUseSkill === undefined ? {} : { onUseSkill })}
+          dependencies={buildPresetSkillDependencies(detail.skill, {
+            ...(readoutKnowledge === undefined ? {} : { readoutKnowledge }),
+            ...(mcpCatalog?.state === 'read' ? { mcpServers: mcpCatalog.servers } : {}),
+            mcpCatalogRead: mcpCatalog?.state === 'read',
+          })}
+          {...(onOpenConnectorSetup === undefined ? {} : { onOpenConnectorSetup })} />
         : detail.kind === 'plugin'
           ? <InstalledPluginDetail plugin={detail.plugin} onBack={() => setDetail(null)}
               onAction={(action, plugin) => { void runPluginLifecycle(action, plugin) }}
@@ -349,6 +361,13 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
       title="扩展管理"
       subtitle="管理本机已安装的扩展包、连接器和技能。"
     />
+    {returnToSession
+      ? <div className="sg-global-notice" role="status" data-return-to-session="true">
+        <span>完成连接授权后，可回到原会话继续。</span>
+        <button type="button" className="text-button" aria-label="返回原会话"
+          onClick={() => { writeSessionWindowBag({ sageReturnToSession: null }); setReturnToSession(false); onReturnToSession?.() }}>返回原会话</button>
+      </div>
+      : null}
     <div className="sg-toolbar page-tools extensions-install-row">
       {tabsRow}
       <div className="extensions-install-tools">

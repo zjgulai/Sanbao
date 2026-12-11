@@ -14,6 +14,23 @@ export interface ExpertKnowledgeBindingItem {
   readonly toolCount?: number
 }
 
+export type ExpertKnowledgeBindingState = 'recommended_unconnected' | 'bound_unavailable' | 'bound_queryable'
+
+/** T-W2-04 / UI-07 / WP8.3: the three binding states the expert page must keep apart. A disabled
+ *  or unmounted binding is still bound — it is unavailable, not unbound. */
+export function expertKnowledgeBindingState(item: ExpertKnowledgeBindingItem): ExpertKnowledgeBindingState {
+  if (!item.configured) return item.origin === 'recommended' ? 'recommended_unconnected' : 'bound_unavailable'
+  if (!item.enabled) return 'bound_unavailable'
+  if (item.kind === 'mcp' && item.mountState !== 'mounted') return 'bound_unavailable'
+  return 'bound_queryable'
+}
+
+export const EXPERT_KNOWLEDGE_STATE_LABEL: Readonly<Record<ExpertKnowledgeBindingState, string>> = {
+  recommended_unconnected: '推荐未接入',
+  bound_unavailable: '已绑定不可用',
+  bound_queryable: '已绑定可查询',
+}
+
 export interface AvailableKnowledgeBaseOption {
   readonly baseId: string
   readonly name: string
@@ -28,6 +45,8 @@ export interface ExpertKnowledgePanelProps {
   readonly onAddBinding: (baseId: string, role: 'primary' | 'secondary') => void
   readonly onRemoveBinding: (baseId: string) => void
   readonly onOpenConnectorSetup?: (baseId: string) => void
+  /** T-W2-04: per-base failure copy from the real save route. A key without an entry is clean. */
+  readonly bindingErrors?: Readonly<Record<string, { readonly message: string; readonly code?: string }>>
 }
 
 function bindingStateLabel(item: ExpertKnowledgeBindingItem): string {
@@ -46,6 +65,7 @@ export function ExpertKnowledgePanel({
   onAddBinding,
   onRemoveBinding,
   onOpenConnectorSetup,
+  bindingErrors = {},
 }: ExpertKnowledgePanelProps): ReactNode {
   const unboundBases = availableBases.filter(
     (option) => !bindings.some((binding) => binding.baseId === option.baseId),
@@ -61,7 +81,7 @@ export function ExpertKnowledgePanel({
     <div className="sg-card-header">
       <div className="sg-card-header-text">
         <span className="sg-card-header-title">个人岗位知识库</span>
-        <span className="sg-card-header-subtitle">对话与任务执行时优先参考已启用的专属资料</span>
+        <span className="sg-card-header-subtitle">对话与任务执行时优先参考已启用的专属资料；解绑仅解除关联，不删除知识库</span>
       </div>
     </div>
 
@@ -76,7 +96,10 @@ export function ExpertKnowledgePanel({
               ? 'unmounted'
               : 'ready'
 
-          return <li key={item.baseId} className="matter-row" data-status={statusTone}>
+          const bindingState = expertKnowledgeBindingState(item)
+          const error = bindingErrors[item.baseId]
+
+          return <li key={item.baseId} className="matter-row" data-status={statusTone} data-kb-state={bindingState}>
             <label className="sg-checkbox">
               <input type="checkbox"
                 data-base-id={item.baseId}
@@ -93,6 +116,7 @@ export function ExpertKnowledgePanel({
             <span className="sg-count-badge sg-count-badge-brand">
               {item.origin === 'recommended' ? '推荐' : '自选'}
             </span>
+            <span className="sg-tag" data-kb-state={bindingState}>{EXPERT_KNOWLEDGE_STATE_LABEL[bindingState]}</span>
 
             {!item.configured && onOpenConnectorSetup !== undefined
               ? <button type="button" className="sg-inline-notice-action"
@@ -103,8 +127,12 @@ export function ExpertKnowledgePanel({
 
             {item.origin === 'user'
               ? <Button variant="ghost" data-remove-base-id={item.baseId}
+                title="仅解除专家关联，不删除知识库"
                 onClick={() => onRemoveBinding(item.baseId)}>移除</Button>
               : null}
+            {error === undefined
+              ? null
+              : <p className="page-note" role="status" data-reason={error.code ?? 'knowledge-binding-failed'}>{error.message}</p>}
           </li>
         })}
       </ul>}

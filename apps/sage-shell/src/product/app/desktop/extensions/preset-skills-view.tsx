@@ -2,15 +2,27 @@
  *  as matrix cards; tapping a card opens a full-page detail showing only fields the repository
  *  actually holds (title, summary, SOP brief, experts). Fields the design draws but no data
  *  source carries (前置条件 / 需要的资料 / 产出 / 验收条件) are not rendered and not
- *  placeholdered (ADR-0448 D6). */
+ *  placeholdered (ADR-0448 D6).
+ *
+ *  T-W2-04 (EVO-R049/R050/R051): a card speaks source and body availability in one metadata line;
+ *  a declaration-only skill (no SKILL.md body) can never be labelled available and its use action
+ *  stays disabled. The 45 drawer adds 「运行声明需要的能力（依赖）」 with honest ready / missing /
+ *  pending / unverified states. Selecting a skill never claims it is loaded. */
 import type { ReactNode } from 'react'
 import { presetSkillCatalog, type PresetSkill } from './preset-skills.js'
+import type { PresetSkillDependencyModel } from './preset-skill-dependencies.js'
 import { SKILL_SOP_BRIEFS } from '../../../experts/expert-skill-bundles.js'
 import { ExtensionCard, ExtensionDetailShell } from './extension-items.js'
 
 export function presetSkillMatchesQuery(skill: PresetSkill, q: string): boolean {
   return q === '' || skill.title.toLowerCase().includes(q) || skill.id.toLowerCase().includes(q)
     || skill.experts.some((e) => e.alias.toLowerCase().includes(q) || e.title.toLowerCase().includes(q))
+}
+
+const BODY_NOTE = '仅声明 · 无正文'
+
+function skillMetaLine(skill: PresetSkill): string {
+  return `内置 · ${skill.purpose} · ${skill.hasBody ? '有正文' : BODY_NOTE} · 用于 ${String(skill.experts.length)} 位专家`
 }
 
 export function PresetSkillGroups({ query, onOpen, onUseSkill }: {
@@ -21,7 +33,7 @@ export function PresetSkillGroups({ query, onOpen, onUseSkill }: {
   const catalog = presetSkillCatalog()
   const q = query.trim().toLowerCase()
   return <section className="preset-skills" aria-label="预置技能">
-    <p className="page-note extensions-section-label">预置技能 · {catalog.total} 项 · 按业务组</p>
+    <p className="page-note extensions-section-label">预置技能 · {catalog.total} 项 · 内置来源 · 按业务组</p>
     {catalog.groups.map((group) => {
       const visible = group.skills.filter((skill) => presetSkillMatchesQuery(skill, q))
       if (visible.length === 0) return null
@@ -32,12 +44,16 @@ export function PresetSkillGroups({ query, onOpen, onUseSkill }: {
             badges={[
               { label: '预置', badge: 'origin' },
               ...(skill.hasSop ? [{ label: '有 SOP', badge: 'info' as const }] : []),
+              ...(skill.hasBody ? [] : [{ label: '仅声明', badge: 'state' as const }]),
             ]}
             description={skill.summary}
-            note={`用于 ${String(skill.experts.length)} 位专家`}
+            note={skillMetaLine(skill)}
             onOpen={() => onOpen(skill)}>
             {onUseSkill !== undefined
-              ? <button type="button" className="text-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>使用技能</button>
+              ? skill.hasBody
+                ? <button type="button" className="text-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>使用技能</button>
+                : <button type="button" className="text-button" disabled aria-label={`${skill.title} 仅声明，无正文，不能使用`}
+                  title="该技能只有声明与 SOP 简报，没有可加载的正文" data-skill-body="declaration-only">仅声明，无正文</button>
               : null}
           </ExtensionCard>)}
         </div>
@@ -46,10 +62,36 @@ export function PresetSkillGroups({ query, onOpen, onUseSkill }: {
   </section>
 }
 
-export function PresetSkillDetail({ skill, onBack, onUseSkill }: {
+function SkillDependencies({ model, onOpenConnectorSetup }: {
+  readonly model: PresetSkillDependencyModel
+  readonly onOpenConnectorSetup?: () => void
+}): ReactNode {
+  return <section className="extension-detail-section" aria-label="运行声明需要的能力">
+    <h2>运行声明需要的能力（依赖）</h2>
+    <p className="page-note">依赖是专家岗位的声明，不自动授予权限；必需项失败时不会静默隐藏。</p>
+    <ul className="sg-list" data-skill-dependencies="declared">
+      {model.items.map((item) => <li key={item.id} className="matter-row" data-dependency-kind={item.kind} data-dependency-state={item.state}>
+        <span className="sg-count-badge sg-count-badge-brand">{item.kind === 'knowledge' ? '知识库' : item.kind === 'connector' ? '连接器' : '工具'}</span>
+        <div><strong>{item.label}</strong><p>{item.detail}</p></div>
+        <span className="sg-mcp-probe-meta" data-status={item.state}>{item.state === 'ready' ? '已就绪' : item.state === 'missing' ? '缺失阻塞' : item.state === 'pending' ? '待核对' : '未核验'}</span>
+        {item.state === 'missing' && item.kind === 'connector' && onOpenConnectorSetup !== undefined
+          ? <button type="button" className="sg-inline-notice-action" aria-label={`去连接器处理 ${item.label}`}
+            onClick={onOpenConnectorSetup}>去连接器</button>
+          : null}
+      </li>)}
+    </ul>
+    {model.blocked
+      ? <p className="sg-inline-notice" role="status" data-reason="skill-dependency-missing">有依赖缺失；选中该技能会保留选择并提示阻塞，不会静默换技能。</p>
+      : null}
+  </section>
+}
+
+export function PresetSkillDetail({ skill, onBack, onUseSkill, dependencies, onOpenConnectorSetup }: {
   readonly skill: PresetSkill
   readonly onBack: () => void
   readonly onUseSkill?: (skill: PresetSkill) => void
+  readonly dependencies?: PresetSkillDependencyModel
+  readonly onOpenConnectorSetup?: () => void
 }): ReactNode {
   const brief = SKILL_SOP_BRIEFS[skill.id]
   const sopText = brief?.sop ?? [
@@ -60,17 +102,33 @@ export function PresetSkillDetail({ skill, onBack, onUseSkill }: {
     `【调用方式】在会话输入框或点击上方「在对话中使用此技能」加载，自动注入对应分析维度与交付结构。`,
   ].join('\n')
   return <ExtensionDetailShell backLabel="技能" title={skill.title}
-    meta={`预置 · ${skill.id}${skill.hasSop ? ' · 有 SOP' : ''}`}
+    meta={skillMetaLine(skill)}
     ariaLabel={`技能详情 ${skill.title}`} onBack={onBack}>
     <section className="extension-detail-section" aria-label="技能功能说明">
       <div className="partition-header">
         <h2>这个技能做什么</h2>
         {onUseSkill !== undefined
-          ? <button type="button" className="primary-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>在对话中使用此技能</button>
+          ? skill.hasBody
+            ? <button type="button" className="primary-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>在对话中使用此技能</button>
+            : <button type="button" className="primary-button" disabled
+              aria-label={`${skill.title} 仅声明，无正文，不能使用`} data-skill-body="declaration-only"
+              title="该技能只有声明与 SOP 简报，没有可加载的正文">仅声明，无正文</button>
           : null}
       </div>
       <p className="extension-detail-summary">{skill.summary ?? '提供该业务领域的标准化分析框架与执行步骤。'}</p>
     </section>
+    <section className="extension-detail-section" aria-label="可用性与加载边界">
+      <h2>可用性与加载边界</h2>
+      <dl className="extension-facts">
+        <div><dt>正文</dt><dd>{skill.hasBody ? '有正文，可加入本次请求' : BODY_NOTE}</dd></div>
+        <div><dt>加载</dt><dd>已选择 ≠ 已加载；实际由专家在发送后按需加载</dd></div>
+        <div><dt>来源</dt><dd>内置（随产品发布）</dd></div>
+      </dl>
+      {skill.hasBody ? null : <p className="sg-inline-notice" role="status" data-reason="skill-body-missing">该技能只有声明与 SOP 简报，没有可加载的正文，因此不提供「使用技能」。</p>}
+    </section>
+    {dependencies !== undefined
+      ? <SkillDependencies model={dependencies} {...(onOpenConnectorSetup === undefined ? {} : { onOpenConnectorSetup })} />
+      : null}
     <section className="extension-detail-section" aria-label="使用专家">
       <h2>使用专家 <span>{String(skill.experts.length)}</span></h2>
       <div className="review-experts">

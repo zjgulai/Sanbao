@@ -9,8 +9,9 @@ import type { DesktopReadoutKnowledge } from '../client/client.js'
 import type { DesktopMcpServer } from '../extensions/mcp-actions.js'
 import { selectDesktopInput } from '../session/session-family.js'
 import type { AvailableKnowledgeBaseOption, ExpertKnowledgeBindingItem } from './expert-knowledge-panel.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 
-function normalizeServerKey(name: string): string {
+export function normalizeServerKey(name: string): string {
   return name.trim().toLowerCase().replaceAll('-', '_')
 }
 
@@ -78,16 +79,33 @@ export function syncExpertSessionSelections(input: {
   readonly boundBaseIds?: readonly string[]
   readonly setPendingKbIds: (ids: readonly string[]) => void
   readonly refreshNow: () => void
+  readonly setNotice?: (text: string) => void
 }): void {
   const explicitSkill = /^\[\/skill:([^\]]+)\]/u.exec(input.promptText)?.[1]
   const bundle = EXPERT_PRESET_BUNDLES[input.expert.id]
   const targetSkill = explicitSkill ?? bundle?.coreSkills[0]
   if (input.hasSession && targetSkill !== undefined) {
-    void selectDesktopInput({ kind: 'skill', ref: targetSkill }).then(() => input.refreshNow())
+    // T-W2-04: a selected skill is not a loaded skill, and a refusal is visible. The draft is
+    // never rewritten here, so a refused selection cannot take the assignment text with it.
+    void selectDesktopInput({ kind: 'skill', ref: targetSkill }).then((outcome) => {
+      if (outcome.kind === 'refused') {
+        input.setNotice?.(explainRefusal('专家专属技能未加入本次请求', outcome.code, '草稿已保留，可继续发送。'))
+      } else if (outcome.kind === 'unknown') {
+        input.setNotice?.('没确认专家专属技能是否已选择；草稿已保留，可稍后重试。')
+      }
+      input.refreshNow()
+    })
   }
   const baseIds = input.boundBaseIds ?? []
   if (input.hasSession && baseIds.length > 0) {
-    void Promise.all(baseIds.map((ref) => selectDesktopInput({ kind: 'knowledge', ref }))).then(() => input.refreshNow())
+    void Promise.all(baseIds.map(async (ref) => ({ ref, outcome: await selectDesktopInput({ kind: 'knowledge', ref }) })))
+      .then((results) => {
+        const failed = results.filter((entry) => entry.outcome.kind !== 'selected')
+        if (failed.length > 0) {
+          input.setNotice?.(`已选择 ${String(baseIds.length - failed.length)} 个知识库；${String(failed.length)} 个未生效（${failed.map((entry) => entry.ref).join('、')}）。草稿已保留。`)
+        }
+        input.refreshNow()
+      })
   } else if (!input.hasSession && baseIds.length > 0) {
     input.setPendingKbIds(baseIds)
   }

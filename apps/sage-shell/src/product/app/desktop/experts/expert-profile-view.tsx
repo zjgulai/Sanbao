@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import { EXPERT_PRESET_BUNDLES } from '../../../experts/expert-skill-bundles.js'
+import { presetSkillHasBody } from '../../../experts/preset-skill-bodies.js'
 import { resolveExpertToolPolicy } from '../../../experts/expert-tool-policy.js'
 import { deriveExpertDeliverableWorkflow, type ExpertDeliverableWorkflow } from '../../../commerce/overseas-commerce-engine.js'
 import type { ExpertRecord } from '../../../expert-registry.generated.js'
@@ -15,7 +16,7 @@ import { handleTablistKeyDown } from '../ui/tablist.js'
 import { TabPanel } from '../ui/tab-panel.js'
 import { fetchCustomExperts, postExpertDirectory, type CustomExpertEntry } from './expert-directory.js'
 import { buildExpertKnowledgePanelModel, resolveActiveExpertKnowledgeBaseIds } from './expert-kb-bridge.js'
-import { ExpertKnowledgePanel } from './expert-knowledge-panel.js'
+import { ExpertKnowledgePanel, expertKnowledgeBindingState } from './expert-knowledge-panel.js'
 import type { DesktopAgentPresetMetrics } from '../settings/route-metrics-parsers.js'
 import { EXPERT_RUNTIME_LABEL, expertRuntimeState, resolveExpertPresetMetric, type DesktopExpertRoster } from './expert-runtime-state.js'
 
@@ -83,12 +84,29 @@ export function ExpertProfileView({
   const [customEditDraft, setCustomEditDraft] = useState<{ readonly name: string; readonly role: string; readonly duty: string }>({ name: '', role: '', duty: '' })
   const [customBusy, setCustomBusy] = useState(false)
   const [customNotice, setCustomNotice] = useState<string | null>(null)
-  const [kbNotice, setKbNotice] = useState<string | null>(null)
+  const [kbErrors, setKbErrors] = useState<Readonly<Record<string, { readonly message: string; readonly code?: string }>>>({})
+  const clearKbError = (baseId: string) => setKbErrors((prev) => {
+    if (!(baseId in prev)) return prev
+    const next = { ...prev }
+    delete next[baseId]
+    return next
+  })
+  const setKbError = (baseId: string, message: string, code?: string) => setKbErrors((prev) => ({
+    ...prev,
+    [baseId]: code === undefined ? { message } : { message, code },
+  }))
 
   const traits = splitTraits(expert.personality)
   const presetMetric = resolveExpertPresetMetric(expert.id, agentPresetMetrics)
   const selectedBoundKbIds = resolveActiveExpertKnowledgeBaseIds(expert.id, readoutKnowledge)
   const kbModel = buildExpertKnowledgePanelModel(expert.id, readoutKnowledge, mcpServers)
+  const expertConnectorBindings = kbModel.bindings.filter((binding) => binding.kind === 'mcp')
+  const kbStateCounts = kbModel.bindings.reduce(
+    (counts, binding) => { counts[expertKnowledgeBindingState(binding)] += 1; return counts },
+    { recommended_unconnected: 0, bound_unavailable: 0, bound_queryable: 0 },
+  )
+  const coreSkillCount = EXPERT_PRESET_BUNDLES[expert.id]?.coreSkills.length ?? 0
+  const coreSkillBodyCount = (EXPERT_PRESET_BUNDLES[expert.id]?.coreSkills ?? []).filter((skillId) => presetSkillHasBody(skillId)).length
   const peers = directoryExperts.filter(peer => peer.id !== expert.id
     && (expert.group === null ? peer.roleKind === 'MGT' : peer.group === expert.group))
 
@@ -216,6 +234,7 @@ export function ExpertProfileView({
         : null}
       <div className="sg-profile-layout">
         <div className="sg-mcp-v2">
+        <p className="sg-help" data-expert-assembly="three-part">专家三元组装：岗位 SOP 职责 + 岗位默认知识库 + 声明取用的扩展能力。三者是资料与能力声明，不等于权限授予。</p>
         {presetMetric !== null && presetMetric.turns > 0
           ? <section className="sg-card expert-metrics-strip" aria-label="运行指标">
             <h2>运行指标</h2>
@@ -235,9 +254,38 @@ export function ExpertProfileView({
             ? <>
               <div className="sg-divider" />
               <h2>岗位 Preset 与专属垂类技能包（{EXPERT_PRESET_BUNDLES[expert.id]!.presetId}）</h2>
+              <p className="sg-help">声明取用的扩展能力（技能 / 连接器 / 内置工具）；关联技能名不等于已加载；技能 {String(coreSkillCount)} 项，其中有正文 {String(coreSkillBodyCount)} 项。</p>
               <div className="sg-traits" aria-label="专属技能包">
-                {EXPERT_PRESET_BUNDLES[expert.id]!.coreSkills.map((sk) => <button key={sk} type="button" className="sg-tag text-button" aria-label={`选用专家技能 ${sk}`} disabled={onStartChat === undefined} onClick={() => onStartChat?.(expert, `[/skill:${sk}] ${promptText}`, EXPERT_PRESET_BUNDLES[expert.id]?.presetId, ...(selectedBoundKbIds.length === 0 ? [] : [selectedBoundKbIds]))}>{sk}</button>)}
+                {EXPERT_PRESET_BUNDLES[expert.id]!.coreSkills.map((sk) => {
+                  const hasBody = presetSkillHasBody(sk)
+                  return <button key={sk} type="button" className="sg-tag text-button"
+                    data-skill-body={hasBody ? 'body' : 'declaration-only'}
+                    aria-label={hasBody ? `选用专家技能 ${sk}` : `${sk} 仅声明，无正文，不能使用`}
+                    title={hasBody ? undefined : '该技能只有声明与 SOP 简报，没有可加载的正文'}
+                    disabled={onStartChat === undefined || !hasBody}
+                    onClick={() => onStartChat?.(expert, `[/skill:${sk}] ${promptText}`, EXPERT_PRESET_BUNDLES[expert.id]?.presetId, ...(selectedBoundKbIds.length === 0 ? [] : [selectedBoundKbIds]))}>{hasBody ? sk : `${sk} · 仅声明`}</button>
+                })}
               </div>
+              <div className="sg-divider" />
+              <h2>汇总所需连接</h2>
+              {expertConnectorBindings.length === 0
+                ? <p className="sg-help">未声明外部连接；运行时只使用本次任务指定的资料与内置工具。</p>
+                : <ul className="sg-list" aria-label="汇总所需连接">
+                  {expertConnectorBindings.map((binding) => {
+                    const connected = binding.configured && binding.mountState === 'mounted'
+                    return <li key={binding.baseId} className="matter-row" data-connector-state={connected ? 'connected' : 'disconnected'}>
+                      <span className="sg-count-badge sg-count-badge-brand">{connected ? '已连' : '未连'}</span>
+                      <div><strong>{binding.name}</strong><p>{connected ? `${String(binding.toolCount ?? 0)} 个工具可用` : '尚未授权或未挂载，使用前需连接'}</p></div>
+                      {!connected && onOpenConnectorSetup !== undefined
+                        ? <button type="button" className="sg-inline-notice-action" aria-label={`去连接器处理 ${binding.name}`}
+                          onClick={() => onOpenConnectorSetup(binding.baseId)}>去连接器</button>
+                        : null}
+                    </li>
+                  })}
+                </ul>}
+              <div className="sg-divider" />
+              <h2>岗位默认知识库</h2>
+              <p className="sg-help">推荐未接入 {String(kbStateCounts.recommended_unconnected)} · 已绑定不可用 {String(kbStateCounts.bound_unavailable)} · 已绑定可查询 {String(kbStateCounts.bound_queryable)}；解绑仅解除关联，不删除知识库。</p>
             </>
             : null}
           {customIds.has(expert.id)
@@ -289,7 +337,7 @@ export function ExpertProfileView({
               availableBases={kbModel.availableBases}
               onToggleBinding={(baseId, enabled) => {
                 const cur = kbModel.bindings.find((b) => b.baseId === baseId)
-                setKbNotice(null)
+                clearKbError(baseId)
                 void createDesktopKnowledgeBase({
                   kind: 'expert-binding-set',
                   expertId: expert.id,
@@ -299,11 +347,11 @@ export function ExpertProfileView({
                   ...(cur?.origin === undefined ? {} : { origin: cur.origin }),
                 }).then((outcome) => {
                   if (outcome.ok) onKnowledgeChanged?.()
-                  else setKbNotice(explainRefusal('专家知识库绑定未生效', outcome.code ?? 'knowledge-store-unavailable'))
+                  else setKbError(baseId, explainRefusal('专家知识库绑定未生效', outcome.code ?? 'knowledge-store-unavailable'), outcome.code ?? 'knowledge-store-unavailable')
                 })
               }}
               onAddBinding={(baseId, role) => {
-                setKbNotice(null)
+                clearKbError(baseId)
                 void createDesktopKnowledgeBase({
                   kind: 'expert-binding-set',
                   expertId: expert.id,
@@ -313,20 +361,20 @@ export function ExpertProfileView({
                   origin: 'user',
                 }).then((outcome) => {
                   if (outcome.ok) onKnowledgeChanged?.()
-                  else setKbNotice(explainRefusal('添加专家知识库绑定未生效', outcome.code ?? 'knowledge-store-unavailable'))
+                  else setKbError(baseId, explainRefusal('添加专家知识库绑定未生效', outcome.code ?? 'knowledge-store-unavailable'), outcome.code ?? 'knowledge-store-unavailable')
                 })
               }}
               onRemoveBinding={(baseId) => {
-                setKbNotice(null)
+                clearKbError(baseId)
                 void createDesktopKnowledgeBase({ kind: 'expert-binding-remove', expertId: expert.id, baseId })
                   .then((outcome) => {
                     if (outcome.ok) onKnowledgeChanged?.()
-                    else setKbNotice(explainRefusal('移除专家知识库绑定未生效', outcome.code ?? 'knowledge-store-unavailable'))
+                    else setKbError(baseId, explainRefusal('移除专家知识库绑定未生效', outcome.code ?? 'knowledge-store-unavailable'), outcome.code ?? 'knowledge-store-unavailable')
                   })
               }}
+              bindingErrors={kbErrors}
               {...(onOpenConnectorSetup === undefined ? {} : { onOpenConnectorSetup })}
             />
-            {kbNotice !== null ? <p className="page-note" role="status">{kbNotice}</p> : null}
           </>
           : null}
         </div>
@@ -346,6 +394,9 @@ export function ExpertProfileView({
             return <div className="sg-deliverable-workflow" aria-label="专属交付物工作流">
               <div className="sg-divider" />
               <span className="sg-badge">标准交付物：{wf.deliverableName}</span>
+              <span className="sg-tag" data-workflow-state={onStartDeliverableWorkflow !== undefined || onStartChat !== undefined ? 'callable' : 'catalogue_only'}>
+                {onStartDeliverableWorkflow !== undefined || onStartChat !== undefined ? '可调用' : '仅目录展示'}
+              </span>
               <h2>{wf.planTitle}</h2>
               <ul className="sg-profile-list">
                 {wf.planSteps.map((st, idx) => <li key={idx}><span>{`0${String(idx + 1)}`}</span><div><p>{st}</p></div></li>)}

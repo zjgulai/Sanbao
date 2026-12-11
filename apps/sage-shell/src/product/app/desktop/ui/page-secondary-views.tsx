@@ -38,6 +38,7 @@ import { DesktopSettingsView, type SettingsPane } from '../settings/settings-vie
 import { UsageBillingPage } from '../settings/usage-billing-page.js'
 import { WorkspacePage } from '../workspace/workspace-and-matter-pages.js'
 import { DESKTOP_COPY } from './copy-catalog.js'
+import { explainRefusal } from './reason-copy.js'
 
 export interface SecondaryDesktopPageContext {
   readonly page: Page
@@ -166,7 +167,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         onStartChat={(expert, promptText, _presetId, boundBaseIds) => {
           setActiveExpert(expert)
           changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`)
-          syncExpertSessionSelections({ hasSession: session !== undefined, expert, promptText, ...(boundBaseIds === undefined ? {} : { boundBaseIds }), setPendingKbIds, refreshNow })
+          syncExpertSessionSelections({ hasSession: session !== undefined, expert, promptText, ...(boundBaseIds === undefined ? {} : { boundBaseIds }), setPendingKbIds, refreshNow, setNotice })
           setNotice(`已选择专家「${expert.alias}（${expert.title}）」，交办目标已填入草稿，确认后可发送。`)
           setComposeNew(true)
           setPage('新任务')
@@ -182,7 +183,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
           if (session !== undefined) {
             void createDesktopPlan({ matterRef: session.context.matterRef, title: wf.planTitle, steps: [...wf.planSteps] }).then(() => refreshNow())
           }
-          setNotice(`已加载专家「${expert.alias}」的三步交付计划与标准产物模板「${wf.deliverableName}」。`)
+          setNotice(`已选择专家「${expert.alias}」的三步交付计划与标准产物模板「${wf.deliverableName}」；发送后按需执行。`)
           setComposeNew(false)
           setPage('新任务')
         }}
@@ -208,13 +209,24 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
           setComposeNew(true)
           setPage('新任务')
         }}
+        onOpenConnectorSetup={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }}
+        {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+        onReturnToSession={() => { setComposeNew(false); setPage('新任务') }}
         onUseSkill={(skill) => {
           const snippet = `[/skill:${skill.id}] 请使用「${skill.title}」技能（${skill.summary ?? ''}）处理以下任务：`
           changeDraft(draft.trim() === '' ? snippet : `${draft}\n${snippet}`)
           if (session !== undefined) {
-            void import('../session/session-family.js').then(({ selectDesktopInput }) => selectDesktopInput({ kind: 'skill', ref: skill.id })).then(() => refreshNow())
+            // T-W2-04 / EVO-R051: a selection is not a load. Only the kernel's real receipt may
+            // change the sentence; a refusal keeps the draft and names the cause, never 已加载.
+            void import('../session/session-family.js').then(({ selectDesktopInput }) => selectDesktopInput({ kind: 'skill', ref: skill.id })).then((outcome) => {
+              if (outcome.kind === 'selected') setNotice(`已选择技能「${skill.title}」；尚未加载，发送后按需加载。`)
+              else if (outcome.kind === 'refused') setNotice(explainRefusal('技能未加入本次请求', outcome.code, '草稿已保留。'))
+              else setNotice('没确认技能是否已选择；草稿已保留，可稍后重试。')
+              refreshNow()
+            })
+          } else {
+            setNotice(`已选择技能「${skill.title}」；尚未加载，发送后按需加载。`)
           }
-          setNotice(`已加载技能「${skill.title}」，补充具体任务后即可发送。`)
           setComposeNew(false)
           setPage('新任务')
         }}

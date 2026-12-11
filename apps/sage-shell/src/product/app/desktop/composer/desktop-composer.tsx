@@ -3,6 +3,7 @@ import { adoptDesktopAttachmentBlob, cancelDesktopAttachment, pickDesktopAttachm
 import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopLocalTokenLimits, DesktopReadoutKnowledge, DesktopSessionPlanMode } from '../client/client.js'
 import { ComposerBindingsRow } from './composer-bindings-row.js'
 import { ComposerChipStrip } from './composer-chip-strip.js'
+import { FirstConnectGuide } from './first-connect-guide.js'
 import { ComposerHints } from './composer-hints.js'
 import type { DesktopContextUsage } from '../session/session-compaction.js'
 import { useComposerKnowledgeState } from './composer-knowledge-chips.js'
@@ -34,7 +35,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onForkWithSummary, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onForkWithSummary, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack, onOpenConnectors }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -87,6 +88,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly sessionGoal?: { readonly objective: string, readonly phase: string, readonly roundsStarted: number | null, readonly maxGoalRounds: number | null, readonly activation: string | null } | null
   readonly sessionColumn?: boolean
   readonly readoutKnowledge?: DesktopReadoutKnowledge
+  /** T-W2-04 / WP8.2: navigate to 扩展 › 连接器 without opening OAuth inside the conversation. */
+  readonly onOpenConnectors?: () => void
   readonly pendingKnowledgeBaseIds?: readonly string[]
   readonly pendingKnowledgeExcludedBaseIds?: readonly string[]
   readonly onTogglePendingKnowledgeBase?: (baseId: string, nextSelected: boolean) => void
@@ -588,6 +591,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const composerState = composerStateOf({ executing, paused, busy, uncertain, sendBlocked, draft })
   const statusLine = composerStatusLineOf({ executing, paused, busy, uncertain, sendBlocked, hasSession, draft })
   return <div className={sessionColumn ? 'home-composer home-composer--session' : 'home-composer'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} data-composer-state={composerState}>
+    <FirstConnectGuide expert={activeExpert ?? null} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} {...(onOpenConnectors === undefined ? {} : { onOpenConnectors })} />
     <div className={dragActive ? 'composer composer-with-context composer-drop-hover' : 'composer composer-with-context'}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes('Files')) return
