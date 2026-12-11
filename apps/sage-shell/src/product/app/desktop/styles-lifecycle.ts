@@ -30,6 +30,15 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .usage-figure strong { font-size: var(--sage-fs-display); font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .usage-bar { height: 6px; border-radius: 999px; background: var(--sage-overlay); overflow: hidden; }
 .sage-desktop .usage-bar span { display: block; height: 100%; background: var(--sage-brand); }
+/* T-W1-04 A2: the scope sentence sits directly under the page header, before any number. */
+.sage-desktop .usage-scope-note { font-size: var(--sage-fs-sm); color: var(--sage-muted); }
+/* T-W1-04 A4: the two context watermarks. padding-block 4px keeps the pill above the Craft floor;
+   a triggered watermark uses a solid tinted surface, never opacity. */
+.sage-desktop .usage-watermarks { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: var(--sage-fs-sm); }
+.sage-desktop .usage-watermark { padding: 4px 8px; border: 1px solid var(--sage-border); border-radius: 999px; color: var(--sage-faint); background: var(--sage-surface); }
+.sage-desktop .usage-watermark[data-triggered="true"] { border-color: var(--sage-warning); color: var(--sage-warning); background: var(--sage-raised); }
+.sage-desktop .usage-watermark-current { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--sage-muted); }
+.sage-desktop .usage-watermark-current[data-triggered="true"] { color: var(--sage-warning); }
 .sage-desktop .team-row { flex-wrap: wrap; }
 .sage-desktop .team-members { flex-basis: 100%; margin: 8px 0 0; }
 .sage-desktop .team-members .matter-row { gap: 12px; }
@@ -173,6 +182,10 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .product-sidebar .sidebar-label { margin: 12px 4px 4px 12px; font-weight: 500; letter-spacing: 0.02em; color: var(--sage-muted); }
 .sage-desktop .product-sidebar .sidebar-bottom { margin-top: 0; flex-shrink: 0; padding: 12px 0; position: static; background: var(--sage-sidebar); border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .product-sidebar .account-row { min-height: 44px; padding: 0 8px; }
+/* T-W1-04 A1: while a settings subpage is open, this row is the rail's only highlight — the
+   256px sidebar never lights a 工作 item for a page that lives under 账号与设置. */
+.sage-desktop .product-sidebar .account-row.active { background: var(--sage-overlay); color: var(--sage-ink); }
+.sage-desktop .product-sidebar .account-row[aria-current="page"] strong { color: var(--sage-ink); }
 .sage-desktop .sidebar-kbd { margin-left: auto; padding: 0; border: 0; background: none; color: var(--sage-faint); font-family: inherit; font-size: var(--sage-fs-xs); font-weight: 400; letter-spacing: 0.02em; line-height: 16px; }
 /* 新任务 is a primary action card, not a permanently highlighted row: it keeps the surface card
    in every state. Hover stays explicit because the shared .sidebar-row:hover is lighter. */

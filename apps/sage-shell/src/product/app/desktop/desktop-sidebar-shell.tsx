@@ -141,7 +141,8 @@ const QUICK_APPEARANCE_FIELDS = [
   { key: 'contentWidth', label: '内容宽度' },
 ] as const
 
-export function AccountEntry({ account, navigate, preferences, diagnostics }: { readonly account: DesktopAccountState, readonly navigate: (page: Page) => void, readonly preferences: DevicePreferencesController, readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null; readonly updater?: DesktopAppUpdaterStatus | undefined } }): ReactNode {
+export function AccountEntry({ account, navigate, preferences, diagnostics, currentPage }: { readonly account: DesktopAccountState, readonly navigate: (page: Page) => void, readonly preferences: DevicePreferencesController, /** T-W1-04 A1: the settings subpages all live under 账号与设置, so this row is the one
+   *  highlight the 256px rail carries while any of them is open. */ readonly currentPage?: Page, readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null; readonly updater?: DesktopAppUpdaterStatus | undefined } }): ReactNode {
   const [open, setOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const locale = useDesktopLocale()
@@ -191,7 +192,8 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
     : null
   return <div className="account-root" ref={root} onKeyDown={open ? keys : undefined}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
-    <button className="account-row" ref={opener} aria-label="账号与设置" title="账号与设置" aria-haspopup="dialog"
+    <button className={`account-row${currentPage === '账号与设置' ? ' active' : ''}`} ref={opener} aria-label="账号与设置" title="账号与设置" aria-haspopup="dialog"
+      aria-current={currentPage === '账号与设置' ? 'page' : undefined}
       aria-expanded={open} aria-controls={open ? 'sage-account-menu' : undefined}
       onClick={() => { if (open) close(); else setOpen(true) }}>
       <span className="avatar" aria-hidden="true">S</span><span><strong>账号与设置</strong><small>{identity}</small></span><Icon name="down" size={16} />
@@ -502,6 +504,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
     return () => window.removeEventListener('keydown', onNarrowToggle)
   }, [hoveredWs])
   const positive = (count: number | null | undefined): number | null => count !== undefined && count !== null && count > 0 ? count : null
+  // 工作流 is a deterministic delivery entry: it never carries an unread badge (C1 / ADR-0652 D2).
   const navBadge = (label: string): number | null => label === '收件' ? positive(inboxCount) : label === '进行中' ? positive(inProgressCount) : null
   // Figma 25: 单击打开并标为已读（仅当投影 unread）；双击标题开重命名；右键开菜单；
   // 悬停把状态点让位给真实 updatedAt 与归档钮。draft 行（matterRef=null）不可交互。
