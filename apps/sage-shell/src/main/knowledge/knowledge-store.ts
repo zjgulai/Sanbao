@@ -23,6 +23,7 @@ import type {
   KnowledgeBaseSummary,
   McpKnowledgeBinding,
 } from '../../appservice/contracts.js'
+import type { ExternalSourceRange, KnowledgeOwnershipScope } from '../../domain/evo-contracts.js'
 import { getDefaultKbProtocolTemplate } from '../../product/experts/expert-kb-protocol.js'
 import { chunkCsvKnowledgeText, chunkKnowledgeText } from './knowledge-chunk.js'
 import { isRecord } from '../../base/record.js'
@@ -54,6 +55,44 @@ export function knowledgeBasesIndexPath(root: string): string {
 
 const SAFE_BASE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u
 const MCP_SERVER_NAME_RE = /^[A-Za-z0-9_-]{1,32}$/u
+const CONNECTION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu
+const OWNERSHIP_SCOPES: readonly KnowledgeOwnershipScope[] = ['personal', 'org', 'business_domain', 'business_scenario', 'company', 'sage_pack']
+const RANGE_MODES: readonly ExternalSourceRange['rangeMode'][] = ['entire_connection', 'scoped_containers']
+const RANGE_VALIDATION_STATES: readonly ExternalSourceRange['validationState'][] = ['pending', 'verified', 'inaccessible', 'unsupported', 'stale']
+
+function parseOwnershipScope(value: unknown): KnowledgeOwnershipScope | null {
+  return typeof value === 'string' && (OWNERSHIP_SCOPES as readonly string[]).includes(value)
+    ? value as KnowledgeOwnershipScope : null
+}
+
+function parseExternalSourceRange(value: unknown): ExternalSourceRange | null {
+  if (!isRecord(value)) return null
+  if (!Object.keys(value).every((key) => ['connectionId', 'rangeMode', 'containerRefs', 'validationState'].includes(key))) return null
+  const { connectionId, rangeMode, containerRefs, validationState } = value
+  if (typeof connectionId !== 'string' || !CONNECTION_ID_RE.test(connectionId)) return null
+  if (typeof rangeMode !== 'string' || !(RANGE_MODES as readonly string[]).includes(rangeMode)) return null
+  if (typeof validationState !== 'string' || !(RANGE_VALIDATION_STATES as readonly string[]).includes(validationState)) return null
+  if (!Array.isArray(containerRefs) || containerRefs.length > 64) return null
+  const parsedRefs: ExternalSourceRange['containerRefs'][number][] = []
+  for (const raw of containerRefs) {
+    if (!isRecord(raw)) return null
+    if (!Object.keys(raw).every((key) => ['externalId', 'label', 'isDynamicContainer'].includes(key))) return null
+    if (typeof raw.externalId !== 'string' || raw.externalId.trim() === '' || raw.externalId.length > 256) return null
+    if (raw.label !== undefined && (typeof raw.label !== 'string' || raw.label.length > 128)) return null
+    if (typeof raw.isDynamicContainer !== 'boolean') return null
+    parsedRefs.push({
+      externalId: raw.externalId.trim(),
+      ...(raw.label === undefined ? {} : { label: raw.label.trim() }),
+      isDynamicContainer: raw.isDynamicContainer,
+    })
+  }
+  return {
+    connectionId,
+    rangeMode: rangeMode as ExternalSourceRange['rangeMode'],
+    containerRefs: parsedRefs,
+    validationState: validationState as ExternalSourceRange['validationState'],
+  }
+}
 
 function parseMcpBinding(value: unknown): McpKnowledgeBinding | null {
   if (!isRecord(value)) return null
@@ -63,9 +102,16 @@ function parseMcpBinding(value: unknown): McpKnowledgeBinding | null {
     'unavailableFallbackText',
     'recommendedPresetRef',
     'connectorRemoved',
+    'ownershipScope',
+    'sourceRange',
+    'connectorRemovedReason',
+    'connectorRemovedAt',
   ])
   if (!Object.keys(value).every((key) => allowed.has(key))) return null
-  const { mcpServerName, usageProtocol, unavailableFallbackText, recommendedPresetRef, connectorRemoved } = value
+  const {
+    mcpServerName, usageProtocol, unavailableFallbackText, recommendedPresetRef, connectorRemoved,
+    ownershipScope, sourceRange, connectorRemovedReason, connectorRemovedAt,
+  } = value
   if (typeof mcpServerName !== 'string' || !MCP_SERVER_NAME_RE.test(mcpServerName)) return null
   if (typeof usageProtocol !== 'string' || usageProtocol.length > 2048) return null
   if (typeof unavailableFallbackText !== 'string' || unavailableFallbackText.length > 512) return null
@@ -74,12 +120,22 @@ function parseMcpBinding(value: unknown): McpKnowledgeBinding | null {
     return null
   }
   if (connectorRemoved !== undefined && typeof connectorRemoved !== 'boolean') return null
+  const parsedOwnership = ownershipScope === undefined ? undefined : parseOwnershipScope(ownershipScope)
+  if (ownershipScope !== undefined && parsedOwnership === null) return null
+  const parsedRange = sourceRange === undefined ? undefined : parseExternalSourceRange(sourceRange)
+  if (sourceRange !== undefined && parsedRange === null) return null
+  if (connectorRemovedReason !== undefined && (typeof connectorRemovedReason !== 'string' || connectorRemovedReason.length > 64)) return null
+  if (connectorRemovedAt !== undefined && (typeof connectorRemovedAt !== 'string' || Number.isNaN(Date.parse(connectorRemovedAt)))) return null
   return {
     mcpServerName,
     usageProtocol,
     unavailableFallbackText,
     ...(recommendedPresetRef === undefined ? {} : { recommendedPresetRef: recommendedPresetRef.trim() }),
     ...(connectorRemoved === undefined ? {} : { connectorRemoved }),
+    ...(parsedOwnership === undefined || parsedOwnership === null ? {} : { ownershipScope: parsedOwnership }),
+    ...(parsedRange === undefined || parsedRange === null ? {} : { sourceRange: parsedRange }),
+    ...(connectorRemovedReason === undefined ? {} : { connectorRemovedReason }),
+    ...(connectorRemovedAt === undefined ? {} : { connectorRemovedAt }),
   }
 }
 
@@ -719,6 +775,8 @@ export function createMcpKnowledgeBase(
     readonly usageProtocol?: string
     readonly unavailableFallbackText?: string
     readonly recommendedPresetRef?: string
+    readonly ownershipScope?: KnowledgeOwnershipScope
+    readonly sourceRange?: ExternalSourceRange
   },
 ): KnowledgeBaseCreate {
   const cleanName = input.name.trim()
@@ -726,6 +784,10 @@ export function createMcpKnowledgeBase(
   if (cleanName === '' || cleanName.length > 64 || !MCP_SERVER_NAME_RE.test(serverName)) {
     return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   }
+  const ownershipScope = input.ownershipScope ?? 'personal'
+  if (parseOwnershipScope(ownershipScope) === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const sourceRange = input.sourceRange === undefined ? undefined : parseExternalSourceRange(input.sourceRange)
+  if (input.sourceRange !== undefined && sourceRange === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   const scope = input.scope ?? 'user'
   const workspaceRefs = input.workspaceRefs ?? []
   if ((scope === 'user' && workspaceRefs.length !== 0) || (scope === 'workspace' && workspaceRefs.length === 0)) {
@@ -754,6 +816,8 @@ export function createMcpKnowledgeBase(
       usageProtocol,
       unavailableFallbackText,
       ...(presetRef !== undefined && presetRef !== '' ? { recommendedPresetRef: presetRef.slice(0, 64) } : {}),
+      ownershipScope,
+      ...(sourceRange === undefined || sourceRange === null ? {} : { sourceRange }),
     },
   }
   try {
@@ -774,6 +838,8 @@ export function updateMcpKnowledgeBase(
     readonly usageProtocol?: string
     readonly unavailableFallbackText?: string
     readonly recommendedPresetRef?: string
+    readonly ownershipScope?: KnowledgeOwnershipScope
+    readonly sourceRange?: ExternalSourceRange
   },
 ): KnowledgeBaseCreate {
   if (!SAFE_BASE_ID.test(input.baseId)) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
@@ -794,12 +860,22 @@ export function updateMcpKnowledgeBase(
   const nextPreset = input.recommendedPresetRef === undefined
     ? target.mcpBinding.recommendedPresetRef
     : input.recommendedPresetRef.trim() || undefined
+  const nextOwnership = input.ownershipScope === undefined
+    ? (target.mcpBinding.ownershipScope ?? 'personal')
+    : parseOwnershipScope(input.ownershipScope)
+  if (nextOwnership === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const nextRange = input.sourceRange === undefined
+    ? target.mcpBinding.sourceRange
+    : parseExternalSourceRange(input.sourceRange)
+  if (input.sourceRange !== undefined && nextRange === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   const savedAt = new Date().toISOString()
   const updatedBinding: McpKnowledgeBinding = {
     mcpServerName: nextServer,
     usageProtocol: nextProtocol,
     unavailableFallbackText: nextFallback,
     ...(nextPreset === undefined ? {} : { recommendedPresetRef: nextPreset.slice(0, 64) }),
+    ownershipScope: nextOwnership,
+    ...(nextRange === undefined || nextRange === null ? {} : { sourceRange: nextRange }),
     ...(target.mcpBinding.connectorRemoved === true && nextServer === target.mcpBinding.mcpServerName ? { connectorRemoved: true } : {}),
   }
   try {
@@ -829,7 +905,12 @@ export function deleteKnowledgeBaseBinding(root: string, mcpServerName: string):
     affectedIds.push(b.baseId)
     return {
       ...b,
-      mcpBinding: { ...b.mcpBinding, connectorRemoved: true },
+      mcpBinding: {
+        ...b.mcpBinding,
+        connectorRemoved: true,
+        connectorRemovedReason: 'connector-removed',
+        connectorRemovedAt: savedAt,
+      },
       updatedAt: savedAt,
     }
   })

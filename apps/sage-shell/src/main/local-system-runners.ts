@@ -185,12 +185,32 @@ function hasOnlyAllowedKeys(record: Record<string, unknown>, required: readonly 
 
 function isValidMcpBindingView(value: unknown): boolean {
   if (!isRecord(value)) return false
-  if (!hasOnlyAllowedKeys(value, ['mcpServerName', 'usageProtocol', 'unavailableFallbackText'], ['recommendedPresetRef', 'connectorRemoved'])) return false
+  if (!hasOnlyAllowedKeys(value, ['mcpServerName', 'usageProtocol', 'unavailableFallbackText'], ['recommendedPresetRef', 'connectorRemoved', 'ownershipScope', 'sourceRange', 'connectorRemovedReason', 'connectorRemovedAt'])) return false
   return typeof value.mcpServerName === 'string' && value.mcpServerName !== ''
     && typeof value.usageProtocol === 'string'
     && typeof value.unavailableFallbackText === 'string'
     && (value.recommendedPresetRef === undefined || typeof value.recommendedPresetRef === 'string')
     && (value.connectorRemoved === undefined || typeof value.connectorRemoved === 'boolean')
+    && (value.ownershipScope === undefined || (typeof value.ownershipScope === 'string' && ['personal', 'org', 'business_domain', 'business_scenario', 'company', 'sage_pack'].includes(value.ownershipScope)))
+    && (value.sourceRange === undefined || isValidSourceRangeView(value.sourceRange))
+    && (value.connectorRemovedReason === undefined || (typeof value.connectorRemovedReason === 'string' && value.connectorRemovedReason.length <= 64))
+    && (value.connectorRemovedAt === undefined || (typeof value.connectorRemovedAt === 'string' && !Number.isNaN(Date.parse(value.connectorRemovedAt))))
+}
+
+function isValidSourceRangeView(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (!hasOnlyAllowedKeys(value, ['connectionId', 'rangeMode', 'containerRefs', 'validationState'], [])) return false
+  if (typeof value.connectionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value.connectionId)) return false
+  if (value.rangeMode !== 'entire_connection' && value.rangeMode !== 'scoped_containers') return false
+  if (value.validationState !== 'pending' && value.validationState !== 'verified' && value.validationState !== 'inaccessible' && value.validationState !== 'unsupported' && value.validationState !== 'stale') return false
+  if (!Array.isArray(value.containerRefs) || value.containerRefs.length > 64) return false
+  return value.containerRefs.every((raw) => {
+    if (!isRecord(raw)) return false
+    if (!hasOnlyAllowedKeys(raw, ['externalId', 'isDynamicContainer'], ['label'])) return false
+    return typeof raw.externalId === 'string' && raw.externalId !== ''
+      && (raw.label === undefined || typeof raw.label === 'string')
+      && typeof raw.isDynamicContainer === 'boolean'
+  })
 }
 
 /** R8 + MKB-06: the detail DTO is closed — a base summary plus entries, or the named unavailable. */

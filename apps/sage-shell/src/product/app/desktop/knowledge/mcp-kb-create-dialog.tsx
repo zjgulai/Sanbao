@@ -5,6 +5,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { createDesktopKnowledgeBase } from '../client/client.js'
+import type { ExternalSourceRange, KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
 import {
   readDesktopMcpServers,
   resolveKnownMcpPresetRef,
@@ -20,18 +21,54 @@ export interface McpKbWorkspaceOption {
   readonly title: string
 }
 
+export type ExternalRangeValidation = {
+  readonly state: ExternalSourceRange['validationState']
+  readonly reason?: string
+}
+
+export interface ExternalResourceNode {
+  readonly externalId: string
+  readonly label: string
+  readonly isDynamicContainer: boolean
+}
+
+export type ExternalResourceTreeRead =
+  | { readonly state: 'read'; readonly nodes: readonly ExternalResourceNode[] }
+  | { readonly state: 'unavailable'; readonly reason: string }
+
+const OWNERSHIP_OPTIONS: readonly { readonly value: KnowledgeOwnershipScope; readonly label: string }[] = [
+  { value: 'personal', label: '我的' },
+  { value: 'org', label: '组织' },
+  { value: 'business_domain', label: '业务域' },
+  { value: 'business_scenario', label: '业务场景' },
+  { value: 'company', label: '公司' },
+  { value: 'sage_pack', label: 'Sage 知识包（只读）' },
+]
+
+const VALIDATION_LABELS: Readonly<Record<ExternalSourceRange['validationState'], string>> = {
+  pending: '待验证',
+  verified: '已验证',
+  inaccessible: '无法访问',
+  unsupported: '不支持',
+  stale: '失效',
+}
+
 export function CreateMcpKnowledgeDialog({
   workspaces,
   mcpServers,
   onClose,
   onCreated,
   onOpenConnectors,
+  validateRange,
+  readResourceTree,
 }: {
   readonly workspaces: readonly McpKbWorkspaceOption[]
   readonly mcpServers?: readonly DesktopMcpServer[]
   readonly onClose: () => void
   readonly onCreated?: () => void
   readonly onOpenConnectors?: () => void
+  readonly validateRange?: (range: ExternalSourceRange) => Promise<ExternalRangeValidation>
+  readonly readResourceTree?: (connectionId: string) => Promise<ExternalResourceTreeRead>
 }): ReactNode {
   const [servers, setServers] = useState<readonly DesktopMcpServer[]>(mcpServers ?? [])
   const [loadingServers, setLoadingServers] = useState(mcpServers === undefined)
@@ -44,6 +81,16 @@ export function CreateMcpKnowledgeDialog({
   const [scope, setScope] = useState<'user' | 'workspace'>('user')
   const [selectedWorkspaces, setSelectedWorkspaces] = useState<readonly string[]>([])
   const [menuOpen, setMenuOpen] = useState(false)
+  const [ownershipScope, setOwnershipScope] = useState<KnowledgeOwnershipScope>('personal')
+  const [rangeMode, setRangeMode] = useState<ExternalSourceRange['rangeMode']>('entire_connection')
+  const [containerRefs, setContainerRefs] = useState<readonly ExternalSourceRange['containerRefs'][number][]>([])
+  const [validationState, setValidationState] = useState<ExternalSourceRange['validationState']>('pending')
+  const [rangeNotice, setRangeNotice] = useState('')
+  const [externalIdDraft, setExternalIdDraft] = useState('')
+  const [dynamicDraft, setDynamicDraft] = useState(false)
+  const [treeOpen, setTreeOpen] = useState(false)
+  const [treeState, setTreeState] = useState<ExternalResourceTreeRead | null>(null)
+  const [validating, setValidating] = useState(false)
   const [usageProtocol, setUsageProtocol] = useState('')
   const [fallbackText, setFallbackText] = useState('')
   const [notice, setNotice] = useState('')
@@ -69,6 +116,17 @@ export function CreateMcpKnowledgeDialog({
     return () => { active = false }
   }, [mcpServers, nameEdited])
 
+  const selected = servers.find((server) => server.serverName === selectedServer)
+  const selectedConnectionId = selected?.connectionId
+  const sourceRange: ExternalSourceRange | undefined = selectedConnectionId === undefined
+    ? undefined
+    : {
+      connectionId: selectedConnectionId,
+      rangeMode,
+      containerRefs,
+      validationState: rangeMode === 'entire_connection' ? 'verified' : validationState,
+    }
+
   const blocked = busy
     ? '正在创建，请等待本次结果。'
     : loadingServers
@@ -79,7 +137,49 @@ export function CreateMcpKnowledgeDialog({
           ? '至少选择一个可以使用此知识库的工作区。'
           : name.trim() === ''
             ? '填写外部知识库名称后可创建。'
-            : null
+            : rangeMode === 'scoped_containers' && selectedConnectionId === undefined
+              ? '该连接尚未生成实例标识，暂不能声明指定范围。'
+              : rangeMode === 'scoped_containers' && containerRefs.length === 0
+                ? '至少填写一个外部文档或容器 ID。'
+                : rangeMode === 'scoped_containers' && validationState !== 'verified'
+                  ? '指定范围尚未通过服务端校验；请先校验或改用整个连接。'
+                  : null
+
+  const addExternalRef = (): void => {
+    const externalId = externalIdDraft.trim()
+    if (externalId === '') { setRangeNotice('请填写外部文档或容器 ID。'); return }
+    if (containerRefs.some((ref) => ref.externalId === externalId)) { setRangeNotice('这个外部 ID 已在范围里。'); return }
+    setContainerRefs([...containerRefs, { externalId, isDynamicContainer: dynamicDraft }])
+    setExternalIdDraft('')
+    setDynamicDraft(false)
+    setValidationState('pending')
+    setRangeNotice('已加入范围；请点「校验范围」由服务端确认。')
+  }
+
+  const runValidation = (): void => {
+    if (sourceRange === undefined) { setRangeNotice('连接实例标识尚未生成，不能校验范围。'); return }
+    setValidating(true)
+    void (validateRange ?? (async () => ({ state: 'unsupported' as const, reason: 'mcp-range-validation-unavailable' })))(sourceRange)
+      .then((result) => {
+        setValidationState(result.state)
+        setRangeNotice(result.reason ?? (result.state === 'verified' ? '范围已验证。' : `范围校验结果：${VALIDATION_LABELS[result.state]}`))
+        setValidating(false)
+      })
+      .catch(() => {
+        setValidationState('unsupported')
+        setRangeNotice('范围校验接口不可用；未验证的范围不能创建。')
+        setValidating(false)
+      })
+  }
+
+  const openResourceTree = (): void => {
+    if (selectedConnectionId === undefined) { setRangeNotice('连接实例标识尚未生成，不能读取资源树。'); return }
+    setTreeOpen(true)
+    setTreeState(null)
+    void (readResourceTree ?? (async () => ({ state: 'unavailable' as const, reason: 'mcp-resource-tree-unavailable' })))(selectedConnectionId)
+      .then(setTreeState)
+      .catch(() => setTreeState({ state: 'unavailable', reason: 'mcp-resource-tree-unavailable' }))
+  }
 
   const submit = (): void => {
     if (blocked !== null) return
@@ -95,6 +195,8 @@ export function CreateMcpKnowledgeDialog({
       ...(usageProtocol.trim() === '' ? {} : { usageProtocol: usageProtocol.trim() }),
       ...(fallbackText.trim() === '' ? {} : { unavailableFallbackText: fallbackText.trim() }),
       ...(presetRef === undefined ? {} : { recommendedPresetRef: presetRef }),
+      ownershipScope,
+      ...(sourceRange === undefined ? {} : { sourceRange }),
     }).then((outcome) => {
       setBusy(false)
       if (outcome.ok) {
@@ -146,6 +248,71 @@ export function CreateMcpKnowledgeDialog({
       <input aria-label="外部知识库名称" placeholder="例如：广告投放知识库" maxLength={64} value={name}
         onChange={(event) => { setNameEdited(true); setName(event.target.value) }} />
     </label>
+
+    <label className="mcp-field">资料归属
+      <select className="sg-select" aria-label="资料归属" value={ownershipScope}
+        onChange={(event) => setOwnershipScope(event.target.value as KnowledgeOwnershipScope)}>
+        {OWNERSHIP_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    </label>
+
+    <fieldset className="knowledge-scope" aria-label="资料范围">
+      <label><input type="radio" name="mcp-kb-range" aria-label="整个连接" checked={rangeMode === 'entire_connection'}
+        onChange={() => { setRangeMode('entire_connection'); setRangeNotice('') }} />整个连接</label>
+      <label><input type="radio" name="mcp-kb-range" aria-label="指定文档或容器" checked={rangeMode === 'scoped_containers'}
+        onChange={() => { setRangeMode('scoped_containers'); setRangeNotice('') }} />指定文档或容器</label>
+    </fieldset>
+
+    {rangeMode === 'scoped_containers'
+      ? <div className="usage-card" aria-label="指定外部范围">
+        <p className="page-note">从资源树选择，或手动填写稳定的外部文档/容器 ID。动态容器按需查询，不自动同步。</p>
+        <div className="page-tools">
+          <button type="button" className="text-button" aria-label="从资源树选择" onClick={openResourceTree}>从资源树选择</button>
+          <input className="sg-field" aria-label="外部文档或容器 ID" placeholder="外部稳定 ID" value={externalIdDraft}
+            onChange={(event) => setExternalIdDraft(event.currentTarget.value)} />
+          <label className="sg-checkbox">
+            <input type="checkbox" aria-label="动态容器" checked={dynamicDraft}
+              onChange={(event) => setDynamicDraft(event.currentTarget.checked)} />
+            <span className="sg-checkbox-box" /><span className="sg-checkbox-label">动态容器</span>
+          </label>
+          <button type="button" className="text-button" aria-label="添加外部范围" onClick={addExternalRef}>添加</button>
+        </div>
+        {treeOpen
+          ? treeState === null
+            ? <p className="page-note" role="status">正在读取资源树…</p>
+            : treeState.state === 'unavailable'
+              ? <p className="page-note" data-reason={treeState.reason}>资源树暂不可用，可继续手动填写外部 ID。</p>
+              : <ul className="settings-list" aria-label="资源树">
+                {treeState.nodes.map((node) => <li key={node.externalId} className="settings-observed-row">
+                  <span className="settings-row-text"><strong>{node.label}</strong><small>{node.externalId}{node.isDynamicContainer ? ' · 动态容器' : ''}</small></span>
+                  <button type="button" className="text-button" aria-label={`选择资源 ${node.label}`}
+                    onClick={() => {
+                      setContainerRefs([...containerRefs.filter((ref) => ref.externalId !== node.externalId), {
+                        externalId: node.externalId, label: node.label, isDynamicContainer: node.isDynamicContainer,
+                      }])
+                      setValidationState('pending')
+                      setTreeOpen(false)
+                    }}>选择</button>
+                </li>)}
+              </ul>
+          : null}
+        {containerRefs.length > 0
+          ? <ul className="settings-list" aria-label="已选外部范围">
+            {containerRefs.map((ref) => <li key={ref.externalId} className="settings-observed-row">
+              <span className="settings-row-text"><strong>{ref.label ?? ref.externalId}</strong><small>{ref.externalId}{ref.isDynamicContainer ? ' · 动态容器 · 按需查询，不自动同步' : ''}</small></span>
+              <button type="button" className="text-button" aria-label={`移除外部范围 ${ref.externalId}`}
+                onClick={() => { setContainerRefs(containerRefs.filter((item) => item.externalId !== ref.externalId)); setValidationState('pending') }}>移除</button>
+            </li>)}
+          </ul>
+          : null}
+        <div className="page-tools">
+          <span className="page-note" data-validation-state={validationState}>范围校验：{VALIDATION_LABELS[validationState]}</span>
+          <button type="button" className="text-button" aria-label="校验范围" disabled={validating || containerRefs.length === 0}
+            onClick={runValidation}>{validating ? '校验中…' : '校验范围'}</button>
+        </div>
+        {rangeNotice !== '' ? <p className="page-note" role="status">{rangeNotice}</p> : null}
+      </div>
+      : null}
 
     <fieldset className="knowledge-scope" aria-label="外部知识库生效范围">
       <label><input type="radio" name="mcp-kb-scope" aria-label="用户" checked={scope === 'user'}

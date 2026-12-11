@@ -389,4 +389,59 @@ describe('MKB-06: Dual-kind knowledge-store, expert-kb-bindings & L2 routes', ()
       expect(basesAfter.bases.find((b) => b.baseId === saveJson.createdBaseId)?.mcpBinding?.connectorRemoved).toBe(true)
     }
   })
+
+  it('routes ownershipScope and ExternalSourceRange through the closed knowledge write grammar', async () => {
+    const root = freshRoot()
+    const providers = buildService(root)
+    const connectionId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    const createResp = await postJson(providers, '/.sage/knowledge/bases', {
+      kind: 'mcp-base-create',
+      name: '范围正交库',
+      mcpServerName: 'amazon-seller-a',
+      ownershipScope: 'business_scenario',
+      sourceRange: {
+        connectionId,
+        rangeMode: 'scoped_containers',
+        containerRefs: [{ externalId: 'doc-1', label: '政策文档', isDynamicContainer: true }],
+        validationState: 'verified',
+      },
+    })
+    expect(createResp.status).toBe(200)
+    const created = await createResp.json() as { state: string; baseId: string }
+    expect(created.state).toBe('saved')
+
+    const afterCreate = readKnowledgeBases(root)
+    expect(afterCreate.state).toBe('read')
+    if (afterCreate.state !== 'read') return
+    expect(afterCreate.bases.find((b) => b.baseId === created.baseId)?.mcpBinding).toMatchObject({
+      ownershipScope: 'business_scenario',
+      sourceRange: { connectionId, rangeMode: 'scoped_containers', validationState: 'verified' },
+    })
+
+    const updateResp = await postJson(providers, '/.sage/knowledge/bases', {
+      kind: 'mcp-base-update',
+      baseId: created.baseId,
+      ownershipScope: 'company',
+    })
+    expect((await updateResp.json() as { state: string }).state).toBe('saved')
+    const afterUpdate = readKnowledgeBases(root)
+    expect(afterUpdate.state).toBe('read')
+    if (afterUpdate.state !== 'read') return
+    expect(afterUpdate.bases.find((b) => b.baseId === created.baseId)?.mcpBinding).toMatchObject({
+      ownershipScope: 'company',
+      sourceRange: { connectionId, rangeMode: 'scoped_containers' },
+    })
+
+    const badResp = await postJson(providers, '/.sage/knowledge/bases', {
+      kind: 'mcp-base-update',
+      baseId: created.baseId,
+      sourceRange: {
+        connectionId: 'not-a-uuid',
+        rangeMode: 'entire_connection',
+        containerRefs: [],
+        validationState: 'verified',
+      },
+    })
+    expect(badResp.status).toBe(400)
+  })
 })

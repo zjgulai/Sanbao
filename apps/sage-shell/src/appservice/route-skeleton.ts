@@ -32,6 +32,7 @@ import { MAX_SAGE_ACTION_BYTES, serviceJson } from './errors.js'
 import type { ProjectionReadOperation, ProjectionReadScope } from './projection-read-admission.js'
 import { isIso } from '../base/time.js'
 import { isValidAutomationSchedule } from '../base/automation-schedule.js'
+import type { ExternalSourceRange, KnowledgeOwnershipScope } from '../domain/evo-contracts.js'
 
 const BUSINESS_LIFECYCLE_PATHS: ReadonlySet<string> = new Set([
   '/.sage/state',
@@ -1930,6 +1931,46 @@ function parseRepoWikiGenerate(body: string): RepoWikiGenerateRequest | undefine
  *  `baseId`, `documentCount` and `updatedAt` are the store's to mint — accepting them here would
  *  let a caller claim an identity or backdate a row. The 50-character ceiling matches the dialog's
  *  own counter, so the boundary cannot accept a name the UI refuses to produce. */
+const OWNERSHIP_SCOPES: readonly KnowledgeOwnershipScope[] = ['personal', 'org', 'business_domain', 'business_scenario', 'company', 'sage_pack']
+const RANGE_MODES: readonly ExternalSourceRange['rangeMode'][] = ['entire_connection', 'scoped_containers']
+const RANGE_VALIDATION_STATES: readonly ExternalSourceRange['validationState'][] = ['pending', 'verified', 'inaccessible', 'unsupported', 'stale']
+const CONNECTION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu
+
+function parseOwnershipScopeField(value: unknown): KnowledgeOwnershipScope | undefined {
+  return typeof value === 'string' && (OWNERSHIP_SCOPES as readonly string[]).includes(value)
+    ? value as KnowledgeOwnershipScope : undefined
+}
+
+function parseExternalSourceRangeField(value: unknown): ExternalSourceRange | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (!Object.keys(record).every((key) => ['connectionId', 'rangeMode', 'containerRefs', 'validationState'].includes(key))) return undefined
+  if (typeof record.connectionId !== 'string' || !CONNECTION_ID_RE.test(record.connectionId)) return undefined
+  if (typeof record.rangeMode !== 'string' || !(RANGE_MODES as readonly string[]).includes(record.rangeMode)) return undefined
+  if (typeof record.validationState !== 'string' || !(RANGE_VALIDATION_STATES as readonly string[]).includes(record.validationState)) return undefined
+  if (!Array.isArray(record.containerRefs) || record.containerRefs.length > 64) return undefined
+  const refs: ExternalSourceRange['containerRefs'][number][] = []
+  for (const raw of record.containerRefs) {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+    const item = raw as Record<string, unknown>
+    if (!Object.keys(item).every((key) => ['externalId', 'label', 'isDynamicContainer'].includes(key))) return undefined
+    if (typeof item.externalId !== 'string' || item.externalId.trim() === '' || item.externalId.length > 256) return undefined
+    if (item.label !== undefined && (typeof item.label !== 'string' || item.label.length > 128)) return undefined
+    if (typeof item.isDynamicContainer !== 'boolean') return undefined
+    refs.push({
+      externalId: item.externalId.trim(),
+      ...(item.label === undefined ? {} : { label: item.label.trim() }),
+      isDynamicContainer: item.isDynamicContainer,
+    })
+  }
+  return {
+    connectionId: record.connectionId,
+    rangeMode: record.rangeMode as ExternalSourceRange['rangeMode'],
+    containerRefs: refs,
+    validationState: record.validationState as ExternalSourceRange['validationState'],
+  }
+}
+
 function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
@@ -2066,9 +2107,9 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
     }
   }
   if (record.kind === 'mcp-base-create') {
-    const allowed = new Set(['kind', 'name', 'mcpServerName', 'scope', 'workspaceRefs', 'usageProtocol', 'unavailableFallbackText', 'recommendedPresetRef'])
+    const allowed = new Set(['kind', 'name', 'mcpServerName', 'scope', 'workspaceRefs', 'usageProtocol', 'unavailableFallbackText', 'recommendedPresetRef', 'ownershipScope', 'sourceRange'])
     if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
-    const { name, mcpServerName, scope, workspaceRefs, usageProtocol, unavailableFallbackText, recommendedPresetRef } = record
+    const { name, mcpServerName, scope, workspaceRefs, usageProtocol, unavailableFallbackText, recommendedPresetRef, ownershipScope, sourceRange } = record
     if (typeof name !== 'string' || name.trim() === '' || name.trim().length > 64) return undefined
     if (typeof mcpServerName !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/u.test(mcpServerName.trim())) return undefined
     if (scope !== undefined && scope !== 'user' && scope !== 'workspace') return undefined
@@ -2080,6 +2121,10 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
     if (usageProtocol !== undefined && (typeof usageProtocol !== 'string' || usageProtocol.length > 2048)) return undefined
     if (unavailableFallbackText !== undefined && (typeof unavailableFallbackText !== 'string' || unavailableFallbackText.length > 512)) return undefined
     if (recommendedPresetRef !== undefined && (typeof recommendedPresetRef !== 'string' || recommendedPresetRef.trim() === '' || recommendedPresetRef.length > 64)) return undefined
+    const parsedOwnershipScope = parseOwnershipScopeField(ownershipScope)
+    if (ownershipScope !== undefined && parsedOwnershipScope === undefined) return undefined
+    const parsedSourceRange = parseExternalSourceRangeField(sourceRange)
+    if (sourceRange !== undefined && parsedSourceRange === undefined) return undefined
     return {
       kind: 'mcp-base-create',
       name: name.trim(),
@@ -2089,19 +2134,25 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
       ...(usageProtocol === undefined ? {} : { usageProtocol }),
       ...(unavailableFallbackText === undefined ? {} : { unavailableFallbackText }),
       ...(recommendedPresetRef === undefined ? {} : { recommendedPresetRef: recommendedPresetRef.trim() }),
+      ...(parsedOwnershipScope === undefined ? {} : { ownershipScope: parsedOwnershipScope }),
+      ...(parsedSourceRange === undefined ? {} : { sourceRange: parsedSourceRange }),
     }
   }
   if (record.kind === 'mcp-base-update') {
-    const allowed = new Set(['kind', 'baseId', 'name', 'mcpServerName', 'usageProtocol', 'unavailableFallbackText', 'recommendedPresetRef'])
+    const allowed = new Set(['kind', 'baseId', 'name', 'mcpServerName', 'usageProtocol', 'unavailableFallbackText', 'recommendedPresetRef', 'ownershipScope', 'sourceRange'])
     if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
-    const { baseId, name, mcpServerName, usageProtocol, unavailableFallbackText, recommendedPresetRef } = record
+    const { baseId, name, mcpServerName, usageProtocol, unavailableFallbackText, recommendedPresetRef, ownershipScope, sourceRange } = record
     if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
     if (name !== undefined && (typeof name !== 'string' || name.trim() === '' || name.trim().length > 64)) return undefined
     if (mcpServerName !== undefined && (typeof mcpServerName !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/u.test(mcpServerName.trim()))) return undefined
     if (usageProtocol !== undefined && (typeof usageProtocol !== 'string' || usageProtocol.length > 2048)) return undefined
     if (unavailableFallbackText !== undefined && (typeof unavailableFallbackText !== 'string' || unavailableFallbackText.length > 512)) return undefined
     if (recommendedPresetRef !== undefined && (typeof recommendedPresetRef !== 'string' || recommendedPresetRef.length > 64)) return undefined
-    if (name === undefined && mcpServerName === undefined && usageProtocol === undefined && unavailableFallbackText === undefined && recommendedPresetRef === undefined) return undefined
+    const parsedOwnershipScope = parseOwnershipScopeField(ownershipScope)
+    if (ownershipScope !== undefined && parsedOwnershipScope === undefined) return undefined
+    const parsedSourceRange = parseExternalSourceRangeField(sourceRange)
+    if (sourceRange !== undefined && parsedSourceRange === undefined) return undefined
+    if (name === undefined && mcpServerName === undefined && usageProtocol === undefined && unavailableFallbackText === undefined && recommendedPresetRef === undefined && ownershipScope === undefined && sourceRange === undefined) return undefined
     return {
       kind: 'mcp-base-update',
       baseId: baseId.trim(),
@@ -2110,6 +2161,8 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
       ...(usageProtocol === undefined ? {} : { usageProtocol }),
       ...(unavailableFallbackText === undefined ? {} : { unavailableFallbackText }),
       ...(recommendedPresetRef === undefined ? {} : { recommendedPresetRef }),
+      ...(parsedOwnershipScope === undefined ? {} : { ownershipScope: parsedOwnershipScope }),
+      ...(parsedSourceRange === undefined ? {} : { sourceRange: parsedSourceRange }),
     }
   }
   if (record.kind === 'expert-binding-set') {

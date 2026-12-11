@@ -8,6 +8,7 @@ import type {
   RepoWikiPageView,
   ResolvedExpertKnowledgeBinding,
 } from '../../../../appservice/contracts.js'
+import type { ExternalSourceRange, KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isNonEmptyString, isRecord, isSafeCount, isValidDateString, parseArrayStrict } from '../../../../base/record.js'
 
@@ -53,17 +54,60 @@ export type DesktopReadoutKnowledge =
 
 const parseMcpKnowledgeBinding = (input: unknown): McpKnowledgeBinding | null => {
   if (!isRecord(input)) return null
-  const { mcpServerName, usageProtocol, unavailableFallbackText, recommendedPresetRef, connectorRemoved } = input
+  const {
+    mcpServerName, usageProtocol, unavailableFallbackText, recommendedPresetRef, connectorRemoved,
+    ownershipScope, sourceRange, connectorRemovedReason, connectorRemovedAt,
+  } = input
   if (typeof mcpServerName !== 'string' || mcpServerName === '') return null
   if (typeof usageProtocol !== 'string' || typeof unavailableFallbackText !== 'string') return null
   if (recommendedPresetRef !== undefined && typeof recommendedPresetRef !== 'string') return null
   if (connectorRemoved !== undefined && typeof connectorRemoved !== 'boolean') return null
+  const parsedOwnership = ownershipScope === undefined ? undefined : parseOwnershipScope(ownershipScope)
+  if (ownershipScope !== undefined && parsedOwnership === undefined) return null
+  const parsedRange = sourceRange === undefined ? undefined : parseSourceRange(sourceRange)
+  if (sourceRange !== undefined && parsedRange === undefined) return null
+  if (connectorRemovedReason !== undefined && typeof connectorRemovedReason !== 'string') return null
+  if (connectorRemovedAt !== undefined && typeof connectorRemovedAt !== 'string') return null
   return {
     mcpServerName,
     usageProtocol,
     unavailableFallbackText,
     ...(recommendedPresetRef === undefined ? {} : { recommendedPresetRef }),
     ...(connectorRemoved === undefined ? {} : { connectorRemoved }),
+    ...(parsedOwnership === undefined ? {} : { ownershipScope: parsedOwnership }),
+    ...(parsedRange === undefined ? {} : { sourceRange: parsedRange }),
+    ...(connectorRemovedReason === undefined ? {} : { connectorRemovedReason }),
+    ...(connectorRemovedAt === undefined ? {} : { connectorRemovedAt }),
+  }
+}
+
+function parseOwnershipScope(value: unknown): KnowledgeOwnershipScope | undefined {
+  return value === 'personal' || value === 'org' || value === 'business_domain' || value === 'business_scenario'
+    || value === 'company' || value === 'sage_pack' ? value : undefined
+}
+
+function parseSourceRange(value: unknown): ExternalSourceRange | undefined {
+  if (!isRecord(value)) return undefined
+  if (typeof value.connectionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value.connectionId)) return undefined
+  if (value.rangeMode !== 'entire_connection' && value.rangeMode !== 'scoped_containers') return undefined
+  if (value.validationState !== 'pending' && value.validationState !== 'verified' && value.validationState !== 'inaccessible'
+    && value.validationState !== 'unsupported' && value.validationState !== 'stale') return undefined
+  if (!Array.isArray(value.containerRefs)) return undefined
+  const containerRefs: ExternalSourceRange['containerRefs'][number][] = []
+  for (const raw of value.containerRefs) {
+    if (!isRecord(raw) || typeof raw.externalId !== 'string' || raw.externalId === '' || typeof raw.isDynamicContainer !== 'boolean') return undefined
+    if (raw.label !== undefined && typeof raw.label !== 'string') return undefined
+    containerRefs.push({
+      externalId: raw.externalId,
+      ...(raw.label === undefined ? {} : { label: raw.label }),
+      isDynamicContainer: raw.isDynamicContainer,
+    })
+  }
+  return {
+    connectionId: value.connectionId,
+    rangeMode: value.rangeMode,
+    containerRefs,
+    validationState: value.validationState,
   }
 }
 

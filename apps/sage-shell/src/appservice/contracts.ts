@@ -848,6 +848,8 @@ export type KnowledgeBaseCreateRequest =
     readonly usageProtocol?: string
     readonly unavailableFallbackText?: string
     readonly recommendedPresetRef?: string
+    readonly ownershipScope?: import('../domain/evo-contracts.js').KnowledgeOwnershipScope
+    readonly sourceRange?: import('../domain/evo-contracts.js').ExternalSourceRange
   }
   | {
     readonly kind: 'mcp-base-update'
@@ -857,6 +859,8 @@ export type KnowledgeBaseCreateRequest =
     readonly usageProtocol?: string
     readonly unavailableFallbackText?: string
     readonly recommendedPresetRef?: string
+    readonly ownershipScope?: import('../domain/evo-contracts.js').KnowledgeOwnershipScope
+    readonly sourceRange?: import('../domain/evo-contracts.js').ExternalSourceRange
   }
   | {
     readonly kind: 'expert-binding-set'

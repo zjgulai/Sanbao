@@ -28,14 +28,18 @@ import { KnowledgeDocumentDetail } from './knowledge-document-detail.js'
 import { KnowledgeBaseActions } from './knowledge-base-actions.js'
 import { RepoWikiSection } from './repo-wiki-section.js'
 import { CreateMcpKnowledgeDialog } from './mcp-kb-create-dialog.js'
+import { ExternalKnowledgeBaseDetail } from './external-kb-detail.js'
 import { ExtensionCard, ExtensionDetailShell } from '../extensions/extension-items.js'
 
 const KB_SCOPE_LABEL: Record<string, string> = { user: '我的', workspace: '工作区' }
 
 function knowledgeBaseCardFacts(base: DesktopKnowledgeBase): { readonly label: string, readonly value: string }[] {
   if (base.kind === 'mcp' && base.mcpBinding !== undefined) {
+    const range = base.mcpBinding.sourceRange
     return [
       { label: '连接器', value: base.mcpBinding.mcpServerName },
+      { label: '资料范围', value: range === undefined ? '未声明' : range.rangeMode === 'entire_connection' ? '整个连接' : '指定范围' },
+      { label: '文档数', value: '未知' },
       { label: '更新', value: base.updatedAt },
     ]
   }
@@ -268,15 +272,7 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
     {!baseCitationEnabled ? <p className="page-note" role="status" data-citation="disabled">当前知识库处于引用关闭态：发送消息时不会自动检索库内资料。</p> : null}
     {importNote !== '' ? <p className="page-note" role="status">{importNote}</p> : null}
     {resolvedBase?.kind === 'mcp' && resolvedBase.mcpBinding !== undefined
-      ? <section className="usage-card" aria-label="外部连接知识库详情">
-        <h2>{DESKTOP_COPY.knowledge.kindMcp}</h2>
-        <dl className="market-card-facts">
-          <div><dt>连接器</dt><dd>{resolvedBase.mcpBinding.mcpServerName}</dd></div>
-          <div><dt>状态</dt><dd>{resolvedBase.mcpBinding.connectorRemoved ? DESKTOP_COPY.knowledge.mcpDisconnected : '已绑定'}</dd></div>
-          <div><dt>降级提示</dt><dd>{resolvedBase.mcpBinding.unavailableFallbackText || '默认提示'}</dd></div>
-        </dl>
-        {resolvedBase.mcpBinding.usageProtocol !== '' ? <pre className="tool-result-text">{resolvedBase.mcpBinding.usageProtocol}</pre> : null}
-      </section>
+      ? <ExternalKnowledgeBaseDetail base={resolvedBase} />
       : detail === null
       ? <p className="page-note" role="status">{`正在读取知识库「${name}」…`}</p>
       : detail.state === 'unavailable'
