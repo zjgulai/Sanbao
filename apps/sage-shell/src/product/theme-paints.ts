@@ -1,6 +1,8 @@
 import type { SageResolvedTheme, SageStyleName } from './theme-tokens.js'
 
-// ADR-0618: only approved paints from matrix 731:2, version 2418744910092471861.
+// ADR-0618: only approved paints from matrix 731:2. ADR-0653 (2026-12-12): the fashion-editorial
+// light row now follows Stitch SageOS 2.7 `sage_desktop_2.7_design.md` (success #246e4f,
+// warning #8d520e, canvas-tertiary #656058); the other rows still come from the Figma matrix.
 // Local paints keep local names; the matrix chip is not a global raised surface.
 export const SAGE_APPROVED_PAINT_ROLES = [
   'canvas', 'sidebar', 'ink', 'muted', 'canvas-tertiary', 'success', 'warning',
@@ -19,7 +21,7 @@ export const SAGE_APPROVED_PAINTS: Readonly<Record<MatrixStyle, Readonly<Record<
     dark: { canvas: '#0b0a14', sidebar: '#121022', ink: '#eeedfa', muted: '#b4b0d0', 'canvas-tertiary': '#8e8aa8', success: '#5bb98c', warning: '#e0a458', primary: '#6a4df7', 'primary-text': '#ffffff', unread: '#c6f432', 'unread-text': '#111111', attachment: '#1c1931', link: '#b3a6ff', 'field-border': '#6a4df7' },
   },
   'fashion-editorial': {
-    light: { canvas: '#fbfaf7', sidebar: '#f3f0ea', ink: '#111111', muted: '#4f4a43', 'canvas-tertiary': '#6b665e', success: '#2e7d5b', warning: '#9a5b13', primary: '#111111', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#ece8e0', link: '#111111', 'field-border': '#111111' },
+    light: { canvas: '#fbfaf7', sidebar: '#f3f0ea', ink: '#111111', muted: '#4f4a43', 'canvas-tertiary': '#656058', success: '#246e4f', warning: '#8d520e', primary: '#111111', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#ece8e0', link: '#111111', 'field-border': '#111111' },
     dark: { canvas: '#0e0d0c', sidebar: '#161412', ink: '#f3f0ea', muted: '#bdb6aa', 'canvas-tertiary': '#8f8a82', success: '#5bb98c', warning: '#e0a458', primary: '#f3f0ea', 'primary-text': '#111111', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#211e1b', link: '#f3f0ea', 'field-border': '#f3f0ea' },
   },
   'comfortable-legible': {

@@ -64,7 +64,7 @@ const PAGE_SETTLE_MS = 900
  * startup, not a silent skip: a page the sweep cannot verify tells us nothing.
  */
 const contract = JSON.parse(
-  readFileSync(new URL('../../../../docs/specs/2026-11-09-figma-final-surface-contract.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../../../docs/specs/2026-12-12-stitch-27-surface-contract.json', import.meta.url), 'utf8'),
 )
 const ANCHORS = {
   // Frame 03 copy (ADR-0448 batch 1 replaced the mode-dependent kicker).
@@ -77,6 +77,8 @@ const ANCHORS = {
   '收件': { group: 'navigation', anchor: '外部渠道里需要处理的消息' },
   '成果': { group: 'navigation', anchor: '已有候选成果、等待验收的事项' },
   '自动化': { group: 'navigation', anchor: '运行记录' },
+  // T-W1-01: the 工作流 page ships its shell only; the anchor is the honest unavailable sentence.
+  '工作流': { group: 'navigation', anchor: '工作流目录尚未接入' },
   '进行中': { group: 'navigation', anchor: '你交办的事进展如何' },
   '工作区': { group: 'primary', anchor: '接入工作区' },
   '全部任务': { group: 'navigation', anchor: '查看全部任务' },

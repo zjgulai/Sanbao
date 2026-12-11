@@ -75,8 +75,12 @@ const REQUIRED_SAGE_CHECKS = [
   'plugin-market-registry-selftest',
   'billing-desktop-reuse-admission',
   'billing-desktop-reuse-admission-selftest',
-  'figma-surface-alignment',
-  'figma-surface-alignment-selftest',
+  'stitch-surface-alignment',
+  'stitch-surface-alignment-selftest',
+  'ui-terminology',
+  'craft-27',
+  'ipc-security',
+  'wave0-gates-selftest',
 ]
 
 const FORBIDDEN_IN_SAGE = [

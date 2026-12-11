@@ -1,34 +1,38 @@
 /**
- * 「桌面壳层 × Figma 最终版」对齐门禁。
+ * 「桌面壳层 × Stitch SageOS 2.7」对齐门禁。
  *
  * ## 为什么需要它
  *
  * 2026-11-09 复核：ADR-0438 D3/D4 于 2026-11-06 批准移除侧栏 mode-tabs 与「运行模式」入口，
  * 三轮 MECE 收敛（ADR-0442 B1–B4）之后，`desktop-sidebar-shell.tsx:291-309` 仍在渲染它们；
  * 「工作区待接入 / 运行模式未知 / 模型凭据未配置」三枚 chip 同样原样在屏。
- * 这些文字在 Figma 最终版 104 个设计帧里 0 命中。
  *
  * 它们活下来不是因为没人知道，而是因为：
  *
  * 1. 唯一的全页面仪器 `all-pages-sweep` 的页面清单**从当前实现抄**，只能证明「能渲染」，
  *    不能证明「应该有」（P-02 仪器假绿的一种：仪器与被测对象同源）。
  * 2. `desktop-page.spec.tsx` 把这些文字写成**正向断言**，删了就门禁红，于是缺陷获得回归保护。
- * 3. 全仓 `scripts/` 对 figma 0 命中——没有任何机制拿设计稿当期望值。
+ * 3. 全仓 `scripts/` 对设计稿 0 命中——没有任何机制拿设计稿当期望值。
  *
- * 本项把期望值的家搬到 `docs/specs/2026-11-09-figma-final-surface-contract.json`：
- * 该文件由设计稿证据手写，每条 forbidden 都带 Figma 命中数；门禁**不**从实现生成任何期望。
+ * 本项把期望值的家搬到 `docs/specs/2026-12-12-stitch-27-surface-contract.json`：
+ * 该文件由 Stitch SageOS 2.7 本地原型证据手写；门禁**不**从实现生成任何期望。
+ *
+ * 2026-12-12（ADR-0653）：期望值真源由 Figma `Sage App 设计` 转移为本地 Stitch 原型
+ * `sage_evo_v5/stitch_sageos/`，本门禁随之更名并改读新契约。判据机制不变。
  *
  * ## 判据
  *
  * 1. **侧栏集合与定序**（required）：`desktop-sidebar-shell.tsx` 的 `navigation` 常量按顺序
  *    等于契约 `sidebar.navigation`；`brandRow` 与 `belowDivider` 的每个标签都在侧栏源码里出现。
- * 2. **禁止词**（forbidden）：契约 `forbidden[].token` 不得出现在 `shellFiles` 的**非注释**源码里。
- *    注释先剥掉——注释解释为什么删，允许提到旧名字。
- * 3. **Page 联合**：`pageUnionFile` 里 `type Page = ...` 的值集合不得含契约里以引号形式登记的
- *    禁止值（`'通用'` / `'站点'` / `'运行模式'`）。
+ * 2. **禁止词**（forbidden）：`kind: 'shell'` 的 token 不得出现在 `shellFiles` 的**非注释**源码里。
+ *    注释先剥掉——注释解释为什么删，允许提到旧名字。`kind: 'page-union'` 的 token 不扫源码，
+ *    它只进判据三。
+ * 3. **Page 联合**：`pageUnionFile` 里 `type Page = ...` 的值集合不得含 `kind: 'page-union'`
+ *    的禁止值。
  * 4. **首页必备词**（required）：`requiredHomeTokens` 必须出现在 `desktop-home-content.tsx` 非注释源码里。
- * 5. **契约自洽**：每条 forbidden 的 `figmaHits` 必须为 0；required 的 `figmaHits` 必须 > 0。
- *    命中数不为 0 的词进了禁止表 = 契约写错，判红而不是照单执行。
+ * 5. **契约自洽**：`kind: 'shell'` 的 forbidden 其 `stitchHits` 必须为 0；required 的 `stitchHits`
+ *    必须 > 0。`kind: 'page-union'` 的 `stitchHits` 记录该词在原型业务文案里的合法出现数，
+ *    **不参与本判据**——它衡量的是业务文案，与 Page 联合成员是否复辟是两个不同的事实。
  * 6. **空射程判红**：契约读不到、shellFiles 一个都读不到、`navigation` 常量找不到，一律判红。
  *
  * ## 本项**不**检查什么
@@ -41,7 +45,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export const CONTRACT_REL_PATH = 'docs/specs/2026-11-09-figma-final-surface-contract.json'
+export const CONTRACT_REL_PATH = 'docs/specs/2026-12-12-stitch-27-surface-contract.json'
 
 export const SIDEBAR_GROUP_LABEL_BY_ID = Object.freeze({
   work: '工作',
@@ -115,7 +119,7 @@ export function extractPageUnion(source) {
  * @param {{repoRoot: string, readFile?: (rel: string) => string | undefined}} options
  * @returns {{passed: boolean, violations: string[], note?: string}}
  */
-export function checkFigmaSurfaceAlignment({ repoRoot, readFile }) {
+export function checkStitchSurfaceAlignment({ repoRoot, readFile }) {
   const read = readFile ?? ((rel) => {
     try {
       return readFileSync(join(repoRoot, ...rel.split('/')), 'utf8')
@@ -140,15 +144,16 @@ export function checkFigmaSurfaceAlignment({ repoRoot, readFile }) {
     }
   }
 
-  // 判据五：契约自洽。
+  // 判据五：契约自洽（按 kind 适用）。
   for (const item of contract.forbidden) {
-    if (item.figmaHits !== 0) {
-      violations.push(`契约自相矛盾：forbidden「${item.token}」的 figmaHits=${String(item.figmaHits)}，只有 0 命中的词才能进禁止表`)
+    if (item.kind === 'page-union') continue // 只禁 Page 联合成员，命中数衡量业务文案
+    if (item.stitchHits !== 0) {
+      violations.push(`契约自相矛盾：shell 禁止词「${item.token}」的 stitchHits=${String(item.stitchHits)}，只有 0 命中的词才能进禁止表`)
     }
   }
   for (const item of contract.requiredHomeTokens) {
-    if (!(item.figmaHits > 0)) {
-      violations.push(`契约自相矛盾：required「${item.token}」的 figmaHits=${String(item.figmaHits)}，没有设计稿命中的词不能当必备词`)
+    if (!(item.stitchHits > 0)) {
+      violations.push(`契约自相矛盾：required「${item.token}」的 stitchHits=${String(item.stitchHits)}，没有设计稿命中的词不能当必备词`)
     }
   }
 
@@ -224,8 +229,9 @@ export function checkFigmaSurfaceAlignment({ repoRoot, readFile }) {
     }
   }
 
-  // 判据二：禁止词。
+  // 判据二：禁止词（只扫 kind: 'shell'）。
   for (const item of contract.forbidden) {
+    if (item.kind === 'page-union') continue // 带引号的 token 是 Page 联合值，进判据三
     for (const [rel, text] of sources) {
       const lines = text.split('\n')
       const hits = []
@@ -233,7 +239,7 @@ export function checkFigmaSurfaceAlignment({ repoRoot, readFile }) {
       if (hits.length > 0) {
         violations.push(
           `禁止词「${item.token}」出现在 ${rel}:${hits.slice(0, 6).join(',')}${hits.length > 6 ? '…' : ''}`
-          + `（Figma 0 命中；${item.decision}）`,
+          + `（Stitch 0 命中；${item.decision}）`,
         )
       }
     }
@@ -252,6 +258,7 @@ export function checkFigmaSurfaceAlignment({ repoRoot, readFile }) {
       violations.push(`${contract.pageUnionFile} 里找不到 \`export type Page =\`——Page 判据失去射程`)
     } else {
       const quoted = contract.forbidden
+        .filter((item) => item.kind === 'page-union')
         .map((item) => /^'(.+)'$/.exec(item.token)?.[1])
         .filter((v) => v !== undefined)
       for (const value of quoted) {
@@ -270,7 +277,7 @@ export function checkFigmaSurfaceAlignment({ repoRoot, readFile }) {
   } else {
     for (const item of contract.requiredHomeTokens) {
       if (!home.includes(item.token)) {
-        violations.push(`首页缺少契约要求的文字「${item.token}」（${item.frame}，Figma ${String(item.figmaHits)} 命中）`)
+        violations.push(`首页缺少契约要求的文字「${item.token}」（${item.frame}，Stitch ${String(item.stitchHits)} 命中）`)
       }
     }
   }
@@ -280,7 +287,7 @@ export function checkFigmaSurfaceAlignment({ repoRoot, readFile }) {
     const { forbiddenFiles = [], scannedFiles = [], forbiddenTokens = [] } = contract.runtimeDecoupling
     for (const rel of forbiddenFiles) {
       if (read(rel) !== undefined) {
-        violations.push(`已退役 sanbao_ui 耦合文件不得回流：${rel}（ADR-0631，唯一权威为 Figma dnmr3E1NLP19pX3X3ZSRxo）`)
+        violations.push(`已退役 sanbao_ui 耦合文件不得回流：${rel}（ADR-0631 承接，视觉权威为 Stitch SageOS 2.7）`)
       }
     }
     for (const rel of scannedFiles) {
@@ -302,8 +309,10 @@ export function checkFigmaSurfaceAlignment({ repoRoot, readFile }) {
   return {
     passed: true,
     violations: [],
-    note: `壳层 ${sources.size} 个文件对照 Figma(${contract.figma?.fileKey ?? 'contract'}) 契约：导航 ${contract.sidebar.navigation.length} 项定序一致、`
-      + `${contract.forbidden.length} 个禁止词 0 出现、Page 联合无禁止值、首页必备词 ${contract.requiredHomeTokens.length} 项在位`
+    note: `壳层 ${sources.size} 个文件对照 Stitch SageOS 2.7 契约：导航 ${contract.sidebar.navigation.length} 项定序一致、`
+      + `${String(contract.forbidden.filter((item) => item.kind !== 'page-union').length)} 个壳层禁止词 0 出现、`
+      + `${String(contract.forbidden.filter((item) => item.kind === 'page-union').length)} 个 Page 联合禁止值未复辟、`
+      + `首页必备词 ${contract.requiredHomeTokens.length} 项在位`
       + `${contract.runtimeDecoupling !== undefined ? '、sanbao_ui 运行时解耦守卫通过' : ''}`,
   }
 }

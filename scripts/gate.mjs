@@ -58,7 +58,7 @@ import { checkSageIdleRender } from './gates/sage-idle-render.mjs'
 
 import { checkNodeInterpreter } from './gates/node-interpreter.mjs'
 
-import { checkFigmaSurfaceAlignment } from './gates/figma-surface-alignment.mjs'
+import { checkStitchSurfaceAlignment } from './gates/stitch-surface-alignment.mjs'
 import { checkBillingDesktopReuseAdmission } from './gates/billing-desktop-reuse-admission.mjs'
 import {
   checkPitfallsPlaybook,
@@ -69,6 +69,12 @@ import { checkDocsLinkIntegrity } from './gates/docs-links.mjs'
 import { checkManualStorageClaims } from './gates/sage-manual-storage-claims.mjs'
 import { checkExpertRegistryAndBundles } from './gates/expert-registry-bundles.mjs'
 import { checkLoopCommandPaths, LIVE_CONTRACT_SCOPE } from './gates/loop-command-paths.mjs'
+import {
+  checkUiTerminology,
+  collectTerminologyFiles,
+} from './gates/gate-ui-terminology.mjs'
+import { checkCraft27, collectCraftFiles } from './gates/gate-craft-27.mjs'
+import { checkIpcSecurity, collectIpcSecurityFiles } from './gates/gate-ipc-security.mjs'
 
 import { describeTestRunFailure, runNodeArgsAsync, runScript } from './lib/run-script.mjs'
 import { nodeCommand } from './lib/real-node.mjs'
@@ -844,27 +850,68 @@ const CHECKS = [
     },
   },
   {
-    name: 'figma-surface-alignment',
+    name: 'stitch-surface-alignment',
     remediation:
       '桌面壳层（desktop-sidebar-shell / desktop-home-content / desktop-composer / page）必须与 '
-      + 'docs/specs/2026-11-09-figma-final-surface-contract.json 一致：侧栏 navigation 定序逐项相同，'
+      + 'docs/specs/2026-12-12-stitch-27-surface-contract.json 一致：侧栏 navigation 定序逐项相同，'
       + 'forbidden 词（编程/通用 mode-tabs、站点、运行模式、工作区待接入、运行模式未知、模型凭据、对话就绪条件、从熟悉的同事开始）'
       + '不得出现在非注释源码，Page 联合不得含禁止值，首页必须含契约里的必备词。'
       + '红了就删渲染分支、退役 Page 值、改钉住这些文字的测试——不得把词加回契约换绿'
       + '（ADR-0438 D3/D4、ADR-0448；期望值只来自契约，不从实现生成，否则回到 all-pages-sweep 从实现抄清单的假绿形态，P-02）',
     run() {
-      return checkFigmaSurfaceAlignment({ repoRoot })
+      return checkStitchSurfaceAlignment({ repoRoot })
     },
   },
   {
-    name: 'figma-surface-alignment-selftest',
+    name: 'ui-terminology',
     remediation:
-      '跑 node --test scripts/gates/figma-surface-alignment.test.mjs 看红在哪条：本项必须能说「不」——'
+      '卖家可见主文案清零 MCP / BVS / design_only / Playbook / Host / DSH / Harness / Provider / generation / '
+      + 'requestId / connectionId / data_achieve / Apify（C4 / A3 / WP13.4）。改写文案为卖家语言：'
+      + '「添加 MCP」→「添加连接」，协议微标改「标准工具连接 / 接口连接 / 消息回调」。'
+      + '技术标识只许进 data-reason 属性或默认折叠的诊断区（[data-tech-detail="true"] / .sage-tech-detail-flat）。'
+      + '不得把词加回白名单换绿——代码标识符、IPC 通道名、路径与测试文件已在白名单内。',
+    run() {
+      return checkUiTerminology({ files: collectTerminologyFiles(repoRoot) })
+    },
+  },
+  {
+    name: 'craft-27',
+    remediation:
+      'Craft v2.7 五条硬红线里静态可判的四条：禁用态清零 opacity-40/50 类名与 opacity: 0.4 / 0.5 数值'
+      + '（改用 var(--sage-raised) 实色底 + var(--sage-faint) 文本）；不引入 CSS @layer；'
+      + 'sharp-electric 浅色 #ffffff 上严禁 #c6f432 作文字或细线；中性灰禁用 color-mix(in oklch, …)，改 oklab。',
+    run() {
+      return checkCraft27({ files: collectCraftFiles(repoRoot) })
+    },
+  },
+  {
+    name: 'ipc-security',
+    remediation:
+      '文件写/删 IPC 路由必须经 main/security/path-jail.js 的 assertSafePath 保护（LobsterAI CVE-2026-108156）；'
+      + '触及代理环境变量的写操作必须经 resolveProxyForUrl / parseChromiumProxyString。'
+      + '内部 store 的固定路径写入与出站 SSRF 不在本项射程。',
+    run() {
+      return checkIpcSecurity({ files: collectIpcSecurityFiles(repoRoot) })
+    },
+  },
+  {
+    name: 'wave0-gates-selftest',
+    remediation:
+      '跑 node --test scripts/gates/gate-wave0-selftest.test.mjs 看红在哪条：三个 Wave 0 门禁的每个判据都要有正例与反例，'
+      + '空射程必须判红而不是报通过；data-reason 属性、折叠诊断区、代码标识符、IPC 通道名、路径与注释不得误报。',
+    run() {
+      return runNodeTestFile('scripts/gates/gate-wave0-selftest.test.mjs', 'Wave 0 三个门禁判据的反向自测失败')
+    },
+  },
+  {
+    name: 'stitch-surface-alignment-selftest',
+    remediation:
+      '跑 node --test scripts/gates/stitch-surface-alignment.test.mjs 看红在哪条：本项必须能说「不」——'
       + '侧栏多出 mode-tabs 必须判红、composer 多一枚「工作区待接入」chip 必须判红并点名行号、Page 联合多一个禁止值必须判红、'
       + '定序颠倒必须判红、缺契约入口必须判红、首页缺必备词必须判红、契约混进 figmaHits≠0 的禁止词必须判红（契约自洽）、'
       + '契约或壳层文件消失必须判红而不是报通过（P-02）、禁止词只在注释里不得误报（P-03）',
     run() {
-      return runNodeTestFile('scripts/gates/figma-surface-alignment.test.mjs', 'Figma 壳层对齐判据的反向自测失败')
+      return runNodeTestFile('scripts/gates/stitch-surface-alignment.test.mjs', 'Stitch 壳层对齐判据的反向自测失败')
     },
   },
 ]
@@ -934,8 +981,12 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'plugin-market-registry-selftest',
   'billing-desktop-reuse-admission',
   'billing-desktop-reuse-admission-selftest',
-  'figma-surface-alignment',
-  'figma-surface-alignment-selftest',
+  'stitch-surface-alignment',
+  'stitch-surface-alignment-selftest',
+  'ui-terminology',
+  'craft-27',
+  'ipc-security',
+  'wave0-gates-selftest',
 ])
 
 export function checksForScope(scope) {

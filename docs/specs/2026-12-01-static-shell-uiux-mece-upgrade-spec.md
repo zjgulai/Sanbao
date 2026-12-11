@@ -67,7 +67,7 @@ const navigation = [
 2. 新增 `sidebar.groups` 字段：`[ { "label": "工作", "items": ["进行中", "收件", "成果"] }, { "label": "资源", "items": ["专家", "知识中心", "扩展", "自动化"] } ]`。
 3. `sidebar.belowDivider` 改为：`["工作区", "全部任务"]`（移除冗余的 `进行中`）。
 4. `authority` 头部追加 `ADR-0589 D1`（明确本批以用户的两分类心智与 `ADR-0491 D4` 恢复决定为准，取代 `ADR-0542` `BR-05` 时的平铺排列）。
-5. 同步升级 [figma-surface-alignment.mjs](../../scripts/gates/figma-surface-alignment.mjs) 与 [figma-surface-alignment.test.mjs](../../scripts/gates/figma-surface-alignment.test.mjs)：除断言 `navigation` 全序匹配外，增加对 `const navigation` 中每个元素 `group` 归属必须等于契约 `sidebar.groups` 的反向校验，确保不会出现注释说分组而源码乱序的漂移。
+5. 同步升级 [stitch-surface-alignment.mjs](../../scripts/gates/stitch-surface-alignment.mjs) 与 [stitch-surface-alignment.test.mjs](../../scripts/gates/stitch-surface-alignment.test.mjs)：除断言 `navigation` 全序匹配外，增加对 `const navigation` 中每个元素 `group` 归属必须等于契约 `sidebar.groups` 的反向校验，确保不会出现注释说分组而源码乱序的漂移。
 
 ### 1.3 顶栏 `.shell-topline` 与 `<ReadStatus>` 条件显示规范
 

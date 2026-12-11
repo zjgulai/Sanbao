@@ -60,12 +60,13 @@ interface SweepResult {
 }
 
 /**
- * The pages the sweep must visit, read from the Figma surface contract (ADR-0448). The probe reads
- * the same file, so the two cannot drift; and neither of them is allowed to derive the list from
- * the sidebar as shipped — that is how 通用 / 站点 / 运行模式 stayed green after ADR-0438 retired them.
+ * The pages the sweep must visit, read from the Stitch SageOS 2.7 surface contract (ADR-0653).
+ * The probe reads the same file, so the two cannot drift; and neither of them is allowed to derive
+ * the list from the sidebar as shipped — that is how 通用 / 站点 / 运行模式 stayed green after
+ * ADR-0438 retired them.
  */
 const surfaceContract = JSON.parse(
-  readFileSync(new URL('../../../docs/specs/2026-11-09-figma-final-surface-contract.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../../docs/specs/2026-12-12-stitch-27-surface-contract.json', import.meta.url), 'utf8'),
 ) as { readonly sweepPages: readonly string[] }
 const EXPECTED_PAGES = surfaceContract.sweepPages
 
