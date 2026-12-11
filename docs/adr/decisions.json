@@ -25605,7 +25605,7 @@
           "text": "ADR-0624 D2 在 archive/* 子集上替换执行层：可达性入口由分支引用改为锚点，方向不变",
           "constraints": [
             "内容必须始终可达",
-            "codex/sage-gate-hygiene 不在本 ADR 射程",
+            "codex/sage-gate-hygiene 的删除由 D8 承接",
             "不改 ADR-0624 已 accepted 的方向"
           ]
         },
@@ -25636,14 +25636,14 @@
         },
         {
           "id": "D5",
-          "text": "bundle 为 ^main 增量包，恢复前提写入索引：3 个前置提交实测为 main 祖先",
+          "text": "bundle 为 ^main 增量包，恢复前提写入索引：4 个前置提交实测为 main 祖先",
           "constraints": [
             "main 历史重写后取回入口降级为 tag 与 patch"
           ]
         },
         {
           "id": "D6",
-          "text": "5 个分支用 git branch -D 删除，且禁止 gc --prune=now",
+          "text": "6 个分支用 git branch -D 删除，且禁止 gc --prune=now",
           "constraints": [
             "对象继续由 anchor tag 持有",
             "不删对象库"
@@ -25654,6 +25654,16 @@
           "text": "不推送 tag、不推送分支、不改远端",
           "constraints": [
             "远端读数保持 ADR-0624 D9 结果"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "codex/sage-gate-hygiene 的 undefined 环境变量清洗护栏按独立提交移植进 scripts/lib/run-script.mjs 并补测后，其分支引用按 D2/D3/D4/D6 同法锚点并删除",
+          "constraints": [
+            "先移植再删",
+            "移植提交附决策记录 Note",
+            "不合并该分支的 2 个独有提交",
+            "三重锚点逐个实测后才 branch -D"
           ]
         }
       ]
