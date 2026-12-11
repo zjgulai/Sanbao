@@ -39,7 +39,8 @@ import { MemoryPane } from './settings-memory-pane.js'
 import { hydrateSessionWindowBagFromGeneral, readSessionWindowBag, writeSessionWindowBag } from '../session/session-window-bag.js'
 import { ToolsCatalogPane } from './settings-tools-pane.js'
 import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
-import { SETTINGS_FOLDED_GROUPS, SETTINGS_NAV_GROUPS, filterSettingsPanes, type SettingsNavPaneId } from './settings-nav-schema.js'
+import { SETTINGS_FOLDED_GROUPS, SETTINGS_NAV_GROUPS, SETTINGS_PANES, filterSettingsPanes, type SettingsNavPaneId } from './settings-nav-schema.js'
+import { SettingsNavDrawer } from './settings-nav-drawer.js'
 import { NotificationsPane } from './settings-notifications-pane.js'
 import { SettingsSandboxCompanionsSection } from './settings-sandbox-companions-pane.js'
 
@@ -647,7 +648,9 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
   const qTrim = query.trim().toLowerCase()
   const visible = filterSettingsPanes(query)
   const extraPage = SETTINGS_MISSING_PAGES.find((item) => item.pane === pane)
+  const currentPaneLabel = SETTINGS_PANES.find((entry) => entry.pane === pane)?.label ?? '设置'
   return <div className="settings-shell">
+    <SettingsNavDrawer currentLabel={currentPaneLabel}>
     <nav className="settings-nav" aria-label="设置导航">
       {onBack !== undefined
         ? <button type="button" className="text-button" aria-label="返回应用" onClick={() => onBack()}>返回应用</button>
@@ -682,6 +685,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
             </div>
         })}
     </nav>
+    </SettingsNavDrawer>
     <div className="settings-pane">
       {pane === 'appearance'
         ? <AppearancePane {...(controller === undefined ? {} : { controller })} {...(leaves === undefined ? {} : { leaves })} {...(settings === undefined ? {} : { settings })} />

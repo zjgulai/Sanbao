@@ -213,6 +213,22 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
   .sage-desktop .settings-appearance .style-card-grid { grid-template-columns: 1fr; }
 }
 .sage-desktop .settings-shell { min-width: 0; display: grid; grid-template-columns: minmax(160px, 210px) minmax(0, 1fr); gap: 24px; width: min(1360px, calc(100% - 56px)); margin: 0 auto 28px; padding: var(--sage-density-main-padding) 0; }
+/* T-W1-02 (Stitch 68): above 1024px the 210px directory column is always visible, so the trigger
+   stays hidden and the wrapper is a plain grid cell. */
+.sage-desktop .settings-nav-trigger { display: none; }
+.sage-desktop .settings-nav-slot { min-width: 0; }
+.sage-desktop .settings-nav-panel { min-width: 0; display: contents; }
+.sage-desktop .settings-nav-scrim, .sage-desktop .settings-nav-close { display: none; }
+@media (max-width: 1024px) {
+  .sage-desktop .settings-shell { grid-template-columns: minmax(0, 1fr); width: calc(100% - 32px); }
+  .sage-desktop .settings-nav-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 8px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-body); font-weight: 500; text-align: left; }
+  .sage-desktop .settings-nav-trigger-current { color: var(--sage-faint); font-weight: 400; font-size: var(--sage-fs-sm); }
+  .sage-desktop .settings-nav-panel { display: none; }
+  .sage-desktop .settings-nav-panel[data-drawer="open"] { display: flex; flex-direction: column; gap: 12px; position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: min(320px, calc(100% - 48px)); padding: 16px; overflow-y: auto; background: var(--sage-sidebar); border-left: 1px solid var(--sage-border); border-radius: 0; box-shadow: none; }
+  .sage-desktop .settings-nav-panel[data-drawer="open"] .settings-nav { position: static; max-height: none; padding: 0; border: 0; background: transparent; }
+  .sage-desktop .settings-nav-scrim { display: block; position: fixed; inset: 0; z-index: 39; background: color-mix(in oklab, var(--sage-ink) 24%, transparent); }
+  .sage-desktop .settings-nav-close { display: inline-flex; align-self: flex-end; }
+}
 .sage-desktop .settings-nav { min-width: 0; display: flex; flex-direction: column; gap: 12px; align-self: start; padding: 16px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-sidebar); box-shadow: none; }
 .sage-desktop .settings-nav > .text-button { justify-content: flex-start; font-weight: 600; color: var(--sage-brand); background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 10px; padding: 8px 12px; }
 .sage-desktop .settings-nav-group { display: grid; gap: 4px; }
