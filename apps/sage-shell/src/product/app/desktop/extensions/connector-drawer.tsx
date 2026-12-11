@@ -1,0 +1,212 @@
+/** T-W2-02 (UI-03 / UI-04, Stitch A17 / A18 / A18b): the 400px connector drawer.
+ *
+ * Four flat segments — account & credential state, exposed tools, the full bound-knowledge
+ * list, and recent operations with folded diagnostics. The five product states stay separated
+ * instead of collapsing into one badge: configuration, authorization and runtime each report
+ * their own truth. Revocation lists the affected experts/workflows before the destructive
+ * confirm, then deletes local credentials first and reports the remote axis honestly.
+ */
+import { useState, type ReactNode } from 'react'
+
+import { ConfirmDialog } from '../ui/dialog.js'
+import { explainRefusal } from '../ui/reason-copy.js'
+import type { DesktopMcpServer, DesktopMcpWriteOutcome } from './mcp-actions.js'
+
+export interface ConnectorStateFacts {
+  readonly config: '已保存' | '待重启生效'
+  readonly auth: '已授权' | '需重新授权' | '未授权' | '已撤销'
+  readonly runtime: '运行已验证' | '当前不可用' | '未观测'
+  readonly attention: 'none' | 'reauth' | 'unavailable'
+}
+
+/** The five states are three axes, never one canned label. */
+export function connectorStateFacts(server: DesktopMcpServer): ConnectorStateFacts {
+  const config = server.state === 'mounted' || server.state === 'saved-no-tools' ? '已保存' : '待重启生效'
+  const auth = server.authState === 'authorized'
+    ? '已授权'
+    : server.authState === 'reauth_required'
+      ? '需重新授权'
+      : server.authState === 'revoked'
+        ? '已撤销'
+        : '未授权'
+  const runtime = server.state === 'mounted'
+    ? '运行已验证'
+    : server.state === 'saved-no-tools' ? '当前不可用' : '未观测'
+  const attention = auth === '需重新授权' || auth === '已撤销'
+    ? 'reauth'
+    : runtime === '当前不可用' ? 'unavailable' : 'none'
+  return { config, auth, runtime, attention }
+}
+
+function impactLine(label: string, values: readonly string[] | undefined): string {
+  if (values === undefined) return `${label}：暂时无法核对`
+  if (values.length === 0) return `${label}：无`
+  return `${label}：${values.join('、')}`
+}
+
+export function ConnectorDrawer({
+  server,
+  onClose,
+  onEdit,
+  onProbe,
+  onRevoke,
+  onQuickBindKb,
+  onRestartHost,
+}: {
+  readonly server: DesktopMcpServer
+  readonly onClose: () => void
+  readonly onEdit?: (server: DesktopMcpServer) => void
+  readonly onProbe?: (server: DesktopMcpServer) => Promise<{ readonly ok: boolean; readonly durationMs: number; readonly message?: string }>
+  readonly onRevoke?: (server: DesktopMcpServer) => Promise<DesktopMcpWriteOutcome>
+  readonly onQuickBindKb?: (server: DesktopMcpServer) => void
+  readonly onRestartHost?: () => void
+}): ReactNode {
+  const facts = connectorStateFacts(server)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<{ readonly text: string; readonly reason?: string } | null>(null)
+  const [probe, setProbe] = useState<{ readonly ok: boolean; readonly durationMs: number; readonly message?: string } | null>(null)
+  const title = server.displayName ?? server.serverName
+  const boundIds = server.boundKnowledgeBaseIds
+
+  const runProbe = (): void => {
+    if (onProbe === undefined) return
+    setBusy(true)
+    void onProbe(server).then((result) => {
+      setProbe(result)
+      setBusy(false)
+    })
+  }
+
+  const runRevoke = (): void => {
+    if (onRevoke === undefined) {
+      setConfirmOpen(false)
+      setNotice({ text: '此连接暂不支持撤销。', reason: 'connector-revoke-unavailable' })
+      return
+    }
+    setBusy(true)
+    void onRevoke(server).then((outcome) => {
+      setBusy(false)
+      setConfirmOpen(false)
+      if (outcome.kind === 'revoked') {
+        setNotice({
+          text: outcome.remote === 'revoked'
+            ? '已撤销本机授权，并已通知远端服务。'
+            : outcome.remote === 'unavailable'
+              ? '已撤销本机授权；远端服务未提供吊销接口，结果待核对。'
+              : '已撤销本机授权；远端吊销失败，结果待核对。',
+          ...(outcome.code === undefined ? {} : { reason: outcome.code }),
+        })
+        return
+      }
+      if (outcome.kind === 'refused' || outcome.kind === 'unavailable') {
+        setNotice({ text: explainRefusal('撤销连接未生效', outcome.code), reason: outcome.code })
+        return
+      }
+      setNotice({ text: '撤销结果待核对。', reason: 'connector-revoke-unknown' })
+    })
+  }
+
+  return <aside className="connector-drawer" role="dialog" aria-modal="true" aria-label="连接详情">
+    <section className="connector-drawer-body" aria-label={`${server.serverName} 连接器详情`}>
+      <header className="connector-drawer-head">
+        <div>
+          <strong>{title}</strong>
+          <span className="page-note">{server.serverName}</span>
+        </div>
+        <button type="button" className="text-button" aria-label="返回连接器" onClick={onClose}>返回连接器</button>
+      </header>
+
+      <section aria-label="账号与授权凭据状态">
+        <h2>账号与授权凭据状态</h2>
+        <dl className="market-card-facts">
+          <div><dt>显示名称</dt><dd>{title}</dd></div>
+          <div><dt>执行目标</dt><dd>{server.serverName}</dd></div>
+          <div><dt>连接器类型</dt><dd>{server.connectorType ?? '未标注'}</dd></div>
+          <div><dt>账号标识</dt><dd>{server.accountId ?? '未标注'}</dd></div>
+          <div><dt>已核验账号</dt><dd>{server.verifiedAccountSummary ?? '未知'}</dd></div>
+          <div><dt>配置</dt><dd data-connector-config={server.state}>{facts.config}</dd></div>
+          <div><dt>授权</dt><dd data-connector-auth={server.authState ?? 'unknown'}>{facts.auth}</dd></div>
+          <div><dt>运行</dt><dd data-connector-runtime={server.state}>{facts.runtime}</dd></div>
+          <div><dt>权限档位</dt><dd>{server.permissionTier === 'draft_write' ? '写草稿' : '只读'}</dd></div>
+        </dl>
+        <div className="page-tools">
+          {onEdit !== undefined
+            ? <button type="button" className="text-button" aria-label={`编辑 ${server.serverName} 配置`}
+              onClick={() => onEdit(server)}>编辑</button>
+            : null}
+          {onProbe !== undefined
+            ? <button type="button" className="text-button" aria-label={`测试连接 ${server.serverName}`}
+              disabled={busy} onClick={runProbe}>测试连接</button>
+            : null}
+          {server.state === 'saved' && onRestartHost !== undefined
+            ? <button type="button" className="text-button" aria-label={`重启挂载 ${server.serverName}`}
+              onClick={() => onRestartHost()}>重启挂载</button>
+            : null}
+        </div>
+        {probe !== null
+          ? <div className="sg-mcp-probe-card" data-ok={String(probe.ok)} role="status">
+            <span className="sg-mcp-probe-meta">{probe.ok ? '连接成功' : '连接失败'} · {String(probe.durationMs)} ms</span>
+            {probe.message !== undefined ? <p className="page-note">{probe.message}</p> : null}
+          </div>
+          : null}
+      </section>
+
+      <section aria-label="暴露工具">
+        <h2>暴露工具 <span>{String(server.tools.length)}</span></h2>
+        {server.tools.length === 0
+          ? <p className="page-note">当前没有可见工具。</p>
+          : <ul className="extension-tool-list" aria-label="连接工具列表">
+            {server.tools.map((tool) => <li key={tool} className="extension-tool-row" data-tool-name={tool}>
+              <strong>{tool}</strong>
+            </li>)}
+          </ul>}
+      </section>
+
+      <section aria-label="关联知识库">
+        <h2>关联知识库</h2>
+        {boundIds === undefined
+          ? <p className="page-note" data-reason="connector-kb-list-unavailable">关联知识库列表暂时无法核对。</p>
+          : boundIds.length === 0
+            ? <p className="page-note">未关联知识库。</p>
+            : <ul className="settings-list" aria-label="关联知识库列表">
+              {boundIds.map((baseId) => <li key={baseId} className="settings-observed-row">
+                <span className="settings-row-text"><strong>{baseId}</strong></span>
+              </li>)}
+            </ul>}
+        {onQuickBindKb !== undefined && (boundIds === undefined || boundIds.length === 0)
+          ? <button type="button" className="text-button" aria-label={`绑定 ${server.serverName} 知识库`}
+            onClick={() => onQuickBindKb(server)}>绑定知识库</button>
+          : null}
+      </section>
+
+      <section aria-label="最近操作与折叠诊断">
+        <h2>最近操作与诊断</h2>
+        {notice !== null
+          ? <p className="page-note" role="status" {...(notice.reason === undefined ? {} : { 'data-reason': notice.reason })}>{notice.text}</p>
+          : <p className="page-note">本次会话暂无操作记录。</p>}
+        <details className="sage-tech-detail-flat" data-tech-detail="true">
+          <summary>技术诊断</summary>
+          <dl className="market-card-facts">
+            <div><dt>实例标识</dt><dd>{server.connectionId ?? '未生成'}</dd></div>
+            <div><dt>执行目标</dt><dd>{server.serverName}</dd></div>
+            <div><dt>传输</dt><dd>{server.transport}</dd></div>
+            <div><dt>更新时间</dt><dd>{server.updatedAt ?? '未记录'}</dd></div>
+          </dl>
+        </details>
+        <div className="connector-danger-zone">
+          <p className="page-note">撤销会删除本机授权，并尝试通知远端服务。</p>
+          <button type="button" className="text-button" aria-label={`撤销连接 ${server.serverName}`}
+            disabled={busy} onClick={() => setConfirmOpen(true)}>撤销连接</button>
+        </div>
+      </section>
+    </section>
+
+    {confirmOpen
+      ? <ConfirmDialog title="确认撤销此连接？"
+        message={`撤销前请确认影响面。${impactLine('受影响专家', server.affectedExpertIds)} ${impactLine('受影响工作流', server.affectedWorkflowSlugs)} 确认后立即删除本机授权。`}
+        confirmLabel="确认撤销" cancelLabel="取消" variant="danger"
+        onConfirm={runRevoke} onCancel={() => setConfirmOpen(false)} />
+      : null}
+  </aside>
+}

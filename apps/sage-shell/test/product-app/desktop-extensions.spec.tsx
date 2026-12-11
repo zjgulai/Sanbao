@@ -468,6 +468,29 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     }
   })
 
+  it('shows 我的连接 count above the connector catalog (T-W2-02)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/.sage/extensions/mcp') {
+        return Response.json({
+          state: 'read', mountNote: '下次启动时挂载',
+          servers: [
+            { id: 'a', serverName: 'amazon-seller-a', transport: 'streamable-http', state: 'mounted', tools: ['list_orders'] },
+            { id: 'b', serverName: 'amazon-seller-b', transport: 'streamable-http', state: 'saved', tools: [] },
+          ],
+        })
+      }
+      return Response.json({ state: 'unavailable', code: 'not-found' }, { status: 404 })
+    }))
+    const container = await mount(createElement(ExtensionsPage))
+    await click(control(container, '市场'))
+    await click(container.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="连接器"]') as HTMLElement)
+    await act(async () => { await Promise.resolve() })
+    const mine = container.querySelector('section[aria-label="我的连接"]')
+    expect(mine?.textContent).toContain('已连 2 个')
+    expect(control(container, '去扩展管理')).not.toBeNull()
+  })
+
   it('drives the market default views (skills, plugins, connectors) over the real extensions controller with read vs unavailable negative controls (QDR.P04.market.skills.default / plugins.default / connectors.default)', async () => {
     let wire: unknown = {
       state: 'read',

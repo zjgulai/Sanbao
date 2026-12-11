@@ -30,4 +30,14 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .sage-desktop .sg-mcp-tool-chip { padding: 4px 8px; border-radius: 6px; background: var(--sage-raised); border: 1px solid var(--sage-border-tertiary); color: var(--sage-ink); font-size: var(--sage-fs-xs); }
 .sage-desktop .sg-mcp-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--sage-divider); }
 .sage-desktop .sg-approval-tier-note { margin: 4px 0 0; font-size: var(--sage-fs-sm); color: var(--sage-muted); }
+/* T-W2-02: the 400px full-height connector drawer — zero radius/shadow, 24px padding. */
+.sage-desktop .connector-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 45; width: min(400px, calc(100% - 24px)); display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 24px; background: var(--sage-surface); border-left: 1px solid var(--sage-border); border-radius: 0; box-shadow: none; color: var(--sage-ink); }
+.sage-desktop .connector-drawer-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sage-desktop .connector-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--sage-border-tertiary); }
+.sage-desktop .connector-drawer-head > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sage-desktop .connector-drawer-body > section { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--sage-border-tertiary); }
+.sage-desktop .connector-drawer-body > section:last-child { border-bottom: 0; padding-bottom: 0; }
+.sage-desktop .connector-drawer h2 { font-size: var(--sage-fs-section); color: var(--sage-ink); }
+.sage-desktop .connector-danger-zone { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--sage-border-tertiary); }
+@media (max-width: 1024px) { .sage-desktop .connector-drawer { width: min(400px, calc(100% - 48px)); } }
 `

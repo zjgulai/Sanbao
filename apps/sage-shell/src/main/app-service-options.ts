@@ -275,7 +275,7 @@ export interface SageAppServiceOptions {
   readonly mcpDelete?: (id: string, options?: { readonly clearCredentials?: boolean }) => Promise<McpWriteOutcome>
   readonly mcpProbe?: (request: McpProbeRequest) => Promise<McpWriteOutcome>
   readonly mcpRestartHost?: (request: { readonly force: boolean }) => Promise<McpWriteOutcome>
-  readonly mcpOAuth?: (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' }>) => Promise<McpWriteOutcome>
+  readonly mcpOAuth?: (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' | 'oauth-revoke' }>) => Promise<McpWriteOutcome>
   /** Figma expert directory: custom experts + user teams under the data root. Absent keeps the
    *  named store denial. Same local-system family as the collaboration write — device-local
    *  catalogue data that binds no matter, session or external system. */

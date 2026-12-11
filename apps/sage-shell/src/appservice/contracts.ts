@@ -1281,6 +1281,11 @@ export interface McpKnowledgeBinding {
   readonly unavailableFallbackText: string
   readonly recommendedPresetRef?: string
   readonly connectorRemoved?: boolean
+  /** T-W2-03: orthogonal ownership and controlled external range (UI-05 / UI-06). */
+  readonly ownershipScope?: import('../domain/evo-contracts.js').KnowledgeOwnershipScope
+  readonly sourceRange?: import('../domain/evo-contracts.js').ExternalSourceRange
+  readonly connectorRemovedReason?: string
+  readonly connectorRemovedAt?: string
 }
 
 export interface ExpertKnowledgeBindingRecord {
@@ -3401,6 +3406,10 @@ export type McpRouteWriteRequest =
     readonly credentialWrites?: Readonly<Record<string, string>>
     readonly allowFeedbackWithReadonly?: boolean
     readonly autoCreateKnowledgeBase?: McpAutoCreateKnowledgeBaseInput
+    /** T-W2-02: labelled multi-store identity; omitted keeps the legacy defaults. */
+    readonly connectorType?: string
+    readonly accountId?: string
+    readonly permissionTier?: 'read_only' | 'draft_write'
   }
   | {
     readonly action: 'probe'
@@ -3420,6 +3429,8 @@ export type McpRouteWriteRequest =
   | { readonly action: 'restart-host', readonly force?: boolean }
   | { readonly action: 'oauth-start', readonly serverName: string, readonly url: string, readonly clientId?: string, readonly scope?: string }
   | { readonly action: 'oauth-refresh', readonly serverName: string, readonly url: string, readonly clientId?: string }
+  /** T-W2-02: delete local credentials first; the remote RFC 7009 call is a separate honest axis. */
+  | { readonly action: 'oauth-revoke', readonly serverName: string }
 
 /** T17 (ADR-0486): the closed `/.sage/extensions/install` write grammar — one third-party
  *  dependency plus its mount-row id. `peerRange` is the card's declared engines.dsh claim

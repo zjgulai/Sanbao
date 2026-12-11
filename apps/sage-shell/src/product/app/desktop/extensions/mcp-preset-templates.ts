@@ -24,6 +24,10 @@ export interface McpFormV2Draft {
   readonly url: string
   readonly headers: readonly McpHeaderRowDraft[]
   readonly autoCreateKnowledgeBase: boolean
+  /** T-W2-02: optional labelled identity. Empty keeps the legacy serverName defaults. */
+  readonly connectorType?: string
+  readonly accountId?: string
+  readonly permissionTier?: 'read_only' | 'draft_write'
 }
 
 export interface McpPresetTemplate {

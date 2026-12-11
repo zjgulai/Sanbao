@@ -416,4 +416,62 @@ describe('MKB-05: Seatbelt extra roots & unwrapped metadata decoupling', () => {
     })
     expect(unsetCreds).toEqual(['MCP_KB_NATIVO_AUTH'])
   })
+
+  it('T-W2-02: two stores of one connector type keep distinct stable identities', async () => {
+    const base = makeRealTempDir('sage-mkb05-multistore-')
+    const homeDir = join(base, 'home')
+    const sageRoot = join(base, 'sage-root')
+    mkdirSync(homeDir, { recursive: true })
+    mkdirSync(sageRoot, { recursive: true })
+    const store = createMcpStore({
+      sageRoot,
+      homeDir,
+      paths: resolveSagePaths({ home: homeDir, platform: 'darwin', root: sageRoot }),
+      callBridge: async (endpoint) => {
+        if (endpoint === 'mcp/tools') return { ok: true, result: { servers: [] } }
+        return { ok: false, code: 'bridge-endpoint-unsupported' }
+      },
+      remintLocalPatch: async (input) => input.writePatch()
+        ? { kind: 'applied' as const, generation: null }
+        : { kind: 'refused' as const, code: 'write-fail' },
+    })
+
+    const save = (suffix: string, accountId: string) => store.save({
+      serverName: `amazon-seller-${suffix}`,
+      displayName: `Amazon 店铺 ${suffix.toUpperCase()}`,
+      transport: 'streamable-http',
+      url: `https://${suffix}.example/mcp`,
+      connectorType: 'amazon-seller',
+      accountId,
+      permissionTier: 'read_only',
+    })
+    const a = await save('a', 'store-a')
+    const b = await save('b', 'store-b')
+    expect(a.state).toBe('saved')
+    expect(b.state).toBe('saved')
+    if (a.state !== 'saved' || b.state !== 'saved') return
+    expect(a.server.connectionId).not.toBe(b.server.connectionId)
+    expect(a.server.connectorType).toBe('amazon-seller')
+    expect(a.server.accountId).toBe('store-a')
+    expect(b.server.accountId).toBe('store-b')
+
+    const catalog = await store.catalog()
+    expect(catalog.state).toBe('read')
+    if (catalog.state !== 'read') return
+    expect(catalog.servers).toHaveLength(2)
+    expect(new Set(catalog.servers.map((server) => server.connectionId)).size).toBe(2)
+    expect(catalog.servers.map((server) => server.accountId).sort()).toEqual(['store-a', 'store-b'])
+
+    // A later display-name edit keeps the same connection identity.
+    const renamed = await store.save({
+      serverName: 'amazon-seller-a',
+      displayName: 'Amazon 店铺 A（改名）',
+      transport: 'streamable-http',
+      url: 'https://a.example/mcp',
+    })
+    expect(renamed.state).toBe('saved')
+    if (renamed.state !== 'saved') return
+    expect(renamed.server.connectionId).toBe(a.server.connectionId)
+    expect(renamed.server.accountId).toBe('store-a')
+  })
 })

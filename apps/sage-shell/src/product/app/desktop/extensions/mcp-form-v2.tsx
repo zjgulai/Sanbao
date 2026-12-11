@@ -78,6 +78,9 @@ export function McpFormV2({
   const [activePresetId, setActivePresetId] = useState<string | null>(null)
   const [serverName, setServerName] = useState(initialDraft.serverName)
   const [displayName, setDisplayName] = useState(initialDraft.displayName)
+  const [connectorType, setConnectorType] = useState(initialDraft.connectorType ?? '')
+  const [accountId, setAccountId] = useState(initialDraft.accountId ?? '')
+  const [permissionTier, setPermissionTier] = useState<'read_only' | 'draft_write'>(initialDraft.permissionTier ?? 'read_only')
   const [transport, setTransport] = useState<'stdio' | 'streamable-http'>(initialDraft.transport)
   const [command, setCommand] = useState(initialDraft.command)
   const [argumentRows, setArgumentRows] = useState(() => initialDraft.args.map((value) => ({ id: nextDraftRowId(), value })))
@@ -99,6 +102,9 @@ export function McpFormV2({
 
   const dirty = serverName !== initialDraft.serverName
     || displayName !== initialDraft.displayName
+    || connectorType !== (initialDraft.connectorType ?? '')
+    || accountId !== (initialDraft.accountId ?? '')
+    || permissionTier !== (initialDraft.permissionTier ?? 'read_only')
     || transport !== initialDraft.transport
     || command !== initialDraft.command
     || JSON.stringify(argumentRows.map((row) => row.value)) !== JSON.stringify(initialDraft.args)
@@ -122,11 +128,17 @@ export function McpFormV2({
     url: url.trim(),
     headers: headerRows.filter((r) => r.name.trim() !== ''),
     autoCreateKnowledgeBase: autoCreateKb,
+    ...(connectorType.trim() === '' ? {} : { connectorType: connectorType.trim() }),
+    ...(accountId.trim() === '' ? {} : { accountId: accountId.trim() }),
+    permissionTier,
   })
 
   const applyDraft = (draft: McpFormV2Draft): void => {
     setServerName(draft.serverName)
     setDisplayName(draft.displayName)
+    setConnectorType(draft.connectorType ?? '')
+    setAccountId(draft.accountId ?? '')
+    setPermissionTier(draft.permissionTier ?? 'read_only')
     setTransport(draft.transport)
     setCommand(draft.command)
     setArgumentRows(draft.args.map((value) => ({ id: nextDraftRowId(), value })))
@@ -242,6 +254,10 @@ export function McpFormV2({
       } else {
         const code = outcome.code ?? 'mcp-save-failed'
         setNoticeReason(code)
+        if (code === 'mcp-save-timeout') {
+          setNotice('结果待核对：保存请求超时，配置可能尚未落盘。请先核对连接列表再决定是否重试；不要重建。')
+          return
+        }
         setNotice(explainRefusal('保存连接器失败', code))
       }
     } finally {
@@ -295,11 +311,11 @@ export function McpFormV2({
         </div>
       </div>
       : <div className="sg-mcp-v2">
-        <FormField label="业务显示名称">
+        <FormField label="显示名称（仅界面展示）">
           <input className="sg-field" value={displayName} placeholder="例如：广告投放知识库"
             onChange={(e) => setDisplayName(e.target.value)} />
         </FormField>
-        <FormField label="连接器标识">
+        <FormField label="执行目标（连接标识，保存后不可改）">
           <input className="sg-field" value={serverName} placeholder="例如：kb-agent-qa"
             disabled={editingServer !== undefined}
             aria-describedby={noticeReason === 'mcp-name-invalid' || noticeReason === 'mcp-name-taken' ? 'mcp-form-v2-notice' : undefined}
@@ -312,6 +328,26 @@ export function McpFormV2({
             <option value="streamable-http">远程流式 HTTP</option>
           </select>
         </FormField>
+        <details className="sg-mcp-advanced" open={editingServer !== undefined || connectorType !== '' || accountId !== ''}>
+          <summary>多店铺身份与权限（可选）</summary>
+          <FormField label="连接器类型">
+            <input className="sg-field" aria-label="连接器类型" value={connectorType}
+              placeholder="例如：amazon-seller / shopify"
+              onChange={(e) => setConnectorType(e.target.value)} />
+          </FormField>
+          <FormField label="账号标识">
+            <input className="sg-field" aria-label="账号标识" value={accountId}
+              placeholder="例如：store-a；同类型下区分不同店铺"
+              onChange={(e) => setAccountId(e.target.value)} />
+          </FormField>
+          <FormField label="权限档位">
+            <select className="sg-select" aria-label="权限档位" value={permissionTier}
+              onChange={(e) => setPermissionTier(e.target.value as 'read_only' | 'draft_write')}>
+              <option value="read_only">只读</option>
+              <option value="draft_write">写草稿</option>
+            </select>
+          </FormField>
+        </details>
 
         {transport === 'stdio'
           ? <>
@@ -423,7 +459,7 @@ export function McpFormV2({
         <label className="sg-checkbox">
           <input type="checkbox" checked={autoCreateKb} onChange={(e) => setAutoCreateKb(e.target.checked)} />
           <span className="sg-checkbox-box" />
-          <span className="sg-checkbox-label">保存后自动登记同名外部知识库并绑定推荐专家</span>
+          <span className="sg-checkbox-label">同时登记为外部知识库并绑定推荐专家</span>
         </label>
       </div>}
 

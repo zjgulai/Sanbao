@@ -87,7 +87,7 @@ export interface LocalSystemRunnerOptions {
   readonly mcpDelete?: (id: string, options?: { readonly clearCredentials?: boolean }) => Promise<McpWriteOutcome>
   readonly mcpProbe?: (request: McpProbeRequest) => Promise<McpWriteOutcome>
   readonly mcpRestartHost?: (request: { readonly force: boolean }) => Promise<McpWriteOutcome>
-  readonly mcpOAuth?: (request: Extract<McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' }>) => Promise<McpWriteOutcome>
+  readonly mcpOAuth?: (request: Extract<McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' | 'oauth-revoke' }>) => Promise<McpWriteOutcome>
   /** T17 (ADR-0486): the generational plugin-install store — status read + install write. */
   readonly pluginInstallStatus?: () => Promise<PluginInstallStatus>
   readonly pluginInstall?: (request: import('../appservice/contracts.js').PluginInstallLegacyRequest) => Promise<PluginInstallWriteOutcome>
@@ -982,7 +982,9 @@ function isMcpServerView(value: unknown): boolean {
   if (!hasOnlyAllowedKeys(
     record,
     ['id', 'serverName', 'state', 'tools', 'transport'],
-    ['displayName', 'expandTemplates', 'credentialRefs', 'boundKnowledgeBaseId', 'editableConfig', 'allowFeedbackWithReadonly', 'updatedAt'],
+    ['displayName', 'expandTemplates', 'credentialRefs', 'boundKnowledgeBaseId', 'editableConfig', 'allowFeedbackWithReadonly', 'updatedAt',
+      'connectionId', 'connectorType', 'accountId', 'verifiedAccountSummary', 'authState', 'permissionTier',
+      'boundKnowledgeBaseIds', 'affectedExpertIds', 'affectedWorkflowSlugs'],
   )) {
     return false
   }
@@ -998,6 +1000,15 @@ function isMcpServerView(value: unknown): boolean {
     && (record.editableConfig === undefined || isMcpEditableConfigView(record.editableConfig))
     && (record.allowFeedbackWithReadonly === undefined || typeof record.allowFeedbackWithReadonly === 'boolean')
     && (record.updatedAt === undefined || typeof record.updatedAt === 'string')
+    && (record.connectionId === undefined || (typeof record.connectionId === 'string' && record.connectionId !== ''))
+    && (record.connectorType === undefined || (typeof record.connectorType === 'string' && record.connectorType !== ''))
+    && (record.accountId === undefined || (typeof record.accountId === 'string' && record.accountId !== ''))
+    && (record.verifiedAccountSummary === undefined || record.verifiedAccountSummary === null || typeof record.verifiedAccountSummary === 'string')
+    && (record.authState === undefined || record.authState === 'authorized' || record.authState === 'reauth_required' || record.authState === 'unauthorized' || record.authState === 'revoked')
+    && (record.permissionTier === undefined || record.permissionTier === 'read_only' || record.permissionTier === 'draft_write')
+    && (record.boundKnowledgeBaseIds === undefined || (Array.isArray(record.boundKnowledgeBaseIds) && record.boundKnowledgeBaseIds.every((id) => typeof id === 'string')))
+    && (record.affectedExpertIds === undefined || (Array.isArray(record.affectedExpertIds) && record.affectedExpertIds.every((id) => typeof id === 'string')))
+    && (record.affectedWorkflowSlugs === undefined || (Array.isArray(record.affectedWorkflowSlugs) && record.affectedWorkflowSlugs.every((slug) => typeof slug === 'string')))
 }
 
 function isMcpReadValue(value: unknown): value is { readonly state: 'read', readonly servers: readonly unknown[], readonly mountNote: string } {
@@ -1033,6 +1044,13 @@ function isMcpWriteOutcome(value: unknown): value is McpWriteOutcome {
       && typeof record.credentialRef === 'string' && record.credentialRef !== ''
       && typeof record.resource === 'string' && record.resource !== ''
       && (record.expiresAt === null || typeof record.expiresAt === 'string')
+  }
+  if (record.state === 'revoked') {
+    return hasOnlyAllowedKeys(record, ['local', 'remote', 'serverName', 'state'], ['code'])
+      && typeof record.serverName === 'string' && record.serverName !== ''
+      && (record.remote === 'revoked' || record.remote === 'unavailable' || record.remote === 'failed')
+      && (record.local === 'cleared' || record.local === 'vault-only')
+      && (record.code === undefined || (typeof record.code === 'string' && record.code !== ''))
   }
   if (record.state === 'refused' || record.state === 'unavailable') {
     return hasExactKeys(record, ['code', 'state']) && typeof record.code === 'string' && record.code !== ''

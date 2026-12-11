@@ -208,12 +208,14 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
   </section>
 }
 
-export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, onInstallExtension, pluginRuntime, pluginProjection, installedSkills, onMarketInstalled }: {
+export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, installedConnectorsCount, onInstallExtension, pluginRuntime, pluginProjection, installedSkills, onMarketInstalled }: {
   readonly kind: MarketKind
   readonly onKind: (next: MarketKind) => void
   readonly onBack: () => void
   readonly onAddConnector?: () => void
   readonly installedPluginsCount?: number | null
+  /** T-W2-02: existing connector instances; null means the read has not answered yet. */
+  readonly installedConnectorsCount?: number | null
   readonly onInstallExtension?: OnInstallExtension
   /** T16 (ADR-0477): the host pluginManager inventory fold — preinstalled cards cite it as
    *  mount evidence; absent/unavailable keeps the honest "运行时未观测" line. */
@@ -330,7 +332,12 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
       ? <PluginMarketBoard query={q} category={category} pluginRuntime={pluginRuntime} />
       : kind === '连接器'
       ? <>
+        <section className="usage-card" aria-label="我的连接">
+          <p className="page-note">我的连接 · 已连 {installedConnectorsCount === null || installedConnectorsCount === undefined ? '—' : String(installedConnectorsCount)} 个</p>
+          <button type="button" className="text-button" aria-label="去扩展管理" onClick={onBack}>去扩展管理</button>
+        </section>
         <p className="page-note" role="status">已接入标准连接目录，查看详情后可直接写入本机连接配置。</p>
+        <p className="page-note">可添加连接器</p>
         {filteredCatalog.length === 0
           ? <div className="market-search-empty" role="region" aria-label="没有匹配的扩展">
             <h2>没有匹配的扩展</h2>

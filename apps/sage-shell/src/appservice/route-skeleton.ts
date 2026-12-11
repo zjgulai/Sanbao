@@ -2926,6 +2926,12 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
       ...(record.force === undefined ? {} : { force: record.force }),
     }
   }
+  if (record.action === 'oauth-revoke') {
+    const keys = Object.keys(record)
+    if (!keys.every((key) => ['action', 'serverName'].includes(key))) return undefined
+    if (typeof record.serverName !== 'string' || !readBoundedTextField(record.serverName, 64)) return undefined
+    return { action: 'oauth-revoke', serverName: record.serverName }
+  }
   if (record.action === 'oauth-start' || record.action === 'oauth-refresh') {
     const keys = Object.keys(record)
     const allowed = record.action === 'oauth-start'
@@ -2960,7 +2966,7 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
     'url', 'headers', 'displayName', 'additionalWritableRoots', 'credentialWrites',
   ]
   const allowed = record.action === 'save'
-    ? [...baseAllowed, 'allowFeedbackWithReadonly', 'autoCreateKnowledgeBase']
+    ? [...baseAllowed, 'allowFeedbackWithReadonly', 'autoCreateKnowledgeBase', 'connectorType', 'accountId', 'permissionTier']
     : baseAllowed
   const keys = Object.keys(record)
   if (!keys.every((key) => allowed.includes(key))) return undefined
@@ -2983,6 +2989,9 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
     const entries = Object.entries(record.credentialWrites)
     if (entries.length > 16 || entries.some(([k]) => !/^MCP_[A-Z0-9_]{2,60}$/u.test(k))) return undefined
   }
+  if (record.connectorType !== undefined && !readBoundedTextField(record.connectorType, 32)) return undefined
+  if (record.accountId !== undefined && !readBoundedTextField(record.accountId, 64)) return undefined
+  if (record.permissionTier !== undefined && record.permissionTier !== 'read_only' && record.permissionTier !== 'draft_write') return undefined
   const out: Record<string, unknown> = {
     action: record.action,
     serverName: record.serverName,
@@ -2994,6 +3003,9 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
   if (record.action === 'save') {
     if (record.allowFeedbackWithReadonly !== undefined && typeof record.allowFeedbackWithReadonly !== 'boolean') return undefined
     if (record.allowFeedbackWithReadonly !== undefined) out.allowFeedbackWithReadonly = record.allowFeedbackWithReadonly
+    if (record.connectorType !== undefined) out.connectorType = record.connectorType
+    if (record.accountId !== undefined) out.accountId = record.accountId
+    if (record.permissionTier !== undefined) out.permissionTier = record.permissionTier
     if (record.autoCreateKnowledgeBase !== undefined) {
       const autoKb = parseMcpAutoCreateKb(record.autoCreateKnowledgeBase)
       if (autoKb === undefined) return undefined

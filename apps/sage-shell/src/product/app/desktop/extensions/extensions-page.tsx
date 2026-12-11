@@ -19,11 +19,12 @@ import type { InstalledPluginView } from '../../../plugin-inventory-projection.j
 import type { InstalledExtensionDetail } from './extension-items.js'
 import {
   BuiltinConnectorDetail, BuiltinConnectorGrid, InstalledEntriesGrid, InstalledEntryDetail,
-  McpServerDetail, McpServerGrid,
+  McpServerGrid,
 } from './extension-items.js'
+import { ConnectorDrawer } from './connector-drawer.js'
 import {
   probeDesktopMcpServer, readDesktopMcpServers, resolveKnownMcpPresetRef,
-  restartDesktopMcpHost, type DesktopMcpCatalog, type DesktopMcpServer,
+  restartDesktopMcpHost, revokeDesktopMcpOAuth, type DesktopMcpCatalog, type DesktopMcpServer,
 } from '../lifecycle-actions.js'
 import type { PresetSkill } from './preset-skills.js'
 
@@ -235,6 +236,11 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
       setAddNote(res.ok ? '正在重启 Sage 以挂载连接器工具…' : explainRefusal('重启未生效', res.code ?? 'mcp-store-unavailable'))
     })
   }
+  const handleRevokeMcpOAuth = async (server: DesktopMcpServer) => {
+    const outcome = await revokeDesktopMcpOAuth(server.serverName)
+    if (outcome.kind === 'revoked') refreshMcpCatalog()
+    return outcome
+  }
   const pluginsCategory = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories.plugins : null
   const pluginProjection = runtimeAvailable && snapshot !== null && snapshot.read.kind === 'read'
     ? buildPluginInventoryProjection({
@@ -300,7 +306,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
       onClick={() => { setTab(label); if (label !== '市场') setMarketKindState(label); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }}>{label}
       {label === '市场' ? null : <span className="extensions-count">{countOf(label)}</span>}</button>)}
   </div>
-  if (detail !== null) {
+  if (detail !== null && detail.kind !== 'mcp-server') {
     return <section className="extensions-page" aria-label="扩展详情">
       {detail.kind === 'skill'
         ? <PresetSkillDetail skill={detail.skill} onBack={() => setDetail(null)} {...(onUseSkill === undefined ? {} : { onUseSkill })} />
@@ -311,14 +317,8 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
         : detail.kind === 'builtin-connector'
           ? <BuiltinConnectorDetail id={detail.id} onBack={() => setDetail(null)}
             onAddConnector={() => { setMcpPrefillName(detail.id.replace(/^mcp:/u, '')); setDetail(null); setAdding(true) }} />
-          : detail.kind === 'mcp-server'
-            ? <McpServerDetail server={detail.server} onBack={() => setDetail(null)}
-              onEdit={(server) => { setDetail(null); setEditingMcpServer(server); setAdding(true) }}
-              onProbe={probeDesktopMcpServer}
-              onQuickBindKb={handleQuickBindKb}
-              onRestartHost={handleRestartMcpHost} />
-            : <InstalledEntryDetail entry={detail.entry} removable={detail.removable}
-              onBack={() => setDetail(null)} onRemove={(entry) => removeLocalItem(kind, entry.id)} />}
+          : <InstalledEntryDetail entry={detail.entry} removable={detail.removable}
+            onBack={() => setDetail(null)} onRemove={(entry) => removeLocalItem(kind, entry.id)} />}
     </section>
   }
   if (market) {
@@ -334,6 +334,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
         <ExtensionsMarketView kind={kind} onKind={setMarketKind}
           onBack={() => { setTab(kind); void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) }}
           installedPluginsCount={pluginsCount}
+          installedConnectorsCount={mcpCatalog?.state === 'read' ? mcpCatalog.servers.length : null}
           pluginRuntime={snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.runtime : undefined}
           pluginProjection={pluginProjection}
           installedSkills={installedSkills}
@@ -474,5 +475,13 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
           : <div className="extensions-empty" role="status" data-reason={unavailableCode ?? 'extensions-store-unavailable'}>{extensionsUnavailableText(unavailableCode)}</div>}
       </>}
     </TabPanel>
+    {detail !== null && detail.kind === 'mcp-server'
+      ? <ConnectorDrawer server={detail.server} onClose={() => setDetail(null)}
+        onEdit={(server) => { setDetail(null); setEditingMcpServer(server); setAdding(true) }}
+        onProbe={probeDesktopMcpServer}
+        onRevoke={handleRevokeMcpOAuth}
+        onQuickBindKb={handleQuickBindKb}
+        onRestartHost={handleRestartMcpHost} />
+      : null}
   </section>
 }

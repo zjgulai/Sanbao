@@ -44,10 +44,12 @@ import { createJobs } from './session/jobs.js'
 import { createSchedule, type ScheduleSelector } from './session/schedule.js'
 import { createMcpStore, type McpProbeRequest, type McpSaveRequest } from './extensions/mcp.js'
 import { createMcpOAuthCoordinator } from './extensions/mcp-oauth.js'
+import { setMcpMetadataAuthState } from './extensions/mcp-metadata-store.js'
 import { createMcpKnowledgeBase, deleteKnowledgeBaseBinding, readKnowledgeBases } from './knowledge/knowledge-store.js'
 import {
   canonicalMcpRecommendationKey,
   loadStaticExpertKbRecommendations,
+  resolveAllExpertKnowledgeBindings,
   resolveExpertKnowledgeBases,
   setExpertKnowledgeBinding,
 } from './knowledge/expert-kb-bindings.js'
@@ -444,6 +446,40 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       ))
       return matched?.baseId ?? null
     },
+    findBoundKnowledgeBaseIds: (serverName) => {
+      const read = readKnowledgeBases(paths.root)
+      if (read.state !== 'read') return undefined
+      const wanted = normalizeMcpKey(serverName)
+      return read.bases
+        .filter((b) => (
+          b.kind === 'mcp'
+          && b.mcpBinding !== undefined
+          && b.mcpBinding.connectorRemoved !== true
+          && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
+        ))
+        .map((b) => b.baseId)
+    },
+    findConnectorImpact: (serverName) => {
+      const read = readKnowledgeBases(paths.root)
+      if (read.state !== 'read') return undefined
+      const wanted = normalizeMcpKey(serverName)
+      const boundBaseIds = new Set(read.bases
+        .filter((b) => (
+          b.kind === 'mcp'
+          && b.mcpBinding !== undefined
+          && b.mcpBinding.connectorRemoved !== true
+          && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
+        ))
+        .map((b) => b.baseId))
+      const expertIds = new Set<string>()
+      for (const binding of resolveAllExpertKnowledgeBindings(paths.root, read.bases)) {
+        if (binding.baseId !== null && boundBaseIds.has(binding.baseId) && binding.enabled) {
+          expertIds.add(binding.expertId)
+        }
+      }
+      // No workflow record currently carries a connector ref; empty is the honest fact, not a guess.
+      return { expertIds: [...expertIds].sort((a, b) => a.localeCompare(b, 'en')), workflowSlugs: [] }
+    },
     onAutoCreateKnowledgeBase: (serverName, autoKb) => {
       const wanted = normalizeMcpKey(serverName)
       const read = readKnowledgeBases(paths.root)
@@ -501,6 +537,14 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     setCredential: async (name, value) => {
       try {
         const answer = await host.bridgeCall('credentials/set', [{ name, value }]) as { readonly ok?: unknown } | null
+        return answer?.ok === true
+      } catch {
+        return false
+      }
+    },
+    unsetCredential: async (name) => {
+      try {
+        const answer = await host.bridgeCall('credentials/unset', [{ name }]) as { readonly ok?: unknown } | null
         return answer?.ok === true
       } catch {
         return false
@@ -665,8 +709,14 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       }
       return { state: 'restarting' as const }
     },
-    mcpOAuth: (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' }>) =>
-      request.action === 'oauth-start' ? mcpOAuth.authorize(request) : mcpOAuth.refresh(request),
+    mcpOAuth: async (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' | 'oauth-revoke' }>) => {
+      if (request.action === 'oauth-start') return mcpOAuth.authorize(request)
+      if (request.action === 'oauth-refresh') return mcpOAuth.refresh(request)
+      const outcome = await mcpOAuth.revoke(request)
+      if (outcome.state === 'refused') return outcome
+      setMcpMetadataAuthState(paths.root, request.serverName, 'revoked')
+      return { ...outcome, serverName: request.serverName }
+    },
     // A11: the global tool catalog + the connector-grant footnote. The reader never consumes
     // grants (list() is the revocation surface); an absent ledger reports `grantsState:
     // unavailable`, never "no grants".

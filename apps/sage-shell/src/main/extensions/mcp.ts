@@ -23,6 +23,7 @@
  * tools follow the normal pipeline. The catalog says so verbatim rather than implying a
  * separate MCP grant exists.
  */
+import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
@@ -48,7 +49,8 @@ import {
   validateAdditionalWritableRoots,
 } from './mcp-config-codec.js'
 import {
-  readMcpMetadata,
+  ensureMcpConnectionIdentities,
+  LEGACY_CONNECTOR_TYPE,
   removeMcpMetadata,
   upsertMcpMetadata,
   type McpConnectorMetadataEntry,
@@ -63,6 +65,14 @@ export interface McpServerView {
   /** The patch row id (`mcp-client-<serverName>`), also the delete handle. */
   readonly id: string
   readonly serverName: string
+  /** T-W2-02: stable UUID, only ever surfaced inside the folded diagnostic area. */
+  readonly connectionId?: string
+  readonly connectorType?: string
+  readonly accountId?: string
+  /** Null until a real remote identity read succeeds; the UI then says 未知. */
+  readonly verifiedAccountSummary?: string | null
+  readonly authState?: 'authorized' | 'reauth_required' | 'unauthorized' | 'revoked'
+  readonly permissionTier?: 'read_only' | 'draft_write'
   readonly transport: 'stdio' | 'streamable-http'
   readonly state: McpServerState
   /** Live model-visible tool names under this server's namespace; empty until mounted. */
@@ -71,6 +81,11 @@ export interface McpServerView {
   readonly expandTemplates?: boolean
   readonly credentialRefs?: readonly string[]
   readonly boundKnowledgeBaseId?: string | null
+  /** WP7.7: the full bound list, never truncated to one base. */
+  readonly boundKnowledgeBaseIds?: readonly string[]
+  /** Revocation impact surface; absent means the main process could not verify it. */
+  readonly affectedExpertIds?: readonly string[]
+  readonly affectedWorkflowSlugs?: readonly string[]
   readonly editableConfig?: McpEditableConfig
   readonly allowFeedbackWithReadonly?: boolean
   readonly updatedAt?: string
@@ -86,6 +101,7 @@ export type McpWriteOutcome =
   | { readonly state: 'probed', readonly result: McpProbeResultView }
   | { readonly state: 'restarting' }
   | { readonly state: 'oauth-authorized', readonly serverName: string, readonly credentialRef: string, readonly resource: string, readonly expiresAt: string | null }
+  | { readonly state: 'revoked', readonly serverName: string, readonly remote: 'revoked' | 'unavailable' | 'failed', readonly local: 'cleared' | 'vault-only', readonly code?: string }
   | { readonly state: 'refused' | 'unavailable', readonly code: string }
 
 export interface McpStoreDeps {
@@ -94,6 +110,11 @@ export interface McpStoreDeps {
   readonly callBridge: BridgeCaller
   readonly homeDir?: string
   readonly findBoundKnowledgeBaseId?: (serverName: string) => string | null
+  readonly findBoundKnowledgeBaseIds?: (serverName: string) => readonly string[] | undefined
+  readonly findConnectorImpact?: (serverName: string) => {
+    readonly expertIds: readonly string[]
+    readonly workflowSlugs: readonly string[]
+  } | undefined
   readonly onAutoCreateKnowledgeBase?: (serverName: string, input: McpAutoCreateKnowledgeBaseInput) => string | undefined
   readonly onServerDeleted?: (serverName: string) => void
   /** ADR-0518: the patch file is a sealed-generation input, so every mutation must leave the
@@ -119,6 +140,10 @@ export interface McpSaveRequest {
   readonly credentialWrites?: Readonly<Record<string, string>>
   readonly allowFeedbackWithReadonly?: boolean
   readonly autoCreateKnowledgeBase?: McpAutoCreateKnowledgeBaseInput
+  /** T-W2-02: optional labelled instance identity; main defaults legacy names safely. */
+  readonly connectorType?: string
+  readonly accountId?: string
+  readonly permissionTier?: 'read_only' | 'draft_write'
 }
 
 export interface McpProbeRequest {
@@ -133,6 +158,9 @@ export interface McpProbeRequest {
   readonly displayName?: string
   readonly additionalWritableRoots?: readonly string[]
   readonly credentialWrites?: Readonly<Record<string, string>>
+  readonly connectorType?: string
+  readonly accountId?: string
+  readonly permissionTier?: 'read_only' | 'draft_write'
 }
 
 const NUL = String.fromCharCode(0)
@@ -234,7 +262,7 @@ export function createMcpStore(deps: McpStoreDeps) {
   }
 
   const readMetadataMap = (): ReadonlyMap<string, McpConnectorMetadataEntry> => {
-    const meta = readMcpMetadata(deps.sageRoot)
+    const meta = ensureMcpConnectionIdentities(deps.sageRoot)
     if (meta.state !== 'read') return new Map()
     return new Map(meta.entries.map((entry) => [entry.serverName, entry]))
   }
@@ -276,13 +304,23 @@ export function createMcpStore(deps: McpStoreDeps) {
       ...(rawHeaders === undefined ? {} : { headers: rawHeaders }),
       ...(rawEnv === undefined ? {} : { env: rawEnv }),
     })
-    const boundKnowledgeBaseId = deps.findBoundKnowledgeBaseId ? deps.findBoundKnowledgeBaseId(serverName) : null
+    const singleBoundId = deps.findBoundKnowledgeBaseId?.(serverName) ?? null
+    const boundKnowledgeBaseIds = deps.findBoundKnowledgeBaseIds?.(serverName)
+      ?? (singleBoundId === null ? undefined : [singleBoundId])
+    const boundKnowledgeBaseId = boundKnowledgeBaseIds === undefined ? singleBoundId : (boundKnowledgeBaseIds[0] ?? null)
+    const impact = deps.findConnectorImpact?.(serverName)
     const tools = live === null || !live.has(serverName) ? [] : (live.get(serverName) ?? [])
     const state: McpServerState = live === null || !live.has(serverName)
       ? 'saved' : tools.length === 0 ? 'saved-no-tools' : 'mounted'
     return {
       id,
       serverName,
+      ...(meta?.connectionId === undefined ? {} : { connectionId: meta.connectionId }),
+      ...(meta?.connectorType === undefined ? {} : { connectorType: meta.connectorType }),
+      ...(meta?.accountId === undefined ? {} : { accountId: meta.accountId }),
+      verifiedAccountSummary: null,
+      ...(meta?.authState === undefined ? {} : { authState: meta.authState }),
+      permissionTier: meta?.permissionTier ?? 'read_only',
       transport,
       state,
       tools,
@@ -290,6 +328,11 @@ export function createMcpStore(deps: McpStoreDeps) {
       expandTemplates: config.expandTemplates === true,
       credentialRefs,
       boundKnowledgeBaseId,
+      ...(boundKnowledgeBaseIds === undefined ? {} : { boundKnowledgeBaseIds }),
+      ...(impact === undefined ? {} : {
+        affectedExpertIds: impact.expertIds,
+        affectedWorkflowSlugs: impact.workflowSlugs,
+      }),
       allowFeedbackWithReadonly: meta?.allowFeedbackWithReadonly ?? false,
       ...(meta?.updatedAt === undefined ? {} : { updatedAt: meta.updatedAt }),
       ...(editableConfig === undefined ? {} : { editableConfig }),
@@ -315,6 +358,17 @@ export function createMcpStore(deps: McpStoreDeps) {
     if (request.displayName !== undefined) {
       const validDisplay = bounded(request.displayName, 64)
       if (validDisplay === null) return { ok: false as const, code: 'mcp-input-invalid' }
+    }
+    const connectorType = request.connectorType === undefined ? undefined : bounded(request.connectorType, 32)
+    if (request.connectorType !== undefined && (connectorType === null || connectorType === undefined || !/^[a-z][a-z0-9-]{1,31}$/u.test(connectorType))) {
+      return { ok: false as const, code: 'mcp-input-invalid' }
+    }
+    const accountId = request.accountId === undefined ? undefined : bounded(request.accountId, 64)
+    if (request.accountId !== undefined && accountId === null) {
+      return { ok: false as const, code: 'mcp-input-invalid' }
+    }
+    if (request.permissionTier !== undefined && request.permissionTier !== 'read_only' && request.permissionTier !== 'draft_write') {
+      return { ok: false as const, code: 'mcp-input-invalid' }
     }
     const serverName = built.serverName as string
     const displayName = bounded(request.displayName, 64) ?? serverName
@@ -357,6 +411,9 @@ export function createMcpStore(deps: McpStoreDeps) {
       validatedRoots,
       credentialWrites: credMerge.writes,
       credentialRefs,
+      ...(connectorType === undefined || connectorType === null ? {} : { connectorType }),
+      ...(accountId === undefined || accountId === null ? {} : { accountId }),
+      ...(request.permissionTier === undefined ? {} : { permissionTier: request.permissionTier }),
     }
   }
 
@@ -403,8 +460,21 @@ export function createMcpStore(deps: McpStoreDeps) {
     }
 
     const now = new Date().toISOString()
+    const existingMeta = readMetadataMap().get(prepared.serverName)
+    const connectionId = existingMeta?.connectionId ?? randomUUID()
+    const connectorType = prepared.connectorType ?? existingMeta?.connectorType ?? LEGACY_CONNECTOR_TYPE
+    const accountId = prepared.accountId ?? existingMeta?.accountId ?? prepared.serverName
+    const permissionTier = prepared.permissionTier ?? existingMeta?.permissionTier ?? 'read_only'
+    const authState = prepared.credentialRefs.length > 0
+      ? 'authorized' as const
+      : (existingMeta?.authState ?? 'unauthorized' as const)
     const baseMeta = {
       serverName: prepared.serverName,
+      connectionId,
+      connectorType,
+      accountId,
+      authState,
+      permissionTier,
       displayName: prepared.displayName,
       credentialRefs: prepared.credentialRefs,
       ...(typeof request.allowFeedbackWithReadonly === 'boolean' ? { allowFeedbackWithReadonly: request.allowFeedbackWithReadonly } : {}),
