@@ -129,6 +129,13 @@ export function WorkspaceDetailView({
             <h1>{entry.title}</h1>
             <div className="ws-card-meta">
               <span className="ws-card-path" title={entry.path}>{entry.path}</span>
+              {/* T-W1-03-DATA B3 (Stitch 16b): main resolved the directory at read time.
+                  Absent means no check ran — that renders nothing, never a guessed 「已校验」. */}
+              {entry.pathVerification === undefined ? null : (
+                <span className="ws-path-verification" data-verification={entry.pathVerification}>
+                  {entry.pathVerification === 'verified' ? '已校验' : '路径不存在'}
+                </span>
+              )}
               <button
                 type="button"
                 className="text-button"

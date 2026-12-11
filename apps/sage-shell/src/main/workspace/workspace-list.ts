@@ -12,6 +12,8 @@
  * Every frame is shape-checked here: the bridge guarantees plain data, not this shape, and a frame
  * that does not parse is counted rather than applied (a silent skip would read as "no change").
  */
+import { realpathSync } from 'node:fs'
+
 import type { WorkspaceListStatus } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
 
@@ -22,6 +24,8 @@ export interface WorkspaceEntry {
   readonly sessionCount: number
   readonly createdAt: string
   readonly updatedAt: string
+  /** T-W1-03-DATA B3: filled at the read exit, never inside a frame fold. */
+  readonly pathVerification?: 'verified' | 'missing'
 }
 
 interface FoldState {
@@ -46,6 +50,15 @@ function readEntry(value: unknown): WorkspaceEntry | undefined {
   if (workspaceId === undefined || path === undefined || title === undefined || createdAt === undefined || updatedAt === undefined) return undefined
   const sessionIds = Array.isArray(value.sessionIds) ? value.sessionIds.length : 0
   return { workspaceId, path, title, sessionCount: sessionIds, createdAt, updatedAt }
+}
+
+/**
+ * T-W1-03-DATA B3: the production path resolver. `realpathSync` refuses a dangling symlink
+ * that `existsSync` alone would accept. Lives here, not in `main/index.ts`, because that entry
+ * file carries a hard line budget (`main/index.ts < 1680`).
+ */
+export function verifyWorkspacePathRealpath(path: string): 'verified' | 'missing' {
+  try { realpathSync(path); return 'verified' } catch { return 'missing' }
 }
 
 /** Apply one frame. Returns the next state and whether the frame was understood. */
@@ -108,6 +121,9 @@ export function applyWorkspaceFrame(state: FoldState, frame: unknown): { readonl
  */
 export async function readWorkspaceList(
   stream: (endpoint: string, payload: readonly unknown[], onFrame: (frame: unknown) => void) => Promise<unknown>,
+  /** T-W1-03-DATA B3: resolve each path once at the read exit. Absent keeps `pathVerification`
+   *  off the rows — "not checked" is never rendered as "verified". */
+  verifyPath?: (path: string) => 'verified' | 'missing',
 ): Promise<WorkspaceListStatus> {
   let state = EMPTY
   let frames = 0
@@ -137,11 +153,15 @@ export async function readWorkspaceList(
   if (!outcome.ok || !hasBaseline) {
     return { source: 'workspace-follow', state: 'unavailable', reason: outcome.ok ? 'not-read' : outcome.code as WorkspaceListStatus['reason'], entries: [], order: [], archivedSessions: 0, frames, unapplied }
   }
+  const resolved = [...ordered, ...trailing]
+  const entries = verifyPath === undefined
+    ? resolved
+    : resolved.map((entry) => ({ ...entry, pathVerification: verifyPath(entry.path) }))
   return {
     source: 'workspace-follow',
     state: 'read',
     reason: null,
-    entries: [...ordered, ...trailing],
+    entries,
     order: state.order,
     archivedSessions: state.archivedSessions,
     frames,

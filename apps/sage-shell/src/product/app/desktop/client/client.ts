@@ -215,6 +215,9 @@ export interface DesktopWorkspaceEntry {
   readonly icon?: string
   readonly color?: string
   readonly description?: string
+  /** T-W1-03-DATA B3: main resolved the directory at read time. Absent means it did not
+   *  check — the renderer must not read that as "verified". */
+  readonly pathVerification?: 'verified' | 'missing'
 }
 
 export interface DesktopWorkspaceList {
@@ -421,6 +424,9 @@ function parseWorkspaceEntry(value: unknown): DesktopWorkspaceEntry | null {
   const icon = optional(value.icon)
   const color = optional(value.color)
   const description = optional(value.description)
+  const verification = value.pathVerification === 'verified' || value.pathVerification === 'missing'
+    ? value.pathVerification
+    : undefined
   return isNonEmptyString(workspaceId) && typeof path === 'string'
     && typeof title === 'string' && typeof createdAt === 'string' && typeof updatedAt === 'string'
     && isSafeCount(sessionCount)
@@ -429,6 +435,7 @@ function parseWorkspaceEntry(value: unknown): DesktopWorkspaceEntry | null {
       ...(icon === undefined ? {} : { icon }),
       ...(color === undefined ? {} : { color }),
       ...(description === undefined ? {} : { description }),
+      ...(verification === undefined ? {} : { pathVerification: verification }),
     }
     : null
 }

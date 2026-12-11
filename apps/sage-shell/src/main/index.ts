@@ -85,7 +85,7 @@ import { createDisplayThemeAdapter } from './shell/display-theme.js'
 import { createMatterLinkStore } from './matter/matter-workspace-links.js'
 import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js'
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
-import { readWorkspaceList } from './workspace/workspace-list.js'
+import { readWorkspaceList, verifyWorkspacePathRealpath } from './workspace/workspace-list.js'
 import { resolveSageElectronPaths } from './runtime/runtime.js'
 import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, classifyQuitMatter, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type QuitActivity } from './main-boot-resilience.js'
 import { routeSchemeRequest } from './route.js'
@@ -895,7 +895,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const workspaceMeta = createWorkspaceMetaWiring(paths.root)
   let lastWorkspaceFold: WorkspaceListStatus | undefined
   const foldWorkspaces = async (): Promise<WorkspaceListStatus> => {
-    lastWorkspaceFold = workspaceMeta.decorate(await readWorkspaceList((endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame)))
+    lastWorkspaceFold = workspaceMeta.decorate(await readWorkspaceList((endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame), verifyWorkspacePathRealpath))
     return lastWorkspaceFold
   }
   const workspaceAuthority = () => createSageAuthorityRuntime({

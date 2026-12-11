@@ -226,6 +226,9 @@ export interface WorkspaceListStatus {
     readonly icon?: string
     readonly color?: string
     readonly description?: string
+    /** T-W1-03-DATA B3: realpath proof of `path`. Absent on the base fold — main adds it
+     *  after resolving the directory, so a renderer never guesses "exists" from a string. */
+    readonly pathVerification?: 'verified' | 'missing'
   }[]
   readonly order: readonly string[]
   readonly archivedSessions: number

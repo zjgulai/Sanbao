@@ -17,7 +17,10 @@ export const SAGE_DESKTOP_WORKSPACE_CSS: string = [
   `.sage-desktop .ws-card-identity { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }`,
   `.sage-desktop .ws-card-identity strong { font-size: var(--sage-fs-body); font-weight: 600; color: var(--sage-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
   `.sage-desktop .ws-card-path { font-size: var(--sage-fs-sm); color: var(--sage-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
-  `.sage-desktop .ws-card-desc { margin: 0; font-size: var(--sage-fs-body-sm); line-height: 20px; color: var(--sage-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }`,
+  // T-W1-03-DATA B3: the verification badge sits beside the path. A missing path is a warning
+  // tone, not a red alarm — the workspace still opens, only its directory is gone.
+  `.sage-desktop .ws-path-verification { padding: 4px 8px; border-radius: 999px; border: 1px solid var(--sage-border-tertiary); font-size: var(--sage-fs-xs); color: var(--sage-faint); background: var(--sage-raised); white-space: nowrap; }`,
+  `.sage-desktop .ws-path-verification[data-verification="missing"] { border-color: var(--sage-warning); color: var(--sage-warning); }`,  `.sage-desktop .ws-card-desc { margin: 0; font-size: var(--sage-fs-body-sm); line-height: 20px; color: var(--sage-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }`,
   `.sage-desktop .ws-card-desc.is-empty { color: var(--sage-faint); }`,
   `.sage-desktop .ws-card-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }`,
   `.sage-desktop .ws-card-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 4px; }`,
