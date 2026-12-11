@@ -171,7 +171,7 @@ describe('Wave M1 (PM01–PM03, ADR-0531): patch namespace isolation + three-lay
     await act(async () => { root.render(createElement(ExtensionsPage, { controller: stubController(read) })) })
     cleanups.push(() => { act(() => root.unmount()); container.remove() })
 
-    const pluginsTab = container.querySelector<HTMLButtonElement>('[role="tab"][aria-label="插件"]')!
+    const pluginsTab = container.querySelector<HTMLButtonElement>('[role="tab"][aria-label="扩展包"]')!
     expect(pluginsTab.textContent).toContain('5')
     expect(container.textContent).toContain('预装与官方插件 · 4 项')
     expect(container.textContent).toContain('Seller Protocol')

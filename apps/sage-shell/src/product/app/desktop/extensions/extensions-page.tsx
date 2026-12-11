@@ -38,14 +38,22 @@ interface LocalSkillPick {
   readonly token: string
 }
 
-const EXTENSION_KINDS = ['插件', '技能', '连接器'] as const
+/**
+ * T-W2-01 (Stitch A14/A16/A20/A21, C2 裁定): the top level is four tabs.
+ * `市场` is a browse surface, not an installed category — the three installed kinds keep their
+ * existing wire keys (`plugins` / `connectors` / `skills`), so no persisted key changes.
+ */
+export const EXTENSION_TABS = ['市场', '扩展包', '连接器', '技能'] as const
+export type ExtensionTab = (typeof EXTENSION_TABS)[number]
+
+const EXTENSION_KINDS = ['扩展包', '连接器', '技能'] as const
 export type ExtensionKind = (typeof EXTENSION_KINDS)[number]
 const EXTENSION_ADD_MENUS: Partial<Record<ExtensionKind, { readonly trigger: string; readonly items: readonly [readonly [string, string], readonly [string, string]] }>> = {
-  插件: {
-    trigger: '添加插件',
+  扩展包: {
+    trigger: '添加扩展包',
     items: [
       ['通过对话创建', '在新任务中创建个性化 Plugin，并保存在本地使用。'],
-      ['从扩展市场安装', '前往统一插件市场完成预检与世代持久化安装。'],
+      ['从扩展市场安装', '前往「市场」完成预检与世代持久化安装。'],
     ],
   },
   技能: {
@@ -60,7 +68,7 @@ const EXTENSION_ADD_NOTE = '可在扩展市场安装连接器与技能包，或�
 /** The pane tab → the wire's category key, so the unavailable line can speak the code the
  *  category actually carried (extensions-controller keeps each category's code verbatim). */
 const EXTENSION_CATEGORY_KEY: Record<ExtensionKind, 'plugins' | 'skills' | 'connectors'> = {
-  插件: 'plugins', 技能: 'skills', 连接器: 'connectors',
+  扩展包: 'plugins', 技能: 'skills', 连接器: 'connectors',
 }
 /** P04 follow-up: the pane's unavailable line, per code. A broken plugin declaration FILE
  *  (unreadable / unparseable / unsupported-shape) needs a file fixed; saying "未接通" made users
@@ -83,9 +91,13 @@ function extensionsUnavailableText(code: string | null): string {
  *  and form are preserved inside the connector tab; the form is a local unsaved draft (see
  *  mcp-form.tsx). The market button switches to the observed market shell (see
  *  extensions-market.tsx); 刷新 is local only — no provider is polled, no text changes. */
-export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onUseSkill, onCreateViaChat }: { readonly controller?: ExtensionsController; readonly initialTab?: ExtensionKind; readonly onKnowledgeChanged?: () => void; readonly onUseSkill?: (skill: PresetSkill) => void; readonly onCreateViaChat?: (kind: '插件' | '技能') => void } = {}): ReactNode {
-  const [kind, setKind] = useState<ExtensionKind>(initialTab ?? '插件')
-  const [market, setMarket] = useState(false)
+export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onUseSkill, onCreateViaChat }: { readonly controller?: ExtensionsController; readonly initialTab?: ExtensionTab; readonly onKnowledgeChanged?: () => void; readonly onUseSkill?: (skill: PresetSkill) => void; readonly onCreateViaChat?: (kind: '扩展包' | '技能') => void } = {}): ReactNode {
+  const [tab, setTab] = useState<ExtensionTab>(initialTab ?? '扩展包')
+  // `市场` is a browse surface; the installed panels always need a concrete kind, and the
+  // market keeps its own browse kind so its category tabs never leave the market shell.
+  const market = tab === '市场'
+  const [marketKind, setMarketKindState] = useState<ExtensionKind>('扩展包')
+  const kind: ExtensionKind = market ? marketKind : tab
   const [adding, setAdding] = useState(false)
   const [editingMcpServer, setEditingMcpServer] = useState<DesktopMcpServer | null>(null)
   const [query, setQuery] = useState('')
@@ -100,12 +112,12 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
     const p = readSessionWindowBag() as { sageLocalExtensions?: Record<string, unknown> }
     if (p.sageLocalExtensions && typeof p.sageLocalExtensions === "object") {
       const bag = p.sageLocalExtensions as Partial<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>
-      return { 插件: [], 技能: bag.技能 ?? [], 连接器: bag.连接器 ?? [] }
+      return { 扩展包: [], 技能: bag.技能 ?? [], 连接器: bag.连接器 ?? [] }
     }
-    return { 插件: [], 技能: [], 连接器: [] }
+    return { 扩展包: [], 技能: [], 连接器: [] }
   })
   const addLocalItem = (targetKind: ExtensionKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user', readonly files?: readonly { readonly path: string, readonly content: string }[], readonly sourceToken?: string, readonly catalogRef?: string }, onRecorded?: (ok: boolean, code: string | null) => void) => {
-    if (targetKind === '插件') return
+    if (targetKind === '扩展包') return
     // The session bag keeps identity fields only — file payloads are install input,
     // not roster state (ADR-0517 D2).
     const bagEntry = { id: entry.id, displayName: entry.displayName, version: entry.version, origin: entry.origin }
@@ -234,6 +246,19 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   const pluginsCount = pluginProjection !== null
     ? pluginProjection.totalCount
     : (pluginsCategory?.state === 'read' ? pluginsCategory.count : null)
+  /** Installed-count badge per tab. The 市场 tab browses the catalogue, so it carries no local count. */
+  const countOf = (label: ExtensionKind): string => {
+    if (label === '扩展包' && pluginProjection !== null) return String(pluginProjection.totalCount)
+    const cat = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories[EXTENSION_CATEGORY_KEY[label]] : null
+    const locals = localItems[label]
+    const preset = label === '技能' ? presetSkillCatalog().total : label === '连接器' ? Object.keys(BUILTIN_MCP_TOOL_SCHEMAS).length : 0
+    if (cat?.state === 'read') {
+      const extra = locals.filter((l) => !cat.items.some((b) => b.id === l.id)).length
+      return String((cat.count ?? cat.items.length) + extra + preset)
+    }
+    if (locals.length > 0 || preset > 0) return String(locals.length + preset)
+    return '—'
+  }
   // The unavailable line's code comes from THIS tab's category first; only when the whole store
   // read failed (no categories at all) does the store-level code apply. Null means "no read at
   // all" and keeps the generic sentence.
@@ -241,7 +266,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   const unavailableCode = activeCategory !== null && activeCategory.state === 'unavailable'
     ? activeCategory.code
     : snapshot !== null && snapshot.read.kind === 'unavailable' ? snapshot.read.code : null
-  const setMarketKind = (next: ExtensionKind) => { setKind(next); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }
+  const setMarketKind = (next: ExtensionKind) => { setMarketKindState(next); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }
   // PM11 (ADR-0534): lifecycle actions from the plugin detail — same endpoint grammar
   // the market board uses; a landed mutation refreshes projection + install status.
   const runPluginLifecycle = async (action: PluginLifecycleAction, plugin: InstalledPluginView) => {
@@ -251,7 +276,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
       name: plugin.packageName,
     })
     setPluginActionBusy(false)
-    if (res === null) { setAddNote(explainRefusal('插件操作未生效', 'plugin-install-unavailable')); return }
+    if (res === null) { setAddNote(explainRefusal('扩展包操作未生效', 'plugin-install-unavailable')); return }
     if (action === 'check-update') {
       setAddNote(res.state === 'read'
         ? (res.updatable === true ? `发现可用更新（${plugin.displayName}）。` : `已是最新版本（${plugin.displayName}）。`)
@@ -266,8 +291,15 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
       if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus)
       return
     }
-    setAddNote(res.message ?? explainRefusal('插件操作未生效', res.code ?? 'plugin-install-unavailable'))
+    setAddNote(res.message ?? explainRefusal('扩展包操作未生效', res.code ?? 'plugin-install-unavailable'))
   }
+  const tabsRow = <div className="page-tabs" role="tablist" aria-label="扩展类型" onKeyDown={handleTablistKeyDown}>
+    {EXTENSION_TABS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
+      id={`extensions-management-tab-${label}`} aria-controls="extensions-management-panel"
+      aria-selected={tab === label} tabIndex={tab === label ? 0 : -1} className={tab === label ? 'active' : ''}
+      onClick={() => { setTab(label); if (label !== '市场') setMarketKindState(label); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }}>{label}
+      {label === '市场' ? null : <span className="extensions-count">{countOf(label)}</span>}</button>)}
+  </div>
   if (detail !== null) {
     return <section className="extensions-page" aria-label="扩展详情">
       {detail.kind === 'skill'
@@ -292,45 +324,32 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   if (market) {
     const skillsCat = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories.skills : null
     const installedSkills = skillsCat?.state === 'read' ? skillsCat.items : localItems.技能
-    return <section className="extensions-page" aria-label="扩展市场">
-      <ExtensionsMarketView kind={kind} onKind={setMarketKind}
-        onBack={() => { setMarket(false); void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) }}
-        installedPluginsCount={pluginsCount}
-        pluginRuntime={snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.runtime : undefined}
-        pluginProjection={pluginProjection}
-        installedSkills={installedSkills}
-        onMarketInstalled={() => { void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) }}
-        onAddConnector={() => { setMarket(false); setKind('连接器'); setAdding(true) }}
-        onInstallExtension={(targetKind, entry, onRecorded) => addLocalItem(targetKind, entry, onRecorded)} />
-    </section>
+    return <>
+      <PageHeader
+        title="扩展管理"
+        subtitle="管理本机已安装的扩展包、连接器和技能。"
+      />
+      <div className="sg-toolbar page-tools extensions-install-row">{tabsRow}</div>
+      <section className="extensions-page" aria-label="扩展市场">
+        <ExtensionsMarketView kind={kind} onKind={setMarketKind}
+          onBack={() => { setTab(kind); void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) }}
+          installedPluginsCount={pluginsCount}
+          pluginRuntime={snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.runtime : undefined}
+          pluginProjection={pluginProjection}
+          installedSkills={installedSkills}
+          onMarketInstalled={() => { void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) }}
+          onAddConnector={() => { setTab('连接器'); setAdding(true) }}
+          onInstallExtension={(targetKind, entry, onRecorded) => addLocalItem(targetKind, entry, onRecorded)} />
+      </section>
+    </>
   }
   return <section className="extensions-page" aria-label="扩展管理">
     <PageHeader
       title="扩展管理"
-      subtitle="管理本机已安装的插件、技能和连接器。"
-      secondaryActions={<div className="page-tools" aria-label="已安装工具">
-        <button type="button" className="market-back" aria-label="市场" onClick={() => setMarket(true)}>市场</button>
-      </div>}
+      subtitle="管理本机已安装的扩展包、连接器和技能。"
     />
     <div className="sg-toolbar page-tools extensions-install-row">
-      <div className="page-tabs" role="tablist" aria-label="扩展类型" onKeyDown={handleTablistKeyDown}>
-        {EXTENSION_KINDS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
-          id={`extensions-management-tab-${label}`} aria-controls="extensions-management-panel"
-          aria-selected={kind === label} tabIndex={kind === label ? 0 : -1} className={kind === label ? 'active' : ''}
-          onClick={() => { setKind(label); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }}>{label}
-          <span className="extensions-count">{(() => {
-            if (label === '插件' && pluginProjection !== null) return String(pluginProjection.totalCount)
-            const cat = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories[EXTENSION_CATEGORY_KEY[label]] : null
-            const locals = localItems[label]
-            const preset = label === '技能' ? presetSkillCatalog().total : label === '连接器' ? Object.keys(BUILTIN_MCP_TOOL_SCHEMAS).length : 0
-            if (cat?.state === 'read') {
-              const extra = locals.filter((l) => !cat.items.some((b) => b.id === l.id)).length
-              return String((cat.count ?? cat.items.length) + extra + preset)
-            }
-            if (locals.length > 0 || preset > 0) return String(locals.length + preset)
-            return '—'
-          })()}</span></button>)}
-      </div>
+      {tabsRow}
       <div className="extensions-install-tools">
         <button type="button" className="text-button" aria-label="刷新已安装项"
           onClick={() => { if (controller === undefined) setAddNote('暂不能刷新，请稍后再试。'); else { void controller.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) } }}>刷新</button>
@@ -345,12 +364,12 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
                 {EXTENSION_ADD_MENUS[kind]!.items.map(([label, hint]) => <button key={label} type="button"
                   role="menuitem" aria-label={`${kind}添加 ${label}`} onClick={() => {
                     setAddMenuOpen(false)
-                    if (label === '通过对话创建' && onCreateViaChat !== undefined && (kind === '插件' || kind === '技能')) {
+                    if (label === '通过对话创建' && onCreateViaChat !== undefined && (kind === '扩展包' || kind === '技能')) {
                       onCreateViaChat(kind)
-                    } else if (kind === '插件' && label === '从扩展市场安装') {
+                    } else if (kind === '扩展包' && label === '从扩展市场安装') {
                       setAddNote('')
-                      setMarketKind('插件')
-                      setMarket(true)
+                      setMarketKind('扩展包')
+                      setTab('市场')
                     } else if (onUseSkill !== undefined) {
                       setLocalFormOpen(true)
                       setLocalSkillPick(null)
@@ -372,7 +391,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
       </div>
     </div>
     <TabPanel id="extensions-management-panel" labelledBy={`extensions-management-tab-${kind}`}>
-    {localFormOpen && kind !== '插件' && <section className="usage-card" aria-label={`登记本机${kind}`}>
+    {localFormOpen && kind !== '扩展包' && <section className="usage-card" aria-label={`登记本机${kind}`}>
       <h2>{`添加本机${kind}`}</h2>
       {kind === '技能' ? <div className="page-tools">
         <button type="button" className="text-button" aria-label="选择技能文件夹"
@@ -426,14 +445,14 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
           onRestartHost={handleRestartMcpHost} />
       </>
       : null}
-    {kind === '插件' && pluginProjection !== null
+    {kind === '扩展包' && pluginProjection !== null
       ? <>
         {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
         <InstalledPluginsSection
           projection={pluginProjection}
           query={query}
           onOpen={(plugin) => setDetail({ kind: 'plugin', plugin })}
-          onOpenMarket={() => setMarket(true)} />
+          onOpenMarket={() => setTab('市场')} />
       </>
       : <>
         <p className="page-note extensions-section-label">{kind === '技能' || kind === '连接器' ? '本机安装项' : '已安装项'}</p>

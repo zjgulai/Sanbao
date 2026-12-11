@@ -123,7 +123,7 @@ function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSess
  * `page-secondary-views.tsx` — unchanged, so this is a pure move.
  */
 export { ExtensionsPage } from '../extensions/extensions-page.js'
-export type { ExtensionKind } from '../extensions/extensions-page.js'
+export type { ExtensionKind, ExtensionTab } from '../extensions/extensions-page.js'
 
 /**
  * ADR-0445 / BUI-II-2: the fourth channel is NAVIGATION, not another data search.

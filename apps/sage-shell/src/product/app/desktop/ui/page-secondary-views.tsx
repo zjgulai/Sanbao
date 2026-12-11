@@ -21,6 +21,7 @@ import {
 import type { ExtensionsController } from '../extensions/extensions-controller.js'
 import { NotificationCenterPage } from '../inbox/notification-center-page.js'
 import { ExtensionsPage } from '../knowledge/monitor-and-search-pages.js'
+import type { ExtensionTab } from '../knowledge/monitor-and-search-pages.js'
 import { WorkflowsPane } from '../extensions/workflows-pane.js'
 import { AutomationPage, KnowledgePage } from '../knowledge/observed-pages.js'
 import { MatterPartitionPage } from '../matter/matter-partition-page.js'
@@ -48,8 +49,8 @@ export interface SecondaryDesktopPageContext {
   readonly navigate: (next: Page, settingsPane?: SettingsPane) => void
   readonly setPage: (page: Page) => void
   readonly setComposeNew: (next: boolean) => void
-  readonly extensionsInitialTab: '插件' | '技能' | '连接器'
-  readonly setExtensionsInitialTab: (tab: '插件' | '技能' | '连接器') => void
+  readonly extensionsInitialTab: ExtensionTab
+  readonly setExtensionsInitialTab: (tab: ExtensionTab) => void
   readonly initialExpertId: string | null
   readonly setInitialExpertId: (id: string | null) => void
   readonly setActiveExpert: (expert: ExpertRecord | null) => void

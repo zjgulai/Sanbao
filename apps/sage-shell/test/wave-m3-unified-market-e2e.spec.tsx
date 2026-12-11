@@ -125,7 +125,7 @@ describe('Wave M3 UI (PM07–PM09, ADR-0533): 4-view unified market (Plugins + S
     await act(async () => { rootNode.render(createElement(ExtensionsPage, { controller })) })
     cleanups.push(() => { act(() => rootNode.unmount()); container.remove() })
 
-    expect(container.querySelector('[role="tab"][aria-label="插件"]')?.textContent).toContain('4')
+    expect(container.querySelector('[role="tab"][aria-label="扩展包"]')?.textContent).toContain('4')
 
     // 1. Open Market -> unified 4-view shell renders (发现 / 可安装 / 已安装 / 来源)
     await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="市场"]')!.click() })
@@ -144,7 +144,7 @@ describe('Wave M3 UI (PM07–PM09, ADR-0533): 4-view unified market (Plugins + S
     expect(container.textContent).toContain('已同步至「扩展 › 插件」')
 
     // 3. Switch to 技能 tab -> same 4-view shell renders curated skills
-    await act(async () => { container.querySelector<HTMLButtonElement>('[role="tab"][aria-label="技能"]')!.click() })
+    await act(async () => { container.querySelector<HTMLButtonElement>('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="技能"]')!.click() })
     await act(async () => { await new Promise((r) => setTimeout(r, 40)) })
     expect(container.querySelector('section[aria-label="统一技能市场"]')).not.toBeNull()
     expect(container.textContent).toContain('深入研究')
@@ -152,8 +152,8 @@ describe('Wave M3 UI (PM07–PM09, ADR-0533): 4-view unified market (Plugins + S
     // 4. Return to 扩展 › 插件 -> Nexscope IMMEDIATELY appears with count 5 & 重启后生效!
     await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="已安装"]')!.click() })
     await act(async () => { await new Promise((r) => setTimeout(r, 40)) })
-    await act(async () => { container.querySelector<HTMLButtonElement>('[role="tab"][aria-label="插件"]')!.click() })
-    expect(container.querySelector('[role="tab"][aria-label="插件"]')?.textContent).toContain('5')
+    await act(async () => { container.querySelector<HTMLButtonElement>('[role="tab"][aria-label="扩展包"]')!.click() })
+    expect(container.querySelector('[role="tab"][aria-label="扩展包"]')?.textContent).toContain('5')
     expect(container.textContent).toContain('社区已安装插件 · 1 项')
     expect(container.textContent).toContain('Nexscope')
     expect(container.textContent).toContain('已安装 · 重启后生效')

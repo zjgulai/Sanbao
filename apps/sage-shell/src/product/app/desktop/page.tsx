@@ -5,6 +5,7 @@ import { commitSessionTitle } from './session/session-title-edit.js'
 import { homeMatterSections } from './matter/home-matter-sections.js'
 export { MatterSection, WorkspacePage } from './workspace/workspace-and-matter-pages.js'
 export { ExtensionsPage, SearchPage } from './knowledge/monitor-and-search-pages.js'
+import type { ExtensionTab } from './knowledge/monitor-and-search-pages.js'
 import { SearchOverlay } from './knowledge/monitor-and-search-pages.js'
 import { ReadStatus, Sidebar, sidebarMatterGroups, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
 import { useDesktopAttention } from './ui/sidebar-attention.js'
@@ -235,7 +236,7 @@ export function DesktopPage({
       setPendingKbExcludedIds((prev) => (prev.includes(baseId) ? prev : [...prev, baseId]))
     }
   }
-  const [extensionsInitialTab, setExtensionsInitialTab] = useState<'插件' | '技能' | '连接器'>('插件')
+  const [extensionsInitialTab, setExtensionsInitialTab] = useState<ExtensionTab>('扩展包')
   const [initialExpertId, setInitialExpertId] = useState<string | null>(null)
   const [pendingPlaybookDraft, setPendingPlaybookDraft] = useState<PlaybookDraft | null>(null)
   const composing = composeNew && page === '新任务'

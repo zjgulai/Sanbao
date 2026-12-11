@@ -28,17 +28,17 @@ export type { MarketDetailId } from '../market/market-catalog.js'
  *  W9-B-3 (ADR-0517 D5): entries carry typed install payloads in market-catalog.ts —
  *  a payload maps onto its governed write port, and entries without one stay
  *  visibly unconnected. */
-export const MARKET_KINDS = ['插件', '技能', '连接器'] as const
+export const MARKET_KINDS = ['扩展包', '连接器', '技能'] as const
 export type MarketKind = (typeof MARKET_KINDS)[number]
 
 const MARKET_HEADINGS: Record<MarketKind, readonly [string, string]> = {
-  插件: ['Plugins', '预装与策展插件；社区目录只做发现与兼容性预审。'],
+  扩展包: ['Plugins', '预装与策展扩展包；社区目录只做发现与兼容性预审。'],
   技能: ['Skills', '聚焦 效率提升、内容创作、官方精选。'],
   连接器: ['Connectors', '聚焦 内容创作、知识研究。'],
 }
 
 const MARKET_CATEGORIES: Record<MarketKind, readonly string[]> = {
-  插件: ['全部', '精选', '电商运营', '数据分析', '自动化', '社媒与客服', '内容创作', '效率工具'],
+  扩展包: ['全部', '精选', '电商运营', '数据分析', '自动化', '社媒与客服', '内容创作', '效率工具'],
   技能: ['全部', '精选'],
   连接器: ['全部', '精选', '代码开发', '内容创作', '办公效率'],
 }
@@ -276,7 +276,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   return <>
     <div className="page-tools market-topbar" aria-label="市场工具"
       data-installed-plugins-count={!storeVerified ? 'unverified' : String(installedPluginsCount)}>
-      <div className="page-tabs market-tabs" role="tablist" aria-label="扩展类型" onKeyDown={handleTablistKeyDown}>
+      <div className="page-tabs market-tabs" role="tablist" aria-label="市场分类" onKeyDown={handleTablistKeyDown}>
         {MARKET_KINDS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
           id={`extensions-kind-tab-${label}`}
           aria-controls="extensions-kind-panel"
@@ -311,7 +311,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           aria-pressed={category === label} className={category === label ? 'active' : ''}
           onClick={() => setCategory(label)}>{label}</button>)}
       </div>
-      {kind !== '插件'
+      {kind !== '扩展包'
         ? <div className="page-tools market-sort" aria-label="市场排序">
           {(['热门', '最新'] as const).map((label) => <button key={label} type="button"
             aria-pressed={sort === label} className={sort === label ? 'active' : ''}
@@ -319,14 +319,14 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
         </div>
         : null}
     </div>
-    {marketV2Ready && storeVerified && pluginProjection !== undefined && pluginProjection !== null && (kind === '插件' || kind === '技能')
+    {marketV2Ready && storeVerified && pluginProjection !== undefined && pluginProjection !== null && (kind === '扩展包' || kind === '技能')
       ? <UnifiedMarketBoard
-          assetKind={kind === '插件' ? 'plugin' : 'skill'}
+          assetKind={kind === '扩展包' ? 'plugin' : 'skill'}
           query={q}
           pluginProjection={pluginProjection}
           installedSkills={installedSkills}
           onInstalled={onMarketInstalled} />
-      : kind === '插件'
+      : kind === '扩展包'
       ? <PluginMarketBoard query={q} category={category} pluginRuntime={pluginRuntime} />
       : kind === '连接器'
       ? <>
@@ -334,7 +334,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
         {filteredCatalog.length === 0
           ? <div className="market-search-empty" role="region" aria-label="没有匹配的扩展">
             <h2>没有匹配的扩展</h2>
-            <p className="page-note">换个关键词，或切换插件、技能、连接器分类查看。</p>
+            <p className="page-note">换个关键词，或切换扩展包、连接器、技能分类查看。</p>
           </div>
           : <div className="market-snapshot-grid" role="region" aria-label={`${kind}目录`}>
             {filteredCatalog.map((entry) => (
@@ -355,7 +355,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           ? (filteredCatalog.length === 0
             ? <div className="market-search-empty" role="region" aria-label="没有匹配的扩展">
               <h2>没有匹配的扩展</h2>
-              <p className="page-note">换个关键词，或切换插件、技能、连接器分类查看。</p>
+              <p className="page-note">换个关键词，或切换扩展包、连接器、技能分类查看。</p>
             </div>
             : <div className="market-snapshot-grid" role="region" aria-label={`${kind}目录`}>
               {filteredCatalog.map((entry) => (
