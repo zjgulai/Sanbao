@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { cpus, loadavg, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describeTestRunFailure, readMachineLoad, runScript, SCRIPT_OUTPUT_TAIL } from './run-script.mjs'
+import { describeTestRunFailure, readMachineLoad, runNodeArgsAsync, runScript, SCRIPT_OUTPUT_TAIL } from './run-script.mjs'
 
 const CWD = process.cwd()
 const TIMEOUT_MS = 30000
@@ -61,6 +61,77 @@ test('退出码：成功返回 0 与 stdout', () => {
 
   assert.equal(result.code, 0)
   assert.match(result.stdout, /all good/)
+})
+
+/**
+ * ADR-0624 D3 从 `codex/sage-gate-hygiene` 移植的护栏：`extraEnv` 里值为 `undefined`
+ * 的键必须解释成「删除继承值」，让调用方能 scrub `DSH_ATTEST_REPO` 一类 target
+ * provenance。同步与异步共用 `childEnv`，所以两条路径都要覆盖。
+ *
+ * **本三例不是 Red→Green 证据**：移植前在本机 node v22.22.0 与 v24.18.1 实测，Node 已经
+ * 把 `undefined` 键从子进程 env 丢弃，两例当时同为绿。它们钉的是契约——解释器行为变了
+ * 必须说话，而不是继续依赖一个没写下来的实现细节（P-02 仪器假绿）。
+ * @param {string} name 探针变量名
+ * @returns {string} 交给 `sh -c` 的脚本
+ */
+function envProbeScript(name) {
+  return (
+    `if [ -n "\${${name}+x}" ]; then echo "VALUE=$${name}"; else echo ABSENT; fi; ` +
+    `if [ -n "\${PATH}" ]; then echo PATH_OK; else echo PATH_MISSING; fi`
+  )
+}
+
+/** 备份并植入继承值，用完恢复——不得把探针变量漏给同一次跑里的其他用例。 */
+function withInheritedEnv(name, value, run) {
+  const before = process.env[name]
+  process.env[name] = value
+  try {
+    return run()
+  } finally {
+    if (before === undefined) delete process.env[name]
+    else process.env[name] = before
+  }
+}
+
+test('环境：undefined 显式清除继承值，同步路径不把外部 target 漏给受控 child', () => {
+  const name = 'SAGE_RUN_SCRIPT_ENV_DELETE_TEST'
+
+  const result = withInheritedEnv(name, 'inherited-target', () =>
+    runScript(CWD, envProbeScript(name), TIMEOUT_MS, { [name]: undefined }),
+  )
+
+  assert.equal(result.code, 0)
+  assert.match(result.stdout, /^ABSENT$/m, 'undefined 必须删除继承变量，不能继续继承，也不能传字面量 "undefined"')
+  assert.match(result.stdout, /^PATH_OK$/m, 'scrub 只删调用点名的键，PATH 必须仍在')
+})
+
+test('环境：undefined 显式清除继承值，异步路径同样不把外部 target 漏给受控 child', async () => {
+  const name = 'SAGE_RUN_SCRIPT_ENV_DELETE_ASYNC_TEST'
+
+  const before = process.env[name]
+  process.env[name] = 'inherited-target'
+  let result
+  try {
+    result = await runNodeArgsAsync(CWD, 'sh', ['-c', envProbeScript(name)], TIMEOUT_MS, { [name]: undefined })
+  } finally {
+    if (before === undefined) delete process.env[name]
+    else process.env[name] = before
+  }
+
+  assert.equal(result.code, 0)
+  assert.match(result.stdout, /^ABSENT$/m, '并发模式走异步路径，同一护栏必须在两条腿上成立')
+  assert.match(result.stdout, /^PATH_OK$/m)
+})
+
+test('环境：字符串值仍然覆盖继承值，护栏不得把 scrub 扩大成清空 env', () => {
+  const name = 'SAGE_RUN_SCRIPT_ENV_OVERRIDE_TEST'
+
+  const result = withInheritedEnv(name, 'inherited-target', () =>
+    runScript(CWD, envProbeScript(name), TIMEOUT_MS, { [name]: 'fresh-target' }),
+  )
+
+  assert.equal(result.code, 0)
+  assert.match(result.stdout, /^VALUE=fresh-target$/m)
 })
 
 test('退出码：被信号终止时报 null 并说明信号，不折算成「退出码 1」', () => {

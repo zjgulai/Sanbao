@@ -69,6 +69,26 @@ export function readMachineLoad() {
 }
 
 /**
+ * 组装受控子进程的 env，并把 `extraEnv` 里值为 `undefined` 的键解释为**删除继承值**。
+ *
+ * 为什么要显式删：object spread 会保留一个值为 `undefined` 的键。本机 node v22.22.0 与
+ * v24.18.1 实测都把这类键从子进程 env 里丢掉，但那是解释器行为，不是本模块能依赖的契约。
+ * 显式 `delete` 让调用方能安全 scrub `DSH_ATTEST_REPO` 一类 target provenance，
+ * 而不是把字面量 `"undefined"` 交给 child，或无意继续继承宿主环境（ADR-0624 D3）。
+ * @param {string} cwd 包目录
+ * @param {Record<string, string | undefined>} extraEnv 调用方追加的环境变量
+ * @returns {NodeJS.ProcessEnv} 交给 `child_process` 的 env
+ */
+function childEnv(cwd, extraEnv) {
+  const binDir = join(cwd, 'node_modules', '.bin')
+  const env = { ...process.env, ...extraEnv, PATH: `${binDir}:${process.env.PATH ?? ''}` }
+  for (const [name, value] of Object.entries(extraEnv)) {
+    if (value === undefined) delete env[name]
+  }
+  return env
+}
+
+/**
  * 运行一个包脚本并返回退出码与**分流**输出尾部。
  *
  * 为什么分流（ADR-0043）：原先把 `error.stdout` 与 `error.stderr` 拼成一个 blob
@@ -80,15 +100,15 @@ export function readMachineLoad() {
  * @param {string} cwd 包目录
  * @param {string} script 脚本命令
  * @param {number} timeoutMs 超时毫秒
- * @param {Record<string, string>} [extraEnv] 追加的环境变量
+ * @param {Record<string, string | undefined>} [extraEnv] 追加的环境变量；值为
+ *   `undefined` 时显式移除继承变量（不能把受控子进程悄悄指向外部 target）
  * @returns {{code: number|null, stdout: string, stderr: string, note?: string}}
  *   超时按 124 记（与 coreutils timeout 一致）；被信号终止或输出超限时 `code` 为
  *   `null` 并在 `note` 里说明原因——**不折算成 1**，否则「没有退出码」会被读成
  *   「退出码 1」，与真正的测试失败混为一谈。
  */
 export function runScript(cwd, script, timeoutMs, extraEnv = {}) {
-  const binDir = join(cwd, 'node_modules', '.bin')
-  const env = { ...process.env, ...extraEnv, PATH: `${binDir}:${process.env.PATH ?? ''}` }
+  const env = childEnv(cwd, extraEnv)
   try {
     const stdout = execFileSync('sh', ['-c', script], {
       cwd,
@@ -139,8 +159,7 @@ export function runScript(cwd, script, timeoutMs, extraEnv = {}) {
 }
 
 export function runNodeArgsAsync(cwd, command, args, timeoutMs, extraEnv = {}) {
-  const binDir = join(cwd, 'node_modules', '.bin')
-  const env = { ...process.env, ...extraEnv, PATH: `${binDir}:${process.env.PATH ?? ''}` }
+  const env = childEnv(cwd, extraEnv)
   return new Promise((resolve) => {
     execFile(command, args, {
       cwd,
