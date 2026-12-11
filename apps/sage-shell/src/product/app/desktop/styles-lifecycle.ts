@@ -13,7 +13,10 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .partition-row-main { display: grid; gap: 4px; min-width: 0; }
 .sage-desktop .partition-row-main strong { font-size: var(--sage-fs-body); color: var(--sage-ink); overflow-wrap: anywhere; }
 .sage-desktop .partition-row-main small { font-size: var(--sage-fs-sm); color: var(--sage-muted); }
-.sage-desktop .partition-row-note { color: var(--sage-faint); font-size: var(--sage-fs-sm); }
+.sage-desktop .partition-row-note { color: var(--sage-faint); font-size: var(--sage-fs-sm); font-variant-numeric: tabular-nums; }
+/* T-W1-04 A3: every quota, credit and percentage on the usage surfaces is a number a reader
+   compares across rows — tabular figures keep the columns from shifting. */
+.sage-desktop .usage-kpi-value, .sage-desktop .usage-kpi-sub, .sage-desktop .usage-table, .sage-desktop .usage-section-card .control-item-badge { font-variant-numeric: tabular-nums; }
 .sage-desktop .partition-groups { display: grid; gap: 16px; }
 .sage-desktop .partition-group-title { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: var(--sage-fs-body-sm); font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .partition-group-count { font-size: var(--sage-fs-sm); font-weight: 500; color: var(--sage-muted); }
@@ -358,6 +361,10 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .all-tasks-page { gap: 16px; }
 .sage-desktop .all-tasks-groups { gap: 20px; }
 .sage-desktop .deliverables-library, .sage-desktop .schedule-panel { gap: 12px; }
+/* T-W1-03 A2: the batch-select checkbox sits inline with the file name; its hit area keeps the
+   >=4px vertical rhythm and the label stays one line so the 12px metadata strip below is unmoved. */
+.sage-desktop .deliverable-select { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.sage-desktop .deliverable-select input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
 .sage-desktop .schedule-entry-row { justify-content: space-between; gap: 12px; }
 .sage-desktop .inbox-messages { gap: 12px; }
 .sage-desktop .inbox-delivery-select { min-height: 32px; padding: 4px 8px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-sm); }
@@ -365,7 +372,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .inbox-wake-funnel { gap: 12px; }
 .sage-desktop .inbox-funnel-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
 .sage-desktop .matter-admin-drawer { margin-top: 12px; }
-.sage-desktop .artifact-versions-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 4px 0; }
+.sage-desktop .artifact-versions-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 4px 0; font-variant-numeric: tabular-nums; }
 .sage-desktop .artifact-versions-diff-button { font-size: var(--sage-fs-sm); color: var(--sage-brand); padding: 4px 8px; border-radius: 6px; }
 .sage-desktop .artifact-versions-diff-button:hover { background: var(--sage-raised); }
 

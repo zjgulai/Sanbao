@@ -210,9 +210,16 @@ describe('Wave 3 closure: A21 + F06 + A22 + F03 + F07', () => {
   })
 
   it('F07: classifies 5 deliverable categories and non-destructively restores v1 by minting v3 (preserving v1 & v2)', async () => {
-    expect(classifyDeliverableCategory('markdown', '德国市场报告.md')).toBe('报告')
-    expect(classifyDeliverableCategory('csv', '选品核算表.csv')).toBe('表格')
-    expect(classifyDeliverableCategory('html', '周会经营简报.html')).toBe('简报')
+    // T-W1-03 A1: the board's five categories are business semantics, not format extensions.
+    expect(classifyDeliverableCategory('markdown', '德国站竞品格局调研报告.md')).toBe('市场分析报告')
+    expect(classifyDeliverableCategory('docx', '德语 Listing 文案包.docx')).toBe('Listing 文案包')
+    expect(classifyDeliverableCategory('text', 'fix-upload.patch')).toBe('代码补丁包')
+    expect(classifyDeliverableCategory('csv', '投流创意表 Q1.csv')).toBe('投流创意表')
+    expect(classifyDeliverableCategory('html', '经营数据诊断看板.html')).toBe('数据诊断看板')
+    // 兜底：只有格式名的文件不得被强塞进任一业务类。
+    expect(classifyDeliverableCategory('markdown', '报告-v3.md')).toBe('其他')
+    expect(classifyDeliverableCategory('csv', '选品核算表.csv')).toBe('其他')
+    expect(classifyDeliverableCategory('html', '周会经营简报.html')).toBe('其他')
 
     const base = mkdtempSync(join(tmpdir(), 'sage-f07-'))
     tempDirs.push(base)
@@ -275,9 +282,43 @@ describe('Wave 3 closure: A21 + F06 + A22 + F03 + F07', () => {
       },
       matterTitle: '德国站选品立项',
     }))
-    expect(libDom.textContent).toContain('报告 1')
+    // T-W1-03 A1: `report.md` carries no business keyword, so it lands in `其他`, not a forced class.
+    expect(libDom.textContent).toContain('其他 1')
+    expect(libDom.textContent).toContain('市场分析报告 0')
     expect(libDom.textContent).toContain('预检通过')
     expect(libDom.textContent).toContain('来源任务：德国站选品立项')
+  })
+
+  it('T-W1-03 A2: batch export selects cards by id and reports the count honestly', () => {
+    const dom = mount(createElement(DeliverablesAssetLibrarySection, {
+      artifacts: {
+        state: 'read',
+        cards: [
+          { artifactId: 'a1', name: '德国站竞品调研.md', kind: 'markdown', bytes: 10, state: 'ready' },
+          { artifactId: 'a2', name: '德语 Listing 文案包.docx', kind: 'docx', bytes: 20, state: 'ready' },
+        ],
+        preview: { state: 'closed' },
+      },
+    }))
+    const batch = (): HTMLButtonElement => dom.querySelector<HTMLButtonElement>('button[aria-label^="批量下载已选"]')!
+    // 零选中时禁用，且不假装能批量导出。
+    expect(batch().disabled).toBe(true)
+    expect(batch().textContent).toContain('批量下载 0')
+
+    const boxes = [...dom.querySelectorAll<HTMLInputElement>('.deliverable-select input[type="checkbox"]')]
+    expect(boxes).toHaveLength(2)
+    act(() => { boxes[0]!.click() })
+    expect(batch().disabled).toBe(false)
+    expect(batch().textContent).toContain('批量下载 1')
+
+    act(() => { boxes[1]!.click() })
+    expect(batch().textContent).toContain('批量下载 2')
+
+    // 取消一项回到 1，而不是清除全部选择。
+    act(() => { boxes[0]!.click() })
+    expect(batch().textContent).toContain('批量下载 1')
+    act(() => { boxes[1]!.click() })
+    expect(batch().disabled).toBe(true)
   })
 })
 

@@ -254,6 +254,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .settings-row-tile { width: 32px; height: 32px; flex-shrink: 0; display: inline-grid; place-items: center; border-radius: 10px; background: var(--sage-bubble); color: var(--sage-brand); }
 .sage-desktop .settings-row-text { min-width: 0; flex: 1 1 200px; display: grid; gap: 4px; }
 .sage-desktop .settings-row-text strong { font-weight: 500; font-size: var(--sage-fs-body); color: var(--sage-ink); }
+.sage-desktop .settings-row-text small { font-variant-numeric: tabular-nums; }
 .sage-desktop .settings-observed-row small { color: var(--sage-muted); font-size: var(--sage-fs-sm); line-height: 18px; overflow-wrap: anywhere; }
 .sage-desktop .settings-observed-state { padding: 4px 8px; border-radius: 6px; background: var(--sage-bubble); font-size: var(--sage-fs-xs); color: var(--sage-tag-text); white-space: nowrap; flex-shrink: 0; }
 .sage-desktop .settings-profile-identity { display: flex; align-items: center; gap: 12px; }

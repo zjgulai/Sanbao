@@ -32,14 +32,41 @@ function triggerBrowserDownload(name: string, mimeType: string, encoding: 'utf8'
   return true
 }
 
-export const DELIVERABLE_CATEGORIES = ['全部', '报告', '表格', '简报', '其他'] as const
+/**
+ * T-W1-03 A1 (Stitch 54): the five business categories the board names, plus two honest extras.
+ *
+ * `其他` is required, not cosmetic: the Artifact DTO carries only `kind` (a format token) and
+ * `name`, so a name that matches none of the five patterns MUST land here rather than be forced
+ * into the nearest bucket. Forcing it would silently mislabel a deliverable, which is the same
+ * class of defect as inventing a badge.
+ *
+ * The classifier is a **filename heuristic**, not backend semantics. The DTO has no
+ * `category` / `tags` field yet (see `T-W1-03-DATA`); when it does, this function should read it
+ * instead of guessing.
+ */
+export const DELIVERABLE_CATEGORIES = [
+  '全部',
+  '市场分析报告',
+  'Listing 文案包',
+  '代码补丁包',
+  '投流创意表',
+  '数据诊断看板',
+  '其他',
+] as const
 export type DeliverableCategory = (typeof DELIVERABLE_CATEGORIES)[number]
 
-export function classifyDeliverableCategory(kind: string, name: string): Exclude<DeliverableCategory, '全部'> {
+export function classifyDeliverableCategory(_kind: string, name: string): Exclude<DeliverableCategory, '全部'> {
   const lower = name.toLowerCase()
-  if (kind === 'csv' || lower.endsWith('.xlsx') || lower.endsWith('.xls')) return '表格'
-  if (kind === 'html' || lower.endsWith('.pptx') || lower.endsWith('.ppt') || /brief|简报|周报/iu.test(name)) return '简报'
-  if (kind === 'markdown' || kind === 'pdf' || lower.endsWith('.docx') || lower.endsWith('.doc')) return '报告'
+  const ext = lower.includes('.') ? lower.slice(lower.lastIndexOf('.')) : ''
+  // Strongest signals first: a patch/diff suffix cannot be anything else.
+  if (ext === '.patch' || ext === '.diff') return '代码补丁包'
+  if (/补丁|代码审查|patch|diff/iu.test(name)) return '代码补丁包'
+  if (/listing|文案|卖点|标题|描述|copy/iu.test(name)) return 'Listing 文案包'
+  if (/投流|广告|创意|creative|campaign/iu.test(name)) return '投流创意表'
+  if (/诊断|看板|dashboard|diagnostic/iu.test(name)) return '数据诊断看板'
+  if (/市场|竞品|调研|market|competitive|research/iu.test(name)) return '市场分析报告'
+  // No match, or a bare format name like 「报告-v3.pdf」: `其他` preserves it without asserting
+  // a business meaning the payload never carried.
   return '其他'
 }
 
@@ -92,6 +119,9 @@ export function DeliverablesAssetLibrarySection({
   const [allCards, setAllCards] = useState<readonly ScopedArtifactCard[] | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [actionNote, setActionNote] = useState<string | null>(null)
+  /** T-W1-03 A2: multi-select for batch export. Kept as a Set so a re-render never reorders it. */
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [batchBusy, setBatchBusy] = useState(false)
 
   if (artifacts === undefined) return null
   if (artifacts.state === 'unavailable') {
@@ -136,6 +166,54 @@ export function DeliverablesAssetLibrarySection({
     }
   }
 
+  const toggleSelected = (artifactId: string): void => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(artifactId)) next.delete(artifactId)
+      else next.add(artifactId)
+      return next
+    })
+  }
+
+  /**
+   * T-W1-03 A2: export every selected card, then report the real split.
+   *
+   * `triggerBrowserDownload` uses a Blob + `<a download>` click — no native save dialog, so a loop
+   * cannot open N dialogs. Chromium may still throttle rapid consecutive downloads; when the
+   * anchor path is unavailable the helper returns false and that card is counted as
+   * 「已准备未下载」 rather than silently reported as exported.
+   */
+  const exportSelected = async (): Promise<void> => {
+    if (batchBusy) return
+    const targets = cards.filter((card) => selectedIds.has(card.artifactId))
+    if (targets.length === 0) return
+    setBatchBusy(true)
+    setActionNote(null)
+    const failures: string[] = []
+    let downloaded = 0
+    let preparedOnly = 0
+    try {
+      for (const card of targets) {
+        const result = await exportDesktopArtifact(card.artifactId)
+        if (result.state !== 'read') {
+          // The reason code never reaches the sentence: `explainRefusal` turns it into user
+          // language, matching the single-export path above and the copy-voice gate.
+          failures.push(explainRefusal(`导出「${card.name}」未完成`, result.reason))
+          continue
+        }
+        if (triggerBrowserDownload(result.name, result.mimeType, result.encoding, result.content)) downloaded += 1
+        else preparedOnly += 1
+      }
+    } finally {
+      setBatchBusy(false)
+    }
+    const parts = [`已导出 ${String(downloaded)} 项`]
+    if (preparedOnly > 0) parts.push(`${String(preparedOnly)} 项已准备内容但未能触发下载`)
+    if (failures.length > 0) parts.push(`${String(failures.length)} 项失败：${failures.join('；')}`)
+    setActionNote(parts.join('；') + '。')
+    if (failures.length === 0 && preparedOnly === 0) setSelectedIds(new Set())
+  }
+
   const needle = query.trim().toLowerCase()
   const filtered: readonly ScopedArtifactCard[] = cards.filter((card) => {
     const cat = classifyDeliverableCategory(card.kind, card.name)
@@ -166,6 +244,11 @@ export function DeliverablesAssetLibrarySection({
         onClick={() => { void toggleAllScope() }}>
         {scope === 'all' ? '跨任务全部' : '当前任务'}
       </button>
+      <button type="button" className="text-button" aria-label={`批量下载已选 ${String(selectedIds.size)} 项`}
+        disabled={selectedIds.size === 0 || batchBusy}
+        onClick={() => { void exportSelected() }}>
+        {batchBusy ? '批量导出中…' : `批量下载 ${String(selectedIds.size)}`}
+      </button>
       <input aria-label="搜索成果资产" placeholder="搜索成果文件名…" value={query}
         onChange={(e) => setQuery(e.currentTarget.value)} />
     </div>
@@ -189,7 +272,12 @@ export function DeliverablesAssetLibrarySection({
             return <li key={card.artifactId} className="matter-row" data-artifact-card={card.artifactId}>
               <div className="settings-observed-row">
                 <span className="settings-row-text">
-                  <strong>{card.name}</strong>
+                  <label className="deliverable-select">
+                    <input type="checkbox" aria-label={`选择「${card.name}」`}
+                      checked={selectedIds.has(card.artifactId)}
+                      onChange={() => toggleSelected(card.artifactId)} />
+                    <strong>{card.name}</strong>
+                  </label>
                   <small>
                     {[
                       `类型：${cat}`,
