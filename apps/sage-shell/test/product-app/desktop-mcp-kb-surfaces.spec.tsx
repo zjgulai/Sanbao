@@ -223,7 +223,7 @@ describe('MKB-09 4-surface UI & Action Dock tiered MCP approvals', () => {
 
     const mcpCard = root.querySelector('[data-knowledge-base-id="kb-mcp-ad"]')!
     expect(mcpCard.getAttribute('data-kb-kind')).toBe('mcp')
-    expect(mcpCard.textContent).toContain('外部 MCP')
+    expect(mcpCard.textContent).toContain('外部连接')
     expect(mcpCard.querySelector('button[aria-label^="沉淀知识卡片"]')).toBeNull()
 
     const disconnectedCard = root.querySelector('[data-knowledge-base-id="kb-mcp-nativo"]')!
@@ -234,7 +234,7 @@ describe('MKB-09 4-surface UI & Action Dock tiered MCP approvals', () => {
     expect(localCard.querySelector('button[aria-label^="沉淀知识卡片"]')).not.toBeNull()
 
     // Open Create MCP KB modal and submit
-    const openModalBtn = root.querySelector<HTMLButtonElement>('button[aria-label="创建外部 MCP 知识库"]')!
+    const openModalBtn = root.querySelector<HTMLButtonElement>('button[aria-label="创建外部连接知识库"]')!
     openModalBtn.focus()
     await act(async () => { openModalBtn.click() })
     await flush()

@@ -86,15 +86,15 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(container.textContent).not.toContain('从市场安装或本地上传的扩展会显示在这里')
   })
 
-  it('keeps the ADR-0306 添加 MCP inside the connector tab and omits the retired 智能体 tab', async () => {
+  it('keeps the ADR-0306 添加连接 inside the connector tab and omits the retired 智能体 tab', async () => {
     const container = await mount(createElement(ExtensionsPage))
     expect(container.querySelector('[role="tab"][aria-label="智能体"]')).toBeNull()
     expect(control(container, '添加插件')).not.toBeNull()
     await click(tab(container, '技能'))
     expect(control(container, '添加技能')).not.toBeNull()
     await click(tab(container, '连接器'))
-    expect(control(container, '添加 MCP')).not.toBeNull()
-    await click(control(container, '添加 MCP'))
+    expect(control(container, '添加连接')).not.toBeNull()
+    await click(control(container, '添加连接'))
     expect(container.querySelector('[aria-label="添加自定义 MCP"]')).not.toBeNull()
     await click(control(container, '取消'))
     expect(container.querySelector('[aria-label="添加自定义 MCP"]')).toBeNull()
@@ -197,7 +197,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     await click(container.querySelector('[role="tab"][aria-label="连接器"]') as HTMLElement)
     expect(container.querySelector('h1')?.textContent).toBe('发现 Connectors')
     expect(container.textContent).toContain('聚焦 内容创作、知识研究。')
-    expect(statusNote(container).textContent).toBe('已接入标准 MCP 连接器目录，查看详情后可直接写入本机 MCP 配置。')
+    expect(statusNote(container).textContent).toBe('已接入标准连接目录，查看详情后可直接写入本机连接配置。')
     expect(container.textContent).not.toContain('扩展市场即将开放')
     expect(container.textContent).not.toContain('暂无')
     expect(control(container, '查看 GitHub 详情')).not.toBeNull()
@@ -737,7 +737,7 @@ describe('installed-extension matrix cards and full-page details (ADR-0491 D12)'
     const container = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
     await click(tab(container, '连接器'))
     await act(async () => { await Promise.resolve() })
-    const section = container.querySelector('[aria-label="已保存的 MCP 服务器"]')!
+    const section = container.querySelector('[aria-label="已保存的连接"]')!
     expect(section.textContent).toContain('github-prod')
     expect(section.textContent).toContain('已挂载')
     const card = container.querySelector('article[data-extension-id="srv-1"]')!
@@ -747,7 +747,7 @@ describe('installed-extension matrix cards and full-page details (ADR-0491 D12)'
     expect(detail!.textContent).toContain('streamable-http')
     expect(detail!.textContent).toContain('search_repositories')
     await click(control(container, '返回连接器'))
-    expect(container.querySelector('[aria-label="已保存的 MCP 服务器"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="已保存的连接"]')).not.toBeNull()
   })
 
   it('opens installed-entry detail and removes a local declaration', async () => {

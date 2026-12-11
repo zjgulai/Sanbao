@@ -1,0 +1,235 @@
+/**
+ * 三个 Wave 0 门禁的反向自测（T-W0-04）。
+ *
+ * 每个判据都要有正例与反例：只测「当前仓库通过」证明不了门禁会红。
+ * 空射程必须判红 —— 收集器失效时「零违规」与「全部合规」长得一模一样。
+ */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import {
+  FORBIDDEN_TERMS,
+  checkUiTerminology,
+  containsTerm,
+  extractVisibleCopy,
+  isDictionaryFile,
+} from './gate-ui-terminology.mjs'
+import { checkCraft27 } from './gate-craft-27.mjs'
+import { checkIpcSecurity, isIpcBoundaryFile } from './gate-ipc-security.mjs'
+
+test('A3 术语：空射程判红', () => {
+  const result = checkUiTerminology({ files: [] })
+  assert.equal(result.passed, false)
+  assert.ok(result.violations.length > 0)
+})
+
+test('A3 术语：JSX 文本节点里的禁用词判红', () => {
+  const result = checkUiTerminology({
+    files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: '<p>添加 MCP 连接器</p>' }],
+  })
+  assert.equal(result.passed, false)
+  assert.match(result.violations[0], /MCP/)
+})
+
+test('A3 术语：可见属性字面量里的禁用词判红', () => {
+  const result = checkUiTerminology({
+    files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: '<button aria-label="添加 MCP">x</button>' }],
+  })
+  assert.equal(result.passed, false)
+  assert.match(result.violations[0], /jsx-attribute/)
+})
+
+test('A3 术语：文案字典里的字面量判红', () => {
+  const result = checkUiTerminology({
+    files: [{ path: 'apps/sage-shell/src/product/app/desktop/ui/copy-catalog.ts', text: "addButton: '添加 MCP'," }],
+  })
+  assert.equal(result.passed, false)
+  assert.match(result.violations[0], /dictionary/)
+})
+
+test('A3 术语：data-reason 属性值豁免', () => {
+  const result = checkUiTerminology({
+    files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: '<p data-reason="requestId">加载失败</p>' }],
+  })
+  assert.equal(result.passed, true)
+})
+
+test('A3 术语：折叠诊断区豁免', () => {
+  for (const marker of ['data-tech-detail="true"', 'sage-tech-detail-flat']) {
+    const result = checkUiTerminology({
+      files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: `<div class="${marker}">requestId</div>` }],
+    })
+    assert.equal(result.passed, true, marker)
+  }
+})
+
+test('A3 术语：代码标识符与对象属性值不误报', () => {
+  const result = checkUiTerminology({
+    files: [{
+      path: 'apps/sage-shell/src/product/app/desktop/x.tsx',
+      text: [
+        "import type { requestId } from './x.js'",
+        'const connectionId = input.connectionId',
+        "const designStatus: 'design_only' = 'design_only'",
+        "const channel = 'requestId'",
+        '<span>{requestId}</span>',
+      ].join('\n'),
+    }],
+  })
+  assert.equal(result.passed, true, result.violations.join(' | '))
+})
+
+test('A3 术语：注释里的禁用词不误报', () => {
+  const result = checkUiTerminology({
+    files: [{
+      path: 'apps/sage-shell/src/product/app/desktop/x.tsx',
+      text: '// MCP 连接器\n/* Playbook 与 Provider */\n<p>添加连接</p>',
+    }],
+  })
+  assert.equal(result.passed, true, result.violations.join(' | '))
+})
+
+test('A3 术语：IPC 通道名与路径字符串不误报', () => {
+  const result = checkUiTerminology({
+    files: [{
+      path: 'apps/sage-shell/src/product/app/desktop/x.tsx',
+      text: "const url = '/.sage/extensions/mcp'\nconst p = 'apps/sage-shell/src/main/security/session-purge.ts'",
+    }],
+  })
+  assert.equal(result.passed, true, result.violations.join(' | '))
+})
+
+test('A3 术语：块注释不破坏行号', () => {
+  // 块注释占 3 行，第 4 行是文案。
+  const fragments = extractVisibleCopy('/* a\nb\nc */\n<p>添加 MCP</p>')
+  assert.equal(fragments.length, 1)
+  assert.equal(fragments[0].line, 4)
+})
+
+test('A3 术语：13 个禁用词全部在册', () => {
+  assert.equal(FORBIDDEN_TERMS.length, 13)
+  for (const term of ['MCP', 'BVS', 'design_only', 'Playbook', 'Host', 'DSH', 'Harness', 'Provider', 'generation', 'requestId', 'connectionId', 'data_achieve', 'Apify']) {
+    assert.ok(FORBIDDEN_TERMS.includes(term), term)
+  }
+})
+
+test('A3 术语：大写专名按词边界匹配', () => {
+  assert.equal(containsTerm('添加 MCP 连接', 'MCP'), true)
+  assert.equal(containsTerm('MCPX 连接', 'MCP'), false)
+  assert.equal(containsTerm('Provider 不可用', 'Provider'), true)
+  assert.equal(containsTerm('Providers 列表', 'Provider'), false)
+})
+
+test('A3 术语：字典文件识别', () => {
+  assert.equal(isDictionaryFile('apps/sage-shell/src/product/app/desktop/ui/copy-catalog.ts'), true)
+  assert.equal(isDictionaryFile('apps/sage-shell/src/product/app/desktop/ui/copy-catalog-en.ts'), true)
+  assert.equal(isDictionaryFile('apps/sage-shell/src/product/app/desktop/ui/reason-copy.ts'), true)
+  assert.equal(isDictionaryFile('apps/sage-shell/src/product/app/desktop/page.tsx'), false)
+})
+
+test('Craft v2.7：空射程判红', () => {
+  const result = checkCraft27({ files: [] })
+  assert.equal(result.passed, false)
+})
+
+test('Craft v2.7：禁用态 opacity 数值判红，0.45/0.55 不误报', () => {
+  for (const value of ['0.5', '0.4', '0.50', '.5', '40%', '50%']) {
+    const result = checkCraft27({ files: [{ path: 'apps/sage-shell/src/x.ts', text: `.a:disabled { opacity: ${value}; }` }] })
+    assert.equal(result.passed, false, value)
+  }
+  for (const value of ['0.45', '0.55', '1', '0', '0.6', '0.3']) {
+    const result = checkCraft27({ files: [{ path: 'apps/sage-shell/src/x.ts', text: `.a { opacity: ${value}; }` }] })
+    assert.equal(result.passed, true, `${value}: ${result.violations.join(' | ')}`)
+  }
+})
+
+test('Craft v2.7：opacity-40/50 类名判红', () => {
+  for (const className of ['opacity-40', 'opacity-50']) {
+    const result = checkCraft27({ files: [{ path: 'apps/sage-shell/src/x.tsx', text: `<div className="${className}" />` }] })
+    assert.equal(result.passed, false, className)
+  }
+  assert.equal(checkCraft27({ files: [{ path: 'apps/sage-shell/src/x.tsx', text: '<div className="opacity-45" />' }] }).passed, true)
+})
+
+test('Craft v2.7：@layer 判红', () => {
+  const result = checkCraft27({ files: [{ path: 'apps/sage-shell/src/x.ts', text: '@layer base { .a { color: red } }' }] })
+  assert.equal(result.passed, false)
+})
+
+test('Craft v2.7：#c6f432 作文字/细线色判红，作底色不判', () => {
+  for (const declaration of ['color: #c6f432', 'border-color: #c6f432', 'outline-color: #c6f432']) {
+    const result = checkCraft27({ files: [{ path: 'apps/sage-shell/src/x.ts', text: `.a { ${declaration}; }` }] })
+    assert.equal(result.passed, false, declaration)
+  }
+  const asGround = checkCraft27({ files: [{ path: 'apps/sage-shell/src/x.ts', text: ".a { background: '#c6f432'; }" }] })
+  assert.equal(asGround.passed, true, asGround.violations.join(' | '))
+})
+
+test('Craft v2.7：color-mix(in oklch) 判红，oklab 不判', () => {
+  const oklch = checkCraft27({ files: [{ path: 'apps/sage-shell/src/x.ts', text: '.a { color: color-mix(in oklch, #fff 50%, #000); }' }] })
+  assert.equal(oklch.passed, false)
+  const oklab = checkCraft27({ files: [{ path: 'apps/sage-shell/src/x.ts', text: '.a { color: color-mix(in oklab, #fff 50%, #000); }' }] })
+  assert.equal(oklab.passed, true)
+})
+
+test('Craft v2.7：注释里的违规不误报', () => {
+  const result = checkCraft27({
+    files: [{ path: 'apps/sage-shell/src/x.ts', text: '// opacity: 0.5 曾经这样写\n/* @layer 不要用 */\n.a { color: red; }' }],
+  })
+  assert.equal(result.passed, true, result.violations.join(' | '))
+})
+
+test('IPC 安全：空射程判红', () => {
+  const result = checkIpcSecurity({ files: [] })
+  assert.equal(result.passed, false)
+})
+
+test('IPC 安全：写/删未经 assertSafePath 判红', () => {
+  const result = checkIpcSecurity({
+    files: [{ path: 'apps/sage-shell/src/main/x.ts', text: 'function h(request: ServiceRequest) { rmSync(request.body.path) }' }],
+  })
+  assert.equal(result.passed, false)
+  assert.match(result.violations[0], /assertSafePath/)
+})
+
+test('IPC 安全：写/删经 assertSafePath 放行', () => {
+  const result = checkIpcSecurity({
+    files: [{
+      path: 'apps/sage-shell/src/main/x.ts',
+      text: "import { assertSafePath } from './security/path-jail.js'\nfunction h(request: ServiceRequest) { assertSafePath(request.body.path, { allowedRoots: [] }); rmSync('x') }",
+    }],
+  })
+  assert.equal(result.passed, true, result.violations.join(' | '))
+})
+
+test('IPC 安全：出站 SSRF 不在本项射程（票据只要求写删守卫与代理两条）', () => {
+  const result = checkIpcSecurity({
+    files: [{ path: 'apps/sage-shell/src/main/x.ts', text: 'async function h(payload: unknown) { await fetch(String(payload)) }' }],
+  })
+  assert.equal(result.passed, true, result.violations.join(' | '))
+})
+
+test('IPC 安全：未受控代理覆写判红', () => {
+  const result = checkIpcSecurity({
+    files: [{ path: 'apps/sage-shell/src/main/x.ts', text: 'function h(request: ServiceRequest) { process.env.HTTPS_PROXY = String(request.body.proxy) }' }],
+  })
+  assert.equal(result.passed, false)
+  assert.match(result.violations[0], /代理/)
+})
+
+test('IPC 安全：经 parseChromiumProxyString 的代理写放行', () => {
+  const result = checkIpcSecurity({
+    files: [{
+      path: 'apps/sage-shell/src/main/x.ts',
+      text: 'function h(request: ServiceRequest) { const u = parseChromiumProxyString(String(request.body.pac)); process.env.HTTPS_PROXY = u }',
+    }],
+  })
+  assert.equal(result.passed, true, result.violations.join(' | '))
+})
+
+test('IPC 安全：IPC 边界文件识别', () => {
+  assert.equal(isIpcBoundaryFile('apps/sage-shell/src/main/app-service.ts', ''), true)
+  assert.equal(isIpcBoundaryFile('apps/sage-shell/src/main/index.ts', ''), true)
+  assert.equal(isIpcBoundaryFile('apps/sage-shell/src/main/x.ts', 'function h(request: ServiceRequest) {}'), true)
+  assert.equal(isIpcBoundaryFile('apps/sage-shell/src/main/observability/main-logger.ts', 'function write() {}'), false)
+})

@@ -119,13 +119,13 @@ export function CreateMcpKnowledgeDialog({
 
     {!loadingServers && servers.length === 0
       ? <div className="empty-card">
-        <p className="page-note">还没有已保存的 MCP 连接器，请先在「扩展 › 连接器」添加连接器。</p>
+        <p className="page-note">还没有已保存的连接，请先在「扩展 › 连接器」添加连接。</p>
         {onOpenConnectors !== undefined
           ? <button type="button" className="text-button" onClick={() => { onClose(); onOpenConnectors() }}>前往连接器配置</button>
           : null}
       </div>
       : <label className="mcp-field">绑定 MCP 连接器
-        <select className="sg-select" aria-label="选择 MCP 连接器" value={selectedServer}
+        <select className="sg-select" aria-label="选择连接" value={selectedServer}
           onChange={(event) => {
             const nextServer = event.target.value
             setSelectedServer(nextServer)

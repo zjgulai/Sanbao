@@ -249,7 +249,7 @@ export function McpFormV2({
     }
   }
 
-  return <section className="sg-mcp-v2" aria-label="配置外部 MCP 连接器">
+  return <section className="sg-mcp-v2" aria-label="配置外部连接">
     {restartPending
       ? <div className="sg-mcp-banner" role="status">
         <span className="sg-mcp-banner-copy">配置已落盘，需要重启 Sage 以挂载新连接器工具。</span>
@@ -284,7 +284,7 @@ export function McpFormV2({
 
     {tab === 'json'
       ? <div className="sg-mcp-v2">
-        <FormField label="粘贴 MCP 服务 JSON">
+        <FormField label="粘贴连接配置 JSON">
           <textarea className="sg-field sg-field-multiline" value={jsonInput}
             placeholder="支持完整 mcpServers 配置，将无损保留工作目录与请求头"
             aria-describedby={noticeReason === 'mcp-json-invalid' || noticeReason === 'mcp-transport-sse-retired' || noticeReason === 'mcp-json-empty' ? 'mcp-form-v2-notice' : undefined}
@@ -473,7 +473,7 @@ export function McpFormV2({
       : null}
 
     {confirmKind === 'delete' && editingServer !== undefined && onDelete !== undefined
-      ? <ConfirmDialog title="确认删除此 MCP 连接器？" message="删除后对应连接器配置将被移除，关联外部知识库会标记为已断连。"
+      ? <ConfirmDialog title="确认删除此连接？" message="删除后对应连接器配置将被移除，关联外部知识库会标记为已断连。"
         confirmLabel="确认删除" cancelLabel="取消" variant="danger"
         onConfirm={() => {
           setConfirmKind(null)

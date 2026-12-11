@@ -268,7 +268,7 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
     {!baseCitationEnabled ? <p className="page-note" role="status" data-citation="disabled">当前知识库处于引用关闭态：发送消息时不会自动检索库内资料。</p> : null}
     {importNote !== '' ? <p className="page-note" role="status">{importNote}</p> : null}
     {resolvedBase?.kind === 'mcp' && resolvedBase.mcpBinding !== undefined
-      ? <section className="usage-card" aria-label="外部 MCP 知识库详情">
+      ? <section className="usage-card" aria-label="外部连接知识库详情">
         <h2>{DESKTOP_COPY.knowledge.kindMcp}</h2>
         <dl className="market-card-facts">
           <div><dt>连接器</dt><dd>{resolvedBase.mcpBinding.mcpServerName}</dd></div>
@@ -548,7 +548,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           }}>问题反馈</button>
         {knowledgeView === '知识库' && openedBaseId === null
           ? <div className="page-tools" aria-label="知识库工具">
-            <button type="button" className="text-button" aria-label="创建外部 MCP 知识库" onClick={() => setCreatingMcp(true)}>+ {DESKTOP_COPY.knowledge.createMcpButton}</button>
+            <button type="button" className="text-button" aria-label="创建外部连接知识库" onClick={() => setCreatingMcp(true)}>+ {DESKTOP_COPY.knowledge.createMcpButton}</button>
             <button type="button" className="primary-button" aria-label="创建知识库" onClick={() => setCreating(true)}><Icon name="plus" size={16} />创建知识库</button>
           </div>
           : null}

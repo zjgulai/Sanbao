@@ -210,7 +210,7 @@ export function SettingsSandboxCompanionsSection({
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
-            <strong>本地知识库与记忆召回工具 (MCP)</strong>
+            <strong>本地知识库与记忆召回工具（标准工具连接）</strong>
             <small>默认开启，允许助手按需检索全局个人知识库与过往记忆（遵循工作区隔离）。</small>
           </span>
           <input type="checkbox" className="sg-toggle-input" aria-label="启用本地知识库与记忆召回工具" checked={state.knowledgeRecallMcpEnabled} disabled={busy}

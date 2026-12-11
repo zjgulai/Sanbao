@@ -477,7 +477,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
           </div>
         </div>}
         {kind === '连接器' && <div className="page-tools" aria-label="连接器添加工具">
-          <button type="button" className="market-add" aria-label="添加 MCP" onClick={() => { setEditingMcpServer(null); setAdding(true) }}>添加 MCP</button>
+          <button type="button" className="market-add" aria-label="添加连接" onClick={() => { setEditingMcpServer(null); setAdding(true) }}>添加连接</button>
         </div>}
       </div>
     </div>

@@ -107,7 +107,7 @@ export function ExtensionDetailShell({ backLabel, title, meta, ariaLabel, onBack
 }
 
 function McpToolRows({ tools }: { readonly tools: readonly McpConnectorToolSpec[] }): ReactNode {
-  return <ul className="extension-tool-list" aria-label="MCP 工具列表">
+  return <ul className="extension-tool-list" aria-label="连接工具列表">
     {tools.map((tool) => <li key={tool.name} className="extension-tool-row" data-tool-name={tool.name}>
       <strong>{tool.name}</strong>
       <span className="page-note">{tool.description}</span>
@@ -153,7 +153,7 @@ export function McpServerGrid({ catalog, query, onOpen, onEdit, onQuickBindKb, o
   readonly onRestartHost?: () => void
 }): ReactNode {
   if (catalog === null || catalog.state === 'unavailable') {
-    return catalog === null ? null : <p className="page-note" data-reason={catalog.code}>MCP 服务器列表暂时不可用。</p>
+    return catalog === null ? null : <p className="page-note" data-reason={catalog.code}>连接列表暂时不可用。</p>
   }
   const q = query.trim().toLowerCase()
   const servers = catalog.servers.filter((server) => q === ''
@@ -162,9 +162,9 @@ export function McpServerGrid({ catalog, query, onOpen, onEdit, onQuickBindKb, o
     || server.id.toLowerCase().includes(q)
     || server.tools.some((tool) => tool.toLowerCase().includes(q)))
   if (servers.length === 0) return null
-  return <section className="preset-skills" aria-label="已保存的 MCP 服务器">
+  return <section className="preset-skills" aria-label="已保存的连接">
     <p className="page-note extensions-section-label">已保存的 MCP 服务器 · {String(servers.length)} 项</p>
-    <div className="market-snapshot-grid" role="region" aria-label="已保存的 MCP 服务器列表">
+    <div className="market-snapshot-grid" role="region" aria-label="已保存的连接列表">
       {servers.map((server) => {
         const title = server.displayName ?? server.serverName
         const badges: CardBadge[] = [
@@ -305,11 +305,11 @@ export function McpServerDetail({ server, onBack, onEdit, onProbe, onQuickBindKb
         </div>
         : null}
     </section>
-    <section className="extension-detail-section" aria-label="MCP 工具">
-      <h2>MCP 工具 <span>{String(server.tools.length)}</span></h2>
+    <section className="extension-detail-section" aria-label="连接工具">
+      <h2>连接工具 <span>{String(server.tools.length)}</span></h2>
       {server.tools.length === 0
         ? <p className="page-note">当前没有可见工具——服务器可能未启动或同步失败。</p>
-        : <ul className="extension-tool-list" aria-label="MCP 工具列表">
+        : <ul className="extension-tool-list" aria-label="连接工具列表">
           {server.tools.map((tool) => <li key={tool} className="extension-tool-row" data-tool-name={tool}>
             <strong>{tool}</strong>
           </li>)}

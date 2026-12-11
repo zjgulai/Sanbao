@@ -150,7 +150,7 @@ describe('the add-custom-MCP form V2 wrapper (MKB-09 / ADR-0588)', () => {
     const container = await mount(createElement(ExtensionsPage))
     expect(container.querySelector('h1')?.textContent).toBe('扩展管理')
     await click(control(container, '连接器'))
-    await click(control(container, '添加 MCP'))
+    await click(control(container, '添加连接'))
     expect(container.querySelector('[aria-label="添加自定义 MCP"]')).not.toBeNull()
     await click(control(container, '取消'))
     expect(container.querySelector('[aria-label="添加自定义 MCP"]')).toBeNull()

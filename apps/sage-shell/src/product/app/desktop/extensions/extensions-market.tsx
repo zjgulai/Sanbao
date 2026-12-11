@@ -153,9 +153,9 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
         <button type="button" className="text-button" aria-label="获取 GitHub"
           onClick={() => runMarketInstall(entry.install)}>获取</button>
       </header>
-      <p className="page-note">通过 MCP 汇集 GitHub 仓库、议题、Pull Request 与评论等研发上下文。</p>
-      <section className="extension-detail-section" aria-label="MCP 服务">
-        <h2>MCP 服务 <span>1</span></h2>
+      <p className="page-note">通过标准工具连接汇集 GitHub 仓库、议题、Pull Request 与评论等研发上下文。</p>
+      <section className="extension-detail-section" aria-label="连接服务">
+        <h2>连接服务 <span>1</span></h2>
         <p>传输协议：Streamable HTTP · 认证方式：Authorization 请求头（Bearer token）· 服务地址：https://api.githubcopilot.com/mcp/</p>
       </section>
       <section className="extension-detail-section" aria-label="一站式凭据绑定">
@@ -330,7 +330,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
       ? <PluginMarketBoard query={q} category={category} pluginRuntime={pluginRuntime} />
       : kind === '连接器'
       ? <>
-        <p className="page-note" role="status">已接入标准 MCP 连接器目录，查看详情后可直接写入本机 MCP 配置。</p>
+        <p className="page-note" role="status">已接入标准连接目录，查看详情后可直接写入本机连接配置。</p>
         {filteredCatalog.length === 0
           ? <div className="market-search-empty" role="region" aria-label="没有匹配的扩展">
             <h2>没有匹配的扩展</h2>
