@@ -21,6 +21,7 @@ import {
 import type { ExtensionsController } from '../extensions/extensions-controller.js'
 import { NotificationCenterPage } from '../inbox/notification-center-page.js'
 import { ExtensionsPage } from '../knowledge/monitor-and-search-pages.js'
+import { WorkflowsPane } from '../extensions/workflows-pane.js'
 import { AutomationPage, KnowledgePage } from '../knowledge/observed-pages.js'
 import { MatterPartitionPage } from '../matter/matter-partition-page.js'
 import { AllTasksEntry } from '../session/all-tasks-entry.js'
@@ -184,6 +185,13 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
           setComposeNew(false)
           setPage('新任务')
         }}
+      />
+    case '工作流':
+      // T-W1-01: the catalogue is not wired this cycle, so the page is honest about it rather
+      // than rendering a fabricated list (red line 3). 进行中 tracks running instances.
+      return <WorkflowsPane
+        unavailableReason="workflow-catalogue-unwired"
+        onOpenInProgress={() => navigate('进行中')}
       />
     case '扩展':
       return <ExtensionsPage

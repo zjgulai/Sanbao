@@ -130,7 +130,8 @@ describe('lifecycle pages over one matterList projection (ADR-0438 D1/D8)', () =
     // not navigation, so the pinned order excludes them.
     const labels = [...container.querySelectorAll('nav[aria-label="主导航"] .sidebar-primary .sidebar-row:not(.workspace-row)')]
       .map(node => node.getAttribute('aria-label'))
-    expect(labels).toEqual(['新任务', '搜索', '进行中', '收件', '成果', '专家', '知识中心', '扩展', '自动化'])
+    // ADR-0653 D2 (2026-12-12): 工作流 leads the 工作 group per the Stitch SageOS 2.7 contract.
+    expect(labels).toEqual(['新任务', '搜索', '工作流', '进行中', '收件', '成果', '专家', '知识中心', '扩展', '自动化'])
     // Frame 16/20: 工作区 is the group header (with 全部任务 beside it), not a navigation row; the
     // header is the entry when no workspace is bound, and bound workspaces list under it as tree rows.
     expect(container.querySelector('nav[aria-label="主导航"] .sidebar-label button[aria-label="工作区"]')).not.toBeNull()

@@ -16,7 +16,7 @@ import type { KickoffPlanState } from './composer/quick-start.js'
  *  Figma frames; the surface contract (docs/specs/2026-11-09-figma-final-surface-contract.json)
  *  forbids them and the figma-surface-alignment gate reads this line. 协作 stays until its B5-4
  *  mount moves (ADR-0438 D2). */
-export type Page = '新任务' | '搜索' | '工作区' | '专家' | '知识中心' | '协作' | '自动化' | '扩展' | '账号与设置' | '收件' | '进行中' | '成果' | '全部任务' | '通知中心' | '用量与账单' | '专家团队' | '专家协作网络' | '新建专家' | '编排视图'
+export type Page = '新任务' | '搜索' | '工作流' | '工作区' | '专家' | '知识中心' | '协作' | '自动化' | '扩展' | '账号与设置' | '收件' | '进行中' | '成果' | '全部任务' | '通知中心' | '用量与账单' | '专家团队' | '专家协作网络' | '新建专家' | '编排视图'
 
 /** Frame 03 「试试这些」: the four prompts are the design's own copy, ordered by onboarding affinity when picks exist. */
 const SUGGESTIONS: readonly { readonly label: string; readonly icon: 'search' | 'chat' | 'chart' | 'file'; readonly prompt: string; readonly tags: readonly string[] }[] = [

@@ -237,7 +237,8 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     const { container } = mount(async () => blocked)
     await settle()
     const labels = Array.from(container.querySelectorAll('.sidebar-content .sidebar-row')).map(item => item.getAttribute('aria-label'))
-    expect(labels.slice(0, 9)).toEqual(['新任务', '搜索', '进行中', '收件', '成果', '专家', '知识中心', '扩展', '自动化'])
+    // ADR-0653 D2 (2026-12-12): 工作流 leads the 工作 group per the Stitch SageOS 2.7 contract.
+    expect(labels.slice(0, 10)).toEqual(['新任务', '搜索', '工作流', '进行中', '收件', '成果', '专家', '知识中心', '扩展', '自动化'])
     expect(labels.filter(label => label === '进行中')).toHaveLength(1)
     const groupLabels = Array.from(container.querySelectorAll('.sidebar-content .sidebar-group-label')).map(item => item.textContent)
     expect(groupLabels).toEqual(['工作', '资源'])

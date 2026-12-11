@@ -7,6 +7,9 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .sage-desktop .sg-mcp-v2 > .sg-segmented { align-self: flex-start; border-radius: 999px; }
 .sage-desktop .sg-mcp-v2 > .sg-segmented .sg-segmented-item { border-radius: 999px; padding: 0 16px; }
 .sage-desktop .sg-mcp-v2 > .sg-mcp-v2 { max-height: 36dvh; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+/* T-W1-01: the 工作流 page shell (A01). It reuses PageHeader and .empty-card, so the only rule
+   it owns is the page column. */
+.sage-desktop .workflows-pane { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .sage-desktop .sg-mcp-preset-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .sage-desktop .sg-mcp-preset-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); text-align: left; }
 .sage-desktop .sg-mcp-preset-card.is-active { border-color: var(--sage-brand-border); background: var(--sage-raised); }

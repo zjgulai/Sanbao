@@ -25,11 +25,13 @@ import { workspaceGlyph, workspaceTone } from './workspace/workspace-appearance.
 export { UsageEntry, type DesktopMonitorSummary } from './ui/sidebar-usage-entry.js'
 
 // ADR-0589 D1 / SUI-05 (restoring ADR-0491 D4 two-group IA, superseding ADR-0542 BR-05 flat order):
-// 搜索 stays ungrouped under 新任务; 「工作」 is the matter lifecycle (进行中 / 收件 / 成果);
+// 搜索 stays ungrouped under 新任务; 「工作」 is the matter lifecycle (工作流 / 进行中 / 收件 / 成果);
 // 「资源」 holds tools & assets (专家 / 知识中心 / 扩展 / 自动化). 新任务 lives above this list.
-// The figma-surface-alignment gate verifies both order and group membership from this array.
+// ADR-0653 D2 (2026-12-12): 工作流 leads the 工作 group, per the Stitch SageOS 2.7 contract.
+// The stitch-surface-alignment gate verifies both order and group membership from this array.
 const navigation = [
   { label: '搜索', icon: 'search', group: null },
+  { label: '工作流', icon: 'fork', group: 'work' },
   { label: '进行中', icon: 'progress', group: 'work' },
   { label: '收件', icon: 'bell', group: 'work' },
   { label: '成果', icon: 'check', group: 'work' },
@@ -698,7 +700,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
       <div className="sidebar-bottom">
         <UsageEntry page={page} {...(monitor === undefined ? {} : { monitor })} {...(onOpenUsage === undefined ? {} : { onOpenUsage })} />
         <div className="sidebar-divider" />
-        <AccountEntry account={account} navigate={navigate} preferences={preferences} {...(diagnostics === undefined ? {} : { diagnostics })} />
+        <AccountEntry account={account} navigate={navigate} preferences={preferences} currentPage={page} {...(diagnostics === undefined ? {} : { diagnostics })} />
       </div>
     </nav>
     <SidebarOverlayDialogs
