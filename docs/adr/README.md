@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0651 | 归档分支改由锚点保留并删除分支引用（替换 `ADR-0624` D2 在 `archive/*` 子集上的执行层，方向不变）：删除前每个 tip 须具备 tag、bundle、patch 三重入口并逐个实测（D2）；tag 名取 `anchor/<原分支引用>`（D3）；盘外归档落 `~/project/_archive/Sage-20261211/` 并附索引与 sha256（D4）；bundle 为 `^main` 增量包，前置提交实测为 main 祖先（D5）；只用 `git branch -D` 且禁止 `gc --prune=now`（D6）；不外发远端（D7）。 | accepted（2026-12-11） | [Note](../notes/implemented/process/2026-12-11-archive-branch-anchor-and-delete.md) |
 | ADR-0650 | README 业务价值前置与仓库公开定位：首屏说明用途、场景、能力与边界（D1）；当前出货版本只引用 `packaging-sage/product.json`，Legacy 与未确认分发渠道降级为历史或待确认（D2）；GitHub 仓库说明与 README 使用同一句话定位（D3）。 | accepted（2026-12-10） | [Note](../notes/implemented/process/2026-12-10-readme-public-positioning.md) |
 | ADR-0649 | BC-19 独立云商务路由、会话与根代次防迟到、显式网站配置及账号引导。 | accepted（2026-12-09；完整验收未完成） | [Note](../notes/implemented/architecture/2026-12-09-bc19-cloud-route-and-account-guidance.md) |
 | ADR-0648 | `BC-19` 云端商务客户端按 staging 实测契约重写（取代 `ADR-0647` 的 D1/D3 形状假设）：基址只来自注入变量且打包版无基址、不写死任何服务地址（D1）；20 个服务端拒绝码为封闭表并绑定 HTTP 状态原样透传，网站 catch-all 命名为 `cloud-route-missing`（D2）；订单与支付 `amount_minor` 为整数、退款与余额为字符串，契约文字与 S2 源码的差异已报告（D3）；无重试、不做立即踢下线、能力位固定（D4）；`desktop-account-not-linked` 为已知限制由切片 B 引导（D5）。 | accepted（2026-12-08） | [Note](../notes/implemented/architecture/2026-12-08-bc19-cloud-commerce-client-contract-rewrite.md) |

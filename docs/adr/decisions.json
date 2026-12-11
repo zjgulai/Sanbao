@@ -25593,6 +25593,70 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0651",
+      "title": "ADR-0651 · 归档分支改由锚点保留并删除分支引用",
+      "status": "accepted（2026-12-11，锚点实测通过后签认）",
+      "date": "2026-12-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "ADR-0624 D2 在 archive/* 子集上替换执行层：可达性入口由分支引用改为锚点，方向不变",
+          "constraints": [
+            "内容必须始终可达",
+            "codex/sage-gate-hygiene 不在本 ADR 射程",
+            "不改 ADR-0624 已 accepted 的方向"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "删除分支引用前每个 tip 必须同时具备仓内 tag、仓外 bundle、仓外 patch 三重入口并逐个实测",
+          "constraints": [
+            "先留证后删",
+            "每种入口给出真实读数",
+            "未实测不得写成已验证"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "anchor tag 命名 anchor/<原分支引用>，annotated，消息含原分支名、tip SHA 与 ADR-0651",
+          "constraints": [
+            "原分支名整段保留",
+            "git tag -l 'anchor/*' 与旧引用一一对应"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "盘外归档落 ~/project/_archive/Sage-20261211/，含 bundles、patches、README 索引与 sha256 清单",
+          "constraints": [
+            "目录内 README 是归档索引",
+            "不入库、不作为活动依赖"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "bundle 为 ^main 增量包，恢复前提写入索引：3 个前置提交实测为 main 祖先",
+          "constraints": [
+            "main 历史重写后取回入口降级为 tag 与 patch"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "5 个分支用 git branch -D 删除，且禁止 gc --prune=now",
+          "constraints": [
+            "对象继续由 anchor tag 持有",
+            "不删对象库"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "不推送 tag、不推送分支、不改远端",
+          "constraints": [
+            "远端读数保持 ADR-0624 D9 结果"
+          ]
+        }
+      ]
     }
   ]
 }
