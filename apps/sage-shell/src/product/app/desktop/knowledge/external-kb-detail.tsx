@@ -9,6 +9,7 @@ import type { ReactNode } from 'react'
 import type { KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
 import type { DesktopKnowledgeBase } from '../client/client-readout-parsers.js'
 import { ExternalQueryPreview } from './mcp-query-preview.js'
+import { LifecycleBoundaryLegend, OperationReceiptPanel } from './operation-receipts-view.js'
 
 const OWNERSHIP_LABELS: Readonly<Record<KnowledgeOwnershipScope, string>> = {
   personal: '我的',
@@ -62,5 +63,7 @@ export function ExternalKnowledgeBaseDetail({ base }: { readonly base: DesktopKn
       : null}
     <p className="page-note">检索使用规程只影响提示词；范围隔离由服务端按资料范围执行。</p>
     <ExternalQueryPreview baseId={base.baseId} />
+    <OperationReceiptPanel receipts={null} />
+    <LifecycleBoundaryLegend />
   </section>
 }

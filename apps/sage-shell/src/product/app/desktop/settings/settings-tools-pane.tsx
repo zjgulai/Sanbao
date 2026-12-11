@@ -13,10 +13,10 @@ type SourceFilter = typeof FILTERS[number]['id']
 
 function approvalText(entry: DesktopToolCatalogEntry): string {
   if (entry.connectorId === null) return '权限：按任务或工作区单独确认'
-  if (entry.connectorGrants === null) return `连接器 ${entry.connectorId}：授权状态待读取`
+  if (entry.connectorGrants === null) return `连接器 ${entry.connectorId}：授权状态待读取；当前任务暂不可执行`
   return entry.connectorGrants === 0
-    ? `连接器 ${entry.connectorId}：未授权`
-    : `连接器 ${entry.connectorId}：已授权 ${String(entry.connectorGrants)} 项`
+    ? `连接器 ${entry.connectorId}：未授权；当前任务不可执行`
+    : `连接器 ${entry.connectorId}：已授权 ${String(entry.connectorGrants)} 项；仅在该任务范围内可执行`
 }
 
 function parameterText(entry: DesktopToolCatalogEntry): string {
@@ -52,6 +52,7 @@ export function ToolsCatalogPane({ toolsCatalog }: { readonly toolsCatalog?: Des
     <header>
       <h2>{DESKTOP_COPY.settings.toolsTitle}</h2>
       <p>{`共有 ${String(toolsCatalog.entries.length)} 个可用工具（其中外部连接 ${String(mcpCount)} 个）。`}</p>
+      <p className="page-note" data-tool-executability="not-implied">全局已注册 ≠ 当前任务可执行；实际执行还受任务范围、账号授权与审批限制。</p>
     </header>
     <div className="settings-observed-group settings-observed-card">
       <div className="settings-observed-row">
@@ -71,14 +72,14 @@ export function ToolsCatalogPane({ toolsCatalog }: { readonly toolsCatalog?: Des
       {entries.length === 0
         ? <p className="settings-observed-note">没有找到匹配的工具。</p>
         : <ul className="settings-observed-note" aria-label="工具列表">
-          {entries.map((entry) => <li className="settings-observed-row" key={entry.name}>
+          {entries.map((entry) => <li className="settings-observed-row" key={entry.name} data-tool-source={entry.source} data-tool-executability="task-scoped">
             <span className="settings-row-text">
               <strong>{entry.name}</strong>
               {entry.description === '' ? null : <small>{entry.description}</small>}
               <small>{parameterText(entry)}</small>
               <small>{approvalText(entry)}</small>
             </span>
-            <span className="settings-observed-state">{entry.source === 'mcp' ? '外部连接' : '内置'}</span>
+            <span className="settings-observed-state">{entry.source === 'mcp' ? '外部连接' : '系统内置'}</span>
           </li>)}
         </ul>}
     </div>

@@ -10,6 +10,7 @@ import { useState, type ReactNode } from 'react'
 
 import { ConfirmDialog } from '../ui/dialog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { LifecycleBoundaryLegend, OperationReceiptPanel } from '../knowledge/operation-receipts-view.js'
 import type { DesktopMcpServer, DesktopMcpWriteOutcome } from './mcp-actions.js'
 
 export interface ConnectorStateFacts {
@@ -66,6 +67,7 @@ export function ConnectorDrawer({
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ readonly text: string; readonly reason?: string } | null>(null)
   const [probe, setProbe] = useState<{ readonly ok: boolean; readonly durationMs: number; readonly message?: string } | null>(null)
+  const [receipts, setReceipts] = useState<readonly import('../../../../domain/evo-contracts.js').OperationStepReceipt[] | null | undefined>(undefined)
   const title = server.displayName ?? server.serverName
   const boundIds = server.boundKnowledgeBaseIds
 
@@ -89,6 +91,7 @@ export function ConnectorDrawer({
       setBusy(false)
       setConfirmOpen(false)
       if (outcome.kind === 'revoked') {
+        setReceipts(outcome.operationSteps ?? null)
         setNotice({
           text: outcome.remote === 'revoked'
             ? '已撤销本机授权，并已通知远端服务。'
@@ -185,6 +188,15 @@ export function ConnectorDrawer({
         {notice !== null
           ? <p className="page-note" role="status" {...(notice.reason === undefined ? {} : { 'data-reason': notice.reason })}>{notice.text}</p>
           : <p className="page-note">本次会话暂无操作记录。</p>}
+        <OperationReceiptPanel receipts={receipts}
+          onRetryStep={(receipt) => {
+            if (receipt.stepKey === 'verify_auth') { runProbe(); return }
+            setNotice({ text: '这一步需要回到对应配置步骤重新执行。', reason: receipt.reasonCode ?? 'operation-step-retry-manual' })
+          }}
+          onReconcile={(receipt) => {
+            if (receipt.stepKey === 'verify_auth') { runProbe(); return }
+            setNotice({ text: '已重新读取连接状态；请按最新结果核对。', reason: receipt.reasonCode ?? 'operation-step-reconcile-read' })
+          }} />
         <details className="sage-tech-detail-flat" data-tech-detail="true">
           <summary>技术诊断</summary>
           <dl className="market-card-facts">
@@ -194,6 +206,7 @@ export function ConnectorDrawer({
             <div><dt>更新时间</dt><dd>{server.updatedAt ?? '未记录'}</dd></div>
           </dl>
         </details>
+        <LifecycleBoundaryLegend />
         <div className="connector-danger-zone">
           <p className="page-note">撤销会删除本机授权，并尝试通知远端服务。</p>
           <button type="button" className="text-button" aria-label={`撤销连接 ${server.serverName}`}

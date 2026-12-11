@@ -8,6 +8,8 @@ import type {
   McpProbeResultView,
   McpRouteWriteRequest,
 } from '../../../../appservice/contracts.js'
+import type { OperationStepReceipt } from '../../../../domain/evo-contracts.js'
+import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
 import { isRecord } from '../../../../base/record.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import type { McpFormV2Draft, McpHeaderRowDraft } from './mcp-preset-templates.js'
@@ -174,12 +176,12 @@ export async function readDesktopMcpServers(): Promise<DesktopMcpCatalog> {
 export type DesktopMcpWriteRequest = McpRouteWriteRequest
 
 export type DesktopMcpWriteOutcome =
-  | { readonly kind: 'saved'; readonly server: DesktopMcpServer; readonly restartRequired?: boolean; readonly createdBaseId?: string; readonly recoveredAfterTimeout?: boolean }
+  | { readonly kind: 'saved'; readonly server: DesktopMcpServer; readonly restartRequired?: boolean; readonly createdBaseId?: string; readonly recoveredAfterTimeout?: boolean; readonly operationSteps?: readonly OperationStepReceipt[] }
   | { readonly kind: 'deleted'; readonly id: string }
   | { readonly kind: 'probed'; readonly result: McpProbeResultView }
   | { readonly kind: 'restarting' }
   | { readonly kind: 'oauth-authorized'; readonly serverName: string; readonly credentialRef: string; readonly resource: string; readonly expiresAt: string | null }
-  | { readonly kind: 'revoked'; readonly serverName: string; readonly remote: 'revoked' | 'unavailable' | 'failed'; readonly local: 'cleared' | 'vault-only'; readonly code?: string }
+  | { readonly kind: 'revoked'; readonly serverName: string; readonly remote: 'revoked' | 'unavailable' | 'failed'; readonly local: 'cleared' | 'vault-only'; readonly code?: string; readonly operationSteps?: readonly OperationStepReceipt[] }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unavailable'; readonly code: string }
 
@@ -280,11 +282,14 @@ export async function writeDesktopMcp(
     if (result.state === 'saved') {
       const server = parseMcpServer(result.server)
       if (server === null) return { kind: 'unavailable', code: 'mcp-read-malformed' }
+      const operationSteps = result.operationSteps === undefined ? undefined : parseOperationStepReceipts(result.operationSteps)
+      if (result.operationSteps !== undefined && operationSteps === null) return { kind: 'unavailable', code: 'mcp-receipt-malformed' }
       return {
         kind: 'saved',
         server,
         ...(typeof result.restartRequired === 'boolean' ? { restartRequired: result.restartRequired } : {}),
         ...(typeof result.createdBaseId === 'string' ? { createdBaseId: result.createdBaseId } : {}),
+        ...(operationSteps === undefined || operationSteps === null ? {} : { operationSteps }),
       }
     }
     if (result.state === 'deleted' && typeof result.id === 'string') return { kind: 'deleted', id: result.id }
@@ -309,12 +314,15 @@ export async function writeDesktopMcp(
       && typeof result.serverName === 'string'
       && (result.remote === 'revoked' || result.remote === 'unavailable' || result.remote === 'failed')
       && (result.local === 'cleared' || result.local === 'vault-only')) {
+      const operationSteps = result.operationSteps === undefined ? undefined : parseOperationStepReceipts(result.operationSteps)
+      if (result.operationSteps !== undefined && operationSteps === null) return { kind: 'unavailable', code: 'mcp-receipt-malformed' }
       return {
         kind: 'revoked',
         serverName: result.serverName,
         remote: result.remote,
         local: result.local,
         ...(typeof result.code === 'string' && result.code !== '' ? { code: result.code } : {}),
+        ...(operationSteps === undefined || operationSteps === null ? {} : { operationSteps }),
       }
     }
     const code = typeof result.code === 'string' && result.code !== '' ? result.code : 'mcp-store-unavailable'

@@ -17,6 +17,22 @@ type DiagnosticExportOutcome =
 
 const CHECK_STATE_COPY = { pass: '通过', fail: '失败', unknown: '未知' } as const
 const CANONICAL_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
+const SECRET_IN_TEXT = /\b(?:sk-[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._~+/=-]{8,})\b/gu
+const SECRET_ASSIGNMENT = /\b(?:api[_-]?key|token|secret|password)\s*[:=]\s*["']?[^\s"']+/giu
+const QUERY_IN_TEXT = /([?&](?:q|query|search)=)[^&\s]+/giu
+const CONVERSATION_IN_TEXT = /会话全文\s*[：:][^。]*/gu
+
+/** T-W2-06 / UI-12: the collapsed technical detail is still scrubbed before it reaches DOM. */
+export function scrubDiagnosticText(text: string): string {
+  return text
+    .replace(SECRET_IN_TEXT, '[REDACTED_SECRET]')
+    .replace(SECRET_ASSIGNMENT, '[REDACTED_SECRET]')
+    .replace(QUERY_IN_TEXT, '$1[REDACTED_QUERY]')
+    .replace(CONVERSATION_IN_TEXT, '[REDACTED_CONVERSATION]')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .slice(0, 400)
+}
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -163,6 +179,7 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
   return <section className="diagnostics-export" aria-label="诊断包导出">
     <h2>诊断包</h2>
     <p className="page-note">{DESKTOP_COPY.settings.diagnosticsNote}</p>
+    <p className="page-note" data-diagnostic-export-scope="summary-only">默认导出只含检查项与状态；不含会话全文、查询正文、密钥与令牌。技术标识默认折叠。</p>
     <div className="sg-row-actions">
       <button type="button" className="text-button" aria-label="导出诊断包" disabled={busy} onClick={() => { void run() }}>导出诊断包</button>
       <button type="button" className="text-button" aria-label={DESKTOP_COPY.settings.diagnosticsOpenCrashDumps} disabled={openingCrashDumps} onClick={() => { void openCrashDumps() }}>{DESKTOP_COPY.settings.diagnosticsOpenCrashDumps}</button>
@@ -182,6 +199,10 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
         <ul className="workspace-list" aria-label="诊断检查项">
           {outcome.bundle.checks.map(check => <li key={check.checkId} className="matter-row partition-row" data-check-state={check.state}>
             <div className="partition-row-main"><strong>{check.label}</strong><small>{CHECK_STATE_COPY[check.state]}</small></div>
+            <details className="sage-tech-detail-flat" data-tech-detail="true">
+              <summary>技术标识</summary>
+              <code>{check.checkId}</code>
+            </details>
           </li>)}
         </ul>
       </>

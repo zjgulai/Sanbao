@@ -86,6 +86,7 @@ export function SettingsSandboxCompanionsSection({
   const [busy, setBusy] = useState(false)
   const [revokingGrantId, setRevokingGrantId] = useState<string | null>(null)
   const [grantNote, setGrantNote] = useState('')
+  const [grantRevokeState, setGrantRevokeState] = useState<'idle' | 'ok' | 'unknown' | 'failed'>('idle')
   const [note, setNote] = useState('')
 
   const handleRevokeGrant = async (grantId: string) => {
@@ -95,8 +96,10 @@ export function SettingsSandboxCompanionsSection({
     try {
       const result = await onRevokeApprovalGrant(grantId)
       if (!result.ok) {
+        setGrantRevokeState('failed')
         setGrantNote(explainRefusal('撤销自动放行授权未生效', result.code ?? 'unknown'))
       } else {
+        setGrantRevokeState(result.receiptState === 'unknown' ? 'unknown' : 'ok')
         setGrantNote(result.receiptState === 'unknown' ? '撤销结果未知（已记录，待核对）。' : '已撤销该自动放行授权。')
       }
     } finally {
@@ -275,12 +278,13 @@ export function SettingsSandboxCompanionsSection({
       {activeApprovalGrants !== undefined
         ? <section className="settings-observed-group" aria-label="已保存的自动放行授权">
           <h3>已保存的自动放行授权</h3>
+          <p className="page-note">授权按任务、工作区或连接器限定；撤销后下一次调用会重新询问，不影响已有任务结果。</p>
           {activeApprovalGrants.length === 0
             ? <p className="page-note">当前任务暂无已保存的长期自动放行授权。</p>
             : <ul>
               {activeApprovalGrants.map((grant) => (
                 <li key={grant.grantId} className="settings-observed-row">
-                  <span className="settings-row-text">
+                  <span className="settings-row-text" data-grant-scope={grant.scope}>
                     <strong>{`${GRANT_SCOPE_TEXT[grant.scope]} · ${grant.ref}`}</strong>
                     <small>{grant.expiresAt === null ? '长期有效' : `有效期至 ${grant.expiresAt}`}</small>
                   </span>
@@ -297,7 +301,7 @@ export function SettingsSandboxCompanionsSection({
                 </li>
               ))}
             </ul>}
-          {grantNote !== '' ? <p className="page-note" role="status">{grantNote}</p> : null}
+          {grantNote !== '' ? <p className="page-note" role="status" data-revoke-result={grantRevokeState}>{grantNote}</p> : null}
         </section>
         : null}
     </section>

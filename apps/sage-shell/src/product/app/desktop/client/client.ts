@@ -15,6 +15,8 @@ import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from '../composer/edit-drafts.js'
 import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from '../composer/attachments.js'
 import { isNonEmptyString, isRecord, isSafeCount, parseArrayStrict } from '../../../../base/record.js'
+import type { OperationStepReceipt } from '../../../../domain/evo-contracts.js'
+import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
 import { beginStateRead, commitStateRead, failStateRead, finishStateReadNotModified, isCurrentStateRead } from './read-guard.js'
 
 export type DesktopRead =
@@ -495,6 +497,7 @@ export async function createDesktopKnowledgeBase(
   readonly baseId: string | null
   readonly code: string | null
   readonly pairing?: { readonly url: string | null; readonly expiresAt: string | null; readonly lanEnabled: boolean }
+  readonly operationSteps?: readonly OperationStepReceipt[]
 }> {
   try {
     const response = await fetch('/.sage/knowledge/bases', {
@@ -510,11 +513,16 @@ export async function createDesktopKnowledgeBase(
         && typeof result.pairing.lanEnabled === 'boolean'
         ? { url: result.pairing.url, expiresAt: result.pairing.expiresAt, lanEnabled: result.pairing.lanEnabled }
         : undefined
+      const operationSteps = result.operationSteps === undefined ? undefined : parseOperationStepReceipts(result.operationSteps)
+      if (result.operationSteps !== undefined && operationSteps === null) {
+        return { ok: false, baseId: null, code: 'knowledge-receipt-malformed' }
+      }
       return {
         ok: true,
         baseId: result.baseId === 'ext-declaration' ? null : result.baseId,
         code: null,
         ...(pairing === undefined ? {} : { pairing }),
+        ...(operationSteps === undefined || operationSteps === null ? {} : { operationSteps }),
       }
     }
     return {

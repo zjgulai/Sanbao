@@ -143,7 +143,7 @@ function knowledgeBasesView(
                 })}>带入会话</button>
               : null}
             <KnowledgeBaseActions baseId={base.baseId} baseName={base.name}
-              {...(options.onKnowledgeChanged === undefined ? {} : { onRenamed: options.onKnowledgeChanged, onDeleted: options.onKnowledgeChanged })}
+              {...(options.onKnowledgeChanged === undefined ? {} : { onRenamed: options.onKnowledgeChanged, onDeleted: options.onKnowledgeChanged, onRefresh: options.onKnowledgeChanged })}
               {...(options.onTopNote === undefined ? {} : { onStatus: options.onTopNote })} />
           </ExtensionCard>
         </li>
@@ -264,7 +264,7 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
             })
           }} />
         <KnowledgeBaseActions baseId={base.baseId} baseName={name}
-          {...(onImported === undefined ? {} : { onRenamed: onImported })}
+          {...(onImported === undefined ? {} : { onRenamed: onImported, onRefresh: onImported })}
           onDeleted={onDeleted ?? onBack}
           onStatus={setImportNote} />
       </div>
