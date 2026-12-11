@@ -104,6 +104,8 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   const [staleOffline, setStaleOffline] = useState(false)
   const staleOfflineRef = useRef(false)
   const [pendingSend, setPendingSend] = useState<PendingSendEcho | null>(null)
+  /** T-W2-05: each queued user task freezes the knowledge scope it was submitted with. */
+  const [queueKnowledgeScopes, setQueueKnowledgeScopes] = useState<Readonly<Record<string, string>>>({})
   const [settlingStale, setSettlingStale] = useState<SettlingStaleSnapshot | null>(null)
   const initialDraftsRef = useRef<Record<string, string> | null>(null)
   if (initialDraftsRef.current === null) initialDraftsRef.current = consumeDraftRecoveryBag()
@@ -475,7 +477,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
 
   const actOnSession = async (
     kind: DesktopSessionAction['kind'],
-    options?: { readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string },
+    options?: { readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string; readonly knowledgeSelection?: import('../../../../domain/evo-contracts.js').KnowledgeSelectionIntent; readonly knowledgeSummary?: string },
   ): Promise<void> => {
     if (inFlight.current !== null || (kind === 'send' && draftRef.current.text.trim() === '')) return
     const read = stateRef.current
@@ -547,6 +549,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
             text: submitted.text,
             ...(options?.mode === undefined ? {} : { mode: options.mode }),
             ...(options?.agentPreset === undefined ? {} : { agentPreset: options.agentPreset }),
+            ...(options?.knowledgeSelection === undefined ? {} : { knowledgeSelection: options.knowledgeSelection }),
             ...(clientRequestId === undefined ? {} : { clientRequestId }),
           }
         : { kind }
@@ -572,6 +575,9 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       } else if (outcome.kind === 'refused') {
         setNotice(describeControlRefusal(outcome.code) ?? explainRefusal('本次操作未受理', outcome.code, '草稿已保留。'))
       } else if (outcome.kind === 'accepted' || outcome.kind === 'deferred') {
+        if (outcome.kind === 'deferred' && options?.knowledgeSummary !== undefined) {
+          setQueueKnowledgeScopes((prev) => ({ ...prev, [outcome.itemId]: options.knowledgeSummary! }))
+        }
         if (draftRef.current.revision === submitted.revision) changeDraft('')
         setNotice(outcome.kind === 'accepted' ? '已进入收件箱，执行进度以会话记录为准。' : '已保留到待继续队列，尚未派发。')
       } else {
@@ -621,5 +627,11 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   }
   return { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, online, staleOffline, pendingSend, settlingStale,
     streamingText: streamSnapshot.text, streamingReasoning: streamSnapshot.reasoning, streamPhase: streamSnapshot.phase,
-    refreshNow, retry, withdraw, actOnSession }
+    refreshNow, retry, withdraw, actOnSession, queueKnowledgeScopes,
+    forgetQueueScope: (itemId: string) => setQueueKnowledgeScopes((prev) => {
+      if (!(itemId in prev)) return prev
+      const next = { ...prev }
+      delete next[itemId]
+      return next
+    }) }
 }

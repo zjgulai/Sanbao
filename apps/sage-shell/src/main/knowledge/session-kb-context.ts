@@ -4,6 +4,7 @@
  * `<sage_context_bar>` (NA-04 tier 4 `kb` bucket) with live `mcp/tools` proof and honest fallback.
  */
 import type { KnowledgeBaseSummary } from '../../appservice/contracts.js'
+import type { KnowledgeSelectionIntent } from '../../domain/evo-contracts.js'
 import { isRecord } from '../../base/record.js'
 import {
   formatProtocolBundle,
@@ -86,6 +87,7 @@ function resolveActiveBases(
   combined: string,
   effectiveExpertId: string | null,
   persistedBinding: SessionContextBindingEntry | null,
+  knowledgeSelection?: KnowledgeSelectionIntent | undefined,
 ): readonly KnowledgeBaseSummary[] {
   const byId = new Map(bases.map((base) => [base.baseId, base]))
   const selectedIds: string[] = []
@@ -94,6 +96,15 @@ function resolveActiveBases(
     if (base === undefined || base.citationEnabled === false || seen.has(base.baseId) || selectedIds.length >= MAX_ACTIVE_BASES) return
     seen.add(base.baseId)
     selectedIds.push(base.baseId)
+  }
+
+  // EVO-R051: an explicit "no knowledge" intent is a real boundary, not an empty default. An
+  // explicit selection is exactly the user's list; expert defaults are never silently merged.
+  if (knowledgeSelection?.mode === 'explicit_none') return []
+  if (knowledgeSelection?.mode === 'use_default') {
+    for (const baseId of knowledgeSelection.resolvedDefaultKbIds) pushBase(byId.get(baseId))
+  } else if (knowledgeSelection?.mode === 'explicit_selected') {
+    for (const baseId of knowledgeSelection.selectedKbIds) pushBase(byId.get(baseId))
   }
 
   for (const baseId of persistedBinding?.selectedBaseIds ?? []) {
@@ -105,7 +116,7 @@ function resolveActiveBases(
     }
   }
 
-  if (effectiveExpertId !== null) {
+  if (effectiveExpertId !== null && (knowledgeSelection === undefined || knowledgeSelection.mode === 'use_default')) {
     const excluded = new Set(persistedBinding?.excludedBaseIds ?? [])
     const expertBindings = resolveExpertKnowledgeBases(root, effectiveExpertId, { bases })
       .filter((binding): binding is typeof binding & { readonly baseId: string } => (
@@ -125,19 +136,55 @@ function resolveActiveBases(
     .filter((base): base is KnowledgeBaseSummary => base !== undefined)
 }
 
+/**
+ * T-W2-05 / EVO-R051: the strict-range gate for one send intent. Local bases are path-scoped;
+ * an external MCP base must declare a source range. A scoped-container range must be verified.
+ * Missing capability is a named refusal — never a silent fall-back to a broad full-library query.
+ */
+export function checkKnowledgeStrictScope(
+  bases: readonly KnowledgeBaseSummary[],
+  selectedIds: readonly string[],
+): { readonly code: string; readonly baseNames: readonly string[] } | null {
+  const byId = new Map(bases.map((base) => [base.baseId, base]))
+  const missing: string[] = []
+  const removed: string[] = []
+  const unsupported: string[] = []
+  const unverified: string[] = []
+  for (const baseId of selectedIds) {
+    const base = byId.get(baseId)
+    if (base === undefined || base.citationEnabled === false) { missing.push(baseId); continue }
+    if (base.mcpBinding?.connectorRemoved === true) { removed.push(base.name); continue }
+    if (base.kind !== 'mcp') continue
+    const range = base.mcpBinding?.sourceRange
+    if (range === undefined) { unsupported.push(base.name); continue }
+    if (range.rangeMode === 'scoped_containers' && range.validationState !== 'verified') unverified.push(base.name)
+  }
+  if (missing.length > 0) return { code: 'selection-knowledge-not-listed', baseNames: missing }
+  if (removed.length > 0) return { code: 'knowledge-connection-removed', baseNames: removed }
+  if (unsupported.length > 0) return { code: 'knowledge-strict-range-unsupported', baseNames: unsupported }
+  if (unverified.length > 0) return { code: 'knowledge-strict-range-unverified', baseNames: unverified }
+  return null
+}
+
 export function resolveSessionKnowledgeInjection(input: {
   readonly root: string
   readonly combined: string
   readonly effectiveExpertId: string | null
   readonly persistedBinding: SessionContextBindingEntry | null
+  readonly knowledgeSelection?: KnowledgeSelectionIntent | undefined
   readonly liveMcpTools?: LiveMcpToolsSnapshot
   readonly sanitize: (text: string) => string
   readonly redact: (text: string) => string
 }): { readonly kbLines: readonly string[]; readonly kbSources: readonly string[] } {
   const kbLines: string[] = []
   const kbSources: string[] = []
-  const hasExplicitRequest = input.combined.includes('【关联知识库：')
-    || (input.persistedBinding?.selectedBaseIds.length ?? 0) > 0
+  const knowledgeSelection = input.knowledgeSelection
+  const hasExplicitRequest = knowledgeSelection?.mode === 'explicit_none'
+    ? false
+    : input.combined.includes('【关联知识库：')
+      || (input.persistedBinding?.selectedBaseIds.length ?? 0) > 0
+      || input.knowledgeSelection?.mode === 'use_default'
+      || input.knowledgeSelection?.mode === 'explicit_selected'
   const kbRead = readKnowledgeBases(input.root)
   if (kbRead.state !== 'read') {
     if (hasExplicitRequest) {
@@ -153,6 +200,7 @@ export function resolveSessionKnowledgeInjection(input: {
     input.combined,
     input.effectiveExpertId,
     input.persistedBinding,
+    input.knowledgeSelection,
   )
 
   const mcpBlocks: KbProtocolBlockInput[] = []

@@ -26,6 +26,7 @@ import type { ProtectedEffectAdmissionPorts } from '../../appservice/protected-e
 import { failAttempt } from '../../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../../domain/business-matter-codec.js'
 import type { ApprovalAnswerOutcome, ApprovalGrantScope, ApprovalWithdrawOutcome, QueueItemOutcome, ScheduleWriteOutcome, SessionChannelStatus, SessionSendOutcome } from '../../appservice/contracts.js'
+import { parseKnowledgeSelectionIntent, type KnowledgeSelectionIntent } from '../../domain/evo-contracts.js'
 import { ACTION_AUTHORITY_TABLE } from '../authority/action-authority-table.js'
 import { PROVABLY_NOT_SENT_BRIDGE_CODES } from './session-channel.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
@@ -40,6 +41,7 @@ export type SessionSendPort = (
     /** ADR-0296 D5: the caller-minted channel request id (the host log's `source.rpcId`). */
     readonly requestId?: string
     readonly agentPreset?: string
+    readonly knowledgeSelection?: KnowledgeSelectionIntent
   },
 ) => Promise<SessionSendOutcome>
 
@@ -191,7 +193,7 @@ function isRefString(value: unknown): value is string {
 /** The per-operation guards, evaluated before any re-verification cost. Returns the validated
  *  facts or undefined: every undefined answer becomes not-dispatched at the call site. */
 type PreparedDispatch =
-  | { readonly op: 'session.send', readonly text: string, readonly mode: 'queue' | 'steer' | undefined, readonly agentPreset: string | undefined }
+  | { readonly op: 'session.send', readonly text: string, readonly mode: 'queue' | 'steer' | undefined, readonly agentPreset: string | undefined, readonly knowledgeSelection?: KnowledgeSelectionIntent }
   | { readonly op: 'session.approval.answer', readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly ApprovalGrantScope[] }
   | { readonly op: 'session.approval.withdraw', readonly requestId: string }
   | { readonly op: 'session.pending.edit', readonly itemId: string, readonly text: string }
@@ -213,7 +215,11 @@ function prepareDispatch(
       if (mode !== undefined && mode !== 'queue' && mode !== 'steer') return undefined
       const agentPreset = payload.agentPreset
       if (agentPreset !== undefined && (typeof agentPreset !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/u.test(agentPreset))) return undefined
-      return { op: 'session.send', text, mode, agentPreset }
+      const knowledgeSelection = payload.knowledgeSelection === undefined
+        ? undefined
+        : parseKnowledgeSelectionIntent(payload.knowledgeSelection)
+      if (payload.knowledgeSelection !== undefined && knowledgeSelection === null) return undefined
+      return { op: 'session.send', text, mode, agentPreset, ...(knowledgeSelection === undefined || knowledgeSelection === null ? {} : { knowledgeSelection }) }
     }
     case 'session.approval.answer': {
       const requestId = payload.requestId
@@ -425,6 +431,7 @@ export function createSessionPromptDispatchPort(
           text: prepared.text,
           ...(prepared.mode === undefined ? {} : { mode: prepared.mode }),
           ...(prepared.agentPreset === undefined ? {} : { agentPreset: prepared.agentPreset }),
+          ...(prepared.knowledgeSelection === undefined ? {} : { knowledgeSelection: prepared.knowledgeSelection }),
           requestId: sessionRequestIdForAttempt(evidence.attemptId),
         })
       } catch (error) {

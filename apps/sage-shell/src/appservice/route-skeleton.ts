@@ -105,6 +105,8 @@ const SAGE_DRAFT_KICKOFF_PLAN_PATH = '/.sage/draft/kickoff-plan'
 /** Ticket 011: one route for the three named link operations. */
 const SAGE_MATTER_LINK_PATH = '/.sage/matter/link'
 /** Ticket 005: one route admitting a prompt; the answer is the base's own acknowledgement. */
+import { parseKnowledgeSelectionIntent } from '../domain/evo-contracts.js'
+
 const SAGE_SESSION_SEND_PATH = '/.sage/session/send'
 /** Ticket 006: stop / resume / edit-or-remove a pending item. */
 const SAGE_SESSION_STOP_PATH = '/.sage/session/stop'
@@ -3230,19 +3232,24 @@ function parseSessionSendRequest(body: string): { readonly matterRef: string, re
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
-  const allowed = ['matterRef', 'workspaceRoot', 'text', 'mode', 'agentPreset']
-  if (keys.length < 3 || keys.length > 5 || !keys.every((key) => allowed.includes(key))) return undefined
+  const allowed = ['matterRef', 'workspaceRoot', 'text', 'mode', 'agentPreset', 'knowledgeSelection']
+  if (keys.length < 3 || keys.length > 6 || !keys.every((key) => allowed.includes(key))) return undefined
   if (typeof record.matterRef !== 'string' || record.matterRef === '' || record.matterRef.length > 256) return undefined
   if (typeof record.workspaceRoot !== 'string' || record.workspaceRoot === '' || record.workspaceRoot.length > 4096) return undefined
   if (typeof record.text !== 'string' || record.text.trim() === '' || record.text.length > 16_384) return undefined
   if (record.mode !== undefined && record.mode !== 'queue' && record.mode !== 'steer') return undefined
   if (record.agentPreset !== undefined && (typeof record.agentPreset !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/u.test(record.agentPreset))) return undefined
+  const knowledgeSelection = record.knowledgeSelection === undefined
+    ? undefined
+    : parseKnowledgeSelectionIntent(record.knowledgeSelection)
+  if (record.knowledgeSelection !== undefined && knowledgeSelection === null) return undefined
   return {
     matterRef: record.matterRef,
     workspaceRoot: record.workspaceRoot,
     text: record.text,
     ...(record.mode === undefined ? {} : { mode: record.mode }),
     ...(record.agentPreset === undefined ? {} : { agentPreset: record.agentPreset }),
+    ...(knowledgeSelection === undefined || knowledgeSelection === null ? {} : { knowledgeSelection }),
   }
 }
 

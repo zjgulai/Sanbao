@@ -4,6 +4,7 @@ import { isProbeEnabled, writeProbeStderr } from '../base/probe-log.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, AppUpdaterActionOutcome, AppUpdaterActionRequest, ApprovalAnswerOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, CompanionBrowserOutcome, CompanionBrowserRequest, DomainStatus, DomainTicketWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, KickoffPlanOutcome, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, ExternalLinkRouteRequest, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionKind, InputSelectionOutcome, InputSelectionsStatus, JobOutputOutcome, JobsStatus, LocalTokenLimitStatus, ScheduleCatalogStatus, ScheduleWriteOutcome, McpRouteWriteRequest, PluginInstallRouteRequest, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, WorkspaceRuleWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, RuntimeCapabilitiesStatus, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SessionSuggestionsOutcome, SessionSuggestionsRequest, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceAdoptRequest, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
+import type { KnowledgeSelectionIntent } from '../domain/evo-contracts.js'
 import { DEFAULT_DISPLAY_PREFERENCE_VALUES, PlaybookListStatus, PlaybookRunRecord, PlaybookOutcome} from './contracts.js'
 import type {
   EditDraftCreatePreparation,
@@ -268,7 +269,7 @@ export interface ServiceOptions {
   readonly draftSettleAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) => boolean
   /** Ticket 005: the session channel's two verbs — read the projection, send one prompt. */
   readonly sessionChannel?: () => Promise<SessionChannelStatus>
-  readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string }) => Promise<SessionSendOutcome>
+  readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly knowledgeSelection?: KnowledgeSelectionIntent }) => Promise<SessionSendOutcome>
   /** Ticket 014: the attachment chain — this run's items, and the pick/upload/cancel acts. */
   readonly attachments?: () => AttachmentStatus
   readonly attachmentsPick?: () => Promise<AttachmentPickOutcome>
@@ -1405,7 +1406,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         refuse: (code) => ({ state: 'refused', code }),
       })
     },
-    async sendSessionPrompt(request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string }): Promise<Response> {
+    async sendSessionPrompt(request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly knowledgeSelection?: KnowledgeSelectionIntent }): Promise<Response> {
       // P0-5-T2b: run the front ports BEFORE the two pre-admission repairs below. Both repairs
       // read the Sage-owned matter store, and opening that store creates
       // `data/business-matter/business-matter-v1.sqlite3` when it is absent — so a send on a
@@ -1418,7 +1419,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           requestId: randomUUID(),
           operation: 'session.send',
           candidate: { kind: 'matter', matterRef: request.matterRef },
-          payload: { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }), ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }) },
+          payload: { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }), ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }), ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }) },
         },
         correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
         ports: options.protectedEffectPorts ?? {},
@@ -1503,7 +1504,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         options,
         'session.send',
         { kind: 'matter', matterRef: request.matterRef },
-        { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }), ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }) },
+        { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }), ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }), ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }) },
       )
       // ADR-0289: a dispatched receipt speaks with the channel's own outcome detail. A receipt
       // without detail (or any pre-dispatch failure) stays on the conservative refusal path; the

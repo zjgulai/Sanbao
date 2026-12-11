@@ -114,6 +114,8 @@ export interface EffectiveContextOptions {
   readonly matterRef?: string | null
   readonly workspaceRef?: string | null
   readonly activePresetId?: string | null
+  /** T-W2-05: the renderer's explicit three-state knowledge intent for this send. */
+  readonly knowledgeSelection?: import('../../domain/evo-contracts.js').KnowledgeSelectionIntent
   readonly liveMcpTools?: LiveMcpToolsSnapshot
   readonly queryVector?: readonly number[] | null
   readonly embedModel?: string
@@ -277,6 +279,7 @@ export function resolveEffectiveContext(
     combined,
     effectiveExpertId,
     persistedBinding,
+    ...(options?.knowledgeSelection === undefined ? {} : { knowledgeSelection: options.knowledgeSelection }),
     ...(options?.liveMcpTools === undefined ? {} : { liveMcpTools: options.liveMcpTools }),
     sanitize: sanitizeUntrustedReference,
     redact: (text) => redactOutboundSecrets(text).redactedText,

@@ -43,7 +43,7 @@ export async function submitDesktopSession(session: DesktopSession | null, actio
   const body = JSON.stringify({
     matterRef: session.context.matterRef,
     ...(action.kind === 'stop' ? {} : { workspaceRoot: session.context.workspaceRoot }),
-    ...(action.kind === 'send' ? { text: action.text, mode: sendMode, ...(sendPreset === undefined ? {} : { agentPreset: sendPreset }) } : {}),
+    ...(action.kind === 'send' ? { text: action.text, mode: sendMode, ...(sendPreset === undefined ? {} : { agentPreset: sendPreset }), ...(action.knowledgeSelection === undefined ? {} : { knowledgeSelection: action.knowledgeSelection }) } : {}),
   })
   // The existing route's 4096-byte body limit is smaller than its character limit.
   if (new TextEncoder().encode(body).byteLength > 4096) return { kind: 'refused', code: 'request-too-large' }

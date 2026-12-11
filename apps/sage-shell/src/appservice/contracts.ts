@@ -4696,7 +4696,7 @@ export interface ServiceProviders {
   /** Ticket 003: reconcile the open creation attempt of one draft (same request, no replay). */
   readonly reconcileDraft: (request: { readonly draftId: string }) => Promise<Response>
   /** Ticket 005 (US-012): admit one prompt; the answer is an acknowledgement, nothing more. */
-  readonly sendSessionPrompt: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string }) => Promise<Response>
+  readonly sendSessionPrompt: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent }) => Promise<Response>
   /** Ticket 006: stop (cancel + drain into 待继续) and resume (dispatch in order). */
   readonly stopSession: (request: { readonly matterRef: string }) => Promise<Response>
   readonly resumeSession: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<Response>

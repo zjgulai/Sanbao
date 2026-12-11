@@ -53,7 +53,7 @@ import {
   resolveExpertKnowledgeBases,
   setExpertKnowledgeBinding,
 } from './knowledge/expert-kb-bindings.js'
-import { readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
+import { checkKnowledgeStrictScope, readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
 import type { SessionContextBindingsStore } from './session/context-bindings-store.js'
 import { createToolsCatalogReader } from './session/tool-catalog.js'
 import { createPluginCatalogReader } from './extensions/plugin-catalog.js'
@@ -280,12 +280,30 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       return resolveExpertKnowledgeBases(paths.root, expertId).some((b) => b.baseId === baseId && b.enabled)
     },
   })
-  const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
+  const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string, readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent }) => {
     if (deps.tokenLimits !== undefined) {
       const check = deps.tokenLimits.evaluate({ matterRef: request.matterRef })
       if (check.status === 'exceeded') {
         deps.tokenLimits.recordAlert({ matterRef: request.matterRef, source: 'user-send', exceededKinds: check.exceededKinds })
       }
+    }
+    // T-W2-05 / EVO-R051: the send carries the explicit three-state knowledge intent. Apply it
+    // as ONE atomic binding replacement before any enrichment, so a first send cannot race the
+    // renderer's pre-send select calls and a strict-range gap refuses before dispatch.
+    if (request.knowledgeSelection !== undefined) {
+      const kbRead = readKnowledgeBases(paths.root)
+      if (kbRead.state !== 'read') return { state: 'refused' as const, code: 'knowledge-store-unavailable' }
+      const selected = request.knowledgeSelection.mode === 'explicit_none'
+        ? []
+        : request.knowledgeSelection.mode === 'use_default'
+          ? request.knowledgeSelection.resolvedDefaultKbIds
+          : request.knowledgeSelection.selectedKbIds
+      if (selected.length > 4) return { state: 'refused' as const, code: 'selection-limit-reached' }
+      const scopeFailure = checkKnowledgeStrictScope(kbRead.bases, selected)
+      if (scopeFailure !== null) return { state: 'refused' as const, code: scopeFailure.code }
+      if (deps.sessionContextBindings === undefined) return { state: 'refused' as const, code: 'persistence-unavailable' }
+      const applied = deps.sessionContextBindings.replaceKnowledgeBases(request.matterRef, selected, [])
+      if (applied.state !== 'saved') return { state: 'refused' as const, code: applied.code }
     }
     const prefix = inputSelections.carryPrefix(request.matterRef)
     const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
@@ -301,6 +319,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       matterRef: request.matterRef,
       workspaceRef: deps.workspaceRefOf?.(request.matterRef) ?? null,
       activePresetId: boundPreset ?? request.agentPreset ?? null,
+      ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }),
       liveMcpTools,
       ...(runtimeEmbed === null ? {} : { queryVector, embedModel: runtimeEmbed.model }),
     })

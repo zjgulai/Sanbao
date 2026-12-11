@@ -157,6 +157,8 @@ export interface SessionMainColumnProps {
   readonly clarifications: DesktopClarifications | null
   readonly pending: readonly DesktopPendingItem[]
   readonly queue: DesktopQueue
+  /** T-W2-05: queueItemId -> frozen knowledge-scope summary captured at submission. */
+  readonly queueKnowledgeScopes?: Readonly<Record<string, string>>
   readonly toolResults?: DesktopToolResults | null
   readonly plans?: DesktopPlans | null
   readonly onPlansChanged?: () => void
@@ -225,6 +227,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     clarifications,
     pending,
     queue,
+    queueKnowledgeScopes = {},
     toolResults,
     plans,
     onPlansChanged,
@@ -564,7 +567,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           onRemove: (itemId: string) => onPendingChange({ kind: 'remove', itemId }),
         })}
       />
-      <ControlItemList label="队列"
+      <ControlItemList label="用户任务排队（范围已冻结）" ariaLabel="队列"
         items={queue.occurrences.map((occurrence) => {
           const integrityUnknown = occurrence.truncated === null
           const truncated = occurrence.truncated === true
@@ -572,6 +575,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           return {
             id: occurrence.queueItemId, text: occurrence.preview,
             badge: { queued: '排队', steering: '插队', context: '上下文' }[occurrence.position],
+            scopeNote: queueKnowledgeScopes[occurrence.queueItemId] ?? '提交时的知识范围未知（历史排队项）',
             editable: queued && !truncated && !integrityUnknown,
             removable: queued,
             ...(queued

@@ -74,24 +74,27 @@ export function ComposerPreSendPreviewBar({
   skillNames,
   attachmentCount,
   mode,
-  hasDraft,
+  knowledgeSummary,
+  strictBlocked = false,
 }: {
   readonly expertAlias?: string | null | undefined
   readonly skillNames: readonly string[]
   readonly attachmentCount: number
   readonly mode: string | null
   readonly hasDraft: boolean
+  readonly knowledgeSummary?: string | undefined
+  readonly strictBlocked?: boolean | undefined
 }): ReactNode {
   const parts: string[] = []
   if (expertAlias != null && expertAlias !== '') parts.push(`主责专家「${expertAlias}」`)
   if (skillNames.length > 0) parts.push(`技能 ${skillNames.join('、')}`)
   if (attachmentCount > 0) parts.push(`附件 ${String(attachmentCount)} 份`)
   if (mode !== null) parts.push(`模式 ${mode}`)
-  if (parts.length === 0 && !hasDraft) return null
+  if (knowledgeSummary !== undefined) parts.push(`知识范围：${knowledgeSummary}`)
   if (parts.length === 0) return null
   return (
     <div className="composer-presend-preview" role="status" aria-label="发送前上下文预览">
-      <small className="page-note">{`即将随消息携带：${parts.join(' · ')}（知识与记忆按工作区权限自动检索）`}</small>
+      <small className="page-note">{`即将随消息携带：${parts.join(' · ')}${strictBlocked ? ' · 严格范围能力缺失，发送已阻断' : ''}`}</small>
     </div>
   )
 }

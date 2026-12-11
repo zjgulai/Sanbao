@@ -112,7 +112,7 @@ export function DesktopPage({
   const [settingsController] = useState(() => createSettingsController())
   // P04: the extensions store controller behind the installed-plugins tab.
   const [extensionsController] = useState(() => createExtensionsController())
-  const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, online, staleOffline, pendingSend, settlingStale, streamingText, streamingReasoning, streamPhase, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
+  const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, online, staleOffline, pendingSend, settlingStale, streamingText, streamingReasoning, streamPhase, refreshNow, retry, withdraw, actOnSession, queueKnowledgeScopes, forgetQueueScope } = useDesktopSession(readState)
   const sessionRailShortcutRef = useRef(false)
   // ADR-0300: one action path for the artifact rail — the route answers, then the projection
   // is re-read; a refusal leaves the surface as-is (the card state still tells the truth).
@@ -667,6 +667,7 @@ export function DesktopPage({
               modelQueue={session.modelQueue}
               pending={session.pending}
               queue={session.queue}
+              queueKnowledgeScopes={queueKnowledgeScopes}
               terminal={session.terminal}
               jobs={session.jobs}
               toolResults={session.toolResults}
@@ -684,7 +685,7 @@ export function DesktopPage({
               workspaceRoot={session.context.workspaceRoot}
               onClarificationAnswer={(requestId, answers: readonly DesktopClarificationAnswer[]) => runSessionControl(() => answerDesktopClarification(session.context.matterRef, requestId, answers))}
               onPendingChange={(action) => runSessionControl(() => action.kind === 'edit' ? editPendingInput(action.itemId, action.text) : removePendingInput(action.itemId))}
-              onQueueChange={(action) => runSessionControl(() => action.kind === 'edit' ? editQueueItem(action.itemId, action.text) : removeQueueItem(action.itemId))}
+              onQueueChange={(action) => runSessionControl(() => action.kind === 'edit' ? editQueueItem(action.itemId, action.text) : removeQueueItem(action.itemId)).then((result) => { if (result.ok && action.kind === 'remove') forgetQueueScope(action.itemId); return result })}
               onTerminalRead={(terminalId) => readDesktopTerminal(terminalId)}
               onJobRead={(jobId, range) => readDesktopJobOutput(jobId, range)}
               onVerifyQueue={() => refreshNow()}

@@ -77,6 +77,7 @@ export interface DesktopSessionViewProps {
   readonly modelQueue?: DesktopModelQueue | null
   readonly pending?: readonly DesktopPendingItem[]
   readonly queue?: DesktopQueue
+  readonly queueKnowledgeScopes?: Readonly<Record<string, string>>
   readonly terminal?: DesktopTerminal | null
   readonly jobs?: DesktopJobs | null
   readonly onTerminalRead?: (terminalId: string) => Promise<DesktopTerminalRead>
@@ -145,7 +146,7 @@ const MODEL_SETTINGS_FAILURE_KINDS: ReadonlySet<string> = new Set(['quota', 'thr
 export function DesktopSessionView({
   title, execution, lastTurnEnd, paused, streamBroken, messages, turns, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamPhase = 'idle', streamingReasoning = [], pendingSend = null, settlingStale = null,
   turnProcess, artifacts, acceptance, onAcceptanceChanged, attachments, participants, companionBrowserEnabled, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
-  approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
+  approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null }, queueKnowledgeScopes,
   terminal = null, jobs = null, toolResults = null, plans = null, onPlansChanged, sideChats = null, matterRef, sessionId = null, agentPreset = null, onSideChatChanged, reviews, onReviewsChanged, onTitleCommit,
   onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
@@ -645,6 +646,7 @@ export function DesktopSessionView({
           clarifications={clarifications}
           pending={pending}
           queue={queue}
+          {...(queueKnowledgeScopes === undefined ? {} : { queueKnowledgeScopes })}
           toolResults={toolResults}
           plans={plans}
           {...(onPlansChanged === undefined ? {} : { onPlansChanged })}

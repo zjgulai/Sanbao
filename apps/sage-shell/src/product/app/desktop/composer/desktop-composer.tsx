@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { adoptDesktopAttachmentBlob, cancelDesktopAttachment, pickDesktopAttachments, uploadDesktopAttachment, type DesktopAttachmentItem, type DesktopAttachmentStatus } from './attachments.js'
 import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopLocalTokenLimits, DesktopReadoutKnowledge, DesktopSessionPlanMode } from '../client/client.js'
 import { ComposerBindingsRow } from './composer-bindings-row.js'
+import type { KnowledgeSelectionIntent } from '../../../../domain/evo-contracts.js'
 import { ComposerChipStrip } from './composer-chip-strip.js'
 import { FirstConnectGuide } from './first-connect-guide.js'
 import { ComposerHints } from './composer-hints.js'
@@ -34,7 +35,6 @@ export function receiptCode(value: unknown): string | null {
     : null
 }
 
-
 export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onForkWithSummary, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack, onOpenConnectors }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
@@ -42,7 +42,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly executing: boolean; readonly paused: boolean
   readonly contextUsage: DesktopContextUsage | null; readonly localTokenLimits?: DesktopLocalTokenLimits | null
   readonly workspaceRoot: string | undefined
-  readonly onAction: (kind: 'send' | 'stop' | 'resume', options?: { readonly mode?: 'queue' | 'steer' }) => Promise<void>
+  readonly onAction: (kind: 'send' | 'stop' | 'resume', options?: { readonly mode?: 'queue' | 'steer'; readonly knowledgeSelection?: KnowledgeSelectionIntent; readonly knowledgeSummary?: string }) => Promise<void>
   /** ADR-0340: the composer model selector's catalog/default port. */
   readonly modelRoutesController: ModelRoutesController
   /** P7-O4: the default model name read at mount for the first-screen label. */
@@ -99,7 +99,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly onSelectionTrack?: (selection: { readonly start: number; readonly end: number }) => void
 }): ReactNode {
   const kb = useComposerKnowledgeState({
-    hasSession, setNotice,
+    hasSession, setNotice, selectionLocked: executing && hasSession,
     ...(matterRef === undefined ? {} : { matterRef }),
     ...(activeExpert === undefined ? {} : { activeExpert }),
     ...(readoutKnowledge === undefined ? {} : { readoutKnowledge }),
@@ -110,9 +110,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     ...(onClearPendingKnowledgeBaseIds === undefined ? {} : { onClearPendingBaseIds: onClearPendingKnowledgeBaseIds }),
     ...(onRefreshState === undefined ? {} : { onRefreshState }),
   })
-  const composing = useRef(false)
-  const inputRef = useRef<HTMLTextAreaElement>(null)
-  const focusInput = () => inputRef.current?.focus({ preventScroll: true })
+  const composing = useRef(false); const inputRef = useRef<HTMLTextAreaElement>(null); const focusInput = () => inputRef.current?.focus({ preventScroll: true })
   // W5 O02 composer-local modes (QB5-01..02): goal/plan are mutually exclusive and purely local.
   // ADR-0474 deleted the 站点 chip + 起步模板 panel; the cross-border toolbox stays reachable
   // through the slash-command registry. None of these post anything — the exits are local
@@ -523,8 +521,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   }
   const submit = () => {
     if (!draft.trim() || busy || uncertain) return
+    if (kb.strictBlocked) { setNotice(`${kb.strictBlockReason ?? '知识范围严格能力缺失'}；请先在知识中心为该连接器设置范围，或取消选择。草稿已保留。`); return }
     if (executing) {
-      if (!paused && hasSession) void onAction('send', { mode: 'queue' })
+      if (!paused && hasSession) void onAction('send', { mode: 'queue', knowledgeSummary: '执行中补充：仅追加指令文字，不改变当前任务的知识范围' })
       return
     }
     if (draft.trim() === '/') {
@@ -548,11 +547,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             })
           }
         }
-        await onAction('send')
+        await onAction('send', { ...(kb.knowledgeSelection === undefined ? {} : { knowledgeSelection: kb.knowledgeSelection }), knowledgeSummary: kb.knowledgeSummary })
       })()
       return
     }
-    void onAction('send')
+    void onAction('send', { ...(kb.knowledgeSelection === undefined ? {} : { knowledgeSelection: kb.knowledgeSelection }), knowledgeSummary: kb.knowledgeSummary })
   }
   // P7-O2: named send readiness — the reason the send button is blocked, for honest UX.
   // `null` = sendable. The order is the precedence when several hold at once. A `false` submit
@@ -561,6 +560,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const sendBlocked: string | null =
     executing ? '执行中' :
     uncertain ? '结果未知' :
+    kb.strictBlocked ? (kb.strictBlockReason ?? '知识范围严格能力缺失') :
     // ADR-0449: with no session the first message starts a matter (quick start) instead of being refused.
     !hasSession ? (busy ? '正在处理' : null) :
     !draft.trim() ? null :
@@ -761,10 +761,10 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             return <span className="composer-send-group">
               <button type="button" className="composer-steer-button" data-composer-action="steer"
                 aria-label="插话" title="立即插话（下一推理步插入）" disabled={busy || uncertain}
-                onClick={() => { void onAction('send', { mode: 'steer' }) }}>插话</button>
+                onClick={() => { void onAction('send', { mode: 'steer', knowledgeSummary: '执行中插话：仅追加指令文字，不改变当前任务的知识范围' }) }}>插话</button>
               <button type="button" className="send-button" data-composer-action="queue"
                 aria-label="追加到队列" title="执行中 · 追加到队列" disabled={busy || uncertain}
-                onClick={() => { void onAction('send', { mode: 'queue' }) }}><Icon name="arrow" size={18} /></button>
+                onClick={() => { void onAction('send', { mode: 'queue', knowledgeSummary: '执行中补充：仅追加指令文字，不改变当前任务的知识范围' }) }}><Icon name="arrow" size={18} /></button>
             </span>
           }
           if (kind === 'stop') {
@@ -776,13 +776,13 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           return <button type="button" className="send-button" data-composer-action="send"
             aria-label="发送任务" title={sendBlocked ?? '发送任务'}
             data-send-readiness={sendBlocked !== null ? sendBlocked : undefined}
-            disabled={!draft.trim() || busy || uncertain || executing || (hasSession && canSubmit === false)}
+            disabled={!draft.trim() || busy || uncertain || executing || kb.strictBlocked || (hasSession && canSubmit === false)}
             onClick={submit}><Icon name="arrow" size={18} /></button>
         })()}
       </div>
       {pickNote !== '' && pickNote !== 'picking' && !notice && <p className="composer-local-note" role="status">{pickNote}</p>}
       {notice && <p className="composer-local-note" role="status">{notice}</p>}
-      <ComposerPreSendPreviewBar expertAlias={activeExpert?.alias ?? null} skillNames={[...(skill !== null ? [skill.name] : []), ...(inputSelections?.state === 'read' ? inputSelections.selected.filter((s) => s.kind === 'skill' && s.ref !== skill?.name).map((s) => s.ref) : [])]} attachmentCount={visibleAttachments.length} mode={mode} hasDraft={draft.trim() !== ''} />
+      <ComposerPreSendPreviewBar expertAlias={activeExpert?.alias ?? null} skillNames={[...(skill !== null ? [skill.name] : []), ...(inputSelections?.state === 'read' ? inputSelections.selected.filter((s) => s.kind === 'skill' && s.ref !== skill?.name).map((s) => s.ref) : [])]} attachmentCount={visibleAttachments.length} mode={mode} hasDraft={draft.trim() !== ''} knowledgeSummary={kb.knowledgeSummary} strictBlocked={kb.strictBlocked} />
       <ComposerHints contextUsage={contextUsage} localTokenLimits={localTokenLimits ?? null} />
       <ComposerBindingsRow activeExpert={activeExpert}
         {...(onPickExpert === undefined ? {} : { onPickExpert })}

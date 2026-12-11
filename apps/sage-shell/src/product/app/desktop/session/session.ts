@@ -286,8 +286,10 @@ export interface DesktopSideChats {
   readonly items: readonly DesktopSideChat[]
 }
 
+import type { KnowledgeSelectionIntent } from '../../../../domain/evo-contracts.js'
+
 export type DesktopSessionAction =
-  | { readonly kind: 'send'; readonly text: string; readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string; readonly clientRequestId?: string }
+  | { readonly kind: 'send'; readonly text: string; readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string; readonly clientRequestId?: string; readonly knowledgeSelection?: KnowledgeSelectionIntent }
   | { readonly kind: 'stop' | 'resume' }
 export type DesktopSessionOutcome =
   | { readonly kind: 'accepted'; readonly sessionId: string; readonly requestId: string }

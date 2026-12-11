@@ -466,12 +466,16 @@ function controlItemNote(result: SessionControlResult, kind: 'edit' | 'remove'):
  *  every outcome is named in the list's own note. Editing is offered only where the list's facts
  *  allow it (pending: the item's own editable; queue: the queued position only), and only when a
  *  handler is wired — never a dead control. */
-export function ControlItemList({ label, items, onEdit, onRemove }: {
+export function ControlItemList({ label, ariaLabel, items, onEdit, onRemove }: {
   readonly label: string
+  /** Optional stable accessible name when the visible label carries a state suffix. */
+  readonly ariaLabel?: string
   readonly items: readonly {
     readonly id: string
     readonly text: string
     readonly badge: string
+    /** T-W2-05: the knowledge scope frozen at submission; never re-read from the composer. */
+    readonly scopeNote?: string
     /** Editing needs the FULL text. A truncated preview must never be written back. */
     readonly editable: boolean
     /** Removal only needs the item's identity, so it is its own permission: a truncated row is
@@ -500,7 +504,7 @@ export function ControlItemList({ label, items, onEdit, onRemove }: {
     if (onRemove === undefined) return
     void onRemove(itemId).then((result) => setNote(controlItemNote(result, 'remove')))
   }
-  return <div className="control-list" aria-label={label}>
+  return <div className="control-list" aria-label={ariaLabel ?? label}>
     <strong>{label}（{items.length}）</strong>
     <ul>{items.map((item) => <li key={item.id}>
       {editingId === item.id
@@ -512,6 +516,7 @@ export function ControlItemList({ label, items, onEdit, onRemove }: {
         : <>
           <span className="control-item-text">{item.text}</span>
           <span className="control-item-badge">{item.badge}</span>
+          {item.scopeNote === undefined ? null : <small className="control-item-scope">{item.scopeNote}</small>}
           {item.editable && onEdit !== undefined
             ? <button type="button" className="text-button" aria-label={`编辑项 ${item.text}`}
               onClick={() => { setEditingId(item.id); setDraft(item.text) }}>编辑</button>
