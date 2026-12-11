@@ -23205,7 +23205,7 @@
           "id": "D1",
           "text": "恢复左侧导航栏「工作（进行中/收件/成果）+ 资源（专家/知识中心/扩展/自动化）」两分类并同批原子升级出货契约与门禁，同时隐藏就绪态 ReadStatus 与重复套餐占位。",
           "constraints": [
-            "figma-final-surface-contract.json 与 figma-surface-alignment.mjs 严禁在 SUI-05 代码落地前提前修改，必须同提交升级并校验 navigation 顺序与 group 归属",
+            "figma-final-surface-contract.json 与 stitch-surface-alignment.mjs 严禁在 SUI-05 代码落地前提前修改，必须同提交升级并校验 navigation 顺序与 group 归属",
             "分隔线下方仅保留 工作区 与 全部任务，移除孤立的 进行中 行",
             "UsageEntry 与 AccountEntry 不得重复渲染未开通的套餐额度占位卡，ReadStatus 仅在 loading/blocked/unavailable 异常态显示"
           ]
@@ -23380,7 +23380,7 @@
       "decisions": [
         {
           "id": "D1",
-          "text": "SUI-05落地ADR-0589 D1：左侧栏恢复「工作（进行中/收件/成果）」与「资源（专家/知识中心/扩展/自动化）」两分类并挂载SidebarNavGroups（删除分隔线下冗余进行中行），同提交原子升级figma-final-surface-contract.json与figma-surface-alignment.mjs组归属双向断言；ReadStatus在runtime=ready返回null并在.sage-desktop保留data-desktop-read探针锚点；UsageEntry迁出至ui/sidebar-usage-entry.tsx并与AccountEntry去重占位文案，使desktop-sidebar-shell.tsx维持于720行以内。",
+          "text": "SUI-05落地ADR-0589 D1：左侧栏恢复「工作（进行中/收件/成果）」与「资源（专家/知识中心/扩展/自动化）」两分类并挂载SidebarNavGroups（删除分隔线下冗余进行中行），同提交原子升级figma-final-surface-contract.json与stitch-surface-alignment.mjs组归属双向断言；ReadStatus在runtime=ready返回null并在.sage-desktop保留data-desktop-read探针锚点；UsageEntry迁出至ui/sidebar-usage-entry.tsx并与AccountEntry去重占位文案，使desktop-sidebar-shell.tsx维持于720行以内。",
           "constraints": [
             "desktop-sidebar-shell.tsx的const navigation顺序与group归属必须与figma-final-surface-contract.json完全一致",
             "ReadStatus仅在state.kind==='read'&&state.runtime.status==='ready'返回null，非ready态必须保留#desktop-read-status与#desktop-read-retry",
@@ -24908,7 +24908,7 @@
     {
       "id": "ADR-0631",
       "title": "ADR-0631 · 彻底解耦 `sanbao_ui` 原型、确立 Figma 唯一桌面视觉权威与全页面 UI/UX 升级",
-      "status": "accepted（2026-12-07）",
+      "status": "superseded（2026-12-12，D2 由 [ADR-0653](ADR-0653.md) 取代：桌面视觉权威转移为 Stitch SageOS 2.7；D1/D3/D4 仍然有效）",
       "date": "2026-12-07",
       "decisions": [
         {
@@ -25664,6 +25664,184 @@
             "移植提交附决策记录 Note",
             "不合并该分支的 2 个独有提交",
             "三重锚点逐个实测后才 branch -D"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0652",
+      "title": "ADR-0652 · SageOS 2.7 四源合一架构演进——锁死 DSH 基座、三对象扩展、状态真值分离与按结果计费工作流闭环",
+      "status": "proposed（2026-12-12，Wave 0 施工中，待全票准出后签认）",
+      "date": "2026-12-12",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "本周期锁定 DSH 0.2.2-rc.5 基座与 macOS arm64-only 出货；vendor/dsh-desktop/ 只 pin 不改，不触碰 shadows-shipped-ui slot，官方 UI 改写锚禁止钉哈希",
+          "constraints": [
+            "vendor/dsh-desktop 实际 checkout SHA 必须等于 vendor/dsh-desktop.pin 的 lute-sha 与 harness-submodule",
+            "主仓 git status 干净不构成底座未改的证明，vendor/dsh-desktop 被 .gitignore 忽略",
+            "file: 硬链接产物同步统一 tmp + mv",
+            "packaging-sage/product.json 出货版本号不得改动"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "锁定 SageOS 2.7 左侧栏导航拓扑、11 页 Zone 0 状态舱与扩展三对象（市场/扩展包/连接器/技能）",
+          "constraints": [
+            "工作流置顶无红点",
+            "A19 归口 27 专家目录并保留 ID 与深链",
+            "仅 Sage 官方源",
+            "首批市场扩展包仅 BrowserSkill 与 ModLens",
+            "Univer Office 不上架"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "EVO-T01 由唯一 Owner 落盘 evo-contracts.ts，五个共享写面串行合入，执行状态真值分离；落点为既有 domain/ 层，不新增顶层目录，不改 LAYER_PREFIXES 与 LAYER_RULES",
+          "constraints": [
+            "selected ≠ loaded",
+            "saved ≠ effective",
+            "verified ≠ 查询完成",
+            "0 ≠ 缺失",
+            "空检索 ≠ 失败",
+            "审核通过 ≠ 授予发布资格",
+            "未取得 revisionId / newPackageRevisionId 前强制显示状态待核定",
+            "任何迁移票不得写第二份 DTO",
+            "src/domain/evo-*.ts 只放纯类型、纯常量与无副作用纯函数，零 node:*/electron/react 导入",
+            "MetricCell 用判别联合，missing 分支不带 value 字段，使「missing 补 0」在编译期不可构造",
+            "登记常量必须有一手来源；无来源的声明数量只记数量不臆造成员（Store 10 类、5 扩展点、第三档权限）"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "知识归属 ownershipScope 与 ExternalSourceRange 正交分离，Composer 三态选库 fail-closed",
+          "constraints": [
+            "权限不向上冒",
+            "按需查询不自动同步",
+            "未知文档数写未知不写 0",
+            "严格范围能力缺失 fail-closed 保草稿，绝不降级宽查",
+            "无权依据仅报计数不露原文"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "Chat UI 查算分离、AST 链接熔断与精准行号替换",
+          "constraints": [
+            "MetricCell.state 为 missing 时强制渲染 '-'，不补 0，不前端自算 ROI",
+            "AST 阶段熔断 app://* 等操作性 Markdown 链接",
+            "审核卡仅 complete && no_known_risk 亮绿标",
+            "废除 String.prototype.replace 全局替换"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "Store 工作流按结果计费、律衡 AGT-043 硬门禁与自动化 E11–E15",
+          "constraints": [
+            "execution_ledger 对卖家接口不可见",
+            "未复核草稿复制/导出接口返 403 REVIEW_REQUIRED",
+            "阈值选填无默认",
+            "无单次费用上限",
+            "默认每月"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "零底座侵入主进程安全监狱与离线原子迁移落地于 main/security 与 main/migration",
+          "constraints": [
+            "path-jail 用 fs.realpathSync 防 ../ 与符号链接逃逸",
+            "ssrf-guard 拦截私有网段与 169.254.169.254，禁止外部配置覆盖代理",
+            "session-purge 监听 Logto 登出与 Token 吊销后物理清扫",
+            "atomic-migrator 挂载于 root-owner.json 解封核验之后、Host 启动之前",
+            "目录 0700、文件 0600 原子写，抛错 100% 字节级自动回滚",
+            "既有 safe-fetch.ts / root-startup-gate.ts / root-migration.ts 优先复用，不另写平行实现",
+            "main/security 与 main/migration 按 ADR-0560 在 MODULE_ROSTERS.main.modules 登记；LAYER_PREFIXES 与 LAYER_RULES 零改动",
+            "ssrf-guard 与 main/market/safe-fetch 共用同一份私网段判定，不写第二份区间表",
+            "atomic-migrator 复用 profile/digest 的 sha256Hex 与 persistence 的 0600 原子写语义",
+            "assertSafePath 为真实缺口（realpathSync 此前散落 18 个文件，无统一 helper）",
+            "01b 硬拒绝主文案走卖家语言，机器码只进 data-reason 与日志"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "A3 零术语门禁与 Craft v2.7 样式门禁挂载至 pnpm run gate",
+          "constraints": [
+            "gate-ui-terminology 白名单豁免 data-reason 属性、默认折叠技术诊断区、TypeScript 标识符、IPC 通道名、文件路径与测试文件",
+            "gate-craft-27 阻断 opacity-40/50、CSS @layer、sharp-electric 浅色 #c6f432 文字细线、中性灰 oklch color-mix",
+            "gate-ipc-security 静态核验文件写删 IPC 路由均经 assertSafePath 保护",
+            "新增门禁测试文件须同步登记进根 package.json 的 test:gate",
+            "scripts/gates/exemptions.json 只减不增",
+            "gate-ui-terminology 只扫 JSX 文本节点、可见属性字面量与文案字典",
+            "gate-ipc-security 严格按票据两条判据，内部 store 固定路径写入与出站 SSRF 不在射程",
+            "判据正则必须先经真实正反输入验证；三个门禁各配反向自测并登记进根 test:gate"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0653",
+      "title": "ADR-0653 · 桌面视觉权威由 Figma 转移为 Stitch SageOS 2.7 并替换出货壳层契约",
+      "status": "accepted（2026-12-12，用户裁定后签认）",
+      "date": "2026-12-12",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "桌面端唯一设计参考基准由 Figma 转移为 Stitch SageOS 2.7 本地原型 sage_evo_v5/stitch_sageos/；项目 DESIGN.md 全文采用 sage_desktop_2.7_design.md；ADR-0631 D2 就此被取代",
+          "constraints": [
+            "单一权威，不得双轨并存",
+            "DESIGN.md 与契约同源于 stitch_sageos/",
+            "ADR-0631 D1 的 sanbao_ui 解耦与 D3/D4 仍然有效"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新建 docs/specs/2026-12-12-stitch-27-surface-contract.json 为唯一期望值家；旧契约降级为历史档案但文件保留",
+          "constraints": [
+            "sidebar.navigation 为 9 项，工作流置于进行中之前",
+            "sweepPages 13 页",
+            "旧契约不得删除，17 处链接须保持可达",
+            "期望值只来自契约，不从实现生成"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "门禁 figma-surface-alignment 更名 stitch-surface-alignment 并指向新契约；自测文件同步更名；注册名同步",
+          "constraints": [
+            "注册名与 allowlist 两份副本同步更新",
+            "反向自测必须覆盖 kind 两类口径"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "forbidden 按 kind 分两类：shell 词的 stitchHits 必须为 0；page-union 词只禁 Page 联合成员，stitchHits 如实记录不参与自洽判红",
+          "constraints": [
+            "两条保护都保留",
+            "数字必须如实，不得为过门禁写成 0",
+            "page-union 判据只看 Page 联合成员，不扫壳层源码"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "命中数单位由 figmaHits（Figma 帧，分母 104）改为 stitchHits（原型画板，分母 125），契约内写明两者不可比较",
+          "constraints": [
+            "不得把两种单位混用",
+            "stitchHitsNote 写明分母"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "历史 ADR 不改写正文：ADR-0631 状态转 superseded，其余三篇只在相关行补指向本 ADR 的指针",
+          "constraints": [
+            "ADR-0631 D1/D3/D4 仍有效",
+            "正文与机器可读决策块不改写",
+            "沿用 ADR-0629 到 ADR-0644 的 superseded 成例"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "AGENTS.md 三处与 docs/architecture.md 一处的唯一桌面权威表述同步改为 Stitch SageOS 2.7 与新契约",
+          "constraints": [
+            "常驻规则与契约必须指向同一真源",
+            "不得留下指向 Figma 的活动权威表述"
           ]
         }
       ]
