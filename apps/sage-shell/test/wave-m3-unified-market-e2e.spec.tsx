@@ -53,11 +53,11 @@ describe('Wave M3 UI (PM07–PM09, ADR-0533): 4-view unified market (Plugins + S
       },
       installSkill: async (req) => ({ ok: true, id: req.id }),
       fetchImpl: async (url) => {
-        if (url === 'https://registry.npmjs.org/@nexscope/dsh-nexscope/latest') {
+        if (url === 'https://registry.npmjs.org/@wxg-prc-cpg/browser-skill-dsh-plugin/latest') {
           return Response.json({
-            name: '@nexscope/dsh-nexscope',
-            version: '0.5.3',
-            engines: { dsh: '>=0.2.0-rc.2 <0.3.0' },
+            name: '@wxg-prc-cpg/browser-skill-dsh-plugin',
+            version: '0.2.0',
+            engines: { dsh: '^0.1.5-rc.3 || ^0.2.0-rc.1' },
             dsh: { bundle: { patch: './cordis.patch.yml' } },
           })
         }
@@ -132,12 +132,12 @@ describe('Wave M3 UI (PM07–PM09, ADR-0533): 4-view unified market (Plugins + S
     await act(async () => { await new Promise((r) => setTimeout(r, 40)) })
     expect(container.querySelector('[role="tablist"][aria-label="市场四视图"]')?.textContent).toContain('发现')
     expect(container.querySelector('[role="tablist"][aria-label="市场四视图"]')?.textContent).toContain('来源')
-    expect(container.textContent).toContain('Nexscope')
+    expect(container.textContent).toContain('BrowserSkill')
 
-    // 2. Click 安装 Nexscope -> preview dialog -> 确认安装
-    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="安装 Nexscope"]')!.click() })
+    // 2. Click 安装 BrowserSkill -> preview dialog -> 确认安装
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="安装 BrowserSkill"]')!.click() })
     await act(async () => { await new Promise((r) => setTimeout(r, 40)) })
-    expect(container.querySelector('[role="dialog"][aria-label="确认安装扩展"]')?.textContent).toContain('@nexscope/dsh-nexscope@0.5.3')
+    expect(container.querySelector('[role="dialog"][aria-label="确认安装扩展"]')?.textContent).toContain('@wxg-prc-cpg/browser-skill-dsh-plugin@0.2.0')
 
     await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="确认安装"]')!.click() })
     await act(async () => { await new Promise((r) => setTimeout(r, 40)) })
@@ -149,13 +149,13 @@ describe('Wave M3 UI (PM07–PM09, ADR-0533): 4-view unified market (Plugins + S
     expect(container.querySelector('section[aria-label="统一技能市场"]')).not.toBeNull()
     expect(container.textContent).toContain('深入研究')
 
-    // 4. Return to 扩展 › 插件 -> Nexscope IMMEDIATELY appears with count 5 & 重启后生效!
+    // 4. Return to 扩展 › 插件 -> BrowserSkill IMMEDIATELY appears with count 5 & 重启后生效!
     await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="已安装"]')!.click() })
     await act(async () => { await new Promise((r) => setTimeout(r, 40)) })
     await act(async () => { container.querySelector<HTMLButtonElement>('[role="tab"][aria-label="扩展包"]')!.click() })
     expect(container.querySelector('[role="tab"][aria-label="扩展包"]')?.textContent).toContain('5')
     expect(container.textContent).toContain('社区已安装插件 · 1 项')
-    expect(container.textContent).toContain('Nexscope')
+    expect(container.textContent).toContain('BrowserSkill')
     expect(container.textContent).toContain('已安装 · 重启后生效')
   })
 })

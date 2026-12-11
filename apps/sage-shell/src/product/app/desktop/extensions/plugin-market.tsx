@@ -2,31 +2,27 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { SAGE_DSH_PEER_VERSION } from '../../../../base/dsh-peer-version.js'
 import {
-  PLUGIN_MARKET_CATALOG_SOURCE,
   PLUGIN_MARKET_REGISTRY,
   type PluginMarketEntry,
   type PluginPeerStatus,
 } from '../../../plugin-market-registry.generated.js'
-import type { PluginCatalogItemView } from '../../../contracts.js'
 import {
-  readPluginCatalog,
   readPluginInstallStatus,
   requestPluginInstall,
   type ExtensionsRuntimeRead,
-  type PluginCatalogReadResult,
   type PluginInstallStatusRead,
   type PluginInstallWriteResult,
 } from './extensions-controller.js'
 import { describeReasonFamily } from '../ui/reason-copy.js'
 
-/** T16 (ADR-0477) + T17 (ADR-0486): the Sage plugin market board. Three layers —
- *  designated preinstalls, curated recommendations and the community catalog discovery
- *  feed — all driven by the generated registry projection; card content is never
- *  re-declared here. Preinstalled cards cite the host pluginManager `listPlugins` fold
- *  as mount evidence. The install button now rides the generational install route:
- *  POST /.sage/extensions/install stages the spec into the install ledger and runs a
- *  NEW-generation materialize — success means "将于重载后生效", never live in the
- *  current boot; failures surface the pipeline stage's own named code. */
+/** T16 (ADR-0477) + T17 (ADR-0486) + ADR-0652 D2: the Sage plugin market board. Two layers —
+ *  designated preinstalls and the first curated batch — all driven by the generated registry
+ *  projection; card content is never re-declared here. The community catalog feed is retired:
+ *  the market keeps only the Sage-official curated source. Preinstalled cards cite the host
+ *  pluginManager `listPlugins` fold as mount evidence. The install button rides the generational
+ *  install route: POST /.sage/extensions/install stages the spec into the install ledger and runs
+ *  a NEW-generation materialize — success means "将于重载后生效", never live in the current boot;
+ *  failures surface the pipeline stage's own named code. */
 
 const TRUST_LABEL: Readonly<Record<PluginMarketEntry['trust'], string>> = {
   official: '官方',
@@ -151,6 +147,9 @@ function RegistryPluginCard({ entry, expanded, onToggle, pluginRuntime, installS
             {...(pluginRuntime?.state === 'unavailable' ? { 'data-reason': pluginRuntime.code } : {})}>{runtimeFactLine(entry, pluginRuntime)}</dd></div>
         : null}
       <div><dt>凭据</dt><dd>{entry.credentials.length === 0 ? '无' : entry.credentials.join('；')}</dd></div>
+      {entry.ownerExpert !== undefined && entry.ownerExpert !== null
+        ? <div><dt>归属</dt><dd data-owner-expert={entry.ownerExpert.expertId}>属于专家 {entry.ownerExpert.expertAlias}（{entry.ownerExpert.expertTitle}）</dd></div>
+        : null}
       <div><dt>权限</dt><dd>{entry.permissions}</dd></div>
     </dl>
     <div className="market-card-actions">
@@ -177,65 +176,20 @@ function RegistryPluginCard({ entry, expanded, onToggle, pluginRuntime, installS
   </article>
 }
 
-function CatalogPluginCard({ item }: { readonly item: PluginCatalogItemView }): ReactNode {
-  return <article className="market-snapshot-card" data-market-entry={item.name}
-    data-tier="catalog" data-peer-status={item.peerStatus}>
-    <header className="market-card-head">
-      <strong>{item.title}</strong>
-      <span className="market-badge" data-badge="tier">目录</span>
-      <span className="market-badge" data-badge="trust">未验证</span>
-    </header>
-    <span className="page-note">{item.name}{item.version !== null ? ` · ${item.version}` : ''}</span>
-    {item.description !== null ? <span className="page-note">{item.description}</span> : null}
-    <dl className="market-card-facts">
-      <div><dt>兼容性</dt><dd data-peer-status={peerStatusTone(item.peerStatus)}>{PEER_STATUS_LABEL[item.peerStatus]}{item.enginesDsh !== null ? `（${item.enginesDsh}）` : ''}</dd></div>
-      <div><dt>权限</dt><dd>第三方包，安装时可能执行 install/build scripts；装前须由 pluginManager.inspect 校验</dd></div>
-    </dl>
-    {item.homepage !== null ? <span className="page-note">来源：{item.homepage}</span> : null}
-  </article>
-}
-
-type CatalogState =
-  | { readonly kind: 'idle' }
-  | { readonly kind: 'loading' }
-  | { readonly kind: 'read', readonly capturedAt: string, readonly total: number, readonly items: readonly PluginCatalogItemView[] }
-  | { readonly kind: 'unavailable', readonly code: string | null }
-
-export function PluginMarketBoard({ query, category, catalogReader, pluginRuntime, installReader, installWriter }: {
+export function PluginMarketBoard({ query, category, pluginRuntime, installReader, installWriter }: {
   readonly query: string
   readonly category: string
-  readonly catalogReader?: (request: { readonly query: string, readonly limit: number }) => Promise<PluginCatalogReadResult>
   readonly pluginRuntime?: ExtensionsRuntimeRead | undefined
   /** T17 (ADR-0486): injectable so specs never hit the wire; defaults ride the real route. */
   readonly installReader?: () => Promise<PluginInstallStatusRead>
   readonly installWriter?: (request: { readonly name: string, readonly spec: string, readonly mountId: string, readonly peerRange?: string | null }) => Promise<PluginInstallWriteResult>
 }): ReactNode {
-  const [catalog, setCatalog] = useState<CatalogState>({ kind: 'idle' })
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [install, setInstall] = useState<PluginInstallStatusRead | undefined>(undefined)
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [submitErrors, setSubmitErrors] = useState<Readonly<Record<string, string>>>({})
-  const reader = catalogReader ?? ((request) => readPluginCatalog(request))
   const readInstall = installReader ?? (() => readPluginInstallStatus())
   const writeInstall = installWriter ?? ((request) => requestPluginInstall(request))
-
-  useEffect(() => {
-    let cancelled = false
-    const handle = setTimeout(() => {
-      setCatalog({ kind: 'loading' })
-      reader({ query, limit: 24 }).then((read) => {
-        if (cancelled) return
-        setCatalog(read.kind === 'read'
-          ? { kind: 'read', capturedAt: read.capturedAt, total: read.total, items: read.items }
-          : { kind: 'unavailable', code: read.code })
-      })
-    }, 250)
-    return () => {
-      cancelled = true
-      clearTimeout(handle)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reader identity is stable per render
-  }, [query])
 
   // T17: one install status read on mount, then a 2 s poll ONLY while a job reports
   // 'running' — the materialize transaction takes minutes and the card must show the
@@ -302,7 +256,7 @@ export function PluginMarketBoard({ query, category, catalogReader, pluginRuntim
     </section>
     <section aria-label="推荐插件">
       <h2>推荐 <span>{recommended.length}</span></h2>
-      <p className="page-note">精选推荐插件；安装第三方插件前请先查看所需权限和密钥说明。</p>
+      <p className="page-note">精选推荐扩展包；首批仅上架 BrowserSkill 与 ModLens，安装前请先查看所需权限和密钥说明。</p>
       {recommended.length === 0
         ? <p className="page-note" role="status">没有匹配的推荐插件</p>
         : <div className="market-snapshot-grid" role="region" aria-label="推荐插件清单">
@@ -313,30 +267,6 @@ export function PluginMarketBoard({ query, category, catalogReader, pluginRuntim
             onInstall={() => submitInstall(entry)}
             onToggle={() => setExpandedId((current) => (current === entry.id ? null : entry.id))} />)}
         </div>}
-    </section>
-    <section aria-label="社区目录">
-      <h2>目录发现</h2>
-      <p className="page-note">来源 {PLUGIN_MARKET_CATALOG_SOURCE.id}（{PLUGIN_MARKET_CATALOG_SOURCE.license}），
-        经本机代理读取 CDN 索引并按 {SAGE_DSH_PEER_VERSION} 预审兼容性；{PLUGIN_MARKET_CATALOG_SOURCE.note}。</p>
-      {catalog.kind === 'loading'
-        ? <div className="extensions-empty" role="status">正在读取社区目录…</div>
-        : null}
-      {catalog.kind === 'unavailable'
-        ? <div className="extensions-empty" role="status" data-reason={catalog.code ?? 'plugin-catalog-unavailable'}>社区目录暂时读不出来，请稍后重试。</div>
-        : null}
-      {catalog.kind === 'read'
-        ? (catalog.items.length === 0
-          ? <div className="market-search-empty" role="region" aria-label="没有匹配的目录条目">
-            <h2>没有匹配的目录条目</h2>
-            <p className="page-note">换个关键词重试；目录条目只做发现与预审，不构成可信安装源。</p>
-          </div>
-          : <>
-            <p className="page-note" role="status">匹配 {catalog.total} 条，显示前 {catalog.items.length} 条</p>
-            <div className="market-snapshot-grid" role="region" aria-label="社区目录条目">
-              {catalog.items.map((item) => <CatalogPluginCard key={item.name} item={item} />)}
-            </div>
-          </>)
-        : null}
     </section>
   </section>
 }

@@ -20,10 +20,10 @@ import {
 
 export type { MarketDetailId } from '../market/market-catalog.js'
 
-/** Loop-Q R11 line A + MECE P3 + P04 market details wave + T16 (ADR-0477): the extension
- *  market shell. The 插件 tab is the real Sage plugin market — curated cards projected
- *  from plugin-market-registry plus the proxied community catalog; the observed
- *  PPT/Superpowers/Context7 snapshot was retired because it was never verified market
+/** Loop-Q R11 line A + MECE P3 + P04 market details wave + T16 (ADR-0477) + ADR-0652 D2: the
+ *  extension market shell. The 插件 tab is the real Sage plugin market — curated cards projected
+ *  from the Sage-official plugin-market-registry, first batch BrowserSkill + ModLens. The
+ *  observed PPT/Superpowers/Context7 snapshot was retired because it was never verified market
  *  data. 技能/连接器 keep their observed snapshots and the named provider status.
  *  W9-B-3 (ADR-0517 D5): entries carry typed install payloads in market-catalog.ts —
  *  a payload maps onto its governed write port, and entries without one stay
@@ -32,7 +32,7 @@ export const MARKET_KINDS = ['扩展包', '连接器', '技能'] as const
 export type MarketKind = (typeof MARKET_KINDS)[number]
 
 const MARKET_HEADINGS: Record<MarketKind, readonly [string, string]> = {
-  扩展包: ['Plugins', '预装与策展扩展包；社区目录只做发现与兼容性预审。'],
+  扩展包: ['Plugins', '预装与 Sage 官方策展扩展包；首批仅上架 BrowserSkill 与 ModLens。'],
   技能: ['Skills', '聚焦 效率提升、内容创作、官方精选。'],
   连接器: ['Connectors', '聚焦 内容创作、知识研究。'],
 }

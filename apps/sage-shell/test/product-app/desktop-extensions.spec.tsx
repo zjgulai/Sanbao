@@ -185,17 +185,13 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     const container = await mount(createElement(ExtensionsPage))
     await click(control(container, '市场'))
     expect(container.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 Plugins')
-    expect(container.textContent).toContain('预装与策展扩展包；社区目录只做发现与兼容性预审。')
+    expect(container.textContent).toContain('预装与 Sage 官方策展扩展包；首批仅上架 BrowserSkill 与 ModLens。')
     expect(container.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="扩展包"]')?.getAttribute('aria-selected')).toBe('true')
-    // T16 (ADR-0477): the 扩展包 tab is the registry-driven market — three layers render from
-    // the generated registry; the catalog feed degrades to its named unavailable when no
-    // provider answers (this mount stubs no fetch).
+    // T16 (ADR-0477) + ADR-0652 D2: the 扩展包 tab is the Sage-official registry-driven market —
+    // two layers from the generated registry; the community catalog is retired.
     expect(container.querySelector('section[aria-label="预装插件"]')).not.toBeNull()
     expect(container.querySelector('section[aria-label="推荐插件"]')).not.toBeNull()
-    expect(container.querySelector('section[aria-label="社区目录"]')).not.toBeNull()
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
-    expect(container.querySelector('section[aria-label="社区目录"]')?.textContent).toContain('社区目录暂时读不出来')
-    expect(container.textContent).not.toContain('market-provider-unavailable')
+    expect(container.querySelector('section[aria-label="社区目录"]')).toBeNull()
     await click(container.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="连接器"]') as HTMLElement)
     expect(container.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 Connectors')
     expect(container.textContent).toContain('聚焦 内容创作、知识研究。')
@@ -499,15 +495,14 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     expect(readMarket.querySelector('[aria-label="市场工具"]')?.getAttribute('data-installed-plugins-count')).toBe('0')
 
     // Negative control: when the extensions route refuses, data-installed-plugins-count is
-    // unverified. The curated layers stay registry-driven (the store refusal does not touch
-    // them); only the remote catalog feed degrades to its named unavailable.
+    // unverified. The registry-driven layers stay readable; the retired community catalog
+    // must not reappear as a fallback.
     wire = { code: 'extensions-store-unavailable', stage: 'local-system', retryable: true, correlation: 'corr:mkt-neg' }
     const unavailMarket = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
     await click(control(unavailMarket, '市场'))
     expect(unavailMarket.querySelector('[aria-label="市场工具"]')?.getAttribute('data-installed-plugins-count')).toBe('unverified')
     expect(unavailMarket.querySelectorAll('section[aria-label="预装插件"] .market-snapshot-card').length).toBeGreaterThan(0)
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
-    expect(unavailMarket.querySelector('section[aria-label="社区目录"]')?.textContent).toContain('社区目录暂时读不出来，请稍后重试。')
+    expect(unavailMarket.querySelector('section[aria-label="社区目录"]')).toBeNull()
   })
 
   it('drives the market registry board plus the skills/connectors search, filter and detail states over the real extensions controller (QDR.P04.market.*)', async () => {
@@ -531,48 +526,20 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
         agents: { state: 'unavailable', code: 'extensions-home-absent' },
       },
     }
-    // T16: the catalog route answers its own closed DTO — the stub forks on the path so the
-    // store read and the catalog read stay two distinct wire facts.
-    const catalogWire = {
-      state: 'read',
-      capturedAt: '2026-11-14T00:00:00.000Z',
-      query: '',
-      total: 2,
-      items: [
-        {
-          name: 'alpha-plugin', title: 'Alpha Plugin', description: 'alpha 描述', version: '1.0.0',
-          category: '自动化', enginesDsh: '>=0.2.0-rc.2', peerStatus: 'ok',
-          publishedAt: '2026-11-01T00:00:00.000Z', homepage: 'https://example.com/alpha', repository: null,
-        },
-        {
-          name: 'beta-plugin', title: 'Beta Plugin', description: null, version: null,
-          category: null, enginesDsh: null, peerStatus: 'unknown',
-          publishedAt: null, homepage: null, repository: null,
-        },
-      ],
-    }
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      if (url.startsWith('/.sage/extensions/catalog')) {
-        const q = decodeURIComponent(/[?&]q=([^&]*)/.exec(url)?.[1] ?? '')
-        if (q === 'sanbao-fixture-no-match-20261114') {
-          return Response.json({ state: 'read', capturedAt: catalogWire.capturedAt, query: q, total: 0, items: [] })
-        }
-        return Response.json({ ...catalogWire, query: q })
-      }
-      return Response.json(wire)
-    }))
+    // T16: the store read is the only wire fact on this mount — the retired catalog route is
+    // no longer read by the market board.
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(wire)))
 
     const container = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
     await click(control(container, '市场'))
 
-    // 1. T16 market.plugins.registry: three layers projected from the generated registry.
+    // 1. T16 market.plugins.registry: two layers projected from the generated registry.
     const board = container.querySelector('section[aria-label="插件市场"]') as HTMLElement
     expect(board).not.toBeNull()
     const preinstalledSection = board.querySelector('section[aria-label="预装插件"]') as HTMLElement
     expect(preinstalledSection.querySelectorAll('.market-snapshot-card')).toHaveLength(2)
     const recommendedSection = board.querySelector('section[aria-label="推荐插件"]') as HTMLElement
-    expect(recommendedSection.querySelectorAll('.market-snapshot-card')).toHaveLength(6)
+    expect(recommendedSection.querySelectorAll('.market-snapshot-card')).toHaveLength(2)
 
     // 2. Card facts: tier/trust badges, peer compatibility, credentials and permissions are
     // all visible — no safety fact hides behind a detail page.
@@ -588,9 +555,12 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     // peers satisfy — the card must now say compatible and mounted instead of blocked.
     expect(translatorCard.textContent).toContain('兼容 0.2.2-rc.5')
     expect(translatorCard.textContent).toContain('运行时在位')
-    const imCard = recommendedSection.querySelector('[data-market-entry="@xmanrui/dsh-im"]') as HTMLElement
-    expect(imCard.textContent).toContain('兼容性待验证')
-    expect(imCard.textContent).toContain('pluginManager.inspect')
+    expect(sellerCard.textContent).toContain('属于专家 觅位（Amazon商品与搜索运营）')
+    const browserCard = recommendedSection.querySelector('[data-market-entry="@wxg-prc-cpg/browser-skill-dsh-plugin"]') as HTMLElement
+    expect(browserCard.textContent).toContain('兼容 0.2.2-rc.5')
+    const modlensCard = recommendedSection.querySelector('[data-market-entry="modlens"]') as HTMLElement
+    expect(modlensCard.textContent).toContain('兼容性待验证')
+    expect(modlensCard.textContent).toContain('pluginManager.inspect')
 
     // 3. Honest install disclosure: mounted preinstalled cards disable the install
     // affordance (已装载) — never a fake success either direction.
@@ -599,24 +569,18 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     expect(control(translatorCard as HTMLElement, 'Translator 已装载').disabled).toBe(true)
     expect(translatorCard.textContent).not.toContain('安装动作未接线')
 
-    // 4. Catalog feed: the proxied CDN slice renders with peer badges after the debounce.
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
-    const catalogSection = board.querySelector('section[aria-label="社区目录"]') as HTMLElement
-    expect(catalogSection.textContent).toContain('匹配 2 条')
-    const alphaCard = catalogSection.querySelector('[data-market-entry="alpha-plugin"]') as HTMLElement
-    expect(alphaCard.textContent).toContain('兼容 0.2.2-rc.5')
-    const betaCard = catalogSection.querySelector('[data-market-entry="beta-plugin"]') as HTMLElement
-    expect(betaCard.textContent).toContain('兼容性待验证')
+    // 4. ADR-0652 D2: the community catalog is retired; the market keeps the Sage-official
+    // registry only, and the first batch is exactly BrowserSkill + ModLens.
+    expect(board.querySelector('section[aria-label="社区目录"]')).toBeNull()
+    expect(recommendedSection.textContent).toContain('首批仅上架 BrowserSkill 与 ModLens')
 
-    // 5. The shared market search filters curated cards locally (catalog refetches on query).
+    // 5. The shared market search filters curated cards locally.
     const marketSearch = container.querySelector<HTMLInputElement>('input[aria-label="搜索市场"]')!
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(marketSearch, 'sanbao-fixture-no-match-20261114')
     await act(async () => { marketSearch.dispatchEvent(new Event('input', { bubbles: true })) })
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
     expect(preinstalledSection.querySelectorAll('.market-snapshot-card')).toHaveLength(0)
-    expect(catalogSection.textContent).toContain('没有匹配的目录条目')
+    expect(recommendedSection.querySelectorAll('.market-snapshot-card')).toHaveLength(0)
     await click(control(container, '清空市场搜索'))
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
 
     // Switch to Skills market
     await click(container.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="技能"]') as HTMLElement)

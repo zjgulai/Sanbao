@@ -75,6 +75,15 @@ describe('EP-1 compact expert catalogue', () => {
     expect(container.querySelector('.experts-grid.sg-employee-grid')).toBeNull()
   })
 
+  it('resolves a legacy expert deep link by stable entity id and consumes it once (A19)', async () => {
+    const consumed = vi.fn()
+    const container = await mountFlushed({ initialExpertId: 'AGT-022', onConsumedInitialExpert: consumed })
+    expect(container.querySelector('.sg-profile-hero')).not.toBeNull()
+    expect(container.textContent).toContain('觅位')
+    expect(container.textContent).toContain('Amazon商品与搜索运营')
+    expect(consumed).toHaveBeenCalledTimes(1)
+  })
+
   it('switches all 53 expert avatars reactively when document data-sage-style changes across the 5 theme styles', async () => {
     const container = await mountFlushed()
     const pairs = [

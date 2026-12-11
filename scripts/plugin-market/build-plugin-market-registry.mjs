@@ -13,9 +13,12 @@ const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
 const defaultAssetsRoot = join(repoRoot, 'assets/plugin-market')
 const defaultProjection = join(repoRoot, 'apps/sage-shell/src/product/plugin-market-registry.generated.ts')
 
-export const CATALOG_INDEX_URL = 'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json'
-const CATALOG_FORMAT = 1
 const TIERS = Object.freeze(['preinstalled', 'recommended'])
+// ADR-0652 D2: the first market batch is exactly BrowserSkill and ModLens. Univer Office is
+// not listed (base-built Office suite), and DSH-IM belongs to the connector surface.
+const FIRST_BATCH_RECOMMENDED_IDS = Object.freeze(['browser-skill', 'modlens'])
+const FORBIDDEN_ENTRY_IDS = Object.freeze(['dsh-univer-office', 'dsh-im'])
+const EXPERT_ID = /^(?:AGT|MGT)-\d{3}$/
 const ORIGINS = Object.freeze(['official', 'community'])
 const TRUSTS = Object.freeze(['official', 'verified', 'unverified'])
 const PEER_STATUSES = Object.freeze(['ok', 'incompatible', 'unknown'])
@@ -41,19 +44,12 @@ function validateSpec(spec) {
 export function validatePluginMarketRegistry(registry) {
   const violations = []
   if (!requireRecord(registry)) return ['registry must be an object']
-  if (registry.schema !== 'sage.plugin-market/v1') violations.push('schema must be sage.plugin-market/v1')
+  if (registry.schema !== 'sage.plugin-market/v2') violations.push('schema must be sage.plugin-market/v2')
+  if (registry.catalogSource !== undefined) {
+    violations.push('catalogSource is retired; the market keeps only the Sage-official curated registry (ADR-0652 D2)')
+  }
   if (registry.harnessPeerVersion !== BASE_DSH_VERSION) {
     violations.push(`harnessPeerVersion must equal the base version ${BASE_DSH_VERSION} (single source: apps/sage-shell/package.json dsh pins, ADR-0571)`)
-  }
-  const catalog = registry.catalogSource
-  if (!requireRecord(catalog)) {
-    violations.push('catalogSource must be an object')
-  } else {
-    if (catalog.id !== 'dsh-plugin-catalog') violations.push('catalogSource.id must be dsh-plugin-catalog')
-    if (catalog.indexUrl !== CATALOG_INDEX_URL) violations.push('catalogSource.indexUrl must be the pinned CDN index')
-    if (catalog.license !== 'CC0') violations.push('catalogSource.license must be CC0')
-    if (catalog.format !== CATALOG_FORMAT) violations.push('catalogSource.format must be 1')
-    if (!isText(catalog.note)) violations.push('catalogSource.note must be non-empty text')
   }
   const entries = registry.entries
   if (!Array.isArray(entries) || entries.length < 2) {
@@ -108,6 +104,18 @@ export function validatePluginMarketRegistry(registry) {
       violations.push(`${label}.credentials must be an array of text (empty array allowed)`)
     }
     if (!isText(raw.permissions)) violations.push(`${label}.permissions must be non-empty`)
+    if (raw.ownerExpert !== undefined && raw.ownerExpert !== null) {
+      const owner = raw.ownerExpert
+      if (!requireRecord(owner)) {
+        violations.push(`${label}.ownerExpert must be an object when present`)
+      } else {
+        if (typeof owner.expertId !== 'string' || !EXPERT_ID.test(owner.expertId)) {
+          violations.push(`${label}.ownerExpert.expertId must be an AGT-/MGT- id`)
+        }
+        if (!isText(owner.expertAlias, 40)) violations.push(`${label}.ownerExpert.expertAlias must be non-empty`)
+        if (!isText(owner.expertTitle, 120)) violations.push(`${label}.ownerExpert.expertTitle must be non-empty`)
+      }
+    }
     if (raw.homepage !== undefined && raw.homepage !== null && !HTTPS_URL.test(raw.homepage)) {
       violations.push(`${label}.homepage must be an https URL when present`)
     }
@@ -116,6 +124,22 @@ export function validatePluginMarketRegistry(registry) {
   }
   if (preinstalled < 1) violations.push('registry must carry at least 1 preinstalled entry')
   if (recommended < 1) violations.push('registry must carry at least 1 recommended entry')
+  for (const forbidden of FORBIDDEN_ENTRY_IDS) {
+    if (seenIds.has(forbidden)) {
+      violations.push(`${forbidden}: must not be listed in the plugin market (ADR-0652 D2 re-homes it to connectors or excludes it)`)
+    }
+  }
+  const recommendedIds = entries
+    .filter((entry) => requireRecord(entry) && entry.tier === 'recommended')
+    .map((entry) => entry.id)
+    .sort()
+  if (recommendedIds.join('|') !== FIRST_BATCH_RECOMMENDED_IDS.join('|')) {
+    violations.push(`recommended entries must be exactly ${FIRST_BATCH_RECOMMENDED_IDS.join(', ')} for the first batch (ADR-0652 D2)`)
+  }
+  const seller = entries.find((entry) => requireRecord(entry) && entry.id === 'seller-protocol')
+  if (seller !== undefined && !requireRecord(seller.ownerExpert)) {
+    violations.push('seller-protocol must carry ownerExpert attribution (WP9: 19 项并入亚马逊运营专家)')
+  }
   return violations
 }
 
@@ -155,18 +179,15 @@ export interface PluginMarketEntry {
   readonly peerNote: string | null
   readonly credentials: readonly string[]
   readonly permissions: string
+  readonly ownerExpert?: PluginMarketAttribution | null
   readonly homepage?: string | null
 }
 
-export interface PluginMarketCatalogSource {
-  readonly id: string
-  readonly indexUrl: string
-  readonly license: string
-  readonly format: number
-  readonly note: string
+export interface PluginMarketAttribution {
+  readonly expertId: string
+  readonly expertAlias: string
+  readonly expertTitle: string
 }
-
-export const PLUGIN_MARKET_CATALOG_SOURCE: PluginMarketCatalogSource = ${JSON.stringify(registry.catalogSource, null, 2).split('\n').join('\n')}
 
 export const PLUGIN_MARKET_REGISTRY: readonly PluginMarketEntry[] = [
 ${rows}
