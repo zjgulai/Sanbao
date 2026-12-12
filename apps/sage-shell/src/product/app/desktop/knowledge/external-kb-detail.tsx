@@ -4,31 +4,18 @@
  * The document count is unknown for an external library — it must never read 0 or a tool count.
  * A removed connector keeps its failure reason instead of silently becoming a normal base.
  */
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
-import type { KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
 import type { DesktopKnowledgeBase } from '../client/client-readout-parsers.js'
+import { ExternalKbScopeEdit } from './external-kb-scope-edit.js'
+import { OWNERSHIP_LABELS, RANGE_VALIDATION_LABELS } from './knowledge-scope-copy.js'
 import { ExternalQueryPreview } from './mcp-query-preview.js'
 import { LifecycleBoundaryLegend, OperationReceiptPanel } from './operation-receipts-view.js'
 
-const OWNERSHIP_LABELS: Readonly<Record<KnowledgeOwnershipScope, string>> = {
-  personal: '我的',
-  org: '组织',
-  business_domain: '业务域',
-  business_scenario: '业务场景',
-  company: '公司',
-  sage_pack: 'Sage 知识包',
-}
+const VALIDATION_LABELS: Readonly<Record<string, string>> = RANGE_VALIDATION_LABELS
 
-const VALIDATION_LABELS: Readonly<Record<string, string>> = {
-  pending: '待验证',
-  verified: '已验证',
-  inaccessible: '无法访问',
-  unsupported: '不支持',
-  stale: '失效',
-}
-
-export function ExternalKnowledgeBaseDetail({ base }: { readonly base: DesktopKnowledgeBase }): ReactNode {
+export function ExternalKnowledgeBaseDetail({ base, onSaved }: { readonly base: DesktopKnowledgeBase, readonly onSaved?: () => void }): ReactNode {
+  const [editing, setEditing] = useState(false)
   const binding = base.mcpBinding
   if (binding === undefined) return null
   const range = binding.sourceRange
@@ -62,6 +49,13 @@ export function ExternalKnowledgeBaseDetail({ base }: { readonly base: DesktopKn
       </details>
       : null}
     <p className="page-note">检索使用规程只影响提示词；范围隔离由服务端按资料范围执行。</p>
+    <div className="knowledge-detail-actions">
+      <button type="button" className="text-button" aria-label={`编辑归属与范围 ${base.name}`}
+        onClick={() => setEditing(true)}>编辑归属与范围</button>
+    </div>
+    {editing
+      ? <ExternalKbScopeEdit base={base} onClose={() => setEditing(false)} {...(onSaved === undefined ? {} : { onSaved })} />
+      : null}
     <ExternalQueryPreview baseId={base.baseId} />
     <OperationReceiptPanel receipts={null} />
     <LifecycleBoundaryLegend />

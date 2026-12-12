@@ -116,7 +116,10 @@ export function writeLocalJsonMap<T>(kind: 'observed' | 'shortcuts', map: Readon
 
 const DRAFT_RECOVERY_KEY = 'sageDraftRecovery'
 const UI_CHROME_RECOVERY_KEY = 'sageUiChromeRecovery'
+const QUEUE_SCOPE_RECOVERY_KEY = 'sageQueueScopeRecovery'
 const MAX_RECOVERY_DRAFTS = 16
+const MAX_RECOVERY_QUEUE_SCOPES = 32
+const MAX_QUEUE_SCOPE_CHARS = 400
 const MAX_RECOVERY_DRAFT_CHARS = 8_192
 
 export interface PersistedUiChromeState {
@@ -269,6 +272,36 @@ export function consumeDraftRecoveryBag(): Record<string, string> {
     }
   }
   return {}
+}
+
+/** T-W6-02: the queue item's frozen knowledge-scope summary must survive a reload. The bag is
+ *  the same local `window.name` channel the draft recovery uses; a durable UI-session write is not
+ *  needed because a queue item is only meaningful while its session surface is mounted. */
+export function writeQueueScopeRecoveryBag(scopes: Readonly<Record<string, string>>): void {
+  const entries: Record<string, string> = {}
+  let count = 0
+  for (const [key, value] of Object.entries(scopes)) {
+    if (key === '' || key.length > 128 || value === '') continue
+    if (count >= MAX_RECOVERY_QUEUE_SCOPES) break
+    entries[key] = value.length > MAX_QUEUE_SCOPE_CHARS ? value.slice(0, MAX_QUEUE_SCOPE_CHARS) : value
+    count += 1
+  }
+  writeSessionWindowBag({ [QUEUE_SCOPE_RECOVERY_KEY]: count > 0 ? entries : null })
+}
+
+export function consumeQueueScopeRecoveryBag(): Record<string, string> {
+  const bag = readSessionWindowBag()
+  const raw = bag[QUEUE_SCOPE_RECOVERY_KEY]
+  if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const restored: Record<string, string> = {}
+  let count = 0
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= MAX_RECOVERY_QUEUE_SCOPES) break
+    if (key === '' || key.length > 128 || typeof value !== 'string' || value === '') continue
+    restored[key] = value.length > MAX_QUEUE_SCOPE_CHARS ? value.slice(0, MAX_QUEUE_SCOPE_CHARS) : value
+    count += 1
+  }
+  return restored
 }
 
 export function writeUiChromeRecoveryBag(patch: PersistedUiChromeState): void {

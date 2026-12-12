@@ -272,7 +272,7 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
     {!baseCitationEnabled ? <p className="page-note" role="status" data-citation="disabled">当前知识库处于引用关闭态：发送消息时不会自动检索库内资料。</p> : null}
     {importNote !== '' ? <p className="page-note" role="status">{importNote}</p> : null}
     {resolvedBase?.kind === 'mcp' && resolvedBase.mcpBinding !== undefined
-      ? <ExternalKnowledgeBaseDetail base={resolvedBase} />
+      ? <ExternalKnowledgeBaseDetail base={resolvedBase} {...(onImported === undefined ? {} : { onSaved: onImported })} />
       : detail === null
       ? <p className="page-note" role="status">{`正在读取知识库「${name}」…`}</p>
       : detail.state === 'unavailable'

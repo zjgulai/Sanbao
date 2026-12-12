@@ -5,7 +5,7 @@ import type { DesktopRead } from '../client/client.js'
 import { useNetworkStatus } from '../client/network-status.js'
 import { SUBMIT_GATE_SENTENCE, type DesktopSession, type DesktopSessionContext, type DesktopSessionAction } from './session.js'
 import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession, type SessionStreamReasoningBlock } from './session-transport.js'
-import { consumeDraftRecoveryBag, schedulePersistDraftsToUiSession, writeDraftRecoveryBag } from './session-window-bag.js'
+import { consumeDraftRecoveryBag, consumeQueueScopeRecoveryBag, schedulePersistDraftsToUiSession, writeDraftRecoveryBag, writeQueueScopeRecoveryBag } from './session-window-bag.js'
 import {
   createSessionStreamBuffer,
   type SessionStreamBuffer,
@@ -105,7 +105,9 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   const staleOfflineRef = useRef(false)
   const [pendingSend, setPendingSend] = useState<PendingSendEcho | null>(null)
   /** T-W2-05: each queued user task freezes the knowledge scope it was submitted with. */
-  const [queueKnowledgeScopes, setQueueKnowledgeScopes] = useState<Readonly<Record<string, string>>>({})
+  const initialQueueScopesRef = useRef<Record<string, string> | null>(null)
+  if (initialQueueScopesRef.current === null) initialQueueScopesRef.current = consumeQueueScopeRecoveryBag()
+  const [queueKnowledgeScopes, setQueueKnowledgeScopes] = useState<Readonly<Record<string, string>>>(initialQueueScopesRef.current)
   const [settlingStale, setSettlingStale] = useState<SettlingStaleSnapshot | null>(null)
   const initialDraftsRef = useRef<Record<string, string> | null>(null)
   if (initialDraftsRef.current === null) initialDraftsRef.current = consumeDraftRecoveryBag()
@@ -576,7 +578,11 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
         setNotice(describeControlRefusal(outcome.code) ?? explainRefusal('本次操作未受理', outcome.code, '草稿已保留。'))
       } else if (outcome.kind === 'accepted' || outcome.kind === 'deferred') {
         if (outcome.kind === 'deferred' && options?.knowledgeSummary !== undefined) {
-          setQueueKnowledgeScopes((prev) => ({ ...prev, [outcome.itemId]: options.knowledgeSummary! }))
+          setQueueKnowledgeScopes((prev) => {
+            const next = { ...prev, [outcome.itemId]: options.knowledgeSummary! }
+            writeQueueScopeRecoveryBag(next)
+            return next
+          })
         }
         if (draftRef.current.revision === submitted.revision) changeDraft('')
         setNotice(outcome.kind === 'accepted' ? '已进入收件箱，执行进度以会话记录为准。' : '已保留到待继续队列，尚未派发。')
@@ -632,6 +638,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       if (!(itemId in prev)) return prev
       const next = { ...prev }
       delete next[itemId]
+      writeQueueScopeRecoveryBag(next)
       return next
     }) }
 }
