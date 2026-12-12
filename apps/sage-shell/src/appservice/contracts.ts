@@ -4769,7 +4769,7 @@ export interface ServiceProviders {
    *  book, device-local behind local-system admission. Reads answer records plus the
    *  effective price book; writes are the two named acts above. */
   readonly cloudCommerceRead: (request: import('./cloud-commerce-contracts.js').CloudCommerceRequest) => Promise<Response>
-  readonly cloudCommerceOpenWebsite: () => Promise<Response>
+  readonly cloudCommerceAction: (action: import('./cloud-commerce-contracts.js').CloudCommerceAction) => Promise<Response>
   readonly billingRead: () => Promise<Response>
   readonly billingWrite: (request: BillingWriteRequest) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
@@ -5024,3 +5024,7 @@ export interface MemorySource {
   readonly refId: string
   readonly label: string
 }
+
+/** T-W4-02-WIRE: the Store action grammar stays in its own contract module; renderer code may
+ *  import the type here because `appservice/contracts` is an admitted renderer dependency. */
+export type { CloudCommerceAction } from './cloud-commerce-contracts.js'

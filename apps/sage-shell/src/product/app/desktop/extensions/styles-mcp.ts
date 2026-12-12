@@ -40,4 +40,8 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .sage-desktop .connector-drawer h2 { font-size: var(--sage-fs-section); color: var(--sage-ink); }
 .sage-desktop .connector-danger-zone { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--sage-border-tertiary); }
 @media (max-width: 1024px) { .sage-desktop .connector-drawer { width: min(400px, calc(100% - 48px)); } }
+/* T-W4-02-WIRE: the live Store section, its appeal form and the 55 library projection. */
+.sage-desktop .sage-store-section { display: flex; flex-direction: column; gap: 12px; }
+.sage-desktop .sage-store-appeal { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--sage-border-tertiary); }
+.sage-desktop .store-deliverables-library { display: flex; flex-direction: column; gap: 12px; }
 `

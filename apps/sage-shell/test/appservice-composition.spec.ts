@@ -190,7 +190,7 @@ describe('matter projection slot (WT-02D.1)', () => {
       'cancelAttachment',
       'closeArtifact',
       // BC-19: personal cloud read and main-configured website opening.
-      'cloudCommerceOpenWebsite',
+      'cloudCommerceAction',
       'cloudCommerceRead',
       'collaborationWrite',
       // T-W3-04: the protected workbook confirm act.

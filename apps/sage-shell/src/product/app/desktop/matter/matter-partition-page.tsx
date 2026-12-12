@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { DesktopArtifacts, DesktopMatterList, DesktopMatterListItem } from '../client/client.js'
 import { DeliverablesAssetLibrarySection } from '../session/deliverables-asset-library.js'
+import { StoreDeliverablesSection } from '../session/store-deliverables-section.js'
 import type { Page } from '../desktop-home-content.js'
 import { InboxChannelsDrawer } from '../inbox/inbox-channels-drawer.js'
 import { InboxChannelsSection } from '../inbox/inbox-channels-section.js'
@@ -268,12 +269,15 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
         <InboxChannelsSection onChannelsChange={setInlineChannels} />
       </div>
       : page === 'acceptance' && deliverableTab === 'library'
-      ? (artifacts === undefined
+      ? <>
+        {artifacts !== undefined && artifacts.state === 'read' ? <StoreDeliverablesSection /> : null}
+        {artifacts === undefined
           ? <p className="page-note" role="status">产物资产尚未读取。</p>
           : artifacts.state === 'read' && artifacts.cards.length === 0
-            ? <StatePanel tone="empty" icon="grid" title="还没有产物资产。" detail="事项产出的报告、表格与简报会汇总在这里。"
+            ? <StatePanel tone="empty" icon="grid" title="还没有产物资产。" detail="事项产出的报告、表格与简报会汇总在这里；云端工作流交付见上方。"
               secondary={{ label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: () => setDeliverableTab('matters') }} />
-            : <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored} />)
+            : <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored} />}
+      </>
       : list === undefined
         ? <p className="page-note" role="status">任务列表尚未读取。</p>
         // A failed read is its own state, never an empty list: the sentence says so in the user's

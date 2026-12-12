@@ -1,4 +1,4 @@
-import { parseCloudCommerceRequest, isCloudCommerceWebsiteAction } from './cloud-commerce-contracts.js'
+import { parseCloudCommerceRequest, parseCloudCommerceAction } from './cloud-commerce-contracts.js'
 /** Pure route skeleton for the main-owned /.sage/* surface (spec §3.1). */
 import type {
   AcceptanceDecisionRequest,
@@ -672,8 +672,9 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (contentType !== 'application/json') return transportDenial(415)
     const body = await readActionBodyWithinLimit(request)
     if (body === undefined) return transportDenial(413)
-    if (!isCloudCommerceWebsiteAction(body)) return transportDenial(400)
-    return deps.providers.cloudCommerceOpenWebsite()
+    const storeAction = parseCloudCommerceAction(body)
+    if (storeAction === undefined) return transportDenial(400)
+    return deps.providers.cloudCommerceAction(storeAction)
   }
 
   if (url.pathname === SAGE_BILLING_PATH) {

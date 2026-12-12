@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import { Icon } from '../ui/icons.js'
 import { PageHeader } from '../ui/page-header.js'
+import { StoreWorkflowSection } from './store-workflow-section.js'
 
 /**
  * T-W1-01 (ADR-0653 D2 / ADR-0652 D2): the 工作流 first-level page.
@@ -28,6 +29,8 @@ export interface WorkflowsPaneProps {
   readonly refreshing?: boolean
   /** Opens 进行中, where a running instance is tracked. */
   readonly onOpenInProgress?: () => void
+  /** T-W4-02-WIRE: opens the expert page on a handoff seat. */
+  readonly onOpenExpert?: (expertId: string) => void
 }
 
 const UNAVAILABLE_COPY: Readonly<Record<WorkflowsPaneUnavailableReason, string>> = {
@@ -40,6 +43,7 @@ export function WorkflowsPane({
   onRefresh,
   refreshing = false,
   onOpenInProgress,
+  onOpenExpert,
 }: WorkflowsPaneProps): ReactNode {
   return (
     <section className="workflows-pane" aria-label="工作流">
@@ -76,6 +80,7 @@ export function WorkflowsPane({
           <p className="page-note">接入后此处显示市场与内置工作流列表。</p>
         </div>
       )}
+      <StoreWorkflowSection {...(onOpenExpert === undefined ? {} : { onOpenExpert })} />
     </section>
   )
 }

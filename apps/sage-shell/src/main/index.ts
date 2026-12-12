@@ -1227,7 +1227,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     vault,
     adapter,
     cloudCommerceRead: cloudCommerce.read,
-    cloudCommerceOpenWebsite: cloudCommerce.openWebsite,
+    cloudCommerceAction: cloudCommerce.action,
     identityFreshness: () => identitySessions.ensureFresh(),
     identityFailure: () => identitySessions.lastFailure(''),
     activeMatterContext,

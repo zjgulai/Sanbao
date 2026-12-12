@@ -16,6 +16,16 @@ export type StoreEstimate =
 
 export type StoreDeliverableKind = 'report' | 'reviews' | 'topics'
 
+export interface StoreQuoteView {
+  readonly quoteId: string
+  readonly workflow: string
+  readonly summary: string
+  readonly unitPrice: number
+  readonly maxCredits: number
+  readonly beta: boolean
+  readonly blocked: boolean
+}
+
 export interface StoreDeliverableView {
   readonly kind: StoreDeliverableKind
   readonly filename: string

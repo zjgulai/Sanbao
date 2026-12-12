@@ -189,11 +189,12 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         }}
       />
     case '工作流':
-      // T-W1-01: the catalogue is not wired this cycle, so the page is honest about it rather
-      // than rendering a fabricated list (red line 3). 进行中 tracks running instances.
+      // T-W4-02-WIRE: the Store catalogue now reaches the main-owned personal-cloud transport;
+      // a missing connection is rendered by the section's own honest StatePanel, not by a
+      // fabricated page-level reason. 进行中 tracks running instances.
       return <WorkflowsPane
-        unavailableReason="workflow-catalogue-unwired"
         onOpenInProgress={() => navigate('进行中')}
+        onOpenExpert={(expertId) => { setInitialExpertId(expertId); setPage('专家') }}
       />
     case '扩展':
       return <ExtensionsPage

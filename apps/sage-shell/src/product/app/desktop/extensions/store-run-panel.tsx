@@ -15,18 +15,11 @@ import {
   sampleNotice,
   copyUnlocked,
   type StoreDraftView,
+  type StoreQuoteView,
   type StoreEstimate,
   type StoreHandoffView,
   type StoreRunView,
 } from './store-run-contract.js'
-
-export interface StoreQuoteView {
-  readonly quoteId: string
-  readonly unitPrice: number
-  readonly maxCredits: number
-  readonly beta: boolean
-  readonly summary: string
-}
 
 export interface StoreRunPanelProps {
   readonly estimate: StoreEstimate

@@ -49,7 +49,7 @@ import type { WorkspaceRuleRecord, WorkspaceRuleWriteOutcome } from './workspace
 export interface SageAppServiceOptions {
   readonly viewState: SageViewState
   readonly cloudCommerceRead?: (request: CloudCommerceRequest) => Promise<Response>
-  readonly cloudCommerceOpenWebsite?: () => Promise<Response>
+  readonly cloudCommerceAction?: (action: import('../appservice/cloud-commerce-contracts.js').CloudCommerceAction) => Promise<Response>
   readonly vault: TokenVault
   readonly adapter: OidcAdapter
   /** AUTH-02A: request-local caller and main-owned active context. Neither may be reconstructed

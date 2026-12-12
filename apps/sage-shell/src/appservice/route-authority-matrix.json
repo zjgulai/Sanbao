@@ -3522,6 +3522,9 @@
         "billing",
         "orders",
         "order-detail",
+        "store-drafts",
+        "store-run",
+        "store-runs",
         "subscriptions",
         "usage"
       ],
@@ -3549,12 +3552,17 @@
       "classification": "personal-cloud",
       "policyProfile": "personal-cloud",
       "operations": [
-        "open-website"
+        "open-website",
+        "store-appeal",
+        "store-draft-export",
+        "store-estimate",
+        "store-quote",
+        "store-start"
       ],
       "callerBinding": "CB1",
-      "activeContext": "personal-session; no matter; main-configured fixed website",
+      "activeContext": "personal-session; no matter; main-configured fixed website and cloud store actions",
       "providers": [
-        "cloudCommerceOpenWebsite"
+        "cloudCommerceAction"
       ],
       "persistence": "none in appservice; cloud authority remains server-owned",
       "runtimeLevel": "main-owned personal cloud provider; unavailable without explicit configuration",

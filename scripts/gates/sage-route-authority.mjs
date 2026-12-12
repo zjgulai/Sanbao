@@ -3066,19 +3066,21 @@ export function checkSageRouteAuthority(input) {
       failRoute(path, 'contextSelection is only valid for the explicit context selection route')
     }
     if (expectedClassification === 'personal-cloud') {
-      const expectedProvider = rawRoute.method === 'GET' ? 'cloudCommerceRead' : 'cloudCommerceOpenWebsite'
-      const operations = rawRoute.method === 'GET' ? ['account', 'billing', 'orders', 'order-detail', 'subscriptions', 'usage'] : ['open-website']
-      const context = rawRoute.method === 'GET' ? 'personal-session; no matter; server bearer scope authorization' : 'personal-session; no matter; main-configured fixed website'
+      const expectedProvider = rawRoute.method === 'GET' ? 'cloudCommerceRead' : 'cloudCommerceAction'
+      const operations = rawRoute.method === 'GET'
+        ? ['account', 'billing', 'orders', 'order-detail', 'store-drafts', 'store-run', 'store-runs', 'subscriptions', 'usage']
+        : ['open-website', 'store-appeal', 'store-draft-export', 'store-estimate', 'store-quote', 'store-start']
+      const context = rawRoute.method === 'GET' ? 'personal-session; no matter; server bearer scope authorization' : 'personal-session; no matter; main-configured fixed website and cloud store actions'
       if (!sameStrings(rawRoute.providers, [expectedProvider])) failRoute(path, 'personal-cloud provider drift')
       if (!sameStrings(rawRoute.operations, operations)) failRoute(path, 'personal-cloud operations drift')
       if (rawRoute.activeContext !== context) failRoute(path, 'personal-cloud authority context drift')
       const identity = input.identityRouteGateText ?? readDefaultRepoText('apps/sage-shell/src/appservice/identity-route-gate.ts')
       if (identity.includes("'/.sage/cloud-commerce'")) failRoute(path, 'personal-cloud must not be identity-exempt')
       const branch = branchByConstant.get('SAGE_CLOUD_COMMERCE_PATH')?.source ?? ''
-      for (const required of ['parseCloudCommerceRequest(url.searchParams)', 'if (parsed === undefined) return transportDenial(400)', 'if (url.searchParams.size !== 0) return transportDenial(400)', 'if (!isCloudCommerceWebsiteAction(body)) return transportDenial(400)', 'return deps.providers.cloudCommerceRead(parsed)', 'return deps.providers.cloudCommerceOpenWebsite()']) {
+      for (const required of ['parseCloudCommerceRequest(url.searchParams)', 'if (parsed === undefined) return transportDenial(400)', 'if (url.searchParams.size !== 0) return transportDenial(400)', 'const storeAction = parseCloudCommerceAction(body)', 'if (storeAction === undefined) return transportDenial(400)', 'return deps.providers.cloudCommerceRead(parsed)', 'return deps.providers.cloudCommerceAction(storeAction)']) {
         if (!branch.includes(required)) failRoute(path, 'personal-cloud sealed route grammar drift')
       }
-      for (const provider of ['cloudCommerceRead', 'cloudCommerceOpenWebsite']) {
+      for (const provider of ['cloudCommerceRead', 'cloudCommerceAction']) {
         if (!input.compositionText.includes(`${provider}: options.${provider} ?? (async () => Response.json({ state: 'refused', code: 'cloud-not-configured' }))`)) failRoute(path, 'personal-cloud fail-closed composition drift')
       }
     }
@@ -3090,7 +3092,7 @@ export function checkSageRouteAuthority(input) {
       if ((runner.match(/return admission\(\) \?\? response/gu) ?? []).length !== 2) failRoute(path, 'personal-cloud final runner drift')
       const serviceChecks = ['await deps.identitySessions.ensureFresh()', "if (fresh.state !== 'fresh')", 'if (!sameLease(lease) ||', "deps.rootEligibility.admit(root.generation).state !== 'admitted'", 'controller.signal.aborted', 'controller.abort()', 'accessToken: () => sameLease(lease)', 'SAGE_CLOUD_COMMERCE_WEBSITE_URL', 'await deps.openExternal(config.baseUrl)']
       if (!serviceChecks.every(part => service.includes(part))) failRoute(path, 'personal-cloud fresh-session/fixed-website service drift')
-      if ((service.match(/deps\.rootEligibility\.admit\(root\.generation\)/gu) ?? []).length !== 2 || (service.match(/if \(!sameLease\(lease\)/gu) ?? []).length !== 2) failRoute(path, 'personal-cloud pre/post freshness checks drift')
+      if ((service.match(/deps\.rootEligibility\.admit\(root\.generation\)/gu) ?? []).length !== 4 || (service.match(/if \(!sameLease\(lease\)/gu) ?? []).length !== 4) failRoute(path, 'personal-cloud pre/post freshness checks drift')
     }
     const expectedLocalSystem = LOCAL_SYSTEM_PATHS.has(path)
     if (expectedLocalSystem) {

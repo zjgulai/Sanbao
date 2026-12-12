@@ -2016,7 +2016,7 @@ test('E2E-14: auth-lifecycle admission, playbook precheck, edit-drafts/create pr
 // Cloud reads are personal-session scoped, never local-system or matter projections.
 test('personal cloud authority rejects exemption, provider bypass and widened website action', () => {
   expectNamedFailure(check({ identityRouteGateText: "new Set(['/.sage/cloud-commerce'])" }), 'must not be identity-exempt')
-  expectNamedFailure(check({ routeSkeletonText: baseline.routeSkeletonText.replace('if (!isCloudCommerceWebsiteAction(body)) return transportDenial(400)', '') }), 'sealed route grammar drift')
+  expectNamedFailure(check({ routeSkeletonText: baseline.routeSkeletonText.replace('if (storeAction === undefined) return transportDenial(400)', '') }), 'sealed route grammar drift')
   expectNamedFailure(check({ compositionText: baseline.compositionText.replace("cloudCommerceRead: options.cloudCommerceRead ??", "cloudCommerceRead: bypass ??") }), 'fail-closed composition drift')
   const matrix = JSON.parse(baseline.matrixText)
   matrix.routes.find(row => row.path === '/.sage/cloud-commerce').activeContext = 'local-system'
@@ -2030,7 +2030,7 @@ test('personal cloud main admission cannot lose freshness, caller binding or fix
     expectNamedFailure(check({ cloudCommerceRunnerText: runner.replace(part, 'removed') }), 'runner drift')
   }
   for (const part of ['await deps.identitySessions.ensureFresh()', 'await deps.openExternal(config.baseUrl)', 'controller.abort()']) {
-    expectNamedFailure(check({ cloudCommerceSessionText: service.replace(part, 'removed') }), 'service drift')
+    expectNamedFailure(check({ cloudCommerceSessionText: service.split(part).join('removed') }), 'service drift')
   }
   expectNamedFailure(check({ cloudCommerceSessionText: service.replace('if (!sameLease(lease) ||', 'if (false ||') }), 'pre/post freshness checks drift')
 })
