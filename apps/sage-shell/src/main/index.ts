@@ -65,14 +65,12 @@ import { createRunLogs } from './observability/run-logs.js'; import { createRunT
 import { createPlans } from './session/plans.js'; import { createArtifactPreview } from './matter/artifact-preview.js'
 import { createPreviewContainer, createPreviewWindowContainer } from './shell/preview-window.js'; import { createExcelDiffWiring } from './files/excel-diff-wiring.js'
 import { createCompanionBrowserController } from './shell/companion-browser.js'
-import { createExternalLinks } from './shell/external-links.js'
-import { createSessionHistory } from './session/session-history.js'
+import { createExternalLinks } from './shell/external-links.js'; import { createSessionHistory } from './session/session-history.js'
 import { createClarifications } from './session/clarifications.js'
 import { createSessionAnchors } from './session/session-anchors.js'
 import { createSessionEdits } from './session/session-edits.js'
 import { createMessageFlags } from './session/message-flags.js'
-import { createToolResults } from './session/tool-results.js'
-import { createPendingInputs } from './session/pending-inputs.js'
+import { createToolResults } from './session/tool-results.js'; import { createPendingInputs } from './session/pending-inputs.js'
 import { createPreferences } from './settings/preferences.js'
 import { createPlaybookWiring } from './main-playbook-wiring.js'; import { createSessionUxWiring, dispatchAttentionDeepLink } from './session/session-ux-wiring.js'; import { readSubRuns } from './session/session-sub-runs.js'; import { readRoutingPolicy, resolveRouteChain, writeRoutingPolicy } from './settings/model-routing.js'
 import { createSettings } from './settings/settings.js'
@@ -588,7 +586,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     deliver: (notice) => notificationDelivery.deliver(notice),
   })
   let scheduleHostRestartImpl: (() => void) | null = null
-  const { inputSelections, sendWithSelections, planMode, approvals, modelQueue, terminal, capabilityWiring, feedback, searchWiring, sideChatWiring } = createSessionSatellitesWiring({
+  const { inputSelections, sendWithSelections, planMode, approvals, businessActions, modelQueue, terminal, capabilityWiring, feedback, searchWiring, sideChatWiring } = createSessionSatellitesWiring({
     paths,
     host,
     runtimeInventoryReadiness,
@@ -1017,6 +1015,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         : { ok: false as const, code: 'environment-unavailable' as const }
     },
     actionConfirmations,
+    // T-W6-01: one main-owned prepare port; the domain whitelist and the pending store decide.
+    prepareBusinessAction: (intent: import('../appservice/contracts.js').BusinessActionIntentV1) => businessActions.prepare({ matterRef: intent.matterRef, action: intent.businessAction }),
   }
 
   // Ticket 013: one in-process reference store

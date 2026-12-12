@@ -35,6 +35,7 @@ import { useHomeGuideFacts } from './settings/home-guide.js'
 import { type SettingsPane } from './settings/settings-view.js'
 import { useDesktopSession } from './session/session-controller.js'
 import { describeControlRefusal, answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, revokeDesktopApprovalGrant, withdrawDesktopApproval, type SessionControlResult } from './session/session-controls.js'
+import { prepareDesktopBusinessAction } from './session/session-business-actions.js'
 import type { DesktopClarificationAnswer } from './session/session.js'
 import { EXPERT_PRESET_BUNDLES } from '../../experts/expert-skill-bundles.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
@@ -705,6 +706,16 @@ export function DesktopPage({
                 : {})}
               onOpenExternal={(url) => runOpenExternal(url)}
               onSuggest={suggest}
+              onBusinessAction={(action) => {
+                void prepareDesktopBusinessAction(session.context.matterRef, action).then((result) => {
+                  if (result.ok) {
+                    setNotice('已进入待审批：状态待核定')
+                    refreshNow()
+                  } else {
+                    setNotice(describeControlRefusal(result.code) ?? '该行动未进入审批：已拦截')
+                  }
+                })
+              }}
               onRetryTurn={(promptText) => {
                 changeDraft(stripInjectedUserContext(promptText).displayUserText)
                 void actOnSession('send')

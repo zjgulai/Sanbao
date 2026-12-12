@@ -11,6 +11,7 @@
  * actions (external link / artifact preview) built by the renderer.
  */
 import type {
+  ToolResultBusinessCard,
   ToolResultFallbackField,
   ToolResultField,
   ToolResultUnsupportedView,
@@ -21,6 +22,12 @@ import { readExternalUrl } from '../shell/external-links.js'
 import type { ArtifactRecord } from '../matter/artifacts.js'
 import { isRecord } from '../../base/record.js'
 import { scrubSensitiveText } from './approval-summary.js'
+import {
+  parseCommerceDiagnosticsDTO,
+  parseContentReviewReport,
+  parseKnowledgeCoverageSummary,
+  parseMarketInsightItems,
+} from '../../domain/evo-contracts.js'
 
 const MAX_RESULTS = 32
 const MAX_TITLE = 200
@@ -86,6 +93,39 @@ function sanitizedSnapshot(raw: unknown): string {
 
 function fallbackOf(raw: Record<string, unknown>, reason: string): ToolResultFallbackField {
   return { kind: 'fallback', code: FALLBACK_CODE, techDetail: `${reason} · ${sanitizedSnapshot(raw)}` }
+}
+
+/** T-W6-01: the four structured business types are projected only after their own domain guard
+ *  admits every field. A malformed payload never yields a partial card: it degrades to the same
+ *  sanitized `fallback` field the tolerant table path uses. */
+type StructuredBusiness = { readonly card: ToolResultBusinessCard } | { readonly reason: string }
+
+function structuredBusinessOf(raw: Record<string, unknown>): StructuredBusiness | null {
+  if (raw.type === 'commerce-diagnostics') {
+    const diagnostics = parseCommerceDiagnosticsDTO(raw.diagnostics)
+    return diagnostics === null
+      ? { reason: '经营诊断卡片缺少可核验字段' }
+      : { card: { kind: 'commerce-diagnostics', diagnostics } }
+  }
+  if (raw.type === 'market-insights') {
+    const items = parseMarketInsightItems(raw.items)
+    return items === null
+      ? { reason: '市场洞察卡片缺少可核验字段' }
+      : { card: { kind: 'market-insights', items } }
+  }
+  if (raw.type === 'content-review') {
+    const report = parseContentReviewReport(raw.report)
+    return report === null
+      ? { reason: '内容审核卡片缺少可核验字段' }
+      : { card: { kind: 'content-review', report } }
+  }
+  if (raw.type === 'knowledge-coverage') {
+    const coverage = parseKnowledgeCoverageSummary(raw.coverage)
+    return coverage === null
+      ? { reason: '知识覆盖摘要缺少可核验字段' }
+      : { card: { kind: 'knowledge-coverage', coverage } }
+  }
+  return null
 }
 
 /** Tolerant key-values: scalar values are shown, a missing name becomes an explicit placeholder,
@@ -184,6 +224,15 @@ export function createToolResults(deps: ToolResultsDeps): ToolResultsStore {
     // A2: the fold's turn stamp passes through when present; producers that predate it (or the
     // commerce declarations, which carry no turn fact) read as null — never inferred.
     const turn = typeof raw.turn === 'number' && Number.isSafeInteger(raw.turn) ? raw.turn : null
+    // T-W6-01: structured business payloads take their own guarded slot. A malformed payload is
+    // a renderable fallback field, never a partially-shaped card and never a vanished row.
+    const structured = structuredBusinessOf(raw)
+    if (structured !== null) {
+      if ('card' in structured) {
+        return { resultId, tool, title, at, turn, state: 'read', fields: [], businessCard: structured.card }
+      }
+      return { resultId, tool, title, at, turn, state: 'read', fields: [fallbackOf(raw, structured.reason)] }
+    }
     const supported = raw.type === 'text' || raw.type === 'key-values' || raw.type === 'table' || raw.type === 'link' || raw.type === 'image'
     if (supported) {
       const field = raw.type === 'image' ? imageFieldOf(raw) : fieldOf(raw)

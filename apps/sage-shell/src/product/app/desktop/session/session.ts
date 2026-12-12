@@ -7,6 +7,7 @@ import type { DesktopApprovals } from './session-approvals.js'
 import { parseContextUsage, type DesktopContextUsage } from './session-compaction.js'
 import { parseDesktopTurns, type DesktopTurnStream } from './session-turns.js'
 import { parseToolResults } from './session-tool-results.js'
+import type { ToolResultBusinessCard } from '../../../../appservice/contracts.js'
 
 export { generation, reference } from './session-parse.js'
 export type {
@@ -269,7 +270,7 @@ export type DesktopToolResultField =
   | { readonly kind: 'refused', readonly code: string }
   | { readonly kind: 'fallback', readonly code: string, readonly techDetail: string }
 export type DesktopToolResult =
-  | { readonly resultId: string, readonly tool: string, readonly title: string, readonly at: string, readonly turn: number | null, readonly state: 'read', readonly fields: readonly DesktopToolResultField[] }
+  | { readonly resultId: string, readonly tool: string, readonly title: string, readonly at: string, readonly turn: number | null, readonly state: 'read', readonly fields: readonly DesktopToolResultField[], readonly businessCard?: ToolResultBusinessCard }
   | { readonly resultId: string, readonly tool: string, readonly title: string, readonly at: string, readonly turn: number | null, readonly state: 'unsupported', readonly declaredType: string }
 export type DesktopToolResults =
   | { readonly state: 'read', readonly results: readonly DesktopToolResult[] }

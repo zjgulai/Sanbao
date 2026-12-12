@@ -19,6 +19,9 @@ export interface DesktopApprovalCard {
   readonly reason: string | null
   readonly withdrawable: boolean
   readonly summary?: DesktopApprovalSummary
+  /** T-W6-01: a locally minted chat business action. Present = the dock renders the amber
+   *  状态待核定 card; the technical intent stays in the collapsed diagnostic. */
+  readonly businessAction?: { readonly actionId: string, readonly intent: string, readonly label: string }
 }
 export interface DesktopApprovalLapsed extends DesktopApprovalCard {
   readonly lapse: 'stopped' | 'gone'
@@ -84,6 +87,12 @@ export function parseApprovals(input: unknown): DesktopApprovals | null {
       callId: typeof card.callId === 'string' && card.callId !== '' ? card.callId : null,
       reason: typeof card.reason === 'string' ? card.reason : null, withdrawable: card.withdrawable,
       ...(summary === undefined ? {} : { summary }),
+      ...(isRecord(card.businessAction)
+        && typeof card.businessAction.actionId === 'string' && card.businessAction.actionId !== ''
+        && typeof card.businessAction.intent === 'string' && card.businessAction.intent !== ''
+        && typeof card.businessAction.label === 'string'
+        ? { businessAction: { actionId: card.businessAction.actionId, intent: card.businessAction.intent, label: card.businessAction.label } }
+        : {}),
     })
   }
   const lapsed: DesktopApprovalLapsed[] = []

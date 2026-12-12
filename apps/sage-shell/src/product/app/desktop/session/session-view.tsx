@@ -27,6 +27,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopJobs, DesktopModelQueue, DesktopPendingItem, DesktopPlans, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import type { DesktopTurnStream } from './session-turns.js'
+import type { DiagnosticAction } from '../../../../domain/evo-contracts.js'
+import { firstKnowledgeCoverage } from './session-tool-results.js'
 import type {
   DesktopAnchorLocateOutcome,
   DesktopAnchorOutcome,
@@ -128,6 +130,8 @@ export interface DesktopSessionViewProps {
   readonly observeNote?: string | null
   readonly onOpenExternal?: (url: string) => void
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
+  /** T-W6-01: a ready business action prepares its pending approval through main. */
+  readonly onBusinessAction?: (action: DiagnosticAction) => void
   readonly onRetryTurn?: (text: string) => void
   readonly onConfigureModels?: () => void
   readonly onOpenOrchestration?: () => void
@@ -150,7 +154,7 @@ export function DesktopSessionView({
   terminal = null, jobs = null, toolResults = null, plans = null, onPlansChanged, sideChats = null, matterRef, sessionId = null, agentPreset = null, onSideChatChanged, reviews, onReviewsChanged, onTitleCommit,
   onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
-  onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onRetryTurn, onConfigureModels, onOpenOrchestration,
+  onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onRetryTurn, onConfigureModels, onOpenOrchestration,
   dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft,
 }: DesktopSessionViewProps): ReactNode {
   const [railClosed, setRailClosed] = useState(() => consumeUiChromeRecoveryField('rightRailClosed') ?? true)
@@ -517,6 +521,8 @@ export function DesktopSessionView({
     [reviews, matterRef],
   )
 
+  const knowledgeCoverage = useMemo(() => firstKnowledgeCoverage(toolResults), [toolResults])
+
   const nodes = useMemo(() => assembleConversation({
     executing: execution === 'executing',
     turns: visibleTurns,
@@ -558,6 +564,7 @@ export function DesktopSessionView({
     deliveryAcceptance,
     reviewReport,
     modelQueue,
+    toolResults,
     commandResult: lastCommand === null ? null : {
       command: lastCommand.kind,
       title: lastCommand.kind === 'success' ? '命令已完成' : '命令失败',
@@ -567,7 +574,7 @@ export function DesktopSessionView({
     mgtAdvisor: isMgtAdvisoryRef(agentPreset),
     localTokenWarning,
     failureTechDetail: replyError?.message ?? null,
-  }), [execution, visibleTurns, turnStreams, messages, messageEditableRefs, turnProcess, lastTurnEnd, replyError, failureCopy, failureActions, streamBroken, approvals, clarifications, effectiveSuggestions, artifacts, subRuns, deliveryAcceptance, reviewReport, modelQueue, lastCommand, agentPreset, localTokenWarning])
+  }), [execution, visibleTurns, turnStreams, messages, messageEditableRefs, turnProcess, lastTurnEnd, replyError, failureCopy, failureActions, streamBroken, approvals, clarifications, effectiveSuggestions, artifacts, subRuns, deliveryAcceptance, reviewReport, modelQueue, lastCommand, agentPreset, localTokenWarning, toolResults])
 
   const effectiveParticipants = useMemo(() => (
     participants !== undefined ? participants : (reviews?.state === 'read' && matterRef !== undefined
@@ -648,6 +655,7 @@ export function DesktopSessionView({
           queue={queue}
           {...(queueKnowledgeScopes === undefined ? {} : { queueKnowledgeScopes })}
           toolResults={toolResults}
+          {...(knowledgeCoverage === undefined ? {} : { knowledgeCoverage })}
           plans={plans}
           {...(onPlansChanged === undefined ? {} : { onPlansChanged })}
           {...(artifacts === undefined ? {} : { artifacts })}
@@ -689,6 +697,7 @@ export function DesktopSessionView({
           }}
           {...(lastUserPrompt !== null && onSuggest !== undefined ? { onRecoverFailurePrompt: () => onSuggest(lastUserPrompt, true) } : {})}
           onFocusActionDock={focusActionDock}
+          {...(onBusinessAction === undefined ? {} : { onBusinessAction })}
         />
         {fallbackDockVisible
           ? <SessionActionDock

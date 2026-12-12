@@ -29,6 +29,7 @@ import type { SessionPromptAttemptStorePort } from './session/session-prompt-att
 import { createInputSelections } from './session/input-selections.js'
 import { buildLocalSkillsRoster } from './main-collaboration-knowledge-wiring.js'
 import { createApprovals } from './session/approvals.js'
+import { createBusinessActions } from './session/business-actions.js'
 import { createModelQueue } from './session/model-queue.js'
 import { createPlanMode } from './session/plan-mode.js'
 import type { createPendingInputs } from './session/pending-inputs.js'
@@ -336,6 +337,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
+  const businessActions = createBusinessActions({ now: () => new Date().toISOString(), nextId: () => randomUUID() })
   const approvals = createApprovals({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
@@ -345,6 +347,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     ...(deps.onApprovalGrantScopes === undefined ? {} : { onGrantScopes: deps.onApprovalGrantScopes }),
     ...(deps.approvalGrants === undefined ? {} : { grants: deps.approvalGrants }),
     ...(deps.workspaceRootOf === undefined ? {} : { workspaceRootOf: deps.workspaceRootOf }),
+    businessActions,
   })
   const modelQueue = createModelQueue({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
@@ -746,5 +749,5 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     pluginInstall: (request: import('../appservice/contracts.js').PluginInstallLegacyRequest) => pluginInstallStore.install(request),
     pluginInstallStatus: () => pluginInstallStore.status(),
   }
-  return { inputSelections, sendWithSelections, planMode, approvals, modelQueue, terminal, jobs, schedule, feedback, searchWiring, sideChatWiring, capabilityWiring }
+  return { inputSelections, sendWithSelections, planMode, approvals, businessActions, modelQueue, terminal, jobs, schedule, feedback, searchWiring, sideChatWiring, capabilityWiring }
 }

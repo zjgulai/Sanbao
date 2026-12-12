@@ -1,5 +1,6 @@
 import { parseCloudCommerceRequest, parseCloudCommerceAction } from './cloud-commerce-contracts.js'
 import { isAutomationWorkflowRef, type AutomationContentKind, type AutomationWorkflowRef } from '../domain/automation-workflow.js'
+import { parseDiagnosticAction } from '../domain/evo-contracts.js'
 /** Pure route skeleton for the main-owned /.sage/* surface (spec §3.1). */
 import type {
   AcceptanceDecisionRequest,
@@ -10,6 +11,7 @@ import type {
   AutomationSchedule,
   AutomationDefinition,
   AutomationWriteRequest,
+  BusinessActionIntentV1,
   CompanionBrowserBounds,
   DisplayPreferenceValues,
   ExternalLinkRouteRequest,
@@ -4517,8 +4519,23 @@ function parseRunLogRequest(body: string): { readonly workspaceRoot: string, rea
 
 /** Ticket 025: the prepare route takes the exact bare business intent; the retry probe has no
  *  external effect and nothing to confirm. */
-function parseConfirmableIntent(body: string): SageActionIntentV2 | undefined {
+function parseConfirmableIntent(body: string): SageActionIntentV2 | BusinessActionIntentV1 | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
-  return parseSageActionIntentV2(value)
+  const actionIntent = parseSageActionIntentV2(value)
+  if (actionIntent !== undefined) return actionIntent
+  return parseBusinessActionIntent(value)
+}
+
+/** T-W6-01: `{matterRef, businessAction}` — exact keys; the action itself is re-validated by the
+ *  domain guard before main's store sees it. Nested payload data is refused, not flattened. */
+function parseBusinessActionIntent(value: unknown): BusinessActionIntentV1 | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length !== 2 || !keys.includes('matterRef') || !keys.includes('businessAction')) return undefined
+  if (typeof record.matterRef !== 'string' || record.matterRef.trim() === '' || record.matterRef.length > 256) return undefined
+  const action = parseDiagnosticAction(record.businessAction)
+  if (action === null) return undefined
+  return { matterRef: record.matterRef, businessAction: action }
 }

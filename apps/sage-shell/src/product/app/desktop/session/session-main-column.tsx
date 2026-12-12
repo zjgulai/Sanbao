@@ -33,6 +33,7 @@ import type { StreamRenderPhase } from './session-stream-buffer.js'
 import type { PendingSendEcho, SettlingStaleSnapshot } from './session-controller.js'
 import type { SessionStreamReasoningBlock } from './session-transport.js'
 import type { DesktopTurnStream } from './session-turns.js'
+import type { DiagnosticAction } from '../../../../domain/evo-contracts.js'
 import type {
   DesktopApprovals,
   DesktopClarifications,
@@ -198,6 +199,8 @@ export interface SessionMainColumnProps {
   readonly onFailureAction?: (action: FailureAction, node: Extract<ConversationNode, { kind: 'failure' }>) => void
   readonly onRecoverFailurePrompt?: () => void
   readonly onFocusActionDock?: () => void
+  /** T-W6-01: the controlled seam from a ready business action into the ActionDock. */
+  readonly onBusinessAction?: (action: DiagnosticAction) => void
 }
 
 export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
@@ -268,6 +271,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     onFailureAction,
     onRecoverFailurePrompt,
     onFocusActionDock,
+    onBusinessAction,
   } = props
 
   const [expandedOlderKeys, setExpandedOlderKeys] = useState<ReadonlySet<string>>(() => new Set())
@@ -409,6 +413,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     }),
     ...(onSuggest === undefined ? {} : { onSelectSuggestion: (text: string) => onSuggest(text, false) }),
     ...(currentDraft === undefined ? {} : { currentDraft }),
+    ...(onBusinessAction === undefined ? {} : { onBusinessAction }),
   }}
 
   const renderTailApprovals = approvals !== null && (

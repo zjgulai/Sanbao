@@ -14,6 +14,7 @@
  * `verified ≠ query finished`, `0 ≠ missing`, `empty search ≠ failure`,
  * `review passed ≠ publish granted`.
  */
+import { isRecord } from '../base/record.js'
 
 /** 1. Stable connection identity with five separated states (UI-03 / UI-04). */
 export interface ConnectorInstanceDTO {
@@ -245,4 +246,343 @@ export function metricValue<T>(cell: MetricCell<T>): T | null {
 /** ROAS is backend-issued only. With a missing ad spend there is nothing to divide by. */
 export function roasFromBackend(diagnostics: CommerceDiagnosticsDTO): number | null {
   return metricValue(diagnostics.coreMetrics.roas)
+}
+
+// ---------------------------------------------------------------------------------------------
+// T-W6-01: structured business payload guards.
+//
+// These are the negative-control half of the Wave 3 cards: a raw tool-result declaration is
+// untrusted, so every field the card consumes is validated here before the projection admits it.
+// A payload that cannot be shown truthfully returns `null`, and the caller degrades it to a
+// sanitized `fallback` field instead of rendering a partial card.
+// ---------------------------------------------------------------------------------------------
+
+const MAX_ACTION_TEXT = 120
+const MAX_ACTION_REF = 128
+const MAX_ACTION_PAYLOAD_KEYS = 16
+const MAX_ACTION_PAYLOAD_TEXT = 500
+const MAX_STRUCTURED_ACTIONS = 8
+const MAX_METRIC_LABEL = 40
+const MAX_CURRENCY = 8
+const MAX_INSIGHT_TEXT = 1200
+const MAX_MARKET_INSIGHTS = 12
+const MAX_OCCURRENCE_REFS = 8
+const MAX_REVIEW_TEXT = 4000
+const MAX_REVIEW_PROPOSALS = 50
+const MAX_KNOWLEDGE_LABEL = 200
+const MAX_KNOWLEDGE_DETAIL = 400
+const MAX_KNOWLEDGE_QUERIES = 16
+const MAX_KNOWLEDGE_SOURCES = 32
+const MAX_KNOWLEDGE_SKILLS = 16
+
+function boundedRef(value: unknown, max: number): string | null {
+  return typeof value === 'string' && value !== '' && value.length <= max && !value.includes('\u0000')
+    ? value
+    : null
+}
+
+function boundedCopy(value: unknown, max: number): string | null {
+  return typeof value === 'string' && value.length <= max && !value.includes('\u0000') ? value : null
+}
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function nonNegativeInteger(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
+}
+
+function positiveInteger(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 ? value : null
+}
+
+function optionalCopy(value: unknown, max: number): string | null | undefined {
+  if (value === undefined) return undefined
+  return boundedCopy(value, max)
+}
+
+/** One controlled action: a closed availability enum, a whitelisted intent and scalar payload. */
+export function parseDiagnosticAction(input: unknown): DiagnosticAction | null {
+  if (!isRecord(input)) return null
+  const actionId = boundedRef(input.actionId, MAX_ACTION_REF)
+  const label = boundedCopy(input.label, MAX_ACTION_TEXT)
+  const intent = boundedRef(input.intent, 64)
+  const availability = input.availability
+  if (actionId === null || label === null || label === '' || intent === null) return null
+  if (availability !== 'ready' && availability !== 'missing_connector' && availability !== 'unauthorized') return null
+  const unavailableHint = optionalCopy(input.unavailableHint, 200)
+  if (unavailableHint === null || !isRecord(input.payload)) return null
+  const payload: Record<string, string | number | boolean> = {}
+  const keys = Object.keys(input.payload)
+  if (keys.length > MAX_ACTION_PAYLOAD_KEYS) return null
+  for (const key of keys) {
+    if (key === '' || key.length > 80) return null
+    const value = input.payload[key]
+    if (typeof value === 'string') {
+      if (value.length > MAX_ACTION_PAYLOAD_TEXT || value.includes('\u0000')) return null
+      payload[key] = value
+    } else if (typeof value === 'number' && Number.isFinite(value)) {
+      payload[key] = value
+    } else if (typeof value === 'boolean') {
+      payload[key] = value
+    } else {
+      return null
+    }
+  }
+  return {
+    actionId,
+    label,
+    intent,
+    availability,
+    payload,
+    ...(unavailableHint === undefined ? {} : { unavailableHint }),
+  }
+}
+
+/** The backend whitelist enum for chat business actions. Closed by code: adding an intent is a
+ *  reviewed change here, never a value accepted from a model sentence or a tool payload. */
+export const BUSINESS_ACTION_INTENTS = Object.freeze({
+  adjust_free_shipping: Object.freeze({ effectClass: 'external-write', label: '调整包邮门槛' }),
+} as const)
+
+export type BusinessActionIntent = keyof typeof BUSINESS_ACTION_INTENTS
+
+export function isBusinessActionIntent(value: unknown): value is BusinessActionIntent {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(BUSINESS_ACTION_INTENTS, value)
+}
+
+function parseMetricCell(input: unknown): MetricCell | null {
+  if (!isRecord(input)) return null
+  const periodLabel = boundedRef(input.periodLabel, MAX_METRIC_LABEL)
+  if (periodLabel === null) return null
+  if (input.state === 'missing') return { state: 'missing', periodLabel }
+  if (input.state !== 'ok') return null
+  const value = finiteNumber(input.value)
+  if (value === null) return null
+  const currency = optionalCopy(input.currency, MAX_CURRENCY)
+  if (currency === null) return null
+  return { state: 'ok', value, periodLabel, ...(currency === undefined ? {} : { currency }) }
+}
+
+export function parseCommerceDiagnosticsDTO(input: unknown): CommerceDiagnosticsDTO | null {
+  if (!isRecord(input) || !isRecord(input.coreMetrics)) return null
+  const sessions = parseMetricCell(input.coreMetrics.sessions)
+  const conversionRatePct = parseMetricCell(input.coreMetrics.conversionRatePct)
+  const adSpend = parseMetricCell(input.coreMetrics.adSpend)
+  const roas = parseMetricCell(input.coreMetrics.roas)
+  if (sessions === null || conversionRatePct === null || adSpend === null || roas === null) return null
+  if (!Array.isArray(input.derivedInsights) || input.derivedInsights.length > MAX_MARKET_INSIGHTS) return null
+  const derivedInsights: { hypothesisId: string, statement: string }[] = []
+  for (const entry of input.derivedInsights) {
+    if (!isRecord(entry)) return null
+    const hypothesisId = boundedRef(entry.hypothesisId, MAX_ACTION_REF)
+    const statement = boundedCopy(entry.statement, MAX_INSIGHT_TEXT)
+    if (hypothesisId === null || statement === null || statement.trim() === '') return null
+    derivedInsights.push({ hypothesisId, statement })
+  }
+  if (!Array.isArray(input.actions) || input.actions.length > MAX_STRUCTURED_ACTIONS) return null
+  const actions: DiagnosticAction[] = []
+  for (const entry of input.actions) {
+    const action = parseDiagnosticAction(entry)
+    if (action === null) return null
+    actions.push(action)
+  }
+  return {
+    coreMetrics: { sessions, conversionRatePct, adSpend, roas },
+    derivedInsights,
+    actions,
+  }
+}
+
+function parseOccurrenceRef(input: unknown): EvidenceOccurrenceRef | null {
+  if (!isRecord(input)) return null
+  const docId = boundedRef(input.docId, 256)
+  const docTitle = boundedCopy(input.docTitle, MAX_KNOWLEDGE_LABEL)
+  const excerpt = boundedCopy(input.excerpt, MAX_INSIGHT_TEXT)
+  const revisionId = optionalCopy(input.revisionId, 256)
+  if (docId === null || docTitle === null || excerpt === null || revisionId === null) return null
+  let lineRange: readonly [number, number] | undefined
+  if (input.lineRange !== undefined) {
+    if (!Array.isArray(input.lineRange) || input.lineRange.length !== 2) return null
+    const start = positiveInteger(input.lineRange[0])
+    const end = positiveInteger(input.lineRange[1])
+    if (start === null || end === null || end < start) return null
+    lineRange = [start, end]
+  }
+  return {
+    docId,
+    docTitle,
+    excerpt,
+    ...(revisionId === undefined ? {} : { revisionId }),
+    ...(lineRange === undefined ? {} : { lineRange }),
+  }
+}
+
+export function parseMarketInsightItems(input: unknown): readonly MarketInsightItemDTO[] | null {
+  if (!Array.isArray(input) || input.length > MAX_MARKET_INSIGHTS) return null
+  const items: MarketInsightItemDTO[] = []
+  for (const entry of input) {
+    if (!isRecord(entry)) return null
+    const insightId = boundedRef(entry.insightId, MAX_ACTION_REF)
+    const claimText = boundedCopy(entry.claimText, MAX_INSIGHT_TEXT)
+    const level = entry.evidenceLevel
+    if (insightId === null || claimText === null || claimText.trim() === '') return null
+    if (level !== 'high_confidence' && level !== 'supported_by_cases' && level !== 'speculative' && level !== 'conflict') return null
+    let caseCount: number | undefined
+    if (entry.caseCount !== undefined) {
+      const parsed = nonNegativeInteger(entry.caseCount)
+      if (parsed === null) return null
+      caseCount = parsed
+    }
+    let conflictingClaims: readonly [string, string] | undefined
+    if (input !== undefined && entry.conflictingClaims !== undefined) {
+      if (!Array.isArray(entry.conflictingClaims) || entry.conflictingClaims.length !== 2) return null
+      const left = boundedCopy(entry.conflictingClaims[0], MAX_INSIGHT_TEXT)
+      const right = boundedCopy(entry.conflictingClaims[1], MAX_INSIGHT_TEXT)
+      if (left === null || right === null || left.trim() === '' || right.trim() === '') return null
+      conflictingClaims = [left, right]
+    }
+    // A conflict claim without its two sides cannot be rendered as the two-column comparison.
+    if (level === 'conflict' && conflictingClaims === undefined) return null
+    if (!Array.isArray(entry.occurrenceRefs) || entry.occurrenceRefs.length > MAX_OCCURRENCE_REFS) return null
+    const occurrenceRefs: EvidenceOccurrenceRef[] = []
+    for (const ref of entry.occurrenceRefs) {
+      const parsed = parseOccurrenceRef(ref)
+      if (parsed === null) return null
+      occurrenceRefs.push(parsed)
+    }
+    items.push({
+      insightId,
+      evidenceLevel: level,
+      claimText,
+      occurrenceRefs,
+      ...(caseCount === undefined ? {} : { caseCount }),
+      ...(conflictingClaims === undefined ? {} : { conflictingClaims }),
+    })
+  }
+  return items
+}
+
+export function parseContentReviewReport(input: unknown): ContentReviewReportDTO | null {
+  if (!isRecord(input)) return null
+  const baselinePackageRevisionId = boundedRef(input.baselinePackageRevisionId, 256)
+  const coverageState = input.coverageState
+  const riskSummary = input.riskSummary
+  const operationState = input.operationState
+  if (baselinePackageRevisionId === null) return null
+  if (coverageState !== 'complete' && coverageState !== 'partial' && coverageState !== 'none') return null
+  if (riskSummary !== 'has_risk' && riskSummary !== 'no_known_risk' && riskSummary !== 'unverified_risk' && riskSummary !== 'empty') return null
+  if (operationState !== 'idle' && operationState !== 'awaiting_revision_receipt' && operationState !== 'saved_pending_recheck' && operationState !== 'failed') return null
+  const newPackageRevisionId = optionalCopy(input.newPackageRevisionId, 256)
+  if (newPackageRevisionId === null) return null
+  if (!Array.isArray(input.proposals) || input.proposals.length > MAX_REVIEW_PROPOSALS) return null
+  const proposals: ReviewProposal[] = []
+  for (const entry of input.proposals) {
+    if (!isRecord(entry) || !isRecord(entry.occurrenceRef)) return null
+    const proposalId = boundedRef(entry.proposalId, MAX_ACTION_REF)
+    const filePath = boundedRef(entry.occurrenceRef.filePath, 1024)
+    const revisionId = boundedRef(entry.occurrenceRef.revisionId, 256)
+    const startLine = positiveInteger(entry.occurrenceRef.startLine)
+    const endLine = positiveInteger(entry.occurrenceRef.endLine)
+    const exactQuote = boundedCopy(entry.occurrenceRef.exactQuote, MAX_REVIEW_TEXT)
+    const replacementText = boundedCopy(entry.replacementText, MAX_REVIEW_TEXT)
+    const ruleCitation = boundedCopy(entry.ruleCitation, MAX_ACTION_TEXT)
+    if (proposalId === null || filePath === null || revisionId === null || exactQuote === null
+      || replacementText === null || ruleCitation === null || startLine === null || endLine === null || endLine < startLine) return null
+    proposals.push({
+      proposalId,
+      occurrenceRef: { filePath, revisionId, startLine, endLine, exactQuote },
+      replacementText,
+      ruleCitation,
+    })
+  }
+  return {
+    baselinePackageRevisionId,
+    coverageState,
+    riskSummary,
+    operationState,
+    proposals,
+    ...(newPackageRevisionId === undefined ? {} : { newPackageRevisionId }),
+  }
+}
+
+export type KnowledgeQueryState = 'hit' | 'no_hit' | 'partial' | 'refused' | 'timeout'
+
+export interface KnowledgeQueryView {
+  readonly queryId: string
+  readonly libraryLabel: string
+  readonly state: KnowledgeQueryState
+  readonly hitCount?: number
+  readonly detail?: string
+}
+
+export interface KnowledgeSourceView {
+  readonly refId: string
+  readonly label: string
+  readonly kind: 'verified_local' | 'external'
+  readonly url?: string
+}
+
+export interface KnowledgeSkillView {
+  readonly skillId: string
+  readonly label: string
+  readonly state: 'loaded' | 'supplemented' | 'unknown'
+}
+
+export interface KnowledgeCoverageSummaryDTO {
+  readonly queries: readonly KnowledgeQueryView[]
+  readonly sources: readonly KnowledgeSourceView[]
+  readonly skills: readonly KnowledgeSkillView[]
+}
+
+export function parseKnowledgeCoverageSummary(input: unknown): KnowledgeCoverageSummaryDTO | null {
+  if (!isRecord(input)) return null
+  if (!Array.isArray(input.queries) || input.queries.length > MAX_KNOWLEDGE_QUERIES) return null
+  if (!Array.isArray(input.sources) || input.sources.length > MAX_KNOWLEDGE_SOURCES) return null
+  if (!Array.isArray(input.skills) || input.skills.length > MAX_KNOWLEDGE_SKILLS) return null
+  const queries: KnowledgeQueryView[] = []
+  for (const entry of input.queries) {
+    if (!isRecord(entry)) return null
+    const queryId = boundedRef(entry.queryId, MAX_ACTION_REF)
+    const libraryLabel = boundedCopy(entry.libraryLabel, MAX_KNOWLEDGE_LABEL)
+    const state = entry.state
+    if (queryId === null || libraryLabel === null || libraryLabel.trim() === '') return null
+    if (state !== 'hit' && state !== 'no_hit' && state !== 'partial' && state !== 'refused' && state !== 'timeout') return null
+    let hitCount: number | undefined
+    if (entry.hitCount !== undefined) {
+      const parsed = nonNegativeInteger(entry.hitCount)
+      if (parsed === null) return null
+      hitCount = parsed
+    }
+    const detail = optionalCopy(entry.detail, MAX_KNOWLEDGE_DETAIL)
+    if (detail === null) return null
+    queries.push({ queryId, libraryLabel, state, ...(hitCount === undefined ? {} : { hitCount }), ...(detail === undefined ? {} : { detail }) })
+  }
+  const sources: KnowledgeSourceView[] = []
+  for (const entry of input.sources) {
+    if (!isRecord(entry)) return null
+    const refId = boundedRef(entry.refId, 256)
+    const label = boundedCopy(entry.label, MAX_KNOWLEDGE_LABEL)
+    const kind = entry.kind
+    if (refId === null || label === null || label.trim() === '') return null
+    if (kind !== 'verified_local' && kind !== 'external') return null
+    let url: string | undefined
+    if (entry.url !== undefined) {
+      if (typeof entry.url !== 'string' || entry.url.length > 2048 || !/^https?:\/\//iu.test(entry.url)) return null
+      url = entry.url
+    }
+    sources.push({ refId, label, kind, ...(url === undefined ? {} : { url }) })
+  }
+  const skills: KnowledgeSkillView[] = []
+  for (const entry of input.skills) {
+    if (!isRecord(entry)) return null
+    const skillId = boundedRef(entry.skillId, 256)
+    const label = boundedCopy(entry.label, MAX_KNOWLEDGE_LABEL)
+    const state = entry.state
+    if (skillId === null || label === null || label.trim() === '') return null
+    if (state !== 'loaded' && state !== 'supplemented' && state !== 'unknown') return null
+    skills.push({ skillId, label, state })
+  }
+  return { queries, sources, skills }
 }

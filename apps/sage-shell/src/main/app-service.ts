@@ -1323,6 +1323,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
         }),
     ...(options.verifyEnvironment === undefined ? {} : { verifyEnvironment: options.verifyEnvironment }),
     ...(options.actionConfirmations === undefined ? {} : { actionConfirmations: options.actionConfirmations }),
+    ...(options.prepareBusinessAction === undefined ? {} : { prepareBusinessAction: options.prepareBusinessAction }),
     ...(options.editDrafts === undefined ? {} : { editDrafts: options.editDrafts }),
     ...(options.editDraftPrepareCreate === undefined ? {} : { editDraftPrepareCreate: options.editDraftPrepareCreate }),
     ...(options.editDraftUpdate === undefined ? {} : { editDraftUpdate: options.editDraftUpdate }),

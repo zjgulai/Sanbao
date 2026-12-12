@@ -8,6 +8,13 @@ import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts
 import type { ActionConfirmationCard, ActionCostEstimate } from './action-confirmations.js'
 export type { ActionCostEstimate } from './action-confirmations.js'
 import type {
+  CommerceDiagnosticsDTO,
+  ContentReviewReportDTO,
+  DiagnosticAction,
+  KnowledgeCoverageSummaryDTO,
+  MarketInsightItemDTO,
+} from '../domain/evo-contracts.js'
+import type {
   ProjectionReadAdmissionResult,
   ProjectionReadIntent,
   ProjectionReadScope,
@@ -3675,6 +3682,15 @@ export interface ApprovalCardView {
   readonly withdrawable: boolean
   readonly raisedAt: string
   readonly summary?: ApprovalSummaryView
+  /** T-W6-01: present when this wait is a locally minted chat business action. The dock then
+   *  renders the amber 状态待核定 card instead of the tool-call approval copy. */
+  readonly businessAction?: ApprovalBusinessActionView
+}
+
+export interface ApprovalBusinessActionView {
+  readonly actionId: string
+  readonly intent: string
+  readonly label: string
 }
 
 /** CUX-14 (ADR-0585 §6 #12): post-turn follow-up suggestions read request and verdict. */
@@ -4010,6 +4026,24 @@ export interface ToolResultView {
   readonly turn: number | null
   readonly state: 'read'
   readonly fields: readonly ToolResultField[]
+  /** T-W6-01: a structured business payload that already passed the negative-control guards.
+   *  Present = the card projection consumes it; `fields` then carries only diagnostics. */
+  readonly businessCard?: ToolResultBusinessCard
+}
+
+/** T-W6-01: the four structured business outputs with a renderer card home. The DTOs themselves
+ *  live in `domain/evo-contracts.ts`; this union only names the projection slot. */
+export type ToolResultBusinessCard =
+  | { readonly kind: 'commerce-diagnostics', readonly diagnostics: CommerceDiagnosticsDTO }
+  | { readonly kind: 'market-insights', readonly items: readonly MarketInsightItemDTO[] }
+  | { readonly kind: 'content-review', readonly report: ContentReviewReportDTO }
+  | { readonly kind: 'knowledge-coverage', readonly coverage: KnowledgeCoverageSummaryDTO }
+
+/** T-W6-01: a business action prepared for the controlled approval flow. The intent stays the
+ *  backend whitelist enum; the payload never crosses to the card surface. */
+export interface BusinessActionIntentV1 {
+  readonly matterRef: string
+  readonly businessAction: DiagnosticAction
 }
 
 export interface ToolResultUnsupportedView {
@@ -4390,6 +4424,11 @@ export type DraftConvertOutcome =
 export type ActionConfirmationPrepareOutcome =
   | { readonly state: 'prepared', readonly card: ActionConfirmationCard }
   | { readonly state: 'refused', readonly code: 'confirmation-unavailable' | (string & {}) }
+
+/** T-W6-01: a prepared business action carries the approval card the ActionDock renders. */
+export type BusinessActionPrepareOutcome =
+  | { readonly state: 'prepared', readonly card: ApprovalCardView }
+  | { readonly state: 'refused', readonly code: string }
 
 /** Ticket 025: the draft flow's card; refusals mirror the convert gate's own states. */
 export type DraftConfirmationOutcome =
@@ -4810,7 +4849,7 @@ export interface ServiceProviders {
    *  Ticket 025: once the confirmation store is wired, it also carries the one-time credential. */
   readonly convertDraft: (request: { readonly draftId: string, readonly confirmationId?: string }) => Promise<Response>
   /** Ticket 025: prepare the single pre-execution card for one exact intent / for the draft. */
-  readonly prepareActionConfirmation: (intent: SageActionIntentV2) => Promise<Response>
+  readonly prepareActionConfirmation: (intent: SageActionIntentV2 | BusinessActionIntentV1) => Promise<Response>
   readonly prepareDraftConfirmation: (request: { readonly draftId: string }) => Promise<Response>
   readonly kickoffPlanDraft: (request: { readonly draftId: string }) => Promise<Response>
   /** Ticket 011: the named link operations — add, remove, set/clear the default environment. */

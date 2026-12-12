@@ -1,4 +1,19 @@
 import type { ReactNode } from 'react'
+import type {
+  KnowledgeCoverageSummaryDTO,
+  KnowledgeQueryState,
+  KnowledgeQueryView,
+  KnowledgeSkillView,
+  KnowledgeSourceView,
+} from '../../../../domain/evo-contracts.js'
+
+export type {
+  KnowledgeCoverageSummaryDTO,
+  KnowledgeQueryState,
+  KnowledgeQueryView,
+  KnowledgeSkillView,
+  KnowledgeSourceView,
+}
 
 /**
  * UI-10 (T-W3-03, Stitch A07): the knowledge-query process and coverage-gap section.
@@ -10,34 +25,8 @@ import type { ReactNode } from 'react'
  * An unknown fact stays unknown; nothing falls back silently to the whole workspace.
  */
 
-export type KnowledgeQueryState = 'hit' | 'no_hit' | 'partial' | 'refused' | 'timeout'
-
-export interface KnowledgeQueryView {
-  readonly queryId: string
-  readonly libraryLabel: string
-  readonly state: KnowledgeQueryState
-  readonly hitCount?: number
-  readonly detail?: string
-}
-
-export interface KnowledgeSourceView {
-  readonly refId: string
-  readonly label: string
-  readonly kind: 'verified_local' | 'external'
-  readonly url?: string
-}
-
-export interface KnowledgeSkillView {
-  readonly skillId: string
-  readonly label: string
-  readonly state: 'loaded' | 'supplemented' | 'unknown'
-}
-
-export interface KnowledgeCoverageView {
-  readonly queries: readonly KnowledgeQueryView[]
-  readonly sources: readonly KnowledgeSourceView[]
-  readonly skills: readonly KnowledgeSkillView[]
-}
+/** The renderer view is the same DTO the tool-result projection carries (single home). */
+export type KnowledgeCoverageView = KnowledgeCoverageSummaryDTO
 
 const QUERY_STATE: Readonly<Record<KnowledgeQueryState, { readonly label: string; readonly tone: 'success' | 'muted' | 'warning' | 'danger' }>> = {
   hit: { label: '有命中', tone: 'success' },

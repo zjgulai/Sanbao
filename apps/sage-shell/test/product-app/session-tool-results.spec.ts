@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { parseToolResults } from '../../src/product/app/desktop/session/session-tool-results.js'
+import { firstKnowledgeCoverage, parseToolResults } from '../../src/product/app/desktop/session/session-tool-results.js'
 
 describe('session tool-results tolerant parse (T-W3-01)', () => {
   it('keeps every row when one row or field is malformed', () => {
@@ -61,5 +61,46 @@ describe('session tool-results tolerant parse (T-W3-01)', () => {
     expect(parseToolResults(null)).toBeNull()
     expect(parseToolResults('broken')).toEqual({ state: 'unavailable', reason: 'tool-results-shape-unreadable' })
     expect(parseToolResults({ state: 'read', results: 'nope' })).toEqual({ state: 'unavailable', reason: 'tool-results-shape-unreadable' })
+  })
+
+  it('carries a guarded business card and degrades a malformed one to a fallback field', () => {
+    const diagnostics = {
+      coreMetrics: {
+        sessions: { state: 'ok', value: 10, periodLabel: '近 7 天' },
+        conversionRatePct: { state: 'ok', value: 2.5, periodLabel: '近 7 天' },
+        adSpend: { state: 'missing', periodLabel: '缺' },
+        roas: { state: 'missing', periodLabel: '缺广告花费' },
+      },
+      derivedInsights: [],
+      actions: [],
+    }
+    const status = parseToolResults({
+      state: 'read',
+      results: [
+        { resultId: 'r1', tool: 'commerce', title: '经营诊断', at: 't', turn: 1, state: 'read', fields: [], businessCard: { kind: 'commerce-diagnostics', diagnostics } },
+        { resultId: 'r2', tool: 'commerce', title: '损坏洞察', at: 't', turn: 1, state: 'read', fields: [], businessCard: { kind: 'market-insights', items: [{ insightId: 'i1', evidenceLevel: 'conflict', claimText: 'x', occurrenceRefs: [] }] } },
+      ],
+    })
+    if (status === null || status.state !== 'read') throw new Error('expected read')
+    expect((status.results[0] as { businessCard?: { kind: string } }).businessCard?.kind).toBe('commerce-diagnostics')
+    expect((status.results[0] as { fields: unknown[] }).fields).toEqual([])
+    const broken = status.results[1] as { fields: Array<Record<string, unknown>>, businessCard?: unknown }
+    expect(broken.businessCard).toBeUndefined()
+    expect(broken.fields[0]).toMatchObject({ kind: 'fallback' })
+  })
+
+  it('exposes the first knowledge coverage summary without inventing one', () => {
+    const coverage = {
+      queries: [{ queryId: 'q1', libraryLabel: '选品库', state: 'hit', hitCount: 2 }],
+      sources: [],
+      skills: [],
+    }
+    const parsed = parseToolResults({
+      state: 'read',
+      results: [{ resultId: 'r1', tool: 'kb', title: '覆盖', at: 't', turn: null, state: 'read', fields: [], businessCard: { kind: 'knowledge-coverage', coverage } }],
+    })
+    expect(firstKnowledgeCoverage(parsed)).toEqual(coverage)
+    expect(firstKnowledgeCoverage(null)).toBeUndefined()
+    expect(firstKnowledgeCoverage({ state: 'read', results: [] })).toBeUndefined()
   })
 })

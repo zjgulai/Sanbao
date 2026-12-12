@@ -11,7 +11,8 @@ import { processToolMeta } from './session-process.js'
 import { uncoveredUserRowSplit } from './session-transcript-coverage.js'
 import type { DesktopTurnStream } from './session-turns.js'
 import type { SessionStreamReasoningBlock } from './session-transport.js'
-import type { DesktopModelQueue, DesktopTurnProcess } from './session.js'
+import type { DesktopModelQueue, DesktopToolResults, DesktopTurnProcess } from './session.js'
+import { businessCardNodesOf } from './session-business-cards.js'
 
 // §4.2 status — `running` only from a live execution flag (C1), never inferred.
 export type NodeStatus =
@@ -198,6 +199,9 @@ export interface AssemblyInput {
   readonly marketInsights?: readonly MarketInsightItemDTO[] | null
   /** UI-T18: content review report DTO; omitted = zero extra nodes. */
   readonly contentReview?: ContentReviewReportDTO | null
+  /** T-W6-01: the typed tool-results projection. Structured business cards ride their own
+   *  `businessCard` slot; malformed payloads were already degraded to a fallback field upstream. */
+  readonly toolResults?: DesktopToolResults | null
   readonly historyGap?: { readonly beforeSeq: number; readonly hiddenCount?: number } | null
   readonly mgtAdvisor?: boolean
   readonly localTokenWarning?: string | null
@@ -383,6 +387,15 @@ export function assembleConversation(input: AssemblyInput): readonly Conversatio
   }
 
   const pushTailAdditions = (turnNumber: number | null, isLastTurn: boolean) => {
+    // T-W6-01: a stamped structured result binds to its own turn, even when that turn is not the
+    // tail; an unstamped result belongs to the tail only.
+    for (const result of input.toolResults?.state === 'read' ? input.toolResults.results : []) {
+      if (result.state !== 'read' || result.businessCard === undefined) continue
+      if (result.turn === null) {
+        if (!isLastTurn) continue
+      } else if (result.turn !== turnNumber) continue
+      nodes.push(...businessCardNodesOf(result, turnNumber))
+    }
     if (!isLastTurn) return
 
     for (const card of input.artifacts ?? []) {
@@ -486,6 +499,8 @@ export function assembleConversation(input: AssemblyInput): readonly Conversatio
         report: input.contentReview,
       })
     }
+
+    // T-W6-01: a structured result with an unstamped turn is projected above, on the tail only.
 
     for (const receipt of input.approvalReceipts ?? []) {
       nodes.push({

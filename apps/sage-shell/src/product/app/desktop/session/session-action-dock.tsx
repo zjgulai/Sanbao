@@ -201,6 +201,67 @@ export function SessionActionDock({
     </section>
   }
 
+  // Priority 2a: T-W6-01 controlled business action. The card is amber 状态待核定 until the
+  // answer route records a receipt; it never renders as executed before that receipt exists.
+  if (pendingApprovals.length > 0 && pendingApprovals[0]!.businessAction !== undefined) {
+    const card = pendingApprovals[0]!
+    const action = card.businessAction!
+    const submitBusinessAction = async (outcome: 'allowed-once' | 'rejected') => {
+      if (onAnswerApproval === undefined || busy || inFlightRef.current) return
+      inFlightRef.current = true
+      setBusy(true)
+      setNotice(null)
+      try {
+        const result = await onAnswerApproval(card, outcome)
+        if (!result.ok) {
+          setNotice(describeControlRefusal(result.code) ?? explainRefusal('本次行动确认未生效', result.code))
+        } else if (result.receiptState === 'unknown') {
+          setNotice('结果未知（已记录，待核对，不自动重试）。')
+        } else if (outcome === 'rejected') {
+          setNotice('已拒绝，本次不执行。')
+        } else {
+          setNotice('已批准 · 等待执行回执')
+        }
+      } finally {
+        inFlightRef.current = false
+        setBusy(false)
+      }
+    }
+    return <section ref={dockRef} className="sage-action-dock sage-chat-card-l2 sage-approval-card"
+      data-dock-kind="business-action"
+      data-tone="warning"
+      data-dock-state="awaiting_approval"
+      data-request-id={card.requestId}
+      data-business-intent={action.intent}
+      role="region"
+      aria-label="受控行动待确认"
+      tabIndex={-1}
+      onKeyDown={blockEscape}>
+      <div className="sage-chat-card-head">
+        <strong><Icon name="bolt" size={14} /> 受控行动待确认</strong>
+        <span className="sage-tone-badge" data-tone="warning">状态待核定</span>
+      </div>
+      <div className="approval-summary-lines">
+        <p className="control-note"><strong>将要做什么：</strong>{action.label}</p>
+        <p className="control-note"><strong>影响范围：</strong>当前任务（单次）</p>
+        <p className="control-note" data-business-awaiting="true">未获批准与回执前不会执行，也不会提前标记为已生效。</p>
+      </div>
+      <details className="sage-tech-detail" data-tech-detail="true">
+        <summary>查看技术详情</summary>
+        <span>{`requestId:${card.requestId} · intent:${action.intent}`}</span>
+      </details>
+      {notice !== null ? <p className="control-note" role="status">{notice}</p> : null}
+      {onAnswerApproval !== undefined
+        ? <div className="control-actions">
+          <button type="button" className="primary-button" disabled={busy}
+            onClick={() => { void submitBusinessAction('allowed-once') }}>允许这一次</button>
+          <button type="button" className="text-button" disabled={busy}
+            onClick={() => { void submitBusinessAction('rejected') }}>不允许</button>
+        </div>
+        : <p className="business-action-hint">受控执行入口尚未接入</p>}
+    </section>
+  }
+
   // Priority 2: pending approval card
   if (pendingApprovals.length > 0) {
     const card = pendingApprovals[0]!

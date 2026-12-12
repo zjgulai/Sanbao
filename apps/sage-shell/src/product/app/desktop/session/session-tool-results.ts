@@ -11,6 +11,13 @@
 import { isRecord } from '../../../../base/record.js'
 import { reference } from './session-parse.js'
 import type { DesktopToolResult, DesktopToolResultField, DesktopToolResults } from './session.js'
+import type { ToolResultBusinessCard } from '../../../../appservice/contracts.js'
+import {
+  parseCommerceDiagnosticsDTO,
+  parseContentReviewReport,
+  parseKnowledgeCoverageSummary,
+  parseMarketInsightItems,
+} from '../../../../domain/evo-contracts.js'
 
 const MAX_TABLE_COLUMNS = 12
 const MAX_TABLE_ROWS = 100
@@ -89,6 +96,27 @@ function parseField(input: unknown): DesktopToolResultField {
   return fallbackOf(input, '字段类型不在可展示范围内')
 }
 
+function parseBusinessCard(input: unknown): ToolResultBusinessCard | null {
+  if (!isRecord(input)) return null
+  if (input.kind === 'commerce-diagnostics') {
+    const diagnostics = parseCommerceDiagnosticsDTO(input.diagnostics)
+    return diagnostics === null ? null : { kind: 'commerce-diagnostics', diagnostics }
+  }
+  if (input.kind === 'market-insights') {
+    const items = parseMarketInsightItems(input.items)
+    return items === null ? null : { kind: 'market-insights', items }
+  }
+  if (input.kind === 'content-review') {
+    const report = parseContentReviewReport(input.report)
+    return report === null ? null : { kind: 'content-review', report }
+  }
+  if (input.kind === 'knowledge-coverage') {
+    const coverage = parseKnowledgeCoverageSummary(input.coverage)
+    return coverage === null ? null : { kind: 'knowledge-coverage', coverage }
+  }
+  return null
+}
+
 function parseResult(row: unknown, index: number): DesktopToolResult {
   const record = isRecord(row) ? row : {}
   const resultId = typeof record.resultId === 'string' && record.resultId !== '' ? record.resultId : `fallback:${String(index)}`
@@ -105,9 +133,16 @@ function parseResult(row: unknown, index: number): DesktopToolResult {
       fields: [fallbackOf(record, '结果缺少字段列表')],
     }
   }
+  const fields = record.fields.map((field) => parseField(field))
+  const businessCard = parseBusinessCard(record.businessCard)
+  if (businessCard !== null) {
+    // The structured card is the whole projection; its raw field list was a transport detail.
+    return { resultId, tool, title, at, turn, state: 'read', fields: [], businessCard }
+  }
+  if (record.businessCard !== undefined) fields.unshift(fallbackOf(record.businessCard, '结构化业务卡片缺少可核验字段'))
   return {
     resultId, tool, title, at, turn, state: 'read',
-    fields: record.fields.map((field) => parseField(field)),
+    fields,
   }
 }
 
@@ -116,6 +151,20 @@ function parseResult(row: unknown, index: number): DesktopToolResult {
  * envelope becomes `unavailable` with its own reason — an unreadable projection is never
  * rendered as "no results".
  */
+/** T-W6-01: the knowledge-query coverage summary rides the same tool-results slot but renders
+ *  as the flat process section, not as a conversation card. First valid summary wins; absent
+ *  means no section (never a fabricated empty coverage). */
+export function firstKnowledgeCoverage(
+  toolResults: DesktopToolResults | null,
+): Extract<ToolResultBusinessCard, { kind: 'knowledge-coverage' }>['coverage'] | undefined {
+  if (toolResults === null || toolResults.state !== 'read') return undefined
+  for (const result of toolResults.results) {
+    if (result.state !== 'read' || result.businessCard === undefined) continue
+    if (result.businessCard.kind === 'knowledge-coverage') return result.businessCard.coverage
+  }
+  return undefined
+}
+
 export function parseToolResults(input: unknown): DesktopToolResults | null {
   if (input === undefined || input === null) return null
   if (!isRecord(input)) return { state: 'unavailable', reason: 'tool-results-shape-unreadable' }

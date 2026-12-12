@@ -43,6 +43,7 @@ import { runWindows } from './session-run-window.js'
 import { readSessionBindings } from './session-bindings.js'
 import { isRecord } from '../../base/record.js'
 import type { BridgeCaller } from '../runtime/bridge-answer.js'
+import type { BusinessActionsStore } from './business-actions.js'
 
 const PAGE_MESSAGES = 200
 const MAX_CARDS = 8
@@ -82,6 +83,9 @@ export interface ApprovalsDeps {
     readonly requestId: string
     readonly toolName: string
   }) => void
+  /** T-W6-01: the local chat business-action waits. They ride the same approval surface and the
+   *  same C07 observation, but their decision is executed by the business-action store. */
+  readonly businessActions?: BusinessActionsStore
 }
 
 export interface ApprovalsStore {
@@ -253,11 +257,12 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
   const emptyStatus = (state: ApprovalStatus['state'], code: string | null, matterRef: string, at: string | null): ApprovalStatus => {
     const internal = stateOf(matterRef)
     const grants = activeGrantsOf(matterRef)
+    const business = deps.businessActions?.list(matterRef) ?? { pending: [], receipts: [] }
     return {
       state,
-      pending: [],
+      pending: [...business.pending],
       lapsed: [...internal.lapsed],
-      receipts: internal.receipts.map(receiptViewOf),
+      receipts: [...internal.receipts.map(receiptViewOf), ...business.receipts],
       code,
       at,
       ...(grants === undefined ? {} : { activeGrants: grants }),
@@ -328,7 +333,8 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
 
       const cards = pendingRaw.slice(0, MAX_CARDS).map(cardOf)
         .filter((card): card is ParsedRelayCard => card !== null)
-      const pendingIds = new Set(cards.map((card) => card.requestId))
+      const business = deps.businessActions?.list(input.matterRef) ?? { pending: [], receipts: [] }
+      const pendingIds = new Set([...cards.map((card) => card.requestId), ...business.pending.map((card) => card.requestId)])
       const paused = deps.pending?.isPaused(input.matterRef) === true
       const needsEvidence = state.receipts.some((receipt) => (receipt.state === 'accepted' || receipt.state === 'unknown') && !pendingIds.has(receipt.requestId))
       // One walk serves both the live cards' run binding and receipt settlement.
@@ -351,8 +357,8 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
         const staleGrants = activeGrantsOf(input.matterRef)
         return {
           state: 'read',
-          pending: state.lastPending.map(({ runSeq: _runSeq, ...publicCard }) => publicCard),
-          receipts: state.receipts.map(receiptViewOf),
+          pending: [...business.pending, ...state.lastPending.map(({ runSeq: _runSeq, ...publicCard }) => publicCard)],
+          receipts: [...state.receipts.map(receiptViewOf), ...business.receipts],
           lapsed: [...state.lapsed],
           code: null,
           at: null,
@@ -365,6 +371,7 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       const known = new Set([
         ...state.lapsed.map((entry) => entry.requestId),
         ...state.receipts.map((entry) => entry.requestId),
+        ...business.receipts.map((entry) => entry.requestId),
       ])
       for (const card of state.lastPending) {
         if (pendingIds.has(card.requestId) || known.has(card.requestId)) continue
@@ -392,6 +399,15 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
         try {
           deps.onNewPending?.({ matterRef: input.matterRef, requestId: card.requestId, toolName: card.toolName, reason: card.reason })
         } catch { /* observers never break the read */ }
+      }
+      const seenBusiness = new Set(business.receipts.map((receipt) => receipt.requestId))
+      for (const card of business.pending) {
+        if (seenBusiness.has(card.requestId)) continue
+        seenBusiness.add(card.requestId)
+        try {
+          const effect = toolEffect(card.toolName)
+          c07.append(buildC07Record({ at: deps.now(), toolName: card.toolName, matterRef: input.matterRef, effect, decision: decideToolPermission({ effect }) }))
+        } catch { /* the ledger never breaks the read */ }
       }
 
       // Receipt settlement: evidence-first. The durable id pairing is only meaningful inside the
@@ -430,9 +446,9 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       const grants = activeGrantsOf(input.matterRef)
       return {
         state: 'read',
-        pending: boundCards.map(({ runSeq: _runSeq, ...card }) => card),
+        pending: [...business.pending, ...boundCards.map(({ runSeq: _runSeq, ...card }) => card)],
         lapsed: [...state.lapsed],
-        receipts: state.receipts.map(receiptViewOf),
+        receipts: [...state.receipts.map(receiptViewOf), ...business.receipts],
         code: null,
         at: null,
         ...(grants === undefined ? {} : { activeGrants: grants }),
@@ -440,6 +456,15 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
     },
 
     async answer(input) {
+      // T-W6-01: a locally minted business action answers through its own store. The protected
+      // effect admission still runs at the route layer; this branch only owns the decision.
+      if (deps.businessActions?.has(input.matterRef, input.requestId) === true) {
+        return deps.businessActions.answer({
+          matterRef: input.matterRef,
+          requestId: input.requestId,
+          outcome: input.outcome,
+        })
+      }
       const state = stateOf(input.matterRef)
       const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
       if (bindings.state === 'unreadable') return { state: 'refused', code: 'session-bindings-unreadable' }
@@ -499,6 +524,9 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
     },
 
     async withdraw(input) {
+      if (deps.businessActions?.has(input.matterRef, input.requestId) === true) {
+        return { state: 'refused', code: 'approval-not-withdrawable' }
+      }
       const state = stateOf(input.matterRef)
       const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
       if (bindings.state === 'unreadable') return { state: 'refused', code: 'session-bindings-unreadable' }

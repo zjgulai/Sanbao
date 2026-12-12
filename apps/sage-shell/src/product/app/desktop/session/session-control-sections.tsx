@@ -648,9 +648,14 @@ export function ToolResultsSection({ toolResults, onArtifactOpen, onOpenExternal
   if (toolResults.results.length === 0) {
     return coverage === null ? null : <section className="tool-results-section" aria-label="工具结果">{coverage}</section>
   }
+  // T-W6-01: a structured business result is projected as its own card, not as an empty row here.
+  const visibleResults = toolResults.results.filter((result) => result.state !== 'read' || result.businessCard === undefined)
+  if (visibleResults.length === 0) {
+    return coverage === null ? null : <section className="tool-results-section" aria-label="工具结果">{coverage}</section>
+  }
   return <section className="tool-results-section" aria-label="工具结果">
-    <strong>工具结果（{toolResults.results.length}）</strong>
-    <ul>{toolResults.results.map((result) => {
+    <strong>工具结果（{visibleResults.length}）</strong>
+    <ul>{visibleResults.map((result) => {
       // The log's event.time unit is not pinned by any evidence — no absolute timestamp is
       // fabricated from it (review fix); the row shows the title and tool only.
       return <li key={result.resultId} className="tool-result-row">
