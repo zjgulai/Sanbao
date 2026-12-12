@@ -44,7 +44,7 @@ export function mcpTransportLabel(transport: DesktopMcpServer['transport']): str
   return transport === 'stdio' ? 'stdio（本机进程）' : 'streamable-http（远程服务）'
 }
 
-interface CardBadge { readonly label: string; readonly badge: 'origin' | 'state' | 'info' }
+interface CardBadge { readonly label: string; readonly badge: 'origin' | 'state' | 'info' | 'verified' }
 
 /** The one matrix card for every installed-extension row. The 查看详情 button is the single
  *  keyboard-reachable activation, matching the market cards; extra actions (移除) ride in the

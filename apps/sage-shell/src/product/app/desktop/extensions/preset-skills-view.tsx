@@ -11,6 +11,9 @@
 import type { ReactNode } from 'react'
 import { presetSkillCatalog, type PresetSkill } from './preset-skills.js'
 import type { PresetSkillDependencyModel } from './preset-skill-dependencies.js'
+import {
+  SKILL_VERIFICATION_LEVELS, verificationBadge, verificationLevelFor, type SkillVerificationLevel,
+} from './preset-skill-verification.js'
 import { SKILL_SOP_BRIEFS } from '../../../experts/expert-skill-bundles.js'
 import { ExtensionCard, ExtensionDetailShell } from './extension-items.js'
 
@@ -25,10 +28,12 @@ function skillMetaLine(skill: PresetSkill): string {
   return `内置 · ${skill.purpose} · ${skill.hasBody ? '有正文' : BODY_NOTE} · 用于 ${String(skill.experts.length)} 位专家`
 }
 
-export function PresetSkillGroups({ query, onOpen, onUseSkill }: {
+export function PresetSkillGroups({ query, onOpen, onUseSkill, verificationLevels = SKILL_VERIFICATION_LEVELS }: {
   readonly query: string
   readonly onOpen: (skill: PresetSkill) => void
   readonly onUseSkill?: (skill: PresetSkill) => void
+  /** Ledger overrides for tests and for a future imported L3 ledger; unknown skills stay L0. */
+  readonly verificationLevels?: Readonly<Record<string, SkillVerificationLevel>>
 }): ReactNode {
   const catalog = presetSkillCatalog()
   const q = query.trim().toLowerCase()
@@ -40,22 +45,26 @@ export function PresetSkillGroups({ query, onOpen, onUseSkill }: {
       return <section key={group.group} className="preset-skills-group" aria-label={group.group}>
         <h2>{group.group}<span className="extensions-count">{String(visible.length)}</span></h2>
         <div className="market-snapshot-grid" role="region" aria-label={`${group.group}技能`}>
-          {visible.map((skill) => <ExtensionCard key={skill.id} id={skill.id} title={skill.title}
-            badges={[
-              { label: '预置', badge: 'origin' },
-              ...(skill.hasSop ? [{ label: '有 SOP', badge: 'info' as const }] : []),
-              ...(skill.hasBody ? [] : [{ label: '仅声明', badge: 'state' as const }]),
-            ]}
-            description={skill.summary}
-            note={skillMetaLine(skill)}
-            onOpen={() => onOpen(skill)}>
-            {onUseSkill !== undefined
-              ? skill.hasBody
-                ? <button type="button" className="text-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>使用技能</button>
-                : <button type="button" className="text-button" disabled aria-label={`${skill.title} 仅声明，无正文，不能使用`}
-                  title="该技能只有声明与 SOP 简报，没有可加载的正文" data-skill-body="declaration-only">仅声明，无正文</button>
-              : null}
-          </ExtensionCard>)}
+          {visible.map((skill) => {
+            const verified = verificationBadge(verificationLevelFor(skill.id, verificationLevels))
+            return <ExtensionCard key={skill.id} id={skill.id} title={skill.title}
+              badges={[
+                { label: '预置', badge: 'origin' },
+                ...(skill.hasSop ? [{ label: '有 SOP', badge: 'info' as const }] : []),
+                ...(skill.hasBody ? [] : [{ label: '仅声明', badge: 'state' as const }]),
+                ...(verified === null ? [] : [verified]),
+              ]}
+              description={skill.summary}
+              note={skillMetaLine(skill)}
+              onOpen={() => onOpen(skill)}>
+              {onUseSkill !== undefined
+                ? skill.hasBody
+                  ? <button type="button" className="text-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>使用技能</button>
+                  : <button type="button" className="text-button" disabled aria-label={`${skill.title} 仅声明，无正文，不能使用`}
+                    title="该技能只有声明与 SOP 简报，没有可加载的正文" data-skill-body="declaration-only">仅声明，无正文</button>
+                : null}
+            </ExtensionCard>
+          })}
         </div>
       </section>
     })}
@@ -86,14 +95,17 @@ function SkillDependencies({ model, onOpenConnectorSetup }: {
   </section>
 }
 
-export function PresetSkillDetail({ skill, onBack, onUseSkill, dependencies, onOpenConnectorSetup }: {
+export function PresetSkillDetail({ skill, onBack, onUseSkill, dependencies, onOpenConnectorSetup, verificationLevels = SKILL_VERIFICATION_LEVELS }: {
   readonly skill: PresetSkill
   readonly onBack: () => void
   readonly onUseSkill?: (skill: PresetSkill) => void
   readonly dependencies?: PresetSkillDependencyModel
   readonly onOpenConnectorSetup?: () => void
+  /** Same ledger map as the card grid; only L3 renders 「已验证」. */
+  readonly verificationLevels?: Readonly<Record<string, SkillVerificationLevel>>
 }): ReactNode {
   const brief = SKILL_SOP_BRIEFS[skill.id]
+  const verified = verificationBadge(verificationLevelFor(skill.id, verificationLevels))
   const sopText = brief?.sop ?? [
     `【技能名称】${skill.title}（${skill.id}）`,
     `【核心职责】${skill.summary ?? '提供该业务领域的标准化分析框架与执行步骤。'}`,
@@ -107,6 +119,7 @@ export function PresetSkillDetail({ skill, onBack, onUseSkill, dependencies, onO
     <section className="extension-detail-section" aria-label="技能功能说明">
       <div className="partition-header">
         <h2>这个技能做什么</h2>
+        {verified === null ? null : <span className="sg-count-badge sg-count-badge-brand" data-skill-verified="L3">{verified.label}</span>}
         {onUseSkill !== undefined
           ? skill.hasBody
             ? <button type="button" className="primary-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>在对话中使用此技能</button>

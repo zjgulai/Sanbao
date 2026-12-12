@@ -25845,6 +25845,66 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0654",
+      "title": "ADR-0654 · 技能检验工作台与 L3 单一徽标",
+      "status": "accepted（2026-12-12）",
+      "date": "2026-12-12",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 skills-library/skill-lifecycle/workbench 落地 A–E 离线管线与 L0–L3 静态台账",
+          "constraints": [
+            "不调用模型",
+            "不写凭据",
+            "阈值锁定 97%/5%",
+            "一致性 20–30 次，候选 100 次"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "评测材料必须携带题源血缘；与技能来源重叠直接拒绝评测",
+          "constraints": [
+            "打分前抛 PROVENANCE_OVERLAP",
+            "不降级为扣分",
+            "正负控夹具必须覆盖"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "external 技能缺 source 或 license 标 pending_provenance 并停在 L0",
+          "constraints": [
+            "不进入正式可上线台账",
+            "补齐来源后重跑"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "真实台账只扫描实际存在的文件，不虚构候选池数量",
+          "constraints": [
+            "本仓 2 篇 + Sage pilot 23 篇",
+            "台账 JSON 与 HTML 随仓提交"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "桌面端只有 L3 渲染「已验证」，L0–L2 不渲染任何等级字样",
+          "constraints": [
+            "未知技能恒为 L0",
+            "卡片与 45 详情共用判据",
+            "正负控单测"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "B–D 真实成绩必须由真实模型运行产生；本轮不伪造成绩单",
+          "constraints": [
+            "只交付离线夹具与可执行管线",
+            "真实 Key 后按回执命令执行"
+          ]
+        }
+      ]
     }
   ]
 }
