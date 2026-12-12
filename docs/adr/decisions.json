@@ -25905,6 +25905,80 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0655",
+      "title": "ADR-0655 · 领域 Agent 平台、统一 401 守卫与回答级评测",
+      "status": "accepted（2026-12-12）",
+      "date": "2026-12-12",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "domains.json 作为唯一领域配置源，新增领域只改配置",
+          "constraints": [
+            "KB_DOMAINS_FILE 可覆盖",
+            "缺字段/重复/未知域 fail-closed"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "stage_policy 阶段过滤：internal 读机检卡并标未定稿，formal 只读 final",
+          "constraints": [
+            "list/get/search/card-review 共用策略",
+            "不把机检卡当定稿"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "镜像只复制 cards/qa 与治理索引，排除 raw 原始资料",
+          "constraints": [
+            "Dockerfile 与 .dockerignore 双保险",
+            "镜像层不得含业务原文"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Workbench Web 除 health 与 MCP 外全部 Bearer 401；未配置 token fail-closed",
+          "constraints": [
+            "health 公开",
+            "MCP 保留自身守卫",
+            "不泄漏令牌"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "主管机器人 Z01 拒答架构/研发状态；答案脱敏路径与内部术语；Markdown 表格保留；P10 参数化",
+          "constraints": [
+            "拒答卡不带出处",
+            "P10_PROPOSAL_TIMEOUT_HOURS 注入 system prompt",
+            "负例覆盖业务架构不误拒"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "统一回答级评测运行器，G5 ≥85%，28 题双机器人夹具，fixture 显式标记",
+          "constraints": [
+            "逐题 must_include/must_not_include",
+            "fixture 不冒充真实成绩"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "Store MCP 暴露 sage_ad_diagnosis：准备中、白名单零 credits 报价、sage_run 关闭",
+          "constraints": [
+            "非白名单 WORKFLOW_NOT_READY",
+            "执行器未就绪不得伪造交付"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "核验 AGT-032 的 AD 技能与 kb-agent-qa 主绑定，并以只读测试固定 53 席位",
+          "constraints": [
+            "不改既有包生成器",
+            "不破坏 expert-registry-bundles 门禁"
+          ]
+        }
+      ]
     }
   ]
 }
