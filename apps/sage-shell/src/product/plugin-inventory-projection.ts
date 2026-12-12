@@ -137,7 +137,7 @@ export const PREINSTALLED_SAGE_PLUGINS: readonly PreinstalledSpec[] = [
     originLabel: 'Sage 内置',
     category: '数据分析',
     version: '1.0.0',
-    summary: '只读本机 stdio MCP 算子服务，提供毛利/盈亏平衡 ROAS、材积重头程、1688 MOQ 与美欧日合规检查。',
+    summary: '只读本机算子服务，提供毛利/盈亏平衡 ROAS、材积重头程、1688 MOQ 与美欧日合规检查。',
     contributions: '4 项确定性跨境核算工具',
     permissions: '纯本地只读计算进程，可在「设置 › 安全」按需开关。',
     readOnly: false,

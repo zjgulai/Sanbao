@@ -1237,7 +1237,7 @@
       "plane": "数据与Agent平台",
       "source_group": "数据与AI运行",
       "alias": "积知",
-      "title": "知识技能与Playbook治理",
+      "title": "知识技能与工作流治理",
       "tier": "T0",
       "tier_status": "target_layer_not_instantiated",
       "case_eligible": true,

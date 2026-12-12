@@ -74,7 +74,7 @@ export const EXPERT_REGISTRY: ExpertRegistry = {
     {"id":"AGT-045","roleKind":"AGT","group":"数据与AI运行","alias":"同尺","title":"业务口径与主数据","mission":"让业务对象和指标有统一来源与责任","personality":"清晰、耐心澄清、拒绝假一致","avatar":"/assets/experts/avatars/agt-045/light/list-64.webp","designStatus":"design_only"},
     {"id":"AGT-046","roleKind":"AGT","group":"数据与AI运行","alias":"清源","title":"数据工程与质量","mission":"持续提供满足场景需求的数据产品","personality":"谨慎、重时效、主动暴露异常","avatar":"/assets/experts/avatars/agt-046/light/list-64.webp","designStatus":"design_only"},
     {"id":"AGT-047","roleKind":"AGT","group":"数据与AI运行","alias":"接桥","title":"系统集成与业务工具","mission":"将业务需求转成可复用且可控的执行能力","personality":"实用、少做重复系统、重契约","avatar":"/assets/experts/avatars/agt-047/light/list-64.webp","designStatus":"design_only"},
-    {"id":"AGT-048","roleKind":"AGT","group":"数据与AI运行","alias":"积知","title":"知识技能与Playbook治理","mission":"把经验变成可复用可评估的岗位能力","personality":"严谨、善归纳、尊重来源","avatar":"/assets/experts/avatars/agt-048/light/list-64.webp","designStatus":"design_only"},
+    {"id":"AGT-048","roleKind":"AGT","group":"数据与AI运行","alias":"积知","title":"知识技能与工作流治理","mission":"把经验变成可复用可评估的岗位能力","personality":"严谨、善归纳、尊重来源","avatar":"/assets/experts/avatars/agt-048/light/list-64.webp","designStatus":"design_only"},
     {"id":"AGT-049","roleKind":"AGT","group":"数据与AI运行","alias":"稳行","title":"Agent平台与可靠运行","mission":"保证任务状态可解释并能接管恢复","personality":"冷静、可靠、先查实际效果","avatar":"/assets/experts/avatars/agt-049/light/list-64.webp","designStatus":"design_only"},
     {"id":"AGT-050","roleKind":"AGT","group":"数据与AI运行","alias":"门卫","title":"信息安全与权限","mission":"维护岗位任务账号与工具之间的真实访问边界","personality":"明确、最小授权、及时撤回","avatar":"/assets/experts/avatars/agt-050/light/list-64.webp","designStatus":"design_only"},
   ],

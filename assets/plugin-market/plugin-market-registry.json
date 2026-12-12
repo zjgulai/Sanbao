@@ -33,14 +33,14 @@
       "origin": "official",
       "trust": "official",
       "installSpec": "github:deepseek-ai/deepseek-harness#path:/packages/experimental/translator",
-      "summary": "官方 experimental 翻译插件，随 Harness monorepo train 发布",
+      "summary": "官方实验性翻译插件，随上游发布批次提供",
       "ecomReason": "跨语种商品标题、详情与客服话术翻译",
       "category": "效率工具",
       "peerRange": "0.2.2-rc.5",
       "peerOk": "ok",
       "peerNote": "上游无 engines.dsh；dsh-* peers 精确钉 0.2.2 train，0.2.2-rc.5 实测全部满足——已随 seed 挂载",
       "credentials": [],
-      "permissions": "官方 experimental 包，随 monorepo train 发布",
+      "permissions": "官方实验性包，随上游发布批次提供",
       "homepage": "https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/experimental/translator"
     },
     {
