@@ -106,3 +106,64 @@ describe('the typed tool-results module (ticket 033)', () => {
     expect(throwing).toEqual({ state: 'unavailable', reason: 'tool-results-read-failed' })
   })
 })
+
+describe('UI-T14 (T-W3-01) — tolerant projection never swallows a malformed entry', () => {
+  it('normalizes scalar cells, short rows and missing names instead of refusing the table', () => {
+    const status = harness([
+      { ...base, type: 'table', columns: ['SKU', '可用库存', '状态'], rows: [['X1-DE-AIR', 312], [42, true, null]] },
+      { ...base, resultId: 'r2', type: 'key-values', fields: [{ name: '状态码', value: 200 }, { name: null, value: null }, { name: 'ready', value: true }] },
+    ]).list()
+    if (status.state !== 'read') throw new Error('expected read')
+    const [table, kvs] = status.results as Array<{ fields: Array<Record<string, unknown>> }>
+    expect(table.fields[0]).toEqual({
+      kind: 'table',
+      columns: ['SKU', '可用库存', '状态'],
+      rows: [['X1-DE-AIR', '312', ''], ['42', '是', '']],
+    })
+    expect(kvs.fields[0]).toEqual({
+      kind: 'key-values',
+      entries: [
+        { name: '状态码', value: '200' },
+        { name: '（未命名）', value: '（无值）' },
+        { name: 'ready', value: '是' },
+      ],
+    })
+  })
+
+  it('degrades an irrecoverable table to a sanitized fallback with a collapsed diagnostic', () => {
+    const status = harness([
+      {
+        ...base,
+        type: 'table',
+        columns: ['SKU'],
+        rows: [['X1', { warehouseCode: null }]],
+        authorization: 'Bearer sk-live-should-never-leak',
+        machinePath: '/Users/pray/project/secret/table.json',
+      },
+      { ...base, resultId: 'r2', type: 'table', columns: ['A'], rows: [['1', 'extra']] },
+      { ...base, resultId: 'r3', type: 'key-values', fields: [{ name: '嵌套', value: { nested: { deep: true } } }] },
+    ]).list()
+    if (status.state !== 'read') throw new Error('expected read')
+    // The entry stays: three results, each with a fallback field — not a vanished row.
+    expect(status.results).toHaveLength(3)
+    for (const result of status.results as Array<{ fields: Array<Record<string, unknown>> }>) {
+      expect(result.fields[0]).toMatchObject({ kind: 'fallback', code: 'tool-result-shape-fallback' })
+    }
+    const serialized = JSON.stringify(status)
+    expect(serialized).not.toContain('sk-live-should-never-leak')
+    expect(serialized).not.toContain('/Users/pray')
+    const detail = (status.results[0] as { fields: Array<{ techDetail?: string }> }).fields[0]?.techDetail ?? ''
+    expect(detail.length).toBeLessThanOrEqual(600)
+    expect(detail).toContain('表格')
+  })
+
+  it('still refuses overlong text and unsupported types by name', () => {
+    const status = harness([
+      { ...base, type: 'text', text: 'x'.repeat(9000) },
+      { ...base, resultId: 'r2', type: 'webgl-scene' },
+    ]).list()
+    if (status.state !== 'read') throw new Error('expected read')
+    expect((status.results[0] as { fields: Array<Record<string, unknown>> }).fields[0]).toEqual({ kind: 'refused', code: 'tool-result-field-invalid' })
+    expect(status.results[1]).toMatchObject({ state: 'unsupported', declaredType: 'webgl-scene' })
+  })
+})

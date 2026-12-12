@@ -3893,6 +3893,15 @@ export interface ToolResultImageField { readonly kind: 'image', readonly name: s
  *  ref): the row stays, the entry does not — and it is never replaced by substitute rendering. */
 export interface ToolResultRefusedField { readonly kind: 'refused', readonly code: string }
 
+/** UI-T14 (T-W3-01): a table / key-values declaration whose shape could not be admitted. The
+ *  entry is not dropped and nothing is approximated: the sanitized structural summary rides in
+ *  `techDetail`, rendered only inside a collapsed `.sage-tech-detail-flat` diagnostic area. */
+export interface ToolResultFallbackField {
+  readonly kind: 'fallback'
+  readonly code: string
+  readonly techDetail: string
+}
+
 export type ToolResultField =
   | ToolResultTextField
   | ToolResultKeyValuesField
@@ -3900,6 +3909,7 @@ export type ToolResultField =
   | ToolResultLinkField
   | ToolResultImageField
   | ToolResultRefusedField
+  | ToolResultFallbackField
 
 export interface ToolResultView {
   readonly resultId: string

@@ -136,6 +136,57 @@ function rehypeSageHighlight(): (tree: Root) => void {
   }
 }
 
+/** UI-T14 (T-W3-01): model-authored actionable links are cut at the AST stage.
+ *
+ *  A reply may write `[一键改价](app://exec)` or `javascript:…`; main owns the one controlled
+ *  external-link path and would refuse the scheme, but the renderer must not even propose a
+ *  clickable surface. Only document schemes survive as links: everything with an explicit
+ *  non-http(s) scheme becomes inert text plus a visible circuit-breaker note. Relative links
+ *  (`#anchor`, `./doc`) carry no scheme and keep their existing controlled handling. */
+interface MdastLinkNode {
+  type: string
+  url?: string
+  title?: string | null
+  children?: MdastLinkNode[]
+  value?: string
+  data?: Record<string, unknown>
+}
+
+const EXPLICIT_SCHEME = /^([a-z][a-z0-9+.-]*):/iu
+const DOCUMENT_SCHEMES = new Set(['http', 'https', 'mailto'])
+
+function walkActionLinks(node: MdastLinkNode): void {
+  const url = typeof node.url === 'string' ? node.url.trim() : ''
+  if (node.type === 'link' && url !== '') {
+    const match = EXPLICIT_SCHEME.exec(url)
+    const scheme = match?.[1]?.toLowerCase()
+    if (scheme !== undefined && !DOCUMENT_SCHEMES.has(scheme)) {
+      // hName/hProperties turn the mdast link into a plain `span` in the hast tree: no href,
+      // no handler, no navigation proposal — and the degradation is visible, not silent.
+      node.url = ''
+      delete node.title
+      node.data = {
+        ...(node.data ?? {}),
+        hName: 'span',
+        hProperties: {
+          className: ['md-link-blocked'],
+          'data-action-link-blocked': scheme,
+          title: '操作链接已熔断，请使用受控行动按钮',
+        },
+      }
+      node.children = [...(node.children ?? []), { type: 'text', value: '（操作链接已熔断）' }]
+    }
+  }
+  for (const child of node.children ?? []) walkActionLinks(child)
+}
+
+function remarkActionLinkCircuitBreaker(): (tree: unknown) => void {
+  return (tree: unknown): void => {
+    if (tree === null || typeof tree !== 'object') return
+    walkActionLinks(tree as MdastLinkNode)
+  }
+}
+
 /** Batch C / T11: one external citation a paragraph actually linked. */
 interface CiteRef {
   readonly url: string
@@ -303,7 +354,7 @@ function CodeBlockPre({ children }: { readonly children?: ReactNode }): ReactNod
  *  owns the scheme allowlist. Rendering a real `<a href>` would let the renderer propose a
  *  navigation main never admitted, so the click goes through `onOpenExternal` and the answer is
  *  reported back to the caller. When no handler is supplied the link stays inert text. */
-const REMARK_PLUGINS = [remarkGfm]
+const REMARK_PLUGINS = [remarkGfm, remarkActionLinkCircuitBreaker]
 const REHYPE_PLUGINS = [rehypeSageHighlight, rehypeCitations]
 
 type MarkdownComponents = Components & Record<'cite-strip', (props: { readonly 'data-cites'?: string | undefined }) => ReactNode>

@@ -612,6 +612,17 @@ export function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal, onS
       ? <button type="button" className="text-button" aria-label={`打开图片产物 ${field.name}`} onClick={() => onArtifactOpen(field.artifactId)}>{field.name}</button>
       : <span className="tool-result-link">{field.name}</span>
   }
+  if (field.kind === 'fallback') {
+    // UI-T14: the entry is kept, never approximated or dropped. The sanitized structural note
+    // lives only inside the collapsed diagnostic area; the main copy carries no machine code.
+    return <div className="tool-result-fallback" data-result-kind="fallback">
+      <p className="tool-result-note" role="status" data-reason={field.code}>这部分结果结构与预期不符，已降级展示（内容未丢弃）。</p>
+      <details className="sage-tech-detail-flat" data-tech-detail="true">
+        <summary>查看结构诊断</summary>
+        <pre className="tool-result-text">{field.techDetail}</pre>
+      </details>
+    </div>
+  }
   return <span className="tool-result-note" data-reason={field.code}>未受理。</span>
 }
 
@@ -635,7 +646,7 @@ export function ToolResultsSection({ toolResults, onArtifactOpen, onOpenExternal
       // The log's event.time unit is not pinned by any evidence — no absolute timestamp is
       // fabricated from it (review fix); the row shows the title and tool only.
       return <li key={result.resultId} className="tool-result-row">
-        <div className="tool-result-head">{result.title === result.tool ? result.title : `${result.title} · ${result.tool}`}</div>
+        <div className="tool-result-head">{result.tool === '' || result.title === result.tool ? result.title : `${result.title} · ${result.tool}`}</div>
         {result.state === 'unsupported'
           ? <p className="tool-result-note">不支持的结果类型（{result.declaredType}）。</p>
           : result.fields.map((field, index) => <ToolResultFieldView field={field} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} key={index} />)}

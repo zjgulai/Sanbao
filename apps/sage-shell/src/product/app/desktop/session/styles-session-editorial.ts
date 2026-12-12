@@ -31,4 +31,13 @@ export const SAGE_SESSION_EDITORIAL_CSS: string = [
   `.sage-desktop .delivery-history-fold { font-size: var(--sage-fs-sm); color: var(--sage-muted); }`,
   `.sage-desktop .delivery-history-fold > summary { cursor: pointer; font-weight: 500; color: var(--sage-ink); }`,
   `.sage-desktop .archive-anchors, .sage-desktop .session-trajectory-export { padding-top: 8px; border-top: 1px solid var(--sage-divider-hairline); }`,
+  `.sage-desktop .business-action-group { display: flex; flex-direction: column; gap: 8px; }`,
+  `.sage-desktop .business-action-seam-note { font-size: var(--sage-fs-xs); color: var(--sage-faint); }`,
+  `.sage-desktop .business-action-row { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px; }`,
+  `.sage-desktop .business-action-slot { display: inline-flex; flex-direction: column; gap: 4px; min-width: 0; }`,
+  `.sage-desktop .business-action-button { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-raised); color: var(--sage-faint); font-size: var(--sage-fs-body-sm); cursor: not-allowed; }`,
+  `.sage-desktop .business-action-disabled { background: var(--sage-raised); color: var(--sage-faint); }`,
+  `.sage-desktop .business-action-hint { font-size: var(--sage-fs-xs); line-height: 1.4; color: var(--sage-faint); max-width: 240px; }`,
+  `.sage-desktop .md-link-blocked { color: var(--sage-muted); text-decoration: none; cursor: not-allowed; }`,
+  `.sage-desktop .tool-result-fallback { display: flex; flex-direction: column; gap: 4px; }`,
 ].join('\n')

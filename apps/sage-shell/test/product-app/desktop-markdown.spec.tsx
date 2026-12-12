@@ -62,3 +62,30 @@ describe('MarkdownText code highlighting (T7)', () => {
     expect(writes).toEqual(['const x = 1'])
   })
 })
+
+describe('Markdown actionable-link circuit breaker (T-W3-01 / UI-T14)', () => {
+  it('cuts app:// and javascript: links into inert text before any clickable surface exists', () => {
+    const opened: string[] = []
+    const node = renderMarkdown(
+      '建议改价：[一键改价](app://exec)，或 [立即执行](javascript:void)。',
+      (url) => { opened.push(url) },
+    )
+    // No anchor and no controlled button was proposed for either action link.
+    expect(node.querySelector('a[href]')).toBeNull()
+    expect(node.querySelector('button.md-link-button')).toBeNull()
+    const blocked = Array.from(node.querySelectorAll('[data-action-link-blocked]'))
+    expect(blocked).toHaveLength(2)
+    expect(blocked[0]?.getAttribute('data-action-link-blocked')).toBe('app')
+    expect(blocked[1]?.getAttribute('data-action-link-blocked')).toBe('javascript')
+    expect(node.textContent).toContain('一键改价')
+    expect(node.textContent).toContain('操作链接已熔断')
+    expect(opened).toEqual([])
+  })
+
+  it('keeps legitimate https citations as controlled buttons', () => {
+    const opened: string[] = []
+    const node = renderMarkdown('[官方文档](https://example.com/guide) 与 [写信](mailto:team@example.com)', (url) => { opened.push(url) })
+    expect(node.querySelectorAll('button.md-link-button')).toHaveLength(2)
+    expect(node.querySelectorAll('[data-action-link-blocked]')).toHaveLength(0)
+  })
+})

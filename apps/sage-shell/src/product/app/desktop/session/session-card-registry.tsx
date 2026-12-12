@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import type { DiagnosticAction } from '../../../../domain/evo-contracts.js'
 import { Icon } from '../ui/icons.js'
 import type {
   CommandResultNode,
@@ -9,6 +10,7 @@ import type {
   ReviewReportNode,
 } from './session-assembly.js'
 import { SessionArtifactCard, SessionArtifactGroup, type SessionArtifactNode } from './session-artifact-card.js'
+import { BusinessActionGroup } from './BusinessActionGroup.js'
 import { ModelQueueCard } from './session-control-sections.js'
 import { SessionFailureCard } from './session-failure-card.js'
 import { SessionParallelSubRunsCard } from './session-parallel-subruns.js'
@@ -36,6 +38,8 @@ export interface RenderNodeContext {
   readonly onVerifyQueue?: () => void
   readonly onWithdrawReceipt?: (requestId: string) => void
   readonly onSelectSuggestion?: (text: string) => void
+  /** UI-T14: the controlled seam into the ActionDock; absent = ready actions stay disabled. */
+  readonly onBusinessAction?: (action: DiagnosticAction) => void
   readonly currentDraft?: string
   readonly onLoadEarlierHistory?: (beforeSeq: number) => void
 }
@@ -156,6 +160,9 @@ export function renderNode(node: ConversationNode, ctx: RenderNodeContext = {}):
         {...(ctx.onVerifyQueue === undefined ? {} : { onVerify: ctx.onVerifyQueue })} />
     case 'command-result':
       return <CommandResultCard node={node} />
+    case 'business-actions':
+      return <BusinessActionGroup actions={node.actions}
+        {...(ctx.onBusinessAction === undefined ? {} : { onInvoke: ctx.onBusinessAction })} />
     case 'user':
       return ctx.renderUser === undefined ? null : ctx.renderUser(node)
     case 'answer':

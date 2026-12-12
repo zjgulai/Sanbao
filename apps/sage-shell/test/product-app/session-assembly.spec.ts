@@ -276,3 +276,25 @@ describe('key stability (C05 acceptance)', () => {
     expect(failure?.techDetail).toBe('raw upstream error')
   })
 })
+
+describe('UI-T14 — business actions enter the registry as their own node', () => {
+  it('folds backend-issued actions into a stable business-actions node without touching other nodes', () => {
+    const nodes = assembleConversation({
+      ...BASE,
+      diagnosticActions: [{
+        actionId: 'act-1',
+        label: '调整满减阈值',
+        intent: 'adjust_free_shipping',
+        availability: 'missing_connector',
+        unavailableHint: '未接入 Shopify 连接器',
+        payload: {},
+      }],
+    })
+    const actionNode = nodes.find((node) => node.kind === 'business-actions')
+    expect(actionNode?.kind).toBe('business-actions')
+    expect(actionNode?.actions).toHaveLength(1)
+    expect(new Set(nodes.map((node) => node.key)).size).toBe(nodes.length)
+    // Omitted input keeps the node out entirely.
+    expect(assembleConversation(BASE).some((node) => node.kind === 'business-actions')).toBe(false)
+  })
+})
