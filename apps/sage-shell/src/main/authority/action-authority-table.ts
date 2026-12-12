@@ -497,6 +497,13 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'local-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
+  'excel-diff.confirm': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'excel-diff.confirm',
+    actionScope: 'excel-diff',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
   'plan.execute-step': Object.freeze({
     requiredRoleRef: 'role:owner',
     operation: 'plan.execute-step',

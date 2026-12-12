@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { isProbeEnabled, writeProbeStderr } from '../base/probe-log.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
-import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, AppUpdaterActionOutcome, AppUpdaterActionRequest, ApprovalAnswerOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, CompanionBrowserOutcome, CompanionBrowserRequest, DomainStatus, DomainTicketWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, KickoffPlanOutcome, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, ExternalLinkRouteRequest, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionKind, InputSelectionOutcome, InputSelectionsStatus, JobOutputOutcome, JobsStatus, LocalTokenLimitStatus, ScheduleCatalogStatus, ScheduleWriteOutcome, McpRouteWriteRequest, PluginInstallRouteRequest, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, WorkspaceRuleWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, RuntimeCapabilitiesStatus, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SessionSuggestionsOutcome, SessionSuggestionsRequest, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceAdoptRequest, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
+import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, AppUpdaterActionOutcome, AppUpdaterActionRequest, ApprovalAnswerOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, CompanionBrowserOutcome, CompanionBrowserRequest, DomainStatus, DomainTicketWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, KickoffPlanOutcome, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExcelDiffConfirmOutcome, ExcelDiffLocalRequest, ExternalLinkOutcome, ExternalLinkRouteRequest, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionKind, InputSelectionOutcome, InputSelectionsStatus, JobOutputOutcome, JobsStatus, LocalTokenLimitStatus, ScheduleCatalogStatus, ScheduleWriteOutcome, McpRouteWriteRequest, PluginInstallRouteRequest, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, WorkspaceRuleWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, RuntimeCapabilitiesStatus, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SessionSuggestionsOutcome, SessionSuggestionsRequest, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceAdoptRequest, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
 import type { KnowledgeSelectionIntent } from '../domain/evo-contracts.js'
 import { DEFAULT_DISPLAY_PREFERENCE_VALUES, PlaybookListStatus, PlaybookRunRecord, PlaybookOutcome} from './contracts.js'
 import type {
@@ -368,6 +368,10 @@ export interface ServiceOptions {
   readonly editDraftDiff?: (request: { readonly draftId: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftDiffOutcome>
   readonly editDraftPrepareWriteback?: (request: { readonly draftId: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftPrepareWritebackOutcome>
   readonly editDraftWriteback?: (request: { readonly draftId: string, readonly confirmationId?: string, readonly action?: 'undo', readonly caller?: DraftCallerScope }) => Promise<EditDraftWritebackOutcome>
+  /** T-W3-04: the local review runner (already returns the route Response) and the protected
+   *  confirm port. Absent keeps the named denial. */
+  readonly excelDiffReview?: (request: ExcelDiffLocalRequest) => Promise<Response>
+  readonly excelDiffConfirm?: (request: { readonly reviewId: string, readonly admittedMatterRef?: string }) => ExcelDiffConfirmOutcome
   /** Ticket 028: the project grouping (create / assign / unassign); read via the same slot. */
   /** Ticket 029: matter administration — archive/restore/batch/rename (view via the same slot). */
   readonly matterAdmin?: () => MatterAdminStatus
@@ -564,6 +568,7 @@ type SessionCoreProtectedEffectOperation =
   | 'feedback.submit'
   | 'feedback.verify'
   | 'edit-drafts.writeback'
+  | 'excel-diff.confirm'
   | 'plan.execute-step'
 
 async function admitSessionCoreProtectedEffect(
@@ -2304,6 +2309,29 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         unavailable: () => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-unavailable' }),
         onThrow: () => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-writeback-failed' }),
         refuse: (code) => ({ state: 'refused', draftId: request.draftId, code }),
+      })
+    },
+    async excelDiffReview(request: ExcelDiffLocalRequest): Promise<Response> {
+      const run = options.excelDiffReview
+      if (run === undefined) return serviceJson({ state: 'refused', code: 'excel-diff-unavailable' }, 200)
+      try {
+        return await run(request)
+      } catch {
+        return serviceJson({ state: 'refused', code: 'excel-diff-open-failed' }, 200)
+      }
+    },
+    async confirmExcelDiff(request: { readonly reviewId: string }): Promise<Response> {
+      const run = options.excelDiffConfirm
+      return runPrecheckedSessionCoreEffect<ExcelDiffConfirmOutcome>({
+        options,
+        operation: 'excel-diff.confirm',
+        candidate: { kind: 'active-session' },
+        payload: { reviewId: request.reviewId },
+        optionalPolicy: true,
+        run: run === undefined ? undefined : (matterRef) => run({ reviewId: request.reviewId, ...(matterRef === undefined ? {} : { admittedMatterRef: matterRef }) }),
+        unavailable: () => ({ state: 'refused', code: 'excel-diff-unavailable' }),
+        onThrow: () => ({ state: 'refused', code: 'excel-diff-confirm-failed' }),
+        refuse: (code) => ({ state: 'refused', code }),
       })
     },
     async archiveMatter(request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }): Promise<Response> {

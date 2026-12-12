@@ -86,9 +86,22 @@ export const SAGE_STATIC_REFUSAL_CODES: ReadonlySet<string> = new Set([
 export const SAGE_DOCUMENT_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; font-src 'self'; frame-src 'none'; child-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" as const
 
 /**
- * Keep the custom-scheme contract exact: no alternate port, credentials, query, or fragment.
- * The product has no legitimate need for any of those variants in P0-2.
+ * Keep the custom-scheme contract exact: no alternate port, credentials, query, or arbitrary
+ * fragment. The only accepted fragment is the isolated Excel review document T-W3-04 opens in
+ * its own privileged window; the review id is a UUID v4 minted by main.
  */
+export const SAGE_EXCEL_DIFF_HASH_PREFIX = '#excel-diff=' as const
+const EXCEL_DIFF_HASH = /^#excel-diff=[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
+
+export function excelDiffPanelHash(reviewId: string): string {
+  return `${SAGE_EXCEL_DIFF_HASH_PREFIX}${reviewId}`
+}
+
+export function excelDiffReviewIdFromHash(hash: string): string | null {
+  if (!EXCEL_DIFF_HASH.test(hash)) return null
+  return hash.slice(SAGE_EXCEL_DIFF_HASH_PREFIX.length)
+}
+
 export function isExactSageAppUrl(url: URL): boolean {
   return url.protocol === 'dsh-app:'
     && url.hostname === 'app'
@@ -96,7 +109,7 @@ export function isExactSageAppUrl(url: URL): boolean {
     && url.username === ''
     && url.password === ''
     && url.search === ''
-    && url.hash === ''
+    && (url.hash === '' || excelDiffReviewIdFromHash(url.hash) !== null)
 }
 
 /** Runtime availability states that are intentionally narrower than business workflow state. */

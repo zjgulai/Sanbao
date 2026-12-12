@@ -42,8 +42,15 @@ describe('action authority table (WT-02D.2A)', () => {
       'plan.create', 'plan.accept', 'plan.prepare-step', 'external-link.open',
       'workspace.mutate', 'attachment.pick', 'attachment.adopt',
       'edit-drafts.prepare-writeback', 'actions.prepare',
-      'session.selections.select', 'session.selections.clear', 'artifact.close', 'artifact.fullscreen', 'artifact.window.open', 'artifact.window.close', 'preferences.save', 'feedback.submit', 'feedback.verify', 'edit-drafts.writeback', 'plan.execute-step',
+      'session.selections.select', 'session.selections.clear', 'artifact.close', 'artifact.fullscreen', 'artifact.window.open', 'artifact.window.close', 'preferences.save', 'feedback.submit', 'feedback.verify', 'edit-drafts.writeback', 'excel-diff.confirm', 'plan.execute-step',
     ])
+    expect(ACTION_AUTHORITY_TABLE['excel-diff.confirm']).toEqual({
+      requiredRoleRef: 'role:owner',
+      operation: 'excel-diff.confirm',
+      actionScope: 'excel-diff',
+      effectClass: 'local-write',
+      requiresDecision: false,
+    })
     expect(ACTION_AUTHORITY_TABLE['start-attempt']).toEqual({
       requiredRoleRef: 'role:owner',
       operation: 'start-attempt',

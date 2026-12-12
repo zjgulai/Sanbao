@@ -602,6 +602,13 @@
     },
     {
       "roleRef": "role:owner",
+      "operation": "excel-diff.confirm",
+      "actionScope": "excel-diff",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
       "operation": "plan.execute-step",
       "actionScope": "plan",
       "effectClass": "local-write",

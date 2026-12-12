@@ -62,9 +62,8 @@ import { createActionConfirmationStore } from '../appservice/action-confirmation
 import { createEditDrafts } from './session/edit-drafts.js'; import { createMatterAdmin, matterTerminalOf } from './matter/matter-admin.js'
 import { shapeRunMonitor } from './observability/run-monitor.js'
 import { createRunLogs } from './observability/run-logs.js'; import { createRunTelemetry } from './observability/run-telemetry.js'; import { createTokenLimitStore } from './observability/token-limit-store.js'
-import { createPlans } from './session/plans.js'
-import { createArtifactPreview } from './matter/artifact-preview.js'
-import { createPreviewContainer, createPreviewWindowContainer } from './shell/preview-window.js'
+import { createPlans } from './session/plans.js'; import { createArtifactPreview } from './matter/artifact-preview.js'
+import { createPreviewContainer, createPreviewWindowContainer } from './shell/preview-window.js'; import { createExcelDiffWiring } from './files/excel-diff-wiring.js'
 import { createCompanionBrowserController } from './shell/companion-browser.js'
 import { createExternalLinks } from './shell/external-links.js'
 import { createSessionHistory } from './session/session-history.js'
@@ -766,6 +765,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     artifactFullscreen: (request: { readonly on: boolean }) => artifactPreview.setExpanded(request.on),
   }
   const artifactVersionPorts = createArtifactVersions((artifactId) => artifacts.recordFor(artifactId), () => artifacts.listAllCards?.() ?? [])
+  const excelDiffWiring = createExcelDiffWiring({ dataRoot: paths.root, parentWindow: () => sageWindow, trustedWorkspaceRoot: trustedDefaultWorkspaceRoot, artifactOf: (artifactId) => artifacts.recordFor(artifactId) })
   // R12 / NA-06: the bundle is built per request and paths stay scrubbed; opening crash-dumps dir delegates to shell.openPath.
   const diagnosticsWiring = createDiagnosticsWiring({ appVersion: () => app.getVersion(), platform: process.platform, readSnapshot: () => host.readSnapshot(), paths, openPath: (dir) => shell.openPath(dir) })
   const toolResults = createToolResults({
@@ -1219,7 +1219,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const cloudCommerce = createCloudCommerceSessionService({ isPackaged: app.isPackaged, env: process.env, vault, identitySessions, rootEligibility, openExternal: (url) => shell.openExternal(url) })
   if (hydratedFromDisk) void identitySessions.ensureFresh().catch(() => undefined)
 
-  const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow)
+  const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow, { getAdditionalWindows: excelDiffWiring.windows })
 
   // Hoist all request-invariant provider closures and factory outputs out of protocol.handle()
   // so 2-second polling and UI requests stop allocating ~120 fresh closures per request in Main.
@@ -1443,6 +1443,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     ...sideChatWiring,
     ...matterLinkWiring,
     ...editDraftWiring,
+    excelDiffLocal: excelDiffWiring.providers.excelDiffLocal, excelDiffConfirm: excelDiffWiring.providers.excelDiffConfirm,
     ...matterAdminWiring,
     ...monitorWiring,
     ...planWiring,

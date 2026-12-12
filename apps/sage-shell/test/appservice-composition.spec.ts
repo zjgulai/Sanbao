@@ -193,6 +193,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'cloudCommerceOpenWebsite',
       'cloudCommerceRead',
       'collaborationWrite',
+      // T-W3-04: the protected workbook confirm act.
+      'confirmExcelDiff',
       'convertDraft',
       'createDraft',
       'createFileReference',
@@ -209,6 +211,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'dispatch',
       // T9: the domain Ticket decide write (the read half rides the `domain` state slot).
       'domainWrite',
+      // T-W3-04: the device-local workbook review acts (open/read/discard).
+      'excelDiffReview',
       'executePlanStep',
       'expertsRead',
       'expertsWrite',

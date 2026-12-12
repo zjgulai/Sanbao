@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 100,
+    "expected": 102,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -2697,6 +2697,69 @@
       ],
       "persistence": "run-local edit-draft store; executor absent",
       "runtimeLevel": "named unavailable operation",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
+      }
+    },
+    {
+      "sourceConstant": "SAGE_EXCEL_DIFF_PATH",
+      "path": "/.sage/excel-diff",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "open",
+        "open-artifact",
+        "read",
+        "discard"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local workbook review; matterRef is a candidate paired with the main-owned default workspace link, the path is workspace-relative and every read passes assertSafePath; no revision or business-object authority exists",
+      "providers": [
+        "excelDiffReview"
+      ],
+      "persistence": "main-owned in-memory prepared review with a 30 minute TTL, plus the original and draft files read through assertSafePath; this route never writes a workbook",
+      "runtimeLevel": "L4 device-local workbook review opened in an isolated privileged window",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_EXCEL_DIFF_CONFIRM_PATH",
+      "path": "/.sage/excel-diff/confirm",
+      "method": "POST",
+      "classification": "protected-effect",
+      "policyProfile": "business-command",
+      "operations": [
+        "confirm"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "session-core precheck; reviewId is a candidate resolved against the main-owned prepared review, and the write re-validates both SHA-256 digests and assertSafePath before one 0600 atomic replace",
+      "providers": [
+        "confirmExcelDiff"
+      ],
+      "persistence": "matters/excel-writeback.jsonl append-only ledger; the original workbook is replaced atomically only after both digests match",
+      "runtimeLevel": "L4 protected local workbook write",
       "runCommand": {
         "required": false,
         "actual": false

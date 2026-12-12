@@ -26,6 +26,8 @@ import type {
   DiagnosticsOpenCrashDumpsOutcome,
   DomainTicketWriteOutcome,
   DomainTicketWriteRequest,
+  ExcelDiffLocalOutcome,
+  ExcelDiffLocalRequest,
   KnowledgeBaseDetail,
   NotificationWriteOutcome,
   NotificationWriteRequest,
@@ -73,6 +75,8 @@ export interface LocalSystemRunnerOptions {
   }) => ArtifactDiff | undefined
   readonly artifactExport?: (request: { readonly artifactId: string }) => ArtifactExportResult | undefined
   readonly artifactListAll?: () => ArtifactAllListResult | undefined
+  /** T-W3-04: the device-local Excel review acts behind the local-system admission. */
+  readonly excelDiffLocal?: (request: ExcelDiffLocalRequest) => ExcelDiffLocalOutcome
   /** T7: one run-local attachment's thumbnail read (sealed image bytes or the named refusal). */
   readonly attachmentsThumbnail?: (request: { readonly itemId: string }) => Promise<AttachmentThumbnail | undefined> | AttachmentThumbnail | undefined
   /** Figma workspace-rules domain (帧 17): device-local ledger keyed by workspaceRef. */
@@ -655,6 +659,42 @@ export function createAttentionReadRunner(options: LocalSystemRunnerOptions): ()
           const summary = await options.attentionRead?.()
           if (summary === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: summary }
+        },
+      },
+    })
+    return localSystemReply(result)
+  }
+}
+
+function isExcelDiffLocalOutcome(value: unknown): value is ExcelDiffLocalOutcome {
+  if (!isRecord(value) || typeof value.state !== 'string') return false
+  if (value.state === 'opened' || value.state === 'read') {
+    return isRecord(value.review) && typeof value.review.reviewId === 'string' && value.review.reviewId !== ''
+  }
+  if (value.state === 'unsupported') {
+    return typeof value.code === 'string' && value.code !== '' && (value.side === 'original' || value.side === 'draft')
+  }
+  if (value.state === 'refused') return typeof value.code === 'string' && value.code !== ''
+  return value.state === 'discarded'
+}
+
+/** T-W3-04: open/read/discard the isolated workbook review. Opening reads two local files and
+ *  may open one window; every act is an explicit user act with a device-local side effect, so
+ *  the family rides the write admission (the read kernel would not cover the window/discard). */
+export function createExcelDiffReviewRunner(options: LocalSystemRunnerOptions): (request: ExcelDiffLocalRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<ExcelDiffLocalOutcome>({
+      correlation,
+      unavailableCode: 'excel-diff-unavailable',
+      validatesWriteValue: isExcelDiffLocalOutcome,
+      ports: {
+        ...createLocalSystemBasePorts(options),
+        write: async () => {
+          const run = options.excelDiffLocal
+          if (run === undefined) return { state: 'unavailable' as const }
+          const outcome = run(request)
+          return { state: 'allowed' as const, value: outcome }
         },
       },
     })

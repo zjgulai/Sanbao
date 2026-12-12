@@ -102,6 +102,38 @@ export function createSageWindow(policy: FramePolicy): BrowserWindow {
   return window
 }
 
+/** Create a second privileged document window through the same security shape. Only
+ *  main-owned intents call this; `allowNavigation` is required so a panel window cannot navigate
+ *  away from the one document it was created for. It is deliberately NOT attached to the main
+ *  window's frame policy: that policy describes the one primary renderer tree. */
+export function createIsolatedSageWindow(options: {
+  readonly parent: BrowserWindow
+  readonly width: number
+  readonly height: number
+  readonly minWidth: number
+  readonly minHeight: number
+  readonly allowNavigation: (url: string) => boolean
+}): BrowserWindow {
+  const window = new BrowserWindow({
+    parent: options.parent,
+    width: options.width,
+    height: options.height,
+    minWidth: options.minWidth,
+    minHeight: options.minHeight,
+    show: false,
+    backgroundColor: sageWindowBackgroundColor(nativeTheme.shouldUseDarkColors === true),
+    ...sageWindowChromeOptions(),
+    webPreferences: { ...SAGE_WINDOW_WEB_PREFERENCES },
+  })
+  const contents = window.webContents
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  contents.on('will-navigate', (event, url) => {
+    if (!options.allowNavigation(url)) event.preventDefault()
+  })
+  contents.on('will-attach-webview', (event) => { event.preventDefault() })
+  return window
+}
+
 /** Navigate the privileged window through the only trusted path: a main-owned intent. */
 export async function loadTrustedUrl(window: BrowserWindow, policy: FramePolicy, url: string): Promise<void> {
   policy.ownedNavigationIntent(url)

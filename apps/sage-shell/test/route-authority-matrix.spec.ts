@@ -37,11 +37,11 @@ interface RouteAuthorityMatrix {
 const matrix = JSON.parse(readFileSync(new URL('../src/appservice/route-authority-matrix.json', import.meta.url), 'utf8')) as RouteAuthorityMatrix
 
 describe('route authority truth matrix', () => {
-  it('pins the full 100-path denominator (113 method records) and six policy classes', () => {
+  it('pins the full 102-path denominator (115 method records) and six policy classes', () => {
     expect(matrix.schemaVersion).toBe(1)
     expect(matrix.sourceCommit).toBe('eeff8967190815c7b5018f7d11b748818d487d37')
     expect(matrix.denominator).toEqual({
-      expected: 100,
+      expected: 102,
       sourcePath: 'apps/sage-shell/src/appservice/route-skeleton.ts',
       constantPattern: '^const SAGE_.*_PATH',
     })
@@ -58,13 +58,13 @@ describe('route authority truth matrix', () => {
     // local-system pick record (workspace/pick); CUX-14 adds one POST-only read-only record
     // (session/suggestions); CUX-15 adds one GET-only local-system record (attention); E2E-12
     // adds one POST-only local-system record (knowledge/wiki/generate).
-    expect(matrix.routes).toHaveLength(113)
-    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(100)
-    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(100)
+    expect(matrix.routes).toHaveLength(115)
+    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(102)
+    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(102)
     expect(Object.fromEntries(['read-only', 'local-preference', 'local-system', 'protected-effect', 'personal-cloud', 'unsupported'].map((classification) => [
       classification,
       matrix.routes.filter((route) => route.classification === classification).length,
-    ]))).toEqual({ 'read-only': 17, 'local-preference': 0, 'local-system': 46, 'protected-effect': 48, 'personal-cloud': 2, unsupported: 0 })
+    ]))).toEqual({ 'read-only': 17, 'local-preference': 0, 'local-system': 47, 'protected-effect': 49, 'personal-cloud': 2, unsupported: 0 })
   })
 
   it('records every authority dimension instead of treating route presence as authority', () => {
@@ -99,7 +99,7 @@ describe('route authority truth matrix', () => {
     expect(matrix.callerBindings.CB1.missing).toEqual([])
   })
 
-  it('records two runCommand routes, forty-two admitted protected routes (including convert, prepare-confirm, kickoff-plan, playbook and edit-drafts/create), two auth-lifecycle routes, one context selection route, and 0 violations', () => {
+  it('records two runCommand routes, forty-three admitted protected routes (including convert, prepare-confirm, kickoff-plan, playbook and edit-drafts/create), two auth-lifecycle routes, one context selection route, and 0 violations', () => {
     const protectedRoutes = matrix.routes.filter((route) => route.classification === 'protected-effect')
     const throughRunCommand = protectedRoutes.filter((route) => route.runCommand.actual)
     const throughProtectedAdmission = protectedRoutes.filter((route) => route.protectedAdmission?.actual === true)
@@ -126,6 +126,7 @@ describe('route authority truth matrix', () => {
       '/.sage/edit-drafts/prepare-writeback',
       '/.sage/edit-drafts/update',
       '/.sage/edit-drafts/writeback',
+      '/.sage/excel-diff/confirm',
       '/.sage/external-link',
       '/.sage/feedback',
       '/.sage/matter-admin',

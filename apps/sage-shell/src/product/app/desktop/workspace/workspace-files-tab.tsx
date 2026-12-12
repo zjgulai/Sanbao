@@ -12,12 +12,15 @@ import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
+import { openDesktopExcelDiff } from '../composer/excel-diff.js'
+import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
 
 export interface WorkspaceFilesTabProps {
   readonly workspaceRoot: string
   readonly listFiles?: typeof listDesktopFileCandidates
   readonly editDrafts?: DesktopEditDraftSlot
   readonly matterSelected?: boolean
+  readonly matterRef?: string
   readonly onDraftsChanged?: () => void
 }
 
@@ -59,6 +62,7 @@ export function WorkspaceFilesTab({
   listFiles = listDesktopFileCandidates,
   editDrafts,
   matterSelected = false,
+  matterRef,
   onDraftsChanged,
 }: WorkspaceFilesTabProps): ReactNode {
   const [currentPath, setCurrentPath] = useState('')
@@ -147,6 +151,28 @@ export function WorkspaceFilesTab({
         return
       }
       await loadPreviewPage(refRes.reference.referenceId, entry.name, entry.path, refRes.reference.version, 1)
+    } finally {
+      setDraftActionBusy(null)
+    }
+  }
+
+  /** T-W3-04: the workbook review entry. It opens the isolated window; this tab only reports
+   *  whether that window was requested, never claims a diff was shown. */
+  const openExcelReview = async (entry: DesktopFileCandidate): Promise<void> => {
+    if (draftActionBusy !== null) return
+    if (matterRef === undefined) {
+      setDraftActionNote('请先在当前任务里选中一个事项，再打开单元格对比。')
+      return
+    }
+    setDraftActionBusy(`excel:${entry.path}`)
+    setDraftActionNote(null)
+    try {
+      const outcome = await openDesktopExcelDiff({ matterRef, path: entry.path })
+      if (outcome.state === 'opened') {
+        setDraftActionNote(`已打开「${entry.name}」的单元格对比窗口。`)
+        return
+      }
+      setDraftActionNote(excelDiffRefusalText(outcome.code))
     } finally {
       setDraftActionBusy(null)
     }
@@ -304,6 +330,17 @@ export function WorkspaceFilesTab({
                       >
                         预览
                       </button>
+                      {entry.name.toLowerCase().endsWith('.xlsx') ? (
+                        <button
+                          type="button"
+                          className="text-button"
+                          aria-label={`对比 ${entry.name} 的单元格修改稿`}
+                          disabled={draftActionBusy !== null}
+                          onClick={() => { void openExcelReview(entry) }}
+                        >
+                          {draftActionBusy === `excel:${entry.path}` ? '打开中…' : '单元格对比'}
+                        </button>
+                      ) : null}
                     </>
                   )}
                   <span className="page-note">{dir ? '文件夹' : matterSelected ? '点击创建草稿' : '只读文件'}</span>

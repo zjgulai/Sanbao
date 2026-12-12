@@ -110,6 +110,10 @@ export function installSageCallerGate(
     readonly now?: () => number
     readonly ttlMs?: number
     readonly mintNonce?: () => string
+    /** T-W3-04: main-created secondary privileged windows admitted by the same frame proof.
+     *  Each entry is still checked against its own live mainFrame; this is an allowlist, not a
+     *  relaxation of the origin/frame checks. */
+    readonly getAdditionalWindows?: () => readonly CallerGateWindowLike[]
   },
 ): SageCallerGateHandle {
   const now = options?.now ?? (() => Date.now())
@@ -125,15 +129,17 @@ export function installSageCallerGate(
     }
 
     const expected = getExpectedWindow()
-    const expectedContents = expected !== null && !expected.isDestroyed() ? expected.webContents : null
+    const expectedContents = [expected, ...(options?.getAdditionalWindows?.() ?? [])]
+      .filter((window): window is CallerGateWindowLike => window !== null && !window.isDestroyed())
+      .map((window) => window.webContents)
     const frame = details.frame ?? null
-    const allowed = expectedContents !== null
-      && details.webContentsId === expectedContents.id
-      && details.webContents === expectedContents
-      && details.webContents.session === targetSession
-      && !details.webContents.isDestroyed()
-      && frame !== null
-      && frame === expectedContents.mainFrame
+    const allowed = frame !== null
+      && details.webContents !== undefined
+      && expectedContents.some((contents) => details.webContentsId === contents.id
+        && details.webContents === contents
+        && details.webContents.session === targetSession
+        && !details.webContents.isDestroyed()
+        && frame === contents.mainFrame)
       && frame.origin === SAGE_APP_ORIGIN
       && frame.detached === false
       && !frame.isDestroyed()

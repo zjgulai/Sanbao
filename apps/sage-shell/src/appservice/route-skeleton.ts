@@ -197,6 +197,10 @@ const SAGE_EDIT_DRAFTS_PREPARE_WRITEBACK_PATH = '/.sage/edit-drafts/prepare-writ
 const SAGE_EDIT_DRAFTS_WRITEBACK_PATH = '/.sage/edit-drafts/writeback'
 /** Ticket 029: matter administration — archive / restore / batch / rename. */
 const SAGE_MATTER_ADMIN_PATH = '/.sage/matter-admin'
+/** T-W3-04: the isolated spreadsheet review. Open/read/discard are local-system reads; confirm is
+ *  the one protected-effect write and runs the session-core precheck. */
+const SAGE_EXCEL_DIFF_PATH = '/.sage/excel-diff'
+const SAGE_EXCEL_DIFF_CONFIRM_PATH = '/.sage/excel-diff/confirm'
 /** Ticket 031: one bounded read of a workspace run-log page. */
 const SAGE_RUN_LOG_PATH = '/.sage/run-log'
 /** Ticket 032: the plan deliverable + the two-stage step dispatch. */
@@ -1385,6 +1389,32 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     }
     if (url.pathname === SAGE_EDIT_DRAFTS_PREPARE_WRITEBACK_PATH) return deps.providers.prepareEditDraftWriteback(parsed as { draftId: string })
     return deps.providers.writebackEditDraft(parsed as { draftId: string, confirmationId?: string, action?: 'undo' })
+  }
+
+  if (url.pathname === SAGE_EXCEL_DIFF_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseExcelDiffRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-excel-diff-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.excelDiffReview(parsed)
+  }
+
+  if (url.pathname === SAGE_EXCEL_DIFF_CONFIRM_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseExcelDiffConfirmRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-excel-diff-confirm-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.confirmExcelDiff(parsed)
   }
 
   if (url.pathname === SAGE_MATTER_ADMIN_PATH) {
@@ -3710,6 +3740,51 @@ function parseMatterAdminRequest(body: string):
     return { action: 'rename', matterRef: record.matterRef, title: record.title }
   }
   return undefined
+}
+
+/** T-W3-04: one bounded grammar for the isolated spreadsheet review. Every action names its
+ *  exact members; a path is workspace-relative text, never an absolute path. */
+const EXCEL_REVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
+
+function parseExcelDiffRequest(body: string):
+  | { readonly action: 'open', readonly matterRef: string, readonly path: string }
+  | { readonly action: 'open-artifact', readonly artifactId: string }
+  | { readonly action: 'read' | 'discard', readonly reviewId: string }
+  | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  if (record.action === 'open') {
+    if (keys.length !== 3 || !keys.every((key) => ['action', 'matterRef', 'path'].includes(key))) return undefined
+    if (!boundedText(record.matterRef, 256) || !boundedText(record.path, 512)) return undefined
+    return { action: 'open', matterRef: record.matterRef, path: record.path }
+  }
+  if (record.action === 'open-artifact') {
+    if (keys.length !== 2 || !keys.every((key) => ['action', 'artifactId'].includes(key))) return undefined
+    if (!boundedText(record.artifactId, 256)) return undefined
+    return { action: 'open-artifact', artifactId: record.artifactId }
+  }
+  if (record.action === 'read' || record.action === 'discard') {
+    if (keys.length !== 2 || !keys.every((key) => ['action', 'reviewId'].includes(key))) return undefined
+    if (typeof record.reviewId !== 'string' || !EXCEL_REVIEW_ID.test(record.reviewId)) return undefined
+    return { action: record.action, reviewId: record.reviewId }
+  }
+  return undefined
+}
+
+function parseExcelDiffConfirmRequest(body: string): { readonly reviewId: string } | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length !== 1 || keys[0] !== 'reviewId') return undefined
+  if (typeof record.reviewId !== 'string' || !EXCEL_REVIEW_ID.test(record.reviewId)) return undefined
+  return { reviewId: record.reviewId }
 }
 
 /** Figma expert directory: one route per object, named actions, exact members per act. */

@@ -6,6 +6,8 @@ import { useState, type ReactNode } from 'react'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { ArtifactVersionBrowser } from './artifact-version-browser.js'
 import { exportDesktopArtifact, fetchAllDesktopArtifacts } from './artifact-versions.js'
+import { openDesktopExcelDiffForArtifact } from '../composer/excel-diff.js'
+import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
 import type { DesktopArtifactCard, DesktopArtifacts } from '../client/client.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -225,6 +227,24 @@ export function DeliverablesAssetLibrarySection({
   })
   const hasActiveFacets = category !== '全部' || preflightFacet !== 'all' || needle !== ''
 
+  /** T-W3-04: an xlsx deliverable opens the isolated cell review against its `.draft.xlsx`
+   *  sibling. Main resolves the artifact's absolute path and trusted root; this button only
+   *  names the artifact. */
+  const openExcelDiff = async (card: ScopedArtifactCard): Promise<void> => {
+    if (busyId !== null) return
+    setBusyId(`excel:${card.artifactId}`)
+    setActionNote(null)
+    try {
+      const outcome = await openDesktopExcelDiffForArtifact(card.artifactId)
+      setActionNote(outcome.state === 'opened'
+        ? `已打开「${card.name}」的单元格对比窗口。`
+        : excelDiffRefusalText(outcome.code))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+
   return <section className="usage-card deliverables-library" aria-label="成果资产库">
     <div className="settings-observed-row">
       <div className="page-tabs" role="tablist" aria-label="成果资产分类" onKeyDown={handleTablistKeyDown}>
@@ -301,6 +321,13 @@ export function DeliverablesAssetLibrarySection({
                   <button type="button" className="text-button" aria-label={`打开成果预览 ${card.name}`}
                     onClick={() => onOpenArtifact(card.artifactId)}>预览</button>
                 )}
+                {card.name.toLowerCase().endsWith('.xlsx') ? (
+                  <button type="button" className="text-button" aria-label={`对比成果单元格 ${card.name}`}
+                    disabled={busyId !== null}
+                    onClick={() => { void openExcelDiff(card) }}>
+                    {busyId === `excel:${card.artifactId}` ? '打开中…' : '单元格对比'}
+                  </button>
+                ) : null}
                 <button type="button" className="text-button" aria-label={`导出成果 ${card.name}`}
                   disabled={busyId !== null}
                   onClick={() => { void exportCard(card) }}>

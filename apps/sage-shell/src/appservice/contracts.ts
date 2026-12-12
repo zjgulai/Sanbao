@@ -443,6 +443,87 @@ export type EditDraftWritebackOutcome =
   | { readonly state: 'refused', readonly draftId: string, readonly code: string }
   | { readonly state: 'unknown', readonly draftId: string, readonly code: string }
 
+/** T-W3-04: the isolated spreadsheet review. A change is a cell-level fact produced by main from
+ *  the two workbooks it read; the surface never derives a change from a filename or a guess. */
+export type ExcelCellChangeType =
+  | 'added'
+  | 'removed'
+  | 'value-changed'
+  | 'formula-changed'
+  | 'value-and-formula-changed'
+
+export interface ExcelCellChange {
+  readonly sheetName: string
+  readonly cellRef: string
+  readonly changeType: ExcelCellChangeType
+  readonly oldValue: string | null
+  readonly newValue: string | null
+  readonly oldFormula: string | null
+  readonly newFormula: string | null
+}
+
+/** The financial red-line bar's rows. `not-evaluated` means no labelled value was found; it is
+ *  never reported as a pass. Thresholds are review floors, not a claim about the business. */
+export type ExcelRedlineState = 'ok' | 'warn' | 'danger' | 'not-evaluated'
+
+export interface ExcelRedlineRow {
+  readonly rule: 'gross-margin' | 'break-even-roas'
+  readonly label: string
+  readonly cellRef: string | null
+  readonly observed: number | null
+  readonly threshold: number | null
+  readonly state: ExcelRedlineState
+  readonly regression: boolean
+}
+
+export interface ExcelDiffReviewView {
+  readonly reviewId: string
+  readonly matterRef: string
+  readonly fileName: string
+  readonly path: string
+  readonly originalSha256: string
+  readonly draftSha256: string
+  readonly originalBytes: number
+  readonly draftBytes: number
+  readonly preparedAt: string
+  readonly changes: readonly ExcelCellChange[]
+  readonly changeCounts: Readonly<Record<ExcelCellChangeType, number>>
+  readonly redlines: readonly ExcelRedlineRow[]
+  readonly truncated: boolean
+}
+
+export type ExcelDiffOpenOutcome =
+  | { readonly state: 'opened', readonly review: ExcelDiffReviewView }
+  | { readonly state: 'refused', readonly code: string }
+  | { readonly state: 'unsupported', readonly code: string, readonly side: 'original' | 'draft' }
+
+export type ExcelDiffReadOutcome =
+  | { readonly state: 'read', readonly review: ExcelDiffReviewView }
+  | { readonly state: 'refused', readonly code: string }
+
+export type ExcelDiffConfirmOutcome =
+  | {
+    readonly state: 'written'
+    readonly receiptRef: string
+    readonly draftSha256: string
+    readonly writtenAt: string
+    readonly ledger: 'recorded' | 'unavailable'
+  }
+  | { readonly state: 'refused', readonly code: string }
+
+export type ExcelDiffDiscardOutcome =
+  | { readonly state: 'discarded' }
+  | { readonly state: 'refused', readonly code: string }
+
+/** T-W3-04: the four local-system review acts, parsed once by the route and passed whole to the
+ *  one local-system runner. `confirm` is deliberately not here: it is the protected write. */
+export type ExcelDiffLocalRequest =
+  | { readonly action: 'open', readonly matterRef: string, readonly path: string }
+  | { readonly action: 'open-artifact', readonly artifactId: string }
+  | { readonly action: 'read' | 'discard', readonly reviewId: string }
+
+export type ExcelDiffLocalOutcome = ExcelDiffOpenOutcome | ExcelDiffReadOutcome | ExcelDiffDiscardOutcome
+
 /** Ticket 032 (US-165~167/170/171): the Sage-owned plan as a deliverable, its step readiness,
  *  and the read-only guide/environment facts. Accepting a plan is its own fact — it never
  *  dispatches; a step runs only through its own confirmation card, and a step whose premises are
@@ -4786,6 +4867,10 @@ export interface ServiceProviders {
   readonly diffEditDraft: (request: { readonly draftId: string }) => Promise<Response>
   readonly prepareEditDraftWriteback: (request: { readonly draftId: string }) => Promise<Response>
   readonly writebackEditDraft: (request: { readonly draftId: string, readonly confirmationId?: string, readonly action?: 'undo' }) => Promise<Response>
+  /** T-W3-04: the isolated spreadsheet review. The local runner admits open/read/discard; confirm
+   *  is the one protected-effect write and runs the session-core precheck in composition. */
+  readonly excelDiffReview: (request: ExcelDiffLocalRequest) => Promise<Response>
+  readonly confirmExcelDiff: (request: { readonly reviewId: string }) => Promise<Response>
   /** Ticket 029: matter administration — one archive, one restore, one batch, one rename. */
   readonly archiveMatter: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => Promise<Response>
   readonly restoreMatter: (request: { readonly matterRef: string }) => Promise<Response>

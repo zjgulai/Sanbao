@@ -228,6 +228,7 @@ export function WorkspaceDetailView({
             {...(listFiles === undefined ? {} : { listFiles })}
             {...(editDrafts === undefined ? {} : { editDrafts })}
             {...(matterSelected === undefined ? {} : { matterSelected })}
+            {...(activeMatterRef === undefined || activeMatterRef === null ? {} : { matterRef: activeMatterRef })}
             {...(onDraftsChanged === undefined ? {} : { onDraftsChanged })}
           />
         )}
