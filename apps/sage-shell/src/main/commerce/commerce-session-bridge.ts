@@ -34,7 +34,7 @@ import {
 } from '../../product/commerce/overseas-commerce-engine.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../product/experts/expert-skill-bundles.js'
 import { redactOutboundSecrets } from '../../product/models/relay-hub-engine.js'
-import { resolveExpertToolPolicy } from '../../product/experts/expert-tool-policy.js'
+import { resolveExpertToolPolicy, toolCategoryOf } from '../../product/experts/expert-tool-policy.js'
 import { executeCommerceOperatorCall } from './commerce-operator-service.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 
@@ -142,7 +142,7 @@ export function resolveEffectiveContext(
   const userSkillMap = new Map(extLayer.skills.state === 'read' ? extLayer.skills.items.map((s) => [s.id, s.displayName]) : [])
   const lowerCombined = combined.toLowerCase()
   const expertMatch = Object.entries(EXPERT_PRESET_BUNDLES).find(([id, b]) => lowerCombined.includes(id.toLowerCase()) || lowerCombined.includes(b.presetId.toLowerCase()))
-  const expertPolicy = expertMatch !== undefined ? resolveExpertToolPolicy(`${expertMatch[0]} ${expertMatch[1].presetId}`) : undefined
+  const expertPolicy = expertMatch !== undefined ? resolveExpertToolPolicy({ expertId: expertMatch[0] }) : undefined
   const expertLine: string[] = expertMatch !== undefined
     ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')} · ${expertPolicy!.promptDirective}】`]
     : []
@@ -171,7 +171,7 @@ export function resolveEffectiveContext(
     if (matchedCustomExpertId === null) matchedCustomExpertId = usr.expertId
     const declaredTools = usr.tools.map((t) => t.trim()).filter((t) => t !== '').slice(0, 8)
     const declaredSkills = usr.skills.map((s) => s.trim()).filter((s) => s !== '').slice(0, 8)
-    const policy = resolveExpertToolPolicy(`${usr.role} ${usr.duty} ${declaredTools.join(' ')}`)
+    const policy = resolveExpertToolPolicy({ declaredCategories: declaredTools.map(toolCategoryOf).filter((category): category is string => category !== null) })
     const skillsSegment = declaredSkills.length > 0 ? ` · 声明技能：${declaredSkills.join('、')}` : ''
     const toolsSegment = declaredTools.length > 0 ? ` · 工具范围：${declaredTools.join('、')}` : ''
     expertLine.push(`【自建专家人设 ${usr.name}（${usr.expertId} · ${usr.role}）· 职责：${usr.duty.slice(0, 200)}${usr.style !== '' ? ` · 风格：${usr.style.slice(0, 120)}` : ''}${skillsSegment}${toolsSegment} · ${policy.promptDirective}】`)
@@ -210,7 +210,7 @@ export function resolveEffectiveContext(
     if (persistedBuiltIn !== undefined) {
       effectiveExpertId = persistedBuiltIn[0]
       expertSources.push(`expert:${persistedBuiltIn[1].presetId}`)
-      const persistedPolicy = resolveExpertToolPolicy(`${persistedBuiltIn[0]} ${persistedBuiltIn[1].presetId}`)
+      const persistedPolicy = resolveExpertToolPolicy({ expertId: persistedBuiltIn[0] })
       expertLine.push(`【岗位专家 Preset：${persistedBuiltIn[1].presetId} · 核心技能组：${persistedBuiltIn[1].coreSkills.slice(0, 4).join('、')} · ${persistedPolicy.promptDirective}】`)
     } else if (customDir.state === 'read') {
       const persistedCustom = customDir.experts.find(

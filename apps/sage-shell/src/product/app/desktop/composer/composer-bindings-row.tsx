@@ -24,7 +24,7 @@ export function ComposerBindingsRow({ activeExpert, onPickExpert, expertLocked =
   readonly onConfigureModels?: () => void
 }): ReactNode {
   const expertLabel = activeExpert === null || activeExpert === undefined ? 'Sage 助手（自动）' : activeExpert.alias
-  const autonomyPolicy = activeExpert === null || activeExpert === undefined ? null : resolveExpertToolPolicy(activeExpert.id)
+  const autonomyPolicy = activeExpert === null || activeExpert === undefined ? null : resolveExpertToolPolicy({ expertId: activeExpert.id })
   return <div className="composer-bindings">
     {onPickExpert !== undefined
       ? <ComposerExpertBinding current={activeExpert} onPick={onPickExpert} presetRoster={presetRoster} locked={expertLocked} />

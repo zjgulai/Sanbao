@@ -45,7 +45,9 @@ function mount(node: ReturnType<typeof createElement>): HTMLElement {
 describe('Wave 3 closure: A21 + F06 + A22 + F03 + F07', () => {
   it('A21 + F06: enforces role-scoped minimal tool policies, renders approval blast-radius badges, and binds Bearer credentials inline on Frame 46', async () => {
     expect(resolveExpertToolPolicy('MGT-001 首席风控官').profileId).toBe('read-only-advisory')
-    expect(resolveExpertToolPolicy('AGT-008 跨境财务精算').profileId).toBe('data-and-commerce-calc')
+    // T-W4-05: AGT-008 belongs to 产品与创新, so its explicit group declaration wins over the
+    // fixture's old title words (the title no longer selects a permission).
+    expect(resolveExpertToolPolicy('AGT-008 跨境财务精算').profileId).toBe('workspace-authoring')
     expect(summarizeApprovalRisk('mcp__github__create_pull_request', 'repo: acme/shop').riskLevel).toBe('high')
     expect(summarizeApprovalRisk('edit', 'docs/plan.md').riskLevel).toBe('medium')
 

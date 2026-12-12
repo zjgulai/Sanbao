@@ -182,7 +182,7 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     await click(control(page, '全部工作区'))
     const menu = page.querySelector('[aria-label="工作区筛选"]') as HTMLElement
     await click(menu.querySelectorAll('[role="menuitemradio"]')[1] as HTMLElement)
-    expect([...page.querySelectorAll('[data-knowledge-base-id]')].map((el) => el.getAttribute('data-knowledge-base-id'))).toEqual(['kb-1', 'kb-3'])
+    expect([...page.querySelectorAll('[data-knowledge-base-id]')].map((el) => el.getAttribute('data-knowledge-base-id'))).toEqual(['kb-3', 'kb-1'])
 
     const search = page.querySelector<HTMLInputElement>('input[aria-label="搜索知识库"]')!
     await type(search, '工程')

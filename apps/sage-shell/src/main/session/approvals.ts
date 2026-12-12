@@ -37,6 +37,8 @@ import type { ApprovalGrantStore } from '../authority/approval-grants.js'
 import { readSessionPages, type SessionPageChainEvent } from './session-page-chain.js'
 import { toolArgumentsOf } from './session-channel-fold.js'
 import { deriveApprovalSummary } from './approval-summary.js'
+import { buildC07Record, decideToolPermission, toolEffect } from '../../domain/tool-authorization.js'
+import { c07LedgerPathFromBindings, createC07Ledger } from '../security/c07-ledger.js'
 import { runWindows } from './session-run-window.js'
 import { readSessionBindings } from './session-bindings.js'
 import { isRecord } from '../../base/record.js'
@@ -202,6 +204,7 @@ function evidenceOf(events: readonly SessionPageChainEvent[]): ApprovalEvidence 
 }
 
 export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
+  const c07 = createC07Ledger(c07LedgerPathFromBindings(deps.bindingsFile))
 
   const matters = new Map<string, MatterState>()
 
@@ -382,6 +385,10 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       // `answer()`, which requires the card to already be pending.
       state.lastPending = boundCards
       for (const card of arrivals) {
+        try {
+          const effect = toolEffect(card.toolName)
+          c07.append(buildC07Record({ at: deps.now(), toolName: card.toolName, matterRef: input.matterRef, effect, decision: decideToolPermission({ effect }) }))
+        } catch { /* the ledger never breaks the read */ }
         try {
           deps.onNewPending?.({ matterRef: input.matterRef, requestId: card.requestId, toolName: card.toolName, reason: card.reason })
         } catch { /* observers never break the read */ }

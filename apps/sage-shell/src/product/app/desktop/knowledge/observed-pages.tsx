@@ -14,6 +14,7 @@ import { createDesktopKnowledgeBase, pickDesktopImportSource, type DesktopPlaybo
 import type { DesktopKnowledgeBase } from '../client/client-readout-parsers.js'
 import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopAutomationDefinition, type DesktopDomain, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry, type DesktopScheduleCatalog } from '../lifecycle-actions.js'
 import { AutomationRunsPanel } from '../automation/automation-runs-panel.js'
+import { KnowledgeOwnershipGroups, accessTierText, readableOnly } from './knowledge-ownership-view.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { PageHeader } from '../ui/page-header.js'
 import { Modal } from '../ui/dialog.js'
@@ -110,8 +111,7 @@ function knowledgeBasesView(
     return <>{empty}{wikiSection}</>
   }
   return <>
-    <ul className="knowledge-bases" aria-label="知识库列表">
-      {visibleBases.map((base) => {
+    <KnowledgeOwnershipGroups bases={visibleBases} renderBase={(base) => {
         const isMcp = base.kind === 'mcp'
         const disconnected = isMcp && base.mcpBinding?.connectorRemoved === true
         return <li key={base.baseId} data-knowledge-base-id={base.baseId} data-kb-kind={isMcp ? 'mcp' : 'local'} data-citation={base.citationEnabled === false ? 'disabled' : 'enabled'}>
@@ -119,6 +119,7 @@ function knowledgeBasesView(
             badges={[
               { label: isMcp ? DESKTOP_COPY.knowledge.kindMcp : DESKTOP_COPY.knowledge.kindLocal, badge: 'info' },
               { label: KB_SCOPE_LABEL[base.scope] ?? base.scope, badge: 'origin' },
+              { label: accessTierText(base), badge: 'state' },
               ...(disconnected ? [{ label: DESKTOP_COPY.knowledge.mcpDisconnected, badge: 'state' as const }] : []),
               ...(base.citationEnabled === false ? [{ label: '引用关闭态', badge: 'state' as const }] : []),
             ]}
@@ -131,7 +132,7 @@ function knowledgeBasesView(
                   {base.citationEnabled === false ? '开启引用' : '暂停引用'}
                 </button>
               : null}
-            {!isMcp && options.onAppendDiskCard !== undefined
+            {!isMcp && !readableOnly(base) && options.onAppendDiskCard !== undefined
               ? <button type="button" className="text-button" aria-label={`沉淀知识卡片 ${base.name}`}
                 onClick={() => options.onAppendDiskCard!(base.baseId, base.name)}>沉淀卡片</button>
               : null}
@@ -147,8 +148,7 @@ function knowledgeBasesView(
               {...(options.onTopNote === undefined ? {} : { onStatus: options.onTopNote })} />
           </ExtensionCard>
         </li>
-      })}
-    </ul>
+    }} />
     {wikiSection}
   </>
 }

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import { EXPERT_PRESET_BUNDLES } from '../../../experts/expert-skill-bundles.js'
 import { presetSkillHasBody } from '../../../experts/preset-skill-bodies.js'
-import { resolveExpertToolPolicy } from '../../../experts/expert-tool-policy.js'
+import { resolveExpertToolPolicy, toolCategoryOf } from '../../../experts/expert-tool-policy.js'
 import { deriveExpertDeliverableWorkflow, type ExpertDeliverableWorkflow } from '../../../commerce/overseas-commerce-engine.js'
 import type { ExpertRecord } from '../../../expert-registry.generated.js'
 import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
@@ -295,7 +295,7 @@ export function ExpertProfileView({
                 const tools = entry?.tools ?? []
                 const knowledge = entry?.knowledge ?? ''
                 const hasAny = skills.length > 0 || tools.length > 0 || knowledge.trim() !== ''
-                const runtimePolicy = entry === undefined ? null : resolveExpertToolPolicy(`${entry.role} ${entry.duty} ${tools.join(' ')}`)
+                const runtimePolicy = entry === undefined ? null : resolveExpertToolPolicy({ declaredCategories: tools.map(toolCategoryOf).filter((category): category is string => category !== null) })
                 return !hasAny ? null : <>
                   {skills.length === 0 ? null : <>
                     <div className="sg-divider" />

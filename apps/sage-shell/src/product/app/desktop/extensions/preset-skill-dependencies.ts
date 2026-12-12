@@ -105,7 +105,7 @@ function connectorState(
 function toolRows(skill: PresetSkill): readonly SkillDependencyItem[] {
   const categories = new Set<string>()
   for (const expert of skill.experts) {
-    for (const category of resolveExpertToolPolicy(expert.title).allowedCategories) {
+    for (const category of resolveExpertToolPolicy({ expertId: expert.id }).allowedCategories) {
       if (category !== 'mcp') categories.add(category)
     }
   }

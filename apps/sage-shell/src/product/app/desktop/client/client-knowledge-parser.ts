@@ -9,6 +9,7 @@ import type {
   ResolvedExpertKnowledgeBinding,
 } from '../../../../appservice/contracts.js'
 import type { ExternalSourceRange, KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
+import { isKnowledgeAccessTier, type KnowledgeAccessTier } from '../../../../domain/evo-registry.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isNonEmptyString, isRecord, isSafeCount, isValidDateString, parseArrayStrict } from '../../../../base/record.js'
 
@@ -25,6 +26,8 @@ export interface DesktopKnowledgeBase {
   readonly updatedAt: string
   readonly path: string
   readonly citationEnabled?: boolean
+  readonly ownershipScope?: KnowledgeOwnershipScope
+  readonly accessTiers?: readonly KnowledgeAccessTier[]
   readonly mcpBinding?: McpKnowledgeBinding
 }
 
@@ -145,11 +148,20 @@ export const parseKnowledgeBase = (input: unknown): DesktopKnowledgeBase | null 
     || (input.kind !== undefined && input.kind !== 'local' && input.kind !== 'mcp')) return null
   const mcpBinding = input.mcpBinding === undefined ? undefined : parseMcpKnowledgeBinding(input.mcpBinding)
   if (mcpBinding === null) return null
+  const ownershipScope = input.ownershipScope === undefined ? undefined : parseOwnershipScope(input.ownershipScope)
+  if (input.ownershipScope !== undefined && ownershipScope === undefined) return null
+  let accessTiers: readonly KnowledgeAccessTier[] | undefined
+  if (input.accessTiers !== undefined) {
+    if (!Array.isArray(input.accessTiers) || input.accessTiers.some((tier) => !isKnowledgeAccessTier(tier))) return null
+    accessTiers = input.accessTiers as readonly KnowledgeAccessTier[]
+  }
   return {
     baseId, name,
     ...(input.kind === undefined ? {} : { kind: input.kind }),
     scope, workspaceRefs: workspaceRefs as string[], documentCount, updatedAt, path,
     ...(typeof input.citationEnabled === 'boolean' ? { citationEnabled: input.citationEnabled } : {}),
+    ...(ownershipScope === undefined ? {} : { ownershipScope }),
+    ...(accessTiers === undefined ? {} : { accessTiers }),
     ...(mcpBinding === undefined ? {} : { mcpBinding }),
   }
 }

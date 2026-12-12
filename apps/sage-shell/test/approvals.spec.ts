@@ -420,4 +420,20 @@ describe('the approval routes (ticket 041)', () => {
     const { readdirSync } = await import('node:fs')
     expect(readdirSync(join(h.dir, 'sessions')).filter((name) => name.includes('.corrupt-'))).toEqual([])
   })
+
+  it('T-W4-05 writes one C07 decision row per new pending card', async () => {
+    const h = await harness()
+    h.approvalsResponses.push(pending(
+      card({ requestId: 'appr-write', toolName: 'write_file' }),
+      card({ requestId: 'appr-read', toolName: 'read_file' }),
+    ))
+    await h.store.read({ matterRef: 'matter:1' })
+    const doc = JSON.parse(await readFile(join(h.dir, 'authority', 'c07-authorization.v1.json'), 'utf8')) as {
+      readonly records: readonly Record<string, unknown>[]
+    }
+    expect(doc.records).toHaveLength(2)
+    expect(doc.records[0]).toMatchObject({ toolName: 'write_file', effect: 'destructive', decision: 'ask' })
+    expect(doc.records[1]).toMatchObject({ toolName: 'read_file', effect: 'read_only', decision: 'allow' })
+  })
+
 })

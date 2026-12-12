@@ -1,16 +1,27 @@
 /**
- * A21 / MKB-07: Role-scoped minimal tool allowlist per expert preset & human-readable approval risk summary.
+ * A21 / MKB-07 + T-W4-05 (WP11.7): role-scoped tool surface from **explicit declarations**.
  *
- * Implements any2skill Ch4 R2 (least-privilege tool surface per agent role) and Ch1/Ch4
- * structured approval parameter & blast-radius summary so users never approve an opaque toolName.
+ * The old implementation matched words in an expert title (`FINANCE`, `合规`, …). A renamed
+ * title silently changed a permission, and a custom expert could borrow any profile by naming
+ * itself well. This file no longer guesses:
+ *   - a built-in expert is resolved through the shipped registry's `group` and an explicit
+ *     group → profile table; a manager id has its own explicit table;
+ *   - a custom expert carries the categories it declared (`tools` mapped through a fixed table);
+ *   - anything undeclared receives the `undeclared` profile with **zero** allowed categories.
+ *
+ * `summarizeApprovalRisk` stays a display aid; the real decision lives in
+ * `domain/tool-authorization.ts` and writes the C07 ledger.
  */
 import { classifyMcpToolClass } from '../../base/mcp-tool-classifier.js'
+import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
+import { EXPERT_REGISTRY } from '../expert-registry.generated.js'
 
 export type ExpertToolProfileId =
   | 'read-only-advisory'
   | 'data-and-commerce-calc'
   | 'workspace-authoring'
   | 'full-engineering'
+  | 'undeclared'
 
 export interface ExpertToolPolicy {
   readonly profileId: ExpertToolProfileId
@@ -44,20 +55,119 @@ const PROFILES: Readonly<Record<ExpertToolProfileId, ExpertToolPolicy>> = {
     allowedCategories: ['read', 'grep', 'glob', 'write', 'edit', 'bash', 'mcp'],
     promptDirective: '工具最小权限约束：允许受控代码读写与命令执行；外部连接器与高风险命令须经用户显式授权',
   },
+  undeclared: {
+    profileId: 'undeclared',
+    label: '未声明工具范围',
+    allowedCategories: [],
+    promptDirective: '工具最小权限约束：该角色尚未声明工具范围，默认不授予任何工具权限；请先在角色或工作流声明中写明所需能力',
+  },
 }
 
-export function resolveExpertToolPolicy(expertIdOrPreset: string): ExpertToolPolicy {
-  const norm = expertIdOrPreset.toUpperCase()
-  if (norm.startsWith('MGT-') || /COMPLIANCE|LEGAL|AUDIT|RISK|税务|法务|合规|风控/iu.test(expertIdOrPreset)) {
-    return PROFILES['read-only-advisory']
+/** Explicit manager declarations; the registry carries `group: null` for managers. */
+const MANAGER_PROFILES: Readonly<Record<string, ExpertToolProfileId>> = Object.freeze({
+  'MGT-001': 'read-only-advisory',
+  'MGT-002': 'read-only-advisory',
+  'MGT-003': 'read-only-advisory',
+})
+
+/** The registry has exactly these eight groups (`domain/evo-registry.ts` owns the list). */
+const GROUP_PROFILES: Readonly<Record<string, ExpertToolProfileId>> = Object.freeze({
+  经营与组织: 'workspace-authoring',
+  产品与创新: 'workspace-authoring',
+  供应与履约: 'data-and-commerce-calc',
+  渠道经营: 'data-and-commerce-calc',
+  品牌与增长: 'workspace-authoring',
+  服务与体验: 'workspace-authoring',
+  财务与合规: 'read-only-advisory',
+  数据与AI运行: 'full-engineering',
+})
+
+/** Tool name → declared category. Unknown names map to null and are dropped. */
+const TOOL_CATEGORIES: Readonly<Record<string, string>> = Object.freeze({
+  read: 'read',
+  read_file: 'read',
+  view_file: 'read',
+  list_dir: 'read',
+  grep: 'grep',
+  grep_search: 'grep',
+  glob: 'glob',
+  find_by_name: 'glob',
+  write: 'write',
+  write_file: 'write',
+  write_to_file: 'write',
+  edit: 'edit',
+  apply_patch: 'edit',
+  replace_file_content: 'edit',
+  multi_replace_file_content: 'edit',
+  bash: 'bash',
+  run_command: 'bash',
+  shell: 'bash',
+  exec: 'bash',
+  terminal: 'bash',
+  web_fetch: 'web_fetch',
+  fetch_url: 'web_fetch',
+  mcp: 'mcp',
+})
+
+export function toolCategoryOf(toolName: string): string | null {
+  return TOOL_CATEGORIES[toolName.trim()] ?? null
+}
+
+export interface ExpertToolDeclaration {
+  readonly expertId?: string
+  readonly presetId?: string
+  readonly group?: string
+  /** Categories the custom expert itself declared. Wins over registry resolution. */
+  readonly declaredCategories?: readonly string[]
+}
+
+const presetToExpertId = (): ReadonlyMap<string, string> => new Map(
+  Object.entries(EXPERT_PRESET_BUNDLES).map(([expertId, bundle]) => [bundle.presetId.toLowerCase(), expertId]),
+)
+
+function profileOf(id: string | undefined): ExpertToolPolicy {
+  if (id === undefined || id === '') return PROFILES.undeclared
+  const manager = MANAGER_PROFILES[id]
+  if (manager !== undefined) return PROFILES[manager]
+  // `MGT-` is the reserved manager namespace (custom experts are `USR-`); manager seats are
+  // advisory by declaration, so a future compliance seat keeps the same tier without a rename.
+  if (id.startsWith('MGT-')) return PROFILES['read-only-advisory']
+  const expert = EXPERT_REGISTRY.experts.find((entry) => entry.id === id)
+  if (expert === undefined) return PROFILES.undeclared
+  const groupProfile = expert.group === null ? undefined : GROUP_PROFILES[expert.group]
+  return groupProfile === undefined ? PROFILES.undeclared : PROFILES[groupProfile]
+}
+
+/**
+ * Accepts the legacy string form for call sites that still pass `"AGT-049 岗位名"`; only the
+ * first token is read as an exact id. No word matching, no substring search.
+ */
+export function resolveExpertToolPolicy(input: string | ExpertToolDeclaration): ExpertToolPolicy {
+  if (typeof input === 'string') {
+    const id = input.trim().split(/\s+/u)[0] ?? ''
+    return profileOf(id)
   }
-  if (/FINANCE|MARGIN|SUPPLY|LOGISTICS|PRICING|ADS|DATA|财务|选品|物流|广告|数据|精算/iu.test(expertIdOrPreset)) {
-    return PROFILES['data-and-commerce-calc']
+  if (input.declaredCategories !== undefined) {
+    const allowed = [...new Set(input.declaredCategories.filter((category) => category !== ''))]
+    return {
+      profileId: allowed.length === 0 ? 'undeclared' : 'workspace-authoring',
+      label: allowed.length === 0 ? PROFILES.undeclared.label : '按角色显式声明',
+      allowedCategories: allowed,
+      promptDirective: allowed.length === 0
+        ? PROFILES.undeclared.promptDirective
+        : `工具最小权限约束：仅允许角色声明的 ${allowed.join(' / ')} 类工具；未声明的能力默认不可用`,
+    }
   }
-  if (/ENGINEER|DEV|CODE|AUTOMATION|研发|工程|技术/iu.test(expertIdOrPreset)) {
-    return PROFILES['full-engineering']
+  if (input.group !== undefined) {
+    const profile = GROUP_PROFILES[input.group]
+    return profile === undefined ? PROFILES.undeclared : PROFILES[profile]
   }
-  return PROFILES['workspace-authoring']
+  if (input.expertId !== undefined) return profileOf(input.expertId)
+  if (input.presetId !== undefined) {
+    const expertId = presetToExpertId().get(input.presetId.toLowerCase())
+    return profileOf(expertId)
+  }
+  return PROFILES.undeclared
 }
 
 export interface ApprovalRiskSummary {
