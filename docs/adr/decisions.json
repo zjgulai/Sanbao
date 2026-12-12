@@ -26041,6 +26041,70 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0657",
+      "title": "ADR-0657 · 独立桌面治理域、受控云端治理路由与 A16 扩展包抽屉",
+      "status": "accepted（2026-12-13）",
+      "date": "2026-12-13",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Sage-2.0 新建独立 desktop_governance app，自有 0001_initial；迁移依赖仅 backend.0022_store_drafts 与 AUTH_USER_MODEL，零 workbench 依赖",
+          "constraints": [
+            "不复制 workbench 迁移",
+            "不改上游基线"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "桌面端 6 个治理 operation 复用 /.sage/cloud-commerce 与 CB1 路由矩阵，只追加 operation",
+          "constraints": [
+            "不新增越权路由",
+            "不改 ssrf-guard/path-jail/既有判据"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "ConnectorConnection 以 (account, connector_type, external_account_id) 为唯一键，config/auth/runtime 三轴分离",
+          "constraints": [
+            "不合并状态轴",
+            "跨账户访问返回 404"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "6 层知识库 scope 服务端求交集；无权资源不返回原文，受控预览走服务端范围校验",
+          "constraints": [
+            "不在渲染层裁剪",
+            "不泄露无权原文"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "operationId 支持单步 retry；unknown_timeout 只允许 reconcile 核对",
+          "constraints": [
+            "未知超时不得重建步骤",
+            "核对不重发原操作"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "A16 抽屉宽度 min(400px, 100% - 24px)；5 扩展点稳定顺序；null 与 0 不混用；内置包实色禁用；市场包影响面 + 三态回执",
+          "constraints": [
+            "禁用态不用 opacity 变灰",
+            "不省略影响面"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "A3 门禁扫描技能展示名称、SOP 目录 title/summary 与预设模板 displayName/summary/setupNote",
+          "constraints": [
+            "技术 skillId、内部键名、sop 原文与 data-reason 保持白名单",
+            "不把词加回白名单换绿"
+          ]
+        }
+      ]
     }
   ]
 }

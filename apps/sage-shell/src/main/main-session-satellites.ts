@@ -1,7 +1,11 @@
 /** Session satellite stores extracted from `index.ts` (line-count contract, ADR-0429 D69).
  *  Same wiring, same deps — the factory only relocates the assembly so `main()` stays
  *  under its pinned line budget. `commerceToolResultsByMatter` stays in `index.ts`
- *  because `sessionEdits.send` (declared earlier) closes over it. */
+ *  because `sessionEdits.send` (declared earlier) closes over it.
+ *
+ *  T-W8-01: the MCP connector read/impact ports moved one directory down to
+ *  `extensions/session-mcp-connector-links.ts` for the same line-budget reason; the route
+ *  wiring (`capabilityWiring.mcp*`) still lives here. */
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -17,10 +21,7 @@ import { syncMissingRecallVectorsAsync } from './memory/memory-recall.js'
 import type { createCommerceToolResultsStore } from './commerce/commerce-session-bridge.js'
 import type { createDraftStore } from './matter/draft-store.js'
 import { readExtensionsUserLayer } from './extensions/extensions.js'
-import { readMcpMetadata } from './extensions/mcp-metadata-store.js'
-import { createAutomationStore } from './domain/automation-store.js'
-import { connectorWorkflowSlugs } from './domain/connector-workflow-impact.js'
-import { createPlaybookStore } from './knowledge/playbook-store.js'
+import { createMcpConnectorLinkPorts } from './extensions/session-mcp-connector-links.js'
 import { createFeedback } from './session/feedback.js'
 import type { ShellHostProcess } from './runtime/host-process.js'
 import { readSessionBindings } from './session/session-bindings.js'
@@ -50,14 +51,8 @@ import { createSchedule, type ScheduleSelector } from './session/schedule.js'
 import { createMcpStore, type McpProbeRequest, type McpSaveRequest } from './extensions/mcp.js'
 import { createMcpOAuthCoordinator } from './extensions/mcp-oauth.js'
 import { setMcpMetadataAuthState } from './extensions/mcp-metadata-store.js'
-import { createMcpKnowledgeBase, deleteKnowledgeBaseBinding, readKnowledgeBases } from './knowledge/knowledge-store.js'
-import {
-  canonicalMcpRecommendationKey,
-  loadStaticExpertKbRecommendations,
-  resolveAllExpertKnowledgeBindings,
-  resolveExpertKnowledgeBases,
-  setExpertKnowledgeBinding,
-} from './knowledge/expert-kb-bindings.js'
+import { readKnowledgeBases } from './knowledge/knowledge-store.js'
+import { resolveExpertKnowledgeBases } from './knowledge/expert-kb-bindings.js'
 import { checkKnowledgeStrictScope, readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
 import type { SessionContextBindingsStore } from './session/context-bindings-store.js'
 import { createToolsCatalogReader } from './session/tool-catalog.js'
@@ -453,143 +448,18 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     sideChatReturn: (request: { readonly sideChatId: string, readonly text: string }) => sideChats.returnToMain(request),
     sideChatScope: sideChats.scopeOf,
   }
-  const normalizeMcpKey = (name: string): string => name.trim().toLowerCase().replace(/-/g, '_')
-  const workflowSlugsForConnector = (serverName: string): readonly string[] => {
-    try {
-      const metadata = readMcpMetadata(paths.root)
-      const entry = metadata.state === 'read'
-        ? metadata.entries.find((candidate) => candidate.serverName === serverName)
-        : undefined
-      const automations = createAutomationStore({
-        definitionsFile: join(paths.root, DATA_FILES.automationDefinitions),
-        runsFile: join(paths.root, DATA_FILES.automationRuns),
-        now: () => new Date().toISOString(),
-        nextId: () => randomUUID(),
-        randomKey: () => randomBytes(32),
-      }).read()
-      const playbooks = createPlaybookStore({
-        filePath: join(paths.root, DATA_FILES.playbooksPlaybooks),
-        runsFilePath: join(paths.root, DATA_FILES.playbooksRuns),
-        now: () => new Date().toISOString(),
-        nextId: () => randomUUID(),
-      }).list()
-      return connectorWorkflowSlugs(
-        automations?.definitions ?? [],
-        playbooks.state === 'read' ? playbooks.playbooks : [],
-        {
-          serverName,
-          ...(entry?.connectionId === undefined ? {} : { connectionId: entry.connectionId }),
-          ...(entry?.connectorType === undefined ? {} : { connectorType: entry.connectorType }),
-          ...(entry?.accountId === undefined ? {} : { accountId: entry.accountId }),
-        },
-      )
-    } catch {
-      return []
-    }
-  }
+  const { findBoundKnowledgeBaseId, findBoundKnowledgeBaseIds, findConnectorImpact, onAutoCreateKnowledgeBase, onServerDeleted } = createMcpConnectorLinkPorts({ paths })
   // T6 + MKB-05/06: one saved server IS one plugin row in cordis.local.patch.yml plus unwrapped
   // metadata and optional linked external MCP knowledge base.
   const mcpStore = createMcpStore({
     sageRoot: paths.root,
     paths,
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    findBoundKnowledgeBaseId: (serverName) => {
-      const read = readKnowledgeBases(paths.root)
-      if (read.state !== 'read') return null
-      const wanted = normalizeMcpKey(serverName)
-      const matched = read.bases.find((b) => (
-        b.kind === 'mcp'
-        && b.mcpBinding !== undefined
-        && b.mcpBinding.connectorRemoved !== true
-        && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
-      ))
-      return matched?.baseId ?? null
-    },
-    findBoundKnowledgeBaseIds: (serverName) => {
-      const read = readKnowledgeBases(paths.root)
-      if (read.state !== 'read') return undefined
-      const wanted = normalizeMcpKey(serverName)
-      return read.bases
-        .filter((b) => (
-          b.kind === 'mcp'
-          && b.mcpBinding !== undefined
-          && b.mcpBinding.connectorRemoved !== true
-          && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
-        ))
-        .map((b) => b.baseId)
-    },
-    findConnectorImpact: (serverName) => {
-      const read = readKnowledgeBases(paths.root)
-      if (read.state !== 'read') return undefined
-      const wanted = normalizeMcpKey(serverName)
-      const boundBaseIds = new Set(read.bases
-        .filter((b) => (
-          b.kind === 'mcp'
-          && b.mcpBinding !== undefined
-          && b.mcpBinding.connectorRemoved !== true
-          && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
-        ))
-        .map((b) => b.baseId))
-      const expertIds = new Set<string>()
-      for (const binding of resolveAllExpertKnowledgeBindings(paths.root, read.bases)) {
-        if (binding.baseId !== null && boundBaseIds.has(binding.baseId) && binding.enabled) {
-          expertIds.add(binding.expertId)
-        }
-      }
-      // T-W7-02: workflow_ref automations and installed Playbook steps that name this
-      // connector. No first-class connector-ref column exists locally; empty is the honest fact.
-      return { expertIds: [...expertIds].sort((a, b) => a.localeCompare(b, 'en')), workflowSlugs: workflowSlugsForConnector(serverName) }
-    },
-    onAutoCreateKnowledgeBase: (serverName, autoKb) => {
-      const wanted = normalizeMcpKey(serverName)
-      const read = readKnowledgeBases(paths.root)
-      const existing = read.state === 'read'
-        ? read.bases.find((b) => (
-          b.kind === 'mcp'
-          && b.mcpBinding !== undefined
-          && b.mcpBinding.connectorRemoved !== true
-          && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
-        ))
-        : undefined
-      let baseId = existing?.baseId
-      if (baseId === undefined) {
-        const created = createMcpKnowledgeBase(paths.root, {
-          name: autoKb.name,
-          mcpServerName: serverName,
-          scope: 'user',
-          workspaceRefs: [],
-          ...(autoKb.usageProtocol === undefined ? {} : { usageProtocol: autoKb.usageProtocol }),
-          ...(autoKb.unavailableFallbackText === undefined ? {} : { unavailableFallbackText: autoKb.unavailableFallbackText }),
-          ...(autoKb.recommendedPresetRef === undefined ? {} : { recommendedPresetRef: autoKb.recommendedPresetRef }),
-        })
-        if (created.state !== 'saved') return undefined
-        baseId = created.baseId
-      }
-      if (autoKb.bindRecommendedExperts === true) {
-        const recs = loadStaticExpertKbRecommendations()
-        const refKey = canonicalMcpRecommendationKey(autoKb.recommendedPresetRef ?? serverName)
-        const wantedCanonical = canonicalMcpRecommendationKey(serverName)
-        const matchedRec = recs.find((rec) => {
-          const recKey = normalizeMcpKey(rec.serverName)
-          return recKey === refKey || recKey === wanted || recKey === wantedCanonical
-        })
-        if (matchedRec !== undefined) {
-          for (const seat of matchedRec.seats) {
-            setExpertKnowledgeBinding(paths.root, {
-              expertId: seat.expertId,
-              baseId,
-              role: seat.role,
-              enabled: true,
-              origin: 'recommended',
-            })
-          }
-        }
-      }
-      return baseId
-    },
-    onServerDeleted: (serverName) => {
-      deleteKnowledgeBaseBinding(paths.root, serverName)
-    },
+    findBoundKnowledgeBaseId,
+    findBoundKnowledgeBaseIds,
+    findConnectorImpact,
+    onAutoCreateKnowledgeBase,
+    onServerDeleted,
   })
   const mcpOAuth = createMcpOAuthCoordinator({
     sageRoot: paths.root,

@@ -20,13 +20,13 @@ import { assertBundledProfileAdmissibleSync } from '../profile/bundled-profile.j
 import { collectProtectedRoots } from '../profile/root-identity.js'
 import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './shell/startup-failure.js'
+import { claimAndProvisionTrialRootSync, toSageViewState } from './shell/sage-boot-state.js'
 import { resolveRequestedSageRoot, revealSageDataRoot } from './shell/startup-data-root.js'
-import type { SageViewState } from '../product/contracts.js'
 import type { AttachmentAdoptRequest, DraftConversionRequest, ForkSource, InputSelectionKind, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
 import { toDraftStatus } from './matter/draft-view.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
 import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'
-import { ShellHostProcess, type ShellHostRuntimeSnapshot } from './runtime/host-process.js'
+import { ShellHostProcess } from './runtime/host-process.js'
 import { MATTER_STORE_BUSY_TIMEOUT_MS, MATTER_STORE_MAX_PAYLOAD_BYTES, MATTER_STORE_MAX_STREAM_EVENTS, createMatterRehydratePort } from './matter/matter-rehydrate-port.js'
 import { createSessionPromptAttemptStore } from './session/session-prompt-attempt-store.js'
 import { projectBusinessMatter } from '../domain/business-matter.js'
@@ -89,11 +89,10 @@ import { verifySageServiceCaller } from './appservice-binding.js'
 import { installSageCallerGate } from './shell/caller-gate.js'
 import { createSageWindow, loadTrustedUrl } from './shell/window.js'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { fileURLToPath } from 'node:url'
 import { resolveOidcConfigForLaunch } from './authority/oidc-config.js'
 import { createProductionAdapter } from './authority/oidc-runtime.js'
 import { createMainAuthorityVault } from './authority/token-vault-persistence.js'
-import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, prepareTrialRoot, provisionTrialPolicy, readTrialPolicyTemplate, readTrialRootFacts, readArtifactTrialBuild, decideTrialWorkspace, resolveTrialScope, trialPolicyTemplatePath, type TrialScope, describeTrialRefusal } from './authority/trial-mode.js'
+import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, readTrialRootFacts, readArtifactTrialBuild, decideTrialWorkspace, resolveTrialScope, type TrialScope } from './authority/trial-mode.js'
 import { shouldGateIdentity } from '../appservice/identity-route-gate.js'
 import type { SageAppServiceOptions } from './app-service.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from './app-service.js'
@@ -133,32 +132,6 @@ function configureElectronPaths(paths: SagePaths): void {
   app.setPath('sessionData', electron.sessionData)
   app.setPath('crashDumps', electron.crashDumps)
   app.setAppLogsPath(electron.logs)
-}
-
-function toSageViewState(snapshot: ShellHostRuntimeSnapshot): SageViewState {
-  if (snapshot.kind === 'active') {
-    return { status: 'ready', message: `dsh ${snapshot.harnessVersion}`, retryable: true }
-  }
-  return { status: 'unavailable', message: snapshot.reason, retryable: snapshot.reason !== 'stopped' }
-}
-
-function claimAndProvisionTrialRootSync(paths: SagePaths, startedAt: Date): void {
-  const template = readTrialPolicyTemplate(trialPolicyTemplatePath({
-    isPackaged: app.isPackaged,
-    resourcesPath: process.resourcesPath,
-    shellRoot: fileURLToPath(new URL('../..', import.meta.url)),
-  }))
-  const prepared = prepareTrialRoot({ paths, template, now: startedAt })
-  if (prepared.state === 'refused') {
-    throw new Error(describeTrialRefusal(prepared.reason, paths.trialOrganizationPolicyFile))
-  }
-  const provisioned = provisionTrialPolicy({ paths, template, now: startedAt })
-  if (provisioned.state === 'refused') {
-    throw new Error(
-      `sage shell: trial mode refused — ${paths.trialOrganizationPolicyFile} already holds a policy `
-      + 'this seam did not write',
-    )
-  }
 }
 
 async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {

@@ -11,6 +11,7 @@ import {
   FORBIDDEN_TERMS,
   checkUiTerminology,
   containsTerm,
+  extractSkillCopyFragments,
   extractVisibleCopy,
   isDictionaryFile,
 } from './gate-ui-terminology.mjs'
@@ -101,6 +102,44 @@ test('A3 术语：代码标识符与对象属性值不误报', () => {
     }],
   })
   assert.equal(result.passed, true, result.violations.join(' | '))
+})
+
+test('A3 术语：向 SOP 技能展示标题注入禁用词必判红', () => {
+  const catalog = [
+    'export const SKILL_SOP_BRIEFS_PART_A = {',
+    '  "demo-skill": {',
+    '    "title": "MCP 连接器配置",',
+    '    "summary": "正常简介",',
+    '    "sop": "MCP 执行方法不在标题/简介射程",',
+    '  },',
+    '}',
+  ].join('\n')
+  const fragments = extractSkillCopyFragments('apps/sage-shell/src/product/experts/skill-sop-catalog-a.ts', catalog)
+  // 只抽 title + summary；sop 是执行方法原文，与折叠诊断同性质。
+  assert.equal(fragments.length, 2)
+  const result = checkUiTerminology({
+    files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: '<p>正常文案</p>' }],
+    assets: fragments,
+  })
+  assert.equal(result.passed, false)
+  assert.match(result.violations[0], /MCP/u)
+  assert.match(result.violations[0], /demo-skill\.title/u)
+})
+
+test('A3 术语：技能展示名称注入禁用词判红，技术键名不误报', () => {
+  const fragments = extractSkillCopyFragments(
+    'apps/sage-shell/src/product/experts/skill-display-titles.ts',
+    '{\n  "apify-mcp": "Apify 数据采集",\n  "clean-skill": "竞品数据采集",\n}',
+  )
+  assert.equal(fragments.length, 2)
+  const result = checkUiTerminology({
+    files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: '<p>正常文案</p>' }],
+    assets: fragments,
+  })
+  assert.equal(result.passed, false)
+  assert.equal(result.violations.length, 1)
+  assert.match(result.violations[0], /Apify/u)
+  assert.match(result.violations[0], /apify-mcp/u)
 })
 
 test('A3 术语：注释里的禁用词不误报', () => {

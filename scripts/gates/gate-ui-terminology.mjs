@@ -14,6 +14,10 @@
  *    `summary` / `aria-description` / `aria-valuetext`）；
  * 3. 文案字典文件里的全部字符串字面量（`copy-catalog.ts` / `copy-catalog-en.ts` /
  *    `reason-copy.ts`）。
+ * 4. 技能目录与预设连接器的用户可见标题/简介字段（T-W8-01）：
+ *    `paper2skills.json` 的 `title` / `summaryZh`、`skill-display-names.json` 的 `names` 值、
+ *    `skill-sop-catalog-a/b/c.ts` 的 `title` / `summary`、生成的 `skill-display-titles.ts`
+ *    全部值、`mcp-preset-templates.ts` 的 `displayName` / `summary` / `setupNote`。
  *
  * ## 显式白名单（防误杀）
  *
@@ -21,7 +25,10 @@
  * - `[data-tech-detail="true"]` 与 `.sage-tech-detail-flat` 诊断区 —— 默认折叠的技术摘要；
  * - TypeScript 代码标识符与对象属性值（`'design_only'` 是状态值，不是文案）；
  * - IPC 通道名、文件路径字符串、路由常量；
- * - 测试文件。
+ * - 测试文件；
+ * - 技能目录的技术字段：`paper2skills.json` 的 `name`（skill id）、`skill-sop-catalog` 的键名与
+ *   `sop` 执行方法原文、预设模板的 `serverName` / `command` / `args` / `url` / `credentialRef`。
+ *   `sop` 是技能的执行方法原文（与折叠诊断同性质），标题与简介才是卖家主文案。
  *
  * ## 本项不检查什么
  *
@@ -135,6 +142,140 @@ export function extractVisibleCopy(source, options = {}) {
 export function containsTerm(text, term) {
   if (WORD_BOUNDARY_TERMS.has(term)) return new RegExp(`\\b${term}\\b`, 'u').test(text)
   return text.includes(term)
+}
+
+/** T-W8-01: the skill-catalog and preset-connector copy surfaces. Wave 7's DOM sweep found
+ *  visible MCP / Apify strings here that the JSX-only scan could not see. Technical ids, catalog
+ *  keys and the long-form `sop` execution text stay outside the range (see the header whitelist). */
+export const SKILL_COPY_SURFACES = Object.freeze({
+  displayNames: 'assets/experts/skill-display-names.json',
+  manifest: 'assets/experts/paper2skills.json',
+  displayTitles: 'apps/sage-shell/src/product/experts/skill-display-titles.ts',
+  sopCatalogs: Object.freeze([
+    'apps/sage-shell/src/product/experts/skill-sop-catalog-a.ts',
+    'apps/sage-shell/src/product/experts/skill-sop-catalog-b.ts',
+    'apps/sage-shell/src/product/experts/skill-sop-catalog-c.ts',
+  ]),
+  presetTemplates: 'apps/sage-shell/src/product/app/desktop/extensions/mcp-preset-templates.ts',
+})
+
+/** 转义后的 TS 字符串字面量还原为可读文本（只用于命中判定，不还原成代码）。 */
+function unescapeTsLiteral(raw) {
+  return raw.replace(/\\n/gu, ' ').replace(/\\"/gu, '"').replace(/\\'/gu, "'").replace(/\\\\/gu, '\\')
+}
+
+/** `Record<id, {title, summary, sop}>` 形态的目录：只取 title / summary。 */
+function catalogEntryFragments(path, text) {
+  const fragments = []
+  const pattern = /^\s*"([^"]+)"\s*:\s*\{\s*"title"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,\s*"summary"\s*:\s*"((?:[^"\\]|\\.)*)"/gmu
+  for (const match of text.matchAll(pattern)) {
+    const id = match[1]
+    copyFragment(fragments, path, `${id}.title`, unescapeTsLiteral(match[2] ?? ''))
+    copyFragment(fragments, path, `${id}.summary`, unescapeTsLiteral(match[3] ?? ''))
+  }
+  return fragments
+}
+
+/** `Record<id, "可见文案">` 形态的目录（Part C 摘要与生成的展示标题）。 */
+function visibleRecordFragments(path, text) {
+  const fragments = []
+  const pattern = /^\s*"([^"]+)"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,?\s*$/gmu
+  for (const match of text.matchAll(pattern)) {
+    copyFragment(fragments, path, match[1], unescapeTsLiteral(match[2] ?? ''))
+  }
+  return fragments
+}
+
+/** 预设连接器模板：只取三项卖家可见文案。 */
+function presetTemplateFragments(path, text) {
+  const fragments = []
+  const pattern = /^\s*(displayName|summary|setupNote)\s*:\s*'((?:[^'\\]|\\.)*)'/gmu
+  let index = 0
+  for (const match of text.matchAll(pattern)) {
+    index += 1
+    copyFragment(fragments, path, `${match[1]}#${String(index)}`, unescapeTsLiteral(match[2] ?? ''))
+  }
+  return fragments
+}
+
+/** 按文件名选择解析器；导出只为反向单测能直接注入文本（不落盘 fixture）。 */
+export function extractSkillCopyFragments(relativePath, text) {
+  if (relativePath === SKILL_COPY_SURFACES.displayTitles || relativePath.endsWith('skill-sop-catalog-c.ts')) {
+    return visibleRecordFragments(relativePath, text)
+  }
+  if (relativePath === SKILL_COPY_SURFACES.presetTemplates) return presetTemplateFragments(relativePath, text)
+  return catalogEntryFragments(relativePath, text)
+}
+
+/**
+ * 收集技能目录与预设连接器的卖家可见标题/简介。
+ *
+ * 每个文件解析出 0 段文案都是 issue，不是空结果——射程静默缩小与「全部合规」长得一模一样。
+ *
+ * @param {string} repoRoot
+ * @returns {{fragments: Array<{path: string, field: string, text: string}>, issues: string[]}}
+ */
+export function collectTerminologySkillCopy(repoRoot) {
+  const fragments = []
+  const issues = []
+  const readText = (relativePath) => {
+    const absolute = join(repoRoot, relativePath)
+    if (!existsSync(absolute)) {
+      issues.push(`${relativePath} 不存在`)
+      return null
+    }
+    return readFileSync(absolute, 'utf8')
+  }
+  const readJson = (relativePath) => {
+    const text = readText(relativePath)
+    if (text === null) return null
+    try {
+      return JSON.parse(text)
+    } catch (error) {
+      issues.push(`${relativePath} 无法解析：${String(error?.message ?? error)}`)
+      return null
+    }
+  }
+  const requireFragments = (relativePath, collected) => {
+    if (collected.length === 0) issues.push(`${relativePath} 未解析出任何用户可见文案——射程不得静默缩小`)
+    fragments.push(...collected)
+  }
+
+  const displayNames = readJson(SKILL_COPY_SURFACES.displayNames)
+  if (displayNames !== null) {
+    const names = displayNames.names
+    const collected = []
+    if (names !== null && typeof names === 'object' && !Array.isArray(names)) {
+      for (const [id, value] of Object.entries(names)) copyFragment(collected, SKILL_COPY_SURFACES.displayNames, id, value)
+    }
+    requireFragments(SKILL_COPY_SURFACES.displayNames, collected)
+  }
+
+  const manifest = readJson(SKILL_COPY_SURFACES.manifest)
+  if (manifest !== null) {
+    const collected = []
+    for (const entry of Array.isArray(manifest.skills) ? manifest.skills : []) {
+      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) continue
+      const id = String(entry.name ?? 'unknown')
+      copyFragment(collected, SKILL_COPY_SURFACES.manifest, `${id}.title`, entry.title)
+      copyFragment(collected, SKILL_COPY_SURFACES.manifest, `${id}.summaryZh`, entry.summaryZh)
+    }
+    requireFragments(SKILL_COPY_SURFACES.manifest, collected)
+  }
+
+  for (const relativePath of SKILL_COPY_SURFACES.sopCatalogs) {
+    const text = readText(relativePath)
+    if (text === null) continue
+    requireFragments(relativePath, extractSkillCopyFragments(relativePath, text))
+  }
+
+  const displayTitles = readText(SKILL_COPY_SURFACES.displayTitles)
+  if (displayTitles !== null) requireFragments(SKILL_COPY_SURFACES.displayTitles, visibleRecordFragments(SKILL_COPY_SURFACES.displayTitles, displayTitles))
+
+  const presets = readText(SKILL_COPY_SURFACES.presetTemplates)
+  if (presets !== null) requireFragments(SKILL_COPY_SURFACES.presetTemplates, presetTemplateFragments(SKILL_COPY_SURFACES.presetTemplates, presets))
+
+  return { fragments, issues }
 }
 
 export function collectTerminologyFiles(repoRoot) {

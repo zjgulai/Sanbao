@@ -72,6 +72,7 @@ import { checkLoopCommandPaths, LIVE_CONTRACT_SCOPE } from './gates/loop-command
 import {
   checkUiTerminology,
   collectTerminologyAssetCopy,
+  collectTerminologySkillCopy,
   collectTerminologyFiles,
 } from './gates/gate-ui-terminology.mjs'
 import { checkCraft27, collectCraftFiles } from './gates/gate-craft-27.mjs'
@@ -873,10 +874,11 @@ const CHECKS = [
       + '不得把词加回白名单换绿——代码标识符、IPC 通道名、路径与测试文件已在白名单内。',
     run() {
       const assetCopy = collectTerminologyAssetCopy(repoRoot)
+      const skillCopy = collectTerminologySkillCopy(repoRoot)
       return checkUiTerminology({
         files: collectTerminologyFiles(repoRoot),
-        assets: assetCopy.fragments,
-        assetIssues: assetCopy.issues,
+        assets: [...assetCopy.fragments, ...skillCopy.fragments],
+        assetIssues: [...assetCopy.issues, ...skillCopy.issues],
       })
     },
   },

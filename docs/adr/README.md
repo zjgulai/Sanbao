@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0657 | 独立桌面治理域、受控云端治理路由与 A16 扩展包抽屉：`Sage-2.0` 新建独立 `desktop_governance` app，自有迁移且零 `workbench` 依赖（D1）；6 个治理 operation 复用 `/.sage/cloud-commerce` 与 CB1 矩阵，只追加 operation（D2）；多店铺唯一键与三轴状态（D3）；6 层 scope 服务端交集与无权原文零泄露（D4）；`operationId` 单步 retry、`unknown_timeout` 只核对（D5）；A16 抽屉 400px 上限、5 扩展点稳定顺序、`null`≠`0`、内置包实色禁用、市场包影响面 + 三态回执（D6）；A3 门禁扩展到技能展示名称、SOP 标题/简介与预设模板可见字段（D7）。 | accepted（2026-12-13） | [Note](../notes/implemented/architecture/2026-12-13-desktop-governance-and-extension-drawer.md) |
 | ADR-0656 | VOC 第二洞察工作流、每份报告计价与方案 A 首发：归属「新品机会与老品改良」第二条洞察工作流并与情绪分析共用数据源/证据规范（D1）；每份报告计价（D2）；首发 A、B 不并轨（D3）；七步链与门槛①–⑥（D4）；E7 准备中/白名单（D5）；80 条预判仅本机且拒绝入 Git（D6）；只修订真实存在文档、缺失原文登记回执（D7）。 | accepted（2026-12-12） | [Note](../notes/implemented/feature/2026-12-12-voc-second-insight-workflow.md) |
 | ADR-0655 | 领域 Agent 平台、统一 401 守卫与回答级评测：`domains.json` 配置驱动与阶段过滤（D1/D2）；镜像排除 `raw`（D3）；Workbench Web 与远程 MCP 401（D4）；主管 Z01 与输出卫生、P10 参数化（D5）；统一评测 G5 ≥85% 与 28 题夹具（D6）；Store MCP `ad-diagnosis` 准备中报价（D7）；AGT-032 挂载核验（D8）。 | accepted（2026-12-12） | [Note](../notes/implemented/architecture/2026-12-12-ad-platform-auth-and-eval.md) |
 | ADR-0654 | 技能检验工作台与 L3 单一徽标：离线 A–E 管线与 L0–L3 静态台账（D1）；题源血缘重叠直接拒绝评测（D2）；外部技能缺 source/license 标 `pending_provenance`（D3）；真实台账只扫实际存在的 25 篇文件（D4）；桌面端只有 L3 渲染「已验证」，L0–L2 不显示等级（D5）；B–D 真实成绩必须由真实模型运行产生（D6）。 | accepted（2026-12-12） | [Note](../notes/implemented/surface/2026-12-12-skill-verification-badge.md) |

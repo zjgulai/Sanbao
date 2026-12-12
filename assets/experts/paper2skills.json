@@ -6350,7 +6350,7 @@
     },
     {
       "name": "p2s-agenttrust-runtime-safety-interception",
-      "title": "AgentTrust — 运行时安全拦截：95% 准确率，< 1ms，MCP 集成",
+      "title": "AgentTrust — 运行时安全拦截：95% 准确率，< 1ms，标准工具集成",
       "l1": "独立控制",
       "l2": "数据与AI运行",
       "l3": "访问控制",
@@ -7610,7 +7610,7 @@
     },
     {
       "name": "p2s-mcp-tool-use-benchmark",
-      "title": "MCP Tool Use 评估基准 — TFS/TEFS 双指标与干扰测试",
+      "title": "工具调用评估基准 — TFS/TEFS 双指标与干扰测试",
       "l1": "数据与Agent平台",
       "l2": "数据与AI运行",
       "l3": "运行监测",
@@ -8609,12 +8609,12 @@
     },
     {
       "name": "p2s-tool-auto-discovery",
-      "title": "Tool Auto Discovery — Agent 工具自动发现：OpenAPI + MCP Schema 自注册",
+      "title": "Tool Auto Discovery — Agent 工具自动发现：OpenAPI + 工具协议 Schema 自注册",
       "l1": "数据与Agent平台",
       "l2": "数据与AI运行",
       "l3": "接口契约",
       "role": "AGT-047",
-      "summaryZh": "新供应商开放接口后不必手写工具定义，让 Agent 从 OpenAPI 或 MCP 描述里自动发现并注册。"
+      "summaryZh": "新供应商开放接口后不必手写工具定义，让 Agent 从 OpenAPI 或工具协议描述里自动发现并注册。"
     },
     {
       "name": "p2s-tool-call-decision-framework",
@@ -8636,7 +8636,7 @@
     },
     {
       "name": "p2s-tool-description-audit",
-      "title": "MCP Tool 描述质量审核 — 六维 Smell 扫描与动态路由",
+      "title": "工具描述质量审核 — 六维 Smell 扫描与动态路由",
       "l1": "数据与Agent平台",
       "l2": "数据与AI运行",
       "l3": "接口契约",

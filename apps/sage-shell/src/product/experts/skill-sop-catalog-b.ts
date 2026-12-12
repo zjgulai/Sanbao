@@ -337,7 +337,7 @@ export const SKILL_SOP_BRIEFS_PART_B: Readonly<Record<string, { readonly title: 
   },
   "skill-finder": {
     "title": "技能查找器",
-    "summary": "按能力描述检索推荐 DSH 技能/插件（需外部工具）",
+    "summary": "按能力描述检索推荐内置技能/插件（需外部工具）",
     "sop": "Find, search, recommend, and install agent skills. Layered discovery — internal catalog (first-party, vetted) → skills.sh → web search → ClawHub / SkillsMP. Use when the user wants | 要点：# Skill Finder Discover and install agent skills. Discovery is **layered a"
   },
   "skill-family-manager": {
@@ -362,7 +362,7 @@ export const SKILL_SOP_BRIEFS_PART_B: Readonly<Record<string, { readonly title: 
   },
   "llm-tech-research": {
     "title": "LLM技术调研",
-    "summary": "当用户需要追踪 Cursor、Claude Code、Claude Code Skills 及相邻主题（MCP、Agen",
+    "summary": "当用户需要追踪 Cursor、Claude Code、Claude Code Skills 及相邻主题的最新实践",
     "sop": "当用户需要追踪 Cursor、Claude Code、Claude Code Skills 及相邻主题（MCP、Agents、Rules、Workflows）的最新实践，输出面向实操的 Markdown 研究简报时使用。触发词：LLM技术调研、最新用法、日报周报、专题追踪、信号去噪、交叉验证、技术简报、Cursor、Claude Code、Claude Co | 要点：# llm-tech-research 围绕 `Cursor`、`Claude Code`、`Claude Code Skills` 和相邻主题，做"
   },
   "mece-knowledge-extractor": {
