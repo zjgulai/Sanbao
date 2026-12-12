@@ -5,6 +5,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { createDesktopKnowledgeBase } from '../client/client.js'
+import { readDesktopResourceTree, validateDesktopExternalRange } from '../client/external-governance.js'
 import type { ExternalSourceRange, KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
 import {
   readDesktopMcpServers,
@@ -159,7 +160,7 @@ export function CreateMcpKnowledgeDialog({
   const runValidation = (): void => {
     if (sourceRange === undefined) { setRangeNotice('连接实例标识尚未生成，不能校验范围。'); return }
     setValidating(true)
-    void (validateRange ?? (async () => ({ state: 'unsupported' as const, reason: 'mcp-range-validation-unavailable' })))(sourceRange)
+    void (validateRange ?? ((range: ExternalSourceRange) => validateDesktopExternalRange(range)))(sourceRange)
       .then((result) => {
         setValidationState(result.state)
         setRangeNotice(result.reason ?? (result.state === 'verified' ? '范围已验证。' : `范围校验结果：${VALIDATION_LABELS[result.state]}`))
@@ -176,7 +177,7 @@ export function CreateMcpKnowledgeDialog({
     if (selectedConnectionId === undefined) { setRangeNotice('连接实例标识尚未生成，不能读取资源树。'); return }
     setTreeOpen(true)
     setTreeState(null)
-    void (readResourceTree ?? (async () => ({ state: 'unavailable' as const, reason: 'mcp-resource-tree-unavailable' })))(selectedConnectionId)
+    void (readResourceTree ?? readDesktopResourceTree)(selectedConnectionId)
       .then(setTreeState)
       .catch(() => setTreeState({ state: 'unavailable', reason: 'mcp-resource-tree-unavailable' }))
   }

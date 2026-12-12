@@ -3520,6 +3520,8 @@
       "operations": [
         "account",
         "billing",
+        "connector-impact",
+        "knowledge-resource-tree",
         "orders",
         "order-detail",
         "store-drafts",
@@ -3553,6 +3555,10 @@
       "policyProfile": "personal-cloud",
       "operations": [
         "open-website",
+        "knowledge-query-preview",
+        "knowledge-validate-range",
+        "operation-reconcile",
+        "operation-retry",
         "store-appeal",
         "store-draft-export",
         "store-estimate",

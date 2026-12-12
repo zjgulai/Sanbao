@@ -10,6 +10,7 @@
 import { useState, type ReactNode } from 'react'
 
 import { createDesktopKnowledgeBase } from '../client/client.js'
+import { validateDesktopExternalRange } from '../client/external-governance.js'
 import type { DesktopKnowledgeBase } from '../client/client-readout-parsers.js'
 import type {
   ExternalContainerRef,
@@ -81,9 +82,9 @@ export function ExternalKbScopeEdit({ base, onClose, onSaved, validateRange }: E
 
   const runValidation = (): void => {
     if (nextRange === undefined) { setNote('该连接尚未生成实例标识，不能校验范围。'); return }
-    if (validateRange === undefined) { setNote('范围校验接口尚未接入；未验证的范围会按严格范围拒绝查询。'); return }
     setValidating(true)
-    void validateRange(nextRange).then((result) => {
+    const validate = validateRange ?? ((range: ExternalSourceRange) => validateDesktopExternalRange(range, base.baseId))
+    void validate(nextRange).then((result) => {
       setValidationState(result.state)
       setNote(result.reason ?? (result.state === 'verified' ? '范围已验证。' : `范围校验结果：${RANGE_VALIDATION_LABELS[result.state]}`))
       setValidating(false)

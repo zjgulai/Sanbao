@@ -17,6 +17,10 @@ import { syncMissingRecallVectorsAsync } from './memory/memory-recall.js'
 import type { createCommerceToolResultsStore } from './commerce/commerce-session-bridge.js'
 import type { createDraftStore } from './matter/draft-store.js'
 import { readExtensionsUserLayer } from './extensions/extensions.js'
+import { readMcpMetadata } from './extensions/mcp-metadata-store.js'
+import { createAutomationStore } from './domain/automation-store.js'
+import { connectorWorkflowSlugs } from './domain/connector-workflow-impact.js'
+import { createPlaybookStore } from './knowledge/playbook-store.js'
 import { createFeedback } from './session/feedback.js'
 import type { ShellHostProcess } from './runtime/host-process.js'
 import { readSessionBindings } from './session/session-bindings.js'
@@ -450,6 +454,39 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     sideChatScope: sideChats.scopeOf,
   }
   const normalizeMcpKey = (name: string): string => name.trim().toLowerCase().replace(/-/g, '_')
+  const workflowSlugsForConnector = (serverName: string): readonly string[] => {
+    try {
+      const metadata = readMcpMetadata(paths.root)
+      const entry = metadata.state === 'read'
+        ? metadata.entries.find((candidate) => candidate.serverName === serverName)
+        : undefined
+      const automations = createAutomationStore({
+        definitionsFile: join(paths.root, DATA_FILES.automationDefinitions),
+        runsFile: join(paths.root, DATA_FILES.automationRuns),
+        now: () => new Date().toISOString(),
+        nextId: () => randomUUID(),
+        randomKey: () => randomBytes(32),
+      }).read()
+      const playbooks = createPlaybookStore({
+        filePath: join(paths.root, DATA_FILES.playbooksPlaybooks),
+        runsFilePath: join(paths.root, DATA_FILES.playbooksRuns),
+        now: () => new Date().toISOString(),
+        nextId: () => randomUUID(),
+      }).list()
+      return connectorWorkflowSlugs(
+        automations?.definitions ?? [],
+        playbooks.state === 'read' ? playbooks.playbooks : [],
+        {
+          serverName,
+          ...(entry?.connectionId === undefined ? {} : { connectionId: entry.connectionId }),
+          ...(entry?.connectorType === undefined ? {} : { connectorType: entry.connectorType }),
+          ...(entry?.accountId === undefined ? {} : { accountId: entry.accountId }),
+        },
+      )
+    } catch {
+      return []
+    }
+  }
   // T6 + MKB-05/06: one saved server IS one plugin row in cordis.local.patch.yml plus unwrapped
   // metadata and optional linked external MCP knowledge base.
   const mcpStore = createMcpStore({
@@ -499,8 +536,9 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
           expertIds.add(binding.expertId)
         }
       }
-      // No workflow record currently carries a connector ref; empty is the honest fact, not a guess.
-      return { expertIds: [...expertIds].sort((a, b) => a.localeCompare(b, 'en')), workflowSlugs: [] }
+      // T-W7-02: workflow_ref automations and installed Playbook steps that name this
+      // connector. No first-class connector-ref column exists locally; empty is the honest fact.
+      return { expertIds: [...expertIds].sort((a, b) => a.localeCompare(b, 'en')), workflowSlugs: workflowSlugsForConnector(serverName) }
     },
     onAutoCreateKnowledgeBase: (serverName, autoKb) => {
       const wanted = normalizeMcpKey(serverName)

@@ -60,10 +60,10 @@ export async function previewDesktopExternalKnowledge(input: {
   readonly query: string
 }): Promise<ExternalQueryPreviewOutcome> {
   try {
-    const response = await fetch('/.sage/knowledge/mcp-preview', {
+    const response = await fetch('/.sage/cloud-commerce', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ baseId: input.baseId, query: input.query }),
+      body: JSON.stringify({ action: 'knowledge-query-preview', baseId: input.baseId, query: input.query }),
       cache: 'no-store',
       signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
     })

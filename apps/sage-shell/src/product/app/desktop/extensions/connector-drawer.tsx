@@ -10,6 +10,8 @@ import { useState, type ReactNode } from 'react'
 
 import { ConfirmDialog } from '../ui/dialog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { reconcileDesktopOperation, retryDesktopOperation } from '../client/external-governance.js'
+import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
 import { LifecycleBoundaryLegend, OperationReceiptPanel } from '../knowledge/operation-receipts-view.js'
 import type { DesktopMcpServer, DesktopMcpWriteOutcome } from './mcp-actions.js'
 
@@ -77,6 +79,36 @@ export function ConnectorDrawer({
     void onProbe(server).then((result) => {
       setProbe(result)
       setBusy(false)
+    })
+  }
+
+  const runRetryStep = (receipt: import('../../../../domain/evo-contracts.js').OperationStepReceipt): void => {
+    setBusy(true)
+    void retryDesktopOperation(receipt.operationId, receipt.stepKey).then((outcome) => {
+      setBusy(false)
+      if (outcome.state === 'unavailable' && receipt.stepKey === 'verify_auth') { runProbe(); return }
+      if (outcome.state === 'read') {
+        const parsed = parseOperationStepReceipts(outcome.operationSteps)
+        if (parsed !== null) setReceipts(parsed)
+        setNotice({ text: '已执行单步重试；结果以回执为准。' })
+        return
+      }
+      setNotice({ text: explainRefusal('单步重试未生效', outcome.reason), reason: outcome.reason })
+    })
+  }
+
+  const runReconcile = (receipt: import('../../../../domain/evo-contracts.js').OperationStepReceipt): void => {
+    setBusy(true)
+    void reconcileDesktopOperation(receipt.operationId).then((outcome) => {
+      setBusy(false)
+      if (outcome.state === 'unavailable' && receipt.stepKey === 'verify_auth') { runProbe(); return }
+      if (outcome.state === 'read') {
+        const parsed = parseOperationStepReceipts(outcome.operationSteps)
+        if (parsed !== null) setReceipts(parsed)
+        setNotice({ text: '已核对结果；未重建任何对象。' })
+        return
+      }
+      setNotice({ text: explainRefusal('结果核对未完成', outcome.reason), reason: outcome.reason })
     })
   }
 
@@ -190,12 +222,10 @@ export function ConnectorDrawer({
           : <p className="page-note">本次会话暂无操作记录。</p>}
         <OperationReceiptPanel receipts={receipts}
           onRetryStep={(receipt) => {
-            if (receipt.stepKey === 'verify_auth') { runProbe(); return }
-            setNotice({ text: '这一步需要回到对应配置步骤重新执行。', reason: receipt.reasonCode ?? 'operation-step-retry-manual' })
+            runRetryStep(receipt)
           }}
           onReconcile={(receipt) => {
-            if (receipt.stepKey === 'verify_auth') { runProbe(); return }
-            setNotice({ text: '已重新读取连接状态；请按最新结果核对。', reason: receipt.reasonCode ?? 'operation-step-reconcile-read' })
+            runReconcile(receipt)
           }} />
         <details className="sage-tech-detail-flat" data-tech-detail="true">
           <summary>技术诊断</summary>

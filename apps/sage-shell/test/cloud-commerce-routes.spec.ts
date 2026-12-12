@@ -19,6 +19,14 @@ describe('cloud commerce sealed route', () => {
     expect((await call(`?resource=${resource}`)).status).toBe(200)
     expect(read).toHaveBeenCalledWith({ resource, ...(['orders', 'usage'].includes(resource) ? { offset: 0 } : {}) })
   })
+  it('dispatches connector impact and knowledge resource tree by connection id', async () => {
+    const id = '12345678-1234-1234-1234-123456789abc'
+    for (const resource of ['connector-impact', 'knowledge-resource-tree']) {
+      read.mockClear()
+      expect((await call(`?resource=${resource}&connectionId=${id}`)).status).toBe(200)
+      expect(read).toHaveBeenLastCalledWith({ resource, connectionId: id })
+    }
+  })
   it('accepts bounded pagination, canonical UUID and store run ids', async () => {
     await call('?resource=orders&offset=999999999')
     expect(read).toHaveBeenLastCalledWith({ resource: 'orders', offset: 999999999 })
@@ -29,7 +37,7 @@ describe('cloud commerce sealed route', () => {
     await call('?resource=store-drafts&runId=R123456789')
     expect(read).toHaveBeenLastCalledWith({ resource: 'store-drafts', runId: 'R123456789' })
   })
-  it.each(['', '?resource=nope', '?resource=account&url=https://evil.test', '?resource=orders&offset=-1', '?resource=orders&offset=1000000000', '?resource=usage&offset=1.5', '?resource=usage&offset=1e2', '?resource=usage&offset=', '?resource=account&offset=0', '?resource=account&resource=account', '?resource=orders&offset=1&offset=2', '?resource=order-detail', '?resource=order-detail&orderId=../../x', '?resource=order-detail&orderId=12345678-1234-1234-1234-123456789ABC', '?resource=store-run', '?resource=store-run&runId=../../x', '?resource=store-run&runId=r123456789', '?resource=store-drafts&runId=R1', '?resource=store-runs&offset=0'])('rejects malformed query %s before provider', async query => {
+  it.each(['', '?resource=nope', '?resource=account&url=https://evil.test', '?resource=orders&offset=-1', '?resource=orders&offset=1000000000', '?resource=usage&offset=1.5', '?resource=usage&offset=1e2', '?resource=usage&offset=', '?resource=account&offset=0', '?resource=account&resource=account', '?resource=orders&offset=1&offset=2', '?resource=order-detail', '?resource=order-detail&orderId=../../x', '?resource=order-detail&orderId=12345678-1234-1234-1234-123456789ABC', '?resource=store-run', '?resource=store-run&runId=../../x', '?resource=store-run&runId=r123456789', '?resource=store-drafts&runId=R1', '?resource=store-runs&offset=0', '?resource=connector-impact', '?resource=connector-impact&connectionId=../../x', '?resource=knowledge-resource-tree', '?resource=knowledge-resource-tree&connectionId=12345678-1234-1234-1234-123456789abc&extra=1'])('rejects malformed query %s before provider', async query => {
     read.mockClear()
     expect((await call(query)).status).toBe(400)
     expect(read).not.toHaveBeenCalled()
@@ -43,6 +51,11 @@ describe('cloud commerce sealed route', () => {
       { action: 'store-start', quoteId: 'AB12CD' },
       { action: 'store-appeal', runId: 'R123456789', reason: '样本与报告不一致' },
       { action: 'store-draft-export', draftId: '12345678-1234-1234-1234-123456789abc', format: 'copy' },
+      { action: 'knowledge-validate-range', baseId: '12345678-1234-1234-1234-123456789abc',
+        connectionId: '12345678-1234-1234-1234-123456789abc', rangeMode: 'entire_connection', containerRefs: [] },
+      { action: 'knowledge-query-preview', baseId: '12345678-1234-1234-1234-123456789abc', query: '退货' },
+      { action: 'operation-retry', operationId: '12345678-1234-1234-1234-123456789abc', stepKey: 'verify_auth' },
+      { action: 'operation-reconcile', operationId: '12345678-1234-1234-1234-123456789abc' },
     ]
     for (const body of bodies) expect((await call('', 'POST', body)).status).toBe(200)
     expect(act).toHaveBeenCalledTimes(bodies.length)
@@ -54,6 +67,12 @@ describe('cloud commerce sealed route', () => {
       { action: 'store-appeal', runId: 'R123456789', reason: '' },
       { action: 'store-draft-export', draftId: '../../x', format: 'copy' },
       { action: 'store-draft-export', draftId: '12345678-1234-1234-1234-123456789abc', format: 'delete' },
+      { action: 'knowledge-validate-range', baseId: '12345678-1234-1234-1234-123456789abc',
+        connectionId: '12345678-1234-1234-1234-123456789abc', rangeMode: 'scoped_containers', containerRefs: [] },
+      { action: 'knowledge-query-preview', baseId: '12345678-1234-1234-1234-123456789abc', query: '' },
+      { action: 'knowledge-query-preview', baseId: '12345678-1234-1234-1234-123456789abc', query: 'x', usageProtocol: 'all' },
+      { action: 'operation-retry', operationId: '12345678-1234-1234-1234-123456789abc', stepKey: 'delete_everything' },
+      { action: 'operation-reconcile', operationId: '../../x' },
     ]) {
       act.mockClear()
       expect((await call('', 'POST', body)).status).toBe(400)

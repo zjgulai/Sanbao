@@ -33,6 +33,18 @@ export type BusinessMatterStage =
 
 export type BusinessMatterConclusion = 'completed' | 'stopped'
 
+/**
+ * T-W7-02 bridge: the matter list stores `cancelled`; this domain stores `stopped`.
+ * One function owns the translation so the two surfaces cannot drift into different words.
+ */
+export function conclusionOfMatterTerminal(
+  terminal: 'completed' | 'cancelled' | null,
+): BusinessMatterConclusion | null {
+  if (terminal === 'completed') return 'completed'
+  if (terminal === 'cancelled') return 'stopped'
+  return null
+}
+
 export type EffectClass =
   | 'local-read'
   | 'local-write'

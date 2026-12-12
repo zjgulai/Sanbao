@@ -4,6 +4,7 @@ import type { RootEligibility } from '../../base/root-eligibility.js'
 import type { TokenVault, VaultLease } from '../authority/token-vault.js'
 import type { IdentitySessionManager } from '../authority/identity-session-manager.js'
 import { createCloudCommerceClient, resolveCloudCommerceBaseUrl, type CloudCommerceClientDeps } from './cloud-commerce-client.js'
+import { createDesktopGovernanceClient } from './desktop-governance-client.js'
 import { createDesktopStoreClient } from './desktop-store-client.js'
 
 export const cloudRefusal = (code: string): Response => Response.json({ state: 'refused', code })
@@ -22,6 +23,13 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
     const current = deps.vault.sessionLease()
     return current?.epoch === lease.epoch && current.sessionRef === lease.sessionRef
   }
+  const clientDeps = (baseUrl: string, signal: AbortSignal, lease: VaultLease) => ({
+    baseUrl,
+    ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+    signal,
+    accessToken: () => sameLease(lease) ? deps.vault.refreshMaterial()?.accessToken ?? null : null,
+    rootGeneration: () => deps.rootEligibility.current()?.generation ?? null,
+  })
   return {
     cancelPending() { for (const controller of pending) controller.abort(); pending.clear() },
     async read(request: CloudCommerceRequest): Promise<Response> {
@@ -38,14 +46,24 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         if (fresh.state !== 'fresh') return cloudRefusal(fresh.code ?? 'cloud-signed-out')
         if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
         if (!sameLease(lease) || deps.vault.identitySession()?.identityHandle !== identity || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
-        const client = createCloudCommerceClient({ baseUrl: config.baseUrl, ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }), signal: controller.signal,
-          accessToken: () => sameLease(lease) ? deps.vault.refreshMaterial()?.accessToken ?? null : null,
-          rootGeneration: () => deps.rootEligibility.current()?.generation ?? null })
-        const result = request.resource === 'store-runs' || request.resource === 'store-run' || request.resource === 'store-drafts'
-          ? await readStore(deps, config.baseUrl, controller.signal, sameLease, lease, request)
-          : request.resource === 'order-detail' ? await client.orderDetail(request.orderId)
-            : request.resource === 'orders' || request.resource === 'usage' ? await client[request.resource](request.offset)
-              : await client[request.resource]()
+        const client = createCloudCommerceClient(clientDeps(config.baseUrl, controller.signal, lease))
+        let result: unknown
+        if (request.resource === 'connector-impact' || request.resource === 'knowledge-resource-tree') {
+          const governance = createDesktopGovernanceClient(clientDeps(config.baseUrl, controller.signal, lease))
+          const outcome = request.resource === 'connector-impact'
+            ? await governance.impact(request.connectionId)
+            : await governance.resourceTree(request.connectionId)
+          if (outcome.state !== 'read') return Response.json(outcome)
+          result = outcome.data
+        } else if (request.resource === 'store-runs' || request.resource === 'store-run' || request.resource === 'store-drafts') {
+          result = await readStore(deps, config.baseUrl, controller.signal, sameLease, lease, request)
+        } else if (request.resource === 'order-detail') {
+          result = await client.orderDetail(request.orderId)
+        } else if (request.resource === 'orders' || request.resource === 'usage') {
+          result = await client[request.resource](request.offset)
+        } else {
+          result = await client[request.resource]()
+        }
         if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
         if (!sameLease(lease) || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
         return Response.json(result)
@@ -72,10 +90,21 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         if (fresh.state !== 'fresh') return cloudRefusal(fresh.code ?? 'cloud-signed-out')
         if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
         if (!sameLease(lease) || deps.vault.identitySession()?.identityHandle !== identity || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
-        const store = createDesktopStoreClient({ baseUrl: config.baseUrl, ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }), signal: controller.signal,
-          accessToken: () => sameLease(lease) ? deps.vault.refreshMaterial()?.accessToken ?? null : null,
-          rootGeneration: () => deps.rootEligibility.current()?.generation ?? null })
-        const result = await store.act(action)
+        const depsForCloud = clientDeps(config.baseUrl, controller.signal, lease)
+        let result: unknown
+        if (action.action === 'knowledge-validate-range' || action.action === 'knowledge-query-preview'
+          || action.action === 'operation-retry' || action.action === 'operation-reconcile') {
+          const governance = createDesktopGovernanceClient(depsForCloud)
+          const outcome = action.action === 'knowledge-validate-range' ? await governance.validateRange(action)
+            : action.action === 'knowledge-query-preview' ? await governance.queryPreview(action.baseId, action.query)
+              : action.action === 'operation-retry' ? await governance.retry(action.operationId, action.stepKey)
+                : await governance.reconcile(action.operationId)
+          if (outcome.state !== 'read') return Response.json(outcome)
+          result = outcome.data
+        } else {
+          const store = createDesktopStoreClient(depsForCloud)
+          result = await store.act(action)
+        }
         if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
         if (!sameLease(lease) || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
         return Response.json(result)
