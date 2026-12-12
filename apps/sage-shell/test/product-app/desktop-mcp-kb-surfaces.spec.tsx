@@ -183,7 +183,7 @@ describe('MKB-09 4-surface UI & Action Dock tiered MCP approvals', () => {
     // Click edit config -> opens McpFormV2 prefilled with server and redacted credential badge
     const editBtn = root.querySelector<HTMLButtonElement>('button[aria-label="编辑 kb-nativo 配置"]')!
     await act(async () => { editBtn.click() })
-    const dialog = root.querySelector('[role="dialog"][aria-label="编辑自定义 MCP"]')
+    const dialog = root.querySelector('[role="dialog"][aria-label="编辑自定义连接"]')
     expect(dialog).not.toBeNull()
     expect(dialog?.textContent).toContain('已写入凭据库 MCP_KB_NATIVO_AUTH')
   })

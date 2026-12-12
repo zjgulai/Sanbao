@@ -97,9 +97,9 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     await click(tab(container, '连接器'))
     expect(control(container, '添加连接')).not.toBeNull()
     await click(control(container, '添加连接'))
-    expect(container.querySelector('[aria-label="添加自定义 MCP"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="添加自定义连接"]')).not.toBeNull()
     await click(control(container, '取消'))
-    expect(container.querySelector('[aria-label="添加自定义 MCP"]')).toBeNull()
+    expect(container.querySelector('[aria-label="添加自定义连接"]')).toBeNull()
     expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
   })
 
@@ -691,7 +691,7 @@ describe('installed-extension matrix cards and full-page details (ADR-0491 D12)'
     expect(detail!.textContent).toContain('未配置')
     // The detail's configure entry returns to the list with the MCP form open.
     await click(control(container, '配置此连接器'))
-    expect(container.querySelector('[aria-label="添加自定义 MCP"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="添加自定义连接"]')).not.toBeNull()
     await click(control(container, '取消'))
     await click(tab(container, '连接器'))
     const cardAgain = container.querySelector('article[data-extension-id="mcp:github"]')!
