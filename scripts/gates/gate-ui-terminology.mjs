@@ -152,16 +152,98 @@ export function collectTerminologyFiles(repoRoot) {
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
 }
 
+/** T-W6-03: the user-visible copy fields of the registry assets. Technical ids, skill ids, file
+ *  paths, package names, install specs, URLs and status enums stay outside this list — they are
+ *  data, not seller copy, and scanning them would either false-positive or bury a real hit. */
+const EXPERT_REGISTRY_COPY_FIELDS = Object.freeze([
+  'alias', 'display_alias', 'title', 'mission', 'display_mission', 'personality', 'principle', 'soulDigest',
+])
+const EXPERT_KB_COPY_FIELDS = Object.freeze(['displayName', 'unavailableFallbackText'])
+const PLUGIN_ENTRY_COPY_FIELDS = Object.freeze(['displayName', 'summary', 'ecomReason', 'category', 'peerNote', 'permissions'])
+const PLUGIN_OWNER_COPY_FIELDS = Object.freeze(['expertAlias', 'expertTitle'])
+
+function copyFragment(fragments, path, field, value) {
+  if (typeof value !== 'string') return
+  const text = value.trim()
+  if (text === '') return
+  fragments.push({ path, field, text })
+}
+
+/**
+ * Collect the seller-visible strings from `assets/experts/*.json` and the plugin-market registry.
+ *
+ * A file that cannot be read is an issue, never an empty result: the caller turns it into a red
+ * gate, because a scanning range that silently shrank is indistinguishable from a clean result.
+ *
+ * @param {string} repoRoot
+ * @returns {{fragments: Array<{path: string, field: string, text: string}>, issues: string[]}}
+ */
+export function collectTerminologyAssetCopy(repoRoot) {
+  const fragments = []
+  const issues = []
+  const readJson = (relativePath) => {
+    const absolute = join(repoRoot, relativePath)
+    if (!existsSync(absolute)) {
+      issues.push(`${relativePath} 不存在`)
+      return null
+    }
+    try {
+      return JSON.parse(readFileSync(absolute, 'utf8'))
+    } catch (error) {
+      issues.push(`${relativePath} 无法解析：${String(error?.message ?? error)}`)
+      return null
+    }
+  }
+
+  const experts = readJson('assets/experts/expert-registry.json')
+  if (experts !== null) {
+    for (const expert of Array.isArray(experts.experts) ? experts.experts : []) {
+      if (expert === null || typeof expert !== 'object' || Array.isArray(expert)) continue
+      for (const field of EXPERT_REGISTRY_COPY_FIELDS) copyFragment(fragments, 'assets/experts/expert-registry.json', `${String(expert.id ?? 'unknown')}.${field}`, expert[field])
+    }
+  }
+
+  const recommendations = readJson('assets/experts/expert-kb-recommendations.json')
+  if (recommendations !== null) {
+    for (const entry of Array.isArray(recommendations.recommendations) ? recommendations.recommendations : []) {
+      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) continue
+      const ref = String(entry.serverName ?? 'unknown')
+      for (const field of EXPERT_KB_COPY_FIELDS) copyFragment(fragments, 'assets/experts/expert-kb-recommendations.json', `${ref}.${field}`, entry[field])
+      for (const [index, seat] of (Array.isArray(entry.seats) ? entry.seats : []).entries()) {
+        if (seat === null || typeof seat !== 'object' || Array.isArray(seat)) continue
+        copyFragment(fragments, 'assets/experts/expert-kb-recommendations.json', `${ref}.seats[${String(index)}].rationale`, seat.rationale)
+      }
+    }
+  }
+
+  const plugins = readJson('assets/plugin-market/plugin-market-registry.json')
+  if (plugins !== null) {
+    for (const entry of Array.isArray(plugins.entries) ? plugins.entries : []) {
+      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) continue
+      const ref = String(entry.id ?? 'unknown')
+      for (const field of PLUGIN_ENTRY_COPY_FIELDS) copyFragment(fragments, 'assets/plugin-market/plugin-market-registry.json', `${ref}.${field}`, entry[field])
+      for (const [index, credential] of (Array.isArray(entry.credentials) ? entry.credentials : []).entries()) {
+        copyFragment(fragments, 'assets/plugin-market/plugin-market-registry.json', `${ref}.credentials[${String(index)}]`, credential)
+      }
+      if (entry.ownerExpert !== null && typeof entry.ownerExpert === 'object' && !Array.isArray(entry.ownerExpert)) {
+        for (const field of PLUGIN_OWNER_COPY_FIELDS) copyFragment(fragments, 'assets/plugin-market/plugin-market-registry.json', `${ref}.ownerExpert.${field}`, entry.ownerExpert[field])
+      }
+    }
+  }
+
+  return { fragments, issues }
+}
+
 /** 该文件是否是文案字典。 */
 export function isDictionaryFile(path) {
   return TERMINOLOGY_DICTIONARIES.some((entry) => path.endsWith(entry))
 }
 
 /**
- * @param {{files: Array<{path: string, text: string}>}} input
+ * @param {{files: Array<{path: string, text: string}>, assets?: Array<{path: string, field: string, text: string}>, assetIssues?: string[]}} input
  * @returns {{passed: boolean, violations: string[], note: string}}
  */
-export function checkUiTerminology({ files }) {
+export function checkUiTerminology({ files, assets = [], assetIssues = [] }) {
   if (!Array.isArray(files) || files.length === 0) {
     return {
       passed: false,
@@ -172,6 +254,9 @@ export function checkUiTerminology({ files }) {
   const violations = []
   let scannedFragments = 0
   let dictionaryCount = 0
+  for (const issue of assetIssues) {
+    violations.push(`资产文案门禁无法读取——${issue}——空射程不得判绿`)
+  }
   for (const file of files) {
     const dictionary = isDictionaryFile(file.path)
     if (dictionary) dictionaryCount += 1
@@ -187,11 +272,21 @@ export function checkUiTerminology({ files }) {
       }
     }
   }
+  for (const asset of assets) {
+    for (const term of FORBIDDEN_TERMS) {
+      if (!containsTerm(asset.text, term)) continue
+      violations.push(
+        `卖家可见资产文案含禁用词「${term}」：${asset.path}#${asset.field} → ${asset.text.slice(0, 70)}`
+        + '——技术标识只许进 data-reason 属性或默认折叠诊断区',
+      )
+    }
+  }
   return {
     passed: violations.length === 0,
     violations,
-    note: `扫描 ${String(files.length)} 个源文件（含 ${String(dictionaryCount)} 份文案字典）、${String(scannedFragments)} 段卖家可见文案；`
+    note: `扫描 ${String(files.length)} 个源文件（含 ${String(dictionaryCount)} 份文案字典）、${String(scannedFragments)} 段卖家可见文案，`
+      + `${String(assets.length)} 个资产可见字段；`
       + `${String(FORBIDDEN_TERMS.length)} 个禁用词；`
-      + '白名单：data-reason 属性、[data-tech-detail="true"]、.sage-tech-detail-flat、代码标识符、IPC 通道名、路径、测试文件',
+      + '白名单：data-reason 属性、[data-tech-detail="true"]、.sage-tech-detail-flat、代码标识符、IPC 通道名、路径、测试文件、资产技术字段（ID / skillId / installSpec / 状态枚举）',
   }
 }

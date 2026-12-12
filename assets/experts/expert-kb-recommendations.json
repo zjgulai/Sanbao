@@ -64,12 +64,12 @@
         {
           "expertId": "AGT-047",
           "role": "primary",
-          "rationale": "系统集成与业务工具（接桥）主依据 MCP 接入、工具契约与工程方法规范"
+          "rationale": "系统集成与业务工具（接桥）主依据标准工具连接、工具契约与工程方法规范"
         },
         {
           "expertId": "AGT-048",
           "role": "primary",
-          "rationale": "知识技能与 Playbook 治理（积知）主依据 Role Playbook、Preset Blueprint 与质量回执"
+          "rationale": "知识技能与工作流治理（积知）主依据岗位工作流、预置蓝图与质量回执"
         },
         {
           "expertId": "AGT-049",

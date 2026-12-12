@@ -20,7 +20,7 @@
       },
       "peerRange": null,
       "peerOk": "ok",
-      "peerNote": "零依赖 GitHub 直装，无 Harness peer 约束",
+      "peerNote": "零依赖 GitHub 直装，无上游版本约束",
       "credentials": [],
       "permissions": "第三方 GitHub 包，安装时可能执行 install/build scripts；安装前请确认来源可信",
       "homepage": "https://github.com/nx9161/seller-protocol"

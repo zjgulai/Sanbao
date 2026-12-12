@@ -47,6 +47,30 @@ test('A3 术语：文案字典里的字面量判红', () => {
   assert.match(result.violations[0], /dictionary/)
 })
 
+test('A3 术语：资产 JSON 的用户可见字段判红', () => {
+  const result = checkUiTerminology({
+    files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: '<p>正常文案</p>' }],
+    assets: [{
+      path: 'assets/plugin-market/plugin-market-registry.json',
+      field: 'translator.summary',
+      text: '随 Harness 批次发布',
+    }],
+  })
+  assert.equal(result.passed, false)
+  assert.match(result.violations[0], /Harness/u)
+  assert.match(result.violations[0], /assets\/plugin-market/u)
+})
+
+test('A3 术语：资产文件不可读判红，不是空射程', () => {
+  const result = checkUiTerminology({
+    files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: '<p>正常文案</p>' }],
+    assets: [],
+    assetIssues: ['assets/experts/expert-registry.json 无法解析'],
+  })
+  assert.equal(result.passed, false)
+  assert.match(result.violations[0], /无法解析/u)
+})
+
 test('A3 术语：data-reason 属性值豁免', () => {
   const result = checkUiTerminology({
     files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: '<p data-reason="requestId">加载失败</p>' }],

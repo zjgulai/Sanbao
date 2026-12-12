@@ -71,6 +71,7 @@ import { checkExpertRegistryAndBundles } from './gates/expert-registry-bundles.m
 import { checkLoopCommandPaths, LIVE_CONTRACT_SCOPE } from './gates/loop-command-paths.mjs'
 import {
   checkUiTerminology,
+  collectTerminologyAssetCopy,
   collectTerminologyFiles,
 } from './gates/gate-ui-terminology.mjs'
 import { checkCraft27, collectCraftFiles } from './gates/gate-craft-27.mjs'
@@ -871,7 +872,12 @@ const CHECKS = [
       + '技术标识只许进 data-reason 属性或默认折叠的诊断区（[data-tech-detail="true"] / .sage-tech-detail-flat）。'
       + '不得把词加回白名单换绿——代码标识符、IPC 通道名、路径与测试文件已在白名单内。',
     run() {
-      return checkUiTerminology({ files: collectTerminologyFiles(repoRoot) })
+      const assetCopy = collectTerminologyAssetCopy(repoRoot)
+      return checkUiTerminology({
+        files: collectTerminologyFiles(repoRoot),
+        assets: assetCopy.fragments,
+        assetIssues: assetCopy.issues,
+      })
     },
   },
   {
