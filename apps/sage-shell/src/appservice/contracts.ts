@@ -2764,6 +2764,12 @@ export interface ExtensionEntry {
   readonly displayName: string
   readonly version: string
   readonly origin: 'user' | 'local-upload'
+  /** T-W7-03 (Stitch A16): declared controlled extension points (the five registered seams). */
+  readonly extensionPoints?: readonly string[]
+  /** Declared capability contributions; absent is "not declared", never an empty claim. */
+  readonly declaredSkills?: readonly string[]
+  readonly declaredConnectors?: readonly string[]
+  readonly declaredTools?: readonly string[]
 }
 
 export type ExtensionsCategoryState =

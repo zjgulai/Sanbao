@@ -54,6 +54,19 @@ export interface InstalledPluginView {
   readonly generation: string | null
   readonly errorCode: string | null
   readonly homepage: string | null
+  /** T-W7-03 (Stitch A16): declared controlled extension points and capability contributions. */
+  readonly extensionPoints: readonly string[]
+  readonly declaredSkills: readonly string[]
+  readonly declaredConnectors: readonly string[]
+  readonly declaredTools: readonly string[]
+  readonly capabilityCounts: PluginCapabilityCounts
+}
+
+export interface PluginCapabilityCounts {
+  /** `null` means the declaration did not carry a list; zero is a declared zero. */
+  readonly skills: number | null
+  readonly connectors: number | null
+  readonly builtinTools: number | null
 }
 
 export interface PluginInventoryProjection {
@@ -78,6 +91,11 @@ interface PreinstalledSpec {
   readonly runtimeMatchModules: readonly string[]
   readonly builtinFallbackReady: boolean
   readonly homepage: string | null
+  readonly extensionPoints?: readonly string[]
+  readonly declaredSkills?: readonly string[]
+  readonly declaredConnectors?: readonly string[]
+  readonly declaredTools?: readonly string[]
+  readonly capabilityCounts?: PluginCapabilityCounts
 }
 
 function registryMetaOf(idOrName: string) {
@@ -99,6 +117,7 @@ export const PREINSTALLED_SAGE_PLUGINS: readonly PreinstalledSpec[] = [
     runtimeMatchModules: ['dsh-plugin-seller-protocol'],
     builtinFallbackReady: false,
     homepage: registryMetaOf('seller-protocol')?.homepage ?? null,
+    capabilityCounts: { skills: 19, connectors: 0, builtinTools: 0 },
   },
   {
     id: 'translator',
@@ -114,6 +133,7 @@ export const PREINSTALLED_SAGE_PLUGINS: readonly PreinstalledSpec[] = [
     runtimeMatchModules: [DSH_EXPERIMENTAL_TRANSLATOR, 'dsh-experimental-translator'],
     builtinFallbackReady: false,
     homepage: registryMetaOf('translator')?.homepage ?? null,
+    capabilityCounts: { skills: null, connectors: null, builtinTools: null },
   },
   {
     id: 'office-kit',
@@ -129,6 +149,7 @@ export const PREINSTALLED_SAGE_PLUGINS: readonly PreinstalledSpec[] = [
     runtimeMatchModules: [DSH_OFFICE_KIT, DSH_SKILL_OFFICE, DSH_TOOL_OFFICE],
     builtinFallbackReady: true,
     homepage: null,
+    capabilityCounts: { skills: 3, connectors: 0, builtinTools: 3 },
   },
   {
     id: 'sage-commerce-operators',
@@ -144,6 +165,7 @@ export const PREINSTALLED_SAGE_PLUGINS: readonly PreinstalledSpec[] = [
     runtimeMatchModules: ['mcp-client-sage-commerce-operators', 'sage-commerce-operators'],
     builtinFallbackReady: true,
     homepage: null,
+    capabilityCounts: { skills: 0, connectors: 0, builtinTools: 4 },
   },
 ]
 
@@ -191,6 +213,29 @@ function formatRuntimeFact(
   return { state: 'unobserved', detail: '当前世代未装载' }
 }
 
+function capabilityView(source: {
+  readonly extensionPoints?: readonly string[]
+  readonly declaredSkills?: readonly string[]
+  readonly declaredConnectors?: readonly string[]
+  readonly declaredTools?: readonly string[]
+  readonly capabilityCounts?: PluginCapabilityCounts
+}): Pick<InstalledPluginView, 'extensionPoints' | 'declaredSkills' | 'declaredConnectors' | 'declaredTools' | 'capabilityCounts'> {
+  const skills = source.declaredSkills
+  const connectors = source.declaredConnectors
+  const tools = source.declaredTools
+  return {
+    extensionPoints: source.extensionPoints ?? [],
+    declaredSkills: skills ?? [],
+    declaredConnectors: connectors ?? [],
+    declaredTools: tools ?? [],
+    capabilityCounts: source.capabilityCounts ?? {
+      skills: skills === undefined ? null : skills.length,
+      connectors: connectors === undefined ? null : connectors.length,
+      builtinTools: tools === undefined ? null : tools.length,
+    },
+  }
+}
+
 export function buildPluginInventoryProjection(input: {
   readonly runtime?: ExtensionsRuntimeRead | undefined
   readonly declaredPlugins?: readonly ExtensionEntryView[] | undefined
@@ -216,6 +261,7 @@ export function buildPluginInventoryProjection(input: {
       generation: null,
       errorCode: null,
       homepage: spec.homepage,
+      ...capabilityView(spec),
     }
   })
 
@@ -260,6 +306,7 @@ export function buildPluginInventoryProjection(input: {
         generation: null,
         errorCode: null,
         homepage: meta?.homepage ?? null,
+        ...capabilityView({}),
       })
     }
 
@@ -300,6 +347,7 @@ export function buildPluginInventoryProjection(input: {
         generation: job.generation,
         errorCode: job.code,
         homepage: existing?.homepage ?? meta?.homepage ?? null,
+        ...capabilityView(existing ?? {}),
       })
     }
   }
@@ -330,6 +378,7 @@ export function buildPluginInventoryProjection(input: {
       generation: null,
       errorCode: null,
       homepage: meta?.homepage ?? null,
+      ...capabilityView(row),
     })
   }
 

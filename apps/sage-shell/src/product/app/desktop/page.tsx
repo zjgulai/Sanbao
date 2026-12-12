@@ -71,8 +71,8 @@ const ACCOUNT_CONVERGENCE_INTERVAL_MS = 2_000
 const ACCOUNT_CONVERGENCE_MAX_ATTEMPTS = 150
 // W2c (2026-11-20): the topline status chip's short labels. `runtime.message` stays the long
 // form for state panels; a 11px chip needs the three-word answer, same terms.
-const SHELL_RUNTIME_LABEL: Record<SageRuntimeStatus, string> = {
-  ready: '已连接', recovering: '恢复中', unavailable: '未连接',
+export const SHELL_RUNTIME_LABEL: Record<SageRuntimeStatus, string> = {
+  ready: '已就绪', recovering: '恢复中', unavailable: '未连接',
 }
 
 export type DesktopShellGate = 'login' | 'onboarding' | 'shell'

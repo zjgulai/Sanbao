@@ -5,6 +5,7 @@ import { readPluginInstallStatus, type ExtensionsController } from './extensions
 import { ExtensionsMarketView } from './extensions-market.js'
 import { buildPluginInventoryProjection } from '../../../plugin-inventory-projection.js'
 import { InstalledPluginDetail, InstalledPluginsSection, type PluginLifecycleAction } from './installed-plugins-section.js'
+import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
 import { postMarketV2Action } from '../market/market-v2-client.js'
 import { McpForm } from './mcp-form.js'
 import { presetSkillCatalog } from './preset-skills.js'
@@ -197,6 +198,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   const [mcpPrefillName, setMcpPrefillName] = useState<string | undefined>(undefined)
   const [pluginInstallStatus, setPluginInstallStatus] = useState<PluginInstallStatusRead | undefined>(undefined)
   const [pluginActionBusy, setPluginActionBusy] = useState(false)
+  const [pluginReceipts, setPluginReceipts] = useState<readonly import('../../../../domain/evo-contracts.js').OperationStepReceipt[] | null | undefined>(undefined)
   const runtimeAvailable = snapshot !== null && snapshot.read.kind === 'read' && snapshot.read.runtime.state === 'read'
   useEffect(() => {
     if (controller === undefined) return
@@ -283,7 +285,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   // the market board uses; a landed mutation refreshes projection + install status.
   const runPluginLifecycle = async (action: PluginLifecycleAction, plugin: InstalledPluginView) => {
     setPluginActionBusy(true)
-    const res = await postMarketV2Action<{ state?: string; code?: string; message?: string; updatable?: boolean; enabled?: boolean }>({
+    const res = await postMarketV2Action<{ state?: string; code?: string; message?: string; updatable?: boolean; enabled?: boolean; operationSteps?: unknown }>({
       action,
       name: plugin.packageName,
     })
@@ -296,6 +298,9 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
       return
     }
     if (res.state === 'saved' || res.state === 'accepted') {
+      setPluginReceipts(Array.isArray(res.operationSteps)
+        ? parseOperationStepReceipts(res.operationSteps)
+        : null)
       setAddNote(action === 'toggle'
         ? `已${res.enabled === false ? '停用' : '启用'} ${plugin.displayName}，重启后生效。`
         : `已受理${action === 'update' ? '更新' : '卸载'} ${plugin.displayName}，重启后生效。`)
@@ -325,7 +330,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
         : detail.kind === 'plugin'
           ? <InstalledPluginDetail plugin={detail.plugin} onBack={() => setDetail(null)}
               onAction={(action, plugin) => { void runPluginLifecycle(action, plugin) }}
-              actionBusy={pluginActionBusy} />
+              actionBusy={pluginActionBusy} receipts={pluginReceipts} />
         : detail.kind === 'builtin-connector'
           ? <BuiltinConnectorDetail id={detail.id} onBack={() => setDetail(null)}
             onAddConnector={() => { setMcpPrefillName(detail.id.replace(/^mcp:/u, '')); setDetail(null); setAdding(true) }} />

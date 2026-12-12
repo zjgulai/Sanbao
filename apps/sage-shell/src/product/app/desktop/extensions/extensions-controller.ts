@@ -24,6 +24,10 @@ export interface ExtensionEntryView {
   readonly displayName: string
   readonly version: string
   readonly origin: 'user' | 'local-upload'
+  readonly extensionPoints?: readonly string[]
+  readonly declaredSkills?: readonly string[]
+  readonly declaredConnectors?: readonly string[]
+  readonly declaredTools?: readonly string[]
 }
 
 /** T16 (ADR-0477): one live Loader entry the host pluginManager reported — mount evidence
@@ -70,18 +74,37 @@ function hasExactKeys(value: Record<string, unknown>, expected: readonly string[
   return actual.length === wanted.length && actual.every((key, index) => key === wanted[index])
 }
 
+function optionalStringList(value: unknown): readonly string[] | undefined | null {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || value.length > 32) return null
+  if (value.some((item) => typeof item !== 'string' || item.trim() === '' || item.length > 120)) return null
+  return value
+}
+
 function classifyCategory(input: unknown): ExtensionsCategoryRead | null {
   if (!isRecord(input)) return null
   if (input.state === 'read') {
     if (!hasExactKeys(input, ['items', 'state']) || !Array.isArray(input.items)) return null
     const items: ExtensionEntryView[] = []
     for (const raw of input.items) {
-      if (!isRecord(raw) || !hasExactKeys(raw, ['displayName', 'id', 'origin', 'version'])) return null
+      const allowed = ['displayName', 'id', 'origin', 'version', 'extensionPoints', 'declaredSkills', 'declaredConnectors', 'declaredTools']
+      if (!isRecord(raw) || !Object.keys(raw).every((key) => allowed.includes(key))) return null
       if (typeof raw.id !== 'string' || raw.id === ''
         || typeof raw.displayName !== 'string' || raw.displayName === ''
         || typeof raw.version !== 'string' || raw.version === ''
         || (raw.origin !== 'user' && raw.origin !== 'local-upload')) return null
-      items.push({ id: raw.id, displayName: raw.displayName, version: raw.version, origin: raw.origin })
+      const extensionPoints = optionalStringList(raw.extensionPoints)
+      const declaredSkills = optionalStringList(raw.declaredSkills)
+      const declaredConnectors = optionalStringList(raw.declaredConnectors)
+      const declaredTools = optionalStringList(raw.declaredTools)
+      if (extensionPoints === null || declaredSkills === null || declaredConnectors === null || declaredTools === null) return null
+      items.push({
+        id: raw.id, displayName: raw.displayName, version: raw.version, origin: raw.origin,
+        ...(extensionPoints === undefined ? {} : { extensionPoints }),
+        ...(declaredSkills === undefined ? {} : { declaredSkills }),
+        ...(declaredConnectors === undefined ? {} : { declaredConnectors }),
+        ...(declaredTools === undefined ? {} : { declaredTools }),
+      })
     }
     return { state: 'read', count: items.length, code: null, items }
   }

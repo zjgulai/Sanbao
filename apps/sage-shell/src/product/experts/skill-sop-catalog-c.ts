@@ -141,7 +141,7 @@ export const SKILL_SUMMARIES_PART_C: Readonly<Record<string, string>> = {
   "p2s-mcp-a2a-protocol-stack": "用一套标准协议把工具接进 Agent、让 Agent 之间能互相派活，把多平台多角色的客服体系搭起来。",
   "p2s-schema-evolution-data-contract": "用一份可执行的契约管住上游字段变更：变更自动检测、兼容变更自动兜住，别再让下游管道静默炸掉。",
   "build-deepseek-harness-plugin": "按插件规范开发、声明、打包并验证运行时能力插件与工具挂载。",
-  "apify-mcp": "通过 Apify 采集海外电商平台公开商品、评论、排名与社媒趋势数据。",
+  "apify-mcp": "通过外部数据采集服务获取海外电商平台公开商品、评论、排名与社媒趋势数据。",
   "p2s-agent-production-engineering": "把多 Agent 协同的备货决策从能跑变成能用：协议适配、生命周期管理与上下文压缩三层落地。",
   "dsh-dev-platform-diagnostics": "排查运行时进程、插件装载代次、桥接流通信与能力注册表异常。",
   "p2s-sc-agent-mcp-erp-integration": "把 SAP、Oracle、WMS 和邮件都变成统一协议下的工具，补货 Agent 一口气查供应商、建采购单、约入库，5 分钟跑完。",

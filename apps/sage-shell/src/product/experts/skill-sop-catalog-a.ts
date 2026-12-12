@@ -51,8 +51,8 @@ export const SKILL_SOP_BRIEFS_PART_A: Readonly<Record<string, { readonly title: 
     "sop": "当用户需要生成跨境电商品类的完整商业可行性报告、判断一个品类是否值得进入跨境市场时使用。触发词：跨境品类可行性报告、可行性报告、品类分析、选品报告、供应链评估、cross-border-selection。何时不用：单 SKU 的 Go/No-Go 裁决（使用market-viability-logic-auditor）、已有方向的进入终审（使用market | 要点：# cross-border-category-feasibility ## 何时使用 当用户需要生成跨境电商品类的完整商业可行性报告、判断一个品类"
   },
   "accio-mcp-cli": {
-    "title": "MCP命令行网关",
-    "summary": "CLI 调用 Twitter/Gmail/Notion 等 MCP 工具",
+    "title": "标准工具命令行网关",
+    "summary": "CLI 调用 Twitter/Gmail/Notion 等外部工具",
     "sop": "- Use the accio-mcp-cli command-line tool to discover, search, and invoke MCP tools (Twitter, Gmail, Notion, Square, Apify, etc.) directly from the terminal. Use when the user asks | 要点：# accio-mcp-cli > **环境说明（DSH）**：本机未安装 accio-mcp-cli 二进制。请用通用工具（web 检索/浏"
   },
   "api-designer": {

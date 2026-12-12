@@ -7601,7 +7601,7 @@
     },
     {
       "name": "p2s-mcp-a2a-protocol-stack",
-      "title": "MCP + A2A 双协议栈 — Orchestrated Multi-Agent 企业架构",
+      "title": "标准工具与代理双协议栈 — Orchestrated Multi-Agent 企业架构",
       "l1": "数据与Agent平台",
       "l2": "数据与AI运行",
       "l3": "接口契约",
@@ -8186,7 +8186,7 @@
     },
     {
       "name": "p2s-sc-agent-mcp-erp-integration",
-      "title": "供应链智能体MCP多ERP集成 — Model Context Protocol驱动的多系统双向协调模式",
+      "title": "供应链智能体多 ERP 集成 — Model Context Protocol驱动的多系统双向协调模式",
       "l1": "数据与Agent平台",
       "l2": "数据与AI运行",
       "l3": "集成验证",

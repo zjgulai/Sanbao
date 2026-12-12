@@ -49,6 +49,14 @@ type DeclaredEntries =
   | { readonly kind: 'read'; readonly items: readonly ExtensionEntry[] }
   | { readonly kind: 'unavailable'; readonly code: string }
 
+/** Declared capability arrays are bounded string lists; a malformed list fails the layer closed. */
+function declaredList(value: unknown): readonly string[] | undefined | 'invalid' {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || value.length > 32) return 'invalid'
+  if (value.some((item) => typeof item !== 'string' || item.trim() === '' || item.length > 120)) return 'invalid'
+  return value
+}
+
 function declaredEntries(element: unknown): DeclaredEntries | undefined {
   if (!isRecord(element)) return undefined
   const candidates = Object.hasOwn(element, 'insert') ? element.insert : [element]
@@ -60,11 +68,21 @@ function declaredEntries(element: unknown): DeclaredEntries | undefined {
     // whole layer untrustworthy — refuse it here, before the item can reach any surface.
     const points = validateExtensionPointDeclarations(candidate.extensionPoints)
     if (!points.ok) return { kind: 'unavailable', code: points.code }
+    const declaredSkills = declaredList(candidate.skills)
+    const declaredConnectors = declaredList(candidate.connectors)
+    const declaredTools = declaredList(candidate.tools)
+    if (declaredSkills === 'invalid' || declaredConnectors === 'invalid' || declaredTools === 'invalid') {
+      return { kind: 'unavailable', code: 'extensions-plugins-unsupported-shape' }
+    }
     items.push({
       id: candidate.id,
       displayName: typeof candidate.name === 'string' && candidate.name !== '' ? candidate.name : candidate.id,
       version: typeof candidate.version === 'string' ? candidate.version : '',
       origin: 'user',
+      ...(candidate.extensionPoints === undefined ? {} : { extensionPoints: points.points }),
+      ...(declaredSkills === undefined ? {} : { declaredSkills }),
+      ...(declaredConnectors === undefined ? {} : { declaredConnectors }),
+      ...(declaredTools === undefined ? {} : { declaredTools }),
     })
   }
   return { kind: 'read', items }

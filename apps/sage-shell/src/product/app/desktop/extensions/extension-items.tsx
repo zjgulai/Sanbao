@@ -135,7 +135,7 @@ export function BuiltinConnectorGrid({ query, onOpen }: {
         badges={[{ label: '内置', badge: 'origin' }, { label: '未配置', badge: 'state' }]}
         description={entry.tools.map((t) => t.description).join('；')}
         note={entry.id}
-        facts={[{ label: 'MCP 工具', value: `${String(entry.tools.length)} 个` }]}
+        facts={[{ label: '工具', value: `${String(entry.tools.length)} 个` }]}
         onOpen={() => onOpen(entry.id)} />)}
     </div>
   </section>
