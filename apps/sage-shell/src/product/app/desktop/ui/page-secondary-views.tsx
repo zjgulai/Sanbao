@@ -52,6 +52,8 @@ export interface SecondaryDesktopPageContext {
   readonly setComposeNew: (next: boolean) => void
   readonly extensionsInitialTab: ExtensionTab
   readonly setExtensionsInitialTab: (tab: ExtensionTab) => void
+  readonly automationWorkflowFilter: string | null
+  readonly setAutomationWorkflowFilter: (slug: string | null) => void
   readonly initialExpertId: string | null
   readonly setInitialExpertId: (id: string | null) => void
   readonly setActiveExpert: (expert: ExpertRecord | null) => void
@@ -111,6 +113,8 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
     setComposeNew,
     extensionsInitialTab,
     setExtensionsInitialTab,
+    automationWorkflowFilter,
+    setAutomationWorkflowFilter,
     initialExpertId,
     setInitialExpertId,
     setActiveExpert,
@@ -195,6 +199,9 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
       return <WorkflowsPane
         onOpenInProgress={() => navigate('进行中')}
         onOpenExpert={(expertId) => { setInitialExpertId(expertId); setPage('专家') }}
+        {...(state.kind === 'read' && state.automation !== undefined ? { automation: state.automation } : {})}
+        onOpenAutomationForWorkflow={(workflowSlug) => { setAutomationWorkflowFilter(workflowSlug); setPage('自动化') }}
+        onOpenAutomation={() => { setAutomationWorkflowFilter(null); setPage('自动化') }}
       />
     case '扩展':
       return <ExtensionsPage
@@ -371,6 +378,9 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         {...(state.kind === 'read' && state.domain !== undefined ? { domain: state.domain } : {})}
         {...(state.kind === 'read' && state.scheduleCatalog !== undefined ? { schedule: state.scheduleCatalog } : {})}
         {...(state.kind === 'read' ? { scheduleMatterRef: state.activeContext?.state === 'active' ? state.activeContext.matterId : null } : {})}
+        workflowOptions={[{ workflowSlug: 'user-sentiment-analysis', name: '用户情绪分析' }]}
+        {...(automationWorkflowFilter === null ? {} : { initialWorkflowSlug: automationWorkflowFilter })}
+        onOpenWorkflow={(workflowSlug) => { setAutomationWorkflowFilter(workflowSlug); setPage('工作流') }}
         onAutomationChanged={() => { void refreshNow() }}
         {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: (playbookRef: string) => runDesktopPlaybook(playbookRef, refreshNow) })}
       />

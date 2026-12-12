@@ -44,4 +44,5 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .sage-desktop .sage-store-section { display: flex; flex-direction: column; gap: 12px; }
 .sage-desktop .sage-store-appeal { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--sage-border-tertiary); }
 .sage-desktop .store-deliverables-library { display: flex; flex-direction: column; gap: 12px; }
+.sage-desktop .workflow-cadence { display: flex; flex-direction: column; gap: 12px; }
 `

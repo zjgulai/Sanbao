@@ -1,5 +1,6 @@
 /** WT-02D.0.1 contracts: the main-owned /.sage/* service surface. */
 import type { DiscussionRecord, IssueRecord, ProjectRecord, WorkItemRecord } from '../domain/collaboration.js'
+import type { AutomationContentKind, AutomationWorkflowRef } from '../domain/automation-workflow.js'
 import type { McpToolClass } from '../base/mcp-tool-classifier.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
@@ -1590,6 +1591,7 @@ export type AutomationSchedule =
   | { readonly kind: 'manual' }
   | { readonly kind: 'minutes'; readonly everyMinutes: number }
   | { readonly kind: 'daily'; readonly time: string; readonly timeZone?: string }
+  | { readonly kind: 'monthly'; readonly day: number; readonly time: string; readonly timeZone?: string }
   | { readonly kind: 'weekly'; readonly weekdays: readonly number[]; readonly time: string; readonly timeZone?: string }
   | { readonly kind: 'cron'; readonly expression: string; readonly timeZone?: string }
 
@@ -1600,6 +1602,11 @@ export interface AutomationDefinition {
   readonly name: string
   readonly schedule: AutomationSchedule
   readonly playbookRef: string | null
+  /** T-W4-04 (E11): `playbook_ref` is the legacy default; `workflow_ref` stores only a
+   *  reference, its inputs and an optional threshold. */
+  readonly contentKind?: AutomationContentKind
+  /** Present exactly when `contentKind` is `workflow_ref`. */
+  readonly workflow?: AutomationWorkflowRef
   readonly enabled: boolean
   readonly nextRunAt: string | null
   readonly misfirePolicy?: AutomationMisfirePolicy
@@ -1655,6 +1662,8 @@ export type AutomationWriteRequest =
       readonly name: string
       readonly schedule: AutomationSchedule
       readonly playbookRef: string | null
+      readonly contentKind?: AutomationContentKind
+      readonly workflow?: AutomationWorkflowRef
       readonly enabled: boolean
       readonly misfirePolicy?: AutomationMisfirePolicy
       readonly wakeWhenClosed?: boolean

@@ -237,6 +237,7 @@ export function DesktopPage({
     }
   }
   const [extensionsInitialTab, setExtensionsInitialTab] = useState<ExtensionTab>('扩展包')
+  const [automationWorkflowFilter, setAutomationWorkflowFilter] = useState<string | null>(null)
   const [initialExpertId, setInitialExpertId] = useState<string | null>(null)
   const [pendingPlaybookDraft, setPendingPlaybookDraft] = useState<PlaybookDraft | null>(null)
   const composing = composeNew && page === '新任务'
@@ -723,6 +724,8 @@ export function DesktopPage({
             setComposeNew,
             extensionsInitialTab,
             setExtensionsInitialTab,
+            automationWorkflowFilter,
+            setAutomationWorkflowFilter,
             initialExpertId,
             setInitialExpertId,
             setActiveExpert,

@@ -106,6 +106,12 @@ export function computeNextScheduleRunAt(schedule: AutomationSchedule, fromIso: 
     if (p === null) return null
     parsedCron = p
     timeZone = schedule.timeZone
+  } else if (schedule.kind === 'monthly') {
+    const [hh = '0', mm = '0'] = schedule.time.split(':')
+    const p = parseCronExpression(`${Number(mm)} ${Number(hh)} ${schedule.day} * *`)
+    if (p === null) return null
+    parsedCron = p
+    timeZone = schedule.timeZone
   } else if (schedule.kind === 'weekly') {
     const [hh = '0', mm = '0'] = schedule.time.split(':')
     const dowList = [...schedule.weekdays].sort((a, b) => a - b).join(',')

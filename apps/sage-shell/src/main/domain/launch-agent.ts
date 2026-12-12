@@ -62,6 +62,9 @@ export function buildLaunchAgentPlistXml(input: {
   } else if (input.schedule.kind === 'daily') {
     const [hh = '0', mm = '0'] = input.schedule.time.split(':')
     triggerXml = `  <key>StartCalendarInterval</key>\n${calendarDictXml({ Hour: Number(hh), Minute: Number(mm) })}`
+  } else if (input.schedule.kind === 'monthly') {
+    const [hh = '0', mm = '0'] = input.schedule.time.split(':')
+    triggerXml = `  <key>StartCalendarInterval</key>\n${calendarDictXml({ Day: input.schedule.day, Hour: Number(hh), Minute: Number(mm) })}`
   } else if (input.schedule.kind === 'weekly') {
     const [hh = '0', mm = '0'] = input.schedule.time.split(':')
     const dicts = input.schedule.weekdays.map((w) => calendarDictXml({ Weekday: w, Hour: Number(hh), Minute: Number(mm) })).join('\n')

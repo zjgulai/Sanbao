@@ -8,6 +8,7 @@ export type AutomationScheduleShape =
   | { readonly kind: 'manual' }
   | { readonly kind: 'minutes'; readonly everyMinutes: number }
   | { readonly kind: 'daily'; readonly time: string; readonly timeZone?: string }
+  | { readonly kind: 'monthly'; readonly day: number; readonly time: string; readonly timeZone?: string }
   | {
     readonly kind: 'weekly'
     readonly weekdays: readonly number[]
@@ -119,6 +120,13 @@ export function isValidAutomationSchedule(value: unknown): value is AutomationSc
   if (value.kind === 'daily') {
     if (!keys.every((k) => k === 'kind' || k === 'time' || k === 'timeZone')) return false
     if (!isValidClockTime(value.time)) return false
+    return value.timeZone === undefined || isValidTimeZone(value.timeZone)
+  }
+  if (value.kind === 'monthly') {
+    if (!keys.every((k) => k === 'kind' || k === 'day' || k === 'time' || k === 'timeZone')) return false
+    if (!isValidClockTime(value.time)) return false
+    // 1–28 only: every month has these days, so a monthly run never silently skips February.
+    if (typeof value.day !== 'number' || !Number.isSafeInteger(value.day) || value.day < 1 || value.day > 28) return false
     return value.timeZone === undefined || isValidTimeZone(value.timeZone)
   }
   if (value.kind === 'weekly') {

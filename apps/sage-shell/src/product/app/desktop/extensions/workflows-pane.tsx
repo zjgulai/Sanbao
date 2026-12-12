@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import { Icon } from '../ui/icons.js'
 import { PageHeader } from '../ui/page-header.js'
 import { StoreWorkflowSection } from './store-workflow-section.js'
+import { WorkflowCadenceSection } from './workflow-cadence-section.js'
+import type { DesktopAutomation } from '../lifecycle-actions.js'
 
 /**
  * T-W1-01 (ADR-0653 D2 / ADR-0652 D2): the 工作流 first-level page.
@@ -31,6 +33,10 @@ export interface WorkflowsPaneProps {
   readonly onOpenInProgress?: () => void
   /** T-W4-02-WIRE: opens the expert page on a handoff seat. */
   readonly onOpenExpert?: (expertId: string) => void
+  /** T-W4-04: the automation slot that owns `workflow_ref` definitions. */
+  readonly automation?: DesktopAutomation | undefined
+  readonly onOpenAutomationForWorkflow?: (workflowSlug: string) => void
+  readonly onOpenAutomation?: () => void
 }
 
 const UNAVAILABLE_COPY: Readonly<Record<WorkflowsPaneUnavailableReason, string>> = {
@@ -44,6 +50,9 @@ export function WorkflowsPane({
   refreshing = false,
   onOpenInProgress,
   onOpenExpert,
+  automation,
+  onOpenAutomationForWorkflow,
+  onOpenAutomation,
 }: WorkflowsPaneProps): ReactNode {
   return (
     <section className="workflows-pane" aria-label="工作流">
@@ -81,6 +90,11 @@ export function WorkflowsPane({
         </div>
       )}
       <StoreWorkflowSection {...(onOpenExpert === undefined ? {} : { onOpenExpert })} />
+      <WorkflowCadenceSection
+        {...(automation === undefined ? {} : { automation })}
+        {...(onOpenAutomationForWorkflow === undefined ? {} : { onOpenAutomationForWorkflow })}
+        {...(onOpenAutomation === undefined ? {} : { onOpenAutomation })}
+      />
     </section>
   )
 }

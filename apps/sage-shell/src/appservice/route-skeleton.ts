@@ -1,4 +1,5 @@
 import { parseCloudCommerceRequest, parseCloudCommerceAction } from './cloud-commerce-contracts.js'
+import { isAutomationWorkflowRef, type AutomationContentKind, type AutomationWorkflowRef } from '../domain/automation-workflow.js'
 /** Pure route skeleton for the main-owned /.sage/* surface (spec §3.1). */
 import type {
   AcceptanceDecisionRequest,
@@ -1780,6 +1781,9 @@ function parseAutomationScheduleValue(value: unknown): AutomationSchedule | unde
   if (value.kind === 'daily') {
     return { kind: 'daily', time: value.time, ...(value.timeZone === undefined ? {} : { timeZone: value.timeZone }) }
   }
+  if (value.kind === 'monthly') {
+    return { kind: 'monthly', day: value.day, time: value.time, ...(value.timeZone === undefined ? {} : { timeZone: value.timeZone }) }
+  }
   if (value.kind === 'weekly') {
     return { kind: 'weekly', weekdays: [...value.weekdays], time: value.time, ...(value.timeZone === undefined ? {} : { timeZone: value.timeZone }) }
   }
@@ -1799,7 +1803,7 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
     const definition = raw as Record<string, unknown>
     const keys = Object.keys(definition)
-    if (!keys.every((key) => ['definitionId', 'name', 'schedule', 'playbookRef', 'enabled', 'misfirePolicy', 'wakeWhenClosed', 'executor'].includes(key))) return undefined
+    if (!keys.every((key) => ['definitionId', 'name', 'schedule', 'playbookRef', 'enabled', 'misfirePolicy', 'wakeWhenClosed', 'executor', 'contentKind', 'workflow'].includes(key))) return undefined
     if (!keys.includes('name') || !keys.includes('schedule') || !keys.includes('playbookRef') || !keys.includes('enabled')) return undefined
     const misfireRaw = definition.misfirePolicy
     if (misfireRaw !== undefined && misfireRaw !== 'skip' && misfireRaw !== 'run-once') return undefined
@@ -1813,6 +1817,19 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
     if (schedule === undefined) return undefined
     const playbookRef = definition.playbookRef
     if (playbookRef !== null && (typeof playbookRef !== 'string' || playbookRef === '' || playbookRef.length > 256)) return undefined
+    const contentKindRaw = definition.contentKind
+    if (contentKindRaw !== undefined && contentKindRaw !== 'playbook_ref' && contentKindRaw !== 'workflow_ref') return undefined
+    const contentKind = contentKindRaw as AutomationContentKind | undefined
+    let workflow: AutomationWorkflowRef | undefined
+    if (definition.workflow !== undefined) {
+      if (!isAutomationWorkflowRef(definition.workflow)) return undefined
+      workflow = definition.workflow
+    }
+    if (contentKind === 'workflow_ref') {
+      if (playbookRef !== null || workflow === undefined) return undefined
+    } else if (workflow !== undefined) {
+      return undefined
+    }
     if (typeof definition.enabled !== 'boolean') return undefined
     const definitionId = definition.definitionId
     if (definitionId !== undefined && (typeof definitionId !== 'string' || definitionId === '' || definitionId.length > 128)) return undefined
@@ -1845,6 +1862,8 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
         schedule,
         playbookRef,
         enabled: definition.enabled,
+        ...(contentKind === undefined ? {} : { contentKind }),
+        ...(workflow === undefined ? {} : { workflow: { workflowSlug: workflow.workflowSlug, inputs: { ...workflow.inputs }, ...(workflow.threshold === undefined ? {} : { threshold: { ...workflow.threshold } }) } }),
         ...(misfirePolicy === undefined ? {} : { misfirePolicy }),
         ...(wakeWhenClosed === undefined ? {} : { wakeWhenClosed }),
         ...(executor === undefined ? {} : { executor }),

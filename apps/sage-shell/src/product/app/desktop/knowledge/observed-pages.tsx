@@ -645,7 +645,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   </section>
 }
 
-export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbooks, playbookRuns, onRunPlaybook, automation, domain, schedule, scheduleMatterRef, onAutomationChanged }: {
+export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbooks, playbookRuns, onRunPlaybook, automation, domain, schedule, scheduleMatterRef, onAutomationChanged, workflowOptions, initialWorkflowSlug, lastSampleSize, onOpenWorkflow }: {
   readonly onBack: () => void
   readonly onOpenOrchestration?: () => void
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
@@ -663,6 +663,10 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
   /** T4: the admitted matter for schedule writes; null disables creating, undefined is hidden. */
   readonly scheduleMatterRef?: string | null
   readonly onAutomationChanged?: () => void | Promise<void>
+  readonly workflowOptions?: readonly { readonly workflowSlug: string, readonly name: string }[]
+  readonly initialWorkflowSlug?: string | null
+  readonly lastSampleSize?: number | null
+  readonly onOpenWorkflow?: (workflowSlug: string) => void
 }): ReactNode {
   const [tab, setTab] = useState<'规则' | '运行记录' | '模板'>('规则')
   const [creating, setCreating] = useState(false)
@@ -704,6 +708,8 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       ? <AutomationRunsPanel automation={automation} view={panelView} onRefresh={onAutomationChanged}
           onEdit={(def) => { setPrefillName(null); setPrefillTask(null); setEditingDef(def); setCreating(true) }}
           {...(playbooks === undefined ? {} : { playbooks })}
+          {...(initialWorkflowSlug == null ? {} : { workflowSlugFilter: initialWorkflowSlug })}
+          {...(onOpenWorkflow === undefined ? {} : { onOpenWorkflow })}
           {...(onRunPlaybook === undefined ? {} : { onRunPlaybook })} />
       : null}
     {tab === '模板'
@@ -774,6 +780,9 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       {...(prefillName === null ? {} : { initialName: prefillName })}
       {...(prefillTask === null ? {} : { initialInstruction: prefillTask })}
       {...(editingDef === null ? {} : { editingDefinition: editingDef })}
+      {...(workflowOptions === undefined ? {} : { workflowOptions })}
+      {...(initialWorkflowSlug == null ? {} : { initialWorkflowSlug })}
+      {...(lastSampleSize === undefined ? {} : { lastSampleSize })}
       {...(onAutomationChanged === undefined ? {} : { onSaved: onAutomationChanged })} /> : null}
   </section>
 }

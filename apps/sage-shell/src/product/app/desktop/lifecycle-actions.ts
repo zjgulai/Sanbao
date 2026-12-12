@@ -7,6 +7,7 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import { parseKnowledgeBase, type DesktopKnowledgeBase } from './client/client-readout-parsers.js'
 import type { AutomationMisfirePolicy, AutomationSchedule } from '../../../appservice/contracts.js'
+import { isAutomationWorkflowRef, type AutomationContentKind, type AutomationWorkflowRef } from '../../../domain/automation-workflow.js'
 import { isValidAutomationSchedule } from '../../../base/automation-schedule.js'
 import { isRecord } from '../../../base/record.js'
 
@@ -314,6 +315,8 @@ export interface DesktopAutomationDefinition {
   readonly name: string
   readonly schedule: AutomationSchedule
   readonly playbookRef: string | null
+  readonly contentKind?: AutomationContentKind
+  readonly workflow?: AutomationWorkflowRef
   readonly enabled: boolean
   readonly nextRunAt: string | null
   readonly misfirePolicy?: AutomationMisfirePolicy
@@ -369,6 +372,11 @@ function parseAutomationDefinition(input: unknown): DesktopAutomationDefinition 
   if (wakeWhenClosed !== undefined && typeof wakeWhenClosed !== 'boolean') return null
   const executor = parseAutomationExecutor(input.executor)
   if (executor === 'invalid') return null
+  if (input.contentKind !== undefined && input.contentKind !== 'playbook_ref' && input.contentKind !== 'workflow_ref') return null
+  const contentKind = input.contentKind as AutomationContentKind | undefined
+  const workflow = input.workflow === undefined ? undefined : isAutomationWorkflowRef(input.workflow) ? input.workflow : null
+  if (workflow === null) return null
+  if (contentKind === 'workflow_ref' ? (workflow === undefined || input.playbookRef !== null) : workflow !== undefined) return null
   return {
     definitionId: input.definitionId,
     name: input.name,
@@ -376,6 +384,8 @@ function parseAutomationDefinition(input: unknown): DesktopAutomationDefinition 
     playbookRef: input.playbookRef,
     enabled: input.enabled,
     nextRunAt: input.nextRunAt,
+    ...(contentKind === undefined ? {} : { contentKind }),
+    ...(workflow === undefined ? {} : { workflow }),
     ...(misfirePolicy === undefined ? {} : { misfirePolicy }),
     ...(wakeWhenClosed === undefined ? {} : { wakeWhenClosed }),
     ...(executor === null ? {} : { executor }),
@@ -490,6 +500,8 @@ export type DesktopAutomationWriteRequest =
       readonly name: string
       readonly schedule: DesktopAutomationDefinition['schedule']
       readonly playbookRef: string | null
+      readonly contentKind?: AutomationContentKind
+      readonly workflow?: AutomationWorkflowRef
       readonly enabled: boolean
       readonly misfirePolicy?: AutomationMisfirePolicy
       readonly wakeWhenClosed?: boolean
