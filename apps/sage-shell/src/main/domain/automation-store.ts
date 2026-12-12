@@ -373,6 +373,10 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     }
     if (definition.playbookRef === null) {
       if (definition.workflow !== undefined) {
+        // T-W5-02: a workflow_ref has no renderer frame to satisfy CB1, and a direct
+        // main-process call would bypass the personal-cloud route matrix. Keep the
+        // honest skipped row until an approved background authority path exists.
+        // Boundary: docs/notes/proposed/architecture/2026-12-12-workflow-ref-personal-cloud-boundary.md
         const run = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'workflow-executor-not-wired')
         return commit({ definitions: ledger.definitions, runs: [...ledger.runs, run] })
           ? { state: 'ran', run }

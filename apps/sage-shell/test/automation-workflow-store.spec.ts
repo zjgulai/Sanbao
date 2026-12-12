@@ -14,7 +14,7 @@ afterEach(() => {
   }
 })
 
-function setup() {
+function setup(execute?: () => Promise<{ readonly ok: true; readonly runRef: string }>) {
   const dir = mkdtempSync(join(tmpdir(), 'sage-auto-workflow-'))
   dirs.push(dir)
   let tick = 0
@@ -24,6 +24,7 @@ function setup() {
     now: () => `2026-12-12T10:00:${String(tick++).padStart(2, '0')}.000Z`,
     nextId: () => String(tick + 1),
     randomKey: () => randomBytes(32),
+    ...(execute === undefined ? {} : { execute }),
   })
   return store
 }
@@ -122,6 +123,26 @@ describe('T-W4-04 local automation workflow_ref storage', () => {
     if (ran.state !== 'ran') return
     expect(ran.run.outcome).toBe('skipped')
     expect(ran.run.reason).toBe('executor-not-wired')
+  })
+
+  it('keeps workflow_ref honest even when a playbook executor is wired', () => {
+    // T-W5-02: CB1 needs a renderer frame; a workflow_ref executor has none, so the
+    // store must not reach personal-cloud. Pin the honest skipped row.
+    const store = setup(async () => ({ ok: true, runRef: 'playbook-run-1' }))
+    const saved = store.writeRequest({
+      operation: 'save',
+      definition: {
+        name: '每月情绪分析', schedule: { kind: 'monthly', day: 1, time: '09:00' },
+        playbookRef: null, enabled: true, contentKind: 'workflow_ref', workflow: WORKFLOW,
+      },
+    })
+    expect(saved.state).toBe('saved')
+    if (saved.state !== 'saved') return
+    const ran = store.writeRequest({ operation: 'run-now', definitionId: saved.definition.definitionId })
+    expect(ran.state).toBe('ran')
+    if (ran.state !== 'ran') return
+    expect(ran.run.outcome).toBe('skipped')
+    expect(ran.run.reason).toBe('workflow-executor-not-wired')
   })
 
   it('keeps a legacy playbook_ref row readable', () => {
