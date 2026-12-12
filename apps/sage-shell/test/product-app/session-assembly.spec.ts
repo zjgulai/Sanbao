@@ -298,3 +298,32 @@ describe('UI-T14 — business actions enter the registry as their own node', () 
     expect(assembleConversation(BASE).some((node) => node.kind === 'business-actions')).toBe(false)
   })
 })
+
+describe('UI-T16 / UI-T17 — diagnostics and insights enter the registry as their own nodes', () => {
+  it('adds commerce-diagnostics and market-insights nodes only when their DTOs are supplied', () => {
+    const nodes = assembleConversation({
+      ...BASE,
+      commerceDiagnostics: {
+        coreMetrics: {
+          sessions: { state: 'missing', periodLabel: '近 7 天' },
+          conversionRatePct: { state: 'missing', periodLabel: '近 7 天' },
+          adSpend: { state: 'missing', periodLabel: '近 7 天' },
+          roas: { state: 'missing', periodLabel: '近 7 天' },
+        },
+        derivedInsights: [],
+        actions: [],
+      },
+      marketInsights: [{
+        insightId: 'i-1',
+        evidenceLevel: 'speculative',
+        claimText: '推测结论',
+        occurrenceRefs: [],
+      }],
+    })
+    expect(nodes.filter((node) => node.kind === 'commerce-diagnostics')).toHaveLength(1)
+    expect(nodes.filter((node) => node.kind === 'market-insights')).toHaveLength(1)
+    expect(new Set(nodes.map((node) => node.key)).size).toBe(nodes.length)
+    const plain = assembleConversation(BASE)
+    expect(plain.some((node) => node.kind === 'commerce-diagnostics' || node.kind === 'market-insights')).toBe(false)
+  })
+})
