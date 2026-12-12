@@ -75,6 +75,29 @@ describe('desktop store main transport', () => {
     expect(result.data.deliverables[0]?.url).toBe('https://store.example.test/report')
   })
 
+  it('normalizes the Sage-2.0 empty sample_tier to null while a run is in flight', async () => {
+    const run = {
+      run_id: RUN, workflow: 'user-sentiment-analysis', workflow_name_zh: '用户情绪分析',
+      state: 'running', sample_size: null, sample_tier: '', failure_code: '', charged: 0,
+      beta: false, appeal_deadline: null, finished_at: null, deliverables: [],
+    }
+    const { client } = clientWith(accountsThen(Response.json({ run })))
+    const result = await client.run(RUN)
+    expect(result.state).toBe('read')
+    if (result.state !== 'read') return
+    expect(result.data.sample_tier).toBeNull()
+  })
+
+  it('rejects a non-empty unknown sample_tier', async () => {
+    const run = {
+      run_id: RUN, workflow: 'user-sentiment-analysis', workflow_name_zh: '用户情绪分析',
+      state: 'running', sample_size: null, sample_tier: 'bogus', failure_code: '', charged: 0,
+      beta: false, appeal_deadline: null, finished_at: null, deliverables: [],
+    }
+    const { client } = clientWith(accountsThen(Response.json({ run })))
+    expect(await client.run(RUN)).toEqual({ state: 'refused', code: 'cloud-response-invalid' })
+  })
+
   it('rejects a malformed action before any network call', async () => {
     const { client, requests } = clientWith(async () => Response.json({}))
     expect(await client.act({ action: 'store-start', quoteId: 'x' })).toEqual({ state: 'refused', code: 'cloud-request-invalid' })
@@ -96,6 +119,27 @@ describe('desktop store main transport', () => {
   it('turns a malformed body into cloud-response-invalid, never a partial run', async () => {
     const { client } = clientWith(accountsThen(Response.json({ run: { run_id: RUN, workflow: 'x', state: 'delivered' } })))
     expect(await client.run(RUN)).toEqual({ state: 'refused', code: 'cloud-response-invalid' })
+  })
+
+  it('normalizes the Sage-2.0 blocked field: null is affordable, a reason string is blocked', async () => {
+    const baseQuote = {
+      quote_id: 'AB12CD', workflow: 'user-sentiment-analysis', summary: '预计消耗 200 credits',
+      unit_price: 200, max_credits: 200, beta: false,
+    }
+    const affordable = clientWith(accountsThen(Response.json({ quote: { ...baseQuote, blocked: null } })))
+    expect(await affordable.client.act({ action: 'store-quote', productRef: 'amazon-ref', days: 90 }))
+      .toEqual({ state: 'read', data: { ...baseQuote, blocked: false } })
+    const blocked = clientWith(accountsThen(Response.json({ quote: { ...baseQuote, blocked: 'INSUFFICIENT_CREDITS' } })))
+    expect(await blocked.client.act({ action: 'store-quote', productRef: 'amazon-ref', days: 90 }))
+      .toEqual({ state: 'read', data: { ...baseQuote, blocked: true } })
+  })
+
+  it('still refuses a quote without the blocked field', async () => {
+    const { client } = clientWith(accountsThen(Response.json({
+      quote: { quote_id: 'AB12CD', workflow: 'user-sentiment-analysis', summary: 's', unit_price: 200, max_credits: 200, beta: false },
+    })))
+    expect(await client.act({ action: 'store-quote', productRef: 'amazon-ref', days: 90 }))
+      .toEqual({ state: 'refused', code: 'cloud-response-invalid' })
   })
 
   it('retries nothing: one action is one request after the account read', async () => {

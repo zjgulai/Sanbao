@@ -155,7 +155,10 @@ function parseRun(value: unknown): DesktopStoreRunSummary | null {
   if (!isRecord(value) || !text(value.run_id) || !RUN_ID.test(value.run_id)) return null
   if (!text(value.workflow) || typeof value.workflow_name_zh !== 'string' || !oneOf(value.state, RUN_STATES)) return null
   if (value.sample_size !== null && !nonNegInt(value.sample_size)) return null
-  if (value.sample_tier !== null && !oneOf(value.sample_tier, TIERS)) return null
+  // Sage-2.0 stores "not computed yet" as the CharField default ''. The desktop contract
+  // carries that state as null; a different non-empty value is still a contract failure.
+  const sampleTier = value.sample_tier === '' ? null : value.sample_tier
+  if (sampleTier !== null && !oneOf(sampleTier, TIERS)) return null
   if (typeof value.failure_code !== 'string' || typeof value.beta !== 'boolean') return null
   if (!nonNegInt(value.charged) || !textOrNull(value.appeal_deadline) || !textOrNull(value.finished_at)) return null
   if (!Array.isArray(value.deliverables)) return null
@@ -171,7 +174,7 @@ function parseRun(value: unknown): DesktopStoreRunSummary | null {
     workflow_name_zh: value.workflow_name_zh,
     state: value.state,
     sample_size: value.sample_size as number | null,
-    sample_tier: value.sample_tier as (typeof TIERS)[number] | null,
+    sample_tier: sampleTier as (typeof TIERS)[number] | null,
     failure_code: value.failure_code,
     charged: value.charged,
     beta: value.beta,
@@ -198,7 +201,12 @@ function parseQuote(value: unknown): DesktopStoreQuote | null {
   if (!isRecord(value) || !text(value.quote_id) || !QUOTE_ID.test(value.quote_id)) return null
   if (!text(value.workflow) || !text(value.summary)) return null
   if (!nonNegInt(value.unit_price) || !nonNegInt(value.max_credits)) return null
-  if (typeof value.beta !== 'boolean' || typeof value.blocked !== 'boolean') return null
+  if (typeof value.beta !== 'boolean') return null
+  // Sage-2.0's web Store returns `null` when affordable and a named reason string when
+  // blocked (`MEMBER_SHARED_CAP_REACHED` / `INSUFFICIENT_CREDITS`). The desktop contract
+  // only carries the boolean gate; an absent field is still a contract failure.
+  const blocked = value.blocked === null ? false : typeof value.blocked === 'string' ? true : value.blocked
+  if (typeof blocked !== 'boolean') return null
   return {
     quote_id: value.quote_id,
     workflow: value.workflow,
@@ -206,7 +214,7 @@ function parseQuote(value: unknown): DesktopStoreQuote | null {
     unit_price: value.unit_price,
     max_credits: value.max_credits,
     beta: value.beta,
-    blocked: value.blocked,
+    blocked,
   }
 }
 
