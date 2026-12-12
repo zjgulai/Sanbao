@@ -6,6 +6,8 @@
  * and an unreadable field renders as an explicit unavailable state.
  */
 
+import { isRecord } from '../../../../base/record.js'
+
 export type StoreSampleTier = 'ok' | 'low' | 'insufficient'
 
 export type StoreEstimate =
@@ -48,10 +50,6 @@ export const EXPERT_HANDOFFS = [
   { insight: '评论回声', expertId: 'AGT-038', expertName: '回声' },
   { insight: '市场方向', expertId: 'AGT-021', expertName: '北辰' },
 ] as const
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function isTier(value: unknown): value is StoreSampleTier {
   return value === 'ok' || value === 'low' || value === 'insufficient'
@@ -158,4 +156,54 @@ export function estimateReminder(estimate: StoreEstimate): string | null {
   return estimate.suggest90Days
     ? `预计只有 ${String(estimate.estimatedReviews)} 条有效评论（少于 30 条）。建议把时间窗放宽到近 90 天。`
     : `预计只有 ${String(estimate.estimatedReviews)} 条有效评论（少于 30 条）。可能达不到起付样本，运行会按未计费处理。`
+}
+
+export type StoreDraftState = 'drafting' | 'lvh_reviewing' | 'reviewed_ready'
+
+export interface StoreDraftView {
+  readonly draftId: string
+  readonly insightKey: string
+  readonly expertId: string
+  readonly state: StoreDraftState
+  readonly title: string
+  readonly canCopy: boolean
+}
+
+export interface StoreHandoffView {
+  readonly key: string
+  readonly expertId: string
+  readonly expertName: string
+  readonly label: string
+  readonly gated: boolean
+}
+
+function isDraftState(value: unknown): value is StoreDraftState {
+  return value === 'drafting' || value === 'lvh_reviewing' || value === 'reviewed_ready'
+}
+
+export function parseDrafts(input: unknown): { drafts: StoreDraftView[]; handoffs: StoreHandoffView[] } | null {
+  if (!isRecord(input) || !Array.isArray(input.drafts) || !Array.isArray(input.handoffs)) return null
+  const drafts: StoreDraftView[] = []
+  for (const entry of input.drafts) {
+    if (!isRecord(entry) || typeof entry.draft_id !== 'string' || entry.draft_id === '') return null
+    if (typeof entry.insight_key !== 'string' || typeof entry.expert_id !== 'string') return null
+    if (!isDraftState(entry.state) || typeof entry.title !== 'string') return null
+    drafts.push({
+      draftId: entry.draft_id, insightKey: entry.insight_key, expertId: entry.expert_id,
+      state: entry.state, title: entry.title, canCopy: entry.can_copy === true,
+    })
+  }
+  const handoffs: StoreHandoffView[] = []
+  for (const entry of input.handoffs) {
+    if (!isRecord(entry) || typeof entry.key !== 'string' || typeof entry.expert_id !== 'string') return null
+    if (typeof entry.expert_name !== 'string' || typeof entry.label !== 'string') return null
+    handoffs.push({ key: entry.key, expertId: entry.expert_id, expertName: entry.expert_name,
+      label: entry.label, gated: entry.gated === true })
+  }
+  return { drafts, handoffs }
+}
+
+/** Copy/export never unlocks on a client claim; the server verdict is the only signal. */
+export function copyUnlocked(draft: StoreDraftView): boolean {
+  return draft.state === 'reviewed_ready' && draft.canCopy
 }

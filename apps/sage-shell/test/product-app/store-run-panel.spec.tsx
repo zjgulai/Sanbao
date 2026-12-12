@@ -3,16 +3,18 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { StoreRunPanel, type StoreRunPanelProps } from '../../src/product/app/desktop/store/store-run-panel.js'
+import { StoreRunPanel, type StoreRunPanelProps } from '../../src/product/app/desktop/extensions/store-run-panel.js'
 import {
   appealOpen,
   chargeText,
+  copyUnlocked,
   estimateReminder,
+  parseDrafts,
   parseEstimate,
   parseRun,
   sampleNotice,
   type StoreRunView,
-} from '../../src/product/app/desktop/store/store-run-contract.js'
+} from '../../src/product/app/desktop/extensions/store-run-contract.js'
 
 const mounted: Array<() => void> = []
 afterEach(() => { mounted.splice(0).forEach((dispose) => { dispose() }) })
@@ -112,13 +114,64 @@ describe('T-W4-02 quote and result surface', () => {
     expect(handlers.onAppeal).toHaveBeenCalledWith('R123456789')
   })
 
-  it('renders 样本偏少 and 样本不足 · 未计费 with the one-click retry', () => {
-    const low = render({ run: runView({ sampleSize: 40, sampleTier: 'low' }) }).container
+  it('renders 样本偏少 and 样本不足 · 未计费 with the one-click retry', () => {    const low = render({ run: runView({ sampleSize: 40, sampleTier: 'low' }) }).container
     expect(low.textContent).toContain('样本偏少')
     expect(low.textContent).not.toContain('未计费')
     const insufficient = render({ run: runView({ state: 'failed', sampleSize: 29, sampleTier: 'insufficient', failureCode: 'SAMPLE_INSUFFICIENT', charged: 0, deliverables: [] }) }).container
     expect(insufficient.textContent).toContain('样本不足 · 未计费')
     expect(insufficient.textContent).toContain('一键放宽近 90 天重试')
     expect(insufficient.querySelector('.sage-store-result__deliverables')).toBeNull()
+  })
+})
+
+const HANDOFFS = [
+  { key: 'assortment', expert_id: 'AGT-022', expert_name: '觅位', label: '选品机会', gated: true },
+  { key: 'narrative', expert_id: 'AGT-030', expert_name: '叙事', label: '品牌叙事', gated: true },
+  { key: 'competitor', expert_id: 'AGT-039', expert_name: '同行', label: '竞品对照', gated: true },
+  { key: 'echo', expert_id: 'AGT-038', expert_name: '回声', label: '评论回声', gated: false },
+  { key: 'market', expert_id: 'AGT-021', expert_name: '北辰', label: '市场方向', gated: true },
+] as const
+
+const DRAFTS = [
+  { draft_id: 'd-1', insight_key: 'assortment', expert_id: 'AGT-022', state: 'drafting', title: '宣称风险提示', can_copy: false },
+  { draft_id: 'd-2', insight_key: 'narrative', expert_id: 'AGT-030', state: 'lvh_reviewing', title: '宣称风险提示', can_copy: false },
+  { draft_id: 'd-3', insight_key: 'competitor', expert_id: 'AGT-039', state: 'reviewed_ready', title: '宣称风险提示', can_copy: true },
+  { draft_id: 'd-4', insight_key: 'market', expert_id: 'AGT-021', state: 'drafting', title: '宣称风险提示', can_copy: false },
+] as const
+
+describe('T-W4-03 five handoffs and the review gate', () => {
+  it('parses drafts and treats a client-only claim as locked', () => {
+    const parsed = parseDrafts({ drafts: DRAFTS, handoffs: HANDOFFS })
+    expect(parsed).not.toBeNull()
+    expect(parsed?.handoffs).toHaveLength(5)
+    expect(parsed?.drafts.map((draft) => draft.state)).toEqual(['drafting', 'lvh_reviewing', 'reviewed_ready', 'drafting'])
+    expect(copyUnlocked(parsed!.drafts[2]!)).toBe(true)
+    expect(copyUnlocked({ ...parsed!.drafts[2]!, canCopy: false })).toBe(false)
+    expect(parseDrafts({ drafts: [{ draft_id: 'x', insight_key: 'a', expert_id: 'e', state: 'done', title: '' }], handoffs: [] })).toBeNull()
+  })
+
+  it('renders five handoffs and only unlocks copy after reviewed_ready', () => {
+    const copied = vi.fn()
+    const { container, handlers } = render({
+      run: runView(),
+      drafts: DRAFTS.map((draft) => ({
+        draftId: draft.draft_id, insightKey: draft.insight_key, expertId: draft.expert_id,
+        state: draft.state as 'drafting' | 'lvh_reviewing' | 'reviewed_ready', title: draft.title, canCopy: draft.can_copy,
+      })),
+      handoffs: HANDOFFS.map((item) => ({ key: item.key, expertId: item.expert_id,
+        expertName: item.expert_name, label: item.label, gated: item.gated })),
+      onHandoff: vi.fn(),
+      onCopyDraft: copied,
+    })
+    const rows = Array.from(container.querySelectorAll('.sage-store-handoff'))
+    expect(rows).toHaveLength(5)
+    expect(container.textContent).toContain('交给 觅位')
+    expect(container.textContent).toContain('专家接力 · 免复核')
+    const copyButtons = Array.from(container.querySelectorAll('.sage-store-handoff button')).filter((button) => button.textContent === '复制')
+    expect(copyButtons.filter((button) => !(button as HTMLButtonElement).disabled)).toHaveLength(1)
+    const ready = copyButtons.find((button) => !(button as HTMLButtonElement).disabled)
+    act(() => { ready?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(copied).toHaveBeenCalledWith('d-3')
+    expect(container.textContent).not.toContain('查看执行台账')
   })
 })

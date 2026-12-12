@@ -13,7 +13,10 @@ import {
   chargeText,
   estimateReminder,
   sampleNotice,
+  copyUnlocked,
+  type StoreDraftView,
   type StoreEstimate,
+  type StoreHandoffView,
   type StoreRunView,
 } from './store-run-contract.js'
 
@@ -36,6 +39,10 @@ export interface StoreRunPanelProps {
   readonly onStart: (quoteId: string) => void
   readonly onWidenTo90Days: () => void
   readonly onAppeal: (runId: string) => void
+  readonly drafts?: readonly StoreDraftView[]
+  readonly handoffs?: readonly StoreHandoffView[]
+  readonly onHandoff?: (key: string, expertId: string) => void
+  readonly onCopyDraft?: (draftId: string) => void
 }
 
 const ESTIMATE_STATE_TEXT: Record<StoreEstimate['state'], string> = {
@@ -137,7 +144,7 @@ function QuoteSteps({ estimate, quote, busy, message, onEstimate, onQuote, onSta
 }
 
 /** A08: three deliverables, sample-band card and the 3-day appeal entry. No ledger entry. */
-function RunResult({ run, busy, onWidenTo90Days, onAppeal }: StoreRunPanelProps & { readonly run: StoreRunView }): ReactNode {
+function RunResult({ run, busy, onWidenTo90Days, onAppeal, drafts = [], handoffs = [], onHandoff, onCopyDraft }: StoreRunPanelProps & { readonly run: StoreRunView }): ReactNode {
   const notice = sampleNotice(run)
   const open = appealOpen(run, new Date())
   const insufficient = run.state === 'failed' && run.failureCode === 'SAMPLE_INSUFFICIENT'
@@ -183,6 +190,34 @@ function RunResult({ run, busy, onWidenTo90Days, onAppeal }: StoreRunPanelProps 
           </button>
         </div>
       ) : null}
+      {handoffs.length === 0 ? null : (
+        <div className="sage-store-result__handoffs">
+          <p>5 条后续动作 · 交给对应专家开新会话（本期只出草稿，不发店铺）</p>
+          <ul>
+            {handoffs.map((handoff) => {
+              const draft = drafts.find((item) => item.insightKey === handoff.key)
+              return (
+                <li key={handoff.key} className="sage-store-handoff" data-key={handoff.key}>
+                  <span>{handoff.label}</span>
+                  <button type="button" disabled={busy} onClick={() => { onHandoff?.(handoff.key, handoff.expertId) }}>
+                    交给 {handoff.expertName}
+                  </button>
+                  {draft === undefined ? <span className="sage-store-handoff__state">{handoff.gated ? '尚未生成草稿' : '专家接力 · 免复核'}</span> : (
+                    <>
+                      <span className="sage-store-handoff__state" data-state={draft.state}>
+                        {draft.title} · {draft.state === 'reviewed_ready' ? '已通过复核' : draft.state === 'lvh_reviewing' ? '复核中' : '待复核'}
+                      </span>
+                      <button type="button" disabled={busy || !copyUnlocked(draft)} onClick={() => { onCopyDraft?.(draft.draftId) }}>
+                        复制
+                      </button>
+                    </>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
     </section>
   )
 }
