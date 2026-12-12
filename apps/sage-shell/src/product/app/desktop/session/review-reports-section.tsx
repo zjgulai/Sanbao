@@ -1,7 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import type { DesktopReviewFinding, DesktopReviewReport, DesktopReviews } from '../client/client.js'
+import type { ContentReviewReportDTO } from '../../../../domain/evo-contracts.js'
+import { isReviewFullyClear, reviewOperationState } from '../../../../domain/evo-contracts.js'
+import { applyProposalsByOccurrence, type OccurrenceDocument } from './content-review-apply.js'
 import { postReview } from './review-directory.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
@@ -241,10 +244,146 @@ function ReportCard({ report, findings, busy, generatingReportId, onWrite, onApp
   </article>
 }
 
-export function ReviewReportsSection({ matterRef, reviews, onChanged }: {
+const COVERAGE_LABEL = { complete: '完整覆盖', partial: '部分覆盖', none: '未覆盖' } as const
+const RISK_LABEL = {
+  has_risk: '发现风险',
+  no_known_risk: '未发现已知风险',
+  unverified_risk: '风险未核实',
+  empty: '暂无风险结论',
+} as const
+const OPERATION_LABEL = {
+  idle: '待开始',
+  awaiting_revision_receipt: '状态待核定',
+  saved_pending_recheck: '已保存 · 待复核',
+  failed: '写入失败',
+} as const
+const OPERATION_TONE: Readonly<Record<Exclude<ContentReviewReportDTO['operationState'], 'idle'>, 'warning' | 'success' | 'danger'>> = {
+  awaiting_revision_receipt: 'warning',
+  saved_pending_recheck: 'success',
+  failed: 'danger',
+}
+
+/**
+ * UI-T18 (T-W3-03, Stitch 23): content-review anti-false-positive card.
+ *
+ * The metadata strip separates coverage, the risk conclusion and the baseline revision. A green
+ * mark requires `complete + no_known_risk`; `partial + no_known_risk` may only say
+ * 已检查范围内未发现. "采用全部" enters an amber 状态待核定 and stays there until the remote
+ * returns `newPackageRevisionId` — an HTTP 200 without a revision receipt is not a save.
+ */
+export function ContentReviewCard({ report, onApplyAll, baselineDocument, title = '内容审核报告' }: {
+  readonly report: ContentReviewReportDTO
+  readonly onApplyAll?: (report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>
+  readonly baselineDocument?: OccurrenceDocument
+  readonly title?: string
+}): ReactNode {
+  const [local, setLocal] = useState<ContentReviewReportDTO | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const effective = local ?? report
+  const operation = reviewOperationState(effective)
+  const fullyClear = isReviewFullyClear(effective)
+  const riskLabel = effective.riskSummary === 'no_known_risk' && !fullyClear
+    ? '已检查范围内未发现'
+    : RISK_LABEL[effective.riskSummary]
+  const preview = baselineDocument === undefined
+    ? null
+    : applyProposalsByOccurrence(baselineDocument, effective.proposals)
+
+  useEffect(() => {
+    // A revision receipt from the server is the one fact that supersedes a local pending state.
+    if (report.newPackageRevisionId !== undefined && report.newPackageRevisionId !== '') setLocal(null)
+  }, [report.newPackageRevisionId])
+
+  const applyAll = async (): Promise<void> => {
+    if (onApplyAll === undefined || busy) return
+    setBusy(true)
+    setNotice(null)
+    // Exact-optional types: a pending revision simply has no `newPackageRevisionId` key.
+    setLocal({
+      baselinePackageRevisionId: effective.baselinePackageRevisionId,
+      coverageState: effective.coverageState,
+      riskSummary: effective.riskSummary,
+      operationState: 'awaiting_revision_receipt',
+      proposals: effective.proposals,
+    })
+    try {
+      const updated = await onApplyAll(effective)
+      if (updated === null) {
+        setNotice('提交结果未确认：保持「状态待核定」，请稍后核对。')
+      } else {
+        setLocal(updated)
+        if (reviewOperationState(updated) === 'awaiting_revision_receipt') {
+          setNotice('远端已返回，但没有版本回执：保持「状态待核定」。')
+        }
+      }
+    } catch {
+      setNotice('写入结果未知：保持「状态待核定」，请稍后核对。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <article className="content-review-card" data-review-operation={operation} data-review-clear={fullyClear ? 'true' : 'false'}>
+    <div className="content-review-meta" aria-label="审核元数据">
+      <span>{`覆盖：${COVERAGE_LABEL[effective.coverageState]}`}</span>
+      <span className={fullyClear ? 'content-review-risk content-review-risk-clear' : 'content-review-risk'}
+        data-risk-summary={effective.riskSummary} data-risk-clear={fullyClear ? 'true' : 'false'}>{riskLabel}</span>
+      <span className="content-review-baseline">{`基线版本 ${effective.baselinePackageRevisionId.slice(0, 12)}`}</span>
+    </div>
+    <div className="content-review-body">
+      <div className="content-review-head">
+        <strong>{title}</strong>
+        {operation === 'idle' ? null : <span className="sage-tone-badge" data-tone={OPERATION_TONE[operation]}>{OPERATION_LABEL[operation]}</span>}
+      </div>
+      {operation === 'awaiting_revision_receipt'
+        ? <p className="content-review-note" role="status" data-revision-pending="true">已提交，等待远端版本回执；未取得版本号前保持「状态待核定」，不标记为已保存。</p>
+        : null}
+      {operation === 'saved_pending_recheck'
+        ? <details className="sage-tech-detail-flat" data-tech-detail="true">
+          <summary>查看版本回执</summary>
+          <span>{effective.newPackageRevisionId}</span>
+        </details>
+        : null}
+      {effective.proposals.length === 0
+        ? <p className="content-review-empty">本报告没有改写建议。</p>
+        : <ul className="content-review-proposals">
+          {effective.proposals.map((proposal) => <li className="content-review-proposal" key={proposal.proposalId} data-proposal-id={proposal.proposalId}>
+            <div className="content-review-location">
+              <span>{proposal.occurrenceRef.filePath}</span>
+              <span>{`修订 ${proposal.occurrenceRef.revisionId.slice(0, 10)}`}</span>
+              <span>{`第 ${String(proposal.occurrenceRef.startLine)}–${String(proposal.occurrenceRef.endLine)} 行`}</span>
+            </div>
+            <blockquote className="content-review-quote">{proposal.occurrenceRef.exactQuote}</blockquote>
+            <p className="content-review-replacement"><strong>改为：</strong>{proposal.replacementText}</p>
+            <p className="content-review-citation">依据：{proposal.ruleCitation}</p>
+          </li>)}
+        </ul>}
+      {preview === null
+        ? null
+        : <details className="sage-tech-detail-flat" data-tech-detail="true">
+          <summary>按行号核对改写结果</summary>
+          <p className="content-review-note">{`已按行号应用 ${String(preview.appliedProposalIds.length)} 处，跳过 ${String(preview.skippedProposalIds.length)} 处。`}</p>
+          <pre className="content-review-preview">{preview.text}</pre>
+        </details>}
+      {notice === null ? null : <p className="content-review-note" role="alert">{notice}</p>}
+      {effective.proposals.length > 0 && (operation === 'idle' || operation === 'failed')
+        ? <div className="content-review-actions">
+          <button type="button" className="primary-button" disabled={busy || onApplyAll === undefined}
+            onClick={() => { void applyAll() }}>采用全部</button>
+          {onApplyAll === undefined ? <span className="content-review-note">写入入口尚未接入。</span> : null}
+        </div>
+        : null}
+    </div>
+  </article>
+}
+
+export function ReviewReportsSection({ matterRef, reviews, onChanged, contentReview, onApplyContentReview }: {
   readonly matterRef?: string | undefined
   readonly reviews?: DesktopReviews | undefined
   readonly onChanged?: (() => void) | undefined
+  readonly contentReview?: ContentReviewReportDTO | undefined
+  readonly onApplyContentReview?: ((report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>) | undefined
 }): ReactNode {
   const [busy, setBusy] = useState(false)
   const [generatingReportId, setGeneratingReportId] = useState<string | null>(null)
@@ -270,21 +409,35 @@ export function ReviewReportsSection({ matterRef, reviews, onChanged }: {
     }
   }
 
-  if (reviews === undefined || matterRef === undefined) return null
-  if (reviews.state === 'unavailable') {
-    return <section className="review-section" aria-label="内容审核">
-      <p className="review-note" role="status" data-reason={reviews.code ?? 'review-store-unavailable'}>
-        内容审核结果暂时读不出来；这不代表没有审核记录。
-      </p>
-    </section>
+  const readReviews = reviews !== undefined && reviews.state === 'read' ? reviews : null
+  const scoped = readReviews !== null && matterRef !== undefined
+    ? readReviews.reports.filter((report) => report.matterId === matterRef)
+    : []
+
+  if (contentReview === undefined) {
+    if (reviews === undefined || matterRef === undefined) return null
+    if (reviews.state === 'unavailable') {
+      return <section className="review-section" aria-label="内容审核">
+        <p className="review-note" role="status" data-reason={reviews.code ?? 'review-store-unavailable'}>
+          内容审核结果暂时读不出来；这不代表没有审核记录。
+        </p>
+      </section>
+    }
+    if (scoped.length === 0) return null
   }
 
-  const scoped = reviews.reports.filter((report) => report.matterId === matterRef)
-  if (scoped.length === 0) return null
-
   return <section className="review-section" aria-label="内容审核">
+    {contentReview === undefined
+      ? null
+      : <ContentReviewCard report={contentReview}
+        {...(onApplyContentReview === undefined ? {} : { onApplyAll: onApplyContentReview })} />}
+    {reviews !== undefined && matterRef !== undefined && reviews.state === 'unavailable'
+      ? <p className="review-note" role="status" data-reason={reviews.code ?? 'review-store-unavailable'}>
+        内容审核结果暂时读不出来；这不代表没有审核记录。
+      </p>
+      : null}
     {scoped.map((report) => {
-      const reportFindings = reviews.findings.filter((finding) => finding.reportId === report.reportId)
+      const reportFindings = readReviews === null ? [] : readReviews.findings.filter((finding) => finding.reportId === report.reportId)
       return <ReportCard
         key={report.reportId}
         report={report}

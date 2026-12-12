@@ -327,3 +327,23 @@ describe('UI-T16 / UI-T17 — diagnostics and insights enter the registry as the
     expect(plain.some((node) => node.kind === 'commerce-diagnostics' || node.kind === 'market-insights')).toBe(false)
   })
 })
+
+describe('UI-T18 — content review enters the registry as its own node', () => {
+  it('adds a content-review node only when the report is supplied', () => {
+    const nodes = assembleConversation({
+      ...BASE,
+      contentReview: {
+        baselinePackageRevisionId: 'rev-882a',
+        coverageState: 'partial',
+        riskSummary: 'no_known_risk',
+        operationState: 'idle',
+        proposals: [],
+      },
+    })
+    const review = nodes.find((node) => node.kind === 'content-review')
+    expect(review?.kind).toBe('content-review')
+    expect(review?.report.coverageState).toBe('partial')
+    expect(new Set(nodes.map((node) => node.key)).size).toBe(nodes.length)
+    expect(assembleConversation(BASE).some((node) => node.kind === 'content-review')).toBe(false)
+  })
+})

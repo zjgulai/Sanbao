@@ -6,6 +6,7 @@ import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationA
 import { describeReasonFamily, explainRefusal } from '../ui/reason-copy.js'
 import { summarizeApprovalRisk } from '../../../experts/expert-tool-policy.js'
 import { classifyMcpToolClass } from '../../../../base/mcp-tool-classifier.js'
+import { KnowledgeCoverageSection, type KnowledgeCoverageView } from './KnowledgeCoverageSection.js'
 
 function formatDelayMs(ms: number): string {
   return ms % 1000 === 0 ? `${ms / 1000}s` : `${(ms / 1000).toFixed(1)}s`
@@ -626,20 +627,27 @@ export function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal, onS
   return <span className="tool-result-note" data-reason={field.code}>未受理。</span>
 }
 
-export function ToolResultsSection({ toolResults, onArtifactOpen, onOpenExternal, onSuggest }: {
+export function ToolResultsSection({ toolResults, onArtifactOpen, onOpenExternal, onSuggest, knowledgeCoverage }: {
   readonly toolResults: DesktopToolResults
   readonly onArtifactOpen?: (artifactId: string) => void
   readonly onOpenExternal?: (url: string) => void
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
+  readonly knowledgeCoverage?: KnowledgeCoverageView
 }): ReactNode {
+  const coverage = knowledgeCoverage === undefined
+    ? null
+    : <KnowledgeCoverageSection coverage={knowledgeCoverage} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
   if (toolResults.state !== 'read') {
     // An unavailable read is named with its reason — never rendered as "no results".
     return <section className="tool-results-section" aria-label="工具结果">
       <strong>工具结果</strong>
       <p className="control-note" role="status" data-reason={toolResults.reason}>工具结果暂时读不出来——不据此断言无结果。</p>
+      {coverage}
     </section>
   }
-  if (toolResults.results.length === 0) return null
+  if (toolResults.results.length === 0) {
+    return coverage === null ? null : <section className="tool-results-section" aria-label="工具结果">{coverage}</section>
+  }
   return <section className="tool-results-section" aria-label="工具结果">
     <strong>工具结果（{toolResults.results.length}）</strong>
     <ul>{toolResults.results.map((result) => {
@@ -652,6 +660,7 @@ export function ToolResultsSection({ toolResults, onArtifactOpen, onOpenExternal
           : result.fields.map((field, index) => <ToolResultFieldView field={field} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} key={index} />)}
       </li>
     })}</ul>
+    {coverage}
   </section>
 }
 

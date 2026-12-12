@@ -4,7 +4,7 @@
  */
 
 import type { DesktopArtifactCard, DesktopReviewFinding, DesktopReviewReport } from '../client/client.js'
-import type { CommerceDiagnosticsDTO, DiagnosticAction, MarketInsightItemDTO } from '../../../../domain/evo-contracts.js'
+import type { CommerceDiagnosticsDTO, ContentReviewReportDTO, DiagnosticAction, MarketInsightItemDTO } from '../../../../domain/evo-contracts.js'
 import type { DesktopSubRuns } from '../lifecycle-actions.js'
 import { toolTarget, toolVerb } from './session-copy.js'
 import { processToolMeta } from './session-process.js'
@@ -131,6 +131,13 @@ export type MarketInsightsNode = {
   readonly items: readonly MarketInsightItemDTO[]
 }
 
+export type ContentReviewNode = {
+  readonly kind: 'content-review'
+  readonly key: string
+  readonly turn: number | null
+  readonly report: ContentReviewReportDTO
+}
+
 export type ConversationNode =
   | { readonly kind: 'user'; readonly key: string; readonly requestId: string | null; readonly text: string; readonly attachments: readonly { readonly attachmentId: string; readonly name: string; readonly bytes: number }[]; readonly version: number | null; readonly flatIndex?: number }
   | { readonly kind: 'turn-status'; readonly key: string; readonly turn: number | null; readonly status: NodeStatus; readonly headline: string; readonly stats: TurnStats; readonly steps: readonly StepItem[]; readonly reasoning?: readonly SessionStreamReasoningBlock[] }
@@ -147,6 +154,7 @@ export type ConversationNode =
   | BusinessActionsNode
   | CommerceDiagnosticsNode
   | MarketInsightsNode
+  | ContentReviewNode
   | { readonly kind: 'history-gap'; readonly key: string; readonly beforeSeq: number; readonly hiddenCount?: number }
 
 export interface AssemblyInput {
@@ -188,6 +196,8 @@ export interface AssemblyInput {
   readonly commerceDiagnostics?: CommerceDiagnosticsDTO | null
   /** UI-T17: market insight items; omitted or empty = zero extra nodes. */
   readonly marketInsights?: readonly MarketInsightItemDTO[] | null
+  /** UI-T18: content review report DTO; omitted = zero extra nodes. */
+  readonly contentReview?: ContentReviewReportDTO | null
   readonly historyGap?: { readonly beforeSeq: number; readonly hiddenCount?: number } | null
   readonly mgtAdvisor?: boolean
   readonly localTokenWarning?: string | null
@@ -465,6 +475,15 @@ export function assembleConversation(input: AssemblyInput): readonly Conversatio
         key: `market-insights:${String(turnNumber ?? 'current')}`,
         turn: turnNumber,
         items: input.marketInsights,
+      })
+    }
+
+    if (input.contentReview !== null && input.contentReview !== undefined) {
+      nodes.push({
+        kind: 'content-review',
+        key: `content-review:${String(turnNumber ?? 'current')}:${input.contentReview.baselinePackageRevisionId}`,
+        turn: turnNumber,
+        report: input.contentReview,
       })
     }
 

@@ -312,3 +312,35 @@ describe('CUX-05 SessionEstimatePanel & SessionActionDock', () => {
     expect(onSkipClarification).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('A07c (T-W3-03) — single write approval is separate from knowledge-scope expansion', () => {
+  it('renders the knowledge expansion unchecked by default and toggles it independently', () => {
+    const approvals: DesktopApprovals = {
+      state: 'read',
+      pending: [{
+        requestId: 'req-write-1',
+        toolName: 'mcp__amazon-seller__update_listing',
+        callId: 'call-write-1',
+        reason: '更新 listing 标题',
+        withdrawable: true,
+      }],
+      lapsed: [],
+      receipts: [],
+      code: null,
+    }
+    const dom = mountElement(createElement(SessionActionDock, {
+      approvals,
+      onAnswerApproval: vi.fn(async () => ({ ok: true, code: null, receiptState: 'accepted' })),
+    }))
+    expect(dom.textContent).toContain('本次仅批准这一次写入')
+    const scope = dom.querySelector('[data-knowledge-scope-expanded]')
+    expect(scope).not.toBeNull()
+    expect(scope!.getAttribute('data-knowledge-scope-expanded')).toBe('false')
+    expect(scope!.textContent).toContain('默认不勾选')
+    const checkbox = scope!.querySelector<HTMLInputElement>('input[type="checkbox"]')
+    expect(checkbox).not.toBeNull()
+    expect(checkbox!.checked).toBe(false)
+    act(() => { checkbox!.click() })
+    expect(scope!.getAttribute('data-knowledge-scope-expanded')).toBe('true')
+  })
+})

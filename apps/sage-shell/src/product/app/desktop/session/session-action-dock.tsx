@@ -129,6 +129,7 @@ export function SessionActionDock({
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [highRiskArmed, setHighRiskArmed] = useState(false)
+  const [expandKnowledgeScope, setExpandKnowledgeScope] = useState(false)
   const [selectedScopeKeys, setSelectedScopeKeys] = useState<ReadonlySet<string>>(() => new Set())
   const [grantExpiryChoice, setGrantExpiryChoice] = useState<'default' | '24' | '168' | '720'>('default')
   const [clarificationPicked, setClarificationPicked] = useState<Readonly<Record<string, readonly string[]>>>({})
@@ -165,6 +166,7 @@ export function SessionActionDock({
       setNotice(null)
     }
     setHighRiskArmed(false)
+    setExpandKnowledgeScope(false)
     if (typeof document === 'undefined') return
     const active = document.activeElement
     const insideConversation = active === null
@@ -315,7 +317,15 @@ export function SessionActionDock({
         </p>
         : null}
       {onAnswerApproval !== undefined && mcpToolClass === 'write'
-        ? <p className="sg-approval-tier-note" data-mcp-tool-class="write">该连接器写操作仅支持单次确认，不可设为连接器长期放行。</p>
+        ? <>
+          <p className="sg-approval-tier-note" data-mcp-tool-class="write">该连接器写操作仅支持单次确认，不可设为连接器长期放行。</p>
+          <p className="sg-approval-single-write" data-single-write-approval="true">本次仅批准这一次写入（单次有效，不扩大知识库查询范围）。</p>
+          <div className="approval-knowledge-scope" data-knowledge-scope-expanded={expandKnowledgeScope ? 'true' : 'false'}>
+            <Checkbox checked={expandKnowledgeScope} onChange={setExpandKnowledgeScope}
+              label="单独确认：同时扩大本任务的知识库查询范围" />
+            <span className="approval-knowledge-default">默认不勾选</span>
+          </div>
+        </>
         : null}
       {effectiveGrantScopes.length > 0 || (estimate !== null && estimate !== undefined)
         ? <details className="approval-scope-panel" data-scope-disclosure="true">
@@ -379,6 +389,7 @@ export function SessionActionDock({
                     return
                   }
                   setHighRiskArmed(false)
+    setExpandKnowledgeScope(false)
                   void submitApproval('allowed-once')
                 }}>{risk.riskLevel === 'high' && highRiskArmed ? '确认允许这一次' : '允许这一次'}</button>
               <button type="button" className="text-button" disabled={busy}

@@ -19,6 +19,7 @@ import {
 import { renderConversationNodes } from './session-card-registry.js'
 import { ApprovalsSection, ClarificationsSection, ControlItemList, ToolResultsSection } from './session-control-sections.js'
 import { SessionPlanCard } from './session-plan-card.js'
+import type { KnowledgeCoverageView } from './KnowledgeCoverageSection.js'
 import { deriveDeliverableContractFromArtifacts } from './session-view-helpers.js'
 import type { DesktopSessionEditRecord } from './session-edits.js'
 import { SessionEmptyState, type SessionEmptyTemplate } from './session-empty-state.js'
@@ -159,6 +160,8 @@ export interface SessionMainColumnProps {
   readonly queue: DesktopQueue
   /** T-W2-05: queueItemId -> frozen knowledge-scope summary captured at submission. */
   readonly queueKnowledgeScopes?: Readonly<Record<string, string>>
+  /** UI-10: knowledge-query coverage view; absent = no coverage section. */
+  readonly knowledgeCoverage?: KnowledgeCoverageView
   readonly toolResults?: DesktopToolResults | null
   readonly plans?: DesktopPlans | null
   readonly onPlansChanged?: () => void
@@ -229,6 +232,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     queue,
     queueKnowledgeScopes = {},
     toolResults,
+    knowledgeCoverage,
     plans,
     onPlansChanged,
     artifacts,
@@ -432,6 +436,12 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
 
   return <><div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scrollerRef}>
     <div className="message-scroll">
+      {streamBroken
+        ? <div className="session-offline-banner" role="status" data-offline-mode="read-only">
+          <span className="sage-tone-badge" data-tone="danger">连接中断 · 本地只读</span>
+          <span>网络暂时不可达，当前以本地缓存只读展示对话记录。未发送草稿与已生成内容均已安全保留，恢复连接后将自动同步。</span>
+        </div>
+        : null}
       <SessionHistoryBanner key={matterRef ?? 'none'} matterRef={matterRef} turnsCount={turns.length} scrollerRef={scrollerRef} />
       {olderTurns.length > 0
         ? <div className="sage-collapsed-turns" aria-label="已折叠早期轮次">
@@ -505,7 +515,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
                 <div className="assistant-heading">
                   {activeExpertRecord === undefined ? null : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={20} />}
                   <strong>Sage</strong>
-                  <span className="sage-tone-badge" data-tone="muted">同步中</span>
+                  <span className="sage-tone-badge" data-tone="warning">等待同步归档 · 已保底保留</span>
                 </div>
                 {settlingStale.reasoning.map((block) => <ReasoningDisclosure
                   key={block.index} block={block}
@@ -517,8 +527,8 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
                     <MarkdownText text={settlingStale.text} verifiedUrls={verifiedToolUrls} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
                   </div>
                   : null}
-                <div className="settling-stale-bar" role="status" aria-live="polite">
-                  <span>回复已收到，正在同步至本机记录…</span>
+                <div className="settling-stale-bar" role="status" aria-live="polite" data-persist-state="local-only">
+                  <span>回复已在本机显示，尚未写入会话记录；重新同步完成前以本地保底内容为准。</span>
                   {onVerifyQueue !== undefined
                     ? <button type="button" className="text-button" onClick={onVerifyQueue}>重新同步</button>
                     : null}
@@ -597,9 +607,10 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           排队信息没加载出来，请刷新再看。
         </p>
         : null}
-      {toolResults !== undefined && toolResults !== null && (toolResults.state === 'unavailable' || toolResults.results.length > 0)
+      {knowledgeCoverage !== undefined || (toolResults !== undefined && toolResults !== null && (toolResults.state === 'unavailable' || toolResults.results.length > 0))
         ? <ToolResultsSection
-          toolResults={toolResults}
+          toolResults={toolResults ?? { state: 'read', results: [] }}
+          {...(knowledgeCoverage === undefined ? {} : { knowledgeCoverage })}
           {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })}
           {...(onOpenExternal === undefined ? {} : { onOpenExternal })}
           {...(onSuggest === undefined ? {} : { onSuggest })}
