@@ -26105,6 +26105,45 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0658",
+      "title": "ADR-0658 · Stitch 133 份 HTML 全集并集建模、单总控 ADR 组织与 Wave D 遗留 UI 清零门禁",
+      "status": "accepted（2026-12-13，用户裁定）",
+      "date": "2026-12-13",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "以 3 份 MD 规范 + 133 份 HTML 全集建立并集建模，严禁仅以全景原型为底裁剪状态",
+          "constraints": [
+            "不遗漏 112 份独立切片状态",
+            "6 大 MECE 资产簇各司其职"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "采用 1 份总控 ADR + 1 份 MECE 主 Spec + 分波次原子 Ticket 矩阵，矩阵唯一绑定 five_ui_md 对照表",
+          "constraints": [
+            "不生成第二份权威 DTO",
+            "不派生双轨票据编号"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Wave A~C 保留双轨切换点保障秒级回退，Wave D 设立 Legacy UI 清零门禁票据彻底删除死代码",
+          "constraints": [
+            "Wave D 封板必须清零旧组件",
+            "通过 gate:strict"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "stitch-27-surface-contract.json 画板分母同步对齐为 133",
+          "constraints": [
+            "保持契约与文件系统读数一致"
+          ]
+        }
+      ]
     }
   ]
 }

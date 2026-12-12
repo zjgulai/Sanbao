@@ -9,7 +9,7 @@
     "designDoc": "sage_desktop_2.7_design.md",
     "engineeringSpec": "sage_desktop_2.7_engineering_alignment_spec.md",
     "canvasName": "SageOS 2.7",
-    "prototypeDirs": 125,
+    "prototypeDirs": 133,
     "soleReferenceAuthority": true,
     "evidence": "本地原型真源目录逐画板读数（2026-12-12）；本契约的期望值只来自该目录，不从当前实现生成。"
   },
