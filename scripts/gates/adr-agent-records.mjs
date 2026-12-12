@@ -324,6 +324,7 @@ export function readBaselineLedger(repoRoot) {
     const text = execFileSync('git', ['-C', repoRoot, 'show', `HEAD:${LEDGER_REL_PATH}`], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 16 * 1024 * 1024,
     })
     return JSON.parse(text)
   } catch {
