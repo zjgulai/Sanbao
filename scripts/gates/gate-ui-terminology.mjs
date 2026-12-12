@@ -87,6 +87,9 @@ const DATA_REASON_ATTR = /\bdata-reason\s*=\s*(?:"[^"]*"|'[^']*'|\{[^}]*\})/gu
 const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu
 const LINE_COMMENT = /\/\/[^\n]*/gu
 
+/** Folded technical-detail blocks may span lines; their whole body is whitelisted. */
+const TECH_DETAIL_BLOCK = /<details\b[^>]*?(?:data-tech-detail\s*=\s*["']true["']|sage-tech-detail-flat)[^>]*>[\s\S]*?<\/details>/gu
+
 /** 大写专名按词边界匹配，避免子串噪声。 */
 const WORD_BOUNDARY_TERMS = new Set(['Host', 'MCP', 'BVS', 'DSH', 'Harness', 'Provider', 'Apify'])
 
@@ -99,6 +102,7 @@ const WORD_BOUNDARY_TERMS = new Set(['Host', 'MCP', 'BVS', 'DSH', 'Harness', 'Pr
 export function stripToVisibleCopy(source) {
   return source
     .replace(BLOCK_COMMENT, (comment) => '\n'.repeat(comment.split('\n').length - 1))
+    .replace(TECH_DETAIL_BLOCK, (block) => '\n'.repeat(block.split('\n').length - 1))
     .replace(LINE_COMMENT, '')
     .replace(DATA_REASON_ATTR, (attr) => ' '.repeat(attr.length))
 }
@@ -120,9 +124,12 @@ export function extractVisibleCopy(source, options = {}) {
     if (TECH_DETAIL_MARKERS.some((marker) => line.includes(marker))) continue
     const lineNumber = index + 1
 
-    for (const match of line.matchAll(/>([^<>{}]+)</gu)) {
-      const text = match[1].trim()
-      if (text !== '') fragments.push({ line: lineNumber, text, kind: 'jsx-text' })
+    for (const match of line.matchAll(/>([^<>]*)</gu)) {
+      // JSX text may embed `{expression}`; the literal parts on both sides are still seller copy.
+      for (const chunk of (match[1] ?? '').split(/\{[^{}]*\}/u)) {
+        const text = chunk.trim()
+        if (text !== '') fragments.push({ line: lineNumber, text, kind: 'jsx-text' })
+      }
     }
     for (const match of line.matchAll(attributePattern)) {
       const text = (match[1] ?? '').trim()

@@ -142,6 +142,15 @@ test('A3 术语：技能展示名称注入禁用词判红，技术键名不误�
   assert.match(result.violations[0], /apify-mcp/u)
 })
 
+test('A3 术语：JSX 文本中的表达式两侧字面量都扫描', () => {
+  const result = checkUiTerminology({
+    files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: '<p>已保存的 MCP 服务器 · {String(n)} 项</p>' }],
+  })
+  assert.equal(result.passed, false)
+  assert.match(result.violations[0], /MCP/u)
+  assert.match(result.violations[0], /jsx-text/u)
+})
+
 test('A3 术语：注释里的禁用词不误报', () => {
   const result = checkUiTerminology({
     files: [{

@@ -163,7 +163,7 @@ export function McpServerGrid({ catalog, query, onOpen, onEdit, onQuickBindKb, o
     || server.tools.some((tool) => tool.toLowerCase().includes(q)))
   if (servers.length === 0) return null
   return <section className="preset-skills" aria-label="已保存的连接">
-    <p className="page-note extensions-section-label">已保存的 MCP 服务器 · {String(servers.length)} 项</p>
+    <p className="page-note extensions-section-label">已保存的连接 · {String(servers.length)} 项</p>
     <div className="market-snapshot-grid" role="region" aria-label="已保存的连接列表">
       {servers.map((server) => {
         const title = server.displayName ?? server.serverName
