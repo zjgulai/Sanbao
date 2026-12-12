@@ -27,19 +27,29 @@ import { StatePanel } from '../ui/state-panel.js'
  *  never read (undefined) is a third state: it says 「尚未读取」and never borrows the failure
  *  code or the retry action. */
 
-type TaskFilter = 'all' | 'action' | 'in-progress' | 'acceptance'
+type TaskFilter = 'all' | 'in-progress' | 'action' | 'completed' | 'cancelled'
 
+/** The five state chips of frame 15b. `action` keeps its storage name; the display word is
+ *  待决定. `completed`/`cancelled` filter the persisted terminal declaration only. */
 const FILTERS: readonly { readonly key: TaskFilter, readonly label: string }[] = [
   { key: 'all', label: '全部' },
-  { key: 'action', label: '待我处理' },
   { key: 'in-progress', label: '进行中' },
-  { key: 'acceptance', label: '待验收' },
+  { key: 'action', label: '待决定' },
+  { key: 'completed', label: '已完成' },
+  { key: 'cancelled', label: '已取消' },
 ]
 
 const PARTITION_LABEL: Record<DesktopMatterListItem['partition'], string> = {
-  action: '待我处理',
+  action: '待决定',
   'in-progress': '进行中',
   acceptance: '待验收',
+}
+
+const TERMINAL_LABEL: Record<'completed' | 'cancelled', string> = { completed: '已完成', cancelled: '已取消' }
+
+const TERMINAL_TONE: Record<'completed' | 'cancelled', string> = {
+  completed: 'settings-models-status-ok',
+  cancelled: 'settings-models-status-bad',
 }
 
 const PARTITION_TONE: Record<DesktopMatterListItem['partition'], string> = {
@@ -51,7 +61,7 @@ const PARTITION_TONE: Record<DesktopMatterListItem['partition'], string> = {
 /** Attention buckets, most-urgent first. `groupOf` refines the domain partition with the
  *  trigger facts the projection already carries; archived wins over everything because an
  *  archived matter is out of circulation regardless of why it was parked. */
-type TaskGroup = 'unknown' | 'failed' | 'decision' | 'acceptance' | 'progress' | 'archived'
+type TaskGroup = 'unknown' | 'failed' | 'decision' | 'acceptance' | 'progress' | 'completed' | 'cancelled' | 'archived'
 
 const GROUPS: readonly { readonly key: TaskGroup, readonly label: string }[] = [
   { key: 'unknown', label: '结果未知' },
@@ -59,10 +69,15 @@ const GROUPS: readonly { readonly key: TaskGroup, readonly label: string }[] = [
   { key: 'decision', label: '待决定' },
   { key: 'acceptance', label: '待验收' },
   { key: 'progress', label: '进行中' },
+  { key: 'completed', label: '已完成' },
+  { key: 'cancelled', label: '已取消' },
   { key: 'archived', label: '已归档' },
 ]
 
 function groupOf(item: DesktopMatterListItem): TaskGroup {
+  const terminal = item.terminal ?? null
+  if (terminal === 'completed') return 'completed'
+  if (terminal === 'cancelled') return 'cancelled'
   if (item.lifecycle === 'archived') return 'archived'
   const kinds = new Set(item.triggers.map(trigger => trigger.kind))
   if (kinds.has('attempt-unknown')) return 'unknown'
@@ -97,10 +112,13 @@ export type AllTasksPageProps = {
 }
 
 function countOf(counts: DesktopMatterList['counts'], filter: TaskFilter): number {
+  const completed = counts.completed ?? 0
+  const cancelled = counts.cancelled ?? 0
   if (filter === 'action') return counts.action
   if (filter === 'in-progress') return counts.inProgress
-  if (filter === 'acceptance') return counts.acceptance
-  return counts.action + counts.inProgress + counts.acceptance
+  if (filter === 'completed') return completed
+  if (filter === 'cancelled') return cancelled
+  return counts.all ?? counts.action + counts.inProgress + counts.acceptance + completed + cancelled
 }
 
 function Row({ item, selected, selectDisabled, onToggleSelect, onOpen, onRestore }: {
@@ -112,6 +130,7 @@ function Row({ item, selected, selectDisabled, onToggleSelect, onOpen, onRestore
   readonly onRestore?: () => void
 }): ReactNode {
   const openable = onOpen !== undefined && item.matterRef !== null && item.lifecycle === 'active'
+  const terminal = item.terminal ?? null
   const updated = formatRelativeTime(item.updatedAt)
   const workspace = item.workspaceTitle === null || item.workspaceTitle.trim() === '' ? null : item.workspaceTitle
   const triggerText = matterTriggerText(item.triggers)
@@ -144,7 +163,7 @@ function Row({ item, selected, selectDisabled, onToggleSelect, onOpen, onRestore
     <td>
       <span className="all-tasks-cell-task">
         <strong>{item.title}</strong>
-        {item.lifecycle === 'archived' ? <span className="control-item-badge">已归档</span> : null}
+        {terminal === null ? null : <span className={`control-item-badge ${TERMINAL_TONE[terminal]}`}>{TERMINAL_LABEL[terminal]}</span>}
         {blocked === null ? null : <small className="all-tasks-cell-note">{blocked}</small>}
         {triggerText === null ? null : <small className="all-tasks-cell-note">{triggerText}</small>}
         {item.acceptanceCandidateCount > 0
@@ -157,7 +176,7 @@ function Row({ item, selected, selectDisabled, onToggleSelect, onOpen, onRestore
       </span>
     </td>
     <td className={workspace === null ? 'all-tasks-workspace-unlinked' : undefined}>{workspace ?? '未关联'}</td>
-    <td><span className={`control-item-badge ${PARTITION_TONE[item.partition]}`}>{PARTITION_LABEL[item.partition]}</span></td>
+    <td><span className={`control-item-badge ${terminal === null ? PARTITION_TONE[item.partition] : TERMINAL_TONE[terminal]}`}>{terminal === null ? PARTITION_LABEL[item.partition] : TERMINAL_LABEL[terminal]}</span></td>
     <td>{updated === null ? null : <time dateTime={item.updatedAt} title={item.updatedAt}>{updated}</time>}</td>
   </tr>
 }
@@ -185,7 +204,11 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
   ).entries()]
   const needle = taskQuery.trim().toLowerCase()
   const items = roster.filter((item) => {
-    if (filter !== 'all' && item.partition !== filter) return false
+    const terminal = item.terminal ?? null
+    if (filter === 'action' && (item.partition !== 'action' || terminal !== null)) return false
+    if (filter === 'in-progress' && (item.partition !== 'in-progress' || terminal !== null)) return false
+    if (filter === 'completed' && terminal !== 'completed') return false
+    if (filter === 'cancelled' && terminal !== 'cancelled') return false
     if (workspaceFacet === '__unassigned__' && item.workspaceRef !== null) return false
     if (workspaceFacet !== '__all__' && workspaceFacet !== '__unassigned__' && item.workspaceRef !== workspaceFacet) return false
     if (lifecycleFacet !== 'all' && item.lifecycle !== lifecycleFacet) return false

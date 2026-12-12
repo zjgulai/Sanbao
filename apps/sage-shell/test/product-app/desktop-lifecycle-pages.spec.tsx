@@ -124,6 +124,32 @@ describe('lifecycle pages over one matterList projection (ADR-0438 D1/D8)', () =
     expect(container.querySelector('button[aria-label="进行中"] .sidebar-badge')).toBeNull()
   })
 
+  it('B1/B2: draws only the persisted expert stack and hides a terminal matter from 进行中', async () => {
+    const terminalList = {
+      ...THREE_WAY,
+      items: [
+        item('p1', 'in-progress', { expertIds: ['AGT-006', 'AGT-022'] }),
+        item('p2', 'in-progress', { lifecycle: 'archived', terminal: 'completed' }),
+        item('a1', 'action', { triggers: [{ kind: 'pending-inputs', ref: 'matter:a1', count: 2 }] }),
+        item('c1', 'acceptance', { acceptanceCandidateCount: 3 }),
+      ],
+      counts: { all: 4, action: 1, inProgress: 1, acceptance: 1, completed: 1, cancelled: 0 },
+    }
+    const container = await mount(withList(terminalList as typeof THREE_WAY))
+    await click(control(container, '进行中'))
+    expect(page(container, '进行中')?.textContent).toContain('事项 p1')
+    expect(page(container, '进行中')?.textContent).not.toContain('事项 p2')
+    const stack = page(container, '进行中')?.querySelector('.matter-expert-stack')
+    expect(stack).not.toBeNull()
+    expect(stack?.querySelectorAll('.expert-avatar-mini').length).toBe(2)
+    expect(page(container, '进行中')?.querySelector('.partition-count')?.textContent).toBe('1')
+
+    // An empty expert list draws no stack at all — no placeholder avatar.
+    const noExperts = await mount(withList({ ...THREE_WAY, items: [item('p1', 'in-progress')], counts: { all: 1, action: 0, inProgress: 1, acceptance: 0, completed: 0, cancelled: 0 } } as typeof THREE_WAY))
+    await click(control(noExperts, '进行中'))
+    expect(page(noExperts, '进行中')?.querySelector('.matter-expert-stack')).toBeNull()
+  })
+
   it('pins the navigation entries in the two-group SUI-05 order', async () => {
     const container = await mount(withList(THREE_WAY))
     // Bound workspaces render as tree rows (.workspace-row) under the 工作区 header; they are data,

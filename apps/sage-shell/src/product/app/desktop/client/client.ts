@@ -277,6 +277,12 @@ export interface DesktopMatterListItem {
   readonly triggers: readonly DesktopMatterTrigger[]
   readonly acceptanceCandidateCount: number
   readonly lifecycle: 'active' | 'archived'
+  /** The persisted terminal declaration; absent on payloads written before the field existed and
+   *  on matters without a terminal record (both read as null). */
+  readonly terminal?: 'completed' | 'cancelled' | null
+  /** Persisted expert association (active preset + review participants); absent on older payloads
+   *  and empty when no binding was ever recorded. */
+  readonly expertIds?: readonly string[]
   readonly updatedAt: string
   /** S2-7/S2-8: the admin pin fact; S2-6: derived unread (`updatedAt` past the last read
    *  mark). Absent on payloads written before the fields existed — parsed as false. */
@@ -347,7 +353,15 @@ export interface DesktopMatterList {
   readonly state: 'read' | 'unavailable'
   readonly code: string | null
   readonly items: readonly DesktopMatterListItem[]
-  readonly counts: { readonly action: number, readonly inProgress: number, readonly acceptance: number }
+  readonly counts: {
+    readonly action: number
+    readonly inProgress: number
+    readonly acceptance: number
+    /** B2: absent on payloads written before the five-state counts existed. */
+    readonly all?: number
+    readonly completed?: number
+    readonly cancelled?: number
+  }
 }
 /** Figma review domain (S023): reports + findings riding the state poll. */
 export interface DesktopReviewReport {

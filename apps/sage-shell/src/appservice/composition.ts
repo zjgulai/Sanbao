@@ -1055,7 +1055,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         scheduleCatalog,
         toolsCatalog,
         feedback: options.feedback?.() ?? { state: 'read' as const, receipts: [] },
-        matterList: options.matterList?.() ?? { state: 'unavailable' as const, code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
+        matterList: options.matterList?.() ?? { state: 'unavailable' as const, code: 'matter-list-unavailable', items: [], counts: { all: 0, action: 0, inProgress: 0, acceptance: 0, completed: 0, cancelled: 0 } },
         usage: options.usage?.() ?? { state: 'unavailable' as const, reason: 'usage-provider-unavailable' },
         ...(options.localTokenLimits === undefined ? {} : { localTokenLimits: options.localTokenLimits() }),
         // R5: the acceptance read rides the same state poll as the artifact cards it decides on.

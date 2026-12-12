@@ -13,6 +13,8 @@ import { handleTablistKeyDown } from '../ui/tablist.js'
 import { describeRosterUnavailable } from '../ui/reason-copy.js'
 import { MATTER_TRIGGER_LABEL } from './matter-trigger-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
+import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { TaskRow, type TaskRowBadge } from '../ui/task-row.js'
 import { shouldIgnoreRowShortcut } from '../ui/keyboard-guards.js'
 
@@ -54,6 +56,23 @@ const INBOX_FILTERS: readonly InboxFilter[] = ['全部', '需要我决定', '@ �
 
 const CHANNEL_LABEL: Record<string, string> = { feishu: '飞书', wecom: '企业微信' }
 
+/** B1: alias for the themed avatar's fallback initial. An unregistered id keeps its own ref —
+ *  never a fabricated name. */
+function expertAliasOf(expertId: string): string {
+  return EXPERT_REGISTRY.experts.find((expert) => expert.id === expertId)?.alias ?? expertId
+}
+
+/** B1: the avatar stack of the experts the matter actually binds. Empty renders nothing. */
+function ExpertStack({ expertIds }: { readonly expertIds: readonly string[] }): ReactNode {
+  if (expertIds.length === 0) return null
+  const visible = expertIds.slice(0, 3)
+  const hidden = expertIds.length - visible.length
+  return <span className="matter-expert-stack" aria-label={`参与专家 ${String(expertIds.length)} 位`}>
+    {visible.map((expertId) => <ExpertPortrait key={expertId} expertId={expertId} alias={expertAliasOf(expertId)} size={20} />)}
+    {hidden > 0 ? <span className="matter-expert-stack-more" aria-label={`另有 ${String(hidden)} 位专家`}>{`+${String(hidden)}`}</span> : null}
+  </span>
+}
+
 function inboxFilterMatch(item: DesktopMatterListItem, filter: InboxFilter): boolean {
   if (filter === '全部') return true
   if (filter === '需要我决定') return item.triggers.some(trigger => trigger.kind === 'pending-inputs')
@@ -82,7 +101,7 @@ export type MatterPartitionPageProps = {
   readonly onArtifactRestored?: (() => void) | undefined
 }
 
-function Row({ item, onOpen, onIgnore }: { readonly item: DesktopMatterListItem, readonly onOpen?: () => void, readonly onIgnore?: () => void }): ReactNode {
+function Row({ item, onOpen, onIgnore, showExperts = false }: { readonly item: DesktopMatterListItem, readonly onOpen?: () => void, readonly onIgnore?: () => void, readonly showExperts?: boolean }): ReactNode {
   const openable = onOpen !== undefined && item.matterRef !== null && item.lifecycle === 'active'
   const allBadges: TaskRowBadge[] = [
     { label: PARTITION_COPY[item.partition].badge, tone: PARTITION_TONE[item.partition] },
@@ -132,7 +151,12 @@ function Row({ item, onOpen, onIgnore }: { readonly item: DesktopMatterListItem,
       updatedAt={item.updatedAt}
       ariaLabel={`打开事项 ${item.title}`}
       {...(openable ? { onOpen } : {})}
-      {...(trailingParts.length === 0 ? {} : { trailing: <small className="partition-row-note">{trailingParts.join(' · ')}</small> })}
+      {...((showExperts || trailingParts.length > 0) ? {
+        trailing: <>
+          {showExperts ? <ExpertStack expertIds={item.expertIds ?? []} /> : null}
+          {trailingParts.length === 0 ? null : <small className="partition-row-note">{trailingParts.join(' · ')}</small>}
+        </>,
+      } : {})}
     />
   </li>
 }
@@ -147,7 +171,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
   const [channelsOpen, setChannelsOpen] = useState(false)
   const [deliverableTab, setDeliverableTab] = useState<'matters' | 'library'>('matters')
   const [ignoredIds, setIgnoredIds] = useState<readonly string[]>([])
-  const partitionItems = list?.state === 'read' ? list.items.filter(item => item.partition === page) : []
+  const partitionItems = list?.state === 'read' ? list.items.filter(item => item.partition === page && (item.terminal ?? null) === null) : []
   const baseItems = page === 'action'
     ? partitionItems.filter(item => inboxFilterMatch(item, filter))
     : partitionItems
@@ -268,6 +292,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
             ? <ul className={`workspace-list partition-list${view === '看板' ? ' partition-board' : ''}`}
               aria-label={`${title}事项列表`} data-view={view}>
               {items.map(item => <Row key={item.itemId} item={item}
+                showExperts={page === 'in-progress'}
                 {...(page === 'action' ? { onIgnore: () => setIgnoredIds((prev) => prev.includes(item.itemId) ? prev : [...prev, item.itemId]) } : {})}
                 {...(onOpenMatter === undefined || item.matterRef === null ? {} : { onOpen: () => onOpenMatter(item.matterRef as string) })} />)}
             </ul>
@@ -276,6 +301,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                 <h2 className="partition-group-title">{workspace}<span className="partition-group-count">{String(groupItems.length)}</span></h2>
                 <ul className="workspace-list partition-list">
                   {groupItems.map(item => <Row key={item.itemId} item={item}
+                    showExperts={page === 'in-progress'}
                     {...(page === 'action' ? { onIgnore: () => setIgnoredIds((prev) => prev.includes(item.itemId) ? prev : [...prev, item.itemId]) } : {})}
                     {...(onOpenMatter === undefined || item.matterRef === null ? {} : { onOpen: () => onOpenMatter(item.matterRef as string) })} />)}
                 </ul>

@@ -14,6 +14,10 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .partition-row-main strong { font-size: var(--sage-fs-body); color: var(--sage-ink); overflow-wrap: anywhere; }
 .sage-desktop .partition-row-main small { font-size: var(--sage-fs-sm); color: var(--sage-muted); }
 .sage-desktop .partition-row-note { color: var(--sage-faint); font-size: var(--sage-fs-sm); font-variant-numeric: tabular-nums; }
+/* B1: the active-expert stack — 20px themed portraits overlap by 6px, exactly the frame-15 row. */
+.sage-desktop .matter-expert-stack { display: inline-flex; align-items: center; flex-shrink: 0; padding-inline-start: 6px; }
+.sage-desktop .matter-expert-stack > .expert-avatar-mini { margin-inline-start: -6px; box-shadow: 0 0 0 1px var(--sage-surface); }
+.sage-desktop .matter-expert-stack-more { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-inline-start: -6px; padding: 0 4px; border-radius: 999px; background: var(--sage-raised); color: var(--sage-muted); box-shadow: 0 0 0 1px var(--sage-surface); font-size: var(--sage-fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
 /* T-W1-04 A3: every quota, credit and percentage on the usage surfaces is a number a reader
    compares across rows — tabular figures keep the columns from shifting. */
 .sage-desktop .usage-kpi-value, .sage-desktop .usage-kpi-sub, .sage-desktop .usage-table, .sage-desktop .usage-section-card .control-item-badge { font-variant-numeric: tabular-nums; }

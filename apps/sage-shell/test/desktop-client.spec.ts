@@ -60,7 +60,7 @@ describe('desktop service response classification', () => {
       settingsLeaves: [],
       // A11: the tool catalog slot names its own denial when the producer has no port.
       toolsCatalog: { state: 'unavailable', code: 'tools-catalog-unavailable' },
-      matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
+      matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { all: 0, action: 0, inProgress: 0, acceptance: 0, completed: 0, cancelled: 0 } },
       usage: { state: 'unavailable', reason: 'usage-provider-unavailable' },
       // R5: the acceptance slot rides the state read and names its store when unwired.
       acceptance: { state: 'unavailable', reason: 'acceptance-store-unavailable' },
@@ -295,7 +295,7 @@ describe('desktop service response classification', () => {
       settingsLeaves: [],
       // A11: the tool catalog slot names its own denial when the producer has no port.
       toolsCatalog: { state: 'unavailable', code: 'tools-catalog-unavailable' },
-      matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
+      matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { all: 0, action: 0, inProgress: 0, acceptance: 0, completed: 0, cancelled: 0 } },
       usage: { state: 'unavailable', reason: 'usage-provider-unavailable' },
       // R5: the acceptance slot rides the state read and names its store when unwired.
       acceptance: { state: 'unavailable', reason: 'acceptance-store-unavailable' },

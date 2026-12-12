@@ -54,14 +54,12 @@ import { kickoffDraftPorts } from './session/kickoff-planner.js'
 import { createSessionChannel } from './session/session-channel.js'
 import { createAttachments } from './session/attachments.js'
 import { createArtifacts } from './matter/artifacts.js'
-import { createMatterList, matterWorkspaceOf } from './matter/matter-list.js'
-import { readInboxChannels } from './inbox/inbox-channel-store.js'
-import { mutateInboxMessages, readInboxMessages } from './inbox/inbox-message-store.js'
+import { createMatterList, matterExpertIdsOf, matterWorkspaceOf } from './matter/matter-list.js'
+import { readInboxChannels } from './inbox/inbox-channel-store.js'; import { mutateInboxMessages, readInboxMessages } from './inbox/inbox-message-store.js'
 import type { InboxCredentialPresence } from './inbox/inbox-poller.js'
 import { createInboxWiring } from './main-inbox-wiring.js'
 import { createActionConfirmationStore } from '../appservice/action-confirmations.js'; import { createLocalCostEstimator } from './commerce/cost-estimator.js'
-import { createEditDrafts } from './session/edit-drafts.js'
-import { createMatterAdmin } from './matter/matter-admin.js'
+import { createEditDrafts } from './session/edit-drafts.js'; import { createMatterAdmin, matterTerminalOf } from './matter/matter-admin.js'
 import { shapeRunMonitor } from './observability/run-monitor.js'
 import { createRunLogs } from './observability/run-logs.js'; import { createRunTelemetry } from './observability/run-telemetry.js'; import { createTokenLimitStore } from './observability/token-limit-store.js'
 import { createPlans } from './session/plans.js'
@@ -642,6 +640,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     archivedOf: (matterRef) => matterAdmin.isArchived(matterRef),
     pinnedOf: (matterRef) => matterAdmin.isPinned(matterRef),
     readAtOf: (matterRef) => matterAdmin.readAtOf(matterRef),
+    expertIdsOf: (matterRef) => matterExpertIdsOf(paths.root, sessionContextBindings, matterRef),
+    terminalOf: (matterRef) => matterTerminalOf(matterAdmin, matterRef),
     // S047–S053 (DB-7): the newest channel message bound to this matter projects the
     // inbox link (source/assignee/delegate). Read lazily per derive — a message write
     // moves the row on the next state poll, no cache pins it.

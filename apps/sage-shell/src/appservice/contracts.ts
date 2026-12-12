@@ -4034,6 +4034,12 @@ export type SideChatReturnOutcome =
  * a count and nothing resembling completion semantics (US-094). */
 export type MatterListPartition = 'action' | 'in-progress' | 'acceptance'
 
+/** The persisted terminal declaration a matter carries. `completed` and `cancelled` are the two
+ *  values the archive store already records (`ground: completed | stopped`); the domain
+ *  `BusinessMatterConclusion` uses the same vocabulary. A matter without a terminal record keeps
+ *  `null` — the list never derives completion from activity or title. */
+export type MatterTerminalState = 'completed' | 'cancelled'
+
 /** The fact that put an item into 待我处理; `ref` points at the record to examine (US-093). */
 export type MatterListTrigger =
   | { readonly kind: 'attempt-unknown', readonly ref: string }
@@ -4060,6 +4066,13 @@ export interface MatterListItem {
    *  (`archivedOf`). The lifecycle is presentation membership only — it is not the session's
    *  pause fact and not any hide preference (US-154). */
   readonly lifecycle: 'active' | 'archived'
+  /** The persisted terminal declaration, read from the same archive entry's `ground`.
+   *  `null` when no terminal record exists — never inferred from partition or archive alone. */
+  readonly terminal: MatterTerminalState | null
+  /** The active expert binding plus the experts who already reviewed this matter, both from
+   *  persisted records (context binding `activePresetId`, review reports `expertIds`). Empty means
+   *  no binding was ever recorded — the row renders no avatar. */
+  readonly expertIds: readonly string[]
   readonly updatedAt: string
   /** S2-7/S2-8 (Figma 备注帧 24/25): the matter-admin pin fact. False when the admin store
    *  has no pin for this matter — never inferred from order or title. */
@@ -4204,7 +4217,16 @@ export interface MatterListState {
   /** unavailable-first: no store, no list — never fixture rows (US-096). */
   readonly code: string | null
   readonly items: readonly MatterListItem[]
-  readonly counts: { readonly action: number, readonly inProgress: number, readonly acceptance: number }
+  /** `all` is the visible roster size; the five state chips read these exact fields. The three
+   *  active partitions count only non-terminal items, so a terminal row is never also 进行中. */
+  readonly counts: {
+    readonly all: number
+    readonly action: number
+    readonly inProgress: number
+    readonly acceptance: number
+    readonly completed: number
+    readonly cancelled: number
+  }
 }
 
 /** Ticket 006: the outcome of stop/resume. `drained` went back to 待继续; `consumed` was taken by
