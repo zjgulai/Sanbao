@@ -4,7 +4,8 @@
   "frozenAt": "2026-12-12",
   "supersedes": "docs/specs/2026-11-09-figma-final-surface-contract.json",
   "stitch": {
-    "sourceRoot": "/Users/pray/project/Sage_hub/sage_evo_v5/stitch_sageos",
+    "sourceRoot": "sage_evo_v5/stitch_sageos",
+    "sourceRootRelativeTo": "Sage_hub workspace root",
     "designDoc": "sage_desktop_2.7_design.md",
     "engineeringSpec": "sage_desktop_2.7_engineering_alignment_spec.md",
     "canvasName": "SageOS 2.7",
