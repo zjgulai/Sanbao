@@ -1,5 +1,6 @@
 import { SAGE_BRAND_FONT_FAMILY } from '../../fonts.js'
 import { SAGE_DESKTOP_MCP_CSS } from './extensions/styles-mcp.js'
+import { SAGE_DESKTOP_PLUGIN_DRAWER_CSS } from './extensions/styles-plugin-drawer.js'
 import { SAGE_DESKTOP_CRAFT_CSS } from './ui/styles-craft.js'
 import { SAGE_DESKTOP_STATIC_SURFACE_CSS } from './ui/styles-static-surface.js'
 
@@ -284,6 +285,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .context-plugin-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; font-size: var(--sage-fs-sm); color: var(--sage-ink); border-radius: 6px; }
 .sage-desktop .context-plugin-row:hover { background: var(--sage-raised); }`,
   SAGE_DESKTOP_MCP_CSS,
+  SAGE_DESKTOP_PLUGIN_DRAWER_CSS,
   SAGE_DESKTOP_STATIC_SURFACE_CSS,
   `.sage-desktop .settings-appearance .style-card-mini.style-card-preview { height: auto; min-height: 68px; overflow: visible; }`,
   SAGE_DESKTOP_CRAFT_CSS,

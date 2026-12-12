@@ -73,10 +73,10 @@ describe('T-W2-03: controlled external query preview', () => {
     const outcome = await previewDesktopExternalKnowledge({ baseId: 'kb-1', query: '退货' })
     expect(outcome).toEqual({ state: 'empty' })
     const call = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    expect(call[0]).toBe('/.sage/knowledge/mcp-preview')
+    expect(call[0]).toBe('/.sage/cloud-commerce')
     const body = JSON.parse(String(call[1].body)) as Record<string, unknown>
-    expect(Object.keys(body).sort()).toEqual(['baseId', 'query'])
-    expect(body).toEqual({ baseId: 'kb-1', query: '退货' })
+    expect(Object.keys(body).sort()).toEqual(['action', 'baseId', 'query'])
+    expect(body).toEqual({ action: 'knowledge-query-preview', baseId: 'kb-1', query: '退货' })
   })
 
   it('external detail writes 未知 for the document count and keeps the removal reason', () => {
