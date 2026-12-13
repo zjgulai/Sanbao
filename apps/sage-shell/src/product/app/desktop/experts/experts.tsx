@@ -12,6 +12,12 @@ import { ExpertProfileView, KIND_LABEL, type ProfileTab } from './expert-profile
 import { EXPERT_RUNTIME_LABEL, expertRuntimeState, resolveExpertPresetMetric, type DesktopExpertRoster } from './expert-runtime-state.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
+import {
+  BUSINESS_SCENARIO_CATEGORIES,
+  listScenariosForExpert,
+  type BusinessScenarioId,
+} from '../../../../domain/business-scenarios-catalog.js'
+import { useDesktopLocale } from '../ui/i18n.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 import { PageHeader } from '../ui/page-header.js'
@@ -49,10 +55,12 @@ export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
 
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
 export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, onAskAssistant, expertRoster, agentPresetMetrics, readoutKnowledge, mcpServers, matterList, onOpenMatter, onKnowledgeChanged, onOpenConnectorSetup, initialExpertId, onConsumedInitialExpert }: ExpertsPageProps = {}): ReactNode {
+  const locale = useDesktopLocale()
   const activeStyle = useActiveSageStyle()
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind'] | 'custom'>('all')
   const [domain, setDomain] = useState('all')
+  const [scenarioFilter, setScenarioFilter] = useState<'all' | BusinessScenarioId>('all')
   const [selectedExpertId, setSelectedExpertId] = useState<string | null>(initialExpertId ?? null)
   const [profileTab, setProfileTab] = useState<ProfileTab>('overview')
   const [createNoticeOpen, setCreateNoticeOpen] = useState(false)
@@ -147,6 +155,9 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
   }, [])
   const experts = kindPool.filter(expert => {
     if (domain !== 'all' && !(isRegistryDomainExpert(expert) && expert.group === domain)) return false
+    if (scenarioFilter !== 'all' && !listScenariosForExpert(expert.id).some((entry) => entry.category.id === scenarioFilter)) {
+      return false
+    }
     return [expert.id, expert.alias, expert.title, expert.mission, expert.group, expert.personality]
       .some(value => value?.toLocaleLowerCase().includes(q))
   })
@@ -198,7 +209,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
     />
   }
 
-  const filtering = query.trim() !== '' || kind !== 'all' || domain !== 'all'
+  const filtering = query.trim() !== '' || kind !== 'all' || domain !== 'all' || scenarioFilter !== 'all'
 
   return <section className="experts-page" aria-label="专家">
     <PageHeader
@@ -240,6 +251,25 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
           </>}
       </div>}
     />
+    <div className="sg-facet-row" role="group" aria-label={locale === 'en' ? 'Filter experts by business scenario' : '按经营场景筛选专家'}>
+      <button
+        type="button"
+        className="sg-facet-chip"
+        aria-pressed={scenarioFilter === 'all'}
+        onClick={() => setScenarioFilter('all')}>
+        {locale === 'en' ? 'All scenarios' : '全部场景'}
+      </button>
+      {BUSINESS_SCENARIO_CATEGORIES.map((category) => (
+        <button
+          key={category.id}
+          type="button"
+          className="sg-facet-chip"
+          aria-pressed={scenarioFilter === category.id}
+          onClick={() => setScenarioFilter(category.id)}>
+          {locale === 'en' ? category.shortNameEn : category.nameZh}
+        </button>
+      ))}
+    </div>
     <div className="experts-tools sg-toolbar">
       <div className="experts-filters sg-tabs" role="group" aria-label="专家类别">
         {filters.map(filter => <button key={filter.kind} type="button" className="text-button"
@@ -269,7 +299,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
         <h3>没有匹配的专家</h3>
         <p>试试其他名称、岗位或使命。</p>
         <button type="button" className="text-button sg-button-secondary"
-          aria-label="清空搜索" onClick={() => { setQuery(''); setKind('all'); setDomain('all') }}>清空搜索</button>
+          aria-label="清空搜索" onClick={() => { setQuery(''); setKind('all'); setDomain('all'); setScenarioFilter('all') }}>清空搜索</button>
       </div>
       : <div className="experts-sections" aria-label="专家目录">
         {expertSections.map((section) => <section key={section.label} className="experts-group" aria-label={section.label}>

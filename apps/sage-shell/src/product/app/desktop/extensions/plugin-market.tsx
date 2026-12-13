@@ -48,8 +48,19 @@ const TIER_LABEL: Readonly<Record<PluginMarketEntry['tier'], string>> = {
   recommended: '推荐',
 }
 
+const EXTENSION_POINT_CATEGORIES: Readonly<Record<string, readonly string[]>> = {
+  可视化与画布: ['内容创作'],
+  上下文管理: ['电商运营'],
+  系统工具: ['自动化', '效率工具'],
+}
+
 function registryEntryMatches(entry: PluginMarketEntry, query: string, category: string): boolean {
-  if (category !== '全部' && category !== '精选' && entry.category !== category) return false
+  if (category !== '全部' && category !== '精选') {
+    const mapped = EXTENSION_POINT_CATEGORIES[category]
+    if (mapped !== undefined ? !mapped.includes(entry.category) : entry.category !== category) {
+      return false
+    }
+  }
   if (category === '精选' && entry.tier !== 'recommended') return false
   if (query === '') return true
   const haystack = `${entry.name} ${entry.displayName} ${entry.summary} ${entry.ecomReason}`.toLowerCase()
@@ -86,7 +97,6 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
       <span className="market-badge" data-badge="trust">{TRUST_LABEL[entry.trust]}</span>
       <span className="market-badge" data-badge="origin">{ORIGIN_LABEL[entry.origin]}</span>
     </header>
-    <span className="page-note">{entry.name}</span>
     <span className="page-note">{entry.summary}</span>
     <span className="page-note">{entry.ecomReason}</span>
     <dl className="market-card-facts">
@@ -101,12 +111,11 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
         : null}
       <div><dt>权限</dt><dd>{entry.permissions}</dd></div>
     </dl>
-    {entry.peerNote !== null
-      ? <details className="sage-tech-detail-flat" data-tech-detail="true">
-        <summary>兼容性验证详情</summary>
-        <p className="page-note">{entry.peerNote}</p>
-      </details>
-      : null}
+    <details className="sage-tech-detail-flat" data-tech-detail="true">
+      <summary>兼容性验证详情</summary>
+      <p className="page-note">{entry.name}</p>
+      {entry.peerNote !== null ? <p className="page-note">{entry.peerNote}</p> : null}
+    </details>
     <div className="market-card-actions">
       <button type="button" className="text-button" aria-label={mounted ? `${entry.displayName} 已装载` : `安装 ${entry.displayName}`}
         onClick={onInstall} disabled={disabled} data-install-action={entry.name}>{label}</button>

@@ -3,7 +3,10 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ExpertsPage } from '../../src/product/app/desktop/experts/experts.js'
 import { HomeContent } from '../../src/product/app/desktop/desktop-home-content.js'
+import { PluginMarketBoard } from '../../src/product/app/desktop/extensions/plugin-market.js'
+import { UnifiedMarketBoard } from '../../src/product/app/desktop/extensions/unified-market-board.js'
 import { WorkflowsPane } from '../../src/product/app/desktop/extensions/workflows-pane.js'
 import { KnowledgeOwnershipGroups } from '../../src/product/app/desktop/knowledge/knowledge-ownership-view.js'
 import { AllTasksPage } from '../../src/product/app/desktop/session/all-tasks-page.js'
@@ -145,5 +148,43 @@ describe('Wave S7B: 5 App Business Scenario entries + 8 Store canonical workflow
     const tag = container.querySelector('[data-scenario-sub="3.4"]')!
     expect(tag.textContent).toBe('店铺增长与促销 · 广告投放监控与复盘')
     expect(tag.textContent).not.toContain('3.4')
+  })
+
+  it('Wave S7C (T08): filters 53 experts by scenario and displays active scenarios + workbenches in ExpertProfileView', () => {
+    const onStartChat = vi.fn()
+    const container = mountNode(createElement(ExpertsPage, { onStartChat }))
+    const filterBar = container.querySelector('[aria-label="按经营场景筛选专家"]')!
+    expect(filterBar.querySelectorAll('button')).toHaveLength(11)
+
+    act(() => {
+      [...filterBar.querySelectorAll('button')].find((b) => b.textContent === '店铺增长与促销')!.click()
+    })
+    const ids = [...container.querySelectorAll('.expert-card')].map((el) => el.getAttribute('data-expert-id'))
+    expect(ids).toContain('AGT-032')
+    expect(ids).toContain('AGT-021')
+
+    // Open AGT-032 (点火) profile -> verify 常参与的经营场景 & 可访问的工作台 (AD 广告工作台)
+    act(() => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="查看点火资料"]')!.click()
+    })
+    expect(container.querySelector('section[aria-label="常参与的经营场景"]')?.textContent).toContain('店铺增长与促销')
+    const wbSection = container.querySelector('section[aria-label="可访问的工作台"]')!
+    expect(wbSection).not.toBeNull()
+    expect(wbSection.textContent).toContain('AD 广告工作台')
+    expect(wbSection.textContent).toContain('独立部署准备中')
+  })
+
+  it('Wave S7C (T07): hides bare dsh-* package names on PluginMarketBoard main face and removes 来源 tab from UnifiedMarketBoard', () => {
+    const market = mountNode(createElement(UnifiedMarketBoard, { assetKind: 'plugin', query: '' }))
+    expect(market.querySelector('[role="tablist"][aria-label="市场视图"]')?.textContent).not.toContain('来源')
+
+    const plugins = mountNode(createElement(PluginMarketBoard, {
+      query: '',
+      category: '全部',
+      installReader: async () => ({ kind: 'unavailable', code: 'plugin-install-status-unavailable' }),
+    }))
+    const sellerCard = plugins.querySelector('[data-market-entry="dsh-plugin-seller-protocol"]')!
+    const visibleNotes = [...sellerCard.children].filter((el) => el.classList.contains('page-note')).map((el) => el.textContent)
+    expect(visibleNotes.join(' ')).not.toContain('dsh-plugin-seller-protocol')
   })
 })

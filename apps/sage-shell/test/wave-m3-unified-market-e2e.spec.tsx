@@ -127,20 +127,17 @@ describe('Wave M3 UI (PM07–PM09, ADR-0533): 4-view unified market (Plugins + S
 
     expect(container.querySelector('[role="tab"][aria-label="扩展包"]')?.textContent).toContain('4')
 
-    // 1. Open Market -> unified 4-view shell renders (发现 / 可安装 / 已安装 / 来源)
+    // 1. Open Market -> unified 3-view official-source shell renders (发现 / 可安装 / 已安装; 0 来源 tab)
     await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="市场"]')!.click() })
     await act(async () => { await new Promise((r) => setTimeout(r, 40)) })
-    expect(container.querySelector('[role="tablist"][aria-label="市场四视图"]')?.textContent).toContain('发现')
-    expect(container.querySelector('[role="tablist"][aria-label="市场四视图"]')?.textContent).toContain('来源')
+    expect(container.querySelector('[role="tablist"][aria-label="市场视图"]')?.textContent).toContain('发现')
+    expect(container.querySelector('[role="tablist"][aria-label="市场视图"]')?.textContent).not.toContain('来源')
     expect(container.textContent).toContain('BrowserSkill')
 
-    // 2. Click 安装 BrowserSkill -> preview dialog -> 确认安装
+    // 2. Click 安装 BrowserSkill -> single-step direct preview->confirm without confirmation modal
     await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="安装 BrowserSkill"]')!.click() })
-    await act(async () => { await new Promise((r) => setTimeout(r, 40)) })
-    expect(container.querySelector('[role="dialog"][aria-label="确认安装扩展"]')?.textContent).toContain('@wxg-prc-cpg/browser-skill-dsh-plugin@0.2.0')
-
-    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="确认安装"]')!.click() })
-    await act(async () => { await new Promise((r) => setTimeout(r, 40)) })
+    await act(async () => { await new Promise((r) => setTimeout(r, 60)) })
+    expect(container.querySelector('[role="dialog"][aria-label="确认安装扩展"]')).toBeNull()
     expect(container.textContent).toContain('已同步至「扩展 › 扩展包」')
 
     // 3. Switch to 技能 tab -> same 4-view shell renders curated skills

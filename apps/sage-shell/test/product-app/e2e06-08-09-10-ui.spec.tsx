@@ -171,7 +171,7 @@ describe('E2E-10 UI: plugin market redirect & live connector market MCP install'
     expect(market.textContent).not.toContain('扩展市场即将开放')
     expect(market.textContent).not.toContain('企业网盘同步')
     const categories = [...market.querySelectorAll('[aria-label="市场类别"] button')].map((b) => b.textContent)
-    expect(categories).toEqual(['全部', '精选', '代码开发', '内容创作', '办公效率'])
+    expect(categories).toEqual(['全部', '精选', '电商平台', '广告与营销', '数据与搜索', '社媒与即时通讯', '文档与协同', 'ERP 与物流'])
 
     await click(market.querySelector('button[aria-label="查看 GitHub 详情"]') as HTMLElement)
     await click(market.querySelector('button[aria-label="获取 GitHub"]') as HTMLElement)

@@ -16,8 +16,7 @@ import { CollaborationPage } from '../../src/product/app/desktop/knowledge/colla
 import { ExternalKnowledgeBaseDetail } from '../../src/product/app/desktop/knowledge/external-kb-detail.js'
 import { ExternalQueryPreview } from '../../src/product/app/desktop/knowledge/mcp-query-preview.js'
 import { RepoWikiSection } from '../../src/product/app/desktop/knowledge/repo-wiki-section.js'
-import { MarketSourcesPanel } from '../../src/product/app/desktop/market/market-sources-panel.js'
-import type { MarketV2SourcesConfig } from '../../src/product/app/desktop/market/market-v2-client.js'
+import { UnifiedMarketBoard } from '../../src/product/app/desktop/extensions/unified-market-board.js'
 import { DomainSourcesPanel } from '../../src/product/app/desktop/matter/domain-sources-panel.js'
 import { DomainTicketsPanel } from '../../src/product/app/desktop/matter/domain-tickets-panel.js'
 import { MatterPartitionPage } from '../../src/product/app/desktop/matter/matter-partition-page.js'
@@ -304,10 +303,6 @@ describe('Wave S5D: workbench micro-gaps, feature gates, useDesktopCopy & Sage-u
     const wikiProjects: readonly DesktopRepoWikiProject[] = [{
       workspaceId: 'ws-1', title: 'Sage', status: 'generated', pageCount: 2, cardCount: 1,
     }]
-    const sourcesConfig: MarketV2SourcesConfig = {
-      activePluginSourceId: 'src-official', activeSkillSourceId: 'src-official',
-      sources: [{ id: 'src-official', kind: 'plugin', name: '官方插件源', adapter: 'registry', url: 'https://sage.invalid/catalog.json', builtin: true, description: '内置可信源' }],
-    }
     const kbBase: DesktopKnowledgeBase = {
       baseId: 'kb-1', name: '外部政策库', kind: 'mcp', scope: 'user', workspaceRefs: [],
       documentCount: 0, updatedAt: '2026-12-13T00:00:00.000Z', path: 'mcp://amazon',
@@ -341,7 +336,7 @@ describe('Wave S5D: workbench micro-gaps, feature gates, useDesktopCopy & Sage-u
         },
         matterRef: 'm-1',
       }),
-      createElement(MarketSourcesPanel, { kind: 'plugin', config: sourcesConfig, onChanged: vi.fn() }),
+      createElement(UnifiedMarketBoard, { assetKind: 'plugin', query: '' }),
       createElement(ExternalQueryPreview, { baseId: 'kb-1', preview: previewFn }),
       createElement(ExternalKnowledgeBaseDetail, { base: kbBase }),
       createElement(DomainSourcesPanel, { sources: [{ kind: 'fs-watch', watchId: 'w2', directory: 'docs', armed: false, reason: 'paused' }] }),

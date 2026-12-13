@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { BUSINESS_SCENARIO_CATEGORIES } from '../../../../domain/business-scenarios-catalog.js'
 import { PluginMarketBoard } from './plugin-market.js'
 import { UnifiedMarketBoard } from './unified-market-board.js'
 import { fetchMarketV2Sources } from '../market/market-v2-client.js'
@@ -32,15 +33,30 @@ export const MARKET_KINDS = ['扩展包', '连接器', '技能'] as const
 export type MarketKind = (typeof MARKET_KINDS)[number]
 
 const MARKET_HEADINGS: Record<MarketKind, readonly [string, string]> = {
-  扩展包: ['Plugins', '预装与 Sage 官方策展扩展包；首批仅上架 BrowserSkill 与 ModLens。'],
-  技能: ['Skills', '聚焦 效率提升、内容创作、官方精选。'],
-  连接器: ['Connectors', '聚焦 内容创作、知识研究。'],
+  扩展包: ['扩展包', '预装与 Sage 官方策展扩展包；首批仅上架 BrowserSkill 与 ModLens。'],
+  技能: ['技能', '聚焦 10 类经营场景与官方精选技能。'],
+  连接器: ['连接器', '聚焦 6 类标准系统连接器，按需接入授权能力。'],
 }
 
 const MARKET_CATEGORIES: Record<MarketKind, readonly string[]> = {
-  扩展包: ['全部', '精选', '电商运营', '数据分析', '自动化', '社媒与客服', '内容创作', '效率工具'],
-  技能: ['全部', '精选'],
-  连接器: ['全部', '精选', '代码开发', '内容创作', '办公效率'],
+  扩展包: ['全部', '精选', '可视化与画布', '上下文管理', '系统工具'],
+  技能: ['全部', '精选', ...BUSINESS_SCENARIO_CATEGORIES.map((category) => category.nameZh)],
+  连接器: ['全部', '精选', '电商平台', '广告与营销', '数据与搜索', '社媒与即时通讯', '文档与协同', 'ERP 与物流'],
+}
+
+const SKILL_SCENARIO_ZH: Readonly<Record<string, string>> = {
+  'deep-research': '新品机会与老品改良',
+  'tech-diagram': '品牌建设',
+  'data-analyst-q': '经营复盘与财务',
+  'frontend-design': '新市场进入与上架',
+  'create-plan': '出海准备与政策',
+  'code-analysis': '经营复盘与财务',
+  'frontend-expert': '新市场进入与上架',
+  'debug-helper': '客服、售后与质量事件',
+  'image-to-excel': '补货、采购与履约',
+  'doc-ocr-parse': '出海准备与政策',
+  'db-operations': '经营复盘与财务',
+  'skill-audit': '客服、售后与质量事件',
 }
 
 type InstallExtensionEntry = {
@@ -257,19 +273,26 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   const [enKind, subtitle] = MARKET_HEADINGS[kind]
   const categories = MARKET_CATEGORIES[kind]
   const CONNECTOR_CATEGORY_MAP: Readonly<Record<string, readonly string[]>> = {
-    代码开发: ['GitHub', 'Context7'],
-    内容创作: ['Context7'],
-    办公效率: ['GitHub'],
+    电商平台: [],
+    广告与营销: [],
+    数据与搜索: ['Context7'],
+    社媒与即时通讯: [],
+    文档与协同: ['GitHub', 'Context7'],
+    'ERP 与物流': [],
   }
+  const skillPool = category === '精选'
+    ? SKILLS_FEATURED
+    : sort === '最新'
+      ? SKILLS_LATEST
+      : SKILLS_DEFAULT
   const baseCatalog = kind === '连接器'
     ? (category === '全部' || category === '精选'
       ? (sort === '最新' ? [...CONNECTOR_ENTRIES].reverse() : CONNECTOR_ENTRIES)
       : CONNECTOR_ENTRIES.filter((entry) => (CONNECTOR_CATEGORY_MAP[category] ?? []).includes(entry.name)))
-    : category === '精选'
-      ? SKILLS_FEATURED
-      : sort === '最新'
-        ? SKILLS_LATEST
-        : SKILLS_DEFAULT
+    : category === '全部' || category === '精选'
+      ? skillPool
+      : [...SKILLS_DEFAULT, ...SKILLS_FEATURED, ...SKILLS_LATEST].filter((entry) =>
+        entry.detail !== undefined && SKILL_SCENARIO_ZH[entry.detail] === category)
   const q = query.trim().toLowerCase()
   const filteredCatalog = q === ''
     ? baseCatalog
@@ -357,7 +380,9 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           </div>}
       </>
       : <>
-        <div className="extensions-empty" role="status" data-reason="market-provider-unavailable">扩展市场即将开放，目前可从本地文件夹导入扩展。</div>
+        {!storeVerified
+          ? <div className="extensions-empty" role="status" data-reason="market-provider-unavailable">扩展市场即将开放，目前可从本地文件夹导入扩展。</div>
+          : null}
         {storeVerified
           ? (filteredCatalog.length === 0
             ? <div className="market-search-empty" role="region" aria-label="没有匹配的扩展">

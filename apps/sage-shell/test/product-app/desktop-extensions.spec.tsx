@@ -140,8 +140,8 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     await click(control(container, '市场'))
     const market = container.querySelector('section[aria-label="扩展市场"]') as HTMLElement
     expect(market).not.toBeNull()
-    expect(market.querySelector('h1')?.textContent).toBe('发现 Skills')
-    expect(market.textContent).toContain('聚焦 效率提升、内容创作、官方精选。')
+    expect(market.querySelector('h1')?.textContent).toBe('发现 技能')
+    expect(market.textContent).toContain('聚焦 10 类经营场景与官方精选技能。')
     // Top bar: back entry, three kind tabs, market refresh, market search.
     expect(control(market, '已安装')).not.toBeNull()
     const tabs = market.querySelector('[role="tablist"][aria-label="市场分类"]')!
@@ -184,7 +184,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
   it('switches the market between plugins and connectors with their real headings (market.plugins.registry / market.connectors.default)', async () => {
     const container = await mount(createElement(ExtensionsPage))
     await click(control(container, '市场'))
-    expect(container.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 Plugins')
+    expect(container.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 扩展包')
     expect(container.textContent).toContain('预装与 Sage 官方策展扩展包；首批仅上架 BrowserSkill 与 ModLens。')
     expect(container.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="扩展包"]')?.getAttribute('aria-selected')).toBe('true')
     // T16 (ADR-0477) + ADR-0652 D2: the 扩展包 tab is the Sage-official registry-driven market —
@@ -193,15 +193,15 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(container.querySelector('section[aria-label="推荐插件"]')).not.toBeNull()
     expect(container.querySelector('section[aria-label="社区目录"]')).toBeNull()
     await click(container.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="连接器"]') as HTMLElement)
-    expect(container.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 Connectors')
-    expect(container.textContent).toContain('聚焦 内容创作、知识研究。')
+    expect(container.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 连接器')
+    expect(container.textContent).toContain('聚焦 6 类标准系统连接器，按需接入授权能力。')
     expect(statusNote(container).textContent).toBe('已接入标准连接目录，查看详情后可直接写入本机连接配置。')
     expect(container.textContent).not.toContain('扩展市场即将开放')
     expect(container.textContent).not.toContain('暂无')
     expect(control(container, '查看 GitHub 详情')).not.toBeNull()
     expect(control(container, '查看 Context7 详情')).not.toBeNull()
     const catButtons = [...container.querySelectorAll('[aria-label="市场类别"] button')].map((b) => b.textContent)
-    expect(catButtons).toEqual(['全部', '精选', '代码开发', '内容创作', '办公效率'])
+    expect(catButtons).toEqual(['全部', '精选', '电商平台', '广告与营销', '数据与搜索', '社媒与即时通讯', '文档与协同', 'ERP 与物流'])
   })
 })
 
@@ -509,12 +509,12 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     await click(control(readMarket, '市场'))
     const topbar = readMarket.querySelector('[aria-label="市场工具"]')!
     expect(topbar.getAttribute('data-installed-plugins-count')).toBe('0')
-    expect(readMarket.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 Plugins')
+    expect(readMarket.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 扩展包')
     await click(readMarket.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="技能"]') as HTMLElement)
-    expect(readMarket.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 Skills')
+    expect(readMarket.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 技能')
     expect(readMarket.querySelector('[aria-label="市场工具"]')?.getAttribute('data-installed-plugins-count')).toBe('0')
     await click(readMarket.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="连接器"]') as HTMLElement)
-    expect(readMarket.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 Connectors')
+    expect(readMarket.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 连接器')
     expect(readMarket.querySelector('[aria-label="市场工具"]')?.getAttribute('data-installed-plugins-count')).toBe('0')
 
     // Negative control: when the extensions route refuses, data-installed-plugins-count is
