@@ -26144,6 +26144,74 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0659",
+      "title": "ADR-0659 · SageOS 2.7 与单期全量开发规划 v1.3 终极对齐——经营场景单一真源、四类对象接入守卫、官方源直装市场与全仓双语收口",
+      "status": "proposed（2026-12-14，待用户确认与 Wave S7 全票准出后签认）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "确立三级权威消歧律（仓内 ADR-0652..0659 与出货契约 > Stitch 2.7 全集与规划 v1.3 已确认口径 > ui_evo_task 早期草案），保留 src/domain/、src/main/、src/product/app/desktop/ 既有分层与已实装本地引擎",
+          "constraints": [
+            "严禁新增 src/shared/ 或 src/domains/ 顶层目录",
+            "已落地的 Hybrid RAG v4、Cron/LaunchAgent、CAS 写回、本机估算严禁退化为 Q4 契约桩",
+            "不触碰 vendor/dsh-desktop/ 与 packaging-sage/product.json"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "锁定侧栏 9 项（工作流置顶无红点）与扩展一页四签（市场 / 扩展包 / 连接器 / 技能），已连账号只在连接器管理",
+          "constraints": [
+            "市场 › 连接器仅列 6 类目录并显已连 N 个跳转管理页",
+            "工作区列表首项固定为全部任务"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "落盘 src/domain/business-scenarios-catalog.ts 作为 10 类 × 52 细分 × 15 平台标签 × 中英标准名唯一真源，修订 ADR-0652 D3 为 10 类全列并打通 App 五处场景入口",
+          "constraints": [
+            "第 3 类定稿命名为店铺增长与促销，统称英文为 Business scenarios",
+            "STORE_BUSINESS_SCENARIOS.hideEmptyCategories 修订为 false，空类显示即将开放与牵头专家入口",
+            "knowledge-access.ts 对外第 4 层显示名改为经营场景（内部键 business_scenario 保持兼容）",
+            "src/domain/business-scenarios-catalog.ts 保持纯 TS 零 node/electron/react 导入"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "新增 src/domain/evo-admission.ts 定义四类对象接入标准、工作流步骤知识库声明、安装位置识别与 Store 放行声明守卫",
+          "constraints": [
+            "工作流、任务模板、专家常参与场景仅引用对应表存在的 subScenarioId（A18 零孤儿）",
+            "Store 未放行对象在卖家界面不显示（A19）"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "扩展市场卖家 UI 收敛官方源与单步直装（去来源 Tab、去安装确认弹窗、去裸 dsh-* 包名），三对象按 5 扩展点 / 6 系统类型 / 10 经营场景分类",
+          "constraints": [
+            "保留 main/market/ SSRF 与既有 API 兼容",
+            "卖家文案统一扩展 › 扩展包，消除扩展 › 插件残留"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "局部更新 ADR-0656 D3，桌面工作流目录同步纳入 VOC 两套形态，在专家详情展示三大独立工作台受控入口",
+          "constraints": [
+            "未配置有效部署 URL 或未达标执行器一律诚实显示准备中或独立部署准备中",
+            "严禁硬编码未部署内网或占位 URL"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "扩展 A3 术语门禁拦截场景内部词，完成象限四残余原语收口与全仓 useDesktopCopy() 迁移，正式解锁 i18n.english-pack 为 wired",
+          "constraints": [
+            "gate-ui-terminology.mjs 扩展拦截经营流、价值流、CVS、FLOW-、SCN-、九场景、业务场景",
+            "遵守 desktop-bundle.js <= 3,600,000 字节上限",
+            "保留兼容测试所需选择器与折叠诊断区白名单"
+          ]
+        }
+      ]
     }
   ]
 }
