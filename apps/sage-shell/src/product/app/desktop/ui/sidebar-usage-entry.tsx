@@ -66,6 +66,10 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
     : `本轮 tokens：输入 ${String(monitor.usage.uncachedInputTokens)} · 输出 ${String(monitor.usage.outputTokens)}${monitor.usage.cacheReadTokens === null ? '' : ` · 缓存读 ${String(monitor.usage.cacheReadTokens)}`}`
   const contextLine = monitor?.contextUsage === undefined || monitor.contextUsage === null ? null
     : `上下文构成：系统 ${String(monitor.contextUsage.systemTokens)} · 工具 ${String(monitor.contextUsage.toolsTokens)} · 消息 ${String(monitor.contextUsage.messageTokens)}`
+  const contextTotal = monitor?.contextUsage === undefined || monitor.contextUsage === null
+    ? null
+    : monitor.contextUsage.systemTokens + monitor.contextUsage.toolsTokens + monitor.contextUsage.messageTokens
+  const hasFacts = usageLine !== null || contextLine !== null
   return <div className="usage-root" ref={root}>
     <button type="button" ref={opener} className="sidebar-row" aria-label="用量" title="用量" aria-haspopup="dialog" aria-expanded={open}
       aria-controls={open ? 'sidebar-usage-panel' : undefined}
@@ -73,12 +77,44 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
     {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-modal="false" aria-label="用量"
       id="sidebar-usage-panel" data-usage-monitor={monitor?.state ?? 'unverified'}>
       <div className="usage-menu-head">
-        <strong>本期用量</strong>
-        {monitorStatus !== null ? <span className="usage-kpi-sub">{monitorStatus}</span> : null}
+        <div className="usage-menu-head-copy">
+          <div className="usage-menu-title-row">
+            <strong>本期用量</strong>
+            <span className="usage-status-pill" data-state={monitor?.state === 'read' ? 'ready' : 'idle'}>
+              {monitor?.state === 'read' ? '在线' : '待连接'}
+            </span>
+          </div>
+          {monitorStatus !== null ? <span className="usage-kpi-sub">{monitorStatus}</span> : null}
+        </div>
+        <button type="button" className="usage-close-btn" aria-label="关闭用量浮层" onClick={close}>
+          <Icon name="close" size={14} />
+        </button>
       </div>
-      {usageLine === null && contextLine === null
+      {!hasFacts
         ? <p className="usage-row" role="status" data-reason="usage-provider-unavailable">{DESKTOP_COPY.shell.usagePopoverEmpty}</p>
-        : null}
+        : <div className="usage-metric-box">
+          <span className="usage-metric-title">当前会话上下文与用量统计</span>
+          <div className="usage-metric-grid">
+            {monitor?.usage === undefined || monitor.usage === null ? null : <>
+              <div className="usage-metric-cell">
+                <span className="usage-metric-label">非缓存输入</span>
+                <span className="usage-metric-val">{monitor.usage.uncachedInputTokens.toLocaleString('en-US')}</span>
+              </div>
+              <div className="usage-metric-cell">
+                <span className="usage-metric-label">模型输出</span>
+                <span className="usage-metric-val">{monitor.usage.outputTokens.toLocaleString('en-US')}</span>
+              </div>
+              <div className="usage-metric-cell">
+                <span className="usage-metric-label">缓存命中读取</span>
+                <span className="usage-metric-val">{monitor.usage.cacheReadTokens === null ? '—' : monitor.usage.cacheReadTokens.toLocaleString('en-US')}</span>
+              </div>
+            </>}
+            {contextTotal === null ? null : <div className="usage-metric-cell">
+              <span className="usage-metric-label">上下文占用</span>
+              <span className="usage-metric-val">{contextTotal.toLocaleString('en-US')}</span>
+            </div>}
+          </div>
+        </div>}
       {usageLine !== null ? <p className="usage-menu-kv" aria-label="本轮 tokens">{usageLine}</p> : null}
       {contextLine !== null ? <p className="usage-menu-kv" aria-label="上下文构成">{contextLine}</p> : null}
       <div className="usage-actions">

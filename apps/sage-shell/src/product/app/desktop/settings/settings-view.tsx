@@ -1,4 +1,5 @@
 import { CloudAccountSection } from './cloud-account-section.js'
+import { AppearanceLivePreview } from './appearance-live-preview.js'
 import { ShortcutsPane } from './settings-shortcuts.js'
 import { DiagnosticsExportSection, type DiagnosticsTrajectoryInput } from './diagnostics-export-section.js'
 import { RecentRefusalsSection } from './recent-refusals-section.js'
@@ -117,11 +118,6 @@ const FIELD_IDS: Readonly<Record<DevicePreferenceKey, string>> = {
   style: 'style',
 }
 
-/**
- * BR-40 / frame 730:2: the five prototype style cards. The stored `dark` style is a legacy
- * composite; it maps to the standard card plus the dark appearance mode on read, without
- * rewriting the stored value until the user saves.
- */
 const APPEARANCE_STYLE_CARDS = [
   { value: 'sage', label: '商务 · 稳重', description: 'Sage 蓝 · 统一标准组件' },
   { value: 'sharp-electric', label: '新锐 · 电光', description: '电光紫 + 青柠 · 等距体块头像' },
@@ -175,8 +171,6 @@ const OPTION_LABELS = DEVICE_PREFERENCE_OPTION_LABELS
 function draftFrom(snapshot: DevicePreferencesControllerSnapshot): DevicePreferenceValues | null {
   if (snapshot.read.kind !== 'read') return null
   const requested = snapshot.read.value.requested
-  // Legacy `dark` was a whole-surface composite; keep its visual result without mutating the
-  // stored value until the user saves the new model.
   return requested.style === 'dark' ? { ...requested, style: 'sage', theme: 'dark' } : { ...requested }
 }
 
@@ -257,10 +251,6 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
       }
     })
   }
-  // Acceptance finding (2026-10-11): an authoritative read that lands WHILE the user is editing
-  // (the mount refresh can resolve mid-interaction) must never discard the unsaved draft. The
-  // draft is only re-adopted from a snapshot while it is clean; a submit re-arms the adoption so
-  // the read-back (saved or refused) still restores the authoritative values.
   const dirty = useRef(false)
   const [dirtyState, setDirtyState] = useState(false)
 
@@ -329,6 +319,11 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
   }
 
   const unavailable = draft === null
+  const effectiveTheme = draft === null
+    ? null
+    : draft.theme === 'system'
+      ? (snapshot.read.kind === 'read' ? snapshot.read.value.effectiveTheme : null)
+      : draft.theme
 
   return <section className="settings-appearance" aria-labelledby="device-preferences-title">
     <header>
@@ -347,10 +342,7 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
           <span className="appearance-field-label">主题风格</span>
           <div className="style-card-grid" role="radiogroup" aria-label="主题风格">
             {APPEARANCE_STYLE_CARDS.map((card) => {
-              const effective = draft === null ? null : draft.theme === 'system'
-                ? (snapshot.read.kind === 'read' ? snapshot.read.value.effectiveTheme : null)
-                : draft.theme
-              const tokens = effective === null ? null : resolveSageStyleTokens(card.value, effective)
+              const tokens = effectiveTheme === null ? null : resolveSageStyleTokens(card.value, effectiveTheme)
               return <button key={card.value} type="button" role="radio"
               aria-checked={draft?.style === card.value} className={`style-card${draft?.style === card.value ? ' is-selected' : ''}`}
               disabled={unavailable || snapshot.saving}
@@ -385,6 +377,9 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
             })}
           </div>
         </div>
+        {draft !== null && effectiveTheme !== null
+          ? <AppearanceLivePreview style={draft.style} effectiveTheme={effectiveTheme} />
+          : null}
         <div className="appearance-inline-row">
           <span className="appearance-field-label">外观模式</span>
           <div className="appearance-choice-row" role="radiogroup" aria-label="外观模式">
@@ -394,6 +389,9 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
               onToggle={() => update('theme', option.value)} />)}
           </div>
         </div>
+        {draft !== null && effectiveTheme !== null
+          ? <AppearanceLivePreview style={draft.style} effectiveTheme={effectiveTheme} />
+          : null}
         <div className="appearance-inline-row">
           <span className="appearance-field-label">界面密度</span>
           <SegmentedControl options={APPEARANCE_DENSITY_OPTIONS} value={draft?.density ?? 'follow'}

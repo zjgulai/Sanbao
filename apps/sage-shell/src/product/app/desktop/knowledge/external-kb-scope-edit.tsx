@@ -170,7 +170,7 @@ export function ExternalKbScopeEdit({ base, onClose, onSaved, validateRange }: E
         <div className="page-tools">
           <span className="page-note" data-validation-state={effectiveValidation}>范围校验：{RANGE_VALIDATION_LABELS[effectiveValidation]}</span>
           <button type="button" className="text-button" aria-label="校验范围"
-            disabled={validating || containerRefs.length === 0 || validateRange === undefined}
+            disabled={validating || containerRefs.length === 0}
             onClick={runValidation}>{validating ? '校验中…' : '校验范围'}</button>
         </div>
       </div>

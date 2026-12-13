@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { TaskTemplatesModal } from './composer/task-templates-modal.js'
 import { HomeAttentionCard, type HomeAttentionCardProps } from './matter/home-attention-card.js'
 import { useDesktopCopy } from './ui/i18n.js'
 import { Icon } from './ui/icons.js'
@@ -106,6 +107,7 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
   // The card unmounts the moment the key is confirmed, so the "connected" line lives here.
   const copy = useDesktopCopy()
   const [keySaved, setKeySaved] = useState(false)
+  const [templatesOpen, setTemplatesOpen] = useState(false)
   const profileParts = onboardingProfile === undefined
     ? []
     : [...onboardingProfile.markets, ...onboardingProfile.channels, ...onboardingProfile.categories].filter((part) => part.trim() !== '')
@@ -168,7 +170,10 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
     {/* The confirmation card is the one thing to act on while it is open; examples step aside. */}
     {quickStart !== undefined ? null
       : <section className="welcome-suggestions" aria-label="试试这些">
-        <h2 className="welcome-suggestions-title">试试这些</h2>
+        <div className="welcome-suggestions-head">
+          <h2 className="welcome-suggestions-title">试试这些</h2>
+          <button type="button" className="text-button welcome-templates-trigger" onClick={() => setTemplatesOpen(true)}>全部模板</button>
+        </div>
         <div className="suggestion-grid">
           {rankHomeSuggestions(onboardingProfile).map((item) => <button key={item.label} type="button" className="suggestion-card" aria-label={item.label} onClick={() => suggest(enrichPrompt(item.prompt))}>
             <span className="suggestion-icon"><Icon name={item.icon} size={16} /></span>
@@ -177,6 +182,8 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
         </div>
       </section>}
     {attention === undefined ? null : <HomeAttentionCard {...attention} />}
+    <TaskTemplatesModal open={templatesOpen} onClose={() => setTemplatesOpen(false)}
+      onSelect={(prompt) => { setTemplatesOpen(false); suggest(enrichPrompt(prompt)) }} />
   </div>
 }
 
@@ -207,8 +214,13 @@ function CredentialGuideCard({ guide, onSaved }: {
     setFailure({ text: describeCredentialSaveFailure(outcome.kind), reason: outcome.kind === 'refused' ? outcome.code : 'unreachable' })
   }
   return <section className="sg-credential-guide" aria-label="API Key 配置引导">
-    <h2>{copy.home.credentialGuideTitle}</h2>
-    <p className="page-note">{copy.home.credentialGuideNote}</p>
+    <div className="sg-credential-guide-head">
+      <div className="sg-credential-guide-title">
+        <h2>{copy.home.credentialGuideTitle}</h2>
+        <p className="page-note">{copy.home.credentialGuideNote}</p>
+      </div>
+      <span className="sg-credential-badge" data-tone="warning">未配置可用模型</span>
+    </div>
     <div className="sg-credential-form">
       <input type="password" aria-label="DeepSeek API Key" placeholder="粘贴 API Key" autoComplete="off" spellCheck={false}
         value={value} disabled={busy} onChange={(event) => setValue(event.currentTarget.value)}
@@ -216,10 +228,31 @@ function CredentialGuideCard({ guide, onSaved }: {
       <button type="button" className="primary-button" aria-label="保存 API Key" disabled={busy || value.trim() === ''}
         onClick={() => { void save() }}>{busy ? copy.common.saving : copy.home.credentialGuideSubmit}</button>
     </div>
-    {failure === null ? null : <p className="sg-credential-status" role="alert" data-reason={failure.reason}>{failure.text}</p>}
-    <div className="sg-credential-guide-actions">
-      <button type="button" className="text-button" onClick={guide.onConfigure}>使用其他模型</button>
-      <button type="button" className="text-button" onClick={guide.onDismiss}>稍后再说</button>
+    {busy
+      ? <div className="sg-credential-live" role="status">
+        <span className="sg-credential-live-copy">
+          <span className="sg-credential-dot" data-tone="brand" aria-hidden="true" />
+          <span>保存中：正在将密钥写入本机系统钥匙串，请稍候…</span>
+        </span>
+        <span className="sg-credential-badge" data-tone="neutral">保存中</span>
+      </div>
+      : failure === null ? null
+        : <div className="sg-credential-status" role="alert" data-reason={failure.reason}>
+          <span className="sg-credential-live-copy">
+            <span className="sg-credential-dot" data-tone="danger" aria-hidden="true" />
+            <span>{failure.text}</span>
+          </span>
+          <span className="sg-credential-badge" data-tone="danger">{failure.reason === 'unreachable' ? '连接失败' : '保存失败'}</span>
+        </div>}
+    <div className="sg-credential-guide-footer">
+      <div className="sg-credential-trust">
+        <Icon name="check" size={14} />
+        <span>仅保存在本机系统钥匙串，不写入明文日志</span>
+      </div>
+      <div className="sg-credential-guide-actions">
+        <button type="button" className="text-button" onClick={guide.onConfigure}>使用其他模型</button>
+        <button type="button" className="text-button" onClick={guide.onDismiss}>稍后再说</button>
+      </div>
     </div>
   </section>
 }

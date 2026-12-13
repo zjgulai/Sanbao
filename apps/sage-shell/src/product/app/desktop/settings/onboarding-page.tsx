@@ -106,7 +106,7 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
   const [channels, setChannels] = useState<readonly string[]>([])
   const [categories, setCategories] = useState<readonly string[]>([])
   const [theme, setTheme] = useState<ThemeChoice>('system')
-  const [styleChoice, setStyleChoice] = useState<StyleChoice>('sage')
+  const [styleChoice, setStyleChoice] = useState<StyleChoice>('fashion-editorial')
   const [status, setStatus] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
