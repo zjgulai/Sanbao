@@ -7,13 +7,14 @@
  * updates `$SAGE_ROOT/preferences/runtime-capabilities.json`, writes `cordis.local.patch.yml`,
  * and re-seals the active generation (`ADR-0518`).
  */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { encodeQrMatrix, encodeQrPathData } from '../../../qr-encoder.js'
-import { createDesktopKnowledgeBase } from '../client/client.js'
+import { createDesktopKnowledgeBase, type DesktopReadoutDiagnostics } from '../client/client.js'
 import type { SessionControlResult } from '../session/session-controls.js'
 import type { DesktopApprovalGrant } from '../session/session.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import type { SettingsController } from './settings-controller.js'
 
 export interface SandboxCapabilitiesViewState {
   readonly sandboxMode: 'workspace-write' | 'read-only'
@@ -72,10 +73,14 @@ const GRANT_SCOPE_TEXT: Readonly<Record<DesktopApprovalGrant['scope'], string>> 
 
 export function SettingsSandboxCompanionsSection({
   initialState,
+  settings,
+  diagnostics,
   activeApprovalGrants,
   onRevokeApprovalGrant,
 }: {
   readonly initialState?: Partial<SandboxCapabilitiesViewState> | undefined
+  readonly settings?: SettingsController | undefined
+  readonly diagnostics?: DesktopReadoutDiagnostics | undefined
   readonly activeApprovalGrants?: readonly DesktopApprovalGrant[] | undefined
   readonly onRevokeApprovalGrant?: ((grantId: string) => Promise<SessionControlResult>) | undefined
 }): ReactNode {
@@ -83,11 +88,43 @@ export function SettingsSandboxCompanionsSection({
     ...DEFAULT_VIEW,
     ...initialState,
   }))
+  const [settingsSnap, setSettingsSnap] = useState(() => settings?.snapshot())
+  const [protectBusy, setProtectBusy] = useState(false)
+  const [protectNote, setProtectNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [revokingGrantId, setRevokingGrantId] = useState<string | null>(null)
   const [grantNote, setGrantNote] = useState('')
   const [grantRevokeState, setGrantRevokeState] = useState<'idle' | 'ok' | 'unknown' | 'failed'>('idle')
   const [note, setNote] = useState('')
+
+  useEffect(() => {
+    if (settings === undefined) return
+    return settings.subscribe(setSettingsSnap)
+  }, [settings])
+
+  const uiSession = settingsSnap?.read.kind === 'read' ? settingsSnap.read.value.uiSession : undefined
+  const canSaveProtection = settings?.saveUiSession !== undefined && !protectBusy
+
+  const toggleProtection = (
+    key: 'securityTouchIdConfirm' | 'securityNewDeviceAlert' | 'securityIdleLock15m',
+    checked: boolean,
+    label: string,
+  ): void => {
+    if (settings?.saveUiSession === undefined || protectBusy) return
+    setProtectBusy(true)
+    setProtectNote('')
+    void settings.saveUiSession({ [key]: checked }).then((outcome) => {
+      setProtectBusy(false)
+      setProtectNote(
+        outcome.outcome === 'saved'
+          ? `${label}${checked ? '已开启' : '已关闭'}。`
+          : '会话保护偏好保存未成功，请重试。',
+      )
+    }, () => {
+      setProtectBusy(false)
+      setProtectNote('会话保护偏好保存未成功，请重试。')
+    })
+  }
 
   const handleRevokeGrant = async (grantId: string) => {
     if (onRevokeApprovalGrant === undefined || revokingGrantId !== null) return
@@ -304,6 +341,86 @@ export function SettingsSandboxCompanionsSection({
           {grantNote !== '' ? <p className="page-note" role="status" data-revoke-result={grantRevokeState}>{grantNote}</p> : null}
         </section>
         : null}
+
+      <section className="settings-observed-group settings-observed-card" aria-label="数据根归属与安全启动门控">
+        <div className="models-section-head">
+          <h3>数据根归属与安全启动门控</h3>
+          <span className="settings-policy-badge" data-seal-state={diagnostics?.dataRoot ? 'sealed' : 'pending'}>
+            {diagnostics?.dataRoot ? '0600 已封印' : '待核验'}
+          </span>
+        </div>
+        <p className="page-note">
+          当前数据目录绑定本机 hardware/safeStorage 钥匙串与当前账号，跨账号或越权文件写入会被启动门控拦截。
+        </p>
+        <details className="matter-admin-details">
+          <summary>查看归属回执</summary>
+          <p className="page-note">
+            {`数据目录：${diagnostics?.dataRoot || '未读到'} · 清单摘要：${diagnostics?.manifestSha256Short ?? '未读到'}`}
+          </p>
+        </details>
+      </section>
+
+      <section className="settings-observed-group settings-observed-card" aria-label="高风险操作与会话保护">
+        <h3>高风险操作与会话保护</h3>
+        <ul>
+          <li className="settings-observed-row">
+            <span className="settings-row-text">
+              <strong>外部发布与付费动作需生物识别复核</strong>
+              <small>包含发送对外邮件、变更账单限额与授权新连接器前进行本机身份复核。</small>
+            </span>
+            <input
+              type="checkbox"
+              className="sg-toggle-input"
+              aria-label="外部发布与付费动作需生物识别复核"
+              checked={uiSession?.securityTouchIdConfirm === true}
+              disabled={!canSaveProtection}
+              onChange={(event) => toggleProtection('securityTouchIdConfirm', event.currentTarget.checked, '高风险生物识别复核')}
+            />
+          </li>
+          <li className="settings-observed-row">
+            <span className="settings-row-text">
+              <strong>新设备登录即时提醒</strong>
+              <small>有新终端验证登录时记录提醒并要求本机复核。</small>
+            </span>
+            <input
+              type="checkbox"
+              className="sg-toggle-input"
+              aria-label="新设备登录即时提醒"
+              checked={uiSession?.securityNewDeviceAlert === true}
+              disabled={!canSaveProtection}
+              onChange={(event) => toggleProtection('securityNewDeviceAlert', event.currentTarget.checked, '新设备登录即时提醒')}
+            />
+          </li>
+          <li className="settings-observed-row">
+            <span className="settings-row-text">
+              <strong>闲置 15 分钟后自动锁定桌面端</strong>
+              <small>锁定期间本地自动化与调度规则保持按计划执行。</small>
+            </span>
+            <input
+              type="checkbox"
+              className="sg-toggle-input"
+              aria-label="闲置 15 分钟后自动锁定桌面端"
+              checked={uiSession?.securityIdleLock15m === true}
+              disabled={!canSaveProtection}
+              onChange={(event) => toggleProtection('securityIdleLock15m', event.currentTarget.checked, '闲置 15 分钟自动锁定')}
+            />
+          </li>
+        </ul>
+        {settings === undefined
+          ? <p className="page-note">当前仅展示，连接本机设置服务后可保存本地会话保护偏好。</p>
+          : null}
+        {protectNote !== '' ? <p className="page-note" role="status">{protectNote}</p> : null}
+      </section>
+
+      <section className="settings-observed-group settings-observed-card" aria-label="多端登录设备">
+        <div className="models-section-head">
+          <h3>已登录设备</h3>
+          <span className="settings-policy-badge">当前设备</span>
+        </div>
+        <p className="page-note">
+          当前桌面版本仅追踪本机单设备会话与一次性手机配对审批码；跨设备远程下线能力随云端账户同步服务一并开放。
+        </p>
+      </section>
     </section>
   )
 }

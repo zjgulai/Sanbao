@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
+import type { UpdateChannel } from '../../../../appservice/contracts.js'
 import type { DesktopAppUpdaterStatus } from '../client/client-readout-parsers.js'
 import { runDesktopUpdaterAction } from '../session/governance.js'
 import { useDesktopLocale } from '../ui/i18n.js'
+import type { SettingsController } from './settings-controller.js'
 
 function describeUpdaterStatus(updater: DesktopAppUpdaterStatus | undefined, locale: 'zh' | 'en'): {
   readonly headline: string
@@ -58,15 +60,40 @@ function describeUpdaterStatus(updater: DesktopAppUpdaterStatus | undefined, loc
   }
 }
 
+const UPDATE_CHANNEL_CARDS: readonly {
+  readonly id: UpdateChannel
+  readonly title: string
+  readonly description: string
+}[] = [
+  { id: 'stable', title: '稳定版通道 (Stable)', description: '面向生产环境，每两周发布一次全量回归版本。' },
+  { id: 'beta', title: '先行体验通道 (Beta)', description: '提前体验新工作台组件与实验性多专家编排能力。' },
+]
+
 export function SettingsUpdaterSection({
   updater,
+  settings,
 }: {
   readonly updater?: DesktopAppUpdaterStatus | undefined
+  readonly settings?: SettingsController
 }): ReactNode {
   const locale = useDesktopLocale()
   const [liveStatus, setLiveStatus] = useState<DesktopAppUpdaterStatus | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [actionMessage, setActionMessage] = useState('')
+  const [settingsSnap, setSettingsSnap] = useState(() => settings?.snapshot())
+  const [channelBusy, setChannelBusy] = useState(false)
+  const [channelNote, setChannelNote] = useState('')
+
+  useEffect(() => {
+    if (settings === undefined) return
+    const unsub = settings.subscribe(setSettingsSnap)
+    return unsub
+  }, [settings])
+
+  const selectedChannel: UpdateChannel =
+    settingsSnap?.read.kind === 'read' && settingsSnap.read.value.uiSession?.updateChannel !== undefined
+      ? settingsSnap.read.value.uiSession.updateChannel
+      : 'stable'
 
   const effective = liveStatus ?? updater
   const summary = describeUpdaterStatus(effective, locale)
@@ -75,6 +102,23 @@ export function SettingsUpdaterSection({
     && effective.state !== 'unconfigured'
     && effective.state !== 'unsupported'
   const canInstall = effective?.state === 'downloaded'
+
+  const selectChannel = async (channel: UpdateChannel): Promise<void> => {
+    if (channelBusy) return
+    if (settings?.saveUiSession === undefined) {
+      setChannelNote('当前仅展示，连接本机设置服务后可保存更新通道偏好。')
+      return
+    }
+    setChannelBusy(true)
+    setChannelNote('')
+    const outcome = await settings.saveUiSession({ updateChannel: channel })
+    setChannelBusy(false)
+    setChannelNote(
+      outcome.outcome === 'saved'
+        ? '已保存更新通道偏好，将在公证发布源接入后生效。'
+        : '更新通道保存未成功，请重试。',
+    )
+  }
 
   const triggerCheck = async (): Promise<void> => {
     if (busy) return
@@ -135,6 +179,61 @@ export function SettingsUpdaterSection({
         </div>
       </div>
       {actionMessage !== '' ? <p className="page-note" role="status">{actionMessage}</p> : null}
+
+      <div className="settings-channel-block">
+        <h4>更新通道与安装策略</h4>
+        <div className="settings-strategy-grid" role="radiogroup" aria-label="更新通道">
+          {UPDATE_CHANNEL_CARDS.map((card) => {
+            const active = selectedChannel === card.id
+            return (
+              <button
+                key={card.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={`settings-strategy-card${active ? ' is-selected' : ''}`}
+                disabled={channelBusy || settings?.saveUiSession === undefined}
+                onClick={() => { void selectChannel(card.id) }}
+              >
+                <div className="models-section-head">
+                  <strong>{card.title}</strong>
+                  {active ? <span className="settings-policy-badge">当前</span> : null}
+                </div>
+                <small>{card.description}</small>
+              </button>
+            )
+          })}
+        </div>
+        {channelNote !== '' ? <p className="page-note" role="status">{channelNote}</p> : null}
+      </div>
+
+      <section className="settings-observed-group" aria-label="发行说明">
+        <h4>当前版本发行说明</h4>
+        {effective?.releaseNotes ? (
+          <p className="page-note">{effective.releaseNotes}</p>
+        ) : (
+          <ul className="workspace-list">
+            <li className="matter-row partition-row"><div className="partition-row-main"><strong>Side-Chat 独立侧边追问</strong><small>支持在不中断主任务的情况下检索规则并采纳建议。</small></div></li>
+            <li className="matter-row partition-row"><div className="partition-row-main"><strong>高危写入 CAS 校验与审批记忆</strong><small>本地文件回写前强制校验 SHA-256，防止并发覆盖。</small></div></li>
+            <li className="matter-row partition-row"><div className="partition-row-main"><strong>实时用量浮层与离线诊断导出</strong><small>展示非缓存输入与缓存读取占比，诊断包自动脱敏。</small></div></li>
+          </ul>
+        )}
+      </section>
+
+      <section className="settings-observed-group" aria-label="法律与开源声明">
+        <details className="matter-admin-details">
+          <summary>服务条款</summary>
+          <p className="page-note">本地计算、工作区文件与密码钥匙串始终留在当前设备；高风险外部动作受用户显式审批控制。</p>
+        </details>
+        <details className="matter-admin-details">
+          <summary>隐私政策</summary>
+          <p className="page-note">API Key 由主进程 safeStorage 单向加密托管，诊断包与轨迹导出自动剥离本机路径与密钥片段。</p>
+        </details>
+        <details className="matter-admin-details">
+          <summary>第三方开源许可声明</summary>
+          <p className="page-note">Sage Desktop 基于 Electron、React、Chromium 与本地开源运行时组件构建，随发行包附带完整许可文本。</p>
+        </details>
+      </section>
     </section>
   )
 }

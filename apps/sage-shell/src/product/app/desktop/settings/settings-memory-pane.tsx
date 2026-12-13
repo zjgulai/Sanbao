@@ -40,6 +40,8 @@ export function MemoryPane(): ReactNode {
   const [creatingCategory, setCreatingCategory] = useState<MemoryCategory | null>(null)
   const [createDraft, setCreateDraft] = useState('')
   const [modelDraft, setModelDraft] = useState<string | null>(null)
+  const [quickCategory, setQuickCategory] = useState<MemoryCategory>('about-me')
+  const [quickContent, setQuickContent] = useState('')
   // A16: one regression-evidence input per draft proposal, keyed by proposal id.
   const [evidenceRefs, setEvidenceRefs] = useState<Record<string, string>>({})
   // W5 (ADR-0510): irreversible ledger writes arm first, execute on the second click.
@@ -91,7 +93,38 @@ export function MemoryPane(): ReactNode {
       <div className="settings-pane-head">
         <h2>记忆</h2>
         <span className="settings-saved-pill">✓ 已保存</span>
+        {items.length > 0 && armed !== 'clear-all'
+          ? <button
+              type="button"
+              className="text-button danger-button"
+              disabled={busy}
+              aria-label="清空全部记忆"
+              onClick={() => setArmed('clear-all')}
+            >
+              清空全部记忆
+            </button>
+          : null}
       </div>
+      {armed === 'clear-all'
+        ? <div className="settings-observed-group settings-observed-card" role="alertdialog" aria-label="确认清空全部记忆">
+          <p className="settings-observed-note">确认清空全部长期记忆？清空后专家将不再自动参考以下业务偏好。</p>
+          <div className="sg-row-actions">
+            <button type="button" className="text-button" disabled={busy} aria-label="取消清空全部记忆" onClick={() => setArmed(null)}>取消</button>
+            <button
+              type="button"
+              className="text-button danger-button"
+              disabled={busy}
+              aria-label="确认清空全部记忆"
+              onClick={() => {
+                setArmed(null)
+                void write({ action: 'items-clear-all' })
+              }}
+            >
+              确认清空
+            </button>
+          </div>
+        </div>
+        : null}
     </header>
 
     <section className="settings-observed-group settings-observed-card" aria-label="自动记忆">
@@ -153,6 +186,21 @@ export function MemoryPane(): ReactNode {
           aria-checked={settings.recallEnabled}
           disabled={busy}
           onClick={() => { void write({ action: 'settings-update', recallEnabled: !settings.recallEnabled }) }} />
+      </div>
+    </section>
+
+    <section className="settings-observed-group settings-observed-card" aria-label="新增记忆时在会话中提示">
+      <div className="settings-observed-row">
+        <span className="settings-row-text">
+          <strong>新增记忆时在会话中提示</strong>
+          <small>当系统提炼出新的长期偏好时，直接在对话内显示确认或撤回入口。</small>
+        </span>
+        <button type="button" role="switch"
+          className={`switch-pill${settings.promptOnNewMemory !== false ? ' active' : ''}`}
+          aria-label="切换 新增记忆时在会话中提示"
+          aria-checked={settings.promptOnNewMemory !== false}
+          disabled={busy}
+          onClick={() => { void write({ action: 'settings-update', promptOnNewMemory: !(settings.promptOnNewMemory !== false) }) }} />
       </div>
     </section>
 
@@ -335,6 +383,43 @@ export function MemoryPane(): ReactNode {
             </label>}
           </div>)}
     </section>}
+
+    <section className="settings-observed-group settings-observed-card" aria-label="快速添加固定偏好">
+      <h3>快速添加固定偏好</h3>
+      <div className="settings-inline-input settings-memory-edit">
+        <select
+          aria-label="快速添加记忆分类"
+          value={quickCategory}
+          disabled={busy}
+          onChange={(event) => setQuickCategory(event.currentTarget.value as MemoryCategory)}
+        >
+          {CATEGORY_ORDER.map((category) => (
+            <option key={category} value={category}>{MEMORY_CATEGORY_LABELS[category]}</option>
+          ))}
+        </select>
+        <input
+          type="text"
+          value={quickContent}
+          aria-label="快速添加固定偏好内容"
+          placeholder="输入要长期记住的业务背景或输出要求…"
+          disabled={busy}
+          onChange={(event) => setQuickContent(event.currentTarget.value)}
+        />
+        <button
+          type="button"
+          className="primary-button"
+          aria-label="快速添加记忆"
+          disabled={busy || quickContent.trim() === ''}
+          onClick={() => {
+            void write({ action: 'item-create', category: quickCategory, content: quickContent.trim() }).then(() => {
+              setQuickContent('')
+            })
+          }}
+        >
+          添加记忆
+        </button>
+      </div>
+    </section>
 
     {notice !== null ? <p className="settings-observed-note" role="alert">{notice}</p> : null}
     <p className="settings-observed-note">每个工作区单独的规则请写在工作区设置里，个人记忆只有你自己可见。</p>

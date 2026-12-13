@@ -1098,7 +1098,8 @@ export type MemoryWriteRequest =
     readonly source?: { readonly kind: string; readonly refId: string; readonly label: string }
   }
   | { readonly kind: 'item-remove'; readonly memoryId: string }
-  | { readonly kind: 'settings-update'; readonly autoMemory?: boolean; readonly distillModel?: string; readonly recallEnabled?: boolean }
+  | { readonly kind: 'items-clear-all' }
+  | { readonly kind: 'settings-update'; readonly autoMemory?: boolean; readonly distillModel?: string; readonly recallEnabled?: boolean; readonly promptOnNewMemory?: boolean }
   /** A16: one draft from a failure cluster. The store stamps the id and refuses duplicates. */
   | {
     readonly kind: 'proposal-create'
@@ -2406,6 +2407,12 @@ export function parseTokenLimitPatch(value: unknown): Partial<LocalTokenLimitVal
  *  and the user's market/channel/category picks. It lives in the settings document, not the
  *  display preferences, because the picks are profile data — they decide which experts and
  *  assignment examples the product recommends, not how a fact is drawn. */
+export const ONBOARDING_MARKETS = ['美国', '德国', '英国', '法国', '日本', '东南亚', '中东', '其他'] as const
+export const ONBOARDING_CHANNELS = ['Amazon', '独立站', 'TikTok Shop', 'Temu', '线下零售', 'B2B 批发'] as const
+export const ONBOARDING_CATEGORIES = ['家用小家电', '个护美妆', '母婴', '户外运动', '家居', '3C 配件'] as const
+export const ONBOARDING_CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'CNY'] as const
+export type OnboardingCurrency = (typeof ONBOARDING_CURRENCIES)[number]
+
 export interface OnboardingSettingsValues {
   readonly completed: boolean
   readonly step: number
@@ -2416,15 +2423,12 @@ export interface OnboardingSettingsValues {
    *  it lives beside the wizard facts because both answer "has the user seen this first-run
    *  surface", not because it is a wizard step or a profile pick. */
   readonly credentialPromptDismissed: boolean
+  /** Stitch 2.7 (`app_74`/`app_99`): optional profile role title & settlement currency. */
+  readonly roleTitle?: string
+  readonly defaultCurrency?: OnboardingCurrency
 }
 
-/** The S002 option lists are closed sets: the wizard offers exactly these chips, so the wire
- *  grammar refuses anything else instead of storing free text nobody can render. */
-export const ONBOARDING_MARKETS = ['美国', '德国', '英国', '法国', '日本', '东南亚', '中东', '其他'] as const
-export const ONBOARDING_CHANNELS = ['Amazon', '独立站', 'TikTok Shop', 'Temu', '线下零售', 'B2B 批发'] as const
-export const ONBOARDING_CATEGORIES = ['家用小家电', '个护美妆', '母婴', '户外运动', '家居', '3C 配件'] as const
-
-export const ONBOARDING_KEYS = ['completed', 'step', 'markets', 'channels', 'categories', 'credentialPromptDismissed'] as const
+export const ONBOARDING_KEYS = ['completed', 'step', 'markets', 'channels', 'categories', 'credentialPromptDismissed', 'roleTitle', 'defaultCurrency'] as const
 
 export const ONBOARDING_DEFAULTS: OnboardingSettingsValues = {
   completed: false,
@@ -2450,6 +2454,13 @@ export function readOnboardingSettingsValues(value: unknown): OnboardingSettings
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return ONBOARDING_DEFAULTS
   const record = value as Record<string, unknown>
   const step = record.step
+  const roleTitle = typeof record.roleTitle === 'string' && record.roleTitle.trim() !== '' && record.roleTitle.length <= 60
+    ? record.roleTitle.trim()
+    : undefined
+  const defaultCurrency = typeof record.defaultCurrency === 'string'
+    && (ONBOARDING_CURRENCIES as readonly string[]).includes(record.defaultCurrency)
+    ? (record.defaultCurrency as OnboardingCurrency)
+    : undefined
   return {
     completed: record.completed === true,
     step: typeof step === 'number' && Number.isInteger(step) && step >= 1 && step <= 3 ? step : 1,
@@ -2457,10 +2468,12 @@ export function readOnboardingSettingsValues(value: unknown): OnboardingSettings
     channels: pickClosedList(record.channels, ONBOARDING_CHANNELS),
     categories: pickClosedList(record.categories, ONBOARDING_CATEGORIES),
     credentialPromptDismissed: record.credentialPromptDismissed === true,
+    ...(roleTitle === undefined ? {} : { roleTitle }),
+    ...(defaultCurrency === undefined ? {} : { defaultCurrency }),
   }
 }
 
-/** The closed write grammar: the five onboarding keys, at least one. Lists must already be
+/** The closed write grammar: the onboarding keys, at least one. Lists must already be
  *  members of the S002 option sets — the wizard sends complete selections, so a patch replaces
  *  the list wholesale rather than merging. */
 export function parseOnboardingPatch(value: unknown): Partial<OnboardingSettingsValues> | undefined {
@@ -2475,6 +2488,8 @@ export function parseOnboardingPatch(value: unknown): Partial<OnboardingSettings
   if ('channels' in record && !isClosedPickList(record.channels, ONBOARDING_CHANNELS)) return undefined
   if ('categories' in record && !isClosedPickList(record.categories, ONBOARDING_CATEGORIES)) return undefined
   if ('credentialPromptDismissed' in record && typeof record.credentialPromptDismissed !== 'boolean') return undefined
+  if ('roleTitle' in record && (typeof record.roleTitle !== 'string' || record.roleTitle.length > 60)) return undefined
+  if ('defaultCurrency' in record && (typeof record.defaultCurrency !== 'string' || !(ONBOARDING_CURRENCIES as readonly string[]).includes(record.defaultCurrency))) return undefined
   return record as Partial<OnboardingSettingsValues>
 }
 
@@ -2500,6 +2515,7 @@ export interface NotificationSettingsValues {
   readonly dndEnd: string
   readonly badgeNeedsAction: boolean
   readonly inboxWakeTier?: 'digest' | 'todo' | 'proactive'
+  readonly feishuForwardAfter3m?: boolean
 }
 
 export const NOTIFICATION_MATRIX_TYPES = ['needsAction', 'taskDone', 'mention', 'billing'] as const
@@ -2509,7 +2525,7 @@ export const NOTIFICATION_KEYS = [
   'taskDoneInApp', 'taskDonePush', 'taskDoneEmail',
   'mentionInApp', 'mentionPush', 'mentionEmail',
   'billingInApp', 'billingPush', 'billingEmail',
-  'dndEnabled', 'dndStart', 'dndEnd', 'badgeNeedsAction', 'inboxWakeTier',
+  'dndEnabled', 'dndStart', 'dndEnd', 'badgeNeedsAction', 'inboxWakeTier', 'feishuForwardAfter3m',
 ] as const
 
 /** Defaults: in-app reminders on (the notification center exists), push/email off (no delivery
@@ -2532,10 +2548,13 @@ function isClockTime(value: unknown): value is string {
 export function readNotificationSettingsValues(value: unknown): NotificationSettingsValues {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return NOTIFICATION_DEFAULTS
   const record = value as Record<string, unknown>
-  const pick = (key: Exclude<keyof NotificationSettingsValues, 'dndStart' | 'dndEnd' | 'inboxWakeTier'>): boolean =>
+  const pick = (key: Exclude<keyof NotificationSettingsValues, 'dndStart' | 'dndEnd' | 'inboxWakeTier' | 'feishuForwardAfter3m'>): boolean =>
     typeof record[key] === 'boolean' ? record[key] as boolean : NOTIFICATION_DEFAULTS[key]
   const wakeTier = record.inboxWakeTier === 'digest' || record.inboxWakeTier === 'todo' || record.inboxWakeTier === 'proactive'
     ? record.inboxWakeTier
+    : undefined
+  const feishuForwardAfter3m = typeof record.feishuForwardAfter3m === 'boolean'
+    ? record.feishuForwardAfter3m
     : undefined
   return {
     needsActionInApp: pick('needsActionInApp'), needsActionPush: pick('needsActionPush'), needsActionEmail: pick('needsActionEmail'),
@@ -2547,6 +2566,7 @@ export function readNotificationSettingsValues(value: unknown): NotificationSett
     dndEnd: isClockTime(record.dndEnd) ? record.dndEnd : NOTIFICATION_DEFAULTS.dndEnd,
     badgeNeedsAction: pick('badgeNeedsAction'),
     ...(wakeTier === undefined ? {} : { inboxWakeTier: wakeTier }),
+    ...(feishuForwardAfter3m === undefined ? {} : { feishuForwardAfter3m }),
   }
 }
 
@@ -2603,11 +2623,27 @@ export function parseAccessibilityPatch(value: unknown): Partial<AccessibilitySe
 }
 
 /** ADR-0642 (SRG-03): bounded device-local UI continuity state (`sage.settings.v1` seventh family). */
+export const MODEL_ROUTING_STRATEGIES = ['balanced', 'deep', 'fast'] as const
+export type ModelRoutingStrategy = (typeof MODEL_ROUTING_STRATEGIES)[number]
+
+export const UPDATE_CHANNELS = ['stable', 'beta'] as const
+export type UpdateChannel = (typeof UPDATE_CHANNELS)[number]
+
+export const STAGE_MODEL_KEYS = ['primary', 'deepAnalysis', 'structuredData'] as const
+export type StageModelKey = (typeof STAGE_MODEL_KEYS)[number]
+
 export interface UiSessionSettingsValues {
   readonly draftsByMatter: Readonly<Record<string, string>>
   readonly commandRecents: readonly string[]
   readonly sidebarCollapsed: boolean
   readonly expandedSidebarGroups: readonly string[]
+  readonly modelRoutingStrategy?: ModelRoutingStrategy
+  readonly stageModelPrefs?: Readonly<Partial<Record<StageModelKey, string>>>
+  readonly securityTouchIdConfirm?: boolean
+  readonly securityNewDeviceAlert?: boolean
+  readonly securityIdleLock15m?: boolean
+  readonly updateChannel?: UpdateChannel
+  readonly globalQuickLaunchShortcut?: string
 }
 
 export const MAX_UI_SESSION_DRAFTS = 16
@@ -2651,14 +2687,48 @@ function sanitizeUiSessionIdList(raw: unknown, maxItems: number, maxChars: numbe
   return out
 }
 
+function sanitizeStageModelPrefs(raw: unknown): Readonly<Partial<Record<StageModelKey, string>>> | undefined {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const out: Partial<Record<StageModelKey, string>> = {}
+  let hasEntry = false
+  for (const key of STAGE_MODEL_KEYS) {
+    const val = (raw as Record<string, unknown>)[key]
+    if (typeof val === 'string' && val.trim() !== '' && val.length <= 120) {
+      out[key] = val.trim()
+      hasEntry = true
+    }
+  }
+  return hasEntry ? out : undefined
+}
+
 export function readUiSessionSettingsValues(value: unknown): UiSessionSettingsValues {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return UI_SESSION_SETTINGS_DEFAULTS
   const record = value as Record<string, unknown>
+  const modelRoutingStrategy = typeof record.modelRoutingStrategy === 'string'
+    && (MODEL_ROUTING_STRATEGIES as readonly string[]).includes(record.modelRoutingStrategy)
+    ? (record.modelRoutingStrategy as ModelRoutingStrategy)
+    : undefined
+  const stageModelPrefs = sanitizeStageModelPrefs(record.stageModelPrefs)
+  const updateChannel = typeof record.updateChannel === 'string'
+    && (UPDATE_CHANNELS as readonly string[]).includes(record.updateChannel)
+    ? (record.updateChannel as UpdateChannel)
+    : undefined
+  const globalQuickLaunchShortcut = typeof record.globalQuickLaunchShortcut === 'string'
+    && record.globalQuickLaunchShortcut.trim() !== '' && record.globalQuickLaunchShortcut.length <= 40
+    ? record.globalQuickLaunchShortcut.trim()
+    : undefined
   return {
     draftsByMatter: sanitizeUiSessionDrafts(record.draftsByMatter),
     commandRecents: sanitizeUiSessionIdList(record.commandRecents, MAX_UI_SESSION_COMMAND_RECENTS, 64),
     sidebarCollapsed: typeof record.sidebarCollapsed === 'boolean' ? record.sidebarCollapsed : false,
     expandedSidebarGroups: sanitizeUiSessionIdList(record.expandedSidebarGroups, MAX_UI_SESSION_SIDEBAR_GROUPS, 128),
+    ...(modelRoutingStrategy === undefined ? {} : { modelRoutingStrategy }),
+    ...(stageModelPrefs === undefined ? {} : { stageModelPrefs }),
+    ...(typeof record.securityTouchIdConfirm === 'boolean' ? { securityTouchIdConfirm: record.securityTouchIdConfirm } : {}),
+    ...(typeof record.securityNewDeviceAlert === 'boolean' ? { securityNewDeviceAlert: record.securityNewDeviceAlert } : {}),
+    ...(typeof record.securityIdleLock15m === 'boolean' ? { securityIdleLock15m: record.securityIdleLock15m } : {}),
+    ...(updateChannel === undefined ? {} : { updateChannel }),
+    ...(globalQuickLaunchShortcut === undefined ? {} : { globalQuickLaunchShortcut }),
   }
 }
 
@@ -2667,7 +2737,19 @@ export function parseUiSessionPatch(value: unknown): Partial<UiSessionSettingsVa
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
   if (keys.length === 0) return undefined
-  const allowed = new Set(['draftsByMatter', 'commandRecents', 'sidebarCollapsed', 'expandedSidebarGroups'])
+  const allowed = new Set([
+    'draftsByMatter',
+    'commandRecents',
+    'sidebarCollapsed',
+    'expandedSidebarGroups',
+    'modelRoutingStrategy',
+    'stageModelPrefs',
+    'securityTouchIdConfirm',
+    'securityNewDeviceAlert',
+    'securityIdleLock15m',
+    'updateChannel',
+    'globalQuickLaunchShortcut',
+  ])
   if (!keys.every((key) => allowed.has(key))) return undefined
   let draftsByMatter: Readonly<Record<string, string>> | undefined
   if (Object.hasOwn(record, 'draftsByMatter')) {
@@ -2701,11 +2783,66 @@ export function parseUiSessionPatch(value: unknown): Partial<UiSessionSettingsVa
     if (!record.expandedSidebarGroups.every((item) => typeof item === 'string' && item.length > 0 && item.length <= 128)) return undefined
     expandedSidebarGroups = sanitizeUiSessionIdList(record.expandedSidebarGroups, MAX_UI_SESSION_SIDEBAR_GROUPS, 128)
   }
+  let modelRoutingStrategy: ModelRoutingStrategy | undefined
+  if (Object.hasOwn(record, 'modelRoutingStrategy')) {
+    if (typeof record.modelRoutingStrategy !== 'string' || !(MODEL_ROUTING_STRATEGIES as readonly string[]).includes(record.modelRoutingStrategy)) {
+      return undefined
+    }
+    modelRoutingStrategy = record.modelRoutingStrategy as ModelRoutingStrategy
+  }
+  let stageModelPrefs: Readonly<Partial<Record<StageModelKey, string>>> | undefined
+  if (Object.hasOwn(record, 'stageModelPrefs')) {
+    const rawStage = record.stageModelPrefs
+    if (rawStage === null || typeof rawStage !== 'object' || Array.isArray(rawStage)) return undefined
+    const stageKeys = Object.keys(rawStage as Record<string, unknown>)
+    if (!stageKeys.every((k) => (STAGE_MODEL_KEYS as readonly string[]).includes(k))) return undefined
+    const cleanedStage: Partial<Record<StageModelKey, string>> = {}
+    for (const k of stageKeys as StageModelKey[]) {
+      const v = (rawStage as Record<string, unknown>)[k]
+      if (typeof v !== 'string' || v.length > 120) return undefined
+      if (v.trim() !== '') cleanedStage[k] = v.trim()
+    }
+    stageModelPrefs = cleanedStage
+  }
+  let securityTouchIdConfirm: boolean | undefined
+  if (Object.hasOwn(record, 'securityTouchIdConfirm')) {
+    if (typeof record.securityTouchIdConfirm !== 'boolean') return undefined
+    securityTouchIdConfirm = record.securityTouchIdConfirm
+  }
+  let securityNewDeviceAlert: boolean | undefined
+  if (Object.hasOwn(record, 'securityNewDeviceAlert')) {
+    if (typeof record.securityNewDeviceAlert !== 'boolean') return undefined
+    securityNewDeviceAlert = record.securityNewDeviceAlert
+  }
+  let securityIdleLock15m: boolean | undefined
+  if (Object.hasOwn(record, 'securityIdleLock15m')) {
+    if (typeof record.securityIdleLock15m !== 'boolean') return undefined
+    securityIdleLock15m = record.securityIdleLock15m
+  }
+  let updateChannel: UpdateChannel | undefined
+  if (Object.hasOwn(record, 'updateChannel')) {
+    if (typeof record.updateChannel !== 'string' || !(UPDATE_CHANNELS as readonly string[]).includes(record.updateChannel)) {
+      return undefined
+    }
+    updateChannel = record.updateChannel as UpdateChannel
+  }
+  let globalQuickLaunchShortcut: string | undefined
+  if (Object.hasOwn(record, 'globalQuickLaunchShortcut')) {
+    if (typeof record.globalQuickLaunchShortcut !== 'string' || record.globalQuickLaunchShortcut.length > 40) return undefined
+    globalQuickLaunchShortcut = record.globalQuickLaunchShortcut.trim()
+  }
   return {
     ...(draftsByMatter === undefined ? {} : { draftsByMatter }),
     ...(commandRecents === undefined ? {} : { commandRecents }),
     ...(sidebarCollapsed === undefined ? {} : { sidebarCollapsed }),
     ...(expandedSidebarGroups === undefined ? {} : { expandedSidebarGroups }),
+    ...(modelRoutingStrategy === undefined ? {} : { modelRoutingStrategy }),
+    ...(stageModelPrefs === undefined ? {} : { stageModelPrefs }),
+    ...(securityTouchIdConfirm === undefined ? {} : { securityTouchIdConfirm }),
+    ...(securityNewDeviceAlert === undefined ? {} : { securityNewDeviceAlert }),
+    ...(securityIdleLock15m === undefined ? {} : { securityIdleLock15m }),
+    ...(updateChannel === undefined ? {} : { updateChannel }),
+    ...(globalQuickLaunchShortcut === undefined ? {} : { globalQuickLaunchShortcut }),
   }
 }
 

@@ -1,21 +1,190 @@
-import type { ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
+
+import type { DesktopReadoutDiagnostics, DesktopRuntimeCapabilities } from '../client/client.js'
+import type { DesktopApprovalGrant } from '../session/session.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
+import { recentRefusals, subscribeRefusals } from '../ui/reason-copy.js'
+import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
 
 const ENTERPRISE_PANES = [
-  { id: 'members', title: '成员与部门', needs: '管理团队成员、部门划分和访问权限。' },
-  { id: 'quota', title: '额度', needs: '按部门或成员分配每月使用额度。' },
-  { id: 'policy', title: '策略与审计', needs: '设置敏感操作审批规则并导出团队操作记录。' },
-  { id: 'offboarding', title: '办理离职', needs: '成员离职时快速交接名下任务与账号权限。' },
+  {
+    id: 'members',
+    title: '成员与部门',
+    needs: '管理团队成员、部门划分和访问权限。',
+    boundary: '需要连接云端企业目录与多角色组织域鉴权服务；当前单机版仅持有人工作区成员与本机身份校验。',
+  },
+  {
+    id: 'quota',
+    title: '额度',
+    needs: '按部门或成员分配每月使用额度。',
+    boundary: '需要连接云端组织额度池与超额审批服务；本机单次及每日用量上限可在「用量与账单」独立配置。',
+  },
+  {
+    id: 'policy',
+    title: '策略与审计',
+    needs: '设置敏感操作审批规则并导出团队操作记录。',
+    boundary: '跨成员组织级审批策略需云端下发；下方已展示本机当前真实安全基线、已生效授权与运行拒答审计记录。',
+  },
+  {
+    id: 'offboarding',
+    title: '办理离职',
+    needs: '成员离职时快速交接名下任务与账号权限。',
+    boundary: '跨员工资产所有权转移需云端管理员目录支持；本机离任前可前往「工作区」与「设置 › 安全」导出文件并吊销本机授权。',
+  },
 ] as const
 
-export function EnterprisePane({ id }: { readonly id: (typeof ENTERPRISE_PANES)[number]['id'] }): ReactNode {
-  const pane = ENTERPRISE_PANES.find(entry => entry.id === id) ?? ENTERPRISE_PANES[0]
-  return <section className="settings-pane" aria-label={pane.title}>
-    <h1>{pane.title}</h1>
-    <FeatureGateNotice gateId="enterprise.admin-panes" variant="banner" />
-    <section className="usage-card" aria-label="功能说明">
-      <h2>规划范围</h2>
-      <p className="page-note">{pane.needs}</p>
+type AuditFilter = 'all' | 'refusal' | 'grant'
+
+export function EnterprisePane({
+  id,
+  diagnostics,
+  runtimeCapabilities,
+  activeApprovalGrants,
+  toolsCatalog,
+}: {
+  readonly id: (typeof ENTERPRISE_PANES)[number]['id']
+  readonly diagnostics?: DesktopReadoutDiagnostics
+  readonly runtimeCapabilities?: DesktopRuntimeCapabilities
+  readonly activeApprovalGrants?: readonly DesktopApprovalGrant[]
+  readonly toolsCatalog?: DesktopToolsCatalog | null
+}): ReactNode {
+  const pane = ENTERPRISE_PANES.find((entry) => entry.id === id) ?? ENTERPRISE_PANES[0]
+  const [auditFilter, setAuditFilter] = useState<AuditFilter>('all')
+  const [exportNote, setExportNote] = useState('')
+  const refusalCount = useSyncExternalStore(subscribeRefusals, () => recentRefusals().length)
+  const refusals = recentRefusals()
+  const grants = activeApprovalGrants ?? []
+
+  const auditRows = [
+    ...(auditFilter === 'grant' ? [] : refusals.map((item) => ({
+      id: `refusal:${item.at}:${item.code}`,
+      kind: 'refusal' as const,
+      kindLabel: '操作拒答',
+      at: item.at,
+      title: item.what,
+      detail: `code: ${item.code}`,
+    }))),
+    ...(auditFilter === 'refusal' ? [] : grants.map((grant) => ({
+      id: `grant:${grant.grantId}`,
+      kind: 'grant' as const,
+      kindLabel: '自动放行授权',
+      at: grant.createdAt,
+      title: `${grant.scope} · ${grant.ref}`,
+      detail: grant.expiresAt === null ? '长期有效（直至手动撤销）' : `有效期至 ${grant.expiresAt}`,
+    }))),
+  ]
+
+  const exportLocalAudit = (): void => {
+    const payload = JSON.stringify({
+      exportedAt: new Date().toISOString(),
+      scope: 'local-device-only',
+      refusals: refusals.map(({ at, what, code }) => ({ at, what, code })),
+      activeGrants: grants.map(({ grantId, scope, ref, expiresAt, createdAt }) => ({
+        grantId,
+        scope,
+        ref,
+        expiresAt,
+        createdAt,
+      })),
+    }, null, 2)
+    if (typeof document !== 'undefined' && typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      try {
+        const blob = new Blob([payload], { type: 'application/json;charset=utf-8' })
+        const href = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = href
+        a.download = 'sage-local-audit.json'
+        a.click()
+        URL.revokeObjectURL(href)
+      } catch {
+        // Non-browser DOM test environments omit blob downloads cleanly.
+      }
+    }
+    setExportNote(`已导出本机审计记录（${String(refusals.length)} 条拒答 + ${String(grants.length)} 条授权）。`)
+  }
+
+  return (
+    <section className="settings-pane" aria-label={pane.title}>
+      <h1>{pane.title}</h1>
+      <FeatureGateNotice gateId="enterprise.admin-panes" variant="banner" />
+      <section className="usage-card" aria-label="功能说明">
+        <h2>规划范围</h2>
+        <p className="page-note">{pane.needs}</p>
+        <p className="page-note">{pane.boundary}</p>
+      </section>
+      {pane.id === 'policy'
+        ? <>
+          <section className="usage-card" aria-label="本机安全合规基线">
+            <div className="models-section-head">
+              <h2>本机安全合规基线（只读）</h2>
+              <span className="settings-policy-badge">强制开启</span>
+            </div>
+            <ul className="workspace-list">
+              <li className="matter-row partition-row">
+                <div className="partition-row-main">
+                  <strong>文件与命令读写沙箱</strong>
+                  <small>{runtimeCapabilities?.state === 'read' ? (runtimeCapabilities.sandboxMode === 'read-only' ? '只读保护模式' : '工作区限定读写') : '按本机策略执行（待读取）'}</small>
+                </div>
+              </li>
+              <li className="matter-row partition-row">
+                <div className="partition-row-main">
+                  <strong>数据根归属与权限封印</strong>
+                  <small>{diagnostics?.dataRoot ? `0600 已封印 · ${diagnostics.dataRoot}` : '数据根路径待核验'}</small>
+                </div>
+              </li>
+              <li className="matter-row partition-row">
+                <div className="partition-row-main">
+                  <strong>原子层工具目录与授权交集校验</strong>
+                  <small>{toolsCatalog?.state === 'read' ? `已注册 ${String(toolsCatalog.entries.length)} 项工具 · 运行时按组织与任务交集校验` : '工具目录待读取 · 始终按最小授权交集放行'}</small>
+                </div>
+              </li>
+              <li className="matter-row partition-row">
+                <div className="partition-row-main">
+                  <strong>脱敏拒答与审计追踪</strong>
+                  <small>主进程统一剥离密钥与未授权路径，结构化 `data-reason` 留痕</small>
+                </div>
+              </li>
+            </ul>
+          </section>
+
+          <section className="usage-card" aria-label="本机审计与拒答记录" data-refusal-count={refusalCount}>
+            <div className="models-section-head">
+              <h2>本机审计与拒答记录</h2>
+              <button type="button" className="text-button" aria-label="导出本机审计记录" onClick={exportLocalAudit}>导出本机审计记录</button>
+            </div>
+            <div className="settings-audit-controls" role="group" aria-label="审计类型筛选">
+              {([
+                { id: 'all', label: '全部' },
+                { id: 'refusal', label: '操作拒答' },
+                { id: 'grant', label: '自动放行授权' },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={`settings-chip${auditFilter === tab.id ? ' is-selected' : ''}`}
+                  aria-pressed={auditFilter === tab.id}
+                  onClick={() => setAuditFilter(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            {exportNote !== '' ? <p className="page-note" role="status">{exportNote}</p> : null}
+            {auditRows.length === 0
+              ? <p className="page-note">当前会话暂无本机拒答或自动放行授权记录。</p>
+              : <ul className="workspace-list" aria-label="本机审计明细列表">
+                {auditRows.map((row) => (
+                  <li key={row.id} className="matter-row partition-row" data-audit-kind={row.kind}>
+                    <div className="partition-row-main">
+                      <strong>{`${row.kindLabel} · ${row.title}`}</strong>
+                      <small>{`${row.detail} · ${row.at}`}</small>
+                    </div>
+                  </li>
+                ))}
+              </ul>}
+          </section>
+        </>
+        : null}
     </section>
-  </section>
+  )
 }

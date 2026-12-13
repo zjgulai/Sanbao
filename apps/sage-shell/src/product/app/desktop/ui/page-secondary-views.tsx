@@ -451,6 +451,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         activeSession={activeSession}
         onBack={() => navigate('新任务')}
         onNavigatePage={(target) => navigate(target)}
+        onOpenUsage={() => navigate('用量与账单')}
         {...(accountRead.kind === 'read' ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } } : {})}
       />
     default:

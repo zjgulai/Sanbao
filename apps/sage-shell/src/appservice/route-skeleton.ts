@@ -3982,6 +3982,10 @@ function parseMemoryWriteRequest(body: string): MemoryWriteRequest | undefined {
     if (keys.length !== 2 || !isMemoryId(record.memoryId)) return undefined
     return { kind: 'item-remove', memoryId: record.memoryId }
   }
+  if (record.action === 'items-clear-all') {
+    if (keys.length !== 1) return undefined
+    return { kind: 'items-clear-all' }
+  }
   if (record.action === 'proposal-create') {
     if (!keys.every((key) => ['action', 'clusterKey', 'content', 'sampleRefs'].includes(key))) return undefined
     if (!boundedText(record.clusterKey, 200) || !boundedText(record.content, 500)) return undefined
@@ -4007,16 +4011,18 @@ function parseMemoryWriteRequest(body: string): MemoryWriteRequest | undefined {
     return { kind: record.action, candidateId: record.candidateId }
   }
   if (record.action === 'settings-update') {
-    if (!keys.every((key) => ['action', 'autoMemory', 'distillModel', 'recallEnabled'].includes(key))) return undefined
+    if (!keys.every((key) => ['action', 'autoMemory', 'distillModel', 'recallEnabled', 'promptOnNewMemory'].includes(key))) return undefined
     if (keys.length < 2) return undefined
     if (record.autoMemory !== undefined && typeof record.autoMemory !== 'boolean') return undefined
     if (record.distillModel !== undefined && !boundedText(record.distillModel, 60)) return undefined
     if (record.recallEnabled !== undefined && typeof record.recallEnabled !== 'boolean') return undefined
+    if (record.promptOnNewMemory !== undefined && typeof record.promptOnNewMemory !== 'boolean') return undefined
     return {
       kind: 'settings-update',
       ...(record.autoMemory === undefined ? {} : { autoMemory: record.autoMemory as boolean }),
       ...(record.distillModel === undefined ? {} : { distillModel: record.distillModel as string }),
       ...(record.recallEnabled === undefined ? {} : { recallEnabled: record.recallEnabled as boolean }),
+      ...(record.promptOnNewMemory === undefined ? {} : { promptOnNewMemory: record.promptOnNewMemory as boolean }),
     }
   }
   return undefined

@@ -189,6 +189,23 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
       </p>
     </section>
 
+    <section className="settings-observed-group" aria-label="多端推送通道">
+      <h3>多端推送通道</h3>
+      <label className="settings-toggle-row">
+        <input
+          type="checkbox"
+          className="sg-toggle-input"
+          aria-label="飞书机器人审批同步"
+          data-pending={isFieldPending('feishuForwardAfter3m') ? 'true' : undefined}
+          aria-busy={isFieldPending('feishuForwardAfter3m') || undefined}
+          checked={values?.feishuForwardAfter3m === true}
+          disabled={!canSave}
+          onChange={(event) => persist({ feishuForwardAfter3m: event.currentTarget.checked })}
+        />
+        <span>离开桌面 3 分钟未响应时自动转发审批提醒至飞书（需在「扩展 › 连接器」完成飞书授权）</span>
+      </label>
+    </section>
+
     <section className="settings-observed-group" aria-label="App 图标角标">
       <h3>App 图标角标</h3>
       <label className="settings-toggle-row">

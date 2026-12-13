@@ -67,6 +67,9 @@ export function createDiagnosticsWiring(input: {
       dataRoot: input.paths.root,
       logsDir: input.paths.logsDir,
       crashDumpsDir: input.paths.crashDumpsDir,
+      safeStorageAvailable: (() => {
+        try { return safeStorage.isEncryptionAvailable() } catch { return false }
+      })(),
     }),
     diagnosticsOpenCrashDumps: async () => {
       try {

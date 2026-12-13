@@ -1,6 +1,8 @@
 import { DefaultModelSection, InstanceCredentialCard, ModelRouteRow, ModelSelectMenu, routeApiFor, routeSaveNotice, type DeepseekModelsRead, type ModelsPanel } from './settings-models-controls.js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { RouteMetricsSection } from './settings-route-metrics.js'; import { RoutingSection } from './settings-routing-pane.js'
+import { ModelStrategySection } from './settings-model-strategy-section.js'
+import type { SettingsController } from './settings-controller.js'
 import { parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset, recordRelayFailure } from '../../../models/relay-hub-engine.js'
 
 import { Icon } from '../ui/icons.js'
@@ -27,12 +29,13 @@ import {
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
-export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
+export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, settings }: {
   readonly credential?: InstanceCredentialController
   readonly modelRoutes?: ModelRoutesController
   /** A17: the per-route aggregate; absent keeps the pane without that section. */
   readonly routeMetrics?: import('./route-metrics-parsers.js').DesktopRouteMetrics | null
   readonly routing?: import('./route-metrics-parsers.js').DesktopRoutingPolicy
+  readonly settings?: SettingsController
 }): ReactNode {
   // Q3-20: 阿里云百炼 has no writable route, so it is no longer in the menu; the default form
   // must not open on a provider the list cannot show. DeepSeek is the one real route whose card
@@ -763,6 +766,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
         className="settings-modal" backdropClassName="settings-modal-backdrop" />
       : null}
 
+      <ModelStrategySection {...(settings === undefined ? {} : { settings })} routes={routes} />
       <RouteMetricsSection {...(routeMetrics === undefined ? {} : { routeMetrics })} />
       <RoutingSection {...(routing === undefined ? {} : { routing })} {...(modelRoutes === undefined ? {} : { modelRoutes })} />
   </section>

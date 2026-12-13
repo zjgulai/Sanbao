@@ -156,6 +156,13 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
     return readLocalJsonMap<string>('shortcuts')
   })
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
+  const [globalQuickLaunch, setGlobalQuickLaunch] = useState<string>(() => {
+    if (settings === undefined) return 'Option + Space'
+    const snapshot = settings.snapshot()
+    return snapshot.read.kind === 'read' && snapshot.read.value.uiSession?.globalQuickLaunchShortcut !== undefined
+      ? snapshot.read.value.uiSession.globalQuickLaunchShortcut
+      : 'Option + Space'
+  })
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
   useEffect(() => {
     if (settings === undefined) return
@@ -169,6 +176,8 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
         }
         setCustomShortcuts(saved)
         writeLocalJsonMap('shortcuts', saved)
+        const nextQuickLaunch = snapshot.read.value.uiSession?.globalQuickLaunchShortcut
+        if (nextQuickLaunch !== undefined) setGlobalQuickLaunch(nextQuickLaunch)
       }
     })
     void settings.refresh()
@@ -193,6 +202,20 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
       } else {
         // The wire parser refused a duplicate combination; keep the previous device value.
         setSaveNotice('没保存成功：这个按键已经绑给别的命令了')
+      }
+    })
+  }
+  const saveQuickLaunchShortcut = (shortcut: string): void => {
+    if (settings?.saveUiSession === undefined) {
+      setSaveNotice('当前仅展示，全局唤起快捷键需连接本机设置服务后保存。')
+      return
+    }
+    void settings.saveUiSession({ globalQuickLaunchShortcut: shortcut }).then((result) => {
+      if (result.outcome === 'saved') {
+        setGlobalQuickLaunch(shortcut)
+        setSaveNotice('已保存')
+      } else {
+        setSaveNotice('全局唤起快捷键保存未成功，请重试。')
       }
     })
   }
@@ -253,6 +276,60 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
           <button type="button" className="text-button" aria-label="清空搜索" onClick={() => setQuery('')}>清空搜索</button></p>
         : null}
     </section>
+    <section className="settings-observed-group settings-observed-card settings-shortcut-card" aria-label="桌面全局快速唤起">
+      <div className="models-section-head">
+        <h3>桌面全局快速唤起</h3>
+        <span className="settings-policy-badge">工作台快捷键偏好</span>
+      </div>
+      <div className="settings-profile-row">
+        <span className="settings-row-text">
+          <strong>在任意窗口上方快速呼出新建任务</strong>
+          <small>默认组合键 Option + Space；系统级后台全局热键注册需随打包客户端桌面授权生效。</small>
+        </span>
+        <button
+          type="button"
+          className="text-button settings-shortcuts-edit"
+          aria-label="修改全局唤起快捷键"
+          disabled={settings?.saveUiSession === undefined}
+          onClick={() => setEditing('__global_quick_launch__')}
+        >
+          <Kbd keys={globalQuickLaunch.split(' + ')} />
+        </button>
+      </div>
+    </section>
+    <section className="settings-observed-group settings-observed-card settings-shortcut-card" aria-label="发送方式与工作台快捷切换">
+      <h3>发送方式与工作台快捷切换</h3>
+      <div className="settings-profile-row">
+        <span className="settings-row-text">
+          <strong>发送消息方式</strong>
+          <small>选择直接回车发送，或使用组合键避免长文输入误触。</small>
+        </span>
+        <div className="sg-segmented" role="radiogroup" aria-label="发送消息方式">
+          {SEND_SHORTCUT_OPTIONS.map((opt) => {
+            const currentSend = customShortcuts['发送任务'] ?? 'Enter'
+            const checked = currentSend === opt
+            return (
+              <button
+                key={opt}
+                type="button"
+                role="radio"
+                aria-checked={checked}
+                className={`sg-segmented-item${checked ? ' is-selected active' : ''}`}
+                disabled={settings?.saveShortcuts === undefined}
+                onClick={() => { if (settings !== undefined) saveCustomShortcut('发送任务', opt) }}
+              >
+                {`${opt} 发送`}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      <div className="settings-shortcut-quickref" aria-label="工作台内置快捷操作">
+        <span><Kbd keys={['⌘', '2']} /> 打开「收件」待我决定</span>
+        <span><Kbd keys={['⇧', 'Tab']} /> 切换深度规划模式</span>
+        <span><Kbd keys={['Esc']} /> 暂停或中止当前执行</span>
+      </div>
+    </section>
     <div className="shortcuts-columns">
     {groups.map((group) => <section className="settings-observed-group" key={group.group} aria-label={group.group}>
       <h3>{group.group}</h3>
@@ -290,10 +367,13 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
     </div>
     {editing !== null
       ? <ShortcutEditModal
-        title={`修改“${editing}”快捷键`}
-        writable={settings !== undefined}
-        initialShortcut={customShortcuts[editing] ?? defaultCombo(editing)}
-        onSave={(shortcut) => saveCustomShortcut(editing, shortcut)}
+        title={editing === '__global_quick_launch__' ? '修改“全局快速唤起”快捷键' : `修改“${editing}”快捷键`}
+        writable={editing === '__global_quick_launch__' ? settings?.saveUiSession !== undefined : settings !== undefined}
+        initialShortcut={editing === '__global_quick_launch__' ? globalQuickLaunch : (customShortcuts[editing] ?? defaultCombo(editing))}
+        onSave={(shortcut) => {
+          if (editing === '__global_quick_launch__') saveQuickLaunchShortcut(shortcut)
+          else saveCustomShortcut(editing, shortcut)
+        }}
         onClose={() => setEditing(null)} />
       : null}
   </section>

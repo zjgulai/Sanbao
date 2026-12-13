@@ -46,6 +46,7 @@ export interface MemorySettingsEntry {
   readonly autoMemory: boolean
   readonly distillModel: string
   readonly recallEnabled: boolean
+  readonly promptOnNewMemory?: boolean
 }
 
 export type MemoryReadResult =
