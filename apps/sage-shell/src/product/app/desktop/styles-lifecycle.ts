@@ -27,11 +27,8 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .matter-partition-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sage-desktop .matter-row { display: flex; align-items: center; gap: 8px; }
 .sage-desktop .shell-topline { display: flex; justify-content: flex-end; padding: 12px 0 0; }
-.sage-desktop .usage-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .sage-desktop .usage-card { display: flex; flex-direction: column; gap: 8px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
 .sage-desktop .usage-card h2 { margin: 0; font-size: var(--sage-fs-section); font-weight: 600; }
-.sage-desktop .usage-figure { margin: 0; font-size: var(--sage-fs-body); color: var(--sage-muted); }
-.sage-desktop .usage-figure strong { font-size: var(--sage-fs-display); font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .usage-bar { height: 6px; border-radius: 999px; background: var(--sage-overlay); overflow: hidden; }
 .sage-desktop .usage-bar span { display: block; height: 100%; background: var(--sage-brand); }
 /* T-W1-04 A2: the scope sentence sits directly under the page header, before any number. */
@@ -131,7 +128,6 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .rail-section[hidden] { display: none; }
 
 /* Frames 47-49: Inbox view switch plus sub-filters; 看板 renders the same rows as a card grid. */
-.sage-desktop .partition-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sage-desktop .partition-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 .sage-desktop .partition-board .partition-row { flex-direction: column; align-items: stretch; }
 
@@ -353,7 +349,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .search-page-hit { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
 .sage-desktop .search-page-hit:hover { background: var(--sage-raised); }
 .sage-desktop .search-page-hit[aria-selected="true"] { background: var(--sage-bubble); box-shadow: 0 0 0 1px var(--sage-brand-border); }
-.sage-desktop .companion-browser-frame { width: 100%; height: 320px; border: 1px solid var(--sage-border); border-radius: 10px; }
 .sage-desktop .companion-browser-slot { width: 100%; min-height: 280px; height: 320px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .sage-desktop .companion-browser-slot-placeholder { padding: 16px; text-align: center; font-size: var(--sage-fs-sm); color: var(--sage-muted); }
 .sage-desktop .search-pages-empty { margin: 0; font-size: var(--sage-fs-sm); color: var(--sage-faint); }
