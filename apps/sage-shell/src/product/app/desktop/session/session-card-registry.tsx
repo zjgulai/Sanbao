@@ -38,6 +38,7 @@ export interface RenderNodeContext {
   readonly onArtifactPreview?: (artifactRef: string) => void
   readonly onArtifactOpen?: (artifactRef: string) => void
   readonly onSelectSubRun?: (subSessionId: string) => void
+  readonly matterRef?: string
   readonly onVerifyQueue?: () => void
   readonly onWithdrawReceipt?: (requestId: string) => void
   readonly onSelectSuggestion?: (text: string) => void
@@ -152,6 +153,7 @@ export function renderNode(node: ConversationNode, ctx: RenderNodeContext = {}):
     case 'parallel-subruns':
       return <SessionParallelSubRunsCard
         sessionId={node.subRuns.parentSessionId}
+        {...(ctx.matterRef === undefined ? {} : { matterRef: ctx.matterRef })}
         executing={node.executing}
         initialSubRuns={node.subRuns}
         {...(ctx.onSelectSubRun === undefined ? {} : { onSelectSession: ctx.onSelectSubRun })} />

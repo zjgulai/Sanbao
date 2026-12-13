@@ -4865,7 +4865,7 @@ export interface ServiceProviders {
   /** Ticket 005 (US-012): admit one prompt; the answer is an acknowledgement, nothing more. */
   readonly sendSessionPrompt: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent }) => Promise<Response>
   /** Ticket 006: stop (cancel + drain into 待继续) and resume (dispatch in order). */
-  readonly stopSession: (request: { readonly matterRef: string }) => Promise<Response>
+  readonly stopSession: (request: { readonly matterRef: string, readonly subSessionId?: string }) => Promise<Response>
   readonly resumeSession: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<Response>
   /** C14 (ADR-0546 B3): rename one matter's bound session — a metadata write; the durable
    *  `session/title` event the base writes is the single title fact. */
@@ -5001,6 +5001,7 @@ export interface ServiceProviders {
   /** Ticket 032: the plan deliverable + its two-stage step dispatch. */
   readonly createPlan: (request: { readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }) => Promise<Response>
   readonly acceptPlan: (request: { readonly planId: string }) => Promise<Response>
+  readonly updatePlan: (request: { readonly planId: string, readonly title: string, readonly steps: readonly string[] }) => Promise<Response>
   readonly preparePlanStep: (request: { readonly planId: string, readonly stepNo: number }) => Promise<Response>
   readonly executePlanStep: (request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }) => Promise<Response>
   /** Ticket 033: the controlled external-link entry + BC-11 companion WebContentsView actions. */

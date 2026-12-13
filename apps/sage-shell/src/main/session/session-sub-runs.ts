@@ -77,6 +77,73 @@ function subagentIdOf(text: string): string | null {
   return matched === null ? null : matched[1] ?? null
 }
 
+export interface SubRunsConvergence {
+  readonly total: number
+  readonly runningCount: number
+  readonly completedCount: number
+  readonly failedCount: number
+  readonly unreadableCount: number
+  readonly allSettled: boolean
+}
+
+export function summarizeSubRunsConvergence(subRuns: readonly SubRunSummary[]): SubRunsConvergence {
+  let runningCount = 0
+  let completedCount = 0
+  let failedCount = 0
+  let unreadableCount = 0
+  for (const entry of subRuns) {
+    if (entry.state === 'running') runningCount += 1
+    else if (entry.state === 'completed') completedCount += 1
+    else if (entry.state === 'failed') failedCount += 1
+    else unreadableCount += 1
+  }
+  return {
+    total: subRuns.length,
+    runningCount,
+    completedCount,
+    failedCount,
+    unreadableCount,
+    allSettled: subRuns.length > 0 && runningCount === 0,
+  }
+}
+
+export async function stopSubRun(
+  callBridge: BridgeCaller,
+  parentSessionId: string,
+  subSessionId: string,
+): Promise<
+  | { readonly state: 'stopped'; readonly code: null }
+  | { readonly state: 'refused'; readonly code: string }
+> {
+  const read = await readSubRuns(callBridge, parentSessionId)
+  if (read.state !== 'read') return { state: 'refused', code: read.code }
+  if (!read.subRuns.some((entry) => entry.sessionId === subSessionId)) {
+    return { state: 'refused', code: 'sub-run-not-owned' }
+  }
+  try {
+    const cancelled = answerOf(await callBridge('session/cancel', [{ sessionId: subSessionId }]))
+    return cancelled.ok ? { state: 'stopped', code: null } : { state: 'refused', code: cancelled.code }
+  } catch {
+    return { state: 'refused', code: 'bridge-unreachable' }
+  }
+}
+
+export async function stopMatterSubRun(input: {
+  readonly readSessionId: (matterRef: string) => Promise<string | null>
+  readonly callBridge: BridgeCaller
+  readonly matterRef: string
+  readonly subSessionId: string
+}): Promise<import('../../appservice/contracts.js').SessionControlOutcome> {
+  const parentSessionId = await input.readSessionId(input.matterRef).catch(() => null)
+  if (parentSessionId === null || parentSessionId === '') {
+    return { state: 'refused', code: 'session-sub-runs-no-session', paused: false, drained: [], consumed: [], dispatched: [] }
+  }
+  const res = await stopSubRun(input.callBridge, parentSessionId, input.subSessionId)
+  return res.state === 'stopped'
+    ? { state: 'stopped', code: null, paused: false, drained: [], consumed: [], dispatched: [] }
+    : { state: 'refused', code: res.code, paused: false, drained: [], consumed: [], dispatched: [] }
+}
+
 export async function readSubRuns(callBridge: BridgeCaller, parentSessionId: string): Promise<SubRunsRead> {
   const parentRecords = await readRecords(callBridge, parentSessionId)
   if (parentRecords === null) return { state: 'unavailable', code: 'sub-runs-parent-unreadable' }

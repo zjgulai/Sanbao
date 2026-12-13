@@ -712,3 +712,24 @@ export async function fetchSessionSubRuns(): Promise<DesktopSubRuns> {
     return { state: 'unavailable', code: 'session-sub-runs-unavailable' }
   }
 }
+
+export async function stopSessionSubRun(
+  matterRef: string,
+  subSessionId: string,
+): Promise<{ readonly ok: true } | { readonly ok: false; readonly code: string | null }> {
+  try {
+    const response = await fetch('/.sage/session/stop', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ matterRef, subSessionId }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const body: unknown = await response.json().catch(() => null)
+    if (isRecord(body) && body.state === 'stopped') return { ok: true }
+    const code = isRecord(body) && typeof body.code === 'string' ? body.code : null
+    return { ok: false, code }
+  } catch {
+    return { ok: false, code: 'session-stop-unavailable' }
+  }
+}

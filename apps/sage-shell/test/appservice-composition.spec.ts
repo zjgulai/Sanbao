@@ -320,6 +320,7 @@ describe('matter projection slot (WT-02D.1)', () => {
       'updateDraft',
       'updateEditDraft',
       'updatePendingInput',
+      'updatePlan',
       // E2E-12: Playbook in-place update verb behind session-core precheck.
       'updatePlaybook',
       'updateQueueItem',

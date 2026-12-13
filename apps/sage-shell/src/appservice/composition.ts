@@ -386,6 +386,7 @@ export interface ServiceOptions {
   readonly plans?: () => PlansStatus
   readonly planCreate?: (request: { readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }) => PlanOutcome
   readonly planAccept?: (request: { readonly planId: string }) => PlanOutcome
+  readonly planUpdate?: (request: { readonly planId: string, readonly title: string, readonly steps: readonly string[] }) => PlanOutcome
   readonly planPrepareStep?: (request: { readonly planId: string, readonly stepNo: number }) => PlanStepOutcome
   readonly planExecuteStep?: (request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }) => Promise<PlanStepExecuteOutcome>
   /** Ticket 046: the eleven leaf rows, already classified by main. */
@@ -429,7 +430,7 @@ export interface ServiceOptions {
     readonly modelIds?: readonly string[]
   }) => ModelConfigOutcome | Promise<ModelConfigOutcome>
   /** Ticket 006: stop/resume and the pending-item edits. */
-  readonly sessionStop?: (request: { readonly matterRef: string }) => Promise<SessionControlOutcome>
+  readonly sessionStop?: (request: { readonly matterRef: string, readonly subSessionId?: string }) => Promise<SessionControlOutcome>
   readonly sessionResume?: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<SessionControlOutcome>
   readonly pendingUpdate?: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }, matterRef: string) => { readonly ok: boolean, readonly code?: string }
   /** Ticket 008: queue-item edit/remove; absent keeps an honest refusal. */
@@ -1626,13 +1627,15 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       }
       return serviceJson(outcome, 200)
     },
-    async stopSession(request: { readonly matterRef: string }): Promise<Response> {
+    async stopSession(request: { readonly matterRef: string, readonly subSessionId?: string }): Promise<Response> {
       const stop = options.sessionStop
       const outcome = await runSessionControl(
         options,
         'session.stop',
         request.matterRef,
-        stop === undefined ? undefined : () => stop({ matterRef: request.matterRef }),
+        stop === undefined
+          ? undefined
+          : () => stop({ matterRef: request.matterRef, ...(request.subSessionId === undefined ? {} : { subSessionId: request.subSessionId }) }),
         { unavailable: 'session-stop-unavailable', unknown: 'protected-effect-outcome-unknown' },
       )
       return serviceJson(outcome, 200)
@@ -2436,6 +2439,15 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const run = options.planAccept
       return runPrecheckedSessionCoreEffect<PlanOutcome>({
         options, operation: 'plan.accept', candidate: { kind: 'active-session' }, payload: { planId: request.planId },
+        optionalPolicy: true, run: run === undefined ? undefined : () => run(request),
+        unavailable: () => ({ state: 'refused', code: 'plans-unavailable' }),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
+    },
+    async updatePlan(request: { readonly planId: string, readonly title: string, readonly steps: readonly string[] }): Promise<Response> {
+      const run = options.planUpdate
+      return runPrecheckedSessionCoreEffect<PlanOutcome>({
+        options, operation: 'plan.accept', candidate: { kind: 'active-session' }, payload: { planId: request.planId, title: request.title, steps: request.steps },
         optionalPolicy: true, run: run === undefined ? undefined : () => run(request),
         unavailable: () => ({ state: 'refused', code: 'plans-unavailable' }),
         refuse: (code) => ({ state: 'refused', code }),

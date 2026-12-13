@@ -1341,6 +1341,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.plans === undefined ? {} : { plans: options.plans }),
     ...(options.planCreate === undefined ? {} : { planCreate: options.planCreate }),
     ...(options.planAccept === undefined ? {} : { planAccept: options.planAccept }),
+    ...(options.planUpdate === undefined ? {} : { planUpdate: options.planUpdate }),
     ...(options.planPrepareStep === undefined ? {} : { planPrepareStep: options.planPrepareStep }),
     ...(options.planExecuteStep === undefined ? {} : { planExecuteStep: options.planExecuteStep }),
     ...(options.attachments === undefined ? {} : { attachments: options.attachments }),

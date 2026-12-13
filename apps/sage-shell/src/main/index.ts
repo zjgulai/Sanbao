@@ -72,7 +72,7 @@ import { createSessionEdits } from './session/session-edits.js'
 import { createMessageFlags } from './session/message-flags.js'
 import { createToolResults } from './session/tool-results.js'; import { createPendingInputs } from './session/pending-inputs.js'
 import { createPreferences } from './settings/preferences.js'
-import { createPlaybookWiring } from './main-playbook-wiring.js'; import { createSessionUxWiring, dispatchAttentionDeepLink } from './session/session-ux-wiring.js'; import { readSubRuns } from './session/session-sub-runs.js'; import { readRoutingPolicy, resolveRouteChain, writeRoutingPolicy } from './settings/model-routing.js'
+import { createPlaybookWiring } from './main-playbook-wiring.js'; import { createSessionUxWiring, dispatchAttentionDeepLink } from './session/session-ux-wiring.js'; import { readSubRuns, stopMatterSubRun } from './session/session-sub-runs.js'; import { readRoutingPolicy, resolveRouteChain, writeRoutingPolicy } from './settings/model-routing.js'
 import { createSettings } from './settings/settings.js'
 import { readExtensionsUserLayer } from './extensions/extensions.js'
 import type { PreferenceValues } from './settings/preferences.js'
@@ -560,7 +560,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
   let scheduleHostRestartImpl: (() => void) | null = null
   let observeMatterArtifactsImpl: ((matterRef: string, workspaceRoot: string) => Promise<readonly string[]>) | null = null
-  const { inputSelections, sendWithSelections, planMode, approvals, businessActions, modelQueue, terminal, capabilityWiring, feedback, searchWiring, sideChatWiring } = createSessionSatellitesWiring({
+  const { inputSelections, sendWithSelections, planMode, approvals, businessActions, modelQueue, terminal, capabilityWiring, feedback, searchWiring, sideChatWiring, localOperationRecovery } = createSessionSatellitesWiring({
     paths,
     host,
     runtimeInventoryReadiness,
@@ -790,7 +790,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       }
       return outcome
     },
-    sessionStop: (request: { readonly matterRef: string }) => sessionChannel.stop(request),
+    sessionStop: (request: { readonly matterRef: string, readonly subSessionId?: string }) => request.subSessionId !== undefined ? stopMatterSubRun({ readSessionId: async (m) => (await sessionChannel.read({ matterRef: m })).sessionId, callBridge: (ep, p) => host.bridgeCall(ep, p), matterRef: request.matterRef, subSessionId: request.subSessionId }) : sessionChannel.stop(request),
     sessionResume: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => sessionChannel.resume(request),
     sessionTitle: sessionUxWiring.sessionTitle,
     sessionHistory: () => sessionHistory.status(scopedMatterRef()),
@@ -1087,6 +1087,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
     planCreate: plans.create,
     planAccept: plans.accept,
+    planUpdate: plans.update,
     planPrepareStep: plans.prepareStep,
     planExecuteStep: plans.executeStep,
   }
@@ -1200,7 +1201,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       else invalidateActiveMatterContext()
     },
   })
-  const cloudCommerce = createCloudCommerceSessionService({ isPackaged: app.isPackaged, env: process.env, vault, identitySessions, rootEligibility, openExternal: (url) => shell.openExternal(url) })
+  const cloudCommerce = createCloudCommerceSessionService({ isPackaged: app.isPackaged, env: process.env, vault, identitySessions, rootEligibility, openExternal: (url) => shell.openExternal(url), localOperationRecovery })
   if (hydratedFromDisk) void identitySessions.ensureFresh().catch(() => undefined)
 
   const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow, { getAdditionalWindows: excelDiffWiring.windows })

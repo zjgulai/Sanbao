@@ -5,7 +5,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/icons.js'
-import { fetchSessionSubRuns, type DesktopSubRun, type DesktopSubRuns } from '../lifecycle-actions.js'
+import { fetchSessionSubRuns, stopSessionSubRun, type DesktopSubRun, type DesktopSubRuns } from '../lifecycle-actions.js'
 
 const SUBRUN_STATE_LABEL: Readonly<Record<DesktopSubRun['state'], string>> = {
   running: '进行中',
@@ -30,12 +30,14 @@ function subRunDisplayTitle(item: DesktopSubRun, index: number): string {
 
 export function SessionParallelSubRunsCard({
   sessionId,
+  matterRef,
   executing,
   hasSubagentClue = false,
   initialSubRuns,
   onSelectSession,
 }: {
   readonly sessionId?: string | null | undefined
+  readonly matterRef?: string | undefined
   readonly executing: boolean
   readonly hasSubagentClue?: boolean | undefined
   readonly initialSubRuns?: DesktopSubRuns | undefined
@@ -43,31 +45,65 @@ export function SessionParallelSubRunsCard({
 }): ReactNode {
   const [subRuns, setSubRuns] = useState<DesktopSubRuns | null>(initialSubRuns ?? null)
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set())
+  const [stoppingId, setStoppingId] = useState<string | null>(null)
+  const [stopNote, setStopNote] = useState<string | null>(null)
 
   useEffect(() => {
     if (initialSubRuns !== undefined) {
       setSubRuns(initialSubRuns)
-      return
     }
-    if (!hasSubagentClue || sessionId === undefined || sessionId === null || sessionId === '') {
-      return
-    }
+  }, [initialSubRuns])
+
+  const liveRunningCount = subRuns?.state === 'read'
+    ? subRuns.subRuns.filter((item) => item.state === 'running').length
+    : 0
+  const shouldPoll = Boolean(sessionId) && (executing || liveRunningCount > 0 || (hasSubagentClue && subRuns === null))
+
+  useEffect(() => {
+    if (!shouldPoll) return
     let cancelled = false
-    void fetchSessionSubRuns().then((res) => {
-      if (!cancelled) setSubRuns(res)
-    })
-    return () => { cancelled = true }
-  }, [sessionId, executing, hasSubagentClue, initialSubRuns])
+    const pull = () => {
+      void fetchSessionSubRuns().then((res) => {
+        if (!cancelled && res.state === 'read') setSubRuns(res)
+      })
+    }
+    if (initialSubRuns === undefined && hasSubagentClue) pull()
+    const timer = setInterval(pull, 2500)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [shouldPoll, initialSubRuns, hasSubagentClue])
 
   if (subRuns === null || subRuns.state !== 'read' || subRuns.subRuns.length === 0) return null
 
   const runningCount = subRuns.subRuns.filter((item) => item.state === 'running').length
+  const completedCount = subRuns.subRuns.filter((item) => item.state === 'completed').length
+  const failedCount = subRuns.subRuns.filter((item) => item.state === 'failed' || item.state === 'unreadable').length
+  const totalCount = subRuns.subRuns.length
+  const convergenceSummary = runningCount > 0
+    ? `${String(runningCount)} 项正在并行执行 · 已完成 ${String(completedCount)} / ${String(totalCount)}${failedCount > 0 ? ` · 未成功 ${String(failedCount)}` : ''}`
+    : `全部子任务已收敛完成（完成 ${String(completedCount)} / ${String(totalCount)}${failedCount > 0 ? ` · 未成功 ${String(failedCount)}` : ''}）`
   const toggle = (id: string) => {
     setExpandedIds((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
       else next.add(id)
       return next
+    })
+  }
+  const stopBranch = (subSessionId: string) => {
+    if (matterRef === undefined || stoppingId !== null) return
+    setStoppingId(subSessionId)
+    setStopNote(null)
+    void stopSessionSubRun(matterRef, subSessionId).then(async (res) => {
+      setStoppingId(null)
+      if (!res.ok) {
+        setStopNote('未能停止该子分支，请稍后核对状态。')
+        return
+      }
+      const next = await fetchSessionSubRuns()
+      if (next.state === 'read') setSubRuns(next)
     })
   }
 
@@ -77,11 +113,12 @@ export function SessionParallelSubRunsCard({
       data-tone="brand"
       aria-label="并行工作卡">
       <header className="settings-observed-row sage-chat-card-head">
-        <strong><Icon name="team" size={14} /> {`并行子任务 · ${String(subRuns.subRuns.length)}`}</strong>
-        <small className="page-note">
-          {runningCount > 0 ? `${String(runningCount)} 项正在并行执行` : '全部子任务已结束'}
+        <strong><Icon name="team" size={14} /> {`并行子任务 · ${String(totalCount)}`}</strong>
+        <small className="page-note" data-subruns-convergence="true">
+          {convergenceSummary}
         </small>
       </header>
+      {stopNote !== null ? <p className="control-note" role="status">{stopNote}</p> : null}
       <ul className="workspace-list" aria-label="并行子任务列表">
         {subRuns.subRuns.map((item: DesktopSubRun, index: number) => {
           const open = expandedIds.has(item.sessionId)
@@ -98,6 +135,13 @@ export function SessionParallelSubRunsCard({
                   data-tone={item.state === 'completed' ? 'success' : item.state === 'failed' ? 'danger' : 'brand'}>
                   {statusLabel}
                 </span>
+                {item.state === 'running' && matterRef !== undefined
+                  ? <button type="button" className="text-button" disabled={stoppingId === item.sessionId}
+                    aria-label={`停止子分支 ${title}`}
+                    onClick={() => stopBranch(item.sessionId)}>
+                    {stoppingId === item.sessionId ? '正在停止…' : '停止此分支'}
+                  </button>
+                  : null}
                 {onSelectSession !== undefined
                   ? <button type="button" className="text-button" aria-label={`定位参与者 ${title}`}
                     onClick={() => onSelectSession(item.sessionId)}>跳转参与者</button>

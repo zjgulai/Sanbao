@@ -538,6 +538,7 @@ export interface KnowledgeCoverageSummaryDTO {
   readonly queries: readonly KnowledgeQueryView[]
   readonly sources: readonly KnowledgeSourceView[]
   readonly skills: readonly KnowledgeSkillView[]
+  readonly redactedCount?: number
 }
 
 export function parseKnowledgeCoverageSummary(input: unknown): KnowledgeCoverageSummaryDTO | null {
@@ -588,5 +589,11 @@ export function parseKnowledgeCoverageSummary(input: unknown): KnowledgeCoverage
     if (state !== 'loaded' && state !== 'supplemented' && state !== 'unknown') return null
     skills.push({ skillId, label, state })
   }
-  return { queries, sources, skills }
+  let redactedCount: number | undefined
+  if (input.redactedCount !== undefined) {
+    const parsed = nonNegativeInteger(input.redactedCount)
+    if (parsed === null) return null
+    redactedCount = parsed
+  }
+  return { queries, sources, skills, ...(redactedCount === undefined ? {} : { redactedCount }) }
 }

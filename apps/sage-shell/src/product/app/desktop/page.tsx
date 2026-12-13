@@ -34,7 +34,7 @@ import { createExtensionsController } from './extensions/extensions-controller.j
 import { useHomeGuideFacts } from './settings/home-guide.js'
 import { type SettingsPane } from './settings/settings-view.js'
 import { useDesktopSession } from './session/session-controller.js'
-import { describeControlRefusal, answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, revokeDesktopApprovalGrant, withdrawDesktopApproval, type SessionControlResult } from './session/session-controls.js'
+import { describeControlRefusal, answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, expandConnectorKnowledgeScope, removePendingInput, removeQueueItem, revokeDesktopApprovalGrant, withdrawDesktopApproval, type SessionControlResult } from './session/session-controls.js'
 import { prepareDesktopBusinessAction } from './session/session-business-actions.js'
 import type { DesktopClarificationAnswer } from './session/session.js'
 import { EXPERT_PRESET_BUNDLES } from '../../experts/expert-skill-bundles.js'
@@ -772,7 +772,7 @@ export function DesktopPage({
           {...(session === undefined ? {} : { canSubmit: session.canSubmit, submitBlocked: session.submitBlocked ?? null })}
           executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})} workspaceRoot={session?.context.workspaceRoot}
           approvals={session?.approvals ?? null} clarifications={session?.clarifications ?? null} {...(state.kind === 'read' && state.usage !== undefined ? { usage: state.usage } : {})} onOpenBilling={() => navigate('用量与账单')} onDockSettled={() => refreshNow()}
-          {...(session === undefined ? {} : { onAnswerApproval: (requestId, outcome, grantScopes) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome, grantScopes)), onWithdrawApproval: (requestId) => runSessionControl(() => withdrawDesktopApproval(session.context.matterRef, requestId)), onAnswerClarification: (requestId, answers: readonly DesktopClarificationAnswer[]) => runSessionControl(() => answerDesktopClarification(session.context.matterRef, requestId, answers)) })}
+          {...(session === undefined ? {} : { onAnswerApproval: (requestId, outcome, grantScopes) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome, grantScopes)), onWithdrawApproval: (requestId) => runSessionControl(() => withdrawDesktopApproval(session.context.matterRef, requestId)), onAnswerClarification: (requestId, answers: readonly DesktopClarificationAnswer[]) => runSessionControl(() => answerDesktopClarification(session.context.matterRef, requestId, answers)), onExpandKnowledgeScope: (connectorId) => expandConnectorKnowledgeScope(connectorId, readoutKnowledge) })}
           onAction={(kind, actionOpts) => kind === 'send' && taskSurface && (session === undefined || composing) && canQuickStart ? beginQuickStart(draft) : actOnSession(kind, { ...(actionOpts ?? {}), ...(!expertLocked && selectedPresetId !== undefined ? { agentPreset: selectedPresetId } : {}) })}
           expertLocked={expertLocked} modelRoutesController={modelRoutesController} onConfigureModels={() => navigate('账号与设置', 'models')}
           {...(catalogDefault !== undefined ? { catalogDefault } : {})}

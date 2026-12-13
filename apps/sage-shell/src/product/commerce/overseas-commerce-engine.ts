@@ -141,7 +141,7 @@ export interface ListingComplianceResult {
   readonly tableRows: readonly (readonly string[])[]
 }
 
-const COMPLIANCE_RULES: readonly { readonly pattern: RegExp; readonly term: string; readonly category: ListingComplianceHit['category']; readonly replacement: string }[] = [
+export const COMPLIANCE_RULES: readonly { readonly pattern: RegExp; readonly term: string; readonly category: ListingComplianceHit['category']; readonly replacement: string }[] = [
   { pattern: /\bfda\s*approved\b/iu, term: 'FDA Approved', category: '医疗与FDA宣称', replacement: 'Designed for daily wellness / Complies with applicable standards' },
   { pattern: /\bcure[sd]?\b/iu, term: 'cure', category: '医疗与FDA宣称', replacement: 'soothe / support comfort' },
   { pattern: /\bprevent\s+(disease|infection|virus|illness)\b/iu, term: 'prevent disease/infection', category: '医疗与FDA宣称', replacement: 'help maintain clean daily habits' },

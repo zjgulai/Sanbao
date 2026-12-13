@@ -2849,6 +2849,7 @@
       "operations": [
         "create",
         "accept",
+        "update",
         "prepare-step",
         "execute-step"
       ],
@@ -2857,6 +2858,7 @@
       "providers": [
         "createPlan",
         "acceptPlan",
+        "updatePlan",
         "preparePlanStep",
         "executePlanStep"
       ],

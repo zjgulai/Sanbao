@@ -2,13 +2,14 @@ import { useState, type ReactNode } from 'react'
 
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { saveDesktopPlaybook } from '../experts/playbook-actions.js'
 import {
   PLAN_STEP_MAX_COUNT,
   PLAN_STEP_TITLE_MAX_LENGTH,
   acceptDesktopPlan,
-  createDesktopPlan,
   executeDesktopPlanStep,
   prepareDesktopPlanStep,
+  updateDesktopPlan,
   type DesktopPlanStepCard,
 } from './plans.js'
 import type { DesktopPlan, DesktopPlans } from './session.js'
@@ -131,15 +132,15 @@ export function SessionPlanCard({ plans, matterRef, onPlansChanged, onReplan }: 
   const saveRevisedPlan = async (
     plan: DesktopPlan,
     steps: readonly EditablePlanStep[],
-    targetMatterRef: string,
+    _targetMatterRef: string,
   ): Promise<void> => {
     if (busyKey !== null || steps.length === 0) return
     setBusyKey(`revise:${plan.planId}`)
     setNote('')
     try {
-      const outcome = await createDesktopPlan({
-        matterRef: targetMatterRef,
-        title: `${plan.title}（修订）`,
+      const outcome = await updateDesktopPlan({
+        planId: plan.planId,
+        title: plan.title,
         steps: steps.map((step) => step.title),
       })
       if (outcome.kind === 'ok') {
@@ -148,12 +149,31 @@ export function SessionPlanCard({ plans, matterRef, onPlansChanged, onReplan }: 
           delete next[plan.planId]
           return next
         })
-        setNote('已保存修订方案。')
+        setNote('已原地更新修订方案。')
         onPlansChanged?.()
       } else if (outcome.kind === 'refused') {
         setNote(explainRefusal('保存修订方案未受理', outcome.code))
       } else {
         setNote('保存修订方案超时，请刷新核对当前方案列表。')
+      }
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  const savePlanAsTemplate = async (plan: DesktopPlan, steps: readonly EditablePlanStep[]): Promise<void> => {
+    if (busyKey !== null || steps.length === 0) return
+    setBusyKey(`template:${plan.planId}`)
+    setNote('')
+    try {
+      const err = await saveDesktopPlaybook({
+        name: plan.title.slice(0, 100),
+        steps: steps.map((step) => ({ instruction: step.title, expertRef: null })),
+      }, () => {
+        setNote('已保存为可复用流程模板。')
+      })
+      if (err !== null) {
+        setNote(explainRefusal('保存流程模板未受理', err))
       }
     } finally {
       setBusyKey(null)
@@ -432,6 +452,14 @@ export function SessionPlanCard({ plans, matterRef, onPlansChanged, onReplan }: 
                 保存修订方案
               </button>
               : null}
+            <button
+              type="button"
+              className="text-button"
+              disabled={busyKey !== null || steps.length === 0}
+              aria-label={`存为流程模板 ${plan.title}`}
+              onClick={() => { void savePlanAsTemplate(plan, steps) }}>
+              存为流程模板
+            </button>
             {plan.state === 'draft'
               ? <>
                 <button

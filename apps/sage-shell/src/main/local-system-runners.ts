@@ -1080,17 +1080,29 @@ function isMcpReadValue(value: unknown): value is { readonly state: 'read', read
     && Array.isArray(record.servers) && record.servers.every(isMcpServerView)
 }
 
+function isOperationStepReceipts(value: unknown): boolean {
+  if (!Array.isArray(value)) return false
+  return value.every((item) => isRecord(item)
+    && typeof item.operationId === 'string' && item.operationId !== ''
+    && typeof item.stepKey === 'string'
+    && typeof item.state === 'string'
+    && typeof item.retryableSingleStep === 'boolean')
+}
+
 function isMcpWriteOutcome(value: unknown): value is McpWriteOutcome {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   if (record.state === 'saved') {
-    return hasOnlyAllowedKeys(record, ['server', 'state'], ['restartRequired', 'createdBaseId'])
+    return hasOnlyAllowedKeys(record, ['server', 'state'], ['restartRequired', 'createdBaseId', 'operationSteps'])
       && isMcpServerView(record.server)
       && (record.restartRequired === undefined || typeof record.restartRequired === 'boolean')
       && (record.createdBaseId === undefined || (typeof record.createdBaseId === 'string' && record.createdBaseId !== ''))
+      && (record.operationSteps === undefined || isOperationStepReceipts(record.operationSteps))
   }
   if (record.state === 'deleted') {
-    return hasExactKeys(record, ['id', 'state']) && typeof record.id === 'string' && record.id !== ''
+    return hasOnlyAllowedKeys(record, ['id', 'state'], ['operationSteps'])
+      && typeof record.id === 'string' && record.id !== ''
+      && (record.operationSteps === undefined || isOperationStepReceipts(record.operationSteps))
   }
   if (record.state === 'probed') {
     return hasExactKeys(record, ['result', 'state']) && isMcpProbeResultView(record.result)
@@ -1210,8 +1222,9 @@ function isPluginInstallReadValue(value: unknown): value is PluginInstallStatus 
 
 function isPluginInstallWriteValue(value: unknown): value is PluginInstallWriteOutcome {
   if (!isRecord(value)) return false
-  if (hasExactKeys(value, ['job', 'state']) && value.state === 'accepted') {
+  if (hasOnlyAllowedKeys(value, ['job', 'state'], ['operationSteps']) && value.state === 'accepted') {
     return isPluginInstallJobView(value.job)
+      && (value.operationSteps === undefined || isOperationStepReceipts(value.operationSteps))
   }
   if (hasExactKeys(value, ['code', 'state']) && (value.state === 'refused' || value.state === 'unavailable')) {
     return typeof value.code === 'string' && value.code !== ''

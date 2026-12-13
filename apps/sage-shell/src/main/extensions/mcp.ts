@@ -32,6 +32,8 @@ import type {
   McpEditableConfig,
   McpProbeResultView,
 } from '../../appservice/contracts.js'
+import type { OperationStepReceipt } from '../../domain/evo-contracts.js'
+import type { OperationReceiptStore } from './operation-receipt-store.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../../profile/paths.js'
@@ -96,8 +98,8 @@ export type McpServersStatus =
   | { readonly state: 'unavailable', readonly code: string }
 
 export type McpWriteOutcome =
-  | { readonly state: 'saved', readonly server: McpServerView, readonly restartRequired?: boolean, readonly createdBaseId?: string }
-  | { readonly state: 'deleted', readonly id: string }
+  | { readonly state: 'saved', readonly server: McpServerView, readonly restartRequired?: boolean, readonly createdBaseId?: string, readonly operationSteps?: readonly OperationStepReceipt[] }
+  | { readonly state: 'deleted', readonly id: string, readonly operationSteps?: readonly OperationStepReceipt[] }
   | { readonly state: 'probed', readonly result: McpProbeResultView }
   | { readonly state: 'restarting' }
   | { readonly state: 'oauth-authorized', readonly serverName: string, readonly credentialRef: string, readonly resource: string, readonly expiresAt: string | null }
@@ -117,6 +119,7 @@ export interface McpStoreDeps {
   } | undefined
   readonly onAutoCreateKnowledgeBase?: (serverName: string, input: McpAutoCreateKnowledgeBaseInput) => string | undefined
   readonly onServerDeleted?: (serverName: string) => void
+  readonly operationReceipts?: OperationReceiptStore
   /** ADR-0518: the patch file is a sealed-generation input, so every mutation must leave the
    *  active generation able to pair the post-write runtime descriptor. Production wires
    *  `applyLocalPatchRemint`; specs may inject a passthrough. */
@@ -510,11 +513,42 @@ export function createMcpStore(deps: McpStoreDeps) {
       id, serverName: prepared.serverName, transport: prepared.wrappedConfig.transport as 'stdio' | 'streamable-http',
       state: 'saved', tools: [], displayName: prepared.displayName, updatedAt: now,
     }
+    const savedServer = viewOf(id, prepared.wrappedConfig, live.ok ? live.byServer : null, metaMap) ?? fallback
+    let operationSteps: readonly OperationStepReceipt[] | undefined
+    if (deps.operationReceipts !== undefined) {
+      const operationId = `mcp-save:${prepared.serverName}:${randomUUID().slice(0, 8)}`
+      const steps: OperationStepReceipt[] = [
+        {
+          operationId,
+          stepKey: 'save_connection',
+          state: 'succeeded',
+          retainedObjectSummary: `已保存连接器配置 ${prepared.displayName}`,
+          retryableSingleStep: false,
+        },
+        ...(createdBaseId === undefined ? [] : [{
+          operationId,
+          stepKey: 'register_kb' as const,
+          state: 'succeeded' as const,
+          retainedObjectSummary: `已关联知识库 ${createdBaseId}`,
+          retryableSingleStep: false,
+        }]),
+        {
+          operationId,
+          stepKey: 'verify_runtime',
+          state: savedServer.state === 'mounted' ? 'succeeded' : 'pending',
+          retainedObjectSummary: savedServer.state === 'mounted' ? `已注册 ${String(savedServer.tools.length)} 个运行时工具` : '等待应用重启后挂载工具',
+          retryableSingleStep: false,
+        },
+      ]
+      const recorded = deps.operationReceipts.record({ operationId, targetType: 'mcp', targetRef: prepared.serverName, steps })
+      operationSteps = recorded?.steps ?? steps
+    }
     return {
       state: 'saved',
-      server: viewOf(id, prepared.wrappedConfig, live.ok ? live.byServer : null, metaMap) ?? fallback,
+      server: savedServer,
       restartRequired: !identicalPatch,
       ...(createdBaseId === undefined ? {} : { createdBaseId }),
+      ...(operationSteps === undefined ? {} : { operationSteps }),
     }
   }
 
@@ -528,6 +562,8 @@ export function createMcpStore(deps: McpStoreDeps) {
     const serverName = bounded(matchedRow.config.serverName, 32) ?? wanted.slice('mcp-client-'.length)
     const beforeMeta = readMetadataMap()
     const removedRefs = beforeMeta.get(serverName)?.credentialRefs ?? []
+    const boundBaseIdsBefore = deps.findBoundKnowledgeBaseIds?.(serverName) ?? []
+    const impactBefore = deps.findConnectorImpact?.(serverName)
 
     const next = rows.rows.filter((row) => mcpRow(row)?.id !== wanted)
     if (next.length === 0) {
@@ -566,7 +602,39 @@ export function createMcpStore(deps: McpStoreDeps) {
       }
     }
 
-    return { state: 'deleted', id: wanted }
+    let deleteSteps: readonly OperationStepReceipt[] | undefined
+    if (deps.operationReceipts !== undefined) {
+      const operationId = `mcp-delete:${serverName}:${randomUUID().slice(0, 8)}`
+      const expertCount = impactBefore?.expertIds.length ?? 0
+      const workflowCount = impactBefore?.workflowSlugs.length ?? 0
+      const impactSummary = boundBaseIdsBefore.length > 0 || expertCount > 0 || workflowCount > 0
+        ? `卸载影响：${String(boundBaseIdsBefore.length)} 个关联知识库（已保留本地记录，仅断连）、${String(expertCount)} 位专家、${String(workflowCount)} 条定时规则`
+        : '卸载前扫描：无关联知识库或下游自动化受影响'
+      const steps: OperationStepReceipt[] = [
+        {
+          operationId,
+          stepKey: 'register_kb',
+          state: 'succeeded',
+          retainedObjectSummary: impactSummary,
+          retryableSingleStep: false,
+        },
+        {
+          operationId,
+          stepKey: 'save_connection',
+          state: 'succeeded',
+          retainedObjectSummary: `已移除连接器 ${serverName}`,
+          retryableSingleStep: false,
+        },
+      ]
+      const recorded = deps.operationReceipts.record({ operationId, targetType: 'mcp', targetRef: serverName, steps })
+      deleteSteps = recorded?.steps ?? steps
+    }
+
+    return {
+      state: 'deleted',
+      id: wanted,
+      ...(deleteSteps === undefined ? {} : { operationSteps: deleteSteps }),
+    }
   }
 
   const probeImpl = async (request: McpProbeRequest): Promise<McpWriteOutcome> => {

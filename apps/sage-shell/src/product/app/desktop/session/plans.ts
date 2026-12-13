@@ -278,6 +278,23 @@ export async function acceptDesktopPlan(planId: string): Promise<DesktopPlanOutc
   return classifyPlanOutcome(posted.body)
 }
 
+export async function updateDesktopPlan(
+  request: { readonly planId: string, readonly title: string, readonly steps: readonly string[] },
+): Promise<DesktopPlanOutcome> {
+  if (!isPlanRef(request.planId)) return { kind: 'refused', code: INVALID }
+  if (typeof request.title !== 'string' || request.title.trim() === ''
+    || request.title.length > PLAN_TITLE_MAX_LENGTH) return { kind: 'refused', code: INVALID }
+  if (!Array.isArray(request.steps) || request.steps.length === 0 || request.steps.length > PLAN_STEP_MAX_COUNT) {
+    return { kind: 'refused', code: INVALID }
+  }
+  if (!request.steps.every((step) => typeof step === 'string' && step.length <= PLAN_STEP_TITLE_MAX_LENGTH)) {
+    return { kind: 'refused', code: INVALID }
+  }
+  const posted = await postPlan({ action: 'update', planId: request.planId, title: request.title, steps: request.steps })
+  if (posted.kind !== 'answer') return posted
+  return classifyPlanOutcome(posted.body)
+}
+
 /**
  * Mint the confirmation card for one ready step. Minting is not execution: the card says
  * `effect: 'not-yet-happened'`, and a not-ready or premise-unknown step refuses before any card

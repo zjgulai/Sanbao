@@ -60,9 +60,15 @@ export function KnowledgeCoverageSection({ coverage, onOpenExternal }: {
   const gap = coverage.queries.some((query) => query.state !== 'hit')
   const localSources = coverage.sources.filter((source) => source.kind === 'verified_local')
   const externalSources = coverage.sources.filter((source) => source.kind === 'external')
+  const redactedCount = coverage.redactedCount ?? 0
   return <section className="knowledge-coverage sage-tech-detail-flat" data-node-kind="knowledge-coverage" aria-label="知识库查询过程与技能加载">
     <div className="knowledge-coverage-head">
       <span className="knowledge-coverage-title">{`本次检索与覆盖状态（已查 ${String(coverage.queries.length)} 项 · ${gap ? '存在覆盖缺口' : '覆盖完整'}）`}</span>
+      {redactedCount > 0
+        ? <span className="sage-tone-badge" data-tone="warning" data-redacted-count={String(redactedCount)}>
+          {`已自动脱敏 ${String(redactedCount)} 处敏感信息`}
+        </span>
+        : null}
       <span className="knowledge-coverage-note">未静默回退全工作区</span>
     </div>
     {coverage.queries.length === 0

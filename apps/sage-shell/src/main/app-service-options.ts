@@ -353,7 +353,7 @@ export interface SageAppServiceOptions {
     readonly modelIds?: readonly string[]
   }) => Promise<ModelConfigOutcome>
   /** Ticket 006: stop/resume and the pending-item edits. */
-  readonly sessionStop?: (request: { readonly matterRef: string }) => Promise<SessionControlOutcome>
+  readonly sessionStop?: (request: { readonly matterRef: string, readonly subSessionId?: string }) => Promise<SessionControlOutcome>
   readonly sessionResume?: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<SessionControlOutcome>
   /** C14 (ADR-0546 B3): the session-title rename act — wired to `sessionChannel.rename`. */
   readonly sessionTitle?: (request: { readonly matterRef: string, readonly title: string }) => Promise<SessionRenameOutcome>
@@ -458,6 +458,7 @@ export interface SageAppServiceOptions {
   readonly plans?: () => PlansStatus
   readonly planCreate?: (request: { readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }) => PlanOutcome
   readonly planAccept?: (request: { readonly planId: string }) => PlanOutcome
+  readonly planUpdate?: (request: { readonly planId: string, readonly title: string, readonly steps: readonly string[] }) => PlanOutcome
   readonly planPrepareStep?: (request: { readonly planId: string, readonly stepNo: number }) => PlanStepOutcome
   readonly planExecuteStep?: (request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }) => Promise<PlanStepExecuteOutcome>
   readonly attachments?: () => AttachmentStatus

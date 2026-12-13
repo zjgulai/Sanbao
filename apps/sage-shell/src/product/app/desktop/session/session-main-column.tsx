@@ -466,6 +466,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     ...(onSuggest === undefined ? {} : { onSelectSuggestion: (text: string) => onSuggest(text, false) }),
     ...(currentDraft === undefined ? {} : { currentDraft }),
     ...(onBusinessAction === undefined ? {} : { onBusinessAction }),
+    ...(matterRef === undefined ? {} : { matterRef }),
     ...(artifacts !== undefined || knowledgeCoverage !== undefined ? { visibleDocIds } : {}),
     ...(openDocument === undefined ? {} : { onOpenDocument: openDocument }),
     ...(handleApplyContentReview === undefined ? {} : { onApplyContentReview: handleApplyContentReview }),

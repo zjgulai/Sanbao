@@ -211,9 +211,9 @@ describe('Wave R2 Stitch 2.7 alignment (A01-A03, A06, A12)', () => {
     const [url, init] = fetchMock.mock.calls[0]! as unknown as [string, RequestInit]
     expect(url).toBe('/.sage/plans')
     expect(JSON.parse(String(init.body))).toEqual({
-      action: 'create',
-      matterRef: 'matter:r2',
-      title: '德国站竞品监测方案（修订）',
+      action: 'update',
+      planId: 'plan-a06',
+      title: '德国站竞品监测方案',
       steps: ['生成德语整改清单', '汇总退货差评原因'],
     })
     expect(onPlansChanged).toHaveBeenCalledTimes(1)

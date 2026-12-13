@@ -49,6 +49,7 @@ import { createTerminal } from './shell/terminal.js'
 import { createJobs } from './session/jobs.js'
 import { createSchedule, type ScheduleSelector } from './session/schedule.js'
 import { createMcpStore, type McpProbeRequest, type McpSaveRequest } from './extensions/mcp.js'
+import { createLocalOperationRecovery, createOperationReceiptStore } from './extensions/operation-receipt-store.js'
 import { createMcpOAuthCoordinator } from './extensions/mcp-oauth.js'
 import { setMcpMetadataAuthState } from './extensions/mcp-metadata-store.js'
 import { readKnowledgeBases } from './knowledge/knowledge-store.js'
@@ -606,6 +607,10 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     sideChatScope: sideChats.scopeOf,
   }
   const { findBoundKnowledgeBaseId, findBoundKnowledgeBaseIds, findConnectorImpact, onAutoCreateKnowledgeBase, onServerDeleted } = createMcpConnectorLinkPorts({ paths })
+  const operationReceipts = createOperationReceiptStore({
+    filePath: join(paths.root, DATA_FILES.extensionsOperationReceipts),
+    now: () => new Date().toISOString(),
+  })
   // T6 + MKB-05/06: one saved server IS one plugin row in cordis.local.patch.yml plus unwrapped
   // metadata and optional linked external MCP knowledge base.
   const mcpStore = createMcpStore({
@@ -617,6 +622,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     findConnectorImpact,
     onAutoCreateKnowledgeBase,
     onServerDeleted,
+    operationReceipts,
   })
   const mcpOAuth = createMcpOAuthCoordinator({
     sageRoot: paths.root,
@@ -694,6 +700,42 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
         }
       })
       return recorded === undefined ? undefined : compareArtifactSetDigest(artifactSetDigest, recorded) !== null
+    },
+    findBoundKnowledgeBaseIds,
+    operationReceipts,
+  })
+  const localOperationRecovery = createLocalOperationRecovery({
+    store: operationReceipts,
+    isMcpServerMounted: async (serverName) => {
+      const live = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
+      const key = serverName.trim().toLowerCase().replace(/-/gu, '_')
+      return live.state === 'read' && (live.toolsByServer[key]?.length ?? 0) > 0
+    },
+    findBoundKnowledgeBaseIds,
+    probeMcpServer: async (serverName) => {
+      const cat = await mcpStore.catalog()
+      if (cat.state !== 'read') return { ok: false, code: cat.code }
+      const entry = cat.servers.find((s) => s.serverName === serverName)
+      if (entry === undefined) return { ok: false, code: 'mcp-not-listed' }
+      const cfg = entry.editableConfig
+      const probed = await mcpStore.probe({
+        serverName: entry.serverName,
+        transport: entry.transport,
+        ...(cfg?.transport === 'stdio' ? { command: cfg.command, args: [...cfg.args] } : {}),
+        ...(cfg?.transport === 'streamable-http' ? { url: cfg.url } : {}),
+      })
+      return probed.state === 'probed'
+        ? { ok: probed.result.ok, ...(probed.result.ok ? {} : { code: 'mcp-probe-failed' }) }
+        : { ok: false, code: probed.state === 'refused' || probed.state === 'unavailable' ? probed.code : 'mcp-probe-failed' }
+    },
+    isPluginPending: async (name) => {
+      const st = await pluginInstallStore.status()
+      if (st.state !== 'read') return 'pending'
+      if (st.job?.name === name) {
+        if (st.job.phase === 'running') return 'pending'
+        if (st.job.phase === 'failed') return 'failed'
+      }
+      return st.installs.some((i) => i.name === name && i.state === 'installed') ? 'installed' : 'uninstalled'
     },
   })
   // T3/T4/T6 service ports — jobs/schedule are owner-fenced bridge reads + bounded writes,
@@ -814,5 +856,5 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     pluginInstall: (request: import('../appservice/contracts.js').PluginInstallLegacyRequest) => pluginInstallStore.install(request),
     pluginInstallStatus: () => pluginInstallStore.status(),
   }
-  return { inputSelections, sendWithSelections, planMode, approvals, businessActions, modelQueue, terminal, jobs, schedule, feedback, searchWiring, sideChatWiring, capabilityWiring }
+  return { inputSelections, sendWithSelections, planMode, approvals, businessActions, modelQueue, terminal, jobs, schedule, feedback, searchWiring, sideChatWiring, capabilityWiring, localOperationRecovery }
 }

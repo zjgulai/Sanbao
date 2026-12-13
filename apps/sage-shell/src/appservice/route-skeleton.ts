@@ -862,7 +862,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (parsed === undefined) {
       return serviceJson({ code: 'invalid-session-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
-    if (url.pathname === SAGE_SESSION_STOP_PATH) return deps.providers.stopSession(parsed as { matterRef: string })
+    if (url.pathname === SAGE_SESSION_STOP_PATH) return deps.providers.stopSession(parsed as { matterRef: string, subSessionId?: string })
     if (url.pathname === SAGE_SESSION_RESUME_PATH) return deps.providers.resumeSession(parsed as { matterRef: string, workspaceRoot: string })
     if (url.pathname === SAGE_SESSION_QUEUE_PATH) return deps.providers.updateQueueItem(parsed as never)
     return deps.providers.updatePendingInput(parsed as never)
@@ -1449,6 +1449,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     }
     if (parsed.action === 'create') return deps.providers.createPlan(parsed)
     if (parsed.action === 'accept') return deps.providers.acceptPlan(parsed)
+    if (parsed.action === 'update') return deps.providers.updatePlan(parsed)
     if (parsed.action === 'prepare-step') return deps.providers.preparePlanStep(parsed)
     return deps.providers.executePlanStep(parsed)
   }
@@ -2626,6 +2627,9 @@ function parseSessionControlRequest(body: string, pathname: string): unknown {  
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
   const isRef = (candidate: unknown): candidate is string => typeof candidate === 'string' && candidate !== '' && candidate.length <= 256
+  if (pathname.endsWith('/stop') && keys.length === 2 && keys.every((key) => key === 'matterRef' || key === 'subSessionId') && isRef(record.matterRef) && isRef(record.subSessionId)) {
+    return { matterRef: record.matterRef, subSessionId: record.subSessionId }
+  }
   if (pathname.endsWith('/stop')) {
     if (keys.length !== 1 || !isRef(record.matterRef)) return undefined
     return { matterRef: record.matterRef }
@@ -4459,6 +4463,7 @@ function parseBillingWriteRequest(body: string): BillingWriteRequest | undefined
 function parsePlanRequest(body: string):
   | { readonly action: 'create', readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }
   | { readonly action: 'accept', readonly planId: string }
+  | { readonly action: 'update', readonly planId: string, readonly title: string, readonly steps: readonly string[] }
   | { readonly action: 'prepare-step', readonly planId: string, readonly stepNo: number }
   | { readonly action: 'execute-step', readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }
   | undefined {
@@ -4480,6 +4485,14 @@ function parsePlanRequest(body: string):
   if (record.action === 'accept') {
     if (keys.length !== 2 || !keys.every((key) => ['action', 'planId'].includes(key)) || !boundedRef(record.planId)) return undefined
     return { action: 'accept', planId: record.planId }
+  }
+  if (record.action === 'update') {
+    if (keys.length !== 4 || !keys.every((key) => ['action', 'planId', 'title', 'steps'].includes(key))) return undefined
+    if (!boundedRef(record.planId)) return undefined
+    if (typeof record.title !== 'string' || record.title.trim() === '' || record.title.length > 200) return undefined
+    if (!Array.isArray(record.steps) || record.steps.length === 0 || record.steps.length > 12) return undefined
+    if (!record.steps.every((step) => typeof step === 'string' && step.length <= 200)) return undefined
+    return { action: 'update', planId: record.planId, title: record.title, steps: record.steps as string[] }
   }
   if (record.action === 'prepare-step') {
     if (keys.length !== 3 || !keys.every((key) => ['action', 'planId', 'stepNo'].includes(key))) return undefined

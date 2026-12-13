@@ -18,7 +18,18 @@ import { readExpertDirectory } from '../extensions/expert-directory-store.js'
 import { EXPERT_REGISTRY } from '../../product/expert-registry.generated.js'
 import { appendZeroContentAuditLog, persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog } from './qoder-domain-stores.js'
 export { persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog }
-import { resolveSessionKnowledgeInjection, type LiveMcpToolsSnapshot } from '../knowledge/session-kb-context.js'
+import {
+  resolveSessionKnowledgeInjection,
+  type KnowledgeCoverageSnippet,
+  type LiveMcpToolsSnapshot,
+} from '../knowledge/session-kb-context.js'
+import {
+  parseKnowledgeCoverageSummary,
+  parseMarketInsightItems,
+  type KnowledgeQueryView,
+  type KnowledgeSkillView,
+  type KnowledgeSourceView,
+} from '../../domain/evo-contracts.js'
 import { readKnowledgeBases } from '../knowledge/knowledge-store.js'
 import { getSessionContextBinding } from '../session/context-bindings-store.js'
 import { resolveRuntimeEmbeddingClient } from '../knowledge/embedding-client.js'
@@ -32,6 +43,7 @@ import {
   evaluateListingWritebackGuard,
   summarizeListingRework,
 } from '../../product/commerce/overseas-commerce-engine.js'
+import { buildCommerceDiagnosticsDTO, buildListingContentReviewReport } from '../../product/commerce/overseas-commerce-diagnostics.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../product/experts/expert-skill-bundles.js'
 import { redactOutboundSecrets } from '../../product/models/relay-hub-engine.js'
 import { resolveExpertToolPolicy, toolCategoryOf } from '../../product/experts/expert-tool-policy.js'
@@ -126,7 +138,8 @@ export function resolveEffectiveContext(
   rawCombinedText: string,
   options?: EffectiveContextOptions,
 ): EffectiveContextResolution {
-  const combined = redactOutboundSecrets(rawCombinedText).redactedText
+  const redaction = redactOutboundSecrets(rawCombinedText)
+  const combined = redaction.redactedText
   const persistedBinding = typeof options?.matterRef === 'string' && options.matterRef.trim() !== ''
     ? getSessionContextBinding(paths.root, options.matterRef)
     : null
@@ -224,19 +237,28 @@ export function resolveEffectiveContext(
       effectiveExpertId = fallbackPreset.trim().replace(/^(?:mgt|agt|usr)-/iu, (prefix) => prefix.toUpperCase())
     }
   }
+  const coverageSkills: KnowledgeSkillView[] = []
   const sopLines = [
     ...skillMatches.flatMap((sk) => {
       sopSources.push(`skill:${sk}`)
       const brief = SKILL_SOP_BRIEFS[sk]
-      if (brief !== undefined) return [`【技能规范 ${sk}（${brief.title}）：${brief.sop}】`]
+      if (brief !== undefined) {
+        coverageSkills.push({ skillId: sk, label: brief.title.slice(0, 160), state: 'loaded' })
+        return [`【技能规范 ${sk}（${brief.title}）：${brief.sop}】`]
+      }
       const customName = userSkillMap.get(sk)
+      coverageSkills.push({ skillId: sk, label: (customName ?? sk).slice(0, 160), state: 'unknown' })
       return [`【已声明扩展技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：候选与声明，本版本不装载；未提供 SOP 文本】`]
     }),
     ...customSkillsQueue.filter((sk, idx, arr) => !skillMatches.includes(sk) && arr.indexOf(sk) === idx).map((sk) => {
       sopSources.push(`custom-skill:${sk}`)
       const brief = SKILL_SOP_BRIEFS[sk]
-      if (brief !== undefined) return `【自建专家绑定技能 ${sk}（${brief.title}）：${brief.sop}】`
+      if (brief !== undefined) {
+        coverageSkills.push({ skillId: sk, label: brief.title.slice(0, 160), state: 'supplemented' })
+        return `【自建专家绑定技能 ${sk}（${brief.title}）：${brief.sop}】`
+      }
       const customName = userSkillMap.get(sk)
+      coverageSkills.push({ skillId: sk, label: (customName ?? sk).slice(0, 160), state: 'supplemented' })
       return `【自建专家技能声明：${sk}${customName !== undefined ? `（${customName}）` : ''}；请严格按该专业能力组织分析与输出】`
     }),
   ]
@@ -274,7 +296,13 @@ export function resolveEffectiveContext(
     }
   }
   const commerceLines = [...reworkLine, ...operatorLines, ...(commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : [])]
-  const { kbLines: baseKbLines, kbSources: baseKbSources } = resolveSessionKnowledgeInjection({
+  const {
+    kbLines: baseKbLines,
+    kbSources: baseKbSources,
+    coverageQueries: baseCoverageQueries,
+    coverageSources: baseCoverageSources,
+    coverageSnippets: baseCoverageSnippets,
+  } = resolveSessionKnowledgeInjection({
     root: paths.root,
     combined,
     effectiveExpertId,
@@ -284,12 +312,20 @@ export function resolveEffectiveContext(
     sanitize: sanitizeUntrustedReference,
     redact: (text) => redactOutboundSecrets(text).redactedText,
   })
+  const coverageQueries: KnowledgeQueryView[] = [...baseCoverageQueries]
+  const coverageSources: KnowledgeSourceView[] = [...baseCoverageSources]
+  const insightSnippets: KnowledgeCoverageSnippet[] = [...baseCoverageSnippets]
   const customKbLines: string[] = []
   const customKbSources: string[] = []
   for (const entry of customKbQueue) {
     const cleaned = sanitizeUntrustedReference(redactOutboundSecrets(entry.knowledge.slice(0, 600)).redactedText)
     customKbSources.push(`custom-expert-kb:${entry.expertId}`)
     customKbLines.push(`<untrusted_reference source="custom-expert-kb">【自建专家「${entry.name}」声明知识范围：${cleaned}】</untrusted_reference>`)
+    coverageSources.push({
+      refId: `custom-expert-kb:${entry.expertId}`,
+      label: `专家知识范围 · ${entry.name}`.slice(0, 180),
+      kind: 'verified_local',
+    })
   }
   const kbLines: string[] = [...baseKbLines, ...customKbLines]
   const kbSources: string[] = [...baseKbSources, ...customKbSources]
@@ -321,8 +357,25 @@ export function resolveEffectiveContext(
     if (recall.state === 'unavailable') {
       memorySources.push('memory:unavailable')
       memoryLines.push('【记忆召回失败：本机索引不可用，本次未注入记忆】')
+      coverageQueries.push({
+        queryId: 'memory-recall',
+        libraryLabel: '本机记忆检索',
+        state: 'refused',
+        detail: '本机检索索引不可用',
+      })
     } else if (recall.hits.length > 0) {
-      for (const hit of recall.hits) memorySources.push(`memory:${hit.ref}`)
+      coverageQueries.push({
+        queryId: 'memory-recall',
+        libraryLabel: '本机记忆检索',
+        state: 'hit',
+        hitCount: recall.hits.length,
+        detail: `本机索引 · 命中 ${String(recall.hits.length)} 条`,
+      })
+      for (const hit of recall.hits) {
+        memorySources.push(`memory:${hit.ref}`)
+        coverageSources.push({ refId: hit.ref, label: hit.label.slice(0, 180), kind: 'verified_local' })
+        insightSnippets.push({ docId: hit.ref, docTitle: hit.label.slice(0, 180), excerpt: hit.body.replace(/\s+/gu, ' ').trim().slice(0, 320) })
+      }
       // Stored text leaves by the same door as typed text: the outbound secret redactor + untrusted fence.
       memoryLines.push(...recallPromptLines(recall.hits).map((line) => `<untrusted_reference source="memory">${sanitizeUntrustedReference(redactOutboundSecrets(line).redactedText)}</untrusted_reference>`))
     }
@@ -351,7 +404,18 @@ export function resolveEffectiveContext(
           includeMemory: false,
         })
       if (kbRecall.state === 'ok' && kbRecall.hits.length > 0) {
-        for (const hit of kbRecall.hits) kbSources.push(`kb-recall:${hit.ref}`)
+        coverageQueries.push({
+          queryId: 'kb-recall',
+          libraryLabel: '本地知识库召回',
+          state: 'hit',
+          hitCount: kbRecall.hits.length,
+          detail: `本地库 · 召回 ${String(kbRecall.hits.length)} 条`,
+        })
+        for (const hit of kbRecall.hits) {
+          kbSources.push(`kb-recall:${hit.ref}`)
+          coverageSources.push({ refId: hit.ref, label: hit.label.slice(0, 180), kind: 'verified_local' })
+          insightSnippets.push({ docId: hit.ref, docTitle: hit.label.slice(0, 180), excerpt: hit.body.replace(/\s+/gu, ' ').trim().slice(0, 320) })
+        }
         const summary = kbRecall.hits
           .map((hit) => `${hit.label}：${hit.body.replace(/\s+/gu, ' ').trim().slice(0, 160)}`)
           .join('；')
@@ -418,6 +482,75 @@ export function resolveEffectiveContext(
   const contextHash = candidate.contextHash
   const sources = candidate.sources
   const omittedCount = omittedCategories.reduce((sum, entry) => sum + entry.count, 0)
+  const extraDeclarations: Record<string, unknown>[] = [...commerceEval.declarations]
+  const nowIso = new Date().toISOString()
+  if (coverageQueries.length > 0 || coverageSources.length > 0 || coverageSkills.length > 0 || redaction.redactedCount > 0) {
+    const coverage = parseKnowledgeCoverageSummary({
+      queries: coverageQueries.slice(0, 16),
+      sources: coverageSources.slice(0, 32),
+      skills: coverageSkills.slice(0, 16),
+      ...(redaction.redactedCount > 0 ? { redactedCount: redaction.redactedCount } : {}),
+    })
+    if (coverage !== null) {
+      extraDeclarations.push({
+        resultId: `knowledge-coverage-${contextHash}`,
+        tool: 'sage.knowledge.coverage',
+        title: '知识检索与技能覆盖',
+        at: nowIso,
+        type: 'knowledge-coverage',
+        coverage,
+      })
+    }
+  }
+  if (/市场洞察|竞品差评|用户原声|\bvoc\b|market\s*insight/iu.test(combined) && insightSnippets.length > 0) {
+    const topSnippets = insightSnippets.slice(0, 3)
+    const items = parseMarketInsightItems(topSnippets.map((snippet, idx) => ({
+      insightId: `insight-${contextHash}-${String(idx + 1)}`,
+      evidenceLevel: topSnippets.length >= 2 ? 'supported_by_cases' : 'speculative',
+      ...(topSnippets.length >= 2 ? { caseCount: topSnippets.length } : {}),
+      claimText: `基于「${snippet.docTitle}」的检索实证：${snippet.excerpt.slice(0, 240)}`,
+      occurrenceRefs: [{
+        docId: snippet.docId,
+        docTitle: snippet.docTitle,
+        excerpt: snippet.excerpt.slice(0, 320) || snippet.docTitle,
+      }],
+    })))
+    if (items !== null && items.length > 0) {
+      extraDeclarations.push({
+        resultId: `market-insights-${contextHash}`,
+        tool: 'sage.commerce.market_insights',
+        title: '市场洞察实证摘要',
+        at: nowIso,
+        type: 'market-insights',
+        items,
+      })
+    }
+  }
+  if (/合规|违禁词|侵权|fda|listing|五点/iu.test(combined)) {
+    const reviewReport = buildListingContentReviewReport(combined)
+    if (reviewReport !== null) {
+      extraDeclarations.push({
+        resultId: `commerce-content-review-${contextHash}`,
+        tool: 'sage.commerce.content_review',
+        title: 'Listing 文案合规行级修订建议',
+        at: nowIso,
+        type: 'content-review',
+        report: reviewReport,
+      })
+    }
+  }
+  const diagnosticsDto = buildCommerceDiagnosticsDTO(combined)
+  if (diagnosticsDto !== null) {
+    extraDeclarations.push({
+      resultId: `commerce-diagnostics-${contextHash}`,
+      tool: 'sage.commerce.diagnostics',
+      title: '跨境店铺经营结构化诊断',
+      at: nowIso,
+      type: 'commerce-diagnostics',
+      diagnostics: diagnosticsDto,
+    })
+  }
+
   let committed = false
   const commit = (overrideMatterRef?: string | null): void => {
     if (committed) return
@@ -425,7 +558,7 @@ export function resolveEffectiveContext(
     const mRef = overrideMatterRef !== undefined ? overrideMatterRef : options?.matterRef
     persistQoderDomainArtifacts(paths, {
       combinedText: combined,
-      declarations: commerceEval.declarations,
+      declarations: extraDeclarations,
       contextHash,
       sources,
       ...(reworkSummary === undefined ? {} : { reworkStats: reworkSummary }),
@@ -437,7 +570,7 @@ export function resolveEffectiveContext(
   }
   return {
     enrichedText: combined + contextTail,
-    declarations: commerceEval.declarations,
+    declarations: extraDeclarations,
     contextHash,
     sources,
     omittedCategories,

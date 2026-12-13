@@ -4,7 +4,7 @@ import { classifyMcpToolClass } from '../../../../base/mcp-tool-classifier.js'
 import type { DesktopUsage } from '../client/client.js'
 import { Composer } from '../composer/desktop-composer.js'
 import { SessionActionDock } from './session-action-dock.js'
-import type { ActionDockQuotaInfo } from './session-estimate-panel.js'
+import type { ActionDockQuotaInfo, EstimatePanelData } from './session-estimate-panel.js'
 import type { SessionControlResult } from './session-controls.js'
 import type {
   DesktopApprovalGrantScope,
@@ -35,6 +35,13 @@ export type SessionComposerSlotProps = ComposerProps & {
     requestId: string,
     answers: readonly DesktopClarificationAnswer[],
   ) => Promise<SessionControlResult>
+  readonly estimate?: EstimatePanelData | null
+  readonly onRequestEstimate?: () => void
+  readonly onApproveEstimate?: () => void
+  readonly onRejectEstimate?: () => void
+  readonly onEditScope?: (nextScope: string) => void
+  readonly onRetryEstimate?: () => void
+  readonly onExpandKnowledgeScope?: (connectorId: string) => Promise<SessionControlResult | void> | void
   readonly onOpenBilling?: () => void
   readonly onDockSettled?: () => void
 }
@@ -43,6 +50,13 @@ export function SessionComposerSlot({
   usage,
   approvals = null,
   clarifications = null,
+  estimate,
+  onRequestEstimate,
+  onApproveEstimate,
+  onRejectEstimate,
+  onEditScope,
+  onRetryEstimate,
+  onExpandKnowledgeScope,
   onAnswerApproval,
   onWithdrawApproval,
   onAnswerClarification,
@@ -78,7 +92,28 @@ export function SessionComposerSlot({
     (item) => seenPendingIdsRef.current.has(item.requestId) && !dismissedLapsedRef.current.has(item.requestId),
   )
 
-  const dockActive = quota !== null || pendingApprovals.length > 0 || pendingClarifications.length > 0 || activeNewlyLapsed.length > 0
+  const dockEstimate: EstimatePanelData | null = estimate !== undefined
+    ? estimate
+    : pendingApprovals.length > 0
+      ? usage?.state === 'read' && (usage.plan.total > 0 || usage.resources.total > 0)
+        ? {
+          state: 'estimated',
+          scopeSummary: workspaceRoot ? '工作区与单次工具调用' : '当前对话单次工具调用',
+          estimatedUsageLabel: usage.plan.total > 0
+            ? `当前计划剩余 ${String(usage.plan.remaining)} / ${String(usage.plan.total)}`
+            : `当前资源剩余 ${String(usage.resources.remaining)} / ${String(usage.resources.total)}`,
+        }
+        : {
+          state: 'pending-estimate',
+          scopeSummary: workspaceRoot ? '工作区与单次工具调用' : '当前对话单次工具调用',
+          estimatedUsageLabel: null,
+        }
+      : null
+  const dockActive = quota !== null
+    || pendingApprovals.length > 0
+    || pendingClarifications.length > 0
+    || activeNewlyLapsed.length > 0
+    || (dockEstimate !== null && dockEstimate !== undefined)
   const shouldRestoreFocus = wasDockActiveRef.current && !dockActive
 
   useEffect(() => {
@@ -108,7 +143,14 @@ export function SessionComposerSlot({
         approvals={dockApprovals}
         clarifications={clarifications}
         {...(derivedGrantScopes.length > 0 ? { grantScopes: derivedGrantScopes } : {})}
+        {...(dockEstimate === null ? {} : { estimate: dockEstimate })}
         {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
+        {...(onRequestEstimate === undefined ? {} : { onRequestEstimate })}
+        {...(onApproveEstimate === undefined ? {} : { onApproveEstimate })}
+        {...(onRejectEstimate === undefined ? {} : { onRejectEstimate })}
+        {...(onEditScope === undefined ? {} : { onEditScope })}
+        {...(onRetryEstimate === undefined ? {} : { onRetryEstimate })}
+        {...(onExpandKnowledgeScope === undefined ? {} : { onExpandKnowledgeScope })}
         {...(onAnswerApproval === undefined ? {} : {
           onAnswerApproval: (card, outcome, scopes) => onAnswerApproval(card.requestId, outcome, scopes),
         })}

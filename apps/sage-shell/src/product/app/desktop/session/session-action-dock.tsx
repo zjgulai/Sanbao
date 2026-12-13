@@ -61,6 +61,7 @@ export interface SessionActionDockProps {
   readonly onEditScope?: (nextScope: string) => void
   readonly onRetryEstimate?: () => void
   readonly onOpenBilling?: () => void
+  readonly onExpandKnowledgeScope?: (connectorId: string) => Promise<SessionControlResult | void> | void
 }
 
 function scopeDisplayLabel(scope: DesktopApprovalGrantScope['scope']): string {
@@ -125,6 +126,7 @@ export function SessionActionDock({
   onEditScope,
   onRetryEstimate,
   onOpenBilling,
+  onExpandKnowledgeScope,
 }: SessionActionDockProps): ReactNode {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -292,6 +294,7 @@ export function SessionActionDock({
 
     const submitApproval = async (outcome: 'allowed-once' | 'rejected') => {
       if (onAnswerApproval === undefined || busy || inFlightRef.current) return
+      const shouldExpandKnowledge = outcome === 'allowed-once' && expandKnowledgeScope && connectorId !== null
       inFlightRef.current = true
       setBusy(true)
       setNotice(null)
@@ -309,8 +312,16 @@ export function SessionActionDock({
           setNotice(describeControlRefusal(result.code) ?? explainRefusal('本次授权确认未生效', result.code))
         } else if (result.receiptState === 'unknown') {
           setNotice('结果未知（已记录，待核对，不自动重试）。')
+        } else if (shouldExpandKnowledge && onExpandKnowledgeScope !== undefined) {
+          const expanded = await onExpandKnowledgeScope(connectorId)
+          if (expanded !== undefined && !expanded.ok) {
+            setNotice(describeControlRefusal(expanded.code) ?? explainRefusal('已单次放行，但知识库查询范围未能扩展', expanded.code))
+          } else {
+            setNotice('已单次放行，并扩展本轮关联知识库查询范围。')
+          }
         }
       } finally {
+        setExpandKnowledgeScope(false)
         inFlightRef.current = false
         setBusy(false)
       }
@@ -450,7 +461,6 @@ export function SessionActionDock({
                     return
                   }
                   setHighRiskArmed(false)
-    setExpandKnowledgeScope(false)
                   void submitApproval('allowed-once')
                 }}>{risk.riskLevel === 'high' && highRiskArmed ? '确认允许这一次' : '允许这一次'}</button>
               <button type="button" className="text-button" disabled={busy}

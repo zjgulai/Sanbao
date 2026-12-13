@@ -6,6 +6,7 @@ import type { IdentitySessionManager } from '../authority/identity-session-manag
 import { createCloudCommerceClient, resolveCloudCommerceBaseUrl, type CloudCommerceClientDeps } from './cloud-commerce-client.js'
 import { createDesktopGovernanceClient } from './desktop-governance-client.js'
 import { createDesktopStoreClient } from './desktop-store-client.js'
+import type { LocalOperationRecovery } from '../extensions/operation-receipt-store.js'
 
 export const cloudRefusal = (code: string): Response => Response.json({ state: 'refused', code })
 export interface CloudCommerceSessionDeps {
@@ -16,6 +17,7 @@ export interface CloudCommerceSessionDeps {
   readonly rootEligibility: RootEligibility
   readonly openExternal: (url: string) => Promise<unknown>
   readonly fetchImpl?: CloudCommerceClientDeps['fetchImpl']
+  readonly localOperationRecovery?: LocalOperationRecovery
 }
 export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps) {
   const pending = new Set<AbortController>()
@@ -71,6 +73,13 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
       finally { pending.delete(controller) }
     },
     async action(action: CloudCommerceAction): Promise<Response> {
+      if ((action.action === 'operation-retry' || action.action === 'operation-reconcile')
+        && deps.localOperationRecovery?.handles(action.operationId)) {
+        const localOutcome = action.action === 'operation-retry'
+          ? await deps.localOperationRecovery.retry(action.operationId, action.stepKey)
+          : await deps.localOperationRecovery.reconcile(action.operationId)
+        return Response.json(localOutcome)
+      }
       if (action.action === 'open-website') {
         const config = resolveCloudCommerceBaseUrl({ isPackaged: deps.isPackaged, env: { SAGE_CLOUD_COMMERCE_BASE_URL: deps.env.SAGE_CLOUD_COMMERCE_WEBSITE_URL } })
         if (!config.ok) return cloudRefusal(config.code === 'cloud-not-configured' ? 'cloud-website-not-configured' : 'cloud-website-url-invalid')

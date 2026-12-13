@@ -4,7 +4,11 @@
  * `<sage_context_bar>` (NA-04 tier 4 `kb` bucket) with live `mcp/tools` proof and honest fallback.
  */
 import type { KnowledgeBaseSummary } from '../../appservice/contracts.js'
-import type { KnowledgeSelectionIntent } from '../../domain/evo-contracts.js'
+import type {
+  KnowledgeQueryView,
+  KnowledgeSelectionIntent,
+  KnowledgeSourceView,
+} from '../../domain/evo-contracts.js'
 import { isRecord } from '../../base/record.js'
 import {
   formatProtocolBundle,
@@ -166,6 +170,12 @@ export function checkKnowledgeStrictScope(
   return null
 }
 
+export interface KnowledgeCoverageSnippet {
+  readonly docId: string
+  readonly docTitle: string
+  readonly excerpt: string
+}
+
 export function resolveSessionKnowledgeInjection(input: {
   readonly root: string
   readonly combined: string
@@ -175,9 +185,18 @@ export function resolveSessionKnowledgeInjection(input: {
   readonly liveMcpTools?: LiveMcpToolsSnapshot
   readonly sanitize: (text: string) => string
   readonly redact: (text: string) => string
-}): { readonly kbLines: readonly string[]; readonly kbSources: readonly string[] } {
+}): {
+  readonly kbLines: readonly string[]
+  readonly kbSources: readonly string[]
+  readonly coverageQueries: readonly KnowledgeQueryView[]
+  readonly coverageSources: readonly KnowledgeSourceView[]
+  readonly coverageSnippets: readonly KnowledgeCoverageSnippet[]
+} {
   const kbLines: string[] = []
   const kbSources: string[] = []
+  const coverageQueries: KnowledgeQueryView[] = []
+  const coverageSources: KnowledgeSourceView[] = []
+  const coverageSnippets: KnowledgeCoverageSnippet[] = []
   const knowledgeSelection = input.knowledgeSelection
   const hasExplicitRequest = knowledgeSelection?.mode === 'explicit_none'
     ? false
@@ -190,8 +209,14 @@ export function resolveSessionKnowledgeInjection(input: {
     if (hasExplicitRequest) {
       kbSources.push('kb:unavailable')
       kbLines.push('【知识注入失败：知识库索引无法读取（knowledge-store-unavailable），本次未注入任何卡片】')
+      coverageQueries.push({
+        queryId: 'kb-index',
+        libraryLabel: '本地知识库索引',
+        state: 'refused',
+        detail: '知识库索引无法读取',
+      })
     }
-    return { kbLines, kbSources }
+    return { kbLines, kbSources, coverageQueries, coverageSources, coverageSnippets }
   }
 
   const activeBases = resolveActiveBases(
@@ -234,6 +259,12 @@ export function resolveSessionKnowledgeInjection(input: {
         unavailableFallbackText: cleanFallback,
       })
       kbSources.push(`mcp-kb:${base.baseId}(${isMounted ? 'mounted' : 'unavailable'})`)
+      coverageQueries.push({
+        queryId: base.baseId,
+        libraryLabel: base.name,
+        state: isMounted ? 'hit' : 'refused',
+        ...(isMounted ? { hitCount: mountedTools.length, detail: `已连接工具 ${String(mountedTools.length)} 项` } : { detail: '外部连接器当前未挂载' }),
+      })
       continue
     }
 
@@ -241,6 +272,12 @@ export function resolveSessionKnowledgeInjection(input: {
     if (entries === null) {
       kbSources.push(`kb:${base.baseId}(unavailable)`)
       kbLines.push(`【知识注入失败：知识库「${base.name}」的 notebook.json 无法读取（knowledge-store-unavailable），本次未注入任何卡片】`)
+      coverageQueries.push({
+        queryId: base.baseId,
+        libraryLabel: base.name,
+        state: 'refused',
+        detail: '知识库明细文件读取失败',
+      })
     } else {
       const citable = entries.filter((entry) => entry.citationEnabled !== false)
       const injected = queryTerms.length === 0 || citable.length <= 5
@@ -260,6 +297,28 @@ export function resolveSessionKnowledgeInjection(input: {
             .slice(0, 5)
             .map((item) => item.entry)
       kbSources.push(`kb:${base.baseId}(${String(injected.length)}/${String(entries.length)})`)
+      coverageQueries.push({
+        queryId: base.baseId,
+        libraryLabel: base.name,
+        state: injected.length > 0 ? 'hit' : 'no_hit',
+        hitCount: injected.length,
+        detail: `本地库 · 命中 ${String(injected.length)} / ${String(entries.length)} 条`,
+      })
+      for (const entry of injected) {
+        const refId = `kb:${base.baseId}:${entry.entryId}`
+        const url = entry.sourceRef !== undefined && /^https?:\/\//iu.test(entry.sourceRef) ? entry.sourceRef : undefined
+        coverageSources.push({
+          refId,
+          label: entry.title.slice(0, 180),
+          kind: url !== undefined ? 'external' : 'verified_local',
+          ...(url === undefined ? {} : { url }),
+        })
+        coverageSnippets.push({
+          docId: refId,
+          docTitle: entry.title.slice(0, 180),
+          excerpt: input.sanitize(input.redact(entry.content.replace(/\s+/gu, ' ').trim().slice(0, 320))),
+        })
+      }
       const body = input.sanitize(
         injected.map((entry) => `${entry.title}: ${entry.content}${entry.sourceRef !== undefined ? ` [来源:${entry.sourceRef}]` : ''}`).join('；'),
       )
@@ -282,5 +341,5 @@ export function resolveSessionKnowledgeInjection(input: {
     }
   }
 
-  return { kbLines, kbSources }
+  return { kbLines, kbSources, coverageQueries, coverageSources, coverageSnippets }
 }
