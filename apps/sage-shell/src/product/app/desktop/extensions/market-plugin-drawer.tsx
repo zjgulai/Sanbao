@@ -10,20 +10,14 @@ import { useEffect, type ReactNode } from 'react'
 import type { PluginMarketEntry } from '../../../plugin-market-registry.generated.js'
 import type { ExtensionsRuntimeRead } from './extensions-controller.js'
 import {
+  INSTALL_STATE_LABEL,
   PEER_STATUS_LABEL,
+  runtimeEntryFor,
   runtimeFactLine,
   type CardInstallState,
-} from './plugin-market.js'
+} from './plugin-market-runtime.js'
 import { describeReasonFamily } from '../ui/reason-copy.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
-
-const INSTALL_STATE_TEXT: Readonly<Record<CardInstallState['kind'], string>> = {
-  none: '',
-  running: '物化中（新世代安装）',
-  installed: '已安装 · 将于重载后生效',
-  staged: '已登记 · 将于下次物化生效',
-  failed: '安装失败',
-}
 
 export function MarketPluginDrawer({
   entry,
@@ -52,7 +46,7 @@ export function MarketPluginDrawer({
   }, [onClose])
 
   const runtimeLine = runtimeFactLine(entry, pluginRuntime)
-  const mounted = runtimeLine.startsWith('运行时在位')
+  const mounted = runtimeEntryFor(entry, pluginRuntime)?.enabled === true
   const busy = installState.kind === 'running'
   const installed = installState.kind === 'installed' || installState.kind === 'staged'
   const failure = installState.kind === 'failed' ? installState.code : submitError
@@ -166,7 +160,7 @@ export function MarketPluginDrawer({
               data-install-state-line={installState.kind}
               {...(failure === null ? {} : { 'data-reason': failure })}
             >
-              {INSTALL_STATE_TEXT[installState.kind]}
+              {INSTALL_STATE_LABEL[installState.kind]}
               {failure === null ? '' : `${installState.kind !== 'none' ? '：' : ''}${describeReasonFamily(failure)}`}
             </p>
           ) : null}
