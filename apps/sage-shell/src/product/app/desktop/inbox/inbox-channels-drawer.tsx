@@ -39,8 +39,13 @@ export function InboxChannelsDrawer({
     >
       <div className="inbox-channels-drawer-head">
         <div>
-          <h2>渠道接入与外部消息</h2>
-          <p className="page-note">支持飞书与企业微信外部消息接入；高危动作统一进入收件待办确认。</p>
+          <div className="sg-card-header-text">
+            <h2>渠道接入与外部消息</h2>
+            <span className="sage-tone-badge" data-tone={channels.length > 0 ? 'success' : 'brand'}>
+              {channels.length > 0 ? `已连接 ${String(channels.length)} 个渠道` : '尚未接入外部渠道'}
+            </span>
+          </div>
+          <p className="page-note">支持飞书与企业微信外部消息接入及本地文件夹投递；高危动作统一进入收件待办确认。</p>
         </div>
         <IconButton icon="close" label="关闭渠道接入" onClick={onClose} />
       </div>

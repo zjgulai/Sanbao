@@ -145,4 +145,19 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .orch-canvas-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 12px; align-items: start; }
 .sage-desktop .orch-step-inspector { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
 .sage-desktop .orch-inspector-deps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sage-desktop .automation-rule-detail { display: flex; flex-direction: column; gap: 12px; }
+.sage-desktop .automation-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.sage-desktop .automation-detail-item { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .automation-routing-preview { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: 6px; background: var(--sage-raised); }
+.sage-desktop .automation-run-inspector-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 12px; align-items: start; }
+.sage-desktop .automation-run-inspector { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .inbox-split-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 12px; align-items: start; }
+.sage-desktop .inbox-decision-pane { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .inbox-decision-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sage-desktop .inprogress-kanban-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.sage-desktop .inprogress-kanban-col { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .inprogress-kanban-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sage-desktop .inprogress-kanban-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .all-tasks-expert-cell { white-space: nowrap; }
+.sage-desktop .all-tasks-expert-chip { display: inline-flex; align-items: center; gap: 4px; font-size: var(--sage-fs-sm); }
 `

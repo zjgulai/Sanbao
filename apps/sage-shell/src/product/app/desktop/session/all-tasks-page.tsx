@@ -1,5 +1,7 @@
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { DesktopMatterAdmin, DesktopMatterList, DesktopMatterListItem } from '../client/client.js'
+import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { batchDesktopMatters, type MatterAdminActionResult } from '../matter/matter-admin-actions.js'
 import type { Page } from '../desktop-home-content.js'
 import { matterTriggerText } from '../matter/matter-trigger-copy.js'
@@ -179,6 +181,20 @@ function Row({ item, selected, selectDisabled, onToggleSelect, onOpen, onRestore
     <td className={workspace === null ? 'all-tasks-workspace-unlinked' : undefined}>{workspace ?? '未关联'}</td>
     <td><span className={`control-item-badge ${terminal === null ? PARTITION_TONE[item.partition] : TERMINAL_TONE[terminal]}`}>{terminal === null ? PARTITION_LABEL[item.partition] : TERMINAL_LABEL[terminal]}</span></td>
     <td>{updated === null ? null : <time dateTime={item.updatedAt} title={item.updatedAt}>{updated}</time>}</td>
+    <td className="all-tasks-expert-cell">
+      {(item.expertIds ?? []).length === 0
+        ? <span className="all-tasks-cell-note">未指定</span>
+        : <span className="matter-expert-stack">
+          {(item.expertIds ?? []).slice(0, 2).map((eid) => {
+            const expert = EXPERT_REGISTRY.experts.find((e) => e.id === eid)
+            const alias = expert?.alias ?? eid
+            return <span key={eid} className="all-tasks-expert-chip">
+              <ExpertPortrait expertId={eid} alias={alias} size={18} />
+              <span>{alias}</span>
+            </span>
+          })}
+        </span>}
+    </td>
   </tr>
 }
 
@@ -420,7 +436,7 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
                               ref={(element) => { if (element !== null) element.indeterminate = someSelected }}
                               onChange={() => { toggleGroupSelection(refs) }} />
                           </th>
-                          <th scope="col">任务</th><th scope="col">工作区</th><th scope="col">状态</th><th scope="col">更新时间</th>
+                          <th scope="col">任务</th><th scope="col">工作区</th><th scope="col">状态</th><th scope="col">更新时间</th><th scope="col">主责专家</th>
                         </tr>
                       </thead>
                       <tbody>

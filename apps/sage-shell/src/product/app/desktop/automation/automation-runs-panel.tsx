@@ -14,6 +14,7 @@ import {
   type DesktopAutomationRun,
   type DesktopAutomationWriteRequest,
 } from '../lifecycle-actions.js'
+import { AutomationRuleDetail } from './automation-rule-detail.js'
 import { describeReasonFamily, explainRefusal } from '../ui/reason-copy.js'
 
 const RUN_OUTCOME_TEXT: Record<DesktopAutomationRun['outcome'], string> = {
@@ -137,6 +138,7 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdi
   const [notice, setNotice] = useState('')
   const [outcomeFilter, setOutcomeFilter] = useState<'all' | DesktopAutomationRun['outcome']>('all')
   const [definitionFilter, setDefinitionFilter] = useState('all')
+  const [inspectedDefinitionId, setInspectedDefinitionId] = useState<string | null>(null)
   const [now] = useState(() => new Date())
 
   if (automation.state === 'unavailable') {
@@ -169,6 +171,9 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdi
   const visibleDefinitions = workflowSlugFilter == null
     ? automation.definitions
     : automation.definitions.filter((definition) => definition.workflow?.workflowSlug === workflowSlugFilter)
+  const inspectedDefinition = inspectedDefinitionId === null
+    ? undefined
+    : visibleDefinitions.find((definition) => definition.definitionId === inspectedDefinitionId)
   const runs = [...automation.runs].reverse()
   const runDefinitions = [...new Set(runs.map((run) => run.definitionId))]
   const filteredRuns = runs.filter((run) =>
@@ -198,7 +203,29 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdi
       ? '定时已开启，到点会自动运行规则。'
       : '定时已暂停，暂停期间不会自动运行。'}</p>
     {notice !== '' ? <p className="page-note" role="status">{notice}</p> : null}
-    {view === 'all'
+    {view === 'all' && inspectedDefinition !== undefined
+      ? <AutomationRuleDetail
+        definition={inspectedDefinition}
+        runs={runs}
+        scheduleText={scheduleText(inspectedDefinition)}
+        playbookLabel={inspectedDefinition.playbookRef === null
+          ? null
+          : (playbooks?.find((b) => b.playbookRef === inspectedDefinition.playbookRef)?.name ?? inspectedDefinition.playbookRef)}
+        busy={pending !== null}
+        runRoutingBadge={runRoutingBadge}
+        runNote={runNote}
+        runDuration={runDuration}
+        formatMoment={formatMoment}
+        onBack={() => setInspectedDefinitionId(null)}
+        onRunNow={() => void submit(`${inspectedDefinition.definitionId}:run-now`, { operation: 'run-now', definitionId: inspectedDefinition.definitionId })}
+        onToggleEnabled={() => void submit(
+          `${inspectedDefinition.definitionId}:${inspectedDefinition.enabled ? 'disable' : 'enable'}`,
+          { operation: inspectedDefinition.enabled ? 'disable' : 'enable', definitionId: inspectedDefinition.definitionId },
+        )}
+        {...(onEdit === undefined ? {} : { onEdit: () => onEdit(inspectedDefinition) })}
+        {...(onOpenWorkflow === undefined ? {} : { onOpenWorkflow })}
+      />
+      : view === 'all'
       ? visibleDefinitions.length === 0
         ? <p className="page-note">{workflowSlugFilter == null ? '还没有保存过自动化。' : '这个工作流还没有定期运行。'}</p>
         : <ul className="workspace-list" aria-label="自动化定义列表">
@@ -248,6 +275,9 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdi
                 <button type="button" className="primary-button" aria-label={`立即运行 ${definition.name}`}
                   disabled={busy || !runnable}
                   onClick={() => void submit(`${definition.definitionId}:run-now`, { operation: 'run-now', definitionId: definition.definitionId })}>立即运行</button>
+                <button type="button" className="text-button" aria-label={`查看规则详情 ${definition.name}`}
+                  disabled={busy}
+                  onClick={() => setInspectedDefinitionId(definition.definitionId)}>规则详情</button>
                 {definition.workflow === undefined || onOpenWorkflow === undefined ? null : <button type="button" className="text-button"
                   aria-label={`打开工作流 ${definition.workflow.workflowSlug}`} disabled={busy}
                   onClick={() => onOpenWorkflow(definition.workflow!.workflowSlug)}>打开工作流</button>}
