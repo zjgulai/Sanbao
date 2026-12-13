@@ -47,10 +47,11 @@ describe('ADR-0632 zero static orphan CSS classes across desktop TSX', () => {
       .filter((file) => !file.split('/').at(-1)!.startsWith('styles'))
       .map((file) => readFileSync(file, 'utf8'))
       .join('\n')
-    const dynamicPrefixes = [...srcCorpus.matchAll(/\b([a-z][a-z0-9-]*-)\$\{/gu)].map((m) => m[1]!)
+    const corpusTokens = new Set(srcCorpus.match(/[a-zA-Z_-][a-zA-Z0-9_-]*/gu) ?? [])
+    const dynamicPrefixes = [...new Set([...srcCorpus.matchAll(/\b([a-z][a-z0-9-]*-)\$\{/gu)].map((m) => m[1]!))]
     const unexpectedDead: string[] = []
     for (const cls of [...defined].sort()) {
-      if (cls.startsWith('hljs-') || srcCorpus.includes(cls) || dynamicPrefixes.some((p) => cls.startsWith(p))) continue
+      if (cls.startsWith('hljs-') || corpusTokens.has(cls) || dynamicPrefixes.some((p) => cls.startsWith(p)) || srcCorpus.includes(cls)) continue
       if (!LEGACY_TEST_CSS_CLASSES.has(cls)) unexpectedDead.push(`.${cls}`)
     }
     expect(unexpectedDead).toEqual([])
