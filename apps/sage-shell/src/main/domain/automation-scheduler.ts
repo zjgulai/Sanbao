@@ -86,9 +86,9 @@ export function planAutomationTick(
       next.push(definition)
       continue
     }
-    // Criterion 5: an enabled definition without a Playbook is a misconfiguration, never a
+    // Criterion 5: an enabled definition without a Playbook or Workflow is a misconfiguration, never a
     // schedule. It is failed once by name and disarmed so it cannot show as "scheduled".
-    if (definition.playbookRef === null) {
+    if (definition.playbookRef === null && definition.workflow === undefined) {
       runs.push({ runId: `automation-run-${runId()}`, definitionId: definition.definitionId, startedAt: now, endedAt: now, outcome: 'failed', reason: 'no-playbook' })
       next.push({ ...definition, enabled: false, nextRunAt: null })
       continue
@@ -139,7 +139,9 @@ export function planAutomationTick(
       continue
     }
     const firingRunId = `automation-run-${runId()}`
-    if (options.execute === true) {
+    if (definition.playbookRef === null) {
+      runs.push({ runId: firingRunId, definitionId: definition.definitionId, startedAt: now, endedAt: now, outcome: 'skipped', reason: 'workflow-executor-not-wired' })
+    } else if (options.execute === true) {
       // Criterion 3 still holds: the firing is durable before anything runs, so a crash
       // mid-execution leaves a `running` row rather than no row at all.
       runs.push({ runId: firingRunId, definitionId: definition.definitionId, startedAt: now, endedAt: null, outcome: 'running', reason: null })

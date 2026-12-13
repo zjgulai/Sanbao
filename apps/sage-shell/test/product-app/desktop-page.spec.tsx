@@ -1695,6 +1695,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/credentials' && body?.action === 'describe') {
         return Response.json({
           state: 'read',
@@ -1725,6 +1728,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/credentials' && body?.action === 'describe') {
         return Response.json({
           state: 'read',
@@ -1744,6 +1750,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/credentials' && body?.action === 'describe') {
         return Response.json({
           state: 'read',
@@ -1808,6 +1817,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/credentials' && body?.action === 'describe') {
         return Response.json({
           state: 'read',
@@ -1848,6 +1860,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/credentials' && body?.action === 'describe') {
         return Response.json({
           state: 'read',
@@ -2053,6 +2068,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/credentials' && body?.action === 'describe') {
         return Response.json({
           state: 'read',
@@ -2088,6 +2106,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body)) as Record<string, unknown>
       calls.push({ url, body })
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/prepare-confirm') return Response.json({ state: 'prepared', draftId: 'd1', card: { confirmationId: 'c1' } })
@@ -2148,6 +2169,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body)) as Record<string, unknown>
       calls.push({ url, body })
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/prepare-confirm') {
@@ -2191,6 +2215,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/prepare-confirm') return Response.json({ state: 'prepared', draftId: 'd1', card: { confirmationId: 'c1' } })
@@ -2221,6 +2248,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/prepare-confirm') return Response.json({ state: 'prepared', draftId: 'd1', card: { confirmationId: 'c1' } })
@@ -2246,6 +2276,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/draft/create') return Response.json({ state: 'unavailable', drafts: [], code: 'draft-custody-unavailable' })
       return Response.json({ state: 'refused', code: 'unavailable' })
     })
@@ -2265,6 +2298,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       return Response.json({ state: 'refused', code: 'unavailable' })
     })
     vi.stubGlobal('fetch', fetcher)
@@ -2306,6 +2342,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       return Response.json({ state: 'refused', code: 'unavailable' })
     })
     vi.stubGlobal('fetch', fetcher)

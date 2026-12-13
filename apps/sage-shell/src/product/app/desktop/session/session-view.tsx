@@ -27,7 +27,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopJobs, DesktopModelQueue, DesktopPendingItem, DesktopPlans, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import type { DesktopTurnStream } from './session-turns.js'
-import type { DiagnosticAction } from '../../../../domain/evo-contracts.js'
+import type { ContentReviewReportDTO, DiagnosticAction } from '../../../../domain/evo-contracts.js'
 import { firstKnowledgeCoverage } from './session-tool-results.js'
 import type {
   DesktopAnchorLocateOutcome,
@@ -134,6 +134,7 @@ export interface DesktopSessionViewProps {
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
   /** T-W6-01: a ready business action prepares its pending approval through main. */
   readonly onBusinessAction?: (action: DiagnosticAction) => void
+  readonly onApplyContentReview?: (report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>
   readonly onRetryTurn?: (text: string) => void
   readonly onConfigureModels?: () => void
   readonly onOpenOrchestration?: () => void
@@ -156,7 +157,7 @@ export function DesktopSessionView({
   terminal = null, jobs = null, toolResults = null, plans = null, onPlansChanged, sideChats = null, matterRef, sessionId = null, agentPreset = null, onSideChatChanged, reviews, onReviewsChanged, onTitleCommit,
   onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
-  onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onRetryTurn, onConfigureModels, onOpenOrchestration,
+  onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onApplyContentReview, onRetryTurn, onConfigureModels, onOpenOrchestration,
   dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft,
 }: DesktopSessionViewProps): ReactNode {
   const [railClosed, setRailClosed] = useState(() => consumeUiChromeRecoveryField('rightRailClosed') ?? true)
@@ -702,6 +703,7 @@ export function DesktopSessionView({
           {...(lastUserPrompt !== null && onSuggest !== undefined ? { onRecoverFailurePrompt: () => onSuggest(lastUserPrompt, true) } : {})}
           onFocusActionDock={focusActionDock}
           {...(onBusinessAction === undefined ? {} : { onBusinessAction })}
+          {...(onApplyContentReview === undefined ? {} : { onApplyContentReview })}
         />
         {fallbackDockVisible
           ? <SessionActionDock

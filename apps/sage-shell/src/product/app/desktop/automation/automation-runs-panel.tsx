@@ -48,10 +48,27 @@ function scheduleStatus(definition: DesktopAutomationDefinition): string {
   return definition.nextRunAt === null ? '已开启，等待排期' : `已调度 · 下次 ${formatMoment(definition.nextRunAt)}`
 }
 
+function runRoutingBadge(run: DesktopAutomationRun): { readonly label: string; readonly routeKey: string } {
+  if (run.outcome === 'running') return { label: '运行中', routeKey: 'running' }
+  if (run.reason === 'threshold-met') return { label: '触发阈值 · 已推收件', routeKey: 'inbox' }
+  if (run.reason === 'sample-insufficient') return { label: '样本不足 · 未扣费', routeKey: 'sample-insufficient' }
+  if (run.reason === 'workflow-executor-not-wired') return { label: '待云端通道 · 未扣费', routeKey: 'workflow-pending' }
+  if (run.outcome === 'succeeded' || run.reason === 'delivered-no-threshold' || run.reason === 'threshold-not-met') {
+    return { label: '正常完成 · 已存入成果', routeKey: 'deliverable' }
+  }
+  if (run.outcome === 'failed') return { label: '失败 · 仅记历史', routeKey: 'failed' }
+  return { label: '已跳过 · 仅记历史', routeKey: 'skipped' }
+}
+
 function runNote(run: DesktopAutomationRun): string | null {
   if (run.outcome === 'skipped' && run.reason === 'executor-not-wired') return '历史跳过记录（触发时未接通执行器）'
+  if (run.outcome === 'skipped' && run.reason === 'workflow-executor-not-wired') return '工作流定期触发已就绪；待云端执行通道接入后自动跑单（未扣费）'
   if (run.outcome === 'skipped' && run.reason === 'previous-run-in-flight') return '上一次运行还没结束，本次跳过'
   if (run.outcome === 'skipped' && run.reason === 'missed-window') return '已错过执行窗口，按漏跑跳过策略跳过'
+  if (run.reason === 'sample-insufficient') return '有效样本不足，本次已免扣费并仅记入运行历史与通知'
+  if (run.reason === 'threshold-met') return '已超过设定监测阈值：成果已存档，并同步推送「收件」待处理'
+  if (run.reason === 'threshold-unmeasured') return '成果已存档，本次未测得可对比阈值指标'
+  if (run.reason === 'delivered-no-threshold' || run.reason === 'threshold-not-met') return '正常完成，成果已存入工作区成果库'
   if (run.reason === 'no-playbook') return '还没有绑定流程模板，没有可运行的内容'
   if (run.outcome === 'failed' && run.reason?.startsWith('step-') === true) return `流程步骤未完成：${run.reason}`
   if (run.outcome === 'failed' && run.reason === 'executor-interrupted') return '上次运行被应用退出中断'
@@ -212,6 +229,14 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdi
                       : `运行内容：${definition.playbookRef}`
                   })()}
                 </small>
+                {(() => {
+                  const latestRun = runs.find((run) => run.definitionId === definition.definitionId)
+                  if (latestRun === undefined) return null
+                  const badge = runRoutingBadge(latestRun)
+                  return <small>
+                    最近结果：<span className="control-item-badge" data-routing-badge={badge.routeKey}>{badge.label}</span>
+                  </small>
+                })()}
               </div>
               <div className="automation-definition-actions">
                 <button type="button" className="text-button" aria-label={`暂停调度 ${definition.name}`}
@@ -282,12 +307,14 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdi
                 {group.runs.map((run) => {
                   const note = runNote(run)
                   const duration = runDuration(run)
+                  const routingBadge = runRoutingBadge(run)
                   return <li className="matter-row automation-run-row" key={run.runId} data-outcome={run.outcome}>
                     <time dateTime={run.startedAt}>{formatMoment(run.startedAt)}</time>
                     <span className="automation-run-definition">
                       {names.get(run.definitionId) ?? `${run.definitionId}${run.definitionDeleted === true || !names.has(run.definitionId) ? '（定义已删除）' : ''}`}
                     </span>
                     <strong className="automation-run-outcome" data-outcome={run.outcome}>{RUN_OUTCOME_TEXT[run.outcome]}</strong>
+                    <span className="control-item-badge" data-routing-badge={routingBadge.routeKey}>{routingBadge.label}</span>
                     {duration === null ? null : <small className="automation-run-duration">{duration}</small>}
                     <small className="automation-run-reason" {...(run.reason === null ? {} : { 'data-reason': run.reason })}>{note ?? (run.reason === null ? '' : describeReasonFamily(run.reason))}</small>
                   </li>
@@ -296,5 +323,6 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdi
             </li>)}
           </ul>}
       </>}
+    <p className="page-note" data-automation-routing-note="true">结果三路分流：正常完成存入成果；触发阈值同时推送收件；样本不足或失败仅记历史且不扣费。</p>
   </section>
 }

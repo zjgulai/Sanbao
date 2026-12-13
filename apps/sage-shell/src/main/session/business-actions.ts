@@ -40,7 +40,7 @@ export interface BusinessActionsDeps {
   readonly now: () => string
   readonly nextId: () => string
   /** The one execution port. Absent = honest unavailable: the action is recorded, never faked. */
-  readonly invoke?: (action: DiagnosticAction) => Promise<BusinessActionExecutorResult>
+  readonly invoke?: (action: DiagnosticAction, matterRef: string) => Promise<BusinessActionExecutorResult>
 }
 
 export interface BusinessActionsStore {
@@ -181,7 +181,7 @@ export function createBusinessActions(deps: BusinessActionsDeps): BusinessAction
         receipt = receiptOf(entry.card.requestId, 'unknown', null, 'business-action-executor-unavailable', true)
       } else {
         try {
-          const result = await deps.invoke(entry.action)
+          const result = await deps.invoke(entry.action, matterRef)
           receipt = result.ok
             ? receiptOf(entry.card.requestId, 'effective', 'allowed-once', null, false)
             : receiptOf(entry.card.requestId, 'unknown', null, result.code, true)

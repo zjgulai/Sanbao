@@ -344,6 +344,10 @@ export function parseDiagnosticAction(input: unknown): DiagnosticAction | null {
  *  reviewed change here, never a value accepted from a model sentence or a tool payload. */
 export const BUSINESS_ACTION_INTENTS = Object.freeze({
   adjust_free_shipping: Object.freeze({ effectClass: 'external-write', label: '调整包邮门槛' }),
+  save_deliverable: Object.freeze({ effectClass: 'local-write', label: '保存为成果文件' }),
+  create_automation_draft: Object.freeze({ effectClass: 'local-write', label: '沉淀为自动化规则' }),
+  dispatch_expert: Object.freeze({ effectClass: 'local-write', label: '派发给专家执行' }),
+  open_workspace_writeback: Object.freeze({ effectClass: 'local-write', label: '创建工作区写回草稿' }),
 } as const)
 
 export type BusinessActionIntent = keyof typeof BUSINESS_ACTION_INTENTS

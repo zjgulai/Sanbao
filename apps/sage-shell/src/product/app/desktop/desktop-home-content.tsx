@@ -3,6 +3,7 @@ import { TaskTemplatesModal } from './composer/task-templates-modal.js'
 import { HomeAttentionCard, type HomeAttentionCardProps } from './matter/home-attention-card.js'
 import { useDesktopCopy } from './ui/i18n.js'
 import { Icon } from './ui/icons.js'
+import type { ModelRouteTestOutcome } from './settings/model-routes.js'
 import { isImeComposing } from './ui/keyboard-guards.js'
 import type { InstanceCredentialSaveOutcome } from './settings/instance-credential.js'
 import { describeCredentialSaveFailure, describeKickoffPlanUnavailable } from './ui/reason-copy.js'
@@ -98,6 +99,8 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
     readonly onConfigure: () => void
     readonly onDismiss: () => void
     readonly onSave: (value: string) => Promise<InstanceCredentialSaveOutcome>
+    readonly onTest?: () => Promise<ModelRouteTestOutcome>
+    readonly onVerified?: () => Promise<void> | void
   }
   /** SUI-07 (ADR-0589 / ADR-0595): consolidated home attention slot backed by one `matterList`
    *  projection (`action` + `in-progress`, capped at 4 visible rows inside `HomeAttentionCard`). */
@@ -195,23 +198,54 @@ function CredentialGuideCard({ guide, onSaved }: {
     readonly onConfigure: () => void
     readonly onDismiss: () => void
     readonly onSave: (value: string) => Promise<InstanceCredentialSaveOutcome>
+    readonly onTest?: () => Promise<ModelRouteTestOutcome>
+    readonly onVerified?: () => Promise<void> | void
   }
   readonly onSaved: () => void
 }): ReactNode {
   const copy = useDesktopCopy()
   const [value, setValue] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [phase, setPhase] = useState<'idle' | 'saving' | 'verifying' | 'verified' | 'auth_failed' | 'save_failed'>('idle')
   const [failure, setFailure] = useState<{ readonly text: string, readonly reason: string } | null>(null)
+  const busy = phase === 'saving' || phase === 'verifying'
   const save = async (): Promise<void> => {
     const key = value.trim()
     if (busy || key === '') return
-    setBusy(true)
+    setPhase('saving')
     setFailure(null)
     const outcome = await guide.onSave(key)
-    setBusy(false)
     setValue('')
-    if (outcome.kind === 'saved') { onSaved(); return }
-    setFailure({ text: describeCredentialSaveFailure(outcome.kind), reason: outcome.kind === 'refused' ? outcome.code : 'unreachable' })
+    if (outcome.kind !== 'saved') {
+      setPhase('save_failed')
+      setFailure({ text: describeCredentialSaveFailure(outcome.kind), reason: outcome.kind === 'refused' ? outcome.code : 'unreachable' })
+      return
+    }
+    if (guide.onTest === undefined) {
+      setPhase('verified')
+      onSaved()
+      await guide.onVerified?.()
+      return
+    }
+    setPhase('verifying')
+    let testOutcome: ModelRouteTestOutcome
+    try {
+      testOutcome = await guide.onTest()
+    } catch {
+      testOutcome = { kind: 'unreachable' }
+    }
+    if (testOutcome.kind === 'tested' && (testOutcome.test.state === 'ok' || testOutcome.test.state === 'builtin')) {
+      setPhase('verified')
+      onSaved()
+      await guide.onVerified?.()
+      return
+    }
+    const reason = testOutcome.kind === 'tested'
+      ? testOutcome.test.state
+      : testOutcome.kind === 'refused'
+        ? testOutcome.code
+        : 'unreachable'
+    setPhase('auth_failed')
+    setFailure({ text: '密钥已保存，但模型连通性探测未通过，请核对 Key 或前往模型设置排查。', reason })
   }
   return <section className="sg-credential-guide" aria-label="API Key 配置引导">
     <div className="sg-credential-guide-head">
@@ -226,28 +260,36 @@ function CredentialGuideCard({ guide, onSaved }: {
         value={value} disabled={busy} onChange={(event) => setValue(event.currentTarget.value)}
         onKeyDown={(event) => { if (!isImeComposing(event) && event.key === 'Enter') { event.preventDefault(); void save() } }} />
       <button type="button" className="primary-button" aria-label="保存 API Key" disabled={busy || value.trim() === ''}
-        onClick={() => { void save() }}>{busy ? copy.common.saving : copy.home.credentialGuideSubmit}</button>
+        onClick={() => { void save() }}>{phase === 'saving' ? copy.common.saving : phase === 'verifying' ? '验证中…' : copy.home.credentialGuideSubmit}</button>
     </div>
     {busy
       ? <div className="sg-credential-live" role="status">
         <span className="sg-credential-live-copy">
           <span className="sg-credential-dot" data-tone="brand" aria-hidden="true" />
-          <span>保存中：正在将密钥写入本机系统钥匙串，请稍候…</span>
+          <span>{phase === 'verifying' ? '验证中：正在探测模型连通性，请稍候…' : '保存中：正在将密钥写入本机受保护凭据库，请稍候…'}</span>
         </span>
-        <span className="sg-credential-badge" data-tone="neutral">保存中</span>
+        <span className="sg-credential-badge" data-tone="neutral">{phase === 'verifying' ? '验证中' : '保存中'}</span>
       </div>
-      : failure === null ? null
-        : <div className="sg-credential-status" role="alert" data-reason={failure.reason}>
+      : phase === 'verified'
+        ? <div className="sg-credential-live" role="status">
           <span className="sg-credential-live-copy">
-            <span className="sg-credential-dot" data-tone="danger" aria-hidden="true" />
-            <span>{failure.text}</span>
+            <span className="sg-credential-dot" data-tone="success" aria-hidden="true" />
+            <span>已保存并验证连通性，可开始对话。</span>
           </span>
-          <span className="sg-credential-badge" data-tone="danger">{failure.reason === 'unreachable' ? '连接失败' : '保存失败'}</span>
-        </div>}
+          <span className="sg-credential-badge" data-tone="success">已验证可用</span>
+        </div>
+        : failure === null ? null
+          : <div className="sg-credential-status" role="alert" data-reason={failure.reason}>
+            <span className="sg-credential-live-copy">
+              <span className="sg-credential-dot" data-tone="danger" aria-hidden="true" />
+              <span>{failure.text}</span>
+            </span>
+            <span className="sg-credential-badge" data-tone="danger">{phase === 'auth_failed' ? '验证失败' : failure.reason === 'unreachable' ? '连接失败' : '保存失败'}</span>
+          </div>}
     <div className="sg-credential-guide-footer">
       <div className="sg-credential-trust">
         <Icon name="check" size={14} />
-        <span>仅保存在本机系统钥匙串，不写入明文日志</span>
+        <span>仅保存在本机受保护凭据库，不写入前端状态或明文日志</span>
       </div>
       <div className="sg-credential-guide-actions">
         <button type="button" className="text-button" onClick={guide.onConfigure}>使用其他模型</button>

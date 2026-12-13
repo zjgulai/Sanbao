@@ -33,7 +33,8 @@ import type { StreamRenderPhase } from './session-stream-buffer.js'
 import type { PendingSendEcho, SettlingStaleSnapshot } from './session-controller.js'
 import type { SessionStreamReasoningBlock } from './session-transport.js'
 import type { DesktopTurnStream } from './session-turns.js'
-import type { DiagnosticAction } from '../../../../domain/evo-contracts.js'
+import type { ContentReviewReportDTO, DiagnosticAction } from '../../../../domain/evo-contracts.js'
+import { applyContentReviewReport } from './review-directory.js'
 import type {
   DesktopApprovals,
   DesktopClarifications,
@@ -203,6 +204,7 @@ export interface SessionMainColumnProps {
   readonly onFocusActionDock?: () => void
   /** T-W6-01: the controlled seam from a ready business action into the ActionDock. */
   readonly onBusinessAction?: (action: DiagnosticAction) => void
+  readonly onApplyContentReview?: (report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>
 }
 
 export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
@@ -276,6 +278,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     onRecoverFailurePrompt,
     onFocusActionDock,
     onBusinessAction,
+    onApplyContentReview,
   } = props
 
   const [expandedOlderKeys, setExpandedOlderKeys] = useState<ReadonlySet<string>>(() => new Set())
@@ -294,6 +297,51 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
   }
 
   const verifiedToolUrls = useMemo(() => collectVerifiedToolUrls(toolResults), [toolResults])
+
+  const visibleDocIds = useMemo(() => {
+    const ids = new Set<string>()
+    if (artifacts?.state === 'read') {
+      for (const card of artifacts.cards) {
+        ids.add(card.artifactId)
+        if (card.name !== '') ids.add(card.name)
+      }
+    }
+    if (knowledgeCoverage !== undefined) {
+      for (const source of knowledgeCoverage.sources) {
+        ids.add(source.refId)
+      }
+    }
+    return ids
+  }, [artifacts, knowledgeCoverage])
+
+  const openDocument = onArtifactOpen === undefined && onOpenExternal === undefined
+    ? undefined
+    : (docId: string): void => {
+      if (artifacts?.state === 'read') {
+        const matched = artifacts.cards.find((card) => card.artifactId === docId || card.name === docId)
+        if (matched !== undefined) {
+          onArtifactOpen?.(matched.artifactId)
+          return
+        }
+      }
+      const externalUrl = knowledgeCoverage?.sources.find((source) => source.refId === docId)?.url
+      if (externalUrl !== undefined && onOpenExternal !== undefined) {
+        onOpenExternal(externalUrl)
+        return
+      }
+      onArtifactOpen?.(docId)
+    }
+
+  const handleApplyContentReview = onApplyContentReview ?? (
+    matterRef === undefined
+      ? undefined
+      : async (report: ContentReviewReportDTO): Promise<ContentReviewReportDTO | null> => {
+        const primaryArtifactId = artifacts?.state === 'read' ? artifacts.cards[0]?.artifactId : undefined
+        const updated = await applyContentReviewReport(matterRef, report, primaryArtifactId)
+        if (updated !== null) onReviewsChanged?.()
+        return updated
+      }
+  )
 
   const olderTurns = !streamBroken && turns.length > MAX_VISIBLE_TURNS
     ? turns.slice(0, turns.length - MAX_VISIBLE_TURNS)
@@ -418,6 +466,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     ...(onSuggest === undefined ? {} : { onSelectSuggestion: (text: string) => onSuggest(text, false) }),
     ...(currentDraft === undefined ? {} : { currentDraft }),
     ...(onBusinessAction === undefined ? {} : { onBusinessAction }),
+    ...(artifacts !== undefined || knowledgeCoverage !== undefined ? { visibleDocIds } : {}),
+    ...(openDocument === undefined ? {} : { onOpenDocument: openDocument }),
+    ...(handleApplyContentReview === undefined ? {} : { onApplyContentReview: handleApplyContentReview }),
   }}
 
   const renderTailApprovals = approvals !== null && (

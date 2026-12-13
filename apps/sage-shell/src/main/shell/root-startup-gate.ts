@@ -126,24 +126,66 @@ function describeRefusalMessage(code: string, reason: string, rootPath: string):
         // The machine code stays in `data-reason` and the log; the headline states the fact the
         // user must act on. Stitch 01b: 无法验证此数据目录归属.
         message: '无法验证此数据目录归属',
-        detail: `目录：${rootPath}\n系统钥匙串未能解封该目录的本地归属凭证。为避免未授权账号读取历史会话与本地知识库，Sage 已中止自动加载并保持原目录只读封存。\n原因：${reason}\n完整诊断信息已写入本机诊断包。Sage 未改动任何既有文件。`,
+        detail: `目录：${rootPath}\n系统钥匙串未能解封该目录的本地归属凭证。为避免未授权账号读取历史会话与本地知识库，Sage 已中止自动加载并保持原目录只读封存。\n说明：${reason}\n完整诊断信息已写入本机诊断日志。Sage 未改动任何既有文件。`,
       }
     case 'root-mixed-state':
       return {
-        message: '数据目录存在正式模式与试用模式混合状态（root-mixed-state）',
-        detail: `目录：${rootPath}\n原因：${reason}\n为保护数据边界，Sage 拒绝在此目录启动。`,
+        message: '数据目录存在正式模式与试用模式混合状态',
+        detail: `目录：${rootPath}\n说明：当前目录同时包含正式模式与试用模式标记。为保护数据边界，Sage 拒绝在此目录启动。\n完整诊断信息已写入本机诊断日志。Sage 未改动任何既有文件。`,
       }
     case 'owner-seal-unavailable':
       return {
-        message: '系统安全存储不可用，无法密封或验证数据目录归属（owner-seal-unavailable）',
-        detail: `目录：${rootPath}\n请确认当前 macOS 登录钥匙串可用后重试。`,
+        message: '系统安全存储不可用，无法密封或验证数据目录归属',
+        detail: `目录：${rootPath}\n请确认当前 macOS 登录钥匙串可用后重试，或切换至独立空数据目录。\n完整诊断信息已写入本机诊断日志。Sage 未改动任何既有文件。`,
       }
     default:
       return {
-        message: `数据目录需要受控恢复或维护后才能启动（${code}）`,
-        detail: `目录：${rootPath}\n原因：${reason}\nSage 未自动改写或认领此目录。`,
+        message: '数据目录需要受控恢复或维护后才能启动',
+        detail: `目录：${rootPath}\nSage 未自动改写或认领此目录。\n完整诊断信息已写入本机诊断日志。Sage 未改动任何既有文件。`,
       }
   }
+}
+
+async function pickAndRelaunchCleanRoot(
+  input: StartupRootGateInput,
+  currentFormalRoot: string,
+): Promise<StartupRootGateOutcome | null> {
+  const picked = await input.showOpenDialog({
+    title: '选择独立的新空数据目录',
+    message: '请选择一个全新的空文件夹作为 Sage 独立数据目录（原目录将保持零改动）',
+    buttonLabel: '使用此空目录重启',
+    properties: ['openDirectory', 'createDirectory', 'dontAddToRecent'],
+  })
+  if (picked.canceled || picked.filePaths.length === 0) {
+    return null
+  }
+  const targetRoot = picked.filePaths[0]!
+  const bootStopCoordinator = createStopCoordinator({
+    drain: async () => ({ drain: { state: 'drained' }, host: { state: 'stopped' } }),
+    releaseLock: input.releaseLock,
+  })
+  const restart = await prepareCleanRootRestart({
+    stopCoordinator: bootStopCoordinator,
+    branch: 'quit',
+    targetRoot,
+    currentFormalRoot,
+    relaunch: input.relaunch,
+  })
+  if (restart.state === 'relaunching') {
+    input.exit(0)
+    return { state: 'exited', exitCode: 0, reason: 'clean-root-relaunch' }
+  }
+  await input.showMessageBox({
+    type: 'warning',
+    title: '所选目录不可用作全新数据目录',
+    message: '请选择一个为空且不与当前数据目录重叠的文件夹。',
+    detail: `所选路径：${targetRoot}\n说明：请另选空目录后重试。`,
+    buttons: ['重新选择'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  })
+  return null
 }
 
 async function refuseAndExit(
@@ -154,22 +196,30 @@ async function refuseAndExit(
   try {
     input.writeLog(`sage shell: startup root refused (${code}: ${reason})\n`)
   } catch { /* best-effort */ }
-  input.releaseLock()
   try {
     await input.whenReady()
     const copy = describeRefusalMessage(code, reason, input.paths.root)
-    const { response } = await input.showMessageBox({
-      type: 'error',
-      title: 'Sage 无法启动',
-      message: copy.message,
-      detail: copy.detail,
-      buttons: ['打开数据目录', '退出'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true,
-    })
-    if (response === 0) input.revealDataRoot()
+    for (;;) {
+      const { response } = await input.showMessageBox({
+        type: 'error',
+        title: 'Sage 无法启动',
+        message: copy.message,
+        detail: copy.detail,
+        buttons: ['打开数据目录', '退出', '切换数据目录'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      })
+      if (response === 2) {
+        const relaunched = await pickAndRelaunchCleanRoot(input, input.paths.root)
+        if (relaunched !== null) return relaunched
+        continue
+      }
+      if (response === 0) input.revealDataRoot()
+      break
+    }
   } catch { /* headless fallback still exits below */ }
+  input.releaseLock()
   input.exit(2)
   return { state: 'exited', exitCode: 2, reason: code }
 }
@@ -265,41 +315,8 @@ export async function runStartupRootGate(input: StartupRootGateInput): Promise<S
       }
 
       if (response === 1) {
-        const picked = await input.showOpenDialog({
-          title: '选择独立的新空数据目录',
-          message: '请选择一个全新的空文件夹作为 Sage 独立数据目录（原目录将保持零改动）',
-          buttonLabel: '使用此空目录重启',
-          properties: ['openDirectory', 'createDirectory', 'dontAddToRecent'],
-        })
-        if (picked.canceled || picked.filePaths.length === 0) {
-          continue
-        }
-        const targetRoot = picked.filePaths[0]!
-        const bootStopCoordinator = createStopCoordinator({
-          drain: async () => ({ drain: { state: 'drained' }, host: { state: 'stopped' } }),
-          releaseLock: input.releaseLock,
-        })
-        const restart = await prepareCleanRootRestart({
-          stopCoordinator: bootStopCoordinator,
-          branch: 'quit',
-          targetRoot,
-          currentFormalRoot: inspected.summary.canonicalRoot,
-          relaunch: input.relaunch,
-        })
-        if (restart.state === 'relaunching') {
-          input.exit(0)
-          return { state: 'exited', exitCode: 0, reason: 'clean-root-relaunch' }
-        }
-        await input.showMessageBox({
-          type: 'warning',
-          title: '所选目录不可用作全新数据目录',
-          message: '请选择一个为空且不与当前数据目录重叠的文件夹。',
-          detail: `所选路径：${targetRoot}\n状态：${restart.code}`,
-          buttons: ['重新选择'],
-          defaultId: 0,
-          cancelId: 0,
-          noLink: true,
-        })
+        const relaunched = await pickAndRelaunchCleanRoot(input, inspected.summary.canonicalRoot)
+        if (relaunched !== null) return relaunched
         continue
       }
 

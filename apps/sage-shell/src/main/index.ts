@@ -559,6 +559,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     deliver: (notice) => notificationDelivery.deliver(notice),
   })
   let scheduleHostRestartImpl: (() => void) | null = null
+  let observeMatterArtifactsImpl: ((matterRef: string, workspaceRoot: string) => Promise<readonly string[]>) | null = null
   const { inputSelections, sendWithSelections, planMode, approvals, businessActions, modelQueue, terminal, capabilityWiring, feedback, searchWiring, sideChatWiring } = createSessionSatellitesWiring({
     paths,
     host,
@@ -577,6 +578,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     onApprovalPending: approvalGrantHooks.onApprovalPending,
     onApprovalGrantScopes: approvalGrantHooks.onApprovalGrantScopes,
     scheduleHostRestart: () => { scheduleHostRestartImpl?.() },
+    saveAutomationDraft: async (name, playbookRef) => {
+      const saved = await Promise.resolve(automationWiring.providers.automationWrite({ operation: 'save', definition: { name, schedule: { kind: 'manual' }, playbookRef, enabled: false } }))
+      return saved.state === 'saved' ? { ok: true, receiptId: saved.definition.definitionId } : { ok: false, code: saved.state === 'refused' ? saved.code : 'automation-store-unavailable' }
+    },
+    observeMatterArtifacts: (matterRef, workspaceRoot) => observeMatterArtifactsImpl !== null ? observeMatterArtifactsImpl(matterRef, workspaceRoot) : Promise.resolve([]),
+    openWorkspacePath: (targetPath) => shell.openPath(targetPath),
   })
   bindMobileApprovalPorts({ listPendingApprovals: async () => { const m = selectedMatterRef(); if (m === undefined) return []; const s = await approvals.read({ matterRef: m }); return s.state === 'read' ? s.pending.map((p) => ({ requestId: p.requestId, toolName: p.toolName, reason: p.reason })) : [] }, answerApproval: async ({ requestId, outcome }) => { const m = selectedMatterRef(); if (m === undefined) return { ok: false, code: 'no-active-matter' }; const r = await approvals.answer({ matterRef: m, requestId, outcome }); return r.state === 'recorded' ? { ok: true } : { ok: false, code: r.code } } })
   const matterAdmin = createMatterAdmin({
@@ -690,6 +697,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     nextId: () => randomUUID(),
     protectedRoots,
   })
+  observeMatterArtifactsImpl = async (matterRef, workspaceRoot) => {
+    await artifacts.observe({ matterRef, workspaceRoot })
+    return artifacts.cardsFor(matterRef).map((card) => card.artifactId)
+  }
   const artifactPreview = createArtifactPreview({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     createContainer: () => createPreviewContainer({ window: () => sageWindow }),

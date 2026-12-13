@@ -8,7 +8,7 @@
  *  wiring (`capabilityWiring.mcp*`) still lives here. */
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { app, shell } from 'electron'
@@ -68,6 +68,7 @@ import { materializePackagedPluginGeneration } from '../profile/packaged-plugin-
 import { resolveLoginShellPath } from './shell/login-shell-env.js'
 import { compareArtifactSetDigest, readRecordedArtifactSetDigest } from '../profile/artifact-set-recording.js'
 import { isExtensionsRuntimeState } from './app-service-verdicts.js'
+import type { DiagnosticAction } from '../domain/evo-contracts.js'
 import type { ExtensionsRuntimeState } from '../appservice/contracts.js'
 import type { SagePaths } from '../profile/paths.js'
 import type { createRuntimeInventoryReadiness } from './runtime/runtime-inventory-readiness.js'
@@ -109,6 +110,146 @@ export interface SessionSatellitesDeps {
   readonly scheduleHostRestart?: () => void
   /** NA-03: non-blocking local token limit evaluator & alert logger for user-initiated sends. */
   readonly tokenLimits?: Pick<TokenLimitStore, 'evaluate' | 'recordAlert'>
+  readonly saveAutomationDraft?: (name: string, playbookRef: string | null) => Promise<LocalBusinessActionOutcome> | LocalBusinessActionOutcome
+  readonly observeMatterArtifacts?: (matterRef: string, workspaceRoot: string) => Promise<readonly string[]>
+  readonly openWorkspacePath?: (workspaceRoot: string) => Promise<string>
+  readonly invokeLocalBusinessAction?: (action: DiagnosticAction, matterRef: string) => Promise<LocalBusinessActionOutcome>
+}
+
+export type LocalBusinessActionOutcome =
+  | { readonly ok: true, readonly receiptId: string }
+  | { readonly ok: false, readonly code: string }
+
+function firstNonEmptyPayloadString(payload: Readonly<Record<string, unknown>>, keys: readonly string[]): string | undefined {
+  for (const key of keys) {
+    const value = payload[key]
+    if (typeof value === 'string' && value.trim() !== '') return value.trim()
+  }
+  return undefined
+}
+
+export interface BusinessActionExecutorDeps {
+  readonly sendWithSelections: (request: {
+    readonly matterRef: string
+    readonly workspaceRoot: string
+    readonly text: string
+    readonly agentPreset?: string
+  }) => Promise<{ readonly state: string, readonly requestId?: string, readonly itemId?: string, readonly code?: string }>
+  readonly trustedDefaultWorkspaceRoot: (matterRef: string) => string | undefined
+  readonly readLiveMcpTools: () => Promise<import('./knowledge/session-kb-context.js').LiveMcpToolsSnapshot>
+  readonly saveAutomationDraft?: (name: string, playbookRef: string | null) => Promise<LocalBusinessActionOutcome> | LocalBusinessActionOutcome
+  readonly observeMatterArtifacts?: (matterRef: string, workspaceRoot: string) => Promise<readonly string[]>
+  readonly createDraft: (rawInput: string, allowed: boolean) => { readonly state: string, readonly drafts?: readonly { readonly draftId: string }[] } | undefined
+  readonly signedIn: () => boolean
+  readonly openWorkspacePath?: (workspaceRoot: string) => Promise<string>
+  readonly invokeLocalBusinessAction?: (action: DiagnosticAction, matterRef: string) => Promise<LocalBusinessActionOutcome>
+  readonly nextReceiptSuffix?: () => string
+}
+
+function sendFailureCode(outcome: { readonly code?: string }): string {
+  return typeof outcome.code === 'string' && outcome.code !== '' ? outcome.code : 'business-action-send-failed'
+}
+
+export function createBusinessActionExecutor(
+  deps: BusinessActionExecutorDeps,
+): (action: DiagnosticAction, matterRef: string) => Promise<LocalBusinessActionOutcome> {
+  const nextReceiptSuffix = deps.nextReceiptSuffix ?? (() => randomUUID())
+  return async (action, matterRef): Promise<LocalBusinessActionOutcome> => {
+    switch (action.intent) {
+      case 'dispatch_expert': {
+        const workspaceRoot = deps.trustedDefaultWorkspaceRoot(matterRef)
+        if (workspaceRoot === undefined) return { ok: false, code: 'session-workspace-unavailable' }
+        const text = firstNonEmptyPayloadString(action.payload, ['prompt', 'instruction', 'summary']) ?? action.label
+        const agentPreset = firstNonEmptyPayloadString(action.payload, ['expertId', 'agentPreset'])
+        const outcome = await deps.sendWithSelections({
+          matterRef,
+          workspaceRoot,
+          text,
+          ...(agentPreset === undefined ? {} : { agentPreset }),
+        })
+        if (outcome.state === 'accepted' && typeof outcome.requestId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.requestId}` }
+        if (outcome.state === 'deferred' && typeof outcome.itemId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.itemId}` }
+        return { ok: false, code: sendFailureCode(outcome) }
+      }
+      case 'adjust_free_shipping': {
+        const liveMcpTools = await deps.readLiveMcpTools()
+        if (liveMcpTools.state !== 'read') return { ok: false, code: 'connector-not-connected' }
+        const hasStorefrontShippingTool = Object.entries(liveMcpTools.toolsByServer).some(([server, tools]) =>
+          tools.some((tool) => /shipping|freight|delivery/iu.test(tool))
+          || (/shopify|amazon|store|erp|woo|tiktok|temu|lazada|shopee/iu.test(server) && tools.length > 0),
+        )
+        if (!hasStorefrontShippingTool) return { ok: false, code: 'connector-not-connected' }
+        if (deps.invokeLocalBusinessAction !== undefined) return deps.invokeLocalBusinessAction(action, matterRef)
+        const workspaceRoot = deps.trustedDefaultWorkspaceRoot(matterRef)
+        if (workspaceRoot === undefined) return { ok: false, code: 'session-workspace-unavailable' }
+        const summary = firstNonEmptyPayloadString(action.payload, ['prompt', 'instruction', 'summary']) ?? action.label
+        const outcome = await deps.sendWithSelections({ matterRef, workspaceRoot, text: `请执行已批准的店铺免邮门槛调整：${summary}` })
+        if (outcome.state === 'accepted' && typeof outcome.requestId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.requestId}` }
+        if (outcome.state === 'deferred' && typeof outcome.itemId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.itemId}` }
+        return { ok: false, code: sendFailureCode(outcome) }
+      }
+      case 'create_automation_draft': {
+        const name = (firstNonEmptyPayloadString(action.payload, ['name', 'title', 'label']) ?? action.label).slice(0, 200)
+        const playbookRef = firstNonEmptyPayloadString(action.payload, ['playbookRef']) ?? null
+        if (deps.saveAutomationDraft !== undefined) return deps.saveAutomationDraft(name, playbookRef)
+        return deps.invokeLocalBusinessAction !== undefined
+          ? deps.invokeLocalBusinessAction(action, matterRef)
+          : { ok: false, code: 'automation-writer-unavailable' }
+      }
+      case 'save_deliverable': {
+        const workspaceRoot = deps.trustedDefaultWorkspaceRoot(matterRef)
+        if (workspaceRoot !== undefined && deps.observeMatterArtifacts !== undefined) {
+          const artifactIds = await deps.observeMatterArtifacts(matterRef, workspaceRoot)
+          const requestedId = firstNonEmptyPayloadString(action.payload, ['artifactId'])
+          if (requestedId !== undefined && artifactIds.includes(requestedId)) {
+            return { ok: true, receiptId: `ba-exec:${requestedId}` }
+          }
+          if (artifactIds.length > 0) {
+            return { ok: true, receiptId: `ba-exec:${artifactIds[0]!}` }
+          }
+        }
+        const rawInput = firstNonEmptyPayloadString(action.payload, ['rawInput', 'summary', 'content']) ?? action.label
+        const created = deps.createDraft(rawInput, deps.signedIn())
+        if (created !== undefined && created.state === 'ready' && created.drafts?.[0] !== undefined) {
+          return { ok: true, receiptId: `ba-exec:${created.drafts[0].draftId}` }
+        }
+        if (deps.invokeLocalBusinessAction !== undefined) {
+          return deps.invokeLocalBusinessAction(action, matterRef)
+        }
+        return {
+          ok: false,
+          code: workspaceRoot === undefined ? 'session-workspace-unavailable' : 'deliverable-save-unavailable',
+        }
+      }
+      case 'open_workspace_writeback': {
+        const workspaceRoot = deps.trustedDefaultWorkspaceRoot(matterRef)
+        if (workspaceRoot === undefined) return { ok: false, code: 'session-workspace-unavailable' }
+        const targetPath = resolveContainedWorkspaceTarget(workspaceRoot, firstNonEmptyPayloadString(action.payload, ['path']))
+        if (targetPath === null) return { ok: false, code: 'workspace-path-outside-root' }
+        if (deps.openWorkspacePath !== undefined) {
+          const openError = await deps.openWorkspacePath(targetPath)
+          return openError === ''
+            ? { ok: true, receiptId: `ba-exec:${nextReceiptSuffix()}` }
+            : { ok: false, code: 'workspace-open-failed' }
+        }
+        return deps.invokeLocalBusinessAction !== undefined
+          ? deps.invokeLocalBusinessAction(action, matterRef)
+          : { ok: false, code: 'workspace-open-unavailable' }
+      }
+      default:
+        return deps.invokeLocalBusinessAction !== undefined
+          ? deps.invokeLocalBusinessAction(action, matterRef)
+          : { ok: false, code: 'unsupported-business-action' }
+    }
+  }
+}
+
+function resolveContainedWorkspaceTarget(workspaceRoot: string, rawPath: string | undefined): string | null {
+  if (rawPath === undefined) return workspaceRoot
+  const candidate = resolve(workspaceRoot, rawPath)
+  const rel = relative(workspaceRoot, candidate)
+  if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) return candidate
+  return null
 }
 
 // Session attempt adjudication relocated from `index.ts` under the same line-count contract:
@@ -336,7 +477,23 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
-  const businessActions = createBusinessActions({ now: () => new Date().toISOString(), nextId: () => randomUUID() })
+  const invokeBusinessAction = createBusinessActionExecutor({
+    sendWithSelections,
+    trustedDefaultWorkspaceRoot,
+    readLiveMcpTools: () => readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload)),
+    ...(deps.saveAutomationDraft === undefined ? {} : { saveAutomationDraft: deps.saveAutomationDraft }),
+    ...(deps.observeMatterArtifacts === undefined ? {} : { observeMatterArtifacts: deps.observeMatterArtifacts }),
+    createDraft: (rawInput, allowed) => drafts.create(rawInput, allowed),
+    signedIn,
+    ...(deps.openWorkspacePath === undefined ? {} : { openWorkspacePath: deps.openWorkspacePath }),
+    ...(deps.invokeLocalBusinessAction === undefined ? {} : { invokeLocalBusinessAction: deps.invokeLocalBusinessAction }),
+    nextReceiptSuffix: () => randomUUID(),
+  })
+  const businessActions = createBusinessActions({
+    now: () => new Date().toISOString(),
+    nextId: () => randomUUID(),
+    invoke: invokeBusinessAction,
+  })
   const approvals = createApprovals({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
