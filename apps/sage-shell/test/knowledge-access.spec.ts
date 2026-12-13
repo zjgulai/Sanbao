@@ -22,7 +22,7 @@ function base(scope: 'personal' | 'org' | 'business_domain' | 'business_scenario
 
 describe('T-W4-05 six ownership layers (WP11 / A9)', () => {
   it('orders the six layers and labels them in seller language', () => {
-    expect(Object.values(OWNERSHIP_LAYER_LABELS)).toEqual(['我的', '组织', '业务域', '业务场景', '公司', 'Sage 知识包'])
+    expect(Object.values(OWNERSHIP_LAYER_LABELS)).toEqual(['我的', '组织', '业务域', '经营场景', '公司', 'Sage 知识包'])
   })
 
   it('never bubbles a personal base into an org or a domain', () => {

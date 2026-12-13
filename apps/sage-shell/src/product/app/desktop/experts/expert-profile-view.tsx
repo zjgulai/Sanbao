@@ -170,11 +170,11 @@ export function ExpertProfileView({
           <Icon name="back" size={16} />专家
         </button>
         <Icon name="right" size={16} />
-        <span aria-current="page">员工资料</span>
+        <span aria-current="page">专家资料</span>
       </nav>
     </header>
     <div className="sg-profile-scroll">
-      <div className="page-tabs" role="tablist" aria-label="员工资料视图" onKeyDown={handleTablistKeyDown}>
+      <div className="page-tabs" role="tablist" aria-label="专家资料视图" onKeyDown={handleTablistKeyDown}>
         {PROFILE_TABS.map(tab => <button key={tab.id} type="button" role="tab" aria-selected={profileTab === tab.id}
           id={`expert-profile-tab-${tab.id}`} aria-controls="expert-profile-panel"
           tabIndex={profileTab === tab.id ? 0 : -1}

@@ -268,7 +268,7 @@ export function WorkflowsPane({
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
             </label>
-            <div className="wf-scenario-chips" role="group" aria-label="业务场景筛选">
+            <div className="wf-scenario-chips" role="group" aria-label="经营场景筛选">
               <button
                 type="button"
                 aria-pressed={scenarioFilter === 'all'}
@@ -304,7 +304,7 @@ export function WorkflowsPane({
           {filteredItems.length === 0
             ? <div className="wf-empty-search" role="status">
               <h3>没有找到匹配的工作流</h3>
-              <p>换个关键词或业务场景试试，或清空当前筛选条件。</p>
+              <p>换个关键词或经营场景试试，或清空当前筛选条件。</p>
               <button type="button" className="sg-button" onClick={clearFilters}>清空搜索</button>
             </div>
             : <div className="wf-card-grid">

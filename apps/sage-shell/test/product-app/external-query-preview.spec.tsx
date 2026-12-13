@@ -105,7 +105,7 @@ describe('T-W2-03: controlled external query preview', () => {
     cleanups.push(() => { act(() => root.unmount()); container.remove() })
     expect(container.textContent).toContain('文档数')
     expect(container.textContent).toContain('未知')
-    expect(container.textContent).toContain('业务场景')
+    expect(container.textContent).toContain('经营场景')
     expect(container.textContent).toContain('指定文档或容器 · 1 项')
     expect(container.textContent).toContain('失效')
     expect(container.textContent).toContain('连接已移除（连接已被删除）')

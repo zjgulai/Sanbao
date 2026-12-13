@@ -54,6 +54,13 @@ export const FORBIDDEN_TERMS = Object.freeze([
   'connectionId',
   'data_achieve',
   'Apify',
+  '经营流',
+  '价值流',
+  'CVS',
+  'FLOW-',
+  'SCN-',
+  '九场景',
+  '业务场景',
 ])
 
 /** 文案字典：整份字面量都是卖家可见文案。 */
@@ -91,7 +98,7 @@ const LINE_COMMENT = /\/\/[^\n]*/gu
 const TECH_DETAIL_BLOCK = /<details\b[^>]*?(?:data-tech-detail\s*=\s*["']true["']|sage-tech-detail-flat)[^>]*>[\s\S]*?<\/details>/gu
 
 /** 大写专名按词边界匹配，避免子串噪声。 */
-const WORD_BOUNDARY_TERMS = new Set(['Host', 'MCP', 'BVS', 'DSH', 'Harness', 'Provider', 'Apify'])
+const WORD_BOUNDARY_TERMS = new Set(['Host', 'MCP', 'BVS', 'DSH', 'Harness', 'Provider', 'Apify', 'CVS'])
 
 /**
  * 剥掉注释与 `data-reason` 属性值，剩下的就是候选文案面。

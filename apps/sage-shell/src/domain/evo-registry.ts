@@ -12,6 +12,7 @@
  */
 
 import type { ConnectorSystemCategory } from './evo-contracts.js'
+import { BUSINESS_SCENARIO_CATEGORIES } from './business-scenarios-catalog.js'
 
 // ---------------------------------------------------------------------------------------------
 // 1. The eight business domains — single source: assets/experts/expert-registry.json `groups`.
@@ -155,12 +156,66 @@ export function prefixSkillScenario(scenario: string): string | null {
 
 export const STORE_BUSINESS_SCENARIOS = Object.freeze({
   declaredCount: 10,
-  /** WP13.3: the catalogue is the only source; this module never hardcodes a scenario name. */
+  /** WP13.3: categories are read from the single canonical business-scenarios catalogue. */
   loadedFromCatalogue: true,
-  /** Empty categories are hidden in the workflow filter and carry no number. */
-  hideEmptyCategories: true,
-  reason: 'WP13.3 要求分类从目录数据读、不写死；四份 v5 文档与参考仓 db9b791 均只写「Store 10 类」未列名单。',
+  /** ADR-0659 D3 / WP19 / X17: render all 10 categories; empty ones show an onboarding CTA. */
+  hideEmptyCategories: false,
+  categories: Object.freeze(BUSINESS_SCENARIO_CATEGORIES.map((category) => category.nameZh)),
 } as const)
+
+export interface ExpertWorkbenchBinding {
+  readonly id: 'ad-growth' | 'voc-workbench' | 'content-review'
+  readonly titleZh: string
+  readonly titleEn: string
+  readonly summaryZh: string
+  readonly summaryEn: string
+  readonly expertIds: readonly string[]
+  /** Null until an HTTPS standalone deployment URL is configured via main process. */
+  readonly deploymentUrl: string | null
+  readonly statusLabelZh: string
+  readonly statusLabelEn: string
+}
+
+/** WP8.4 / ADR-0659 D6: independent workbenches mapped cleanly onto their owning experts. */
+export const EXPERT_WORKBENCH_BINDINGS: readonly ExpertWorkbenchBinding[] = Object.freeze([
+  Object.freeze({
+    id: 'ad-growth',
+    titleZh: 'AD 广告工作台',
+    titleEn: 'AD Growth Workbench',
+    summaryZh: '效果投放漏斗诊断、搜索词治理与预算归因工作台',
+    summaryEn: 'Campaign funnel diagnostics, search-term governance, and attribution workbench',
+    expertIds: Object.freeze(['AGT-032', 'AGT-021']),
+    deploymentUrl: null,
+    statusLabelZh: '独立部署准备中',
+    statusLabelEn: 'Deployment in preparation',
+  }),
+  Object.freeze({
+    id: 'voc-workbench',
+    titleZh: 'VOC 洞察工作台',
+    titleEn: 'VOC Insight Workbench',
+    summaryZh: '多渠道评论聚类、新品机会识别与 NPS 推算工作台',
+    summaryEn: 'Multi-channel review clustering, product opportunities, and NPS estimation workbench',
+    expertIds: Object.freeze(['AGT-006', 'AGT-008']),
+    deploymentUrl: null,
+    statusLabelZh: '独立部署准备中',
+    statusLabelEn: 'Deployment in preparation',
+  }),
+  Object.freeze({
+    id: 'content-review',
+    titleZh: '内容审核工作台',
+    titleEn: 'Content Review Workbench',
+    summaryZh: '商品详情、宣称词合规预审与品牌风险复核工作台',
+    summaryEn: 'Listing claims compliance pre-review and brand-risk workbench',
+    expertIds: Object.freeze(['AGT-043', 'AGT-022']),
+    deploymentUrl: null,
+    statusLabelZh: '独立部署准备中',
+    statusLabelEn: 'Deployment in preparation',
+  }),
+])
+
+export function listWorkbenchesForExpert(expertId: string): readonly ExpertWorkbenchBinding[] {
+  return Object.freeze(EXPERT_WORKBENCH_BINDINGS.filter((binding) => binding.expertIds.includes(expertId)))
+}
 
 export const EXTENSION_POINTS = Object.freeze(['theme', 'visualization', 'context_management', 'file_format', 'system_tools'] as const)
 

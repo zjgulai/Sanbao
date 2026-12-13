@@ -98,7 +98,7 @@ export function KnowledgeAuthScopeView({
   return <div className="kb-auth-view" aria-label="知识库授权范围">
     <div className="kb-auth-notice" role="region" aria-label="权限隔离规则提示">
       <p className="kb-auth-notice-text">
-        六层归属权限不向上冒：每座知识库仅归属单一层级，组织成员不会自动继承业务域或业务场景权限；命中无权查看的依据时，对话仅提示「有 N 条你无权查看的依据」，绝不透出正文片段。
+        六层归属权限不向上冒：每座知识库仅归属单一层级，组织成员不会自动继承业务域或经营场景权限；命中无权查看的依据时，对话仅提示「有 N 条你无权查看的依据」，绝不透出正文片段。
       </p>
       {bases.length > 0 && onToggleAllCitations !== undefined
         ? <button type="button" className="text-button"
@@ -203,7 +203,7 @@ export function KnowledgeAuthScopeView({
       <section className="kb-auth-card" aria-label="全局脱敏与隔离规则">
         <h3>全局脱敏与隔离规则</h3>
         <ul className="kb-auth-rules-list">
-          <li>六层单选归属不向上冒：个人、组织、业务域、业务场景、公司与 Sage 知识包各自独立判权。</li>
+          <li>六层单选归属不向上冒：个人、组织、业务域、经营场景、公司与 Sage 知识包各自独立判权。</li>
           <li>Sage 知识包恒定只读（可检索 · 可引用），企业补充制度与话术须落在「组织」层。</li>
           <li>跨层检索命中未授权文档时，仅统计拒绝条数，绝不在上下文或日志中透出原文摘录。</li>
         </ul>

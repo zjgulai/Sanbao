@@ -12,10 +12,18 @@ import {
   type MetricCell,
 } from '../src/domain/evo-contracts.js'
 import {
+  BUSINESS_FOCUS_AREAS,
+  BUSINESS_SCENARIO_CATEGORIES,
+  PLATFORM_TAGS,
+  formatScenarioFocusBadge,
+  listScenariosForExpert,
+} from '../src/domain/business-scenarios-catalog.js'
+import {
   BUSINESS_DOMAINS,
   CONNECTOR_PERMISSION_TIERS,
   CONNECTOR_SYSTEM_CATEGORIES,
   CONNECTOR_TIERS_DISABLED,
+  EXPERT_WORKBENCH_BINDINGS,
   EXTENSION_POINTS,
   KNOWLEDGE_ACCESS_TIERS,
   STORE_BUSINESS_SCENARIOS,
@@ -29,6 +37,7 @@ import {
   isDeclaredExtensionPoint,
   isKnowledgeAccessTier,
   isTierScaleAmbiguous,
+  listWorkbenchesForExpert,
   prefixSkillScenario,
 } from '../src/domain/evo-registry.js'
 
@@ -264,10 +273,21 @@ describe('EVO-T01 注册表常量', () => {
     expect(prefixSkillScenario('   ')).toBeNull()
   })
 
-  it('Store 10 类保持目录读取，不硬编码名单', () => {
+  it('Store 10 类 × 52 细分从经营场景真源目录读取，第 3 类定稿为店铺增长与促销且全列展示', () => {
     expect(STORE_BUSINESS_SCENARIOS.declaredCount).toBe(10)
     expect(STORE_BUSINESS_SCENARIOS.loadedFromCatalogue).toBe(true)
-    expect(STORE_BUSINESS_SCENARIOS.hideEmptyCategories).toBe(true)
+    expect(STORE_BUSINESS_SCENARIOS.hideEmptyCategories).toBe(false)
+    expect(STORE_BUSINESS_SCENARIOS.categories).toHaveLength(10)
+    expect(STORE_BUSINESS_SCENARIOS.categories[2]).toBe('店铺增长与促销')
+    expect(BUSINESS_SCENARIO_CATEGORIES).toHaveLength(10)
+    expect(BUSINESS_FOCUS_AREAS).toHaveLength(52)
+    expect(PLATFORM_TAGS).toHaveLength(5)
+    expect(BUSINESS_FOCUS_AREAS.reduce((acc, item) => acc + item.taskCount, 0)).toBe(117)
+    expect(formatScenarioFocusBadge('3.4', 'zh')).toBe('店铺增长与促销 · 广告投放监控与复盘')
+    expect(formatScenarioFocusBadge('3.4', 'zh')).not.toContain('3.4')
+    expect(listScenariosForExpert('AGT-032').some((b) => b.category.id === 'store_growth_promotions')).toBe(true)
+    expect(EXPERT_WORKBENCH_BINDINGS).toHaveLength(3)
+    expect(listWorkbenchesForExpert('AGT-032').map((w) => w.id)).toEqual(['ad-growth'])
   })
 
   it('目录分类数量不足或含空项时 fail-closed，绝不返回残缺名单', () => {

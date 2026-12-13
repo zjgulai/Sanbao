@@ -28,7 +28,7 @@ export const OWNERSHIP_LAYER_LABELS: Readonly<Record<KnowledgeOwnershipLayer, st
   personal: '我的',
   org: '组织',
   business_domain: '业务域',
-  business_scenario: '业务场景',
+  business_scenario: '经营场景',
   company: '公司',
   sage_pack: 'Sage 知识包',
 })

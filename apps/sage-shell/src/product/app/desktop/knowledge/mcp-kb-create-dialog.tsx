@@ -41,7 +41,7 @@ const OWNERSHIP_OPTIONS: readonly { readonly value: KnowledgeOwnershipScope; rea
   { value: 'personal', label: '我的' },
   { value: 'org', label: '组织' },
   { value: 'business_domain', label: '业务域' },
-  { value: 'business_scenario', label: '业务场景' },
+  { value: 'business_scenario', label: '经营场景' },
   { value: 'company', label: '公司' },
   { value: 'sage_pack', label: 'Sage 知识包（只读）' },
 ]

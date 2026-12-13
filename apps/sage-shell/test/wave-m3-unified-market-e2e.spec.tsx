@@ -141,7 +141,7 @@ describe('Wave M3 UI (PM07–PM09, ADR-0533): 4-view unified market (Plugins + S
 
     await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="确认安装"]')!.click() })
     await act(async () => { await new Promise((r) => setTimeout(r, 40)) })
-    expect(container.textContent).toContain('已同步至「扩展 › 插件」')
+    expect(container.textContent).toContain('已同步至「扩展 › 扩展包」')
 
     // 3. Switch to 技能 tab -> same 4-view shell renders curated skills
     await act(async () => { container.querySelector<HTMLButtonElement>('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="技能"]')!.click() })

@@ -149,7 +149,7 @@ describe('EP-1 compact expert catalogue', () => {
     // Click avatar to open profile view
     click(button(container, '查看天時资料'))
     expect(container.querySelector('.sg-profile-hero')).not.toBeNull()
-    expect(container.textContent).toContain('员工资料')
+    expect(container.textContent).toContain('专家资料')
     expect(container.textContent).toContain('负责事项')
     expect(container.textContent).toContain('工作方式')
     expect(container.textContent).toContain('交办示例')
@@ -166,7 +166,7 @@ describe('EP-1 compact expert catalogue', () => {
     // 卡片正文（使命文本）点击进入资料页——用户预期整张卡可点。
     click(card!.querySelector('.expert-mission') as HTMLElement)
     expect(container.querySelector('.sg-profile-hero')).not.toBeNull()
-    expect(container.textContent).toContain('员工资料')
+    expect(container.textContent).toContain('专家资料')
     click(button(container, '返回专家目录'))
     // 「对话」按钮不被卡片点击吞掉：走 onStartChat 且停留在目录。
     const chatBtn = container.querySelector<HTMLElement>('.expert-card .expert-actions button') as HTMLElement

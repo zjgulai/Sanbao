@@ -178,11 +178,27 @@ test('A3 术语：块注释不破坏行号', () => {
   assert.equal(fragments[0].line, 4)
 })
 
-test('A3 术语：13 个禁用词全部在册', () => {
-  assert.equal(FORBIDDEN_TERMS.length, 13)
-  for (const term of ['MCP', 'BVS', 'design_only', 'Playbook', 'Host', 'DSH', 'Harness', 'Provider', 'generation', 'requestId', 'connectionId', 'data_achieve', 'Apify']) {
+test('A3 术语：20 个禁用词全部在册（含 WP13.5 场景内部词）', () => {
+  assert.equal(FORBIDDEN_TERMS.length, 20)
+  for (const term of [
+    'MCP', 'BVS', 'design_only', 'Playbook', 'Host', 'DSH', 'Harness', 'Provider', 'generation', 'requestId', 'connectionId', 'data_achieve', 'Apify',
+    '经营流', '价值流', 'CVS', 'FLOW-', 'SCN-', '九场景', '业务场景',
+  ]) {
     assert.ok(FORBIDDEN_TERMS.includes(term), term)
   }
+})
+
+test('A3 术语：WP13.5 场景内部词在 JSX/资产中判红，TS 枚举键不误报', () => {
+  for (const term of ['经营流', '价值流', 'CVS', 'FLOW-02', 'SCN-001', '九场景', '业务场景']) {
+    const res = checkUiTerminology({
+      files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: `<p>标签 ${term}</p>` }],
+    })
+    assert.equal(res.passed, false, term)
+  }
+  const tsEnum = checkUiTerminology({
+    files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: "const scope = 'business_scenario'\n<span>{scope}</span>" }],
+  })
+  assert.equal(tsEnum.passed, true, tsEnum.violations.join(' | '))
 })
 
 test('A3 术语：大写专名按词边界匹配', () => {

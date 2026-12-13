@@ -142,7 +142,7 @@ export function UnifiedMarketBoard({
     setPreview(null)
     if (res?.state === 'accepted' || res?.state === 'saved') {
       setNotice(target.kind === 'plugin'
-        ? `已受理安装 ${target.displayName}（${target.packageName}@${target.resolvedVersion}），已同步至「扩展 › 插件」并将在重启后激活。`
+        ? `已受理安装 ${target.displayName}（${target.packageName}@${target.resolvedVersion}），已同步至「扩展 › 扩展包」并将在重启后激活。`
         : `已安装技能「${target.displayName}」，已同步至「扩展 › 技能」并立即生效。`)
       onInstalled?.()
       return

@@ -26,7 +26,7 @@ const LAYER_HINTS: Readonly<Record<KnowledgeOwnershipScope, string>> = {
   personal: '个人私有，支持检索、引用与写入',
   org: '组织共享，支持企业补注',
   business_domain: '业务域隔离，权限不向上冒',
-  business_scenario: '业务场景专属，按需引用',
+  business_scenario: '经营场景专属，按需引用',
   company: '公司公共基线',
   sage_pack: '官方只读；企业补注请放在「组织」层',
 }

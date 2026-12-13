@@ -38,7 +38,7 @@ export const DISPLAY_OVERRIDES = {
     display_mission: '将经营目标拆解为业务优先级与资源需求，比较投入方案和约束条件，形成可执行的目标与资源方案。',
   },
   'AGT-002': {
-    display_mission: '根据业务场景选择岗位与技能，明确阶段规则和交接条件，跟踪任务状态、协调异常处理，推动问题闭环。',
+    display_mission: '根据经营场景选择岗位与技能，明确阶段规则和交接条件，跟踪任务状态、协调异常处理，推动问题闭环。',
     display_personality: '结构化、规则先行、降低异常损耗',
   },
   'AGT-003': {
