@@ -80,4 +80,40 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .sg-feature-gate-badge { flex: none; padding: 4px 8px; border-radius: 999px; background: var(--sage-surface); border: 1px solid var(--sage-border); color: var(--sage-brand); font-size: var(--sage-fs-xs); line-height: 1.4; font-weight: 500; white-space: nowrap; }
 .sage-desktop .sg-feature-gate-summary { margin: 0; font-size: var(--sage-fs-sm); line-height: 1.5; color: var(--sage-muted); min-width: 0; overflow-wrap: anywhere; }
 .sage-desktop .sg-feature-gate-guidance { margin: 0; font-size: var(--sage-fs-sm); line-height: 1.5; color: var(--sage-faint); overflow-wrap: anywhere; }
+.sage-desktop .composer-slash-badge { margin-left: auto; padding: 2px 6px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: var(--sage-fs-xs); color: var(--sage-muted); }
+.sage-desktop .composer-slash-badge.is-selected { border-color: var(--sage-brand-border); color: var(--sage-brand); background: var(--sage-raised); }
+.sage-desktop .composer-slash-warning { padding: 2px 6px; border-radius: 999px; font-size: var(--sage-fs-xs); color: var(--sage-danger); background: var(--sage-raised); }
+.sage-desktop .composer-advanced-task-row { flex-direction: column; align-items: stretch; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .composer-advanced-label { font-size: var(--sage-fs-xs); color: var(--sage-muted); font-weight: 500; }
+.sage-desktop .composer-scope-note { font-size: var(--sage-fs-xs); color: var(--sage-muted); }
+.sage-desktop .composer-advanced-seg { width: 100%; }
+.sage-desktop .sage-workflow-intake { display: flex; flex-direction: column; gap: 12px; }
+.sage-desktop .sage-workflow-intake-block { display: flex; flex-direction: column; gap: 6px; }
+.sage-desktop .sage-workflow-intake-label { font-size: var(--sage-fs-xs); color: var(--sage-muted); font-weight: 500; }
+.sage-desktop .sage-workflow-intake-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.sage-desktop .sage-workflow-intake-rowhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sage-desktop .sage-workflow-intake-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sage-desktop .sage-workflow-progress { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .sage-workflow-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--sage-fs-body-sm); }
+.sage-desktop .sage-workflow-progress-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sage-desktop .sage-workflow-progress-step { display: flex; align-items: center; gap: 8px; font-size: var(--sage-fs-sm); color: var(--sage-muted); }
+.sage-desktop .sage-workflow-progress-step[data-step-state="done"], .sage-desktop .sage-workflow-progress-step[data-step-state="active"] { color: var(--sage-ink); }
+.sage-desktop .sage-workflow-step-index { width: 18px; height: 18px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--sage-fs-xs); background: var(--sage-surface); border: 1px solid var(--sage-border); flex-shrink: 0; }
+.sage-desktop .sage-workflow-step-label { font-weight: 500; }
+.sage-desktop .sage-rail-progress-pill { flex: none; padding: 2px 8px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: var(--sage-fs-xs); color: var(--sage-muted); white-space: nowrap; }
+.sage-desktop .sage-batch-progress, .sage-desktop .sage-partial-delivery { display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .sage-batch-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sage-desktop .sage-batch-chip { padding: 4px 10px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: var(--sage-fs-xs); background: var(--sage-surface); color: var(--sage-muted); }
+.sage-desktop .sage-batch-chip[data-batch-state="running"] { border-color: var(--sage-brand-border); color: var(--sage-brand); background: var(--sage-raised); }
+.sage-desktop .sage-batch-chip[data-batch-state="done"] { color: var(--sage-ink); }
+.sage-desktop .sage-approval-queue-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.sage-desktop .sage-command-preview { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-raised); }
+.sage-desktop .sage-command-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .sage-command-code { margin: 0; font-size: var(--sage-fs-xs); overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+.sage-desktop .sage-approval-diff-preview { font-size: var(--sage-fs-sm); }
+.sage-desktop .sage-approval-diff-list { list-style: none; margin: 6px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--sage-raised); display: flex; flex-direction: column; gap: 4px; }
+.sage-desktop .sage-approval-diff-list [data-diff-kind="del"] { color: var(--sage-danger); }
+.sage-desktop .sage-approval-diff-list [data-diff-kind="add"] { color: var(--sage-brand); }
+.sage-desktop .approval-snapshot-option { padding-top: 4px; }
+.sage-desktop .knowledge-coverage-privacy { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 6px; background: var(--sage-raised); font-size: var(--sage-fs-sm); color: var(--sage-ink); }
 `

@@ -720,7 +720,7 @@ export function DesktopPage({
                 changeDraft(stripInjectedUserContext(promptText).displayUserText)
                 void actOnSession('send')
               }}
-              onConfigureModels={() => navigate('账号与设置', 'models')}
+              onConfigureModels={() => navigate('账号与设置', 'models')} onStopExecution={() => { void actOnSession('stop') }}
               onOpenOrchestration={() => navigate('编排视图')}
               {...archive} />)
           : renderSecondaryDesktopPage({

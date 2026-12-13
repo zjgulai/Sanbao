@@ -8,6 +8,12 @@ import { explainRefusal } from '../ui/reason-copy.js'
 import { approvalWarningCopy, formatApprovalSummary, grantScopeLabel } from './session-copy.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 import {
+  ApprovalQueueTabs,
+  CommandApprovalPreview,
+  extractApprovalDiffLines,
+  WriteApprovalDiffPreview,
+} from './session-action-dock-helpers.js'
+import {
   SessionEstimatePanel,
   type ActionDockQuotaInfo,
   type EstimatePanelData,
@@ -132,6 +138,8 @@ export function SessionActionDock({
   const [notice, setNotice] = useState<string | null>(null)
   const [highRiskArmed, setHighRiskArmed] = useState(false)
   const [expandKnowledgeScope, setExpandKnowledgeScope] = useState(false)
+  const [exportSnapshotBeforeWrite, setExportSnapshotBeforeWrite] = useState(true)
+  const [activeApprovalIdx, setActiveApprovalIdx] = useState(0)
   const [selectedScopeKeys, setSelectedScopeKeys] = useState<ReadonlySet<string>>(() => new Set())
   const [grantExpiryChoice, setGrantExpiryChoice] = useState<'default' | '24' | '168' | '720'>('default')
   const [clarificationPicked, setClarificationPicked] = useState<Readonly<Record<string, readonly string[]>>>({})
@@ -169,6 +177,8 @@ export function SessionActionDock({
     }
     setHighRiskArmed(false)
     setExpandKnowledgeScope(false)
+    setExportSnapshotBeforeWrite(true)
+    setActiveApprovalIdx(0)
     if (typeof document === 'undefined') return
     const active = document.activeElement
     const insideConversation = active === null
@@ -266,7 +276,9 @@ export function SessionActionDock({
 
   // Priority 2: pending approval card
   if (pendingApprovals.length > 0) {
-    const card = pendingApprovals[0]!
+    const clampedApprovalIdx = Math.min(activeApprovalIdx, pendingApprovals.length - 1)
+    const card = pendingApprovals[clampedApprovalIdx]!
+    const approvalPosition = clampedApprovalIdx + 1
     const risk = summarizeApprovalRisk(card.toolName, card.reason)
     const summary = formatApprovalSummary(card.toolName, risk.riskLevel, card.reason ?? '', workspaceRoot)
     const connectorId = dockConnectorId(card.toolName)
@@ -374,15 +386,36 @@ export function SessionActionDock({
             {risk.badgeLabel}
           </span>
           <span className="sage-tone-badge" data-tone={risk.riskLevel === 'high' ? 'danger' : 'warning'}>
-            {`第 1 / ${String(totalPending)} 项`}
+            {`第 ${String(approvalPosition)} / ${String(totalPending)} 项`}
           </span>
         </span>
       </div>
+      <ApprovalQueueTabs
+        cards={pendingApprovals}
+        activeIndex={clampedApprovalIdx}
+        onSelectIndex={(idx) => {
+          setActiveApprovalIdx(idx)
+          setHighRiskArmed(false)
+          setExpandKnowledgeScope(false)
+          setExportSnapshotBeforeWrite(true)
+          setSelectedScopeKeys(new Set())
+          setGrantExpiryChoice('default')
+          setNotice(null)
+        }}
+      />
       <div className="approval-summary-lines">
         <p className="control-note"><strong>将要做什么：</strong>{dockAction}</p>
         <p className="control-note"><strong>影响范围：</strong>{dockScope}</p>
         <p className="control-note"><strong>预计影响：</strong>{summary.impact}</p>
       </div>
+      <CommandApprovalPreview toolName={card.toolName} reason={card.reason} workspaceRoot={workspaceRoot} />
+      <WriteApprovalDiffPreview lines={extractApprovalDiffLines(card.reason)} />
+      {onAnswerApproval !== undefined && (mcpToolClass === 'write' || risk.riskLevel === 'high') && card.toolName.startsWith('mcp__')
+        ? <div className="approval-snapshot-option" data-snapshot-option="true">
+          <Checkbox checked={exportSnapshotBeforeWrite} onChange={setExportSnapshotBeforeWrite}
+            label="写入前自动导出线上原数据快照至工作区成果库" />
+        </div>
+        : null}
       {partialWarning !== null
         ? <p className="control-note" role="status" data-approval-warning={partialWarning}>
           {approvalWarningCopy(pendingApprovals.length > 0)}

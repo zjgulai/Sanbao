@@ -35,11 +35,26 @@ function CompactionNote({ compaction }: { readonly compaction: DesktopCompaction
 
 import { isImeComposing } from '../ui/keyboard-guards.js'
 
-export function ComposerAdvancedPopover({ contextUsage, modelRoutesController, catalogDefault, onConfigureModels }: {
+export function ComposerAdvancedPopover({
+  contextUsage,
+  modelRoutesController,
+  catalogDefault,
+  onConfigureModels,
+  reasoningDepth,
+  onChangeReasoningDepth,
+  companionBrowserOpen,
+  onToggleCompanionBrowser,
+  knowledgeBoundarySummary,
+}: {
   readonly contextUsage: DesktopContextUsage | null
   readonly modelRoutesController: ModelRoutesController
   readonly catalogDefault?: string
   readonly onConfigureModels?: () => void
+  readonly reasoningDepth?: 'deep' | 'fast'
+  readonly onChangeReasoningDepth?: (next: 'deep' | 'fast') => void
+  readonly companionBrowserOpen?: boolean
+  readonly onToggleCompanionBrowser?: (next: boolean) => void
+  readonly knowledgeBoundarySummary?: string
 }): ReactNode {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLSpanElement | null>(null)
@@ -59,16 +74,50 @@ export function ComposerAdvancedPopover({ contextUsage, modelRoutesController, c
       document.removeEventListener('keydown', onKey, true)
     }
   }, [open])
+  const customCount = (reasoningDepth === 'deep' ? 1 : 0)
+    + (companionBrowserOpen === true ? 1 : 0)
+    + (knowledgeBoundarySummary !== undefined && knowledgeBoundarySummary !== '' ? 1 : 0)
   return <span className="composer-advanced" ref={rootRef}>
     <button type="button" className="composer-advanced-toggle" aria-haspopup="dialog"
       aria-expanded={open} aria-label="高级设置：模型与上下文读数"
       data-advanced-open={open ? 'true' : undefined}
       onClick={() => { setOpen(!open) }}>
       <Icon name="settings" size={16} />
-      <span aria-hidden="true">高级</span>
+      <span aria-hidden="true">{customCount > 0 ? `高阶参数 · ${String(customCount)}` : '高级'}</span>
     </button>
     {open
       ? <div className="composer-advanced-popover" role="dialog" aria-label="高级设置">
+        {onChangeReasoningDepth !== undefined
+          ? <div className="composer-advanced-row composer-advanced-task-row" data-reasoning-depth={reasoningDepth ?? 'fast'}>
+            <span className="composer-advanced-label">模型与推理深度</span>
+            <div className="sg-segmented composer-advanced-seg" role="group" aria-label="推理深度选择">
+              <button type="button"
+                className={reasoningDepth === 'deep' ? 'sg-segmented-item is-selected' : 'sg-segmented-item'}
+                aria-pressed={reasoningDepth === 'deep'}
+                onClick={() => onChangeReasoningDepth('deep')}>深度推理</button>
+              <button type="button"
+                className={reasoningDepth !== 'deep' ? 'sg-segmented-item is-selected' : 'sg-segmented-item'}
+                aria-pressed={reasoningDepth !== 'deep'}
+                onClick={() => onChangeReasoningDepth('fast')}>极速响应</button>
+            </div>
+          </div>
+          : null}
+        {onToggleCompanionBrowser !== undefined
+          ? <div className="composer-advanced-row composer-advanced-task-row">
+            <span className="composer-advanced-label">伴生浏览器观察</span>
+            <button type="button" className="text-button"
+              aria-pressed={companionBrowserOpen === true}
+              onClick={() => onToggleCompanionBrowser(!(companionBrowserOpen === true))}>
+              {companionBrowserOpen === true ? '已开启' : '未开启'}
+            </button>
+          </div>
+          : null}
+        {knowledgeBoundarySummary !== undefined && knowledgeBoundarySummary !== ''
+          ? <div className="composer-advanced-row composer-advanced-task-row" data-knowledge-boundary="true">
+            <span className="composer-advanced-label">知识库查询边界</span>
+            <span className="composer-scope-note" data-state="scope">{`${knowledgeBoundarySummary} · 不静默回退全工作区`}</span>
+          </div>
+          : null}
         <div className="composer-advanced-row">
           <ModelSelector binding controller={modelRoutesController}
             {...(catalogDefault !== undefined ? { initialDefault: catalogDefault } : {})}

@@ -211,7 +211,7 @@ function ArtifactVersionsEntry({ artifactId, name }: { readonly artifactId: stri
 }
 
 /** ADR-0300 + WP-3e: the right rail — task thread, artifacts, materials, and caller-supplied panels. */
-export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts, materialsContent, materialsCount, participants, companionBrowser, threadSections, techDetailSections, techDetailDefaultOpen = false, techDetailOpenTick = 0, previewControlsInToolbar = false, inert = false, sideChatDrawer, onOpenSideChatDrawer, sideChatCount, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
+export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts, materialsContent, materialsCount, participants, companionBrowser, threadSections, techDetailSections, techDetailDefaultOpen = false, techDetailOpenTick = 0, previewControlsInToolbar = false, inert = false, sideChatDrawer, onOpenSideChatDrawer, sideChatCount, workflowProgress, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
   readonly title: string
   readonly turnProcess?: DesktopTurnProcess
   /** CUX-07: cross-turn summary synced with main-column TurnStatus in the 进度 header. */
@@ -240,6 +240,8 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
   readonly sideChatDrawer?: SessionSideChatDrawerProps | null
   readonly onOpenSideChatDrawer?: (opener: HTMLElement) => void
   readonly sideChatCount?: number
+  /** Wave S3A (`app_a06b`): optional 4-step workflow progress card shown at top of 进度 tab. */
+  readonly workflowProgress?: ReactNode
   /** A1 trajectory view: the folded process nodes rendered flat inside 进度, above the
    *  collapsible auxiliary sections. Absent = no process projection was supplied. */
   readonly trajectory?: ReactNode
@@ -325,6 +327,7 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
       <p className="rail-thread-updated">{turnProcess?.endedAt !== null && turnProcess?.endedAt !== undefined
         ? `更新于 ${new Date(turnProcess.endedAt).toLocaleString('zh-CN', { hour12: false })}`
         : '尚无已结束回合'}</p>
+      {workflowProgress}
       {trajectory}
       {(threadSections ?? [])
         .filter((section) => sideChatDrawer === undefined || sideChatDrawer === null ? true : (section.id !== 'side-chats' && section.id !== 'sidechats'))

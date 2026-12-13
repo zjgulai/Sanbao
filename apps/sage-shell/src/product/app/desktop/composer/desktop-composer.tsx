@@ -11,7 +11,7 @@ import { useComposerKnowledgeState } from './composer-knowledge-chips.js'
 import { ComposerExpertEntry } from './composer-expert-picker.js'
 import { ComposerInputsEntry } from './composer-inputs-entry.js'
 import { ComposerMaterialsEntry } from './composer-materials-entry.js'
-import { ComposerPreSendPreviewBar, ComposerSlashMenu } from './composer-slash-and-preview.js'
+import { buildComposerSlashSuggestions, ComposerPreSendPreviewBar, ComposerSlashMenu, formatWorkspaceFileReference, type SlashMenuItem } from './composer-slash-and-preview.js'
 import { composerStateOf, composerStatusLineOf } from './composer-state.js'
 import type { Page } from '../desktop-home-content.js'
 import type { ExpertRecord } from '../../../expert-registry.generated.js'
@@ -35,7 +35,7 @@ export function receiptCode(value: unknown): string | null {
     : null
 }
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onForkWithSummary, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack, onOpenConnectors }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onForkWithSummary, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack, onOpenConnectors, companionBrowserOpen, onToggleCompanionBrowser }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -97,6 +97,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly initialSelection?: { readonly start: number; readonly end: number } | null
   readonly restoreFocusOnMount?: boolean
   readonly onSelectionTrack?: (selection: { readonly start: number; readonly end: number }) => void
+  readonly companionBrowserOpen?: boolean
+  readonly onToggleCompanionBrowser?: (next: boolean) => void
 }): ReactNode {
   const kb = useComposerKnowledgeState({
     hasSession, setNotice, selectionLocked: executing && hasSession,
@@ -119,6 +121,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   // Figma composer card: three context entries (资料/专家/技能), at most one menu open.
   const [openEntry, setOpenEntry] = useState<'materials' | 'expert' | 'inputs' | null>(null)
   const [slashActive, setSlashActive] = useState(0)
+  const [reasoningDepth, setReasoningDepth] = useState<'fast' | 'deep'>('fast')
   const [skill, setSkill] = useState<DesktopInputSkill | null>(null)
   const [plugin, setPlugin] = useState<DesktopInputPlugin | null>(null)
   const prevSelectedCount = useRef<number>(inputSelections?.state === 'read' ? inputSelections.selected.length : 0)
@@ -568,21 +571,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     canSubmit === false ? SUBMIT_GATE_LABEL[submitBlocked ?? 'matter-not-ready'] :
     null
   const slashPrefix = draft.trimStart().startsWith('/') && !draft.includes('\n') ? draft.trimStart().split(/\s+/u)[0]!.toLowerCase() : null
-  // T12: the palette has two halves — the live session's mounted commands (dispatch through the
-  // send path) first, then the composer-local template registry (local exits). A name colliding
-  // across halves keeps the live one: it is the only entry that actually runs in the session.
-  const sessionSlash = (sessionCommands ?? []).map((item) => ({
-    command: `/${item.name}`,
-    syntax: item.hint === undefined || item.hint === '' ? `/${item.name}` : `/${item.name} ${item.hint}`,
-    summary: item.description,
-    session: true as const,
-  }))
-  const sessionSlashNames = new Set(sessionSlash.map((item) => item.command))
   const slashSuggestions = slashPrefix !== null
-    ? [
-        ...sessionSlash.filter((item) => item.command.startsWith(slashPrefix)),
-        ...SLASH_COMMAND_REGISTRY.filter((item) => item.command.startsWith(slashPrefix) && !sessionSlashNames.has(item.command)),
-      ]
+    ? buildComposerSlashSuggestions({
+      slashPrefix, sessionCommands, registry: SLASH_COMMAND_REGISTRY.filter((item) => item.command.startsWith(slashPrefix)),
+      inputSelections, readoutKnowledge, activeSkillName: skill?.name ?? null,
+    })
     : []
   const activeSlashIndex = slashSuggestions.length > 0
     ? Math.min(slashActive, slashSuggestions.length - 1)
@@ -590,6 +583,18 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const activeSlash = slashSuggestions[activeSlashIndex]
   const composerState = composerStateOf({ executing, paused, busy, uncertain, sendBlocked, draft })
   const statusLine = composerStatusLineOf({ executing, paused, busy, uncertain, sendBlocked, hasSession, draft })
+  const handlePickSlashItem = (item: SlashMenuItem): void => {
+    if ('session' in item && item.session === true) { changeDraft(`${item.command} `); focusInput(); return }
+    if (item.kind === 'skill' && item.skillName !== undefined) {
+      const matched = inputSelections?.state === 'read' ? inputSelections.skills.find((k) => k.name === item.skillName) : undefined
+      if (matched !== undefined) {
+        setSkill(matched)
+        if (hasSession) void selectDesktopInput({ kind: 'skill', ref: matched.name }).then(() => onRefreshState?.())
+      }
+      changeDraft(''); focusInput(); return
+    }
+    const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput()
+  }
   return <div className={sessionColumn ? 'home-composer home-composer--session' : 'home-composer'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} data-composer-state={composerState}>
     <FirstConnectGuide expert={activeExpert ?? null} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} {...(onOpenConnectors === undefined ? {} : { onOpenConnectors })} />
     <div className={dragActive ? 'composer composer-with-context composer-drop-hover' : 'composer composer-with-context'}
@@ -609,10 +614,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         void adoptDroppedFiles([...event.dataTransfer.files])
       }}>
       {slashSuggestions.length > 0 && <div className="composer-slash-menu" role="listbox" aria-label="斜杠指令候选列表">
-        <ComposerSlashMenu items={slashSuggestions} activeIndex={activeSlashIndex} onPick={(item) => {
-          if ('session' in item && item.session === true) { changeDraft(`${item.command} `); focusInput(); return }
-          const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput()
-        }} />
+        <ComposerSlashMenu items={slashSuggestions} activeIndex={activeSlashIndex} onPick={handlePickSlashItem} />
       </div>}
       <ComposerChipStrip
         mode={mode} closeMode={closeMode}
@@ -677,20 +679,10 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
               setSlashActive((prev) => (prev - 1 + slashSuggestions.length) % slashSuggestions.length)
               return
             }
-            if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.shiftKey && activeSlash !== undefined) {
-              const cur = draft.trimStart()
-              if (!cur.includes(' ')) {
-                event.preventDefault()
-                if ('session' in activeSlash && activeSlash.session === true) {
-                  changeDraft(`${activeSlash.command} `)
-                  focusInput()
-                  return
-                }
-                if (expandSlashCommand(activeSlash.command)) {
-                  focusInput()
-                }
-                return
-              }
+            if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.shiftKey && activeSlash !== undefined && !draft.trimStart().includes(' ')) {
+              event.preventDefault()
+              handlePickSlashItem(activeSlash)
+              return
             }
           }
           if (event.key === 'Enter' && !ime) {
@@ -712,19 +704,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           {...(workspaceRoot !== undefined && matterRef !== undefined
             ? { onPickAttachments: () => { void pickFiles(workspaceRoot, matterRef) }, attachmentsBusy: pickBusy || pickNote === 'picking' }
             : {})}
-          onInsertFileText={(fileName, fileText) => {
-            const encoder = new TextEncoder()
-            const prefix = draft.trim() === '' ? '' : `${draft}\n\n`
-            const header = `【引用工作区文件 ${fileName}】\n`
-            const usedBytes = encoder.encode(`${prefix}${header}`).byteLength
-            const budgetBytes = Math.max(240, 3200 - usedBytes)
-            let snippet = fileText.slice(0, 1200)
-            while (snippet.length > 0 && encoder.encode(snippet).byteLength > budgetBytes) {
-              snippet = snippet.slice(0, Math.floor(snippet.length * 0.8))
-            }
-            const block = `${header}${snippet}`
-            changeDraft(`${prefix}${block}`)
-          }}
+          onInsertFileText={(fileName, fileText) => changeDraft(formatWorkspaceFileReference(draft, fileName, fileText))}
           {...(onRefreshState === undefined ? {} : { onRefreshState })}
           {...(onAddWorkspace === undefined ? {} : { onAddWorkspace })}
           {...(hasSession ? { addWorkspaceDisabledReason: '会话的工作目录在创建时确定；如需使用其他目录，请新建任务。' } : {})}
@@ -790,7 +770,10 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {...(expertRoster === undefined ? {} : { presetRoster: expertRoster })}
         contextUsage={contextUsage} modelRoutesController={modelRoutesController}
         {...(catalogDefault !== undefined ? { catalogDefault } : {})}
-        {...(onConfigureModels === undefined ? {} : { onConfigureModels })} />
+        {...(onConfigureModels === undefined ? {} : { onConfigureModels })}
+        reasoningDepth={reasoningDepth} onChangeReasoningDepth={setReasoningDepth}
+        {...(onToggleCompanionBrowser === undefined ? {} : { companionBrowserOpen: companionBrowserOpen === true, onToggleCompanionBrowser })}
+        knowledgeBoundarySummary={kb.knowledgeSummary} />
     </div>
     {statusLine !== null ? <p role="status" className="composer-status-line" data-composer-status={composerState}>{statusLine}</p> : null}
   </div>

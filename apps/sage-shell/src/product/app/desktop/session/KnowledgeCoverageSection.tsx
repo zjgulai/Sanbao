@@ -71,6 +71,12 @@ export function KnowledgeCoverageSection({ coverage, onOpenExternal }: {
         : null}
       <span className="knowledge-coverage-note">未静默回退全工作区</span>
     </div>
+    {redactedCount > 0
+      ? <div className="knowledge-coverage-privacy" data-permission-intersection="true">
+        <span>{`权限交集提示：有 ${String(redactedCount)} 条你无权查看的依据（仅报计数，不展示原文与来源）`}</span>
+        <span className="sage-tone-badge" data-tone="neutral">六层归属权限不向上冒</span>
+      </div>
+      : null}
     {coverage.queries.length === 0
       ? <p className="knowledge-query-empty">本次没有知识库查询记录。</p>
       : <div className="knowledge-coverage-grid">

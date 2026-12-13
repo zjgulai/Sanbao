@@ -6,6 +6,7 @@ import { SKILL_DISPLAY_TITLES } from '../../../experts/skill-display-titles.js'
 import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
 import { MarkdownText, normalizeCiteUrl } from '../../markdown.js'
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
+import type { DesktopAttachmentStatus } from '../composer/attachments.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
@@ -19,6 +20,8 @@ import {
 import { renderConversationNodes } from './session-card-registry.js'
 import { ApprovalsSection, ClarificationsSection, ControlItemList, ToolResultsSection } from './session-control-sections.js'
 import { SessionPlanCard } from './session-plan-card.js'
+import { SessionBatchProgressCard } from './session-batch-progress-card.js'
+import { SessionWorkflowIntakeCard } from './session-workflow-intake-card.js'
 import type { KnowledgeCoverageView } from './KnowledgeCoverageSection.js'
 import { deriveDeliverableContractFromArtifacts } from './session-view-helpers.js'
 import type { DesktopSessionEditRecord } from './session-edits.js'
@@ -205,6 +208,11 @@ export interface SessionMainColumnProps {
   /** T-W6-01: the controlled seam from a ready business action into the ActionDock. */
   readonly onBusinessAction?: (action: DiagnosticAction) => void
   readonly onApplyContentReview?: (report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>
+  readonly attachments?: DesktopAttachmentStatus
+  readonly onPickAttachments?: () => void
+  readonly onStopExecution?: () => void
+  readonly workflowIntakeTitle?: string | null
+  readonly onDismissWorkflowIntake?: () => void
 }
 
 export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
@@ -279,6 +287,11 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     onFocusActionDock,
     onBusinessAction,
     onApplyContentReview,
+    attachments,
+    onPickAttachments,
+    onStopExecution,
+    workflowIntakeTitle,
+    onDismissWorkflowIntake,
   } = props
 
   const [expandedOlderKeys, setExpandedOlderKeys] = useState<ReadonlySet<string>>(() => new Set())
@@ -689,6 +702,32 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })}
           {...(onOpenExternal === undefined ? {} : { onOpenExternal })}
           {...(onSuggest === undefined ? {} : { onSuggest })}
+        />
+        : null}
+      <SessionBatchProgressCard
+        executing={execution === 'executing'}
+        lastTurnEnd={lastTurnEnd}
+        {...(plans === undefined ? {} : { plans })}
+        {...(artifacts === undefined ? {} : { artifacts })}
+        {...(onStopExecution === undefined ? {} : { onStopExecution })}
+        {...(onArtifactOpen === undefined ? {} : { onOpenFirstArtifact: onArtifactOpen })}
+      />
+      {workflowIntakeTitle !== undefined && workflowIntakeTitle !== null && workflowIntakeTitle !== ''
+        ? <SessionWorkflowIntakeCard
+          workflowTitle={workflowIntakeTitle}
+          {...(attachments === undefined ? {} : { attachments })}
+          {...(onPickAttachments === undefined ? {} : { onPickAttachments })}
+          onSubmitIntake={(payload) => {
+            const parts = [
+              `【已提交补充资料 · ${workflowIntakeTitle}】`,
+              `品类：${payload.category}`,
+              ...(payload.fileNames.length > 0 ? [`资料：${payload.fileNames.join('、')}`] : []),
+              ...(payload.note !== '' ? [`要求：${payload.note}`] : []),
+            ]
+            onSuggest?.(parts.join('\n'), false)
+            onDismissWorkflowIntake?.()
+          }}
+          {...(onDismissWorkflowIntake === undefined ? {} : { onDismiss: onDismissWorkflowIntake })}
         />
         : null}
       <SessionPlanCard

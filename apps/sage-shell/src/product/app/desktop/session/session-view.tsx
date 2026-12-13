@@ -8,6 +8,7 @@ import { fetchSessionSubRuns, forkDesktopDraft, type DesktopSubRuns } from '../l
 import { explainRefusal } from '../ui/reason-copy.js'
 import { SessionCompanionBrowserPanel } from './session-companion-browser.js'
 import { SessionHeaderState } from './session-header-actions.js'
+import { deriveWorkflowProgressSteps, SessionWorkflowProgressRail } from './session-workflow-progress-rail.js'
 import { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
 import { SessionActionDock } from './session-action-dock.js'
 import { MAX_VISIBLE_TURNS, SessionMainColumn } from './session-main-column.js'
@@ -144,6 +145,8 @@ export interface DesktopSessionViewProps {
   readonly promptSuggestionsEnabled?: boolean
   readonly openRailOrchestrationTick?: number
   readonly currentDraft?: string
+  readonly onStopExecution?: () => void
+  readonly initialWorkflowIntakeTitle?: string | null
 }
 
 export { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection }
@@ -157,7 +160,7 @@ export function DesktopSessionView({
   terminal = null, jobs = null, toolResults = null, plans = null, onPlansChanged, sideChats = null, matterRef, sessionId = null, agentPreset = null, onSideChatChanged, reviews, onReviewsChanged, onTitleCommit,
   onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
-  onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onApplyContentReview, onRetryTurn, onConfigureModels, onOpenOrchestration,
+  onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onApplyContentReview, onRetryTurn, onConfigureModels, onOpenOrchestration, onStopExecution, initialWorkflowIntakeTitle = null,
   dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft,
 }: DesktopSessionViewProps): ReactNode {
   const [railClosed, setRailClosed] = useState(() => consumeUiChromeRecoveryField('rightRailClosed') ?? true)
@@ -198,6 +201,7 @@ export function DesktopSessionView({
   const [replyNote, setReplyNote] = useState('')
   const [feedbackRequestId, setFeedbackRequestId] = useState<string | null>(null)
   const [subRuns, setSubRuns] = useState<DesktopSubRuns | null>(null)
+  const [workflowIntakeTitle, setWorkflowIntakeTitle] = useState<string | null>(initialWorkflowIntakeTitle)
   const [, bumpFallbackDock] = useState(0)
 
   const seenDockPendingIdsRef = useRef<Set<string>>(new Set())
@@ -602,6 +606,15 @@ export function DesktopSessionView({
   const activeNewlyLapsed = (approvals?.state === 'read' ? (approvals.lapsed ?? []) : [])
     .filter((item) => seenDockPendingIdsRef.current.has(item.requestId) && !dismissedDockLapsedRef.current.has(item.requestId))
   const fallbackDockVisible = dockInComposer !== true && (pendingApprovals.length > 0 || pendingClarifications.length > 0 || activeNewlyLapsed.length > 0)
+  const attachmentCount = attachments?.state === 'read' ? attachments.items.filter((i) => i.stage !== 'cancelled').length : 0
+  const hasAcceptedPlan = plans?.state === 'read' && plans.plans.some((p) => p.state === 'accepted')
+  const readyArtifactCount = artifacts?.state === 'read' ? artifacts.cards.filter((c) => c.state === 'ready').length : 0
+  const acceptanceDecided = acceptance?.state === 'read' && acceptance.decisions.length > 0
+  const showWorkflowProgress = attachmentCount > 0 || hasAcceptedPlan || readyArtifactCount > 0 || execution === 'executing' || acceptanceDecided || workflowIntakeTitle !== null
+  const workflowSteps = showWorkflowProgress
+    ? deriveWorkflowProgressSteps({ attachmentCount, hasAcceptedPlan, executing: execution === 'executing', artifactCount: readyArtifactCount, acceptanceDecided })
+    : null
+  const workflowDoneCount = workflowSteps === null ? 0 : workflowSteps.filter((s) => s.state === 'done').length
 
   const focusActionDock = () => {
     const dock = document.querySelector<HTMLElement>('.sage-action-dock')
@@ -614,6 +627,7 @@ export function DesktopSessionView({
     <header className="session-header">
       <SessionTitleEdit title={title} {...(matterRef === undefined ? {} : { matterRef })} {...(onTitleCommit === undefined ? {} : { onCommit: onTitleCommit })} {...(onSuggest === undefined ? {} : { onNote: (text: string) => setReplyNote(text) })} />
       <SessionHeaderState state={state} label={label} {...(agentPreset === undefined ? {} : { agentPreset })} />
+      {workflowSteps !== null ? <span className="sage-rail-progress-pill" data-narrow-progress="true">{`运行进度 ${String(workflowDoneCount)}/4`}</span> : null}
       <button type="button" className="text-button side-panel-toggle" aria-label="侧面板"
         aria-pressed={railVisible} data-attention={railAttention ? 'true' : undefined}
         onClick={() => setRailClosed((value) => {
@@ -704,6 +718,9 @@ export function DesktopSessionView({
           onFocusActionDock={focusActionDock}
           {...(onBusinessAction === undefined ? {} : { onBusinessAction })}
           {...(onApplyContentReview === undefined ? {} : { onApplyContentReview })}
+          {...(attachments === undefined ? {} : { attachments })}
+          {...(onStopExecution === undefined ? {} : { onStopExecution })}
+          {...(workflowIntakeTitle === null ? {} : { workflowIntakeTitle, onDismissWorkflowIntake: () => setWorkflowIntakeTitle(null) })}
         />
         {fallbackDockVisible
           ? <SessionActionDock
@@ -728,6 +745,7 @@ export function DesktopSessionView({
       </div>
       {railVisible
         ? <ArtifactRail title={title} {...(turnProcess === undefined ? {} : { turnProcess })} turnStatusSummary={turnStatusSummary}
+          {...(workflowSteps === null ? {} : { workflowProgress: <SessionWorkflowProgressRail steps={workflowSteps} /> })}
           {...(artifacts === undefined ? {} : { artifacts })}
           {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onArtifactRetry === undefined ? {} : { onArtifactRetry })}
           {...(onArtifactClose === undefined ? {} : { onArtifactClose })} {...(onArtifactFullscreen === undefined ? {} : { onArtifactFullscreen })}
