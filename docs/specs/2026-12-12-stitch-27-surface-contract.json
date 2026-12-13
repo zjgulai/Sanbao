@@ -11,7 +11,7 @@
     "canvasName": "SageOS 2.7",
     "prototypeDirs": 133,
     "soleReferenceAuthority": true,
-    "evidence": "本地原型真源目录逐画板读数（2026-12-12）；本契约的期望值只来自该目录，不从当前实现生成。"
+    "evidence": "本地原型真源目录逐画板读数（2026-12-13 补齐 133 画板实测读数）；本契约的期望值只来自该目录，不从当前实现生成。"
   },
   "authority": [
     "用户裁定（2026-12-12）：桌面壳层契约真源由 Figma `Sage App 设计` 转移为本地 Stitch SageOS 2.7 原型 `sage_evo_v5/stitch_sageos/`。",
@@ -67,21 +67,21 @@
     ],
     "accountEntry": "账号与设置",
     "stitchHits": {
-      "新任务": 114,
-      "搜索": 106,
-      "工作流": 106,
-      "进行中": 111,
-      "收件": 105,
-      "成果": 109,
-      "专家": 107,
-      "知识中心": 104,
-      "扩展": 106,
-      "自动化": 104,
-      "工作区": 106,
-      "全部任务": 100,
-      "账号与设置": 113
+      "新任务": 121,
+      "搜索": 116,
+      "工作流": 117,
+      "进行中": 122,
+      "收件": 116,
+      "成果": 119,
+      "专家": 119,
+      "知识中心": 115,
+      "扩展": 118,
+      "自动化": 116,
+      "工作区": 113,
+      "全部任务": 107,
+      "账号与设置": 120
     },
-    "stitchHitsNote": "单位是命中的原型画板数（分母 125 个 code.html），2026-12-12 实测。旧契约的 figmaHits 单位是 Figma 帧命中数（分母 104 帧），两者不可直接比较。"
+    "stitchHitsNote": "单位是命中的原型画板数（分母 133 个 code.html），2026-12-13 实测（承接 ADR-0658 D4 从 125 同步补齐至 133）。旧契约的 figmaHits 单位是 Figma 帧命中数（分母 104 帧），两者不可直接比较。"
   },
   "forbidden": [
     { "token": "编程", "kind": "shell", "stitchHits": 0, "decision": "ADR-0438 D4 + ADR-0448 Q1-A" },
@@ -94,10 +94,10 @@
     { "token": "从熟悉的同事开始", "kind": "shell", "stitchHits": 0, "decision": "ADR-0448 Q1-A" },
     { "token": "通过 Qoder 创建", "kind": "shell", "stitchHits": 0, "decision": "ADR-0519 S02（异源品牌词清零）" },
     { "token": "'通用'", "kind": "page-union", "stitchHits": 13, "decision": "ADR-0448 Q1-A：只禁 Page 联合成员；原型里 平台通用 等是合法业务文案" },
-    { "token": "'站点'", "kind": "page-union", "stitchHits": 19, "decision": "ADR-0448 Q1-A：只禁 Page 联合成员；原型里 受影响站点 / 目标站点 URL 是合法业务文案" }
+    { "token": "'站点'", "kind": "page-union", "stitchHits": 20, "decision": "ADR-0448 Q1-A：只禁 Page 联合成员；原型里 受影响站点 / 目标站点 URL 是合法业务文案" }
   ],
   "requiredHomeTokens": [
-    { "token": "试试这些", "frame": "03 新建任务", "stitchHits": 1 }
+    { "token": "试试这些", "frame": "03 新建任务", "stitchHits": 3 }
   ],
   "shellFiles": [
     "apps/sage-shell/src/product/app/desktop/desktop-sidebar-shell.tsx",

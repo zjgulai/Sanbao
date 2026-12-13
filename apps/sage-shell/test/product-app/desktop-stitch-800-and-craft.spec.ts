@@ -9,10 +9,14 @@ import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
 const SHELL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 describe('Stitch 2.7 Wave 1 · 800px 极窄矩阵与 Craft 实色禁用态', () => {
-  it('enforces MIN_WINDOW_WIDTH = 800 in both window-state and createSageWindow', () => {
+  it('enforces MIN_WINDOW_WIDTH = 800 in window-state, createSageWindow, and excel-diff-window', () => {
     expect(MIN_WINDOW_WIDTH).toBe(800)
     const windowSource = readFileSync(join(SHELL_DIR, 'src/main/shell/window.ts'), 'utf8')
     expect(windowSource).toContain('minWidth: MIN_WINDOW_WIDTH')
+    const excelWindowSource = readFileSync(join(SHELL_DIR, 'src/main/files/excel-diff-window.ts'), 'utf8')
+    expect(excelWindowSource).toContain('minWidth: MIN_WINDOW_WIDTH')
+    expect(excelWindowSource).toContain('minHeight: MIN_WINDOW_HEIGHT')
+    expect(excelWindowSource).not.toMatch(/\b880\b/u)
   })
 
   it('aligns .sage-action-dock radius to 14px and covers 105/107/110 under @media (max-width: 800px)', () => {

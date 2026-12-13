@@ -9,6 +9,7 @@ import type { BrowserWindow } from 'electron'
 
 import { SAGE_APP_ORIGIN, excelDiffPanelHash, excelDiffReviewIdFromHash } from '../../product/contracts.js'
 import { createIsolatedSageWindow } from '../shell/window.js'
+import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from '../shell/window-state.js'
 
 export interface ExcelDiffWindowController {
   readonly open: (reviewId: string) => boolean
@@ -56,8 +57,8 @@ export function createExcelDiffWindow(options: {
         parent,
         width: 1120,
         height: 760,
-        minWidth: 880,
-        minHeight: 600,
+        minWidth: MIN_WINDOW_WIDTH,
+        minHeight: MIN_WINDOW_HEIGHT,
         allowNavigation: isExcelDiffNavigation,
       })
       const created = window
