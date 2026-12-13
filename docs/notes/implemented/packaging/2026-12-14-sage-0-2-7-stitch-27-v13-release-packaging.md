@@ -38,7 +38,9 @@ source: human+ai
 
 ## Verification
 
-- **冻结提交前前置验证（Commit 1 待填最终公证与晋级摘要）**：
-  - 冻结前 `desktop-live-check.mjs` 三阶段预验（`first-save` / `restart` / `knowledge`）全通过：`knowledgeTabs: ["知识库","知识图谱","授权范围"]`，`320px` 最大滚动宽度均为 `320px`，`exceptions: []`、`consoleErrors: []`。
-  - `apps/sage-shell` `typecheck`、全量单元测试、`build` 与 `test:electron` 通过。
-  - 待 Commit 1 冻结后按流水线回填实测冻结提交 SHA、Apple `.app`/`.dmg` 公证 `submissionId`、`Sage-0.2.7-arm64.dmg` 与 `Sage-0.2.7-mac.zip` SHA-256、Squirrel `latest-mac.json`、四阶段 `DMG-06` 验收结果、`promote-evidence` 目录与 `pnpm run gate:strict` 实测结果。
+1. **冻结源提交**：`03677a5413d65d5f73ea4b3cc0c699b46538a0b8`（`relevantTrackedWorktreeClean: true`）。
+2. **双公证**：`Sage.app` 提交 `9a2edef9-2326-49c5-80cf-81f429f0a279`（`Accepted`、`stapledAt: 2026-12-13T20:43:23.538Z`、`app.treeSha256: ac5534eee1b441010467b4e6ae4295eea5c2ed6459edcd4955716d85d7c0ca99`）；`Sage-0.2.7-arm64.dmg` 提交 `4789bccf-1335-4409-aa89-a870cc2626c5`（`Accepted`、`stapledAt: 2026-12-13T21:00:33.751Z`）；`spctl` 返回 `accepted`、`source=Notarized Developer ID`（`Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)`）。
+3. **产物摘要**：DMG `645,922,383` bytes，`sha256: 8d94eecd0a51d501b7a90c19e5cf31d92f3e99c2c1623a7f1b8122f86d034c09`；`Sage-0.2.7-mac.zip` `471,562,982` bytes，`sha256: 78078ef449299be2ae06c4511d2ad3d8146f70b2c81aee3015fcb353cbaa9390`；`latest-mac.json`（`url: https://sagegogo.com/releases/Sage-0.2.7-mac.zip`、`version: 0.2.7`、`sha256: 8eb95c2ec4be31d54108b9d77adc9c9d33e2e18d0b391e051d35411b447efa01`）。
+4. **`DMG-06` 验收**：`accept-dmg.mjs` `passed: true`（`firstLaunch` 全新空根首启、`restart` 同根冷重启、`knowledge` 知识中心与窄视口、`gatekeeper` 通过 LaunchServices `open` 启动均通过，12 张视口截图与清理断言全部达标）。
+5. **证据晋级**：`promote-evidence.mjs --replace` 晋级至 [current-release-manifest.json](evidence/current-release-manifest.json) 与目录 `evidence/8d94eecd0a51d501b7a90c19e5cf31d92f3e99c2c1623a7f1b8122f86d034c09-e32743470518816c/`；`packaging-sage/release/` 下 `0.2.6` 历史产物未改动。
+6. **未变更项（按 A2 边界）**：未替换 `/Applications/Sage.app`，亦未触发或改写 `~/Library/Application Support/Sage` 日常数据根。
