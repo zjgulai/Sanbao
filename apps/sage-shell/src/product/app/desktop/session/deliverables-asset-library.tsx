@@ -10,6 +10,8 @@ import { openDesktopExcelDiffForArtifact } from '../composer/excel-diff.js'
 import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
 import type { DesktopArtifactCard, DesktopArtifacts } from '../client/client.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import type { AutomationWorkflowOption } from '../automation/automation-form.js'
+import { DeliverableToAutomationModal, type DeliverableAutomationModalSeed } from '../automation/deliverable-to-automation-modal.js'
 
 type ScopedArtifactCard = DesktopArtifactCard & { readonly matterRef?: string }
 
@@ -107,18 +109,28 @@ export interface DeliverableAutomationSeed {
   readonly instruction: string
 }
 
+export interface DeliverableAutomationModalContext {
+  readonly workflowOptions?: readonly AutomationWorkflowOption[] | undefined
+  readonly lastSampleSize?: number | null | undefined
+  readonly onSaved?: (() => void | Promise<void>) | undefined
+  readonly onOpenWorkflow?: ((workflowSlug: string) => void) | undefined
+  readonly onOpenAutomationPage?: (() => void) | undefined
+}
+
 export function DeliverablesAssetLibrarySection({
   artifacts,
   matterTitle,
   onOpenArtifact,
   onRestored,
   onPromoteToAutomation,
+  automationModalContext,
 }: {
   readonly artifacts?: DesktopArtifacts | undefined
   readonly matterTitle?: string | null | undefined
   readonly onOpenArtifact?: ((artifactId: string) => void) | undefined
   readonly onRestored?: (() => void) | undefined
   readonly onPromoteToAutomation?: ((seed: DeliverableAutomationSeed) => void) | undefined
+  readonly automationModalContext?: DeliverableAutomationModalContext | undefined
 }): ReactNode {
   const [category, setCategory] = useState<DeliverableCategory>('全部')
   const [preflightFacet, setPreflightFacet] = useState<'all' | 'passed' | 'review'>('all')
@@ -131,6 +143,7 @@ export function DeliverablesAssetLibrarySection({
   /** T-W1-03 A2: multi-select for batch export. Kept as a Set so a re-render never reorders it. */
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set())
   const [batchBusy, setBatchBusy] = useState(false)
+  const [modalSeed, setModalSeed] = useState<DeliverableAutomationModalSeed | null>(null)
 
   if (artifacts === undefined) return null
   if (artifacts.state === 'unavailable') {
@@ -345,13 +358,25 @@ export function DeliverablesAssetLibrarySection({
                   onClick={() => setExpandedHistoryId(historyOpen ? null : card.artifactId)}>
                   {historyOpen ? '收起版本' : '版本历史'}
                 </button>
-                {onPromoteToAutomation === undefined ? null : (
+                {onPromoteToAutomation !== undefined || automationModalContext !== undefined ? (
                   <button type="button" className="text-button" aria-label={`将成果沉淀为自动化 ${card.name}`}
-                    onClick={() => onPromoteToAutomation({
-                      name: `${card.name} 定期复跑`,
-                      instruction: `基于交付成果「${card.name}」${matterTitle ? `（来源事项：${matterTitle}）` : ''}按周期复用核查与交付步骤，正常交付存入成果，触发阈值时推送至收件。`,
-                    })}>沉淀为自动化</button>
-                )}
+                    onClick={() => {
+                      const seed = {
+                        name: `${card.name} 定期复跑`,
+                        instruction: `基于交付成果「${card.name}」${matterTitle ? `（来源事项：${matterTitle}）` : ''}按周期复用核查与交付步骤，正常交付存入成果，触发阈值时推送至收件。`,
+                      }
+                      if (automationModalContext !== undefined) {
+                        setModalSeed({
+                          ...seed,
+                          artifactName: card.name,
+                          categoryLabel: cat,
+                          ...(matterTitle == null ? {} : { matterTitle }),
+                        })
+                        return
+                      }
+                      onPromoteToAutomation?.(seed)
+                    }}>沉淀为自动化</button>
+                ) : null}
               </div>
               {historyOpen
                 ? <ArtifactVersionBrowser artifactId={card.artifactId} name={card.name} onRestored={onRestored} />
@@ -359,5 +384,16 @@ export function DeliverablesAssetLibrarySection({
             </li>
           })}
         </ul>}
+    {modalSeed !== null && automationModalContext !== undefined ? (
+      <DeliverableToAutomationModal
+        seed={modalSeed}
+        {...(automationModalContext.workflowOptions === undefined ? {} : { workflowOptions: automationModalContext.workflowOptions })}
+        {...(automationModalContext.lastSampleSize === undefined ? {} : { lastSampleSize: automationModalContext.lastSampleSize })}
+        onClose={() => setModalSeed(null)}
+        {...(automationModalContext.onSaved === undefined ? {} : { onSaved: automationModalContext.onSaved })}
+        {...(automationModalContext.onOpenWorkflow === undefined ? {} : { onOpenWorkflow: automationModalContext.onOpenWorkflow })}
+        {...(automationModalContext.onOpenAutomationPage === undefined ? {} : { onOpenAutomationPage: automationModalContext.onOpenAutomationPage })}
+      />
+    ) : null}
   </section>
 }

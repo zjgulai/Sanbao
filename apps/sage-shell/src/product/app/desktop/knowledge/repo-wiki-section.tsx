@@ -50,7 +50,10 @@ export function RepoWikiSection({ projects, onGenerated }: {
   }
 
   return <section className="knowledge-wiki" aria-label="仓库 Wiki">
-    <h2 className="knowledge-wiki-title">仓库 Wiki</h2>
+    <header className="automation-runs-head">
+      <h2 className="knowledge-wiki-title">仓库 Wiki</h2>
+      <span className="kb-engine-pill">结构感知分块 · 按需只读扫描</span>
+    </header>
     <p className="page-note">按工作区按需只读扫描生成；严禁读路径自动扫盘，跳过依赖目录与符号链接。</p>
     {notice !== '' ? <p className="page-note" role="status">{notice}</p> : null}
     <ul className="knowledge-wiki-list">

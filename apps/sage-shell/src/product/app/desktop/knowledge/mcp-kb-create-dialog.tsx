@@ -250,6 +250,7 @@ export function CreateMcpKnowledgeDialog({
         onChange={(event) => { setNameEdited(true); setName(event.target.value) }} />
     </label>
 
+    <p className="kb-modal-section-kicker">2A · 资料归属（六层单选 · 权限不向上冒）</p>
     <label className="mcp-field">资料归属
       <select className="sg-select" aria-label="资料归属" value={ownershipScope}
         onChange={(event) => setOwnershipScope(event.target.value as KnowledgeOwnershipScope)}>
@@ -257,6 +258,7 @@ export function CreateMcpKnowledgeDialog({
       </select>
     </label>
 
+    <p className="kb-modal-section-kicker">2B · 外部资料范围（与归属正交）</p>
     <fieldset className="knowledge-scope" aria-label="资料范围">
       <label><input type="radio" name="mcp-kb-range" aria-label="整个连接" checked={rangeMode === 'entire_connection'}
         onChange={() => { setRangeMode('entire_connection'); setRangeNotice('') }} />整个连接</label>
@@ -306,12 +308,20 @@ export function CreateMcpKnowledgeDialog({
             </li>)}
           </ul>
           : null}
+        <div className="kb-validation-states" role="group" aria-label="范围五态校验契约">
+          {(['pending', 'verified', 'inaccessible', 'unsupported', 'stale'] as const).map((state) => (
+            <span key={state} className="kb-validation-pill" data-validation-option={state} data-active={validationState === state ? 'true' : 'false'}>
+              {VALIDATION_LABELS[state]}
+            </span>
+          ))}
+        </div>
         <div className="page-tools">
           <span className="page-note" data-validation-state={validationState}>范围校验：{VALIDATION_LABELS[validationState]}</span>
           <button type="button" className="text-button" aria-label="校验范围" disabled={validating || containerRefs.length === 0}
             onClick={runValidation}>{validating ? '校验中…' : '校验范围'}</button>
         </div>
         {rangeNotice !== '' ? <p className="page-note" role="status">{rangeNotice}</p> : null}
+        <p className="page-note">扩大范围不影响进行中任务；仅对后续新发起的检索生效。</p>
       </div>
       : null}
 

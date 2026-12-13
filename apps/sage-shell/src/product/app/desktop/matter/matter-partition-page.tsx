@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { DesktopArtifacts, DesktopMatterList, DesktopMatterListItem } from '../client/client.js'
-import { DeliverablesAssetLibrarySection } from '../session/deliverables-asset-library.js'
+import { DeliverablesAssetLibrarySection, type DeliverableAutomationModalContext } from '../session/deliverables-asset-library.js'
 import { StoreDeliverablesSection } from '../session/store-deliverables-section.js'
 import type { Page } from '../desktop-home-content.js'
 import { InboxChannelsDrawer } from '../inbox/inbox-channels-drawer.js'
@@ -101,6 +101,7 @@ export type MatterPartitionPageProps = {
   readonly onOpenArtifact?: ((artifactId: string) => void) | undefined
   readonly onArtifactRestored?: (() => void) | undefined
   readonly onPromoteArtifactToAutomation?: ((seed: { readonly name: string; readonly instruction: string }) => void) | undefined
+  readonly automationModalContext?: DeliverableAutomationModalContext | undefined
 }
 
 function Row({ item, onOpen, onIgnore, showExperts = false }: { readonly item: DesktopMatterListItem, readonly onOpen?: () => void, readonly onIgnore?: () => void, readonly showExperts?: boolean }): ReactNode {
@@ -163,7 +164,7 @@ function Row({ item, onOpen, onIgnore, showExperts = false }: { readonly item: D
   </li>
 }
 
-export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter, onRetry, artifacts, activeMatterTitle, onOpenArtifact, onArtifactRestored, onPromoteArtifactToAutomation }: MatterPartitionPageProps): ReactNode {
+export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter, onRetry, artifacts, activeMatterTitle, onOpenArtifact, onArtifactRestored, onPromoteArtifactToAutomation, automationModalContext }: MatterPartitionPageProps): ReactNode {
   const copy = PARTITION_COPY[page]
   const [view, setView] = useState<PartitionView>('列表')
   const [filter, setFilter] = useState<InboxFilter>('全部')
@@ -278,7 +279,8 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
             ? <StatePanel tone="empty" icon="grid" title="还没有产物资产。" detail="事项产出的报告、表格与简报会汇总在这里；云端工作流交付见上方。"
               secondary={{ label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: () => setDeliverableTab('matters') }} />
             : <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored}
-                {...(onPromoteArtifactToAutomation === undefined ? {} : { onPromoteToAutomation: onPromoteArtifactToAutomation })} />}
+                {...(onPromoteArtifactToAutomation === undefined ? {} : { onPromoteToAutomation: onPromoteArtifactToAutomation })}
+                {...(automationModalContext === undefined ? {} : { automationModalContext })} />}
       </>
       : list === undefined
         ? <p className="page-note" role="status">任务列表尚未读取。</p>

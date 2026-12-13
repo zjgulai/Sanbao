@@ -14,6 +14,7 @@ import { explainRefusal } from '../ui/reason-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { openDesktopExcelDiff } from '../composer/excel-diff.js'
 import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
+import { UndoWritebackStack } from './undo-writeback-stack.js'
 
 export interface WorkspaceFilesTabProps {
   readonly workspaceRoot: string
@@ -239,6 +240,10 @@ export function WorkspaceFilesTab({
 
   return (
     <div className="ws-files-panel" aria-label="工作区文件与草稿">
+      <UndoWritebackStack
+        {...(editDrafts === undefined ? {} : { slot: editDrafts })}
+        {...(onDraftsChanged === undefined ? {} : { onChanged: onDraftsChanged })}
+      />
       <section className="workspace-block" aria-label="目录文件只读浏览">
         <p className="workspace-note" role="status">{DESKTOP_COPY.workspace.filesReadOnlyNotice}</p>
 

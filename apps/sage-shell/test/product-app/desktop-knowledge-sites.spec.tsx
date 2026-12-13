@@ -74,12 +74,13 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     const container = await mount(async () => knowledgeSnapshot({ state: 'read', bases: [], repoWiki: { projects: [] } }))
     await click(control(container, '知识中心'))
     const page = section(container, '知识中心')
-    // B4-03 (ADR-0442 Q3-09): Repo Wiki tab removed. S042 adds the 知识图谱 tab —
-    // 知识库 stays the default selected view.
+    // B4-03 (ADR-0442 Q3-09): Repo Wiki tab removed. S042 added 知识图谱, and Wave R3
+    // (Stitch 2.7 `app_39`/`app_42`) adds 授权范围 — 知识库 stays the default selected view.
     const tabs = page.querySelector('[role="tablist"][aria-label="知识视图"]')
-    expect(tabs?.querySelectorAll('[role="tab"]')).toHaveLength(2)
+    expect(tabs?.querySelectorAll('[role="tab"]')).toHaveLength(3)
     expect(tabs?.querySelector('[role="tab"][aria-label="知识库"]')?.getAttribute('aria-selected')).toBe('true')
     expect(tabs?.querySelector('[role="tab"][aria-label="知识图谱"]')).not.toBeNull()
+    expect(tabs?.querySelector('[role="tab"][aria-label="授权范围"]')).not.toBeNull()
     expect(tabs?.querySelector('[role="tab"][aria-label="Repo Wiki"]')).toBeNull()
     expect(page.querySelector('.sg-page-header')).not.toBeNull()
     expect(page.querySelector('.sg-toolbar')).not.toBeNull()

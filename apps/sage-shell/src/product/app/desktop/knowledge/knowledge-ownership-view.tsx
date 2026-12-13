@@ -1,14 +1,15 @@
 /**
- * T-W4-05 (WP11 / A9): the knowledge centre's six-layer ownership arrangement.
+ * T-W4-05 (WP11 / A9) + Wave R3 (Stitch 2.7 `app_39`): the knowledge centre's six-layer ownership
+ * arrangement with an interactive layer filter strip.
  *
  * The order is fixed: 我的 → 组织 → 业务域 → 业务场景 → 公司 → Sage 知识包. A base belongs to
  * exactly one layer; the card renderer stays in `observed-pages.tsx` so this file owns only the
- * grouping and the tier sentence.
+ * grouping, layer filter strip, and the tier sentence.
  *
  * The declared scope comes from the wire when present. Local bases that predate the field map
  * honestly: a `user` base is 我的, a `workspace` base is 组织. No other layer is invented.
  */
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import type { DesktopKnowledgeBase } from '../client/client.js'
 import type { KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
@@ -19,6 +20,15 @@ const TIER_LABELS: Readonly<Record<KnowledgeAccessTier, string>> = {
   retrieve: '可检索',
   cite_external: '可引用',
   write: '可写入',
+}
+
+const LAYER_HINTS: Readonly<Record<KnowledgeOwnershipScope, string>> = {
+  personal: '个人私有，支持检索、引用与写入',
+  org: '组织共享，支持企业补注',
+  business_domain: '业务域隔离，权限不向上冒',
+  business_scenario: '业务场景专属，按需引用',
+  company: '公司公共基线',
+  sage_pack: '官方只读；企业补注请放在「组织」层',
 }
 
 export function ownershipOf(base: DesktopKnowledgeBase): KnowledgeOwnershipScope {
@@ -50,15 +60,36 @@ export function KnowledgeOwnershipGroups({ bases, renderBase }: {
   readonly bases: readonly DesktopKnowledgeBase[]
   readonly renderBase: (base: DesktopKnowledgeBase) => ReactNode
 }): ReactNode {
+  const [activeLayer, setActiveLayer] = useState<'all' | KnowledgeOwnershipScope>('all')
+  const visibleLayers = activeLayer === 'all'
+    ? KNOWLEDGE_OWNERSHIP_LAYERS
+    : KNOWLEDGE_OWNERSHIP_LAYERS.filter((layer) => layer === activeLayer)
+
   return <div role="group" aria-label="知识库列表">
-    {KNOWLEDGE_OWNERSHIP_LAYERS.map((layer) => {
+    <div className="kb-layer-strip" role="group" aria-label="知识库归属层级概览">
+      <button type="button" className="kb-layer-pill" aria-pressed={activeLayer === 'all'}
+        aria-label="筛选归属层级 全部层级"
+        onClick={() => setActiveLayer('all')}>
+        {`全部层级 · ${String(bases.length)}`}
+      </button>
+      {KNOWLEDGE_OWNERSHIP_LAYERS.map((layer) => {
+        const count = bases.filter((base) => ownershipOf(base) === layer).length
+        return <button key={layer} type="button" className="kb-layer-pill"
+          aria-pressed={activeLayer === layer}
+          aria-label={`筛选归属层级 ${OWNERSHIP_LAYER_LABELS[layer]}`}
+          onClick={() => setActiveLayer(layer)}>
+          {`${OWNERSHIP_LAYER_LABELS[layer]} · ${String(count)}`}
+        </button>
+      })}
+    </div>
+    {visibleLayers.map((layer) => {
       const group = bases.filter((base) => ownershipOf(base) === layer)
       return <section key={layer} className="partition-group" data-ownership-layer={layer}
         aria-label={`${OWNERSHIP_LAYER_LABELS[layer]}知识库`}>
         <h2 className="partition-group-title">
           {OWNERSHIP_LAYER_LABELS[layer]}
           <span className="partition-group-count">{String(group.length)}</span>
-          {layer === 'sage_pack' ? <small className="page-note">官方只读；企业补注请放在「组织」层</small> : null}
+          <small className="kb-layer-hint">{LAYER_HINTS[layer]}</small>
         </h2>
         {group.length === 0
           ? <p className="page-note">暂无</p>

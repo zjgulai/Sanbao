@@ -292,6 +292,12 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         onOpenArtifact={(id) => { void runArtifactAction(() => openDesktopArtifact(id)); setPage('新任务') }}
         onArtifactRestored={() => refreshNow()}
         onPromoteArtifactToAutomation={(seed) => { setAutomationSeed(seed); setPage('自动化') }}
+        automationModalContext={{
+          workflowOptions: [{ workflowSlug: 'user-sentiment-analysis', name: '用户情绪分析' }],
+          onSaved: () => { void refreshNow() },
+          onOpenWorkflow: (workflowSlug) => { setAutomationSeed({ workflowSlug }); setPage('工作流') },
+          onOpenAutomationPage: () => setPage('自动化'),
+        }}
         navigate={navigate}
         onRetry={retry}
         {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
