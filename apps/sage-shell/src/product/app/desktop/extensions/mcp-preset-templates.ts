@@ -31,7 +31,7 @@ export interface McpFormV2Draft {
 }
 
 export interface McpPresetTemplate {
-  readonly id: 'kb-agent-qa' | 'kb-agent-qa-prod' | 'kb-nativo' | 'content-audit'
+  readonly id: 'kb-agent-qa' | 'kb-agent-qa-prod' | 'kb-nativo' | 'content-audit' | 'ad-growth'
   readonly displayName: string
   readonly summary: string
   readonly setupNote: string
@@ -153,6 +153,34 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
         },
       ],
       autoCreateKnowledgeBase: true,
+    },
+  },
+  {
+    id: 'ad-growth',
+    displayName: 'AD-Growth 双脑增长与数据枢纽',
+    summary: '接入跨境增长分析、投放合规诊断与数据枢纽服务，支持按岗位分包加载。',
+    setupNote: '请在 Authorization 输入框粘贴访问密钥原文，系统将安全写入本地凭据库并自动脱敏引用。',
+    draft: {
+      serverName: 'ad-growth',
+      displayName: 'AD-Growth 双脑增长与数据枢纽',
+      transport: 'streamable-http',
+      command: '',
+      args: [],
+      cwd: '',
+      env: [],
+      envMode: 'preserve',
+      additionalWritableRoots: [],
+      url: 'https://aigc.sagegogo.com/mcp',
+      headers: [
+        {
+          id: 1,
+          name: 'Authorization',
+          value: '',
+          credentialRef: 'MCP_AD_GROWTH_AUTH',
+          configured: false,
+        },
+      ],
+      autoCreateKnowledgeBase: false,
     },
   },
 ]
