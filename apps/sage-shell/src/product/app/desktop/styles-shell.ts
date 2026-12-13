@@ -143,6 +143,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .login-divider { height: 1px; margin: 28px 0; border: 0; background: var(--sage-divider-hairline); }
 .sage-desktop .login-trial { border: 1px solid var(--sage-border); background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-body-sm); font-weight: 500; }
 .sage-desktop .login-trial:hover:not(:disabled) { background: var(--sage-raised); }
+.sage-desktop .login-local-byok { margin-bottom: 10px; }
 .sage-desktop .login-terms { margin-top: 28px; font-size: var(--sage-fs-sm); line-height: 20px; color: var(--sage-faint); }
 
 .sage-desktop .onboarding-card { display: flex; flex-direction: column; width: min(520px, 100%); }

@@ -54,6 +54,10 @@ describe('OIDC deployment config', () => {
       const dev = resolveOidcConfigForLaunch({ isPackaged: false, resourcesPath: dir, env: ENV })
       expect(dev.ok).toBe(true)
       if (dev.ok) expect(dev.config.clientId).toBe(ENV.SAGE_OIDC_CLIENT_ID)
+
+      const ephemeral = resolveOidcConfig({ ...ENV, SAGE_OIDC_REDIRECT_URI: 'http://127.0.0.1:0/callback' })
+      expect(ephemeral.ok).toBe(true)
+      if (ephemeral.ok) expect(ephemeral.config.loopbackPort).toBe(0)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

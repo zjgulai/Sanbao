@@ -825,10 +825,10 @@ export interface ReadoutDiagnostics {
 /** A06: one import carries a whole document. The route's body cap derives from this bound. */
 export const MAX_KNOWLEDGE_IMPORT_CHARS = 300_000
 
-/** W9-B-2 / ADR-0517 D2: bounds for the skills install-extension file payload. */
-export const MAX_SKILL_INSTALL_FILES = 16
-export const MAX_SKILL_INSTALL_FILE_CHARS = 65_536
-export const MAX_SKILL_INSTALL_TOTAL_CHARS = 262_144
+/** W9-B-2 / ADR-0517 D2: bounds for the skills install-extension file payload (multi-file scripts/resources). */
+export const MAX_SKILL_INSTALL_FILES = 32
+export const MAX_SKILL_INSTALL_FILE_CHARS = 131_072
+export const MAX_SKILL_INSTALL_TOTAL_CHARS = 524_288
 /** Relative in-bundle path: no leading slash, no `..` segments, portable segment charset. */
 export const SKILL_INSTALL_PATH = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/u
 export const MAX_KNOWLEDGE_IMPORT_BYTES = 2 * 1024 * 1024
@@ -906,6 +906,15 @@ export type KnowledgeBaseCreateRequest =
     readonly companionBrowserEnabled?: boolean
     readonly mobilePairingAction?: 'mint' | 'revoke'
     readonly mobilePairingAllowLan?: boolean
+  }
+  | {
+    /** B2: persist non-secret Embedding endpoint configuration while sealing optional API key. */
+    readonly kind: 'embedding-config-update'
+    readonly enabled?: boolean
+    readonly baseUrl?: string
+    readonly model?: string
+    readonly apiKey?: string
+    readonly clearApiKey?: boolean
   }
   | {
     readonly kind: 'base-rename'
@@ -4744,6 +4753,12 @@ export type RuntimeCapabilitiesStatus =
       readonly pairingUrl?: string | null
       readonly pairingLanEnabled?: boolean
       readonly pairingQrSvg?: string | null
+      readonly embeddingConfig?: {
+        readonly enabled: boolean
+        readonly baseUrl: string
+        readonly model: string
+        readonly hasApiKey: boolean
+      }
     }
   | { readonly state: 'unavailable'; readonly code: 'runtime-capabilities-unavailable' }
 
@@ -5182,7 +5197,7 @@ export interface ServiceProviders {
   readonly artifactWindowClose: () => Promise<Response>
   /** The business dispatch; ticket 025 added the one-time credential the gate consumes. */
   readonly dispatch: (intent: SageDispatchIntent, confirmationId?: string) => Promise<Response>
-  readonly login: () => Promise<Response>
+  readonly login: (mode?: 'local-byok') => Promise<Response>
   readonly logout: () => Promise<Response>
 }
 

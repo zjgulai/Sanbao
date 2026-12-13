@@ -1,7 +1,7 @@
 import { collectStreamHints, EMPTY_TURN_PROCESS, appendUserMessages, eventOf, foldSessionFrames, foldSessionRecords, liveChunkDeltaOf, occurrencesFromInbox, queuePreviewFact, turnEndError, turnEndKind, turnProcessView, turnStreamsView, type QueueOccurrence, type SessionStreamHint } from './session-channel-fold.js'
 import { isRecord } from '../../base/record.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
-export { foldSessionFrames, turnEndError, turnEndKind, turnProcessView, turnStreamsView, type SessionStreamHint }
+export { foldSessionFrames, liveChunkDeltaOf, turnEndError, turnEndKind, turnProcessView, turnStreamsView, type SessionStreamHint }
 /** Ticket 005 (US-012/013): the narrowest execution path — send, ack, stream, reconcile.
  *
  * Three rules carry the ticket's acceptance, and all three follow from the base's own contract
@@ -25,7 +25,7 @@ import type { RuntimeEffectiveObservation } from '../../protocol.js'
 import type { SessionContextBindingsStore } from './context-bindings-store.js'
 import { readSessionBindings } from './session-bindings.js'
 
-const MAX_TEXT = 16_384
+const MAX_TEXT = 65_536
 const MAX_ENTRIES = 64
 const MAX_HISTORY_PAGES = 8
 
@@ -432,8 +432,8 @@ const ROUTE_UNUSABLE_CODES = new Set([
       const requestedPreset = (input.agentPreset?.trim() || undefined) ?? input.text.match(/(?:推荐挂载专属技能包 \[|\[\s*@(?:preset|expert):)([a-z0-9-]+)\]/iu)?.[1]
       const preBindings = readBindings()
       const alreadyBound = preBindings.ok && preBindings.bindings[input.matterRef] !== undefined
-      // A09 + CUX-16: preset validation and binding apply ONLY when creating the session; turn 2+ ignores switches.
-      if (!alreadyBound && requestedPreset !== undefined && deps.readRuntimeEffective !== undefined) {
+      // A09 + CUX-16 + B1: validate requestedPreset both on first bind and mid-session hot-switch.
+      if (requestedPreset !== undefined && deps.readRuntimeEffective !== undefined) {
         const observed = deps.readRuntimeEffective()
         if (observed !== undefined && observed.kind === 'observed') {
           const row = observed.presets.find((preset) => preset.id === requestedPreset)
@@ -449,14 +449,16 @@ const ROUTE_UNUSABLE_CODES = new Set([
           : { state: 'refused', code: session.code }
       }
       const persistedPreset = deps.contextBindings?.get(input.matterRef)?.activePresetId ?? lastSentPresetByMatter.get(input.matterRef) ?? null
-      if (session.created && requestedPreset !== undefined) {
+      const switchingPreset = !session.created && requestedPreset !== undefined && requestedPreset !== persistedPreset
+      if ((session.created || switchingPreset) && requestedPreset !== undefined) {
+        if (switchingPreset) routedSessions.delete(session.sessionId)
         lastSentPresetByMatter.set(input.matterRef, requestedPreset)
         deps.contextBindings?.setActivePreset(input.matterRef, requestedPreset)
         await applyRoutingChain(requestedPreset, session.sessionId)
       } else if (persistedPreset !== null && persistedPreset !== '') {
         await applyRoutingChain(persistedPreset, session.sessionId)
       }
-      const responsePreset = session.created ? (requestedPreset ?? null) : persistedPreset
+      const responsePreset = requestedPreset ?? (session.created ? null : persistedPreset)
       const presetReply = responsePreset !== null || input.agentPreset !== undefined ? { agentPreset: responsePreset } : {}
       if (input.requestId !== undefined && (input.requestId.trim() !== input.requestId || input.requestId === '' || input.requestId.length > 160)) {
         return { state: 'refused', code: 'session-request-id-invalid' }

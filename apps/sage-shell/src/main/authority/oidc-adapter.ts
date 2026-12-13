@@ -9,7 +9,7 @@ import type { OidcConfig } from './oidc-config.js'
 import type { TokenVault, VaultRefreshMaterial } from './token-vault.js'
 import { isRecord } from '../../base/record.js'
 
-export type LoginErrorCode = 'idp-unreachable' | 'callback-invalid' | 'token-verification-failed' | 'login-scope-missing' | 'login-timeout' | 'login-in-progress' | 'login-superseded' | 'login-unconfigured'
+export type LoginErrorCode = 'idp-unreachable' | 'callback-invalid' | 'token-verification-failed' | 'login-scope-missing' | 'login-timeout' | 'login-in-progress' | 'login-superseded' | 'login-unconfigured' | 'login-port-in-use'
 export type LoginOutcome = { readonly ok: true; readonly displayName: string | null } | { readonly ok: false; readonly code: LoginErrorCode }
 
 /** A3: a refresh either yields the replacement tokens or names why it did not. The manager turns
@@ -41,6 +41,7 @@ export interface OidcAdapterDeps {
   readonly now: () => number
   readonly listen: (port: number, handler: (req: IncomingMessage) => void) => Promise<void>
   readonly closeListen: () => Promise<void>
+  readonly boundPort?: () => number
   readonly randomBytes: (n: number) => Buffer
   readonly loginTimeoutMs?: number
   /** WT-02B.2C: resolve the Sage-internal identity handle for the verified (issuer, subject).
@@ -163,17 +164,35 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         timer = setTimeout(() => callbackResolve(null), timeoutMs)
         timer.unref?.()
 
-        await deps.listen(config.loopbackPort, (req: IncomingMessage) => {
-          const url = new URL(req.url ?? '/callback', `http://127.0.0.1:${config.loopbackPort}`)
-          const query: Record<string, string> = {}
-          for (const [k, v] of url.searchParams) query[k] = v
-          callbackResolve(query)
-        })
+        try {
+          await deps.listen(config.loopbackPort, (req: IncomingMessage) => {
+            const activePort = deps.boundPort?.() ?? 0
+            const portForUrl = config.loopbackPort === 0 && activePort > 0 ? activePort : config.loopbackPort
+            const url = new URL(req.url ?? '/callback', `http://127.0.0.1:${String(portForUrl)}`)
+            const query: Record<string, string> = {}
+            for (const [k, v] of url.searchParams) query[k] = v
+            callbackResolve(query)
+          })
+        } catch (error) {
+          clearTimeout(timer)
+          timer = undefined
+          const errCode = (error as NodeJS.ErrnoException | null)?.code
+          const errMessage = error instanceof Error ? error.message : String(error)
+          if (errCode === 'EADDRINUSE' || /\bEADDRINUSE\b/u.test(errMessage)) {
+            return { ok: false, code: 'login-port-in-use' }
+          }
+          throw error
+        }
         listening = true
+
+        const resolvedPort = deps.boundPort?.() ?? 0
+        const effectiveRedirectUri = config.loopbackPort === 0 && resolvedPort > 0
+          ? `http://127.0.0.1:${String(resolvedPort)}/callback`
+          : config.redirectUri
 
         const authUrl = new URL(config.authorizationEndpoint)
         authUrl.searchParams.set('client_id', config.clientId)
-        authUrl.searchParams.set('redirect_uri', config.redirectUri)
+        authUrl.searchParams.set('redirect_uri', effectiveRedirectUri)
         authUrl.searchParams.set('response_type', 'code')
         authUrl.searchParams.set('scope', config.scopes)
         authUrl.searchParams.set('state', state)
@@ -204,7 +223,7 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
           body: new URLSearchParams({
             grant_type: 'authorization_code',
             code: callback.authorizationCode,
-            redirect_uri: config.redirectUri,
+            redirect_uri: effectiveRedirectUri,
             client_id: config.clientId,
             code_verifier: verifier,
             resource: config.resource,

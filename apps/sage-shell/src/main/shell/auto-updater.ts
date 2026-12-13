@@ -299,7 +299,9 @@ export function createMainAutoUpdater(input: {
   readonly beforeQuitAndInstall?: () => Promise<unknown>
 }): AppAutoUpdaterController {
   const buildStamp = input.isPackaged ? readArtifactBuildStamp(input.resourcesPath) : null
-  const feedUrl = process.env.SAGE_UPDATE_FEED_URL ?? buildStamp?.updateFeedUrl
+  const feedUrl = process.env.SAGE_UPDATE_FEED_URL
+    ?? buildStamp?.updateFeedUrl
+    ?? (buildStamp?.notarized === true ? 'https://sagegogo.com/releases' : undefined)
   return createAppAutoUpdater({
     platform: process.platform,
     isPackaged: input.isPackaged,

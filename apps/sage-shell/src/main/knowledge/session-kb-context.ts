@@ -23,7 +23,7 @@ import {
   resolveExpertKnowledgeBases,
 } from './expert-kb-bindings.js'
 import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
-import { tokenizeRecallQuery } from '../memory/memory-recall.js'
+import { recallHybridWithQueryVector, tokenizeRecallQuery } from '../memory/memory-recall.js'
 
 const MAX_ACTIVE_BASES = 4
 
@@ -183,6 +183,8 @@ export function resolveSessionKnowledgeInjection(input: {
   readonly persistedBinding: SessionContextBindingEntry | null
   readonly knowledgeSelection?: KnowledgeSelectionIntent | undefined
   readonly liveMcpTools?: LiveMcpToolsSnapshot
+  readonly queryVector?: readonly number[] | null
+  readonly embedModel?: string
   readonly sanitize: (text: string) => string
   readonly redact: (text: string) => string
 }): {
@@ -280,10 +282,31 @@ export function resolveSessionKnowledgeInjection(input: {
       })
     } else {
       const citable = entries.filter((entry) => entry.citationEnabled !== false)
+      const wsScopeRef = base.scope === 'workspace' ? (base.workspaceRefs[0] ?? null) : null
+      const hybridRank = new Map<string, number>()
+      if (citable.length > 5 && queryTerms.length > 0) {
+        const hybridRead = recallHybridWithQueryVector(input.root, input.combined, 12, {
+          activeWorkspaceRef: wsScopeRef,
+          includeMemory: false,
+          includeKnowledge: true,
+          skipCitationIncrement: true,
+          ...(input.queryVector === undefined ? {} : { queryVector: input.queryVector }),
+          ...(input.embedModel === undefined ? {} : { embedModel: input.embedModel }),
+        })
+        if (hybridRead.state === 'ok') {
+          hybridRead.hits.forEach((hit, idx) => {
+            if (!hybridRank.has(hit.ref)) hybridRank.set(hit.ref, idx)
+          })
+        }
+      }
       const injected = queryTerms.length === 0 || citable.length <= 5
         ? citable.slice(-5)
         : citable
             .map((entry, idx) => {
+              const rankIdx = hybridRank.get(entry.entryId)
+              if (rankIdx !== undefined) {
+                return { entry, idx, score: 1000 - rankIdx * 10 }
+              }
               const titleTerms = new Set(tokenizeRecallQuery(entry.title))
               const bodyTerms = new Set(tokenizeRecallQuery(entry.content))
               let score = 0

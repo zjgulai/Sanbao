@@ -34,8 +34,8 @@ import { readSessionPages } from './session-page-chain.js'
 import { readSessionBindings } from './session-bindings.js'
 import { isRecord } from '../../base/record.js'
 
-const MAX_EDIT_TEXT = 16_384
-const MAX_TEXT_CHARS = 16_384
+const MAX_EDIT_TEXT = 65_536
+const MAX_TEXT_CHARS = 65_536
 const MAX_RECORDS = 16
 const MAX_VERSIONS = 16
 const MAX_MATTERS = 64

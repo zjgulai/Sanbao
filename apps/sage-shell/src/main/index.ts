@@ -1,5 +1,5 @@
 import { createCloudCommerceSessionService } from './commerce/cloud-commerce-session-service.js'
-import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'; import { readRuntimeCapabilities } from './runtime/runtime-capabilities-store.js'
+import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'; import { ensureRuntimeCapabilitiesPatchInitializedSync, readRuntimeCapabilities } from './runtime/runtime-capabilities-store.js'
 import { createSessionAttemptAdjudication, createSessionSatellitesWiring } from './main-session-satellites.js'
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
@@ -96,7 +96,7 @@ import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, readTrialRootFact
 import { shouldGateIdentity } from '../appservice/identity-route-gate.js'
 import type { SageAppServiceOptions } from './app-service.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from './app-service.js'
-import { createCredentialResolver, createCredentials } from './authority/instance-credential.js'
+import { createCredentials } from './authority/instance-credential.js'; import { createMainSealedCredentialWiring } from './authority/sealed-credential-store.js'; import { registerSavedEmbeddingFallback } from './knowledge/embedding-client.js'; import { readEmbeddingConfigView, resolveSavedEmbeddingRuntimeConfig, setActiveEmbeddingContext } from './knowledge/embedding-config-store.js'
 import { createModelConfig } from './settings/model-config.js'
 import { createHostLiveInventoryProjectionProvider } from './runtime/runtime-inventory.js'
 import { createRuntimeInventoryProvider } from './runtime/runtime-inventory-provider.js'
@@ -1102,29 +1102,27 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     matterAdminBatch: matterAdmin.batch,
     matterAdminRename: sessionUxWiring.matterAdminRename,
   }
+  const mainSafeStorageCipher = {
+    isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
+    encryptString: (plain: string) => safeStorage.encryptString(plain),
+    decryptString: (buf: Buffer) => safeStorage.decryptString(buf),
+  }
   const { vault, identityRegistry, hydratedFromDisk } = createMainAuthorityVault({
     sageRoot: paths.root,
     isPackaged: app.isPackaged,
     trialActive: trialScope.mode === 'active',
     ...(trialScope.mode === 'active' ? { trialReason: trialScope.reason } : {}),
     trialStartedAt,
-    cipher: {
-      isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
-      encryptString: (plain) => safeStorage.encryptString(plain),
-      decryptString: (buf) => safeStorage.decryptString(buf),
-    },
+    cipher: mainSafeStorageCipher,
     randomBase64Url: () => randomBytes(32).toString('base64url'),
   })
-  // One credentials port serves both the `/.sage/credentials` route and the inbox poller's
-  // presence probe — same write-only bridge, same identity-session admission.
-  const credentialsPort = createCredentials(
-    (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    () => vault.identitySession(),
-  )
-  const credentialResolver = createCredentialResolver(
-    (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    () => vault.identitySession(),
-  )
+  const { sealedStore, credentialResolver, hydrateHostOnBoot } = createMainSealedCredentialWiring({
+    sageRoot: paths.root, harnessHome: paths.harnessHome, cipher: trialScope.mode !== 'active' && (app.isPackaged || app.commandLine.hasSwitch('use-mock-keychain')) ? mainSafeStorageCipher : null,
+    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload), identitySession: () => vault.identitySession(),
+  })
+  const credentialsPort = createCredentials((endpoint, payload) => host.bridgeCall(endpoint, payload), () => vault.identitySession(), { sealedStore, harnessHome: paths.harnessHome })
+  setActiveEmbeddingContext({ sageRoot: paths.root, sealedStore }); registerSavedEmbeddingFallback(resolveSavedEmbeddingRuntimeConfig)
+  await hydrateHostOnBoot().catch(() => undefined)
   // S047–S053 (Q-H3) + A13: the local-first wake runner. Each channel polls at its own
   // wakePolicy.intervalSec with exponential backoff; the provider is chosen by the channel's
   // source — file drop by default, platform still the named not-wired answer.
@@ -1390,6 +1388,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         pairingUrl: bridge.running ? bridge.url : null,
         pairingLanEnabled: bridge.running && bridge.lanEnabled === true,
         pairingQrSvg: bridge.running ? (bridge.qrSvg ?? null) : null,
+        embeddingConfig: readEmbeddingConfigView(paths.root, sealedStore),
       }
     },
     ...preferenceWiring,
@@ -1640,6 +1639,7 @@ async function bootstrap(): Promise<void> {
   if (trialScope.mode === 'active') {
     claimAndProvisionTrialRootSync(paths, new Date())
   }
+  if (trialScope.mode !== 'active') ensureRuntimeCapabilitiesPatchInitializedSync(paths)
   await reconcileGenerationPairingAtBoot({
     paths,
     templateRoot: profileTemplateRoot,

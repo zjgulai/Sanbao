@@ -109,4 +109,33 @@ describe('the query is read-only and layered (US-086/087/088)', () => {
     const { instance } = searcher(async () => { throw Object.assign(new Error('not ready'), { code: 'bridge-host-not-ready' }) })
     await expect(instance.search('订单')).resolves.toMatchObject({ sessions: { state: 'failed', code: 'bridge-host-not-ready' } })
   })
+
+  it('filters out internal side-chat and scratch session IDs while keeping valid sessions', async () => {
+    const excluded = new Set(['child-session-1'])
+    const instance = createSearch({
+      callBridge: async () => ({
+        ok: true,
+        result: {
+          items: [
+            { sessionId: 'main-session-1', snippet: '主对话命中' },
+            { sessionId: 'child-session-1', snippet: '侧聊子会话' },
+            { sessionId: 'side-temp-9', snippet: '侧聊临时会话' },
+            { sessionId: 'internal-worker-2', snippet: '内部工作会话' },
+          ],
+          hasMore: false,
+        },
+      }),
+      listMatterFacts: () => [],
+      excludeSessionIds: () => excluded,
+    })
+    const outcome = await instance.search('对话')
+    expect(outcome).toMatchObject({
+      state: 'read',
+      sessions: {
+        state: 'available',
+        items: [{ sessionId: 'main-session-1', snippet: '主对话命中' }],
+        hasMore: false,
+      },
+    })
+  })
 })

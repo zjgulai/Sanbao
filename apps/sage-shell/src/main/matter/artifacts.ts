@@ -20,7 +20,7 @@ import { inspectArtifactPreflight, type ArtifactPreflightSummary } from './artif
 import { callBridgeAnswer } from '../workspace/workspace-files.js'
 import { isRecord } from '../../base/record.js'
 
-const MAX_OBSERVED = 32
+const MAX_OBSERVED = 1_000
 const MAX_VERSION_HISTORY = 16
 const MAX_SNAPSHOT_BYTES = 262_144
 const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true })

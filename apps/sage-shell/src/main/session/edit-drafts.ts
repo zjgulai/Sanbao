@@ -40,9 +40,9 @@ import { callBridgeAnswer, readString } from '../workspace/workspace-files.js'
 import type { BridgeCaller } from '../runtime/bridge-answer.js'
 
 /** One bounded page per draft: a file the read cannot finish is refused, never half-drafted. */
-const EDIT_DRAFT_MAX_LINES = 400
-const EDIT_DRAFT_MAX_CHARACTERS = 65_536
-const EDIT_DRAFT_DIFF_MAX_LINES = 400
+export const EDIT_DRAFT_MAX_LINES = 10_000
+const EDIT_DRAFT_MAX_CHARACTERS = 1_048_576
+const EDIT_DRAFT_DIFF_MAX_LINES = 10_000
 /** Above this cell count the line diff degrades to a whole-file replace, still honest. */
 const EDIT_DRAFT_DIFF_CELL_BUDGET = 250_000
 

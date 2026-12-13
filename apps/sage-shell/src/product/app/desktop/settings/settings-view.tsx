@@ -646,7 +646,8 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                   {...(modelRoutes === undefined ? {} : { modelRoutes })}
                   {...(routeMetrics === undefined ? {} : { routeMetrics })}
                   {...(routing === undefined ? {} : { routing })}
-                  {...(settings === undefined ? {} : { settings })} />
+                  {...(settings === undefined ? {} : { settings })}
+                  {...(runtimeCapabilities === undefined ? {} : { runtimeCapabilities })} />
               : pane === 'notifications'
                 ? <NotificationsPane {...(settings === undefined ? {} : { settings })} />
                 : pane === 'memory'

@@ -190,4 +190,30 @@ describe('ADR-0334: the credential controller over the route', () => {
     await expect(controller.read()).resolves.toEqual({ kind: 'unavailable', code: 'unreachable' })
     await expect(controller.save(SECRET)).resolves.toEqual({ kind: 'unreachable' })
   })
+
+  it('triggers live deepseek-official verification when clicking 验证连接 on InstanceCredentialCard', async () => {
+    const verifyCalls: Array<{ readonly url: string; readonly body: unknown }> = []
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}'))
+      verifyCalls.push({ url: String(input), body })
+      if (String(input).includes('/.sage/credentials')) {
+        return new Response(JSON.stringify({
+          state: 'read',
+          entries: [{ name: INSTANCE_CREDENTIAL_NAME, configured: true, source: 'file', writable: true }],
+        }), { status: 200 })
+      }
+      return new Response(JSON.stringify({
+        state: 'tested',
+        route: 'deepseek-official',
+        test: { state: 'ok', latencyMs: 42, host: 'api.deepseek.com', modelIds: ['deepseek-flash'], testedAt: '2026-12-14T00:00:00Z', current: true },
+      }), { status: 200 })
+    })
+    const controller = createInstanceCredentialController(fetcher as unknown as typeof fetch)
+    const { container } = await mount(controller)
+    const verifyBtn = Array.from(container.querySelectorAll('button')).find((b) => b.getAttribute('aria-label') === '验证连接')!
+    expect(verifyBtn).toBeDefined()
+    await act(async () => { verifyBtn.click() })
+    expect(verifyCalls.some((c) => c.url === '/.sage/model-config')).toBe(true)
+    expect(container.querySelector('[aria-label="实例 API Key"]')?.textContent).toContain('连接正常')
+  })
 })

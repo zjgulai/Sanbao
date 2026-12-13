@@ -12,7 +12,7 @@ export function createSourcePickWiring(paths: SagePaths) {
       const picked = await dialog.showOpenDialog({
         properties: ['openFile'],
         title: '选择要导入的文档',
-        filters: [{ name: '知识文档', extensions: ['md', 'txt', 'csv', 'json', 'yaml', 'yml', 'pdf', 'docx', 'xlsx'] }],
+        filters: [{ name: '知识文档', extensions: ['md', 'txt', 'csv', 'json', 'yaml', 'yml', 'pdf', 'docx', 'xlsx', 'pptx', 'doc', 'xls'] }],
       })
       const filePath = picked.canceled ? undefined : picked.filePaths[0]
       if (filePath === undefined) return { state: 'cancelled' as const }

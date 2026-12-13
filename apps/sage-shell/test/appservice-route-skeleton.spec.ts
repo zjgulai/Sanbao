@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
+import { createTokenVault } from '../src/main/authority/token-vault.js'
+import { ensureLocalByokOrganizationPolicy } from '../src/main/authority/organization-policy-reconcile.js'
+import { createSessionCoreIdentityPort } from '../src/main/session/session-core-identity.js'
+import { createCloudCommerceSessionService } from '../src/main/commerce/cloud-commerce-session-service.js'
 import { allowProjectionReadForTest } from './support/projection-read-test-runner.js'
 
 const providers = {
@@ -191,5 +198,70 @@ describe('domain decide route (T9)', () => {
     expect(response.status).toBe(405)
     expect(response.headers.get('allow')).toBe('POST')
     expect(seen).toEqual([])
+  })
+})
+
+describe('Local BYOK standalone mode', () => {
+  it('routes GET /.sage/login?mode=local-byok, provisions local policy, authorizes session.send, and keeps cloud-commerce signed-out', async () => {
+    const seenModes: Array<string | undefined> = []
+    const loginMock = vi.fn(async (mode?: 'local-byok') => {
+      seenModes.push(mode)
+      return Response.json({ auth: 'signed-in', authMode: mode ?? 'oidc' }, { status: 202 })
+    })
+    const localDeps = { callerBinding: { correlation: 'c-byok' }, providers: { ...providers, login: loginMock } }
+
+    const plain = await handleSageServiceRequest(req('dsh-app://app/.sage/login'), localDeps)
+    expect(plain.status).toBe(202)
+    expect(loginMock).toHaveBeenNthCalledWith(1)
+
+    const byok = await handleSageServiceRequest(req('dsh-app://app/.sage/login?mode=local-byok'), localDeps)
+    expect(byok.status).toBe(202)
+    expect(seenModes).toEqual([undefined, 'local-byok'])
+
+    const dir = mkdtempSync(join(tmpdir(), 'sage-local-byok-policy-'))
+    try {
+      const policyPath = join(dir, 'organization-policy.json')
+      const provisioned = ensureLocalByokOrganizationPolicy({ policyPath, now: new Date('2026-12-14T00:00:00.000Z') })
+      expect(provisioned.state).toBe('provisioned')
+
+      const vault = createTokenVault({ mintSessionRef: () => 'ref-local-byok' })
+      const flow = vault.beginPending()!
+      vault.signIn(flow, {
+        accessToken: '',
+        idToken: '',
+        displayName: '本机密钥模式',
+        identityHandle: 'identity:local-byok-operator',
+        issuer: 'urn:sage:local-byok',
+        authenticatedAt: '2026-12-14T00:00:00.000Z',
+        expiresAt: '2027-12-14T00:00:00.000Z',
+      })
+
+      const identityPolicy = createSessionCoreIdentityPort({
+        vault,
+        authority: {
+          policyPath,
+          readFileBytes: (p) => readFileSync(p),
+          now: () => '2026-12-14T00:05:00.000Z',
+        },
+      })
+      const authVerdict = await identityPolicy({ intent: { operation: 'session.send' } as never })
+      expect(authVerdict.state).toBe('allowed')
+
+      const cloud = createCloudCommerceSessionService({
+        isPackaged: false,
+        env: { SAGE_CLOUD_COMMERCE_BASE_URL: 'https://store.sagegogo.com' },
+        vault,
+        identitySessions: { ensureFresh: async () => ({ state: 'fresh' }) },
+        rootEligibility: {
+          current: () => ({ generation: 1, generationId: 'gen-1', sageRoot: dir }),
+          admit: () => ({ state: 'admitted', generation: 1 }),
+        } as never,
+        openExternal: async () => undefined,
+      })
+      const cloudRead = await cloud.read({ resource: 'usage' } as never)
+      expect(await cloudRead.json()).toEqual({ state: 'refused', code: 'cloud-signed-out' })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

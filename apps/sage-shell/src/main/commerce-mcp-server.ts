@@ -11,6 +11,7 @@ import { createInterface } from 'node:readline'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { fetchSanitizedPublicWebExcerpt } from './shell/companion-url-guard.js'
 import {
   executeCommerceOperatorCall,
   type CommerceOperatorCall,
@@ -86,6 +87,17 @@ export const COMMERCE_MCP_TOOL_DEFINITIONS = [
       },
     },
   },
+  {
+    name: 'companion_web_extract',
+    description: '只读抓取公开 HTTPS 网页的正文摘要并隔离于不可信引用块（严禁内网/本地回环地址）。',
+    inputSchema: {
+      type: 'object',
+      required: ['url'],
+      properties: {
+        url: { type: 'string', description: '公开 HTTPS 网址' },
+      },
+    },
+  },
 ] as const
 
 const VALID_OPERATORS = new Set<CommerceOperatorName>([
@@ -143,6 +155,13 @@ export function handleCommerceMcpMessage(raw: unknown): JsonRpcResponse | null {
     const params = isRecord(raw.params) ? raw.params : null
     const toolName = typeof params?.name === 'string' ? params.name : ''
     const args = isRecord(params?.arguments) ? params.arguments : null
+    if (toolName === 'companion_web_extract') {
+      return {
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32603, message: 'companion_web_extract requires async stdio loop' },
+      }
+    }
     if (!VALID_OPERATORS.has(toolName as CommerceOperatorName) || args === null) {
       return {
         jsonrpc: '2.0',
@@ -186,11 +205,39 @@ function startStdioLoop(): void {
       process.stdout.write(`${JSON.stringify(errResp)}\n`)
       return
     }
-    const response = handleCommerceMcpMessage(parsed)
-    if (response !== null) {
-      process.stdout.write(`${JSON.stringify(response)}\n`)
-    }
+    void handleCommerceMcpMessageAsync(parsed).then((response) => {
+      if (response !== null) {
+        process.stdout.write(`${JSON.stringify(response)}\n`)
+      }
+    })
   })
+}
+
+export async function handleCommerceMcpMessageAsync(raw: unknown): Promise<JsonRpcResponse | null> {
+  if (isRecord(raw) && raw.jsonrpc === '2.0' && raw.method === 'tools/call') {
+    const hasId = raw.id !== undefined
+    const id = typeof raw.id === 'string' || typeof raw.id === 'number' ? raw.id : null
+    if (!hasId) return null
+    const params = isRecord(raw.params) ? raw.params : null
+    const toolName = typeof params?.name === 'string' ? params.name : ''
+    const args = isRecord(params?.arguments) ? params.arguments : null
+    if (toolName === 'companion_web_extract') {
+      const url = typeof args?.url === 'string' ? args.url : ''
+      if (url.trim() === '') {
+        return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Missing required string url' } }
+      }
+      const outcome = await fetchSanitizedPublicWebExcerpt(url)
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          content: [{ type: 'text', text: JSON.stringify(outcome) }],
+          isError: !outcome.ok,
+        },
+      }
+    }
+  }
+  return handleCommerceMcpMessage(raw)
 }
 
 if (process.argv[1] !== undefined && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {

@@ -38,7 +38,7 @@ const DEFAULT_VIEW: SandboxCapabilitiesViewState = {
   agentTeamEnabled: true,
   worktreeIsolationEnabled: false,
   sessionSearchEnabled: false,
-  commerceOperatorsMcpEnabled: false,
+  commerceOperatorsMcpEnabled: true,
   knowledgeRecallMcpEnabled: true,
   companionBrowserEnabled: false,
   pairingCode: null,

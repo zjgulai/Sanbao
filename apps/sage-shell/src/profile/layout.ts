@@ -30,6 +30,7 @@ export const HOST_LIB_FILES = [
   'host/user-questions-relay.js',
   'host/approval-relay.js',
   'host/mcp-tool-approval.js',
+  'host/progressive-tool-disclosure.js',
   'host/universal-http-mcp-client.js',
   'host/stdio-mcp-sandbox.js',
   'host/mcp-governance-bridge.js',

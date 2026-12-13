@@ -8,6 +8,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createCredentialResolver, createCredentials } from '../src/main/authority/instance-credential.js'
+import { createMainSealedCredentialWiring, createSealedCredentialStore } from '../src/main/authority/sealed-credential-store.js'
+import { resolveBridgeCall } from '../src/host/bridge-endpoints.js'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import type { CredentialOutcome } from '../src/appservice/contracts.js'
@@ -231,5 +236,107 @@ describe('ADR-0515: the platform credential resolver', () => {
     const callBridge = vi.fn(async () => ({ ok: true, result: { value: 42 } }))
     const resolve = createCredentialResolver(callBridge, signedIn().identitySession)
     await expect(resolve('FEISHU_APP_CREDENTIAL')).resolves.toEqual({ state: 'refused', code: 'credential-value-malformed' })
+  })
+})
+
+describe('safeStorage sealed instance credentials + .credentials.yaml scrubbing', () => {
+  const xorCipher = {
+    isEncryptionAvailable: () => true,
+    encryptString: (plain: string) => Buffer.from(Buffer.from(plain, 'utf8').map((b) => b ^ 0x5a)),
+    decryptString: (buf: Buffer) => Buffer.from(buf.map((b) => b ^ 0x5a)).toString('utf8'),
+  }
+
+  function makeHostCtx() {
+    const diskStore = new Map<string, string>()
+    const credService = {
+      describe: async (ref: unknown) => diskStore.has(String(ref))
+        ? { configured: true, source: 'file', writable: true }
+        : { configured: false, source: null, writable: true },
+      resolve: async (ref: unknown) => {
+        const val = diskStore.get(String(ref))
+        return val === undefined ? undefined : { value: val, source: 'file' }
+      },
+      set: async (ref: unknown, val: string) => { diskStore.set(String(ref), val) },
+      unset: async (ref: unknown) => { diskStore.delete(String(ref)) },
+    }
+    return {
+      diskStore,
+      ctx: {
+        get: (name: string) => (name === 'credentials' ? credService : undefined),
+      },
+    }
+  }
+
+  it('seals DEEPSEEK_API_KEY at 0600, hydrates in-memory host overlay, and scrubs harness .credentials.yaml', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'sage-sealed-creds-'))
+    const harnessHome = join(root, 'harness')
+    mkdirSync(harnessHome, { recursive: true })
+    const legacyYamlPath = join(harnessHome, '.credentials.yaml')
+    const legacyKey = 'sk-legacy-plaintext-12345678'
+    writeFileSync(legacyYamlPath, `DEEPSEEK_API_KEY: "${legacyKey}"\nOTHER_NOTE: keep-me-only-if-unsealed\n`, 'utf8')
+
+    try {
+      const { ctx, diskStore } = makeHostCtx()
+      const callBridge = (ep: string, payload: readonly unknown[] = []) =>
+        resolveBridgeCall(ctx as never, ep, payload)
+      const wiring = createMainSealedCredentialWiring({
+        sageRoot: root,
+        harnessHome,
+        cipher: xorCipher,
+        callBridge,
+        identitySession: signedIn().identitySession,
+      })
+
+      const boot = await wiring.hydrateHostOnBoot()
+      expect(boot.migrated).toBeGreaterThanOrEqual(1)
+      expect(boot.scrubbed).toBeGreaterThanOrEqual(1)
+
+      const yamlAfterBoot = readFileSync(legacyYamlPath, 'utf8')
+      expect(yamlAfterBoot).not.toContain(legacyKey)
+      expect(yamlAfterBoot).not.toContain('DEEPSEEK_API_KEY')
+      expect(existsSync(wiring.sealedStore.filePath)).toBe(true)
+      expect(statSync(wiring.sealedStore.filePath).mode & 0o777).toBe(0o600)
+      expect(readFileSync(wiring.sealedStore.filePath, 'utf8')).not.toContain(legacyKey)
+
+      // Host credentials describe/resolve see hydrated secret from memory without plaintext on .credentials.yaml
+      const credProvider = ctx.get('credentials') as { describe: (r: unknown) => Promise<unknown>; resolve: (r: unknown) => Promise<unknown> }
+      await expect(credProvider.describe('DEEPSEEK_API_KEY')).resolves.toEqual({ configured: true, source: 'file', writable: true })
+      await expect(credProvider.resolve('DEEPSEEK_API_KEY')).resolves.toEqual({ value: legacyKey, source: 'file' })
+
+      // Saving a new value via credentialsPort seals it cleanly without touching diskStore (.credentials.yaml)
+      const updatedKey = 'sk-updated-sealed-secret-9999'
+      await expect(wiring.credentialsPort({ action: 'set', name: 'DEEPSEEK_API_KEY', value: updatedKey }))
+        .resolves.toEqual({ state: 'saved', name: 'DEEPSEEK_API_KEY' })
+      expect(diskStore.size).toBe(0)
+      expect(wiring.sealedStore.getSecret('DEEPSEEK_API_KEY')).toBe(updatedKey)
+      expect(readFileSync(wiring.sealedStore.filePath, 'utf8')).not.toContain(updatedKey)
+      await expect(credProvider.resolve('DEEPSEEK_API_KEY')).resolves.toEqual({ value: updatedKey, source: 'file' })
+
+      // Unset removes from both sealed vault and memory overlay
+      await expect(wiring.credentialsPort({ action: 'unset', name: 'DEEPSEEK_API_KEY' }))
+        .resolves.toEqual({ state: 'removed', name: 'DEEPSEEK_API_KEY' })
+      expect(wiring.sealedStore.getSecret('DEEPSEEK_API_KEY')).toBeNull()
+      await expect(credProvider.describe('DEEPSEEK_API_KEY')).resolves.toEqual({ configured: false, source: null, writable: true })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('falls back cleanly to host credentials/set when safeStorage is unavailable', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'sage-unsealed-fallback-'))
+    const callBridge = vi.fn(async () => ({ ok: true, result: { saved: true } }))
+    try {
+      const store = createSealedCredentialStore({
+        sageRoot: root,
+        cipher: { isEncryptionAvailable: () => false, encryptString: () => Buffer.alloc(0), decryptString: () => '' },
+      })
+      const port = createCredentials(callBridge, signedIn().identitySession, { sealedStore: store })
+      await expect(port({ action: 'set', name: 'DEEPSEEK_API_KEY', value: SECRET }))
+        .resolves.toEqual({ state: 'saved', name: 'DEEPSEEK_API_KEY' })
+      expect(callBridge).toHaveBeenCalledWith('credentials/set', [{ name: 'DEEPSEEK_API_KEY', value: SECRET }])
+      expect(existsSync(store.filePath)).toBe(false)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

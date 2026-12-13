@@ -179,14 +179,14 @@ describe('Wave A P0 Closure (BC-01..BC-06)', () => {
       '/tmp/sage-root',
     ) as Array<{ insert?: Array<{ id?: string }> }>
     expect(rowsDefault.some((r) => r.insert?.some((i) => i.id === 'mcp-client-sage-knowledge-recall'))).toBe(true)
-    expect(rowsDefault.some((r) => r.insert?.some((i) => i.id === 'mcp-client-sage-commerce-operators'))).toBe(false)
+    expect(rowsDefault.some((r) => r.insert?.some((i) => i.id === 'mcp-client-sage-commerce-operators'))).toBe(true)
 
     const rowsOff = buildCapabilityPatchRows(
-      { ...DEFAULT_RUNTIME_CAPABILITIES, knowledgeRecallMcpEnabled: false, commerceOperatorsMcpEnabled: true, updatedAt: '2026-12-07T00:00:00.000Z' },
+      { ...DEFAULT_RUNTIME_CAPABILITIES, knowledgeRecallMcpEnabled: false, commerceOperatorsMcpEnabled: false, updatedAt: '2026-12-07T00:00:00.000Z' },
       '/tmp/sage-root',
     ) as Array<{ insert?: Array<{ id?: string }> }>
     expect(rowsOff.some((r) => r.insert?.some((i) => i.id === 'mcp-client-sage-knowledge-recall'))).toBe(false)
-    expect(rowsOff.some((r) => r.insert?.some((i) => i.id === 'mcp-client-sage-commerce-operators'))).toBe(true)
+    expect(rowsOff.some((r) => r.insert?.some((i) => i.id === 'mcp-client-sage-commerce-operators'))).toBe(false)
 
     const dir = tempRoot('sage-bc04-')
     mkdirSync(join(dir, 'extensions'), { recursive: true })

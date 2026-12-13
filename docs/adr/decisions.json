@@ -26289,6 +26289,57 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0662",
+      "title": "ADR-0662 · Sage 商业化 Stage 1 全链路运行时硬化与真机端到端闭环",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完成安全与凭证基座硬化：清零移动端审批 DOM/XSS 风险与示例品牌词，实现 0600 safeStorage 密文库（instance-secrets.vault.json）并清洗明文 .credentials.yaml，落盘独立 Local BYOK 登录入口、OIDC 动态端口 0 与 256KB/65536 字符聊天上限。",
+          "constraints": [
+            "0600 sealed vault with O_NOFOLLOW and zero plaintext sk- persistence",
+            "preserve credentialsPort binding in main/index.ts",
+            "vendor/dsh-desktop and packaging-sage/product.json untouched"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "移除跨境工具静默默认值并贯通实时会话架构：首启先于 Host 物化内置 MCP patch，支持会中预设热切换、插话上下文透传、Side-Chat 实时流式投影、内部会话检索排除、渐进式工具披露与 32 文件符号链接防越界技能安装。",
+          "constraints": [
+            "no silent commerce fallback numbers when inputs missing",
+            "ensureRuntimeCapabilitiesPatchInitializedSync before Host start",
+            "progressive-tool-disclosure registered in HOST_LIB_FILES",
+            "enforce lstatSync symlink traversal guard on skill install"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "打通混合 RAG 检索与记忆持久化：新增 Embedding 模型设置与密封存储、recallHybridWithQueryVector 接入、pptx/doc/xls 解析、文档/笔记自动知识图谱三元组抽取与 O_NOFOLLOW MEMORY.md 非可信标签注入。",
+          "constraints": [
+            "seal SAGE_EMBEDDING_API_KEY in SealedCredentialStore",
+            "read workspace MEMORY.md only via O_NOFOLLOW inside <untrusted_reference>"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "实现零 CDN 离线 SVG Mermaid 渲染（base/mermaid-svg.ts）与 SSRF 护栏抽离（companion-url-guard.ts），同步提升编辑草稿与产物观测上限。",
+          "constraints": [
+            "zero external CDN or runtime script loading for Mermaid SVG rendering",
+            "zero Electron imports inside companion-url-guard.ts shared with commerce-mcp-server.ts"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "以独立洁净物理临时 $SAGE_ROOT 完成真实 Electron 实弹对接 DeepSeek 官方接口的完整端到端验收（3,591 字符 / 8,493 字节提示词、实时流式、表格与 SVG Mermaid、零报错零密钥泄漏）。",
+          "constraints": [
+            "desktop-bundle.js <= 3600000 bytes and main/index.ts < 1665 lines",
+            "zero API keys persisted in git tree, vault plaintext, or handoff artifacts"
+          ]
+        }
+      ]
     }
   ]
 }

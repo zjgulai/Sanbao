@@ -17,6 +17,7 @@ vi.mock('electron', () => ({
 import {
   compareSemver,
   createAppAutoUpdater,
+  createMainAutoUpdater,
   parseSquirrelManifest,
   validateUpdateFeedUrl,
   type ElectronAutoUpdaterLike,
@@ -231,6 +232,22 @@ describe('BC-20: macOS notarized auto-updater coordinator & manifest CLI', () =>
 
     const badRes = await post({ updater: { action: 'bogus' } })
     expect(badRes.status).toBe(400)
+
+    const releaseDir = makeTempDir('sage-main-updater-release-')
+    writeFileSync(join(releaseDir, 'sage-build.json'), JSON.stringify({
+      schemaVersion: 4,
+      product: { distribution: 'release', trialBuild: false },
+      signing: { mode: 'developer-id', notarized: true },
+    }), 'utf8')
+    const mainReleaseUpdater = createMainAutoUpdater({
+      isPackaged: true,
+      currentVersion: '0.2.7',
+      resourcesPath: releaseDir,
+    })
+    expect(mainReleaseUpdater.status()).toMatchObject({
+      state: 'idle',
+      currentVersion: '0.2.7',
+    })
   })
 
   it('writes Squirrel feed manifest only for notarized Accepted release builds via write-update-manifest.mjs', async () => {

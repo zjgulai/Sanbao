@@ -1280,4 +1280,21 @@ describe('per-preset routing chain at the send seam (A17)', () => {
     await h.channel.send({ matterRef: 'matter:routing', workspaceRoot: '/w', text: '[ @preset:agt-001] 你好' })
     expect(h.calls.filter((call) => call.endpoint === 'session/select-model')).toHaveLength(1)
   })
+
+  it('accepts > 16,384-char (> 30 KB) prompts up to 65,536 chars and refuses over 65,536 chars', async () => {
+    const answers: Record<string, unknown> = {
+      'session/create': { ok: true, result: { sessionId: 'session-long' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: true, result: { frames: 1 } },
+    }
+    const h = await channel(answers, [], [], [])
+    const largePrompt = '跨境运营深度诊断：'.repeat(2_000) // 18,000 chars, ~54 KB UTF-8
+    expect(largePrompt.length).toBeGreaterThan(16_384)
+    expect(largePrompt.length).toBeLessThanOrEqual(65_536)
+    const okRes = await h.channel.send({ matterRef: 'matter:long', workspaceRoot: '/w', text: largePrompt })
+    expect(okRes.state).toBe('accepted')
+
+    const tooLongRes = await h.channel.send({ matterRef: 'matter:too-long', workspaceRoot: '/w', text: '长'.repeat(65_537) })
+    expect(tooLongRes).toMatchObject({ state: 'refused', code: 'session-text-invalid' })
+  })
 })

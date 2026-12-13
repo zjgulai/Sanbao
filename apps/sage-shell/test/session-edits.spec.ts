@@ -86,7 +86,7 @@ describe('the sent-message edit store (ticket 036)', () => {
     const h = await harness()
     expect(h.store.save({ matterRef: 'matter:1', messageRef: 'req-missing', text: 'x' })).toEqual({ state: 'refused', code: 'edit-message-not-found' })
     expect(h.store.save({ matterRef: 'matter:1', messageRef: 'req-original-1', text: '   ' })).toEqual({ state: 'refused', code: 'edit-text-invalid' })
-    expect(h.store.save({ matterRef: 'matter:1', messageRef: 'req-original-1', text: 'x'.repeat(16_385) })).toEqual({ state: 'refused', code: 'edit-text-invalid' })
+    expect(h.store.save({ matterRef: 'matter:1', messageRef: 'req-original-1', text: 'x'.repeat(65_537) })).toEqual({ state: 'refused', code: 'edit-text-invalid' })
     expect(h.sends).toEqual([])
   })
 
@@ -227,8 +227,9 @@ describe('the edits route (ticket 036)', () => {
     expect(seen).toEqual([])
     expect((await post({ action: 'save', messageRef: 'r-1' })).status).toBe(400)
     expect((await post({ action: 'save', messageRef: '', text: 't' })).status).toBe(400)
-    // 超出请求体上限的载荷在传输层就被挡（413），连解析都到不了；模块层另有 16,384 上限拒绝。
-    expect((await post({ action: 'save', messageRef: 'r-1', text: 'x'.repeat(16_385) })).status).toBe(413)
+    // 超出文本长度上限在解析层拒绝（400）；超出请求体 256 KB 上限在传输层拦截（413）。
+    expect((await post({ action: 'save', messageRef: 'r-1', text: 'x'.repeat(65_537) })).status).toBe(400)
+    expect((await post({ action: 'save', messageRef: 'r-1', text: 'x'.repeat(262_145) })).status).toBe(413)
     expect((await post({ action: 'resend', editId: 'e-1', extra: 1 })).status).toBe(400)
     expect((await post({ action: 'verify', editId: 'e-1', extra: 1 })).status).toBe(400)
     expect((await post({ action: 'nope' })).status).toBe(400)

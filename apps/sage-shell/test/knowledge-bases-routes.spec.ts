@@ -265,7 +265,7 @@ describe('POST /.sage/knowledge/bases — the committed write and its refusal', 
     const badPayloads: unknown[] = [
       [{ path: '../evil.md', content: 'x' }],
       [{ path: 'SKILL.md', content: '' }],
-      Array.from({ length: 17 }, (_, i) => ({ path: `f${String(i)}.md`, content: 'x' })),
+      Array.from({ length: 33 }, (_, i) => ({ path: `f${String(i)}.md`, content: 'x' })),
       [{ path: 'SKILL.md', content: 'x', extra: 1 }],
     ]
     for (const files of badPayloads) {

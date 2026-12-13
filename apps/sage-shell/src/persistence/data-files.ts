@@ -10,6 +10,7 @@ export const DATA_FILES = Object.freeze({
   acceptanceDecisions: 'acceptance/decisions.v1',
   analyticsMetrics: 'analytics/metrics.json',
   approvalsGrants: 'approvals/grants.v1',
+  authorityInstanceSecretsVault: 'authority/instance-secrets.vault.json',
   authoritySessionVault: 'authority/session-vault.sealed.v1',
   automationDefinitions: 'automation/definitions.v1',
   automationRuns: 'automation/runs.v1',
@@ -72,6 +73,7 @@ export const DATA_FILES = Object.freeze({
   playbooksPlaybooks: 'playbooks/playbooks.json',
   playbooksRuns: 'playbooks/runs.json',
   preferencesDisplayPrefs: 'preferences/display.prefs',
+  preferencesEmbeddingConfig: 'preferences/embedding-config.json',
   preferencesRuntimeCapabilities: 'preferences/runtime-capabilities.json',
   preferencesSettings: 'preferences/settings.v1',
   preferencesWindowState: 'preferences/window-state.v1',
@@ -109,6 +111,7 @@ export const DATA_FILE_WRITERS = Object.freeze({
   acceptanceDecisions: 'main/matter/acceptance-store.ts',
   analyticsMetrics: 'main/commerce/qoder-domain-stores.ts',
   approvalsGrants: 'main/authority/approval-grants.ts',
+  authorityInstanceSecretsVault: 'main/authority/sealed-credential-store.ts',
   authoritySessionVault: 'main/authority/token-vault-persistence.ts',
   automationDefinitions: 'main/domain/automation-store.ts',
   automationRuns: 'main/domain/automation-store.ts',
@@ -171,6 +174,7 @@ export const DATA_FILE_WRITERS = Object.freeze({
   playbooksPlaybooks: 'main/knowledge/playbook-store.ts',
   playbooksRuns: 'main/knowledge/playbook-store.ts',
   preferencesDisplayPrefs: 'main/settings/preferences.ts',
+  preferencesEmbeddingConfig: 'main/knowledge/embedding-config-store.ts',
   preferencesRuntimeCapabilities: 'main/runtime/runtime-capabilities-store.ts',
   preferencesSettings: 'main/settings/settings.ts',
   preferencesWindowState: 'main/shell/window-state.ts',
@@ -212,6 +216,7 @@ export const DYNAMIC_OR_NON_DATA_ROOT_WRITERS = Object.freeze({
   knowledgeNotebooksByBaseId: 'main/knowledge/knowledge-store.ts',
   electronBootHealthLog: 'main/shell/safe-mode.ts',
   trialOrganizationPolicy: 'main/authority/trial-mode.ts',
+  workspaceMemoryMarkdown: 'main/memory/workspace-memory-md.ts',
 } as const)
 
 /**

@@ -489,9 +489,9 @@ describe('an unreadable record refuses every mutation and is preserved, never bu
   it('refuses a file past the derived legal ceiling by size, before any parse, and preserves it', async () => {
     const { store, dir } = await fresh()
     const path = fileOf(dir, 'receipt:1')
-    // ~9 MiB of garbage: larger than any record this store can legally write, so the size guard
-    // refuses before spending a parse on it.
-    writeFileSync(path, Buffer.alloc(9 * 1024 * 1024, 0x41))
+    // ~34 MiB of garbage: larger than any record this store can legally write (128 × 65,536 CJK chars sealed),
+    // so the size guard refuses before spending a parse on it.
+    writeFileSync(path, Buffer.alloc(34 * 1024 * 1024, 0x41))
     const oversize = readFileSync(path)
 
     expect(store.snapshot('receipt:1')).toMatchObject({ state: 'unreadable', code: 'pending-store-oversize' })

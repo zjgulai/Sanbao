@@ -125,6 +125,7 @@ type SkillInstallRejectCode = 'skill-id-refused' | 'skill-path-refused' | 'skill
   | 'source-unreadable' | 'source-not-file' | 'source-too-large' | 'catalog-ref-unknown'
   | 'source-token-unknown' | 'source-token-expired' | 'source-token-kind' | 'source-drifted'
   | 'source-unsupported-binary' | 'document-parse-failed' | 'source-empty'
+  | 'embedding-url-invalid' | 'embedding-model-invalid' | 'embedding-key-sealed-unavailable'
 
 const SKILL_INSTALL_REJECT_MESSAGES: Readonly<Record<SkillInstallRejectCode, string>> = {
   'skill-id-refused': '技能标识不是合法的包目录名',
@@ -141,9 +142,12 @@ const SKILL_INSTALL_REJECT_MESSAGES: Readonly<Record<SkillInstallRejectCode, str
   'source-token-expired': '文件来源凭据已过期——请重新选择文件',
   'source-token-kind': '文件来源凭据类型不匹配',
   'source-drifted': '所选文件在选择后发生了变化——请重新选择',
-  'source-unsupported-binary': '暂不支持该二进制文件格式，请导入 PDF、DOCX、XLSX 或 UTF-8 文档',
+  'source-unsupported-binary': '暂不支持该二进制文件格式，请导入 PDF、DOCX、XLSX、PPTX、DOC、XLS 或 UTF-8 文档',
   'document-parse-failed': '文档内容解析失败，请确认文件未损坏且未加密后重试',
   'source-empty': '文件内容为空，未导入任何知识片段',
+  'embedding-url-invalid': 'Embedding 接口地址必须为 https:// 或本机 localhost / 127.0.0.1 地址，且不得包含内嵌用户名密码',
+  'embedding-model-invalid': 'Embedding 模型名不能为空或超过 128 字符',
+  'embedding-key-sealed-unavailable': '本机系统密钥保险箱当前不可用，无法密封保存 Embedding API Key',
 }
 
 export function skillInstallRejection(code: SkillInstallRejectCode): { readonly state: 'rejected', readonly code: string, readonly message: string } {

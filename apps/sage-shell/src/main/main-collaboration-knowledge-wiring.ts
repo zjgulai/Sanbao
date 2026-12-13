@@ -15,7 +15,8 @@ import { createBridgeDistillInvoker, distillTurnMemoryCandidates, distillTurnMem
 import { join } from 'node:path'
 import type { BridgeCaller } from './runtime/bridge-answer.js'
 import { mutateReviewStore, readReviewStore } from './matter/review-store.js'
-import { mutateGraphStore, readKnowledgeGraphProjection } from './knowledge/graph-store.js'
+import { extractAndUpsertKnowledgeGraphFromText, mutateGraphStore, readKnowledgeGraphProjection } from './knowledge/graph-store.js'
+import { updateEmbeddingConfig } from './knowledge/embedding-config-store.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox/inbox-channel-store.js'
 import { installSkillFiles, skillBodyExists, uninstallSkillFiles } from './extensions/skill-install.js'
 import { readProposals } from './knowledge/proposal-store.js'
@@ -142,6 +143,15 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
           }
         })()
       }
+      if (request.kind === 'embedding-config-update') {
+        const applied = updateEmbeddingConfig(paths.root, request)
+        if (!applied.ok) {
+          return applied.code === 'persistence-unavailable'
+            ? { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+            : { state: 'unavailable' as const, reason: applied.code }
+        }
+        return { state: 'saved' as const, baseId: 'embedding-config', savedAt: applied.config.updatedAt }
+      }
       // BR-65 + BC-07: document-import must carry a main-issued source token; main re-reads
       // raw bytes, verifies fingerprint, and runs parseDocumentBuffer (never renderer echo).
       if (request.kind === 'document-import') {
@@ -165,6 +175,7 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
           const saved = createKnowledgeBase(paths.root, { ...importRequest, text: parsed.text })
           if (saved.state === 'saved') {
             void syncMissingRecallVectorsAsync(paths.root).catch(() => 0)
+            try { extractAndUpsertKnowledgeGraphFromText(paths.root, { title: importRequest.fileName, text: parsed.text }) } catch {}
           }
           return saved
         })()
@@ -179,6 +190,9 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
       const created = createKnowledgeBase(paths.root, request)
       if (created.state === 'saved') {
         void syncMissingRecallVectorsAsync(paths.root).catch(() => 0)
+        if (request.kind === 'note-append') {
+          try { extractAndUpsertKnowledgeGraphFromText(paths.root, { title: request.title, text: request.content, ...(request.sourceRef === undefined ? {} : { sourceRef: request.sourceRef }) }) } catch {}
+        }
       }
       return created
     },

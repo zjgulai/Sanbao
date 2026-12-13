@@ -40,8 +40,12 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
       const root = deps.rootEligibility.current()
       if (root === null) return cloudRefusal('cloud-root-closed')
       const lease = deps.vault.sessionLease()
-      const identity = deps.vault.identitySession()?.identityHandle
-      if (lease === null || identity === undefined) return cloudRefusal('cloud-signed-out')
+      const identitySession = deps.vault.identitySession()
+      const identity = identitySession?.identityHandle
+      const material = deps.vault.refreshMaterial()
+      if (lease === null || identity === undefined || identitySession?.issuer === 'urn:sage:local-byok' || !material?.accessToken) {
+        return cloudRefusal('cloud-signed-out')
+      }
       const controller = new AbortController(); pending.add(controller)
       try {
         const fresh = await deps.identitySessions.ensureFresh()
@@ -91,8 +95,12 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
       const root = deps.rootEligibility.current()
       if (root === null) return cloudRefusal('cloud-root-closed')
       const lease = deps.vault.sessionLease()
-      const identity = deps.vault.identitySession()?.identityHandle
-      if (lease === null || identity === undefined) return cloudRefusal('cloud-signed-out')
+      const identitySession = deps.vault.identitySession()
+      const identity = identitySession?.identityHandle
+      const material = deps.vault.refreshMaterial()
+      if (lease === null || identity === undefined || identitySession?.issuer === 'urn:sage:local-byok' || !material?.accessToken) {
+        return cloudRefusal('cloud-signed-out')
+      }
       const controller = new AbortController(); pending.add(controller)
       try {
         const fresh = await deps.identitySessions.ensureFresh()

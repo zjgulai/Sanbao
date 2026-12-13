@@ -511,3 +511,119 @@ export function readKnowledgeGraphProjection(root: string): KnowledgeGraphProjec
     capturedAt: new Date().toISOString(),
   }
 }
+
+interface ExtractedSignal {
+  readonly type: GraphEntityType
+  readonly title: string
+  readonly summary: string
+}
+
+const MARKET_PATTERNS: readonly { readonly re: RegExp; readonly title: string }[] = [
+  { re: /美国站|美区|Amazon\s*US|US站/iu, title: '美国站' },
+  { re: /德国站|德区|Amazon\s*DE|DE站/iu, title: '德国站' },
+  { re: /英国站|英区|Amazon\s*UK|UK站/iu, title: '英国站' },
+  { re: /日本站|日区|Amazon\s*JP|JP站/iu, title: '日本站' },
+  { re: /欧洲站|欧盟|EU站/iu, title: '欧洲站' },
+]
+
+const REGULATION_PATTERNS: readonly { readonly re: RegExp; readonly title: string }[] = [
+  { re: /\bFDA\b/iu, title: 'FDA 合规' },
+  { re: /\bCE(?:\s*认证)?\b/u, title: 'CE 认证' },
+  { re: /\bCPC(?:\s*认证)?\b/iu, title: 'CPC 儿童产品认证' },
+  { re: /\bLUCID\b|德国包装法/iu, title: 'LUCID 包装法' },
+  { re: /\bEPR\b/iu, title: 'EPR 生产者责任延伸' },
+  { re: /\bGDPR\b/iu, title: 'GDPR 数据合规' },
+  { re: /\bUL(?:\s*认证)?\b/u, title: 'UL 安全标准' },
+]
+
+const CHANNEL_PATTERNS: readonly { readonly re: RegExp; readonly title: string }[] = [
+  { re: /\bAmazon\b|亚马逊/iu, title: 'Amazon' },
+  { re: /\bShopify\b/iu, title: 'Shopify' },
+  { re: /TikTok\s*Shop|\bTikTok\b/iu, title: 'TikTok Shop' },
+  { re: /\bTemu\b/iu, title: 'Temu' },
+]
+
+/**
+ * Deterministic lightweight knowledge-graph extraction from imported documents or notes.
+ * Upserts distinct cross-border markets, regulations, and channels plus typed relations
+ * (`requires`, `channel`) without calling any external LLM.
+ */
+export function extractAndUpsertKnowledgeGraphFromText(
+  root: string,
+  input: { readonly title: string; readonly text: string; readonly sourceRef?: string },
+): { readonly extractedEntities: number; readonly extractedEdges: number } {
+  const sample = `${input.title}\n${input.text.slice(0, 24_000)}`
+  const markets: ExtractedSignal[] = MARKET_PATTERNS
+    .filter((p) => p.re.test(sample))
+    .map((p) => ({ type: 'market', title: p.title, summary: `自动抽取自：${input.title.slice(0, 80)}` }))
+  const regulations: ExtractedSignal[] = REGULATION_PATTERNS
+    .filter((p) => p.re.test(sample))
+    .map((p) => ({ type: 'regulation', title: p.title, summary: `自动抽取自：${input.title.slice(0, 80)}` }))
+  const channels: ExtractedSignal[] = CHANNEL_PATTERNS
+    .filter((p) => p.re.test(sample))
+    .map((p) => ({ type: 'channel', title: p.title, summary: `自动抽取自：${input.title.slice(0, 80)}` }))
+
+  const signals = [...markets, ...regulations, ...channels]
+  if (signals.length < 2) return { extractedEntities: 0, extractedEdges: 0 }
+
+  const store = readGraphStore(root)
+  if (store.state !== 'read') return { extractedEntities: 0, extractedEdges: 0 }
+  const now = new Date().toISOString()
+  const entities = [...store.entities]
+  const edges = [...store.edges]
+  const entityIds = new Set(entities.map((e) => e.entityId))
+  const edgeIds = new Set(edges.map((e) => e.edgeId))
+  const keyToId = new Map(entities.map((e) => [`${e.type}\u001f${e.title}`, e.entityId]))
+
+  let extractedEntities = 0
+  let extractedEdges = 0
+  const ensureEntity = (sig: ExtractedSignal): string | null => {
+    const key = `${sig.type}\u001f${sig.title}`
+    const existingId = keyToId.get(key)
+    if (existingId !== undefined) return existingId
+    if (entities.length >= MAX_ENTITIES) return null
+    const entityId = mintId('GENT', entityIds)
+    entityIds.add(entityId)
+    keyToId.set(key, entityId)
+    entities.push({
+      entityId,
+      type: sig.type,
+      title: sig.title,
+      summary: sig.summary,
+      status: 'current',
+      facts: input.sourceRef
+        ? [{ text: sig.summary, source: input.sourceRef.slice(0, 200), at: now, status: 'current' }]
+        : [],
+      createdAt: now,
+      updatedAt: now,
+    })
+    extractedEntities += 1
+    return entityId
+  }
+
+  const marketIds = markets.map(ensureEntity).filter((id): id is string => id !== null)
+  const regIds = regulations.map(ensureEntity).filter((id): id is string => id !== null)
+  const channelIds = channels.map(ensureEntity).filter((id): id is string => id !== null)
+
+  const addEdgeIfNew = (fromId: string, toId: string, kind: GraphEdgeKind): void => {
+    if (fromId === toId || edges.length >= MAX_EDGES) return
+    if (edges.some((e) => e.fromId === fromId && e.toId === toId && e.kind === kind)) return
+    const edgeId = mintId('GEDG', edgeIds)
+    edgeIds.add(edgeId)
+    edges.push({ edgeId, fromId, toId, kind, createdAt: now })
+    extractedEdges += 1
+  }
+
+  for (const mId of marketIds) {
+    for (const rId of regIds) addEdgeIfNew(mId, rId, 'requires')
+    for (const cId of channelIds) addEdgeIfNew(mId, cId, 'channel')
+  }
+
+  if (extractedEntities > 0 && !writeEnvelope(graphEntitiesPath(root), GRAPH_ENTITIES_SCHEMA, entities)) {
+    return { extractedEntities: 0, extractedEdges: 0 }
+  }
+  if (extractedEdges > 0 && !writeEnvelope(graphEdgesPath(root), GRAPH_EDGES_SCHEMA, edges)) {
+    return { extractedEntities, extractedEdges: 0 }
+  }
+  return { extractedEntities, extractedEdges }
+}

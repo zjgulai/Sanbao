@@ -129,7 +129,7 @@ export const SKILL_SUMMARIES_PART_C: Readonly<Record<string, string>> = {
   "p2s-brand-registry-infringement-tracker": "每周扫描 EUIPO 与 USPTO 的新商标申请，发现近似商标后提前准备异议材料，别错过异议窗口。",
   "p2s-ip-trademark-brand-monitoring": "持续盯着平台上的品牌名、Logo 和主图盗用，发现仿冒品后直接生成带截图证据的举报材料。",
   "p2s-ai-product-safety-certification": "一个产品要同时进美国、欧盟、澳洲，先算清哪几张证书必须做、哪些测试报告能共用，少花冤枉钱也少等两周。",
-  "p2s-amazon-tos-compliance-guardrail": "大模型写的吸奶器文案里塞了 clinically proven、FDA approved 这类红线词，发出去前先拦下并给出安全替代表达。",
+  "p2s-amazon-tos-compliance-guardrail": "大模型写的核心主力单品文案里塞了 clinically proven、FDA approved 这类红线词，发出去前先拦下并给出安全替代表达。",
   "p2s-privacy-coppa-compliance": "面向母婴家庭的 App 上架美国前，先查清哪些 SDK 和收集行为会踩 COPPA 红线。",
   "p2s-privacy-compliant-data-collection-gdpr-ccpa": "把同意管理、数据最小化和删数请求做进采集管道，别等被罚了再补丁式整改。",
   "p2s-pvm-attribution-window-harmonization": "让多个平台不再抢同一笔订单的功劳，把渠道 ROAS 矫正到可以横向比较、可以拿来分预算的口径。",

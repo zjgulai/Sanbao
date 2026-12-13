@@ -1,4 +1,3 @@
-import { receiptCode } from './composer/desktop-composer.js'
 import { tokenLimitHintOf } from './composer/composer-hints.js'
 import { SessionComposerSlot } from './session/session-composer-slot.js'
 import { commitSessionTitle } from './session/session-title-edit.js'
@@ -19,7 +18,8 @@ import { useQuickStart } from './composer/use-quick-start.js'
 import { useComposerWorkspacePick } from './composer/composer-workspace-pick.js'
 import { createSidebarMatterAction, createSidebarMatterBatch } from './matter/sidebar-matter-actions.js'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS, type SageRuntimeStatus } from '../../contracts.js'
+import type { SageRuntimeStatus } from '../../contracts.js'
+import { runDesktopAccountAction } from './login-page.js'
 import { readDesktopBootstrapState, readDesktopState, type DesktopBootstrapRead, type DesktopRead } from './client/client.js'
 import { selectDesktopMatter } from './matter/matter-selection.js'
 import { restoreDesktopMatter } from './matter/matter-admin-actions.js'
@@ -425,56 +425,9 @@ export function DesktopPage({
   }, [settingsController])
   // The two auth acts fire only from an explicit menu click. Login never changes what the
   // desktop already shows until the bootstrap re-read says so; logout withdraws immediately.
-  const actOnAccount = async (action: 'login' | 'logout') => {
+  const actOnAccount = async (action: 'login' | 'logout' | 'local-byok') => {
     if (accountBusy) return
-    setAccountBusy(true)
-    if (action === 'login') setLoginConverging(true)
-    if (action === 'login') setNotice('已打开系统浏览器授权页。完成授权后会自动返回；若浏览器没有打开，请检查默认浏览器。')
-    try {
-      // P7-O1: the login route blocks on the full OIDC consent flow (OIDC_LOGIN_TIMEOUT_MS =
-      // 5 min), so a 5 s client abort would cut every real login and mislabel it as "not
-      // delivered". The login request therefore carries no client deadline — main's own login
-      // timeout is the one deadline. Logout stays bounded by the request timeout.
-      const response = await fetch(action === 'login' ? SAGE_LOGIN_PATH : SAGE_LOGOUT_PATH, {
-        method: action === 'login' ? 'GET' : 'POST',
-        cache: 'no-store',
-        ...(action === 'login' ? {} : { signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS) }),
-      })
-      const receipt: unknown = await response.json().catch(() => undefined)
-      if (action === 'login') {
-        // Main answers a failed login with HTTP 200 + a named code, so `response.ok` alone would
-        // read a refusal as success. Classify by the receipt: a named code is the honest refusal;
-        // only the signed-in receipt (or a truly opaque ok) is "accepted".
-        const code = receiptCode(receipt)
-        if (code !== null) {
-          setLoginConverging(false)
-          setNotice(explainRefusal('登录未受理', code, '本地状态未改变。'))
-        } else if (receipt !== null && typeof receipt === 'object'
-          && (receipt as { readonly auth?: unknown }).auth === 'signed-in') {
-          // DEF-AUTH-01: a signed-in receipt is not proof the bootstrap read already says so — the
-          // one refresh in `finally` can still land before the projection settles (or return a
-          // stale signed-out). Keep converging; the poll clears itself on the first signed-in read.
-          setNotice('登录成功；正在同步状态。')
-          withdraw()
-        } else {
-          setLoginConverging(false)
-          setNotice('登录请求已发出；完成情况以系统浏览器为准，状态将自动收敛。')
-        }
-      } else if (response.ok && receipt !== null && typeof receipt === 'object'
-        && (receipt as { readonly auth?: unknown }).auth === 'signed-out') {
-        setNotice('已退出登录；本地状态已撤回。')
-        withdraw()
-      } else {
-        setNotice('退出未确认；状态以重新读取为准。')
-      }
-    } catch {
-      // BUG-6.3b: stop convergence polling immediately when login request fails to reach main.
-      if (action === 'login') setLoginConverging(false)
-      setNotice('登录请求没有送达：本机服务可能还没就绪。请稍后重试，或先以试用身份进入。')
-    } finally {
-      setAccountBusy(false)
-      void refreshAccount()
-    }
+    await runDesktopAccountAction({ action, setAccountBusy, setLoginConverging, setNotice, withdraw, refreshAccount })
   }
   useLayoutEffect(() => {
     if (typeof document === 'undefined') return
@@ -583,6 +536,7 @@ export function DesktopPage({
   if (shellGate === 'login') {
     return <DesktopLocaleProvider locale={locale}><LoginPage busy={accountBusy || loginConverging} notice={notice}
       onLogin={() => { void actOnAccount('login') }}
+      onLocalByok={() => { void actOnAccount('local-byok') }}
       onTrial={() => setTrialEntry(true)} /></DesktopLocaleProvider>
   }
   if (shellGate === 'onboarding') {

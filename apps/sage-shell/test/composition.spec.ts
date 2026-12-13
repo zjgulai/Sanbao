@@ -57,7 +57,12 @@ describe('composeShellPatches', () => {
       'web-startup', 'fixture-bundle-row',
       'web-startup', 'webserver', 'web-runtime', 'client-hmr', 'harness-dev-context', 'hmr',
       'open-in-app', 'ui-open-in-app', 'directory-picker', 'connection',
-      'session-log-deepseek', 'sandbox',
+      'session-log-deepseek',
+      'sandbox',
+      'plugin-package-inventory-deepseek', 'session-telemetry-otel',
+      'desktop-product-telemetry', 'product-analytics',
+      'deepseek-account', 'llm-deepseek-account',
+      'workspace-changes', 'ui-deliverables',
     ])
   })
 

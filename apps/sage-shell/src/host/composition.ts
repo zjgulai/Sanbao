@@ -47,6 +47,17 @@ export interface ShellCompositionInput {
   readonly telemetryDisabledEnv?: string | undefined
 }
 
+const COMMERCIAL_HOST_HARDENING_ROWS: readonly PatchOptions[] = [
+  { id: 'plugin-package-inventory-deepseek', disabled: true },
+  { id: 'session-telemetry-otel', disabled: true },
+  { id: 'desktop-product-telemetry', disabled: true },
+  { id: 'product-analytics', disabled: true },
+  { id: 'deepseek-account', disabled: true },
+  { id: 'llm-deepseek-account', disabled: true },
+  { id: 'workspace-changes', disabled: true },
+  { id: 'ui-deliverables', disabled: true },
+]
+
 /**
  * Build the launcher-owned {@link ProfileContext} exactly as the base recomputes it, and fail
  * loud on the one composition drift the equation cannot tolerate: a NON-EMPTY in-generation
@@ -78,7 +89,7 @@ export function createShellProfileContext(input: ShellCompositionInput): {
   }
   // overlays is a FLAT row list in the base's ProfileContext (`...context.overlays` spreads
   // ROWS, not layers): concatenate each layer's rows in merge order.
-  const overlays: PatchOptions[] = [...loadOverlayPatches(SHELL_LABEL, input.overlayPatchPath)]
+  const overlays: PatchOptions[] = [...loadOverlayPatches(SHELL_LABEL, input.overlayPatchPath), ...COMMERCIAL_HOST_HARDENING_ROWS]
   // A09: the generated expert-preset rows sit between the shell overlay and the instance-local
   // layer, so a user's own local patch can still override a preset row by id.
   if (input.expertPresetsPatchPath !== undefined && existsSync(input.expertPresetsPatchPath)) {

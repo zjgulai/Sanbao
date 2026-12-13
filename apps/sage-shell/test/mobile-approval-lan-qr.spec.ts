@@ -1,3 +1,4 @@
+import vm from 'node:vm'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createMobileApprovalBridge } from '../src/main/session/mobile-approval-bridge.js'
 import { encodeQrMatrix, encodeQrSvg } from '../src/main/session/qr-svg.js'
@@ -205,5 +206,116 @@ describe('mobile-approval-bridge LAN opt-in and QR output', () => {
     expect(resPublic.running).toBe(true)
     expect(resPublic.lanEnabled).toBe(false)
     expect(resPublic.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u)
+  })
+
+  it('renders pending approvals via DOM APIs (textContent + addEventListener) without innerHTML/onclick XSS vectors', async () => {
+    const answered: Array<{ requestId: string; outcome: string }> = []
+    const maliciousId = 'req-\');alert(1);//"'
+    const maliciousTool = '<img src=x onerror=alert(1)>'
+    const maliciousReason = '<script>window.__xss=1</script>"quote"'
+
+    const bridge = createMobileApprovalBridge({
+      resolveLanAddress: () => null,
+      listPendingApprovals: () => [{ requestId: maliciousId, toolName: maliciousTool, reason: maliciousReason }],
+      answerApproval: ({ requestId, outcome }) => {
+        answered.push({ requestId, outcome })
+        return { ok: true }
+      },
+    })
+    activeCleanups.push(() => bridge.revoke())
+
+    const paired = await bridge.mintPairing('987654')
+    const baseUrl = paired.url!
+    const html = await (await fetch(`${baseUrl}/`)).text()
+
+    expect(html).not.toContain('.innerHTML')
+    expect(html).not.toMatch(/\bonclick\s*=/iu)
+    expect(html).toContain('document.createElement')
+    expect(html).toContain('textContent')
+    expect(html).toContain('addEventListener')
+
+    const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/u)
+    expect(scriptMatch?.[1]).toBeTruthy()
+
+    interface MockEl {
+      tag: string
+      className: string
+      type: string
+      value: string
+      style: Record<string, string>
+      children: MockEl[]
+      listeners: Record<string, Array<() => unknown>>
+      _text: string
+      textContent: string
+      appendChild(child: MockEl): MockEl
+      addEventListener(event: string, fn: () => unknown): void
+    }
+    const makeEl = (tag: string): MockEl => {
+      const el: MockEl = {
+        tag,
+        className: '',
+        type: '',
+        value: '',
+        style: {},
+        children: [],
+        listeners: {},
+        _text: '',
+        get textContent() {
+          return this._text
+        },
+        set textContent(next: string) {
+          this._text = next
+          if (next === '') this.children = []
+        },
+        appendChild(child: MockEl) {
+          this.children.push(child)
+          return child
+        },
+        addEventListener(event: string, fn: () => unknown) {
+          ;(this.listeners[event] ??= []).push(fn)
+        },
+      }
+      return el
+    }
+
+    const pairEl = makeEl('div')
+    const codeEl = makeEl('input')
+    codeEl.value = '987654'
+    const pairBtnEl = makeEl('button')
+    const listEl = makeEl('div')
+    const byId: Record<string, MockEl> = { pair: pairEl, code: codeEl, pairBtn: pairBtnEl, list: listEl }
+    const createdTags: string[] = []
+    let alerted = false
+
+    const context = vm.createContext({
+      fetch: (url: string, init?: RequestInit) => fetch(`${baseUrl}${url}`, init),
+      alert: () => {
+        alerted = true
+      },
+      document: {
+        getElementById: (id: string) => byId[id] ?? null,
+        createElement: (tag: string) => {
+          createdTags.push(tag)
+          return makeEl(tag)
+        },
+      },
+    })
+    vm.runInContext(scriptMatch![1]!, context)
+    await (context as { pair: () => Promise<void> }).pair()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(alerted).toBe(false)
+    expect(createdTags).toEqual(['div', 'strong', 'p', 'button', 'button'])
+    expect(listEl.children).toHaveLength(1)
+    const card = listEl.children[0]!
+    expect(card.children[0]?.textContent).toBe(maliciousTool)
+    expect(card.children[1]?.textContent).toBe(maliciousReason)
+
+    const allowBtn = card.children[2]!
+    await allowBtn.listeners.click?.[0]?.()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(alerted).toBe(false)
+    expect(answered).toEqual([{ requestId: maliciousId, outcome: 'allowed-once' }])
   })
 })

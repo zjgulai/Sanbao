@@ -23,6 +23,7 @@ import { sessionCoreIdentityFacts } from './session/session-core-identity.js'
 import { assembleSessionCoreAuthorizationRequest } from './authority/authorization-assembly.js'
 import { ACTION_AUTHORITY_TABLE } from './authority/action-authority-table.js'
 import { loadOrganizationPolicy } from './authority/organization-policy.js'
+import { ensureLocalByokOrganizationPolicy } from './authority/organization-policy-reconcile.js'
 import type { ActiveMatterContextStatus, CollaborationWriteRequest, ExpertDirectoryWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, BillingWriteRequest, GraphWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
 import { projectionReadScope } from './authority/projection-read-scope.js'
 import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './extensions/expert-directory-store.js'
@@ -1183,6 +1184,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
             readonly matterRef: string
             readonly text: string
             readonly mode: 'queue' | 'steer'
+            readonly agentPreset?: string
+            readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent
           }) => {
             const links = options.matterLinks?.()
             const defaults = links === undefined || links.state !== 'read'
@@ -1195,6 +1198,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
               workspaceRoot,
               text: request.text,
               mode: request.mode,
+              ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }),
+              ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }),
             })
             if (outcome.state === 'accepted') {
               return {
@@ -1382,7 +1387,59 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.authority === undefined
       ? {}
       : { commandPorts: createAuthorizationCommandPorts({ ...options, authority: options.authority }) }),
-    login: async () => {
+    login: async (mode?: 'local-byok') => {
+      if (mode === 'local-byok') {
+        if (options.authority?.policyPath !== undefined) {
+          const policyOutcome = ensureLocalByokOrganizationPolicy({
+            policyPath: options.authority.policyPath,
+            now: new Date(),
+          })
+          if (policyOutcome.state === 'refused' || policyOutcome.state === 'invalid') {
+            return serviceJson({
+              code: 'policy-provisioning-failed',
+              stage: 'login',
+              retryable: false,
+              correlation: randomUUID(),
+            }, 200)
+          }
+        }
+        const existingSession = vault.identitySession()
+        if (existingSession !== null && existingSession.issuer !== 'urn:sage:local-byok') {
+          return serviceJson({ auth: 'signed-in', displayName: vault.snapshot().displayName }, 202)
+        }
+        if (existingSession?.issuer === 'urn:sage:local-byok') {
+          options.onSessionStarted?.()
+          return serviceJson({ auth: 'signed-in', displayName: vault.snapshot().displayName, authMode: 'local-byok' }, 202)
+        }
+        if (vault.status() === 'pending') vault.signOut()
+        const flow = vault.beginPending()
+        if (flow !== null) {
+          const nowDate = new Date()
+          const expiresAt = new Date(nowDate.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString()
+          const applied = vault.signIn(flow, {
+            accessToken: '',
+            idToken: '',
+            displayName: '本机密钥模式',
+            identityHandle: 'identity:local-byok-operator',
+            issuer: 'urn:sage:local-byok',
+            authenticatedAt: nowDate.toISOString(),
+            expiresAt,
+          })
+          if (applied) {
+            options.onSessionStarted?.()
+            return serviceJson({ auth: 'signed-in', displayName: '本机密钥模式', authMode: 'local-byok' }, 202)
+          }
+        }
+        return serviceJson({
+          code: 'login-in-progress',
+          stage: 'login',
+          retryable: true,
+          correlation: randomUUID(),
+        }, 200)
+      }
+      if (vault.identitySession()?.issuer === 'urn:sage:local-byok') {
+        vault.signOut()
+      }
       const outcome = await adapter.startLogin(vault)
       if (outcome.ok) options.onSessionStarted?.()
       return serviceJson(

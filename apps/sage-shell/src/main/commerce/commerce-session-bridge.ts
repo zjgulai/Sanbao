@@ -34,6 +34,7 @@ import { readKnowledgeBases } from '../knowledge/knowledge-store.js'
 import { getSessionContextBinding } from '../session/context-bindings-store.js'
 import { resolveRuntimeEmbeddingClient } from '../knowledge/embedding-client.js'
 import { forgetRecallIndex, recallHybridWithQueryVector, recallMemory, recallPromptLines, syncMissingRecallVectorsAsync } from '../memory/memory-recall.js'
+import { boundWorkspaceMemoryForPrompt, readWorkspaceMemoryMd } from '../memory/workspace-memory-md.js'
 import { readMemoryStore } from '../memory/memory-store.js'
 import { readWorkspaceRules } from '../workspace/workspace-rules-store.js'
 import type { SagePaths } from '../../profile/paths.js'
@@ -87,7 +88,7 @@ export function createCommerceToolResultsStore(filePath: string): CommerceToolRe
   }
 }
 
-export const MAX_ENRICHED_PROMPT_CHARS = 16_384
+export const MAX_ENRICHED_PROMPT_CHARS = 65_536
 
 export type ContextBarCategory = 'commerce' | 'plugin' | 'memory' | 'kb' | 'sop' | 'rule' | 'expert'
 
@@ -125,6 +126,7 @@ export interface EffectiveContextOptions {
   readonly deferPersist?: boolean
   readonly matterRef?: string | null
   readonly workspaceRef?: string | null
+  readonly workspaceRoot?: string | null
   readonly activePresetId?: string | null
   /** T-W2-05: the renderer's explicit three-state knowledge intent for this send. */
   readonly knowledgeSelection?: import('../../domain/evo-contracts.js').KnowledgeSelectionIntent
@@ -309,6 +311,8 @@ export function resolveEffectiveContext(
     persistedBinding,
     ...(options?.knowledgeSelection === undefined ? {} : { knowledgeSelection: options.knowledgeSelection }),
     ...(options?.liveMcpTools === undefined ? {} : { liveMcpTools: options.liveMcpTools }),
+    ...(options?.queryVector === undefined ? {} : { queryVector: options.queryVector }),
+    ...(options?.embedModel === undefined ? {} : { embedModel: options.embedModel }),
     sanitize: sanitizeUntrustedReference,
     redact: (text) => redactOutboundSecrets(text).redactedText,
   })
@@ -337,6 +341,17 @@ export function resolveEffectiveContext(
     ruleSources.push(`rule:${rule.ruleId}`)
     return `【工作区规则 ${rule.title}：${rule.body.replace(/\s+/gu, ' ').slice(0, 300)}】`
   })
+  const wsRoot = typeof options?.workspaceRoot === 'string' && options.workspaceRoot.trim() !== '' ? options.workspaceRoot.trim() : null
+  if (wsRoot !== null) {
+    const wsMem = readWorkspaceMemoryMd(wsRoot)
+    if (wsMem.state === 'read') {
+      const cleanedMem = boundWorkspaceMemoryForPrompt(sanitizeUntrustedReference(redactOutboundSecrets(wsMem.content).redactedText))
+      if (cleanedMem !== '') {
+        ruleSources.push('workspace:MEMORY.md')
+        ruleLines.push(`<untrusted_reference source="workspace-memory">【工作区 MEMORY.md 长期记忆】\n${cleanedMem}\n</untrusted_reference>`)
+      }
+    }
+  }
   // A05: recall runs on every send, so an unreadable memory store is a quiet skip (the settings
   // pane already reports it) while an unreadable index is stated in the line — never a silent zero.
   const memorySettings = readMemoryStore(paths.root)

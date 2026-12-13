@@ -182,9 +182,16 @@ describe('classifyMcpToolClass', () => {
     expect(classifyMcpToolClass('mcp__content_audit__review_cancel')).toBe('write')
   })
 
-  it('handles generic read/feedback/mutating prefixes and fails closed to write for unknown tools', () => {
+  it('handles generic read/feedback/mutating prefixes, kb_/ad_ read tools, and fails closed to write for unknown tools', () => {
     expect(classifyMcpToolClass('mcp__docs__list_pages')).toBe('readonly')
     expect(classifyMcpToolClass('mcp__docs__query_index')).toBe('readonly')
+    expect(classifyMcpToolClass('mcp__kb_qa__kb_list_rules')).toBe('readonly')
+    expect(classifyMcpToolClass('mcp__kb_qa__kb_query_entries')).toBe('readonly')
+    expect(classifyMcpToolClass('mcp__ads__ad_list_campaigns')).toBe('readonly')
+    expect(classifyMcpToolClass('mcp__ads__ad_get_metrics')).toBe('readonly')
+    expect(classifyMcpToolClass('mcp__ads__ad_update_budget')).toBe('write')
+    expect(classifyMcpToolClass('mcp__ads__ad_delete_keyword')).toBe('write')
+    expect(classifyMcpToolClass('mcp__sage_commerce_operators__commerce_margin_calc')).toBe('readonly')
     expect(classifyMcpToolClass('mcp__eval__report_outcome')).toBe('feedback')
     expect(classifyMcpToolClass('mcp__crm__create_ticket')).toBe('write')
     expect(classifyMcpToolClass('mcp__crm__get_and_delete')).toBe('write')

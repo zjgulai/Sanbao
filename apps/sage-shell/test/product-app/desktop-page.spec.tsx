@@ -2459,4 +2459,24 @@ describe('R1 Playbook run enablement follows the workspace read', () => {
     pickPlaybook(container, 'pb-1')
     expect(button(container, '立即运行流程').disabled).toBe(true)
   })
+
+  it('activates Local BYOK standalone mode via GET /.sage/login?mode=local-byok when clicked on LoginPage', async () => {
+    const bootstrapReader = vi.fn<() => Promise<DesktopBootstrapRead>>()
+      .mockResolvedValueOnce({ kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' } })
+      .mockResolvedValue({ kind: 'read', state: { runtime: 'ready', auth: 'signed-in', displayName: '本机密钥模式', theme: 'system', density: 'comfortable' } })
+    const readState = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(blocked).mockResolvedValue(ready)
+    const { container } = mount(readState, bootstrapReader)
+    await settle()
+    expect(container.querySelector('.login-page')).not.toBeNull()
+    requests.mockImplementation(async (input: RequestInfo | URL) => {
+      if (String(input) === '/.sage/login?mode=local-byok') {
+        return new Response(JSON.stringify({ auth: 'signed-in', displayName: '本机密钥模式', authMode: 'local-byok' }), { status: 202 })
+      }
+      return new Response(JSON.stringify({ state: 'refused', code: 'unavailable' }), { status: 200 })
+    })
+    await act(async () => { button(container, '使用本机密钥直连').click() })
+    await settle()
+    expect(requests.mock.calls.filter(([url]) => url === '/.sage/login?mode=local-byok')).toHaveLength(1)
+    expect(readState).toHaveBeenCalledTimes(2)
+  })
 })

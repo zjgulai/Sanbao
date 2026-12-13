@@ -37,6 +37,8 @@ export interface SearchDeps {
   readonly callBridge: BridgeCaller
   /** The local records one query may match: converted-draft facts, newest first. */
   readonly listMatterFacts: () => readonly MatterSearchFact[]
+  /** Internal/child sessions (e.g., side-chats or scratch sub-runs) excluded from search hits. */
+  readonly excludeSessionIds?: () => ReadonlySet<string>
   /** BC-10: unified backend search over full-text KB chunks & Repo Wiki, custom experts, and inbox messages. */
   readonly recallKnowledge?: (query: string, limit: number) => readonly SearchKnowledgeHit[]
   readonly customExperts?: () => readonly { readonly expertId: string; readonly name: string; readonly role: string; readonly duty?: string }[]
@@ -125,7 +127,10 @@ export function matchMatters(facts: readonly MatterSearchFact[], query: string):
 }
 
 /** The session section as the base's own answer shape; an unrecognised shape is its own failure. */
-function sessionsFrom(answer: { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }): SearchSessionsSection {
+function sessionsFrom(
+  answer: { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string },
+  excludedIds?: ReadonlySet<string>,
+): SearchSessionsSection {
   if (!answer.ok) {
     // The missing engine keeps its named state; anything else is a failure with its code.
     return answer.code === 'bridge-search-unavailable'
@@ -141,6 +146,9 @@ function sessionsFrom(answer: { readonly ok: true, readonly result: unknown } | 
   for (const item of result.items) {
     if (!isRecord(item) || typeof item.sessionId !== 'string' || item.sessionId === '' || typeof item.snippet !== 'string') {
       return { state: 'failed', code: 'bridge-answer-unrecognised' }
+    }
+    if (excludedIds?.has(item.sessionId) === true || item.sessionId.startsWith('side-') || item.sessionId.startsWith('internal-')) {
+      continue
     }
     items.push({ sessionId: item.sessionId, snippet: item.snippet })
   }
@@ -161,7 +169,11 @@ export function createSearch(deps: SearchDeps): Searcher {
       }
       let sessions: SearchSessionsSection
       try {
-        sessions = sessionsFrom(asBridgeAnswer(await deps.callBridge('session/search', [cursor === undefined ? { query: trimmed } : { query: trimmed, cursor }])))
+        const excludedIds = deps.excludeSessionIds?.()
+        sessions = sessionsFrom(
+          asBridgeAnswer(await deps.callBridge('session/search', [cursor === undefined ? { query: trimmed } : { query: trimmed, cursor }])),
+          excludedIds,
+        )
       } catch (error) {
         const code = isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready'
         sessions = { state: 'failed', code }

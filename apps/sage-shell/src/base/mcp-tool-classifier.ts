@@ -10,6 +10,8 @@ export type McpToolClass = 'readonly' | 'feedback' | 'write'
 const EXACT_READONLY_TOOLS = new Set([
   'kb_search',
   'kb_read',
+  'kb_list',
+  'kb_query',
   'kb_graph',
   'kb_audit',
   'kb_conflicts',
@@ -21,6 +23,18 @@ const EXACT_READONLY_TOOLS = new Set([
   'kb_graph_neighbors',
   'kb_graph_path',
   'kb_graph_community',
+  'ad_list',
+  'ad_get',
+  'ad_query',
+  'ad_read',
+  'ad_search',
+  'ad_stats',
+  'ad_report',
+  'commerce_margin_calc',
+  'commerce_freight_calc',
+  'commerce_1688_sourcing_calc',
+  'commerce_compliance_check',
+  'companion_web_extract',
   'review_describe',
   'review_get_job',
   'review_get_image',
@@ -32,7 +46,7 @@ const EXACT_FEEDBACK_TOOLS = new Set([
   'kb_feedback',
 ])
 
-const READONLY_PREFIX_RE = /^(?:get|read|list|search|query|fetch|stats|health|audit|conflicts|graph)(?:_|$)/u
+const READONLY_PREFIX_RE = /^(?:get|read|list|search|query|fetch|stats|health|audit|conflicts|graph|(?:kb|ad)_(?:get|read|list|query|search|stats|report))(?:_|$)/u
 const FEEDBACK_PREFIX_RE = /^(?:feedback|report_outcome)(?:_|$)/u
 const WRITE_SEGMENT_TOKENS = new Set([
   'ingest',

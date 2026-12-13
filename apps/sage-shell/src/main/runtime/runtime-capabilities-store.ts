@@ -48,7 +48,7 @@ export const DEFAULT_RUNTIME_CAPABILITIES: Omit<RuntimeCapabilitiesConfig, 'upda
   agentTeamEnabled: true,
   worktreeIsolationEnabled: false,
   sessionSearchEnabled: false,
-  commerceOperatorsMcpEnabled: false,
+  commerceOperatorsMcpEnabled: true,
   knowledgeRecallMcpEnabled: true,
   companionBrowserEnabled: false,
   mobilePairing: { enabled: false, pairingCode: null, expiresAt: null, allowLan: false },
@@ -98,7 +98,7 @@ export function readRuntimeCapabilities(sageRoot: string): RuntimeCapabilitiesCo
       agentTeamEnabled: parsed.agentTeamEnabled !== false,
       worktreeIsolationEnabled: parsed.worktreeIsolationEnabled === true,
       sessionSearchEnabled: parsed.sessionSearchEnabled === true,
-      commerceOperatorsMcpEnabled: parsed.commerceOperatorsMcpEnabled === true,
+      commerceOperatorsMcpEnabled: parsed.commerceOperatorsMcpEnabled !== false,
       knowledgeRecallMcpEnabled: parsed.knowledgeRecallMcpEnabled !== false,
       companionBrowserEnabled: parsed.companionBrowserEnabled === true,
       mobilePairing: {
@@ -262,6 +262,26 @@ export function applyRuntimeCapabilitiesSync(
   const patchBytes = combinedRows.length === 0 ? undefined : Buffer.from(`${JSON.stringify(combinedRows, null, 2)}\n`, 'utf8')
   void applyLocalPatchRemint({ paths, patchBytes, writePatch: () => true }).catch(() => undefined)
   return { ok: true, config: next }
+}
+
+/**
+ * Ensures first-boot `$SAGE_ROOT` materializes built-in MCP server rows (Knowledge Recall &
+ * Commerce Operators) into `cordis.local.patch.yml` and `runtime-capabilities.json` BEFORE
+ * `reconcileGenerationPairingAtBoot` and `host.start()` so MCP tools work out of the box without
+ * requiring a user toggle+restart. Safe-mode resets or explicit user preferences remain untouched.
+ */
+export function ensureRuntimeCapabilitiesPatchInitializedSync(paths: SagePaths): boolean {
+  const capFile = capabilitiesFilePath(paths.root)
+  const patchFile = join(paths.root, LOCAL_PATCH_FILE)
+  if (existsSync(capFile) || existsSync(patchFile)) return false
+  const initial: RuntimeCapabilitiesConfig = {
+    ...DEFAULT_RUNTIME_CAPABILITIES,
+    updatedAt: new Date().toISOString(),
+  }
+  const rows = buildCapabilityPatchRows(initial, paths.root)
+  if (rows.length === 0) return false
+  if (!writeLocalPatchAtomic(patchFile, rows)) return false
+  return writeCapabilitiesFile(paths.root, initial)
 }
 
 export async function updateRuntimeCapabilities(

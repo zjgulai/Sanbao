@@ -61,7 +61,7 @@ export const PRODUCTION_FAIL_CLOSED_PORTS: CommandPipelinePorts = {
 
 export interface ServiceOptions {
   readonly authSnapshot?: () => { readonly status: 'signed-out' | 'signed-in' | 'pending'; readonly displayName: string | null }
-  readonly login?: () => Promise<Response>
+  readonly login?: (mode?: 'local-byok') => Promise<Response>
   readonly logout?: () => Promise<Response>
   /** CTX-01B: read-only public projection of the main-owned selection kernel. */
   readonly activeMatterContext?: () => ActiveMatterContextStatus
@@ -188,6 +188,8 @@ export interface ServiceOptions {
     /** ADR-0401 D1: the base owns the difference — `queue` -> `agent.followup`,
      *  `steer` -> `agent.steer`. Sage passes the user's own choice through unchanged. */
     readonly mode: 'queue' | 'steer'
+    readonly agentPreset?: string
+    readonly knowledgeSelection?: KnowledgeSelectionIntent
   }) => Promise<
     | { readonly state: 'accepted'; readonly sessionId: string, readonly requestId: string, readonly mode: 'queue' | 'steer', readonly agentPreset?: string | null }
     | { readonly state: 'refused'; readonly code: string }
@@ -1479,6 +1481,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
               matterRef: request.matterRef,
               text: request.text,
               mode: request.mode === 'steer' ? 'steer' : 'queue',
+              ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }),
+              ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }),
             })
           } catch (error) {
             // The channel outcome is uncertain: the base may or may not have admitted the text.
@@ -2477,10 +2481,12 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const state = await options.admitMatterLink?.(request)
       return serviceJson(state ?? { state: 'unavailable', code: 'matter-link-unavailable', links: [], trail: [] }, 200)
     },
-    async login(): Promise<Response> {
+    async login(mode?: 'local-byok'): Promise<Response> {
       const blocked = await precheckAuthLifecycleRoute(options, 'auth.login')
       if (blocked !== undefined) return blocked
-      if (options.login !== undefined) return options.login()
+      if (options.login !== undefined) {
+        return mode === 'local-byok' ? options.login('local-byok') : options.login()
+      }
       return serviceJson({ auth: 'signed-out' }, 200)
     },
     async logout(): Promise<Response> {

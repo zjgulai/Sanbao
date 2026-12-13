@@ -385,30 +385,42 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     }
     if (trimmed.startsWith('/margin')) {
       const nums = trimmed.slice('/margin'.length).match(/\d+(?:\.\d+)?/gu)?.map(Number) ?? []
-      const hasCustom = (nums[0] ?? 0) > 0
-      const priceUsd = hasCustom ? nums[0]! : 29.99
-      const sourcingCny = (nums[1] ?? -1) >= 0 ? nums[1]! : 45
-      const shipCny = (nums[2] ?? -1) >= 0 ? nums[2]! : 18
-      const sampleMark = hasCustom ? '' : '（示例基准）'
+      if (nums.length < 2 || (nums[0] ?? 0) <= 0 || (nums[1] ?? -1) < 0) {
+        changeDraft('【/margin 跨境毛利与保本 ROAS 测算】缺少必填参数：请按 `/margin <售价USD> <采购CNY> [头程CNY]` 输入真实数值（例如：`/margin 39.99 52 18`）。')
+        return true
+      }
+      const priceUsd = nums[0]!
+      const sourcingCny = nums[1]!
+      const shipCny = nums[2] !== undefined && nums[2] >= 0 ? nums[2] : 0
+      const shipNote = nums[2] === undefined ? '（未填头程按 ¥0 计）' : ''
       const r = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: shipCny })
-      changeDraft(`【/margin 跨境毛利与保本 ROAS 测算${sampleMark}】售价 ${String(r.revenueUsd)} / 采购 ¥${String(sourcingCny)} / 头程 ¥${String(shipCny)} -> 毛利率 ${String(r.grossMarginRate)}%，保本 ROAS = ${String(r.breakEvenRoas)}x。`)
+      changeDraft(`【/margin 跨境毛利与保本 ROAS 测算】售价 $${String(r.revenueUsd)} / 采购 ¥${String(sourcingCny)} / 头程 ¥${String(shipCny)}${shipNote} -> 毛利率 ${String(r.grossMarginRate)}%，保本 ROAS = ${String(r.breakEvenRoas)}x。`)
       return true
     }
     if (trimmed.startsWith('/shipping')) {
       const tail = trimmed.slice('/shipping'.length).trim()
       const dm = tail.match(/(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/u)
-      const l = dm !== null ? Number(dm[1]) : 35
-      const w = dm !== null ? Number(dm[2]) : 25
-      const h = dm !== null ? Number(dm[3]) : 15
-      const afterDim = dm !== null && dm.index !== undefined ? tail.slice(dm.index + dm[0].length) : tail
+      if (dm === null) {
+        changeDraft('【/shipping 头程材积重测算】缺少外箱尺寸：请按 `/shipping <长>×<宽>×<高> [实重kg]` 输入真实规格（例如：`/shipping 40×30×20 2.5kg`）。')
+        return true
+      }
+      const l = Number(dm[1])
+      const w = Number(dm[2])
+      const h = Number(dm[3])
+      const afterDim = dm.index !== undefined ? tail.slice(dm.index + dm[0].length) : tail
       const wm = afterDim.match(/(\d+(?:\.\d+)?)\s*(?:kg)?/iu)
-      const actualWeightKg = wm !== null && Number(wm[1]) > 0 ? Number(wm[1]) : 1.2
+      const actualWeightKg = wm !== null && Number(wm[1]) > 0 ? Number(wm[1]) : 0
       const s = computeVolumetricShipping({ lengthCm: l, widthCm: w, heightCm: h, actualWeightKg })
-      changeDraft(`【/shipping 头程材积重测算】${String(l)}×${String(w)}×${String(h)}cm（实重 ${String(actualWeightKg)}kg${dm === null ? ' · 示例值' : ''}） -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。`)
+      const weightNote = actualWeightKg > 0 ? `实重 ${String(actualWeightKg)}kg` : '未填实重，仅按材积重测算'
+      changeDraft(`【/shipping 头程材积重测算】${String(l)}×${String(w)}×${String(h)}cm（${weightNote}） -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。`)
       return true
     }
     if (trimmed.startsWith('/compliance')) {
-      const sample = trimmed.slice('/compliance'.length).trim() || "Best Seller 100% organic antibacterial baby romper FDA approved"
+      const sample = trimmed.slice('/compliance'.length).trim()
+      if (sample === '') {
+        changeDraft('【欧美站点 Listing 合规扫描】请紧跟 `/compliance` 粘贴真实 Listing 标题或五点描述，再执行合规检测。')
+        return true
+      }
       const c = scanListingCompliance(sample)
       changeDraft(`【欧美站点 Listing 合规扫描】${c.summary}${c.hits.length > 0 ? ` 命中项：${c.hits.map((h) => `${h.term} -> 建议改为 ${h.replacement}`).join('；')}。` : ''}`)
       return true
@@ -467,7 +479,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       return true
     }
     if (trimmed.startsWith('/dream')) {
-      const payload = trimmed.slice('/dream'.length).trim() || '售价 $29.99 / 采购 ¥45 / 头程 ¥18'
+      const payload = trimmed.slice('/dream'.length).trim()
+      if (payload === '') {
+        changeDraft('【Dreams 记忆睡眠整合与知识卡片提炼】请在 `/dream` 后粘贴需要蒸馏沉淀的真实分析或定价复盘文本。')
+        return true
+      }
       const dream = distillCrossBorderMemoryDream({ text: payload })
       changeDraft(dream.dreamSummaryMarkdown)
       return true

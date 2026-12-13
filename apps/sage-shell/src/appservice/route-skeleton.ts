@@ -31,7 +31,7 @@ import type { BillingWriteRequest, DomainSourceSavePayload, DomainSourceType, Do
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
-import { MAX_SAGE_ACTION_BYTES, serviceJson } from './errors.js'
+import { MAX_SAGE_ACTION_BYTES, MAX_SAGE_SESSION_SEND_BYTES, MAX_SAGE_SESSION_TEXT_CHARS, serviceJson } from './errors.js'
 import type { ProjectionReadOperation, ProjectionReadScope } from './projection-read-admission.js'
 import { isIso } from '../base/time.js'
 import { isValidAutomationSchedule } from '../base/automation-schedule.js'
@@ -741,7 +741,9 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
 
   if (url.pathname === SAGE_LOGIN_PATH) {
     if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
-    return deps.providers.login()
+    return url.searchParams.get('mode') === 'local-byok'
+      ? deps.providers.login('local-byok')
+      : deps.providers.login()
   }
   if (url.pathname === SAGE_LOGOUT_PATH) {
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
@@ -856,7 +858,10 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType !== 'application/json') return transportDenial(415)
-    const body = await readActionBodyWithinLimit(request)
+    const bodyLimit = (url.pathname === SAGE_SESSION_QUEUE_PATH || url.pathname === SAGE_SESSION_PENDING_PATH)
+      ? MAX_SAGE_SESSION_SEND_BYTES
+      : MAX_SAGE_ACTION_BYTES
+    const body = await readActionBodyWithinLimit(request, bodyLimit)
     if (body === undefined) return transportDenial(413)
     const parsed = parseSessionControlRequest(body, url.pathname)
     if (parsed === undefined) {
@@ -986,7 +991,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType !== 'application/json') return transportDenial(415)
-    const body = await readActionBodyWithinLimit(request)
+    const body = await readActionBodyWithinLimit(request, MAX_SAGE_SESSION_SEND_BYTES)
     if (body === undefined) return transportDenial(413)
     const parsed = parseSessionEditsRequest(body)
     if (parsed === undefined) {
@@ -1166,7 +1171,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType !== 'application/json') return transportDenial(415)
-    const body = await readActionBodyWithinLimit(request)
+    const body = await readActionBodyWithinLimit(request, MAX_SAGE_SESSION_SEND_BYTES)
     if (body === undefined) return transportDenial(413)
     const parsed = parseSessionSendRequest(body)
     if (parsed === undefined) {
@@ -1220,7 +1225,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType !== 'application/json') return transportDenial(415)
-    const body = await readActionBodyWithinLimit(request)
+    const body = await readActionBodyWithinLimit(request, MAX_SAGE_SESSION_SEND_BYTES)
     if (body === undefined) return transportDenial(413)
     const parsed = parseSideChatRequest(body)
     if (parsed === undefined) {
@@ -2161,6 +2166,23 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
       ...(record.mobilePairingAllowLan === undefined ? {} : { mobilePairingAllowLan: record.mobilePairingAllowLan }),
     }
   }
+  if (record.kind === 'embedding-config-update') {
+    const allowed = new Set(['kind', 'enabled', 'baseUrl', 'model', 'apiKey', 'clearApiKey'])
+    if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
+    if (record.enabled !== undefined && typeof record.enabled !== 'boolean') return undefined
+    if (record.baseUrl !== undefined && (typeof record.baseUrl !== 'string' || record.baseUrl.length > 512)) return undefined
+    if (record.model !== undefined && (typeof record.model !== 'string' || record.model.length > 128)) return undefined
+    if (record.apiKey !== undefined && (typeof record.apiKey !== 'string' || record.apiKey.length > 512)) return undefined
+    if (record.clearApiKey !== undefined && typeof record.clearApiKey !== 'boolean') return undefined
+    return {
+      kind: 'embedding-config-update',
+      ...(record.enabled === undefined ? {} : { enabled: record.enabled }),
+      ...(record.baseUrl === undefined ? {} : { baseUrl: record.baseUrl }),
+      ...(record.model === undefined ? {} : { model: record.model }),
+      ...(record.apiKey === undefined ? {} : { apiKey: record.apiKey }),
+      ...(record.clearApiKey === undefined ? {} : { clearApiKey: record.clearApiKey }),
+    }
+  }
   if (record.kind === 'mcp-base-create') {
     const allowed = new Set(['kind', 'name', 'mcpServerName', 'scope', 'workspaceRefs', 'usageProtocol', 'unavailableFallbackText', 'recommendedPresetRef', 'ownershipScope', 'sourceRange'])
     if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
@@ -2642,7 +2664,7 @@ function parseSessionControlRequest(body: string, pathname: string): unknown {  
   // pending / queue: {action: 'edit', itemId, text} | {action: 'remove', itemId}
   if (record.action === 'edit') {
     if (keys.length !== 3 || !isRef(record.itemId)) return undefined
-    if (typeof record.text !== 'string' || record.text.trim() === '' || record.text.length > 16_384) return undefined
+    if (typeof record.text !== 'string' || record.text.trim() === '' || record.text.length > MAX_SAGE_SESSION_TEXT_CHARS) return undefined
     return { action: 'edit', itemId: record.itemId, text: record.text }
   }
   if (record.action === 'remove') {
@@ -2745,7 +2767,7 @@ function parseSessionEditsRequest(body: string):
   if (record.action === 'save') {
     if (keys.length !== 3 || !keys.every((key) => ['action', 'messageRef', 'text'].includes(key))) return undefined
     if (typeof record.messageRef !== 'string' || record.messageRef.trim() === '' || record.messageRef.length > 160) return undefined
-    if (typeof record.text !== 'string' || record.text.length > 16_384) return undefined
+    if (typeof record.text !== 'string' || record.text.length > MAX_SAGE_SESSION_TEXT_CHARS) return undefined
     return { action: 'save', messageRef: record.messageRef, text: record.text }
   }
   if (record.action === 'resend') {
@@ -3333,7 +3355,7 @@ function parseSessionSendRequest(body: string): { readonly matterRef: string, re
   if (keys.length < 3 || keys.length > 6 || !keys.every((key) => allowed.includes(key))) return undefined
   if (typeof record.matterRef !== 'string' || record.matterRef === '' || record.matterRef.length > 256) return undefined
   if (typeof record.workspaceRoot !== 'string' || record.workspaceRoot === '' || record.workspaceRoot.length > 4096) return undefined
-  if (typeof record.text !== 'string' || record.text.trim() === '' || record.text.length > 16_384) return undefined
+  if (typeof record.text !== 'string' || record.text.trim() === '' || record.text.length > MAX_SAGE_SESSION_TEXT_CHARS) return undefined
   if (record.mode !== undefined && record.mode !== 'queue' && record.mode !== 'steer') return undefined
   if (record.agentPreset !== undefined && (typeof record.agentPreset !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/u.test(record.agentPreset))) return undefined
   const knowledgeSelection = record.knowledgeSelection === undefined
@@ -3368,7 +3390,7 @@ function parseSideChatRequest(body: string):
   }
   if (record.action === 'send' || record.action === 'return') {
     const keys = Object.keys(record)
-    if (keys.length !== 3 || !bounded(record.sideChatId, 256) || !bounded(record.text, 16_384)) return undefined
+    if (keys.length !== 3 || !bounded(record.sideChatId, 256) || !bounded(record.text, MAX_SAGE_SESSION_TEXT_CHARS)) return undefined
     return { action: record.action, sideChatId: record.sideChatId, text: record.text }
   }
   if (record.action === 'read') {

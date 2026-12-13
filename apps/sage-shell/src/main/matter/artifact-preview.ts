@@ -17,6 +17,7 @@
  */
 import type { ArtifactFullscreenOutcome, ArtifactKind, ArtifactOpenOutcome, ArtifactPreviewState, ArtifactWindowOutcome } from '../../appservice/contracts.js'
 import type { ArtifactRecord } from './artifacts.js'
+import { renderMermaidSvgString } from '../../base/mermaid-svg.js'
 import { buildCsvDocument, buildCsvEmptyDocument, CSV_PREVIEW_CAPS, parseCsv } from '../commerce/csv.js'
 import { isRecord } from '../../base/record.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
@@ -137,8 +138,16 @@ export function renderSafeMarkdownHtml(markdown: string): string {
       }
       if (i < lines.length) i += 1
       const lang = fenceMatch[1] ?? ''
+      const source = codeLines.join('\n')
+      if (lang.toLowerCase() === 'mermaid') {
+        const svg = renderMermaidSvgString(source)
+        if (svg !== null) {
+          blocks.push(`<figure class="md-mermaid">${svg}</figure>`)
+          continue
+        }
+      }
       const attr = lang === '' ? '' : ` data-lang="${escapeHtml(lang)}"`
-      blocks.push(`<pre class="md-code"${attr}><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`)
+      blocks.push(`<pre class="md-code"${attr}><code>${escapeHtml(source)}</code></pre>`)
       continue
     }
     const headingMatch = /^(#{1,6})\s+(.+)$/u.exec(line.trim())
@@ -247,6 +256,7 @@ input[name="md-view"] { position: absolute; opacity: 0; pointer-events: none; }
 .md-rendered ul, .md-rendered ol { margin: .5rem 0; padding-left: 1.4rem; }
 .md-rendered blockquote { margin: .7rem 0; padding: .35rem .8rem; border-left: 3px solid #9ec9b6; background: rgb(160 185 173 / 8%); color: #d8e1dc; }
 .md-rendered pre.md-code { margin: .7rem 0; padding: .75rem .9rem; border-radius: 6px; background: rgb(0 0 0 / 28%); overflow: auto; }
+.md-rendered figure.md-mermaid { margin: .7rem 0; padding: .6rem; border-radius: 6px; border: 1px solid rgb(160 185 173 / 22%); background: rgb(0 0 0 / 18%); overflow: auto; }
 .md-rendered code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .md-rendered table { width: 100%; border-collapse: collapse; margin: .8rem 0; font-size: 12px; }
 .md-rendered th, .md-rendered td { padding: .4rem .6rem; border: 1px solid rgb(160 185 173 / 22%); text-align: left; }

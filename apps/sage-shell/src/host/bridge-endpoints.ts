@@ -503,6 +503,77 @@ interface CredentialSeam {
   readonly unset: (ref: ReturnType<typeof credentialRef>) => Promise<void>
 }
 
+const sealedCredentialsByCtx = new WeakMap<object, Map<string, string>>()
+const wrappedCredentialProviders = new WeakSet<object>()
+
+function isAddressableCredentialName(
+  ctx: { get: (name: string) => unknown },
+  name: string,
+): boolean {
+  const settingsController = ctx.get('settingsController') as Partial<SettingsWriteSeam> | undefined
+  return APP_CREDENTIAL_NAMES.includes(name)
+    || MCP_CREDENTIAL_NAME.test(name)
+    || declaredCredentialRefs(settingsController ?? {}).has(name)
+}
+
+function isValidSecretValue(value: unknown): value is string {
+  return typeof value === 'string'
+    && value.trim() === value
+    && value.length >= 8
+    && value.length <= 512
+    && !/[\u0000-\u001f\u007f]/u.test(value)
+}
+
+function ensureSealedCredentialOverlay(ctx: { get: (name: string) => unknown }): Map<string, string> {
+  let sealedMap = sealedCredentialsByCtx.get(ctx)
+  if (sealedMap === undefined) {
+    sealedMap = new Map<string, string>()
+    sealedCredentialsByCtx.set(ctx, sealedMap)
+  }
+  const provider = ctx.get('credentials') as Partial<CredentialSeam> | undefined
+  if (provider !== undefined && provider !== null && typeof provider === 'object' && !wrappedCredentialProviders.has(provider)) {
+    wrappedCredentialProviders.add(provider)
+    const origDescribe = typeof provider.describe === 'function' ? provider.describe.bind(provider) : undefined
+    const origResolve = typeof provider.resolve === 'function' ? provider.resolve.bind(provider) : undefined
+    const origUnset = typeof provider.unset === 'function' ? provider.unset.bind(provider) : undefined
+    const mutable = provider as { describe?: CredentialSeam['describe']; resolve?: CredentialSeam['resolve']; unset?: CredentialSeam['unset'] }
+    if (origDescribe !== undefined) {
+      mutable.describe = async (ref) => {
+        const base = await origDescribe(ref) as { readonly configured?: unknown; readonly source?: unknown; readonly writable?: unknown } | undefined
+        if (base !== undefined && base !== null && base.configured === true && base.source === 'env' && base.writable === false) {
+          return base
+        }
+        if (sealedMap!.has(String(ref))) {
+          return { configured: true, source: 'file', writable: true }
+        }
+        return base
+      }
+    }
+    if (origResolve !== undefined) {
+      mutable.resolve = async (ref) => {
+        const key = String(ref)
+        if (origDescribe !== undefined) {
+          const base = await origDescribe(ref) as { readonly configured?: unknown; readonly source?: unknown; readonly writable?: unknown } | undefined
+          if (base !== undefined && base !== null && base.configured === true && base.source === 'env' && base.writable === false) {
+            return origResolve(ref)
+          }
+        }
+        if (sealedMap!.has(key)) {
+          return { value: sealedMap!.get(key)!, source: 'file' }
+        }
+        return origResolve(ref)
+      }
+    }
+    if (origUnset !== undefined) {
+      mutable.unset = async (ref) => {
+        sealedMap!.delete(String(ref))
+        await origUnset(ref)
+      }
+    }
+  }
+  return sealedMap
+}
+
 /** ADR-0339: the model-config seam. Hand-declared custom model routes are llm-pi-ai provider
  *  profiles keyed by route name; the surface writes them path-addressed (never a whole-section
  *  merge, which would wipe sibling routes). */
@@ -599,7 +670,12 @@ function providerCatalogEntry(id: string, info: unknown): Record<string, unknown
 }
 
 /** The saved route facts the test action may use — never renderer-supplied ones. */
-function savedRouteProfile(controller: Partial<SettingsWriteSeam>, route: string): { readonly api?: unknown, readonly baseURL?: unknown, readonly apiKeyEnv?: unknown } | undefined {
+function savedRouteProfile(controller: Partial<SettingsWriteSeam>, route: string): {
+  readonly api?: unknown
+  readonly baseURL?: unknown
+  readonly apiKeyEnv?: unknown
+  readonly models?: unknown
+} | undefined {
   const described = controller.describe?.()
   if (described === null || typeof described !== 'object') return undefined
   const namespaces = (described as { readonly namespaces?: unknown }).namespaces
@@ -614,7 +690,94 @@ function savedRouteProfile(controller: Partial<SettingsWriteSeam>, route: string
   if (section === null || typeof section !== 'object') return undefined
   const providers = (section as { readonly providers?: unknown }).providers
   if (providers === null || typeof providers !== 'object') return undefined
-  return (providers as Record<string, { readonly api?: unknown, readonly baseURL?: unknown, readonly apiKeyEnv?: unknown }>)[route]
+  return (providers as Record<string, { readonly api?: unknown, readonly baseURL?: unknown, readonly apiKeyEnv?: unknown, readonly models?: unknown }>)[route]
+}
+
+async function resolveRouteCredentialSecret(
+  ctx: { get: (name: string) => unknown },
+  apiKeyEnv: unknown,
+): Promise<string | null | undefined> {
+  if (typeof apiKeyEnv !== 'string' || !CREDENTIAL_REF_NAME.test(apiKeyEnv)) return undefined
+  const credentials = ctx.get('credentials') as Partial<CredentialSeam> | undefined
+  if (typeof credentials?.resolve !== 'function') return undefined
+  try {
+    const resolved = await credentials.resolve(credentialRef(apiKeyEnv))
+    return typeof resolved?.value === 'string' && resolved.value.length > 0 ? resolved.value : null
+  } catch {
+    return null
+  }
+}
+
+async function probeLiveModelInference(input: {
+  readonly baseURL: string
+  readonly api: string
+  readonly apiKey: string
+  readonly modelId: string
+  readonly timeoutMs?: number
+}): Promise<{
+  readonly state: 'ok' | 'failed' | 'unknown'
+  readonly latencyMs: number
+  readonly host?: string
+  readonly modelIds?: readonly string[]
+}> {
+  const cleanBase = input.baseURL.replace(/\/+$/u, '')
+  const endpointUrl = input.api === 'anthropic-messages'
+    ? (cleanBase.endsWith('/v1') ? `${cleanBase}/messages` : `${cleanBase}/v1/messages`)
+    : `${cleanBase}/chat/completions`
+  let host: string | undefined
+  try { host = new URL(endpointUrl).host } catch { host = undefined }
+  const headers: Record<string, string> = input.api === 'anthropic-messages'
+    ? {
+        'content-type': 'application/json',
+        'x-api-key': input.apiKey,
+        'anthropic-version': '2023-06-01',
+      }
+    : {
+        'content-type': 'application/json',
+        authorization: `Bearer ${input.apiKey}`,
+      }
+  const body = JSON.stringify({
+    model: input.modelId,
+    max_tokens: 1,
+    ...(input.api === 'anthropic-messages' ? {} : { stream: false }),
+    messages: [{ role: 'user', content: 'ping' }],
+  })
+  const startedAt = Date.now()
+  try {
+    const response = await fetch(endpointUrl, {
+      method: 'POST',
+      headers,
+      body,
+      signal: AbortSignal.timeout(input.timeoutMs ?? 10_000),
+    })
+    const latencyMs = Date.now() - startedAt
+    if (!response.ok) {
+      return { state: 'failed', latencyMs, ...(host === undefined ? {} : { host }) }
+    }
+    let echoedModel = input.modelId
+    try {
+      const raw = (await response.text()).slice(0, 64 * 1024)
+      const parsed: unknown = JSON.parse(raw)
+      if (isRecord(parsed) && typeof parsed.model === 'string' && parsed.model.length > 0) {
+        echoedModel = parsed.model
+      }
+    } catch {
+      // Non-JSON or omitted model echo on HTTP 200 still confirms live inference reachability.
+    }
+    return {
+      state: 'ok',
+      latencyMs,
+      ...(host === undefined ? {} : { host }),
+      modelIds: [echoedModel],
+    }
+  } catch (error) {
+    const latencyMs = Date.now() - startedAt
+    if (error !== null && typeof error === 'object'
+      && ((error as { readonly name?: unknown }).name === 'TimeoutError' || (error as { readonly name?: unknown }).name === 'AbortError')) {
+      return { state: 'unknown', latencyMs, ...(host === undefined ? {} : { host }) }
+    }
+    return { state: 'failed', latencyMs, ...(host === undefined ? {} : { host }) }
+  }
 }
 
 /** The llm-pi-ai namespace revision the route was read at, for test-result binding. */
@@ -2485,6 +2648,57 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     }
   }
 
+  if (endpoint === 'credentials/hydrate') {
+    const record = readWorkspaceRequest(payload, ['entries'])
+    const entries = record?.entries
+    if (entries === undefined || !isRecord(entries)) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    const sealedMap = ensureSealedCredentialOverlay(ctx)
+    let hydrated = 0
+    for (const [name, value] of Object.entries(entries)) {
+      if (!CREDENTIAL_REF_NAME.test(name) || !isValidSecretValue(value)) continue
+      sealedMap.set(name, value)
+      hydrated += 1
+    }
+    return { ok: true, result: { hydrated } }
+  }
+
+  if (endpoint === 'credentials/setSealed' || endpoint === 'credentials/unsetSealed') {
+    const keys = endpoint === 'credentials/setSealed' ? ['name', 'value'] : ['name']
+    const record = readWorkspaceRequest(payload, keys)
+    const name = record !== undefined && typeof record.name === 'string' ? record.name : undefined
+    if (name === undefined || !isAddressableCredentialName(ctx, name)) {
+      return { ok: false, code: 'bridge-credential-name-refused' }
+    }
+    const sealedMap = ensureSealedCredentialOverlay(ctx)
+    const credentials = ctx.get('credentials') as Partial<CredentialSeam> | undefined
+    if (typeof credentials?.describe !== 'function') {
+      return { ok: false, code: 'bridge-provider-unavailable' }
+    }
+    try {
+      const info = await credentials.describe(credentialRef(name)) as { readonly configured?: unknown; readonly writable?: unknown }
+      if (info !== null && typeof info === 'object' && info.configured === true && info.writable === false) {
+        return { ok: false, code: 'bridge-credential-readonly-source' }
+      }
+      if (endpoint === 'credentials/unsetSealed') {
+        sealedMap.delete(name)
+        if (typeof credentials.unset === 'function') {
+          await credentials.unset(credentialRef(name))
+        }
+        return { ok: true, result: { removed: true } }
+      }
+      const value = record?.value
+      if (!isValidSecretValue(value)) {
+        return { ok: false, code: 'bridge-credential-value-refused' }
+      }
+      sealedMap.set(name, value)
+      return { ok: true, result: { saved: true } }
+    } catch (error) {
+      return { ok: false, code: classifyProviderFailure(error) }
+    }
+  }
+
   // ADR-0334/0339: the instance credential surface. Addressable names are the fixed app-owned
   // keys PLUS the refs the saved model configuration declares (each custom route's apiKeyEnv) —
   // a name that is neither can never be written or probed. Values stay write-only.
@@ -2624,6 +2838,34 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     }
     const controller = ctx.get('settingsController') as Partial<SettingsWriteSeam> | undefined
     const profile = savedRouteProfile(controller ?? {}, route)
+    const revision = savedRouteRevision(controller ?? {}, route)
+
+    // Official DeepSeek built-in credential connectivity probe (`deepseek-official`) runs
+    // a real minimal /chat/completions request with `DEEPSEEK_API_KEY` even before a custom row exists.
+    if (route === 'deepseek-official' && (profile === undefined || typeof profile.baseURL !== 'string' || profile.baseURL.length === 0)) {
+      const apiKeyEnv = typeof profile?.apiKeyEnv === 'string' ? profile.apiKeyEnv : 'DEEPSEEK_API_KEY'
+      const secret = await resolveRouteCredentialSecret(ctx, apiKeyEnv)
+      if (secret !== undefined) {
+        if (secret === null) {
+          return {
+            ok: true,
+            result: { state: 'credential-missing', credentialConfigured: false, ...(revision === undefined ? {} : { revision }) },
+          }
+        }
+        const probe = await probeLiveModelInference({
+          baseURL: 'https://api.deepseek.com',
+          api: 'openai-completions',
+          apiKey: secret,
+          modelId: 'deepseek-flash',
+          timeoutMs: 10_000,
+        })
+        return {
+          ok: true,
+          result: { ...probe, revision, credentialConfigured: true },
+        }
+      }
+    }
+
     if (profile === undefined) return { ok: false, code: 'bridge-model-route-unknown' }
     const baseURL = profile.baseURL
     if (typeof baseURL !== 'string' || baseURL.length === 0 || baseURL.length > 2048) {
@@ -2634,21 +2876,22 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       if (typeof llm?.listModels !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
       const modelIds = await routeModelIds(llm as LlmDirectorySeam, route)
       if (modelIds === undefined) return { ok: false, code: 'bridge-model-route-unknown' }
-      const revision = savedRouteRevision(controller ?? {}, route)
       const credentialConfigured = await savedRouteCredentialConfigured(ctx, profile.apiKeyEnv)
       return { ok: true, result: { state: 'builtin', modelIds, revision, credentialConfigured } }
     }
     const api = typeof profile.api === 'string' && MODEL_API.has(profile.api) ? profile.api : 'openai-completions'
     const llm = ctx.get('llm') as Partial<LlmDiscoverySeam> | undefined
     if (typeof llm?.discoverModels !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
-    // The verdict binds to the facts of THIS attempt: the namespace revision the saved route
-    // was read at, and whether a credential resolves for its declared apiKeyEnv right now.
-    const revision = savedRouteRevision(controller ?? {}, route)
-    const credentialConfigured = await savedRouteCredentialConfigured(ctx, profile.apiKeyEnv)
+    const configuredModels = Array.isArray(profile.models)
+      ? profile.models
+          .map((item) => (isRecord(item) && typeof item.id === 'string' ? item.id : undefined))
+          .filter((id): id is string => typeof id === 'string' && id.length > 0)
+      : []
+    const secret = await resolveRouteCredentialSecret(ctx, profile.apiKeyEnv)
+    const credentialConfigured = secret !== undefined
+      ? secret !== null
+      : await savedRouteCredentialConfigured(ctx, profile.apiKeyEnv)
     const binding = { revision, credentialConfigured }
-    // ADR-0249 D3 semantics kept: the host owns a 20s clock, never retries, and an abort reads
-    // as `unknown` (待核对) rather than a failure verdict. No matter, session or attachment
-    // content can ride this request — it is GET {baseURL}/models with the stored credential.
     const startedAt = Date.now()
     try {
       const models = await llm.discoverModels(MODEL_CONFIG_NAMESPACE, { provider: route, baseURL, api }, AbortSignal.timeout(20_000))
@@ -2657,6 +2900,29 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
         .filter((id): id is string => typeof id === 'string')
         .slice(0, 64)
       const host = new URL(baseURL).host
+      if (typeof secret === 'string' && secret.length > 0) {
+        const probeModelId = configuredModels[0] ?? ids[0] ?? 'deepseek-flash'
+        const probe = await probeLiveModelInference({
+          baseURL,
+          api,
+          apiKey: secret,
+          modelId: probeModelId,
+          timeoutMs: 10_000,
+        })
+        if (probe.state !== 'ok') {
+          return { ok: true, result: { state: probe.state, latencyMs: probe.latencyMs, host, ...binding } }
+        }
+        return {
+          ok: true,
+          result: {
+            state: 'ok',
+            modelIds: ids.length > 0 ? ids : (probe.modelIds ?? [probeModelId]),
+            latencyMs: probe.latencyMs,
+            host,
+            ...binding,
+          },
+        }
+      }
       return { ok: true, result: { state: 'ok', modelIds: ids, latencyMs: Date.now() - startedAt, host, ...binding } }
     } catch (error) {
       const latencyMs = Date.now() - startedAt
@@ -2666,7 +2932,20 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       }
       const remote = error !== null && typeof error === 'object' ? (error as { readonly code?: unknown }) : undefined
       if (remote?.code === 'MISSING_CREDENTIAL') return { ok: true, result: { state: 'credential-missing', latencyMs, ...binding } }
-      if (remote?.code === 'DISCOVERY_UNSUPPORTED') return { ok: true, result: { state: 'unsupported', latencyMs, ...binding } }
+      if (remote?.code === 'DISCOVERY_UNSUPPORTED') {
+        if (typeof secret === 'string' && secret.length > 0) {
+          const probeModelId = configuredModels[0] ?? (api === 'anthropic-messages' ? 'claude-sonnet-4-20250514' : 'deepseek-flash')
+          const probe = await probeLiveModelInference({
+            baseURL,
+            api,
+            apiKey: secret,
+            modelId: probeModelId,
+            timeoutMs: 10_000,
+          })
+          return { ok: true, result: { ...probe, ...binding } }
+        }
+        return { ok: true, result: { state: 'unsupported', latencyMs, ...binding } }
+      }
       return { ok: true, result: { state: 'failed', latencyMs, ...binding } }
     }
   }

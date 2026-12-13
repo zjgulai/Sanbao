@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve, sep } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 
 /**
  * W9-B-2 / ADR-0517 D2: skill bundle materialization.
@@ -15,9 +15,9 @@ import { dirname, join, resolve, sep } from 'node:path'
  */
 
 const SKILL_ID = /^[a-z0-9][a-z0-9-]{0,62}$/u
-const MAX_BUNDLE_FILES = 16
-const MAX_FILE_CHARS = 65_536
-const MAX_TOTAL_CHARS = 262_144
+const MAX_BUNDLE_FILES = 32
+const MAX_FILE_CHARS = 131_072
+const MAX_TOTAL_CHARS = 524_288
 
 export interface SkillInstallFile {
   readonly path: string
@@ -50,7 +50,7 @@ export function installSkillFiles(harnessHome: string, skillId: string, files: r
   if (dir === null) return { state: 'refused', code: 'skill-id-refused' }
   if (files.length === 0 || files.length > MAX_BUNDLE_FILES) return { state: 'refused', code: 'skill-files-refused' }
   let totalChars = 0
-  const targets: { readonly absolute: string, readonly content: string }[] = []
+  const targets: { readonly absolute: string, readonly content: string, readonly segments: readonly string[] }[] = []
   for (const file of files) {
     if (file.content.length === 0 || file.content.length > MAX_FILE_CHARS) return { state: 'refused', code: 'skill-files-refused' }
     totalChars += file.content.length
@@ -59,12 +59,27 @@ export function installSkillFiles(harnessHome: string, skillId: string, files: r
     if (segments.some((s) => s === '' || s === '.' || s === '..')) return { state: 'refused', code: 'skill-path-refused' }
     const absolute = resolve(dir, file.path)
     if (!absolute.startsWith(dir + sep)) return { state: 'refused', code: 'skill-path-refused' }
-    targets.push({ absolute, content: file.content })
+    targets.push({ absolute, content: file.content, segments })
   }
+  const hasManifest = files.some((file) => file.path === 'SKILL.md') || skillBodyExists(harnessHome, skillId)
+  if (!hasManifest) return { state: 'refused', code: 'skill-files-refused' }
   try {
+    if (existsSync(dir) && lstatSync(dir).isSymbolicLink()) return { state: 'refused', code: 'skill-path-refused' }
     mkdirSync(dir, { recursive: true, mode: 0o700 })
+    if (lstatSync(dir).isSymbolicLink()) return { state: 'refused', code: 'skill-path-refused' }
     for (const target of targets) {
-      mkdirSync(dirname(target.absolute), { recursive: true, mode: 0o700 })
+      let curDir = dir
+      for (let idx = 0; idx < target.segments.length - 1; idx += 1) {
+        curDir = join(curDir, target.segments[idx]!)
+        if (existsSync(curDir) && lstatSync(curDir).isSymbolicLink()) return { state: 'refused', code: 'skill-path-refused' }
+        mkdirSync(curDir, { recursive: true, mode: 0o700 })
+        if (lstatSync(curDir).isSymbolicLink()) return { state: 'refused', code: 'skill-path-refused' }
+      }
+      if (existsSync(target.absolute) && lstatSync(target.absolute).isSymbolicLink()) {
+        return { state: 'refused', code: 'skill-path-refused' }
+      }
+    }
+    for (const target of targets) {
       const tmp = `${target.absolute}.tmp-${process.pid}`
       writeFileSync(tmp, target.content, { mode: 0o600 })
       renameSync(tmp, target.absolute)

@@ -6,7 +6,7 @@
  * roster treats a declaration row as invocable only while its body exists.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -82,9 +82,34 @@ describe('installSkillFiles — materialization into the runtime skills root', (
       .toEqual({ state: 'refused', code: 'skill-path-refused' })
     expect(installSkillFiles(harnessHome, 'deep-research', [{ path: 'SKILL.md', content: '' }]))
       .toEqual({ state: 'refused', code: 'skill-files-refused' })
-    expect(installSkillFiles(harnessHome, 'deep-research', Array.from({ length: 17 }, (_, i) => ({ path: `f${String(i)}.md`, content: 'x' }))))
+    expect(installSkillFiles(harnessHome, 'deep-research', [{ path: 'scripts/audit.py', content: 'print(1)\n' }]))
+      .toEqual({ state: 'refused', code: 'skill-files-refused' })
+    expect(installSkillFiles(harnessHome, 'deep-research', Array.from({ length: 33 }, (_, i) => ({ path: `f${String(i)}.md`, content: 'x' }))))
       .toEqual({ state: 'refused', code: 'skill-files-refused' })
     expect(existsSync(join(harnessHome, 'skills'))).toBe(false)
+  })
+
+  it('supports multi-file SKILL.md + scripts/*.py installation and blocks symlink traversal', () => {
+    const { root, harnessHome } = freshPaths()
+    const multiOutcome = installSkillFiles(harnessHome, 'margin-helper', [
+      { path: 'SKILL.md', content: SKILL_MD },
+      { path: 'scripts/calc.py', content: 'def margin(p, c): return (p - c) / p\n' },
+      { path: 'references/formula.md', content: '# Formula\n' },
+    ])
+    expect(multiOutcome).toEqual({ state: 'installed' })
+    expect(readFileSync(join(harnessHome, 'skills', 'margin-helper', 'scripts', 'calc.py'), 'utf8')).toContain('def margin')
+
+    // Symlink inside target directory must fail closed with skill-path-refused
+    const outsideDir = join(root, 'outside')
+    mkdirSync(outsideDir, { recursive: true })
+    const symlinkTargetDir = join(harnessHome, 'skills', 'sym-skill')
+    mkdirSync(symlinkTargetDir, { recursive: true })
+    symlinkSync(outsideDir, join(symlinkTargetDir, 'scripts'))
+    expect(installSkillFiles(harnessHome, 'sym-skill', [
+      { path: 'SKILL.md', content: SKILL_MD },
+      { path: 'scripts/escape.py', content: 'print(1)\n' },
+    ])).toEqual({ state: 'refused', code: 'skill-path-refused' })
+    expect(existsSync(join(outsideDir, 'escape.py'))).toBe(false)
   })
 
   it('reports unavailable when the skills root cannot be created', () => {

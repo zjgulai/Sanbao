@@ -91,6 +91,9 @@ const metadata = {
     // `readArtifactTrialBuild` (apps/sage-shell/src/main/authority/trial-mode.ts) 只认同 true。
     // 缺席与 false 等价——生产构建不会因为旧产物没有这个字段而意外进入试用模式。
     trialBuild: config.trialBuild,
+    ...(config.distribution === 'release'
+      ? { updateFeedUrl: process.env.SAGE_UPDATE_FEED_URL?.trim() || config.updateFeedUrl || 'https://sagegogo.com/releases' }
+      : {}),
   },
   runtime: {
     electronVersion: config.electronVersion,

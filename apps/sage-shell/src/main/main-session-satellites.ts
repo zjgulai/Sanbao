@@ -450,22 +450,24 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     const prefix = inputSelections.carryPrefix(request.matterRef)
     const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
     const boundPreset = deps.sessionContextBindings?.get(request.matterRef)?.activePresetId ?? null
-    const runtimeEmbed = resolveRuntimeEmbeddingClient()
+    const runtimeEmbed = resolveRuntimeEmbeddingClient(process.env, undefined, paths.root)
     let queryVector: readonly number[] | null = null
     if (runtimeEmbed !== null) {
       await syncMissingRecallVectorsAsync(paths.root, runtimeEmbed, 16).catch(() => 0)
       queryVector = await runtimeEmbed.embed(prefix + request.text).catch(() => null)
     }
+    const trustedRoot = trustedDefaultWorkspaceRoot(request.matterRef) ?? request.workspaceRoot
     const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, {
       deferPersist: true,
       matterRef: request.matterRef,
       workspaceRef: deps.workspaceRefOf?.(request.matterRef) ?? null,
+      workspaceRoot: trustedRoot,
       activePresetId: boundPreset ?? request.agentPreset ?? null,
       ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }),
       liveMcpTools,
       ...(runtimeEmbed === null ? {} : { queryVector, embedModel: runtimeEmbed.model }),
     })
-    const outcome = await sessionChannel.send({ ...request, text: enriched.enrichedText })
+    const outcome = await sessionChannel.send({ ...request, workspaceRoot: trustedRoot, text: enriched.enrichedText })
     if (outcome.state === 'accepted' || outcome.state === 'deferred') {
       enriched.commit(request.matterRef)
       inputSelections.consume(request.matterRef)
@@ -561,6 +563,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       return facts
     },
     recallKnowledge: (query, limit) => searchRecallUnified(paths.root, query, limit),
+    excludeSessionIds: () => new Set(sideChats.sessionIds?.() ?? []),
     customExperts: () => {
       const read = readExpertDirectory(paths.root)
       return read.state === 'read' ? read.experts : []
