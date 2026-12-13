@@ -3688,6 +3688,23 @@ export type McpRouteWriteRequest =
   | { readonly action: 'oauth-refresh', readonly serverName: string, readonly url: string, readonly clientId?: string }
   /** T-W2-02: delete local credentials first; the remote RFC 7009 call is a separate honest axis. */
   | { readonly action: 'oauth-revoke', readonly serverName: string }
+  /** MCP-HOST-02: 4-step admission smoke check (handshake, tools/list, secret echo, annotations). */
+  | {
+    readonly action: 'smoke-check'
+    readonly connectorId?: string
+    readonly productSlug: string
+    readonly tier?: import('../base/mcp-universal-contract.js').ConnectorTier
+    readonly transport: import('../base/mcp-universal-contract.js').UniversalTransport
+    readonly url?: string
+    readonly headers?: Readonly<Record<string, string>>
+    readonly toolsets?: readonly string[]
+    readonly waitBudgetSec?: number
+    readonly command?: string
+    readonly args?: readonly string[]
+    readonly cwd?: string
+    readonly env?: Readonly<Record<string, string>>
+    readonly unannotatedToolFallback?: import('../base/mcp-universal-contract.js').UnannotatedToolFallback
+  }
 
 /** T17 (ADR-0486): the closed `/.sage/extensions/install` write grammar — one third-party
  *  dependency plus its mount-row id. `peerRange` is the card's declared engines.dsh claim

@@ -161,6 +161,7 @@ describe('layout', () => {
     builtHostScope.add('base/record.js')
     builtHostScope.add('base/probe-log.js')
     builtHostScope.add('base/mcp-tool-classifier.js')
+    builtHostScope.add('base/mcp-universal-contract.js')
     builtHostScope.add('profile/paths.js')
     builtHostScope.add('profile/digest.js')
     builtHostScope.add('profile/sage-seatbelt.js')

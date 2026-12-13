@@ -374,6 +374,8 @@ export const BRIDGE_ENDPOINTS: Readonly<Record<string, 'read' | 'interactive' | 
   // MKB-05 (ADR-0588): one-shot probe against a candidate MCP config without registering tools
   // or writing `cordis.local.patch.yml`. Ephemeral secrets live only in the call stack and are redacted.
   'mcp/probe': 'read',
+  // MCP-HOST-02 (ADR-0661): 4-step universal connector smoke check (handshake, tools/list, secret echo, annotations).
+  'mcp/smoke-check': 'read',
   // A11: the whole model-visible tool registry, not only the `mcp__` rows `mcp/tools` folds.
   // Each row keeps the name/description the model sees plus its parameter names; the full JSON
   // Schema stays in the runtime instead of riding every state poll. Read-only.

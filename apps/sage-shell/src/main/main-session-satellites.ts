@@ -814,6 +814,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     mcpSave: (request: McpSaveRequest) => mcpStore.save(request),
     mcpDelete: (id: string, deleteOptions?: { readonly clearCredentials?: boolean }) => mcpStore.remove(id, deleteOptions),
     mcpProbe: (request: McpProbeRequest) => mcpStore.probe(request),
+    mcpSmokeCheck: (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'smoke-check' }>) => mcpStore.smokeCheck(request),
     mcpRestartHost: async ({ force }: { readonly force: boolean }) => {
       if (!force) {
         let busy = false

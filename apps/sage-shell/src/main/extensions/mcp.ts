@@ -31,7 +31,10 @@ import type {
   McpAutoCreateKnowledgeBaseInput,
   McpEditableConfig,
   McpProbeResultView,
+  McpRouteWriteRequest,
 } from '../../appservice/contracts.js'
+import type { McpSmokeCheckReport } from '../../base/mcp-universal-contract.js'
+import { resolveMacArm64Runtimes } from './mac-arm64-runtime-resolver.js'
 import type { OperationStepReceipt } from '../../domain/evo-contracts.js'
 import type { OperationReceiptStore } from './operation-receipt-store.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
@@ -101,6 +104,7 @@ export type McpWriteOutcome =
   | { readonly state: 'saved', readonly server: McpServerView, readonly restartRequired?: boolean, readonly createdBaseId?: string, readonly operationSteps?: readonly OperationStepReceipt[] }
   | { readonly state: 'deleted', readonly id: string, readonly operationSteps?: readonly OperationStepReceipt[] }
   | { readonly state: 'probed', readonly result: McpProbeResultView }
+  | { readonly state: 'smoke-checked', readonly report: McpSmokeCheckReport }
   | { readonly state: 'restarting' }
   | { readonly state: 'oauth-authorized', readonly serverName: string, readonly credentialRef: string, readonly resource: string, readonly expiresAt: string | null }
   | { readonly state: 'revoked', readonly serverName: string, readonly remote: 'revoked' | 'unavailable' | 'failed', readonly local: 'cleared' | 'vault-only', readonly code?: string }
@@ -666,6 +670,47 @@ export function createMcpStore(deps: McpStoreDeps) {
     return { state: 'probed', result: answer.result }
   }
 
+  const smokeCheckImpl = async (
+    request: Extract<McpRouteWriteRequest, { readonly action: 'smoke-check' }>,
+  ): Promise<McpWriteOutcome> => {
+    const runtimeRes = request.transport === 'stdio'
+      ? resolveMacArm64Runtimes({ sageRoot: deps.sageRoot, homeDir })
+      : undefined
+    let answer: unknown
+    try {
+      answer = await deps.callBridge('mcp/smoke-check', [{
+        ...(request.connectorId === undefined ? {} : { connectorId: request.connectorId }),
+        productSlug: request.productSlug,
+        ...(request.tier === undefined ? {} : { tier: request.tier }),
+        transport: request.transport,
+        ...(request.url === undefined ? {} : { url: request.url }),
+        ...(request.headers === undefined ? {} : { headers: request.headers }),
+        ...(request.toolsets === undefined ? {} : { toolsets: request.toolsets }),
+        ...(request.waitBudgetSec === undefined ? {} : { waitBudgetSec: request.waitBudgetSec }),
+        ...(request.command === undefined ? {} : { command: request.command }),
+        ...(request.args === undefined ? {} : { args: request.args }),
+        ...(request.cwd === undefined ? {} : { cwd: request.cwd }),
+        ...(runtimeRes === undefined ? {} : { resolvedPath: runtimeRes.cleanPath }),
+        ...(request.env === undefined ? {} : { env: request.env }),
+        ...(request.unannotatedToolFallback === undefined ? {} : { unannotatedToolFallback: request.unannotatedToolFallback }),
+        timeoutMs: 10_000,
+      }])
+    } catch {
+      return { state: 'unavailable', code: 'bridge-unreachable' }
+    }
+    if (!isRecord(answer)) return { state: 'unavailable', code: 'mcp-smoke-check-unavailable' }
+    if (answer.ok !== true) {
+      return {
+        state: 'unavailable',
+        code: typeof answer.code === 'string' && answer.code !== '' ? answer.code : 'mcp-smoke-check-unavailable',
+      }
+    }
+    if (!isRecord(answer.result) || typeof answer.result.ok !== 'boolean' || typeof answer.result.toolCount !== 'number') {
+      return { state: 'unavailable', code: 'mcp-smoke-check-unreadable' }
+    }
+    return { state: 'smoke-checked', report: answer.result as unknown as McpSmokeCheckReport }
+  }
+
   return {
     catalog: async (): Promise<McpServersStatus> => {
       const rows = readRows()
@@ -690,5 +735,6 @@ export function createMcpStore(deps: McpStoreDeps) {
     remove: (id: string, removeOptions?: { readonly clearCredentials?: boolean }) =>
       serialize(() => removeImpl(id, removeOptions)),
     probe: (request: McpProbeRequest) => probeImpl(request),
+    smokeCheck: (request: Extract<McpRouteWriteRequest, { readonly action: 'smoke-check' }>) => smokeCheckImpl(request),
   }
 }

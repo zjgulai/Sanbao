@@ -32,6 +32,14 @@ import type { SessionPageSource, SessionQueryProviderLike } from './session-page
 import type { UserQuestionsRelay } from './user-questions-relay.js'
 import type { ApprovalRelay } from './approval-relay.js'
 import { isRecord } from '../base/record.js'
+import {
+  PRODUCT_SLUG_RE,
+  SECRET_PLACEHOLDER_EXACT_RE,
+  type ConnectorTier,
+  type UnannotatedToolFallback,
+  type UniversalTransport,
+} from '../base/mcp-universal-contract.js'
+import { runConnectorSmokeCheck } from './mcp-smoke-check.js'
 
 export { BRIDGE_ENDPOINTS }
 
@@ -1952,6 +1960,103 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       cancellation.abort()
       ephemeralMap.clear()
       ephemeralSecrets.clear()
+    }
+  }
+
+  if (endpoint === 'mcp/smoke-check') {
+    if (payload.length !== 1 || !isRecord(payload[0])) return { ok: false, code: 'bridge-payload-invalid' }
+    const req = payload[0]
+    const reqAllowed = new Set([
+      'connectorId', 'productSlug', 'tier', 'transport', 'url', 'headers',
+      'toolsets', 'waitBudgetSec', 'command', 'args', 'cwd', 'resolvedPath',
+      'env', 'unannotatedToolFallback', 'ephemeralSecrets', 'ephemeralCredentials', 'timeoutMs',
+    ])
+    if (!Object.keys(req).every((k) => reqAllowed.has(k))) return { ok: false, code: 'bridge-payload-invalid' }
+    const productSlug = typeof req.productSlug === 'string' && PRODUCT_SLUG_RE.test(req.productSlug)
+      ? req.productSlug : undefined
+    if (productSlug === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    const transport = req.transport === 'streamable-http' || req.transport === 'sse'
+      || req.transport === 'auto-http' || req.transport === 'stdio'
+      ? req.transport as UniversalTransport : undefined
+    if (transport === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    const tier: ConnectorTier = req.tier === 'L1-EMG' ? 'L1-EMG' : 'L0-UNIVERSAL'
+    if (req.tier !== undefined && req.tier !== 'L1-EMG' && req.tier !== 'L0-UNIVERSAL') {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    const fallback: UnannotatedToolFallback = req.unannotatedToolFallback === 'deny' ? 'deny' : 'require-approval'
+    const timeoutMs = req.timeoutMs === undefined ? 10_000 : req.timeoutMs
+    if (typeof timeoutMs !== 'number' || !Number.isSafeInteger(timeoutMs) || timeoutMs < 500 || timeoutMs > 20_000) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    const secretMap = new Map<string, string>()
+    const secretSet = new Set<string>()
+    if (req.ephemeralCredentials !== undefined) {
+      if (!isRecord(req.ephemeralCredentials)) return { ok: false, code: 'bridge-payload-invalid' }
+      for (const [refKey, refVal] of Object.entries(req.ephemeralCredentials).slice(0, 16)) {
+        if (typeof refVal !== 'string' || refVal.length === 0 || refVal.length > 512) {
+          return { ok: false, code: 'bridge-payload-invalid' }
+        }
+        secretMap.set(refKey, refVal)
+        secretSet.add(refVal)
+      }
+    }
+    if (req.ephemeralSecrets !== undefined) {
+      if (!Array.isArray(req.ephemeralSecrets) || req.ephemeralSecrets.length > 16
+        || req.ephemeralSecrets.some((s) => typeof s !== 'string' || s.length === 0 || s.length > 512)) {
+        return { ok: false, code: 'bridge-payload-invalid' }
+      }
+      for (const s of req.ephemeralSecrets as readonly string[]) secretSet.add(s)
+    }
+
+    const resolveMapSecrets = (rawMap: unknown): Record<string, string> | undefined => {
+      if (rawMap === undefined) return undefined
+      if (!isRecord(rawMap)) return undefined
+      const out: Record<string, string> = {}
+      for (const [k, v] of Object.entries(rawMap)) {
+        if (typeof v !== 'string') continue
+        const exact = SECRET_PLACEHOLDER_EXACT_RE.exec(v.trim())
+        if (exact !== null && exact[2] !== undefined && secretMap.has(exact[2])) {
+          const plain = secretMap.get(exact[2])!
+          const prefix = exact[1] ?? ''
+          out[k] = prefix !== '' && /^Bearer\s+/iu.test(plain) ? plain : `${prefix}${plain}`
+        } else {
+          out[k] = v
+        }
+      }
+      return out
+    }
+
+    const headers = resolveMapSecrets(req.headers)
+    const resolvedEnvVars = resolveMapSecrets(req.env)
+    const cancellation = new AbortController()
+    try {
+      const report = await runConnectorSmokeCheck({
+        ...(typeof req.connectorId === 'string' && req.connectorId !== '' ? { connectorId: req.connectorId } : {}),
+        productSlug,
+        tier,
+        transport,
+        ...(typeof req.url === 'string' ? { url: req.url } : {}),
+        ...(headers === undefined ? {} : { headers }),
+        ...(Array.isArray(req.toolsets) && req.toolsets.every((t) => typeof t === 'string') ? { toolsets: req.toolsets } : {}),
+        ...(typeof req.waitBudgetSec === 'number' && Number.isFinite(req.waitBudgetSec) ? { waitBudgetSec: req.waitBudgetSec } : {}),
+        ...(typeof req.command === 'string' ? { command: req.command } : {}),
+        ...(Array.isArray(req.args) && req.args.every((a) => typeof a === 'string') ? { args: req.args } : {}),
+        ...(typeof req.cwd === 'string' ? { cwd: req.cwd } : {}),
+        ...(typeof req.resolvedPath === 'string' ? { resolvedPath: req.resolvedPath } : {}),
+        ...(resolvedEnvVars === undefined ? {} : { explicitEnv: resolvedEnvVars }),
+        unannotatedToolFallback: fallback,
+        secretValues: [...secretSet],
+        timeoutMs,
+        signal: cancellation.signal,
+      })
+      const cleanReport = report.error === undefined
+        ? report
+        : { ...report, error: redactEphemeralText(report.error, secretSet).slice(0, 512) }
+      return crossable(cleanReport)
+    } finally {
+      cancellation.abort()
+      secretMap.clear()
+      secretSet.clear()
     }
   }
 

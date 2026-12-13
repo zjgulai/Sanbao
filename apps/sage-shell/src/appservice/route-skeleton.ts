@@ -3043,6 +3043,47 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
     if (typeof record.serverName !== 'string' || !readBoundedTextField(record.serverName, 64)) return undefined
     return { action: 'oauth-revoke', serverName: record.serverName }
   }
+  if (record.action === 'smoke-check') {
+    const allowed = [
+      'action', 'connectorId', 'productSlug', 'tier', 'transport', 'url', 'headers',
+      'toolsets', 'waitBudgetSec', 'command', 'args', 'cwd', 'env', 'unannotatedToolFallback',
+    ]
+    if (!Object.keys(record).every((key) => allowed.includes(key))) return undefined
+    if (typeof record.productSlug !== 'string' || !/^[a-z][a-z0-9_]{1,23}$/u.test(record.productSlug)) return undefined
+    if (record.transport !== 'streamable-http' && record.transport !== 'sse'
+      && record.transport !== 'auto-http' && record.transport !== 'stdio') return undefined
+    if (record.tier !== undefined && record.tier !== 'L1-EMG' && record.tier !== 'L0-UNIVERSAL') return undefined
+    if (record.connectorId !== undefined && !readBoundedTextField(record.connectorId, 64)) return undefined
+    if (record.url !== undefined && !readBoundedTextField(record.url, 512)) return undefined
+    if (record.headers !== undefined && !readStringMap(record.headers)) return undefined
+    if (record.toolsets !== undefined && (!Array.isArray(record.toolsets) || record.toolsets.length > 32
+      || !record.toolsets.every((t) => typeof t === 'string' && t.length <= 64))) return undefined
+    if (record.waitBudgetSec !== undefined && (typeof record.waitBudgetSec !== 'number' || !Number.isFinite(record.waitBudgetSec) || record.waitBudgetSec <= 0 || record.waitBudgetSec > 300)) return undefined
+    if (record.command !== undefined && !readBoundedTextField(record.command, 512)) return undefined
+    if (record.args !== undefined && (!Array.isArray(record.args) || record.args.length > 64
+      || !record.args.every((arg) => typeof arg === 'string' && arg.length <= 512))) return undefined
+    if (record.cwd !== undefined && !readBoundedTextField(record.cwd, 512)) return undefined
+    if (record.env !== undefined && !readStringMap(record.env)) return undefined
+    if (record.unannotatedToolFallback !== undefined
+      && record.unannotatedToolFallback !== 'require-approval'
+      && record.unannotatedToolFallback !== 'deny') return undefined
+    return {
+      action: 'smoke-check',
+      productSlug: record.productSlug,
+      transport: record.transport,
+      ...(typeof record.connectorId === 'string' ? { connectorId: record.connectorId } : {}),
+      ...(record.tier !== undefined ? { tier: record.tier } : {}),
+      ...(typeof record.url === 'string' ? { url: record.url } : {}),
+      ...(record.headers !== undefined ? { headers: record.headers as Record<string, string> } : {}),
+      ...(record.toolsets !== undefined ? { toolsets: record.toolsets as string[] } : {}),
+      ...(record.waitBudgetSec !== undefined ? { waitBudgetSec: record.waitBudgetSec } : {}),
+      ...(typeof record.command === 'string' ? { command: record.command } : {}),
+      ...(record.args !== undefined ? { args: record.args as string[] } : {}),
+      ...(typeof record.cwd === 'string' ? { cwd: record.cwd } : {}),
+      ...(record.env !== undefined ? { env: record.env as Record<string, string> } : {}),
+      ...(record.unannotatedToolFallback !== undefined ? { unannotatedToolFallback: record.unannotatedToolFallback } : {}),
+    }
+  }
   if (record.action === 'oauth-start' || record.action === 'oauth-refresh') {
     const keys = Object.keys(record)
     const allowed = record.action === 'oauth-start'

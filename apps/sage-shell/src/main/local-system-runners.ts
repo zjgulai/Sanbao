@@ -90,6 +90,7 @@ export interface LocalSystemRunnerOptions {
   readonly mcpSave?: (request: McpSaveRequest) => Promise<McpWriteOutcome>
   readonly mcpDelete?: (id: string, options?: { readonly clearCredentials?: boolean }) => Promise<McpWriteOutcome>
   readonly mcpProbe?: (request: McpProbeRequest) => Promise<McpWriteOutcome>
+  readonly mcpSmokeCheck?: (request: Extract<McpRouteWriteRequest, { readonly action: 'smoke-check' }>) => Promise<McpWriteOutcome>
   readonly mcpRestartHost?: (request: { readonly force: boolean }) => Promise<McpWriteOutcome>
   readonly mcpOAuth?: (request: Extract<McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' | 'oauth-revoke' }>) => Promise<McpWriteOutcome>
   /** T17 (ADR-0486): the generational plugin-install store — status read + install write. */
@@ -1107,6 +1108,13 @@ function isMcpWriteOutcome(value: unknown): value is McpWriteOutcome {
   if (record.state === 'probed') {
     return hasExactKeys(record, ['result', 'state']) && isMcpProbeResultView(record.result)
   }
+  if (record.state === 'smoke-checked') {
+    return hasExactKeys(record, ['report', 'state'])
+      && isRecord(record.report)
+      && typeof record.report.ok === 'boolean'
+      && typeof record.report.toolCount === 'number'
+      && typeof record.report.handshakeMs === 'number'
+  }
   if (record.state === 'restarting') {
     return hasExactKeys(record, ['state'])
   }
@@ -1173,7 +1181,9 @@ export function createMcpWriteRunner(options: LocalSystemRunnerOptions): (reques
                 ? options.mcpProbe === undefined ? undefined : await options.mcpProbe(request)
                 : request.action === 'restart-host'
                   ? options.mcpRestartHost === undefined ? undefined : await options.mcpRestartHost({ force: request.force === true })
-                  : options.mcpOAuth === undefined ? undefined : await options.mcpOAuth(request)
+                  : request.action === 'smoke-check'
+                    ? options.mcpSmokeCheck === undefined ? undefined : await options.mcpSmokeCheck(request)
+                    : options.mcpOAuth === undefined ? undefined : await options.mcpOAuth(request)
           if (written === undefined
             || (beforeStatus !== undefined && options.vault?.status() !== beforeStatus)) {
             return { state: 'unavailable' as const }
