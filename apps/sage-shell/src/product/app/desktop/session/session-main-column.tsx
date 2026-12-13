@@ -5,7 +5,7 @@ import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../../experts/expert
 import { SKILL_DISPLAY_TITLES } from '../../../experts/skill-display-titles.js'
 import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
 import { MarkdownText, normalizeCiteUrl } from '../../markdown.js'
-import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
+import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews, DesktopUsage } from '../client/client.js'
 import type { DesktopAttachmentStatus } from '../composer/attachments.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
@@ -213,6 +213,8 @@ export interface SessionMainColumnProps {
   readonly onStopExecution?: () => void
   readonly workflowIntakeTitle?: string | null
   readonly onDismissWorkflowIntake?: () => void
+  readonly usage?: DesktopUsage
+  readonly onOpenBilling?: () => void
 }
 
 export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
@@ -292,6 +294,8 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     onStopExecution,
     workflowIntakeTitle,
     onDismissWorkflowIntake,
+    usage,
+    onOpenBilling,
   } = props
 
   const [expandedOlderKeys, setExpandedOlderKeys] = useState<ReadonlySet<string>>(() => new Set())
@@ -460,6 +464,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
       {...(matterRef === undefined ? {} : { matterRef })}
       {...(acceptance === undefined ? {} : { acceptance })}
       {...(deliverableContract === undefined ? {} : { deliverableContract })}
+      enableAppeal={true}
+      {...(knowledgeCoverage === undefined ? {} : { verifiedSourceCount: knowledgeCoverage.sources.length })}
+      {...(onSuggest === undefined ? {} : { onNextStep: (prompt) => onSuggest(prompt, false) })}
       {...(onAcceptanceChanged === undefined ? {} : { onDecided: onAcceptanceChanged })}
     />,
     renderReviewReport: () => <ReviewReportsSection
@@ -733,6 +740,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
       <SessionPlanCard
         {...(plans === undefined ? {} : { plans })}
         {...(matterRef === undefined ? {} : { matterRef })}
+        {...(usage === undefined ? {} : { usage })}
+        {...(knowledgeCoverage === undefined || knowledgeCoverage.sources.length === 0 ? {} : { knowledgeBasisSummary: `已挂载 ${String(knowledgeCoverage.sources.length)} 条知识来源 · 按平台规则核对` })}
+        {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
         {...(onPlansChanged === undefined ? {} : { onPlansChanged })}
         {...(onSuggest === undefined ? {} : { onReplan: (prompt: string) => onSuggest(prompt, false) })}
       />

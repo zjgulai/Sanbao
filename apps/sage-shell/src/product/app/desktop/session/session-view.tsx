@@ -25,7 +25,7 @@ import { useSessionSuggestions } from './use-session-suggestions.js'
 import { useSideChatLocalState } from './side-chat-local-state.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
+import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews, DesktopUsage } from '../client/client.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopJobs, DesktopModelQueue, DesktopPendingItem, DesktopPlans, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import type { DesktopTurnStream } from './session-turns.js'
 import type { ContentReviewReportDTO, DiagnosticAction } from '../../../../domain/evo-contracts.js'
@@ -147,6 +147,8 @@ export interface DesktopSessionViewProps {
   readonly currentDraft?: string
   readonly onStopExecution?: () => void
   readonly initialWorkflowIntakeTitle?: string | null
+  readonly usage?: DesktopUsage
+  readonly onOpenBilling?: () => void
 }
 
 export { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection }
@@ -160,7 +162,7 @@ export function DesktopSessionView({
   terminal = null, jobs = null, toolResults = null, plans = null, onPlansChanged, sideChats = null, matterRef, sessionId = null, agentPreset = null, onSideChatChanged, reviews, onReviewsChanged, onTitleCommit,
   onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
-  onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onApplyContentReview, onRetryTurn, onConfigureModels, onOpenOrchestration, onStopExecution, initialWorkflowIntakeTitle = null,
+  onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onApplyContentReview, onRetryTurn, onConfigureModels, onOpenOrchestration, onStopExecution, initialWorkflowIntakeTitle = null, usage, onOpenBilling,
   dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft,
 }: DesktopSessionViewProps): ReactNode {
   const [railClosed, setRailClosed] = useState(() => consumeUiChromeRecoveryField('rightRailClosed') ?? true)
@@ -720,6 +722,8 @@ export function DesktopSessionView({
           {...(onApplyContentReview === undefined ? {} : { onApplyContentReview })}
           {...(attachments === undefined ? {} : { attachments })}
           {...(onStopExecution === undefined ? {} : { onStopExecution })}
+          {...(usage === undefined ? {} : { usage })}
+          {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
           {...(workflowIntakeTitle === null ? {} : { workflowIntakeTitle, onDismissWorkflowIntake: () => setWorkflowIntakeTitle(null) })}
         />
         {fallbackDockVisible
@@ -772,6 +776,8 @@ export function DesktopSessionView({
               openTick: sideChatOpenTick,
               localState: sideChatLocal,
               sideChats,
+              quotedExcerpt: turnStatusSummary ?? messages.filter((m) => m.role === 'assistant').at(-1)?.text.slice(0, 120) ?? null,
+              ...(onSuggest === undefined ? {} : { onAdoptToMain: (text: string) => onSuggest(text, true) }),
               ...(matterRef === undefined ? {} : { matterRef }),
               onClose: closeSideChat,
               ...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged }),

@@ -70,10 +70,18 @@ export function SessionCompanionBrowserPanel({
   const [address, setAddress] = useState('https://sellercentral.amazon.com/')
   const [activeUrl, setActiveUrl] = useState<string | null>(null)
   const [pageTitle, setPageTitle] = useState('')
+  const [mode, setMode] = useState<'observe' | 'takeover'>('observe')
   const [busy, setBusy] = useState(false)
   const [urlError, setUrlError] = useState('')
   const [excerptDraft, setExcerptDraft] = useState('')
   const [excerptNote, setExcerptNote] = useState('')
+  const [captureReceipt, setCaptureReceipt] = useState<{
+    readonly width: number
+    readonly height: number
+    readonly byteLength: number
+    readonly capturedAt: string
+    readonly excerpt: string
+  } | null>(null)
   const slotRef = useRef<HTMLDivElement | null>(null)
   const activeRef = useRef(false)
   activeRef.current = activeUrl !== null
@@ -112,7 +120,32 @@ export function SessionCompanionBrowserPanel({
       await runCompanionBrowserAction({ action: 'companion-close' })
       setActiveUrl(null)
       setPageTitle('')
+      setCaptureReceipt(null)
       setUrlError('')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const captureCurrentPage = async () => {
+    setBusy(true)
+    setUrlError('')
+    try {
+      const outcome = await runCompanionBrowserAction({ action: 'companion-capture' })
+      if (outcome.state === 'captured') {
+        setCaptureReceipt({
+          width: outcome.width,
+          height: outcome.height,
+          byteLength: outcome.byteLength,
+          capturedAt: outcome.capturedAt,
+          excerpt: outcome.excerpt,
+        })
+        setExcerptNote(`已截取当前画面（${String(outcome.width)}×${String(outcome.height)}），同步写入系统剪贴板。`)
+        return
+      }
+      if (outcome.state === 'refused') {
+        setUrlError(explainRefusal('截取当前画面失败', outcome.code))
+      }
     } finally {
       setBusy(false)
     }
@@ -160,7 +193,44 @@ export function SessionCompanionBrowserPanel({
   }, [])
 
   return (
-    <div className="companion-browser-panel" aria-label="受控沙盒伴随浏览器">
+    <div className="companion-browser-panel" aria-label="受控沙盒伴随浏览器" data-companion-mode={mode}>
+      <div className="companion-mode-bar">
+        <span className="sage-tone-badge" data-tone={mode === 'takeover' ? 'warning' : 'brand'}>
+          {mode === 'takeover' ? '伴生浏览器：人工接管' : '伴生浏览器：观察模式'}
+        </span>
+        <div className="sg-segmented" role="group" aria-label="伴生浏览器控制模式">
+          <button
+            type="button"
+            aria-pressed={mode === 'observe'}
+            className={mode === 'observe' ? 'sg-segmented-item is-selected' : 'sg-segmented-item'}
+            onClick={() => setMode('observe')}
+          >
+            观察模式
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === 'takeover'}
+            className={mode === 'takeover' ? 'sg-segmented-item is-selected' : 'sg-segmented-item'}
+            onClick={() => setMode('takeover')}
+          >
+            人工接管
+          </button>
+        </div>
+        <button
+          type="button"
+          className="text-button"
+          aria-label="截取当前画面"
+          disabled={activeUrl === null || busy}
+          onClick={() => { void captureCurrentPage() }}
+        >
+          截取当前画面
+        </button>
+      </div>
+      {mode === 'takeover'
+        ? <p className="control-note" role="status">
+          已切换至人工接管：可在下方浏览视图处理登录、验证码或筛选，完成后切回观察模式。
+        </p>
+        : null}
       <div className="settings-observed-row">
         <input
           type="url"
@@ -176,12 +246,30 @@ export function SessionCompanionBrowserPanel({
           <button type="button" className="text-button" aria-label="刷新伴随浏览器" disabled={busy}
             onClick={() => { void navigate(activeUrl) }}>刷新</button>
           <button type="button" className="text-button" aria-label="关闭伴随浏览器视图" disabled={busy}
-            onClick={() => { void closeView() }}>关闭视图</button>
+            onClick={() => { void closeView() }}>停止浏览器</button>
         </> : null}
         <button type="button" className="text-button" aria-label="在系统浏览器打开" disabled={busy}
           onClick={() => { void openDesktopExternalLink(activeUrl ?? address.trim()) }}>系统浏览器</button>
       </div>
       {urlError !== '' ? <p className="page-note" role="alert">{urlError}</p> : null}
+      {captureReceipt !== null
+        ? <div className="companion-capture-bar" role="status" data-companion-capture="ready">
+          <span className="control-note">{`画面快照 ${String(captureReceipt.width)}×${String(captureReceipt.height)}（${String(captureReceipt.byteLength)} 字节）`}</span>
+          {onInsertExcerpt !== undefined
+            ? <button
+              type="button"
+              className="text-button"
+              aria-label="插入截图引用"
+              onClick={() => {
+                onInsertExcerpt(captureReceipt.excerpt)
+                setExcerptNote('已将画面快照引用按防注入围栏填入输入框。')
+              }}
+            >
+              插入截图引用
+            </button>
+            : null}
+        </div>
+        : null}
       <div
         ref={slotRef}
         className="companion-browser-slot"

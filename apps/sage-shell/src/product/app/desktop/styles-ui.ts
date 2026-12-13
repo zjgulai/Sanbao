@@ -116,4 +116,33 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .sage-approval-diff-list [data-diff-kind="add"] { color: var(--sage-brand); }
 .sage-desktop .approval-snapshot-option { padding-top: 4px; }
 .sage-desktop .knowledge-coverage-privacy { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 6px; background: var(--sage-raised); font-size: var(--sage-fs-sm); color: var(--sage-ink); }
+.sage-desktop .sage-quote-card { display: flex; flex-direction: column; gap: 10px; }
+.sage-desktop .sage-quote-rows { display: flex; flex-direction: column; gap: 6px; }
+.sage-desktop .sage-quote-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: var(--sage-fs-sm); }
+.sage-desktop .sage-quote-label { color: var(--sage-muted); flex-shrink: 0; }
+.sage-desktop .sage-quote-details { padding: 8px 10px; border-radius: 6px; background: var(--sage-raised); display: flex; flex-direction: column; gap: 6px; }
+.sage-desktop .content-review-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.sage-desktop .content-review-diff { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.sage-desktop .content-review-diff-del { border-left: 2px solid var(--sage-danger); padding-left: 8px; color: var(--sage-danger); }
+.sage-desktop .content-review-diff-add { border-left: 2px solid var(--sage-brand); padding-left: 8px; color: var(--sage-ink); }
+.sage-desktop .content-review-proposal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.sage-desktop .delivery-source-verify { padding: 6px 10px; border-radius: 6px; background: var(--sage-raised); }
+.sage-desktop .delivery-appeal-status { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .delivery-appeal-timeline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .delivery-appeal-step { padding: 2px 8px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: var(--sage-fs-xs); color: var(--sage-muted); }
+.sage-desktop .delivery-appeal-step.is-done { border-color: var(--sage-brand-border); color: var(--sage-ink); }
+.sage-desktop .delivery-appeal-step.is-active { border-color: var(--sage-brand); color: var(--sage-brand); font-weight: 500; }
+.sage-desktop .delivery-next-steps { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .appeal-modal-section { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.sage-desktop .appeal-modal-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sage-desktop .side-chat-quote { margin: 8px 0; padding: 8px 10px; border-left: 2px solid var(--sage-brand); border-radius: 6px; background: var(--sage-raised); font-size: var(--sage-fs-sm); display: flex; flex-direction: column; gap: 4px; }
+.sage-desktop .side-chat-bubble { padding: 6px 8px; border-radius: 6px; background: var(--sage-raised); margin-bottom: 6px; }
+.sage-desktop .side-chat-bubble-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.sage-desktop .companion-mode-bar, .sage-desktop .companion-capture-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .orch-phase-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.sage-desktop .orch-phase-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-raised); font-size: var(--sage-fs-xs); }
+.sage-desktop .orch-legend { font-size: var(--sage-fs-xs); color: var(--sage-muted); margin-bottom: 8px; }
+.sage-desktop .orch-canvas-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: 12px; align-items: start; }
+.sage-desktop .orch-step-inspector { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .orch-inspector-deps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 `

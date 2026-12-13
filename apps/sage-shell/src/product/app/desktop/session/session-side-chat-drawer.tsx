@@ -14,6 +14,8 @@ export interface SessionSideChatDrawerProps {
   readonly open: boolean
   readonly sideChats: DesktopSideChats
   readonly matterRef?: string
+  readonly quotedExcerpt?: string | null
+  readonly onAdoptToMain?: (text: string) => void
   readonly onClose?: () => void
   readonly onChanged?: () => void
   readonly localState?: SideChatLocalController
@@ -24,6 +26,8 @@ export function SessionSideChatDrawer({
   open,
   sideChats,
   matterRef,
+  quotedExcerpt,
+  onAdoptToMain,
   onClose,
   onChanged,
   localState,
@@ -50,17 +54,25 @@ export function SessionSideChatDrawer({
     aria-label="侧聊抽屉"
     data-panel="side-chat">
     <header className="sage-chat-card-head">
-      <strong><Icon name="chat" size={14} /> 侧聊</strong>
+      <strong><Icon name="chat" size={14} /> 侧边追问</strong>
       {onClose === undefined
         ? null
         : <button type="button" className="icon-button" aria-label="关闭侧聊抽屉" onClick={onClose}>
           <Icon name="close" size={14} />
         </button>}
     </header>
+    <p className="control-note">独立支线上下文 · 不污染主任务记录</p>
+    {quotedExcerpt !== undefined && quotedExcerpt !== null && quotedExcerpt.trim() !== ''
+      ? <blockquote className="side-chat-quote" data-sidechat-quote="true">
+        <strong>引用上下文</strong>
+        <span>{quotedExcerpt}</span>
+      </blockquote>
+      : null}
     <SideChatsSection
       sideChats={sideChats}
       {...(localState === undefined ? {} : { localState })}
       {...(matterRef === undefined ? {} : { matterRef })}
+      {...(onAdoptToMain === undefined ? {} : { onAdoptToMain })}
       {...(onChanged === undefined ? {} : { onChanged })} />
   </div>
 }

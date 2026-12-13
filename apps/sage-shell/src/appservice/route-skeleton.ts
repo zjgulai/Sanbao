@@ -3416,7 +3416,7 @@ function parseExternalLinkRequest(body: string): ExternalLinkRouteRequest | unde
     const bounds = parseCompanionBounds(record.bounds)
     return bounds === undefined ? undefined : { action: 'companion-bounds', bounds }
   }
-  if (record.action === 'companion-extract' || record.action === 'companion-close') {
+  if (record.action === 'companion-extract' || record.action === 'companion-capture' || record.action === 'companion-close') {
     return keys.length === 1 ? { action: record.action } : undefined
   }
   if (keys.length === 1 && keys[0] === 'updater' && record.updater !== null && typeof record.updater === 'object' && !Array.isArray(record.updater)) {

@@ -10,7 +10,7 @@
  * - Extracted webpage content is sanitized and wrapped inside `<untrusted_reference>` before crossing back.
  */
 import type { Rectangle } from 'electron'
-import { BrowserWindow, WebContentsView } from 'electron'
+import { BrowserWindow, WebContentsView, clipboard } from 'electron'
 
 import type { CompanionBrowserBounds, CompanionBrowserOutcome, CompanionBrowserRequest } from '../../appservice/contracts.js'
 import { previewBoundsFromSlot } from './preview-window.js'
@@ -94,6 +94,7 @@ export interface CompanionViewHandle {
   readonly getTitle: () => string
   readonly setBounds: (bounds: Rectangle) => void
   readonly executeJavaScript: <T>(script: string) => Promise<T>
+  readonly capturePage?: () => Promise<{ readonly width: number; readonly height: number; readonly byteLength: number }>
   readonly destroy: () => void
 }
 
@@ -196,6 +197,17 @@ function createElectronView(parent: BrowserWindow, initialBounds: Rectangle): Co
       if (!destroyed && !parent.isDestroyed()) view.setBounds(bounds)
     },
     executeJavaScript: <T>(script: string) => view.webContents.executeJavaScript(script) as Promise<T>,
+    capturePage: async () => {
+      const image = await view.webContents.capturePage()
+      const png = image.toPNG()
+      const size = image.getSize()
+      try {
+        clipboard.writeImage(image)
+      } catch {
+        /* Clipboard writes stay best-effort in headless or restricted sessions. */
+      }
+      return { width: size.width, height: size.height, byteLength: png.byteLength }
+    },
     destroy: () => {
       if (destroyed) return
       destroyed = true
@@ -257,6 +269,29 @@ export function createCompanionBrowserController(deps: CompanionBrowserDeps) {
       lastSlotBounds = request.bounds
       activeView.setBounds(computeScaledBounds(deps.getParentWindow(), request.bounds))
       return { state: 'updated' }
+    }
+    if (request.action === 'companion-capture') {
+      if (activeView === null) return { state: 'refused', code: 'companion-not-open' }
+      if (activeView.capturePage === undefined) return { state: 'refused', code: 'companion-capture-unsupported' }
+      try {
+        const snapshot = await activeView.capturePage()
+        const currentUrl = activeView.getURL() || 'about:blank'
+        const title = activeView.getTitle().trim()
+        const capturedAt = new Date().toISOString()
+        const summary = `已截取当前画面（${String(snapshot.width)}×${String(snapshot.height)}，${String(snapshot.byteLength)} 字节，时间 ${capturedAt}）`
+        return {
+          state: 'captured',
+          url: currentUrl,
+          title,
+          width: snapshot.width,
+          height: snapshot.height,
+          byteLength: snapshot.byteLength,
+          capturedAt,
+          excerpt: formatCompanionUntrustedExcerpt(currentUrl, title === '' ? '网页画面快照' : title, summary),
+        }
+      } catch {
+        return { state: 'refused', code: 'companion-capture-failed' }
+      }
     }
     if (request.action === 'companion-extract') {
       if (activeView === null) return { state: 'refused', code: 'companion-not-open' }

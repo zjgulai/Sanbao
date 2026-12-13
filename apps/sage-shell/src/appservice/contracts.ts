@@ -3975,6 +3975,7 @@ export type CompanionBrowserRequest =
   | { readonly action: 'companion-navigate'; readonly url: string; readonly bounds?: CompanionBrowserBounds }
   | { readonly action: 'companion-bounds'; readonly bounds: CompanionBrowserBounds }
   | { readonly action: 'companion-extract' }
+  | { readonly action: 'companion-capture' }
   | { readonly action: 'companion-close' }
 
 export type ExternalLinkRouteRequest =
@@ -3986,6 +3987,7 @@ export type CompanionBrowserOutcome =
   | { readonly state: 'ready'; readonly url: string; readonly title: string }
   | { readonly state: 'updated' }
   | { readonly state: 'extracted'; readonly url: string; readonly title: string; readonly markdown: string; readonly excerpt: string }
+  | { readonly state: 'captured'; readonly url: string; readonly title: string; readonly width: number; readonly height: number; readonly byteLength: number; readonly capturedAt: string; readonly excerpt: string }
   | { readonly state: 'closed' }
   | { readonly state: 'refused'; readonly code: string }
 
