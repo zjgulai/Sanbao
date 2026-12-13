@@ -15,5 +15,11 @@ export const SAGE_DESKTOP_PLUGIN_DRAWER_CSS: string = `
 .sage-desktop .plugin-drawer h3 { font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
 .sage-desktop .plugin-uninstall-locked { align-self: flex-start; padding: 8px 14px; border: 0; border-radius: 10px; background: var(--sage-raised); color: var(--sage-muted); font-family: inherit; font-size: var(--sage-fs-sm); font-weight: 500; opacity: 1; cursor: not-allowed; }
 .sage-desktop .plugin-uninstall-impact { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+.sage-desktop .plugin-drawer-step { display: flex; flex-direction: column; gap: 4px; }
+.sage-desktop .plugin-drawer-step-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .plugin-drawer-step-head strong { font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
+.sage-desktop .plugin-drawer-step-head button { margin-left: auto; }
+.sage-desktop .plugin-drawer-step-num { width: 20px; height: 20px; border-radius: 999px; background: var(--sage-primary); color: var(--sage-primary-text); font-size: var(--sage-fs-xs); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex: none; font-variant-numeric: tabular-nums; }
+.sage-desktop .plugin-drawer-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--sage-border-tertiary); display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 @media (max-width: 1024px) { .sage-desktop .plugin-drawer { width: min(400px, calc(100% - 48px)); } }
 `

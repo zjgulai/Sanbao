@@ -7,7 +7,7 @@
  * `随内核集成 · 不可卸载` button; market packages show the uninstall impact first and reuse
  * the shared `OperationStepReceipt` three-state recovery view.
  */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import type {
   InstalledPluginView,
@@ -18,6 +18,7 @@ import type {
 import type { OperationStepReceipt } from '../../../../domain/evo-contracts.js'
 import { EXTENSION_POINTS } from '../../../../domain/evo-registry.js'
 import { OperationReceiptPanel } from '../knowledge/operation-receipts-view.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import { ExtensionCard } from './extension-items.js'
 
 /** PM11 (ADR-0534): lifecycle actions the detail shell may offer — update and
@@ -75,6 +76,16 @@ export function InstalledPluginDetail({ plugin, onBack, onAction, actionBusy = f
   readonly receipts?: readonly OperationStepReceipt[] | null | undefined
 }): ReactNode {
   const [armed, setArmed] = useState<'update' | 'uninstall' | null>(null)
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!isImeComposing(event) && event.key === 'Escape') {
+        event.preventDefault()
+        onBack()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onBack])
   const actionable = onAction !== undefined && !plugin.readOnly && plugin.packageName !== ''
   const points = EXTENSION_POINTS.filter((point) => plugin.extensionPoints.includes(point))
   const undeclared = plugin.extensionPoints.filter((point) => !(EXTENSION_POINTS as readonly string[]).includes(point))

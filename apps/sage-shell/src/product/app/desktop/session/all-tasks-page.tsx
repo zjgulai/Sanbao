@@ -9,6 +9,7 @@ import { handleTablistKeyDown } from '../ui/tablist.js'
 import { TabPanel } from '../ui/tab-panel.js'
 import { describeRosterUnavailable, explainRefusal } from '../ui/reason-copy.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
+import { FloatingToast } from '../ui/floating-toast.js'
 import { StatePanel } from '../ui/state-panel.js'
 
 /** R4 + W3 (ADR-0508): 全部任务 reads the same `matterList` projection the three partition pages
@@ -195,6 +196,12 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
   const [batchGround, setBatchGround] = useState<'completed' | 'stopped'>('completed')
   const [batchBusy, setBatchBusy] = useState(false)
   const [batchNote, setBatchNote] = useState('')
+  const [toast, setToast] = useState<{
+    readonly tone: 'undo' | 'danger'
+    readonly message: string
+    readonly operation: BatchOperation
+    readonly targets: readonly string[]
+  } | null>(null)
   const counts = list?.state === 'read' ? list.counts : null
   const roster = list?.state === 'read' ? list.items : []
   const workspaceOptions = [...new Map(
@@ -274,9 +281,25 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
         if (result.ok) {
           setSelected(new Set())
           setBatchNote(`批量${BATCH_OP_LABEL[operation]}已提交；逐项结果以读回为准。`)
+          if (operation === 'archive') {
+            setToast({
+              tone: 'undo',
+              message: `已归档 ${String(targets.length)} 个任务`,
+              operation: 'archive',
+              targets,
+            })
+          } else {
+            setToast(null)
+          }
           onChanged?.()
         } else {
           setBatchNote(`未完成：${describeControlRefusal(result.code) ?? explainRefusal('批量操作未受理', result.code ?? 'unknown')}`)
+          setToast({
+            tone: 'danger',
+            message: `批量${BATCH_OP_LABEL[operation]}失败，任务保持原状`,
+            operation,
+            targets,
+          })
         }
       })
   }
@@ -417,5 +440,38 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
               </div>}
       </>}
     </TabPanel>
+    {toast !== null ? (
+      <FloatingToast
+        tone={toast.tone}
+        message={toast.message}
+        actionLabel={toast.tone === 'undo' ? '撤销' : '重试'}
+        actionBusy={batchBusy}
+        onAction={() => {
+          if (batchBusy) return
+          const targetIds = toast.targets
+          const retryOp = toast.tone === 'undo' ? 'restore' : toast.operation
+          setBatchBusy(true)
+          void batchDesktopMatters(retryOp, targetIds, retryOp === 'archive' ? batchGround : undefined)
+            .then((outcome: MatterAdminActionResult) => {
+              setBatchBusy(false)
+              if (outcome.ok) {
+                setToast(null)
+                setBatchNote(toast.tone === 'undo'
+                  ? `已撤销归档 ${String(targetIds.length)} 个任务。`
+                  : `批量${BATCH_OP_LABEL[retryOp]}已提交；逐项结果以读回为准。`)
+                onChanged?.()
+              } else {
+                setToast({
+                  tone: 'danger',
+                  message: toast.tone === 'undo' ? '撤销归档失败，任务保持原状' : `批量${BATCH_OP_LABEL[retryOp]}失败，任务保持原状`,
+                  operation: retryOp,
+                  targets: targetIds,
+                })
+              }
+            })
+        }}
+        onDismiss={() => setToast(null)}
+      />
+    ) : null}
   </section>
 }

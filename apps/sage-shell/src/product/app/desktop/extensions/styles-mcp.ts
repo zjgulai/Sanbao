@@ -105,4 +105,15 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .sage-desktop .wf-drawer-spec-row:last-child { border-bottom: 0; }
 .sage-desktop .wf-drawer-spec-row span { color: var(--sage-muted); flex: none; }
 .sage-desktop .wf-drawer-spec-row strong { color: var(--sage-ink); font-weight: 500; text-align: right; }
+.sage-desktop .mcp-a18b-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--sage-border-tertiary); }
+.sage-desktop .mcp-a18b-head strong { font-size: var(--sage-fs-body); font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .mcp-a18b-rebind-warn { margin: 0; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-left: 2px solid var(--sage-warning); border-radius: 10px; background: var(--sage-canvas); font-size: var(--sage-fs-sm); color: var(--sage-ink); }
+.sage-desktop .mcp-a18b-steps { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .mcp-a18b-steps-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sage-desktop .mcp-a18b-steps-head strong { font-size: var(--sage-fs-body-sm); font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .mcp-a18b-step-row { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-left: 2px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); font-size: var(--sage-fs-sm); color: var(--sage-ink); }
+.sage-desktop .mcp-a18b-step-row[data-state="ok"], .sage-desktop .mcp-a18b-step-row[data-state="saved"] { border-left-color: var(--sage-success); }
+.sage-desktop .mcp-a18b-step-row[data-state="timeout"] { border-left-color: var(--sage-warning); }
+.sage-desktop .mcp-a18b-step-row[data-state="failed"] { border-left-color: var(--sage-danger); }
+.sage-desktop .mcp-a18b-step-meta { font-size: var(--sage-fs-xs); color: var(--sage-muted); font-variant-numeric: tabular-nums; }
 `

@@ -14,6 +14,7 @@ import {
   type PluginInstallWriteResult,
 } from './extensions-controller.js'
 import { describeReasonFamily } from '../ui/reason-copy.js'
+import { MarketPluginDrawer } from './market-plugin-drawer.js'
 
 /** T16 (ADR-0477) + T17 (ADR-0486) + ADR-0652 D2: the Sage plugin market board. Two layers —
  *  designated preinstalls and the first curated batch — all driven by the generated registry
@@ -65,7 +66,7 @@ function runtimeEntryFor(entry: PluginMarketEntry, runtime: ExtensionsRuntimeRea
   return runtime.entries.find((row) => row.moduleName === entry.name || row.moduleName.endsWith(`/${entry.name}`))
 }
 
-function runtimeFactLine(entry: PluginMarketEntry, runtime: ExtensionsRuntimeRead | undefined): string {
+export function runtimeFactLine(entry: PluginMarketEntry, runtime: ExtensionsRuntimeRead | undefined): string {
   if (runtime === undefined) return '运行时未观测'
   if (runtime.state === 'unavailable') return '运行时目录暂时读不出来'
   const row = runtimeEntryFor(entry, runtime)
@@ -77,7 +78,7 @@ function runtimeFactLine(entry: PluginMarketEntry, runtime: ExtensionsRuntimeRea
 /** The install state one card can be in, folded from the status read plus the live job.
  *  `installed`/`staged` come from the durable ledger, never from the runtime fold — a
  *  staged spec is intent, not presence. */
-type CardInstallState =
+export type CardInstallState =
   | { readonly kind: 'none' }
   | { readonly kind: 'running' }
   | { readonly kind: 'installed', readonly generation: string | null }
@@ -107,10 +108,11 @@ const INSTALL_STATE_LABEL: Readonly<Record<CardInstallState['kind'], string>> = 
   failed: '安装失败',
 }
 
-function RegistryPluginCard({ entry, expanded, onToggle, pluginRuntime, installState, submitError, onInstall }: {
+function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntime, installState, submitError, onInstall }: {
   readonly entry: PluginMarketEntry
   readonly expanded: boolean
   readonly onToggle: () => void
+  readonly onInspect: () => void
   readonly pluginRuntime?: ExtensionsRuntimeRead | undefined
   readonly installState: CardInstallState
   readonly submitError: string | null
@@ -155,6 +157,8 @@ function RegistryPluginCard({ entry, expanded, onToggle, pluginRuntime, installS
     <div className="market-card-actions">
       <button type="button" className="text-button" aria-label={mounted ? `${entry.displayName} 已装载` : `安装 ${entry.displayName}`}
         onClick={onInstall} disabled={disabled} data-install-action={entry.name}>{label}</button>
+      <button type="button" className="text-button" aria-label={`查看 ${entry.displayName} 详情`}
+        onClick={onInspect}>查看详情</button>
       <button type="button" className="text-button" aria-label={`${entry.displayName} 安装说明`}
         aria-expanded={expanded} onClick={onToggle}>{expanded ? '收起说明' : '安装说明'}</button>
     </div>
@@ -185,6 +189,7 @@ export function PluginMarketBoard({ query, category, pluginRuntime, installReade
   readonly installWriter?: (request: { readonly name: string, readonly spec: string, readonly mountId: string, readonly peerRange?: string | null }) => Promise<PluginInstallWriteResult>
 }): ReactNode {
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null)
   const [install, setInstall] = useState<PluginInstallStatusRead | undefined>(undefined)
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [submitErrors, setSubmitErrors] = useState<Readonly<Record<string, string>>>({})
@@ -237,6 +242,9 @@ export function PluginMarketBoard({ query, category, pluginRuntime, installReade
   const curated = PLUGIN_MARKET_REGISTRY.filter((entry) => registryEntryMatches(entry, query, category))
   const preinstalled = curated.filter((entry) => entry.tier === 'preinstalled')
   const recommended = curated.filter((entry) => entry.tier === 'recommended')
+  const selectedEntry = selectedEntryId === null
+    ? null
+    : PLUGIN_MARKET_REGISTRY.find((entry) => entry.id === selectedEntryId) ?? null
 
   return <section aria-label="插件市场">
     <section aria-label="预装插件">
@@ -251,6 +259,7 @@ export function PluginMarketBoard({ query, category, pluginRuntime, installReade
             installState={cardInstallState(entry, install, pendingId === entry.id)}
             submitError={submitErrors[entry.id] === '' ? null : (submitErrors[entry.id] ?? null)}
             onInstall={() => submitInstall(entry)}
+            onInspect={() => setSelectedEntryId(entry.id)}
             onToggle={() => setExpandedId((current) => (current === entry.id ? null : entry.id))} />)}
         </div>}
     </section>
@@ -265,8 +274,18 @@ export function PluginMarketBoard({ query, category, pluginRuntime, installReade
             installState={cardInstallState(entry, install, pendingId === entry.id)}
             submitError={submitErrors[entry.id] === '' ? null : (submitErrors[entry.id] ?? null)}
             onInstall={() => submitInstall(entry)}
+            onInspect={() => setSelectedEntryId(entry.id)}
             onToggle={() => setExpandedId((current) => (current === entry.id ? null : entry.id))} />)}
         </div>}
     </section>
+    {selectedEntry !== null
+      ? <MarketPluginDrawer
+          entry={selectedEntry}
+          pluginRuntime={pluginRuntime}
+          installState={cardInstallState(selectedEntry, install, pendingId === selectedEntry.id)}
+          submitError={submitErrors[selectedEntry.id] === '' ? null : (submitErrors[selectedEntry.id] ?? null)}
+          onInstall={() => submitInstall(selectedEntry)}
+          onClose={() => setSelectedEntryId(null)} />
+      : null}
   </section>
 }

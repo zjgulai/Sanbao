@@ -317,25 +317,13 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
       onClick={() => { setTab(label); if (label !== '市场') setMarketKindState(label); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }}>{label}
       {label === '市场' ? null : <span className="extensions-count">{countOf(label)}</span>}</button>)}
   </div>
-  if (detail !== null && detail.kind !== 'mcp-server') {
+  if (detail !== null && detail.kind !== 'mcp-server' && detail.kind !== 'plugin' && detail.kind !== 'skill') {
     return <section className="extensions-page" aria-label="扩展详情">
-      {detail.kind === 'skill'
-        ? <PresetSkillDetail skill={detail.skill} onBack={() => setDetail(null)} {...(onUseSkill === undefined ? {} : { onUseSkill })}
-          dependencies={buildPresetSkillDependencies(detail.skill, {
-            ...(readoutKnowledge === undefined ? {} : { readoutKnowledge }),
-            ...(mcpCatalog?.state === 'read' ? { mcpServers: mcpCatalog.servers } : {}),
-            mcpCatalogRead: mcpCatalog?.state === 'read',
-          })}
-          {...(onOpenConnectorSetup === undefined ? {} : { onOpenConnectorSetup })} />
-        : detail.kind === 'plugin'
-          ? <InstalledPluginDetail plugin={detail.plugin} onBack={() => setDetail(null)}
-              onAction={(action, plugin) => { void runPluginLifecycle(action, plugin) }}
-              actionBusy={pluginActionBusy} receipts={pluginReceipts} />
-        : detail.kind === 'builtin-connector'
-          ? <BuiltinConnectorDetail id={detail.id} onBack={() => setDetail(null)}
-            onAddConnector={() => { setMcpPrefillName(detail.id.replace(/^mcp:/u, '')); setDetail(null); setAdding(true) }} />
-          : <InstalledEntryDetail entry={detail.entry} removable={detail.removable}
-            onBack={() => setDetail(null)} onRemove={(entry) => removeLocalItem(kind, entry.id)} />}
+      {detail.kind === 'builtin-connector'
+        ? <BuiltinConnectorDetail id={detail.id} onBack={() => setDetail(null)}
+          onAddConnector={() => { setMcpPrefillName(detail.id.replace(/^mcp:/u, '')); setDetail(null); setAdding(true) }} />
+        : <InstalledEntryDetail entry={detail.entry} removable={detail.removable}
+          onBack={() => setDetail(null)} onRemove={(entry) => removeLocalItem(kind, entry.id)} />}
     </section>
   }
   if (market) {
@@ -506,6 +494,18 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
         onRevoke={handleRevokeMcpOAuth}
         onQuickBindKb={handleQuickBindKb}
         onRestartHost={handleRestartMcpHost} />
-      : null}
+      : detail !== null && detail.kind === 'plugin'
+        ? <InstalledPluginDetail plugin={detail.plugin} onBack={() => setDetail(null)}
+            onAction={(action, plugin) => { void runPluginLifecycle(action, plugin) }}
+            actionBusy={pluginActionBusy} receipts={pluginReceipts} />
+        : detail !== null && detail.kind === 'skill'
+          ? <PresetSkillDetail skill={detail.skill} onBack={() => setDetail(null)} {...(onUseSkill === undefined ? {} : { onUseSkill })}
+              dependencies={buildPresetSkillDependencies(detail.skill, {
+                ...(readoutKnowledge === undefined ? {} : { readoutKnowledge }),
+                ...(mcpCatalog?.state === 'read' ? { mcpServers: mcpCatalog.servers } : {}),
+                mcpCatalogRead: mcpCatalog?.state === 'read',
+              })}
+              {...(onOpenConnectorSetup === undefined ? {} : { onOpenConnectorSetup })} />
+          : null}
   </section>
 }

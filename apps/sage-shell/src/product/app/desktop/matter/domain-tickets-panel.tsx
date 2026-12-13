@@ -73,7 +73,14 @@ export function DomainTicketsPanel({ domain, workspaces, onChanged }: {
     }
   }
   return <section className="usage-card" aria-label="自动触发工单">
-    <h2>自动触发工单</h2>
+    <header className="automation-runs-head">
+      <h2>自动触发工单</h2>
+      {domain.state === 'read' ? (
+        <span className="kb-engine-pill kb-engine-pill-num">
+          {`${String(domain.tickets.length)} 条工单 · ${String(domain.sources.length)} 个来源`}
+        </span>
+      ) : null}
+    </header>
     {domain.state === 'unavailable'
       ? <p className="page-note" role="status" data-reason={domain.reason}>工单列表没加载出来，请重试。</p>
       : <>

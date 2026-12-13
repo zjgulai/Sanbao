@@ -14,7 +14,7 @@ export interface StatePanelAction {
  *  `data-reason` (see reason-copy.ts). `empty` and `unavailable` stay visibly different so a
  *  failed read can never pass for "nothing here". */
 export function StatePanel({ tone, icon, title, detail, reason, primary, secondary }: {
-  readonly tone: 'empty' | 'unavailable'
+  readonly tone: 'empty' | 'loading' | 'unavailable' | 'denied'
   readonly icon: DesktopIconName
   readonly title: string
   readonly detail?: string
@@ -25,7 +25,12 @@ export function StatePanel({ tone, icon, title, detail, reason, primary, seconda
   const action = (item: StatePanelAction, variant: 'primary' | 'secondary'): ReactNode => <Button variant={variant}
     {...(item.ariaLabel === undefined ? {} : { 'aria-label': item.ariaLabel })} onClick={item.onClick}>{item.label}</Button>
   return <div className="state-panel" role="status" data-tone={tone} {...(reason === undefined ? {} : { 'data-reason': reason })}>
-    <span className="state-panel-icon" aria-hidden="true"><Icon name={icon} size={18} /></span>
+    {tone === 'loading'
+      ? <div className="state-panel-skeleton" aria-hidden="true">
+          <div className="state-panel-skeleton-bar" />
+          <div className="state-panel-skeleton-bar" />
+        </div>
+      : <span className="state-panel-icon" aria-hidden="true"><Icon name={icon} size={18} /></span>}
     <h3>{title}</h3>
     {detail === undefined ? null : <p>{detail}</p>}
     {primary === undefined && secondary === undefined ? null

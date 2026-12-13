@@ -38,7 +38,10 @@ export function InboxChannelsDrawer({
       restoreFocus={true}
     >
       <div className="inbox-channels-drawer-head">
-        <h2>渠道接入与外部消息</h2>
+        <div>
+          <h2>渠道接入与外部消息</h2>
+          <p className="page-note">支持飞书与企业微信外部消息接入；高危动作统一进入收件待办确认。</p>
+        </div>
         <IconButton icon="close" label="关闭渠道接入" onClick={onClose} />
       </div>
       <div className="inbox-channels-drawer-body">

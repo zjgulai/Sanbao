@@ -13,6 +13,7 @@ import { MarketSourcesPanel } from '../market/market-sources-panel.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { TabPanel } from '../ui/tab-panel.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import {
   fetchMarketV2Page,
   fetchMarketV2Sources,
@@ -60,13 +61,27 @@ export function UnifiedMarketBoard({
   const [busyAction, setBusyAction] = useState(false)
   const [notice, setNotice] = useState('')
   const [openedPlugin, setOpenedPlugin] = useState<InstalledPluginView | null>(null)
+  const [inspectedItem, setInspectedItem] = useState<MarketV2Item | null>(null)
 
   useEffect(() => {
     setCategory('全部')
     setPreview(null)
     setNotice('')
     setOpenedPlugin(null)
+    setInspectedItem(null)
   }, [assetKind])
+
+  useEffect(() => {
+    if (inspectedItem === null) return undefined
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!isImeComposing(event) && event.key === 'Escape') {
+        event.preventDefault()
+        setInspectedItem(null)
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [inspectedItem])
 
   useEffect(() => {
     let cancelled = false
@@ -277,6 +292,11 @@ export function UnifiedMarketBoard({
                   onClick={() => { void requestPreview(item) }}>
                   {already ? '已安装' : blocked ? '已阻断' : item.installable ? '安装' : '仅浏览'}
                 </button>
+                <button type="button" className="text-button"
+                  aria-label={`查看市场条目详情 ${item.displayName}`}
+                  onClick={() => setInspectedItem(item)}>
+                  查看详情
+                </button>
               </div>
             </article>
           })}
@@ -284,5 +304,45 @@ export function UnifiedMarketBoard({
         : null}
     </> : null}
     </TabPanel>
+    {inspectedItem !== null ? (() => {
+      const already = installedIds.has(inspectedItem.name) || installedIds.has(inspectedItem.id)
+      const blocked = inspectedItem.blacklistedReason !== null
+      const disabled = busyAction || already || !inspectedItem.installable
+      return <aside className="plugin-drawer" role="dialog" aria-modal="true"
+        aria-label={`市场条目详情 ${inspectedItem.displayName}`}>
+        <section className="plugin-drawer-body">
+          <header className="plugin-drawer-head">
+            <div>
+              <strong>{inspectedItem.displayName}</strong>
+              <span className="page-note">{`${inspectedItem.name} · ${TRUST_TEXT[inspectedItem.trust]} · ${inspectedItem.category}`}</span>
+            </div>
+            <button type="button" className="text-button" aria-label="关闭市场条目详情"
+              onClick={() => setInspectedItem(null)}>关闭</button>
+          </header>
+          <p className="page-note">{inspectedItem.summary}</p>
+          <section aria-label="能力说明与兼容状态">
+            <h2>能力与兼容性</h2>
+            <dl className="market-card-facts">
+              <div><dt>可信等级</dt><dd>{TRUST_TEXT[inspectedItem.trust]}</dd></div>
+              <div><dt>分类</dt><dd>{inspectedItem.category}</dd></div>
+              <div><dt>兼容性</dt><dd>{inspectedItem.peerStatus === 'incompatible' ? '不兼容' : '兼容'}</dd></div>
+            </dl>
+            {inspectedItem.exclusiveOwnerWarning !== null ? <p className="page-note">{inspectedItem.exclusiveOwnerWarning}</p> : null}
+            {blocked ? <p className="page-note" role="note">{`已阻断：${inspectedItem.blacklistedReason}`}</p> : null}
+            {!blocked && !inspectedItem.installable && inspectedItem.nonInstallableReason !== null
+              ? <p className="page-note">{inspectedItem.nonInstallableReason}</p>
+              : null}
+          </section>
+          <footer className="plugin-drawer-foot">
+            <button type="button" className={disabled ? 'plugin-uninstall-locked' : 'primary-button'}
+              aria-label={`抽屉安装 ${inspectedItem.displayName}`}
+              disabled={disabled}
+              onClick={() => { void requestPreview(inspectedItem) }}>
+              {already ? '已安装' : blocked ? '已阻断' : inspectedItem.installable ? '安装' : '仅浏览'}
+            </button>
+          </footer>
+        </section>
+      </aside>
+    })() : null}
   </section>
 }

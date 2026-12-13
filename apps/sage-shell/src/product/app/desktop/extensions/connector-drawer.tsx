@@ -6,9 +6,10 @@
  * their own truth. Revocation lists the affected experts/workflows before the destructive
  * confirm, then deletes local credentials first and reports the remote axis honestly.
  */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import { ConfirmDialog } from '../ui/dialog.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { reconcileDesktopOperation, retryDesktopOperation } from '../client/external-governance.js'
 import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
@@ -72,6 +73,18 @@ export function ConnectorDrawer({
   const [receipts, setReceipts] = useState<readonly import('../../../../domain/evo-contracts.js').OperationStepReceipt[] | null | undefined>(undefined)
   const title = server.displayName ?? server.serverName
   const boundIds = server.boundKnowledgeBaseIds
+
+  useEffect(() => {
+    if (confirmOpen) return undefined
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!isImeComposing(event) && event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [confirmOpen, onClose])
 
   const runProbe = (): void => {
     if (onProbe === undefined) return

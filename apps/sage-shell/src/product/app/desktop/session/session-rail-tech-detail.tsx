@@ -30,7 +30,11 @@ export function SessionRailTechDetail({
     data-tech-detail="true"
     open={open}
     onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary><Icon name="right" size={12} /> {`技术详情（${String(sections.length)}）`}</summary>
+    <summary>
+      <Icon name="right" size={12} />
+      <span>技术详情</span>
+      <span className="kb-engine-pill kb-engine-pill-num">{`（${String(sections.length)}）`}</span>
+    </summary>
     <div className="sage-tech-detail-list">
       {sections.map((section) => <details key={section.id} className="rail-thread-tool sage-tech-section" data-tech-section={section.id}>
         <summary>{section.label}</summary>

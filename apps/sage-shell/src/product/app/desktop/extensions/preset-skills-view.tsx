@@ -8,14 +8,15 @@
  *  a declaration-only skill (no SKILL.md body) can never be labelled available and its use action
  *  stays disabled. The 45 drawer adds 「运行声明需要的能力（依赖）」 with honest ready / missing /
  *  pending / unverified states. Selecting a skill never claims it is loaded. */
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { presetSkillCatalog, type PresetSkill } from './preset-skills.js'
 import type { PresetSkillDependencyModel } from './preset-skill-dependencies.js'
 import {
   SKILL_VERIFICATION_LEVELS, verificationBadge, verificationLevelFor, type SkillVerificationLevel,
 } from './preset-skill-verification.js'
 import { SKILL_SOP_BRIEFS } from '../../../experts/expert-skill-bundles.js'
-import { ExtensionCard, ExtensionDetailShell } from './extension-items.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
+import { ExtensionCard } from './extension-items.js'
 
 export function presetSkillMatchesQuery(skill: PresetSkill, q: string): boolean {
   return q === '' || skill.title.toLowerCase().includes(q) || skill.id.toLowerCase().includes(q)
@@ -104,6 +105,17 @@ export function PresetSkillDetail({ skill, onBack, onUseSkill, dependencies, onO
   /** Same ledger map as the card grid; only L3 renders 「已验证」. */
   readonly verificationLevels?: Readonly<Record<string, SkillVerificationLevel>>
 }): ReactNode {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!isImeComposing(event) && event.key === 'Escape') {
+        event.preventDefault()
+        onBack()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onBack])
+
   const brief = SKILL_SOP_BRIEFS[skill.id]
   const verified = verificationBadge(verificationLevelFor(skill.id, verificationLevels))
   const sopText = brief?.sop ?? [
@@ -113,44 +125,51 @@ export function PresetSkillDetail({ skill, onBack, onUseSkill, dependencies, onO
     `【协同数字员工】${skill.experts.map((e) => `${e.alias}（${e.title}）`).join('、')}`,
     `【调用方式】在会话输入框或点击上方「在对话中使用此技能」加载，自动注入对应分析维度与交付结构。`,
   ].join('\n')
-  return <ExtensionDetailShell backLabel="技能" title={skill.title}
-    meta={skillMetaLine(skill)}
-    ariaLabel={`技能详情 ${skill.title}`} onBack={onBack}>
-    <section className="extension-detail-section" aria-label="技能功能说明">
-      <div className="partition-header">
-        <h2>这个技能做什么</h2>
-        {verified === null ? null : <span className="sg-count-badge sg-count-badge-brand" data-skill-verified="L3">{verified.label}</span>}
-        {onUseSkill !== undefined
-          ? skill.hasBody
-            ? <button type="button" className="primary-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>在对话中使用此技能</button>
-            : <button type="button" className="primary-button" disabled
-              aria-label={`${skill.title} 仅声明，无正文，不能使用`} data-skill-body="declaration-only"
-              title="该技能只有声明与 SOP 简报，没有可加载的正文">仅声明，无正文</button>
-          : null}
-      </div>
-      <p className="extension-detail-summary">{skill.summary ?? '提供该业务领域的标准化分析框架与执行步骤。'}</p>
+  return <aside className="plugin-drawer" role="dialog" aria-modal="true" aria-label="技能详情抽屉">
+    <section className="plugin-drawer-body" aria-label={`技能详情 ${skill.title}`}>
+      <header className="plugin-drawer-head">
+        <div>
+          <strong>{skill.title}</strong>
+          <span className="page-note">{skillMetaLine(skill)}</span>
+          {verified === null ? null : <span className="sg-count-badge sg-count-badge-brand" data-skill-verified="L3">{verified.label}</span>}
+        </div>
+        <button type="button" className="text-button" aria-label="返回技能" onClick={onBack}>返回技能</button>
+      </header>
+      <section className="extension-detail-section" aria-label="技能功能说明">
+        <div className="partition-header">
+          <h2>这个技能做什么</h2>
+          {onUseSkill !== undefined
+            ? skill.hasBody
+              ? <button type="button" className="primary-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>在对话中使用此技能</button>
+              : <button type="button" className="primary-button" disabled
+                aria-label={`${skill.title} 仅声明，无正文，不能使用`} data-skill-body="declaration-only"
+                title="该技能只有声明与 SOP 简报，没有可加载的正文">仅声明，无正文</button>
+            : null}
+        </div>
+        <p className="extension-detail-summary">{skill.summary ?? '提供该业务领域的标准化分析框架与执行步骤。'}</p>
+      </section>
+      <section className="extension-detail-section" aria-label="可用性与加载边界">
+        <h2>可用性与加载边界</h2>
+        <dl className="extension-facts">
+          <div><dt>正文</dt><dd>{skill.hasBody ? '有正文，可加入本次请求' : BODY_NOTE}</dd></div>
+          <div><dt>加载</dt><dd>已选择 ≠ 已加载；实际由专家在发送后按需加载</dd></div>
+          <div><dt>来源</dt><dd>内置（随产品发布）</dd></div>
+        </dl>
+        {skill.hasBody ? null : <p className="sg-inline-notice" role="status" data-reason="skill-body-missing">该技能只有声明与 SOP 简报，没有可加载的正文，因此不提供「使用技能」。</p>}
+      </section>
+      {dependencies !== undefined
+        ? <SkillDependencies model={dependencies} {...(onOpenConnectorSetup === undefined ? {} : { onOpenConnectorSetup })} />
+        : null}
+      <section className="extension-detail-section" aria-label="使用专家">
+        <h2>使用专家 <span>{String(skill.experts.length)}</span></h2>
+        <div className="review-experts">
+          {skill.experts.map((e) => <span key={e.id} className="review-expert">{`${e.alias}（${e.title} · ${e.group}）`}</span>)}
+        </div>
+      </section>
+      <section className="extension-detail-section" aria-label="SOP 简报">
+        <h2>SOP 简报与执行方法</h2>
+        <pre className="extension-sop-pre" aria-label="SOP 简报内容"><code>{sopText}</code></pre>
+      </section>
     </section>
-    <section className="extension-detail-section" aria-label="可用性与加载边界">
-      <h2>可用性与加载边界</h2>
-      <dl className="extension-facts">
-        <div><dt>正文</dt><dd>{skill.hasBody ? '有正文，可加入本次请求' : BODY_NOTE}</dd></div>
-        <div><dt>加载</dt><dd>已选择 ≠ 已加载；实际由专家在发送后按需加载</dd></div>
-        <div><dt>来源</dt><dd>内置（随产品发布）</dd></div>
-      </dl>
-      {skill.hasBody ? null : <p className="sg-inline-notice" role="status" data-reason="skill-body-missing">该技能只有声明与 SOP 简报，没有可加载的正文，因此不提供「使用技能」。</p>}
-    </section>
-    {dependencies !== undefined
-      ? <SkillDependencies model={dependencies} {...(onOpenConnectorSetup === undefined ? {} : { onOpenConnectorSetup })} />
-      : null}
-    <section className="extension-detail-section" aria-label="使用专家">
-      <h2>使用专家 <span>{String(skill.experts.length)}</span></h2>
-      <div className="review-experts">
-        {skill.experts.map((e) => <span key={e.id} className="review-expert">{`${e.alias}（${e.title} · ${e.group}）`}</span>)}
-      </div>
-    </section>
-    <section className="extension-detail-section" aria-label="SOP 简报">
-      <h2>SOP 简报与执行方法</h2>
-      <pre className="extension-sop-pre" aria-label="SOP 简报内容"><code>{sopText}</code></pre>
-    </section>
-  </ExtensionDetailShell>
+  </aside>
 }
