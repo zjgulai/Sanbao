@@ -38,6 +38,7 @@ export interface ActionDockQuotaInfo {
   readonly techDetail?: string | null
   readonly canAdjustScope?: boolean
   readonly canOpenBilling?: boolean
+  readonly resumeLabel?: string
 }
 
 export interface SessionEstimatePanelProps {
@@ -50,6 +51,7 @@ export interface SessionEstimatePanelProps {
   readonly onEditScope?: (nextScope: string) => void
   readonly onRetryEstimate?: () => void
   readonly onOpenBilling?: () => void
+  readonly onResumeAfterQuota?: () => void
 }
 
 interface EstimateCopy {
@@ -155,6 +157,7 @@ export function SessionEstimatePanel({
   onEditScope,
   onRetryEstimate,
   onOpenBilling,
+  onResumeAfterQuota,
 }: SessionEstimatePanelProps): ReactNode {
   const [scopeDraft, setScopeDraft] = useState(estimate?.scopeSummary ?? '')
   const hasExhaustedQuota = quota?.exhausted === true
@@ -187,7 +190,8 @@ export function SessionEstimatePanel({
         {quota.code !== undefined && quota.code !== null && quota.code !== ''
           ? <p className="control-note">{explainRefusal('当前额度限制说明', quota.code)}</p>
           : null}
-        {(quota.canOpenBilling !== false && onOpenBilling !== undefined) || (quota.canAdjustScope !== false && onEditScope !== undefined)
+        <p className="control-note">如需加购云端额度，请联系企业管理员或在「用量与账单」查看详情。</p>
+        {(quota.canOpenBilling !== false && onOpenBilling !== undefined) || (quota.canAdjustScope !== false && onEditScope !== undefined) || onResumeAfterQuota !== undefined
           ? <div className="control-actions">
             {quota.canOpenBilling !== false && onOpenBilling !== undefined
               ? <button type="button" className="primary-button" disabled={busy}
@@ -197,9 +201,17 @@ export function SessionEstimatePanel({
               ? <button type="button" className="text-button" disabled={busy}
                 onClick={() => onEditScope(scopeDraft.trim() || '按最小范围重估')}>收窄处理范围</button>
               : null}
+            {onResumeAfterQuota !== undefined
+              ? <button type="button" className="text-button" disabled={busy}
+                onClick={onResumeAfterQuota}>{quota.resumeLabel ?? '恢复后继续'}</button>
+              : null}
           </div>
           : null}
       </section>
+      : null}
+    {hasExhaustedQuota
+      ? <input type="text" className="sg-field" aria-label="额度恢复后可继续输入"
+        placeholder="额度恢复后可继续发送消息…" value="" disabled readOnly />
       : null}
 
     {copy !== null && estimate !== null && estimate !== undefined

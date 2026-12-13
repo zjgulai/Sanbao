@@ -126,7 +126,7 @@ function describeRefusalMessage(code: string, reason: string, rootPath: string):
         // The machine code stays in `data-reason` and the log; the headline states the fact the
         // user must act on. Stitch 01b: 无法验证此数据目录归属.
         message: '无法验证此数据目录归属',
-        detail: `目录：${rootPath}\n系统钥匙串未能解封该目录的本地归属凭证。为避免未授权账号读取历史会话与本地知识库，Sage 已中止自动加载并保持原目录只读封存。\n说明：${reason}\n完整诊断信息已写入本机诊断日志。Sage 未改动任何既有文件。`,
+        detail: `目录：${rootPath}\n系统钥匙串未能解封该目录的本地归属凭证。为避免未授权账号读取历史会话与本地知识库，Sage 已中止自动加载并保持原目录只读封存。\n完整诊断信息已写入本机诊断日志。Sage 未改动任何既有文件。`,
       }
     case 'root-mixed-state':
       return {

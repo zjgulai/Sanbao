@@ -67,6 +67,7 @@ export interface SessionActionDockProps {
   readonly onEditScope?: (nextScope: string) => void
   readonly onRetryEstimate?: () => void
   readonly onOpenBilling?: () => void
+  readonly onResumeAfterQuota?: () => void
   readonly onExpandKnowledgeScope?: (connectorId: string) => Promise<SessionControlResult | void> | void
 }
 
@@ -132,6 +133,7 @@ export function SessionActionDock({
   onEditScope,
   onRetryEstimate,
   onOpenBilling,
+  onResumeAfterQuota,
   onExpandKnowledgeScope,
 }: SessionActionDockProps): ReactNode {
   const [busy, setBusy] = useState(false)
@@ -198,6 +200,7 @@ export function SessionActionDock({
     ...(onEditScope === undefined ? {} : { onEditScope }),
     ...(onRetryEstimate === undefined ? {} : { onRetryEstimate }),
     ...(onOpenBilling === undefined ? {} : { onOpenBilling }),
+    ...(onResumeAfterQuota === undefined ? {} : { onResumeAfterQuota }),
   }
 
   // Priority 1: quota exhausted guard (Frame 761:2)

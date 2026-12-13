@@ -122,18 +122,12 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .state-panel-actions .sg-button, .sage-desktop .state-panel-actions .sg-button-secondary { min-height: 36px; border-radius: 6px; }
 .sage-desktop .state-panel-actions .sg-button-secondary { background: var(--sage-surface); color: var(--sage-ink); border-color: var(--sage-border); }
 .sage-desktop .state-panel-actions .sg-button-secondary:hover:not(:disabled) { background: var(--sage-raised); }`,
-  // First-run frame (login S001, onboarding S002): a brand column that says what Sage does and
-  // a task column that holds the one thing to do next. Replaces the floating card on blank canvas.
-  `.sage-desktop.first-run { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr); background: var(--sage-canvas); }
-.sage-desktop .first-run-brand { display: flex; flex-direction: column; gap: 32px; min-width: 0; padding: clamp(76px, 15vh, 140px) 48px 40px; background: var(--sage-sidebar); border-right: 1px solid var(--sage-divider-hairline); -webkit-app-region: drag; }
+  // First-run frame (login S001, onboarding S002): centered single-card frame matching Stitch 2.7.
+  `.sage-desktop.first-run { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; overflow-y: auto; background: var(--sage-canvas); }
+.sage-desktop .first-run-brand { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(440px, 100%); margin-bottom: 24px; text-align: center; -webkit-app-region: drag; }
 .sage-desktop .first-run-tagline { font-family: ${SAGE_BRAND_FONT_FAMILY}; font-size: var(--sage-fs-page); line-height: 34px; font-weight: 600; letter-spacing: -0.02em; color: var(--sage-ink); }
 .sage-desktop .first-run-tagline span { display: block; }
-.sage-desktop .first-run-points { display: grid; gap: 24px; margin: 0; padding: 0; list-style: none; }
-.sage-desktop .first-run-points li { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 16px; align-items: start; }
-.sage-desktop .first-run-points svg { margin-top: 4px; color: var(--sage-brand); }
-.sage-desktop .first-run-points strong { display: block; font-size: var(--sage-fs-body); line-height: 22px; font-weight: 600; color: var(--sage-ink); }
-.sage-desktop .first-run-points span { display: block; margin-top: 4px; font-size: var(--sage-fs-body-sm); line-height: 21px; color: var(--sage-muted); }
-.sage-desktop .first-run-main { position: relative; display: flex; align-items: flex-start; justify-content: center; min-width: 0; padding: clamp(88px, 19vh, 176px) 48px 40px; overflow-y: auto; }
+.sage-desktop .first-run-main { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; width: 100%; min-width: 0; padding: clamp(56px, 12vh, 112px) 24px 40px; }
 .sage-desktop .first-run-main::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 44px; -webkit-app-region: drag; }
 .sage-desktop .first-run-panel { display: flex; flex-direction: column; width: min(440px, 100%); }
 .sage-desktop .first-run-panel h1 { font-size: var(--sage-fs-display); line-height: 1.28; font-weight: 600; letter-spacing: -0.02em; color: var(--sage-ink); text-wrap: balance; }
@@ -188,11 +182,9 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .onboarding-alt { margin: 12px 0 0; font-size: var(--sage-fs-body-sm); }
 .sage-desktop .onboarding-alt .text-button { padding: 0; }
 @media (max-width: 760px) {
-  .sage-desktop.first-run { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .sage-desktop .first-run-brand { gap: 12px; padding: 56px 24px 20px; border-right: 0; border-bottom: 1px solid var(--sage-divider-hairline); }
+  .sage-desktop .first-run-brand { gap: 10px; margin-bottom: 16px; }
   .sage-desktop .first-run-tagline { max-width: none; font-size: var(--sage-fs-page); line-height: 1.4; }
-  .sage-desktop .first-run-points { display: none; }
-  .sage-desktop .first-run-main { align-items: flex-start; padding: 28px 24px; }
+  .sage-desktop .first-run-main { align-items: center; padding: 36px 20px 28px; }
   .sage-desktop .first-run-main::before { display: none; }
   .sage-desktop .onboarding-themes { grid-template-columns: minmax(0, 1fr); }
   .sage-desktop .sg-kickoff-fields { grid-template-columns: minmax(0, 1fr); }

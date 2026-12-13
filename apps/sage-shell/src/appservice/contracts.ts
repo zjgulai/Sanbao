@@ -2285,9 +2285,11 @@ export function parseShortcutSettingsPatch(value: unknown): Partial<ShortcutSett
 export interface UsageThresholdValues {
   readonly planRemainingPercent: number | null
   readonly resourcesRemainingPercent: number | null
+  /** Stitch A13: optional configurable context-window amber warning watermark (75% or 90%). */
+  readonly contextWarningPercent?: 75 | 90
 }
 
-export const USAGE_THRESHOLD_KEYS = ['planRemainingPercent', 'resourcesRemainingPercent'] as const
+export const USAGE_THRESHOLD_KEYS = ['planRemainingPercent', 'resourcesRemainingPercent', 'contextWarningPercent'] as const
 
 export const USAGE_THRESHOLD_DEFAULTS: UsageThresholdValues = {
   planRemainingPercent: null,
@@ -2299,20 +2301,25 @@ function isPercentOrNull(value: unknown): value is number | null {
     || (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100)
 }
 
+function isContextWarningPercent(value: unknown): value is 75 | 90 {
+  return value === 75 || value === 90
+}
+
 /** Read side: per-key fallback to `null`, so a hand-edited percent outside 0-100 drops only
  *  itself instead of half-adopting the pair. */
 export function readUsageThresholdValues(value: unknown): UsageThresholdValues {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return USAGE_THRESHOLD_DEFAULTS
   const record = value as Record<string, unknown>
-  const pick = (key: keyof UsageThresholdValues): number | null =>
+  const pick = (key: 'planRemainingPercent' | 'resourcesRemainingPercent'): number | null =>
     isPercentOrNull(record[key]) ? record[key] : null
   return {
     planRemainingPercent: pick('planRemainingPercent'),
     resourcesRemainingPercent: pick('resourcesRemainingPercent'),
+    ...(isContextWarningPercent(record.contextWarningPercent) ? { contextWarningPercent: record.contextWarningPercent } : {}),
   }
 }
 
-/** The closed write grammar: the two percent keys, nothing else, at least one. An out-of-range
+/** The closed write grammar: the allowed keys, nothing else, at least one. An out-of-range
  *  number is a refusal rather than a clamp — silently rewriting the user's 250 into 100 would hide
  *  the typo that produced it. */
 export function parseUsageThresholdPatch(value: unknown): Partial<UsageThresholdValues> | undefined {
@@ -2321,7 +2328,13 @@ export function parseUsageThresholdPatch(value: unknown): Partial<UsageThreshold
   const keys = Object.keys(record)
   if (keys.length === 0 || keys.length > USAGE_THRESHOLD_KEYS.length) return undefined
   if (!keys.every((key) => (USAGE_THRESHOLD_KEYS as readonly string[]).includes(key))) return undefined
-  if (!keys.every((key) => isPercentOrNull(record[key]))) return undefined
+  for (const key of keys) {
+    if (key === 'contextWarningPercent') {
+      if (!isContextWarningPercent(record[key])) return undefined
+    } else if (!isPercentOrNull(record[key])) {
+      return undefined
+    }
+  }
   return record as Partial<UsageThresholdValues>
 }
 
