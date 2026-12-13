@@ -25,7 +25,7 @@ export const SAGE_DESKTOP_SIDEBAR_CSS: string = `
 .sage-desktop .sidebar-ws-actions .primary-button[data-danger="true"]:hover:not(:disabled) { filter: brightness(0.92); }
 .sage-desktop .sidebar-tree-matter { min-height: 30px; width: 100%; padding: 0 12px 0 20px; display: flex; align-items: center; gap: 8px; border-radius: 6px; text-align: left; font-size: var(--sage-fs-body-sm); font-weight: 400; color: var(--sage-muted); margin-bottom: 4px; }
 .sage-desktop .sidebar-tree-matter:hover:not(:disabled) { background: var(--sage-bubble); color: var(--sage-ink); }
-.sage-desktop .sidebar-tree-matter:disabled { opacity: 0.55; }
+.sage-desktop .sidebar-tree-matter:disabled { background: var(--sage-raised); border-color: var(--sage-border-tertiary); color: var(--sage-faint); cursor: not-allowed; }
 /* S2-6: the derived unread fact reads as a leading accent bar — the partition dot keeps its
    own meaning (in-progress), so the two never collapse into one signal. */
 .sage-desktop .sidebar-tree-matter[data-unread="true"] { box-shadow: inset 2px 0 0 var(--sage-brand); }

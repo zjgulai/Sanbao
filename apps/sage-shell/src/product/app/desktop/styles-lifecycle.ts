@@ -337,7 +337,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
    scrub feel unbounded — the value keeps moving while the pointer stops at the screen edge. */
 .sage-desktop .parameter-field { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); cursor: ew-resize; user-select: none; touch-action: none; }
 .sage-desktop .parameter-field:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--sage-focus); }
-.sage-desktop .parameter-field[aria-disabled="true"] { cursor: default; opacity: .6; }
+.sage-desktop .parameter-field[aria-disabled="true"] { cursor: not-allowed; background: var(--sage-raised); border-color: var(--sage-border-tertiary); color: var(--sage-faint); }
 .sage-desktop .parameter-field[data-dragging="true"] { cursor: none; border-color: var(--sage-brand); }
 .sage-desktop .parameter-field-label { font-size: var(--sage-fs-sm); color: var(--sage-muted); }
 .sage-desktop .parameter-field-value { font-size: var(--sage-fs-body); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--sage-ink); }

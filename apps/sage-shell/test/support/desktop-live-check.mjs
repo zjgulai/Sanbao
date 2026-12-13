@@ -413,7 +413,7 @@ async function captureSettingsVisual(prefix, spec, rows) {
     accessibility,
     screenshots,
     reducedMotion: { reduce: root.reducedMotion, noPreference: root.noPreference },
-    viewportNote: 'The real window minWidth is 880 (main/shell/window.ts:81); widths below 880 are synthetic viewports',
+    viewportNote: 'The real window minWidth is 800 (main/shell/window.ts:81); widths below 800 are synthetic viewports',
     stateFallback: {
       stateDependent: false,
       label: null,
@@ -462,8 +462,8 @@ async function captureSettingsGeometry(prefix, spec) {
       }
     })()`)
     const dpr = await evaluate('devicePixelRatio')
-    geometry.synthetic = width < 880
-    geometry.syntheticLabel = width < 880 ? `合成视口 @${width}` : `窗口兼容视口 @${width}`
+    geometry.synthetic = width < 800
+    geometry.syntheticLabel = width < 800 ? `合成视口 @${width}` : `窗口兼容视口 @${width}`
     const shot = await screenshot(`desktop-settings-${prefix}-${width}-${theme}-${expectedDensity ?? 'unknown'}.png`, true)
     geometry.dpr = dpr
     geometry.screenshot = shot

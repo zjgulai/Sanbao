@@ -72,7 +72,7 @@ export const SAGE_DESKTOP_STATIC_SURFACE_CSS: string = [
   `.sage-desktop input.sg-toggle-input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 999px; background: var(--sage-surface); transition: transform var(--sage-motion); }`,
   `.sage-desktop input.sg-toggle-input[type="checkbox"]:checked { background: var(--sage-action); border-color: var(--sage-action); }`,
   `.sage-desktop input.sg-toggle-input[type="checkbox"]:checked::after { transform: translateX(16px); }`,
-  `.sage-desktop input.sg-toggle-input[type="checkbox"]:disabled { opacity: 0.45; cursor: not-allowed; }`,
+  `.sage-desktop input.sg-toggle-input[type="checkbox"]:disabled { background: var(--sage-raised); border-color: var(--sage-border-tertiary); color: var(--sage-faint); cursor: not-allowed; }`,
   `.sage-desktop .usage-kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; min-width: 0; }`,
   `.sage-desktop .usage-kpi-card { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); min-width: 0; }`,
   `.sage-desktop .usage-kpi-card h2 { margin: 0; font-size: var(--sage-fs-sm); line-height: 18px; font-weight: 500; color: var(--sage-muted); }`,

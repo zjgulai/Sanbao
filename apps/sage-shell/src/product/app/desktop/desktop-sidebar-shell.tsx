@@ -587,7 +587,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
         />
         <div className="sidebar-divider" />
         <div className="sidebar-label"><button type="button" className="sidebar-label-link" aria-label="工作区" title="工作区" aria-current={page === '工作区' ? 'page' : undefined} onClick={() => navigate('工作区')}>工作区</button><span className="sidebar-label-actions">
-          <button type="button" className="sidebar-label-link" aria-label="全部任务" onClick={() => navigate('全部任务')}>全部任务</button>
+          <button type="button" className="sidebar-label-link" aria-label="全部任务" title="全部任务" onClick={() => navigate('全部任务')}>全部任务</button>
         </span></div>
         {/* ADR-0448 D5: an unread binding renders no row text — frame 03's workspace tree has no
             placeholder entry, and the old fixed copy stayed on screen for every fresh install.

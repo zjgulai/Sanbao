@@ -11,6 +11,12 @@ import { BrowserWindow, nativeTheme, type WebContents } from 'electron'
 import { FramePolicy } from './frame-policy.js'
 import { sageWindowBackgroundColor, sageWindowChromeOptions } from './window-chrome.js'
 import { installEditContextMenu, installSageApplicationMenu } from './app-menu.js'
+import {
+  DEFAULT_WINDOW_HEIGHT,
+  DEFAULT_WINDOW_WIDTH,
+  MIN_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
+} from './window-state.js'
 
 const SCHEME = 'dsh-app'
 
@@ -79,10 +85,10 @@ export function attachFramePolicy(contents: WebContents, policy: FramePolicy): v
 /** Create the one privileged Sage window with the frame policy already attached. */
 export function createSageWindow(policy: FramePolicy): BrowserWindow {
   const window = new BrowserWindow({
-    width: 1280,
-    height: 840,
-    minWidth: 880,
-    minHeight: 600,
+    width: DEFAULT_WINDOW_WIDTH,
+    height: DEFAULT_WINDOW_HEIGHT,
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
     show: false,
     backgroundColor: sageWindowBackgroundColor(nativeTheme.shouldUseDarkColors === true),
     ...sageWindowChromeOptions(),
