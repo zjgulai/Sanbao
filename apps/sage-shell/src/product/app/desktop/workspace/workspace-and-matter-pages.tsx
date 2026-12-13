@@ -202,6 +202,7 @@ export function WorkspacePage({
             onRemoveWorkspace={(entry) => setModal({ kind: 'remove', entry })}
             matterList={read?.matterList}
             {...(read?.matterLinks === undefined ? {} : { matterLinks: read.matterLinks })}
+            {...(read?.readoutKnowledge === undefined ? {} : { readoutKnowledge: read.readoutKnowledge })}
             activeMatterRef={read?.session?.context.matterRef ?? (read?.activeContext?.state === 'active' ? read.activeContext.matterId : null)}
             hasActiveContext={read?.activeContext?.state === 'active'}
             tasksNotice={tasksNotice}

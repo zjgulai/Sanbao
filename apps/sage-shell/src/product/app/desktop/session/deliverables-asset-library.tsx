@@ -5,6 +5,7 @@
 import { useState, type ReactNode } from 'react'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { ArtifactVersionBrowser } from './artifact-version-browser.js'
+import { DeliverablePreviewPanel } from './deliverable-preview-panel.js'
 import { exportDesktopArtifact, fetchAllDesktopArtifacts } from './artifact-versions.js'
 import { openDesktopExcelDiffForArtifact } from '../composer/excel-diff.js'
 import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
@@ -121,6 +122,7 @@ export function DeliverablesAssetLibrarySection({
   artifacts,
   matterTitle,
   onOpenArtifact,
+  onOpenMatter,
   onRestored,
   onPromoteToAutomation,
   automationModalContext,
@@ -128,14 +130,17 @@ export function DeliverablesAssetLibrarySection({
   readonly artifacts?: DesktopArtifacts | undefined
   readonly matterTitle?: string | null | undefined
   readonly onOpenArtifact?: ((artifactId: string) => void) | undefined
+  readonly onOpenMatter?: ((matterRef: string) => void) | undefined
   readonly onRestored?: (() => void) | undefined
   readonly onPromoteToAutomation?: ((seed: DeliverableAutomationSeed) => void) | undefined
   readonly automationModalContext?: DeliverableAutomationModalContext | undefined
 }): ReactNode {
   const [category, setCategory] = useState<DeliverableCategory>('全部')
   const [preflightFacet, setPreflightFacet] = useState<'all' | 'passed' | 'review'>('all')
+  const [matterFacet, setMatterFacet] = useState<string>('all')
   const [query, setQuery] = useState('')
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null)
+  const [previewId, setPreviewId] = useState<string | null>(null)
   const [scope, setScope] = useState<'current' | 'all'>('current')
   const [allCards, setAllCards] = useState<readonly ScopedArtifactCard[] | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -158,6 +163,7 @@ export function DeliverablesAssetLibrarySection({
   const toggleAllScope = async (): Promise<void> => {
     if (scope === 'all') {
       setScope('current')
+      setMatterFacet('all')
       setActionNote(null)
       return
     }
@@ -168,6 +174,7 @@ export function DeliverablesAssetLibrarySection({
       return
     }
     setAllCards(result.cards)
+    setMatterFacet('all')
     setScope('all')
   }
 
@@ -236,16 +243,38 @@ export function DeliverablesAssetLibrarySection({
     if (failures.length === 0 && preparedOnly === 0) setSelectedIds(new Set())
   }
 
+  const matterRefs = scope === 'all'
+    ? Array.from(new Set(cards.map((c) => c.matterRef).filter((ref): ref is string => ref !== undefined && ref !== '')))
+    : []
   const needle = query.trim().toLowerCase()
   const filtered: readonly ScopedArtifactCard[] = cards.filter((card) => {
     const cat = classifyDeliverableCategory(card.kind, card.name)
     if (category !== '全部' && cat !== category) return false
     if (preflightFacet === 'passed' && card.preflight?.status !== 'passed') return false
     if (preflightFacet === 'review' && card.preflight?.status !== 'warning' && card.preflight?.status !== 'failed') return false
+    if (matterFacet !== 'all' && card.matterRef !== matterFacet) return false
     if (needle !== '' && !card.name.toLowerCase().includes(needle)) return false
     return true
   })
-  const hasActiveFacets = category !== '全部' || preflightFacet !== 'all' || needle !== ''
+  const hasActiveFacets = category !== '全部' || preflightFacet !== 'all' || matterFacet !== 'all' || needle !== ''
+  const previewCard = previewId === null ? null : cards.find((card) => card.artifactId === previewId) ?? null
+  const previewCat = previewCard === null ? null : classifyDeliverableCategory(previewCard.kind, previewCard.name)
+  const triggerPromote = (card: ScopedArtifactCard, cat: string): void => {
+    const seed = {
+      name: `${card.name} 定期复跑`,
+      instruction: `基于交付成果「${card.name}」${matterTitle ? `（来源事项：${matterTitle}）` : ''}按周期复用核查与交付步骤，正常交付存入成果，触发阈值时推送至收件。`,
+    }
+    if (automationModalContext !== undefined) {
+      setModalSeed({
+        ...seed,
+        artifactName: card.name,
+        categoryLabel: cat,
+        ...(matterTitle == null ? {} : { matterTitle }),
+      })
+      return
+    }
+    onPromoteToAutomation?.(seed)
+  }
 
   /** T-W3-04: an xlsx deliverable opens the isolated cell review against its `.draft.xlsx`
    *  sibling. Main resolves the artifact's absolute path and trusted root; this button only
@@ -297,93 +326,121 @@ export function DeliverablesAssetLibrarySection({
         <button key={key} type="button" className="sg-facet-chip" aria-pressed={preflightFacet === key}
           onClick={() => setPreflightFacet(key)}>{label}</button>
       ))}
+      {matterRefs.length >= 2 ? (
+        <select
+          aria-label="按来源事项筛选成果"
+          className="sg-select deliverable-matter-select"
+          value={matterFacet}
+          onChange={(event) => setMatterFacet(event.currentTarget.value)}
+        >
+          <option value="all">全部来源事项</option>
+          {matterRefs.map((ref) => (
+            <option key={ref} value={ref}>{ref}</option>
+          ))}
+        </select>
+      ) : null}
       {hasActiveFacets
         ? <button type="button" className="text-button" aria-label="清空成果筛选"
-          onClick={() => { setCategory('全部'); setPreflightFacet('all'); setQuery('') }}>清空筛选</button>
+          onClick={() => { setCategory('全部'); setPreflightFacet('all'); setMatterFacet('all'); setQuery('') }}>清空筛选</button>
         : null}
     </div>
     {actionNote === null ? null : <p className="page-note" role="status">{actionNote}</p>}
-    {filtered.length === 0
-      ? <p className="page-note" role="status">当前分类或搜索条件下没有匹配的成果文件。</p>
-      : <ul className="workspace-list" aria-label="成果资产列表">
-          {filtered.map((card) => {
-            const cat = classifyDeliverableCategory(card.kind, card.name)
-            const historyOpen = expandedHistoryId === card.artifactId
-            return <li key={card.artifactId} className="matter-row" data-artifact-card={card.artifactId}>
-              <div className="settings-observed-row">
-                <span className="settings-row-text">
-                  <label className="deliverable-select">
-                    <input type="checkbox" aria-label={`选择「${card.name}」`}
-                      checked={selectedIds.has(card.artifactId)}
-                      onChange={() => toggleSelected(card.artifactId)} />
-                    <strong>{card.name}</strong>
-                  </label>
-                  <small>
-                    {[
-                      `类型：${cat}`,
-                      card.bytes === null ? null : `${String(card.bytes)} B`,
-                      card.matterRef !== undefined && card.matterRef !== ''
-                        ? `所属任务：${card.matterRef}`
-                        : matterTitle != null && matterTitle !== '' ? `来源任务：${matterTitle}` : null,
-                    ].filter((p): p is string => p !== null).join(' · ')}
-                  </small>
-                </span>
-                <span className="control-item-badge">{cat}</span>
-                {card.preflight === undefined ? null : <>
-                  <span className="control-item-badge" data-preflight={card.preflight.status} title={card.preflight.summary}>
-                    {PREFLIGHT_LABEL[card.preflight.status]}
-                  </span>
-                  {card.preflight.checks?.map((chk) => (
-                    <span key={chk} className="control-item-badge">{formatPreflightCheck(chk)}</span>
-                  ))}
-                </>}
-                {onOpenArtifact === undefined ? null : (
-                  <button type="button" className="text-button" aria-label={`打开成果预览 ${card.name}`}
-                    onClick={() => onOpenArtifact(card.artifactId)}>预览</button>
-                )}
-                {card.name.toLowerCase().endsWith('.xlsx') ? (
-                  <button type="button" className="text-button" aria-label={`对比成果单元格 ${card.name}`}
-                    disabled={busyId !== null}
-                    onClick={() => { void openExcelDiff(card) }}>
-                    {busyId === `excel:${card.artifactId}` ? '打开中…' : '单元格对比'}
-                  </button>
-                ) : null}
-                <button type="button" className="text-button" aria-label={`导出成果 ${card.name}`}
-                  disabled={busyId !== null}
-                  onClick={() => { void exportCard(card) }}>
-                  {busyId === card.artifactId ? '导出中…' : '导出下载'}
-                </button>
-                <button type="button" className="text-button" aria-expanded={historyOpen}
-                  aria-label={`版本历史 ${card.name}`}
-                  onClick={() => setExpandedHistoryId(historyOpen ? null : card.artifactId)}>
-                  {historyOpen ? '收起版本' : '版本历史'}
-                </button>
-                {onPromoteToAutomation !== undefined || automationModalContext !== undefined ? (
-                  <button type="button" className="text-button" aria-label={`将成果沉淀为自动化 ${card.name}`}
-                    onClick={() => {
-                      const seed = {
-                        name: `${card.name} 定期复跑`,
-                        instruction: `基于交付成果「${card.name}」${matterTitle ? `（来源事项：${matterTitle}）` : ''}按周期复用核查与交付步骤，正常交付存入成果，触发阈值时推送至收件。`,
-                      }
-                      if (automationModalContext !== undefined) {
-                        setModalSeed({
-                          ...seed,
-                          artifactName: card.name,
-                          categoryLabel: cat,
-                          ...(matterTitle == null ? {} : { matterTitle }),
-                        })
-                        return
-                      }
-                      onPromoteToAutomation?.(seed)
-                    }}>沉淀为自动化</button>
-                ) : null}
-              </div>
-              {historyOpen
-                ? <ArtifactVersionBrowser artifactId={card.artifactId} name={card.name} onRestored={onRestored} />
-                : null}
-            </li>
+    <div className={previewCard === null ? undefined : 'deliverables-workbench'}>
+      <div>
+        {filtered.length === 0
+          ? <p className="page-note" role="status">当前分类或搜索条件下没有匹配的成果文件。</p>
+          : <ul className="workspace-list" aria-label="成果资产列表">
+              {filtered.map((card) => {
+                const cat = classifyDeliverableCategory(card.kind, card.name)
+                const historyOpen = expandedHistoryId === card.artifactId
+                const previewOpen = previewId === card.artifactId
+                return <li key={card.artifactId} className="matter-row" data-artifact-card={card.artifactId}>
+                  <div className="settings-observed-row">
+                    <span className="settings-row-text">
+                      <label className="deliverable-select">
+                        <input type="checkbox" aria-label={`选择「${card.name}」`}
+                          checked={selectedIds.has(card.artifactId)}
+                          onChange={() => toggleSelected(card.artifactId)} />
+                        <strong>{card.name}</strong>
+                      </label>
+                      <small>
+                        {[
+                          `类型：${cat}`,
+                          card.bytes === null ? null : `${String(card.bytes)} B`,
+                          card.matterRef !== undefined && card.matterRef !== ''
+                            ? `所属任务：${card.matterRef}`
+                            : matterTitle != null && matterTitle !== '' ? `来源任务：${matterTitle}` : null,
+                        ].filter((p): p is string => p !== null).join(' · ')}
+                      </small>
+                    </span>
+                    <span className="control-item-badge">{cat}</span>
+                    {card.preflight === undefined ? null : <>
+                      <span className="control-item-badge" data-preflight={card.preflight.status} title={card.preflight.summary}>
+                        {PREFLIGHT_LABEL[card.preflight.status]}
+                      </span>
+                      {card.preflight.checks?.map((chk) => (
+                        <span key={chk} className="control-item-badge">{formatPreflightCheck(chk)}</span>
+                      ))}
+                    </>}
+                    <button type="button" className="text-button" aria-pressed={previewOpen}
+                      aria-label={`查看成果详情 ${card.name}`}
+                      onClick={() => setPreviewId(previewOpen ? null : card.artifactId)}>
+                      {previewOpen ? '收起详情' : '详情'}
+                    </button>
+                    {onOpenArtifact === undefined ? null : (
+                      <button type="button" className="text-button" aria-label={`打开成果预览 ${card.name}`}
+                        onClick={() => onOpenArtifact(card.artifactId)}>预览</button>
+                    )}
+                    {card.name.toLowerCase().endsWith('.xlsx') ? (
+                      <button type="button" className="text-button" aria-label={`对比成果单元格 ${card.name}`}
+                        disabled={busyId !== null}
+                        onClick={() => { void openExcelDiff(card) }}>
+                        {busyId === `excel:${card.artifactId}` ? '打开中…' : '单元格对比'}
+                      </button>
+                    ) : null}
+                    <button type="button" className="text-button" aria-label={`导出成果 ${card.name}`}
+                      disabled={busyId !== null}
+                      onClick={() => { void exportCard(card) }}>
+                      {busyId === card.artifactId ? '导出中…' : '导出下载'}
+                    </button>
+                    <button type="button" className="text-button" aria-expanded={historyOpen}
+                      aria-label={`版本历史 ${card.name}`}
+                      onClick={() => setExpandedHistoryId(historyOpen ? null : card.artifactId)}>
+                      {historyOpen ? '收起版本' : '版本历史'}
+                    </button>
+                    {onPromoteToAutomation !== undefined || automationModalContext !== undefined ? (
+                      <button type="button" className="text-button" aria-label={`将成果沉淀为自动化 ${card.name}`}
+                        onClick={() => triggerPromote(card, cat)}>沉淀为自动化</button>
+                    ) : null}
+                  </div>
+                  {historyOpen
+                    ? <ArtifactVersionBrowser artifactId={card.artifactId} name={card.name} onRestored={onRestored} />
+                    : null}
+                </li>
+              })}
+            </ul>}
+      </div>
+      {previewCard === null || previewCat === null ? null : (
+        <DeliverablePreviewPanel
+          key={previewCard.artifactId}
+          card={previewCard}
+          categoryLabel={previewCat}
+          {...(previewCard.preflight === undefined ? {} : {
+            preflightLabel: PREFLIGHT_LABEL[previewCard.preflight.status],
+            ...(previewCard.preflight.checks === undefined ? {} : { preflightChecks: previewCard.preflight.checks.map(formatPreflightCheck) }),
           })}
-        </ul>}
+          matterTitle={matterTitle}
+          busy={busyId !== null}
+          onClose={() => setPreviewId(null)}
+          onOpenArtifact={onOpenArtifact}
+          onExport={() => { void exportCard(previewCard) }}
+          onOpenExcelDiff={() => { void openExcelDiff(previewCard) }}
+          onPromote={onPromoteToAutomation !== undefined || automationModalContext !== undefined ? () => triggerPromote(previewCard, previewCat) : undefined}
+          onOpenMatter={onOpenMatter}
+          onRestored={onRestored}
+        />
+      )}
+    </div>
     {modalSeed !== null && automationModalContext !== undefined ? (
       <DeliverableToAutomationModal
         seed={modalSeed}

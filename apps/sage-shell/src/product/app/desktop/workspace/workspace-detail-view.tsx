@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import type { DesktopMatterLinks, DesktopMatterList, DesktopWorkspaceEntry } from '../client/client.js'
+import type { DesktopMatterLinks, DesktopMatterList, DesktopReadoutKnowledge, DesktopWorkspaceEntry } from '../client/client.js'
 import type { DesktopEditDraftSlot } from '../composer/edit-drafts.js'
 import type { listDesktopFileCandidates } from '../composer/files.js'
 import { Button, IconButton } from '../ui/button.js'
@@ -10,6 +10,7 @@ import { isImeComposing } from '../ui/keyboard-guards.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
 import { WorkspaceFilesTab } from './workspace-files-tab.js'
+import { WorkspaceKpiStrip } from './workspace-kpi-strip.js'
 import { WorkspaceRulesSection } from './workspace-rules-section.js'
 import { WorkspaceTasksTab } from './workspace-tasks-tab.js'
 
@@ -25,6 +26,7 @@ export interface WorkspaceDetailViewProps {
   readonly onRemoveWorkspace: (entry: DesktopWorkspaceEntry) => void
   readonly matterList: DesktopMatterList | undefined
   readonly matterLinks?: DesktopMatterLinks
+  readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly activeMatterRef?: string | null
   readonly onOpenMatter: (matterRef: string) => void
   readonly onBindMatter?: (matterRef: string, workspaceId: string) => void
@@ -56,6 +58,7 @@ export function WorkspaceDetailView({
   onRemoveWorkspace,
   matterList,
   matterLinks,
+  readoutKnowledge,
   activeMatterRef,
   onOpenMatter,
   onBindMatter,
@@ -71,8 +74,13 @@ export function WorkspaceDetailView({
 }: WorkspaceDetailViewProps): ReactNode {
   const [copied, setCopied] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [ruleCount, setRuleCount] = useState<number | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const tone = workspaceTone(entry.color)
+
+  useEffect(() => {
+    setRuleCount(null)
+  }, [entry.workspaceId])
 
   useEffect(() => {
     if (!menuOpen) return undefined
@@ -186,6 +194,15 @@ export function WorkspaceDetailView({
         </div>
       </header>
 
+      <WorkspaceKpiStrip
+        entry={entry}
+        matterList={matterList}
+        matterLinks={matterLinks}
+        readoutKnowledge={readoutKnowledge}
+        ruleCount={ruleCount}
+        onJumpTab={onSelectTab}
+      />
+
       <div className="ws-tabs" role="tablist" aria-label="工作区视图切换" onKeyDown={handleTablistKeyDown}>
         {DETAIL_TABS.map((tab) => (
           <button
@@ -221,7 +238,7 @@ export function WorkspaceDetailView({
             {...(tasksNotice === undefined ? {} : { tasksNotice })}
           />
         ) : activeTab === 'rules' ? (
-          <WorkspaceRulesSection workspaceRef={entry.workspaceId} workspaceTitle={entry.title} />
+          <WorkspaceRulesSection workspaceRef={entry.workspaceId} workspaceTitle={entry.title} onRuleCountChange={setRuleCount} />
         ) : (
           <WorkspaceFilesTab
             workspaceRoot={entry.path}

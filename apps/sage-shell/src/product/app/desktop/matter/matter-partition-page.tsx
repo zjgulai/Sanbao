@@ -344,6 +344,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
             ? <StatePanel tone="empty" icon="grid" title="还没有产物资产。" detail="事项产出的报告、表格与简报会汇总在这里；云端工作流交付见上方。"
               secondary={{ label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: () => setDeliverableTab('matters') }} />
             : <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored}
+                {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
                 {...(onPromoteArtifactToAutomation === undefined ? {} : { onPromoteToAutomation: onPromoteArtifactToAutomation })}
                 {...(automationModalContext === undefined ? {} : { automationModalContext })} />}
       </>

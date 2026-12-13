@@ -12,6 +12,7 @@ import { fetchWorkspaceRules, postWorkspaceRule, type WorkspaceRuleWriteOutcome,
 export interface WorkspaceRulesSectionProps {
   readonly workspaceRef: string
   readonly workspaceTitle: string
+  readonly onRuleCountChange?: (count: number) => void
 }
 
 type SectionRead = { readonly kind: 'loading' } | { readonly kind: 'read'; readonly value: WorkspaceRulesRead }
@@ -22,7 +23,7 @@ const outcomeNote = (outcome: WorkspaceRuleWriteOutcome | { readonly state: 'una
   return '规则存储暂不可用，请稍后重试。'
 }
 
-export function WorkspaceRulesSection({ workspaceRef, workspaceTitle }: WorkspaceRulesSectionProps): ReactNode {
+export function WorkspaceRulesSection({ workspaceRef, workspaceTitle, onRuleCountChange }: WorkspaceRulesSectionProps): ReactNode {
   const [read, setRead] = useState<SectionRead>({ kind: 'loading' })
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -42,6 +43,12 @@ export function WorkspaceRulesSection({ workspaceRef, workspaceTitle }: Workspac
   const rules = read.kind === 'read' && read.value.state === 'read'
     ? read.value.rules.filter((rule) => rule.workspaceRef === workspaceRef)
     : []
+
+  useEffect(() => {
+    if (read.kind === 'read' && read.value.state === 'read') {
+      onRuleCountChange?.(read.value.rules.filter((rule) => rule.workspaceRef === workspaceRef).length)
+    }
+  }, [read, workspaceRef, onRuleCountChange])
 
   const selectedRule = rules.find((rule) => rule.ruleId === selectedId) ?? rules[0] ?? null
 
@@ -73,7 +80,11 @@ export function WorkspaceRulesSection({ workspaceRef, workspaceTitle }: Workspac
       ) : read.value.state === 'unavailable' ? (
         <p className="workspace-note" role="status">规则存储暂不可用；可以重新打开此区块重试。</p>
       ) : (
-        <div className="ws-rules-workbench">
+        <>
+          <p className="ws-rules-summary" role="status">
+            {`当前生效规则 ${String(rules.length)} 条 · 新任务启动时自动注入上下文`}
+          </p>
+          <div className="ws-rules-workbench">
           <div className="ws-rules-rail">
             {rules.length === 0 ? (
               <p className="workspace-note" role="status">暂无规则。规则是工作区约定文档，由你声明并可回滚历史版本。</p>
@@ -128,7 +139,8 @@ export function WorkspaceRulesSection({ workspaceRef, workspaceTitle }: Workspac
             onCancelCreate={() => setCreating(false)}
             onSubmit={run}
           />
-        </div>
+          </div>
+        </>
       )}
 
       {note !== '' ? <p className="control-note" role="status">{note}</p> : null}

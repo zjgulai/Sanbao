@@ -124,6 +124,7 @@ export function WorkspaceRuleEditor({
   const editing = editingRuleId === rule.ruleId
   const historyOpen = historyRuleId === rule.ruleId
   const latestVersion = rule.versions[rule.versions.length - 1]?.version
+  const prevVersion = rule.versions.length >= 2 ? rule.versions[rule.versions.length - 2]?.version : undefined
 
   return (
     <div className="ws-rules-editor">
@@ -196,6 +197,23 @@ export function WorkspaceRuleEditor({
               >
                 编辑
               </button>
+              {prevVersion === undefined ? null : (
+                <button
+                  type="button"
+                  className="text-button"
+                  aria-label={`一键回滚到上一版 v${String(prevVersion)}`}
+                  disabled={busy}
+                  onClick={() => {
+                    void onSubmit({
+                      action: 'rule-rollback',
+                      ruleId: rule.ruleId,
+                      version: prevVersion,
+                    })
+                  }}
+                >
+                  回滚上一版
+                </button>
+              )}
               <button
                 type="button"
                 className="text-button"

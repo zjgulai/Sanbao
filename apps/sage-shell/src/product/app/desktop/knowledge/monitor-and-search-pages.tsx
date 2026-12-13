@@ -11,7 +11,7 @@ export function SearchOverlay({ onClose, ...search }: { readonly onClose: () => 
     <SearchPage {...search} onClose={onClose} />
   </Modal>
 }
-import { activateFederatedHit, SEARCH_FILTERS, SearchFederatedAllView, computeFederatedHits, FederatedSectionView, mergeFederatedBackendHits, type FederatedSearchInputs, type SearchFilter } from './search-federated.js'
+import { activateFederatedHit, SEARCH_FILTERS, SearchFederatedAllView, computeFederatedHits, computeWorkspaceHits, FederatedSectionView, mergeFederatedBackendHits, renderHighlightedText, type FederatedSearchInputs, type SearchFilter } from './search-federated.js'
 import { readCommandRecents, recordCommandPick } from '../composer/command-recents.js'
 
 /** T03-D: an opaque base session id shown as a short, bounds-safe摘录 — never a substitute for the
@@ -23,13 +23,14 @@ function shortSessionId(value: string): string {
 // T03-D: the sessions section keeps the base's own three states distinct. An unmounted query
 // engine (`unavailable`) or a failed call (`failed`) is never rendered as "no hits"; only an
 // `available` engine that returned zero items may say so.
-function SearchSessions({ sessions, activeIndex, offset, onSelect, onOpenSession, onRetry }: {
+function SearchSessions({ sessions, activeIndex, offset, onSelect, onOpenSession, onRetry, highlightQuery = '' }: {
   readonly sessions: DesktopSearchSessions
   readonly activeIndex: number
   readonly offset: number
   readonly onSelect: (index: number) => void
   readonly onOpenSession?: (sessionId: string) => void
   readonly onRetry?: (() => void) | undefined
+  readonly highlightQuery?: string | undefined
 }): ReactNode {
   // F-022: machine codes stay in data-reason for diagnostics; the visible copy stays user-facing.
   if (sessions.state === 'unavailable') return <p className="search-note" role="status" data-reason={sessions.code}>会话搜索暂不可用，请稍后重试。{onRetry === undefined ? null : <> <button type="button" className="text-button" aria-label="重试 会话搜索" onClick={onRetry}>重试</button></>}</p>
@@ -46,7 +47,7 @@ function SearchSessions({ sessions, activeIndex, offset, onSelect, onOpenSession
           className={selected ? 'search-session search-result-active' : 'search-session'}
           onMouseEnter={() => onSelect(optionIndex)}
           onClick={() => onOpenSession?.(item.sessionId)}>
-          <code>{shortSessionId(item.sessionId)}</code><span>{item.snippet}</span>
+          <code>{shortSessionId(item.sessionId)}</code><span>{renderHighlightedText(item.snippet, highlightQuery)}</span>
         </li>
       })}
     </ul>
@@ -57,7 +58,7 @@ function SearchSessions({ sessions, activeIndex, offset, onSelect, onOpenSession
 // T03-D: every rendered line comes from one real response. Unknown and refused show no rows at
 // all; the two sections are rendered from the same validated read and never borrow each other's
 // wording.
-function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSession, onRetrySessions, showMatters = true, showSessions = true }: {
+function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSession, onRetrySessions, showMatters = true, showSessions = true, highlightQuery = '' }: {
   readonly outcome: DesktopSearchOutcome
   readonly activeIndex: number
   readonly onSelect: (index: number) => void
@@ -66,6 +67,7 @@ function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSess
   readonly onRetrySessions?: () => void
   readonly showMatters?: boolean
   readonly showSessions?: boolean
+  readonly highlightQuery?: string | undefined
 }): ReactNode {
   if (outcome.kind === 'unknown') {
     return <p className="search-note" role="status">搜索超时了，没有拿到结果，点「重试」再搜一次。</p>
@@ -92,7 +94,7 @@ function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSess
                 className={selected ? 'search-hit search-result-active' : 'search-hit'}
                 onMouseEnter={() => onSelect(index)}
                 onClick={() => onOpenMatter?.(hit.matterRef)}>
-                <strong>{hit.title}</strong>
+                <strong>{renderHighlightedText(hit.title, highlightQuery)}</strong>
                 <small>{`命中字段：${SEARCH_MATCHED_FIELD_LABELS[hit.matchedField]}`}</small>
               </li>
             })}
@@ -102,7 +104,7 @@ function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSess
     {showSessions
       ? <section className="search-section" aria-label="会话">
         <h2>会话</h2>
-        <SearchSessions sessions={outcome.sessions} activeIndex={activeIndex} offset={offset} onSelect={onSelect} onRetry={onRetrySessions} onOpenSession={(sessionId) => { onSelect(activeIndex); onOpenSession?.(sessionId) }} />
+        <SearchSessions sessions={outcome.sessions} activeIndex={activeIndex} offset={offset} onSelect={onSelect} onRetry={onRetrySessions} highlightQuery={highlightQuery} onOpenSession={(sessionId) => { onSelect(activeIndex); onOpenSession?.(sessionId) }} />
       </section>
       : null}
   </>
@@ -141,6 +143,7 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
   const [loadingMore, setLoadingMore] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const [filter, setFilter] = useState<SearchFilter>('all')
+  const [workspaceScope, setWorkspaceScope] = useState<string | null>(null)
   const composing = useRef(false)
   const searchSeqRef = useRef(0)
   const lastQueriedRef = useRef('')
@@ -148,13 +151,42 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
   const queryRef = useRef<HTMLTextAreaElement>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
   const readOutcome = outcome?.kind === 'read' ? outcome : null
+  const allowedWorkspaceMatterRefs = workspaceScope !== null && federated?.matterList?.state === 'read'
+    ? new Set(
+      federated.matterList.items
+        .filter((item) => item.workspaceRef === workspaceScope && item.matterRef !== null)
+        .map((item) => item.matterRef as string),
+    )
+    : null
+  const scopedMatters = readOutcome === null
+    ? []
+    : allowedWorkspaceMatterRefs === null
+      ? readOutcome.matters
+      : readOutcome.matters.filter((hit) => allowedWorkspaceMatterRefs.has(hit.matterRef))
+  const scopedOutcome: DesktopSearchOutcome | undefined = readOutcome === null
+    ? outcome
+    : {
+        ...readOutcome,
+        matters: scopedMatters,
+        ...(readOutcome.inboxHits === undefined || allowedWorkspaceMatterRefs === null
+          ? {}
+          : {
+              inboxHits: readOutcome.inboxHits.filter((hit) => (
+                hit.matterRef != null ? allowedWorkspaceMatterRefs.has(hit.matterRef) : allowedWorkspaceMatterRefs.has(hit.id)
+              )),
+            }),
+      }
   const closeSearch = () => {
     if (onClose !== undefined) onClose(); else navigate('新任务')
     restoreFocus?.()
   }
-  const matterCount = readOutcome === null ? null : readOutcome.matters.length
+  const matterCount = readOutcome === null ? null : scopedMatters.length
   const sessionCount = readOutcome !== null && readOutcome.sessions.state === 'available' ? readOutcome.sessions.items.length : null
-  const fedHits = mergeFederatedBackendHits(computeFederatedHits(query, federated ?? {}), readOutcome ?? undefined)
+  const fedHits = mergeFederatedBackendHits(
+    computeFederatedHits(query, federated ?? {}, workspaceScope),
+    scopedOutcome?.kind === 'read' ? scopedOutcome : undefined,
+  )
+  const workspaceHits = computeWorkspaceHits(query, federated?.workspaces)
   const [commandRecents] = useState<readonly string[]>(() => readCommandRecents())
   const pageHits = rankCommands(query, COMMAND_CANDIDATES, { recent: commandRecents })
   const countArr = (v: readonly unknown[] | 'unavailable'): number | null => v === 'unavailable' ? null : (query.trim() === '' ? null : v.length)
@@ -175,7 +207,7 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
     : filter === 'artifact' ? (Array.isArray(fedHits.artifacts) ? fedHits.artifacts : [])
     : filter === 'inbox' ? (Array.isArray(fedHits.inbox) ? fedHits.inbox : []) : []
   const backendCount = readOutcome === null ? 0
-    : (filter === 'session' ? 0 : readOutcome.matters.length)
+    : (filter === 'session' ? 0 : scopedMatters.length)
       + (filter !== 'matter' && readOutcome.sessions.state === 'available' ? readOutcome.sessions.items.length : 0)
   const optionCount = filter === 'page' ? (query.trim() === '' ? 0 : Math.min(pageHits.length, 8))
     : isBackendTab ? backendCount : activeFederatedList.length
@@ -295,6 +327,43 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
         })}
       </div>
     </div>
+    {federated?.workspaces !== undefined && federated.workspaces.length > 0 ? (
+      <div className="search-scope-bar" role="group" aria-label="工作区搜索范围">
+        <button
+          type="button"
+          className="sg-facet-chip"
+          aria-pressed={workspaceScope === null}
+          onClick={() => { setWorkspaceScope(null); setActiveIndex(0) }}
+        >
+          全部工作区
+        </button>
+        {federated.workspaces.map((ws) => (
+          <button
+            key={ws.workspaceId}
+            type="button"
+            className="sg-facet-chip"
+            data-workspace-scope={ws.workspaceId}
+            aria-pressed={workspaceScope === ws.workspaceId}
+            onClick={() => {
+              setWorkspaceScope((current) => current === ws.workspaceId ? null : ws.workspaceId)
+              setActiveIndex(0)
+            }}
+          >
+            {ws.title}
+          </button>
+        ))}
+        {workspaceScope === null ? null : (
+          <button
+            type="button"
+            className="text-button"
+            aria-label="清除工作区范围"
+            onClick={() => { setWorkspaceScope(null); setActiveIndex(0) }}
+          >
+            清除工作区限定
+          </button>
+        )}
+      </div>
+    ) : null}
     <p className="page-note"><kbd>↑↓</kbd> 选择 · <kbd>Esc</kbd> 返回</p>
     {notice !== '' && <p className="search-note" role="status">{notice}</p>}
     <div ref={resultsRef} onKeyDown={event => {
@@ -317,25 +386,26 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
             tabIndex={index === activeIndex ? 0 : -1} className={index === activeIndex ? 'search-page-hit search-result-active' : 'search-page-hit'}
             onFocus={() => setActiveIndex(index)} onClick={() => openPage(hit.candidate)}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPage(hit.candidate) } }}>
-            {hit.candidate.label}<span className="partition-row-note">{` ${hit.reason}`}</span>
+            {renderHighlightedText(hit.candidate.label, query)}<span className="partition-row-note">{` ${hit.reason}`}</span>
             {hit.candidate.hint === undefined ? null : <kbd className="search-page-kbd">{hit.candidate.hint}</kbd>}
           </li>)}
         </ul>}
     </div>}
-    {filter === 'knowledge' && <FederatedSectionView label="资料" hits={fedHits.knowledge} activeIndex={activeIndex} onSelect={setActiveIndex} onRetry={federated?.onRetrySource} onActivate={activateFederated} />}
-    {filter === 'expert' && <FederatedSectionView label="专家" hits={fedHits.experts} activeIndex={activeIndex} onSelect={setActiveIndex} onActivate={activateFederated} />}
-    {filter === 'skill' && <FederatedSectionView label="技能" hits={fedHits.skills} activeIndex={activeIndex} onSelect={setActiveIndex} onActivate={activateFederated} />}
-    {filter === 'artifact' && <FederatedSectionView label="成果" hits={fedHits.artifacts} activeIndex={activeIndex} onSelect={setActiveIndex} onRetry={federated?.onRetrySource} onActivate={activateFederated} />}
-    {filter === 'inbox' && <FederatedSectionView label="收件" hits={fedHits.inbox} activeIndex={activeIndex} onSelect={setActiveIndex} onRetry={federated?.onRetrySource} onActivate={activateFederated} />}
-    {filter === 'all' && query.trim() !== '' && <SearchFederatedAllView pageHits={pageHits} fedHits={fedHits} onOpenPage={openPage} onActivate={activateFederated} onRetrySource={federated?.onRetrySource} />}
-    {isBackendTab && outcome !== undefined && <>
-      <SearchResult outcome={outcome} activeIndex={activeIndex} onSelect={setActiveIndex}
+    {filter === 'knowledge' && <FederatedSectionView label="资料" hits={fedHits.knowledge} highlightQuery={query} activeIndex={activeIndex} onSelect={setActiveIndex} onRetry={federated?.onRetrySource} onActivate={activateFederated} />}
+    {filter === 'expert' && <FederatedSectionView label="专家" hits={fedHits.experts} highlightQuery={query} activeIndex={activeIndex} onSelect={setActiveIndex} onActivate={activateFederated} />}
+    {filter === 'skill' && <FederatedSectionView label="技能" hits={fedHits.skills} highlightQuery={query} activeIndex={activeIndex} onSelect={setActiveIndex} onActivate={activateFederated} />}
+    {filter === 'artifact' && <FederatedSectionView label="成果" hits={fedHits.artifacts} highlightQuery={query} activeIndex={activeIndex} onSelect={setActiveIndex} onRetry={federated?.onRetrySource} onActivate={activateFederated} />}
+    {filter === 'inbox' && <FederatedSectionView label="收件" hits={fedHits.inbox} highlightQuery={query} activeIndex={activeIndex} onSelect={setActiveIndex} onRetry={federated?.onRetrySource} onActivate={activateFederated} />}
+    {filter === 'all' && query.trim() !== '' && <SearchFederatedAllView pageHits={pageHits} fedHits={fedHits} highlightQuery={query} workspaceHits={workspaceHits} onOpenWorkspace={(wsId) => { if (federated?.onOpenWorkspace !== undefined) federated.onOpenWorkspace(wsId); else { navigate('工作区'); onClose?.() } }} onOpenPage={openPage} onActivate={activateFederated} onRetrySource={federated?.onRetrySource} />}
+    {isBackendTab && scopedOutcome !== undefined && <>
+      <SearchResult outcome={scopedOutcome} activeIndex={activeIndex} onSelect={setActiveIndex}
         showMatters={filter !== 'session'} showSessions={filter !== 'matter'}
+        highlightQuery={query}
         onRetrySessions={submit}
         {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
         onOpenSession={(sid) => {
-          if (onOpenMatter !== undefined && outcome.kind === 'read' && outcome.matters.length === 1) {
-            onOpenMatter(outcome.matters[0]!.matterRef); return
+          if (onOpenMatter !== undefined && scopedOutcome.kind === 'read' && scopedOutcome.matters.length === 1) {
+            onOpenMatter(scopedOutcome.matters[0]!.matterRef); return
           }
           setNotice(`已选中会话命中记录（${shortSessionId(sid)}）。`)
         }} />
