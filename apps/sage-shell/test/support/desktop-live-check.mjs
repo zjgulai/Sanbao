@@ -599,14 +599,14 @@ try {
     selects: [...document.querySelectorAll('.settings-appearance select')].map(control => ({ id: control.id, name: control.name, value: control.value, disabled: control.disabled })),
     copy: document.querySelector('.settings-appearance header p')?.textContent,
   })`)
-  assert.equal(evidence.reads.settings.heading, '外观与显示')
+  assert.equal(evidence.reads.settings.heading, requestedPreferences.language === 'en' ? 'Appearance & Display' : '外观与显示')
   assert.deepEqual(evidence.reads.settings.selects.map(({ name }) => name).sort(), ['contentWidth', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'terminalTheme'])
   assert.ok(evidence.reads.settings.selects.every(({ disabled }) => !disabled), 'all six advanced controls must be enabled')
   // The pane exposes six controls; the preference document may carry retired keys.
   const uiValues = await settingsValues()
   const uiKeys = Object.keys(uiValues).filter((key) => requestedPreferences[key] !== undefined)
   assert.deepEqual(Object.fromEntries(uiKeys.map((key) => [key, uiValues[key]])), Object.fromEntries(uiKeys.map((key) => [key, requestedPreferences[key]])))
-  assert.match(evidence.reads.settings.copy, /选择主题风格、明暗和界面松紧/)
+  assert.match(evidence.reads.settings.copy, requestedPreferences.language === 'en' ? /Pick a theme style, color mode, and density/ : /选择主题风格、明暗和界面松紧/)
 
   if (phase === 'first-save') {
     const freshDefaults = {

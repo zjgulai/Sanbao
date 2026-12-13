@@ -10,14 +10,13 @@ import { fetchCustomExperts, type CustomExpertEntry } from './expert-directory.j
 import { resolveActiveExpertKnowledgeBaseIds } from './expert-kb-bridge.js'
 import { ExpertProfileView, KIND_LABEL, type ProfileTab } from './expert-profile-view.js'
 import { EXPERT_RUNTIME_LABEL, expertRuntimeState, resolveExpertPresetMetric, type DesktopExpertRoster } from './expert-runtime-state.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
 import {
   BUSINESS_SCENARIO_CATEGORIES,
   listScenariosForExpert,
   type BusinessScenarioId,
 } from '../../../../domain/business-scenarios-catalog.js'
-import { useDesktopLocale } from '../ui/i18n.js'
+import { useDesktopCopy, useDesktopLocale } from '../ui/i18n.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 import { PageHeader } from '../ui/page-header.js'
@@ -56,6 +55,7 @@ export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
 export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, onAskAssistant, expertRoster, agentPresetMetrics, readoutKnowledge, mcpServers, matterList, onOpenMatter, onKnowledgeChanged, onOpenConnectorSetup, initialExpertId, onConsumedInitialExpert }: ExpertsPageProps = {}): ReactNode {
   const locale = useDesktopLocale()
+  const copy = useDesktopCopy()
   const activeStyle = useActiveSageStyle()
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind'] | 'custom'>('all')
@@ -215,7 +215,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
     <PageHeader
       title="专家"
       count={`内置专家 ${builtinTotal}${customExperts.length === 0 ? '' : ` · 自建 ${customExperts.length}`}`}
-      subtitle={DESKTOP_COPY.experts.directorySubtitle}
+      subtitle={copy.experts.directorySubtitle}
       subtitleId="expert-catalogue-note"
       secondaryActions={<div className="experts-header-actions" ref={createRootRef}>
         {onAskAssistant === undefined ? null
@@ -257,7 +257,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
         className="sg-facet-chip"
         aria-pressed={scenarioFilter === 'all'}
         onClick={() => setScenarioFilter('all')}>
-        {locale === 'en' ? 'All scenarios' : '全部场景'}
+        {copy.scenarios.allScenarios}
       </button>
       {BUSINESS_SCENARIO_CATEGORIES.map((category) => (
         <button

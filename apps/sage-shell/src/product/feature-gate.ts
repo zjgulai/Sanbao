@@ -104,11 +104,11 @@ export const FEATURE_GATES: Readonly<Record<FeatureGateId, FeatureGateSpec>> = O
   },
   'i18n.english-pack': {
     id: 'i18n.english-pack',
-    state: 'deferred',
+    state: 'wired',
     ownerAdr: 'ADR-0590 / BC-21',
     title: '英文界面语言包',
-    honestSummary: '当前仅首页、侧边栏与设置页外壳接入双语词典，全量业务页面英文界面暂未开放。',
-    fallbackGuidance: '当前版本默认提供完整简体中文界面；全量英文词典将在后续多语言版本整体开放。',
+    honestSummary: '桌面端壳层与核心业务视图已完成中英双语词典与语言切换接线。',
+    fallbackGuidance: '可在「外观与显示 › 界面语言」中切换简体中文或 English。',
   },
 })
 

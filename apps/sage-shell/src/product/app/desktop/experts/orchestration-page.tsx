@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Page } from '../desktop-home-content.js'
 import type { DesktopPlaybook, DesktopPlaybookRun, DesktopPlaybookRunStep } from '../client/client.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { Button } from '../ui/button.js'
 import { ExpertPortrait, resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
 import { PageHeader } from '../ui/page-header.js'
@@ -138,6 +138,7 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
   readonly initialDraft?: PlaybookDraft | null
   readonly onConsumedDraft?: () => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   const activeStyle = useActiveSageStyle()
   const [name, setName] = useState('')
   const [steps, setSteps] = useState('')
@@ -220,12 +221,12 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
   const editing = editingPlaybookRef !== null
   const formWritable = editing ? onUpdated !== undefined : onSaved !== undefined
   const canSave = formWritable && name.trim() !== '' && parsedSteps.length > 0 && !busy
-  return <section className="welcome-content partition-page" aria-label={DESKTOP_COPY.experts.workflowTitle}>
+  return <section className="welcome-content partition-page" aria-label={copy.experts.workflowTitle}>
     <PageHeader
-      title={DESKTOP_COPY.experts.workflowTitle}
-      subtitle={DESKTOP_COPY.experts.workflowSubtitle}
+      title={copy.experts.workflowTitle}
+      subtitle={copy.experts.workflowSubtitle}
       {...(navigate === undefined ? {} : {
-        secondaryActions: <Button variant="ghost" aria-label={DESKTOP_COPY.common.backHome} onClick={() => navigate('新任务')}>{DESKTOP_COPY.common.backHome}</Button>,
+        secondaryActions: <Button variant="ghost" aria-label={copy.common.backHome} onClick={() => navigate('新任务')}>{copy.common.backHome}</Button>,
       })}
     />
     <p className="workspace-note" role="status">
@@ -233,9 +234,9 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
         ? `共 ${String(playbookRuns!.length)} 条运行记录，下方可看每一步进展与分工图。`
         : '配置好专家顺序和分工后，可随时运行或加入定时任务。'}
     </p>
-    <section className="usage-card" aria-label={DESKTOP_COPY.experts.workflowSaveTitle}>
-      <h2>{editing ? '编辑协作流程' : DESKTOP_COPY.experts.workflowSaveTitle}</h2>
-      <p className="page-note">{DESKTOP_COPY.experts.workflowSaveHint}</p>
+    <section className="usage-card" aria-label={copy.experts.workflowSaveTitle}>
+      <h2>{editing ? '编辑协作流程' : copy.experts.workflowSaveTitle}</h2>
+      <p className="page-note">{copy.experts.workflowSaveHint}</p>
       <label className="workspace-create-field">流程名称
         <input aria-label="流程名称" value={name} disabled={!formWritable || busy}
           placeholder="例如：每晚上架前检查" onChange={event => setName(event.currentTarget.value)} />
@@ -274,7 +275,7 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
           })}
         </ul>
         : null}
-      <button type="button" className="primary-button" aria-label={editing ? '保存修改' : DESKTOP_COPY.experts.workflowSaveTitle}
+      <button type="button" className="primary-button" aria-label={editing ? '保存修改' : copy.experts.workflowSaveTitle}
         disabled={!canSave}
         onClick={() => {
           const resolvedSteps = parsedSteps.map((instruction, idx) => resolveStepExpert(instruction, idx))
@@ -299,7 +300,7 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
             if (code === null) { setNote('已保存。可以在「自动化」里选中它定时运行。'); setName(''); setSteps(''); setStepExperts({}); setStepDeps({}) }
             else setNote(explainRefusal('保存流程没成功', code))
           })
-        }}>{editing ? '保存修改' : DESKTOP_COPY.experts.workflowSaveTitle}</button>
+        }}>{editing ? '保存修改' : copy.experts.workflowSaveTitle}</button>
       {editing
         ? <button type="button" className="text-button" aria-label="取消编辑" disabled={busy}
           onClick={() => { setEditingPlaybookRef(null); setName(''); setSteps(''); setStepExperts({}); setStepDeps({}); setNote('') }}>取消编辑</button>
@@ -310,9 +311,9 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
       {note !== '' ? <p className="workspace-note" role="status">{note}</p> : null}
       <p className="page-note">
         {playbooks === undefined
-          ? DESKTOP_COPY.common.loading
+          ? copy.common.loading
           : playbooks.length === 0
-            ? DESKTOP_COPY.experts.workflowEmpty
+            ? copy.experts.workflowEmpty
             : `已有 ${String(playbooks.length)} 个协作流程：${playbooks.map(book => book.name).join('、')}。`}
       </p>
       {playbooks !== undefined && playbooks.length > 0

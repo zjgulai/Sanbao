@@ -7,7 +7,7 @@ import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
 import { MarkdownText, normalizeCiteUrl } from '../../markdown.js'
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews, DesktopUsage } from '../client/client.js'
 import type { DesktopAttachmentStatus } from '../composer/attachments.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
 import { DeliveryAcceptanceCard } from './delivery-acceptance-card.js'
@@ -298,6 +298,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     onOpenBilling,
   } = props
 
+  const copy = useDesktopCopy()
   const [expandedOlderKeys, setExpandedOlderKeys] = useState<ReadonlySet<string>>(() => new Set())
   const [expandedReasoningIndices, setExpandedReasoningIndices] = useState<ReadonlySet<number>>(() => new Set())
   useEffect(() => {
@@ -418,7 +419,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
         {flagged ? <MessageFlagBadge pending={assistantFlagPending} /> : null}
         {showAdvisorNote
           ? <span className="sage-tone-badge" data-tone="brand" data-mgt-advisory="true">
-            {DESKTOP_COPY.experts.mgtAdvisoryBadge}
+            {copy.experts.mgtAdvisoryBadge}
           </span>
           : null}
       </div>

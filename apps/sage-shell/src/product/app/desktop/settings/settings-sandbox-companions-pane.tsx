@@ -13,6 +13,7 @@ import { createDesktopKnowledgeBase, type DesktopReadoutDiagnostics } from '../c
 import type { SessionControlResult } from '../session/session-controls.js'
 import type { DesktopApprovalGrant } from '../session/session.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
+import { Switch } from '../ui/field-controls.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import type { SettingsController } from './settings-controller.js'
@@ -223,48 +224,48 @@ export function SettingsSandboxCompanionsSection({
             <strong>多专家共同处理同一任务</strong>
             <small>允许多个岗位专家共享任务进度并协同推进。</small>
           </span>
-          <input type="checkbox" className="sg-toggle-input" aria-label="启用多专家共享任务板" checked={state.agentTeamEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ agentTeamEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启多专家协同。' : '已关闭多专家协同。')} />
+          <Switch label="启用多专家共享任务板" checked={state.agentTeamEnabled} disabled={busy}
+            onChange={(checked) => applyPatch({ agentTeamEnabled: checked }, checked ? '已开启多专家协同。' : '已关闭多专家协同。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
             <strong>多任务并行改文件隔离</strong>
             <small>多位专家同时修改文件时各自建副本，互不覆盖原文件。</small>
           </span>
-          <input type="checkbox" className="sg-toggle-input" aria-label="启用并行改文件隔离" checked={state.worktreeIsolationEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ worktreeIsolationEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启并行改文件隔离，重启后生效。' : '已关闭并行改文件隔离。')} />
+          <Switch label="启用并行改文件隔离" checked={state.worktreeIsolationEnabled} disabled={busy}
+            onChange={(checked) => applyPatch({ worktreeIsolationEnabled: checked }, checked ? '已开启并行改文件隔离，重启后生效。' : '已关闭并行改文件隔离。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
             <strong>历史对话全文快搜</strong>
             <small>首次搜索时建立本地索引，加快翻查过往任务记录。</small>
           </span>
-          <input type="checkbox" className="sg-toggle-input" aria-label="启用历史对话全文快搜" checked={state.sessionSearchEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ sessionSearchEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启历史对话快搜。' : '已关闭历史对话快搜。')} />
+          <Switch label="启用历史对话全文快搜" checked={state.sessionSearchEnabled} disabled={busy}
+            onChange={(checked) => applyPatch({ sessionSearchEnabled: checked }, checked ? '已开启历史对话快搜。' : '已关闭历史对话快搜。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
             <strong>跨境电商利润与运费计算工具</strong>
             <small>提供毛利、材积重、1688 到仓成本和站点合规检查计算工具。</small>
           </span>
-          <input type="checkbox" className="sg-toggle-input" aria-label="启用跨境电商计算工具" checked={state.commerceOperatorsMcpEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ commerceOperatorsMcpEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启跨境计算工具，重启后生效。' : '已停用跨境计算工具。')} />
+          <Switch label="启用跨境电商计算工具" checked={state.commerceOperatorsMcpEnabled} disabled={busy}
+            onChange={(checked) => applyPatch({ commerceOperatorsMcpEnabled: checked }, checked ? '已开启跨境计算工具，重启后生效。' : '已停用跨境计算工具。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
             <strong>本地知识库与记忆召回工具（标准工具连接）</strong>
             <small>默认开启，允许助手按需检索全局个人知识库与过往记忆（遵循工作区隔离）。</small>
           </span>
-          <input type="checkbox" className="sg-toggle-input" aria-label="启用本地知识库与记忆召回工具" checked={state.knowledgeRecallMcpEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ knowledgeRecallMcpEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启本地知识召回工具，重启后生效。' : '已停用本地知识召回工具，重启后生效。')} />
+          <Switch label="启用本地知识库与记忆召回工具" checked={state.knowledgeRecallMcpEnabled} disabled={busy}
+            onChange={(checked) => applyPatch({ knowledgeRecallMcpEnabled: checked }, checked ? '已开启本地知识召回工具，重启后生效。' : '已停用本地知识召回工具，重启后生效。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
             <strong>对话内受控网页浏览</strong>
             <small>开启后可在任务旁打开隔离网页窗口查看店铺或竞品页面。</small>
           </span>
-          <input type="checkbox" className="sg-toggle-input" aria-label="启用受控网页浏览" checked={state.companionBrowserEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ companionBrowserEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启受控网页浏览。' : '已关闭受控网页浏览。')} />
+          <Switch label="启用受控网页浏览" checked={state.companionBrowserEnabled} disabled={busy}
+            onChange={(checked) => applyPatch({ companionBrowserEnabled: checked }, checked ? '已开启受控网页浏览。' : '已关闭受控网页浏览。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
@@ -293,15 +294,13 @@ export function SettingsSandboxCompanionsSection({
             <strong>允许局域网手机访问</strong>
             <small>默认仅绑定本机回环（127.0.0.1）；开启后绑定私网 IPv4 地址，方便同局域网手机扫码审批。</small>
           </span>
-          <input
-            type="checkbox"
-            className="sg-toggle-input"
-            aria-label="允许局域网手机访问"
+          <Switch
+            label="允许局域网手机访问"
             checked={state.pairingAllowLan === true}
             disabled={busy}
-            onChange={(e) => applyPatch(
-              { mobilePairingAllowLan: e.currentTarget.checked },
-              e.currentTarget.checked ? '已开启局域网手机访问，扫码地址将优先使用私网地址。' : '已关闭局域网手机访问，配对桥将仅监听本机回环。',
+            onChange={(checked) => applyPatch(
+              { mobilePairingAllowLan: checked },
+              checked ? '已开启局域网手机访问，扫码地址将优先使用私网地址。' : '已关闭局域网手机访问，配对桥将仅监听本机回环。',
             )}
           />
         </li>
@@ -371,13 +370,11 @@ export function SettingsSandboxCompanionsSection({
               <strong>外部发布与付费动作需生物识别复核</strong>
               <small>包含发送对外邮件、变更账单限额与授权新连接器前进行本机身份复核。</small>
             </span>
-            <input
-              type="checkbox"
-              className="sg-toggle-input"
-              aria-label="外部发布与付费动作需生物识别复核"
+            <Switch
+              label="外部发布与付费动作需生物识别复核"
               checked={uiSession?.securityTouchIdConfirm === true}
               disabled={!canSaveProtection}
-              onChange={(event) => toggleProtection('securityTouchIdConfirm', event.currentTarget.checked, '高风险生物识别复核')}
+              onChange={(checked) => toggleProtection('securityTouchIdConfirm', checked, '高风险生物识别复核')}
             />
           </li>
           <li className="settings-observed-row">
@@ -385,13 +382,11 @@ export function SettingsSandboxCompanionsSection({
               <strong>新设备登录即时提醒</strong>
               <small>有新终端验证登录时记录提醒并要求本机复核。</small>
             </span>
-            <input
-              type="checkbox"
-              className="sg-toggle-input"
-              aria-label="新设备登录即时提醒"
+            <Switch
+              label="新设备登录即时提醒"
               checked={uiSession?.securityNewDeviceAlert === true}
               disabled={!canSaveProtection}
-              onChange={(event) => toggleProtection('securityNewDeviceAlert', event.currentTarget.checked, '新设备登录即时提醒')}
+              onChange={(checked) => toggleProtection('securityNewDeviceAlert', checked, '新设备登录即时提醒')}
             />
           </li>
           <li className="settings-observed-row">
@@ -399,13 +394,11 @@ export function SettingsSandboxCompanionsSection({
               <strong>闲置 15 分钟后自动锁定桌面端</strong>
               <small>锁定期间本地自动化与调度规则保持按计划执行。</small>
             </span>
-            <input
-              type="checkbox"
-              className="sg-toggle-input"
-              aria-label="闲置 15 分钟后自动锁定桌面端"
+            <Switch
+              label="闲置 15 分钟后自动锁定桌面端"
               checked={uiSession?.securityIdleLock15m === true}
               disabled={!canSaveProtection}
-              onChange={(event) => toggleProtection('securityIdleLock15m', event.currentTarget.checked, '闲置 15 分钟自动锁定')}
+              onChange={(checked) => toggleProtection('securityIdleLock15m', checked, '闲置 15 分钟自动锁定')}
             />
           </li>
         </ul>

@@ -7,7 +7,7 @@ import type { Page } from '../desktop-home-content.js'
 import { ParameterField } from '../composer/parameter-field.js'
 import type { DesktopAgentPresetMetrics, DesktopRouteMetrics } from './route-metrics-parsers.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { PageHeader } from '../ui/page-header.js'
 import { decideUsageAlert, usageAlertSentence } from './usage-alert.js'
 import { UsageCompactStatus } from './usage-compact-status.js'
@@ -163,7 +163,7 @@ function LocalTokenLimitsCard({ localTokenLimits, settings, onRefreshState }: {
   readonly settings?: SettingsController
   readonly onRefreshState?: () => void
 }): ReactNode {
-  const copy = DESKTOP_COPY.localTokenLimits
+  const copy = useDesktopCopy().localTokenLimits
   const [dailyInput, setDailyInput] = useState(() => localTokenLimits?.dailyTokenLimit == null ? '' : String(localTokenLimits.dailyTokenLimit))
   const [sessionInput, setSessionInput] = useState(() => localTokenLimits?.sessionTokenLimit == null ? '' : String(localTokenLimits.sessionTokenLimit))
   const [note, setNote] = useState<string | null>(null)
@@ -257,6 +257,7 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
   readonly navigate?: (page: Page) => void
   readonly settings?: SettingsController
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [topupOpen, setTopupOpen] = useState(false)
   const [settingsSnap, setSettingsSnap] = useState<SettingsControllerSnapshot | undefined>(() => settings?.snapshot())
   useEffect(() => {
@@ -283,10 +284,10 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
   const hasCtxBreakdown = sysTok !== null || toolTok !== null || msgTok !== null
   const ctxSum = (sysTok ?? 0) + (toolTok ?? 0) + (msgTok ?? 0)
 
-  return <section className="welcome-content partition-page" aria-label={DESKTOP_COPY.settings.usageTitle}>
+  return <section className="welcome-content partition-page" aria-label={copy.settings.usageTitle}>
     <PageHeader
-      title={DESKTOP_COPY.settings.usageTitle}
-      subtitle={DESKTOP_COPY.settings.usageSubtitle}
+      title={copy.settings.usageTitle}
+      subtitle={copy.settings.usageSubtitle}
       secondaryActions={<button type="button" className="text-button" aria-label="前往官网加购额度" onClick={() => setTopupOpen(true)}>去加购</button>}
     />
     {/* T-W1-04 A2 (Stitch A13): the board's one scope sentence. Local ledgers are an estimate —

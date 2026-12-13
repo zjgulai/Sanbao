@@ -26,7 +26,7 @@ import {
   PROVIDER_NAMES,
   type ModelProviderId,
 } from './settings-models.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, settings }: {
@@ -448,14 +448,15 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, set
     }
   }
   const routes = listRead !== null && listRead.kind === 'read' ? listRead.routes : null
-  return <section className="settings-observed settings-models" aria-label={DESKTOP_COPY.settings.modelsTitle}>
+  const copy = useDesktopCopy()
+  return <section className="settings-observed settings-models" aria-label={copy.settings.modelsTitle}>
     <header className="settings-models-heading">
       <div>
         <div className="settings-pane-head">
-          <h2>{DESKTOP_COPY.settings.modelsTitle}</h2>
+          <h2>{copy.settings.modelsTitle}</h2>
           {notice !== null && !formOpen && notice.includes('已') ? <span className="settings-saved-pill">✓ 已更新</span> : null}
         </div>
-        <p>{DESKTOP_COPY.settings.modelsSubtitle}</p>
+        <p>{copy.settings.modelsSubtitle}</p>
       </div>
       <button type="button" className="primary-button" aria-label="添加模型"
         onClick={() => { setProvider(defaultProvider); setPanel(null); setNotice(null); setFormOpen(true) }}><Icon name="plus" size={16} />添加模型</button>
@@ -487,7 +488,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, set
       </ul>
       : routes === null && listRead !== null && listRead.kind === 'unavailable'
         ? <p className="settings-observed-note" role="status" data-reason={listRead.code}>模型列表没加载出来，请重试。</p>
-        : <p className="settings-models-empty">{DESKTOP_COPY.settings.modelsEmpty}</p>}
+        : <p className="settings-models-empty">{copy.settings.modelsEmpty}</p>}
     {notice !== null && !formOpen
       ? <div className="settings-observed-note-bar">
         <p className="settings-observed-note" role="status">{notice}</p>

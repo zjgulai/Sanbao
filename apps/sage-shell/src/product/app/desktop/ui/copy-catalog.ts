@@ -219,4 +219,15 @@ export const DESKTOP_COPY = {
     rulesHistoryLimitNotice: '版本历史以追加快照保存，最多保留最近 50 版；回滚会生成新版本，不覆盖历史。',
     filesReadOnlyNotice: '文件区为只读浏览视图，不会直接修改或删除磁盘原文件。',
   },
+  scenarios: {
+    allScenarios: '全部场景',
+    filterByScenarioLabel: '按经营场景筛选',
+    allPlatforms: '全部平台',
+    focusAreaLabel: '聚焦方向',
+    comingSoonNote: '即将开放 · 可先和牵头专家聊聊',
+    leadExpertLabel: '牵头专家',
+    frequentScenariosLabel: '常参与的经营场景',
+    accessibleWorkbenchesLabel: '可访问的工作台',
+    openWorkbenchButton: '进入工作台',
+  },
 } as const

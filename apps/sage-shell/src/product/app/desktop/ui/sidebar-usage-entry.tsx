@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Page } from '../desktop-home-content.js'
 import { Icon } from './icons.js'
-import { DESKTOP_COPY } from './copy-catalog.js'
+import { useDesktopCopy } from './i18n.js'
 
 /** ADR-0493 D13 (A02): the monitor facts the sidebar renders — steps plus optional real usage. */
 export interface DesktopMonitorSummary {
@@ -24,6 +24,7 @@ export interface DesktopMonitorSummary {
 
 /** SUI-05 (ADR-0589 D1): compact bottom-sidebar usage entry popover, extracted for sub-720-line budget. */
 export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Page; readonly monitor?: DesktopMonitorSummary; readonly onOpenUsage?: () => void } = {}): ReactNode {
+  const copy = useDesktopCopy()
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   const root = useRef<HTMLDivElement>(null)
@@ -91,7 +92,7 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
         </button>
       </div>
       {!hasFacts
-        ? <p className="usage-row" role="status" data-reason="usage-provider-unavailable">{DESKTOP_COPY.shell.usagePopoverEmpty}</p>
+        ? <p className="usage-row" role="status" data-reason="usage-provider-unavailable">{copy.shell.usagePopoverEmpty}</p>
         : <div className="usage-metric-box">
           <span className="usage-metric-title">当前会话上下文与用量统计</span>
           <div className="usage-metric-grid">
@@ -120,7 +121,7 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
       <div className="usage-actions">
         <button type="button" className="primary-button" aria-label="用量与账单"
           disabled={onOpenUsage === undefined}
-          onClick={() => { if (onOpenUsage === undefined) { setNote(DESKTOP_COPY.shell.usageDetailUnavailable); return } close(); onOpenUsage() }}>用量与账单</button>
+          onClick={() => { if (onOpenUsage === undefined) { setNote(copy.shell.usageDetailUnavailable); return } close(); onOpenUsage() }}>用量与账单</button>
       </div>
       {note !== '' ? <p className="usage-row" role="status">{note}</p> : null}
     </div> : null}

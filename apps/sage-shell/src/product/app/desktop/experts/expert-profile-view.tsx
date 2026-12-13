@@ -11,9 +11,8 @@ import { listWorkbenchesForExpert } from '../../../../domain/evo-registry.js'
 import { createDesktopKnowledgeBase, type DesktopMatterList, type DesktopReadoutKnowledge } from '../client/client.js'
 import { fetchKnowledgeGraph, type DesktopGraphComputedEdge, type GraphComputedEdgeKind } from '../knowledge/graph-directory.js'
 import type { DesktopMcpServer } from '../extensions/mcp-actions.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
-import { useDesktopLocale } from '../ui/i18n.js'
+import { useDesktopCopy, useDesktopLocale } from '../ui/i18n.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
@@ -101,6 +100,7 @@ export function ExpertProfileView({
   onCustomExpertsChanged,
 }: ExpertProfileViewProps): ReactNode {
   const locale = useDesktopLocale()
+  const copy = useDesktopCopy()
   const activeStyle = useActiveSageStyle()
   const scenarioBindings = listScenariosForExpert(expert.id)
   const workbenchBindings = listWorkbenchesForExpert(expert.id)
@@ -241,7 +241,7 @@ export function ExpertProfileView({
         <div className="sg-profile-identity">
           <p className="sg-profile-kicker">{customIds.has(expert.id) ? '自建专家' : KIND_LABEL[expert.roleKind]}{expert.group === null || customIds.has(expert.id) ? '' : ` · ${expert.group}`}</p>
           <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(expert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(expert.id, expertRoster)]}</span>
-          {isMgtAdvisoryRef(expert.id) ? <span className="sg-tag" data-mgt-advisory="true">{DESKTOP_COPY.experts.mgtAdvisoryBadge}</span> : null}
+          {isMgtAdvisoryRef(expert.id) ? <span className="sg-tag" data-mgt-advisory="true">{copy.experts.mgtAdvisoryBadge}</span> : null}
           <h1>{expert.title}</h1>
           <p className="sg-profile-name">{expert.alias}</p>
           <div className="sg-traits" aria-label="工作风格">
@@ -428,8 +428,8 @@ export function ExpertProfileView({
           <small className="sg-help">工作方式为资料页内容设计说明，实际进展以任务和交付物为准。</small>
         </section>
         {scenarioBindings.length > 0
-          ? <section className="sg-card" aria-label={locale === 'en' ? 'Active business scenarios' : '常参与的经营场景'}>
-            <h2>{locale === 'en' ? 'Active business scenarios' : '常参与的经营场景'}</h2>
+          ? <section className="sg-card" aria-label={copy.scenarios.frequentScenariosLabel}>
+            <h2>{copy.scenarios.frequentScenariosLabel}</h2>
             <p className="sg-help">
               {locale === 'en'
                 ? 'Canonical business scenarios and focus areas owned or co-worked by this expert.'
@@ -459,8 +459,8 @@ export function ExpertProfileView({
           </section>
           : null}
         {workbenchBindings.length > 0
-          ? <section className="sg-card" aria-label={locale === 'en' ? 'Accessible workbenches' : '可访问的工作台'}>
-            <h2>{locale === 'en' ? 'Accessible workbenches' : '可访问的工作台'}</h2>
+          ? <section className="sg-card" aria-label={copy.scenarios.accessibleWorkbenchesLabel}>
+            <h2>{copy.scenarios.accessibleWorkbenchesLabel}</h2>
             <p className="sg-help">
               {locale === 'en'
                 ? 'Dedicated domain workbenches associated with this expert; unconfigured endpoints disclose honest preparation status.'

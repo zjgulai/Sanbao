@@ -757,8 +757,8 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     })
     expect(container.querySelector('[aria-label="外观模式"] [role="radio"][aria-checked="true"]')?.textContent).toBe('深色')
     expect(container.querySelector('[aria-label="界面密度"] [role="radio"][aria-checked="true"]')?.textContent).toBe('紧凑')
-    expect(document.documentElement.lang).toBe('zh-CN')
-    expect(container.querySelector('[data-feature-gate-id="i18n.english-pack"]')).not.toBeNull()
+    expect(document.documentElement.lang).toBe('en')
+    expect(container.querySelector('[data-feature-gate-id="i18n.english-pack"]')).toBeNull()
 
     // Figma final pins sidebar rows to fixed 34px/10px geometry, so nav-item-padding stays
     // declared in the density contract but is intentionally not consumed by the stylesheet.

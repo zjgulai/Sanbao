@@ -12,7 +12,7 @@ import { MenuSurface } from './ui/menu-surface.js'
 import type { DesktopAppUpdaterStatus } from './client/client-readout-parsers.js'
 import type { DesktopReadState } from './session/session-controller.js'
 import { consumeUiChromeRecoveryField, schedulePersistUiSessionPatch, writeUiChromeRecoveryBag } from './session/session-window-bag.js'
-import { DESKTOP_COPY } from './ui/copy-catalog.js'
+import { useDesktopCopy } from './ui/i18n.js'
 import { explainRefusal } from './ui/reason-copy.js'
 import { SidebarNavGroups, type SidebarNavItemSpec } from './ui/sidebar-nav-groups.js'
 import { attentionBadgeForMatter, SidebarAttention, type DesktopAttentionItem, type DesktopAttentionSummary } from './ui/sidebar-attention.js'
@@ -42,21 +42,22 @@ const navigation = [
 ] as const
 
 export function ReadStatus({ state, retry, busy }: { readonly state: DesktopReadState; readonly retry: () => void; readonly busy: boolean }): ReactNode {
+  const copy = useDesktopCopy()
   if (state.kind === 'read' && state.runtime.status === 'ready') return null
   let content: ReactNode
   switch (state.kind) {
-    case 'loading': content = <><strong>{DESKTOP_COPY.shell.statusLoadingTitle}</strong><span>{DESKTOP_COPY.shell.statusLoadingHint}</span></>; break
+    case 'loading': content = <><strong>{copy.shell.statusLoadingTitle}</strong><span>{copy.shell.statusLoadingHint}</span></>; break
     case 'blocked': content = state.code === 'projection-read-stale'
-      ? <><strong>{DESKTOP_COPY.shell.statusStaleTitle}</strong><span>{DESKTOP_COPY.shell.statusStaleHint}</span></>
+      ? <><strong>{copy.shell.statusStaleTitle}</strong><span>{copy.shell.statusStaleHint}</span></>
       : state.code.startsWith('identity')
-        ? <><strong>{DESKTOP_COPY.shell.statusSignedOutTitle}</strong><span data-reason={state.code}>{DESKTOP_COPY.shell.statusSignedOutHint}</span></>
-        : <><strong>{DESKTOP_COPY.shell.statusBlockedTitle}</strong><span data-reason={state.code}>{DESKTOP_COPY.shell.statusBlockedHint}</span></>; break
-    case 'unavailable': content = <><strong>{DESKTOP_COPY.shell.statusUnavailableTitle}</strong><span>{DESKTOP_COPY.shell.statusUnavailableHint}</span></>; break
+        ? <><strong>{copy.shell.statusSignedOutTitle}</strong><span data-reason={state.code}>{copy.shell.statusSignedOutHint}</span></>
+        : <><strong>{copy.shell.statusBlockedTitle}</strong><span data-reason={state.code}>{copy.shell.statusBlockedHint}</span></>; break
+    case 'unavailable': content = <><strong>{copy.shell.statusUnavailableTitle}</strong><span>{copy.shell.statusUnavailableHint}</span></>; break
     case 'read': content = <><strong>服务状态：{({ ready: '已连接', recovering: '恢复中', unavailable: '未连接' } as const)[state.runtime.status]}</strong><span>{state.runtime.message}</span></>; break
   }
   return <section className="desktop-read" data-desktop-read={state.kind} aria-label="服务状态">
     <div id="desktop-read-status" role="status" aria-live="polite">{content}</div>
-    <button id="desktop-read-retry" className="text-button" aria-label="重试连接" disabled={busy || state.kind === 'loading'} onClick={retry}>{DESKTOP_COPY.common.retry}</button>
+    <button id="desktop-read-retry" className="text-button" aria-label="重试连接" disabled={busy || state.kind === 'loading'} onClick={retry}>{copy.common.retry}</button>
   </section>
 }
 

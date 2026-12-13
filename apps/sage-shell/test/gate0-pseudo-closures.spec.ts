@@ -471,7 +471,7 @@ describe('Gate 0 · Closure 3: LaunchAgent install/uninstall & --automation-wake
 })
 
 describe('Gate 0 · Closure 4 & 5: distillModel forwarding and honest FeatureGate states', () => {
-  it('routes non-default distillModel through session/select-model and marks i18n.english-pack deferred', async () => {
+  it('routes non-default distillModel through session/select-model and marks i18n.english-pack wired', async () => {
     expect(resolveDistillModelChoice('sage-standard')).toBeNull()
     expect(resolveDistillModelChoice('deepseek-chat')).toEqual({ provider: 'deepseek', model: 'deepseek-chat' })
     expect(resolveDistillModelChoice('gpt-5.4-mini')).toEqual({ provider: 'openai', model: 'gpt-5.4-mini' })
@@ -518,8 +518,8 @@ describe('Gate 0 · Closure 4 & 5: distillModel forwarding and honest FeatureGat
     ])
     expect(calls[1]?.payload).toEqual([{ sessionId: 'sess-d1', provider: 'openai', model: 'gpt-5.4-mini' }])
 
-    expect(isFeatureWired('i18n.english-pack')).toBe(false)
-    expect(FEATURE_GATES['i18n.english-pack'].state).toBe('deferred')
+    expect(isFeatureWired('i18n.english-pack')).toBe(true)
+    expect(FEATURE_GATES['i18n.english-pack'].state).toBe('wired')
     expect(FEATURE_GATES['auth.oidc-cloud'].honestSummary).toContain('OIDC 登录')
   })
 })

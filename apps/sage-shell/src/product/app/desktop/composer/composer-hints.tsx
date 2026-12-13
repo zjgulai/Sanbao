@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import type { DesktopLocalTokenLimits } from '../client/client.js'
 import type { DesktopContextUsage } from '../session/session-compaction.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import type { DesktopCopyCatalog } from '../ui/copy-catalog-en.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 
 /**
  * X-C03 (ADR-0546 §5.4.1): the plain-language hint strip — speaks only when a condition
@@ -12,19 +14,19 @@ import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 
 const HINT_THRESHOLD_PCT = 80
 
-export function tokenLimitHintOf(limits: DesktopLocalTokenLimits | null | undefined): string | null {
+export function tokenLimitHintOf(limits: DesktopLocalTokenLimits | null | undefined, copy: DesktopCopyCatalog = DESKTOP_COPY): string | null {
   if (limits == null) return null
   if (limits.state === 'unavailable') {
     return limits.dailyTokenLimit !== null || limits.sessionTokenLimit !== null || limits.reason === 'token-limit-store-unavailable'
-      ? DESKTOP_COPY.localTokenLimits.bannerUnavailable
+      ? copy.localTokenLimits.bannerUnavailable
       : null
   }
   if (limits.status !== 'exceeded') return null
   const daily = limits.exceededKinds.includes('daily')
   const session = limits.exceededKinds.includes('session')
-  if (daily && session) return DESKTOP_COPY.localTokenLimits.bannerBothExceeded
-  if (daily) return DESKTOP_COPY.localTokenLimits.bannerDailyExceeded
-  if (session) return DESKTOP_COPY.localTokenLimits.bannerSessionExceeded
+  if (daily && session) return copy.localTokenLimits.bannerBothExceeded
+  if (daily) return copy.localTokenLimits.bannerDailyExceeded
+  if (session) return copy.localTokenLimits.bannerSessionExceeded
   return null
 }
 
@@ -49,7 +51,8 @@ export function ComposerHints({
   readonly contextUsage: DesktopContextUsage | null
   readonly localTokenLimits?: DesktopLocalTokenLimits | null
 }): ReactNode {
-  const tokenHint = tokenLimitHintOf(localTokenLimits)
+  const copy = useDesktopCopy()
+  const tokenHint = tokenLimitHintOf(localTokenLimits, copy)
   if (tokenHint !== null) {
     return <p className="composer-hint-strip" role="status" data-hint-active="true" data-token-limit-alert="true">{tokenHint}</p>
   }

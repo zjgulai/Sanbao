@@ -16,6 +16,8 @@ import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopAutomatio
 import { AutomationRunsPanel } from '../automation/automation-runs-panel.js'
 import { KnowledgeOwnershipGroups, accessTierText, readableOnly } from './knowledge-ownership-view.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import type { DesktopCopyCatalog } from '../ui/copy-catalog-en.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { PageHeader } from '../ui/page-header.js'
 import { Modal } from '../ui/dialog.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
@@ -71,8 +73,10 @@ function knowledgeBasesView(
     readonly onToggleBaseCitation?: (baseId: string, nextEnabled: boolean) => void
     readonly onKnowledgeChanged?: () => void
     readonly onTopNote?: (text: string) => void
+    readonly copy?: DesktopCopyCatalog
   },
 ): ReactNode {
+  const copy = options.copy ?? DESKTOP_COPY
   if (slot === undefined) {
     return <div className="empty-card"><p className="page-note" role="status">知识库列表尚未读取。</p></div>
   }
@@ -109,10 +113,10 @@ function knowledgeBasesView(
         return <li key={base.baseId} data-knowledge-base-id={base.baseId} data-kb-kind={isMcp ? 'mcp' : 'local'} data-citation={base.citationEnabled === false ? 'disabled' : 'enabled'}>
           <ExtensionCard id={base.baseId} title={base.name}
             badges={[
-              { label: isMcp ? DESKTOP_COPY.knowledge.kindMcp : DESKTOP_COPY.knowledge.kindLocal, badge: 'info' },
+              { label: isMcp ? copy.knowledge.kindMcp : copy.knowledge.kindLocal, badge: 'info' },
               { label: KB_SCOPE_LABEL[base.scope] ?? base.scope, badge: 'origin' },
               { label: accessTierText(base), badge: 'state' },
-              ...(disconnected ? [{ label: DESKTOP_COPY.knowledge.mcpDisconnected, badge: 'state' as const }] : []),
+              ...(disconnected ? [{ label: copy.knowledge.mcpDisconnected, badge: 'state' as const }] : []),
               ...(base.citationEnabled === false ? [{ label: '引用关闭态', badge: 'state' as const }] : []),
             ]}
             note={isMcp && base.mcpBinding !== undefined ? `连接器：${base.mcpBinding.mcpServerName}` : base.path}
@@ -309,6 +313,7 @@ export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, w
   readonly onUseKnowledgeBase?: (base: KnowledgeBaseSessionPick) => void
   readonly onOpenConnectors?: () => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [kbQuery, setKbQuery] = useState('')
   const [filterOpen, setFilterOpen] = useState(false)
   const [filter, setFilter] = useState<string>('全部工作区')
@@ -400,7 +405,7 @@ export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, w
           }}>问题反馈</button>
         {knowledgeView === '知识库' && openedBaseId === null
           ? <div className="page-tools" aria-label="知识库工具">
-            <button type="button" className="text-button" aria-label="创建外部连接知识库" onClick={() => setCreatingMcp(true)}>+ {DESKTOP_COPY.knowledge.createMcpButton}</button>
+            <button type="button" className="text-button" aria-label="创建外部连接知识库" onClick={() => setCreatingMcp(true)}>+ {copy.knowledge.createMcpButton}</button>
             <button type="button" className="primary-button" aria-label="创建知识库" onClick={() => setCreating(true)}><Icon name="plus" size={16} />创建知识库</button>
           </div>
           : null}
@@ -505,6 +510,7 @@ export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, w
           onCreate: () => setCreating(true),
           onToggleBaseCitation: toggleSingleBaseCitation,
           onTopNote: setTopNote,
+          copy,
           ...(onKnowledgeChanged === undefined ? {} : { onKnowledgeChanged }),
           ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }),
         })}
@@ -546,6 +552,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
   readonly lastSampleSize?: number | null
   readonly onOpenWorkflow?: (workflowSlug: string) => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [tab, setTab] = useState<'规则' | '运行记录' | '模板'>('规则')
   const [creating, setCreating] = useState(initialDraft != null)
   const [editingDef, setEditingDef] = useState<DesktopAutomationDefinition | null>(null)
@@ -567,7 +574,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       primaryAction={{ label: '新建自动化', icon: 'plus', ariaLabel: '新建自动化', onClick: () => { setPrefillName(null); setPrefillTask(null); setEditingDef(null); setCreating(true) } }}
       secondaryActions={<div className="page-tools">
         {onOpenOrchestration === undefined ? null : <button type="button" className="text-button" aria-label="管理协作流程" onClick={onOpenOrchestration}>管理协作流程</button>}
-        <button type="button" className="text-button" onClick={onBack}>{DESKTOP_COPY.common.backHome}</button>
+        <button type="button" className="text-button" onClick={onBack}>{copy.common.backHome}</button>
       </div>}
     />
     <div className="sg-toolbar market-filter-row">
@@ -583,7 +590,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       ? <section className="empty-card outstanding-feature" role="status">
         <p>{tab === '模板'
           ? '先选用下面的跨境常用模板，快速建立定时巡检。'
-          : DESKTOP_COPY.automation.pendingNote}</p>
+          : copy.automation.pendingNote}</p>
       </section>
       : null}
     {panelView !== null && automation !== undefined
@@ -608,9 +615,9 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
     <section className="usage-card" aria-label="运行内容">
       <h2>按协作流程运行</h2>
       {playbooks === undefined
-        ? <p className="page-note" role="status">{DESKTOP_COPY.common.loading}</p>
+        ? <p className="page-note" role="status">{copy.common.loading}</p>
         : playbooks.length === 0
-          ? <p className="page-note" role="status">{DESKTOP_COPY.automation.noWorkflows}</p>
+          ? <p className="page-note" role="status">{copy.automation.noWorkflows}</p>
           : <div className="automation-playbook-row">
             <label className="workspace-create-field">协作流程
               <select aria-label="选择协作流程" value={playbookRef} onChange={(event) => setPlaybookRef(event.currentTarget.value)}>

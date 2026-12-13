@@ -29,7 +29,7 @@ import type { DevicePreferencesController } from './device-preferences.js'
 import { FirstRunFrame } from '../first-run-frame.js'
 import type { InstanceCredentialController } from './instance-credential.js'
 import type { SettingsController } from './settings-controller.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { InstanceCredentialCard } from './settings-models-controls.js'
 
 const TOTAL_STEPS = 3
@@ -100,6 +100,7 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
    *  plain finish path (specs and any host that cannot deep-link). */
   readonly onConfigureModels?: () => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [hydrated, setHydrated] = useState<OnboardingSettingsValues | null>(null)
   const [step, setStep] = useState(1)
   const [markets, setMarkets] = useState<readonly string[]>([])
@@ -200,8 +201,8 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
       </ol>
       <p className="onboarding-progress">第 {step} 步，共 {TOTAL_STEPS} 步</p>
       {step === 1 ? <section className="onboarding-step">
-        <h1 className="onboarding-title">{DESKTOP_COPY.firstRun.onboardingWelcomeTitle}</h1>
-        <p className="onboarding-lede">{DESKTOP_COPY.firstRun.onboardingWelcomeLead}</p>
+        <h1 className="onboarding-title">{copy.firstRun.onboardingWelcomeTitle}</h1>
+        <p className="onboarding-lede">{copy.firstRun.onboardingWelcomeLead}</p>
         <div className="onboarding-themes" role="radiogroup" aria-label="主题风格">
           {THEME_OPTIONS.map((option) => <button key={option.value} type="button" role="radio"
             aria-checked={theme === option.value}
@@ -228,8 +229,8 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
         </div>
       </section> : null}
       {step === 2 ? <section className="onboarding-step">
-        <h1 className="onboarding-title">{DESKTOP_COPY.firstRun.onboardingModelsTitle}</h1>
-        <p className="onboarding-lede">{DESKTOP_COPY.firstRun.onboardingModelsLead}</p>
+        <h1 className="onboarding-title">{copy.firstRun.onboardingModelsTitle}</h1>
+        <p className="onboarding-lede">{copy.firstRun.onboardingModelsLead}</p>
         <InstanceCredentialCard controller={credential} />
         <div className="onboarding-actions">
           <button type="button" className="sg-button sg-button-secondary onboarding-skip" onClick={() => { void goNext() }} disabled={saving}>稍后再说</button>
@@ -244,8 +245,8 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
         )}
       </section> : null}
       {step === 3 ? <section className="onboarding-step">
-        <h1 className="onboarding-title">{DESKTOP_COPY.firstRun.onboardingBusinessTitle}</h1>
-        <p className="onboarding-lede">{DESKTOP_COPY.firstRun.onboardingBusinessLead}</p>
+        <h1 className="onboarding-title">{copy.firstRun.onboardingBusinessTitle}</h1>
+        <p className="onboarding-lede">{copy.firstRun.onboardingBusinessLead}</p>
         <fieldset className="onboarding-group onboarding-presets">
           <legend>常用起点</legend>
           <p className="page-note">点一项自动填入下方选项，之后仍可逐项调整。</p>

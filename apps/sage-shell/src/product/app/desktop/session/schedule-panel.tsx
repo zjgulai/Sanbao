@@ -197,10 +197,11 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
         {cadence === 'weekly'
           ? <fieldset className="workspace-create-field" aria-label="每周重复星期">
             <legend>每周重复</legend>
-            {weekdayOptions.map((item) => <label key={item.day} className="matter-row">
+            {weekdayOptions.map((item) => <label key={item.day} className="sg-checkbox">
               <input type="checkbox" aria-label={item.label} checked={weekdays.includes(item.day)}
                 onChange={() => toggleWeekday(item.day)} />
-              <span>{item.label}</span>
+              <span className="sg-checkbox-box" />
+              <span className="sg-checkbox-label">{item.label}</span>
             </label>)}
           </fieldset>
           : null}

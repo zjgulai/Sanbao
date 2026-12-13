@@ -286,7 +286,7 @@ describe('Wave S5C-2 Stitch 2.7 Settings UI Panes', () => {
       settings,
       diagnostics: { appVersion: '0.2.6', dataRoot: '~/.sage', manifestSha256Short: 'deadbeef' } as never,
     }))
-    const idleCheckbox = securityNode.querySelector<HTMLInputElement>('input[aria-label="闲置 15 分钟后自动锁定桌面端"]')!
+    const idleCheckbox = securityNode.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="闲置 15 分钟后自动锁定桌面端"]')!
     await act(async () => { idleCheckbox.click() })
     expect(saveUiSession).toHaveBeenCalledWith({ securityIdleLock15m: true })
 

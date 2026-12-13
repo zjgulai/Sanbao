@@ -4,7 +4,7 @@
  *  without masquerading as an empty list. */
 import { useEffect, useState, type ReactNode } from 'react'
 
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
 import { WorkspaceRuleEditor, type WorkspaceRuleEditorPost } from './workspace-rule-editor.js'
 import { fetchWorkspaceRules, postWorkspaceRule, type WorkspaceRuleWriteOutcome, type WorkspaceRulesRead } from './workspace-rules.js'
@@ -24,6 +24,7 @@ const outcomeNote = (outcome: WorkspaceRuleWriteOutcome | { readonly state: 'una
 }
 
 export function WorkspaceRulesSection({ workspaceRef, workspaceTitle, onRuleCountChange }: WorkspaceRulesSectionProps): ReactNode {
+  const copy = useDesktopCopy()
   const [read, setRead] = useState<SectionRead>({ kind: 'loading' })
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -73,7 +74,7 @@ export function WorkspaceRulesSection({ workspaceRef, workspaceTitle, onRuleCoun
 
   return (
     <div className="workspace-rules" aria-label={`工作区规则 ${workspaceTitle}`}>
-      <p className="workspace-note">{DESKTOP_COPY.workspace.rulesAutoInjectNotice}</p>
+      <p className="workspace-note">{copy.workspace.rulesAutoInjectNotice}</p>
 
       {read.kind === 'loading' ? (
         <p className="workspace-note" role="status">正在读取规则…</p>

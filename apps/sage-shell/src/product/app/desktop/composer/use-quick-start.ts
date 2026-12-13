@@ -11,7 +11,7 @@ import type { QuickStartView } from '../desktop-home-content.js'
 import { prepareQuickStart, startQuickMatter, fetchKickoffPlan, QUICK_START_FIELDS, type KickoffPlanState, type QuickStartPrepared } from './quick-start.js'
 import type { KnowledgeSelectionIntent } from '../../../../domain/evo-contracts.js'
 import { describeReasonFamily, recordRefusal } from '../ui/reason-copy.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 
 export function useQuickStart({ state, session, actOnSession, refreshNow, setNotice, pendingWorkspace, clearWorkspacePick, agentPreset, pendingKbIds, pendingKbExcludedIds, clearPendingKb }: {
   readonly state: DesktopReadState
@@ -26,6 +26,7 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
   readonly pendingKbExcludedIds?: readonly string[]
   readonly clearPendingKb?: () => void
 }): { readonly begin: (text: string) => Promise<void>, readonly view: QuickStartView | undefined } {
+  const copy = useDesktopCopy()
   const [quickStart, setQuickStart] = useState<{ readonly phase: 'preparing' } | { readonly phase: 'confirm', readonly prepared: QuickStartPrepared } | { readonly phase: 'starting' } | null>(null)
   const [kickoffFields, setKickoffFields] = useState<{ readonly deliverable: string, readonly responsibility: string }>({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })
   const [kickoffPlan, setKickoffPlan] = useState<KickoffPlanState>({ state: 'loading' })
@@ -71,7 +72,7 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
     if (gen === null) { setNotice('当前上下文代次未读到，暂不能开始；请稍后重试。'); return }
     const deliverable = kickoffFields.deliverable.trim()
     const responsibility = kickoffFields.responsibility.trim()
-    if (deliverable === '' || responsibility === '') { setNotice(DESKTOP_COPY.home.kickoffFieldsEmpty); return }
+    if (deliverable === '' || responsibility === '') { setNotice(copy.home.kickoffFieldsEmpty); return }
     const edited = deliverable !== QUICK_START_FIELDS.deliverable || responsibility !== QUICK_START_FIELDS.responsibility
     setQuickStart({ phase: 'starting' })
     const started = await startQuickMatter(quickStart.prepared, gen, pendingWorkspace?.workspaceId,

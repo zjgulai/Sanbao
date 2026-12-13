@@ -127,13 +127,13 @@ describe('Wave A UI Closure (BC-01, BC-03, BC-04, BC-05)', () => {
     })
     cleanups.push(() => { act(() => root.unmount()); container.remove() })
 
-    const toggle = container.querySelector<HTMLInputElement>('input[aria-label="启用本地知识库与记忆召回工具"]')!
-    expect(toggle.checked).toBe(true)
+    const toggle = container.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="启用本地知识库与记忆召回工具"]')!
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
     act(() => { toggle.click() })
     await flushMicrotasks()
 
     expect(requests).toEqual([{ kind: 'runtime-capabilities-update', knowledgeRecallMcpEnabled: false }])
-    expect(toggle.checked).toBe(false)
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
   })
 
   it('BC-05: useQuickStart commits pendingKbIds atomically with actOnSession(send)', async () => {

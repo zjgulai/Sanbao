@@ -12,9 +12,9 @@ import {
   resolveKnownMcpPresetRef,
   type DesktopMcpServer,
 } from '../extensions/mcp-actions.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
 import { Modal } from '../ui/dialog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 export interface McpKbWorkspaceOption {
@@ -71,6 +71,7 @@ export function CreateMcpKnowledgeDialog({
   readonly validateRange?: (range: ExternalSourceRange) => Promise<ExternalRangeValidation>
   readonly readResourceTree?: (connectionId: string) => Promise<ExternalResourceTreeRead>
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [servers, setServers] = useState<readonly DesktopMcpServer[]>(mcpServers ?? [])
   const [loadingServers, setLoadingServers] = useState(mcpServers === undefined)
   const [selectedServer, setSelectedServer] = useState(mcpServers?.[0]?.serverName ?? '')
@@ -225,11 +226,11 @@ export function CreateMcpKnowledgeDialog({
   }
 
   return <Modal onClose={onClose} closeOnBackdrop={false} closeOnEsc={!busy}
-    label={DESKTOP_COPY.knowledge.createMcpButton} className="knowledge-dialog"
+    label={copy.knowledge.createMcpButton} className="knowledge-dialog"
     backdropClassName="settings-modal-backdrop"
     initialFocus='input[aria-label="外部知识库名称"]'>
     <header className="knowledge-dialog-header">
-      <strong>{DESKTOP_COPY.knowledge.createMcpButton}</strong>
+      <strong>{copy.knowledge.createMcpButton}</strong>
       <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}>
         <Icon name="close" size={16} />
       </button>

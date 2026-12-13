@@ -120,7 +120,7 @@ describe('Wave 7 B02 + B03: 0.2.2-rc.5 Native Capabilities, Process Sandbox & Co
     expect(dom.textContent).toContain('已切到「只读保护」')
 
     // Enable Git Worktree parallel write isolation
-    const wtCheck = dom.querySelector<HTMLInputElement>('input[aria-label="启用并行改文件隔离"]')!
+    const wtCheck = dom.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="启用并行改文件隔离"]')!
     await act(async () => { wtCheck.click(); await Promise.resolve() })
     expect(dom.textContent).toContain('已开启并行改文件隔离')
 

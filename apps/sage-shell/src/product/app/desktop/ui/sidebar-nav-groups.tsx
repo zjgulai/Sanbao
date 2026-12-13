@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from 'react'
 
 import { DESKTOP_COPY } from './copy-catalog.js'
+import { useDesktopCopy } from './i18n.js'
 import { Icon, type DesktopIconName } from './icons.js'
 
 export type SidebarGroupId = 'work' | 'resources'
@@ -31,6 +32,7 @@ const GROUP_ORDER: readonly SidebarGroupId[] = ['work', 'resources']
 
 /** SUI-01 (ADR-0589 / ADR-0491 D4): renders ungrouped search then semantic 工作 / 资源 sidebar sections. */
 export function SidebarNavGroups({ items, activeLabel, onSelect }: SidebarNavGroupsProps): ReactNode {
+  const copy = useDesktopCopy()
   const renderRow = (item: SidebarNavItemSpec): ReactNode => {
     const active = activeLabel === item.label
     return (
@@ -62,7 +64,7 @@ export function SidebarNavGroups({ items, activeLabel, onSelect }: SidebarNavGro
       {GROUP_ORDER.map((groupId) => {
         const groupItems = items.filter((item) => item.group === groupId)
         if (groupItems.length === 0) return null
-        const title = SIDEBAR_GROUP_TITLES[groupId]
+        const title = groupId === 'work' ? copy.shell.sidebarGroupWork : copy.shell.sidebarGroupResources
         return (
           <div key={groupId} className="sidebar-nav-section" role="group" aria-label={title}>
             <p className="sidebar-group-label" aria-hidden="true">{title}</p>

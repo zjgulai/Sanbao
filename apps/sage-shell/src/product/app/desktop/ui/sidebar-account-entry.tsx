@@ -10,7 +10,6 @@ import {
   type DevicePreferencesController,
 } from '../settings/device-preferences.js'
 import type { SettingsNavPaneId } from '../settings/settings-nav-schema.js'
-import { DESKTOP_COPY } from './copy-catalog.js'
 import { Modal } from './dialog.js'
 import { useDesktopCopy, useDesktopLocale } from './i18n.js'
 import { Icon, SageBrandMark } from './icons.js'
@@ -125,7 +124,7 @@ export function AccountEntry({
           <small className="account-menu-status">账号：{identity}{runtime === null ? '' : ` · 服务：${runtime}`}</small>
         </div>
       </div>
-      <small className="account-menu-status">套餐状态：{DESKTOP_COPY.shell.accountPlanHint}</small>
+      <small className="account-menu-status">套餐状态：{copy.shell.accountPlanHint}</small>
       {account.read.kind === 'read' && (account.read.state.identityFailure === 'identity-refresh-unavailable'
         || account.read.state.identityFailure === 'identity-refresh-rejected')
         ? <p className="account-menu-status" role="status">会话自动续期失败，请重新登录。</p>

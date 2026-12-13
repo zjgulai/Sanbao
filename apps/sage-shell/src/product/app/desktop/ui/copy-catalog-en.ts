@@ -222,4 +222,15 @@ export const DESKTOP_COPY_EN: DesktopCopyCatalog = {
     rulesHistoryLimitNotice: 'Revision history stores append-only snapshots up to 50 versions; rollbacks create a new version.',
     filesReadOnlyNotice: 'File browser is read-only and never alters or deletes source files on disk.',
   },
+  scenarios: {
+    allScenarios: 'All scenarios',
+    filterByScenarioLabel: 'Filter by business scenario',
+    allPlatforms: 'All platforms',
+    focusAreaLabel: 'Focus area',
+    comingSoonNote: 'Coming soon · Chat with the lead specialist first',
+    leadExpertLabel: 'Lead specialist',
+    frequentScenariosLabel: 'Key business scenarios',
+    accessibleWorkbenchesLabel: 'Accessible workbenches',
+    openWorkbenchButton: 'Open workbench',
+  },
 }

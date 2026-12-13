@@ -72,9 +72,9 @@ describe('E2E-11 UI: QR SVG, LAN opt-in, notification dedup, FeatureGateNotice &
     }))
 
     const root = await mount(createElement(SettingsSandboxCompanionsSection, {}))
-    const lanToggle = root.querySelector<HTMLInputElement>('input[aria-label="允许局域网手机访问"]')!
+    const lanToggle = root.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="允许局域网手机访问"]')!
     expect(lanToggle).not.toBeNull()
-    expect(lanToggle.checked).toBe(false)
+    expect(lanToggle.getAttribute('aria-checked')).toBe('false')
 
     await act(async () => {
       lanToggle.click()
@@ -128,7 +128,7 @@ describe('E2E-11 UI: QR SVG, LAN opt-in, notification dedup, FeatureGateNotice &
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'read', experts: [] })))
 
     const settingsRoot = await mount(createElement(DesktopSettingsView, {}))
-    expect(settingsRoot.querySelector('[data-feature-gate-id="i18n.english-pack"]')).not.toBeNull()
+    expect(settingsRoot.querySelector('[data-feature-gate-id="i18n.english-pack"]')).toBeNull()
     expect(settingsRoot.querySelector('#device-preferences-language')).not.toBeNull()
     await act(async () => { settingsRoot.querySelector<HTMLButtonElement>('button[aria-label="设置项 个人资料"]')!.click() })
     expect(settingsRoot.querySelector('[data-feature-gate-id="billing.cloud-quota"]')).not.toBeNull()

@@ -88,8 +88,8 @@ describe('Phase 2 UI: B03b+ Sandboxed Companion Browser + A22+ Commerce MCP Sett
   it('toggles A22+ Commerce Operators Stdio MCP via SettingsSandboxCompanionsSection', async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ state: 'saved', baseId: 'runtime-capabilities', savedAt: '2026-11-22T16:00:00.000Z' }), { status: 200 }))
     const dom = mount(createElement(SettingsSandboxCompanionsSection, {}))
-    const mcpToggle = dom.querySelector<HTMLInputElement>('input[aria-label="启用跨境电商计算工具"]')!
-    expect(mcpToggle.checked).toBe(false)
+    const mcpToggle = dom.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="启用跨境电商计算工具"]')!
+    expect(mcpToggle.getAttribute('aria-checked')).toBe('false')
     await act(async () => { mcpToggle.click(); await Promise.resolve() })
     expect(dom.textContent).toContain('已开启跨境计算工具')
   })

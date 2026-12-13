@@ -37,8 +37,17 @@ import type { SettingsController } from '../settings/settings-controller.js'
 import { DesktopSettingsView, type SettingsPane } from '../settings/settings-view.js'
 import { UsageBillingPage } from '../settings/usage-billing-page.js'
 import { WorkspacePage } from '../workspace/workspace-and-matter-pages.js'
-import { DESKTOP_COPY } from './copy-catalog.js'
+import { useDesktopCopy } from './i18n.js'
 import { explainRefusal } from './reason-copy.js'
+
+function SecondaryFallbackPage({ page, onBack }: { readonly page: Page; readonly onBack: () => void }): ReactNode {
+  const copy = useDesktopCopy()
+  return <section className="welcome-content outstanding-feature">
+    <h1>{page}</h1>
+    <p>{copy.common.featureUnavailable}</p>
+    <button className="text-button" onClick={onBack}>{copy.common.backHome}</button>
+  </section>
+}
 
 export type DesktopAutomationSeed = { readonly workflowSlug?: string; readonly name?: string; readonly instruction?: string }
 
@@ -466,10 +475,6 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         {...(accountRead.kind === 'read' ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } } : {})}
       />
     default:
-      return <section className="welcome-content outstanding-feature">
-        <h1>{page}</h1>
-        <p>{DESKTOP_COPY.common.featureUnavailable}</p>
-        <button className="text-button" onClick={() => navigate('新任务')}>{DESKTOP_COPY.common.backHome}</button>
-      </section>
+      return <SecondaryFallbackPage page={page} onBack={() => navigate('新任务')} />
   }
 }

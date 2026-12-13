@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import type { DesktopWorkspaceEntry, DesktopWorkspaceList } from '../client/client.js'
 import { PRODUCT_CLAIMS } from '../product-claims.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { PageHeader } from '../ui/page-header.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { WorkspaceCard } from './workspace-card.js'
@@ -43,6 +43,7 @@ export function WorkspaceOverview({
   onRemoveWorkspace,
   onMoveWorkspace,
 }: WorkspaceOverviewProps): ReactNode {
+  const copy = useDesktopCopy()
   const [query, setQuery] = useState('')
 
   const entryById = new Map((workspaces?.entries ?? []).map((entry) => [entry.workspaceId, entry]))
@@ -65,13 +66,13 @@ export function WorkspaceOverview({
     || (readKind === 'read' && (workspaces === undefined || workspaces.state === 'unavailable'))
 
   return (
-    <section className="ws-overview" data-view="overview" aria-label={DESKTOP_COPY.workspace.title}>
+    <section className="ws-overview" data-view="overview" aria-label={copy.workspace.title}>
       <PageHeader
-        title={DESKTOP_COPY.workspace.title}
+        title={copy.workspace.title}
         count={readKind === 'read' && workspaces?.state === 'read' ? `${String(ordered.length)} 个` : null}
-        subtitle={DESKTOP_COPY.workspace.subtitle}
+        subtitle={copy.workspace.subtitle}
         primaryAction={{
-          label: DESKTOP_COPY.workspace.adoptButton,
+          label: copy.workspace.adoptButton,
           icon: 'plus',
           disabled: adoptBusy,
           onClick: onStartAdopt,
@@ -92,16 +93,16 @@ export function WorkspaceOverview({
           title="工作区列表暂时读不出来"
           detail={unavailableDetail ?? `这不代表没有工作区，只是这次没读到。重试一次；如果一直这样，可以在「${PRODUCT_CLAIMS.diagnosticsEntry}」${PRODUCT_CLAIMS.diagnosticsAction}。`}
           {...(onRetry === undefined ? {} : {
-            primary: { label: DESKTOP_COPY.common.retry, ariaLabel: '重新读取工作区列表', onClick: onRetry },
+            primary: { label: copy.common.retry, ariaLabel: '重新读取工作区列表', onClick: onRetry },
           })}
         />
       ) : ordered.length === 0 ? (
         <StatePanel
           tone="empty"
           icon="folder"
-          title={DESKTOP_COPY.workspace.emptyTitle}
-          detail={DESKTOP_COPY.workspace.emptyDetail}
-          primary={{ label: DESKTOP_COPY.workspace.adoptButton, onClick: onStartAdopt }}
+          title={copy.workspace.emptyTitle}
+          detail={copy.workspace.emptyDetail}
+          primary={{ label: copy.workspace.adoptButton, onClick: onStartAdopt }}
         />
       ) : (
         <>
@@ -109,8 +110,8 @@ export function WorkspaceOverview({
             <div className="ws-toolbar">
               <input
                 type="search"
-                aria-label={DESKTOP_COPY.workspace.filterPlaceholder}
-                placeholder={DESKTOP_COPY.workspace.filterPlaceholder}
+                aria-label={copy.workspace.filterPlaceholder}
+                placeholder={copy.workspace.filterPlaceholder}
                 value={query}
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />

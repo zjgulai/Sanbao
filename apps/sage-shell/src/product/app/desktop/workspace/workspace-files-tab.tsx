@@ -8,8 +8,8 @@ import {
   useDesktopFileReference,
   type DesktopFileCandidate,
 } from '../composer/files.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { openDesktopExcelDiff } from '../composer/excel-diff.js'
@@ -66,6 +66,7 @@ export function WorkspaceFilesTab({
   matterRef,
   onDraftsChanged,
 }: WorkspaceFilesTabProps): ReactNode {
+  const copy = useDesktopCopy()
   const [currentPath, setCurrentPath] = useState('')
   const [loading, setLoading] = useState(true)
   const [entries, setEntries] = useState<readonly DesktopFileCandidate[]>([])
@@ -245,7 +246,7 @@ export function WorkspaceFilesTab({
         {...(onDraftsChanged === undefined ? {} : { onChanged: onDraftsChanged })}
       />
       <section className="workspace-block" aria-label="目录文件只读浏览">
-        <p className="workspace-note" role="status">{DESKTOP_COPY.workspace.filesReadOnlyNotice}</p>
+        <p className="workspace-note" role="status">{copy.workspace.filesReadOnlyNotice}</p>
 
         <nav className="ws-files-breadcrumbs" aria-label="目录路径面包屑">
           <button
@@ -289,7 +290,7 @@ export function WorkspaceFilesTab({
             title="目录暂不可读"
             detail={errorText}
             primary={{
-              label: DESKTOP_COPY.common.retry,
+              label: copy.common.retry,
               onClick: () => { void loadDirectory(currentPath) },
             }}
           />

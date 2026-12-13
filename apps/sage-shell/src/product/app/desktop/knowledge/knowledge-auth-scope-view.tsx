@@ -12,6 +12,8 @@ import type { KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.j
 import type { DesktopKnowledgeBase, DesktopReadoutKnowledge } from '../client/client.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import type { DesktopCopyCatalog } from '../ui/copy-catalog-en.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { ownershipOf, accessTierText } from './knowledge-ownership-view.js'
 import { OWNERSHIP_LABELS, RANGE_VALIDATION_LABELS } from './knowledge-scope-copy.js'
 
@@ -30,11 +32,11 @@ function expertDisplayLabel(expertId: string, fallbackDisplay: string): string {
   return fallbackDisplay !== '' ? fallbackDisplay : expertId
 }
 
-function externalRangeStatusText(base: DesktopKnowledgeBase): string | null {
+function externalRangeStatusText(base: DesktopKnowledgeBase, copy: DesktopCopyCatalog = DESKTOP_COPY): string | null {
   if (base.kind !== 'mcp') return null
   const binding = base.mcpBinding
   if (binding === undefined) return '外部连接待核对'
-  if (binding.connectorRemoved === true) return DESKTOP_COPY.knowledge.mcpDisconnected
+  if (binding.connectorRemoved === true) return copy.knowledge.mcpDisconnected
   if (binding.sourceRange !== undefined) {
     return RANGE_VALIDATION_LABELS[binding.sourceRange.validationState] ?? binding.sourceRange.validationState
   }
@@ -54,6 +56,7 @@ export function KnowledgeAuthScopeView({
   readonly onToggleAllCitations?: (nextEnabled: boolean) => Promise<void> | void
   readonly onOpenBase: (baseId: string) => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [bulkBusy, setBulkBusy] = useState(false)
   const [layerFilter, setLayerFilter] = useState<'all' | KnowledgeOwnershipScope>('all')
 
@@ -145,13 +148,13 @@ export function KnowledgeAuthScopeView({
               const layer = ownershipOf(base)
               const citationEnabled = base.citationEnabled !== false
               const baseBindings = bindings.filter((item) => item.baseId === base.baseId && item.enabled)
-              const externalStatus = externalRangeStatusText(base)
+              const externalStatus = externalRangeStatusText(base, copy)
               return <tr key={base.baseId} data-auth-base-id={base.baseId} data-ownership-layer={layer}>
                 <td>
                   <strong>{base.name}</strong>
                   <div className="kb-auth-chips">
                     <span className="market-badge" data-badge="origin">{OWNERSHIP_LABELS[layer]}</span>
-                    <span className="market-badge" data-badge="info">{isMcp ? DESKTOP_COPY.knowledge.kindMcp : DESKTOP_COPY.knowledge.kindLocal}</span>
+                    <span className="market-badge" data-badge="info">{isMcp ? copy.knowledge.kindMcp : copy.knowledge.kindLocal}</span>
                   </div>
                 </td>
                 <td className="kb-auth-num" {...(isMcp ? { 'data-document-count': 'unknown' } : {})}>

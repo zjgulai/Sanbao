@@ -24,7 +24,6 @@ import {
   type DevicePreferencesControllerSnapshot, DEVICE_PREFERENCE_OPTION_LABELS } from './device-preferences.js'
 import type { SettingsController } from './settings-controller.js'
 import type { InstanceCredentialController } from './instance-credential.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 import { isFeatureWired } from '../../../feature-gate.js'
 import { useDesktopCopy } from '../ui/i18n.js'
@@ -513,6 +512,7 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, r
   readonly activeApprovalGrants?: readonly import('../session/session.js').DesktopApprovalGrant[]
   readonly onRevokeApprovalGrant?: (grantId: string) => Promise<import('../session/session-controls.js').SessionControlResult>
 }): ReactNode {
+  const i18n = useDesktopCopy()
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
   useEffect(() => {
     if (settings === undefined) return
@@ -553,10 +553,10 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, r
               {row.stateLabel !== undefined
                 ? row.stateLabel
                 : settings === undefined
-                  ? DESKTOP_COPY.common.featureUnavailable
+                  ? i18n.common.featureUnavailable
                   : isJumpExtension && onNavigatePage !== undefined
                     ? '可用'
-                    : DESKTOP_COPY.common.featureUnavailable}
+                    : i18n.common.featureUnavailable}
             </span>
           </li>
         })}
@@ -580,6 +580,7 @@ export type { SettingsPane }
  *  navigation schema covering all 15 SettingsPane keys, deep-link initialPane, and bilingual
  *  keyword filtering; default pane remains 外观与显示. */
 export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, onOpenUsage, initialPane, diagnostics, activeSession, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant }: DesktopSettingsViewProps): ReactNode {
+  const copy = useDesktopCopy()
   const [pane, setPane] = useState<SettingsPane>('appearance')
   const [enterpriseOpen, setEnterpriseOpen] = useState(false)
   // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
@@ -683,7 +684,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                               {...(activeApprovalGrants === undefined ? {} : { activeApprovalGrants })}
                               {...(onRevokeApprovalGrant === undefined ? {} : { onRevokeApprovalGrant })}
                               note={extraPage.note} />
-                            : <section className="settings-pane" aria-label={DESKTOP_COPY.common.featureUnavailable}><p>{DESKTOP_COPY.common.featureUnavailable}</p></section>}
+                            : <section className="settings-pane" aria-label={copy.common.featureUnavailable}><p>{copy.common.featureUnavailable}</p></section>}
     </div>
   </div>
 }
@@ -731,7 +732,7 @@ function AboutPane({ diagnostics, settings }: {
       setCopiedNote('已生成版本摘要。')
     }
   }
-  return <section className="settings-pane" aria-label={DESKTOP_COPY.settings.aboutTitle}>
+  return <section className="settings-pane" aria-label={copy.settings.aboutTitle}>
     <div className="settings-pane-head">
       <h1>{copy.settings.aboutTitle}</h1>
       <button type="button" className="text-button" aria-label="复制版本信息" onClick={copyVersionInfo}>复制版本信息</button>
