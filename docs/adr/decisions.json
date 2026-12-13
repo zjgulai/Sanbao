@@ -26243,6 +26243,52 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0661",
+      "title": "ADR-0661 · Sage 通用 MCP 宿主底座 Wave 1",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "通用 MCP 宿主底座在严格三进程边界下实现：base 存纯契约，main 独占 safeStorage 凭证洗密与注册表，host 承担 HTTP/SSE/stdio 协议与治理沙箱，renderer 零明文与零掩码投影，vendor/dsh-desktop 与 product.json 零改动。",
+          "constraints": [
+            "vendor/dsh-desktop and packaging-sage/product.json untouched",
+            "src/host imports only base/protocol/profile/node:*",
+            "zero plaintext or last-N mask in renderer IPC"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "SecretScrubber 拦截或剥离 URL Query 密钥并将 Headers/env 敏感值转存入 safeStorage，仅以 {{secret:<ref_id>}} 占位符原子落盘 0700/0600 registry.json；ConnectorRegistry 硬隔离 ad_kb 与 ad_growth 双预置；MacArm64RuntimeResolver 纯 fs.stat 确定性解析运行时。",
+          "constraints": [
+            "0700 directory and 0600 file modes via tmp+fsync+rename",
+            "ad_kb https://ad.sagegogo.com/mcp/ and ad_growth https://aigc.sagegogo.com/mcp strictly isolated",
+            "shell: false deterministic fs.stat runtime probing"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "UniversalHttpMcpClient 实现 Streamable HTTP 2025-03-26 优先与 Legacy SSE 2024-11-05 自动回退、45s 等待预算与 ACCEPTED_ASYNC_RUNNING 异步交接、跨 Origin 重定向剥离鉴权头；StdioMcpSandbox 使用最小白名单环境（删尽 undefined/null）、敏感 cwd 阻断、stdout 净化与 PGID 进程组回收。",
+          "constraints": [
+            "strip Authorization/X-MCP-Token on cross-origin redirects",
+            "forbid non-loopback http requests with secrets",
+            "never spread process.env and delete undefined/null env keys",
+            "reclaim entire PGID process tree on close or timeout"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "McpGovernanceBridge 实施 <productSlug>__<toolName> 命名空间、未标注 L0 工具默认需审、Taint Guard 轮次写锁、<=2MB 工作区内联桥、>32KB 及 sha256 校验产物 0600 归档、独立 SQLite 审计账本与复用 /.sage/extensions/mcp 的四步烟雾自检。",
+          "constraints": [
+            "unannotated L0 fallback defaults to REQUIRE_APPROVAL",
+            "workspace-bounded <=2MB inline bridge",
+            "isolated mcp-audit-v1.sqlite3 preserving business-matter v1 schema",
+            "reuse POST /.sage/extensions/mcp keeping 102 route count"
+          ]
+        }
+      ]
     }
   ]
 }
