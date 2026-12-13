@@ -552,6 +552,10 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
         assignee: item.inbox.assignee, delegate: item.inbox.delegate, handoverNote: item.inbox.handoverNote,
       }
     }
+    if (item.scenarioSubId !== undefined && item.scenarioSubId !== null && typeof item.scenarioSubId !== 'string') return null
+    const scenarioSubId = typeof item.scenarioSubId === 'string' && item.scenarioSubId.trim() !== ''
+      ? item.scenarioSubId.trim()
+      : undefined
     items.push({
       itemId: item.itemId, matterRef: item.matterRef, title: item.title,
       workspaceRef, workspaceTitle,
@@ -559,6 +563,7 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
       triggers, acceptanceCandidateCount: item.acceptanceCandidateCount, lifecycle: item.lifecycle, updatedAt: item.updatedAt,
       terminal, expertIds,
       pinned, unread,
+      ...(scenarioSubId === undefined ? {} : { scenarioSubId }),
       ...(inbox === undefined ? {} : { inbox }),
     })
   }

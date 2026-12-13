@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { ScenarioQuickEntry } from './composer/scenario-quick-entry.js'
 import { TaskTemplatesModal } from './composer/task-templates-modal.js'
 import { HomeAttentionCard, type HomeAttentionCardProps } from './matter/home-attention-card.js'
 import { useDesktopCopy } from './ui/i18n.js'
@@ -184,6 +185,8 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
           </button>)}
         </div>
       </section>}
+    {quickStart !== undefined ? null
+      : <ScenarioQuickEntry onSelectPrompt={(prompt) => suggest(enrichPrompt(prompt))} />}
     {attention === undefined ? null : <HomeAttentionCard {...attention} />}
     <TaskTemplatesModal open={templatesOpen} onClose={() => setTemplatesOpen(false)}
       onSelect={(prompt) => { setTemplatesOpen(false); suggest(enrichPrompt(prompt)) }} />

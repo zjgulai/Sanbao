@@ -11,7 +11,13 @@
  */
 import { useState, type ReactNode } from 'react'
 
+import {
+  BUSINESS_SCENARIO_CATEGORIES,
+  getScenarioById,
+  type BusinessScenarioId,
+} from '../../../../domain/business-scenarios-catalog.js'
 import type { DesktopKnowledgeBase } from '../client/client.js'
+import { useDesktopLocale } from '../ui/i18n.js'
 import type { KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
 import { KNOWLEDGE_OWNERSHIP_LAYERS, OWNERSHIP_LAYER_LABELS, effectiveAccessTiers } from '../../../../domain/knowledge-access.js'
 import type { KnowledgeAccessTier } from '../../../../domain/evo-registry.js'
@@ -60,16 +66,23 @@ export function KnowledgeOwnershipGroups({ bases, renderBase }: {
   readonly bases: readonly DesktopKnowledgeBase[]
   readonly renderBase: (base: DesktopKnowledgeBase) => ReactNode
 }): ReactNode {
+  const locale = useDesktopLocale()
   const [activeLayer, setActiveLayer] = useState<'all' | KnowledgeOwnershipScope>('all')
+  const [scenarioFilter, setScenarioFilter] = useState<'all' | BusinessScenarioId>('all')
   const visibleLayers = activeLayer === 'all'
     ? KNOWLEDGE_OWNERSHIP_LAYERS
     : KNOWLEDGE_OWNERSHIP_LAYERS.filter((layer) => layer === activeLayer)
+
+  const selectLayer = (layer: 'all' | KnowledgeOwnershipScope): void => {
+    setActiveLayer(layer)
+    if (layer !== 'business_scenario') setScenarioFilter('all')
+  }
 
   return <div role="group" aria-label="知识库列表">
     <div className="kb-layer-strip" role="group" aria-label="知识库归属层级概览">
       <button type="button" className="kb-layer-pill" aria-pressed={activeLayer === 'all'}
         aria-label="筛选归属层级 全部层级"
-        onClick={() => setActiveLayer('all')}>
+        onClick={() => selectLayer('all')}>
         {`全部层级 · ${String(bases.length)}`}
       </button>
       {KNOWLEDGE_OWNERSHIP_LAYERS.map((layer) => {
@@ -77,13 +90,37 @@ export function KnowledgeOwnershipGroups({ bases, renderBase }: {
         return <button key={layer} type="button" className="kb-layer-pill"
           aria-pressed={activeLayer === layer}
           aria-label={`筛选归属层级 ${OWNERSHIP_LAYER_LABELS[layer]}`}
-          onClick={() => setActiveLayer(layer)}>
+          onClick={() => selectLayer(layer)}>
           {`${OWNERSHIP_LAYER_LABELS[layer]} · ${String(count)}`}
         </button>
       })}
     </div>
+    {activeLayer === 'business_scenario'
+      ? <div className="sg-facet-row" role="group" aria-label={locale === 'en' ? 'Business scenario knowledge filter' : '经营场景知识筛选'}>
+        <button type="button" className="sg-facet-chip" aria-pressed={scenarioFilter === 'all'}
+          onClick={() => setScenarioFilter('all')}>
+          {locale === 'en' ? 'All scenarios' : '全部经营场景'}
+        </button>
+        {BUSINESS_SCENARIO_CATEGORIES.map((category) => (
+          <button key={category.id} type="button" className="sg-facet-chip"
+            aria-pressed={scenarioFilter === category.id}
+            onClick={() => setScenarioFilter(category.id)}>
+            {locale === 'en' ? category.shortNameEn : category.nameZh}
+          </button>
+        ))}
+      </div>
+      : null}
     {visibleLayers.map((layer) => {
-      const group = bases.filter((base) => ownershipOf(base) === layer)
+      const layerBases = bases.filter((base) => ownershipOf(base) === layer)
+      const activeScenarioCategory = layer === 'business_scenario' && scenarioFilter !== 'all'
+        ? getScenarioById(scenarioFilter)
+        : null
+      const group = activeScenarioCategory === null
+        ? layerBases
+        : layerBases.filter((base) =>
+          base.name.includes(activeScenarioCategory.nameZh)
+          || base.path.includes(activeScenarioCategory.id)
+          || base.name.toLowerCase().includes(activeScenarioCategory.nameEn.toLowerCase()))
       return <section key={layer} className="partition-group" data-ownership-layer={layer}
         aria-label={`${OWNERSHIP_LAYER_LABELS[layer]}知识库`}>
         <h2 className="partition-group-title">

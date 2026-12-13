@@ -20,6 +20,8 @@ import type { DesktopApprovalCard } from '../session/session.js'
 import type { SessionControlResult } from '../session/session-controls.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
+import { formatScenarioFocusBadge } from '../../../../domain/business-scenarios-catalog.js'
+import { useDesktopLocale } from '../ui/i18n.js'
 import { TaskRow, type TaskRowBadge } from '../ui/task-row.js'
 import { shouldIgnoreRowShortcut } from '../ui/keyboard-guards.js'
 
@@ -118,9 +120,12 @@ function Row({ item, onOpen, onIgnore, onPreviewSelect, previewSelected = false,
   readonly previewSelected?: boolean
   readonly showExperts?: boolean
 }): ReactNode {
+  const locale = useDesktopLocale()
   const openable = onOpen !== undefined && item.matterRef !== null && item.lifecycle === 'active'
+  const scenarioBadge = formatScenarioFocusBadge(item.scenarioSubId, locale)
   const allBadges: TaskRowBadge[] = [
     { label: PARTITION_COPY[item.partition].badge, tone: PARTITION_TONE[item.partition] },
+    ...(scenarioBadge === null ? [] : [{ label: scenarioBadge }]),
   ]
   for (const trigger of item.triggers) {
     const triggerLabel = MATTER_TRIGGER_LABEL[trigger.kind] ?? trigger.kind

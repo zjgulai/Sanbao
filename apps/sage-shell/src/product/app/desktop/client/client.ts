@@ -283,6 +283,8 @@ export interface DesktopMatterListItem {
   /** Persisted expert association (active preset + review participants); absent on older payloads
    *  and empty when no binding was ever recorded. */
   readonly expertIds?: readonly string[]
+  /** WP29.5: optional internal Focus Area identifier derived into a seller scenario badge. */
+  readonly scenarioSubId?: string | null
   readonly updatedAt: string
   /** S2-7/S2-8: the admin pin fact; S2-6: derived unread (`updatedAt` past the last read
    *  mark). Absent on payloads written before the fields existed — parsed as false. */

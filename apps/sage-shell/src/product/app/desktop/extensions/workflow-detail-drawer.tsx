@@ -1,11 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { Icon } from '../ui/icons.js'
+import type { PlatformTag } from '../../../../domain/business-scenarios-catalog.js'
 
 export interface WorkflowCatalogItem {
   readonly slug: string
   readonly title: string
   readonly scenario: string
+  readonly subScenarioId?: string
+  readonly platform?: PlatformTag
+  readonly leadExpertId?: string
   readonly status: 'live' | 'coming-soon'
   readonly badgeLabel: string
   readonly summary: string

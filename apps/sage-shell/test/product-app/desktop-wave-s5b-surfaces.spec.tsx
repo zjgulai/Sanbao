@@ -331,17 +331,23 @@ describe('Wave S5B Pillar 2: Workflows default catalog & draft export / delivera
       onOpenMarket: () => undefined,
     }))
 
-    expect(container.querySelectorAll('.wf-card').length).toBe(5)
+    expect(container.querySelectorAll('.wf-card').length).toBe(8)
     expect(container.textContent).toContain('用户情绪分析')
-    expect(container.textContent).toContain('多语言 Listing 本地化核查')
+    expect(container.textContent).toContain('新品机会点洞察')
+    expect(container.textContent).toContain('用户口碑净推荐推算')
     expect(container.textContent).toContain('广告投放漏斗诊断')
 
-    const adChip = [...container.querySelectorAll('.wf-scenario-chips button')].find((b) => b.textContent === '广告与流量增长')!
+    const adChip = [...container.querySelectorAll('[aria-label="经营场景筛选"] button')].find((b) => b.textContent === '店铺增长与促销')!
     await click(adChip)
     expect(container.querySelectorAll('.wf-card').length).toBe(1)
-    expect(container.querySelector('.wf-card')?.getAttribute('data-workflow-slug')).toBe('ad-funnel-diagnosis')
+    expect(container.querySelector('.wf-card')?.getAttribute('data-workflow-slug')).toBe('ad-diagnosis')
     const comingBtn = container.querySelector<HTMLButtonElement>('.wf-card .wf-disabled-cta')!
     expect(comingBtn.disabled).toBe(true)
+
+    const replenishChip = [...container.querySelectorAll('[aria-label="经营场景筛选"] button')].find((b) => b.textContent === '补货、采购与履约')!
+    await click(replenishChip)
+    expect(container.querySelectorAll('.wf-card').length).toBe(0)
+    expect(container.textContent).toContain('即将开放 · 可先和牵头专家聊聊')
   })
 
   it('gates 导出文件 on copyUnlocked and invokes onExportDraft / onOpenDeliverables', async () => {

@@ -12,6 +12,8 @@ import { TabPanel } from '../ui/tab-panel.js'
 import { describeRosterUnavailable, explainRefusal } from '../ui/reason-copy.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
 import { FloatingToast } from '../ui/floating-toast.js'
+import { formatScenarioFocusBadge } from '../../../../domain/business-scenarios-catalog.js'
+import { useDesktopLocale } from '../ui/i18n.js'
 import { StatePanel } from '../ui/state-panel.js'
 
 /** R4 + W3 (ADR-0508): 全部任务 reads the same `matterList` projection the three partition pages
@@ -132,11 +134,13 @@ function Row({ item, selected, selectDisabled, onToggleSelect, onOpen, onRestore
   readonly onOpen?: () => void
   readonly onRestore?: () => void
 }): ReactNode {
+  const locale = useDesktopLocale()
   const openable = onOpen !== undefined && item.matterRef !== null && item.lifecycle === 'active'
   const terminal = item.terminal ?? null
   const updated = formatRelativeTime(item.updatedAt)
   const workspace = item.workspaceTitle === null || item.workspaceTitle.trim() === '' ? null : item.workspaceTitle
   const triggerText = matterTriggerText(item.triggers)
+  const scenarioBadge = formatScenarioFocusBadge(item.scenarioSubId, locale)
   // 不可点时说明是哪一条前提缺失，而不是让整行静默失效。
   const blocked = openable
     ? null
@@ -167,6 +171,7 @@ function Row({ item, selected, selectDisabled, onToggleSelect, onOpen, onRestore
       <span className="all-tasks-cell-task">
         <strong>{item.title}</strong>
         {terminal === null ? null : <span className={`control-item-badge ${TERMINAL_TONE[terminal]}`}>{TERMINAL_LABEL[terminal]}</span>}
+        {scenarioBadge === null ? null : <small className="all-tasks-cell-note" data-scenario-sub={item.scenarioSubId}>{scenarioBadge}</small>}
         {blocked === null ? null : <small className="all-tasks-cell-note">{blocked}</small>}
         {triggerText === null ? null : <small className="all-tasks-cell-note">{triggerText}</small>}
         {item.acceptanceCandidateCount > 0
