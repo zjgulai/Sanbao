@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import type { ConnectorSystemCategory, OperationStepReceipt } from '../../../../domain/evo-contracts.js'
 import { createDesktopKnowledgeBase, pickDesktopSkillSource } from '../client/client.js'
 import type { DesktopReadoutKnowledge } from '../client/client.js'
+import { reconcileDesktopOperation, retryDesktopOperation } from '../client/external-governance.js'
 import { readPluginInstallStatus, type ExtensionsController } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { buildPluginInventoryProjection } from '../../../plugin-inventory-projection.js'
@@ -21,7 +23,7 @@ import type { ExtensionsControllerSnapshot, PluginInstallStatusRead } from './ex
 import type { InstalledPluginView } from '../../../plugin-inventory-projection.js'
 import type { InstalledExtensionDetail } from './extension-items.js'
 import {
-  BuiltinConnectorDetail, BuiltinConnectorGrid, InstalledEntriesGrid, InstalledEntryDetail,
+  BuiltinConnectorDetail, BuiltinConnectorGrid, CONNECTOR_SYSTEM_CATEGORIES, InstalledEntriesGrid, InstalledEntryDetail,
   McpServerGrid,
 } from './extension-items.js'
 import { ConnectorDrawer } from './connector-drawer.js'
@@ -198,7 +200,9 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   const [mcpPrefillName, setMcpPrefillName] = useState<string | undefined>(undefined)
   const [pluginInstallStatus, setPluginInstallStatus] = useState<PluginInstallStatusRead | undefined>(undefined)
   const [pluginActionBusy, setPluginActionBusy] = useState(false)
-  const [pluginReceipts, setPluginReceipts] = useState<readonly import('../../../../domain/evo-contracts.js').OperationStepReceipt[] | null | undefined>(undefined)
+  const [pluginReceipts, setPluginReceipts] = useState<readonly OperationStepReceipt[] | null | undefined>(undefined)
+  const [pluginReceiptNotice, setPluginReceiptNotice] = useState<string | null>(null)
+  const [connectorCategory, setConnectorCategory] = useState<'all' | ConnectorSystemCategory>('all')
   const runtimeAvailable = snapshot !== null && snapshot.read.kind === 'read' && snapshot.read.runtime.state === 'read'
   useEffect(() => {
     if (controller === undefined) return
@@ -280,7 +284,37 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   const unavailableCode = activeCategory !== null && activeCategory.state === 'unavailable'
     ? activeCategory.code
     : snapshot !== null && snapshot.read.kind === 'unavailable' ? snapshot.read.code : null
-  const setMarketKind = (next: ExtensionKind) => { setMarketKindState(next); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }
+  const setMarketKind = (next: ExtensionKind) => { setMarketKindState(next); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null); setPluginReceiptNotice(null) }
+  const runPluginRetryStep = (receipt: OperationStepReceipt): void => {
+    setPluginActionBusy(true)
+    void retryDesktopOperation(receipt.operationId, receipt.stepKey).then((outcome) => {
+      setPluginActionBusy(false)
+      if (outcome.state === 'read') {
+        const parsed = parseOperationStepReceipts(outcome.operationSteps)
+        if (parsed !== null) setPluginReceipts(parsed)
+        setPluginReceiptNotice('已执行单步重试；结果以回执为准。')
+        void controller?.refresh()
+        if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus)
+        return
+      }
+      setPluginReceiptNotice(explainRefusal('单步重试未生效', outcome.reason))
+    })
+  }
+  const runPluginReconcile = (receipt: OperationStepReceipt): void => {
+    setPluginActionBusy(true)
+    void reconcileDesktopOperation(receipt.operationId).then((outcome) => {
+      setPluginActionBusy(false)
+      if (outcome.state === 'read') {
+        const parsed = parseOperationStepReceipts(outcome.operationSteps)
+        if (parsed !== null) setPluginReceipts(parsed)
+        setPluginReceiptNotice('已核对结果；未重建任何对象。')
+        void controller?.refresh()
+        if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus)
+        return
+      }
+      setPluginReceiptNotice(explainRefusal('结果核对未完成', outcome.reason))
+    })
+  }
   // PM11 (ADR-0534): lifecycle actions from the plugin detail — same endpoint grammar
   // the market board uses; a landed mutation refreshes projection + install status.
   const runPluginLifecycle = async (action: PluginLifecycleAction, plugin: InstalledPluginView) => {
@@ -310,11 +344,14 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
     }
     setAddNote(res.message ?? explainRefusal('扩展包操作未生效', res.code ?? 'plugin-install-unavailable'))
   }
+  const pendingPluginCount = pluginProjection?.pendingRestartCount ?? 0
+  const pendingMcpCount = mcpCatalog?.state === 'read' ? mcpCatalog.servers.filter((s) => s.state === 'saved').length : 0
+  const pendingRestartTotal = pendingPluginCount + pendingMcpCount
   const tabsRow = <div className="page-tabs" role="tablist" aria-label="扩展类型" onKeyDown={handleTablistKeyDown}>
     {EXTENSION_TABS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
       id={`extensions-management-tab-${label}`} aria-controls="extensions-management-panel"
       aria-selected={tab === label} tabIndex={tab === label ? 0 : -1} className={tab === label ? 'active' : ''}
-      onClick={() => { setTab(label); if (label !== '市场') setMarketKindState(label); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }}>{label}
+      onClick={() => { setTab(label); if (label !== '市场') setMarketKindState(label); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null); setPluginReceiptNotice(null); setConnectorCategory('all') }}>{label}
       {label === '市场' ? null : <span className="extensions-count">{countOf(label)}</span>}</button>)}
   </div>
   if (detail !== null && detail.kind !== 'mcp-server' && detail.kind !== 'plugin' && detail.kind !== 'skill') {
@@ -359,6 +396,12 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
         <span>完成连接授权后，可回到原会话继续。</span>
         <button type="button" className="text-button" aria-label="返回原会话"
           onClick={() => { writeSessionWindowBag({ sageReturnToSession: null }); setReturnToSession(false); onReturnToSession?.() }}>返回原会话</button>
+      </div>
+      : null}
+    {pendingRestartTotal > 0
+      ? <div className="sg-global-notice" role="region" aria-label="待重启生效提示" data-pending-restart="true">
+        <span>{`有 ${String(pendingRestartTotal)} 项扩展或连接变更待重启生效。`}</span>
+        <button type="button" className="text-button" aria-label="立即重启生效" onClick={handleRestartMcpHost}>立即重启生效</button>
       </div>
       : null}
     <div className="sg-toolbar page-tools extensions-install-row">
@@ -442,7 +485,16 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
         <button type="button" className="text-button" onClick={() => { setLocalFormOpen(false); setLocalSkillPick(null); setLocalSkillNote('') }}>取消</button>
       </div>
     </section>}
-    {kind === '技能' ? <PresetSkillGroups query={query} onOpen={(skill) => setDetail({ kind: 'skill', skill })} {...(onUseSkill === undefined ? {} : { onUseSkill })} /> : null}
+    {kind === '技能'
+      ? <PresetSkillGroups
+          query={query}
+          onOpen={(skill) => setDetail({ kind: 'skill', skill })}
+          {...(onUseSkill === undefined ? {} : { onUseSkill })}
+          {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+          {...(mcpCatalog?.state === 'read' ? { mcpServers: mcpCatalog.servers, mcpCatalogRead: true } : {})}
+          {...(onOpenConnectorSetup === undefined ? {} : { onOpenConnectorSetup })}
+        />
+      : null}
     {kind === '连接器' && adding
       ? <McpForm onClose={() => { setAdding(false); setEditingMcpServer(null); setMcpPrefillName(undefined) }}
         onSaved={refreshMcpCatalog} onDeleted={refreshMcpCatalog}
@@ -451,11 +503,18 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
       : null}
     {kind === '连接器'
       ? <>
-        <BuiltinConnectorGrid query={query} onOpen={(id) => setDetail({ kind: 'builtin-connector', id })} />
-        <McpServerGrid catalog={mcpCatalog} query={query} onOpen={(server) => setDetail({ kind: 'mcp-server', server })}
+        <div className="sg-facet-row" role="group" aria-label="连接器系统类型筛选">
+          {CONNECTOR_SYSTEM_CATEGORIES.map((item) => (
+            <button key={item.id} type="button" className="sg-facet-chip"
+              aria-pressed={connectorCategory === item.id}
+              onClick={() => setConnectorCategory(item.id)}>{item.label}</button>
+          ))}
+        </div>
+        <McpServerGrid catalog={mcpCatalog} query={query} category={connectorCategory} onOpen={(server) => setDetail({ kind: 'mcp-server', server })}
           onEdit={(server) => { setEditingMcpServer(server); setAdding(true) }}
           onQuickBindKb={handleQuickBindKb}
           onRestartHost={handleRestartMcpHost} />
+        <BuiltinConnectorGrid query={query} category={connectorCategory} onOpen={(id) => setDetail({ kind: 'builtin-connector', id })} />
       </>
       : null}
     {kind === '扩展包' && pluginProjection !== null
@@ -495,9 +554,20 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
         onQuickBindKb={handleQuickBindKb}
         onRestartHost={handleRestartMcpHost} />
       : detail !== null && detail.kind === 'plugin'
-        ? <InstalledPluginDetail plugin={detail.plugin} onBack={() => setDetail(null)}
+        ? <InstalledPluginDetail plugin={detail.plugin} onBack={() => { setDetail(null); setPluginReceiptNotice(null) }}
             onAction={(action, plugin) => { void runPluginLifecycle(action, plugin) }}
-            actionBusy={pluginActionBusy} receipts={pluginReceipts} />
+            actionBusy={pluginActionBusy} receipts={pluginReceipts}
+            onRetryStep={runPluginRetryStep}
+            onReconcile={runPluginReconcile}
+            receiptNotice={pluginReceiptNotice}
+            {...(readoutKnowledge?.state === 'read'
+              ? {
+                  affectedKnowledgeBases: readoutKnowledge.bases
+                    .filter((base) => base.kind === 'mcp' && base.mcpBinding !== undefined
+                      && detail.plugin.declaredConnectors.includes(base.mcpBinding.mcpServerName))
+                    .map((base) => base.name),
+                }
+              : {})} />
         : detail !== null && detail.kind === 'skill'
           ? <PresetSkillDetail skill={detail.skill} onBack={() => setDetail(null)} {...(onUseSkill === undefined ? {} : { onUseSkill })}
               dependencies={buildPresetSkillDependencies(detail.skill, {

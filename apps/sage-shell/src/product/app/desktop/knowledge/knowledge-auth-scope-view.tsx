@@ -8,11 +8,21 @@
  */
 import { useState, type ReactNode } from 'react'
 
+import type { KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
 import type { DesktopKnowledgeBase, DesktopReadoutKnowledge } from '../client/client.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { ownershipOf, accessTierText } from './knowledge-ownership-view.js'
 import { OWNERSHIP_LABELS, RANGE_VALIDATION_LABELS } from './knowledge-scope-copy.js'
+
+const OWNERSHIP_LAYERS: readonly KnowledgeOwnershipScope[] = [
+  'personal',
+  'org',
+  'business_domain',
+  'business_scenario',
+  'company',
+  'sage_pack',
+]
 
 function expertDisplayLabel(expertId: string, fallbackDisplay: string): string {
   const expert = EXPERT_REGISTRY.experts.find((entry) => entry.id === expertId)
@@ -33,16 +43,19 @@ function externalRangeStatusText(base: DesktopKnowledgeBase): string | null {
 
 export function KnowledgeAuthScopeView({
   readoutKnowledge,
+  sessionRedactedCount = null,
   onToggleBaseCitation,
   onToggleAllCitations,
   onOpenBase,
 }: {
   readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly sessionRedactedCount?: number | null
   readonly onToggleBaseCitation?: (baseId: string, nextEnabled: boolean) => void
   readonly onToggleAllCitations?: (nextEnabled: boolean) => Promise<void> | void
   readonly onOpenBase: (baseId: string) => void
 }): ReactNode {
   const [bulkBusy, setBulkBusy] = useState(false)
+  const [layerFilter, setLayerFilter] = useState<'all' | KnowledgeOwnershipScope>('all')
 
   if (readoutKnowledge === undefined) {
     return <div className="empty-card"><p className="page-note" role="status">知识库授权范围尚未读取。</p></div>
@@ -54,6 +67,12 @@ export function KnowledgeAuthScopeView({
   const bases = readoutKnowledge.bases
   const bindings = readoutKnowledge.expertKnowledgeBindings ?? []
   const allCitationPaused = bases.length > 0 && bases.every((base) => base.citationEnabled === false)
+  const visibleBases = layerFilter === 'all' ? bases : bases.filter((base) => ownershipOf(base) === layerFilter)
+  const layerCounts = bases.reduce<Record<KnowledgeOwnershipScope, number>>((acc, base) => {
+    const layer = ownershipOf(base)
+    acc[layer] += 1
+    return acc
+  }, { personal: 0, org: 0, business_domain: 0, business_scenario: 0, company: 0, sage_pack: 0 })
   const localCount = bases.filter((base) => base.kind !== 'mcp').length
   const mcpCount = bases.filter((base) => base.kind === 'mcp').length
   const enabledCount = bases.filter((base) => base.citationEnabled !== false).length
@@ -93,7 +112,20 @@ export function KnowledgeAuthScopeView({
 
     {bases.length === 0
       ? <div className="empty-card"><p className="page-note" role="status">当前还没有已登记的知识库；创建本地或外部知识库后，可在此统一核查层级权限与引用策略。</p></div>
-      : <div className="kb-auth-table-wrap">
+      : <>
+        <div className="sg-facet-row" role="group" aria-label="按六层归属筛选">
+          <button type="button" className="sg-facet-chip" aria-pressed={layerFilter === 'all'}
+            onClick={() => setLayerFilter('all')}>{`全部层级 · ${String(bases.length)}`}</button>
+          {OWNERSHIP_LAYERS.map((layer) => (
+            <button key={layer} type="button" className="sg-facet-chip"
+              data-layer-summary={layer}
+              aria-pressed={layerFilter === layer}
+              onClick={() => setLayerFilter(layer)}>
+              {`${OWNERSHIP_LABELS[layer]} · ${String(layerCounts[layer])}`}
+            </button>
+          ))}
+        </div>
+        <div className="kb-auth-table-wrap">
         <table className="kb-auth-table" aria-label="知识库授权范围矩阵">
           <thead>
             <tr>
@@ -106,7 +138,9 @@ export function KnowledgeAuthScopeView({
             </tr>
           </thead>
           <tbody>
-            {bases.map((base) => {
+            {visibleBases.length === 0
+              ? <tr><td colSpan={6}><p className="page-note">当前权限层级下暂无已登记的知识库。</p></td></tr>
+              : visibleBases.map((base) => {
               const isMcp = base.kind === 'mcp'
               const layer = ownershipOf(base)
               const citationEnabled = base.citationEnabled !== false
@@ -162,7 +196,8 @@ export function KnowledgeAuthScopeView({
             })}
           </tbody>
         </table>
-      </div>}
+      </div>
+      </>}
 
     <div className="kb-auth-governance-grid">
       <section className="kb-auth-card" aria-label="全局脱敏与隔离规则">
@@ -181,6 +216,13 @@ export function KnowledgeAuthScopeView({
         <p className="page-note kb-auth-num">
           {`对话自动引用已开启 ${String(enabledCount)} 座 · 引用关闭态 ${String(disabledCount)} 座`}
         </p>
+        {sessionRedactedCount !== null && sessionRedactedCount > 0
+          ? <p className="page-note" data-redacted-count={String(sessionRedactedCount)}>
+            {`当前会话命中 ${String(sessionRedactedCount)} 条无权查看的依据（已自动拦截，仅报计数，绝不透出正文）。`}
+          </p>
+          : sessionRedactedCount === 0
+            ? <p className="page-note" data-redacted-count="0">当前会话未命中无权查看的依据（0 条拦截）。</p>
+            : <p className="page-note" data-redacted-count="inactive">当前未在活动会话中，暂无本次会话拦截计数。</p>}
         {attentionBases.length === 0
           ? <p className="page-note">当前未发现连接断开或待重新校验的外部知识库。</p>
           : <ul className="kb-auth-attention-list">

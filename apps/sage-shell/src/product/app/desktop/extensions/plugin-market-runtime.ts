@@ -62,8 +62,8 @@ export function cardInstallState(
 
 export const INSTALL_STATE_LABEL: Readonly<Record<CardInstallState['kind'], string>> = {
   none: '',
-  running: '物化中（新世代安装）',
+  running: '安装处理中',
   installed: '已安装 · 将于重载后生效',
-  staged: '已登记 · 将于下次物化生效',
+  staged: '已登记 · 将于下次重启生效',
   failed: '安装失败',
 }

@@ -43,9 +43,11 @@ function refusalTitle(code: string): string {
 export interface StoreWorkflowSectionProps {
   /** Opens the expert page on the selected handoff seat. Absent keeps the button disabled. */
   readonly onOpenExpert?: (expertId: string) => void
+  /** Opens 成果 once deliverables are ready. */
+  readonly onOpenDeliverables?: () => void
 }
 
-export function StoreWorkflowSection({ onOpenExpert }: StoreWorkflowSectionProps): ReactNode {
+export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: StoreWorkflowSectionProps): ReactNode {
   const [probe, setProbe] = useState<'loading' | 'ready' | { readonly code: string }>('loading')
   const [estimate, setEstimate] = useState<StoreEstimate>(EMPTY_ESTIMATE)
   const [quote, setQuote] = useState<StoreQuoteView | null>(null)
@@ -162,6 +164,25 @@ export function StoreWorkflowSection({ onOpenExpert }: StoreWorkflowSectionProps
     })
   }
 
+  const exportDraft = (draftId: string, title: string): void => {
+    setBusy(true); setMessage(null)
+    void exportStoreDraft(draftId, 'export').then((result) => {
+      setBusy(false)
+      if (result.state !== 'read') { setMessage(refusal('草稿还不能导出', result.code)); return }
+      const safeName = title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/gu, '').slice(0, 48) || draftId
+      if (typeof URL.createObjectURL === 'function' && typeof Blob !== 'undefined') {
+        const blob = new Blob([result.data.body], { type: 'text/markdown;charset=utf-8' })
+        const href = URL.createObjectURL(blob)
+        const anchor = document.createElement('a')
+        anchor.href = href
+        anchor.download = `${safeName}.md`
+        anchor.click()
+        if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(href)
+      }
+      setMessage('已导出草稿文件。')
+    })
+  }
+
   if (probe === 'loading') {
     return <section className="usage-card sage-store-section" aria-label="用户情绪分析">
       <p className="page-note" role="status">正在连接云端 Store…</p>
@@ -195,6 +216,8 @@ export function StoreWorkflowSection({ onOpenExpert }: StoreWorkflowSectionProps
       handoffs={handoffs}
       onHandoff={(_key, expertId) => { onOpenExpert?.(expertId) }}
       onCopyDraft={copyDraft}
+      onExportDraft={exportDraft}
+      {...(onOpenDeliverables === undefined ? {} : { onOpenDeliverables })}
     />
     {appealFor === null ? null : <div className="sage-store-appeal" role="dialog" aria-label="提交申诉">
       <label>

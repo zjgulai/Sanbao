@@ -152,7 +152,7 @@ export function MarketPluginDrawer({
         <section aria-label="安装规格与生效边界">
           <h2>安装规格</h2>
           <p className="page-note"><code>{entry.installSpec}</code></p>
-          <p className="page-note">安装即一次新世代物化，将在重载后生效；物化失败会具名回滚。</p>
+          <p className="page-note">安装后会写入本地扩展清单并在重载后生效；安装失败会自动回滚。</p>
           {installState.kind !== 'none' || failure !== null ? (
             <p
               className="page-note"

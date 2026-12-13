@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
+import { presetSkillHasBody } from '../../../experts/preset-skill-bodies.js'
+import type { DesktopReadoutKnowledge } from '../client/client.js'
+import type { DesktopMcpServer } from '../extensions/mcp-actions.js'
 import { FormField } from '../ui/form-field.js'
 import { Button } from '../ui/button.js'
 import { PageHeader } from '../ui/page-header.js'
@@ -70,11 +73,37 @@ export interface ExpertDraftSandboxReport {
   readonly checks: readonly ExpertDraftSandboxCheck[]
 }
 
+export interface ExpertDraftSandboxContext {
+  readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly mcpServers?: readonly DesktopMcpServer[]
+}
+
 /** 32b 确定性本地配置试检：只检查三部分装配边界，不触发模型推理或远端调用。 */
 export function evaluateExpertDraftSandbox(
   draft: Pick<Draft, 'name' | 'role' | 'duty' | 'style' | 'skills' | 'tools' | 'knowledge'>,
+  context?: ExpertDraftSandboxContext,
 ): ExpertDraftSandboxReport {
   const sopOk = draft.name.trim() !== '' && draft.role.trim() !== '' && draft.duty.trim() !== ''
+  const knowledgeRead = context?.readoutKnowledge?.state === 'read' ? context.readoutKnowledge : null
+  const knowledgeText = draft.knowledge.trim()
+  const matchedKbCount = knowledgeRead === null || knowledgeText === ''
+    ? 0
+    : knowledgeRead.bases.filter((base) => knowledgeText.includes(base.name)).length
+  const kbContextNote = knowledgeRead === null
+    ? ''
+    : `（本机当前已接入 ${String(knowledgeRead.bases.length)} 座知识库${matchedKbCount > 0 ? `，匹配 ${String(matchedKbCount)} 座` : ''}）`
+  const executableSkills = draft.skills.filter((sk) => presetSkillHasBody(sk)).length
+  const needsExternalConnector = draft.tools.includes('外部连接')
+  const mountedConnectors = context?.mcpServers === undefined
+    ? null
+    : context.mcpServers.filter((srv) => srv.state === 'mounted').length
+  const extContextNote = context === undefined
+    ? ''
+    : `；可执行预置正文 ${String(executableSkills)} 项` + (needsExternalConnector && mountedConnectors !== null
+      ? (mountedConnectors > 0
+        ? `；本机已挂载 ${String(mountedConnectors)} 个外部连接器`
+        : '；已声明「外部连接」但当前尚未挂载可用连接器，使用前需先在扩展中配置')
+      : '')
   const checks: ExpertDraftSandboxCheck[] = [
     {
       id: 'sop',
@@ -88,15 +117,15 @@ export function evaluateExpertDraftSandbox(
       id: 'kb',
       label: '2. 岗位默认知识库（支持按角色沉淀）',
       ok: true,
-      detail: draft.knowledge.trim() === ''
-        ? '未指定专属范围，将沿用岗位默认知识库并支持按角色沉淀。'
-        : `已绑定知识范围（支持按角色沉淀）：${draft.knowledge.trim()}`,
+      detail: knowledgeText === ''
+        ? `未指定专属范围，将沿用岗位默认知识库并支持按角色沉淀${kbContextNote}。`
+        : `已绑定知识范围（支持按角色沉淀）：${knowledgeText}${kbContextNote}`,
     },
     {
       id: 'ext',
       label: '3. 声明取用的扩展能力（已声明 ≠ 已加载）',
       ok: true,
-      detail: `已声明 ${String(draft.skills.length)} 项专业技能与 ${String(draft.tools.length)} 项工具连接意向（已声明 ≠ 已加载，运行仍受本地策略约束）。`,
+      detail: `已声明 ${String(draft.skills.length)} 项专业技能与 ${String(draft.tools.length)} 项工具连接意向${extContextNote}（已声明 ≠ 已加载，运行仍受本地策略约束）。`,
     },
   ]
   return { passed: checks.every(item => item.ok), checks }
@@ -218,9 +247,11 @@ function StepFields({ step, draft, patch }: {
   }
 }
 
-export function NewExpertWizardPage({ onBack, onCreated }: {
+export function NewExpertWizardPage({ onBack, onCreated, readoutKnowledge, mcpServers }: {
   readonly onBack?: () => void
   readonly onCreated?: (expertId: string) => void
+  readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly mcpServers?: readonly DesktopMcpServer[]
 }): ReactNode {
   const [index, setIndex] = useState(0)
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
@@ -228,9 +259,11 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
   const [createdId, setCreatedId] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [sandboxReport, setSandboxReport] = useState<ExpertDraftSandboxReport | null>(null)
+  const [sampleQuestion, setSampleQuestion] = useState('')
+  const [assemblyPreview, setAssemblyPreview] = useState<string | null>(null)
   const step = STEPS[index] ?? STEPS[0]!
   const last = index === STEPS.length - 1
-  const patch = (next: Partial<Draft>) => { setSandboxReport(null); setDraft(current => ({ ...current, ...next })) }
+  const patch = (next: Partial<Draft>) => { setSandboxReport(null); setAssemblyPreview(null); setDraft(current => ({ ...current, ...next })) }
 
   const submit = async () => {
     if (submitting || createdId !== null) return
@@ -323,7 +356,10 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
       {last
         ? <>
           <button type="button" className="text-button" aria-label="执行配置试检"
-            onClick={() => setSandboxReport(evaluateExpertDraftSandbox(draft))}>执行配置试检</button>
+            onClick={() => setSandboxReport(evaluateExpertDraftSandbox(draft, {
+              ...(readoutKnowledge === undefined ? {} : { readoutKnowledge }),
+              ...(mcpServers === undefined ? {} : { mcpServers }),
+            }))}>执行配置试检</button>
           {createdId !== null
             ? <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>
             : <button type="button" className="text-button" aria-label="创建专家" aria-describedby="new-expert-required-note"
@@ -335,6 +371,28 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
         : <button type="button" className="text-button" aria-label="下一步"
           onClick={() => setIndex(value => Math.min(STEPS.length - 1, value + 1))}>下一步</button>}
     </div>
+    {last
+      ? <section className="sg-card" aria-label="本地沙盒试跑装配">
+        <div className="page-tools">
+          <input aria-label="沙盒试跑示例问题" placeholder="输入示例问题以预览注入装配（仅本地校验，不调用模型）"
+            value={sampleQuestion} onChange={(e) => setSampleQuestion(e.currentTarget.value)} />
+          <button type="button" className="text-button" aria-label="本地试跑装配预览"
+            onClick={() => {
+              const q = sampleQuestion.trim() || '请按岗位职责评估当前任务重点。'
+              setAssemblyPreview([
+                '【仅本地装配试检，不触发模型推理或远端调用】',
+                `岗位 SOP：${draft.name.trim() || '未命名'}（${draft.role.trim() || '岗位待定'}）— ${draft.duty.trim() || '职责待补充'}`,
+                `知识范围：${draft.knowledge.trim() || '岗位默认知识库'}`,
+                `声明能力：技能 ${draft.skills.length > 0 ? draft.skills.join('、') : '未声明'}；工具 ${draft.tools.length > 0 ? draft.tools.join('、') : '未声明'}`,
+                `示例输入：${q}`,
+              ].join('\n'))
+            }}>本地试跑装配预览</button>
+        </div>
+        {assemblyPreview !== null
+          ? <pre className="extension-sop-pre" aria-label="本地装配预览结果"><code>{assemblyPreview}</code></pre>
+          : null}
+      </section>
+      : null}
     {last && sandboxReport !== null
       ? <section className="sg-card" aria-label="发布前沙盒试检">
         <span className="control-item-badge">{sandboxReport.passed ? '沙盒试检通过（仅本地配置校验）' : '沙盒试检未通过'}</span>

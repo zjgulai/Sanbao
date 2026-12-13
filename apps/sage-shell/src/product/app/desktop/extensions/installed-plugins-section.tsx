@@ -29,7 +29,7 @@ const LIFECYCLE_LABEL: Readonly<Record<PluginLifecycleState, string>> = {
   active: '运行中',
   'builtin-ready': '内置就绪',
   'installed-pending-restart': '已安装 · 重启后生效',
-  installing: '物化中',
+  installing: '安装中',
   disabled: '已停用',
   error: '安装失败',
   unobserved: '待核验',
@@ -68,12 +68,26 @@ function capabilityRows(counts: PluginCapabilityCounts, plugin: InstalledPluginV
   ]
 }
 
-export function InstalledPluginDetail({ plugin, onBack, onAction, actionBusy = false, receipts }: {
+export function InstalledPluginDetail({
+  plugin,
+  onBack,
+  onAction,
+  actionBusy = false,
+  receipts,
+  onRetryStep,
+  onReconcile,
+  affectedKnowledgeBases,
+  receiptNotice,
+}: {
   readonly plugin: InstalledPluginView
   readonly onBack: () => void
   readonly onAction?: ((action: PluginLifecycleAction, plugin: InstalledPluginView) => void) | undefined
   readonly actionBusy?: boolean
   readonly receipts?: readonly OperationStepReceipt[] | null | undefined
+  readonly onRetryStep?: ((receipt: OperationStepReceipt) => void) | undefined
+  readonly onReconcile?: ((receipt: OperationStepReceipt) => void) | undefined
+  readonly affectedKnowledgeBases?: readonly string[] | undefined
+  readonly receiptNotice?: string | null | undefined
 }): ReactNode {
   const [armed, setArmed] = useState<'update' | 'uninstall' | null>(null)
   useEffect(() => {
@@ -134,7 +148,7 @@ export function InstalledPluginDetail({ plugin, onBack, onAction, actionBusy = f
           <div><dt>声明摘要</dt><dd>{plugin.contributions}</dd></div>
           <div><dt>权限</dt><dd>{plugin.permissions}</dd></div>
           <div><dt>运行状态</dt><dd>{plugin.runtimeDetail}</dd></div>
-          {plugin.generation !== null ? <div><dt>目标世代</dt><dd>{plugin.generation}</dd></div> : null}
+          {plugin.generation !== null ? <div><dt>版本批次</dt><dd>{plugin.generation}</dd></div> : null}
           {plugin.errorCode !== null ? <div><dt>错误码</dt><dd data-reason={plugin.errorCode}>{plugin.errorCode}</dd></div> : null}
         </dl>
       </section>
@@ -164,6 +178,10 @@ export function InstalledPluginDetail({ plugin, onBack, onAction, actionBusy = f
               {capabilityRows(plugin.capabilityCounts, plugin).map((row) => <li key={row.label} className="matter-row">
                 <span className="sg-count-badge">{row.label}</span><span>{row.value}</span>
               </li>)}
+              {affectedKnowledgeBases === undefined ? null : <li key="affected-kb" className="matter-row">
+                <span className="sg-count-badge">受影响知识库</span>
+                <span>{affectedKnowledgeBases.length === 0 ? '无' : affectedKnowledgeBases.join('、')}</span>
+              </li>}
             </ul>
             <p className="page-note" data-impact-note="remote-unaffected">远端业务资料不受影响 · 修改将在重启后生效</p>
             <div className="market-card-actions">
@@ -175,11 +193,18 @@ export function InstalledPluginDetail({ plugin, onBack, onAction, actionBusy = f
           </div>
           : null}
         {armed === 'update' && !plugin.readOnly
-          ? <p className="page-note" role="note">再次点击「确认更新」停止本次更新；更新会生成新世代，重启后生效。</p>
+          ? <p className="page-note" role="note">再次点击「确认更新」确认本次更新；更新会写入新版本批次，重启后生效。</p>
           : null}
       </section>
 
-      <OperationReceiptPanel receipts={receipts} />
+      {receiptNotice !== undefined && receiptNotice !== null && receiptNotice !== ''
+        ? <p className="page-note" role="status">{receiptNotice}</p>
+        : null}
+      <OperationReceiptPanel
+        receipts={receipts}
+        {...(onRetryStep === undefined ? {} : { onRetryStep })}
+        {...(onReconcile === undefined ? {} : { onReconcile })}
+      />
     </section>
   </aside>
 }

@@ -87,6 +87,7 @@ export function CreateMcpKnowledgeDialog({
   const [containerRefs, setContainerRefs] = useState<readonly ExternalSourceRange['containerRefs'][number][]>([])
   const [validationState, setValidationState] = useState<ExternalSourceRange['validationState']>('pending')
   const [rangeNotice, setRangeNotice] = useState('')
+  const [rangeReason, setRangeReason] = useState<string | null>(null)
   const [externalIdDraft, setExternalIdDraft] = useState('')
   const [dynamicDraft, setDynamicDraft] = useState(false)
   const [treeOpen, setTreeOpen] = useState(false)
@@ -154,6 +155,7 @@ export function CreateMcpKnowledgeDialog({
     setExternalIdDraft('')
     setDynamicDraft(false)
     setValidationState('pending')
+    setRangeReason(null)
     setRangeNotice('已加入范围；请点「校验范围」由服务端确认。')
   }
 
@@ -163,15 +165,28 @@ export function CreateMcpKnowledgeDialog({
     void (validateRange ?? ((range: ExternalSourceRange) => validateDesktopExternalRange(range)))(sourceRange)
       .then((result) => {
         setValidationState(result.state)
-        setRangeNotice(result.reason ?? (result.state === 'verified' ? '范围已验证。' : `范围校验结果：${VALIDATION_LABELS[result.state]}`))
+        setRangeReason(result.state === 'verified' ? null : (result.reason ?? null))
+        setRangeNotice(result.state === 'verified'
+          ? (result.reason ?? '范围已验证。')
+          : (result.reason !== undefined
+            ? explainRefusal('范围校验未通过', result.reason)
+            : `范围校验结果：${VALIDATION_LABELS[result.state]}`))
         setValidating(false)
       })
       .catch(() => {
         setValidationState('unsupported')
+        setRangeReason('range-validation-unavailable')
         setRangeNotice('范围校验接口不可用；未验证的范围不能创建。')
         setValidating(false)
       })
   }
+
+  const cloudValidationUnavailable = rangeReason === 'cloud-not-configured'
+    || rangeReason === 'range-validation-unavailable'
+    || (treeOpen && treeState?.state === 'unavailable'
+      && (treeState.reason === 'cloud-not-configured'
+        || treeState.reason === 'resource-tree-unavailable'
+        || treeState.reason === 'mcp-resource-tree-unavailable'))
 
   const openResourceTree = (): void => {
     if (selectedConnectionId === undefined) { setRangeNotice('连接实例标识尚未生成，不能读取资源树。'); return }
@@ -261,9 +276,9 @@ export function CreateMcpKnowledgeDialog({
     <p className="kb-modal-section-kicker">2B · 外部资料范围（与归属正交）</p>
     <fieldset className="knowledge-scope" aria-label="资料范围">
       <label><input type="radio" name="mcp-kb-range" aria-label="整个连接" checked={rangeMode === 'entire_connection'}
-        onChange={() => { setRangeMode('entire_connection'); setRangeNotice('') }} />整个连接</label>
+        onChange={() => { setRangeMode('entire_connection'); setRangeReason(null); setRangeNotice('') }} />整个连接</label>
       <label><input type="radio" name="mcp-kb-range" aria-label="指定文档或容器" checked={rangeMode === 'scoped_containers'}
-        onChange={() => { setRangeMode('scoped_containers'); setRangeNotice('') }} />指定文档或容器</label>
+        onChange={() => { setRangeMode('scoped_containers'); setRangeReason(null); setRangeNotice('') }} />指定文档或容器</label>
     </fieldset>
 
     {rangeMode === 'scoped_containers'
@@ -284,7 +299,9 @@ export function CreateMcpKnowledgeDialog({
           ? treeState === null
             ? <p className="page-note" role="status">正在读取资源树…</p>
             : treeState.state === 'unavailable'
-              ? <p className="page-note" data-reason={treeState.reason}>资源树暂不可用，可继续手动填写外部 ID。</p>
+              ? <p className="page-note" data-reason={treeState.reason}>
+                {`${explainRefusal('资源树暂不可用', treeState.reason)} 可继续手动填写外部 ID，或改用「整个连接」。`}
+              </p>
               : <ul className="settings-list" aria-label="资源树">
                 {treeState.nodes.map((node) => <li key={node.externalId} className="settings-observed-row">
                   <span className="settings-row-text"><strong>{node.label}</strong><small>{node.externalId}{node.isDynamicContainer ? ' · 动态容器' : ''}</small></span>
@@ -304,7 +321,7 @@ export function CreateMcpKnowledgeDialog({
             {containerRefs.map((ref) => <li key={ref.externalId} className="settings-observed-row">
               <span className="settings-row-text"><strong>{ref.label ?? ref.externalId}</strong><small>{ref.externalId}{ref.isDynamicContainer ? ' · 动态容器 · 按需查询，不自动同步' : ''}</small></span>
               <button type="button" className="text-button" aria-label={`移除外部范围 ${ref.externalId}`}
-                onClick={() => { setContainerRefs(containerRefs.filter((item) => item.externalId !== ref.externalId)); setValidationState('pending') }}>移除</button>
+                onClick={() => { setContainerRefs(containerRefs.filter((item) => item.externalId !== ref.externalId)); setValidationState('pending'); setRangeReason(null) }}>移除</button>
             </li>)}
           </ul>
           : null}
@@ -320,7 +337,18 @@ export function CreateMcpKnowledgeDialog({
           <button type="button" className="text-button" aria-label="校验范围" disabled={validating || containerRefs.length === 0}
             onClick={runValidation}>{validating ? '校验中…' : '校验范围'}</button>
         </div>
-        {rangeNotice !== '' ? <p className="page-note" role="status">{rangeNotice}</p> : null}
+        {rangeNotice !== '' ? <p className="page-note" role="status" {...(rangeReason === null ? {} : { 'data-reason': rangeReason })}>{rangeNotice}</p> : null}
+        {cloudValidationUnavailable
+          ? <div className="sg-inline-notice" role="region" aria-label="本地模式范围回退建议" data-local-range-fallback="true">
+            <span>当前未连接云端范围校验服务，指定子范围无法完成服务端校验；可改用「整个连接」直接创建本地外部知识库。</span>
+            <button type="button" className="sg-inline-notice-action" aria-label="改用整个连接创建"
+              onClick={() => {
+                setRangeMode('entire_connection')
+                setRangeReason(null)
+                setRangeNotice('已切换为「整个连接」，可直接创建外部知识库。')
+              }}>改用「整个连接」</button>
+          </div>
+          : null}
         <p className="page-note">扩大范围不影响进行中任务；仅对后续新发起的检索生效。</p>
       </div>
       : null}

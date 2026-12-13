@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import { EXPERT_PRESET_BUNDLES } from '../../../experts/expert-skill-bundles.js'
 import { presetSkillHasBody } from '../../../experts/preset-skill-bodies.js'
@@ -6,7 +6,8 @@ import { resolveExpertToolPolicy, toolCategoryOf } from '../../../experts/expert
 import { deriveExpertDeliverableWorkflow, type ExpertDeliverableWorkflow } from '../../../commerce/overseas-commerce-engine.js'
 import type { ExpertRecord } from '../../../expert-registry.generated.js'
 import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
-import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge } from '../client/client.js'
+import { createDesktopKnowledgeBase, type DesktopMatterList, type DesktopReadoutKnowledge } from '../client/client.js'
+import { fetchKnowledgeGraph, type DesktopGraphComputedEdge, type GraphComputedEdgeKind } from '../knowledge/graph-directory.js'
 import type { DesktopMcpServer } from '../extensions/mcp-actions.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
@@ -37,6 +38,19 @@ export function splitTraits(personality: string): readonly string[] {
     .filter((item) => item !== '')
 }
 
+const COLLAB_EDGE_LABELS: Readonly<Record<GraphComputedEdgeKind, string>> = {
+  handoff: '交接计划',
+  'executed-handoff': '实测交接',
+  collaborates: '共评协作',
+  'executed-collaborates': '实测协同',
+}
+
+const PARTITION_LABELS: Readonly<Record<'action' | 'in-progress' | 'acceptance', string>> = {
+  action: '收件待办',
+  'in-progress': '进行中',
+  acceptance: '待验收成果',
+}
+
 export interface ExpertProfileViewProps {
   readonly expert: ExpertRecord
   readonly directoryExperts: readonly ExpertRecord[]
@@ -51,6 +65,8 @@ export interface ExpertProfileViewProps {
   readonly agentPresetMetrics?: DesktopAgentPresetMetrics | null
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly mcpServers: readonly DesktopMcpServer[]
+  readonly matterList?: DesktopMatterList
+  readonly onOpenMatter?: (matterRef: string) => void
   readonly onStartChat?: (expert: ExpertRecord, promptText: string, agentPreset?: string, boundBaseIds?: readonly string[]) => void
   readonly onStartDeliverableWorkflow?: (expert: ExpertRecord, workflow: ExpertDeliverableWorkflow) => void
   readonly onKnowledgeChanged?: () => void
@@ -73,6 +89,8 @@ export function ExpertProfileView({
   agentPresetMetrics,
   readoutKnowledge,
   mcpServers,
+  matterList,
+  onOpenMatter,
   onStartChat,
   onStartDeliverableWorkflow,
   onKnowledgeChanged,
@@ -85,6 +103,33 @@ export function ExpertProfileView({
   const [customBusy, setCustomBusy] = useState(false)
   const [customNotice, setCustomNotice] = useState<string | null>(null)
   const [kbErrors, setKbErrors] = useState<Readonly<Record<string, { readonly message: string; readonly code?: string }>>>({})
+  const [collabState, setCollabState] = useState<
+    | 'idle'
+    | 'loading'
+    | 'unavailable'
+    | { readonly state: 'read'; readonly edges: readonly DesktopGraphComputedEdge[] }
+  >('idle')
+
+  useEffect(() => {
+    if (profileTab !== 'network') return
+    let cancelled = false
+    setCollabState('loading')
+    void fetchKnowledgeGraph().then((graph) => {
+      if (cancelled) return
+      if (graph.state !== 'read') {
+        setCollabState('unavailable')
+        return
+      }
+      const expertNodeId = `expert:${expert.id}`
+      const matching = graph.collaborationEdges.filter((edge) =>
+        edge.fromId === expertNodeId || edge.toId === expertNodeId
+        || edge.fromId === expert.id || edge.toId === expert.id)
+      setCollabState({ state: 'read', edges: matching })
+    }).catch(() => {
+      if (!cancelled) setCollabState('unavailable')
+    })
+    return () => { cancelled = true }
+  }, [profileTab, expert.id])
   const clearKbError = (baseId: string) => setKbErrors((prev) => {
     if (!(baseId in prev)) return prev
     const next = { ...prev }
@@ -107,6 +152,13 @@ export function ExpertProfileView({
   )
   const coreSkillCount = EXPERT_PRESET_BUNDLES[expert.id]?.coreSkills.length ?? 0
   const coreSkillBodyCount = (EXPERT_PRESET_BUNDLES[expert.id]?.coreSkills ?? []).filter((skillId) => presetSkillHasBody(skillId)).length
+  const customEntry = customIds.has(expert.id) ? customExperts.find((item) => item.expertId === expert.id) : undefined
+  const relatedMatters = matterList?.state === 'read'
+    ? matterList.items.filter((item) =>
+        (item.expertIds?.includes(expert.id) ?? false)
+        || item.title.includes(expert.alias)
+        || item.title.includes(expert.title)).slice(0, 5)
+    : []
   const peers = directoryExperts.filter(peer => peer.id !== expert.id
     && (expert.group === null ? peer.roleKind === 'MGT' : peer.group === expert.group))
 
@@ -130,20 +182,51 @@ export function ExpertProfileView({
       </div>
       <TabPanel id="expert-profile-panel" labelledBy={`expert-profile-tab-${profileTab}`}>
       {profileTab === 'network'
-        ? <section className="sg-card" aria-label={`${expert.alias} 协作网络`}>
-          <span className="sg-badge">协作网络</span>
-          <h2>{expert.group === null ? '管理身份同事' : `${expert.group} · 同事`}</h2>
-          <p>同组关系来自注册表的分组字段；这不代表运行时协作，也不代表已交办任务。</p>
-          <div className="sg-divider" />
-          <ul className="sg-profile-list" aria-label="协作网络同事">
-            {peers.map((peer, position) => <li key={peer.id}>
-              <span>{String(position + 1).padStart(2, '0')}</span>
-              <div><strong>{peer.title}</strong><p>{`${peer.alias} · ${KIND_LABEL[peer.roleKind]}`}</p></div>
-              <button type="button" className="text-button" aria-label={`切换到 ${peer.alias} 的资料`}
-                onClick={() => onSelectPeer(peer.id)}>资料</button>
-            </li>)}
-          </ul>
-        </section>
+        ? <>
+          <section className="sg-card" aria-label={`${expert.alias} 近90天实测协作`}>
+            <span className="sg-badge">近 90 天实测协作</span>
+            <h2>协作与交接记录</h2>
+            {collabState === 'loading' || collabState === 'idle'
+              ? <p className="sg-help">正在读取近 90 天实测协作记录…</p>
+              : collabState === 'unavailable'
+                ? <p className="sg-help">协作图谱暂不可用，下方仍显示同组静态同事关系。</p>
+                : collabState.edges.length === 0
+                  ? <p className="sg-help">近 90 天暂无实测协作交接记录。</p>
+                  : <ul className="sg-profile-list" aria-label="近90天实测协作记录">
+                    {collabState.edges.map((edge, idx) => {
+                      const rawSelf = `expert:${expert.id}`
+                      const rawOther = edge.fromId === rawSelf || edge.fromId === expert.id ? edge.toId : edge.fromId
+                      const otherId = rawOther.replace(/^expert:/u, '')
+                      const matched = directoryExperts.find((item) => item.id === otherId)
+                      return <li key={`${edge.kind}:${otherId}:${String(idx)}`}>
+                        <span>{String(idx + 1).padStart(2, '0')}</span>
+                        <div>
+                          <strong>{matched !== undefined ? `${matched.alias} · ${matched.title}` : otherId}</strong>
+                          <p>{`${COLLAB_EDGE_LABELS[edge.kind]} · ${String(edge.count)} 次 · 最近 ${edge.lastSeenAt.slice(0, 10)}`}</p>
+                        </div>
+                        {matched !== undefined
+                          ? <button type="button" className="text-button" aria-label={`切换到 ${matched.alias} 的资料`}
+                            onClick={() => onSelectPeer(matched.id)}>资料</button>
+                          : null}
+                      </li>
+                    })}
+                  </ul>}
+          </section>
+          <section className="sg-card" aria-label={`${expert.alias} 协作网络`}>
+            <span className="sg-badge">协作网络</span>
+            <h2>{expert.group === null ? '管理身份同事' : `${expert.group} · 同事`}</h2>
+            <p>同组关系来自注册表的分组字段；这不代表运行时协作，也不代表已交办任务。</p>
+            <div className="sg-divider" />
+            <ul className="sg-profile-list" aria-label="协作网络同事">
+              {peers.map((peer, position) => <li key={peer.id}>
+                <span>{String(position + 1).padStart(2, '0')}</span>
+                <div><strong>{peer.title}</strong><p>{`${peer.alias} · ${KIND_LABEL[peer.roleKind]}`}</p></div>
+                <button type="button" className="text-button" aria-label={`切换到 ${peer.alias} 的资料`}
+                  onClick={() => onSelectPeer(peer.id)}>资料</button>
+              </li>)}
+            </ul>
+          </section>
+        </>
         : <>
       <section className="sg-profile-hero" aria-label={`${expert.alias} 资料概览`}>
         {customIds.has(expert.id)
@@ -235,6 +318,15 @@ export function ExpertProfileView({
       <div className="sg-profile-layout">
         <div className="sg-mcp-v2">
         <p className="sg-help" data-expert-assembly="three-part">专家三元组装：岗位 SOP 职责 + 岗位默认知识库 + 声明取用的扩展能力。三者是资料与能力声明，不等于权限授予。</p>
+        <section className="sg-card expert-metrics-strip" aria-label="专家能力与实绩概览">
+          <h2>能力与实绩概览</h2>
+          <dl className="expert-metrics-grid">
+            <div><dt>运行轮次</dt><dd>{presetMetric !== null ? String(presetMetric.turns) : '未观测'}</dd></div>
+            <div><dt>可执行技能</dt><dd>{customIds.has(expert.id) ? `${String(customEntry?.skills.length ?? 0)} 项` : `${String(coreSkillBodyCount)} / ${String(coreSkillCount)}`}</dd></div>
+            <div><dt>已绑知识库</dt><dd>{`${String(selectedBoundKbIds.length)} 座`}</dd></div>
+            <div><dt>关联事项</dt><dd>{matterList?.state === 'read' ? `${String(relatedMatters.length)} 项` : '未读取'}</dd></div>
+          </dl>
+        </section>
         {presetMetric !== null && presetMetric.turns > 0
           ? <section className="sg-card expert-metrics-strip" aria-label="运行指标">
             <h2>运行指标</h2>
@@ -329,6 +421,27 @@ export function ExpertProfileView({
           </ul>
           <small className="sg-help">工作方式为资料页内容设计说明，实际进展以任务和交付物为准。</small>
         </section>
+        {matterList?.state === 'read'
+          ? <section className="sg-card" aria-label="关联事项记录">
+            <h2>关联事项记录</h2>
+            {relatedMatters.length === 0
+              ? <p className="sg-help">当前没有与该专家名称或岗位直接关联的事项记录。</p>
+              : <ul className="sg-list">
+                {relatedMatters.map((matter) => (
+                  <li key={matter.itemId} className="matter-row">
+                    <div>
+                      <strong>{matter.title}</strong>
+                      <p className="sg-help">{matter.terminal === 'completed' ? '已完成' : matter.terminal === 'cancelled' ? '已中止' : PARTITION_LABELS[matter.partition]}</p>
+                    </div>
+                    {matter.matterRef !== null && onOpenMatter !== undefined
+                      ? <button type="button" className="text-button" aria-label={`打开关联事项 ${matter.title}`}
+                        onClick={() => onOpenMatter(matter.matterRef!)}>打开</button>
+                      : null}
+                  </li>
+                ))}
+              </ul>}
+          </section>
+          : null}
         {readoutKnowledge?.state === 'read'
           ? <>
             <ExpertKnowledgePanel

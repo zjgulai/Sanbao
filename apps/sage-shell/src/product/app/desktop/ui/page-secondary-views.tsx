@@ -85,6 +85,17 @@ export interface SecondaryDesktopPageContext {
   readonly onRevokeApprovalGrant?: (grantId: string) => Promise<SessionControlResult>
 }
 
+function readSessionRedactedCount(session: DesktopSession | undefined): number | null {
+  if (session === undefined || session.toolResults === null || session.toolResults.state !== 'read') return null
+  let total = 0
+  for (const result of session.toolResults.results) {
+    if (result.state === 'read' && result.businessCard?.kind === 'knowledge-coverage') {
+      total += result.businessCard.coverage.redactedCount ?? 0
+    }
+  }
+  return total
+}
+
 function buildUsageContextSnapshot(state: DesktopReadState, session: DesktopSession | undefined) {
   const monitorCtx = state.kind === 'read' ? state.monitor?.contextUsage : undefined
   const sessCtx = session?.contextUsage ?? null
@@ -162,6 +173,10 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         {...(expertRoster === undefined ? {} : { expertRoster })}
         agentPresetMetrics={agentPresetMetrics}
         {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+        {...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {})}
+        {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
+          ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
+          : {})}
         onKnowledgeChanged={refreshNow}
         onOpenConnectorSetup={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }}
         onOpenTeams={() => navigate('专家团队')}
@@ -202,6 +217,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         onRefresh={refreshNow}
         onOpenMarket={() => { setExtensionsInitialTab('市场'); setPage('扩展') }}
         onOpenInProgress={() => navigate('进行中')}
+        onOpenDeliverables={() => navigate('成果')}
         onOpenExpert={(expertId) => { setInitialExpertId(expertId); setPage('专家') }}
         {...(state.kind === 'read' && state.automation !== undefined ? { automation: state.automation } : {})}
         onOpenAutomationForWorkflow={(workflowSlug) => { setAutomationSeed({ workflowSlug }); setPage('自动化') }}
@@ -252,6 +268,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
           setComposeNew(false)
           setPage('新任务')
         }}
+        sessionRedactedCount={readSessionRedactedCount(session)}
         {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
         {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
           ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
@@ -323,7 +340,10 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
     case '专家协作网络':
       return <ExpertNetworkPage onBack={() => navigate('专家')} onOpenExpert={(expert) => { setInitialExpertId(expert.id); setPage('专家') }} />
     case '新建专家':
-      return <NewExpertWizardPage onBack={() => navigate('专家')} />
+      return <NewExpertWizardPage
+        onBack={() => navigate('专家')}
+        {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+      />
     case '编排视图':
       return <OrchestrationPage
         navigate={navigate}

@@ -9,8 +9,10 @@
  *  stays disabled. The 45 drawer adds 「运行声明需要的能力（依赖）」 with honest ready / missing /
  *  pending / unverified states. Selecting a skill never claims it is loaded. */
 import { useEffect, type ReactNode } from 'react'
+import type { DesktopReadoutKnowledge } from '../client/client.js'
+import type { DesktopMcpServer } from './mcp-actions.js'
 import { presetSkillCatalog, type PresetSkill } from './preset-skills.js'
-import type { PresetSkillDependencyModel } from './preset-skill-dependencies.js'
+import { buildPresetSkillDependencies, type PresetSkillDependencyModel } from './preset-skill-dependencies.js'
 import {
   SKILL_VERIFICATION_LEVELS, verificationBadge, verificationLevelFor, type SkillVerificationLevel,
 } from './preset-skill-verification.js'
@@ -29,15 +31,29 @@ function skillMetaLine(skill: PresetSkill): string {
   return `内置 · ${skill.purpose} · ${skill.hasBody ? '有正文' : BODY_NOTE} · 用于 ${String(skill.experts.length)} 位专家`
 }
 
-export function PresetSkillGroups({ query, onOpen, onUseSkill, verificationLevels = SKILL_VERIFICATION_LEVELS }: {
+export function PresetSkillGroups({
+  query,
+  onOpen,
+  onUseSkill,
+  verificationLevels = SKILL_VERIFICATION_LEVELS,
+  readoutKnowledge,
+  mcpServers,
+  mcpCatalogRead,
+  onOpenConnectorSetup,
+}: {
   readonly query: string
   readonly onOpen: (skill: PresetSkill) => void
   readonly onUseSkill?: (skill: PresetSkill) => void
   /** Ledger overrides for tests and for a future imported L3 ledger; unknown skills stay L0. */
   readonly verificationLevels?: Readonly<Record<string, SkillVerificationLevel>>
+  readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly mcpServers?: readonly DesktopMcpServer[]
+  readonly mcpCatalogRead?: boolean
+  readonly onOpenConnectorSetup?: () => void
 }): ReactNode {
   const catalog = presetSkillCatalog()
   const q = query.trim().toLowerCase()
+  const checkDependencies = readoutKnowledge !== undefined || mcpCatalogRead === true
   return <section className="preset-skills" aria-label="预置技能">
     <p className="page-note extensions-section-label">预置技能 · {catalog.total} 项 · 内置来源 · 按业务组</p>
     {catalog.groups.map((group) => {
@@ -48,11 +64,19 @@ export function PresetSkillGroups({ query, onOpen, onUseSkill, verificationLevel
         <div className="market-snapshot-grid" role="region" aria-label={`${group.group}技能`}>
           {visible.map((skill) => {
             const verified = verificationBadge(verificationLevelFor(skill.id, verificationLevels))
+            const deps = checkDependencies
+              ? buildPresetSkillDependencies(skill, {
+                  ...(readoutKnowledge === undefined ? {} : { readoutKnowledge }),
+                  ...(mcpServers === undefined ? {} : { mcpServers }),
+                  ...(mcpCatalogRead === undefined ? {} : { mcpCatalogRead }),
+                })
+              : null
             return <ExtensionCard key={skill.id} id={skill.id} title={skill.title}
               badges={[
                 { label: '预置', badge: 'origin' },
                 ...(skill.hasSop ? [{ label: '有 SOP', badge: 'info' as const }] : []),
                 ...(skill.hasBody ? [] : [{ label: '仅声明', badge: 'state' as const }]),
+                ...(deps?.blocked === true ? [{ label: '依赖缺失', badge: 'state' as const }] : []),
                 ...(verified === null ? [] : [verified]),
               ]}
               description={skill.summary}
@@ -61,8 +85,12 @@ export function PresetSkillGroups({ query, onOpen, onUseSkill, verificationLevel
               {onUseSkill !== undefined
                 ? skill.hasBody
                   ? <button type="button" className="text-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>使用技能</button>
-                  : <button type="button" className="text-button" disabled aria-label={`${skill.title} 仅声明，无正文，不能使用`}
+                  : <button type="button" className="plugin-uninstall-locked" disabled aria-label={`${skill.title} 仅声明，无正文，不能使用`}
                     title="该技能只有声明与 SOP 简报，没有可加载的正文" data-skill-body="declaration-only">仅声明，无正文</button>
+                : null}
+              {deps?.blocked === true && onOpenConnectorSetup !== undefined
+                ? <button type="button" className="sg-inline-notice-action" aria-label={`去连接器处理 ${skill.title} 依赖`}
+                  onClick={onOpenConnectorSetup}>去连接器</button>
                 : null}
             </ExtensionCard>
           })}
@@ -141,7 +169,7 @@ export function PresetSkillDetail({ skill, onBack, onUseSkill, dependencies, onO
           {onUseSkill !== undefined
             ? skill.hasBody
               ? <button type="button" className="primary-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>在对话中使用此技能</button>
-              : <button type="button" className="primary-button" disabled
+              : <button type="button" className="plugin-uninstall-locked" disabled
                 aria-label={`${skill.title} 仅声明，无正文，不能使用`} data-skill-body="declaration-only"
                 title="该技能只有声明与 SOP 简报，没有可加载的正文">仅声明，无正文</button>
             : null}

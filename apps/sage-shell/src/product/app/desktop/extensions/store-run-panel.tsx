@@ -36,6 +36,8 @@ export interface StoreRunPanelProps {
   readonly handoffs?: readonly StoreHandoffView[]
   readonly onHandoff?: (key: string, expertId: string) => void
   readonly onCopyDraft?: (draftId: string) => void
+  readonly onExportDraft?: (draftId: string, title: string) => void
+  readonly onOpenDeliverables?: () => void
 }
 
 const ESTIMATE_STATE_TEXT: Record<StoreEstimate['state'], string> = {
@@ -137,7 +139,7 @@ function QuoteSteps({ estimate, quote, busy, message, onEstimate, onQuote, onSta
 }
 
 /** A08: three deliverables, sample-band card and the 3-day appeal entry. No ledger entry. */
-function RunResult({ run, busy, onWidenTo90Days, onAppeal, drafts = [], handoffs = [], onHandoff, onCopyDraft }: StoreRunPanelProps & { readonly run: StoreRunView }): ReactNode {
+function RunResult({ run, busy, onWidenTo90Days, onAppeal, drafts = [], handoffs = [], onHandoff, onCopyDraft, onExportDraft, onOpenDeliverables }: StoreRunPanelProps & { readonly run: StoreRunView }): ReactNode {
   const notice = sampleNotice(run)
   const open = appealOpen(run, new Date())
   const insufficient = run.state === 'failed' && run.failureCode === 'SAMPLE_INSUFFICIENT'
@@ -175,6 +177,13 @@ function RunResult({ run, busy, onWidenTo90Days, onAppeal, drafts = [], handoffs
           ))}
         </ul>
       ) : null}
+      {run.state === 'delivered' && onOpenDeliverables !== undefined ? (
+        <div className="page-tools">
+          <button type="button" className="text-button" aria-label="在成果中打开" onClick={onOpenDeliverables}>
+            在「成果」中打开
+          </button>
+        </div>
+      ) : null}
       {run.state === 'delivered' && open ? (
         <div className="sage-store-result__appeal">
           <p>交付后 3 天内在结果页申诉，2 个工作日内答复。</p>
@@ -202,6 +211,15 @@ function RunResult({ run, busy, onWidenTo90Days, onAppeal, drafts = [], handoffs
                       </span>
                       <button type="button" disabled={busy || !copyUnlocked(draft)} onClick={() => { onCopyDraft?.(draft.draftId) }}>
                         复制
+                      </button>
+                      <button
+                        type="button"
+                        className={copyUnlocked(draft) ? 'text-button' : 'plugin-uninstall-locked'}
+                        disabled={busy || !copyUnlocked(draft)}
+                        aria-label={`导出文件 ${draft.title}`}
+                        onClick={() => { onExportDraft?.(draft.draftId, draft.title) }}
+                      >
+                        导出文件
                       </button>
                     </>
                   )}

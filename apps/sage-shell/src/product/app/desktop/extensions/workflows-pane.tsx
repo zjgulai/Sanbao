@@ -33,6 +33,8 @@ export interface WorkflowsPaneProps {
   /** Switches to the market browse tab in 扩展. */
   readonly onOpenMarket?: () => void
   readonly onOpenExternal?: (url: string) => void
+  /** Opens 成果 when deliverables are ready. */
+  readonly onOpenDeliverables?: () => void
 }
 
 const UNAVAILABLE_COPY: Readonly<Record<WorkflowsPaneUnavailableReason, string>> = {
@@ -57,6 +59,73 @@ const LIVE_SENTIMENT_WORKFLOW: WorkflowCatalogItem = {
   used: true,
 }
 
+const UPCOMING_WORKFLOWS: readonly WorkflowCatalogItem[] = [
+  {
+    slug: 'listing-localization',
+    title: '多语言 Listing 本地化核查',
+    scenario: '新市场进入与上架',
+    status: 'coming-soon',
+    badgeLabel: '筹备中',
+    summary: '按目标站点合规规则核查多语种标题、五点卖点与包装标识。',
+    description: '结合目标站点法规与类目禁用词表核查上架前文案与包装合规项，暂未开放调用。',
+    priceLabel: '开放后按次报价',
+    priceBadge: '筹备中',
+    policyNote: '尚未开放调用；上线后需先确认报价再执行。',
+    ruleVersion: 'v0.1 · 筹备中',
+    supportedInputs: '商品卖点表 + 目标站点清单',
+    deliverables: '合规核查清单 + 本地化修改建议',
+    used: false,
+  },
+  {
+    slug: 'listing-compliance-audit',
+    title: '商品图文合规预审',
+    scenario: '合规与风控',
+    status: 'coming-soon',
+    badgeLabel: '筹备中',
+    summary: '排查主图、详情页与广告素材中的宣称、认证与类目违规风险。',
+    description: '基于站点政策条款对图文与卖点宣称执行发布前风险定位，暂未开放调用。',
+    priceLabel: '开放后按次报价',
+    priceBadge: '筹备中',
+    policyNote: '尚未开放调用；上线后需先确认报价再执行。',
+    ruleVersion: 'v0.1 · 筹备中',
+    supportedInputs: '详情页文案 + 素材清单',
+    deliverables: '风险定位报告 + 整改建议',
+    used: false,
+  },
+  {
+    slug: 'visual-storyboard-plan',
+    title: '跨境商品视觉分镜脚本',
+    scenario: '视觉与内容创作',
+    status: 'coming-soon',
+    badgeLabel: '筹备中',
+    summary: '围绕核心痛点与使用场景生成主图、A+ 与短视频分镜脚本。',
+    description: '将评论痛点与核心卖点映射为可拍摄的视觉分镜与卖点画面清单，暂未开放调用。',
+    priceLabel: '开放后按次报价',
+    priceBadge: '筹备中',
+    policyNote: '尚未开放调用；上线后需先确认报价再执行。',
+    ruleVersion: 'v0.1 · 筹备中',
+    supportedInputs: '商品卖点 + 目标人群说明',
+    deliverables: '视觉分镜脚本 + 拍摄清单',
+    used: false,
+  },
+  {
+    slug: 'ad-funnel-diagnosis',
+    title: '广告投放漏斗诊断',
+    scenario: '广告与流量增长',
+    status: 'coming-soon',
+    badgeLabel: '筹备中',
+    summary: '拆解曝光、点击与转化漏斗，定位高花费低转化的投放词与预算泄漏点。',
+    description: '按活动结构与搜索词报表定位异常花费与预算优化方向，暂未开放调用。',
+    priceLabel: '开放后按次报价',
+    priceBadge: '筹备中',
+    policyNote: '尚未开放调用；上线后需先确认报价再执行。',
+    ruleVersion: 'v0.1 · 筹备中',
+    supportedInputs: '搜索词报表 + 广告活动汇总',
+    deliverables: '投放诊断简报 + 否定词建议表',
+    used: false,
+  },
+]
+
 type WorkflowViewFilter = 'all' | 'used' | 'scheduled'
 
 /** Stitch 2.7 (`A01–A03`) Workflows directory paired with live Store execution and 400px drawer. */
@@ -72,6 +141,7 @@ export function WorkflowsPane({
   catalog,
   onOpenMarket,
   onOpenExternal,
+  onOpenDeliverables,
 }: WorkflowsPaneProps): ReactNode {
   const [query, setQuery] = useState('')
   const [scenarioFilter, setScenarioFilter] = useState<string>('all')
@@ -89,7 +159,7 @@ export function WorkflowsPane({
   }, [automation])
 
   const items = useMemo(
-    () => (catalog !== undefined && catalog.length > 0 ? catalog : [LIVE_SENTIMENT_WORKFLOW]),
+    () => (catalog !== undefined && catalog.length > 0 ? catalog : [LIVE_SENTIMENT_WORKFLOW, ...UPCOMING_WORKFLOWS]),
     [catalog],
   )
 
@@ -275,7 +345,10 @@ export function WorkflowsPane({
         </>}
 
       <div ref={storeSectionRef} tabIndex={-1}>
-        <StoreWorkflowSection {...(onOpenExpert === undefined ? {} : { onOpenExpert })} />
+        <StoreWorkflowSection
+          {...(onOpenExpert === undefined ? {} : { onOpenExpert })}
+          {...(onOpenDeliverables === undefined ? {} : { onOpenDeliverables })}
+        />
       </div>
       <WorkflowCadenceSection
         {...(automation === undefined ? {} : { automation })}

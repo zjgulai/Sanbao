@@ -74,7 +74,7 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
   const failure = installState.kind === 'failed' ? installState.code : submitError
   const disabled = mounted || busy || installed
   const label = mounted ? '已装载'
-    : busy ? '物化中'
+    : busy ? '安装中'
     : installed ? '已安装'
     : '安装'
   return <article className="market-snapshot-card" data-market-entry={entry.name}
@@ -91,7 +91,6 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
     <span className="page-note">{entry.ecomReason}</span>
     <dl className="market-card-facts">
       <div><dt>兼容性</dt><dd data-peer-status={peerStatusTone(entry.peerOk)}>{PEER_STATUS_LABEL[entry.peerOk]}{entry.peerRange !== null ? `（${entry.peerRange}）` : ''}</dd></div>
-      {entry.peerNote !== null ? <div><dt>兼容说明</dt><dd>{entry.peerNote}</dd></div> : null}
       {entry.tier === 'preinstalled'
         ? <div><dt>运行时</dt><dd data-runtime-state={pluginRuntime?.state ?? 'unobserved'}
             {...(pluginRuntime?.state === 'unavailable' ? { 'data-reason': pluginRuntime.code } : {})}>{runtimeFactLine(entry, pluginRuntime)}</dd></div>
@@ -102,6 +101,12 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
         : null}
       <div><dt>权限</dt><dd>{entry.permissions}</dd></div>
     </dl>
+    {entry.peerNote !== null
+      ? <details className="sage-tech-detail-flat" data-tech-detail="true">
+        <summary>兼容性验证详情</summary>
+        <p className="page-note">{entry.peerNote}</p>
+      </details>
+      : null}
     <div className="market-card-actions">
       <button type="button" className="text-button" aria-label={mounted ? `${entry.displayName} 已装载` : `安装 ${entry.displayName}`}
         onClick={onInstall} disabled={disabled} data-install-action={entry.name}>{label}</button>

@@ -3,7 +3,7 @@ import type { ExpertDeliverableWorkflow } from '../../../commerce/overseas-comme
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.generated.js'
-import type { DesktopReadoutKnowledge } from '../client/client.js'
+import type { DesktopMatterList, DesktopReadoutKnowledge } from '../client/client.js'
 import type { DesktopAgentPresetMetrics } from '../settings/route-metrics-parsers.js'
 import { readDesktopMcpServers, type DesktopMcpServer } from '../extensions/mcp-actions.js'
 import { fetchCustomExperts, type CustomExpertEntry } from './expert-directory.js'
@@ -31,6 +31,8 @@ export interface ExpertsPageProps {
   readonly agentPresetMetrics?: DesktopAgentPresetMetrics | null
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly mcpServers?: readonly DesktopMcpServer[]
+  readonly matterList?: DesktopMatterList
+  readonly onOpenMatter?: (matterRef: string) => void
   readonly onKnowledgeChanged?: () => void
   readonly onOpenConnectorSetup?: (baseId: string) => void
   readonly initialExpertId?: string | null
@@ -46,7 +48,7 @@ export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
 }
 
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
-export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, onAskAssistant, expertRoster, agentPresetMetrics, readoutKnowledge, mcpServers, onKnowledgeChanged, onOpenConnectorSetup, initialExpertId, onConsumedInitialExpert }: ExpertsPageProps = {}): ReactNode {
+export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, onAskAssistant, expertRoster, agentPresetMetrics, readoutKnowledge, mcpServers, matterList, onOpenMatter, onKnowledgeChanged, onOpenConnectorSetup, initialExpertId, onConsumedInitialExpert }: ExpertsPageProps = {}): ReactNode {
   const activeStyle = useActiveSageStyle()
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind'] | 'custom'>('all')
@@ -186,6 +188,8 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
       {...(agentPresetMetrics === undefined ? {} : { agentPresetMetrics })}
       {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
       mcpServers={mcpServers ?? loadedMcpServers}
+      {...(matterList === undefined ? {} : { matterList })}
+      {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
       {...(onStartChat === undefined ? {} : { onStartChat })}
       {...(onStartDeliverableWorkflow === undefined ? {} : { onStartDeliverableWorkflow })}
       {...(onKnowledgeChanged === undefined ? {} : { onKnowledgeChanged })}

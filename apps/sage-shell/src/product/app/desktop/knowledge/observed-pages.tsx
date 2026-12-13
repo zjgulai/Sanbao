@@ -300,8 +300,9 @@ function AppendKnowledgeCardDialog({ baseId, baseName, onClose, onCreated }: {
   </Modal>
 }
 
-export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeChanged, onUseKnowledgeBase, onOpenConnectors }: {
+export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, workspaces = [], onKnowledgeChanged, onUseKnowledgeBase, onOpenConnectors }: {
   readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly sessionRedactedCount?: number | null
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
   /** Re-read `/.sage/state` after a committed create. The receipt is not a projection. */
   readonly onKnowledgeChanged?: () => void
@@ -475,6 +476,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
             {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
             <KnowledgeAuthScopeView
               {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+              sessionRedactedCount={sessionRedactedCount}
               onToggleBaseCitation={toggleSingleBaseCitation}
               onToggleAllCitations={toggleAllCitations}
               onOpenBase={(baseId) => { setKnowledgeView('知识库'); openBase(baseId) }}

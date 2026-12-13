@@ -5,10 +5,36 @@
 import { useState, type ReactNode } from 'react'
 
 import type { McpProbeResultView } from '../../../../appservice/contracts.js'
+import type { ConnectorSystemCategory } from '../../../../domain/evo-contracts.js'
 import type { ExtensionEntryView } from './extensions-controller.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS, type McpConnectorToolSpec } from '../../../commerce/overseas-commerce-engine.js'
+import { connectorStateFacts } from './connector-drawer.js'
 import type { DesktopMcpCatalog, DesktopMcpServer } from '../lifecycle-actions.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+
+export const CONNECTOR_SYSTEM_CATEGORIES: readonly { readonly id: 'all' | ConnectorSystemCategory; readonly label: string }[] = [
+  { id: 'all', label: '全部类型' },
+  { id: 'ecommerce', label: '电商平台' },
+  { id: 'ads_marketing', label: '广告投放' },
+  { id: 'data_search', label: '数据检索' },
+  { id: 'social_im', label: '社媒IM' },
+  { id: 'docs_collab', label: '文档协作' },
+  { id: 'erp_logistics', label: 'ERP物流' },
+]
+
+export function inferConnectorSystemCategory(input: {
+  readonly connectorType?: string
+  readonly serverName?: string
+  readonly id?: string
+}): ConnectorSystemCategory {
+  const token = `${input.connectorType ?? ''} ${input.serverName ?? ''} ${input.id ?? ''}`.toLowerCase()
+  if (/(?:ads|meta|tiktok-ads|google-ads|campaign|\bad-)/u.test(token)) return 'ads_marketing'
+  if (/(?:amazon|shopify|ebay|etsy|walmart|temu|shein|shopee|lazada|ozon|store|seller|commerce)/u.test(token)) return 'ecommerce'
+  if (/(?:feishu|lark|slack|wechat|wecom|dingtalk|whatsapp|telegram|discord|mail|gmail)/u.test(token)) return 'social_im'
+  if (/(?:notion|confluence|github|gitlab|gdrive|docs|wiki|linear|jira)/u.test(token)) return 'docs_collab'
+  if (/(?:erp|wms|1688|ship|logistics|freight|inventory|lingxing|mabangerp)/u.test(token)) return 'erp_logistics'
+  return 'data_search'
+}
 
 export type InstalledExtensionDetail =
   | { readonly kind: 'builtin-connector'; readonly id: string }
@@ -118,15 +144,17 @@ function McpToolRows({ tools }: { readonly tools: readonly McpConnectorToolSpec[
 
 /** The four built-in MCP schema contracts as matrix cards. They are tool contracts shipped with
  *  the product — 「未配置」 means no saved server record exists yet, never a fake connection. */
-export function BuiltinConnectorGrid({ query, onOpen }: {
+export function BuiltinConnectorGrid({ query, category = 'all', onOpen }: {
   readonly query: string
+  readonly category?: 'all' | ConnectorSystemCategory
   readonly onOpen: (id: string) => void
 }): ReactNode {
   const q = query.trim().toLowerCase()
   const entries = Object.entries(BUILTIN_MCP_TOOL_SCHEMAS)
     .map(([id, tools]) => ({ id, tools, name: builtinConnectorName(id) }))
-    .filter((entry) => q === '' || entry.name.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q)
-      || entry.tools.some((tool) => tool.name.toLowerCase().includes(q) || tool.description.toLowerCase().includes(q)))
+    .filter((entry) => (category === 'all' || inferConnectorSystemCategory({ id: entry.id }) === category)
+      && (q === '' || entry.name.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q)
+        || entry.tools.some((tool) => tool.name.toLowerCase().includes(q) || tool.description.toLowerCase().includes(q))))
   if (entries.length === 0) return null
   return <section className="preset-skills" aria-label="内置连接器">
     <p className="page-note extensions-section-label">内置连接器 · {String(entries.length)} 项 · 均未配置</p>
@@ -144,9 +172,10 @@ export function BuiltinConnectorGrid({ query, onOpen }: {
 /** Saved MCP servers (the real configured connectors) as matrix cards. `null` catalog = the
  *  read has not answered yet; `unavailable` keeps an honest note without a status role so the
  *  store note stays the page's single status. */
-export function McpServerGrid({ catalog, query, onOpen, onEdit, onQuickBindKb, onRestartHost }: {
+export function McpServerGrid({ catalog, query, category = 'all', onOpen, onEdit, onQuickBindKb, onRestartHost }: {
   readonly catalog: DesktopMcpCatalog | null
   readonly query: string
+  readonly category?: 'all' | ConnectorSystemCategory
   readonly onOpen: (server: DesktopMcpServer) => void
   readonly onEdit?: (server: DesktopMcpServer) => void
   readonly onQuickBindKb?: (server: DesktopMcpServer) => void
@@ -156,27 +185,39 @@ export function McpServerGrid({ catalog, query, onOpen, onEdit, onQuickBindKb, o
     return catalog === null ? null : <p className="page-note" data-reason={catalog.code}>连接列表暂时不可用。</p>
   }
   const q = query.trim().toLowerCase()
-  const servers = catalog.servers.filter((server) => q === ''
-    || server.serverName.toLowerCase().includes(q)
-    || (server.displayName ?? '').toLowerCase().includes(q)
-    || server.id.toLowerCase().includes(q)
-    || server.tools.some((tool) => tool.toLowerCase().includes(q)))
+  const servers = catalog.servers.filter((server) =>
+    (category === 'all' || inferConnectorSystemCategory(server) === category)
+    && (q === ''
+      || server.serverName.toLowerCase().includes(q)
+      || (server.displayName ?? '').toLowerCase().includes(q)
+      || server.id.toLowerCase().includes(q)
+      || server.tools.some((tool) => tool.toLowerCase().includes(q))))
   if (servers.length === 0) return null
   return <section className="preset-skills" aria-label="已保存的连接">
     <p className="page-note extensions-section-label">已保存的连接 · {String(servers.length)} 项</p>
     <div className="market-snapshot-grid" role="region" aria-label="已保存的连接列表">
       {servers.map((server) => {
         const title = server.displayName ?? server.serverName
+        const facts = connectorStateFacts(server)
+        const kbCount = server.boundKnowledgeBaseIds?.length ?? (server.boundKnowledgeBaseId != null ? 1 : 0)
         const badges: CardBadge[] = [
           { label: mcpServerStateLabel(server.state), badge: 'state' },
-          ...(server.boundKnowledgeBaseId != null ? [{ label: '已绑知识库', badge: 'info' as const }] : []),
+          ...(server.authState !== undefined ? [{ label: facts.auth, badge: server.authState === 'authorized' ? 'info' as const : 'state' as const }] : []),
+          ...(server.permissionTier !== undefined ? [{ label: server.permissionTier === 'draft_write' ? '写草稿' : '只读', badge: 'origin' as const }] : []),
+          ...(kbCount > 0 ? [{ label: kbCount > 1 ? `已绑知识库 · ${String(kbCount)}` : '已绑知识库', badge: 'info' as const }] : []),
+        ]
+        const cardFacts: { readonly label: string; readonly value: string }[] = [
+          ...(server.verifiedAccountSummary !== undefined || server.authState !== undefined
+            ? [{ label: '已核验账号', value: server.verifiedAccountSummary ?? '未知' }]
+            : []),
+          server.tools.length > 0
+            ? { label: '工具', value: server.tools.join('、') }
+            : { label: '工具', value: '无' },
         ]
         return <ExtensionCard key={server.id} id={server.id} title={title}
           badges={badges}
           note={`${server.serverName} · ${mcpTransportLabel(server.transport)}`}
-          facts={server.tools.length > 0
-            ? [{ label: '工具', value: server.tools.join('、') }]
-            : [{ label: '工具', value: '无' }]}
+          facts={cardFacts}
           onOpen={() => onOpen(server)}>
           {onEdit !== undefined
             ? <button type="button" className="text-button" aria-label={`编辑 ${server.serverName} 配置`}
