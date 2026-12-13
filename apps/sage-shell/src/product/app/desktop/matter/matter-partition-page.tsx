@@ -100,6 +100,7 @@ export type MatterPartitionPageProps = {
   readonly activeMatterTitle?: string | null | undefined
   readonly onOpenArtifact?: ((artifactId: string) => void) | undefined
   readonly onArtifactRestored?: (() => void) | undefined
+  readonly onPromoteArtifactToAutomation?: ((seed: { readonly name: string; readonly instruction: string }) => void) | undefined
 }
 
 function Row({ item, onOpen, onIgnore, showExperts = false }: { readonly item: DesktopMatterListItem, readonly onOpen?: () => void, readonly onIgnore?: () => void, readonly showExperts?: boolean }): ReactNode {
@@ -162,7 +163,7 @@ function Row({ item, onOpen, onIgnore, showExperts = false }: { readonly item: D
   </li>
 }
 
-export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter, onRetry, artifacts, activeMatterTitle, onOpenArtifact, onArtifactRestored }: MatterPartitionPageProps): ReactNode {
+export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter, onRetry, artifacts, activeMatterTitle, onOpenArtifact, onArtifactRestored, onPromoteArtifactToAutomation }: MatterPartitionPageProps): ReactNode {
   const copy = PARTITION_COPY[page]
   const [view, setView] = useState<PartitionView>('列表')
   const [filter, setFilter] = useState<InboxFilter>('全部')
@@ -276,7 +277,8 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
           : artifacts.state === 'read' && artifacts.cards.length === 0
             ? <StatePanel tone="empty" icon="grid" title="还没有产物资产。" detail="事项产出的报告、表格与简报会汇总在这里；云端工作流交付见上方。"
               secondary={{ label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: () => setDeliverableTab('matters') }} />
-            : <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored} />}
+            : <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored}
+                {...(onPromoteArtifactToAutomation === undefined ? {} : { onPromoteToAutomation: onPromoteArtifactToAutomation })} />}
       </>
       : list === undefined
         ? <p className="page-note" role="status">任务列表尚未读取。</p>

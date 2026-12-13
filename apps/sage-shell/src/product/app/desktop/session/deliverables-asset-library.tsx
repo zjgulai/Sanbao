@@ -102,16 +102,23 @@ function formatPreflightCheck(code: string): string {
   return '格式已校核'
 }
 
+export interface DeliverableAutomationSeed {
+  readonly name: string
+  readonly instruction: string
+}
+
 export function DeliverablesAssetLibrarySection({
   artifacts,
   matterTitle,
   onOpenArtifact,
   onRestored,
+  onPromoteToAutomation,
 }: {
   readonly artifacts?: DesktopArtifacts | undefined
   readonly matterTitle?: string | null | undefined
   readonly onOpenArtifact?: ((artifactId: string) => void) | undefined
   readonly onRestored?: (() => void) | undefined
+  readonly onPromoteToAutomation?: ((seed: DeliverableAutomationSeed) => void) | undefined
 }): ReactNode {
   const [category, setCategory] = useState<DeliverableCategory>('全部')
   const [preflightFacet, setPreflightFacet] = useState<'all' | 'passed' | 'review'>('all')
@@ -338,6 +345,13 @@ export function DeliverablesAssetLibrarySection({
                   onClick={() => setExpandedHistoryId(historyOpen ? null : card.artifactId)}>
                   {historyOpen ? '收起版本' : '版本历史'}
                 </button>
+                {onPromoteToAutomation === undefined ? null : (
+                  <button type="button" className="text-button" aria-label={`将成果沉淀为自动化 ${card.name}`}
+                    onClick={() => onPromoteToAutomation({
+                      name: `${card.name} 定期复跑`,
+                      instruction: `基于交付成果「${card.name}」${matterTitle ? `（来源事项：${matterTitle}）` : ''}按周期复用核查与交付步骤，正常交付存入成果，触发阈值时推送至收件。`,
+                    })}>沉淀为自动化</button>
+                )}
               </div>
               {historyOpen
                 ? <ArtifactVersionBrowser artifactId={card.artifactId} name={card.name} onRestored={onRestored} />

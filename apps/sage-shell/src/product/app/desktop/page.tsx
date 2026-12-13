@@ -40,7 +40,7 @@ import type { DesktopClarificationAnswer } from './session/session.js'
 import { EXPERT_PRESET_BUNDLES } from '../../experts/expert-skill-bundles.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
 import { explainRefusal } from './ui/reason-copy.js'
-import { renderSecondaryDesktopPage } from './ui/page-secondary-views.js'
+import { renderSecondaryDesktopPage, type DesktopAutomationSeed } from './ui/page-secondary-views.js'
 import type { PlaybookDraft } from './experts/playbook-actions.js'
 import { LoginPage } from './login-page.js'
 import { OnboardingPage } from './settings/onboarding-page.js'
@@ -238,7 +238,7 @@ export function DesktopPage({
     }
   }
   const [extensionsInitialTab, setExtensionsInitialTab] = useState<ExtensionTab>('扩展包')
-  const [automationWorkflowFilter, setAutomationWorkflowFilter] = useState<string | null>(null)
+  const [automationSeed, setAutomationSeed] = useState<DesktopAutomationSeed | null>(null)
   const [initialExpertId, setInitialExpertId] = useState<string | null>(null)
   const [pendingPlaybookDraft, setPendingPlaybookDraft] = useState<PlaybookDraft | null>(null)
   const composing = composeNew && page === '新任务'
@@ -735,8 +735,8 @@ export function DesktopPage({
             setComposeNew,
             extensionsInitialTab,
             setExtensionsInitialTab,
-            automationWorkflowFilter,
-            setAutomationWorkflowFilter,
+            automationSeed,
+            setAutomationSeed,
             initialExpertId,
             setInitialExpertId,
             setActiveExpert,

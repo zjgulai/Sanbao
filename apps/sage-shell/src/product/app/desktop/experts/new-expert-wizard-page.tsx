@@ -24,16 +24,11 @@ export function generateExpertDraftFromSentence(prompt: string): Partial<Draft> 
   }
 }
 
-/** 新建专家向导骨架（帧 32-38 的七步）。
+/** 新建专家向导（帧 32-38 七步及 32b 三部分装配边界与本地沙盒试检）。
  *
- *  **本向导不会创建专家，也不落盘。** 依据在构建脚本里：`scripts/experts/renderer-assets.mjs`
- *  要求每个条目 `designStatus === 'design_only'` 且 `productionAuthorized === false`，否则直接
- *  抛错「Expert must remain a non-authorized design」。注册表由该脚本从
- *  `assets/experts/expert-registry.json` 生成，`counts` 也是固定的 3/50/53。
- *
- *  所以这里做的是**可走查的流程壳**：七步的名称、顺序与每步要收的信息按设计稿呈现，最后一步
- *  明确说「不能创建」并给出为什么。写盘能力要等注册表不再是 design_only——那是产品与法务边界，
- *  不是本页能决定的。表单内容只保存在本页内存中，用于让每一步的输入与右侧预览可走查。 */
+ *  自建专家通过 POST /.sage/experts 作为设备本地目录条目（USR-*）保存，仅作配置记录，
+ *  不授予运行时权限。内置目录仍由 `scripts/experts/renderer-assets.mjs` 从
+ *  `assets/experts/expert-registry.json` 生成只读条目（固定 3/50/53），不可由向导改写。 */
 
 type StepId = 'origin' | 'identity' | 'soul' | 'skills' | 'tools' | 'knowledge' | 'confirm'
 
@@ -61,6 +56,50 @@ type Draft = {
 
 const EMPTY_DRAFT: Draft = {
   origin: 'blank', copyFrom: '', name: '', role: '', duty: '', style: '', skills: [], tools: [], knowledge: '',
+}
+
+export interface ExpertDraftSandboxCheck {
+  readonly id: 'sop' | 'kb' | 'ext'
+  readonly label: string
+  readonly ok: boolean
+  readonly detail: string
+}
+
+export interface ExpertDraftSandboxReport {
+  readonly passed: boolean
+  readonly checks: readonly ExpertDraftSandboxCheck[]
+}
+
+/** 32b 确定性本地配置试检：只检查三部分装配边界，不触发模型推理或远端调用。 */
+export function evaluateExpertDraftSandbox(
+  draft: Pick<Draft, 'name' | 'role' | 'duty' | 'style' | 'skills' | 'tools' | 'knowledge'>,
+): ExpertDraftSandboxReport {
+  const sopOk = draft.name.trim() !== '' && draft.role.trim() !== '' && draft.duty.trim() !== ''
+  const checks: ExpertDraftSandboxCheck[] = [
+    {
+      id: 'sop',
+      label: '1. 岗位 SOP 职责',
+      ok: sopOk,
+      detail: sopOk
+        ? (draft.style.trim() === '' ? '身份与职责完整，工作风格将使用默认结构化表达。' : `身份与职责完整（风格：${draft.style.trim().slice(0, 32)}）。`)
+        : '缺少必填项：专家名称、岗位名称或职责描述。',
+    },
+    {
+      id: 'kb',
+      label: '2. 岗位默认知识库（支持按角色沉淀）',
+      ok: true,
+      detail: draft.knowledge.trim() === ''
+        ? '未指定专属范围，将沿用岗位默认知识库并支持按角色沉淀。'
+        : `已绑定知识范围（支持按角色沉淀）：${draft.knowledge.trim()}`,
+    },
+    {
+      id: 'ext',
+      label: '3. 声明取用的扩展能力（已声明 ≠ 已加载）',
+      ok: true,
+      detail: `已声明 ${String(draft.skills.length)} 项专业技能与 ${String(draft.tools.length)} 项工具连接意向（已声明 ≠ 已加载，运行仍受本地策略约束）。`,
+    },
+  ]
+  return { passed: checks.every(item => item.ok), checks }
 }
 
 const SKILL_OPTIONS = ['需求分析', '任务拆解', '方案设计', '数据分析', '文档撰写'] as const
@@ -188,9 +227,10 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
   const [submitting, setSubmitting] = useState(false)
   const [createdId, setCreatedId] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [sandboxReport, setSandboxReport] = useState<ExpertDraftSandboxReport | null>(null)
   const step = STEPS[index] ?? STEPS[0]!
   const last = index === STEPS.length - 1
-  const patch = (next: Partial<Draft>) => setDraft(current => ({ ...current, ...next }))
+  const patch = (next: Partial<Draft>) => { setSandboxReport(null); setDraft(current => ({ ...current, ...next })) }
 
   const submit = async () => {
     if (submitting || createdId !== null) return
@@ -234,8 +274,8 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
     />
     <p className="workspace-note" role="status">
       {createdId !== null
-        ? `专家已保存到本地目录：${createdId}。自建专家是目录条目，不授予运行时权限；内置目录仍由构建脚本固定为设计目录（design_only，未授权生产使用）。`
-        : '可在这里走完七步并预览专家草稿；提交会把自建专家写入本地专家目录（/.sage/experts）。内置目录由构建脚本固定为设计目录（design_only，未授权生产使用）。'}
+        ? `专家已保存到本地目录：${createdId}。自建专家是目录条目，不授予运行时权限；内置目录仍由构建脚本固定为只读设计目录（未授权生产使用）。`
+        : '可在这里走完七步并预览专家草稿；提交会把自建专家写入本地专家目录（/.sage/experts）。内置目录由构建脚本固定为只读设计目录（未授权生产使用）。'}
     </p>
     <div className="sg-profile-layout">
       <div className="sg-card">
@@ -254,25 +294,26 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
       </div>
       <aside className="sg-card" aria-label="专家草稿预览">
         <span className="sg-badge">实时预览</span>
+        <p className="sg-help">1. 岗位 SOP 职责</p>
         <h2>{draft.name.trim() === '' ? '未命名专家' : draft.name}</h2>
         <p>{draft.role.trim() === '' ? '岗位名称待填写' : draft.role}</p>
         <div className="sg-divider" />
         <p>{draft.duty.trim() === '' ? '职责描述待填写。' : draft.duty}</p>
         <div className="sg-divider" />
-        <h2>专业技能</h2>
+        <h2>知识范围 · 岗位默认知识库（支持按角色沉淀）</h2>
+        <p>{draft.knowledge.trim() === '' ? '未填写' : draft.knowledge}</p>
+        <p className="sg-help">支持按角色沉淀：仅作为该岗位默认知识范围，不混入其他角色目录。</p>
+        <h2>3. 声明取用的扩展能力（已声明 ≠ 已加载）</h2>
         <div className="sg-traits" aria-label="预览技能">
           {draft.skills.length === 0
-            ? <span className="sg-tag">未选择</span>
+            ? <span className="sg-tag">未选择技能</span>
             : draft.skills.map(skill => <span key={skill} className="sg-tag">{skill}</span>)}
         </div>
-        <h2>工具与连接</h2>
         <div className="sg-traits" aria-label="预览工具">
           {draft.tools.length === 0
-            ? <span className="sg-tag">未选择</span>
+            ? <span className="sg-tag">未选择工具</span>
             : draft.tools.map(tool => <span key={tool} className="sg-tag">{tool}</span>)}
         </div>
-        <h2>知识范围</h2>
-        <p>{draft.knowledge.trim() === '' ? '未填写' : draft.knowledge}</p>
         <p className="sg-help">提交前草稿只保存在本页内存中；提交后写入本机专家目录（USR- 条目，不授予运行时权限）。</p>
       </aside>
     </div>
@@ -280,16 +321,31 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
       <button type="button" className="text-button" aria-label="上一步" disabled={index === 0}
         onClick={() => setIndex(value => Math.max(0, value - 1))}>上一步</button>
       {last
-        ? createdId !== null
-          ? <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>
-          : <button type="button" className="text-button" aria-label="创建专家" aria-describedby="new-expert-required-note"
-            disabled={submitting || draft.name.trim() === '' || draft.role.trim() === '' || draft.duty.trim() === ''}
-            onClick={() => { void submit() }}>
-            {submitting ? '创建中…' : '创建专家'}
-          </button>
+        ? <>
+          <button type="button" className="text-button" aria-label="执行配置试检"
+            onClick={() => setSandboxReport(evaluateExpertDraftSandbox(draft))}>执行配置试检</button>
+          {createdId !== null
+            ? <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>
+            : <button type="button" className="text-button" aria-label="创建专家" aria-describedby="new-expert-required-note"
+              disabled={submitting || draft.name.trim() === '' || draft.role.trim() === '' || draft.duty.trim() === ''}
+              onClick={() => { void submit() }}>
+              {submitting ? '创建中…' : '创建专家'}
+            </button>}
+        </>
         : <button type="button" className="text-button" aria-label="下一步"
           onClick={() => setIndex(value => Math.min(STEPS.length - 1, value + 1))}>下一步</button>}
     </div>
+    {last && sandboxReport !== null
+      ? <section className="sg-card" aria-label="发布前沙盒试检">
+        <span className="control-item-badge">{sandboxReport.passed ? '沙盒试检通过（仅本地配置校验）' : '沙盒试检未通过'}</span>
+        <ul className="sg-profile-list" aria-label="沙盒试检检查项">
+          {sandboxReport.checks.map((item, position) => <li key={item.id}>
+            <span>{String(position + 1).padStart(2, '0')}</span>
+            <div><strong>{`${item.label} · ${item.ok ? '已就绪' : '待补全'}`}</strong><p>{item.detail}</p></div>
+          </li>)}
+        </ul>
+      </section>
+      : null}
     {last && createdId === null
       ? <p id="new-expert-required-note" className="new-matter-note">必填：专家名称、岗位名称、职责描述。三项都在「身份与职责」步填写。</p>
       : null}

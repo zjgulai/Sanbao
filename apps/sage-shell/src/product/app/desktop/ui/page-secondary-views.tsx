@@ -40,6 +40,8 @@ import { WorkspacePage } from '../workspace/workspace-and-matter-pages.js'
 import { DESKTOP_COPY } from './copy-catalog.js'
 import { explainRefusal } from './reason-copy.js'
 
+export type DesktopAutomationSeed = { readonly workflowSlug?: string; readonly name?: string; readonly instruction?: string }
+
 export interface SecondaryDesktopPageContext {
   readonly page: Page
   readonly state: DesktopReadState
@@ -52,8 +54,8 @@ export interface SecondaryDesktopPageContext {
   readonly setComposeNew: (next: boolean) => void
   readonly extensionsInitialTab: ExtensionTab
   readonly setExtensionsInitialTab: (tab: ExtensionTab) => void
-  readonly automationWorkflowFilter: string | null
-  readonly setAutomationWorkflowFilter: (slug: string | null) => void
+  readonly automationSeed: DesktopAutomationSeed | null
+  readonly setAutomationSeed: (seed: DesktopAutomationSeed | null) => void
   readonly initialExpertId: string | null
   readonly setInitialExpertId: (id: string | null) => void
   readonly setActiveExpert: (expert: ExpertRecord | null) => void
@@ -113,8 +115,8 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
     setComposeNew,
     extensionsInitialTab,
     setExtensionsInitialTab,
-    automationWorkflowFilter,
-    setAutomationWorkflowFilter,
+    automationSeed,
+    setAutomationSeed,
     initialExpertId,
     setInitialExpertId,
     setActiveExpert,
@@ -200,8 +202,8 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         onOpenInProgress={() => navigate('进行中')}
         onOpenExpert={(expertId) => { setInitialExpertId(expertId); setPage('专家') }}
         {...(state.kind === 'read' && state.automation !== undefined ? { automation: state.automation } : {})}
-        onOpenAutomationForWorkflow={(workflowSlug) => { setAutomationWorkflowFilter(workflowSlug); setPage('自动化') }}
-        onOpenAutomation={() => { setAutomationWorkflowFilter(null); setPage('自动化') }}
+        onOpenAutomationForWorkflow={(workflowSlug) => { setAutomationSeed({ workflowSlug }); setPage('自动化') }}
+        onOpenAutomation={() => { setAutomationSeed(null); setPage('自动化') }}
       />
     case '扩展':
       return <ExtensionsPage
@@ -287,6 +289,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         activeMatterTitle={session?.title ?? null}
         onOpenArtifact={(id) => { void runArtifactAction(() => openDesktopArtifact(id)); setPage('新任务') }}
         onArtifactRestored={() => refreshNow()}
+        onPromoteArtifactToAutomation={(seed) => { setAutomationSeed(seed); setPage('自动化') }}
         navigate={navigate}
         onRetry={retry}
         {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
@@ -379,8 +382,10 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         {...(state.kind === 'read' && state.scheduleCatalog !== undefined ? { schedule: state.scheduleCatalog } : {})}
         {...(state.kind === 'read' ? { scheduleMatterRef: state.activeContext?.state === 'active' ? state.activeContext.matterId : null } : {})}
         workflowOptions={[{ workflowSlug: 'user-sentiment-analysis', name: '用户情绪分析' }]}
-        {...(automationWorkflowFilter === null ? {} : { initialWorkflowSlug: automationWorkflowFilter })}
-        onOpenWorkflow={(workflowSlug) => { setAutomationWorkflowFilter(workflowSlug); setPage('工作流') }}
+        {...(automationSeed?.workflowSlug === undefined ? {} : { initialWorkflowSlug: automationSeed.workflowSlug })}
+        {...(automationSeed?.name === undefined || automationSeed?.instruction === undefined ? {} : { initialDraft: { name: automationSeed.name, instruction: automationSeed.instruction } })}
+        onConsumedDraft={() => setAutomationSeed(null)}
+        onOpenWorkflow={(workflowSlug) => { setAutomationSeed({ workflowSlug }); setPage('工作流') }}
         onAutomationChanged={() => { void refreshNow() }}
         {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: (playbookRef: string) => runDesktopPlaybook(playbookRef, refreshNow) })}
       />

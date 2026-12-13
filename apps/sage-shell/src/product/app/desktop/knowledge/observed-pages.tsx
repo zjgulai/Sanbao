@@ -7,7 +7,7 @@ import { submitDesktopFeedback } from '../session/governance.js'
  * 它们的变化原因是「源产品的某一页长什么样」，不是「壳如何装配页面」。混在同一个 2500 行
  * 文件里时，改一页的观察形状要在装配代码里翻找。
  */
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { Icon } from '../ui/icons.js'
 import { createDesktopKnowledgeBase, pickDesktopImportSource, type DesktopPlaybookRun, type DesktopReadoutKnowledge } from '../client/client.js'
@@ -645,7 +645,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   </section>
 }
 
-export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbooks, playbookRuns, onRunPlaybook, automation, domain, schedule, scheduleMatterRef, onAutomationChanged, workflowOptions, initialWorkflowSlug, lastSampleSize, onOpenWorkflow }: {
+export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbooks, playbookRuns, onRunPlaybook, automation, domain, schedule, scheduleMatterRef, onAutomationChanged, workflowOptions, initialWorkflowSlug, initialDraft, onConsumedDraft, lastSampleSize, onOpenWorkflow }: {
   readonly onBack: () => void
   readonly onOpenOrchestration?: () => void
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
@@ -665,16 +665,22 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
   readonly onAutomationChanged?: () => void | Promise<void>
   readonly workflowOptions?: readonly { readonly workflowSlug: string, readonly name: string }[]
   readonly initialWorkflowSlug?: string | null
+  readonly initialDraft?: { readonly name: string, readonly instruction: string } | null
+  readonly onConsumedDraft?: () => void
   readonly lastSampleSize?: number | null
   readonly onOpenWorkflow?: (workflowSlug: string) => void
 }): ReactNode {
   const [tab, setTab] = useState<'规则' | '运行记录' | '模板'>('规则')
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(initialDraft != null)
   const [editingDef, setEditingDef] = useState<DesktopAutomationDefinition | null>(null)
-  const [prefillName, setPrefillName] = useState<string | null>(null)
-  const [prefillTask, setPrefillTask] = useState<string | null>(null)
+  const [prefillName, setPrefillName] = useState<string | null>(initialDraft?.name ?? null)
+  const [prefillTask, setPrefillTask] = useState<string | null>(initialDraft?.instruction ?? null)
   const [playbookRef, setPlaybookRef] = useState('')
   const [runNote, setRunNote] = useState('')
+  useEffect(() => {
+    if (initialDraft == null) return
+    setPrefillName(initialDraft.name); setPrefillTask(initialDraft.instruction); setEditingDef(null); setCreating(true)
+  }, [initialDraft])
   const panelView = tab === '模板' ? null : tab === '运行记录' ? 'runs' as const : 'all' as const
   return <section className="automation-page" aria-label="自动化"
     data-automation-tab={tab}
@@ -775,7 +781,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       ? <p className="page-note automation-workspace-status">{`已读取可用工作区：${String(workspaces.length)} 个`}</p>
       : null}
     {creating ? <AutomationForm
-      onClose={() => { setEditingDef(null); setPrefillTask(null); setCreating(false) }}
+      onClose={() => { setEditingDef(null); setPrefillName(null); setPrefillTask(null); setCreating(false); onConsumedDraft?.() }}
       {...(playbooks === undefined ? {} : { playbooks })}
       {...(prefillName === null ? {} : { initialName: prefillName })}
       {...(prefillTask === null ? {} : { initialInstruction: prefillTask })}
