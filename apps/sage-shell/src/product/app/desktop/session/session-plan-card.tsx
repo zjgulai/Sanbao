@@ -3,12 +3,15 @@ import { useState, type ReactNode } from 'react'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import {
+  PLAN_STEP_MAX_COUNT,
+  PLAN_STEP_TITLE_MAX_LENGTH,
   acceptDesktopPlan,
+  createDesktopPlan,
   executeDesktopPlanStep,
   prepareDesktopPlanStep,
   type DesktopPlanStepCard,
 } from './plans.js'
-import type { DesktopPlans } from './session.js'
+import type { DesktopPlan, DesktopPlans } from './session.js'
 import {
   SessionEstimatePanel,
   type EstimatePanelData,
@@ -21,9 +24,38 @@ const STEP_READINESS_LABEL: Readonly<Record<'ready' | 'not-ready' | 'unknown', {
   unknown: { text: '待核验', tone: 'brand' },
 }
 
-export function SessionPlanCard({ plans, onPlansChanged }: {
+interface EditablePlanStep {
+  readonly key: string
+  readonly sourceStepNo: number | null
+  readonly title: string
+  readonly readiness: 'ready' | 'not-ready' | 'unknown'
+  readonly readinessNote: string
+  readonly tuned: boolean
+  readonly added: boolean
+}
+
+function initialEditableSteps(plan: DesktopPlan): readonly EditablePlanStep[] {
+  return plan.steps.map((step) => ({
+    key: `${plan.planId}:orig:${String(step.stepNo)}`,
+    sourceStepNo: step.stepNo,
+    title: step.title,
+    readiness: step.readiness,
+    readinessNote: step.readinessNote,
+    tuned: false,
+    added: false,
+  }))
+}
+
+function isPlanDraftModified(plan: DesktopPlan, steps: readonly EditablePlanStep[]): boolean {
+  if (steps.length !== plan.steps.length) return true
+  return steps.some((step, idx) => step.sourceStepNo !== plan.steps[idx]?.stepNo || step.title !== plan.steps[idx]?.title)
+}
+
+export function SessionPlanCard({ plans, matterRef, onPlansChanged, onReplan }: {
   readonly plans?: DesktopPlans | null
+  readonly matterRef?: string
   readonly onPlansChanged?: () => void
+  readonly onReplan?: (prompt: string) => void
 }): ReactNode {
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [note, setNote] = useState('')
@@ -38,7 +70,10 @@ export function SessionPlanCard({ plans, onPlansChanged }: {
   const [scopeOverride, setScopeOverride] = useState<string | null>(null)
   const [editingStepKey, setEditingStepKey] = useState<string | null>(null)
   const [editingStepDraft, setEditingStepDraft] = useState('')
-  const [stepTitleOverrides, setStepTitleOverrides] = useState<Readonly<Record<string, string>>>({})
+  const [draftStepsByPlan, setDraftStepsByPlan] = useState<Readonly<Record<string, readonly EditablePlanStep[]>>>({})
+  const [addingPlanId, setAddingPlanId] = useState<string | null>(null)
+  const [newStepDraft, setNewStepDraft] = useState('')
+  const [nextAddedId, setNextAddedId] = useState(1)
 
   if (plans === undefined || plans === null) return null
   if (plans.state === 'unavailable') {
@@ -52,7 +87,29 @@ export function SessionPlanCard({ plans, onPlansChanged }: {
   }
   if (plans.plans.length === 0) return null
 
-  const acceptPlan = async (planId: string) => {
+  const stepsFor = (plan: DesktopPlan): readonly EditablePlanStep[] => (
+    draftStepsByPlan[plan.planId] ?? initialEditableSteps(plan)
+  )
+
+  const updatePlanSteps = (planId: string, nextSteps: readonly EditablePlanStep[]): void => {
+    setDraftStepsByPlan((prev) => ({ ...prev, [planId]: nextSteps }))
+  }
+
+  const resetPlanDraft = (planId: string): void => {
+    setDraftStepsByPlan((prev) => {
+      const next = { ...prev }
+      delete next[planId]
+      return next
+    })
+    setEditingStepKey(null)
+    if (addingPlanId === planId) {
+      setAddingPlanId(null)
+      setNewStepDraft('')
+    }
+    setNote('已还原方案原始步骤。')
+  }
+
+  const acceptPlan = async (planId: string): Promise<void> => {
     if (busyKey !== null) return
     setBusyKey(`accept:${planId}`)
     setNote('')
@@ -71,7 +128,39 @@ export function SessionPlanCard({ plans, onPlansChanged }: {
     }
   }
 
-  const prepareStep = async (planId: string, planTitle: string, stepNo: number) => {
+  const saveRevisedPlan = async (
+    plan: DesktopPlan,
+    steps: readonly EditablePlanStep[],
+    targetMatterRef: string,
+  ): Promise<void> => {
+    if (busyKey !== null || steps.length === 0) return
+    setBusyKey(`revise:${plan.planId}`)
+    setNote('')
+    try {
+      const outcome = await createDesktopPlan({
+        matterRef: targetMatterRef,
+        title: `${plan.title}（修订）`,
+        steps: steps.map((step) => step.title),
+      })
+      if (outcome.kind === 'ok') {
+        setDraftStepsByPlan((prev) => {
+          const next = { ...prev }
+          delete next[plan.planId]
+          return next
+        })
+        setNote('已保存修订方案。')
+        onPlansChanged?.()
+      } else if (outcome.kind === 'refused') {
+        setNote(explainRefusal('保存修订方案未受理', outcome.code))
+      } else {
+        setNote('保存修订方案超时，请刷新核对当前方案列表。')
+      }
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  const prepareStep = async (planId: string, planTitle: string, stepNo: number, displayTitle?: string): Promise<void> => {
     if (busyKey !== null) return
     setBusyKey(`prepare:${planId}:${String(stepNo)}`)
     setNote('')
@@ -81,8 +170,7 @@ export function SessionPlanCard({ plans, onPlansChanged }: {
         const sameStep = prepared !== null && prepared.planId === planId && prepared.stepNo === stepNo
         if (!sameStep) {
           setWasRejected(false)
-          const tuned = stepTitleOverrides[`${planId}:${String(stepNo)}`]
-          setScopeOverride(tuned !== undefined ? `${planTitle} · 第 ${String(stepNo)} 步：${tuned}` : null)
+          setScopeOverride(displayTitle !== undefined ? `${planTitle} · 第 ${String(stepNo)} 步：${displayTitle}` : null)
         }
         setEstimateStateOverride(null)
         setPrepared({ planId, planTitle, stepNo, card: outcome.card })
@@ -99,7 +187,7 @@ export function SessionPlanCard({ plans, onPlansChanged }: {
     }
   }
 
-  const executePrepared = async () => {
+  const executePrepared = async (): Promise<void> => {
     if (prepared === null || busyKey !== null) return
     setBusyKey(`exec:${prepared.planId}:${String(prepared.stepNo)}`)
     setNote('')
@@ -158,73 +246,209 @@ export function SessionPlanCard({ plans, onPlansChanged }: {
         }[plans.lastStepRun.state] ?? '已更新'}</span>
         : null}
     </div>
-    {plans.plans.map((plan) => (
-      <div key={plan.planId} className="sage-plan-item">
+    {plans.plans.map((plan) => {
+      const steps = stepsFor(plan)
+      const modified = isPlanDraftModified(plan, steps)
+      const effectiveMatterRef = matterRef
+      return <div key={plan.planId} className="sage-plan-item">
         <div className="sage-chat-card-head">
           <strong>{plan.title}</strong>
-          <span className="sage-tone-badge" data-tone={plan.state === 'accepted' ? 'success' : 'brand'}>
-            {plan.state === 'accepted' ? '已签收' : '待签收'}
-          </span>
+          <div className="sage-plan-actions">
+            <span className="sage-tone-badge" data-tone={plan.state === 'accepted' ? 'success' : 'brand'}>
+              {plan.state === 'accepted' ? '已签收' : '待签收'}
+            </span>
+            <button
+              type="button"
+              className="text-button"
+              aria-label={`添加步骤 ${plan.title}`}
+              disabled={busyKey !== null || steps.length >= PLAN_STEP_MAX_COUNT}
+              onClick={() => { setAddingPlanId(plan.planId); setNewStepDraft('') }}>
+              + 添加步骤
+            </button>
+          </div>
         </div>
         <ol className="sage-plan-steps">
-          {plan.steps.map((step) => {
+          {steps.map((step, idx) => {
+            const displayStepNo = idx + 1
             const badge = STEP_READINESS_LABEL[step.readiness]
-            const stepKey = `${plan.planId}:${String(step.stepNo)}`
-            const effectiveTitle = stepTitleOverrides[stepKey] ?? step.title
-            const isTuned = stepTitleOverrides[stepKey] !== undefined
-            const isEditingStep = editingStepKey === stepKey
-            return <li key={step.stepNo} className="sage-plan-step">
+            const isEditingStep = editingStepKey === step.key
+            return <li key={step.key} className="sage-plan-step">
               {isEditingStep
                 ? <>
-                  <input type="text" className="sg-field" aria-label={`微调步骤输入 ${plan.title} 第 ${String(step.stepNo)} 步`}
-                    value={editingStepDraft} onChange={(event) => setEditingStepDraft(event.target.value)} />
+                  <input
+                    type="text"
+                    className="sg-field"
+                    aria-label={`微调步骤输入 ${plan.title} 第 ${String(displayStepNo)} 步`}
+                    maxLength={PLAN_STEP_TITLE_MAX_LENGTH}
+                    value={editingStepDraft}
+                    onChange={(event) => setEditingStepDraft(event.currentTarget.value)}
+                  />
                   <button type="button" className="text-button" onClick={() => {
                     const trimmed = editingStepDraft.trim()
                     if (trimmed !== '') {
-                      setStepTitleOverrides((prev) => ({ ...prev, [stepKey]: trimmed }))
-                      if (prepared !== null && prepared.planId === plan.planId && prepared.stepNo === step.stepNo) {
-                        setScopeOverride(`${plan.title} · 第 ${String(step.stepNo)} 步：${trimmed}`)
+                      updatePlanSteps(plan.planId, steps.map((entry, entryIdx) => (
+                        entryIdx === idx ? { ...entry, title: trimmed, tuned: true } : entry
+                      )))
+                      if (prepared !== null && prepared.planId === plan.planId && prepared.stepNo === step.sourceStepNo) {
+                        setScopeOverride(`${plan.title} · 第 ${String(step.sourceStepNo)} 步：${trimmed}`)
                       }
-                      setNote(`已微调第 ${String(step.stepNo)} 步说明（待确认卡执行时生效）。`)
+                      setNote(`已微调第 ${String(displayStepNo)} 步说明（保存修订方案或提交执行时生效）。`)
                     }
                     setEditingStepKey(null)
                   }}>应用微调</button>
                   <button type="button" className="text-button" onClick={() => setEditingStepKey(null)}>取消</button>
                 </>
                 : <>
-                  <span className="sage-plan-step-title">{`${String(step.stepNo)}. ${effectiveTitle}`}</span>
-                  {isTuned ? <span className="sage-tone-badge" data-tone="brand">已微调</span> : null}
+                  <span className="sage-plan-step-no">{`${String(displayStepNo).padStart(2, '0')} ·`}</span>
+                  <span className="sage-plan-step-title">{step.title}</span>
+                  {step.added ? <span className="sage-tone-badge" data-tone="brand">新增草稿</span> : null}
+                  {step.tuned ? <span className="sage-tone-badge" data-tone="brand">已微调</span> : null}
                   <span className="sage-tone-badge" data-tone={badge.tone}>{badge.text}</span>
                   {step.readinessNote !== '' ? <span className="control-note">{step.readinessNote}</span> : null}
-                  <button type="button" className="text-button"
-                    disabled={busyKey !== null}
-                    aria-label={`微调步骤 ${plan.title} 第 ${String(step.stepNo)} 步`}
-                    onClick={() => { setEditingStepKey(stepKey); setEditingStepDraft(effectiveTitle) }}>
-                    微调
-                  </button>
-                  <button type="button" className="text-button"
-                    disabled={busyKey !== null}
-                    aria-label={`准备确认卡 ${plan.title} 第 ${String(step.stepNo)} 步`}
-                    onClick={() => { void prepareStep(plan.planId, plan.title, step.stepNo) }}>
-                    准备确认卡
-                  </button>
+                  <div className="sage-plan-step-actions">
+                    <button
+                      type="button"
+                      className="text-button"
+                      disabled={busyKey !== null}
+                      aria-label={`微调步骤 ${plan.title} 第 ${String(displayStepNo)} 步`}
+                      onClick={() => { setEditingStepKey(step.key); setEditingStepDraft(step.title) }}>
+                      微调
+                    </button>
+                    <button
+                      type="button"
+                      className="text-button"
+                      disabled={busyKey !== null || idx === 0}
+                      aria-label={`上移步骤 ${plan.title} 第 ${String(displayStepNo)} 步`}
+                      onClick={() => {
+                        if (idx === 0) return
+                        const reordered = [...steps]
+                        const moved = reordered[idx]!
+                        reordered[idx] = reordered[idx - 1]!
+                        reordered[idx - 1] = moved
+                        updatePlanSteps(plan.planId, reordered)
+                      }}>
+                      上移
+                    </button>
+                    <button
+                      type="button"
+                      className="text-button"
+                      disabled={busyKey !== null || idx === steps.length - 1}
+                      aria-label={`下移步骤 ${plan.title} 第 ${String(displayStepNo)} 步`}
+                      onClick={() => {
+                        if (idx === steps.length - 1) return
+                        const reordered = [...steps]
+                        const moved = reordered[idx]!
+                        reordered[idx] = reordered[idx + 1]!
+                        reordered[idx + 1] = moved
+                        updatePlanSteps(plan.planId, reordered)
+                      }}>
+                      下移
+                    </button>
+                    <button
+                      type="button"
+                      className="text-button"
+                      disabled={busyKey !== null || steps.length <= 1}
+                      aria-label={`删除步骤 ${plan.title} 第 ${String(displayStepNo)} 步`}
+                      onClick={() => {
+                        if (steps.length <= 1) return
+                        updatePlanSteps(plan.planId, steps.filter((_, entryIdx) => entryIdx !== idx))
+                      }}>
+                      删除
+                    </button>
+                    {step.sourceStepNo === null ? null
+                      : <button
+                        type="button"
+                        className="text-button"
+                        disabled={busyKey !== null}
+                        aria-label={`准备确认卡 ${plan.title} 第 ${String(step.sourceStepNo)} 步`}
+                        onClick={() => {
+                          void prepareStep(plan.planId, plan.title, step.sourceStepNo!, step.tuned ? step.title : undefined)
+                        }}>
+                        准备确认卡
+                      </button>}
+                  </div>
                 </>}
             </li>
           })}
         </ol>
-        {plan.state === 'draft'
-          ? <div className="sage-plan-actions">
-            <button type="button" className="primary-button"
-              disabled={busyKey !== null}
-              aria-label={`签收方案 ${plan.title}`}
-              onClick={() => { void acceptPlan(plan.planId) }}>
-              签收方案
-            </button>
-            <span className="control-note">签收仅确认方案范围，不会自动执行。</span>
+        {addingPlanId === plan.planId
+          ? <div className="sage-plan-add-row">
+            <input
+              type="text"
+              className="sg-field"
+              aria-label={`新增步骤输入 ${plan.title}`}
+              placeholder="输入新增步骤内容…"
+              maxLength={PLAN_STEP_TITLE_MAX_LENGTH}
+              value={newStepDraft}
+              onChange={(event) => setNewStepDraft(event.currentTarget.value)}
+            />
+            <button type="button" className="sg-button" onClick={() => {
+              const trimmed = newStepDraft.trim()
+              if (trimmed === '' || steps.length >= PLAN_STEP_MAX_COUNT) return
+              updatePlanSteps(plan.planId, [
+                ...steps,
+                {
+                  key: `${plan.planId}:added:${String(nextAddedId)}`,
+                  sourceStepNo: null,
+                  title: trimmed,
+                  readiness: 'unknown',
+                  readinessNote: '',
+                  tuned: false,
+                  added: true,
+                },
+              ])
+              setNextAddedId((seq) => seq + 1)
+              setAddingPlanId(null)
+              setNewStepDraft('')
+            }}>添加</button>
+            <button type="button" className="text-button" onClick={() => { setAddingPlanId(null); setNewStepDraft('') }}>取消</button>
           </div>
           : null}
+        <div className="sage-plan-footer">
+          <div className="sage-plan-footer-group">
+            {onReplan === undefined ? null
+              : <button
+                type="button"
+                className="text-button"
+                disabled={busyKey !== null}
+                aria-label={`重新拆解 ${plan.title}`}
+                onClick={() => onReplan(`请基于当前调整重新拆解「${plan.title}」执行计划：\n${steps.map((s, idx) => `${String(idx + 1)}. ${s.title}`).join('\n')}`)}>
+                重新拆解
+              </button>}
+            {modified
+              ? <button type="button" className="text-button" disabled={busyKey !== null} onClick={() => resetPlanDraft(plan.planId)}>
+                还原步骤
+              </button>
+              : null}
+          </div>
+          <div className="sage-plan-footer-group">
+            {modified && effectiveMatterRef !== undefined
+              ? <button
+                type="button"
+                className="primary-button"
+                disabled={busyKey !== null}
+                aria-label={`保存修订方案 ${plan.title}`}
+                onClick={() => { void saveRevisedPlan(plan, steps, effectiveMatterRef) }}>
+                保存修订方案
+              </button>
+              : null}
+            {plan.state === 'draft'
+              ? <>
+                <button
+                  type="button"
+                  className="primary-button"
+                  disabled={busyKey !== null}
+                  aria-label={`签收方案 ${plan.title}`}
+                  onClick={() => { void acceptPlan(plan.planId) }}>
+                  签收方案
+                </button>
+                <span className="control-note">签收仅确认方案范围，不会自动执行。</span>
+              </>
+              : null}
+          </div>
+        </div>
       </div>
-    ))}
+    })}
     {prepared !== null && preparedEstimate !== null
       ? <div className="sage-plan-confirm">
         <SessionEstimatePanel
@@ -250,7 +474,9 @@ export function SessionPlanCard({ plans, onPlansChanged }: {
           }}
         />
         <div className="sage-plan-actions">
-          <button type="button" className="text-button"
+          <button
+            type="button"
+            className="text-button"
             disabled={busyKey !== null}
             aria-label={`提交执行 第 ${String(prepared.stepNo)} 步`}
             onClick={() => { void executePrepared() }}>

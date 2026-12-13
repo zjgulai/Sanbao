@@ -150,6 +150,8 @@ export interface SessionMainColumnProps {
   readonly execution: 'idle' | 'executing'
   readonly lastTurnEnd: string | null
   readonly streamBroken: boolean
+  readonly readOnlyOffline?: boolean
+  readonly onReconnect?: () => void
   readonly streaming: string | null
   readonly streamingReasoning: readonly SessionStreamReasoningBlock[]
   readonly streamPhase: StreamRenderPhase
@@ -224,6 +226,8 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     execution,
     lastTurnEnd,
     streamBroken,
+    readOnlyOffline = false,
+    onReconnect,
     streaming,
     streamingReasoning,
     streamPhase,
@@ -439,12 +443,26 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     })
   }
 
+  const offlineReadOnly = streamBroken || readOnlyOffline
   return <><div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scrollerRef}>
     <div className="message-scroll">
-      {streamBroken
+      {offlineReadOnly
         ? <div className="session-offline-banner" role="status" data-offline-mode="read-only">
-          <span className="sage-tone-badge" data-tone="danger">连接中断 · 本地只读</span>
-          <span>网络暂时不可达，当前以本地缓存只读展示对话记录。未发送草稿与已生成内容均已安全保留，恢复连接后将自动同步。</span>
+          <div className="session-offline-banner-copy">
+            <span className="sage-tone-badge" data-tone="danger">连接中断 · 本地只读</span>
+            <span>网络暂时不可达，当前以本地缓存只读展示对话记录。未发送草稿与已生成内容均已安全保留，恢复连接后将自动同步。</span>
+          </div>
+          {onReconnect === undefined ? null
+            : <button type="button" className="primary-button session-offline-reconnect" onClick={onReconnect}>立即重连同步</button>}
+        </div>
+        : null}
+      {offlineReadOnly && currentDraft !== undefined && currentDraft.trim() !== ''
+        ? <div className="session-offline-draft" data-offline-draft="preserved">
+          <div className="session-offline-draft-head">
+            <span>未发送草稿已自动保存 · 恢复连接后可继续发送</span>
+            <span className="sage-tone-badge">只读保护中</span>
+          </div>
+          <div className="session-offline-draft-body">{currentDraft}</div>
         </div>
         : null}
       <SessionHistoryBanner key={matterRef ?? 'none'} matterRef={matterRef} turnsCount={turns.length} scrollerRef={scrollerRef} />
@@ -534,8 +552,8 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
                   : null}
                 <div className="settling-stale-bar" role="status" aria-live="polite" data-persist-state="local-only">
                   <span>回复已在本机显示，尚未写入会话记录；重新同步完成前以本地保底内容为准。</span>
-                  {onVerifyQueue !== undefined
-                    ? <button type="button" className="text-button" onClick={onVerifyQueue}>重新同步</button>
+                  {onVerifyQueue !== undefined || onReconnect !== undefined
+                    ? <button type="button" className="text-button" onClick={onVerifyQueue ?? onReconnect}>重新同步</button>
                     : null}
                 </div>
               </div>
@@ -621,7 +639,12 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           {...(onSuggest === undefined ? {} : { onSuggest })}
         />
         : null}
-      <SessionPlanCard {...(plans === undefined ? {} : { plans })} {...(onPlansChanged === undefined ? {} : { onPlansChanged })} />
+      <SessionPlanCard
+        {...(plans === undefined ? {} : { plans })}
+        {...(matterRef === undefined ? {} : { matterRef })}
+        {...(onPlansChanged === undefined ? {} : { onPlansChanged })}
+        {...(onSuggest === undefined ? {} : { onReplan: (prompt: string) => onSuggest(prompt, false) })}
+      />
       <div ref={transcriptEndRef} aria-hidden="true" data-transcript-end="true" />
     </div>
   </div>

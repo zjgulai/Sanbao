@@ -199,6 +199,8 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
       // a missing connection is rendered by the section's own honest StatePanel, not by a
       // fabricated page-level reason. 进行中 tracks running instances.
       return <WorkflowsPane
+        onRefresh={refreshNow}
+        onOpenMarket={() => { setExtensionsInitialTab('市场'); setPage('扩展') }}
         onOpenInProgress={() => navigate('进行中')}
         onOpenExpert={(expertId) => { setInitialExpertId(expertId); setPage('专家') }}
         {...(state.kind === 'read' && state.automation !== undefined ? { automation: state.automation } : {})}

@@ -653,7 +653,7 @@ export function DesktopPage({
               {...(onboardingProfile === undefined ? {} : { onboardingProfile })}
               {...homeMatterSections(state, () => setPage('收件'), () => setPage('进行中'), openMatterFromHome)} />
             : <DesktopSessionView title={session.title} execution={session.execution} lastTurnEnd={session.lastTurnEnd}
-              paused={session.paused} streamBroken={session.streamBroken} messages={session.messages}
+              paused={session.paused} streamBroken={session.streamBroken} readOnlyOffline={readOnlyOffline} onReconnect={retry} messages={session.messages}
               turns={session.turns}
               {...(session.messageEditableRefs === undefined ? {} : { messageEditableRefs: session.messageEditableRefs })}
               {...(session.sessionEdits === undefined ? {} : { sessionEdits: session.sessionEdits })}

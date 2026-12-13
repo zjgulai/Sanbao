@@ -60,6 +60,8 @@ export interface DesktopSessionViewProps {
   readonly lastTurnEnd: string | null
   readonly paused: boolean
   readonly streamBroken: boolean
+  readonly readOnlyOffline?: boolean
+  readonly onReconnect?: () => void
   readonly messages: readonly { role: 'user' | 'assistant'; text: string, at?: string | null }[]
   readonly turns?: readonly DesktopTurnStream[]
   readonly messageEditableRefs?: readonly (string | null)[]
@@ -148,7 +150,7 @@ export { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, 
 const MODEL_SETTINGS_FAILURE_KINDS: ReadonlySet<string> = new Set(['quota', 'throttled', 'credential', 'license', 'model-unavailable'])
 
 export function DesktopSessionView({
-  title, execution, lastTurnEnd, paused, streamBroken, messages, turns, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamPhase = 'idle', streamingReasoning = [], pendingSend = null, settlingStale = null,
+  title, execution, lastTurnEnd, paused, streamBroken, readOnlyOffline = false, onReconnect, messages, turns, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamPhase = 'idle', streamingReasoning = [], pendingSend = null, settlingStale = null,
   turnProcess, artifacts, acceptance, onAcceptanceChanged, attachments, participants, companionBrowserEnabled, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null }, queueKnowledgeScopes,
   terminal = null, jobs = null, toolResults = null, plans = null, onPlansChanged, sideChats = null, matterRef, sessionId = null, agentPreset = null, onSideChatChanged, reviews, onReviewsChanged, onTitleCommit,
@@ -644,6 +646,8 @@ export function DesktopSessionView({
           execution={execution}
           lastTurnEnd={lastTurnEnd}
           streamBroken={streamBroken}
+          readOnlyOffline={readOnlyOffline}
+          {...(onReconnect === undefined ? {} : { onReconnect })}
           streaming={streaming}
           streamingReasoning={streamingReasoning}
           streamPhase={streamPhase}
