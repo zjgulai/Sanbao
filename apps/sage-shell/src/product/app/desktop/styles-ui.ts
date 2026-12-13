@@ -14,8 +14,8 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .sg-checkbox { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 24px; color: var(--sage-ink); font-size: var(--sage-fs-body-sm); line-height: 1.5; cursor: pointer; }
 .sage-desktop .sg-checkbox.is-disabled { color: var(--sage-disabled-text); cursor: default; }
 .sage-desktop .sg-checkbox input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
-.sage-desktop .sg-checkbox-box { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 16px; height: 16px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-action-text); }
-.sage-desktop .sg-checkbox input:checked + .sg-checkbox-box { border-color: var(--sage-action); background: var(--sage-action); }
+.sage-desktop .sg-checkbox-box { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 16px; height: 16px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-primary-text); }
+.sage-desktop .sg-checkbox input:checked + .sg-checkbox-box { border-color: var(--sage-primary); background: var(--sage-primary); }
 .sage-desktop .sg-checkbox input:focus-visible + .sg-checkbox-box { outline: none; box-shadow: 0 0 0 2px var(--sage-focus); }
 .sage-desktop .sg-checkbox input:disabled + .sg-checkbox-box { border-color: var(--sage-disabled); background: var(--sage-disabled); color: var(--sage-disabled-text); }
 .sage-desktop .sg-checkbox-label { min-width: 0; overflow-wrap: anywhere; }
@@ -30,15 +30,15 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .sg-field:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text); }
 .sage-desktop .sg-field.is-invalid { border-color: var(--sage-danger); }
 .sage-desktop .sg-field-multiline { min-height: 72px; resize: vertical; }
-.sage-desktop .sg-select { width: 100%; min-height: 32px; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-body-sm); line-height: 1.5; }
+.sage-desktop .sg-select { width: 100%; min-height: 32px; padding: 8px 32px 8px 12px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-body-sm); line-height: 1.5; }
 .sage-desktop .sg-select:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--sage-focus); }
 .sage-desktop .sg-select:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text); }
-.sage-desktop .sg-switch { position: relative; display: inline-flex; align-items: center; flex: none; width: 36px; height: 20px; padding: 4px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-raised); }
-.sage-desktop .sg-switch.is-on { border-color: var(--sage-action); background: var(--sage-action); }
+.sage-desktop .sg-switch { position: relative; display: inline-flex; align-items: center; flex: none; width: 36px; height: 22px; padding: 4px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-raised); }
+.sage-desktop .sg-switch.is-on { border-color: var(--sage-primary); background: var(--sage-primary); }
 .sage-desktop .sg-switch:disabled { border-color: var(--sage-disabled); background: var(--sage-disabled); }
 .sage-desktop .sg-switch:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--sage-focus); }
-.sage-desktop .sg-switch-knob { width: 14px; height: 14px; border-radius: 999px; background: var(--sage-surface); box-shadow: var(--sage-shadow); }
-.sage-desktop .sg-switch.is-on .sg-switch-knob { transform: translateX(16px); }
+.sage-desktop .sg-switch-knob { width: 14px; height: 14px; border-radius: 999px; background: var(--sage-primary-text); box-shadow: var(--sage-shadow); }
+.sage-desktop .sg-switch.is-on .sg-switch-knob { transform: translateX(14px); }
 .sage-desktop .sg-switch:disabled .sg-switch-knob { background: var(--sage-disabled-text); }
 .sage-desktop .sg-choice-chip { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 28px; padding: 4px 12px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-surface); color: var(--sage-muted); font-size: var(--sage-fs-sm); line-height: 1.5; }
 .sage-desktop .sg-choice-chip.is-selected { border-color: var(--sage-brand-border); background: var(--sage-raised); color: var(--sage-ink); }

@@ -80,8 +80,8 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .danger-button { color: var(--sage-danger); border: 1px solid var(--sage-border-tertiary); border-radius: 6px; padding: 8px 16px; min-height: 32px; }
 .sage-desktop .switch-pill { position: relative; display: inline-flex; align-items: center; padding: 4px; width: 36px; height: 22px; border-radius: 999px; background: var(--sage-disabled); border: 1px solid var(--sage-border-tertiary); flex-shrink: 0; transition: background var(--sage-motion), border-color var(--sage-motion); }
 .sage-desktop .switch-pill::after { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--sage-faint); transition: transform var(--sage-motion), background var(--sage-motion); }
-.sage-desktop .switch-pill.active, .sage-desktop .switch-pill[aria-checked="true"] { background: var(--sage-action); border-color: var(--sage-action-hover); }
-.sage-desktop .switch-pill.active::after, .sage-desktop .switch-pill[aria-checked="true"]::after { transform: translateX(14px); background: var(--sage-action-text); }
+.sage-desktop .switch-pill.active, .sage-desktop .switch-pill[aria-checked="true"] { background: var(--sage-primary); border-color: var(--sage-primary); }
+.sage-desktop .switch-pill.active::after, .sage-desktop .switch-pill[aria-checked="true"]::after { transform: translateX(14px); background: var(--sage-primary-text); }
 .sage-desktop .welcome-content { width: min(1360px, calc(100% - 56px)); margin: 8px auto 16px; flex-shrink: 0; }
 .sage-desktop .welcome-heading { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 12px; gap: 8px; text-align: center; }
 .sage-desktop .welcome-heading h1 { font-size: var(--sage-fs-display); line-height: 1.28; font-weight: 600; color: var(--sage-ink); }

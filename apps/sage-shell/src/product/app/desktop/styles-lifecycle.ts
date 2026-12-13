@@ -67,7 +67,8 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .inbox-channel-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .sage-desktop .inbox-channel-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; padding: 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: 10px; }
 .sage-desktop .inbox-field { display: grid; gap: 4px; font-size: var(--sage-fs-sm); color: var(--sage-muted); }
-.sage-desktop .inbox-field input, .sage-desktop .inbox-field select { min-height: 34px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-body-sm); }
+.sage-desktop .inbox-field input { min-height: 34px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-body-sm); }
+.sage-desktop .inbox-field select { min-height: 34px; padding: 8px 32px 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-body-sm); }
 .sage-desktop .inbox-channel-form-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
 .sage-desktop .inbox-channel-form .page-note { grid-column: 1 / -1; margin: 0; }
 /* W9-A2: the shared platform credential card — instance-level, above the channel list. */
@@ -86,7 +87,7 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .inbox-message-unread { color: var(--sage-brand); font-size: var(--sage-fs-xs); line-height: 1; }
 .sage-desktop .inbox-message-text { margin: 0; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .sage-desktop .inbox-message-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.sage-desktop .inbox-link-select { min-height: 30px; max-width: 220px; padding: 4px 8px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-sm); }
+.sage-desktop .inbox-link-select { min-height: 30px; max-width: 220px; padding: 4px 32px 4px 8px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-sm); }
 .sage-desktop .inbox-message-remove-confirm { display: inline-flex; align-items: center; gap: 8px; font-size: var(--sage-fs-sm); color: var(--sage-muted); }
 .sage-desktop .inbox-message-annotate { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; padding: 12px 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: 6px; }
 /* Figma S064/S066: 用量与账单 › 本地用量估算 — records table, price book, period picker. */
@@ -383,7 +384,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .deliverable-select input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
 .sage-desktop .schedule-entry-row { justify-content: space-between; gap: 12px; }
 .sage-desktop .inbox-messages { gap: 12px; }
-.sage-desktop .inbox-delivery-select { min-height: 32px; padding: 4px 8px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-sm); }
+.sage-desktop .inbox-delivery-select { min-height: 32px; padding: 4px 32px 4px 8px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-sm); }
 .sage-desktop .inbox-triage-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
 .sage-desktop .inbox-wake-funnel { gap: 12px; }
 .sage-desktop .inbox-funnel-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }

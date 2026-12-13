@@ -70,7 +70,7 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .sage-desktop .wf-card-scenario { font-size: var(--sage-fs-xs); color: var(--sage-faint); }
 .sage-desktop .wf-card-summary { margin: 0; font-size: var(--sage-fs-body-sm); line-height: 1.5; color: var(--sage-muted); }
 .sage-desktop .wf-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--sage-border-tertiary); }
-.sage-desktop .wf-status-pill { padding: 2px 8px; border-radius: 999px; background: var(--sage-raised); color: var(--sage-faint); font-size: var(--sage-fs-xs); font-weight: 600; white-space: nowrap; flex: none; }
+.sage-desktop .wf-status-pill { padding: 4px 8px; border-radius: 999px; background: var(--sage-raised); color: var(--sage-faint); font-size: var(--sage-fs-xs); font-weight: 600; white-space: nowrap; flex: none; }
 .sage-desktop .wf-status-pill[data-status="live"] { border: 1px solid color-mix(in oklab, var(--sage-success) 35%, transparent); background: var(--sage-surface); color: var(--sage-success); }
 .sage-desktop .wf-disabled-cta { padding: 6px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-disabled); color: var(--sage-disabled-text); font-family: inherit; font-size: var(--sage-fs-body-sm); font-weight: 500; cursor: not-allowed; }
 .sage-desktop .wf-empty-search { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 32px 24px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-surface); text-align: center; }
@@ -81,7 +81,7 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .sage-desktop .wf-drawer-head-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .sage-desktop .wf-drawer-head-copy h2 { margin: 0; font-size: var(--sage-fs-page); line-height: 28px; color: var(--sage-ink); }
 .sage-desktop .wf-drawer-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.sage-desktop .wf-pill { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--sage-border); background: var(--sage-surface); color: var(--sage-muted); font-size: var(--sage-fs-xs); font-weight: 600; }
+.sage-desktop .wf-pill { padding: 4px 8px; border-radius: 999px; border: 1px solid var(--sage-border); background: var(--sage-surface); color: var(--sage-muted); font-size: var(--sage-fs-xs); font-weight: 600; }
 .sage-desktop .wf-drawer-close { width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--sage-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
 .sage-desktop .wf-drawer-close:hover { background: var(--sage-raised); color: var(--sage-ink); }
 .sage-desktop .wf-drawer-desc { margin: 0; font-size: var(--sage-fs-body); line-height: 1.55; color: var(--sage-ink); }

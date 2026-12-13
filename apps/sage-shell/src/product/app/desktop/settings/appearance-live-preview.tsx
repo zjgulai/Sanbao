@@ -12,9 +12,9 @@ import type { DevicePreferenceValues } from './device-preferences.js'
 const STYLE_PREVIEW_META: Readonly<Record<SageStyleName, string>> = {
   'fashion-editorial': '编辑拼贴头像 · Manrope · 圆角 14px',
   sage: '写实头像 · Manrope · 圆角 14px',
-  'sharp-electric': '等距体块头像 · Space Grotesk · 圆角 14px',
-  'comfortable-legible': '平涂插画头像 · 易读字体 · 圆角 14px',
-  'minimal-focus': '线性符号头像 · Geist · 圆角 14px',
+  'sharp-electric': '等距体块头像 · Space Grotesk · 圆角 18px',
+  'comfortable-legible': '平涂插画头像 · 易读字体 · 圆角 12px',
+  'minimal-focus': '线性符号头像 · Geist · 圆角 7px',
   dark: '写实头像 · 深色 · 圆角 14px',
 }
 
@@ -103,8 +103,8 @@ export function AppearanceLivePreview({ style, effectiveTheme }: {
           <span
             className="appearance-preview-chip-primary"
             style={{
-              backgroundColor: tokens.action,
-              color: tokens['action-text'],
+              backgroundColor: tokens.primary,
+              color: tokens['primary-text'],
             }}>
             批准执行
           </span>

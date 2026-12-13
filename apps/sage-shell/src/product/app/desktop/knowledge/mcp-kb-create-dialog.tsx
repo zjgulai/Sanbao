@@ -131,9 +131,9 @@ export function CreateMcpKnowledgeDialog({
   const blocked = busy
     ? '正在创建，请等待本次结果。'
     : loadingServers
-      ? '正在读取已保存的 MCP 连接器…'
+      ? '正在读取已保存的外部连接器…'
       : selectedServer.trim() === ''
-        ? '请先配置并选择一个 MCP 连接器。'
+        ? '请先配置并选择一个外部连接器。'
         : scope === 'workspace' && selectedWorkspaces.length === 0
           ? '至少选择一个可以使用此知识库的工作区。'
           : name.trim() === ''
@@ -227,7 +227,7 @@ export function CreateMcpKnowledgeDialog({
           ? <button type="button" className="text-button" onClick={() => { onClose(); onOpenConnectors() }}>前往连接器配置</button>
           : null}
       </div>
-      : <label className="mcp-field">绑定 MCP 连接器
+      : <label className="mcp-field">绑定外部连接器
         <select className="sg-select" aria-label="选择连接" value={selectedServer}
           onChange={(event) => {
             const nextServer = event.target.value

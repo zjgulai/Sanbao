@@ -235,7 +235,7 @@ const SHARP_ELECTRIC: SageStyleOverlay = Object.freeze({
   'tag-text': '#4f3fbd',
   accent: '#cff240',
   radius: '18px',
-  shadow: '0 8px 24px rgba(20, 18, 43, 0.08)',
+  shadow: '0 12px 32px rgba(20, 18, 43, 0.08), 0 2px 6px rgba(20, 18, 43, 0.04)',
   motion: '160ms cubic-bezier(0.22, 1, 0.36, 1)',
 })
 
@@ -304,7 +304,7 @@ const COMFORTABLE_LEGIBLE: SageStyleOverlay = Object.freeze({
   'tag-text': '#0a5b64',
   accent: '#07717e',
   radius: '12px',
-  shadow: '0 8px 24px rgba(20, 32, 30, 0.07)',
+  shadow: '0 12px 32px rgba(20, 32, 30, 0.08), 0 2px 6px rgba(20, 32, 30, 0.04)',
   motion: '160ms cubic-bezier(0.22, 1, 0.36, 1)',
 })
 
@@ -337,7 +337,7 @@ const MINIMAL_FOCUS: SageStyleOverlay = Object.freeze({
   'tag-text': '#4a4a4a',
   accent: '#ff7227',
   radius: '7px',
-  shadow: '0 8px 24px rgba(10, 10, 10, 0.07)',
+  shadow: '0 12px 32px rgba(10, 10, 10, 0.07), 0 2px 6px rgba(10, 10, 10, 0.04)',
   motion: '160ms cubic-bezier(0.22, 1, 0.36, 1)',
 })
 
@@ -483,7 +483,7 @@ const DARK_STYLE_OVERRIDES: Readonly<Partial<Record<SageStyleName, SageStyleOver
     'tag-text': '#c6bfff',
     disabled: '#201c3a',
     'disabled-text': '#5c577d',
-    shadow: '0 12px 32px rgba(6, 5, 18, 0.50)',
+    shadow: '0 14px 36px rgba(6, 5, 18, 0.50), 0 2px 8px rgba(6, 5, 18, 0.32)',
   }),
   'fashion-editorial': Object.freeze({
     surface: '#1a1815',
@@ -510,7 +510,7 @@ const DARK_STYLE_OVERRIDES: Readonly<Partial<Record<SageStyleName, SageStyleOver
     'tag-text': '#e8b4bc',
     disabled: '#25211d',
     'disabled-text': '#6b655c',
-    shadow: '0 12px 32px rgba(0, 0, 0, 0.45)',
+    shadow: '0 14px 36px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.32)',
   }),
   'comfortable-legible': Object.freeze({
     surface: '#132024',
@@ -537,7 +537,7 @@ const DARK_STYLE_OVERRIDES: Readonly<Partial<Record<SageStyleName, SageStyleOver
     'tag-text': '#9fdce4',
     disabled: '#1a2a2e',
     'disabled-text': '#546b6e',
-    shadow: '0 12px 32px rgba(4, 12, 14, 0.45)',
+    shadow: '0 14px 36px rgba(4, 12, 14, 0.48), 0 2px 8px rgba(4, 12, 14, 0.32)',
   }),
   'minimal-focus': Object.freeze({
     surface: '#161616',
@@ -564,7 +564,7 @@ const DARK_STYLE_OVERRIDES: Readonly<Partial<Record<SageStyleName, SageStyleOver
     'tag-text': '#d4d4d4',
     disabled: '#1e1e1e',
     'disabled-text': '#666666',
-    shadow: '0 12px 32px rgba(0, 0, 0, 0.50)',
+    shadow: '0 14px 36px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.34)',
   }),
 })
 

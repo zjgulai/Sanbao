@@ -143,7 +143,7 @@ export function ExpertKnowledgePanel({
           onChange={(event) => setSelectedBaseId(event.target.value)}>
           {unboundBases.map((base) => (
             <option key={base.baseId} value={base.baseId}>
-              {base.name} · {base.kind === 'mcp' ? '外部 MCP' : '本地库'}
+              {base.name} · {base.kind === 'mcp' ? '外部连接库' : '本地库'}
             </option>
           ))}
         </select>

@@ -389,9 +389,6 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
               onToggle={() => update('theme', option.value)} />)}
           </div>
         </div>
-        {draft !== null && effectiveTheme !== null
-          ? <AppearanceLivePreview style={draft.style} effectiveTheme={effectiveTheme} />
-          : null}
         <div className="appearance-inline-row">
           <span className="appearance-field-label">界面密度</span>
           <SegmentedControl options={APPEARANCE_DENSITY_OPTIONS} value={draft?.density ?? 'follow'}

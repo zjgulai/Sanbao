@@ -59,7 +59,7 @@ export const SAGE_DESKTOP_SIDEBAR_CSS: string = `
 .sage-desktop .sidebar-attention-item:hover { background: var(--sage-surface); }
 .sage-desktop .sidebar-attention-matter { font-size: var(--sage-fs-sm); font-weight: 500; color: var(--sage-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .sage-desktop .sidebar-attention-note { font-size: var(--sage-fs-xs); color: var(--sage-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.sage-desktop .sidebar-attention-badge { flex-shrink: 0; font-size: var(--sage-fs-xs); line-height: 16px; padding: 0 8px; border-radius: 6px; font-weight: 500; background: var(--sage-surface); color: var(--sage-muted); border: 1px solid var(--sage-divider); }
+.sage-desktop .sidebar-attention-badge { flex-shrink: 0; font-size: var(--sage-fs-xs); line-height: 16px; padding: 4px 8px; border-radius: 6px; font-weight: 500; background: var(--sage-surface); color: var(--sage-muted); border: 1px solid var(--sage-divider); }
 .sage-desktop .sidebar-attention-badge[data-attention-kind="approval"] { color: var(--sage-warning); }
 .sage-desktop .sidebar-attention-badge[data-attention-kind="clarification"] { color: var(--sage-brand); }
 .sage-desktop .sidebar-attention-badge[data-attention-kind="failed"] { color: var(--sage-danger); }

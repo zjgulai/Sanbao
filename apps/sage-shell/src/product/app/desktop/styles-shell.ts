@@ -322,7 +322,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .task-template-card { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 16px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); }
 .sage-desktop .task-template-card h3 { margin: 0; font-size: var(--sage-fs-section); line-height: 22px; color: var(--sage-ink); }
 .sage-desktop .task-template-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.sage-desktop .task-template-tag { padding: 2px 8px; border-radius: 999px; background: var(--sage-raised); color: var(--sage-muted); font-size: var(--sage-fs-xs); font-weight: 600; }
+.sage-desktop .task-template-tag { padding: 4px 8px; border-radius: 999px; background: var(--sage-raised); color: var(--sage-muted); font-size: var(--sage-fs-xs); font-weight: 600; }
 .sage-desktop .task-template-time { font-size: var(--sage-fs-sm); color: var(--sage-faint); font-variant-numeric: tabular-nums; }
 .sage-desktop .task-template-desc { margin: 0; font-size: var(--sage-fs-body-sm); line-height: 20px; color: var(--sage-muted); flex: 1; }
 .sage-desktop .task-template-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--sage-border-tertiary); }
@@ -332,7 +332,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .sg-credential-guide { background: var(--sage-surface); border: 1px solid var(--sage-border); border-radius: 14px; padding: 20px; box-shadow: var(--sage-shadow); display: flex; flex-direction: column; gap: 14px; }
 .sage-desktop .sg-credential-guide-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sage-desktop .sg-credential-guide-title { display: flex; flex-direction: column; gap: 4px; }
-.sage-desktop .sg-credential-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--sage-border); background: var(--sage-raised); color: var(--sage-muted); font-size: var(--sage-fs-xs); font-weight: 600; white-space: nowrap; flex: none; }
+.sage-desktop .sg-credential-badge { display: inline-flex; align-items: center; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--sage-border); background: var(--sage-raised); color: var(--sage-muted); font-size: var(--sage-fs-xs); font-weight: 600; white-space: nowrap; flex: none; }
 .sage-desktop .sg-credential-badge[data-tone="warning"] { border-color: color-mix(in oklab, var(--sage-warning) 35%, transparent); background: color-mix(in oklab, var(--sage-warning) 12%, var(--sage-surface)); color: var(--sage-warning); }
 .sage-desktop .sg-credential-badge[data-tone="danger"] { border-color: color-mix(in oklab, var(--sage-danger) 35%, transparent); background: color-mix(in oklab, var(--sage-danger) 12%, var(--sage-surface)); color: var(--sage-danger); }
 .sage-desktop .sg-credential-live, .sage-desktop .sg-credential-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--sage-border-tertiary); font-size: var(--sage-fs-sm); line-height: 20px; }
@@ -347,7 +347,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .usage-menu-head { align-items: flex-start; gap: 10px; }
 .sage-desktop .usage-menu-head-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .sage-desktop .usage-menu-title-row { display: flex; align-items: center; gap: 8px; }
-.sage-desktop .usage-status-pill { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--sage-border); background: var(--sage-surface); color: var(--sage-muted); font-size: var(--sage-fs-xs); font-weight: 600; }
+.sage-desktop .usage-status-pill { padding: 4px 8px; border-radius: 999px; border: 1px solid var(--sage-border); background: var(--sage-surface); color: var(--sage-muted); font-size: var(--sage-fs-xs); font-weight: 600; }
 .sage-desktop .usage-status-pill[data-state="ready"] { border-color: color-mix(in oklab, var(--sage-success) 35%, transparent); color: var(--sage-success); }
 .sage-desktop .usage-close-btn { width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--sage-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
 .sage-desktop .usage-close-btn:hover { background: var(--sage-raised); color: var(--sage-ink); }
@@ -360,12 +360,12 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .appearance-live-preview { display: flex; flex-direction: column; gap: 8px; padding: 12px 0 20px; border-bottom: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .appearance-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sage-desktop .appearance-preview-head h3 { margin: 0; font-size: var(--sage-fs-section); font-weight: 600; color: var(--sage-ink); }
-.sage-desktop .appearance-preview-meta { padding: 2px 10px; border-radius: 999px; background: var(--sage-raised); color: var(--sage-muted); font-size: var(--sage-fs-xs); font-weight: 600; }
+.sage-desktop .appearance-preview-meta { padding: 4px 10px; border-radius: 999px; background: var(--sage-raised); color: var(--sage-muted); font-size: var(--sage-fs-xs); font-weight: 600; }
 .sage-desktop .appearance-preview-stage { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--sage-border); border-radius: 14px; }
 .sage-desktop .appearance-preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sage-desktop .appearance-preview-bar-title { display: flex; align-items: center; gap: 8px; }
 .sage-desktop .appearance-preview-bar-title strong { font-size: var(--sage-fs-section); font-weight: 600; }
-.sage-desktop .appearance-preview-badge { padding: 2px 8px; border-radius: 999px; font-size: var(--sage-fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sage-desktop .appearance-preview-badge { padding: 4px 8px; border-radius: 999px; font-size: var(--sage-fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sage-desktop .appearance-preview-pack { font-size: var(--sage-fs-sm); }
 .sage-desktop .appearance-preview-experts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 720px) { .sage-desktop .appearance-preview-experts { grid-template-columns: 1fr; } }

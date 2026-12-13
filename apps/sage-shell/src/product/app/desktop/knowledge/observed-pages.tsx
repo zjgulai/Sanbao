@@ -132,7 +132,7 @@ function knowledgeBasesView(
               ? <button type="button" className="text-button" aria-label={`带入知识库 ${base.name}`}
                 onClick={() => options.onUseKnowledgeBase!({
                   baseId: base.baseId, kind: isMcp ? 'mcp' : 'local', name: base.name, path: base.path,
-                  notes: isMcp && base.mcpBinding !== undefined ? [`外部 MCP 连接器：${base.mcpBinding.mcpServerName}`] : [`已落盘条目数：${String(base.documentCount)}`],
+                  notes: isMcp && base.mcpBinding !== undefined ? [`外部连接器：${base.mcpBinding.mcpServerName}`] : [`已落盘条目数：${String(base.documentCount)}`],
                 })}>带入会话</button>
               : null}
             <KnowledgeBaseActions baseId={base.baseId} baseName={base.name}

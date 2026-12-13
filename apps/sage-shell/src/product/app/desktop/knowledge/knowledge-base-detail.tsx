@@ -114,7 +114,7 @@ export function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, 
           ? <button type="button" className="text-button" aria-label={`带入知识库 ${name}`}
             onClick={() => {
               const realNotes = base.kind === 'mcp' && base.mcpBinding !== undefined
-                ? [`外部 MCP 连接器：${base.mcpBinding.mcpServerName}`]
+                ? [`外部连接器：${base.mcpBinding.mcpServerName}`]
                 : detail !== null && detail.state === 'read' && detail.entries.length > 0
                   ? detail.entries.slice(0, 5).map((entry) => `${entry.title}：${knowledgeEntrySummary(entry)}`)
                   : [`已落盘条目数：${String(base.documentCount)}`]
