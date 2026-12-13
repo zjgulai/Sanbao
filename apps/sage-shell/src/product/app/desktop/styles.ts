@@ -347,7 +347,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .experts-sections { display: flex; flex-direction: column; gap: 24px; }
 .sage-desktop .experts-group-title { display: flex; align-items: baseline; gap: 12px; margin: 0 0 16px; font-size: var(--sage-fs-section); line-height: 24px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .experts-group-title .extensions-count { font-size: var(--sage-fs-sm); font-weight: 400; color: var(--sage-faint); }
-.sage-desktop .sg-employee-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 0; padding: 4px; list-style: none; }
 /* Keep group columns aligned, capped at six without changing the user's content width. */
 .sage-desktop .experts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(196px, calc((100% - 60px) / 6))), 1fr)); gap: 12px; margin: 0; padding: 4px; list-style: none; }
 .sage-desktop .expert-card, .sage-desktop .sg-employee-card { min-width: 0; min-height: 316px; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 20px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); box-shadow: none; text-align: left; transition: border-color var(--sage-motion); }
@@ -407,7 +406,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .sg-help { display: block; font-size: var(--sage-fs-sm); line-height: 20px; color: var(--sage-faint); margin-top: 8px; }
 
 @media (max-width: 1279px) {
-  .sage-desktop .sg-employee-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sage-desktop .sg-profile-layout { grid-template-columns: 1fr; }
 }
 @media (max-width: 700px) { .sage-desktop .settings-shell { grid-template-columns: minmax(0, 1fr); } }
@@ -426,7 +424,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
   .sage-desktop .desktop-read { flex-wrap: wrap; }
   .sage-desktop .account-row { padding: 4px; gap: 4px; }
   .sage-desktop .experts-page { padding: 20px 16px; }
-  .sage-desktop .sg-employee-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
   .sage-desktop.product-window { height: auto; min-height: 100dvh; flex-direction: column; padding: 0 4px 4px; }
@@ -595,7 +592,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .knowledge-graph-toolbar input { flex: 0 1 280px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-body-sm); }
 .sage-desktop .knowledge-graph-toolbar input::placeholder { color: var(--sage-faint); }
 .sage-desktop .knowledge-graph-count { font-size: var(--sage-fs-body-sm); color: var(--sage-muted); }
-.sage-desktop .knowledge-graph-readonly { font-size: var(--sage-fs-sm); color: var(--sage-faint); border: 1px solid var(--sage-border-tertiary); border-radius: 999px; padding: 4px 12px; }
 .sage-desktop .knowledge-graph-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sage-desktop .knowledge-graph-filters button { padding: 4px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; background: none; color: var(--sage-muted); font-size: var(--sage-fs-sm); }
 .sage-desktop .knowledge-graph-filters button.active { background: var(--sage-overlay); color: var(--sage-ink); border-color: transparent; font-weight: 600; }

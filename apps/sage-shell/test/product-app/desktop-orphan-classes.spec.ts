@@ -10,12 +10,9 @@ const SRC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src')
 
 const LEGACY_TEST_CSS_CLASSES = new Set([
   'activity-card',
-  'knowledge-graph-readonly',
   'mcp-discard',
   'plan-write',
   'run-log-panel',
-  'session-stages',
-  'sg-employee-grid',
 ])
 
 function walkFiles(dir: string, exts: readonly string[], out: string[] = []): string[] {

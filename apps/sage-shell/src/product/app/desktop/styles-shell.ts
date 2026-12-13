@@ -193,15 +193,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
   // the transcript centers at 780px, assistant replies read as an open column instead of one
   // card per message, the header carries the authoritative stage rail, and the composer
   // narrows to the same column while a session is on screen.
-  `.sage-desktop .session-stages { flex: none; }
-.sage-desktop .session-stages ol { display: flex; align-items: center; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
-.sage-desktop .session-stages li { display: flex; align-items: center; gap: 4px; font-size: var(--sage-fs-xs); line-height: 16px; color: var(--sage-faint); white-space: nowrap; }
-.sage-desktop .session-stages li + li::before { content: ""; width: 12px; height: 1px; background: var(--sage-divider); margin: 0 8px; flex: none; }
-.sage-desktop .session-stages li[data-stage-state="done"] { color: var(--sage-muted); }
-.sage-desktop .session-stages li[data-stage-state="active"] { color: var(--sage-ink); font-weight: 600; }
-.sage-desktop .session-stages li[data-stage-state="waiting"] { color: var(--sage-warning); font-weight: 600; }
-.sage-desktop .session-stages li[data-stage-state="error"] { color: var(--sage-danger); font-weight: 600; }
-.sage-desktop .assistant-message { width: 100%; min-width: 0; max-width: 100%; margin-bottom: 24px; padding: 0; border: 0; border-radius: var(--sage-radius); background: transparent; }
+  `.sage-desktop .assistant-message { width: 100%; min-width: 0; max-width: 100%; margin-bottom: 24px; padding: 0; border: 0; border-radius: var(--sage-radius); background: transparent; }
 .sage-desktop .home-composer--session { width: min(780px, calc(100% - 48px)); }`,
   // Shell + home (W2, 2026-11-20): the topline carries a glanceable connection chip beside
   // the bell, the search page's page-hits show their keyboard shortcut, and the home's
