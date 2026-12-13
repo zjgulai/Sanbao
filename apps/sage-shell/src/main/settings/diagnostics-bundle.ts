@@ -60,13 +60,13 @@ export function createDiagnosticBundle(input: DiagnosticExportInput): Diagnostic
   const checks: DiagnosticCheck[] = [
     {
       checkId: 'harness-version',
-      label: 'Harness 版本',
+      label: '运行内核版本',
       state: diagnostics.harnessVersion === null ? 'unknown' : 'pass',
       detail: diagnostics.harnessVersion,
     },
     {
       checkId: 'protocol-version',
-      label: 'Host 协议版本',
+      label: '本地服务协议版本',
       state: diagnostics.protocolVersion === null ? 'unknown' : 'pass',
       detail: diagnostics.protocolVersion,
     },

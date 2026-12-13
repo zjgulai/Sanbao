@@ -114,7 +114,7 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
       ? <p className="page-note" role="status" data-install-state-line={installState.kind}
           {...(failure === null ? {} : { 'data-reason': failure })}>
         {INSTALL_STATE_LABEL[installState.kind]}
-        {installState.kind === 'installed' && installState.generation !== null ? `（世代 ${installState.generation.slice(0, 8)}）` : ''}
+        {installState.kind === 'installed' && installState.generation !== null ? `（版本记录 #${installState.generation.slice(0, 8)}）` : ''}
         {failure === null ? '' : `：${describeReasonFamily(failure)}`}
       </p>
       : null}
@@ -122,7 +122,7 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
       ? <div className="market-card-install" role="note" aria-label={`${entry.displayName} 安装说明`}>
         <p className="page-note">安装规格：<code>{entry.installSpec}</code></p>
         <p className="page-note">权限说明：{entry.permissions}</p>
-        <p className="page-note">安装即一次新世代物化：规格进入安装清单，经 attestation 后原子切换 active 世代——当前运行世代不变，插件将于重载后生效；物化失败会具名回滚。</p>
+        <p className="page-note">安装会写入本地扩展清单并通过完整性校验，当前运行环境不受影响，重启后生效；如安装未完成可在下方查看失败记录并清理。</p>
       </div>
       : null}
   </article>

@@ -19,7 +19,7 @@ const BUNDLE = {
   appVersion: '0.4.2',
   platform: 'darwin',
   checks: [
-    { checkId: 'harness-version', label: 'Harness 版本', state: 'pass', detail: '1.2.3' },
+    { checkId: 'harness-version', label: '运行内核版本', state: 'pass', detail: '1.2.3' },
     { checkId: 'data-root-readable', label: '数据根可读', state: 'fail', detail: '/Users/alice/secret-root' },
     { checkId: 'manifest-verified', label: '安装清单校验', state: 'unknown', detail: null },
   ],
@@ -77,7 +77,7 @@ describe('diagnostics export (R12)', () => {
     await click(button(container, '导出诊断包'))
     expect(calls).toEqual(['/.sage/diagnostics/export'])
     const text = exportSection(container)?.textContent ?? ''
-    expect(text).toContain('Harness 版本')
+    expect(text).toContain('运行内核版本')
     expect(text).toContain('通过')
     expect(text).toContain('数据根可读')
     expect(text).toContain('失败')
@@ -105,7 +105,7 @@ describe('diagnostics export (R12)', () => {
     await click(button(container, '导出诊断包'))
     const text = exportSection(container)?.textContent ?? ''
     expect(text).toContain('诊断包导出失败：')
-    expect(text).not.toContain('Harness 版本')
+    expect(text).not.toContain('运行内核版本')
     expect(container.querySelector('ul[aria-label="诊断检查项"]')).toBeNull()
   })
 

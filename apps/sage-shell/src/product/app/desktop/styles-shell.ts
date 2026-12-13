@@ -333,8 +333,8 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .sg-credential-guide-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sage-desktop .sg-credential-guide-title { display: flex; flex-direction: column; gap: 4px; }
 .sage-desktop .sg-credential-badge { display: inline-flex; align-items: center; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--sage-border); background: var(--sage-raised); color: var(--sage-muted); font-size: var(--sage-fs-xs); font-weight: 600; white-space: nowrap; flex: none; }
-.sage-desktop .sg-credential-badge[data-tone="warning"] { border-color: color-mix(in oklab, var(--sage-warning) 35%, transparent); background: color-mix(in oklab, var(--sage-warning) 12%, var(--sage-surface)); color: var(--sage-warning); }
-.sage-desktop .sg-credential-badge[data-tone="danger"] { border-color: color-mix(in oklab, var(--sage-danger) 35%, transparent); background: color-mix(in oklab, var(--sage-danger) 12%, var(--sage-surface)); color: var(--sage-danger); }
+.sage-desktop .sg-credential-badge[data-tone="warning"] { border-color: color-mix(in oklab, var(--sage-warning) 35%, transparent); background: var(--sage-warning-soft); color: var(--sage-warning); }
+.sage-desktop .sg-credential-badge[data-tone="danger"] { border-color: color-mix(in oklab, var(--sage-danger) 35%, transparent); background: var(--sage-danger-soft); color: var(--sage-danger); }
 .sage-desktop .sg-credential-live, .sage-desktop .sg-credential-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--sage-border-tertiary); font-size: var(--sage-fs-sm); line-height: 20px; }
 .sage-desktop .sg-credential-live { color: var(--sage-ink); }
 .sage-desktop .sg-credential-live-copy { display: inline-flex; align-items: center; gap: 8px; }

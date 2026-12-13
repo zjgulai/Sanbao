@@ -228,11 +228,11 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGran
           : null}
       </p>)}
     </> : null}
-    {lapsed.map((item) => <p className="control-note" key={`lapsed:${item.requestId}`} data-approval-lapsed={item.lapse}>
-      {item.toolName}（{item.requestId}）· 已失效（{item.lapse === 'stopped' ? '会话暂停' : '等待已离开'}）
+    {lapsed.map((item) => <p className="control-note" key={`lapsed:${item.requestId}`} title={item.requestId} data-approval-lapsed={item.lapse}>
+      {item.toolName} · 已失效（{item.lapse === 'stopped' ? '会话暂停' : '等待已离开'}）
     </p>)}
-    {receipts.map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-approval-receipt={receipt.state}>
-      {receipt.requestId}{receipt.outcome !== null ? ` · ${APPROVAL_OUTCOME_LABEL[receipt.outcome]}` : ''}{receipt.via === 'grant' ? ' · 范围自动放行' : ''} · {APPROVAL_RECEIPT_LABEL[receipt.state]}{receipt.code !== null ? `：${describeReasonFamily(receipt.code)}` : ''}
+    {receipts.map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} title={receipt.requestId} data-approval-receipt={receipt.state}>
+      审批回执{receipt.outcome !== null ? ` · ${APPROVAL_OUTCOME_LABEL[receipt.outcome]}` : ''}{receipt.via === 'grant' ? ' · 范围自动放行' : ''} · {APPROVAL_RECEIPT_LABEL[receipt.state]}{receipt.code !== null ? `：${describeReasonFamily(receipt.code)}` : ''}
     </p>)}
     {warning !== null ? <p className="control-note" role="status" data-approval-warning={warning}>{approvalWarningCopy(approvals.pending.length > 0)}</p> : null}
     {note !== '' ? <p className="approval-note" role="status">{note}</p> : null}
@@ -384,16 +384,16 @@ export function ClarificationsSection({ clarifications, onAnswer }: {
       {...(onAnswer === undefined ? {} : { onAnswer })} />)}
     {clarifications.pending.length === 0 && clarifications.deferred.length > 0 ? <strong>暂缓的澄清（{clarifications.deferred.length}）</strong> : null}
     {clarifications.deferred.map((item) => <p className="control-note" key={`deferred:${item.requestId}`} data-clarification-deferred={item.reason}>
-      {item.questions[0]?.question ?? item.requestId} · {item.reason === 'stopped' ? '待继续' : '已中止'}
+      {item.questions[0]?.question ?? '待补充问题'} · {item.reason === 'stopped' ? '待继续' : '已中止'}
     </p>)}
-    {clarifications.receipts.filter((r) => r.state === 'unknown' || r.state === 'aborted').map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-clarification-receipt={receipt.state}>
-      {receipt.requestId} · {CLARIFICATION_RECEIPT_LABEL[receipt.state]}
+    {clarifications.receipts.filter((r) => r.state === 'unknown' || r.state === 'aborted').map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} title={receipt.requestId} data-clarification-receipt={receipt.state}>
+      澄清回执 · {CLARIFICATION_RECEIPT_LABEL[receipt.state]}
     </p>)}
     {clarifications.receipts.some((r) => r.state === 'accepted' || r.state === 'effective')
       ? <details className="clarification-receipts-fold" data-clarification-receipts-fold="true">
         <summary>已确认的澄清回执（{clarifications.receipts.filter((r) => r.state === 'accepted' || r.state === 'effective').length}）</summary>
-        {clarifications.receipts.filter((r) => r.state === 'accepted' || r.state === 'effective').map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-clarification-receipt={receipt.state}>
-          {receipt.requestId} · {CLARIFICATION_RECEIPT_LABEL[receipt.state]}
+        {clarifications.receipts.filter((r) => r.state === 'accepted' || r.state === 'effective').map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} title={receipt.requestId} data-clarification-receipt={receipt.state}>
+          澄清回执 · {CLARIFICATION_RECEIPT_LABEL[receipt.state]}
         </p>)}
       </details>
       : null}

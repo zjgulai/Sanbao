@@ -123,8 +123,8 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .sage-quote-details { padding: 8px 10px; border-radius: 6px; background: var(--sage-raised); display: flex; flex-direction: column; gap: 6px; }
 .sage-desktop .content-review-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .sage-desktop .content-review-diff { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
-.sage-desktop .content-review-diff-del { border-left: 2px solid var(--sage-danger); padding-left: 8px; color: var(--sage-danger); }
-.sage-desktop .content-review-diff-add { border-left: 2px solid var(--sage-brand); padding-left: 8px; color: var(--sage-ink); }
+.sage-desktop .content-review-diff-del { border-left: 2px solid var(--sage-danger); padding: 4px 8px; border-radius: 6px; background: var(--sage-danger-soft); color: var(--sage-danger); }
+.sage-desktop .content-review-diff-add { border-left: 2px solid var(--sage-brand); padding: 4px 8px; border-radius: 6px; background: var(--sage-success-soft); color: var(--sage-ink); }
 .sage-desktop .content-review-proposal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .sage-desktop .delivery-source-verify { padding: 6px 10px; border-radius: 6px; background: var(--sage-raised); }
 .sage-desktop .delivery-appeal-status { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); }

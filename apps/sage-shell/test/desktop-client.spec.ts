@@ -1156,7 +1156,7 @@ describe('R12/R13/R14 diagnostics export, artifact versions and grant scopes', (
     expect(serialized).not.toContain('a'.repeat(64))
     expect(bundle.checks.find((check) => check.checkId === 'data-root-readable')?.detail).toBe('~/Library/Application Support/Sage')
     expect(bundle.checks.find((check) => check.checkId === 'harness-version'))
-      .toEqual({ checkId: 'harness-version', label: 'Harness 版本', state: 'pass', detail: '2.0.10' })
+      .toEqual({ checkId: 'harness-version', label: '运行内核版本', state: 'pass', detail: '2.0.10' })
     expect(bundle.checks.every((check) => ['pass', 'fail', 'unknown'].includes(check.state))).toBe(true)
   })
 

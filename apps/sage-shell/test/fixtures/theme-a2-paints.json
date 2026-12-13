@@ -10,7 +10,7 @@
           "opacity": 1
         },
         "sidebar": {
-          "value": "#f6f8fc",
+          "value": "#f4f6f9",
           "property": "fills",
           "opacity": 1
         },
@@ -20,12 +20,12 @@
           "opacity": 1
         },
         "ink": {
-          "value": "#16283c",
+          "value": "#0f151c",
           "property": "fills",
           "opacity": 1
         },
         "muted": {
-          "value": "#526578",
+          "value": "#424e5c",
           "property": "fills",
           "opacity": 1
         },
@@ -50,7 +50,7 @@
           "opacity": 1
         },
         "accent": {
-          "value": "#396397",
+          "value": "#c8102e",
           "property": "fills",
           "opacity": 1
         },
@@ -70,12 +70,12 @@
           "opacity": 1
         },
         "success": {
-          "value": "#2e7d5b",
+          "value": "#1f6f50",
           "property": "fills",
           "opacity": 1
         },
         "warning": {
-          "value": "#9a5b13",
+          "value": "#8d520e",
           "property": "fills",
           "opacity": 1
         },
@@ -117,7 +117,7 @@
           "opacity": 1
         },
         "ink": {
-          "value": "#14122b",
+          "value": "#0b0a14",
           "property": "fills",
           "opacity": 1
         },
@@ -147,12 +147,12 @@
           "opacity": 1
         },
         "accent": {
-          "value": "#c6f432",
+          "value": "#c8102e",
           "property": "fills",
           "opacity": 1
         },
         "accentText": {
-          "value": "#111111",
+          "value": "#ffffff",
           "property": "fills",
           "opacity": 1
         },
@@ -301,7 +301,7 @@
           "opacity": 1
         },
         "sidebar": {
-          "value": "#f7f6f2",
+          "value": "#f2f6f6",
           "property": "fills",
           "opacity": 1
         },
@@ -311,7 +311,7 @@
           "opacity": 1
         },
         "ink": {
-          "value": "#14201e",
+          "value": "#0c1416",
           "property": "fills",
           "opacity": 1
         },
@@ -341,7 +341,7 @@
           "opacity": 1
         },
         "accent": {
-          "value": "#0f5e6b",
+          "value": "#c8102e",
           "property": "fills",
           "opacity": 1
         },
@@ -438,12 +438,12 @@
           "opacity": 1
         },
         "accent": {
-          "value": "#ff5b1f",
+          "value": "#b53508",
           "property": "fills",
           "opacity": 1
         },
         "accentText": {
-          "value": "#111111",
+          "value": "#ffffff",
           "property": "fills",
           "opacity": 1
         },
@@ -505,7 +505,7 @@
           "opacity": 1
         },
         "ink": {
-          "value": "#e6edf5",
+          "value": "#f0f4f8",
           "property": "fills",
           "opacity": 1
         },
@@ -525,22 +525,22 @@
           "opacity": 1
         },
         "action": {
-          "value": "#4a76ad",
+          "value": "#7aa3d9",
           "property": "fills",
           "opacity": 1
         },
         "actionText": {
-          "value": "#ffffff",
+          "value": "#0f151c",
           "property": "fills",
           "opacity": 1
         },
         "accent": {
-          "value": "#396397",
+          "value": "#f25f71",
           "property": "fills",
           "opacity": 1
         },
         "accentText": {
-          "value": "#ffffff",
+          "value": "#111111",
           "property": "fills",
           "opacity": 1
         },
@@ -622,17 +622,17 @@
           "opacity": 1
         },
         "action": {
-          "value": "#6a4df7",
+          "value": "#a190ff",
           "property": "fills",
           "opacity": 1
         },
         "actionText": {
-          "value": "#ffffff",
+          "value": "#0b0a14",
           "property": "fills",
           "opacity": 1
         },
         "accent": {
-          "value": "#c6f432",
+          "value": "#f25f71",
           "property": "fills",
           "opacity": 1
         },
@@ -729,12 +729,12 @@
           "opacity": 1
         },
         "accent": {
-          "value": "#c8102e",
+          "value": "#f25f71",
           "property": "fills",
           "opacity": 1
         },
         "accentText": {
-          "value": "#ffffff",
+          "value": "#111111",
           "property": "fills",
           "opacity": 1
         },
@@ -816,22 +816,22 @@
           "opacity": 1
         },
         "action": {
-          "value": "#2a7f8d",
+          "value": "#58b4c4",
           "property": "fills",
           "opacity": 1
         },
         "actionText": {
-          "value": "#ffffff",
+          "value": "#0c1416",
           "property": "fills",
           "opacity": 1
         },
         "accent": {
-          "value": "#8fd3dd",
+          "value": "#f25f71",
           "property": "fills",
           "opacity": 1
         },
         "accentText": {
-          "value": "#0c1416",
+          "value": "#111111",
           "property": "fills",
           "opacity": 1
         },
@@ -893,7 +893,7 @@
           "opacity": 1
         },
         "ink": {
-          "value": "#ededed",
+          "value": "#f5f5f5",
           "property": "fills",
           "opacity": 1
         },
@@ -923,12 +923,12 @@
           "opacity": 1
         },
         "accent": {
-          "value": "#ff5b1f",
+          "value": "#ff8a5c",
           "property": "fills",
           "opacity": 1
         },
         "accentText": {
-          "value": "#111111",
+          "value": "#0a0a0a",
           "property": "fills",
           "opacity": 1
         },

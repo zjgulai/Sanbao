@@ -111,9 +111,9 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     const items = menu.querySelectorAll('[role="menuitem"]')
     expect(items).toHaveLength(2)
     expect(items[0]!.textContent).toContain('通过对话创建')
-    expect(items[0]!.textContent).toContain('在新任务中创建个性化 Plugin，并保存在本地使用。')
+    expect(items[0]!.textContent).toContain('在新任务中创建个性化扩展包，并保存在本地使用。')
     expect(items[1]!.textContent).toContain('从扩展市场安装')
-    expect(items[1]!.textContent).toContain('前往「市场」完成预检与世代持久化安装。')
+    expect(items[1]!.textContent).toContain('前往「市场」完成安全校验并安装到本地。')
     await click(items[0] as HTMLElement)
     expect(statusNote(container).textContent).toBe('可在扩展市场安装连接器与技能包，或直接在代码文件夹管理本地扩展。')
   })
@@ -127,8 +127,8 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     const items = menu.querySelectorAll('[role="menuitem"]')
     expect(items).toHaveLength(2)
     expect(items[0]!.textContent).toContain('通过对话创建')
-    expect(items[0]!.textContent).toContain('在新任务中创建个性化 Skill，并保存在本地使用。')
-    expect(items[1]!.textContent).toContain('上传 Skill')
+    expect(items[0]!.textContent).toContain('在新任务中创建个性化技能，并保存在本地使用。')
+    expect(items[1]!.textContent).toContain('导入本地技能')
     expect(items[1]!.textContent).toContain('选择包含 SKILL.md 的技能文件夹，仅安装到本机。')
     await click(items[1] as HTMLElement)
     expect(statusNote(container).textContent).toBe('可在扩展市场安装连接器与技能包，或直接在代码文件夹管理本地扩展。')
@@ -451,7 +451,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     const skillMenu = container.querySelector('[role="menu"][aria-label="技能添加菜单"]')
     expect(skillMenu).not.toBeNull()
     expect(skillMenu?.textContent).toContain('通过对话创建')
-    expect(skillMenu?.textContent).toContain('上传 Skill')
+    expect(skillMenu?.textContent).toContain('导入本地技能')
 
     // 3. QDR.P04.installed.connectors.empty over real controller
     await click(tab(container, '连接器'))
@@ -1027,7 +1027,7 @@ describe('local skill folder import — main-owned pick + token (BR-65)', () => 
   const openSkillForm = async (container: HTMLElement) => {
     await click(tab(container, '技能'))
     await click(control(container, '添加技能'))
-    await click(container.querySelector('[role="menuitem"][aria-label="技能添加 上传 Skill"]') as HTMLElement)
+    await click(container.querySelector('[role="menuitem"][aria-label="技能添加 导入本地技能"]') as HTMLElement)
     return container.querySelector('section[aria-label="登记本机技能"]') as HTMLElement
   }
 
