@@ -49,10 +49,10 @@ export function RepoWikiSection({ projects, onGenerated }: {
     setNotice(explainRefusal('仓库 Wiki 生成未完成', outcome.code))
   }
 
-  return <section className="knowledge-wiki" aria-label="仓库 Wiki">
+  return <section className="usage-card knowledge-wiki" aria-label="仓库 Wiki">
     <header className="automation-runs-head">
       <h2 className="knowledge-wiki-title">仓库 Wiki</h2>
-      <span className="kb-engine-pill">结构感知分块 · 按需只读扫描</span>
+      <span className="sage-tone-badge" data-tone="neutral">结构感知分块 · 按需只读扫描</span>
     </header>
     <p className="page-note">按工作区按需只读扫描生成；严禁读路径自动扫盘，跳过依赖目录与符号链接。</p>
     {notice !== '' ? <p className="page-note" role="status">{notice}</p> : null}
@@ -64,7 +64,7 @@ export function RepoWikiSection({ projects, onGenerated }: {
           {...(project.failureCode === undefined ? {} : { 'data-reason': project.failureCode })}>
           <div className="partition-row-main">
             <strong className="knowledge-wiki-name">{project.title}</strong>
-            <span className="market-badge" data-badge={project.status === 'generated' ? 'state' : 'info'}>
+            <span className="sage-tone-badge" data-tone={project.status === 'generated' ? 'success' : project.status === 'failed' ? 'danger' : 'neutral'}>
               {WIKI_STATUS_LABEL[project.status] ?? project.status}
             </span>
             <small className="page-note">

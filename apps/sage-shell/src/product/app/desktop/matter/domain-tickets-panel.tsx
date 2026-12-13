@@ -29,6 +29,17 @@ const END_REASON_COPY: Record<NonNullable<DesktopDomainTicket['endReason']>, str
   'executor-unbound': '执行器未绑定',
 }
 
+function ticketStateTone(
+  state: DesktopDomainTicket['state'],
+  endReason: DesktopDomainTicket['endReason'],
+): 'success' | 'warning' | 'danger' | 'brand' | 'neutral' {
+  if (state === 'pending') return 'warning'
+  if (state === 'confirmed' || state === 'running') return 'brand'
+  if (endReason === 'succeeded') return 'success'
+  if (endReason === 'failed' || endReason === 'rejected' || endReason === 'executor-unbound') return 'danger'
+  return 'neutral'
+}
+
 /** T15b: the Executor the Ticket's Mandate declares — a preset id resolves to
  *  its expert alias when the registry knows it; a workspace-only binding shows
  *  the deployment default; no workspace is the honest unbound. The wire record
@@ -76,7 +87,7 @@ export function DomainTicketsPanel({ domain, workspaces, onChanged }: {
     <header className="automation-runs-head">
       <h2>自动触发工单</h2>
       {domain.state === 'read' ? (
-        <span className="kb-engine-pill kb-engine-pill-num">
+        <span className="sage-tone-badge" data-tone="neutral">
           {`${String(domain.tickets.length)} 条工单 · ${String(domain.sources.length)} 个来源`}
         </span>
       ) : null}
@@ -93,7 +104,7 @@ export function DomainTicketsPanel({ domain, workspaces, onChanged }: {
               const retryable = ticket.state === 'ended' && (ticket.endReason === 'failed' || ticket.endReason === 'executor-unbound')
               return <li key={ticket.ticketId} className="matter-row" data-ticket-state={ticket.state}>
                 <strong>{ticket.summary}</strong>
-                <span className="control-item-badge">
+                <span className="sage-tone-badge" data-tone={ticketStateTone(ticket.state, ticket.endReason)}>
                   {STATE_COPY[ticket.state]}{ticket.endReason === null ? '' : ` · ${END_REASON_COPY[ticket.endReason]}`}
                 </span>
                 <small>{ticket.instruction.slice(0, 140)}</small>

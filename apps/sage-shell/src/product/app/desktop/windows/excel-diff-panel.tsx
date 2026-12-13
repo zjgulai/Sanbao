@@ -47,6 +47,43 @@ function valueText(value: string | null): string {
   return value === '' ? '（空）' : value
 }
 
+function parseExcelNumeric(value: string | null): { readonly num: number; readonly isPercent: boolean } | null {
+  if (value === null) return null
+  const trimmed = value.trim()
+  if (trimmed === '') return null
+  const isPercent = trimmed.endsWith('%')
+  const raw = (isPercent ? trimmed.slice(0, -1) : trimmed).replace(/,/gu, '').trim()
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/u.test(raw)) return null
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) ? { num: parsed, isPercent } : null
+}
+
+function formatDeltaMagnitude(diff: number, isPercent: boolean): string {
+  const abs = Math.abs(diff)
+  const rounded = Number.isInteger(abs) ? String(abs) : abs.toFixed(2).replace(/\.?0+$/u, '')
+  const sign = diff > 0 ? '+' : '−'
+  return isPercent ? `${sign}${rounded}pp` : `${sign}${rounded}`
+}
+
+export function computeExcelCellDelta(
+  oldValue: string | null,
+  newValue: string | null,
+): { readonly label: string; readonly direction: 'up' | 'down' | 'flat' | 'none' } {
+  const prev = parseExcelNumeric(oldValue)
+  const next = parseExcelNumeric(newValue)
+  if (prev === null || next === null || prev.isPercent !== next.isPercent) {
+    return { label: '—', direction: 'none' }
+  }
+  const diff = next.num - prev.num
+  if (Math.abs(diff) < 1e-9) return { label: '0', direction: 'flat' }
+  const direction = diff > 0 ? 'up' : 'down'
+  const mag = formatDeltaMagnitude(diff, prev.isPercent)
+  if (prev.num === 0) return { label: mag, direction }
+  const pct = (diff / Math.abs(prev.num)) * 100
+  const pctText = `${pct > 0 ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`
+  return { label: `${mag} (${pctText})`, direction }
+}
+
 function observedText(row: ExcelRedlineRow): string {
   if (row.observed === null) return '未找到可核对数值'
   if (row.rule === 'gross-margin') return `毛利率 ${(row.observed * 100).toFixed(1)}%`
@@ -185,22 +222,27 @@ export function ExcelDiffPanel({ reviewId }: { readonly reviewId: string }): Rea
             <th scope="col">变更</th>
             <th scope="col">原值</th>
             <th scope="col">新值</th>
+            <th scope="col">差值 Δ</th>
             <th scope="col">原公式</th>
             <th scope="col">新公式</th>
           </tr>
         </thead>
         <tbody>
           {review.changes.length === 0
-            ? <tr><td colSpan={7} className="excel-diff-value is-empty">两个工作簿的单元格值和公式没有差异。</td></tr>
-            : review.changes.map((change) => <tr key={`${change.sheetName}:${change.cellRef}`}>
-              <td className="excel-diff-sheet">{change.sheetName}</td>
-              <td className="excel-diff-cell-ref">{change.cellRef}</td>
-              <td><span className="excel-diff-kind" data-kind={change.changeType}>{CHANGE_LABEL[change.changeType]}</span></td>
-              <td className={change.oldValue === null ? 'excel-diff-value is-empty' : 'excel-diff-value'}>{valueText(change.oldValue)}</td>
-              <td className={change.newValue === null ? 'excel-diff-value is-empty' : 'excel-diff-value'}>{valueText(change.newValue)}</td>
-              <td className="excel-diff-formula">{formulaText(change.oldFormula)}</td>
-              <td className="excel-diff-formula">{formulaText(change.newFormula)}</td>
-            </tr>)}
+            ? <tr><td colSpan={8} className="excel-diff-value is-empty">两个工作簿的单元格值和公式没有差异。</td></tr>
+            : review.changes.map((change) => {
+              const delta = computeExcelCellDelta(change.oldValue, change.newValue)
+              return <tr key={`${change.sheetName}:${change.cellRef}`}>
+                <td className="excel-diff-sheet">{change.sheetName}</td>
+                <td className="excel-diff-cell-ref">{change.cellRef}</td>
+                <td><span className="excel-diff-kind" data-kind={change.changeType}>{CHANGE_LABEL[change.changeType]}</span></td>
+                <td className={change.oldValue === null ? 'excel-diff-value is-empty' : 'excel-diff-value'}>{valueText(change.oldValue)}</td>
+                <td className={change.newValue === null ? 'excel-diff-value is-empty' : 'excel-diff-value'}>{valueText(change.newValue)}</td>
+                <td className="excel-diff-delta" data-delta-dir={delta.direction}>{delta.label}</td>
+                <td className="excel-diff-formula">{formulaText(change.oldFormula)}</td>
+                <td className="excel-diff-formula">{formulaText(change.newFormula)}</td>
+              </tr>
+            })}
         </tbody>
       </table>
     </section>

@@ -13,7 +13,13 @@ import {
   type DesktopWritebackCard,
 } from './edit-drafts.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import type { DesktopCopyCatalog } from '../ui/copy-catalog-en.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+
+function draftReplaceActionLabel(copy: DesktopCopyCatalog = DESKTOP_COPY): string {
+  return copy.composer.draftReplaceAction ?? DESKTOP_COPY.composer.draftReplaceAction
+}
 
 /**
  * The matter edit-draft shelf: one draft, its diff, and the writeback card.
@@ -41,6 +47,7 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
   /** Background refresh — a save or diff answer must not unmount this section. */
   readonly onChanged?: () => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [busy, setBusy] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -59,7 +66,7 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
   if (slot.state !== 'read') {
     return <section className="edit-drafts-section" aria-label="文件修改草稿">
       <h2>文件修改草稿</h2>
-      <p className="workspace-note" role="status">{matterSelected ? DESKTOP_COPY.common.unavailableFallback : DESKTOP_COPY.composer.draftEmptyNoSelection}</p>
+      <p className="workspace-note" role="status">{matterSelected ? copy.common.unavailableFallback : copy.composer.draftEmptyNoSelection}</p>
     </section>
   }
 
@@ -161,7 +168,7 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
 
   return <section className="edit-drafts-section" aria-label="文件修改草稿">
     <h2>文件修改草稿</h2>
-    <p className="workspace-note">{DESKTOP_COPY.composer.draftIntro}</p>
+    <p className="workspace-note">{copy.composer.draftIntro}</p>
     {slot.drafts.length === 0
       ? <p className="workspace-note" role="status">还没有修改草稿。先从输入区「资料 › 文件夹文件」里引用文件再生成。</p>
       : <ul className="edit-drafts-list" aria-label="修改稿列表">
@@ -178,6 +185,7 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
           {draft.writeback.state === 'written'
             ? <>
                 <span className="edit-draft-writeback">已回写</span>
+                <span className="edit-draft-snapshot-badge">已留存写前备份</span>
                 <button type="button" className="text-button" aria-label={`撤销写回 ${draft.name}`}
                   disabled={busy !== null}
                   onClick={() => { void undoWriteback(draft) }}>
@@ -222,12 +230,12 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
           return (scan.riskLevel === 'high' || scan.riskLevel === 'medium')
             ? <div className="workspace-note compliance-warning" data-risk={scan.riskLevel} aria-label="修改稿合规红线预警">
               <span>合规风险提醒：{scan.summary}</span>
-              <button type="button" className="text-button" aria-label={DESKTOP_COPY.composer.draftReplaceAction}
+              <button type="button" className="text-button" aria-label={draftReplaceActionLabel(copy)}
                 onClick={() => {
                   const cleaned = sanitizeListingCompliance(curText)
                   setDraftText((prev) => ({ ...prev, [selected.draftId]: cleaned.sanitizedText }))
                   setNote(`已替换 ${String(cleaned.replacedCount)} 处违规词，当前风险等级：${cleaned.afterRiskLevel.toUpperCase()}。`)
-                }}>{DESKTOP_COPY.composer.draftReplaceAction}</button>
+                }}>{draftReplaceActionLabel(copy)}</button>
             </div>
             : null
         })()}
@@ -276,9 +284,9 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
   </section>
 }
 
-export function writebackRefusalNote(code: string): string {
+export function writebackRefusalNote(code: string, copy: DesktopCopyCatalog = DESKTOP_COPY): string {
   if (code === 'listing-compliance-blocked') {
-    return DESKTOP_COPY.composer.draftComplianceBlocked
+    return copy.composer.draftComplianceBlocked
   }
   return explainRefusal('写回原文件没成功', code, '原文件没有改动。')
 }

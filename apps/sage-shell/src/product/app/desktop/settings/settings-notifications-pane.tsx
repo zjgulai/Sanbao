@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { NotificationSettingsValues } from '../../../../appservice/contracts.js'
 import { isFeatureWired } from '../../../feature-gate.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
 
@@ -32,6 +32,7 @@ function matrixValue(values: NotificationSettingsValues, type: string, channel: 
 }
 
 export function NotificationsPane({ settings }: { readonly settings?: SettingsController } = {}): ReactNode {
+  const copy = useDesktopCopy()
   const [snapshot, setSnapshot] = useState<SettingsControllerSnapshot | null>(settings?.snapshot() ?? null)
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
@@ -101,12 +102,12 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
   }
 
   const headerNote = settings === undefined
-    ? `${DESKTOP_COPY.settings.notificationsSubtitle}（当前只读）`
+    ? `${copy.settings.notificationsSubtitle}（当前只读）`
     : readKind === 'pending'
-      ? `${DESKTOP_COPY.settings.notificationsSubtitle}（正在加载…）`
+      ? `${copy.settings.notificationsSubtitle}（正在加载…）`
       : readKind === 'read'
-        ? DESKTOP_COPY.settings.notificationsSubtitle
-        : `${DESKTOP_COPY.settings.notificationsSubtitle}（设置没加载出来）`
+        ? copy.settings.notificationsSubtitle
+        : `${copy.settings.notificationsSubtitle}（设置没加载出来）`
 
   return <section className="settings-observed settings-notifications" aria-label="通知">
     <header>

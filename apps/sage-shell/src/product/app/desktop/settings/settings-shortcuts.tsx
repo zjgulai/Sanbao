@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/icons.js'
 import { readLocalJsonMap, writeLocalJsonMap } from '../session/session-window-bag.js'
 import type { SettingsController } from './settings-controller.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { SHORTCUT_GROUPS, shortcutCommandFor } from './settings-observed.js'
 import { Kbd } from './display.js'
 import { Modal } from '../ui/dialog.js'
@@ -138,6 +138,7 @@ function SendShortcutSelect({ value = 'Enter', onChange }: {
  *  observed interaction). When `settings` is supplied, custom shortcuts and the send shortcut
  *  persist locally on this device. */
 export function ShortcutsPane({ settings }: { readonly settings?: SettingsController } = {}): ReactNode {
+  const copy = useDesktopCopy()
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   // R6: the controller's shortcuts family is the source of truth once it exists. The window-name
@@ -236,12 +237,12 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
     })
   }
   const headerNote = settings === undefined
-    ? `${DESKTOP_COPY.settings.shortcutsSubtitle}（当前只读）`
+    ? `${copy.settings.shortcutsSubtitle}（当前只读）`
     : readKind === 'pending'
-      ? `${DESKTOP_COPY.settings.shortcutsSubtitle}（正在加载…）`
+      ? `${copy.settings.shortcutsSubtitle}（正在加载…）`
       : readKind === 'read'
-        ? DESKTOP_COPY.settings.shortcutsSubtitle
-        : `${DESKTOP_COPY.settings.shortcutsSubtitle}（设置没加载出来）`
+        ? copy.settings.shortcutsSubtitle
+        : `${copy.settings.shortcutsSubtitle}（设置没加载出来）`
   const q = query.trim().toLowerCase()
   const total = SHORTCUT_GROUPS.reduce((count, group) => count + group.rows.length, 0)
   const customCount = Object.keys(customShortcuts).filter((k) => customShortcuts[k]).length
@@ -250,10 +251,10 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
     .filter((group) => group.rows.length > 0)
   const defaultCombo = (label: string): string =>
     SHORTCUT_GROUPS.flatMap((group) => group.rows).find((row) => row.label === label)?.keys?.join(' + ') ?? ''
-  return <section className="settings-observed" aria-label={DESKTOP_COPY.settings.shortcutsTitle}>
+  return <section className="settings-observed" aria-label={copy.settings.shortcutsTitle}>
     <header>
       <div className="settings-pane-head">
-        <h2>{DESKTOP_COPY.settings.shortcutsTitle}</h2>
+        <h2>{copy.settings.shortcutsTitle}</h2>
         {saveNotice === '已保存' ? <span className="settings-saved-pill" role="status">✓ 已保存</span> : null}
       </div>
       <p>{headerNote} 冲突时会提示不会覆盖；中文输入法打字时不会误触发。</p>

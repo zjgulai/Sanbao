@@ -23,10 +23,10 @@ export function OrchestrationEvolutionSection({ runs }: { readonly runs: readonl
   const [notice, setNotice] = useState<string | null>(null)
 
   if (report.failedSteps === 0) {
-    return <div aria-label="失败汇总与改进建议">
+    return <section className="usage-card" aria-label="失败汇总与改进建议">
       <h3>失败汇总与改进建议</h3>
       <p className="workspace-note">运行记录里没有失败的步骤。</p>
-    </div>
+    </section>
   }
 
   const save = async (reason: string) => {
@@ -52,7 +52,7 @@ export function OrchestrationEvolutionSection({ runs }: { readonly runs: readonl
     }
   }
 
-  return <div aria-label="失败汇总与改进建议">
+  return <section className="usage-card" aria-label="失败汇总与改进建议">
     <h3>失败汇总与改进建议</h3>
     <p className="workspace-note">
       {`已检查最近 ${String(report.runsScanned)} 条记录，共有 ${String(report.failedSteps)} 个失败步骤。`}
@@ -81,9 +81,9 @@ export function OrchestrationEvolutionSection({ runs }: { readonly runs: readonl
               生成提案
             </button>}
         </div>
-        <span className="control-item-badge">{`${String(cluster.count)} 次`}</span>
+        <span className="sage-tone-badge" data-tone="warning">{`${String(cluster.count)} 次`}</span>
       </li>)}
     </ul>
     {notice !== null ? <p className="workspace-note" role="status">{notice}</p> : null}
-  </div>
+  </section>
 }

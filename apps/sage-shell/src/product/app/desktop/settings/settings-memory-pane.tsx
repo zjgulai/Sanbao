@@ -8,7 +8,7 @@ import {
   type MemoryItemEntry,
   type MemoryReadResult,
 } from './memory-directory.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 /** S070 (Figma 设置 › 记忆): the personal-memory pane over `/.sage/memory`.
@@ -32,6 +32,7 @@ function sourceLine(item: MemoryItemEntry): string {
 }
 
 export function MemoryPane(): ReactNode {
+  const copy = useDesktopCopy()
   const [snapshot, setSnapshot] = useState<MemoryReadResult | 'loading'>('loading')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -75,9 +76,9 @@ export function MemoryPane(): ReactNode {
     </section>
   }
   if (snapshot.state !== 'read') {
-    return <section className="settings-observed settings-memory" aria-label={DESKTOP_COPY.settings.memoryTitle}>
-      <header><h2>{DESKTOP_COPY.settings.memoryTitle}</h2></header>
-      <p className="settings-observed-note" data-reason={snapshot.code ?? snapshot.state}>{DESKTOP_COPY.common.unavailableFallback}</p>
+    return <section className="settings-observed settings-memory" aria-label={copy.settings.memoryTitle}>
+      <header><h2>{copy.settings.memoryTitle}</h2></header>
+      <p className="settings-observed-note" data-reason={snapshot.code ?? snapshot.state}>{copy.common.unavailableFallback}</p>
     </section>
   }
 
@@ -131,7 +132,7 @@ export function MemoryPane(): ReactNode {
       <div className="settings-observed-row">
         <span className="settings-row-text">
           <strong>自动记忆</strong>
-          <small>{DESKTOP_COPY.settings.memoryAutoNote}</small>
+          <small>{copy.settings.memoryAutoNote}</small>
         </span>
         <button type="button" role="switch"
           className={`switch-pill${settings.autoMemory ? ' active' : ''}`}
@@ -178,7 +179,7 @@ export function MemoryPane(): ReactNode {
       <div className="settings-observed-row">
         <span className="settings-row-text">
           <strong>对话时参考记忆</strong>
-          <small>{DESKTOP_COPY.settings.memoryRecallNote}</small>
+          <small>{copy.settings.memoryRecallNote}</small>
         </span>
         <button type="button" role="switch"
           className={`switch-pill${settings.recallEnabled ? ' active' : ''}`}

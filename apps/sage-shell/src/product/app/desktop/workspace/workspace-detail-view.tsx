@@ -4,7 +4,8 @@ import type { DesktopMatterLinks, DesktopMatterList, DesktopReadoutKnowledge, De
 import type { DesktopEditDraftSlot } from '../composer/edit-drafts.js'
 import type { listDesktopFileCandidates } from '../composer/files.js'
 import { Button, IconButton } from '../ui/button.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
@@ -72,6 +73,7 @@ export function WorkspaceDetailView({
   matterSelected,
   onDraftsChanged,
 }: WorkspaceDetailViewProps): ReactNode {
+  const copy = useDesktopCopy()
   const [copied, setCopied] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [ruleCount, setRuleCount] = useState<number | null>(null)
@@ -121,10 +123,10 @@ export function WorkspaceDetailView({
           <Button
             variant="ghost"
             icon="back"
-            aria-label={DESKTOP_COPY.workspace.backToOverview}
+            aria-label={copy.workspace.backToOverview}
             onClick={onBackToOverview}
           >
-            {DESKTOP_COPY.workspace.backToOverview}
+            {copy.workspace.backToOverview}
           </Button>
           <span
             className="ws-card-badge"
@@ -147,10 +149,10 @@ export function WorkspaceDetailView({
               <button
                 type="button"
                 className="text-button"
-                aria-label={DESKTOP_COPY.workspace.copyPath}
+                aria-label={copy.workspace.copyPath}
                 onClick={() => { void handleCopyPath() }}
               >
-                {copied ? DESKTOP_COPY.workspace.copyPathDone : DESKTOP_COPY.workspace.copyPath}
+                {copied ? copy.workspace.copyPathDone : copy.workspace.copyPath}
               </button>
             </div>
           </div>
@@ -160,10 +162,10 @@ export function WorkspaceDetailView({
           <Button
             variant="primary"
             icon="plus"
-            aria-label={DESKTOP_COPY.workspace.newTaskInWorkspaceButton}
+            aria-label={copy.workspace.newTaskInWorkspaceButton}
             onClick={() => onNewTaskInWorkspace(entry.workspaceId, entry.title)}
           >
-            {DESKTOP_COPY.workspace.newTaskInWorkspaceButton}
+            {copy.workspace.newTaskInWorkspaceButton}
           </Button>
           <IconButton
             icon="more"
@@ -250,6 +252,7 @@ export function WorkspaceDetailView({
           />
         )}
       </div>
+      <FeatureGateNotice gateId="workspace.member-sharing" variant="inline" compact />
     </section>
   )
 }

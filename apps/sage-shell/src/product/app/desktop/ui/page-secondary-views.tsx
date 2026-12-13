@@ -29,7 +29,7 @@ import { AllTasksEntry } from '../session/all-tasks-entry.js'
 import { openDesktopArtifact } from '../session/artifacts.js'
 import { createDesktopPlan } from '../session/plans.js'
 import type { DesktopSession } from '../session/session.js'
-import type { SessionControlResult } from '../session/session-controls.js'
+import { answerDesktopApproval, describeControlRefusal, type SessionControlResult } from '../session/session-controls.js'
 import type { DevicePreferencesController } from '../settings/device-preferences.js'
 import type { InstanceCredentialController } from '../settings/instance-credential.js'
 import type { ModelRoutesController } from '../settings/model-routes.js'
@@ -282,6 +282,17 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         list={state.kind === 'read' ? state.matterList : undefined}
         navigate={navigate}
         onRetry={retry}
+        {...(session !== undefined && session.approvals?.state === 'read' && session.approvals.pending.length > 0
+          ? {
+            pendingApprovalsByMatter: { [session.context.matterRef]: session.approvals.pending },
+            onAnswerApproval: async (matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected') => {
+              const res = await answerDesktopApproval(matterRef, requestId, outcome)
+              if (res.ok) refreshNow()
+              else setNotice(describeControlRefusal(res.code) ?? '审批提交未生效，请进入会话处理。')
+              return res
+            },
+          }
+          : {})}
         {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
           ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
           : {})}

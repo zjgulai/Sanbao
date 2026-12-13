@@ -131,7 +131,7 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
   return <section className="usage-card schedule-panel" aria-label="本机提醒">
     <header className="automation-runs-head">
       <h2>本机提醒</h2>
-      <span className="control-item-badge">{String(catalog.entries.length)} 条</span>
+      <span className="sage-tone-badge" data-tone="neutral">{String(catalog.entries.length)} 条</span>
     </header>
     <p className="page-note">由本机调度服务持久保存；到期后把提示词送回原会话。「已送达」以送达回执为准，不以时钟推断。</p>
     {notice !== '' ? <p className="page-note" role="status">{notice}</p> : null}
@@ -142,7 +142,7 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
           data-entry-id={entry.id} data-status={entry.status}>
           <div className="automation-definition-main">
             <strong>{entry.title}</strong>
-            <span className="control-item-badge">{entry.kind} · {entryStatus(entry)}</span>
+            <span className="sage-tone-badge" data-tone={entry.status === 'active' ? 'brand' : 'neutral'}>{entry.kind} · {entryStatus(entry)}</span>
             <small>计划 {formatMoment(entry.scheduledAt)} · {deliveryText(entry)}</small>
             <small>归属会话：{entry.sessionId}</small>
             {entry.prompt === null ? null : <small>提示词：{entry.prompt}</small>}

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { DesktopReadoutDiagnostics } from '../client/client.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { DiagnosticsExportSection, type DiagnosticsTrajectoryInput } from './diagnostics-export-section.js'
 import { RecentRefusalsSection } from './recent-refusals-section.js'
 
@@ -23,10 +23,11 @@ export function DiagnosticsPane({
   readonly activeSession?: DiagnosticsTrajectoryInput | null
   readonly onOpenAbout?: () => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   return (
-    <section className="settings-pane" aria-label={DESKTOP_COPY.settings.diagnosticsTitle}>
-      <h1>{DESKTOP_COPY.settings.diagnosticsTitle}</h1>
-      <p className="page-note">{DESKTOP_COPY.settings.diagnosticsSubtitle}</p>
+    <section className="settings-pane" aria-label={copy.settings.diagnosticsTitle}>
+      <h1>{copy.settings.diagnosticsTitle}</h1>
+      <p className="page-note">{copy.settings.diagnosticsSubtitle}</p>
       <section className="settings-observed-group settings-observed-card" aria-label="客户端构建概览">
         <div className="settings-profile-row">
           <span className="settings-row-text">

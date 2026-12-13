@@ -18,6 +18,7 @@ import { useState, type ReactNode } from 'react'
 
 import { filterDiscussions, filterIssues, filterProjects, filterWorkItems, issueCountByProject } from '../../../../domain/collaboration.js'
 import { Icon } from '../ui/icons.js'
+import { PageHeader } from '../ui/page-header.js'
 import {
   readRunHistory,
   readRunHistoryDetail,
@@ -548,6 +549,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
   }
 
   return <section className={embedded ? 'collaboration-embedded' : 'collaboration-page'} aria-label="协作">
+    {embedded ? null : <PageHeader title="项目协作" subtitle={SECTION_LABEL[section]} />}
     <div className="collaboration-topbar">
       <div className="page-tabs" role="tablist" aria-label="对象类型" onKeyDown={handleTablistKeyDown}>
         {(['projects', 'discussions', 'my-work', 'runs'] as const).map((value) => <button key={value} type="button" role="tab"
@@ -632,7 +634,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
       </div>
     </div>
     <TabPanel id="collaboration-section-panel" labelledBy={`collaboration-section-tab-${section}`}>
-    {embedded ? <h2>{SECTION_LABEL[section]}</h2> : <h1>{SECTION_LABEL[section]}</h1>}
+    {embedded ? <h2>{SECTION_LABEL[section]}</h2> : null}
 
     {view === 'draft'
       ? <section className="collaboration-draft" aria-label="新建表单">

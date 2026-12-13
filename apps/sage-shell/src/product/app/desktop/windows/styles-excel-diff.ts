@@ -32,6 +32,9 @@ export const SAGE_EXCEL_DIFF_CSS = `
 .sage-desktop .excel-diff-sheet { color: var(--sage-muted); white-space: nowrap; }
 .sage-desktop .excel-diff-value { color: var(--sage-ink); overflow-wrap: anywhere; max-width: 220px; }
 .sage-desktop .excel-diff-value.is-empty { color: var(--sage-faint); }
+.sage-desktop .excel-diff-delta { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 500; color: var(--sage-muted); }
+.sage-desktop .excel-diff-delta[data-delta-dir="up"] { color: var(--sage-success); }
+.sage-desktop .excel-diff-delta[data-delta-dir="down"] { color: var(--sage-danger); }
 .sage-desktop .excel-diff-formula { color: var(--sage-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--sage-fs-xs); overflow-wrap: anywhere; max-width: 260px; }
 .sage-desktop .excel-diff-kind { font-size: var(--sage-fs-xs); white-space: nowrap; }
 .sage-desktop .excel-diff-kind[data-kind="added"] { color: var(--sage-success); }

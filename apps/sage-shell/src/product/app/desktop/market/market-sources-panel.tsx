@@ -47,7 +47,7 @@ export function MarketSourcesPanel({
     return false
   }
 
-  return <section className="preset-skills" aria-label="目录来源管理">
+  return <section className="usage-card preset-skills" aria-label="目录来源管理">
     <p className="page-note">同一时间激活一个目录源浏览；自定义来源仅允许 HTTPS 且阻断私网地址。</p>
     {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
     <ul className="settings-list" aria-label="目录源列表">
@@ -55,7 +55,8 @@ export function MarketSourcesPanel({
         const isActive = src.id === activeId
         return <li key={src.id} className="settings-observed-row" data-source-id={src.id}>
           <span className="settings-row-text">
-            <strong>{src.name}{isActive ? ' · 当前激活' : ''}</strong>
+            <strong>{src.name}</strong>
+            {isActive ? <span className="sage-tone-badge" data-tone="success">当前激活</span> : null}
             <small>{src.description}{src.url !== null ? ` · ${src.url}` : ''}</small>
           </span>
           <span className="page-tools">

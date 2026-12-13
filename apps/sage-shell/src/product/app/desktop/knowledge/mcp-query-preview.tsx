@@ -57,16 +57,16 @@ export function ExternalQueryPreview({
             ? { 'data-reason': phase.reason }
             : {})}>
           {phase.state === 'hit'
-            ? <><p className="page-note">有命中 · {String(phase.total)} 条</p><ItemList outcome={phase} /></>
+            ? <><p className="page-note"><span className="sage-tone-badge" data-tone="success">有命中</span> · {String(phase.total)} 条</p><ItemList outcome={phase} /></>
             : phase.state === 'empty'
-              ? <p className="page-note">无命中。</p>
+              ? <p className="page-note"><span className="sage-tone-badge" data-tone="neutral">无命中</span>。</p>
               : phase.state === 'partial'
-                ? <><p className="page-note">部分结果 · {String(phase.total)} 条（服务端标记不完整）</p><ItemList outcome={phase} /></>
+                ? <><p className="page-note"><span className="sage-tone-badge" data-tone="warning">部分结果</span> · {String(phase.total)} 条（服务端标记不完整）</p><ItemList outcome={phase} /></>
                 : phase.state === 'denied'
-                  ? <p className="page-note">无权限：服务端拒绝了本次查询。</p>
+                  ? <p className="page-note"><span className="sage-tone-badge" data-tone="danger">无权限</span>：服务端拒绝了本次查询。</p>
                   : phase.state === 'timeout'
-                    ? <p className="page-note">超时：服务端未在预算内返回。</p>
-                    : <p className="page-note">未知：查询接口未接通或返回无法识别。</p>}
+                    ? <p className="page-note"><span className="sage-tone-badge" data-tone="danger">超时</span>：服务端未在预算内返回。</p>
+                    : <p className="page-note"><span className="sage-tone-badge" data-tone="neutral">未知</span>：查询接口未接通或返回无法识别。</p>}
         </div>}
   </section>
 }

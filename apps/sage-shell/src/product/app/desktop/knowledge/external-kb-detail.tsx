@@ -23,7 +23,12 @@ export function ExternalKnowledgeBaseDetail({ base, onSaved }: { readonly base: 
     ? '连接已被删除'
     : binding.connectorRemovedReason === 'connector-removed' ? '连接已被删除' : binding.connectorRemovedReason
   return <section className="usage-card" aria-label="外部连接知识库详情">
-    <h2>外部连接库</h2>
+    <header className="automation-runs-head">
+      <h2>外部连接库</h2>
+      <span className="sage-tone-badge" data-tone={binding.connectorRemoved === true ? 'danger' : 'success'}>
+        {binding.connectorRemoved === true ? `连接已移除（${removedReason}）` : '已绑定'}
+      </span>
+    </header>
     <dl className="market-card-facts">
       <div><dt>连接器</dt><dd>{binding.mcpServerName}</dd></div>
       <div><dt>资料归属</dt><dd data-ownership-scope={binding.ownershipScope ?? 'personal'}>{OWNERSHIP_LABELS[binding.ownershipScope ?? 'personal']}</dd></div>
@@ -33,7 +38,7 @@ export function ExternalKnowledgeBaseDetail({ base, onSaved }: { readonly base: 
           : range.rangeMode === 'entire_connection' ? '整个连接' : `指定文档或容器 · ${String(range.containerRefs.length)} 项`}
       </dd></div>
       {range !== undefined
-        ? <div><dt>范围校验</dt><dd data-validation-state={range.validationState}>{VALIDATION_LABELS[range.validationState] ?? range.validationState}</dd></div>
+        ? <div><dt>范围校验</dt><dd data-validation-state={range.validationState}><span className="sage-tone-badge" data-tone={range.validationState === 'verified' ? 'success' : range.validationState === 'stale' ? 'danger' : 'warning'}>{VALIDATION_LABELS[range.validationState] ?? range.validationState}</span></dd></div>
         : null}
       <div><dt>文档数</dt><dd data-document-count="unknown">未知</dd></div>
       <div><dt>状态</dt><dd>{binding.connectorRemoved === true ? `连接已移除（${removedReason}）` : '已绑定'}</dd></div>

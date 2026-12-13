@@ -189,6 +189,9 @@ export function DomainSourcesPanel({ sources, workspaces, onChanged }: {
           return <li key={info.rowKey} className="matter-row" data-source-armed={source.armed ? 'true' : 'false'}>
             <div className="partition-row-main">
               <strong>{info.title}</strong>
+              <span className="sage-tone-badge" data-tone={source.armed ? 'success' : 'neutral'}>
+                {source.armed ? '监听中' : '已停用'}
+              </span>
               <small>{info.detail}</small>
             </div>
             {source.kind === 'webhook'

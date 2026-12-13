@@ -12,7 +12,8 @@ import { encodeQrMatrix, encodeQrPathData } from '../../../qr-encoder.js'
 import { createDesktopKnowledgeBase, type DesktopReadoutDiagnostics } from '../client/client.js'
 import type { SessionControlResult } from '../session/session-controls.js'
 import type { DesktopApprovalGrant } from '../session/session.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import type { SettingsController } from './settings-controller.js'
 
@@ -84,6 +85,7 @@ export function SettingsSandboxCompanionsSection({
   readonly activeApprovalGrants?: readonly DesktopApprovalGrant[] | undefined
   readonly onRevokeApprovalGrant?: ((grantId: string) => Promise<SessionControlResult>) | undefined
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [state, setState] = useState<SandboxCapabilitiesViewState>(() => ({
     ...DEFAULT_VIEW,
     ...initialState,
@@ -196,7 +198,7 @@ export function SettingsSandboxCompanionsSection({
 
   return (
     <section className="settings-observed-group" aria-label="文件与工具安全权限">
-      <h3>{DESKTOP_COPY.settings.sandboxTitle}</h3>
+      <h3>{copy.settings.sandboxTitle}</h3>
       <ul>
         <li className="settings-observed-row">
           <span className="settings-row-text">
@@ -311,6 +313,7 @@ export function SettingsSandboxCompanionsSection({
           <span className="settings-observed-state">默认锁定</span>
         </li>
       </ul>
+      <FeatureGateNotice gateId="automation.computer-use" variant="inline" compact />
       {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
       {activeApprovalGrants !== undefined
         ? <section className="settings-observed-group" aria-label="已保存的自动放行授权">

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { DiagnosticBundle } from '../../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { exportScrubbedTrajectoryJsonl } from '../../../models/trajectory-export.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 /** R12: 诊断包导出。渲染面只取 `label` 与三态——`detail` 从不进入 DOM，因为它是唯一可能
@@ -70,6 +70,7 @@ export interface DiagnosticsTrajectoryInput {
 }
 
 export function DiagnosticsExportSection({ activeSession }: { readonly activeSession?: DiagnosticsTrajectoryInput | null } = {}): ReactNode {
+  const copy = useDesktopCopy()
   const [outcome, setOutcome] = useState<DiagnosticExportOutcome>({ state: 'idle' })
   const [latencyMs, setLatencyMs] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
@@ -124,14 +125,14 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
       })
       const body: unknown = await response.json().catch(() => undefined)
       if (response.ok && isPlainRecord(body) && body.state === 'opened') {
-        setCrashDumpNote(DESKTOP_COPY.settings.diagnosticsOpenCrashDumpsOpened)
+        setCrashDumpNote(copy.settings.diagnosticsOpenCrashDumpsOpened)
         return
       }
       const code = isPlainRecord(body) && typeof body.code === 'string' && body.code !== '' ? body.code : null
       const reason = code ?? (response.ok ? 'crash-dumps-open-failed' : `crash-dumps-open-http-${String(response.status)}`)
-      setCrashDumpNote(explainRefusal(DESKTOP_COPY.settings.diagnosticsOpenCrashDumpsFailedPrefix, reason))
+      setCrashDumpNote(explainRefusal(copy.settings.diagnosticsOpenCrashDumpsFailedPrefix, reason))
     } catch {
-      setCrashDumpNote(explainRefusal(DESKTOP_COPY.settings.diagnosticsOpenCrashDumpsFailedPrefix, 'crash-dumps-open-request-failed'))
+      setCrashDumpNote(explainRefusal(copy.settings.diagnosticsOpenCrashDumpsFailedPrefix, 'crash-dumps-open-request-failed'))
     } finally {
       setOpeningCrashDumps(false)
     }
@@ -208,12 +209,12 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
   }
   return <section className="diagnostics-export" aria-label="诊断包导出">
     <h2>诊断包</h2>
-    <p className="page-note">{DESKTOP_COPY.settings.diagnosticsNote}</p>
+    <p className="page-note">{copy.settings.diagnosticsNote}</p>
     <p className="page-note" data-diagnostic-export-scope="summary-only">默认导出只含检查项与状态；不含会话全文、查询正文、密钥与令牌。技术标识默认折叠。</p>
     <div className="sg-row-actions">
       <button type="button" className="text-button" aria-label="导出诊断包" disabled={busy} onClick={() => { void run() }}>导出诊断包</button>
       <button type="button" className="text-button" aria-label="重新检测运行健康度" disabled={busy} onClick={() => { void run() }}>重新检测</button>
-      <button type="button" className="text-button" aria-label={DESKTOP_COPY.settings.diagnosticsOpenCrashDumps} disabled={openingCrashDumps} onClick={() => { void openCrashDumps() }}>{DESKTOP_COPY.settings.diagnosticsOpenCrashDumps}</button>
+      <button type="button" className="text-button" aria-label={copy.settings.diagnosticsOpenCrashDumps} disabled={openingCrashDumps} onClick={() => { void openCrashDumps() }}>{copy.settings.diagnosticsOpenCrashDumps}</button>
       <button type="button" className="text-button" aria-label="导出脱敏轨迹" onClick={exportTrajectory}>导出脱敏轨迹</button>
     </div>
     {crashDumpNote !== null ? <p className="page-note" role="status">{crashDumpNote}</p> : null}

@@ -4,6 +4,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { handleTablistKeyDown } from '../ui/tablist.js'
+import { StatePanel } from '../ui/state-panel.js'
 import { ArtifactVersionBrowser } from './artifact-version-browser.js'
 import { DeliverablePreviewPanel } from './deliverable-preview-panel.js'
 import { exportDesktopArtifact, fetchAllDesktopArtifacts } from './artifact-versions.js'
@@ -126,6 +127,7 @@ export function DeliverablesAssetLibrarySection({
   onRestored,
   onPromoteToAutomation,
   automationModalContext,
+  onViewMatters,
 }: {
   readonly artifacts?: DesktopArtifacts | undefined
   readonly matterTitle?: string | null | undefined
@@ -134,6 +136,7 @@ export function DeliverablesAssetLibrarySection({
   readonly onRestored?: (() => void) | undefined
   readonly onPromoteToAutomation?: ((seed: DeliverableAutomationSeed) => void) | undefined
   readonly automationModalContext?: DeliverableAutomationModalContext | undefined
+  readonly onViewMatters?: (() => void) | undefined
 }): ReactNode {
   const [category, setCategory] = useState<DeliverableCategory>('全部')
   const [preflightFacet, setPreflightFacet] = useState<'all' | 'passed' | 'review'>('all')
@@ -158,7 +161,6 @@ export function DeliverablesAssetLibrarySection({
   }
 
   const cards: readonly ScopedArtifactCard[] = scope === 'all' && allCards !== null ? allCards : artifacts.cards
-  if (scope === 'current' && cards.length === 0) return null
 
   const toggleAllScope = async (): Promise<void> => {
     if (scope === 'all') {
@@ -176,6 +178,20 @@ export function DeliverablesAssetLibrarySection({
     setAllCards(result.cards)
     setMatterFacet('all')
     setScope('all')
+  }
+
+  if (scope === 'current' && cards.length === 0) {
+    return <section className="usage-card deliverables-library" aria-label="成果资产库">
+      <StatePanel
+        tone="empty"
+        icon="grid"
+        title="还没有产物资产。"
+        detail="事项产出的报告、表格与简报会汇总在这里；云端工作流交付见上方。"
+        primary={{ label: '查看跨任务全部', ariaLabel: '切换跨任务成果', onClick: () => { void toggleAllScope() } }}
+        {...(onViewMatters === undefined ? {} : { secondary: { label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: onViewMatters } })}
+      />
+      {actionNote === null ? null : <p className="page-note" role="status">{actionNote}</p>}
+    </section>
   }
 
   const exportCard = async (card: ScopedArtifactCard): Promise<void> => {
@@ -348,7 +364,7 @@ export function DeliverablesAssetLibrarySection({
     <div className={previewCard === null ? undefined : 'deliverables-workbench'}>
       <div>
         {filtered.length === 0
-          ? <p className="page-note" role="status">当前分类或搜索条件下没有匹配的成果文件。</p>
+          ? <p className="page-note" role="status">{scope === 'all' && cards.length === 0 ? '跨任务范围内暂无产物资产。' : '当前分类或搜索条件下没有匹配的成果文件。'}</p>
           : <ul className="workspace-list" aria-label="成果资产列表">
               {filtered.map((card) => {
                 const cat = classifyDeliverableCategory(card.kind, card.name)

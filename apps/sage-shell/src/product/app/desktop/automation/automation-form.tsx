@@ -4,7 +4,8 @@ import type { AutomationMisfirePolicy, AutomationSchedule } from '../../../../ap
 import { isValidClockTime, isWakeWhenClosedScheduleSupported, parseCronExpression } from '../../../../base/automation-schedule.js'
 import { monthlySampleHint } from '../../../../domain/automation-workflow.js'
 import { writeDesktopAutomation, type DesktopAutomationDefinition } from '../lifecycle-actions.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { FormField } from '../ui/form-field.js'
 import { Icon } from '../ui/icons.js'
@@ -83,6 +84,7 @@ export function AutomationForm({
   readonly editingDefinition?: DesktopAutomationDefinition | undefined
   readonly onSaved?: (() => void | Promise<void>) | undefined
 }): ReactNode {
+  const copy = useDesktopCopy()
   const seedName = editingDefinition?.name ?? initialName ?? ''
   const seedInstruction = editingDefinition === undefined ? (initialInstruction ?? '') : ''
   const seedWorkflowSlug = editingDefinition?.workflow?.workflowSlug ?? initialWorkflowSlug ?? ''
@@ -175,12 +177,12 @@ export function AutomationForm({
   const playbookReady = playbooks !== undefined && playbooks.length > 0
   const workflowReady = workflowOptions !== undefined && workflowOptions.length > 0
   const blocked = busy
-    ? DESKTOP_COPY.common.saving
+    ? copy.common.saving
     : name.trim() === ''
       ? '先填写自动化名称。'
       : contentMode === 'workflow'
         ? (workflowOptions === undefined
-          ? DESKTOP_COPY.common.loading
+          ? copy.common.loading
           : !workflowReady
             ? '还没有可定期运行的工作流。'
             : workflowSlug === ''
@@ -193,8 +195,8 @@ export function AutomationForm({
         : contentMode === 'playbook'
           ? (!playbookReady
             ? (playbooks === undefined
-              ? DESKTOP_COPY.common.loading
-              : DESKTOP_COPY.automation.noWorkflows)
+              ? copy.common.loading
+              : copy.automation.noWorkflows)
             : playbookRef === ''
               ? '请选择要定时运行的协作流程。'
               : scheduleError)
@@ -222,9 +224,9 @@ export function AutomationForm({
     </FormField>
     <fieldset className="page-tools" aria-label="运行内容模式">
       <button type="button" aria-pressed={contentMode === 'playbook'} className={contentMode === 'playbook' ? 'active' : ''}
-        disabled={busy} onClick={() => setContentMode('playbook')}>{DESKTOP_COPY.automation.modeWorkflow}</button>
+        disabled={busy} onClick={() => setContentMode('playbook')}>{copy.automation.modeWorkflow}</button>
       <button type="button" aria-pressed={contentMode === 'instruction'} className={contentMode === 'instruction' ? 'active' : ''}
-        disabled={busy} onClick={() => setContentMode('instruction')}>{DESKTOP_COPY.automation.modePrompt}</button>
+        disabled={busy} onClick={() => setContentMode('instruction')}>{copy.automation.modePrompt}</button>
       {workflowOptions === undefined ? null : <button type="button" aria-pressed={contentMode === 'workflow'}
         className={contentMode === 'workflow' ? 'active' : ''} disabled={busy}
         onClick={() => setContentMode('workflow')}>运行工作流</button>}
@@ -234,7 +236,7 @@ export function AutomationForm({
         <FormField label="工作流" variant="mcp">
           <select aria-label="选择工作流" value={workflowSlug} disabled={busy || !workflowReady}
             onChange={(event) => setWorkflowSlug(event.target.value)}>
-            <option value="">{workflowOptions === undefined ? DESKTOP_COPY.common.loading : '选择工作流'}</option>
+            <option value="">{workflowOptions === undefined ? copy.common.loading : '选择工作流'}</option>
             {(workflowOptions ?? []).map((option) => <option key={option.workflowSlug} value={option.workflowSlug}>{option.name}</option>)}
           </select>
         </FormField>
@@ -253,7 +255,7 @@ export function AutomationForm({
         ? <FormField label="协作流程" variant="mcp">
           <select aria-label="选择协作流程" value={playbookRef} disabled={busy || !playbookReady}
             onChange={(event) => setPlaybookRef(event.target.value)}>
-            <option value="">{playbooks === undefined ? DESKTOP_COPY.common.loading : '选择协作流程'}</option>
+            <option value="">{playbooks === undefined ? copy.common.loading : '选择协作流程'}</option>
             {(playbooks ?? []).map((book) => <option key={book.playbookRef} value={book.playbookRef}>{book.name}</option>)}
           </select>
         </FormField>
@@ -337,6 +339,7 @@ export function AutomationForm({
         onChange={(event) => setWakeWhenClosed(event.target.checked)} />应用关闭时由系统后台定时唤醒执行（macOS LaunchAgents）</label>
       : null}
     <p className="page-note">保存后进入「规则」列表；到点或手动运行都会记入「运行记录」。</p>
+    <FeatureGateNotice gateId="automation.computer-use" variant="inline" compact />
     {notice !== '' ? <p className="page-note knowledge-dialog-notice" role="status">{notice}</p> : null}
     {blocked !== null && blocked !== INTERVAL_MINUTES_ERROR ? <p className="page-note" role="note">{blocked}</p> : null}
     {blocked === INTERVAL_MINUTES_ERROR ? <p id="automation-interval-error" className="page-note" role="alert">{blocked}</p> : null}

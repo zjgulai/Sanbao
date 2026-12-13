@@ -16,6 +16,8 @@ import { handleTablistKeyDown } from '../ui/tablist.js'
 import { describeRosterUnavailable } from '../ui/reason-copy.js'
 import { MATTER_TRIGGER_LABEL } from './matter-trigger-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
+import type { DesktopApprovalCard } from '../session/session.js'
+import type { SessionControlResult } from '../session/session-controls.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { TaskRow, type TaskRowBadge } from '../ui/task-row.js'
@@ -104,6 +106,8 @@ export type MatterPartitionPageProps = {
   readonly onArtifactRestored?: (() => void) | undefined
   readonly onPromoteArtifactToAutomation?: ((seed: { readonly name: string; readonly instruction: string }) => void) | undefined
   readonly automationModalContext?: DeliverableAutomationModalContext | undefined
+  readonly pendingApprovalsByMatter?: Readonly<Record<string, readonly DesktopApprovalCard[]>> | undefined
+  readonly onAnswerApproval?: ((matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected') => Promise<SessionControlResult>) | undefined
 }
 
 function Row({ item, onOpen, onIgnore, onPreviewSelect, previewSelected = false, showExperts = false }: {
@@ -184,7 +188,7 @@ function Row({ item, onOpen, onIgnore, onPreviewSelect, previewSelected = false,
   </li>
 }
 
-export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter, onRetry, artifacts, activeMatterTitle, onOpenArtifact, onArtifactRestored, onPromoteArtifactToAutomation, automationModalContext }: MatterPartitionPageProps): ReactNode {
+export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter, onRetry, artifacts, activeMatterTitle, onOpenArtifact, onArtifactRestored, onPromoteArtifactToAutomation, automationModalContext, pendingApprovalsByMatter, onAnswerApproval }: MatterPartitionPageProps): ReactNode {
   const copy = PARTITION_COPY[page]
   const [view, setView] = useState<PartitionView>('列表')
   const [filter, setFilter] = useState<InboxFilter>('全部')
@@ -222,6 +226,9 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
     ? Math.max(0, items.findIndex((entry) => entry.itemId === selectedInboxId))
     : 0
   const activeInboxItem = page === 'action' && items.length > 0 ? items[activeInboxIndex] ?? items[0]! : null
+  const activePendingApproval = activeInboxItem !== null && activeInboxItem.matterRef !== null
+    ? (pendingApprovalsByMatter?.[activeInboxItem.matterRef]?.[0] ?? null)
+    : null
   const stepInboxSelection = (delta: number): void => {
     if (items.length <= 1) return
     const nextIdx = (activeInboxIndex + delta + items.length) % items.length
@@ -340,13 +347,11 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
         {artifacts !== undefined && artifacts.state === 'read' ? <StoreDeliverablesSection /> : null}
         {artifacts === undefined
           ? <p className="page-note" role="status">产物资产尚未读取。</p>
-          : artifacts.state === 'read' && artifacts.cards.length === 0
-            ? <StatePanel tone="empty" icon="grid" title="还没有产物资产。" detail="事项产出的报告、表格与简报会汇总在这里；云端工作流交付见上方。"
-              secondary={{ label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: () => setDeliverableTab('matters') }} />
-            : <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored}
-                {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
-                {...(onPromoteArtifactToAutomation === undefined ? {} : { onPromoteToAutomation: onPromoteArtifactToAutomation })}
-                {...(automationModalContext === undefined ? {} : { automationModalContext })} />}
+          : <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored}
+              onViewMatters={() => setDeliverableTab('matters')}
+              {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
+              {...(onPromoteArtifactToAutomation === undefined ? {} : { onPromoteToAutomation: onPromoteArtifactToAutomation })}
+              {...(automationModalContext === undefined ? {} : { automationModalContext })} />}
       </>
       : list === undefined
         ? <p className="page-note" role="status">任务列表尚未读取。</p>
@@ -397,6 +402,8 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                   item={activeInboxItem}
                   index={activeInboxIndex}
                   total={items.length}
+                  {...(activePendingApproval === null ? {} : { pendingApproval: activePendingApproval })}
+                  {...(onAnswerApproval === undefined ? {} : { onAnswerApproval })}
                   {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
                   onIgnoreAndNext={ignoreInboxItemAndAdvance}
                   onPrev={() => stepInboxSelection(-1)}

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import type { DesktopToolCatalogEntry, DesktopToolsCatalog } from './tools-catalog-parser.js'
 
 const FILTERS = [
@@ -53,20 +53,21 @@ function parameterText(entry: DesktopToolCatalogEntry): string {
 }
 
 export function ToolsCatalogPane({ toolsCatalog }: { readonly toolsCatalog?: DesktopToolsCatalog | null }): ReactNode {
+  const copy = useDesktopCopy()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<SourceFilter>('all')
   const [riskFilter, setRiskFilter] = useState<'all' | ToolRiskCategory>('all')
   if (toolsCatalog === undefined || toolsCatalog === null) {
-    return <section className="settings-observed" aria-label={DESKTOP_COPY.settings.toolsTitle}>
-      <h2>{DESKTOP_COPY.settings.toolsTitle}</h2>
+    return <section className="settings-observed" aria-label={copy.settings.toolsTitle}>
+      <h2>{copy.settings.toolsTitle}</h2>
       <p className="settings-observed-note">还没加载到工具目录。</p>
     </section>
   }
   if (toolsCatalog.state === 'unavailable') {
-    return <section className="settings-observed" aria-label={DESKTOP_COPY.settings.toolsTitle}>
-      <h2>{DESKTOP_COPY.settings.toolsTitle}</h2>
+    return <section className="settings-observed" aria-label={copy.settings.toolsTitle}>
+      <h2>{copy.settings.toolsTitle}</h2>
       <p className="settings-observed-note" role="status" data-reason={toolsCatalog.code}>
-        {DESKTOP_COPY.common.unavailableFallback}
+        {copy.common.unavailableFallback}
       </p>
     </section>
   }
@@ -83,9 +84,9 @@ export function ToolsCatalogPane({ toolsCatalog }: { readonly toolsCatalog?: Des
     && (riskFilter === 'all' || risk === riskFilter)
     && (q === '' || entry.name.toLowerCase().includes(q) || entry.description.toLowerCase().includes(q)))
   const mcpCount = toolsCatalog.entries.filter((entry) => entry.source === 'mcp').length
-  return <section className="settings-observed" aria-label={DESKTOP_COPY.settings.toolsTitle}>
+  return <section className="settings-observed" aria-label={copy.settings.toolsTitle}>
     <header>
-      <h2>{DESKTOP_COPY.settings.toolsTitle}</h2>
+      <h2>{copy.settings.toolsTitle}</h2>
       <p>{`共有 ${String(toolsCatalog.entries.length)} 个可用工具（其中外部连接 ${String(mcpCount)} 个）。`}</p>
       <p className="page-note" data-tool-executability="not-implied">全局已注册 ≠ 当前任务可执行；实际执行还受任务范围、账号授权与审批限制。</p>
       <p className="page-note">每次任务按「组织授权 ∩ 专家/工作流声明 ∩ 本次选库边界」实时计算并记入审计账本。</p>
