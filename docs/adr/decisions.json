@@ -26212,6 +26212,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0660",
+      "title": "ADR-0660 · Sage 0.2.7 发布批次升版、Stitch 2.7 与 v1.3 全壳换代双公证打包及 DMG-06 真机验收",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "packaging-sage 产品版本由 0.2.6 单调递增至 0.2.7（build 1，arm64，distribution=release，developer-id，notarized=true），保留 0.2.6 历史产物。",
+          "constraints": [
+            "product.json, lib.mjs, and README.md version synchronized to 0.2.7/1",
+            "preserve existing 0.2.6 artifacts in packaging-sage/release/"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在干净冻结源提交上完成 0.2.7 双公证构建、Squirrel 更新源生成与 DMG-06 四阶段真机验收并晋级证据。",
+          "constraints": [
+            "relevantTrackedWorktreeClean must be true",
+            "accept-dmg verifies Stitch 2.7 three-tab knowledge center, 320px zero-overflow, root seal, restart unseal, and Gatekeeper open"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "仅产出并验收 Sage-0.2.7-arm64.dmg，不覆盖 /Applications/Sage.app，亦不触碰用户日常数据根 ~/Library/Application Support/Sage。",
+          "constraints": [
+            "leave /Applications/Sage.app and ~/Library/Application Support/Sage untouched"
+          ]
+        }
+      ]
     }
   ]
 }

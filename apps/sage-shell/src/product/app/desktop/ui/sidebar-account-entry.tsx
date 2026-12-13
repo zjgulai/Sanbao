@@ -109,7 +109,7 @@ export function AccountEntry({
     : identity
   const versionSuffix = diagnostics?.appVersion ? ` v${diagnostics.appVersion}` : ''
   return <div className="account-root" ref={root} onKeyDown={open ? keys : undefined}
-    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
+    onBlur={event => { if (event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
     <button className={`account-row${currentPage === '账号与设置' ? ' active' : ''}`} ref={opener} aria-label="账号与设置" title="账号与设置" aria-haspopup="dialog"
       aria-current={currentPage === '账号与设置' ? 'page' : undefined}
       aria-expanded={open} aria-controls={open ? 'sage-account-menu' : undefined}

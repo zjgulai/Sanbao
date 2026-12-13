@@ -130,6 +130,24 @@ describe('sidebar modal shells (GUI-04 S1)', () => {
     expect(container.querySelector('#sage-account-appearance')?.getAttribute('role')).toBe('group')
   })
 
+  it('account panel stays open on OS window blur (relatedTarget null) and closes on Tab-out', async () => {
+    const container = await mount(matterList([item('a')]), readablePreferencesController)
+    const opener = button(container, '账号与设置')!
+    await act(async () => { opener.click() })
+    await settle()
+    expect(container.querySelector('#sage-account-menu')).not.toBeNull()
+    await act(async () => {
+      document.activeElement?.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+    })
+    await settle()
+    expect(container.querySelector('#sage-account-menu')).not.toBeNull()
+    await act(async () => {
+      document.activeElement?.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: button(container, '新任务') }))
+    })
+    await settle()
+    expect(container.querySelector('#sage-account-menu')).toBeNull()
+  })
+
   it('关于 Sage: focus enters the dialog and Escape returns to the account row', async () => {
     const container = await mount()
     const opener = button(container, '账号与设置')!
