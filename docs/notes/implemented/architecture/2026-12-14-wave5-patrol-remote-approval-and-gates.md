@@ -37,6 +37,15 @@ Wave 1~4（[ADR-0666](../../../adr/ADR-0666.md)、[ADR-0667](../../../adr/ADR-06
 - **T4-4 ConnectorRegistry**：`/.sage/extensions/mcp` POST 新增 `connector-export` / `connector-discover` / `connector-revoke`（route parser、outcome 校验、main `capabilityWiring.mcpConnectorRegistry`、route-authority 事实同步）；`createConnectorSecretVault` 使用与 authority vault 同一 safeStorage 加密可用性判定。
 - 验证：`test/t4-production-wiring-turnmux-power.spec.ts`、`test/t4-hardened-mcp-runtime.spec.ts`（Loopback 51 工具、stdio Electron Node 模式、SSRF 与审计负控）、`test/t4-connector-registry-wiring.spec.ts`、相关回归 spec 与 `pnpm run typecheck` 通过；`node --test scripts/gates/sage-architecture-rules.test.mjs scripts/gates/sage-route-authority.test.mjs` 108/108 通过。
 
+### T5 · W2 生产调用链接线（2026-12-15）
+
+- **T5-1 启动迁移**：新增 `main/migration/startup-schema-migration.ts`，在 `main/index.ts` 的 `enforceElectronStartupRootGate` 之前运行；无 ledger 返回 `skipped`，有 ledger 时从 `schema-seal.v1.json` 与根归属派生密钥校验根封印，再调用 `runSealAwareAtomicMigration`；失败步骤在隔离根回滚 <50ms，封印异常拒绝且不写数据。
+- **T5-2 账本与召回打开**：`DATA_FILES` 登记 `ledgerSqliteDatabase` / `recallIndexSqliteDatabase` 与写者 `persistence/ledger-sqlite-store.ts` / `persistence/recall-index-sqlite.ts`（架构门禁将 `new DatabaseSync(` 识别为 SQLite 写信号）；`main/runtime/wave2-storage-runtime.ts` 在启动生命周期打开两库、关闭时释放，并把共享 ledger 传给本地巡检工作流（不提前关闭）。
+- **T5-3 `/compact`**：`session-channel` 对 `/compact` 走注入的 `deps.compact` → `wave2Storage.compactSession` → `compactWithLedgerAnchor`，连续 3 次压缩 12 项指标 0% 漂移，并写入 `session/compact` 账本回执与 `commandId`。
+- **T5-4 分支/召回/血缘/缩略图**：侧聊 `session/fork` 经 `onForked` 写入场景分支 DAG；业务搜索 `recallKnowledge` 合并 `RecallIndexSqlite.searchRecallIndex` 命中；产物观察经 `artifacts.onObserved` 触发 `artifact-lineage-registry` 登记、`offscreen-thumbnail-worker` 生成 0600 缩略图并绑定 recall，随后调用 `reconcileKnowledgeAndMatterCounts` 对账；血缘登记允许工作区根并保留字节路径。
+- **T5-5 专家 DAG 入口**：新增 `main/session/expert-fanout-runtime.ts`，注册 `dispatch_expert` 的 `fanOutLanes` / `expertLanes` / `fanOutSeats` 入口（max 3 lanes），由 `runExpertDagFanOut` 并发执行、剥离中间 tool chatter、合并库存/合规/毛利冲突；未携带该字段时保留既有单专家派发行为。
+- 验证：`test/t5-production-wiring-storage-memory.spec.ts`、`wave2-storage-and-memory.spec.ts`、`wave2-expert-dag-and-lineage.spec.ts`、相关回归 spec 与 `tsc --noEmit` 通过；架构与路由门禁自测 108/108 通过。
+
 ## Consequences
 
 - 本地巡检、远程审批输入侧、审批回执 `via=remote-im`、Golden Eval 收割、`.sagepack` 与两个新门禁均已有真实测试与运行证据（具体命令见执行记录）。`pnpm run gate:full` 在 W4 收口时为 69/69；注册新门禁后需以最新运行结果为准。

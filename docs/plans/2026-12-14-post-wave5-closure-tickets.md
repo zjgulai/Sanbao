@@ -49,6 +49,8 @@
 
 ## T5 · W2 生产调用链接线
 
+- **状态（2026-12-15，已完成）**：启动迁移接入 root-startup-gate 之前（仅已封账本，回滚 <50ms）；启动生命周期打开 ledger/recall SQLite 并登记 `DATA_FILES`/`DATA_FILE_WRITERS` 与关闭释放；`/compact` 在 `session-channel` 走 `ledger-pinned-compactor`（12 项 0% 漂移 + 账本回执）；场景分支随侧聊 fork 投影，召回索引合入搜索与产物索引，血缘/缩略图接入产物观察链并计数对账；专家 DAG 注册到 `dispatch_expert` 的 `fanOutLanes`/`fanOutSeats` 入口（3 路并发与冲突检出）。
+
 - **T5-1 启动迁移**：在 `main/index.ts` 启动闸门（root-startup-gate）之前接入 `main/migration/seal-aware-migrator.ts`；保留根封印校验，不自动迁移真实用户数据（测试用隔离根）。
 - **T5-2 账本打开**：运行时打开 `persistence/ledger-sqlite-store.ts` / `recall-index-sqlite.ts`，登记到 `DATA_FILES` 写者与启动生命周期。
 - **T5-3 `/compact`**：真实会话压缩命令走 `main/session/ledger-pinned-compactor.ts`（入口：session control / compactor 路径）；保持 12 项小数 0% 漂移与账本回执。

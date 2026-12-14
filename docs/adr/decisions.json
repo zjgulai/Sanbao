@@ -26632,14 +26632,15 @@
         },
         {
           "id": "D3",
-          "text": ".sagepack 以 Ed25519 签名与每文件 SHA-256 导出导入，导出前物理剔除私钥、Cookie、token 与本机绝对路径并拒绝路径穿越；平台差异局限于 PlatformAdapterPort 描述符，macOS arm64 为唯一出货适配器；已有 mcp-oauth.ts 的 PKCE/DCR/refresh 实现复用不重写；离线身份不可达时种入内存态本地离线操作员会话；模型路由按 Primary Cloud → Secondary Proxy → Local Ollama/LM Studio 分层排序，在真实 session/select-model 上对 401/403/429/5xx 等供应商级失败执行内存冷却与切换，不自动重放失败回合；L1-EMG MCP 连接器可按非秘密声明受控透传 Logto OIDC 访问令牌，按声明作用域裁剪校验并拒绝跨主体/跨组织令牌，过期或 401 时重取一次且令牌不落 patch、metadata、日志或审计账本；Host 入口以硬化 MCP 客户端、4MB TurnMux 背压、真实 turn 电源租约与 connector-registry 路由动作闭合 W1 生产调用链。",
+          "text": ".sagepack 以 Ed25519 签名与每文件 SHA-256 导出导入，导出前物理剔除私钥、Cookie、token 与本机绝对路径并拒绝路径穿越；平台差异局限于 PlatformAdapterPort 描述符，macOS arm64 为唯一出货适配器；已有 mcp-oauth.ts 的 PKCE/DCR/refresh 实现复用不重写；离线身份不可达时种入内存态本地离线操作员会话；模型路由按 Primary Cloud → Secondary Proxy → Local Ollama/LM Studio 分层排序，在真实 session/select-model 上对 401/403/429/5xx 等供应商级失败执行内存冷却与切换，不自动重放失败回合；L1-EMG MCP 连接器可按非秘密声明受控透传 Logto OIDC 访问令牌，按声明作用域裁剪校验并拒绝跨主体/跨组织令牌，过期或 401 时重取一次且令牌不落 patch、metadata、日志或审计账本；Host 入口以硬化 MCP 客户端、4MB TurnMux 背压、真实 turn 电源租约与 connector-registry 路由动作闭合 W1 生产调用链。 ledger/recall SQLite 在启动期打开并登记 DATA_FILES 写者，/compact 走账本锚定压缩器并落回执，场景分支、搜索召回、产物血缘/缩略图与 3 路专家 DAG 扇出均接入真实调用点。",
           "constraints": [
             "exported bundle must contain no private key, cookie, bearer token or home path",
             "import rejects unsupported schema, invalid signatures, digest mismatch and unsafe paths",
             "vendor, product.json, shell patch config and dependency sets remain unchanged",
             "route failover never auto-replays a failed turn, skips cooling routes, and never bypasses approvals or audit",
             "logto passthrough tokens are never persisted into cordis.local.patch.yml, metadata, logs or the MCP audit ledger and cross-subject/cross-organization tokens fail closed",
-            "TurnMux frames obey the 4MB credit window and abort semantics; powerSaveBlocker is only reached through a held lease; hardened Host MCP connectors preserve mcp-client-* rows, mcp__ naming, approval pre-execute hooks and audit ledger"
+            "TurnMux frames obey the 4MB credit window and abort semantics; powerSaveBlocker is only reached through a held lease; hardened Host MCP connectors preserve mcp-client-* rows, mcp__ naming, approval pre-execute hooks and audit ledger",
+            "startup schema migration only runs on a seal-verified existing ledger and never auto-migrates unsealed real user data; /compact preserves 12 numeric metrics with 0% drift and ledger receipts"
           ]
         },
         {

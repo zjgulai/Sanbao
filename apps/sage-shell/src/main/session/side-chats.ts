@@ -59,6 +59,13 @@ export interface SideChatsDeps {
   readonly now: () => string
   readonly nextId: () => string
   readonly file: string
+  /** ADR-0670 T5-4: project successful session forks into the scenario fork DAG. */
+  readonly onForked?: (input: {
+    readonly matterRef: string
+    readonly parentSessionId: string
+    readonly childSessionId: string
+    readonly atSeq: number | null
+  }) => void
 }
 
 /** The only ownership fact a side chat exposes outward: which matter it belongs to (ADR-0389). */
@@ -324,6 +331,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
         unrecordedForks.set(matterRef, record)
         return { state: 'refused', code: 'side-chat-store-unreadable' }
       }
+      deps.onForked?.({ matterRef, parentSessionId: main.sessionId, childSessionId: childId, atSeq: null })
       return { state: 'created', item: project(record) }
     },
 

@@ -18,7 +18,7 @@ import { createMainAutoUpdater } from './shell/auto-updater.js'
 import { createRootLifecycleController, handleBootFailureShutdown } from './shell/root-lifecycle.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
 import { enterOfflineSovereignSession } from './authority/offline-sovereignty.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
-import { reconcileGenerationPairingAtBoot } from './runtime/generation-remint.js'
+import { reconcileGenerationPairingAtBoot } from './runtime/generation-remint.js'; import { createWave2StorageRuntime } from './runtime/wave2-storage-runtime.js'; import { runStartupSchemaMigration } from './migration/startup-schema-migration.js'
 import { assertBundledProfileAdmissibleSync } from '../profile/bundled-profile.js'
 import { collectProtectedRoots } from '../profile/root-identity.js'
 import { reconcileProfileState } from '../profile/profile-reconcile.js'
@@ -168,7 +168,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   process.stdout.write(`sage shell: host ready, dsh ${ready.dshVersion}\n`)
 
   const matterRehydrate = createMatterRehydratePort({ sagePaths: paths })
-  const matterCustody = createMatterCustody({ sagePaths: paths })
+  const matterCustody = createMatterCustody({ sagePaths: paths }); const wave2Runtime = createWave2StorageRuntime({ sageRoot: paths.root })
   const sessionPromptAttempts = createSessionPromptAttemptStore({ sagePaths: paths })
   // Notification delivery is composed below (notificationRuntime); the turn-close observer
   // resolves it lazily so a proven adjudication can still notify without reordering wiring.
@@ -184,7 +184,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     try { matterRehydrate.close() } catch { /* best-effort */ }
     try { matterCustody.close() } catch { /* best-effort */ }
     try { sessionPromptAttempts.close() } catch { /* best-effort */ }
-    try { revisionDigestStore?.close() } catch { /* best-effort */ }
+    try { revisionDigestStore?.close() } catch { /* best-effort */ }; try { wave2Runtime.close() } catch { /* best-effort */ }
   }
   app.on('will-quit', closePersistenceStores)
 
@@ -417,7 +417,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
   // R11 + T9 + BC-15: domain engine, automation scheduler, and macOS LaunchAgent wake wiring.
   const automationWiring = createDomainAutomationWiring({
-    paths, listWorkspaces: () => foldWorkspaces(), notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request), stop: (req) => sessionChannel.stop(req), tokenLimits,
+    paths, ledgerStore: wave2Runtime.ledger, listWorkspaces: () => foldWorkspaces(), notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request), stop: (req) => sessionChannel.stop(req), tokenLimits,
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload), runtimeEffective: runtimeEffectiveReader(host),
     execute: createAutomationPlaybookExecutor((request) => Promise.resolve(playbookWiring.playbookRun(request))),
     readStatus: (req) => sessionChannel.read(req),
@@ -448,7 +448,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       nextId: () => randomUUID(),
       streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
       pending: pendingInputs, readRuntimeEffective: runtimeEffectiveReader(host), routingChain: (preset) => { const policy = readRoutingPolicy(paths.root); return policy.state === 'read' ? resolveFailoverChain(policy.rules, preset) : [] },
-      contextBindings: sessionContextBindings,
+      contextBindings: sessionContextBindings, compact: (input) => wave2Runtime.compactSession(input),
     },
   )
   const scopedMatterRef = (): string => {
@@ -601,7 +601,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
     observeMatterArtifacts: (matterRef, workspaceRoot) => observeMatterArtifactsImpl !== null ? observeMatterArtifactsImpl(matterRef, workspaceRoot) : Promise.resolve([]),
     openWorkspacePath: (targetPath) => shell.openPath(targetPath),
-    mcpLogto: { readSession: () => { const material = vault.refreshMaterial(); const session = vault.identitySession(); return material !== null && session !== null && material.verifiedClaims !== null ? { accessToken: material.accessToken, issuer: session.issuer, subject: material.verifiedClaims.subject, expiresAtIso: material.expiresAt } : null }, refreshSession: async () => (await identitySessions.ensureFresh()).state === 'fresh', expectedOrganizationId: () => { const load = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) }); return load.kind === 'loaded' ? load.policy.organizationId : null } }, connectorSecretCipher: () => connectorSecretCipher,
+    mcpLogto: { readSession: () => { const material = vault.refreshMaterial(); const session = vault.identitySession(); return material !== null && session !== null && material.verifiedClaims !== null ? { accessToken: material.accessToken, issuer: session.issuer, subject: material.verifiedClaims.subject, expiresAtIso: material.expiresAt } : null }, refreshSession: async () => (await identitySessions.ensureFresh()).state === 'fresh', expectedOrganizationId: () => { const load = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) }); return load.kind === 'loaded' ? load.policy.organizationId : null } }, connectorSecretCipher: () => connectorSecretCipher, wave2Storage: wave2Runtime,
   })
   bindMobileApprovalPorts({ listPendingApprovals: async () => { const m = selectedMatterRef(); if (m === undefined) return []; const s = await approvals.read({ matterRef: m }); return s.state === 'read' ? s.pending.map((p) => ({ requestId: p.requestId, toolName: p.toolName, reason: p.reason })) : [] }, answerApproval: async ({ requestId, outcome }) => { const m = selectedMatterRef(); if (m === undefined) return { ok: false, code: 'no-active-matter' }; const r = await approvals.answer({ matterRef: m, requestId, outcome }); return r.state === 'recorded' ? { ok: true } : { ok: false, code: r.code } } })
   const matterAdmin = createMatterAdmin({
@@ -713,7 +713,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
-    protectedRoots,
+    protectedRoots, onObserved: (input) => wave2Runtime.observeArtifacts(input).then(() => undefined),
   })
   observeMatterArtifactsImpl = async (matterRef, workspaceRoot) => {
     await artifacts.observe({ matterRef, workspaceRoot })
@@ -1632,7 +1632,7 @@ async function bootstrap(): Promise<void> {
   if (rootLock.state === 'refused') {
     return refuseDuplicateRootLaunch(rootLock.problem, rootLock.lockPath)
   }
-  const rootAdmitted = await enforceElectronStartupRootGate(paths, trialScope.mode === 'active')
+  const schemaMigration = runStartupSchemaMigration(paths); if (schemaMigration.state === 'refused-invalid-seal' || schemaMigration.state === 'rolled-back' || schemaMigration.state === 'migrated') writeMainBootLog(`schema migration: ${schemaMigration.state}`); const rootAdmitted = await enforceElectronStartupRootGate(paths, trialScope.mode === 'active')
   if (!rootAdmitted) return
   sageBootPaths = paths; recordBootAttempt(paths)
   initMainObservability(paths)

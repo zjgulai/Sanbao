@@ -7,15 +7,16 @@
  * `trusted_schema = OFF`, coalesces audit writes to 4 checkpoints, scrubs secrets, and rejects `>16KB`.
  */
 import { chmodSync, lstatSync, mkdirSync, realpathSync } from 'node:fs'
-import { isAbsolute, join } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import { createRedactingRingLogger } from '../base/redacting-ring-logger.js'
 import { safeJsonParse } from '../base/safe-json.js'
 import { isUnderRoot } from '../profile/root-identity.js'
+import { DATA_FILES } from './data-files.js'
 
-export const LEDGER_DB_FILENAME = 'ledger-v1.sqlite3'
-export const LEDGER_RELATIVE_DIR = join('data', 'ledger')
+export const LEDGER_DB_FILENAME = basename(DATA_FILES.ledgerSqliteDatabase)
+export const LEDGER_RELATIVE_DIR = dirname(DATA_FILES.ledgerSqliteDatabase)
 export const MAX_LEDGER_PAYLOAD_BYTES = 16 * 1024
 export const LEDGER_CHECKPOINTS = Object.freeze(['INITIATED', 'APPROVED', 'ASYNC_HANDOFF', 'TERMINAL'] as const)
 export type LedgerCheckpoint = (typeof LEDGER_CHECKPOINTS)[number]

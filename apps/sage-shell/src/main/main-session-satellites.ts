@@ -46,6 +46,13 @@ import { readInboxMessages } from './inbox/inbox-message-store.js'
 import { searchRecallUnified } from './memory/memory-recall.js'
 import type { SessionAttachmentInput, SessionChannel } from './session/session-channel.js'
 import { createSideChats } from './session/side-chats.js'
+import {
+  createExpertFanOutRuntime,
+  expertPresetIdOf,
+  parseExpertFanOutLanes,
+  type ExpertFanOutLaneInput,
+} from './session/expert-fanout-runtime.js'
+import type { Wave2StorageRuntime } from './runtime/wave2-storage-runtime.js'
 import { createTerminal } from './shell/terminal.js'
 import { createJobs } from './session/jobs.js'
 import { createSchedule, type ScheduleSelector } from './session/schedule.js'
@@ -122,6 +129,8 @@ export interface SessionSatellitesDeps {
   readonly invokeLocalBusinessAction?: (action: DiagnosticAction, matterRef: string) => Promise<LocalBusinessActionOutcome>
   /** ADR-0670 T4-4: safeStorage cipher for the connector registry secret vault (fail-closed when null). */
   readonly connectorSecretCipher?: () => SafeStorageCipherPort | null
+  /** ADR-0670 T5: startup-owned ledger/recall/lineage/thumbnail runtime. */
+  readonly wave2Storage?: Wave2StorageRuntime
   /** ADR-0670 T2: Logto fleet token source for controlled internal MCP connector passthrough. */
   readonly mcpLogto?: {
     readonly readSession: () => {
@@ -162,6 +171,12 @@ export interface BusinessActionExecutorDeps {
   readonly signedIn: () => boolean
   readonly openWorkspacePath?: (workspaceRoot: string) => Promise<string>
   readonly invokeLocalBusinessAction?: (action: DiagnosticAction, matterRef: string) => Promise<LocalBusinessActionOutcome>
+  /** ADR-0670 T5-5: multi-expert 3-lane DAG fan-out entry (max 3 lanes). */
+  readonly runExpertFanOut?: (input: {
+    readonly matterRef: string
+    readonly workspaceRoot: string
+    readonly lanes: readonly ExpertFanOutLaneInput[]
+  }) => Promise<LocalBusinessActionOutcome>
   readonly nextReceiptSuffix?: () => string
 }
 
@@ -178,6 +193,10 @@ export function createBusinessActionExecutor(
       case 'dispatch_expert': {
         const workspaceRoot = deps.trustedDefaultWorkspaceRoot(matterRef)
         if (workspaceRoot === undefined) return { ok: false, code: 'session-workspace-unavailable' }
+        const fanOutLanes = parseExpertFanOutLanes(action.payload)
+        if (fanOutLanes !== null && deps.runExpertFanOut !== undefined) {
+          return deps.runExpertFanOut({ matterRef, workspaceRoot, lanes: fanOutLanes })
+        }
         const text = firstNonEmptyPayloadString(action.payload, ['prompt', 'instruction', 'summary']) ?? action.label
         const agentPreset = firstNonEmptyPayloadString(action.payload, ['expertId', 'agentPreset'])
         const outcome = await deps.sendWithSelections({
@@ -524,6 +543,28 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     signedIn,
     ...(deps.openWorkspacePath === undefined ? {} : { openWorkspacePath: deps.openWorkspacePath }),
     ...(deps.invokeLocalBusinessAction === undefined ? {} : { invokeLocalBusinessAction: deps.invokeLocalBusinessAction }),
+    runExpertFanOut: async ({ matterRef, workspaceRoot, lanes }) => {
+      const runtime = createExpertFanOutRuntime({
+        dispatchLane: async (lane) => {
+          const presetId = expertPresetIdOf(lane.seatId)
+          const outcome = await sendWithSelections({
+            matterRef,
+            workspaceRoot,
+            text: `[fan-out:${lane.seatId}] ${lane.objective}`,
+            ...(presetId === undefined ? {} : { agentPreset: presetId }),
+          })
+          if (outcome.state === 'accepted' && typeof outcome.requestId === 'string') {
+            return { ok: true, summary: `accepted:${outcome.requestId}` }
+          }
+          if (outcome.state === 'deferred' && typeof outcome.itemId === 'string') {
+            return { ok: true, summary: `deferred:${outcome.itemId}` }
+          }
+          return { ok: false, code: 'code' in outcome ? sendFailureCode(outcome) : 'expert-fanout-dispatch-failed' }
+        },
+      })
+      const result = await runtime.run({ matterRef, workspaceRoot, lanes })
+      return result.ok ? { ok: true, receiptId: result.receiptId } : { ok: false, code: result.code }
+    },
     nextReceiptSuffix: () => randomUUID(),
   })
   const businessActions = createBusinessActions({
@@ -604,7 +645,19 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       }
       return facts
     },
-    recallKnowledge: (query, limit) => searchRecallUnified(paths.root, query, limit),
+    recallKnowledge: (query, limit) => {
+      const unified = searchRecallUnified(paths.root, query, limit)
+      const indexed = deps.wave2Storage?.recall.searchRecallIndex({ query, limit }) ?? []
+      const merged = [...unified]
+      const seen = new Set(merged.map((hit) => hit.id))
+      for (const hit of indexed) {
+        if (merged.length >= limit) break
+        if (seen.has(hit.docId)) continue
+        seen.add(hit.docId)
+        merged.push({ id: hit.docId, kind: 'knowledge', title: hit.title, snippet: hit.snippet, baseId: hit.baseId ?? '' })
+      }
+      return merged
+    },
     excludeSessionIds: () => new Set(sideChats.sessionIds?.() ?? []),
     customExperts: () => {
       const read = readExpertDirectory(paths.root)
@@ -642,6 +695,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     file: join(paths.root, DATA_FILES.sessionsSideChats),
+    onForked: (input) => { deps.wave2Storage?.recordSessionFork(input) },
   })
   const sideChatWiring = {
     sideChats: () => sideChats.list(scopedMatterRef()),

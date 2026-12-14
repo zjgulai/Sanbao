@@ -184,7 +184,8 @@ export function createArtifactLineageRegistry(options: {
       saveCards([...existing.filter((c) => c.artifactId !== artifactId), card])
 
       if (input.recallStore !== undefined) {
-        const relPath = relative(options.sageRoot, receipt.canonicalPath).split('\\').join('/')
+        const rel = relative(options.sageRoot, receipt.canonicalPath).split('\\').join('/')
+        const relPath = rel.startsWith('..') ? receipt.canonicalPath : rel
         const bodyText = receipt.byteLength <= 2 * 1024 * 1024 ? readFileSync(receipt.canonicalPath, 'utf8') : card.title
         input.recallStore.upsertDocument({
           docId: `art:${card.artifactId}`,
@@ -241,10 +242,16 @@ export function createArtifactLineageRegistry(options: {
 
       for (const doc of recallStore.listDocuments()) {
         const candidateAbs = doc.relPath.startsWith('/') ? doc.relPath : join(options.sageRoot, doc.relPath)
-        let canonicalAbs: string
-        try {
-          canonicalAbs = assertInsideRoot(options.sageRoot, candidateAbs)
-        } catch {
+        let canonicalAbs: string | null = null
+        for (const root of allowedRoots) {
+          try {
+            canonicalAbs = assertInsideRoot(root, candidateAbs)
+            break
+          } catch {
+            // try the next authorized workspace root
+          }
+        }
+        if (canonicalAbs === null) {
           recallStore.removeDocument(doc.docId); purgedTamperedDocIds.push(doc.docId); continue
         }
         if (!existsSync(canonicalAbs)) {

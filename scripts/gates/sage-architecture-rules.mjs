@@ -205,6 +205,9 @@ const INLINE_DATA_FILE = /join\([\w.]+, '[a-z0-9._-]+', '[a-z0-9._-]+\.(?:json|y
  * review-time property and is honestly not claimed.
  */
 const WRITE_HELPER_USE = /\bwriteAtomicJson0600(?:Fsync)?\b|\bwriteAtomicBytes0600\b|\bsavePersistedArray\b|\bwriteEnvelope\b/
+// SQLite stores own their write implementation through node:sqlite; recognize that signal
+// for writer attribution without requiring JSON canonical helpers for DB files.
+const SQLITE_WRITE_USE = /\bnew\s+DatabaseSync\s*\(/u
 const REGISTRY_ENTRY = /^\s{2}(\w+):\s*'([^']+)',?\s*$/u
 const UNENUMERATED_ENTRY = /^\s{2}'([^']+)',?\s*$/u
 
@@ -746,7 +749,7 @@ export function checkSageArchitectureRules({
       const writerFile = filesByPath.get(writer)
       if (writerFile === undefined) {
         violations.push(`DATA_FILE_WRITERS.${key} 登记的写者模块 ${writer} 不存在——登记必须指向真实模块（ADR-0581）`)
-      } else if (!WRITE_HELPER_USE.test(getClean(writerFile))) {
+      } else if (!WRITE_HELPER_USE.test(getClean(writerFile)) && !SQLITE_WRITE_USE.test(getClean(writerFile))) {
         violations.push(`DATA_FILE_WRITERS.${key} 登记的写者模块 ${writer} 已无任何写信号——登记已腐烂，重新归属或删除（ADR-0581）`)
       }
     }

@@ -66,6 +66,8 @@ export interface DomainAutomationDeps {
   }
   readonly pollIntervalMs?: number
   readonly turnTimeoutMs?: number
+  /** ADR-0670 T5-2: startup-opened shared ledger store for local patrol reads. */
+  readonly ledgerStore?: import('../persistence/ledger-sqlite-store.js').LedgerSqliteStore
 }
 
 /**
@@ -371,6 +373,7 @@ export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>
   })
   const localPatrol = createLocalPatrolWorkflowExecutor({
     sageRoot: deps.paths.root, primary: headlessWorkflowExecutor,
+    ...(deps.ledgerStore === undefined ? {} : { sharedLedger: deps.ledgerStore }),
     ...(deps.authorizePatrolMatter === undefined ? {} : { authorizeMatter: deps.authorizePatrolMatter }),
     notify: (_matterId, summary) => deps.notify({ category: 'needsAction', kind: 'task', title: '本地巡检待确认', body: summary }),
   })

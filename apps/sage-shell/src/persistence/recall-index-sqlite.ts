@@ -7,16 +7,17 @@
  * reconstructs `recall_documents` + `recall_fts` even after `.sqlite3` deletion.
  */
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
-import { basename, isAbsolute, join, relative } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import { isRecord } from '../base/record.js'
 import { safeJsonParse } from '../base/safe-json.js'
 import { sha256Hex } from '../profile/digest.js'
 import { isUnderRoot } from '../profile/root-identity.js'
+import { DATA_FILES } from './data-files.js'
 
-export const RECALL_INDEX_DB_FILENAME = 'recall-index-v1.sqlite3'
-export const RECALL_INDEX_RELATIVE_DIR = join('data', 'recall')
+export const RECALL_INDEX_DB_FILENAME = basename(DATA_FILES.recallIndexSqliteDatabase)
+export const RECALL_INDEX_RELATIVE_DIR = dirname(DATA_FILES.recallIndexSqliteDatabase)
 const MAX_INDEXABLE_TEXT_BYTES = 4 * 1024 * 1024
 
 export interface RecallDocumentRecord {

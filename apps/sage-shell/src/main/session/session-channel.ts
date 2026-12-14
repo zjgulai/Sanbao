@@ -82,6 +82,8 @@ export interface SessionChannelDeps {
   readonly readRuntimeEffective?: () => RuntimeEffectiveObservation | undefined
   /** MKB-08: durable per-matter active preset + selected knowledge base store. */
   readonly contextBindings?: SessionContextBindingsStore
+  /** ADR-0670 T5-3: `/compact` is handled by the ledger-pinned compactor. */
+  readonly compact?: (input: { readonly matterRef: string; readonly sessionId: string; readonly requestId: string; readonly transcript: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[] }) => Promise<{ readonly ok: true; readonly commandId: string } | { readonly ok: false; readonly code: string }>
 }
 
 /** A29: the cold-session queue source. `session/control` only projects LIVE sessions, so a
@@ -460,7 +462,9 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       // durable outcome the readout surfaces). Unknown names refuse by name, never fall through
       // to the model pretending the command ran.
       if (cleanText.startsWith('/')) {
-        const commandAnswer = asBridgeAnswer(await callBridge('commands/execute', [{ sessionId: session.sessionId, line: cleanText }]))
+        const compacted = cleanText.trim() === '/compact' && deps.compact !== undefined ? await deps.compact({ matterRef: input.matterRef, sessionId: session.sessionId, requestId, transcript: transcriptByMatter.get(input.matterRef) ?? [] }) : null
+        if (compacted !== null && !compacted.ok) return { state: 'refused', code: compacted.code }
+        const commandAnswer = compacted !== null ? { ok: true as const, result: { kind: 'success', text: '已按账本锚点压缩上下文', commandId: compacted.commandId } } : asBridgeAnswer(await callBridge('commands/execute', [{ sessionId: session.sessionId, line: cleanText }]))
         if (!commandAnswer.ok) return { state: 'refused', code: commandAnswer.code }
         const commandResult = isRecord(commandAnswer.result) ? commandAnswer.result : null
         if (commandResult === null) return { state: 'refused', code: 'bridge-answer-unrecognised' }

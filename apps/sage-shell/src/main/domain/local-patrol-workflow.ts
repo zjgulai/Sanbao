@@ -12,6 +12,8 @@ export interface LocalPatrolWorkflowDeps {
   readonly primary: (workflow: AutomationWorkflowRef, context: { readonly definitionId: string; readonly definitionName: string; readonly startedAt: string }) => Promise<HeadlessWorkflowExecutionOutcome>
   readonly authorizeMatter?: (matterId: string) => Promise<boolean>
   readonly notify: (matterId: string, summary: string) => void
+  /** ADR-0670 T5-2: startup-opened shared ledger store (falls back to lazy open when absent). */
+  readonly sharedLedger?: LedgerSqliteStore
 }
 
 function parsePlan(workflow: AutomationWorkflowRef, planId: string): CyberneticPatrolPlan | null {
@@ -47,7 +49,7 @@ export function createLocalPatrolWorkflowExecutor(deps: LocalPatrolWorkflowDeps)
       if (plan === null) return failed('patrol-plan-invalid')
       if (!await authorizeMatter(plan.matterId)) return failed('patrol-matter-not-authorized')
       try {
-        if (ledger === null) ledger = openLedgerSqliteStore({ sageRoot: deps.sageRoot })
+        if (ledger === null) ledger = deps.sharedLedger ?? openLedgerSqliteStore({ sageRoot: deps.sageRoot })
         if (engine === null) {
           engine = createCyberneticPatrolEngine({
             ledger, store: createPatrolSqliteStore(ledger), bootId, authorizeMatter,
@@ -82,7 +84,7 @@ export function createLocalPatrolWorkflowExecutor(deps: LocalPatrolWorkflowDeps)
       stopped = true
       engine?.stop()
       engine = null
-      ledger?.close()
+      if (ledger !== null && ledger !== deps.sharedLedger) ledger.close()
       ledger = null
     },
   }

@@ -79,6 +79,18 @@ export interface ArtifactsStoreDeps {
   /** BR-68: canonical protected roots. A clue inside one is refused by name, never degraded
    *  into an empty card. Absent preserves the pre-BR-68 behaviour for existing callers. */
   readonly protectedRoots?: readonly string[]
+  /** ADR-0670 T5-4: deliver observed ready artifacts to the lineage / thumbnail runtime. */
+  readonly onObserved?: (input: {
+    readonly matterRef: string
+    readonly workspaceRoot: string
+    readonly records: readonly {
+      readonly artifactId: string
+      readonly path: string
+      readonly name: string
+      readonly state: 'ready' | 'absent' | 'unconfirmed'
+      readonly bytes: number | null
+    }[]
+  }) => void | Promise<void>
 }
 
 const CODE_EXTENSIONS = new Set(['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'rb', 'go', 'rs', 'java', 'kt', 'c', 'h', 'cc', 'cpp', 'hpp', 'cs', 'swift', 'json', 'yaml', 'yml', 'toml', 'ini', 'sh', 'bash', 'zsh', 'css', 'scss', 'sql', 'xml'])
@@ -284,6 +296,22 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
       if (observed > 0 && !persist()) {
         records.splice(0, records.length, ...prevRecords)
         return { state: 'refused', code: 'persistence-unavailable' }
+      }
+      if (observed > 0 && deps.onObserved !== undefined) {
+        const matterRecords = records
+          .filter((entry) => entry.matterRef === input.matterRef && entry.state === 'ready')
+          .map((entry) => ({
+            artifactId: entry.artifactId,
+            path: entry.path,
+            name: entry.name,
+            state: entry.state,
+            bytes: entry.bytes,
+          }))
+        await Promise.resolve(deps.onObserved({
+          matterRef: input.matterRef,
+          workspaceRoot: input.workspaceRoot,
+          records: matterRecords,
+        })).catch(() => undefined)
       }
       return { state: 'observed', observed, cards: records.filter((entry) => entry.matterRef === input.matterRef).length }
     },
