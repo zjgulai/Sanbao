@@ -60,11 +60,14 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .inbox-channels-header h2 { margin: 0; font-size: var(--sage-fs-section); font-weight: 600; }
 .sage-desktop .inbox-channels-header .page-note { margin: 4px 0 0; }
 .sage-desktop .inbox-channel-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-.sage-desktop .inbox-channel-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; }
+.sage-desktop .inbox-channel-card { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; }
 .sage-desktop .inbox-channel-main { display: grid; gap: 4px; min-width: 0; }
 .sage-desktop .inbox-channel-main strong { font-size: var(--sage-fs-body); color: var(--sage-ink); }
 .sage-desktop .inbox-channel-main small { font-size: var(--sage-fs-sm); color: var(--sage-muted); }
 .sage-desktop .inbox-channel-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.sage-desktop .inbox-remote-arming { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex-basis: 100%; }
+.sage-desktop .inbox-remote-arming small { font-size: var(--sage-fs-sm); color: var(--sage-muted); }
+.sage-desktop .inbox-remote-arming input { min-height: 32px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-body-sm); }
 .sage-desktop .inbox-channel-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; padding: 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: 10px; }
 .sage-desktop .inbox-field { display: grid; gap: 4px; font-size: var(--sage-fs-sm); color: var(--sage-muted); }
 .sage-desktop .inbox-field input { min-height: 34px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-body-sm); }
