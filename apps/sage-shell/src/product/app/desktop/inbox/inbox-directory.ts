@@ -24,6 +24,8 @@ export interface InboxChannelEntry {
   readonly dropDirectory: string | null
   /** E2E-07: the loopback HTTP callback URL for `wecom` webhook channels (main derives it); null otherwise. */
   readonly webhookEndpoint?: string | null
+  /** S054: true when at least one principal is armed for remote approval on this channel this boot. */
+  readonly remoteApprovalArmed?: boolean
   readonly createdAt: string
   readonly updatedAt: string
 }

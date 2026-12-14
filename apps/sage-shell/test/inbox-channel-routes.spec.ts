@@ -13,6 +13,7 @@ import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { createKnowledgeAndCollaborationWiring } from '../src/main/main-collaboration-knowledge-wiring.js'
 import { readInboxChannels } from '../src/main/inbox/inbox-channel-store.js'
+import { armedRemoteApprovers, clearRemoteApprovers } from '../src/main/inbox/remote-approver-registry.js'
 import type { SagePaths } from '../src/profile/paths.js'
 
 const caller = { correlation: 'inbox:one' } as const
@@ -128,6 +129,10 @@ describe('inbox channel routes', () => {
       { action: 'channel-update', channelId: 'BAD' },
       { action: 'channel-remove' },
       { action: 'channel-poll-record', channelId: 'INB-AAAAAAAA' },
+      { action: 'remote-approver-arm', channelId: 'INB-AAAAAAAA', principalId: 'ou_x' },
+      { action: 'remote-approver-arm', channelId: 'INB-AAAAAAAA', principalId: 'bad principal', armed: true },
+      { action: 'remote-approver-arm', channelId: 'INB-AAAAAAAA', principalId: 'ou_x', armed: 'yes' },
+      { action: 'remote-approver-arm', channelId: 'INB-AAAAAAAA', principalId: 'ou_x', armed: true, extra: 1 },
       { action: 'unknown' },
     ]) {
       const response = await call(providers, '/.sage/inbox/channels', 'POST', body)
@@ -146,6 +151,61 @@ describe('inbox channel routes', () => {
     })
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({ state: 'rejected', code: 'channel-not-found' })
+  })
+
+  it('POST /.sage/inbox/channels remote-approver-arm arms a platform channel principal without echoing it, and revokes', async () => {
+    clearRemoteApprovers()
+    cleanups.push(() => clearRemoteApprovers())
+    const root = await freshRoot()
+    const providers = assemble(root)
+    const create = await call(providers, '/.sage/inbox/channels', 'POST', {
+      action: 'channel-create', type: 'feishu', source: 'platform', name: '审批群',
+      chatId: 'oc_123', credentialsRef: 'FEISHU_APP_CREDENTIAL', wakePolicy: { mode: 'poll', intervalSec: 300 },
+    })
+    const channelId = String((await create.json() as Record<string, unknown>).id)
+    const created = readInboxChannels(root)
+    const persistedChannelId = created.state === 'read' ? created.channels[0]!.channelId : ''
+    expect(channelId).toBe(persistedChannelId)
+
+    const arm = await call(providers, '/.sage/inbox/channels', 'POST', {
+      action: 'remote-approver-arm', channelId, principalId: 'ou_boss_0001', armed: true,
+    })
+    expect(await arm.json()).toMatchObject({ state: 'saved', entity: 'channel', id: channelId })
+    expect(armedRemoteApprovers(channelId)).toEqual(['ou_boss_0001'])
+    const read = await call(providers, '/.sage/inbox/channels', 'GET')
+    const raw = await read.text()
+    expect(raw).not.toContain('ou_boss_0001')
+    const parsed = JSON.parse(raw) as { channels: { remoteApprovalArmed?: boolean }[] }
+    expect(parsed.channels[0]?.remoteApprovalArmed).toBe(true)
+    // The grant is memory-only: the channel file on disk never mentions arming.
+    expect(JSON.stringify(created.state === 'read' ? created.channels : [])).not.toContain('remoteApproval')
+
+    const revoke = await call(providers, '/.sage/inbox/channels', 'POST', {
+      action: 'remote-approver-arm', channelId, principalId: 'ou_boss_0001', armed: false,
+    })
+    expect(await revoke.json()).toMatchObject({ state: 'saved' })
+    expect(armedRemoteApprovers(channelId)).toEqual([])
+    const after = await call(providers, '/.sage/inbox/channels', 'GET')
+    expect((await after.json() as { channels: { remoteApprovalArmed?: boolean }[] }).channels[0]?.remoteApprovalArmed).toBe(false)
+  })
+
+  it('refuses remote-approver-arm on a file channel and on an unknown channel', async () => {
+    clearRemoteApprovers()
+    cleanups.push(() => clearRemoteApprovers())
+    const providers = assemble(await freshRoot())
+    const create = await call(providers, '/.sage/inbox/channels', 'POST', {
+      action: 'channel-create', type: 'feishu', source: 'file', name: '本地投放', wakePolicy: { mode: 'poll', intervalSec: 300 },
+    })
+    const channelId = String((await create.json() as Record<string, unknown>).id)
+    const fileArm = await call(providers, '/.sage/inbox/channels', 'POST', {
+      action: 'remote-approver-arm', channelId, principalId: 'ou_boss_0001', armed: true,
+    })
+    expect(await fileArm.json()).toMatchObject({ state: 'rejected', code: 'remote-approval-channel-not-platform' })
+    expect(armedRemoteApprovers(channelId)).toEqual([])
+    const missing = await call(providers, '/.sage/inbox/channels', 'POST', {
+      action: 'remote-approver-arm', channelId: 'INB-ZZZZZZZZ', principalId: 'ou_boss_0001', armed: true,
+    })
+    expect(await missing.json()).toMatchObject({ state: 'rejected', code: 'channel-not-found' })
   })
 
   it('answers the named unavailable code while the provider is absent', async () => {

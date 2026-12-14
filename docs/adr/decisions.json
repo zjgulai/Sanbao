@@ -26650,7 +26650,7 @@
         },
         {
           "id": "D5",
-          "text": "Wave 5 为部分交付：W5-02 生产接线、W5-03 离线主权与 Logto 透传、30s 冷启动运行时遥测观察以及 W1-W3 生产接线缺口均明确列为未闭环，不得宣称全部产品闭环。",
+          "text": "Wave 5 为部分交付：W5-03 离线主权与 Logto 透传、30s 冷启动运行时遥测观察以及 W1-W3 生产接线缺口均明确列为未闭环，不得宣称全部产品闭环。",
           "constraints": [
             "no push, deploy, DMG or notarization in this cycle",
             "honest accounting of partial delivery in ADR, note and reports"

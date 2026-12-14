@@ -23,6 +23,7 @@ import { readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
+import { armRemoteApprover, revokeRemoteApprover } from './remote-approver-registry.js'
 
 export type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../../appservice/contracts.js'
 
@@ -238,6 +239,21 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
       }
       const failure = persist(current.channels.map((channel) => channel.channelId === request.channelId ? updated : channel))
       return failure ?? { state: 'saved', entity: 'channel', id: request.channelId, savedAt: now }
+    }
+    case 'remote-approver-arm': {
+      // S054: arming writes NOTHING to inbox/channels.json — the grant lives only in the
+      // process-memory registry for this boot. Only a platform channel can arm a principal.
+      const target = byId.get(request.channelId)
+      if (target === undefined) return reject('channel-not-found', '收件渠道不存在。')
+      if (target.source !== 'platform') return reject('remote-approval-channel-not-platform', '仅平台接入渠道可武装远程审批人。')
+      if (request.armed) {
+        if (!armRemoteApprover(target.channelId, request.principalId)) {
+          return reject('remote-approver-invalid-or-limit', '远程审批主体无效或已达上限。')
+        }
+      } else {
+        revokeRemoteApprover(target.channelId, request.principalId)
+      }
+      return { state: 'saved', entity: 'channel', id: target.channelId, savedAt: now }
     }
   }
 }

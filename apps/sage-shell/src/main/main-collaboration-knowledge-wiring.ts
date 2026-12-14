@@ -18,6 +18,7 @@ import { mutateReviewStore, readReviewStore } from './matter/review-store.js'
 import { extractAndUpsertKnowledgeGraphFromText, mutateGraphStore, readKnowledgeGraphProjection } from './knowledge/graph-store.js'
 import { updateEmbeddingConfig } from './knowledge/embedding-config-store.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox/inbox-channel-store.js'
+import { armedRemoteApprovers } from './inbox/remote-approver-registry.js'
 import { installSkillFiles, skillBodyExists, uninstallSkillFiles } from './extensions/skill-install.js'
 import { readProposals } from './knowledge/proposal-store.js'
 import { inboxDropDir } from './inbox/inbox-provider-file.js'
@@ -396,6 +397,8 @@ export function createKnowledgeAndCollaborationWiring(
           webhookEndpoint: (channel.type === 'wecom' || channel.type === 'dingtalk') && channel.wakePolicy.mode === 'webhook' && webhookPort !== null
             ? `http://127.0.0.1:${String(webhookPort)}/${channel.type}/${channel.channelId}`
             : null,
+          // S054: only a boolean crosses the wire — the armed principal id never enters a read.
+          remoteApprovalArmed: channel.source === 'platform' && armedRemoteApprovers(channel.channelId).length > 0,
         })),
         capturedAt: store.capturedAt,
       }

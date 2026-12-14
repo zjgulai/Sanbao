@@ -21,6 +21,7 @@ import { createWecomWebhookReceiver, type WecomChannelBinding } from './inbox/in
 import { handleInboxRemoteCommand, withInboxRemoteCommandHandlers, type InboxRemoteCommandHandlers } from './inbox/inbox-remote-commands.js'
 import { createRemoteApprovalPorts, type RemoteApprovalAnswerInput, type RemoteApprovalCard } from './inbox/remote-approval-ports.js'
 import type { CredentialResolveOutcome } from './authority/instance-credential.js'
+import type { ApprovalsStore } from './session/approvals.js'
 import type { InboxMessageWriteRequest } from '../appservice/contracts.js'
 import {
   createInboxPoller,
@@ -245,6 +246,33 @@ export function createInboxWiring(deps: InboxWiringDeps) {
       poller.stop()
       feishuWs.stop()
       await receiver.stop()
+    },
+  }
+}
+
+/** S054: the production remote-approval adapter. Reads pending waits for the ACTIVE matter and
+ *  answers through the same approvals store the desktop dock uses (so `via: 'remote-im'` is
+ *  recorded by the single writer). Kept here instead of `main/index.ts` for its line budget. */
+export function createRemoteApprovalWiring(input: {
+  readonly selectedMatterRef: () => string | undefined
+  readonly approvals: Pick<ApprovalsStore, 'read' | 'answer'>
+}): {
+  readonly readPending: () => Promise<readonly RemoteApprovalCard[]>
+  readonly answer: (request: RemoteApprovalAnswerInput) => Promise<{ readonly ok: boolean; readonly code?: string }>
+} {
+  return {
+    readPending: async (): Promise<readonly RemoteApprovalCard[]> => {
+      const matterRef = input.selectedMatterRef()
+      if (matterRef === undefined) return []
+      const status = await input.approvals.read({ matterRef })
+      if (status.state !== 'read') return []
+      return status.pending.map((card) => ({ requestId: card.requestId, matterRef, toolName: card.toolName, reason: card.reason }))
+    },
+    answer: async (request: RemoteApprovalAnswerInput): Promise<{ readonly ok: boolean; readonly code?: string }> => {
+      const outcome = await input.approvals.answer({
+        matterRef: request.matterRef, requestId: request.requestId, outcome: request.outcome, via: 'remote-im',
+      })
+      return outcome.state === 'recorded' ? { ok: true } : { ok: false, ...(outcome.code === undefined ? {} : { code: outcome.code }) }
     },
   }
 }

@@ -3303,7 +3303,8 @@
         "channel-create",
         "channel-update",
         "channel-remove",
-        "channel-poll-record"
+        "channel-poll-record",
+        "remote-approver-arm"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local inbox channel configuration (feishu/wecom) and wake policy; no live session, attempt or external channel service",

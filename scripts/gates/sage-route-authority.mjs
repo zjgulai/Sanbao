@@ -199,7 +199,7 @@ const LOCAL_SYSTEM_ROUTE_FACTS = new Map([
   ]],
   ['/.sage/inbox/channels', [
     { method: 'GET', operations: ['read'], providers: ['inboxChannelsRead'] },
-    { method: 'POST', operations: ['channel-create', 'channel-update', 'channel-remove', 'channel-poll-record'], providers: ['inboxChannelsWrite'] },
+    { method: 'POST', operations: ['channel-create', 'channel-update', 'channel-remove', 'channel-poll-record', 'remote-approver-arm'], providers: ['inboxChannelsWrite'] },
   ]],
   ['/.sage/inbox/messages', [
     { method: 'GET', operations: ['read'], providers: ['inboxMessagesRead'] },

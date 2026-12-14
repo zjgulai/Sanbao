@@ -4459,6 +4459,13 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
       ...(record.error === undefined ? {} : { error: record.error as string }),
     }
   }
+  if (record.action === 'remote-approver-arm') {
+    if (!keys.every((key) => ['action', 'channelId', 'principalId', 'armed'].includes(key))) return undefined
+    if (!isChannelId(record.channelId)) return undefined
+    if (typeof record.principalId !== 'string' || !/^[A-Za-z0-9:._-]{1,128}$/u.test(record.principalId)) return undefined
+    if (typeof record.armed !== 'boolean') return undefined
+    return { kind: 'remote-approver-arm', channelId: record.channelId, principalId: record.principalId, armed: record.armed }
+  }
   return undefined
 }
 

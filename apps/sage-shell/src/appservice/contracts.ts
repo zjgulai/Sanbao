@@ -1352,6 +1352,15 @@ export type InboxChannelWriteRequest =
   }
   | { readonly kind: 'channel-remove'; readonly channelId: string }
   | { readonly kind: 'channel-poll-record'; readonly channelId: string; readonly ok: boolean; readonly error?: string }
+  /** S054: arm/revoke one IM principal for remote approval on a platform channel. The grant is
+   *  memory-bound to this boot; `principalId` is write-only on the wire and never echoed in the
+   *  channel read projection (only the boolean `remoteApprovalArmed` is). */
+  | {
+    readonly kind: 'remote-approver-arm'
+    readonly channelId: string
+    readonly principalId: string
+    readonly armed: boolean
+  }
 
 /** Figma inbox-message domain (S047–S053, DB-7): the inbound ledger the poll runner
  *  appends to. `message-record` dedupes on (channelId, externalId); `message-update`

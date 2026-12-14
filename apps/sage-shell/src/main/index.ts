@@ -59,7 +59,7 @@ import { createArtifacts } from './matter/artifacts.js'
 import { createMatterList, matterExpertIdsOf, matterWorkspaceOf } from './matter/matter-list.js'
 import { readInboxChannels } from './inbox/inbox-channel-store.js'; import { mutateInboxMessages, readInboxMessages } from './inbox/inbox-message-store.js'
 import type { InboxCredentialPresence } from './inbox/inbox-poller.js'
-import { createInboxWiring } from './main-inbox-wiring.js'
+import { createInboxWiring, createRemoteApprovalWiring } from './main-inbox-wiring.js'
 import { createActionConfirmationStore } from '../appservice/action-confirmations.js'; import { createLocalCostEstimator } from './commerce/cost-estimator.js'
 import { createEditDrafts } from './session/edit-drafts.js'; import { createMatterAdmin, matterTerminalOf } from './matter/matter-admin.js'
 import { shapeRunMonitor } from './observability/run-monitor.js'
@@ -1146,11 +1146,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     resolveCredential: credentialResolver,
     deliver: notificationDelivery.deliver,
     messageDeps: inboxMessageDeps,
+    // S054: production remote approval uses the SAME approvals store; arming stays explicit (memory-only).
+    remoteApproval: createRemoteApprovalWiring({ selectedMatterRef, approvals }),
   })
   inboxPoller.start(); inboxReplyRunner = (req) => req.kind === 'message-reply' ? inboxPoller.replyMessage(req) : Promise.resolve({ state: 'unavailable' as const })
   bindInboxWebhookPort(() => inboxPoller.webhookPort())
   void inboxPoller.startWebhook().catch(() => undefined)
-  app.on('will-quit', () => { inboxPoller.stop(); companionBrowser.dispose() })
+  app.on('will-quit', () => { inboxPoller.stop(); inboxPoller.clearRemoteApprovals(); companionBrowser.dispose() })
   const prepareEnsure = createSessionPromptPrepareEnsure({
     identityPolicy: createSessionCoreIdentityPort({
       vault,

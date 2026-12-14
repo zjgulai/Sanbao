@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mutateInboxChannels, readInboxChannels } from '../src/main/inbox/inbox-channel-store.js'
-import { createInboxWiring } from '../src/main/main-inbox-wiring.js'
+import { createInboxWiring, createRemoteApprovalWiring } from '../src/main/main-inbox-wiring.js'
 import { armRemoteApprover, clearRemoteApprovers } from '../src/main/inbox/remote-approver-registry.js'
 import { createRemoteApprovalPorts } from '../src/main/inbox/remote-approval-ports.js'
 import { handleInboxRemoteCommand } from '../src/main/inbox/inbox-remote-commands.js'
@@ -236,5 +236,40 @@ describe('Wave 5 S054 remote IM approval over the shipped inbox chain', () => {
     nowMs += REMOTE_APPROVAL_TTL_MS + 1
     expect(await ports.consumeToken!(fresh, sender, 'allowed-once')).toBeNull()
     expect(answers).toHaveLength(0)
+  })
+
+  it('production remote-approval wiring reads only the active matter and answers via remote-im', async () => {
+    const calls: unknown[] = []
+    let active: string | undefined = 'matter:active'
+    const wiring = createRemoteApprovalWiring({
+      selectedMatterRef: () => active,
+      approvals: {
+        read: async (request) => {
+          calls.push(['read', request])
+          return {
+            state: 'read', matterRef: request.matterRef, receipts: [], activeGrants: [],
+            pending: [{ requestId: 'req-1', toolName: 'store.price.update', reason: '改价', callId: null, withdrawable: true, raisedAt: '2026-12-14T00:00:00.000Z' }],
+          } as never
+        },
+        answer: async (request) => {
+          calls.push(['answer', request])
+          return { state: 'recorded', receipt: { requestId: request.requestId } } as never
+        },
+      },
+    })
+    expect(await wiring.readPending()).toEqual([
+      { requestId: 'req-1', matterRef: 'matter:active', toolName: 'store.price.update', reason: '改价' },
+    ])
+    const result = await wiring.answer({
+      matterRef: 'matter:active', requestId: 'req-1', outcome: 'allowed-once', approvedVia: 'remote-im',
+      sender: { principalId: 'ou_boss_0001', channelId: 'INB-test0001', provider: 'feishu' },
+    })
+    expect(result).toEqual({ ok: true })
+    expect(calls).toEqual([
+      ['read', { matterRef: 'matter:active' }],
+      ['answer', { matterRef: 'matter:active', requestId: 'req-1', outcome: 'allowed-once', via: 'remote-im' }],
+    ])
+    active = undefined
+    expect(await wiring.readPending()).toEqual([])
   })
 })

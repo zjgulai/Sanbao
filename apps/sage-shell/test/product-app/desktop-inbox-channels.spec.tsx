@@ -131,6 +131,37 @@ describe('inbox channels section (S047/S051/S052)', () => {
     expect(calls.filter((call) => call.method === 'GET').length).toBeGreaterThan(readsBefore)
   })
 
+  it('平台渠道可武装/撤销远程审批主体，主体 ID 写后清空且不回显', async () => {
+    const calls = stubFetch()
+    const container = await mountSection()
+    const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
+    // File-source channel renders no arming controls.
+    expect(region.querySelector('input[aria-label="远程审批主体 产品讨论群"]')).toBeNull()
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
+    const principalInput = () => region.querySelector<HTMLInputElement>('input[aria-label="远程审批主体 客服群"]')!
+    expect(button(region, '允许远程审批 客服群').disabled).toBe(true)
+    act(() => {
+      setter.call(principalInput(), 'ou_boss_0001')
+      principalInput().dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(button(region, '允许远程审批 客服群').disabled).toBe(false)
+    act(() => { button(region, '允许远程审批 客服群').click() })
+    await act(async () => {})
+    expect(channelPosts(calls).at(-1)?.body).toEqual({
+      action: 'remote-approver-arm', channelId: 'INB-BBBBBBBB', principalId: 'ou_boss_0001', armed: true,
+    })
+    expect(principalInput().value).toBe('')
+    act(() => {
+      setter.call(principalInput(), 'ou_boss_0001')
+      principalInput().dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    act(() => { button(region, '撤销远程审批 客服群').click() })
+    await act(async () => {})
+    expect(channelPosts(calls).at(-1)?.body).toEqual({
+      action: 'remote-approver-arm', channelId: 'INB-BBBBBBBB', principalId: 'ou_boss_0001', armed: false,
+    })
+  })
+
   it('移除 posts channel-remove for the real channelId', async () => {
     const calls = stubFetch()
     const container = await mountSection()

@@ -23,6 +23,7 @@ import {
   type PlatformCredentialRead,
 } from './inbox-platform-credential.js'
 import { InboxExtraPlatformCredentials } from './inbox-extra-platform-credentials.js'
+import { RemoteApprovalArming } from './remote-approval-arming.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -445,6 +446,7 @@ export function InboxChannelsSection({
                   ? null
                   : <small>回调端点：{channel.webhookEndpoint}</small>}
               </div>
+              <RemoteApprovalArming channel={channel} busy={busy} onWrite={write} />
               <div className="inbox-channel-actions">
                 <select className="inbox-delivery-select" value={channel.deliveryMode} disabled={busy}
                   aria-label={`新消息通知策略 ${channel.name}`}
