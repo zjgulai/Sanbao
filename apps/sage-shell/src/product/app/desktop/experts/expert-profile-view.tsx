@@ -11,6 +11,7 @@ import { listWorkbenchesForExpert } from '../../../../domain/evo-registry.js'
 import { createDesktopKnowledgeBase, type DesktopMatterList, type DesktopReadoutKnowledge } from '../client/client.js'
 import { fetchKnowledgeGraph, type DesktopGraphComputedEdge, type GraphComputedEdgeKind } from '../knowledge/graph-directory.js'
 import type { DesktopMcpServer } from '../extensions/mcp-actions.js'
+import { openDesktopExternalLink } from '../session/governance.js'
 import { resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
 import { useDesktopCopy, useDesktopLocale } from '../ui/i18n.js'
 import { Icon } from '../ui/icons.js'
@@ -108,6 +109,7 @@ export function ExpertProfileView({
   const [customEditDraft, setCustomEditDraft] = useState<{ readonly name: string; readonly role: string; readonly duty: string }>({ name: '', role: '', duty: '' })
   const [customBusy, setCustomBusy] = useState(false)
   const [customNotice, setCustomNotice] = useState<string | null>(null)
+  const [workbenchNotice, setWorkbenchNotice] = useState<string | null>(null)
   const [kbErrors, setKbErrors] = useState<Readonly<Record<string, { readonly message: string; readonly code?: string }>>>({})
   const [collabState, setCollabState] = useState<
     | 'idle'
@@ -467,18 +469,43 @@ export function ExpertProfileView({
                 : '该专家关联的独立业务工作台；未配置独立 HTTPS 部署地址时诚实显示准备中，不伪造链接。'}
             </p>
             <ul className="sg-list" aria-label="专家关联工作台列表">
-              {workbenchBindings.map((wb) => (
-                <li key={wb.id} className="matter-row" data-workbench-id={wb.id}>
-                  <div>
-                    <strong>{locale === 'en' ? wb.titleEn : wb.titleZh}</strong>
-                    <p className="sg-help">{locale === 'en' ? wb.summaryEn : wb.summaryZh}</p>
-                  </div>
-                  <span className="sg-tag" data-workbench-state={wb.deploymentUrl === null ? 'preparing' : 'ready'}>
-                    {wb.deploymentUrl === null ? (locale === 'en' ? wb.statusLabelEn : wb.statusLabelZh) : '可访问'}
-                  </span>
-                </li>
-              ))}
+              {workbenchBindings.map((wb) => {
+                const wbTitle = locale === 'en' ? wb.titleEn : wb.titleZh
+                return (
+                  <li key={wb.id} className="matter-row" data-workbench-id={wb.id}>
+                    <div>
+                      <strong>{wbTitle}</strong>
+                      <p className="sg-help">{locale === 'en' ? wb.summaryEn : wb.summaryZh}</p>
+                    </div>
+                    {wb.deploymentUrl === null
+                      ? <span className="sg-tag" data-workbench-state="preparing">
+                        {locale === 'en' ? wb.statusLabelEn : wb.statusLabelZh}
+                      </span>
+                      : <button
+                        type="button"
+                        className="sg-inline-notice-action"
+                        data-workbench-state="ready"
+                        aria-label={`${copy.scenarios.openWorkbenchButton} ${wbTitle}`}
+                        onClick={() => {
+                          const targetUrl = wb.deploymentUrl
+                          if (targetUrl === null) return
+                          setWorkbenchNotice(null)
+                          void openDesktopExternalLink(targetUrl).then((outcome) => {
+                            if (outcome.kind !== 'opened') {
+                              setWorkbenchNotice(explainRefusal(
+                                locale === 'en' ? 'Failed to open workbench' : '未能打开工作台',
+                                outcome.kind === 'refused' ? outcome.code : 'external-open-unavailable',
+                              ))
+                            }
+                          })
+                        }}>
+                        {copy.scenarios.openWorkbenchButton}
+                      </button>}
+                  </li>
+                )
+              })}
             </ul>
+            {workbenchNotice !== null ? <p className="sg-help" role="alert">{workbenchNotice}</p> : null}
           </section>
           : null}
         {matterList?.state === 'read'

@@ -380,6 +380,7 @@ describe('Stage 2 commercial launch capabilities', () => {
           trialBuild: false,
           cloudCommerceBaseUrl: 'https://commerce.sagegogo.com/',
           cloudCommerceWebsiteUrl: 'https://sagegogo.com/',
+          cloudStoreMcpUrl: 'https://store.sagegogo.com/mcp/v1',
         },
         signing: { mode: 'developer-id', notarized: true },
       }),
@@ -394,6 +395,7 @@ describe('Stage 2 commercial launch capabilities', () => {
       notarized: true,
       cloudCommerceBaseUrl: 'https://commerce.sagegogo.com/',
       cloudCommerceWebsiteUrl: 'https://sagegogo.com/',
+      cloudStoreMcpUrl: 'https://store.sagegogo.com/mcp/v1',
     })
 
     expect(resolveCloudCommerceBaseUrl({

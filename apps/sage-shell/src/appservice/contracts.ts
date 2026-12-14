@@ -768,6 +768,7 @@ export interface ReadoutBuildStamp {
   readonly updateFeedUrl?: string
   readonly cloudCommerceBaseUrl?: string
   readonly cloudCommerceWebsiteUrl?: string
+  readonly cloudStoreMcpUrl?: string
 }
 
 export type AppUpdaterState =

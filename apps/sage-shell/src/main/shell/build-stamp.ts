@@ -35,6 +35,7 @@ function parseBuildStamp(resourcesPath: string): ReadoutBuildStamp | null {
   const rawFeedUrl = (product as { updateFeedUrl?: unknown }).updateFeedUrl
   const rawCloudCommerceBaseUrl = (product as { cloudCommerceBaseUrl?: unknown }).cloudCommerceBaseUrl
   const rawCloudCommerceWebsiteUrl = (product as { cloudCommerceWebsiteUrl?: unknown }).cloudCommerceWebsiteUrl
+  const rawCloudStoreMcpUrl = (product as { cloudStoreMcpUrl?: unknown }).cloudStoreMcpUrl
   const signingMode = (signing as { mode?: unknown }).mode
   const notarized = (signing as { notarized?: unknown }).notarized
   if (typeof distribution !== 'string' || distribution === ''
@@ -48,6 +49,9 @@ function parseBuildStamp(resourcesPath: string): ReadoutBuildStamp | null {
   const cloudCommerceWebsiteUrl = typeof rawCloudCommerceWebsiteUrl === 'string' && rawCloudCommerceWebsiteUrl.trim() !== ''
     ? rawCloudCommerceWebsiteUrl.trim()
     : undefined
+  const cloudStoreMcpUrl = typeof rawCloudStoreMcpUrl === 'string' && rawCloudStoreMcpUrl.trim() !== ''
+    ? rawCloudStoreMcpUrl.trim()
+    : undefined
   return {
     distribution,
     trialBuild,
@@ -56,5 +60,6 @@ function parseBuildStamp(resourcesPath: string): ReadoutBuildStamp | null {
     ...(updateFeedUrl === undefined ? {} : { updateFeedUrl }),
     ...(cloudCommerceBaseUrl === undefined ? {} : { cloudCommerceBaseUrl }),
     ...(cloudCommerceWebsiteUrl === undefined ? {} : { cloudCommerceWebsiteUrl }),
+    ...(cloudStoreMcpUrl === undefined ? {} : { cloudStoreMcpUrl }),
   }
 }

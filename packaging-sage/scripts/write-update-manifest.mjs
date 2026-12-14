@@ -31,11 +31,28 @@ export function buildUpdateManifest(input) {
   const pubDate = typeof input?.pubDate === 'string' && input.pubDate.trim() !== ''
     ? input.pubDate.trim()
     : new Date().toISOString()
+  const releaseUrl = parsed.toString()
+  const releaseName = `Sage ${version}`
+  const releaseNotes = typeof input?.notes === 'string' ? input.notes : ''
   return {
-    url: parsed.toString(),
-    name: `Sage ${version}`,
+    currentRelease: version,
+    releases: [
+      {
+        version,
+        updateTo: {
+          version,
+          pub_date: pubDate,
+          notes: releaseNotes,
+          name: releaseName,
+          url: releaseUrl,
+          sha256,
+        },
+      },
+    ],
+    url: releaseUrl,
+    name: releaseName,
     version,
-    notes: typeof input?.notes === 'string' ? input.notes : '',
+    notes: releaseNotes,
     pub_date: pubDate,
     sha256,
   }

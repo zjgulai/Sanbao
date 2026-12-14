@@ -185,9 +185,9 @@ export const EXPERT_WORKBENCH_BINDINGS: readonly ExpertWorkbenchBinding[] = Obje
     summaryZh: '效果投放漏斗诊断、搜索词治理与预算归因工作台',
     summaryEn: 'Campaign funnel diagnostics, search-term governance, and attribution workbench',
     expertIds: Object.freeze(['AGT-032', 'AGT-021']),
-    deploymentUrl: null,
-    statusLabelZh: '独立部署准备中',
-    statusLabelEn: 'Deployment in preparation',
+    deploymentUrl: 'https://aigc.sagegogo.com',
+    statusLabelZh: '已部署在线',
+    statusLabelEn: 'Live online',
   }),
   Object.freeze({
     id: 'voc-workbench',
@@ -207,9 +207,9 @@ export const EXPERT_WORKBENCH_BINDINGS: readonly ExpertWorkbenchBinding[] = Obje
     summaryZh: '商品详情、宣称词合规预审与品牌风险复核工作台',
     summaryEn: 'Listing claims compliance pre-review and brand-risk workbench',
     expertIds: Object.freeze(['AGT-043', 'AGT-022']),
-    deploymentUrl: null,
-    statusLabelZh: '独立部署准备中',
-    statusLabelEn: 'Deployment in preparation',
+    deploymentUrl: 'https://ca.luteos.com',
+    statusLabelZh: '已部署在线',
+    statusLabelEn: 'Live online',
   }),
 ])
 

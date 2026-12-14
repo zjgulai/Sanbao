@@ -287,7 +287,15 @@ describe('EVO-T01 注册表常量', () => {
     expect(formatScenarioFocusBadge('3.4', 'zh')).not.toContain('3.4')
     expect(listScenariosForExpert('AGT-032').some((b) => b.category.id === 'store_growth_promotions')).toBe(true)
     expect(EXPERT_WORKBENCH_BINDINGS).toHaveLength(3)
-    expect(listWorkbenchesForExpert('AGT-032').map((w) => w.id)).toEqual(['ad-growth'])
+    expect(listWorkbenchesForExpert('AGT-032').map((w) => [w.id, w.deploymentUrl])).toEqual([
+      ['ad-growth', 'https://aigc.sagegogo.com'],
+    ])
+    expect(listWorkbenchesForExpert('AGT-043').map((w) => [w.id, w.deploymentUrl])).toEqual([
+      ['content-review', 'https://ca.luteos.com'],
+    ])
+    expect(listWorkbenchesForExpert('AGT-006').map((w) => [w.id, w.deploymentUrl])).toEqual([
+      ['voc-workbench', null],
+    ])
   })
 
   it('目录分类数量不足或含空项时 fail-closed，绝不返回残缺名单', () => {

@@ -301,7 +301,7 @@ export function createMainAutoUpdater(input: {
   const buildStamp = input.isPackaged ? readArtifactBuildStamp(input.resourcesPath) : null
   const feedUrl = process.env.SAGE_UPDATE_FEED_URL
     ?? buildStamp?.updateFeedUrl
-    ?? (buildStamp?.notarized === true ? 'https://sagegogo.com/releases' : undefined)
+    ?? (buildStamp?.notarized === true ? 'https://sagegogo.com/releases/latest-mac.json' : undefined)
   return createAppAutoUpdater({
     platform: process.platform,
     isPackaged: input.isPackaged,

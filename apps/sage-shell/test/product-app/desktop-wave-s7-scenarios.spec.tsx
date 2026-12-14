@@ -163,7 +163,7 @@ describe('Wave S7B: 5 App Business Scenario entries + 8 Store canonical workflow
     expect(ids).toContain('AGT-032')
     expect(ids).toContain('AGT-021')
 
-    // Open AGT-032 (点火) profile -> verify 常参与的经营场景 & 可访问的工作台 (AD 广告工作台)
+    // Open AGT-032 (点火) profile -> verify 常参与的经营场景 & 可访问的工作台 (AD 广告工作台 live link)
     act(() => {
       container.querySelector<HTMLButtonElement>('button[aria-label="查看点火资料"]')!.click()
     })
@@ -171,7 +171,24 @@ describe('Wave S7B: 5 App Business Scenario entries + 8 Store canonical workflow
     const wbSection = container.querySelector('section[aria-label="可访问的工作台"]')!
     expect(wbSection).not.toBeNull()
     expect(wbSection.textContent).toContain('AD 广告工作台')
-    expect(wbSection.textContent).toContain('独立部署准备中')
+    const adButton = wbSection.querySelector<HTMLButtonElement>('button[data-workbench-state="ready"]')!
+    expect(adButton).not.toBeNull()
+    expect(adButton.textContent).toBe('进入工作台')
+
+    // Return to directory and open AGT-006 -> VOC 洞察工作台 stays honestly in 独立部署准备中
+    act(() => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="返回专家目录"]')!.click()
+    })
+    act(() => {
+      [...container.querySelectorAll('[aria-label="按经营场景筛选专家"] button')].find((b) => b.textContent === '全部场景')!.click()
+    })
+    act(() => {
+      container.querySelector<HTMLButtonElement>('.expert-card[data-expert-id="AGT-006"] button[aria-label^="查看"]')!.click()
+    })
+    const vocSection = container.querySelector('section[aria-label="可访问的工作台"]')!
+    expect(vocSection.textContent).toContain('VOC 洞察工作台')
+    expect(vocSection.textContent).toContain('独立部署准备中')
+    expect(vocSection.querySelector('[data-workbench-state="preparing"]')).not.toBeNull()
   })
 
   it('Wave S7C (T07): hides bare dsh-* package names on PluginMarketBoard main face and removes 来源 tab from UnifiedMarketBoard', () => {

@@ -26411,6 +26411,36 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0665",
+      "title": "云端生产域名二次握手对齐：专家工作台受控外链点亮、Store MCP 独立域名印章与 Squirrel.Mac 静态 JSON 更新契约",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 evo-registry.ts 点亮 ad-growth (https://aigc.sagegogo.com) 与 content-review (https://ca.luteos.com) 并在 ExpertProfileView 走 /.sage/external-link 受控打开，voc-workbench 保持 null 诚实显示独立部署准备中。",
+          "constraints": [
+            "open external workbench URLs exclusively through /.sage/external-link",
+            "keep voc-workbench deploymentUrl null until deployed"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在 sage-build.json 与 ReadoutBuildStamp 支持可选 cloudStoreMcpUrl（构建期 SAGE_BUILD_CLOUD_STORE_MCP_URL 注入），使无头工作流独立直连 https://store.sagegogo.com/mcp/v1 而与主站 https://sagegogo.com 商务 API 解耦。",
+          "constraints": [
+            "prefer signed build-stamp cloudStoreMcpUrl over runtime environment fallback"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "将正式版默认 updateFeedUrl 对齐为 https://sagegogo.com/releases/latest-mac.json，并在 write-update-manifest.mjs 同时输出 Squirrel.Mac serverType=json 所需的 currentRelease 与 releases[].updateTo 静态结构。",
+          "constraints": [
+            "preserve top-level manifest fields for parseSquirrelManifest backward compatibility"
+          ]
+        }
+      ]
     }
   ]
 }

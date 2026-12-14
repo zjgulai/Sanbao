@@ -106,14 +106,17 @@ function defaultResolveStoreMcpUrl(override?: string): string | null {
   if (typeof override === 'string' && isAllowedStoreMcpUrl(override)) {
     return override.replace(/\/+$/u, '')
   }
+  const stamp = typeof process.resourcesPath === 'string' && process.resourcesPath !== ''
+    ? readArtifactBuildStamp(process.resourcesPath)
+    : null
+  if (typeof stamp?.cloudStoreMcpUrl === 'string' && isAllowedStoreMcpUrl(stamp.cloudStoreMcpUrl)) {
+    return stamp.cloudStoreMcpUrl.replace(/\/+$/u, '')
+  }
   const envUrl = process.env.SAGE_STORE_MCP_URL?.trim() ?? ''
   if (envUrl !== '' && isAllowedStoreMcpUrl(envUrl)) {
     return envUrl.replace(/\/+$/u, '')
   }
-  const stampUrl = typeof process.resourcesPath === 'string' && process.resourcesPath !== ''
-    ? readArtifactBuildStamp(process.resourcesPath)?.cloudCommerceWebsiteUrl
-      ?? readArtifactBuildStamp(process.resourcesPath)?.cloudCommerceBaseUrl
-    : undefined
+  const stampUrl = stamp?.cloudCommerceWebsiteUrl ?? stamp?.cloudCommerceBaseUrl
   const baseUrl = stampUrl ?? process.env.SAGE_CLOUD_COMMERCE_BASE_URL?.trim() ?? ''
   if (baseUrl !== '') {
     const normalized = `${baseUrl.replace(/\/+$/u, '')}/mcp/v1`
