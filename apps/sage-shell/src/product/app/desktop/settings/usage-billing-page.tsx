@@ -7,10 +7,11 @@ import type { Page } from '../desktop-home-content.js'
 import { ParameterField } from '../composer/parameter-field.js'
 import type { DesktopAgentPresetMetrics, DesktopRouteMetrics } from './route-metrics-parsers.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { PageHeader } from '../ui/page-header.js'
 import { decideUsageAlert, usageAlertSentence } from './usage-alert.js'
 import { UsageCompactStatus } from './usage-compact-status.js'
+import { TopupConfirmModal } from './topup-confirm-modal.js'
 
 function formatCompactCount(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
@@ -39,6 +40,7 @@ function UsageThresholds({ settings, usage }: { readonly settings?: SettingsCont
 
   const save = settings.saveUsageThresholds
   const stored = snapshot.read.value.usage
+  const activeContextPct: 75 | 90 = stored.contextWarningPercent ?? 75
   const busy = snapshot.saving
   const note = snapshot.lastSave === 'saved'
     ? '已保存到本机。'
@@ -53,6 +55,18 @@ function UsageThresholds({ settings, usage }: { readonly settings?: SettingsCont
     <ParameterField label="资源包告警阈值" value={stored.resourcesRemainingPercent} min={0} max={100}
       step={1} snap="integer" unit="%" defaultValue={0} disabled={busy || save === undefined}
       onChange={(next) => { void settings.saveUsageThresholds?.({ resourcesRemainingPercent: next }) }} />
+    <div className="sg-facet-row" role="group" aria-label="默认上下文预警阈值">
+      <span className="page-note">默认上下文预警水位</span>
+      {([75, 90] as const).map((pct) => (
+        <button key={pct} type="button" className="sg-facet-chip"
+          aria-label={`默认上下文预警阈值 ${String(pct)}%`}
+          aria-pressed={activeContextPct === pct}
+          disabled={busy || save === undefined}
+          onClick={() => { void settings.saveUsageThresholds?.({ contextWarningPercent: pct }) }}>
+          {`${String(pct)} 档`}
+        </button>
+      ))}
+    </div>
     <p className="workspace-note" role="status">
       {save === undefined
         ? '当前仅查看阈值。'
@@ -149,7 +163,7 @@ function LocalTokenLimitsCard({ localTokenLimits, settings, onRefreshState }: {
   readonly settings?: SettingsController
   readonly onRefreshState?: () => void
 }): ReactNode {
-  const copy = DESKTOP_COPY.localTokenLimits
+  const copy = useDesktopCopy().localTokenLimits
   const [dailyInput, setDailyInput] = useState(() => localTokenLimits?.dailyTokenLimit == null ? '' : String(localTokenLimits.dailyTokenLimit))
   const [sessionInput, setSessionInput] = useState(() => localTokenLimits?.sessionTokenLimit == null ? '' : String(localTokenLimits.sessionTokenLimit))
   const [note, setNote] = useState<string | null>(null)
@@ -243,6 +257,17 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
   readonly navigate?: (page: Page) => void
   readonly settings?: SettingsController
 }): ReactNode {
+  const copy = useDesktopCopy()
+  const [topupOpen, setTopupOpen] = useState(false)
+  const [settingsSnap, setSettingsSnap] = useState<SettingsControllerSnapshot | undefined>(() => settings?.snapshot())
+  useEffect(() => {
+    if (settings === undefined) return undefined
+    setSettingsSnap(settings.snapshot())
+    return settings.subscribe(setSettingsSnap)
+  }, [settings])
+  const warningPct: 75 | 90 = settingsSnap?.read.kind === 'read'
+    ? (settingsSnap.read.value.usage.contextWarningPercent ?? 75)
+    : 75
   const planPct = usage !== undefined && usage.state === 'read' ? percentOf(usage.plan) : null
   const resourcePct = usage !== undefined && usage.state === 'read' ? percentOf(usage.resources) : null
   const contextRatio = tokens !== undefined && tokens.state === 'read' && tokens.pressureTokens !== null && tokens.contextWindow !== null && tokens.contextWindow > 0
@@ -259,8 +284,15 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
   const hasCtxBreakdown = sysTok !== null || toolTok !== null || msgTok !== null
   const ctxSum = (sysTok ?? 0) + (toolTok ?? 0) + (msgTok ?? 0)
 
-  return <section className="welcome-content partition-page" aria-label={DESKTOP_COPY.settings.usageTitle}>
-    <PageHeader title={DESKTOP_COPY.settings.usageTitle} subtitle={DESKTOP_COPY.settings.usageSubtitle} />
+  return <section className="welcome-content partition-page" aria-label={copy.settings.usageTitle}>
+    <PageHeader
+      title={copy.settings.usageTitle}
+      subtitle={copy.settings.usageSubtitle}
+      secondaryActions={<button type="button" className="text-button" aria-label="前往官网加购额度" onClick={() => setTopupOpen(true)}>去加购</button>}
+    />
+    {/* T-W1-04 A2 (Stitch A13): the board's one scope sentence. Local ledgers are an estimate —
+        the cloud account is the only billing truth, so the page must say so before any number. */}
+    <p className="page-note usage-scope-note">本地参考估算 · 实际扣费以云端账户为准</p>
     <div className="usage-kpi-grid">
       {usage !== undefined && usage.state === 'read'
         ? <section className="usage-kpi-card" aria-label="本期额度">
@@ -292,12 +324,40 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
                 <strong>{tokens.pressureTokens === null ? '—' : String(tokens.pressureTokens)}</strong>
                 {tokens.contextWindow === null ? null : <span>{`/ ${String(tokens.contextWindow)}（上下文窗口）`}</span>}
               </p>
-              {contextRatio === null ? null : <div className="usage-bar" role="img" aria-label="当前上下文占用"><span style={{ width: `${String(contextRatio)}%` }} /></div>}
+              {contextRatio === null ? null : <div className="usage-bar" role="img" aria-label={`当前上下文占用 ${String(contextRatio)}%`}><span style={{ width: `${String(contextRatio)}%` }} /></div>}
               <p className="usage-kpi-sub" role="status">当前对话窗口的实时占用量，不计入套餐扣费。</p>
             </>}
       </section>
       <RouteConsumptionSparkline routeMetrics={routeMetrics ?? null} />
     </div>
+
+    {/* T-W1-04 A4 (Stitch A13): the context watermarks are their own section, exactly as the
+        board draws them. Keeping them out of the 本轮对话用量 card is deliberate: that card must
+        never carry a percent, or a raw token count reads as a quota share. */}
+    {contextRatio === null ? null : (
+      <section className="usage-section-card" aria-label="上下文用量预警水位">
+        <div className="usage-section-head">
+          <h2>上下文用量预警水位</h2>
+          <span className="usage-kpi-sub">单会话上下文窗口提醒阈值</span>
+        </div>
+        <p className="usage-kpi-sub">达到设定水位后将在任务头部展示琥珀色预警，提示压缩摘要或开启新任务</p>
+        <div className="usage-watermarks" role="group" aria-label="上下文预警水位">
+          <button type="button" className="usage-watermark"
+            aria-pressed={warningPct === 75}
+            data-triggered={contextRatio >= 75 ? 'true' : undefined}
+            disabled={settings?.saveUsageThresholds === undefined}
+            onClick={() => { void settings?.saveUsageThresholds?.({ contextWarningPercent: 75 }) }}>75% 预警</button>
+          <button type="button" className="usage-watermark"
+            aria-pressed={warningPct === 90}
+            data-triggered={contextRatio >= 90 ? 'true' : undefined}
+            disabled={settings?.saveUsageThresholds === undefined}
+            onClick={() => { void settings?.saveUsageThresholds?.({ contextWarningPercent: 90 }) }}>90% 预警</button>
+          <span className="usage-watermark-current" data-triggered={contextRatio >= warningPct ? 'true' : undefined} aria-live="polite">
+            {`${String(contextRatio)}%`}{contextRatio >= warningPct ? ' · 琥珀预警' : ''}
+          </span>
+        </div>
+      </section>
+    )}
 
     {routeRows.length > 0
       ? <section className="usage-section-card" aria-label="各模型消耗明细">
@@ -411,5 +471,6 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
 
     <BillingEstimateSection />
     <UsageCompactStatus usage={usage} />
+    {topupOpen ? <TopupConfirmModal usage={usage} onClose={() => setTopupOpen(false)} /> : null}
   </section>
 }

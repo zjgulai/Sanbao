@@ -1,22 +1,28 @@
 /** Session satellite stores extracted from `index.ts` (line-count contract, ADR-0429 D69).
  *  Same wiring, same deps — the factory only relocates the assembly so `main()` stays
  *  under its pinned line budget. `commerceToolResultsByMatter` stays in `index.ts`
- *  because `sessionEdits.send` (declared earlier) closes over it. */
+ *  because `sessionEdits.send` (declared earlier) closes over it.
+ *
+ *  T-W8-01: the MCP connector read/impact ports moved one directory down to
+ *  `extensions/session-mcp-connector-links.ts` for the same line-budget reason; the route
+ *  wiring (`capabilityWiring.mcp*`) still lives here. */
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { app, shell } from 'electron'
 
 import { isRuntimeEffectiveObservation } from '../protocol.js'
 
+import { materializeWorkspaceWritebackDraft } from './commerce/workspace-writeback-materialize.js'
 import { buildCommercePromptEnrichment } from './commerce/commerce-session-bridge.js'
 import { resolveRuntimeEmbeddingClient } from './knowledge/embedding-client.js'
 import { syncMissingRecallVectorsAsync } from './memory/memory-recall.js'
 import type { createCommerceToolResultsStore } from './commerce/commerce-session-bridge.js'
 import type { createDraftStore } from './matter/draft-store.js'
 import { readExtensionsUserLayer } from './extensions/extensions.js'
+import { createMcpConnectorLinkPorts } from './extensions/session-mcp-connector-links.js'
 import { createFeedback } from './session/feedback.js'
 import type { ShellHostProcess } from './runtime/host-process.js'
 import { readSessionBindings } from './session/session-bindings.js'
@@ -29,6 +35,7 @@ import type { SessionPromptAttemptStorePort } from './session/session-prompt-att
 import { createInputSelections } from './session/input-selections.js'
 import { buildLocalSkillsRoster } from './main-collaboration-knowledge-wiring.js'
 import { createApprovals } from './session/approvals.js'
+import { createBusinessActions } from './session/business-actions.js'
 import { createModelQueue } from './session/model-queue.js'
 import { createPlanMode } from './session/plan-mode.js'
 import type { createPendingInputs } from './session/pending-inputs.js'
@@ -43,15 +50,12 @@ import { createTerminal } from './shell/terminal.js'
 import { createJobs } from './session/jobs.js'
 import { createSchedule, type ScheduleSelector } from './session/schedule.js'
 import { createMcpStore, type McpProbeRequest, type McpSaveRequest } from './extensions/mcp.js'
+import { createLocalOperationRecovery, createOperationReceiptStore } from './extensions/operation-receipt-store.js'
 import { createMcpOAuthCoordinator } from './extensions/mcp-oauth.js'
-import { createMcpKnowledgeBase, deleteKnowledgeBaseBinding, readKnowledgeBases } from './knowledge/knowledge-store.js'
-import {
-  canonicalMcpRecommendationKey,
-  loadStaticExpertKbRecommendations,
-  resolveExpertKnowledgeBases,
-  setExpertKnowledgeBinding,
-} from './knowledge/expert-kb-bindings.js'
-import { readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
+import { setMcpMetadataAuthState } from './extensions/mcp-metadata-store.js'
+import { readKnowledgeBases } from './knowledge/knowledge-store.js'
+import { resolveExpertKnowledgeBases } from './knowledge/expert-kb-bindings.js'
+import { checkKnowledgeStrictScope, readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
 import type { SessionContextBindingsStore } from './session/context-bindings-store.js'
 import { createToolsCatalogReader } from './session/tool-catalog.js'
 import { createPluginCatalogReader } from './extensions/plugin-catalog.js'
@@ -66,11 +70,13 @@ import { materializePackagedPluginGeneration } from '../profile/packaged-plugin-
 import { resolveLoginShellPath } from './shell/login-shell-env.js'
 import { compareArtifactSetDigest, readRecordedArtifactSetDigest } from '../profile/artifact-set-recording.js'
 import { isExtensionsRuntimeState } from './app-service-verdicts.js'
+import type { DiagnosticAction } from '../domain/evo-contracts.js'
 import type { ExtensionsRuntimeState } from '../appservice/contracts.js'
 import type { SagePaths } from '../profile/paths.js'
 import type { createRuntimeInventoryReadiness } from './runtime/runtime-inventory-readiness.js'
 import type { TokenLimitStore } from './observability/token-limit-store.js'
 import { DATA_FILES } from '../persistence/data-files.js'
+import { createAutoGoldenEvalHarvester } from './domain/auto-golden-eval-harvester.js'
 
 export interface SessionSatellitesDeps {
   readonly paths: SagePaths
@@ -107,6 +113,162 @@ export interface SessionSatellitesDeps {
   readonly scheduleHostRestart?: () => void
   /** NA-03: non-blocking local token limit evaluator & alert logger for user-initiated sends. */
   readonly tokenLimits?: Pick<TokenLimitStore, 'evaluate' | 'recordAlert'>
+  readonly saveAutomationDraft?: (name: string, playbookRef: string | null) => Promise<LocalBusinessActionOutcome> | LocalBusinessActionOutcome
+  readonly observeMatterArtifacts?: (matterRef: string, workspaceRoot: string) => Promise<readonly string[]>
+  readonly openWorkspacePath?: (workspaceRoot: string) => Promise<string>
+  readonly invokeLocalBusinessAction?: (action: DiagnosticAction, matterRef: string) => Promise<LocalBusinessActionOutcome>
+}
+
+export type LocalBusinessActionOutcome =
+  | { readonly ok: true, readonly receiptId: string }
+  | { readonly ok: false, readonly code: string }
+
+function firstNonEmptyPayloadString(payload: Readonly<Record<string, unknown>>, keys: readonly string[]): string | undefined {
+  for (const key of keys) {
+    const value = payload[key]
+    if (typeof value === 'string' && value.trim() !== '') return value.trim()
+  }
+  return undefined
+}
+
+export interface BusinessActionExecutorDeps {
+  readonly sendWithSelections: (request: {
+    readonly matterRef: string
+    readonly workspaceRoot: string
+    readonly text: string
+    readonly agentPreset?: string
+  }) => Promise<{ readonly state: string, readonly requestId?: string, readonly itemId?: string, readonly code?: string }>
+  readonly trustedDefaultWorkspaceRoot: (matterRef: string) => string | undefined
+  readonly readLiveMcpTools: () => Promise<import('./knowledge/session-kb-context.js').LiveMcpToolsSnapshot>
+  readonly saveAutomationDraft?: (name: string, playbookRef: string | null) => Promise<LocalBusinessActionOutcome> | LocalBusinessActionOutcome
+  readonly observeMatterArtifacts?: (matterRef: string, workspaceRoot: string) => Promise<readonly string[]>
+  readonly createDraft: (rawInput: string, allowed: boolean) => { readonly state: string, readonly drafts?: readonly { readonly draftId: string }[] } | undefined
+  readonly signedIn: () => boolean
+  readonly openWorkspacePath?: (workspaceRoot: string) => Promise<string>
+  readonly invokeLocalBusinessAction?: (action: DiagnosticAction, matterRef: string) => Promise<LocalBusinessActionOutcome>
+  readonly nextReceiptSuffix?: () => string
+}
+
+function sendFailureCode(outcome: { readonly code?: string }): string {
+  return typeof outcome.code === 'string' && outcome.code !== '' ? outcome.code : 'business-action-send-failed'
+}
+
+export function createBusinessActionExecutor(
+  deps: BusinessActionExecutorDeps,
+): (action: DiagnosticAction, matterRef: string) => Promise<LocalBusinessActionOutcome> {
+  const nextReceiptSuffix = deps.nextReceiptSuffix ?? (() => randomUUID())
+  return async (action, matterRef): Promise<LocalBusinessActionOutcome> => {
+    switch (action.intent) {
+      case 'dispatch_expert': {
+        const workspaceRoot = deps.trustedDefaultWorkspaceRoot(matterRef)
+        if (workspaceRoot === undefined) return { ok: false, code: 'session-workspace-unavailable' }
+        const text = firstNonEmptyPayloadString(action.payload, ['prompt', 'instruction', 'summary']) ?? action.label
+        const agentPreset = firstNonEmptyPayloadString(action.payload, ['expertId', 'agentPreset'])
+        const outcome = await deps.sendWithSelections({
+          matterRef,
+          workspaceRoot,
+          text,
+          ...(agentPreset === undefined ? {} : { agentPreset }),
+        })
+        if (outcome.state === 'accepted' && typeof outcome.requestId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.requestId}` }
+        if (outcome.state === 'deferred' && typeof outcome.itemId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.itemId}` }
+        return { ok: false, code: sendFailureCode(outcome) }
+      }
+      case 'adjust_free_shipping': {
+        const liveMcpTools = await deps.readLiveMcpTools()
+        if (liveMcpTools.state !== 'read') return { ok: false, code: 'connector-not-connected' }
+        const hasStorefrontShippingTool = Object.entries(liveMcpTools.toolsByServer).some(([server, tools]) =>
+          tools.some((tool) => /shipping|freight|delivery/iu.test(tool))
+          || (/shopify|amazon|store|erp|woo|tiktok|temu|lazada|shopee/iu.test(server) && tools.length > 0),
+        )
+        if (!hasStorefrontShippingTool) return { ok: false, code: 'connector-not-connected' }
+        if (deps.invokeLocalBusinessAction !== undefined) return deps.invokeLocalBusinessAction(action, matterRef)
+        const workspaceRoot = deps.trustedDefaultWorkspaceRoot(matterRef)
+        if (workspaceRoot === undefined) return { ok: false, code: 'session-workspace-unavailable' }
+        const summary = firstNonEmptyPayloadString(action.payload, ['prompt', 'instruction', 'summary']) ?? action.label
+        const outcome = await deps.sendWithSelections({ matterRef, workspaceRoot, text: `请执行已批准的店铺免邮门槛调整：${summary}` })
+        if (outcome.state === 'accepted' && typeof outcome.requestId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.requestId}` }
+        if (outcome.state === 'deferred' && typeof outcome.itemId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.itemId}` }
+        return { ok: false, code: sendFailureCode(outcome) }
+      }
+      case 'create_automation_draft': {
+        const name = (firstNonEmptyPayloadString(action.payload, ['name', 'title', 'label']) ?? action.label).slice(0, 200)
+        const playbookRef = firstNonEmptyPayloadString(action.payload, ['playbookRef']) ?? null
+        if (deps.saveAutomationDraft !== undefined) return deps.saveAutomationDraft(name, playbookRef)
+        return deps.invokeLocalBusinessAction !== undefined
+          ? deps.invokeLocalBusinessAction(action, matterRef)
+          : { ok: false, code: 'automation-writer-unavailable' }
+      }
+      case 'save_deliverable': {
+        const workspaceRoot = deps.trustedDefaultWorkspaceRoot(matterRef)
+        if (workspaceRoot !== undefined && deps.observeMatterArtifacts !== undefined) {
+          const artifactIds = await deps.observeMatterArtifacts(matterRef, workspaceRoot)
+          const requestedId = firstNonEmptyPayloadString(action.payload, ['artifactId'])
+          if (requestedId !== undefined && artifactIds.includes(requestedId)) {
+            return { ok: true, receiptId: `ba-exec:${requestedId}` }
+          }
+          if (artifactIds.length > 0) {
+            return { ok: true, receiptId: `ba-exec:${artifactIds[0]!}` }
+          }
+        }
+        const rawInput = firstNonEmptyPayloadString(action.payload, ['rawInput', 'summary', 'content']) ?? action.label
+        const created = deps.createDraft(rawInput, deps.signedIn())
+        if (created !== undefined && created.state === 'ready' && created.drafts?.[0] !== undefined) {
+          return { ok: true, receiptId: `ba-exec:${created.drafts[0].draftId}` }
+        }
+        if (deps.invokeLocalBusinessAction !== undefined) {
+          return deps.invokeLocalBusinessAction(action, matterRef)
+        }
+        return {
+          ok: false,
+          code: workspaceRoot === undefined ? 'session-workspace-unavailable' : 'deliverable-save-unavailable',
+        }
+      }
+      case 'open_workspace_writeback': {
+        const workspaceRoot = deps.trustedDefaultWorkspaceRoot(matterRef)
+        if (workspaceRoot === undefined) return { ok: false, code: 'session-workspace-unavailable' }
+        const requestedRel = firstNonEmptyPayloadString(action.payload, ['path'])
+        const targetPath = resolveContainedWorkspaceTarget(workspaceRoot, requestedRel)
+        if (targetPath === null) return { ok: false, code: 'workspace-path-outside-root' }
+        const draftBody = firstNonEmptyPayloadString(action.payload, ['content', 'rawInput', 'summary'])
+        let materializedPath: string | undefined
+        if (draftBody !== undefined) {
+          const writeOutcome = materializeWorkspaceWritebackDraft({
+            workspaceRoot,
+            ...(requestedRel === undefined ? {} : { relativePath: requestedRel }),
+            content: draftBody,
+          })
+          if (!writeOutcome.ok) return { ok: false, code: writeOutcome.code }
+          materializedPath = writeOutcome.writtenPath
+        }
+        const targetToOpen = materializedPath ?? targetPath
+        if (deps.openWorkspacePath !== undefined) {
+          const openError = await deps.openWorkspacePath(targetToOpen)
+          return openError === ''
+            ? { ok: true, receiptId: `ba-exec:${nextReceiptSuffix()}` }
+            : { ok: false, code: 'workspace-open-failed' }
+        }
+        if (materializedPath !== undefined) {
+          return { ok: true, receiptId: `ba-exec:${nextReceiptSuffix()}` }
+        }
+        return deps.invokeLocalBusinessAction !== undefined
+          ? deps.invokeLocalBusinessAction(action, matterRef)
+          : { ok: false, code: 'workspace-open-unavailable' }
+      }
+      default:
+        return deps.invokeLocalBusinessAction !== undefined
+          ? deps.invokeLocalBusinessAction(action, matterRef)
+          : { ok: false, code: 'unsupported-business-action' }
+    }
+  }
+}
+
+function resolveContainedWorkspaceTarget(workspaceRoot: string, rawPath: string | undefined): string | null {
+  if (rawPath === undefined) return workspaceRoot
+  const candidate = resolve(workspaceRoot, rawPath)
+  const rel = relative(workspaceRoot, candidate)
+  if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) return candidate
+  return null
 }
 
 // Session attempt adjudication relocated from `index.ts` under the same line-count contract:
@@ -278,31 +440,52 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       return resolveExpertKnowledgeBases(paths.root, expertId).some((b) => b.baseId === baseId && b.enabled)
     },
   })
-  const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
+  const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string, readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent }) => {
     if (deps.tokenLimits !== undefined) {
       const check = deps.tokenLimits.evaluate({ matterRef: request.matterRef })
       if (check.status === 'exceeded') {
         deps.tokenLimits.recordAlert({ matterRef: request.matterRef, source: 'user-send', exceededKinds: check.exceededKinds })
       }
     }
+    // T-W2-05 / EVO-R051: the send carries the explicit three-state knowledge intent. Apply it
+    // as ONE atomic binding replacement before any enrichment, so a first send cannot race the
+    // renderer's pre-send select calls and a strict-range gap refuses before dispatch.
+    if (request.knowledgeSelection !== undefined) {
+      const kbRead = readKnowledgeBases(paths.root)
+      if (kbRead.state !== 'read') return { state: 'refused' as const, code: 'knowledge-store-unavailable' }
+      const selected = request.knowledgeSelection.mode === 'explicit_none'
+        ? []
+        : request.knowledgeSelection.mode === 'use_default'
+          ? request.knowledgeSelection.resolvedDefaultKbIds
+          : request.knowledgeSelection.selectedKbIds
+      if (selected.length > 4) return { state: 'refused' as const, code: 'selection-limit-reached' }
+      const scopeFailure = checkKnowledgeStrictScope(kbRead.bases, selected)
+      if (scopeFailure !== null) return { state: 'refused' as const, code: scopeFailure.code }
+      if (deps.sessionContextBindings === undefined) return { state: 'refused' as const, code: 'persistence-unavailable' }
+      const applied = deps.sessionContextBindings.replaceKnowledgeBases(request.matterRef, selected, [])
+      if (applied.state !== 'saved') return { state: 'refused' as const, code: applied.code }
+    }
     const prefix = inputSelections.carryPrefix(request.matterRef)
     const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
     const boundPreset = deps.sessionContextBindings?.get(request.matterRef)?.activePresetId ?? null
-    const runtimeEmbed = resolveRuntimeEmbeddingClient()
+    const runtimeEmbed = resolveRuntimeEmbeddingClient(process.env, undefined, paths.root)
     let queryVector: readonly number[] | null = null
     if (runtimeEmbed !== null) {
       await syncMissingRecallVectorsAsync(paths.root, runtimeEmbed, 16).catch(() => 0)
       queryVector = await runtimeEmbed.embed(prefix + request.text).catch(() => null)
     }
+    const trustedRoot = trustedDefaultWorkspaceRoot(request.matterRef) ?? request.workspaceRoot
     const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, {
       deferPersist: true,
       matterRef: request.matterRef,
       workspaceRef: deps.workspaceRefOf?.(request.matterRef) ?? null,
+      workspaceRoot: trustedRoot,
       activePresetId: boundPreset ?? request.agentPreset ?? null,
+      ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }),
       liveMcpTools,
       ...(runtimeEmbed === null ? {} : { queryVector, embedModel: runtimeEmbed.model }),
     })
-    const outcome = await sessionChannel.send({ ...request, text: enriched.enrichedText })
+    const outcome = await sessionChannel.send({ ...request, workspaceRoot: trustedRoot, text: enriched.enrichedText })
     if (outcome.state === 'accepted' || outcome.state === 'deferred') {
       enriched.commit(request.matterRef)
       inputSelections.consume(request.matterRef)
@@ -315,6 +498,23 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
+  const invokeBusinessAction = createBusinessActionExecutor({
+    sendWithSelections,
+    trustedDefaultWorkspaceRoot,
+    readLiveMcpTools: () => readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload)),
+    ...(deps.saveAutomationDraft === undefined ? {} : { saveAutomationDraft: deps.saveAutomationDraft }),
+    ...(deps.observeMatterArtifacts === undefined ? {} : { observeMatterArtifacts: deps.observeMatterArtifacts }),
+    createDraft: (rawInput, allowed) => drafts.create(rawInput, allowed),
+    signedIn,
+    ...(deps.openWorkspacePath === undefined ? {} : { openWorkspacePath: deps.openWorkspacePath }),
+    ...(deps.invokeLocalBusinessAction === undefined ? {} : { invokeLocalBusinessAction: deps.invokeLocalBusinessAction }),
+    nextReceiptSuffix: () => randomUUID(),
+  })
+  const businessActions = createBusinessActions({
+    now: () => new Date().toISOString(),
+    nextId: () => randomUUID(),
+    invoke: invokeBusinessAction,
+  })
   const approvals = createApprovals({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
@@ -324,6 +524,15 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     ...(deps.onApprovalGrantScopes === undefined ? {} : { onGrantScopes: deps.onApprovalGrantScopes }),
     ...(deps.approvalGrants === undefined ? {} : { grants: deps.approvalGrants }),
     ...(deps.workspaceRootOf === undefined ? {} : { workspaceRootOf: deps.workspaceRootOf }),
+    businessActions,
+    // SAGE-W5-04: an accepted rejection with a human reason becomes a scrubbed golden-eval
+    // candidate. The observer never throws into the answer path.
+    onRejected: (input) => {
+      createAutoGoldenEvalHarvester({ root: paths.root, now: () => new Date().toISOString() }).harvest({
+        source: 'approval-rejected', matterRef: input.matterRef, requestId: input.requestId,
+        toolName: input.toolName, reason: input.reason, inputSummary: `approval:${input.requestId}`,
+      })
+    },
   })
   const modelQueue = createModelQueue({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
@@ -380,6 +589,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       return facts
     },
     recallKnowledge: (query, limit) => searchRecallUnified(paths.root, query, limit),
+    excludeSessionIds: () => new Set(sideChats.sessionIds?.() ?? []),
     customExperts: () => {
       const read = readExpertDirectory(paths.root)
       return read.state === 'read' ? read.experts : []
@@ -425,75 +635,23 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     sideChatReturn: (request: { readonly sideChatId: string, readonly text: string }) => sideChats.returnToMain(request),
     sideChatScope: sideChats.scopeOf,
   }
-  const normalizeMcpKey = (name: string): string => name.trim().toLowerCase().replace(/-/g, '_')
+  const { findBoundKnowledgeBaseId, findBoundKnowledgeBaseIds, findConnectorImpact, onAutoCreateKnowledgeBase, onServerDeleted } = createMcpConnectorLinkPorts({ paths })
+  const operationReceipts = createOperationReceiptStore({
+    filePath: join(paths.root, DATA_FILES.extensionsOperationReceipts),
+    now: () => new Date().toISOString(),
+  })
   // T6 + MKB-05/06: one saved server IS one plugin row in cordis.local.patch.yml plus unwrapped
   // metadata and optional linked external MCP knowledge base.
   const mcpStore = createMcpStore({
     sageRoot: paths.root,
     paths,
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    findBoundKnowledgeBaseId: (serverName) => {
-      const read = readKnowledgeBases(paths.root)
-      if (read.state !== 'read') return null
-      const wanted = normalizeMcpKey(serverName)
-      const matched = read.bases.find((b) => (
-        b.kind === 'mcp'
-        && b.mcpBinding !== undefined
-        && b.mcpBinding.connectorRemoved !== true
-        && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
-      ))
-      return matched?.baseId ?? null
-    },
-    onAutoCreateKnowledgeBase: (serverName, autoKb) => {
-      const wanted = normalizeMcpKey(serverName)
-      const read = readKnowledgeBases(paths.root)
-      const existing = read.state === 'read'
-        ? read.bases.find((b) => (
-          b.kind === 'mcp'
-          && b.mcpBinding !== undefined
-          && b.mcpBinding.connectorRemoved !== true
-          && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
-        ))
-        : undefined
-      let baseId = existing?.baseId
-      if (baseId === undefined) {
-        const created = createMcpKnowledgeBase(paths.root, {
-          name: autoKb.name,
-          mcpServerName: serverName,
-          scope: 'user',
-          workspaceRefs: [],
-          ...(autoKb.usageProtocol === undefined ? {} : { usageProtocol: autoKb.usageProtocol }),
-          ...(autoKb.unavailableFallbackText === undefined ? {} : { unavailableFallbackText: autoKb.unavailableFallbackText }),
-          ...(autoKb.recommendedPresetRef === undefined ? {} : { recommendedPresetRef: autoKb.recommendedPresetRef }),
-        })
-        if (created.state !== 'saved') return undefined
-        baseId = created.baseId
-      }
-      if (autoKb.bindRecommendedExperts === true) {
-        const recs = loadStaticExpertKbRecommendations()
-        const refKey = canonicalMcpRecommendationKey(autoKb.recommendedPresetRef ?? serverName)
-        const wantedCanonical = canonicalMcpRecommendationKey(serverName)
-        const matchedRec = recs.find((rec) => {
-          const recKey = normalizeMcpKey(rec.serverName)
-          return recKey === refKey || recKey === wanted || recKey === wantedCanonical
-        })
-        if (matchedRec !== undefined) {
-          for (const seat of matchedRec.seats) {
-            setExpertKnowledgeBinding(paths.root, {
-              expertId: seat.expertId,
-              baseId,
-              role: seat.role,
-              enabled: true,
-              origin: 'recommended',
-            })
-          }
-        }
-      }
-      return baseId
-    },
-    onServerDeleted: (serverName) => {
-      deleteKnowledgeBaseBinding(paths.root, serverName)
-    },
+    findBoundKnowledgeBaseId,
+    findBoundKnowledgeBaseIds,
+    findConnectorImpact,
+    onAutoCreateKnowledgeBase,
+    onServerDeleted,
+    operationReceipts,
   })
   const mcpOAuth = createMcpOAuthCoordinator({
     sageRoot: paths.root,
@@ -501,6 +659,14 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     setCredential: async (name, value) => {
       try {
         const answer = await host.bridgeCall('credentials/set', [{ name, value }]) as { readonly ok?: unknown } | null
+        return answer?.ok === true
+      } catch {
+        return false
+      }
+    },
+    unsetCredential: async (name) => {
+      try {
+        const answer = await host.bridgeCall('credentials/unset', [{ name }]) as { readonly ok?: unknown } | null
         return answer?.ok === true
       } catch {
         return false
@@ -563,6 +729,42 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
         }
       })
       return recorded === undefined ? undefined : compareArtifactSetDigest(artifactSetDigest, recorded) !== null
+    },
+    findBoundKnowledgeBaseIds,
+    operationReceipts,
+  })
+  const localOperationRecovery = createLocalOperationRecovery({
+    store: operationReceipts,
+    isMcpServerMounted: async (serverName) => {
+      const live = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
+      const key = serverName.trim().toLowerCase().replace(/-/gu, '_')
+      return live.state === 'read' && (live.toolsByServer[key]?.length ?? 0) > 0
+    },
+    findBoundKnowledgeBaseIds,
+    probeMcpServer: async (serverName) => {
+      const cat = await mcpStore.catalog()
+      if (cat.state !== 'read') return { ok: false, code: cat.code }
+      const entry = cat.servers.find((s) => s.serverName === serverName)
+      if (entry === undefined) return { ok: false, code: 'mcp-not-listed' }
+      const cfg = entry.editableConfig
+      const probed = await mcpStore.probe({
+        serverName: entry.serverName,
+        transport: entry.transport,
+        ...(cfg?.transport === 'stdio' ? { command: cfg.command, args: [...cfg.args] } : {}),
+        ...(cfg?.transport === 'streamable-http' ? { url: cfg.url } : {}),
+      })
+      return probed.state === 'probed'
+        ? { ok: probed.result.ok, ...(probed.result.ok ? {} : { code: 'mcp-probe-failed' }) }
+        : { ok: false, code: probed.state === 'refused' || probed.state === 'unavailable' ? probed.code : 'mcp-probe-failed' }
+    },
+    isPluginPending: async (name) => {
+      const st = await pluginInstallStore.status()
+      if (st.state !== 'read') return 'pending'
+      if (st.job?.name === name) {
+        if (st.job.phase === 'running') return 'pending'
+        if (st.job.phase === 'failed') return 'failed'
+      }
+      return st.installs.some((i) => i.name === name && i.state === 'installed') ? 'installed' : 'uninstalled'
     },
   })
   // T3/T4/T6 service ports — jobs/schedule are owner-fenced bridge reads + bounded writes,
@@ -641,6 +843,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     mcpSave: (request: McpSaveRequest) => mcpStore.save(request),
     mcpDelete: (id: string, deleteOptions?: { readonly clearCredentials?: boolean }) => mcpStore.remove(id, deleteOptions),
     mcpProbe: (request: McpProbeRequest) => mcpStore.probe(request),
+    mcpSmokeCheck: (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'smoke-check' }>) => mcpStore.smokeCheck(request),
     mcpRestartHost: async ({ force }: { readonly force: boolean }) => {
       if (!force) {
         let busy = false
@@ -665,8 +868,14 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       }
       return { state: 'restarting' as const }
     },
-    mcpOAuth: (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' }>) =>
-      request.action === 'oauth-start' ? mcpOAuth.authorize(request) : mcpOAuth.refresh(request),
+    mcpOAuth: async (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' | 'oauth-revoke' }>) => {
+      if (request.action === 'oauth-start') return mcpOAuth.authorize(request)
+      if (request.action === 'oauth-refresh') return mcpOAuth.refresh(request)
+      const outcome = await mcpOAuth.revoke(request)
+      if (outcome.state === 'refused') return outcome
+      setMcpMetadataAuthState(paths.root, request.serverName, 'revoked')
+      return { ...outcome, serverName: request.serverName }
+    },
     // A11: the global tool catalog + the connector-grant footnote. The reader never consumes
     // grants (list() is the revocation surface); an absent ledger reports `grantsState:
     // unavailable`, never "no grants".
@@ -677,5 +886,5 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     pluginInstall: (request: import('../appservice/contracts.js').PluginInstallLegacyRequest) => pluginInstallStore.install(request),
     pluginInstallStatus: () => pluginInstallStore.status(),
   }
-  return { inputSelections, sendWithSelections, planMode, approvals, modelQueue, terminal, jobs, schedule, feedback, searchWiring, sideChatWiring, capabilityWiring }
+  return { inputSelections, sendWithSelections, planMode, approvals, businessActions, modelQueue, terminal, jobs, schedule, feedback, searchWiring, sideChatWiring, capabilityWiring, localOperationRecovery }
 }

@@ -22,6 +22,7 @@ import type { ExtensionEntry, ExtensionsCategoryState, ExtensionsStoreStatus } f
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../../profile/paths.js'
 import { isRecord } from '../../base/record.js'
+import { validateExtensionPointDeclarations } from './plugin-extension-points.js'
 
 const CATEGORY_EMPTY: ExtensionsCategoryState = { state: 'read', items: [] }
 const PLUGINS_EMPTY: ExtensionsCategoryState = { state: 'read', items: [] }
@@ -44,21 +45,47 @@ export function isReservedSystemPatchId(id: string): boolean {
  *  `insert:`-wrapped list ADR-0162 D4 requires (a wrapper-less entry is treated as an override
  *  by the host and silently dropped, so the declared shape is exactly these two). Returns
  *  undefined when the element does not carry readable declarations at all. */
-function declaredEntries(element: unknown): ExtensionEntry[] | undefined {
+type DeclaredEntries =
+  | { readonly kind: 'read'; readonly items: readonly ExtensionEntry[] }
+  | { readonly kind: 'unavailable'; readonly code: string }
+
+/** Declared capability arrays are bounded string lists; a malformed list fails the layer closed. */
+function declaredList(value: unknown): readonly string[] | undefined | 'invalid' {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || value.length > 32) return 'invalid'
+  if (value.some((item) => typeof item !== 'string' || item.trim() === '' || item.length > 120)) return 'invalid'
+  return value
+}
+
+function declaredEntries(element: unknown): DeclaredEntries | undefined {
   if (!isRecord(element)) return undefined
   const candidates = Object.hasOwn(element, 'insert') ? element.insert : [element]
   if (!Array.isArray(candidates)) return undefined
   const items: ExtensionEntry[] = []
   for (const candidate of candidates) {
     if (!isRecord(candidate) || typeof candidate.id !== 'string' || candidate.id === '') return undefined
+    // WP10 (T-W2-01): a declaration naming a point outside the five registered seams makes the
+    // whole layer untrustworthy — refuse it here, before the item can reach any surface.
+    const points = validateExtensionPointDeclarations(candidate.extensionPoints)
+    if (!points.ok) return { kind: 'unavailable', code: points.code }
+    const declaredSkills = declaredList(candidate.skills)
+    const declaredConnectors = declaredList(candidate.connectors)
+    const declaredTools = declaredList(candidate.tools)
+    if (declaredSkills === 'invalid' || declaredConnectors === 'invalid' || declaredTools === 'invalid') {
+      return { kind: 'unavailable', code: 'extensions-plugins-unsupported-shape' }
+    }
     items.push({
       id: candidate.id,
       displayName: typeof candidate.name === 'string' && candidate.name !== '' ? candidate.name : candidate.id,
       version: typeof candidate.version === 'string' ? candidate.version : '',
       origin: 'user',
+      ...(candidate.extensionPoints === undefined ? {} : { extensionPoints: points.points }),
+      ...(declaredSkills === undefined ? {} : { declaredSkills }),
+      ...(declaredConnectors === undefined ? {} : { declaredConnectors }),
+      ...(declaredTools === undefined ? {} : { declaredTools }),
     })
   }
-  return items
+  return { kind: 'read', items }
 }
 
 function readPluginsLayer(root: string): ExtensionsCategoryState {
@@ -93,7 +120,8 @@ function readPluginsLayer(root: string): ExtensionsCategoryState {
   for (const element of parsed) {
     const declared = declaredEntries(element)
     if (declared === undefined) return { state: 'unavailable', code: 'extensions-plugins-unsupported-shape' }
-    for (const entry of declared) {
+    if (declared.kind === 'unavailable') return { state: 'unavailable', code: declared.code }
+    for (const entry of declared.items) {
       if (!isReservedSystemPatchId(entry.id)) items.push(entry)
     }
   }
@@ -121,7 +149,8 @@ function readOptionalCategoryLayer(root: string, category: 'skills' | 'connector
     for (const element of parsed) {
       const declared = declaredEntries(element)
       if (declared === undefined) return { state: 'unavailable', code: `extensions-${category}-unsupported-shape` }
-      items.push(...declared)
+      if (declared.kind === 'unavailable') return { state: 'unavailable', code: declared.code }
+      items.push(...declared.items)
     }
     return { state: 'read', items }
   } catch {
@@ -169,7 +198,7 @@ export function writeExtensionsCategoryLayer(
         if (!Array.isArray(parsed)) return false
         preserved = parsed.filter((el) => {
           const dec = declaredEntries(el)
-          return dec === undefined || !dec.some((d) => incomingIds.has(d.id))
+          return dec === undefined || dec.kind === 'unavailable' || !dec.items.some((d) => incomingIds.has(d.id))
         })
       }
     }
@@ -205,7 +234,7 @@ export function removeExtensionsCategoryEntry(
     if (!Array.isArray(parsed)) return false
     const remaining = parsed.filter((el) => {
       const dec = declaredEntries(el)
-      return dec === undefined || !dec.some((d) => d.id === trimmed)
+      return dec === undefined || dec.kind === 'unavailable' || !dec.items.some((d) => d.id === trimmed)
     })
     return writeAtomicJson0600(target, remaining).ok
   } catch {

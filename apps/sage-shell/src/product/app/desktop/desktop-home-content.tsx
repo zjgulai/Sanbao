@@ -1,7 +1,10 @@
 import { useState, type ReactNode } from 'react'
+import { ScenarioQuickEntry } from './composer/scenario-quick-entry.js'
+import { TaskTemplatesModal } from './composer/task-templates-modal.js'
 import { HomeAttentionCard, type HomeAttentionCardProps } from './matter/home-attention-card.js'
 import { useDesktopCopy } from './ui/i18n.js'
 import { Icon } from './ui/icons.js'
+import type { ModelRouteTestOutcome } from './settings/model-routes.js'
 import { isImeComposing } from './ui/keyboard-guards.js'
 import type { InstanceCredentialSaveOutcome } from './settings/instance-credential.js'
 import { describeCredentialSaveFailure, describeKickoffPlanUnavailable } from './ui/reason-copy.js'
@@ -16,7 +19,7 @@ import type { KickoffPlanState } from './composer/quick-start.js'
  *  Figma frames; the surface contract (docs/specs/2026-11-09-figma-final-surface-contract.json)
  *  forbids them and the figma-surface-alignment gate reads this line. 协作 stays until its B5-4
  *  mount moves (ADR-0438 D2). */
-export type Page = '新任务' | '搜索' | '工作区' | '专家' | '知识中心' | '协作' | '自动化' | '扩展' | '账号与设置' | '收件' | '进行中' | '成果' | '全部任务' | '通知中心' | '用量与账单' | '专家团队' | '专家协作网络' | '新建专家' | '编排视图'
+export type Page = '新任务' | '搜索' | '工作流' | '工作区' | '专家' | '知识中心' | '协作' | '自动化' | '扩展' | '账号与设置' | '收件' | '进行中' | '成果' | '全部任务' | '通知中心' | '用量与账单' | '专家团队' | '专家协作网络' | '新建专家' | '编排视图'
 
 /** Frame 03 「试试这些」: the four prompts are the design's own copy, ordered by onboarding affinity when picks exist. */
 const SUGGESTIONS: readonly { readonly label: string; readonly icon: 'search' | 'chat' | 'chart' | 'file'; readonly prompt: string; readonly tags: readonly string[] }[] = [
@@ -97,6 +100,8 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
     readonly onConfigure: () => void
     readonly onDismiss: () => void
     readonly onSave: (value: string) => Promise<InstanceCredentialSaveOutcome>
+    readonly onTest?: () => Promise<ModelRouteTestOutcome>
+    readonly onVerified?: () => Promise<void> | void
   }
   /** SUI-07 (ADR-0589 / ADR-0595): consolidated home attention slot backed by one `matterList`
    *  projection (`action` + `in-progress`, capped at 4 visible rows inside `HomeAttentionCard`). */
@@ -106,6 +111,7 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
   // The card unmounts the moment the key is confirmed, so the "connected" line lives here.
   const copy = useDesktopCopy()
   const [keySaved, setKeySaved] = useState(false)
+  const [templatesOpen, setTemplatesOpen] = useState(false)
   const profileParts = onboardingProfile === undefined
     ? []
     : [...onboardingProfile.markets, ...onboardingProfile.channels, ...onboardingProfile.categories].filter((part) => part.trim() !== '')
@@ -168,7 +174,10 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
     {/* The confirmation card is the one thing to act on while it is open; examples step aside. */}
     {quickStart !== undefined ? null
       : <section className="welcome-suggestions" aria-label="试试这些">
-        <h2 className="welcome-suggestions-title">试试这些</h2>
+        <div className="welcome-suggestions-head">
+          <h2 className="welcome-suggestions-title">试试这些</h2>
+          <button type="button" className="text-button welcome-templates-trigger" onClick={() => setTemplatesOpen(true)}>全部模板</button>
+        </div>
         <div className="suggestion-grid">
           {rankHomeSuggestions(onboardingProfile).map((item) => <button key={item.label} type="button" className="suggestion-card" aria-label={item.label} onClick={() => suggest(enrichPrompt(item.prompt))}>
             <span className="suggestion-icon"><Icon name={item.icon} size={16} /></span>
@@ -176,7 +185,11 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
           </button>)}
         </div>
       </section>}
+    {quickStart !== undefined ? null
+      : <ScenarioQuickEntry onSelectPrompt={(prompt) => suggest(enrichPrompt(prompt))} />}
     {attention === undefined ? null : <HomeAttentionCard {...attention} />}
+    <TaskTemplatesModal open={templatesOpen} onClose={() => setTemplatesOpen(false)}
+      onSelect={(prompt) => { setTemplatesOpen(false); suggest(enrichPrompt(prompt)) }} />
   </div>
 }
 
@@ -188,38 +201,103 @@ function CredentialGuideCard({ guide, onSaved }: {
     readonly onConfigure: () => void
     readonly onDismiss: () => void
     readonly onSave: (value: string) => Promise<InstanceCredentialSaveOutcome>
+    readonly onTest?: () => Promise<ModelRouteTestOutcome>
+    readonly onVerified?: () => Promise<void> | void
   }
   readonly onSaved: () => void
 }): ReactNode {
   const copy = useDesktopCopy()
   const [value, setValue] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [phase, setPhase] = useState<'idle' | 'saving' | 'verifying' | 'verified' | 'auth_failed' | 'save_failed'>('idle')
   const [failure, setFailure] = useState<{ readonly text: string, readonly reason: string } | null>(null)
+  const busy = phase === 'saving' || phase === 'verifying'
   const save = async (): Promise<void> => {
     const key = value.trim()
     if (busy || key === '') return
-    setBusy(true)
+    setPhase('saving')
     setFailure(null)
     const outcome = await guide.onSave(key)
-    setBusy(false)
     setValue('')
-    if (outcome.kind === 'saved') { onSaved(); return }
-    setFailure({ text: describeCredentialSaveFailure(outcome.kind), reason: outcome.kind === 'refused' ? outcome.code : 'unreachable' })
+    if (outcome.kind !== 'saved') {
+      setPhase('save_failed')
+      setFailure({ text: describeCredentialSaveFailure(outcome.kind), reason: outcome.kind === 'refused' ? outcome.code : 'unreachable' })
+      return
+    }
+    if (guide.onTest === undefined) {
+      setPhase('verified')
+      onSaved()
+      await guide.onVerified?.()
+      return
+    }
+    setPhase('verifying')
+    let testOutcome: ModelRouteTestOutcome
+    try {
+      testOutcome = await guide.onTest()
+    } catch {
+      testOutcome = { kind: 'unreachable' }
+    }
+    if (testOutcome.kind === 'tested' && (testOutcome.test.state === 'ok' || testOutcome.test.state === 'builtin')) {
+      setPhase('verified')
+      onSaved()
+      await guide.onVerified?.()
+      return
+    }
+    const reason = testOutcome.kind === 'tested'
+      ? testOutcome.test.state
+      : testOutcome.kind === 'refused'
+        ? testOutcome.code
+        : 'unreachable'
+    setPhase('auth_failed')
+    setFailure({ text: '密钥已保存，但模型连通性探测未通过，请核对 Key 或前往模型设置排查。', reason })
   }
   return <section className="sg-credential-guide" aria-label="API Key 配置引导">
-    <h2>{copy.home.credentialGuideTitle}</h2>
-    <p className="page-note">{copy.home.credentialGuideNote}</p>
+    <div className="sg-credential-guide-head">
+      <div className="sg-credential-guide-title">
+        <h2>{copy.home.credentialGuideTitle}</h2>
+        <p className="page-note">{copy.home.credentialGuideNote}</p>
+      </div>
+      <span className="sg-credential-badge" data-tone="warning">未配置可用模型</span>
+    </div>
     <div className="sg-credential-form">
       <input type="password" aria-label="DeepSeek API Key" placeholder="粘贴 API Key" autoComplete="off" spellCheck={false}
         value={value} disabled={busy} onChange={(event) => setValue(event.currentTarget.value)}
         onKeyDown={(event) => { if (!isImeComposing(event) && event.key === 'Enter') { event.preventDefault(); void save() } }} />
       <button type="button" className="primary-button" aria-label="保存 API Key" disabled={busy || value.trim() === ''}
-        onClick={() => { void save() }}>{busy ? copy.common.saving : copy.home.credentialGuideSubmit}</button>
+        onClick={() => { void save() }}>{phase === 'saving' ? copy.common.saving : phase === 'verifying' ? '验证中…' : copy.home.credentialGuideSubmit}</button>
     </div>
-    {failure === null ? null : <p className="sg-credential-status" role="alert" data-reason={failure.reason}>{failure.text}</p>}
-    <div className="sg-credential-guide-actions">
-      <button type="button" className="text-button" onClick={guide.onConfigure}>使用其他模型</button>
-      <button type="button" className="text-button" onClick={guide.onDismiss}>稍后再说</button>
+    {busy
+      ? <div className="sg-credential-live" role="status">
+        <span className="sg-credential-live-copy">
+          <span className="sg-credential-dot" data-tone="brand" aria-hidden="true" />
+          <span>{phase === 'verifying' ? '验证中：正在探测模型连通性，请稍候…' : '保存中：正在将密钥写入本机受保护凭据库，请稍候…'}</span>
+        </span>
+        <span className="sg-credential-badge" data-tone="neutral">{phase === 'verifying' ? '验证中' : '保存中'}</span>
+      </div>
+      : phase === 'verified'
+        ? <div className="sg-credential-live" role="status">
+          <span className="sg-credential-live-copy">
+            <span className="sg-credential-dot" data-tone="success" aria-hidden="true" />
+            <span>已保存并验证连通性，可开始对话。</span>
+          </span>
+          <span className="sg-credential-badge" data-tone="success">已验证可用</span>
+        </div>
+        : failure === null ? null
+          : <div className="sg-credential-status" role="alert" data-reason={failure.reason}>
+            <span className="sg-credential-live-copy">
+              <span className="sg-credential-dot" data-tone="danger" aria-hidden="true" />
+              <span>{failure.text}</span>
+            </span>
+            <span className="sg-credential-badge" data-tone="danger">{phase === 'auth_failed' ? '验证失败' : failure.reason === 'unreachable' ? '连接失败' : '保存失败'}</span>
+          </div>}
+    <div className="sg-credential-guide-footer">
+      <div className="sg-credential-trust">
+        <Icon name="check" size={14} />
+        <span>仅保存在本机受保护凭据库，不写入前端状态或明文日志</span>
+      </div>
+      <div className="sg-credential-guide-actions">
+        <button type="button" className="text-button" onClick={guide.onConfigure}>使用其他模型</button>
+        <button type="button" className="text-button" onClick={guide.onDismiss}>稍后再说</button>
+      </div>
     </div>
   </section>
 }

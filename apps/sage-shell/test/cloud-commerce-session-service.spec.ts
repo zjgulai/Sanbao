@@ -25,9 +25,9 @@ describe('personal commerce session service', () => {
     const runner = createCloudCommerceRunners({ vault, rootEligibility: s.rootEligibility,
       callerBinding: { correlation: 'test', frameGeneration: 1, sessionRef: 'session-1' },
       framePolicySnapshot: () => ({ generation: 1, ready: true, contaminated: false, contaminationReasons: [] }),
-      cloudCommerceRead: read, cloudCommerceOpenWebsite: open } as unknown as SageAppServiceOptions)
+      cloudCommerceRead: read, cloudCommerceAction: open } as unknown as SageAppServiceOptions)
     expect(await (await runner.cloudCommerceRead({ resource: 'account' })).json()).toEqual({ state: 'refused', code: 'cloud-session-stale' })
-    expect(await (await runner.cloudCommerceOpenWebsite()).json()).toEqual({ state: 'refused', code: 'cloud-session-stale' })
+    expect(await (await runner.cloudCommerceAction({ action: 'open-website' })).json()).toEqual({ state: 'refused', code: 'cloud-session-stale' })
     expect(read).not.toHaveBeenCalled()
     expect(open).not.toHaveBeenCalled()
   })
@@ -39,7 +39,7 @@ describe('personal commerce session service', () => {
   it('fails packaged configuration without network or opener', async () => {
     const s = setup(); const service = createCloudCommerceSessionService({ ...s.deps, isPackaged: true })
     expect((await (await service.read({ resource: 'account' })).json()).code).toBe('cloud-not-configured')
-    expect((await (await service.openWebsite()).json()).state).toBe('refused')
+    expect((await (await service.action({ action: 'open-website' })).json()).state).toBe('refused')
     expect(s.fetchImpl).not.toHaveBeenCalled(); expect(s.openExternal).not.toHaveBeenCalled()
   })
   it('rejects root change during refresh', async () => {
@@ -53,11 +53,11 @@ describe('personal commerce session service', () => {
     expect(s.fetchImpl).not.toHaveBeenCalled()
   })
   it('opens only configured origin and rejects URL payload configuration', async () => {
-    const s = setup(); expect(await (await createCloudCommerceSessionService(s.deps).openWebsite()).json()).toEqual({ state: 'opened' })
+    const s = setup(); expect(await (await createCloudCommerceSessionService(s.deps).action({ action: 'open-website' })).json()).toEqual({ state: 'opened' })
     expect(s.openExternal).toHaveBeenCalledWith('https://web.example.test')
     for (const url of ['https://web.example.test/pay', 'https://web.example.test/?token=x', 'https://user:pass@web.example.test', 'http://web.example.test']) {
       const service = createCloudCommerceSessionService({ ...s.deps, env: { SAGE_CLOUD_COMMERCE_WEBSITE_URL: url } })
-      expect((await (await service.openWebsite()).json()).state).toBe('refused')
+      expect((await (await service.action({ action: 'open-website' })).json()).state).toBe('refused')
     }
   })
   it('rejects a refreshed lease, then permits the next request', async () => {
@@ -92,7 +92,7 @@ describe('personal commerce session service', () => {
   })
   it('pins runner root before the outer freshness gate', async () => {
     const s = setup(); const service = createCloudCommerceSessionService(s.deps)
-    const options = { vault: s.vault, rootEligibility: s.rootEligibility, callerBinding: { correlation: 'test', frameGeneration: 1, sessionRef: s.vault.sessionLease()!.sessionRef }, framePolicySnapshot: () => ({ generation: 1, ready: true, contaminated: false, contaminationReasons: [] }), cloudCommerceRead: service.read, cloudCommerceOpenWebsite: service.openWebsite } as unknown as SageAppServiceOptions
+    const options = { vault: s.vault, rootEligibility: s.rootEligibility, callerBinding: { correlation: 'test', frameGeneration: 1, sessionRef: s.vault.sessionLease()!.sessionRef }, framePolicySnapshot: () => ({ generation: 1, ready: true, contaminated: false, contaminationReasons: [] }), cloudCommerceRead: service.read, cloudCommerceAction: service.action } as unknown as SageAppServiceOptions
     const runner = createCloudCommerceRunners(options)
     s.rootEligibility.activate('replacement')
     expect((await (await runner.cloudCommerceRead({ resource: 'account' })).json()).code).toBe('cloud-generation-stale')
@@ -101,8 +101,8 @@ describe('personal commerce session service', () => {
   it('runner rejects missing caller and contaminated frame before opening', async () => {
     const s = setup(); const service = createCloudCommerceSessionService(s.deps)
     for (const callerBinding of [null, { correlation: 'test', frameGeneration: 1, sessionRef: s.vault.sessionLease()!.sessionRef }]) {
-      const runner = createCloudCommerceRunners({ vault: s.vault, rootEligibility: s.rootEligibility, callerBinding, framePolicySnapshot: () => ({ generation: 1, ready: true, contaminated: true, contaminationReasons: [] }), cloudCommerceOpenWebsite: service.openWebsite } as unknown as SageAppServiceOptions)
-      expect((await (await runner.cloudCommerceOpenWebsite()).json()).state).toBe('refused')
+      const runner = createCloudCommerceRunners({ vault: s.vault, rootEligibility: s.rootEligibility, callerBinding, framePolicySnapshot: () => ({ generation: 1, ready: true, contaminated: true, contaminationReasons: [] }), cloudCommerceAction: service.action } as unknown as SageAppServiceOptions)
+      expect((await (await runner.cloudCommerceAction({ action: 'open-website' })).json()).state).toBe('refused')
     }
     expect(s.openExternal).not.toHaveBeenCalled()
   })
@@ -111,10 +111,10 @@ describe('personal commerce session service', () => {
     const s = setup()
     const apiOnly = createCloudCommerceSessionService({ ...s.deps, env: { SAGE_CLOUD_COMMERCE_BASE_URL: s.deps.env.SAGE_CLOUD_COMMERCE_BASE_URL } })
     expect((await (await apiOnly.read({ resource: 'account' })).json()).state).toBe('read')
-    expect((await (await apiOnly.openWebsite()).json()).code).toBe('cloud-website-not-configured')
+    expect((await (await apiOnly.action({ action: 'open-website' })).json()).code).toBe('cloud-website-not-configured')
     const websiteOnly = createCloudCommerceSessionService({ ...s.deps, env: { SAGE_CLOUD_COMMERCE_WEBSITE_URL: s.deps.env.SAGE_CLOUD_COMMERCE_WEBSITE_URL } })
     expect((await (await websiteOnly.read({ resource: 'account' })).json()).code).toBe('cloud-not-configured')
-    expect((await (await websiteOnly.openWebsite()).json()).state).toBe('opened')
+    expect((await (await websiteOnly.action({ action: 'open-website' })).json()).state).toBe('opened')
   })
   it('passes every server refusal code unchanged', async () => {
     for (const [code, status] of Object.entries(SERVER_REFUSAL_HTTP)) {

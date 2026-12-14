@@ -18,7 +18,7 @@ import type { FileReferenceRecord } from '../src/appservice/contracts.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createActiveMatterContext } from '../src/main/matter/active-matter-context.js'
 import { selectActiveMatter } from '../src/main/matter/active-matter-selection.js'
-import { createEditDrafts } from '../src/main/session/edit-drafts.js'
+import { EDIT_DRAFT_MAX_LINES, createEditDrafts } from '../src/main/session/edit-drafts.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { createProjectionReadPolicy } from '../src/main/authority/projection-read-policy.js'
 import type { VaultIdentitySession } from '../src/main/authority/token-vault.js'
@@ -142,7 +142,7 @@ async function createHarness(options: { readonly session?: VaultIdentitySession 
     if (endpoint === 'workspaceFiles/read') {
       bridgeCalls.read += 1
       const range = request.range as { readonly offset?: unknown, readonly limit?: unknown } | undefined
-      if (range?.offset !== 1 || range.limit !== 400) throw new Error('unexpected read range')
+      if (range?.offset !== 1 || range.limit !== EDIT_DRAFT_MAX_LINES) throw new Error('unexpected read range')
       if (options.invalidateContextDuringSourceRead) {
         const snapshot = context.snapshot()
         if (snapshot !== null) context.invalidate({ expected: snapshot })

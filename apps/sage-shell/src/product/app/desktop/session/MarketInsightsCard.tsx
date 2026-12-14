@@ -1,0 +1,158 @@
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+
+import type { EvidenceOccurrenceRef, MarketInsightItemDTO } from '../../../../domain/evo-contracts.js'
+
+/**
+ * UI-T17 (T-W3-02, Stitch A08d / 98-S3 / 109): market insight four-level evidence isolation.
+ *
+ * Every item declares its own evidence level; the card never upgrades a claim:
+ *  - `high_confidence` — green rule, cross-source wording;
+ *  - `supported_by_cases` — neutral rule, `N=x` rendered from `caseCount` (absent = 未注明);
+ *  - `speculative` — amber rule plus an explicit model-inference warning;
+ *  - `conflict` — danger rule and a two-column 1px-gutter comparison.
+ *
+ * Clicking an `occurrenceRef` highlights the matching source card. When the source is not in the
+ * current view (`visibleDocIds`), the chip degrades to a visible 「查看原文档」 entry instead of
+ * failing silently.
+ */
+
+const EVIDENCE_TONE: Readonly<Record<MarketInsightItemDTO['evidenceLevel'], string>> = {
+  high_confidence: 'success',
+  supported_by_cases: 'neutral',
+  speculative: 'warning',
+  conflict: 'danger',
+}
+
+function evidenceLabel(item: MarketInsightItemDTO): string {
+  if (item.evidenceLevel === 'high_confidence') return '高置信 · 多渠道交叉印证'
+  if (item.evidenceLevel === 'supported_by_cases') {
+    return item.caseCount === undefined ? '少量案例支撑 · N 未注明' : `少量案例支撑 · N=${String(item.caseCount)}`
+  }
+  if (item.evidenceLevel === 'speculative') return '纯推测 · 尚无实证抓取支撑'
+  return '存在矛盾来源 · 双栏对照'
+}
+
+function refKey(ref: EvidenceOccurrenceRef): string {
+  return `${ref.docId}:${ref.revisionId ?? ''}:${ref.lineRange === undefined ? '' : ref.lineRange.join('-')}`
+}
+
+function refOrdinal(n: number): string {
+  return `ref#${String(n).padStart(2, '0')}`
+}
+
+export interface MarketInsightsCardProps {
+  readonly items: readonly MarketInsightItemDTO[]
+  /** Documents whose full text is loaded in the current view; absent = every ref is locatable. */
+  readonly visibleDocIds?: ReadonlySet<string>
+  readonly onOpenDocument?: (docId: string) => void
+  readonly title?: string
+}
+
+export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, title = '市场洞察' }: MarketInsightsCardProps): ReactNode {
+  const [highlighted, setHighlighted] = useState<string | null>(null)
+  const refNodes = useRef(new Map<string, HTMLElement>())
+
+  const references = useMemo(() => {
+    const seen = new Map<string, { readonly ref: EvidenceOccurrenceRef, readonly n: number }>()
+    for (const item of items) {
+      for (const ref of item.occurrenceRefs) {
+        const key = refKey(ref)
+        if (!seen.has(key)) seen.set(key, { ref, n: seen.size + 1 })
+      }
+    }
+    return [...seen.entries()].map(([key, entry]) => ({ key, ...entry }))
+  }, [items])
+  const ordinalOf = useMemo(() => new Map(references.map((entry) => [entry.key, entry.n])), [references])
+
+  if (items.length === 0) return null
+
+  const isLocatable = (docId: string): boolean => visibleDocIds === undefined || visibleDocIds.has(docId)
+
+  const focusRef = (key: string): void => {
+    setHighlighted(key)
+    const node = refNodes.current.get(key)
+    node?.scrollIntoView?.({ block: 'nearest' })
+  }
+
+  return <section className="market-insights-card" data-node-kind="market-insights" aria-label="市场洞察">
+    <header className="market-insights-head">
+      <strong>{title}</strong>
+      <span className="market-insights-hint">点击引用标签，右侧参考源定位高亮</span>
+    </header>
+    <div className="market-insights-layout">
+      <div className="market-insights-list">
+        {items.map((item) => {
+          const tone = EVIDENCE_TONE[item.evidenceLevel]
+          return <article className="market-insight-item" key={item.insightId}
+            data-insight-id={item.insightId}
+            data-evidence-level={item.evidenceLevel}
+            data-tone={tone}>
+            <div className="market-insight-head">
+              <span className="market-evidence-badge" data-tone={tone}>{evidenceLabel(item)}</span>
+            </div>
+            <p className="market-insight-claim">{item.claimText}</p>
+            {item.evidenceLevel === 'speculative'
+              ? <p className="market-insight-speculative" role="note">此条为模型基于品类趋势的推断，尚无实证抓取支撑，请先核实再采用。</p>
+              : null}
+            {item.evidenceLevel === 'conflict'
+              ? item.conflictingClaims === undefined
+                ? <p className="market-conflict-missing">矛盾结论尚未载入。</p>
+                : <div className="market-conflict" data-conflict-gutter="1px">
+                  <div className="market-conflict-side" data-conflict-side="a">{item.conflictingClaims[0]}</div>
+                  <div className="market-conflict-side" data-conflict-side="b">{item.conflictingClaims[1]}</div>
+                </div>
+              : null}
+            {item.occurrenceRefs.length === 0
+              ? <p className="market-ref-empty">本条没有引用来源。</p>
+              : <div className="market-ref-chips">
+                {item.occurrenceRefs.map((ref) => {
+                  const key = refKey(ref)
+                  const n = ordinalOf.get(key) ?? 0
+                  if (isLocatable(ref.docId)) {
+                    return <button type="button" className="market-ref-chip" key={key}
+                      data-ref-key={key}
+                      aria-label={`定位来源 ${ref.docTitle}`}
+                      onClick={() => { focusRef(key) }}>
+                      {refOrdinal(n)} · 定位来源
+                    </button>
+                  }
+                  return <button type="button" className="market-ref-chip market-ref-outside" key={key}
+                    data-ref-key={key} data-ref-outside="true"
+                    disabled={onOpenDocument === undefined}
+                    title={onOpenDocument === undefined ? '原文档入口尚未接入' : `打开原文档 ${ref.docTitle}`}
+                    aria-label={`查看原文档 ${ref.docTitle}`}
+                    {...(onOpenDocument === undefined ? {} : { onClick: () => { onOpenDocument(ref.docId) } })}>
+                    {refOrdinal(n)} · 查看原文档
+                  </button>
+                })}
+              </div>}
+          </article>
+        })}
+      </div>
+
+      <aside className="market-ref-panel" aria-label="参考来源材料">
+        <div className="market-ref-panel-head">
+          <span>参考来源材料</span>
+          <span className="market-ref-panel-count">{`已加载 ${String(references.filter((entry) => isLocatable(entry.ref.docId)).length)} 份`}</span>
+        </div>
+        {references.map(({ key, ref, n }) => <div className="market-ref-card" key={key}
+          data-ref-key={key} data-active={highlighted === key ? 'true' : undefined}
+          ref={(node) => {
+            if (node === null) refNodes.current.delete(key)
+            else refNodes.current.set(key, node)
+          }}>
+          <div className="market-ref-card-head">
+            <span className="market-ref-ordinal">{refOrdinal(n)}</span>
+            <span className="market-ref-doc">{ref.docTitle}</span>
+            {isLocatable(ref.docId) ? null : <span className="market-ref-outside-badge">不在当前视窗</span>}
+          </div>
+          {ref.lineRange === undefined ? null : <span className="market-ref-lines">{`第 ${String(ref.lineRange[0])}–${String(ref.lineRange[1])} 行`}</span>}
+          <p className="market-ref-excerpt">{ref.excerpt}</p>
+          {isLocatable(ref.docId) ? null : <button type="button" className="text-button" disabled={onOpenDocument === undefined}
+            onClick={onOpenDocument === undefined ? undefined : () => { onOpenDocument(ref.docId) }}>查看原文档</button>}
+        </div>)}
+        {references.length === 0 ? <p className="market-ref-empty">本批洞察没有可定位的来源。</p> : null}
+      </aside>
+    </div>
+  </section>
+}

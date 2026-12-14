@@ -37,10 +37,13 @@ import type { ApprovalGrantStore } from '../authority/approval-grants.js'
 import { readSessionPages, type SessionPageChainEvent } from './session-page-chain.js'
 import { toolArgumentsOf } from './session-channel-fold.js'
 import { deriveApprovalSummary } from './approval-summary.js'
+import { buildC07Record, decideToolPermission, toolEffect } from '../../domain/tool-authorization.js'
+import { c07LedgerPathFromBindings, createC07Ledger } from '../security/c07-ledger.js'
 import { runWindows } from './session-run-window.js'
 import { readSessionBindings } from './session-bindings.js'
 import { isRecord } from '../../base/record.js'
 import type { BridgeCaller } from '../runtime/bridge-answer.js'
+import type { BusinessActionsStore } from './business-actions.js'
 
 const PAGE_MESSAGES = 200
 const MAX_CARDS = 8
@@ -80,6 +83,18 @@ export interface ApprovalsDeps {
     readonly requestId: string
     readonly toolName: string
   }) => void
+  /** SAGE-W5-04: fired after an ACCEPTED `rejected` answer — the human supplied the correction
+   *  reason (wrong action + ground truth). Throwing observers never break the answer. */
+  readonly onRejected?: (input: {
+    readonly matterRef: string
+    readonly requestId: string
+    readonly toolName: string
+    readonly reason: string | null
+    readonly via: 'user' | 'grant' | 'remote-im'
+  }) => void
+  /** T-W6-01: the local chat business-action waits. They ride the same approval surface and the
+   *  same C07 observation, but their decision is executed by the business-action store. */
+  readonly businessActions?: BusinessActionsStore
 }
 
 export interface ApprovalsStore {
@@ -89,8 +104,9 @@ export interface ApprovalsStore {
     readonly requestId: string
     readonly outcome: 'allowed-once' | 'rejected'
     readonly grantScopes?: readonly ApprovalGrantScope[]
-    /** Internal only — the route parser never carries it; `grant` marks a ledger auto-answer. */
-    readonly via?: 'user' | 'grant'
+    /** Internal only — the route parser never carries it; `grant` marks a ledger auto-answer,
+     *  `remote-im` marks a verified remote IM decision (S054). */
+    readonly via?: 'user' | 'grant' | 'remote-im'
   }) => Promise<ApprovalAnswerOutcome>
   readonly withdraw: (input: { readonly matterRef: string, readonly requestId: string }) => Promise<ApprovalWithdrawOutcome>
   readonly revokeGrant: (input: { readonly matterRef: string, readonly grantId: string }) => ApprovalGrantRevokeOutcome
@@ -108,8 +124,9 @@ interface ReceiptRecord {
   state: ApprovalReceiptState
   readonly submittedAt: string
   code: string | null
-  /** B03: `grant` = a recorded grant auto-answered this wait; `user` = an explicit decision. */
-  via: 'user' | 'grant'
+  /** B03: `grant` = a recorded grant auto-answered this wait; `user` = an explicit decision;
+   *  `remote-im` = a verified IM principal answered remotely (S054). */
+  via: 'user' | 'grant' | 'remote-im'
 }
 
 /** A live card plus its main-private run binding and raw tool args (never part of the public DTO). */
@@ -202,6 +219,7 @@ function evidenceOf(events: readonly SessionPageChainEvent[]): ApprovalEvidence 
 }
 
 export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
+  const c07 = createC07Ledger(c07LedgerPathFromBindings(deps.bindingsFile))
 
   const matters = new Map<string, MatterState>()
 
@@ -228,9 +246,9 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
     code: record.code,
     // Only an unknown/unconfirmed receipt offers verification — a settled one has its decision.
     verifyOnly: record.state === 'accepted' || record.state === 'unknown',
-    // The grant distinction is audit-relevant; plain user receipts keep the field absent so
-    // existing consumers see no shape change.
-    ...(record.via === 'grant' ? { via: 'grant' as const } : {}),
+    // The grant/remote-im distinction is audit-relevant; plain user receipts keep the field absent
+    // so existing consumers see no shape change.
+    ...(record.via === 'grant' || record.via === 'remote-im' ? { via: record.via } : {}),
   })
 
   /** B03: the live grants this matter's waits could be covered by — its own matter scope, its
@@ -250,11 +268,12 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
   const emptyStatus = (state: ApprovalStatus['state'], code: string | null, matterRef: string, at: string | null): ApprovalStatus => {
     const internal = stateOf(matterRef)
     const grants = activeGrantsOf(matterRef)
+    const business = deps.businessActions?.list(matterRef) ?? { pending: [], receipts: [] }
     return {
       state,
-      pending: [],
+      pending: [...business.pending],
       lapsed: [...internal.lapsed],
-      receipts: internal.receipts.map(receiptViewOf),
+      receipts: [...internal.receipts.map(receiptViewOf), ...business.receipts],
       code,
       at,
       ...(grants === undefined ? {} : { activeGrants: grants }),
@@ -325,7 +344,8 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
 
       const cards = pendingRaw.slice(0, MAX_CARDS).map(cardOf)
         .filter((card): card is ParsedRelayCard => card !== null)
-      const pendingIds = new Set(cards.map((card) => card.requestId))
+      const business = deps.businessActions?.list(input.matterRef) ?? { pending: [], receipts: [] }
+      const pendingIds = new Set([...cards.map((card) => card.requestId), ...business.pending.map((card) => card.requestId)])
       const paused = deps.pending?.isPaused(input.matterRef) === true
       const needsEvidence = state.receipts.some((receipt) => (receipt.state === 'accepted' || receipt.state === 'unknown') && !pendingIds.has(receipt.requestId))
       // One walk serves both the live cards' run binding and receipt settlement.
@@ -348,8 +368,8 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
         const staleGrants = activeGrantsOf(input.matterRef)
         return {
           state: 'read',
-          pending: state.lastPending.map(({ runSeq: _runSeq, ...publicCard }) => publicCard),
-          receipts: state.receipts.map(receiptViewOf),
+          pending: [...business.pending, ...state.lastPending.map(({ runSeq: _runSeq, ...publicCard }) => publicCard)],
+          receipts: [...state.receipts.map(receiptViewOf), ...business.receipts],
           lapsed: [...state.lapsed],
           code: null,
           at: null,
@@ -362,6 +382,7 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       const known = new Set([
         ...state.lapsed.map((entry) => entry.requestId),
         ...state.receipts.map((entry) => entry.requestId),
+        ...business.receipts.map((entry) => entry.requestId),
       ])
       for (const card of state.lastPending) {
         if (pendingIds.has(card.requestId) || known.has(card.requestId)) continue
@@ -383,8 +404,21 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       state.lastPending = boundCards
       for (const card of arrivals) {
         try {
+          const effect = toolEffect(card.toolName)
+          c07.append(buildC07Record({ at: deps.now(), toolName: card.toolName, matterRef: input.matterRef, effect, decision: decideToolPermission({ effect }) }))
+        } catch { /* the ledger never breaks the read */ }
+        try {
           deps.onNewPending?.({ matterRef: input.matterRef, requestId: card.requestId, toolName: card.toolName, reason: card.reason })
         } catch { /* observers never break the read */ }
+      }
+      const seenBusiness = new Set(business.receipts.map((receipt) => receipt.requestId))
+      for (const card of business.pending) {
+        if (seenBusiness.has(card.requestId)) continue
+        seenBusiness.add(card.requestId)
+        try {
+          const effect = toolEffect(card.toolName)
+          c07.append(buildC07Record({ at: deps.now(), toolName: card.toolName, matterRef: input.matterRef, effect, decision: decideToolPermission({ effect }) }))
+        } catch { /* the ledger never breaks the read */ }
       }
 
       // Receipt settlement: evidence-first. The durable id pairing is only meaningful inside the
@@ -423,9 +457,9 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       const grants = activeGrantsOf(input.matterRef)
       return {
         state: 'read',
-        pending: boundCards.map(({ runSeq: _runSeq, ...card }) => card),
+        pending: [...business.pending, ...boundCards.map(({ runSeq: _runSeq, ...card }) => card)],
         lapsed: [...state.lapsed],
-        receipts: state.receipts.map(receiptViewOf),
+        receipts: [...state.receipts.map(receiptViewOf), ...business.receipts],
         code: null,
         at: null,
         ...(grants === undefined ? {} : { activeGrants: grants }),
@@ -433,6 +467,15 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
     },
 
     async answer(input) {
+      // T-W6-01: a locally minted business action answers through its own store. The protected
+      // effect admission still runs at the route layer; this branch only owns the decision.
+      if (deps.businessActions?.has(input.matterRef, input.requestId) === true) {
+        return deps.businessActions.answer({
+          matterRef: input.matterRef,
+          requestId: input.requestId,
+          outcome: input.outcome,
+        })
+      }
       const state = stateOf(input.matterRef)
       const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
       if (bindings.state === 'unreadable') return { state: 'refused', code: 'session-bindings-unreadable' }
@@ -488,10 +531,23 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
           deps.onGrantScopes?.({ scopes: input.grantScopes, matterRef: input.matterRef, requestId: input.requestId, toolName: card.toolName })
         } catch { /* observers never break the answer */ }
       }
+      // SAGE-W5-04: only an ACCEPTED rejection is human ground truth; an unconfirmed submit is
+      // `unknown` and must not become an eval fixture.
+      if (accepted && input.outcome === 'rejected') {
+        try {
+          deps.onRejected?.({
+            matterRef: input.matterRef, requestId: input.requestId, toolName: card.toolName,
+            reason: card.reason, via: input.via ?? 'user',
+          })
+        } catch { /* observers never break the answer */ }
+      }
       return { state: 'recorded', receipt: receiptViewOf(record2) }
     },
 
     async withdraw(input) {
+      if (deps.businessActions?.has(input.matterRef, input.requestId) === true) {
+        return { state: 'refused', code: 'approval-not-withdrawable' }
+      }
       const state = stateOf(input.matterRef)
       const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
       if (bindings.state === 'unreadable') return { state: 'refused', code: 'session-bindings-unreadable' }

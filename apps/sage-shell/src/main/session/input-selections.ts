@@ -28,6 +28,11 @@ import { isRecord } from '../../base/record.js'
 import type { SessionContextBindingsStore } from './context-bindings-store.js'
 
 const MAX_SKILLS = 100
+/** WP15.9: the host snapshot stays bounded at `MAX_SKILLS`, but the repository-authored preset
+ *  roster is a different catalog with 250+ names. The old single cap sliced the merged list at
+ *  100, so every expert's first core skill fell off the catalog and `select` refused it as
+ *  `selection-skill-not-listed`. The local/preset share therefore has its own ceiling. */
+const MAX_LOCAL_SKILLS = 400
 const MAX_PLUGINS = 32
 const MAX_SELECTED = 4
 const MAX_REF_CHARS = 128
@@ -97,7 +102,9 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
     const locals = deps.localSkills?.() ?? []
     if (locals.length === 0) return skills
     const seen = new Set(skills.map((s) => s.name))
-    return [...skills, ...locals.filter((l) => !seen.has(l.name))].slice(0, MAX_SKILLS)
+    // Host rows keep their own 100-row bound; the preset/local roster is appended without
+    // borrowing that bound (WP15.9). Each side is bounded, so the wire stays finite.
+    return [...skills, ...locals.filter((l) => !seen.has(l.name)).slice(0, MAX_LOCAL_SKILLS)]
   }
 
   const snapshotOf = (matterRef: string, pluginView: ReturnType<InputSelectionsDeps['plugins']>): InputSelectionsStatus => {

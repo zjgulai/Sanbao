@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Page } from '../desktop-home-content.js'
 import type { DesktopPlaybook, DesktopPlaybookRun, DesktopPlaybookRunStep } from '../client/client.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { Button } from '../ui/button.js'
 import { ExpertPortrait, resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
 import { PageHeader } from '../ui/page-header.js'
@@ -11,6 +11,12 @@ import { fetchSessionSubRuns, type DesktopSubRuns } from '../lifecycle-actions.j
 import { fetchCustomExperts, type CustomExpertEntry } from './expert-directory.js'
 import type { PlaybookDraft } from './playbook-actions.js'
 import { OrchestrationEvolutionSection } from './orchestration-evolution-section.js'
+import {
+  ORCHESTRATION_PHASES,
+  OrchestrationStepInspector,
+  classifyStepPhaseIndex,
+  type SwimlaneStepInspectItem,
+} from './orchestration-step-inspector.js'
 
 const RUN_STEP_STATUS_LABEL: Record<DesktopPlaybookRunStep['status'], string> = {
   unrun: '未执行',
@@ -20,15 +26,7 @@ const RUN_STEP_STATUS_LABEL: Record<DesktopPlaybookRunStep['status'], string> = 
   skipped: '已跳过',
 }
 
-interface SwimlaneStepNode {
-  readonly ordinal: number
-  readonly instruction: string
-  readonly expertRef: string | null
-  readonly status: DesktopPlaybookRunStep['status']
-  readonly outputRef: string | null
-  readonly reason: string | null
-  readonly dependsOn?: readonly number[]
-}
+interface SwimlaneStepNode extends SwimlaneStepInspectItem {}
 
 interface PlacedSwimlaneNode extends SwimlaneStepNode {
   readonly laneIndex: number
@@ -140,6 +138,7 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
   readonly initialDraft?: PlaybookDraft | null
   readonly onConsumedDraft?: () => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   const activeStyle = useActiveSageStyle()
   const [name, setName] = useState('')
   const [steps, setSteps] = useState('')
@@ -148,6 +147,7 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
   const [editingPlaybookRef, setEditingPlaybookRef] = useState<string | null>(null)
   const [confirmDeleteRef, setConfirmDeleteRef] = useState<string | null>(null)
   const [selectedCanvasTarget, setSelectedCanvasTarget] = useState<string>('')
+  const [focusedStepOrdinal, setFocusedStepOrdinal] = useState<number | null>(null)
   const [customExperts, setCustomExperts] = useState<readonly CustomExpertEntry[]>([])
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -221,12 +221,12 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
   const editing = editingPlaybookRef !== null
   const formWritable = editing ? onUpdated !== undefined : onSaved !== undefined
   const canSave = formWritable && name.trim() !== '' && parsedSteps.length > 0 && !busy
-  return <section className="welcome-content partition-page" aria-label={DESKTOP_COPY.experts.workflowTitle}>
+  return <section className="welcome-content partition-page" aria-label={copy.experts.workflowTitle}>
     <PageHeader
-      title={DESKTOP_COPY.experts.workflowTitle}
-      subtitle={DESKTOP_COPY.experts.workflowSubtitle}
+      title={copy.experts.workflowTitle}
+      subtitle={copy.experts.workflowSubtitle}
       {...(navigate === undefined ? {} : {
-        secondaryActions: <Button variant="ghost" aria-label={DESKTOP_COPY.common.backHome} onClick={() => navigate('新任务')}>{DESKTOP_COPY.common.backHome}</Button>,
+        secondaryActions: <Button variant="ghost" aria-label={copy.common.backHome} onClick={() => navigate('新任务')}>{copy.common.backHome}</Button>,
       })}
     />
     <p className="workspace-note" role="status">
@@ -234,9 +234,9 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
         ? `共 ${String(playbookRuns!.length)} 条运行记录，下方可看每一步进展与分工图。`
         : '配置好专家顺序和分工后，可随时运行或加入定时任务。'}
     </p>
-    <section className="usage-card" aria-label={DESKTOP_COPY.experts.workflowSaveTitle}>
-      <h2>{editing ? '编辑协作流程' : DESKTOP_COPY.experts.workflowSaveTitle}</h2>
-      <p className="page-note">{DESKTOP_COPY.experts.workflowSaveHint}</p>
+    <section className="usage-card" aria-label={copy.experts.workflowSaveTitle}>
+      <h2>{editing ? '编辑协作流程' : copy.experts.workflowSaveTitle}</h2>
+      <p className="page-note">{copy.experts.workflowSaveHint}</p>
       <label className="workspace-create-field">流程名称
         <input aria-label="流程名称" value={name} disabled={!formWritable || busy}
           placeholder="例如：每晚上架前检查" onChange={event => setName(event.currentTarget.value)} />
@@ -275,7 +275,7 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
           })}
         </ul>
         : null}
-      <button type="button" className="primary-button" aria-label={editing ? '保存修改' : DESKTOP_COPY.experts.workflowSaveTitle}
+      <button type="button" className="primary-button" aria-label={editing ? '保存修改' : copy.experts.workflowSaveTitle}
         disabled={!canSave}
         onClick={() => {
           const resolvedSteps = parsedSteps.map((instruction, idx) => resolveStepExpert(instruction, idx))
@@ -300,7 +300,7 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
             if (code === null) { setNote('已保存。可以在「自动化」里选中它定时运行。'); setName(''); setSteps(''); setStepExperts({}); setStepDeps({}) }
             else setNote(explainRefusal('保存流程没成功', code))
           })
-        }}>{editing ? '保存修改' : DESKTOP_COPY.experts.workflowSaveTitle}</button>
+        }}>{editing ? '保存修改' : copy.experts.workflowSaveTitle}</button>
       {editing
         ? <button type="button" className="text-button" aria-label="取消编辑" disabled={busy}
           onClick={() => { setEditingPlaybookRef(null); setName(''); setSteps(''); setStepExperts({}); setStepDeps({}); setNote('') }}>取消编辑</button>
@@ -311,9 +311,9 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
       {note !== '' ? <p className="workspace-note" role="status">{note}</p> : null}
       <p className="page-note">
         {playbooks === undefined
-          ? DESKTOP_COPY.common.loading
+          ? copy.common.loading
           : playbooks.length === 0
-            ? DESKTOP_COPY.experts.workflowEmpty
+            ? copy.experts.workflowEmpty
             : `已有 ${String(playbooks.length)} 个协作流程：${playbooks.map(book => book.name).join('、')}。`}
       </p>
       {playbooks !== undefined && playbooks.length > 0
@@ -421,9 +421,15 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
         const hasRuns = playbookRuns !== undefined && playbookRuns.length > 0
         const hasBooks = playbooks !== undefined && playbooks.length > 0
         if (!hasRuns && !hasBooks) return null
-        const targetOptions: { readonly id: string, readonly label: string, readonly steps: readonly SwimlaneStepNode[] }[] = [
+        const targetOptions: {
+          readonly id: string
+          readonly playbookRef: string | null
+          readonly label: string
+          readonly steps: readonly SwimlaneStepNode[]
+        }[] = [
           ...(playbookRuns ?? []).filter((r) => (r.steps ?? []).length > 0).map((r) => ({
             id: `run:${r.runRef}`,
+            playbookRef: r.playbookRef,
             label: `运行记录：${r.playbookName}（${r.startedAt}）`,
             steps: (r.steps ?? []).map((st) => ({
               ordinal: st.ordinal,
@@ -431,12 +437,14 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
               expertRef: st.expertRef,
               status: st.status,
               outputRef: st.outputRef,
+              ...(st.ackRef === undefined ? {} : { ackRef: st.ackRef }),
               reason: st.reason,
               ...(st.dependsOn === undefined ? {} : { dependsOn: st.dependsOn }),
             })),
           })),
           ...(playbooks ?? []).map((b) => ({
             id: `book:${b.playbookRef}`,
+            playbookRef: b.playbookRef,
             label: `协作流程：${b.name}`,
             steps: b.steps.map((st) => ({
               ordinal: st.ordinal,
@@ -452,54 +460,118 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
         if (targetOptions.length === 0) return null
         const activeOption = targetOptions.find((o) => o.id === selectedCanvasTarget) ?? targetOptions[0]!
         const swimlane = buildSwimlaneLayout(activeOption.steps, customExperts)
+        const defaultFocusStep = activeOption.steps.find((s) => s.status === 'running' || s.status === 'failed')
+          ?? activeOption.steps[0]!
+        const focusedStep = activeOption.steps.find((s) => s.ordinal === focusedStepOrdinal) ?? defaultFocusStep
+        const focusedDeps = focusedStep.dependsOn ?? (focusedStep.ordinal > 1 ? [focusedStep.ordinal - 1] : [])
+        const upstreamSteps = activeOption.steps.filter((s) => focusedDeps.includes(s.ordinal))
+        const downstreamSteps = activeOption.steps.filter((s) => {
+          const deps = s.dependsOn ?? (s.ordinal > 1 ? [s.ordinal - 1] : [])
+          return deps.includes(focusedStep.ordinal)
+        })
+        const focusedExpertLabel = swimlane.lanes.find((l) => l.key === (focusedStep.expertRef ?? '__default__'))?.label ?? '默认通道'
+        const targetPlaybook = (playbooks ?? []).find((b) => b.playbookRef === activeOption.playbookRef)
+        const phaseCounts = ORCHESTRATION_PHASES.map((_, idx) => (
+          activeOption.steps.filter((st) => classifyStepPhaseIndex(st, activeOption.steps.length) === idx).length
+        ))
         return <div aria-label="协作流程图">
           <div className="partition-header">
             <h3>专家分工与步骤关系</h3>
             {targetOptions.length > 1
               ? <select aria-label="切换流程图" value={activeOption.id}
-                onChange={(event) => setSelectedCanvasTarget(event.currentTarget.value)}>
+                onChange={(event) => { setSelectedCanvasTarget(event.currentTarget.value); setFocusedStepOrdinal(null) }}>
                 {targetOptions.map((opt) => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
               </select>
               : null}
           </div>
-          <svg viewBox={`0 0 ${String(swimlane.width)} ${String(swimlane.height)}`} role="img"
-            aria-label={`分工流程图：${String(swimlane.lanes.length)} 位专家，${String(swimlane.nodes.length)} 个步骤`}>
-            {swimlane.lanes.map((lane, idx) => {
-              const y = idx * 76 + 12
-              const avatarHref = resolveExpertAvatarUrl(lane.key, activeStyle)
-              return <g key={lane.key} data-lane-key={lane.key}>
-                <rect x={0} y={y} width={swimlane.width} height={68} rx={8} fill="var(--sage-raised)" />
-                {avatarHref !== ''
-                  ? <image href={avatarHref} x={10} y={y + 24} width={20} height={20} />
-                  : null}
-                <text x={avatarHref !== '' ? 36 : 12} y={y + 38} fontSize={12} fontWeight={600} fill="var(--sage-ink)">{lane.label}</text>
-              </g>
-            })}
-            {swimlane.edges.map(({ from, to }) => {
-              const x1 = from.x + 176
-              const y1 = from.y + 24
-              const x2 = to.x
-              const y2 = to.y + 24
-              const cx = Math.round((x1 + x2) / 2)
-              return <path key={`edge-${String(from.ordinal)}-${String(to.ordinal)}`}
-                d={`M ${String(x1)} ${String(y1)} C ${String(cx)} ${String(y1)}, ${String(cx)} ${String(y2)}, ${String(x2)} ${String(y2)}`}
-                fill="none" stroke="var(--sage-border)" strokeWidth={1.5} />
-            })}
-            {swimlane.nodes.map((node) => {
-              const titleText = node.instruction.length > 10 ? `${node.instruction.slice(0, 10)}…` : node.instruction
-              const statusText = RUN_STEP_STATUS_LABEL[node.status]
-              return <g key={node.ordinal} data-step-ordinal={node.ordinal} data-step-status={node.status}>
-                <rect x={node.x} y={node.y} width={176} height={48} rx={8}
-                  fill="var(--sage-surface)" stroke="var(--sage-border)" strokeWidth={1.2} />
-                <text x={node.x + 10} y={node.y + 20} fontSize={12} fontWeight={600} fill="var(--sage-ink)">
-                  {`#${String(node.ordinal)} ${titleText}`}
-                </text>
-                <text x={node.x + 10} y={node.y + 38} fontSize={11} fill="var(--sage-muted)">
-                  {`${statusText}${node.outputRef !== null ? ` · ${node.outputRef}` : node.reason !== null ? ` · ${node.reason}` : ''}`}
-                </text>
-              </g>
-            })}
-          </svg>
+          <div className="orch-phase-strip" aria-label="五阶段编排概览">
+            {ORCHESTRATION_PHASES.map((phaseTitle, idx) => (
+              <span key={phaseTitle} className="orch-phase-pill">
+                <strong>{phaseTitle}</strong>
+                <span>{`${String(phaseCounts[idx] ?? 0)} 步`}</span>
+              </span>
+            ))}
+          </div>
+          <div className="orch-legend">
+            <span>已完成 / 运行中 / 失败 / 未执行 · 主色高亮 = 当前焦点步骤</span>
+          </div>
+          <div className="orch-canvas-layout">
+            <svg viewBox={`0 0 ${String(swimlane.width)} ${String(swimlane.height)}`} role="img"
+              aria-label={`分工流程图：${String(swimlane.lanes.length)} 位专家，${String(swimlane.nodes.length)} 个步骤`}>
+              {swimlane.lanes.map((lane, idx) => {
+                const y = idx * 76 + 12
+                const avatarHref = resolveExpertAvatarUrl(lane.key, activeStyle)
+                return <g key={lane.key} data-lane-key={lane.key}>
+                  <rect x={0} y={y} width={swimlane.width} height={68} rx={8} fill="var(--sage-raised)" />
+                  {avatarHref !== ''
+                    ? <image href={avatarHref} x={10} y={y + 24} width={20} height={20} />
+                    : null}
+                  <text x={avatarHref !== '' ? 36 : 12} y={y + 38} fontSize={12} fontWeight={600} fill="var(--sage-ink)">{lane.label}</text>
+                </g>
+              })}
+              {swimlane.edges.map(({ from, to }) => {
+                const x1 = from.x + 176
+                const y1 = from.y + 24
+                const x2 = to.x
+                const y2 = to.y + 24
+                const cx = Math.round((x1 + x2) / 2)
+                return <path key={`edge-${String(from.ordinal)}-${String(to.ordinal)}`}
+                  d={`M ${String(x1)} ${String(y1)} C ${String(cx)} ${String(y1)}, ${String(cx)} ${String(y2)}, ${String(x2)} ${String(y2)}`}
+                  fill="none" stroke="var(--sage-border)" strokeWidth={1.5} />
+              })}
+              {swimlane.nodes.map((node) => {
+                const titleText = node.instruction.length > 10 ? `${node.instruction.slice(0, 10)}…` : node.instruction
+                const statusText = RUN_STEP_STATUS_LABEL[node.status]
+                const isFocused = node.ordinal === focusedStep.ordinal
+                return <g
+                  key={node.ordinal}
+                  data-step-ordinal={node.ordinal}
+                  data-step-status={node.status}
+                  data-focused={isFocused ? 'true' : 'false'}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`查看步骤 ${String(node.ordinal)}：${node.instruction}`}
+                  onClick={() => setFocusedStepOrdinal(node.ordinal)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      setFocusedStepOrdinal(node.ordinal)
+                    }
+                  }}
+                >
+                  <rect x={node.x} y={node.y} width={176} height={48} rx={8}
+                    fill="var(--sage-surface)"
+                    stroke={isFocused ? 'var(--sage-brand)' : 'var(--sage-border)'}
+                    strokeWidth={isFocused ? 2 : 1.2} />
+                  <text x={node.x + 10} y={node.y + 20} fontSize={12} fontWeight={600} fill="var(--sage-ink)">
+                    {`#${String(node.ordinal)} ${titleText}`}
+                  </text>
+                  <text x={node.x + 10} y={node.y + 38} fontSize={11} fill="var(--sage-muted)">
+                    {`${statusText}${node.outputRef !== null ? ` · ${node.outputRef}` : node.reason !== null ? ` · ${node.reason}` : ''}`}
+                  </text>
+                </g>
+              })}
+            </svg>
+            <OrchestrationStepInspector
+              step={focusedStep}
+              totalSteps={activeOption.steps.length}
+              expertLabel={focusedExpertLabel}
+              upstreamSteps={upstreamSteps}
+              downstreamSteps={downstreamSteps}
+              onFocusOrdinal={setFocusedStepOrdinal}
+              runBusy={busy}
+              {...(targetPlaybook !== undefined && onRunPlaybook !== undefined ? {
+                playbookName: targetPlaybook.name,
+                onRunPlaybook: () => {
+                  setBusy(true); setNote('')
+                  void onRunPlaybook(targetPlaybook.playbookRef).then((code) => {
+                    setBusy(false)
+                    setNote(code === null ? `已开始运行「${targetPlaybook.name}」，结果会记在下方。` : explainRefusal('运行流程没成功', code))
+                  })
+                },
+              } : {})}
+            />
+          </div>
         </div>
       })()}
     </section>

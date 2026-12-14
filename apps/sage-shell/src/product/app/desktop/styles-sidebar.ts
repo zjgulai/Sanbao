@@ -25,7 +25,7 @@ export const SAGE_DESKTOP_SIDEBAR_CSS: string = `
 .sage-desktop .sidebar-ws-actions .primary-button[data-danger="true"]:hover:not(:disabled) { filter: brightness(0.92); }
 .sage-desktop .sidebar-tree-matter { min-height: 30px; width: 100%; padding: 0 12px 0 20px; display: flex; align-items: center; gap: 8px; border-radius: 6px; text-align: left; font-size: var(--sage-fs-body-sm); font-weight: 400; color: var(--sage-muted); margin-bottom: 4px; }
 .sage-desktop .sidebar-tree-matter:hover:not(:disabled) { background: var(--sage-bubble); color: var(--sage-ink); }
-.sage-desktop .sidebar-tree-matter:disabled { opacity: 0.55; }
+.sage-desktop .sidebar-tree-matter:disabled { background: var(--sage-raised); border-color: var(--sage-border-tertiary); color: var(--sage-faint); cursor: not-allowed; }
 /* S2-6: the derived unread fact reads as a leading accent bar — the partition dot keeps its
    own meaning (in-progress), so the two never collapse into one signal. */
 .sage-desktop .sidebar-tree-matter[data-unread="true"] { box-shadow: inset 2px 0 0 var(--sage-brand); }
@@ -59,7 +59,7 @@ export const SAGE_DESKTOP_SIDEBAR_CSS: string = `
 .sage-desktop .sidebar-attention-item:hover { background: var(--sage-surface); }
 .sage-desktop .sidebar-attention-matter { font-size: var(--sage-fs-sm); font-weight: 500; color: var(--sage-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .sage-desktop .sidebar-attention-note { font-size: var(--sage-fs-xs); color: var(--sage-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.sage-desktop .sidebar-attention-badge { flex-shrink: 0; font-size: var(--sage-fs-xs); line-height: 16px; padding: 0 8px; border-radius: 6px; font-weight: 500; background: var(--sage-surface); color: var(--sage-muted); border: 1px solid var(--sage-divider); }
+.sage-desktop .sidebar-attention-badge { flex-shrink: 0; font-size: var(--sage-fs-xs); line-height: 16px; padding: 4px 8px; border-radius: 6px; font-weight: 500; background: var(--sage-surface); color: var(--sage-muted); border: 1px solid var(--sage-divider); }
 .sage-desktop .sidebar-attention-badge[data-attention-kind="approval"] { color: var(--sage-warning); }
 .sage-desktop .sidebar-attention-badge[data-attention-kind="clarification"] { color: var(--sage-brand); }
 .sage-desktop .sidebar-attention-badge[data-attention-kind="failed"] { color: var(--sage-danger); }

@@ -47,6 +47,7 @@ export interface DomainScheduleBinding {
   readonly matterRef: string | null
   /** E2E-04: absent means enabled; explicit `false` disables trigger ingestion without deleting the row. */
   readonly enabled?: boolean
+  readonly autoDispatch?: boolean
 }
 
 export interface DomainScheduleStatusEntry {
@@ -112,12 +113,14 @@ function readScheduleBindingsDocument(bindingsFile: string): ScheduleBindingsDoc
     if (!nullableString(workspaceRoot, 4096) || !nullableString(expertRef, 256) || !nullableString(matterRef, 256)) return { state: 'unreadable' }
     if (workspaceRoot !== null && !adoptablePath(workspaceRoot)) return { state: 'unreadable' }
     if (entry.enabled !== undefined && typeof entry.enabled !== 'boolean') return { state: 'unreadable' }
+    if (entry.autoDispatch !== undefined && typeof entry.autoDispatch !== 'boolean') return { state: 'unreadable' }
     bindings.push({
       scheduleId,
       workspaceRoot,
       expertRef,
       matterRef,
       ...(typeof entry.enabled === 'boolean' ? { enabled: entry.enabled } : {}),
+      ...(typeof entry.autoDispatch === 'boolean' ? { autoDispatch: entry.autoDispatch } : {}),
     })
   }
   return { state: 'read', bindings }
@@ -143,6 +146,7 @@ function bindingWritable(entry: DomainScheduleBinding): boolean {
     && nullableString(entry.workspaceRoot, 4096) && nullableString(entry.expertRef, 256) && nullableString(entry.matterRef, 256)
     && (entry.workspaceRoot === null || adoptablePath(entry.workspaceRoot))
     && (entry.enabled === undefined || typeof entry.enabled === 'boolean')
+    && (entry.autoDispatch === undefined || typeof entry.autoDispatch === 'boolean')
 }
 
 function writeScheduleBindings(bindingsFile: string, bindings: readonly DomainScheduleBinding[]): boolean {
@@ -321,6 +325,7 @@ export function createDomainScheduleSource(deps: DomainScheduleSourceDeps): Doma
           workspaceRoot: binding.workspaceRoot,
           expertRef: binding.expertRef,
         },
+        ...(binding.autoDispatch === true ? { autoDispatch: true } : {}),
         payload: { scheduleId: entry.id, lastDeliveryAt: entry.lastDeliveryAt },
       })
     }

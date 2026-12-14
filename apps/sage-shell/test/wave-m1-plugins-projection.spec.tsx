@@ -94,20 +94,20 @@ describe('Wave M1 (PM01–PM03, ADR-0531): patch namespace isolation + three-lay
         kind: 'read',
         job: {
           id: 'job-1',
-          name: '@nexscope/dsh-nexscope',
-          spec: '0.5.2',
-          mountId: 'nexscope',
+          name: '@wxg-prc-cpg/browser-skill-dsh-plugin',
+          spec: '0.2.0',
+          mountId: 'browser-skill',
           phase: 'installed',
           startedAt: '2026-11-23T00:00:00.000Z',
           finishedAt: '2026-11-23T00:00:05.000Z',
-          generation: 'gen-nexscope',
+          generation: 'gen-browser-skill',
           code: null,
           detail: null,
           artifactSetDigest: null,
           pairDrift: false,
         },
         installs: [
-          { name: '@nexscope/dsh-nexscope', spec: '0.5.2', mountId: 'nexscope', requestedAt: '2026-11-23T00:00:00.000Z', state: 'installed', mountDeclared: true },
+          { name: '@wxg-prc-cpg/browser-skill-dsh-plugin', spec: '0.2.0', mountId: 'browser-skill', requestedAt: '2026-11-23T00:00:00.000Z', state: 'installed', mountDeclared: true },
         ],
       },
     })
@@ -120,10 +120,10 @@ describe('Wave M1 (PM01–PM03, ADR-0531): patch namespace isolation + three-lay
 
     expect(projection.community).toHaveLength(1)
     expect(projection.community[0]).toMatchObject({
-      id: 'nexscope',
-      displayName: 'Nexscope',
+      id: 'browser-skill',
+      displayName: 'BrowserSkill',
       lifecycleState: 'installed-pending-restart',
-      generation: 'gen-nexscope',
+      generation: 'gen-browser-skill',
     })
     expect(projection.totalCount).toBe(5)
     expect(projection.pendingRestartCount).toBe(1)
@@ -136,9 +136,9 @@ describe('Wave M1 (PM01–PM03, ADR-0531): patch namespace isolation + three-lay
           state: 'read',
           job: null,
           installs: [{
-            name: '@nexscope/dsh-nexscope',
-            spec: '0.5.2',
-            mountId: 'nexscope',
+            name: '@wxg-prc-cpg/browser-skill-dsh-plugin',
+            spec: '0.2.0',
+            mountId: 'browser-skill',
             requestedAt: '2026-11-23T00:00:00.000Z',
             state: 'installed',
             mountDeclared: true,
@@ -158,7 +158,7 @@ describe('Wave M1 (PM01–PM03, ADR-0531): patch namespace isolation + three-lay
         ],
       },
       categories: {
-        plugins: { state: 'read', count: 1, code: null, items: [{ id: 'nexscope', displayName: '@nexscope/dsh-nexscope', version: '0.5.2', origin: 'user' }] },
+        plugins: { state: 'read', count: 1, code: null, items: [{ id: 'browser-skill', displayName: '@wxg-prc-cpg/browser-skill-dsh-plugin', version: '0.2.0', origin: 'user' }] },
         skills: { state: 'read', count: 0, code: null, items: [] },
         connectors: { state: 'read', count: 0, code: null, items: [] },
         agents: { state: 'read', count: 0, code: null, items: [] },
@@ -171,14 +171,14 @@ describe('Wave M1 (PM01–PM03, ADR-0531): patch namespace isolation + three-lay
     await act(async () => { root.render(createElement(ExtensionsPage, { controller: stubController(read) })) })
     cleanups.push(() => { act(() => root.unmount()); container.remove() })
 
-    const pluginsTab = container.querySelector<HTMLButtonElement>('[role="tab"][aria-label="插件"]')!
+    const pluginsTab = container.querySelector<HTMLButtonElement>('[role="tab"][aria-label="扩展包"]')!
     expect(pluginsTab.textContent).toContain('5')
     expect(container.textContent).toContain('预装与官方插件 · 4 项')
     expect(container.textContent).toContain('Seller Protocol')
     expect(container.textContent).toContain('Office 套件')
     expect(container.textContent).toContain('跨境确定性核算算子')
     expect(container.textContent).toContain('社区已安装插件 · 1 项')
-    expect(container.textContent).toContain('Nexscope')
+    expect(container.textContent).toContain('BrowserSkill')
     expect(container.textContent).toContain('已安装 · 重启后生效')
     expect(container.textContent).not.toContain('插件安装链（落盘、校验、装载）尚未建立')
 

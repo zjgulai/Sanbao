@@ -1,9 +1,11 @@
-// T16 (ADR-0477): Sage gate for the plugin-market registry. Checks:
-//  - the JSON source validates (schema, pinned peer, enums, uniqueness, spec allowlist,
-//    peerNote-for-non-ok, official experimental spec convention, catalog source pins);
+// T16 (ADR-0477) + ADR-0652 D2: Sage gate for the plugin-market registry. Checks:
+//  - the JSON source validates (schema v2, pinned peer, enums, uniqueness, spec allowlist,
+//    peerNote-for-non-ok, official experimental spec convention, ownerExpert attribution,
+//    first-batch recommended ids, forbidden entries);
 //  - the generated renderer projection is byte-current with the emitter output;
 //  - the market surface is registry-driven — plugin-market.tsx must consume the generated
-//    module and may not hand-hardcode curated card content.
+//    module, render PLUGIN_MARKET_REGISTRY entries, and must not render the retired community
+//    catalog source or hardcode curated card content.
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -42,6 +44,9 @@ export function checkPluginMarketRegistry() {
     }
     if (!component.includes('PLUGIN_MARKET_REGISTRY')) {
       violations.push('plugin-market.tsx must render PLUGIN_MARKET_REGISTRY entries')
+    }
+    if (component.includes('PLUGIN_MARKET_CATALOG_SOURCE') || component.includes('社区目录')) {
+      violations.push('plugin-market.tsx must not render the retired community catalog source (ADR-0652 D2)')
     }
     // The curated card content (names/specs/reasons) lives only in the registry — the
     // component may not re-declare curated ids inline.

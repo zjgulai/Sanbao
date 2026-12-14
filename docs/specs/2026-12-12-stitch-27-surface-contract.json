@@ -1,0 +1,144 @@
+{
+  "title": "Stitch SageOS 2.7 唯一权威 · 桌面壳层界面与解耦契约（机器可读）",
+  "status": "active",
+  "frozenAt": "2026-12-12",
+  "supersedes": "docs/specs/2026-11-09-figma-final-surface-contract.json",
+  "stitch": {
+    "sourceRoot": "sage_evo_v5/stitch_sageos",
+    "sourceRootRelativeTo": "Sage_hub workspace root",
+    "designDoc": "sage_desktop_2.7_design.md",
+    "engineeringSpec": "sage_desktop_2.7_engineering_alignment_spec.md",
+    "canvasName": "SageOS 2.7",
+    "prototypeDirs": 133,
+    "soleReferenceAuthority": true,
+    "evidence": "本地原型真源目录逐画板读数（2026-12-13 补齐 133 画板实测读数）；本契约的期望值只来自该目录，不从当前实现生成。"
+  },
+  "authority": [
+    "用户裁定（2026-12-12）：桌面壳层契约真源由 Figma `Sage App 设计` 转移为本地 Stitch SageOS 2.7 原型 `sage_evo_v5/stitch_sageos/`。",
+    "ADR-0653（2026-12-12）：Stitch SageOS 2.7 成为唯一桌面视觉权威；承接 ADR-0631 的 sanbao_ui 彻底解耦成果与 runtimeDecoupling 守卫，只替换视觉真源这一条。",
+    "ADR-0652 D2（2026-12-12）：SageOS 2.7 导航拓扑与三对象扩展生态；C1 裁定「工作流」置顶于「工作」组首位。",
+    "docs/adr/ADR-0438.md（D3/D4 移除 运行模式 入口与 mode-tabs）",
+    "docs/adr/ADR-0448.md（Q1–Q7 裁决：设计稿没有的壳层面删除，不迁移）",
+    "docs/adr/ADR-0631.md（sanbao_ui 解耦与 runtimeDecoupling 机械阻断，本契约承接其守卫）"
+  ],
+  "why": [
+    "期望值只来自本文件，不从当前实现生成。all-pages-sweep 过去从实现抄页面清单，只能证明「能渲染」不能证明「应该有」。",
+    "forbidden 按 kind 分两类：shell 词是壳层源码子串禁令，其 stitchHits 必须为 0；page-union 值只禁 Page 联合成员，其 stitchHits 记录该词在原型业务文案里的合法出现数，不参与自洽判红。",
+    "门禁 stitch-surface-alignment 读本文件做双向断言：required 缺失判红，forbidden 出现判红。"
+  ],
+  "sidebar": {
+    "brandRow": [
+      "新任务"
+    ],
+    "navigation": [
+      "搜索",
+      "工作流",
+      "进行中",
+      "收件",
+      "成果",
+      "专家",
+      "知识中心",
+      "扩展",
+      "自动化"
+    ],
+    "groups": [
+      {
+        "label": "工作",
+        "items": [
+          "工作流",
+          "进行中",
+          "收件",
+          "成果"
+        ]
+      },
+      {
+        "label": "资源",
+        "items": [
+          "专家",
+          "知识中心",
+          "扩展",
+          "自动化"
+        ]
+      }
+    ],
+    "belowDivider": [
+      "工作区",
+      "全部任务"
+    ],
+    "accountEntry": "账号与设置",
+    "stitchHits": {
+      "新任务": 121,
+      "搜索": 116,
+      "工作流": 117,
+      "进行中": 122,
+      "收件": 116,
+      "成果": 119,
+      "专家": 119,
+      "知识中心": 115,
+      "扩展": 118,
+      "自动化": 116,
+      "工作区": 113,
+      "全部任务": 107,
+      "账号与设置": 120
+    },
+    "stitchHitsNote": "单位是命中的原型画板数（分母 133 个 code.html），2026-12-13 实测（承接 ADR-0658 D4 从 125 同步补齐至 133）。旧契约的 figmaHits 单位是 Figma 帧命中数（分母 104 帧），两者不可直接比较。"
+  },
+  "forbidden": [
+    { "token": "编程", "kind": "shell", "stitchHits": 0, "decision": "ADR-0438 D4 + ADR-0448 Q1-A" },
+    { "token": "运行模式", "kind": "shell", "stitchHits": 0, "decision": "ADR-0438 D3 + ADR-0448 Q1-A" },
+    { "token": "工作区待接入", "kind": "shell", "stitchHits": 0, "decision": "ADR-0448 Q3-A（未读出不渲染）" },
+    { "token": "绑定状态未知", "kind": "shell", "stitchHits": 0, "decision": "ADR-0448 Q3-A" },
+    { "token": "运行模式未知", "kind": "shell", "stitchHits": 0, "decision": "ADR-0448 Q3-A" },
+    { "token": "模型凭据", "kind": "shell", "stitchHits": 0, "decision": "ADR-0448 Q2-A（凭据缺失在会话内报错）" },
+    { "token": "对话就绪条件", "kind": "shell", "stitchHits": 0, "decision": "ADR-0448 Q2-A" },
+    { "token": "从熟悉的同事开始", "kind": "shell", "stitchHits": 0, "decision": "ADR-0448 Q1-A" },
+    { "token": "通过 Qoder 创建", "kind": "shell", "stitchHits": 0, "decision": "ADR-0519 S02（异源品牌词清零）" },
+    { "token": "'通用'", "kind": "page-union", "stitchHits": 13, "decision": "ADR-0448 Q1-A：只禁 Page 联合成员；原型里 平台通用 等是合法业务文案" },
+    { "token": "'站点'", "kind": "page-union", "stitchHits": 20, "decision": "ADR-0448 Q1-A：只禁 Page 联合成员；原型里 受影响站点 / 目标站点 URL 是合法业务文案" }
+  ],
+  "requiredHomeTokens": [
+    { "token": "试试这些", "frame": "03 新建任务", "stitchHits": 3 }
+  ],
+  "shellFiles": [
+    "apps/sage-shell/src/product/app/desktop/desktop-sidebar-shell.tsx",
+    "apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx",
+    "apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx",
+    "apps/sage-shell/src/product/app/desktop/page.tsx"
+  ],
+  "pageUnionFile": "apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx",
+  "sweepPages": [
+    "新任务",
+    "搜索",
+    "工作流",
+    "专家",
+    "知识中心",
+    "扩展",
+    "收件",
+    "成果",
+    "自动化",
+    "进行中",
+    "工作区",
+    "全部任务",
+    "账号与设置"
+  ],
+  "runtimeDecoupling": {
+    "forbiddenFiles": [
+      "vendor/sanbao-prototype.pin",
+      "apps/sage-shell/src/main/shell/sanbao-surface.ts",
+      "apps/sage-shell/src/main/shell/sanbao-surface-root.ts",
+      "apps/sage-shell/src/main/shell/sanbao-surface-launch.ts",
+      "apps/sage-shell/src/main/sanbao-host-preload.cts"
+    ],
+    "scannedFiles": [
+      "apps/sage-shell/src/main/index.ts",
+      "apps/sage-shell/src/base/env-registry.ts"
+    ],
+    "forbiddenTokens": [
+      "SANBAO_SCHEME_REGISTRATION",
+      "SAGE_SANBAO_SURFACE",
+      "sage-sanbao",
+      "sanbao-host-preload",
+      "zjgulai.github.io/sanbao_ui"
+    ]
+  }
+}

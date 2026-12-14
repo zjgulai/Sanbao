@@ -7,8 +7,9 @@
  * one); the write half sends the value once and only reports the named outcome — no echo,
  * no local cache, no log.
  */
-import { SAGE_CREDENTIALS_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
+import { SAGE_CREDENTIALS_PATH, SAGE_MODEL_CONFIG_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { DEEPSEEK_OFFICIAL_PROVIDER, SAGE_MODEL_TEST_TIMEOUT_MS, type ModelRouteTestOutcome, type ModelRouteTestRead } from './model-routes.js'
 
 export const INSTANCE_CREDENTIAL_NAME = 'DEEPSEEK_API_KEY' as const
 
@@ -32,6 +33,7 @@ export type InstanceCredentialSaveOutcome =
 export interface InstanceCredentialController {
   read(): Promise<InstanceCredentialRead>
   save(value: string): Promise<InstanceCredentialSaveOutcome>
+  verifyConnection?(): Promise<ModelRouteTestOutcome>
 }
 
 type InstanceCredentialFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -96,6 +98,27 @@ export function createInstanceCredentialController(
     },
     async save(value: string): Promise<InstanceCredentialSaveOutcome> {
       return classifyCredentialSave(await postCredential({ action: 'set', name: INSTANCE_CREDENTIAL_NAME, value }, fetcher))
+    },
+    async verifyConnection(): Promise<ModelRouteTestOutcome> {
+      try {
+        const response = await fetcher(SAGE_MODEL_CONFIG_PATH, {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'test-connection', route: DEEPSEEK_OFFICIAL_PROVIDER }),
+          signal: AbortSignal.timeout(SAGE_MODEL_TEST_TIMEOUT_MS),
+        })
+        const receipt: unknown = await response.json().catch(() => undefined)
+        if (!isRecord(receipt)) return { kind: 'unreachable' }
+        if (receipt.state === 'tested' && isRecord(receipt.test) && typeof receipt.test.state === 'string') {
+          return { kind: 'tested', test: receipt.test as unknown as ModelRouteTestRead }
+        }
+        return typeof receipt.code === 'string'
+          ? { kind: 'refused', code: receipt.code }
+          : { kind: 'refused', code: 'unrecognised' }
+      } catch {
+        return { kind: 'unreachable' }
+      }
     },
   }
 }

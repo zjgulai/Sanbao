@@ -74,7 +74,7 @@ const nullableText = (value: unknown, max: number): value is string | null =>
 const SAFE_MESSAGE_ID = /^MSG-[A-Za-z0-9]{8}$/u
 const SAFE_CHANNEL_ID = /^INB-[A-Za-z0-9]{8}$/u
 const SAFE_EXTERNAL_ID = /^[A-Za-z0-9][A-Za-z0-9:._/-]{0,255}$/u
-const CHANNEL_TYPES: readonly InboxChannelType[] = ['feishu', 'wecom']
+const CHANNEL_TYPES: readonly InboxChannelType[] = ['feishu', 'wecom', 'dingtalk', 'telegram']
 const MAX_MESSAGES = 500
 const MAX_TEXT = 2000
 const MAX_NAME = 120

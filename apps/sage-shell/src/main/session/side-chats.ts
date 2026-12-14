@@ -27,11 +27,11 @@ import type {
   SideChatSendOutcome,
   SideChatsStatus,
 } from '../../appservice/contracts.js'
-import { foldSessionFrames, turnProcessView, turnStreamsView } from './session-channel.js'
+import { foldSessionFrames, liveChunkDeltaOf, turnProcessView, turnStreamsView } from './session-channel.js'
 import { isRecord } from '../../base/record.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 
-const MAX_TEXT = 16_384
+const MAX_TEXT = 65_536
 const MAX_SIDE_CHATS = 16
 
 interface PersistedSideChat {
@@ -78,6 +78,8 @@ export interface SideChats {
    * undefined so the answer cannot become an existence oracle.
    */
   readonly scopeOf: (sideChatId: string) => SideChatScope | undefined
+  /** Read-only list of internal child session IDs so session search excludes side-chat sessions. */
+  readonly sessionIds?: () => readonly string[]
   /** Test seam for the projection: the store never merges side content anywhere by itself. */
 }
 
@@ -185,6 +187,12 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       code = isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready'
     }
     let fold = foldSessionFrames(frames)
+    let liveStreamText = ''
+    for (const frame of frames) {
+      if (!isRecord(frame) || frame.type !== 'assistant-stream') continue
+      const delta = liveChunkDeltaOf(frame)
+      if (delta?.kind === 'text') liveStreamText += delta.text
+    }
     let reconciled = false
     if (streamBroken || fold.assistantText === null) {
       // A1a: a negative fold cursor means nothing was observed yet — ask for the latest cut
@@ -204,13 +212,14 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
         fold = {
           ...fold,
           assistantText: pageFold.assistantText ?? fold.assistantText,
-          executingTurn: pageFold.executingTurn,
-          lastTurnEnd: pageFold.lastTurnEnd,
-          lastTurnEndEdge: pageFold.lastTurnEndEdge,
-          turnProcess: pageFold.turnProcess,
+          executingTurn: pageFold.records > 0 ? pageFold.executingTurn : fold.executingTurn,
+          lastTurnEnd: pageFold.records > 0 ? pageFold.lastTurnEnd : fold.lastTurnEnd,
+          lastTurnEndEdge: pageFold.records > 0 ? pageFold.lastTurnEndEdge : fold.lastTurnEndEdge,
+          turnProcess: pageFold.records > 0 ? pageFold.turnProcess : fold.turnProcess,
           contextPressure: pageFold.contextPressure ?? fold.contextPressure,
           unapplied: fold.unapplied + pageFold.unapplied,
           records: fold.records + page.result.records.length,
+          turns: pageFold.turns.length > 0 ? pageFold.turns : fold.turns,
         }
         reconciled = true
         if (streamBroken && pageFold.assistantText !== null) streamBroken = false
@@ -219,23 +228,34 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
         code = code ?? (page.ok ? 'reconcile-unrecognised' : page.code)
       }
     }
+    const streamingReply = fold.executingTurn !== null && (fold.assistantText === null || fold.assistantText === '') && liveStreamText !== ''
+    const resolvedReplyText = streamingReply ? liveStreamText : fold.assistantText
     record.execution = fold.executingTurn === null ? 'idle' : 'executing'
     record.lastTurnEnd = fold.lastTurnEnd
     const transcript: SessionChannelEntry[] = []
     for (const echo of echoes.get(record.sideChatId) ?? []) {
       transcript.push({ role: 'user', text: echo.text, source: 'echo', at: echo.at, attachments: [] })
     }
-    if (fold.assistantText !== null && fold.assistantText !== '') {
-      transcript.push({ role: 'assistant', text: fold.assistantText, source: 'history', at: null, attachments: [] })
+    if (resolvedReplyText !== null && resolvedReplyText !== '') {
+      transcript.push({ role: 'assistant', text: resolvedReplyText, source: 'history', at: null, attachments: [] })
     }
     const reply = {
-      text: fold.assistantText,
+      text: resolvedReplyText,
       endKind: fold.lastTurnEnd,
       failed: fold.lastTurnEnd === 'error',
-      actions: (fold.assistantText === null || fold.assistantText === ''
+      actions: (resolvedReplyText === null || resolvedReplyText === '' || streamingReply
         ? []
         : fold.lastTurnEnd === 'error' ? ['copy', 'quote', 'retry'] : ['copy', 'quote']) as readonly ('copy' | 'quote' | 'retry')[],
     }
+    const baseTurns = streamBroken ? [] : turnStreamsView(fold.turns)
+    const turns = streamingReply && !streamBroken
+      ? baseTurns.map((turn, idx) => (idx === baseTurns.length - 1 && turn.endKind === null && !turn.parts.some((p) => p.kind === 'text')
+          ? {
+              ...turn,
+              parts: [...turn.parts, { kind: 'text' as const, turn: turn.turn, step: null, text: liveStreamText, interrupted: false, seq: Math.max(fold.cursor, 0) }],
+            }
+          : turn))
+      : baseTurns
     return {
       state: 'read',
       sessionId: record.sessionId,
@@ -246,7 +266,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       contextUsage: fold.contextPressure,
       reply,
       transcript,
-      turns: streamBroken ? [] : turnStreamsView(fold.turns),
+      turns,
       reconciled,
       streamBroken,
       code,
@@ -372,6 +392,11 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       const record = find(sideChatId)
       if (record === undefined || record.matterRef === '') return undefined
       return { matterRef: record.matterRef }
+    },
+
+    sessionIds() {
+      if (!load().ok) return []
+      return records.map((record) => record.sessionId)
     },
   }
 }

@@ -7,6 +7,7 @@ import { toText } from 'hast-util-to-text'
 import { visit } from 'unist-util-visit'
 import type { Element, ElementContent, Root } from 'hast'
 import { Icon } from './desktop/ui/icons.js'
+import { parseMermaidDiagram, type MermaidDiagramLayout } from '../../base/mermaid-svg.js'
 // T7: `rehype-highlight` is the maintained plugin for this job, but it imports `common` from
 // lowlight — whose index re-exports `all` (~190 grammars, >1 MB of bundle input) and declares
 // no `sideEffects`, so the inlined-bundle byte budget cannot carry it. The plugin below keeps
@@ -133,6 +134,57 @@ function rehypeSageHighlight(): (tree: Root) => void {
       node.children = children
       node.properties = { ...node.properties, className: ['hljs', `language-${lang}`] }
     })
+  }
+}
+
+/** UI-T14 (T-W3-01): model-authored actionable links are cut at the AST stage.
+ *
+ *  A reply may write `[一键改价](app://exec)` or `javascript:…`; main owns the one controlled
+ *  external-link path and would refuse the scheme, but the renderer must not even propose a
+ *  clickable surface. Only document schemes survive as links: everything with an explicit
+ *  non-http(s) scheme becomes inert text plus a visible circuit-breaker note. Relative links
+ *  (`#anchor`, `./doc`) carry no scheme and keep their existing controlled handling. */
+interface MdastLinkNode {
+  type: string
+  url?: string
+  title?: string | null
+  children?: MdastLinkNode[]
+  value?: string
+  data?: Record<string, unknown>
+}
+
+const EXPLICIT_SCHEME = /^([a-z][a-z0-9+.-]*):/iu
+const DOCUMENT_SCHEMES = new Set(['http', 'https', 'mailto'])
+
+function walkActionLinks(node: MdastLinkNode): void {
+  const url = typeof node.url === 'string' ? node.url.trim() : ''
+  if (node.type === 'link' && url !== '') {
+    const match = EXPLICIT_SCHEME.exec(url)
+    const scheme = match?.[1]?.toLowerCase()
+    if (scheme !== undefined && !DOCUMENT_SCHEMES.has(scheme)) {
+      // hName/hProperties turn the mdast link into a plain `span` in the hast tree: no href,
+      // no handler, no navigation proposal — and the degradation is visible, not silent.
+      node.url = ''
+      delete node.title
+      node.data = {
+        ...(node.data ?? {}),
+        hName: 'span',
+        hProperties: {
+          className: ['md-link-blocked'],
+          'data-action-link-blocked': scheme,
+          title: '操作链接已熔断，请使用受控行动按钮',
+        },
+      }
+      node.children = [...(node.children ?? []), { type: 'text', value: '（操作链接已熔断）' }]
+    }
+  }
+  for (const child of node.children ?? []) walkActionLinks(child)
+}
+
+function remarkActionLinkCircuitBreaker(): (tree: unknown) => void {
+  return (tree: unknown): void => {
+    if (tree === null || typeof tree !== 'object') return
+    walkActionLinks(tree as MdastLinkNode)
   }
 }
 
@@ -274,13 +326,86 @@ function extractCodeText(node: ReactNode): string {
   return ''
 }
 
+function arrowHeadPoints(x1: number, y1: number, x2: number, y2: number): string {
+  const angle = Math.atan2(y2 - y1, x2 - x1)
+  const size = 7
+  const p1x = (x2 - size * Math.cos(angle - Math.PI / 6)).toFixed(1)
+  const p1y = (y2 - size * Math.sin(angle - Math.PI / 6)).toFixed(1)
+  const p2x = (x2 - size * Math.cos(angle + Math.PI / 6)).toFixed(1)
+  const p2y = (y2 - size * Math.sin(angle + Math.PI / 6)).toFixed(1)
+  return `${x2.toFixed(1)},${y2.toFixed(1)} ${p1x},${p1y} ${p2x},${p2y}`
+}
+
+function MermaidDiagramSvg({ layout }: { readonly layout: MermaidDiagramLayout }): ReactNode {
+  return <svg
+    className="sage-mermaid-svg"
+    role="img"
+    aria-label={layout.kind === 'flowchart' ? 'Mermaid 流程图' : 'Mermaid 时序图'}
+    viewBox={`0 0 ${String(layout.width)} ${String(layout.height)}`}
+    style={{ width: '100%', maxWidth: `${String(layout.width)}px`, height: 'auto', display: 'block' }}
+  >
+    {layout.kind === 'flowchart'
+      ? <>
+          {layout.edges.map((edge, idx) => <g key={`e-${String(idx)}`}>
+            <line
+              x1={edge.x1} y1={edge.y1} x2={edge.x2} y2={edge.y2}
+              stroke="currentColor" strokeOpacity={0.72} strokeWidth={edge.thick ? 2.2 : 1.4}
+              {...(edge.dashed ? { strokeDasharray: '4 3' } : {})}
+            />
+            <polygon points={arrowHeadPoints(edge.x1, edge.y1, edge.x2, edge.y2)} fill="currentColor" fillOpacity={0.82} />
+            {edge.label !== '' ? <text x={edge.labelX} y={edge.labelY} textAnchor="middle" fill="currentColor" fillOpacity={0.85} fontSize={11}>{edge.label}</text> : null}
+          </g>)}
+          {layout.nodes.map((node) => {
+            const cx = node.x + node.width / 2
+            const cy = node.y + node.height / 2
+            const rx = node.shape === 'circle' || node.shape === 'stadium' ? node.height / 2 : node.shape === 'round' ? 10 : 5
+            return <g key={node.id}>
+              {node.shape === 'diamond'
+                ? <polygon
+                    points={`${String(cx)},${String(node.y)} ${String(node.x + node.width)},${String(cy)} ${String(cx)},${String(node.y + node.height)} ${String(node.x)},${String(cy)}`}
+                    fill="currentColor" fillOpacity={0.06} stroke="currentColor" strokeOpacity={0.65} strokeWidth={1.4}
+                  />
+                : <rect
+                    x={node.x} y={node.y} width={node.width} height={node.height} rx={rx}
+                    fill="currentColor" fillOpacity={0.06} stroke="currentColor" strokeOpacity={0.65} strokeWidth={1.4}
+                  />}
+              <text x={cx} y={cy + 4} textAnchor="middle" fill="currentColor" fontSize={12} fontWeight={500}>{node.label}</text>
+            </g>
+          })}
+        </>
+      : <>
+          {layout.participants.map((p) => <g key={p.id}>
+            <rect x={p.x - 56} y={20} width={112} height={32} rx={6} fill="currentColor" fillOpacity={0.07} stroke="currentColor" strokeOpacity={0.65} strokeWidth={1.4} />
+            <text x={p.x} y={40} textAnchor="middle" fill="currentColor" fontSize={12} fontWeight={600}>{p.label}</text>
+            <line x1={p.x} y1={52} x2={p.x} y2={layout.lifelineBottomY} stroke="currentColor" strokeOpacity={0.35} strokeDasharray="4 3" />
+          </g>)}
+          {layout.items.map((item, idx) => item.kind === 'message'
+            ? <g key={`m-${String(idx)}`}>
+                <line x1={item.x1} y1={item.y} x2={item.x2} y2={item.y} stroke="currentColor" strokeOpacity={0.8} strokeWidth={1.4} {...(item.dashed ? { strokeDasharray: '4 3' } : {})} />
+                <polygon points={arrowHeadPoints(item.x1, item.y, item.x2, item.y)} fill="currentColor" />
+                {item.label !== '' ? <text x={Math.round((item.x1 + item.x2) / 2)} y={item.y - 6} textAnchor="middle" fill="currentColor" fontSize={11}>{item.label}</text> : null}
+              </g>
+            : <g key={`n-${String(idx)}`}>
+                <rect x={item.x} y={item.y} width={item.width} height={24} rx={4} fill="currentColor" fillOpacity={0.08} stroke="currentColor" strokeOpacity={0.45} />
+                <text x={item.x + item.width / 2} y={item.y + 16} textAnchor="middle" fill="currentColor" fontSize={11}>{item.text}</text>
+              </g>)}
+        </>}
+  </svg>
+}
+
 function CodeBlockPre({ children }: { readonly children?: ReactNode }): ReactNode {
   const [copied, setCopied] = useState(false)
+  const [showSource, setShowSource] = useState(false)
   const lang = extractCodeLanguage(children)
   const rawCode = extractCodeText(children).replace(/\n$/u, '')
+  const mermaidLayout = useMemo(() => (lang === 'mermaid' ? parseMermaidDiagram(rawCode) : null), [lang, rawCode])
   return <div className="md-code-block">
     <div className="md-code-header">
       {lang !== null ? <span className="md-code-lang">{lang}</span> : null}
+      {mermaidLayout !== null
+        ? <button type="button" className="text-button md-copy-btn" aria-label={showSource ? '渲染图表' : '查看源码'}
+            onClick={() => setShowSource((v) => !v)}>{showSource ? '渲染图表' : '查看源码'}</button>
+        : null}
       <button type="button" className="text-button md-copy-btn" aria-label="复制代码"
         onClick={() => {
           if (typeof navigator !== 'undefined' && navigator.clipboard !== undefined) {
@@ -291,7 +416,9 @@ function CodeBlockPre({ children }: { readonly children?: ReactNode }): ReactNod
           }
         }}>{copied ? '已复制' : '复制代码'}</button>
     </div>
-    <pre>{children}</pre>
+    {mermaidLayout !== null && !showSource
+      ? <div className="md-mermaid-wrap"><MermaidDiagramSvg layout={mermaidLayout} /></div>
+      : <pre>{children}</pre>}
   </div>
 }
 
@@ -303,7 +430,7 @@ function CodeBlockPre({ children }: { readonly children?: ReactNode }): ReactNod
  *  owns the scheme allowlist. Rendering a real `<a href>` would let the renderer propose a
  *  navigation main never admitted, so the click goes through `onOpenExternal` and the answer is
  *  reported back to the caller. When no handler is supplied the link stays inert text. */
-const REMARK_PLUGINS = [remarkGfm]
+const REMARK_PLUGINS = [remarkGfm, remarkActionLinkCircuitBreaker]
 const REHYPE_PLUGINS = [rehypeSageHighlight, rehypeCitations]
 
 type MarkdownComponents = Components & Record<'cite-strip', (props: { readonly 'data-cites'?: string | undefined }) => ReactNode>

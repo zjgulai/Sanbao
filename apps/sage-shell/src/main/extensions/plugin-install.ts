@@ -38,6 +38,8 @@ import {
   updateVerdict,
 } from './plugin-lifecycle.js'
 import type { PluginInstallEntryView, PluginInstallJobView } from '../../appservice/contracts.js'
+import type { OperationStepReceipt } from '../../domain/evo-contracts.js'
+import type { OperationReceiptStore } from './operation-receipt-store.js'
 import {
   LOCAL_PATCH_FILE,
   readActiveProfile,
@@ -72,7 +74,7 @@ export type PluginInstallStatus =
   | { readonly state: 'unavailable', readonly code: string }
 
 export type PluginInstallWriteOutcome =
-  | { readonly state: 'accepted', readonly job: PluginInstallJobView }
+  | { readonly state: 'accepted', readonly job: PluginInstallJobView, readonly operationSteps?: readonly OperationStepReceipt[] }
   | { readonly state: 'refused' | 'unavailable', readonly code: string }
 
 export interface PluginInstallRequest {
@@ -114,6 +116,8 @@ export interface PluginInstallStoreDeps {
    *  generation can mint its own compatibility overlay before the receipt seals. Absent
    *  (packaged lineage, specs) keeps shipped-only pairing — exactly the old behavior. */
   readonly mintCompatibilityOverlay?: MaterializeProfileInput['mintCompatibilityOverlay']
+  readonly findBoundKnowledgeBaseIds?: (ref: string) => readonly string[] | undefined
+  readonly operationReceipts?: OperationReceiptStore
 }
 
 const NAME_PATTERN = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]{0,213}$/u
@@ -531,6 +535,35 @@ export function createPluginInstallStore(deps: PluginInstallStoreDeps) {
         phase: 'running', startedAt: now(), finishedAt: null, generation: null, code: null,
         detail: null, artifactSetDigest: null, pairDrift: null,
       }
+      let operationSteps: readonly OperationStepReceipt[] | undefined
+      if (deps.operationReceipts !== undefined) {
+        const operationId = `plugin-uninstall:${entry.name}:${job.id.slice(0, 8)}`
+        const impactedKbs = [
+          ...(deps.findBoundKnowledgeBaseIds?.(entry.mountId) ?? []),
+          ...(deps.findBoundKnowledgeBaseIds?.(entry.name) ?? []),
+        ]
+        const uniqueKbCount = new Set(impactedKbs).size
+        const steps: OperationStepReceipt[] = [
+          {
+            operationId,
+            stepKey: 'register_kb',
+            state: 'succeeded',
+            retainedObjectSummary: uniqueKbCount > 0
+              ? `关联知识库检查：${String(uniqueKbCount)} 个关联知识库保留原数据，已解除挂载`
+              : '关联知识库检查：无关联知识库受影响',
+            retryableSingleStep: false,
+          },
+          {
+            operationId,
+            stepKey: 'verify_runtime',
+            state: 'pending',
+            retainedObjectSummary: `正在重构扩展运行时环境以卸载 ${entry.name}`,
+            retryableSingleStep: false,
+          },
+        ]
+        const recorded = deps.operationReceipts.record({ operationId, targetType: 'plugin', targetRef: entry.name, steps })
+        operationSteps = recorded?.steps ?? steps
+      }
       const retired = new Set(ledgerBefore.map((row) => row.name))
       void runGeneration(entry, async () => {
         const current = await readLocalPatchRows(root)
@@ -539,7 +572,11 @@ export function createPluginInstallStore(deps: PluginInstallStoreDeps) {
         }
         await writePluginInstallLedger(root, ledgerBefore)
       }, retired)
-      return { state: 'accepted', job }
+      return {
+        state: 'accepted',
+        job,
+        ...(operationSteps === undefined ? {} : { operationSteps }),
+      }
     },
 
     async status(): Promise<PluginInstallStatus> {

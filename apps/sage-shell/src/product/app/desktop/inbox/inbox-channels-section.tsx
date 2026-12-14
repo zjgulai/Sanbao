@@ -13,6 +13,7 @@ import {
   type InboxDeliveryMode,
 } from './inbox-directory.js'
 import {
+  DINGTALK_PLATFORM_CREDENTIAL,
   FEISHU_PLATFORM_CREDENTIAL,
   WECOM_PLATFORM_CREDENTIAL,
   describePlatformCredential,
@@ -21,6 +22,7 @@ import {
   saveWecomWebhookCredential,
   type PlatformCredentialRead,
 } from './inbox-platform-credential.js'
+import { InboxExtraPlatformCredentials } from './inbox-extra-platform-credentials.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -79,7 +81,7 @@ export function InboxChannelsSection({
   const [notice, setNotice] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [draftType, setDraftType] = useState<InboxChannelType>('feishu')
-  const [draftSource, setDraftSource] = useState<'file' | 'platform'>('file')
+  const [draftSource, setDraftSource] = useState<'file' | 'platform'>('platform')
   const [draftName, setDraftName] = useState('')
   const [draftChatId, setDraftChatId] = useState('')
   const [draftInterval, setDraftInterval] = useState('300')
@@ -95,6 +97,7 @@ export function InboxChannelsSection({
   const [wecomCredOpen, setWecomCredOpen] = useState(false)
   const [wecomVerifyKey, setWecomVerifyKey] = useState('')
   const [wecomHmacSecret, setWecomHmacSecret] = useState('')
+  const [wecomWebhookKey, setWecomWebhookKey] = useState('')
   const [wecomCredBusy, setWecomCredBusy] = useState(false)
   const [wecomCredNotice, setWecomCredNotice] = useState<string | null>(null)
 
@@ -132,6 +135,8 @@ export function InboxChannelsSection({
     const interval = Number.parseInt(draftInterval, 10)
     const platform = draftSource === 'platform'
     const isWecomWebhook = platform && draftType === 'wecom'
+    const isDingtalkWebhook = platform && draftType === 'dingtalk'
+    const isWebhookChannel = isWecomWebhook || isDingtalkWebhook
     const isFeishuWs = platform && draftType === 'feishu' && draftFeishuWakeMode === 'websocket'
     const ok = await write({
       action: 'channel-create',
@@ -140,11 +145,11 @@ export function InboxChannelsSection({
       source: draftSource,
       ...(platform
         ? {
-            ...((isWecomWebhook || isFeishuWs) && draftChatId.trim() === '' ? {} : { chatId: draftChatId.trim() }),
+            ...(draftChatId.trim() === '' ? {} : { chatId: draftChatId.trim() }),
             credentialsRef: platformCredentialNameFor(draftType),
           }
         : {}),
-      wakePolicy: isWecomWebhook
+      wakePolicy: isWebhookChannel
         ? { mode: 'webhook', intervalSec: 300 }
         : isFeishuWs
           ? { mode: 'websocket', intervalSec: 300 }
@@ -155,7 +160,7 @@ export function InboxChannelsSection({
       setAdding(false)
       setDraftName('')
       setDraftChatId('')
-      setDraftSource('file')
+      setDraftSource('platform')
       setDraftInterval('300')
       setDraftFeishuWakeMode('poll')
       setDraftDelivery('realtime')
@@ -165,21 +170,27 @@ export function InboxChannelsSection({
   const submitWecomCredential = async () => {
     const verifyKey = wecomVerifyKey.trim()
     const hmacSecret = wecomHmacSecret.trim()
+    const webhookKey = wecomWebhookKey.trim()
     if (verifyKey === '' || verifyKey.length > 128) {
       setWecomCredNotice('请填写企业微信校验密钥。')
       return
     }
-    if (JSON.stringify({ verifyKey, ...(hmacSecret === '' ? {} : { hmacSecret }) }).length > 512) {
+    if (JSON.stringify({
+      verifyKey,
+      ...(hmacSecret === '' ? {} : { hmacSecret }),
+      ...(webhookKey === '' ? {} : { webhookKey }),
+    }).length > 512) {
       setWecomCredNotice('凭据材料超长：合成值需在 512 字符以内，请缩短密钥。')
       return
     }
     setWecomCredBusy(true)
     setWecomCredNotice(null)
     try {
-      const result = await saveWecomWebhookCredential(verifyKey, hmacSecret)
+      const result = await saveWecomWebhookCredential(verifyKey, hmacSecret, webhookKey)
       if (result.kind === 'saved') {
         setWecomVerifyKey('')
         setWecomHmacSecret('')
+        setWecomWebhookKey('')
         setWecomCredOpen(false)
         setWecomCred(await describePlatformCredential(WECOM_PLATFORM_CREDENTIAL))
         return
@@ -227,13 +238,16 @@ export function InboxChannelsSection({
 
   const channels = snapshot !== 'loading' && snapshot.state === 'read' ? snapshot.channels : []
   const isWecomWebhook = draftType === 'wecom' && draftSource === 'platform'
+  const isDingtalkWebhook = draftType === 'dingtalk' && draftSource === 'platform'
+  const isWebhookChannel = isWecomWebhook || isDingtalkWebhook
   const isFeishuWs = draftType === 'feishu' && draftSource === 'platform' && draftFeishuWakeMode === 'websocket'
+  const isTelegram = draftType === 'telegram' && draftSource === 'platform'
 
   return <section className="inbox-channels" aria-label="消息渠道">
     <header className="inbox-channels-header">
       <div>
         <h2>消息渠道</h2>
-        <p className="page-note">从本地文件夹、飞书群轮询或企业微信本机回调收消息并转成待办。</p>
+        <p className="page-note">从本地文件夹、飞书、企业微信、钉钉或 Telegram 收发消息并转成待办。</p>
       </div>
       <button type="button" className="sg-button sg-button-secondary" disabled={busy}
         aria-label="添加消息渠道" onClick={() => setAdding((open) => !open)}>
@@ -298,6 +312,11 @@ export function InboxChannelsSection({
             <input type="password" value={wecomHmacSecret} aria-label="HMAC 签名密钥" placeholder="用于验证 x-wecom-signature-256（可选）"
               onChange={(event) => setWecomHmacSecret(event.currentTarget.value)} />
           </label>
+          <label className="inbox-field">
+            <span>群机器人 Webhook Key（可选，用于外发回复）</span>
+            <input type="password" value={wecomWebhookKey} aria-label="企业微信机器人 Key" placeholder="用于确认后外发企业微信群回复（可选）"
+              onChange={(event) => setWecomWebhookKey(event.currentTarget.value)} />
+          </label>
           <div className="inbox-channel-form-actions">
             <button type="button" className="primary-button" disabled={wecomCredBusy || wecomVerifyKey.trim() === ''}
               aria-label="保存企业微信密钥" aria-describedby="inbox-wecom-credential-note" onClick={() => { void submitWecomCredential() }}>保存企业微信密钥</button>
@@ -308,6 +327,7 @@ export function InboxChannelsSection({
           {wecomCredNotice !== null ? <p className="workspace-note" role="alert">{wecomCredNotice}</p> : null}
         </div>
         : null}
+      <InboxExtraPlatformCredentials formatStatus={platformCredentialLabel} />
     </div>
 
     {adding
@@ -318,6 +338,8 @@ export function InboxChannelsSection({
             onChange={(event) => setDraftType(event.currentTarget.value as InboxChannelType)}>
             <option value="feishu">飞书</option>
             <option value="wecom">企业微信</option>
+            <option value="dingtalk">钉钉</option>
+            <option value="telegram">Telegram</option>
           </select>
         </label>
         <label className="inbox-field">
@@ -325,7 +347,7 @@ export function InboxChannelsSection({
           <select value={draftSource} aria-label="接入方式"
             onChange={(event) => setDraftSource(event.currentTarget.value as 'file' | 'platform')}>
             <option value="file">文件投放（本机目录）</option>
-            <option value="platform">平台接入（飞书/企业微信）</option>
+            <option value="platform">平台接入（飞书/企业微信/钉钉/Telegram）</option>
           </select>
         </label>
         <label className="inbox-field">
@@ -338,6 +360,10 @@ export function InboxChannelsSection({
             ? <p className="page-note">
               {`企业微信平台接入采用本机 Webhook 回调（127.0.0.1），使用密钥 ${WECOM_PLATFORM_CREDENTIAL} 验签，保存后生成回调端点。`}
             </p>
+            : isDingtalkWebhook
+              ? <p className="page-note">
+                {`钉钉平台接入采用本机 Webhook 回调（127.0.0.1），使用密钥 ${DINGTALK_PLATFORM_CREDENTIAL} 验签，保存后生成回调端点。`}
+              </p>
             : <>
               {draftType === 'feishu'
                 ? <label className="inbox-field">
@@ -350,8 +376,9 @@ export function InboxChannelsSection({
                 </label>
                 : null}
               <label className="inbox-field">
-                <span>{isFeishuWs ? '会话 ID（可选）' : '会话 ID（chatId）'}</span>
-                <input type="text" value={draftChatId} aria-label="平台会话 ID" aria-required={isFeishuWs ? undefined : 'true'} placeholder="例如：oc_xxxxxxxxxxxxxxxx"
+                <span>{isFeishuWs || isTelegram ? '会话 ID（可选）' : '会话 ID（chatId）'}</span>
+                <input type="text" value={draftChatId} aria-label="平台会话 ID" aria-required={isFeishuWs || isTelegram ? undefined : 'true'}
+                  placeholder={isTelegram ? '例如：-100123456789（留空接收全部会话）' : '例如：oc_xxxxxxxxxxxxxxxx'}
                   onChange={(event) => setDraftChatId(event.currentTarget.value)} />
               </label>
               <p className="page-note">
@@ -359,7 +386,7 @@ export function InboxChannelsSection({
               </p>
             </>
           : null}
-        {isWecomWebhook || isFeishuWs ? null : (
+        {isWebhookChannel || isFeishuWs ? null : (
           <label className="inbox-field">
             <span>轮询间隔（秒）</span>
             <input type="number" min={30} max={3600} step={30} value={draftInterval} aria-label="轮询间隔秒数"
@@ -377,13 +404,13 @@ export function InboxChannelsSection({
         </label>
         <div className="inbox-channel-form-actions">
           <button type="button" className="primary-button"
-            disabled={busy || draftName.trim() === '' || (draftSource === 'platform' && !isWecomWebhook && !isFeishuWs && draftChatId.trim() === '')}
+            disabled={busy || draftName.trim() === '' || (draftSource === 'platform' && !isWebhookChannel && !isFeishuWs && !isTelegram && draftChatId.trim() === '')}
             aria-label="保存新渠道" aria-describedby="inbox-channel-required-note" onClick={() => { void submitCreate() }}>保存渠道</button>
           <button type="button" className="text-button" disabled={busy}
             aria-label="取消新建渠道" onClick={() => setAdding(false)}>取消</button>
         </div>
         <p id="inbox-channel-required-note" className="page-note">{draftSource === 'platform'
-          ? `${isWecomWebhook || isFeishuWs ? '名称必填' : '名称与会话 ID 必填'}。填好后才能保存渠道。授权信息只保存在系统密钥库里，不会出现在渠道列表里。`
+          ? `${isWebhookChannel || isFeishuWs || isTelegram ? '名称必填' : '名称与会话 ID 必填'}。填好后才能保存渠道。授权信息只保存在系统密钥库里，不会出现在渠道列表里。`
           : '名称必填。填好后才能保存渠道。把消息文件放进这个渠道对应的本地文件夹，Sage 会定时读取。'}</p>
       </div>
       : null}

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createInputSelections } from '../src/main/session/input-selections.js'
+import { EXPERT_PRESET_BUNDLES } from '../src/product/experts/expert-skill-bundles.js'
 
 /**
  * Ticket 038 (US-189~191) at the module and route seams.
@@ -13,7 +14,11 @@ import { createInputSelections } from '../src/main/session/input-selections.js'
  * and never writes enablement state or bleeds into another matter.
  */
 
-function harness(options: { readonly skills?: unknown, readonly plugins?: unknown } = {}) {
+function harness(options: {
+  readonly skills?: unknown
+  readonly plugins?: unknown
+  readonly localSkills?: readonly unknown[]
+} = {}) {
   const calls: Array<{ endpoint: string, payload: unknown }> = []
   const store = createInputSelections({
     callBridge: async (endpoint, payload = []) => {
@@ -22,6 +27,7 @@ function harness(options: { readonly skills?: unknown, readonly plugins?: unknow
     },
     now: () => '2026-10-03T12:00:00.000Z',
     plugins: () => (options.plugins ?? { state: 'read', rows: [{ identity: 'component:harness', version: '1.0.0', digestShort: 'abc123…' }] }) as never,
+    ...(options.localSkills === undefined ? {} : { localSkills: () => options.localSkills as never }),
   })
   return { store, calls }
 }
@@ -45,6 +51,32 @@ const skill = (name: string, overrides: Record<string, unknown> = {}) => ({
 })
 
 describe('the input-area selections store (ticket 038)', () => {
+  it('keeps every expert preset skill addressable — the merged local roster is not cut at the host cap (WP15.9)', async () => {
+    // Reproduction: the host snapshot contributes zero rows while the repository-authored preset
+    // roster carries 361 names. Before the fix `mergedSkills()` sliced the merged list at 100, so
+    // every AGT seat's first core skill fell off the catalog and `select` refused it as not-listed.
+    const presetNames = [
+      ...new Set(Object.values(EXPERT_PRESET_BUNDLES).flatMap((bundle) => bundle.coreSkills)),
+    ]
+    expect(presetNames.length).toBeGreaterThan(100)
+    const h = harness({
+      skills: skillsAnswer([]),
+      localSkills: presetNames.map((name) => skill(name, { source: 'preset', provider: 'sage-overseas' })),
+    })
+    const status = await h.store.read({ matterRef: 'matter:preset' })
+    expect(status.state).toBe('read')
+    expect(status.skills.length).toBe(presetNames.length)
+
+    let checked = 0
+    for (const [seat, bundle] of Object.entries(EXPERT_PRESET_BUNDLES)) {
+      const first = bundle.coreSkills[0]
+      if (first === undefined) continue
+      const outcome = h.store.select({ matterRef: `matter:${seat}`, kind: 'skill', ref: first })
+      expect(outcome, `${seat} first skill ${first} must be selectable`).toMatchObject({ state: 'selected' })
+      checked += 1
+    }
+    expect(checked).toBe(50)
+  })
   it('is unavailable-first before any read and maps the mounted catalog with its completeness flag', async () => {
     const bare = harness({ skills: { ok: false, code: 'skills-unavailable' } })
     const unavailable = await bare.store.read({ matterRef: 'matter:1' })

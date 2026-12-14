@@ -7,6 +7,11 @@ import { SegmentedControl } from '../ui/choice-controls.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { authorizeDesktopMcpOAuth, type DesktopMcpWriteOutcome } from './mcp-actions.js'
 import {
+  ConnectorStepFeedback,
+  type ConnectorOAuthStepState,
+  type ConnectorSaveStepState,
+} from './connector-step-feedback.js'
+import {
   MCP_PRESET_TEMPLATES,
   isSensitiveHeaderKey,
   nextDraftRowId,
@@ -78,6 +83,9 @@ export function McpFormV2({
   const [activePresetId, setActivePresetId] = useState<string | null>(null)
   const [serverName, setServerName] = useState(initialDraft.serverName)
   const [displayName, setDisplayName] = useState(initialDraft.displayName)
+  const [connectorType, setConnectorType] = useState(initialDraft.connectorType ?? '')
+  const [accountId, setAccountId] = useState(initialDraft.accountId ?? '')
+  const [permissionTier, setPermissionTier] = useState<'read_only' | 'draft_write'>(initialDraft.permissionTier ?? 'read_only')
   const [transport, setTransport] = useState<'stdio' | 'streamable-http'>(initialDraft.transport)
   const [command, setCommand] = useState(initialDraft.command)
   const [argumentRows, setArgumentRows] = useState(() => initialDraft.args.map((value) => ({ id: nextDraftRowId(), value })))
@@ -93,12 +101,18 @@ export function McpFormV2({
   const [notice, setNotice] = useState('')
   const [noticeReason, setNoticeReason] = useState<string | null>(null)
   const [probeResult, setProbeResult] = useState<McpProbeOutcome | null>(null)
+  const [oauthState, setOauthState] = useState<ConnectorOAuthStepState>({ status: 'idle' })
+  const [saveState, setSaveState] = useState<ConnectorSaveStepState>({ status: 'idle' })
+  const [customAdvancedOpen, setCustomAdvancedOpen] = useState(editingServer !== undefined)
   const [restartPending, setRestartPending] = useState(false)
   const [confirmKind, setConfirmKind] = useState<'discard' | 'restart' | 'delete' | null>(null)
   const [busy, setBusy] = useState(false)
 
   const dirty = serverName !== initialDraft.serverName
     || displayName !== initialDraft.displayName
+    || connectorType !== (initialDraft.connectorType ?? '')
+    || accountId !== (initialDraft.accountId ?? '')
+    || permissionTier !== (initialDraft.permissionTier ?? 'read_only')
     || transport !== initialDraft.transport
     || command !== initialDraft.command
     || JSON.stringify(argumentRows.map((row) => row.value)) !== JSON.stringify(initialDraft.args)
@@ -122,11 +136,17 @@ export function McpFormV2({
     url: url.trim(),
     headers: headerRows.filter((r) => r.name.trim() !== ''),
     autoCreateKnowledgeBase: autoCreateKb,
+    ...(connectorType.trim() === '' ? {} : { connectorType: connectorType.trim() }),
+    ...(accountId.trim() === '' ? {} : { accountId: accountId.trim() }),
+    permissionTier,
   })
 
   const applyDraft = (draft: McpFormV2Draft): void => {
     setServerName(draft.serverName)
     setDisplayName(draft.displayName)
+    setConnectorType(draft.connectorType ?? '')
+    setAccountId(draft.accountId ?? '')
+    setPermissionTier(draft.permissionTier ?? 'read_only')
     setTransport(draft.transport)
     setCommand(draft.command)
     setArgumentRows(draft.args.map((value) => ({ id: nextDraftRowId(), value })))
@@ -155,6 +175,7 @@ export function McpFormV2({
       return
     }
     applyDraft(parsed.draft)
+    setCustomAdvancedOpen(true)
     setActivePresetId(null)
     setTab('form')
   }
@@ -207,11 +228,14 @@ export function McpFormV2({
             ? rows.map((r, idx) => (idx === existingIndex ? { ...authRow, id: r.id } : r))
             : [...rows, authRow]
         })
+        setOauthState({ status: 'ok', ref: outcome.credentialRef })
         setNotice(`已完成浏览器安全授权并写入凭据库 ${outcome.credentialRef}（资源：${outcome.resource}）。`)
       } else if (outcome.kind === 'refused' || outcome.kind === 'unavailable') {
+        setOauthState({ status: 'failed', detail: explainRefusal('授权未通过', outcome.code) })
         setNoticeReason(outcome.code)
         setNotice(explainRefusal('OAuth 2.1 授权失败', outcome.code))
       } else {
+        setOauthState({ status: 'failed' })
         setNoticeReason('mcp-oauth-failed')
         setNotice(explainRefusal('OAuth 2.1 授权失败', 'mcp-oauth-failed'))
       }
@@ -234,6 +258,7 @@ export function McpFormV2({
       const outcome = await onSave(draft)
       if (outcome.ok) {
         setRestartPending(outcome.restartRequired !== false)
+        setSaveState({ status: 'saved', restartRequired: outcome.restartRequired !== false })
         setNotice(
           outcome.recoveredAfterTimeout === true
             ? `保存请求响应超时，但已核实连接器 ${draft.displayName || draft.serverName} 已落盘，重启应用后挂载工具。`
@@ -242,6 +267,12 @@ export function McpFormV2({
       } else {
         const code = outcome.code ?? 'mcp-save-failed'
         setNoticeReason(code)
+        if (code === 'mcp-save-timeout') {
+          setSaveState({ status: 'timeout' })
+          setNotice('结果待核对：保存请求超时，配置可能尚未落盘。请先核对连接列表再决定是否重试；不要重建。')
+          return
+        }
+        setSaveState({ status: 'failed', detail: code })
         setNotice(explainRefusal('保存连接器失败', code))
       }
     } finally {
@@ -249,7 +280,7 @@ export function McpFormV2({
     }
   }
 
-  return <section className="sg-mcp-v2" aria-label="配置外部 MCP 连接器">
+  return <section className="sg-mcp-v2" aria-label="配置外部连接">
     {restartPending
       ? <div className="sg-mcp-banner" role="status">
         <span className="sg-mcp-banner-copy">配置已落盘，需要重启 Sage 以挂载新连接器工具。</span>
@@ -284,22 +315,40 @@ export function McpFormV2({
 
     {tab === 'json'
       ? <div className="sg-mcp-v2">
-        <FormField label="粘贴 MCP 服务 JSON">
+        <FormField label="粘贴连接配置 JSON">
           <textarea className="sg-field sg-field-multiline" value={jsonInput}
             placeholder="支持完整 mcpServers 配置，将无损保留工作目录与请求头"
             aria-describedby={noticeReason === 'mcp-json-invalid' || noticeReason === 'mcp-transport-sse-retired' || noticeReason === 'mcp-json-empty' ? 'mcp-form-v2-notice' : undefined}
             onChange={(e) => setJsonInput(e.target.value)} />
         </FormField>
-        <div className="sg-mcp-footer">
+        <ConnectorStepFeedback
+      probeResult={probeResult}
+      oauthState={oauthState}
+      saveState={saveState}
+      busy={busy}
+      onCheckList={onClose}
+      onRetrySave={() => { void handleSave() }}
+    />
+
+    <div className="sg-mcp-footer">
           <Button variant="primary" onClick={handleApplyJson}>解析并填入表单</Button>
         </div>
       </div>
       : <div className="sg-mcp-v2">
-        <FormField label="业务显示名称">
+        <div className="mcp-a18b-head">
+          <strong>1. 基本信息与目标服务</strong>
+          <span className="market-badge" data-badge="info">显示名称 ≠ 执行目标</span>
+        </div>
+        {editingServer !== undefined ? (
+          <p className="mcp-a18b-rebind-warn" role="note">
+            变更目标服务或授权账号会影响已关联的外部知识库；如需新建实例请关闭后点「添加连接」。
+          </p>
+        ) : null}
+        <FormField label="显示名称（仅界面展示）">
           <input className="sg-field" value={displayName} placeholder="例如：广告投放知识库"
             onChange={(e) => setDisplayName(e.target.value)} />
         </FormField>
-        <FormField label="连接器标识">
+        <FormField label="执行目标（连接标识，保存后不可改）">
           <input className="sg-field" value={serverName} placeholder="例如：kb-agent-qa"
             disabled={editingServer !== undefined}
             aria-describedby={noticeReason === 'mcp-name-invalid' || noticeReason === 'mcp-name-taken' ? 'mcp-form-v2-notice' : undefined}
@@ -312,6 +361,26 @@ export function McpFormV2({
             <option value="streamable-http">远程流式 HTTP</option>
           </select>
         </FormField>
+        <details className="sg-mcp-advanced" open={editingServer !== undefined || connectorType !== '' || accountId !== ''}>
+          <summary>多店铺身份与权限（可选）</summary>
+          <FormField label="连接器类型">
+            <input className="sg-field" aria-label="连接器类型" value={connectorType}
+              placeholder="例如：amazon-seller / shopify"
+              onChange={(e) => setConnectorType(e.target.value)} />
+          </FormField>
+          <FormField label="账号标识">
+            <input className="sg-field" aria-label="账号标识" value={accountId}
+              placeholder="例如：store-a；同类型下区分不同店铺"
+              onChange={(e) => setAccountId(e.target.value)} />
+          </FormField>
+          <FormField label="权限档位">
+            <select className="sg-select" aria-label="权限档位" value={permissionTier}
+              onChange={(e) => setPermissionTier(e.target.value as 'read_only' | 'draft_write')}>
+              <option value="read_only">只读</option>
+              <option value="draft_write">写草稿</option>
+            </select>
+          </FormField>
+        </details>
 
         {transport === 'stdio'
           ? <>
@@ -319,50 +388,51 @@ export function McpFormV2({
               <input className="sg-field" value={command} placeholder="/path/to/venv/bin/python"
                 onChange={(e) => setCommand(e.target.value)} />
             </FormField>
-            <div className="sg-mcp-kv-list">
-              <span className="sg-field-label">启动参数 · 每项一个参数，原样保留空格</span>
-              {argumentRows.map((row, index) => (
-                <FormField key={row.id} label={`参数 ${index + 1}`}>
-                  <textarea className="sg-field" rows={1} aria-label={`参数 ${index + 1}`} value={row.value}
-                    onChange={(e) => setArgumentRows(argumentRows.map((item) => item.id === row.id ? { ...item, value: e.target.value } : item))} />
-                  <Button variant="ghost" onClick={() => setArgumentRows(argumentRows.filter((item) => item.id !== row.id))}>移除参数 {index + 1}</Button>
-                </FormField>
-              ))}
-              <div><Button variant="secondary" disabled={argumentRows.length >= 64}
-                onClick={() => setArgumentRows([...argumentRows, { id: nextDraftRowId(), value: '' }])}>添加参数</Button></div>
-            </div>
-            <div className="sg-mcp-kv-list">
-              <div className="sg-row-actions">
-                <span className="sg-field-label">环境变量</span>
-                {envMode === 'preserve'
-                  ? <Button variant="secondary" onClick={() => { setEnvMode('replace'); if (envRows.length === 0) setEnvRows([{ id: nextDraftRowId(), name: '', value: '' }]) }}>编辑或重设环境变量</Button>
-                  : <Button variant="ghost" onClick={() => { setEnvMode('preserve'); setEnvRows(initialDraft.env) }}>改回保留已有配置</Button>}
-              </div>
-              <p className="sg-mcp-probe-meta">{envMode === 'preserve'
-                ? '未提供环境变量：保留已有配置，不回显原值。新连接使用空配置。'
-                : envRows.length === 0 ? '本次将清空环境变量。' : `本次将替换 ${envRows.length} 项环境变量。`}</p>
-              {envMode === 'replace' ? <>
-                {envRows.map((row) => (
-                  <div key={row.id} className="sg-mcp-kv-row">
-                    <input className="sg-field" aria-label="环境变量名称" placeholder="API_KEY" value={row.name}
-                      onChange={(e) => setEnvRows(envRows.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r)))} />
-                    <input className="sg-field" aria-label="环境变量取值"
-                      type={/KEY|TOKEN|SECRET|PASS|PWD/iu.test(row.name) ? 'password' : 'text'}
-                      value={row.value}
-                      placeholder={row.configured === true ? '已加密保存 · 留空保持不变' : '填写取值'}
-                      onChange={(e) => setEnvRows(envRows.map((r) => (r.id === row.id ? { ...r, value: e.target.value } : r)))} />
-                    <Button variant="ghost" onClick={() => setEnvRows(envRows.filter((r) => r.id !== row.id))}>移除</Button>
-                  </div>
+            <details className="sg-mcp-advanced" open={customAdvancedOpen}
+              onToggle={(e) => setCustomAdvancedOpen(e.currentTarget.open)}>
+              <summary>高级：自定义连接参数（启动参数 / 环境变量 / 工作目录）</summary>
+              <div className="sg-mcp-kv-list">
+                <span className="sg-field-label">启动参数 · 每项一个参数，原样保留空格</span>
+                {argumentRows.map((row, index) => (
+                  <FormField key={row.id} label={`参数 ${index + 1}`}>
+                    <textarea className="sg-field" rows={1} aria-label={`参数 ${index + 1}`} value={row.value}
+                      onChange={(e) => setArgumentRows(argumentRows.map((item) => item.id === row.id ? { ...item, value: e.target.value } : item))} />
+                    <Button variant="ghost" onClick={() => setArgumentRows(argumentRows.filter((item) => item.id !== row.id))}>移除参数 {index + 1}</Button>
+                  </FormField>
                 ))}
-                <div>
-                  <Button variant="secondary" onClick={() => setEnvRows([...envRows, { id: nextDraftRowId(), name: '', value: '' }])}>
-                    添加环境变量
-                  </Button>
+                <div><Button variant="secondary" disabled={argumentRows.length >= 64}
+                  onClick={() => setArgumentRows([...argumentRows, { id: nextDraftRowId(), value: '' }])}>添加参数</Button></div>
+              </div>
+              <div className="sg-mcp-kv-list">
+                <div className="sg-row-actions">
+                  <span className="sg-field-label">环境变量</span>
+                  {envMode === 'preserve'
+                    ? <Button variant="secondary" onClick={() => { setEnvMode('replace'); if (envRows.length === 0) setEnvRows([{ id: nextDraftRowId(), name: '', value: '' }]) }}>编辑或重设环境变量</Button>
+                    : <Button variant="ghost" onClick={() => { setEnvMode('preserve'); setEnvRows(initialDraft.env) }}>改回保留已有配置</Button>}
                 </div>
-              </> : null}
-            </div>
-            <details className="sg-mcp-advanced" open={editingServer !== undefined || cwd !== '' || writableRootsText !== ''}>
-              <summary>高级连接参数：工作目录与额外可写目录</summary>
+                <p className="sg-mcp-probe-meta">{envMode === 'preserve'
+                  ? '未提供环境变量：保留已有配置，不回显原值。新连接使用空配置。'
+                  : envRows.length === 0 ? '本次将清空环境变量。' : `本次将替换 ${envRows.length} 项环境变量。`}</p>
+                {envMode === 'replace' ? <>
+                  {envRows.map((row) => (
+                    <div key={row.id} className="sg-mcp-kv-row">
+                      <input className="sg-field" aria-label="环境变量名称" placeholder="API_KEY" value={row.name}
+                        onChange={(e) => setEnvRows(envRows.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r)))} />
+                      <input className="sg-field" aria-label="环境变量取值"
+                        type={/KEY|TOKEN|SECRET|PASS|PWD/iu.test(row.name) ? 'password' : 'text'}
+                        value={row.value}
+                        placeholder={row.configured === true ? '已加密保存 · 留空保持不变' : '填写取值'}
+                        onChange={(e) => setEnvRows(envRows.map((r) => (r.id === row.id ? { ...r, value: e.target.value } : r)))} />
+                      <Button variant="ghost" onClick={() => setEnvRows(envRows.filter((r) => r.id !== row.id))}>移除</Button>
+                    </div>
+                  ))}
+                  <div>
+                    <Button variant="secondary" onClick={() => setEnvRows([...envRows, { id: nextDraftRowId(), name: '', value: '' }])}>
+                      添加环境变量
+                    </Button>
+                  </div>
+                </> : null}
+              </div>
               <FormField label="工作目录 · 绝对路径">
                 <input className="sg-field" value={cwd} placeholder="/path/to/project/src"
                   onChange={(e) => setCwd(e.target.value)} />
@@ -423,7 +493,7 @@ export function McpFormV2({
         <label className="sg-checkbox">
           <input type="checkbox" checked={autoCreateKb} onChange={(e) => setAutoCreateKb(e.target.checked)} />
           <span className="sg-checkbox-box" />
-          <span className="sg-checkbox-label">保存后自动登记同名外部知识库并绑定推荐专家</span>
+          <span className="sg-checkbox-label">同时登记为外部知识库并绑定推荐专家</span>
         </label>
       </div>}
 
@@ -445,6 +515,15 @@ export function McpFormV2({
           : null}
       </div>
       : null}
+
+    <ConnectorStepFeedback
+      probeResult={probeResult}
+      oauthState={oauthState}
+      saveState={saveState}
+      busy={busy}
+      onCheckList={onClose}
+      onRetrySave={() => { void handleSave() }}
+    />
 
     <div className="sg-mcp-footer">
       {editingServer !== undefined && onDelete !== undefined
@@ -473,7 +552,7 @@ export function McpFormV2({
       : null}
 
     {confirmKind === 'delete' && editingServer !== undefined && onDelete !== undefined
-      ? <ConfirmDialog title="确认删除此 MCP 连接器？" message="删除后对应连接器配置将被移除，关联外部知识库会标记为已断连。"
+      ? <ConfirmDialog title="确认删除此连接？" message="删除后对应连接器配置将被移除，关联外部知识库会标记为已断连。"
         confirmLabel="确认删除" cancelLabel="取消" variant="danger"
         onConfirm={() => {
           setConfirmKind(null)

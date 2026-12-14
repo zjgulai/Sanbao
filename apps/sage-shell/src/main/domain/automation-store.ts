@@ -27,6 +27,8 @@ import { isWakeWhenClosedScheduleSupported } from '../../base/automation-schedul
 import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../../product/experts/mgt-advisory.js'
 import { TOKEN_LIMIT_EXCEEDED_CODE } from '../observability/token-limit-store.js'
 import { computeNextScheduleRunAt, isValidAutomationSchedule } from './automation-cron.js'
+import { isAutomationWorkflowRef, type AutomationContentKind, type AutomationWorkflowRef } from '../../domain/automation-workflow.js'
+import type { HeadlessWorkflowExecutionOutcome } from './headless-workflow-executor.js'
 
 const DEFINITIONS_VERSION = 'sage.automation.definitions.v1'
 const RUNS_VERSION = 'sage.automation.runs.v1'
@@ -56,6 +58,12 @@ export interface AutomationStoreDeps {
     | { readonly ok: true; readonly runRef: string }
     | { readonly ok: false; readonly reason: string; readonly runRef?: string }
   >
+  /** Opt-in headless `workflow_ref` executor backed by STORE_MCP_API_KEY + Store `/mcp/v1`. */
+  readonly canExecuteWorkflow?: (workflow?: AutomationWorkflowRef) => boolean
+  readonly executeWorkflow?: (
+    workflow: AutomationWorkflowRef,
+    context: { readonly definitionId: string; readonly definitionName: string; readonly startedAt: string },
+  ) => Promise<HeadlessWorkflowExecutionOutcome>
 }
 
 export interface AutomationStore {
@@ -91,7 +99,7 @@ function parseExecutor(value: unknown): AutomationExecutor | null | 'invalid' {
 
 function parseDefinition(value: unknown): AutomationDefinition | null {
   if (!isRecord(value)) return null
-  const { definitionId, name, schedule, playbookRef, enabled, nextRunAt } = value
+  const { definitionId, name, schedule, playbookRef, enabled, nextRunAt, contentKind: contentKindRaw } = value
   if (typeof definitionId !== 'string' || definitionId === '' || definitionId.length > 128) return null
   if (typeof name !== 'string' || name.trim() === '' || name.length > 200) return null
   const parsedSchedule = parseSchedule(schedule)
@@ -99,6 +107,13 @@ function parseDefinition(value: unknown): AutomationDefinition | null {
   if (playbookRef !== null && (typeof playbookRef !== 'string' || playbookRef === '' || playbookRef.length > 256)) return null
   if (typeof enabled !== 'boolean') return null
   if (nextRunAt !== null && (typeof nextRunAt !== 'string' || nextRunAt === '')) return null
+  if (contentKindRaw !== undefined && contentKindRaw !== 'playbook_ref' && contentKindRaw !== 'workflow_ref') return null
+  const contentKind = contentKindRaw as AutomationContentKind | undefined
+  const workflow = value.workflow === undefined
+    ? undefined
+    : isAutomationWorkflowRef(value.workflow) ? value.workflow : null
+  if (workflow === null) return null
+  if (contentKind === 'workflow_ref' ? (workflow === undefined || playbookRef !== null) : workflow !== undefined) return null
   const executor = parseExecutor(value.executor)
   if (executor === 'invalid') return null
   const misfirePolicy = value.misfirePolicy
@@ -112,6 +127,8 @@ function parseDefinition(value: unknown): AutomationDefinition | null {
     playbookRef,
     enabled,
     nextRunAt,
+    ...(contentKind === undefined ? {} : { contentKind }),
+    ...(workflow === undefined ? {} : { workflow }),
     ...(misfirePolicy === undefined ? {} : { misfirePolicy }),
     ...(wakeWhenClosed === undefined ? {} : { wakeWhenClosed }),
     ...(executor === null ? {} : { executor }),
@@ -194,8 +211,8 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     return writeDocument(deps.runsFile, RUNS_VERSION, { runs })
   }
 
-  const nextRunAtFor = (definition: Pick<AutomationDefinition, 'schedule' | 'playbookRef' | 'enabled'>, now: string): string | null =>
-    definition.enabled && definition.playbookRef !== null
+  const nextRunAtFor = (definition: Pick<AutomationDefinition, 'schedule' | 'playbookRef' | 'enabled' | 'workflow'>, now: string): string | null =>
+    definition.enabled && (definition.playbookRef !== null || definition.workflow !== undefined)
       ? computeNextRunAt(definition.schedule, now)
       : null
 
@@ -222,6 +239,19 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
       return { state: 'refused', code: 'automation-invalid' }
     }
     if (typeof incoming.enabled !== 'boolean') return { state: 'refused', code: 'automation-invalid' }
+  if (incoming.contentKind !== undefined && incoming.contentKind !== 'playbook_ref' && incoming.contentKind !== 'workflow_ref') {
+    return { state: 'refused', code: 'automation-invalid' }
+  }
+  const contentKind = incoming.contentKind as AutomationContentKind | undefined
+  if (incoming.workflow !== undefined && !isAutomationWorkflowRef(incoming.workflow)) {
+    return { state: 'refused', code: 'automation-invalid' }
+  }
+  const workflow: AutomationWorkflowRef | undefined = incoming.workflow
+  if (contentKind === 'workflow_ref') {
+    if (incoming.playbookRef !== null || workflow === undefined) return { state: 'refused', code: 'automation-invalid' }
+  } else if (workflow !== undefined) {
+    return { state: 'refused', code: 'automation-invalid' }
+  }
     const executor = parseExecutor(incoming.executor)
     if (executor === 'invalid') return { state: 'refused', code: 'automation-invalid' }
     if (executor !== null && isMgtAdvisoryRef(executor.expertRef)) {
@@ -233,7 +263,7 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     // The store mints ids. A caller-supplied id is only an update reference; an unknown one is a
     // named refusal instead of an implicit create under a caller-chosen identity.
     if (incoming.definitionId !== undefined && existing === undefined) return { state: 'refused', code: 'automation-not-found' }
-    if (incoming.enabled && incoming.playbookRef === null) return { state: 'refused', code: 'automation-no-playbook' }
+    if (incoming.enabled && incoming.playbookRef === null && workflow === undefined) return { state: 'refused', code: 'automation-no-playbook' }
     const definitionId = existing?.definitionId ?? `automation-${deps.nextId()}`
     const now = deps.now()
     const definition: AutomationDefinition = {
@@ -242,7 +272,9 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
       schedule: incoming.schedule,
       playbookRef: incoming.playbookRef,
       enabled: incoming.enabled,
-      nextRunAt: nextRunAtFor(incoming, now),
+      nextRunAt: nextRunAtFor({ ...incoming, ...(workflow === undefined ? {} : { workflow }) }, now),
+      ...(contentKind === undefined ? {} : { contentKind }),
+      ...(workflow === undefined ? {} : { workflow }),
       ...(incoming.misfirePolicy === undefined ? {} : { misfirePolicy: incoming.misfirePolicy }),
       ...(incoming.wakeWhenClosed === undefined ? {} : { wakeWhenClosed: incoming.wakeWhenClosed }),
       // A save is a full replacement of the declared shape: absent clears an
@@ -263,7 +295,7 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
   ): AutomationWriteOutcome => {
     const existing = ledger.definitions.find((entry) => entry.definitionId === request.definitionId)
     if (existing === undefined) return { state: 'refused', code: 'automation-not-found' }
-    if (request.operation === 'enable' && existing.playbookRef === null) {
+    if (request.operation === 'enable' && existing.playbookRef === null && existing.workflow === undefined) {
       return { state: 'refused', code: 'automation-no-playbook' }
     }
     if (request.operation === 'enable' && existing.executor != null && isMgtAdvisoryRef(existing.executor.expertRef)) {
@@ -322,6 +354,39 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     commit({ definitions: latest.definitions, runs })
   }
 
+  const finishWorkflowRunNow = async (
+    runId: string,
+    workflow: AutomationWorkflowRef,
+    definitionId: string,
+    definitionName: string,
+    startedAt: string,
+  ): Promise<void> => {
+    const executeWorkflow = deps.executeWorkflow
+    if (executeWorkflow === undefined) return
+    let outcome: HeadlessWorkflowExecutionOutcome
+    try {
+      outcome = await executeWorkflow(workflow, { definitionId, definitionName, startedAt })
+    } catch {
+      outcome = { state: 'executed', outcome: 'failed', reason: 'workflow-executor-failed', runRef: null, routing: { deliverable: null, inbox: false, runRecord: true, notify: true, charge: false, reason: 'executor-failed' } }
+    }
+    const latest = read()
+    if (latest === null) return
+    const runs = latest.runs.map((run) => run.runId === runId
+      ? {
+        ...run,
+        endedAt: deps.now(),
+        outcome: outcome.state === 'not-wired'
+          ? 'skipped' as const
+          : outcome.outcome,
+        reason: outcome.state === 'not-wired'
+          ? 'workflow-executor-not-wired'
+          : outcome.reason,
+        playbookRunRef: outcome.state === 'executed' ? outcome.runRef : null,
+      }
+      : run)
+    commit({ definitions: latest.definitions, runs })
+  }
+
   const runNow = (
     request: Extract<AutomationWriteRequest, { operation: 'run-now' }>,
     ledger: AutomationLedger,
@@ -340,14 +405,45 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
         ? { state: 'ran', run: blocked }
         : { state: 'unavailable', reason: 'automation-store-unavailable' }
     }
+    if (definition.playbookRef === null) {
+      if (definition.workflow !== undefined) {
+        const workflowReady = deps.executeWorkflow !== undefined && (deps.canExecuteWorkflow === undefined || deps.canExecuteWorkflow(definition.workflow))
+        if (!workflowReady) {
+          const reason = deps.execute === undefined && deps.executeWorkflow === undefined
+            ? 'executor-not-wired'
+            : 'workflow-executor-not-wired'
+          const run = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', reason)
+          return commit({ definitions: ledger.definitions, runs: [...ledger.runs, run] })
+            ? { state: 'ran', run }
+            : { state: 'unavailable', reason: 'automation-store-unavailable' }
+        }
+        if (ledger.runs.some((r) => r.definitionId === definition.definitionId && r.outcome === 'running')) {
+          const skipped = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'previous-run-in-flight')
+          return commit({ definitions: ledger.definitions, runs: [...ledger.runs, skipped] })
+            ? { state: 'ran', run: skipped }
+            : { state: 'unavailable', reason: 'automation-store-unavailable' }
+        }
+        const runningRun: AutomationRun = {
+          runId: `automation-run-${deps.nextId()}`,
+          definitionId: definition.definitionId,
+          startedAt: deps.now(),
+          endedAt: null,
+          outcome: 'running',
+          reason: null,
+        }
+        if (!commit({ definitions: ledger.definitions, runs: [...ledger.runs, runningRun] })) {
+          return { state: 'unavailable', reason: 'automation-store-unavailable' }
+        }
+        void finishWorkflowRunNow(runningRun.runId, definition.workflow, definition.definitionId, definition.name, runningRun.startedAt)
+        return { state: 'ran', run: runningRun }
+      }
+      return { state: 'refused', code: 'automation-no-playbook' }
+    }
     if (deps.execute === undefined) {
       const run = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'executor-not-wired')
       return commit({ definitions: ledger.definitions, runs: [...ledger.runs, run] })
         ? { state: 'ran', run }
         : { state: 'unavailable', reason: 'automation-store-unavailable' }
-    }
-    if (definition.playbookRef === null) {
-      return { state: 'refused', code: 'automation-no-playbook' }
     }
     if (ledger.runs.some((r) => r.definitionId === definition.definitionId && r.outcome === 'running')) {
       const skipped = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'previous-run-in-flight')

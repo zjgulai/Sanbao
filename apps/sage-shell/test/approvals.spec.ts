@@ -9,6 +9,7 @@ import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createApprovalGrantHooks, createApprovalGrantStore } from '../src/main/authority/approval-grants.js'
 import { createApprovals, type ApprovalsDeps } from '../src/main/session/approvals.js'
+import { createBusinessActions } from '../src/main/session/business-actions.js'
 
 /**
  * Ticket 041 (US-197~199) at the module and route seams.
@@ -22,7 +23,7 @@ import { createApprovals, type ApprovalsDeps } from '../src/main/session/approva
 
 const cleanups = useCleanupStack()
 
-async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void, readonly onGrantScopes?: ApprovalsDeps['onGrantScopes'], readonly grants?: import('../src/main/authority/approval-grants.js').ApprovalGrantStore, readonly workspaceRootOf?: (matterRef: string) => string | undefined } = {}) {
+async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void, readonly onGrantScopes?: ApprovalsDeps['onGrantScopes'], readonly onRejected?: ApprovalsDeps['onRejected'], readonly grants?: import('../src/main/authority/approval-grants.js').ApprovalGrantStore, readonly workspaceRootOf?: (matterRef: string) => string | undefined, readonly businessActions?: import('../src/main/session/business-actions.js').BusinessActionsStore } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-approvals-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -57,8 +58,10 @@ async function harness(options: { readonly sessions?: Record<string, string>, re
     pending: { isPaused: () => paused.value },
     ...(options.onNewPending === undefined ? {} : { onNewPending: options.onNewPending }),
     ...(options.onGrantScopes === undefined ? {} : { onGrantScopes: options.onGrantScopes }),
+    ...(options.onRejected === undefined ? {} : { onRejected: options.onRejected }),
     ...(options.grants === undefined ? {} : { grants: options.grants }),
     ...(options.workspaceRootOf === undefined ? {} : { workspaceRootOf: options.workspaceRootOf }),
+    ...(options.businessActions === undefined ? {} : { businessActions: options.businessActions }),
   })
   return { store, calls, approvalsResponses, pageResponses, approveResponses, withdrawResponses, paused, dir }
 }
@@ -216,6 +219,32 @@ describe('the approvals store (ticket 041)', () => {
     const manual = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-2', outcome: 'allowed-once' })
     expect(manual.state).toBe('recorded')
     expect(manual).not.toHaveProperty('receipt.via')
+  })
+
+  it('S054: marks a remote IM decision on the receipt without inventing a via for a desktop click', async () => {
+    const h = await harness()
+    h.approvalsResponses.push(pending(card({ toolName: 'store.price.update' }), card({ requestId: 'appr-2' })))
+    await h.store.read({ matterRef: 'matter:1' })
+    const remote = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-1', outcome: 'rejected', via: 'remote-im' })
+    expect(remote).toMatchObject({ state: 'recorded', receipt: { requestId: 'appr-1', outcome: 'rejected', via: 'remote-im' } })
+    const desktop = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-2', outcome: 'allowed-once' })
+    expect(desktop.state).toBe('recorded')
+    expect(desktop).not.toHaveProperty('receipt.via')
+  })
+
+  it('SAGE-W5-04: fires onRejected only after an ACCEPTED rejection — the golden-eval harvest seam', async () => {
+    const seen: unknown[] = []
+    const h = await harness({ onRejected: (input) => { seen.push(input) } })
+    h.approvalsResponses.push(pending(card({ requestId: 'appr-1' }), card({ requestId: 'appr-2' }), card({ requestId: 'appr-3' })))
+    await h.store.read({ matterRef: 'matter:1' })
+    await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-1', outcome: 'allowed-once' })
+    expect(seen).toHaveLength(0)
+    h.approveResponses.push({ ok: false, code: 'bridge-host-not-ready' })
+    await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-2', outcome: 'rejected' })
+    expect(seen).toHaveLength(0)
+    const rejected = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-3', outcome: 'rejected', via: 'remote-im' })
+    expect(rejected.state).toBe('recorded')
+    expect(seen).toEqual([{ matterRef: 'matter:1', requestId: 'appr-3', toolName: 'mcp__shell__run', reason: '该工具将执行受控命令', via: 'remote-im' }])
   })
 
   it('lists only the grants relevant to the matter and revokes by id; an unreadable ledger omits the field', async () => {
@@ -419,5 +448,58 @@ describe('the approval routes (ticket 041)', () => {
       .toEqual({ state: 'refused', code: 'session-bindings-unreadable' })
     const { readdirSync } = await import('node:fs')
     expect(readdirSync(join(h.dir, 'sessions')).filter((name) => name.includes('.corrupt-'))).toEqual([])
+  })
+
+  it('T-W4-05 writes one C07 decision row per new pending card', async () => {
+    const h = await harness()
+    h.approvalsResponses.push(pending(
+      card({ requestId: 'appr-write', toolName: 'write_file' }),
+      card({ requestId: 'appr-read', toolName: 'read_file' }),
+    ))
+    await h.store.read({ matterRef: 'matter:1' })
+    const doc = JSON.parse(await readFile(join(h.dir, 'authority', 'c07-authorization.v1.json'), 'utf8')) as {
+      readonly records: readonly Record<string, unknown>[]
+    }
+    expect(doc.records).toHaveLength(2)
+    expect(doc.records[0]).toMatchObject({ toolName: 'write_file', effect: 'destructive', decision: 'ask' })
+    expect(doc.records[1]).toMatchObject({ toolName: 'read_file', effect: 'read_only', decision: 'allow' })
+  })
+
+  it('T-W6-01 merges a business action into pending and answers it through its own store', async () => {
+    const businessActions = createBusinessActions({
+      now: () => '2026-12-12T12:00:00.000Z',
+      nextId: () => 'id-1',
+      invoke: async () => ({ ok: true, receiptId: 'exec-1' }),
+    })
+    const h = await harness({ businessActions })
+    h.approvalsResponses.push(pending())
+    const prepared = businessActions.prepare({
+      matterRef: 'matter:1',
+      action: { actionId: 'act-1', label: '调整包邮门槛', intent: 'adjust_free_shipping', availability: 'ready', payload: { threshold: 39 } },
+    })
+    if (prepared.state !== 'prepared') throw new Error('expected prepared')
+
+    const read = await h.store.read({ matterRef: 'matter:1' })
+    const card = read.pending.find((entry) => entry.requestId === prepared.card.requestId)
+    expect(card?.businessAction).toEqual({ actionId: 'act-1', intent: 'adjust_free_shipping', label: '调整包邮门槛' })
+
+    // The business card is observed once by the same C07 home.
+    const doc = JSON.parse(await readFile(join(h.dir, 'authority', 'c07-authorization.v1.json'), 'utf8')) as {
+      readonly records: readonly Record<string, unknown>[]
+    }
+    expect(doc.records.some((record) => record.toolName === 'business-action:adjust_free_shipping')).toBe(true)
+
+    // A local business wait is not withdrawable while it is live.
+    expect(await h.store.withdraw({ matterRef: 'matter:1', requestId: prepared.card.requestId }))
+      .toEqual({ state: 'refused', code: 'approval-not-withdrawable' })
+
+    const answered = await h.store.answer({ matterRef: 'matter:1', requestId: prepared.card.requestId, outcome: 'allowed-once' })
+    expect(answered).toMatchObject({ state: 'recorded', receipt: { state: 'effective', outcome: 'allowed-once', verifyOnly: false } })
+    // No relay approve call: a local business action never masquerades as a tool wait.
+    expect(h.calls.filter((call) => call.endpoint === 'session/approve')).toEqual([])
+    expect((await h.store.read({ matterRef: 'matter:1' })).receipts)
+      .toEqual(expect.arrayContaining([expect.objectContaining({ requestId: prepared.card.requestId, state: 'effective' })]))
+    expect(await h.store.withdraw({ matterRef: 'matter:1', requestId: prepared.card.requestId }))
+      .toEqual({ state: 'refused', code: 'approval-not-pending' })
   })
 })

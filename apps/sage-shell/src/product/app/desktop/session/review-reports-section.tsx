@@ -2,6 +2,9 @@ import { useState, type ReactNode } from 'react'
 
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import type { DesktopReviewFinding, DesktopReviewReport, DesktopReviews } from '../client/client.js'
+import type { ContentReviewReportDTO } from '../../../../domain/evo-contracts.js'
+import { ContentReviewCard } from './content-review-card.js'
+export { ContentReviewCard }
 import { postReview } from './review-directory.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
@@ -241,10 +244,12 @@ function ReportCard({ report, findings, busy, generatingReportId, onWrite, onApp
   </article>
 }
 
-export function ReviewReportsSection({ matterRef, reviews, onChanged }: {
+export function ReviewReportsSection({ matterRef, reviews, onChanged, contentReview, onApplyContentReview }: {
   readonly matterRef?: string | undefined
   readonly reviews?: DesktopReviews | undefined
   readonly onChanged?: (() => void) | undefined
+  readonly contentReview?: ContentReviewReportDTO | undefined
+  readonly onApplyContentReview?: ((report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>) | undefined
 }): ReactNode {
   const [busy, setBusy] = useState(false)
   const [generatingReportId, setGeneratingReportId] = useState<string | null>(null)
@@ -270,21 +275,35 @@ export function ReviewReportsSection({ matterRef, reviews, onChanged }: {
     }
   }
 
-  if (reviews === undefined || matterRef === undefined) return null
-  if (reviews.state === 'unavailable') {
-    return <section className="review-section" aria-label="内容审核">
-      <p className="review-note" role="status" data-reason={reviews.code ?? 'review-store-unavailable'}>
-        内容审核结果暂时读不出来；这不代表没有审核记录。
-      </p>
-    </section>
+  const readReviews = reviews !== undefined && reviews.state === 'read' ? reviews : null
+  const scoped = readReviews !== null && matterRef !== undefined
+    ? readReviews.reports.filter((report) => report.matterId === matterRef)
+    : []
+
+  if (contentReview === undefined) {
+    if (reviews === undefined || matterRef === undefined) return null
+    if (reviews.state === 'unavailable') {
+      return <section className="review-section" aria-label="内容审核">
+        <p className="review-note" role="status" data-reason={reviews.code ?? 'review-store-unavailable'}>
+          内容审核结果暂时读不出来；这不代表没有审核记录。
+        </p>
+      </section>
+    }
+    if (scoped.length === 0) return null
   }
 
-  const scoped = reviews.reports.filter((report) => report.matterId === matterRef)
-  if (scoped.length === 0) return null
-
   return <section className="review-section" aria-label="内容审核">
+    {contentReview === undefined
+      ? null
+      : <ContentReviewCard report={contentReview}
+        {...(onApplyContentReview === undefined ? {} : { onApplyAll: onApplyContentReview })} />}
+    {reviews !== undefined && matterRef !== undefined && reviews.state === 'unavailable'
+      ? <p className="review-note" role="status" data-reason={reviews.code ?? 'review-store-unavailable'}>
+        内容审核结果暂时读不出来；这不代表没有审核记录。
+      </p>
+      : null}
     {scoped.map((report) => {
-      const reportFindings = reviews.findings.filter((finding) => finding.reportId === report.reportId)
+      const reportFindings = readReviews === null ? [] : readReviews.findings.filter((finding) => finding.reportId === report.reportId)
       return <ReportCard
         key={report.reportId}
         report={report}

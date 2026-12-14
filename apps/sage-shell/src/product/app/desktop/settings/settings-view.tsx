@@ -1,7 +1,8 @@
-import { CloudAccountSection } from './cloud-account-section.js'
+import { AppearanceLivePreview } from './appearance-live-preview.js'
 import { ShortcutsPane } from './settings-shortcuts.js'
-import { DiagnosticsExportSection, type DiagnosticsTrajectoryInput } from './diagnostics-export-section.js'
-import { RecentRefusalsSection } from './recent-refusals-section.js'
+import { type DiagnosticsTrajectoryInput } from './diagnostics-export-section.js'
+import { ProfilePane } from './settings-profile-pane.js'
+import { DiagnosticsPane } from './settings-diagnostics-pane.js'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { resolveSageStyleTokens } from '../../../theme-tokens.js'
@@ -23,7 +24,6 @@ import {
   type DevicePreferencesControllerSnapshot, DEVICE_PREFERENCE_OPTION_LABELS } from './device-preferences.js'
 import type { SettingsController } from './settings-controller.js'
 import type { InstanceCredentialController } from './instance-credential.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 import { isFeatureWired } from '../../../feature-gate.js'
 import { useDesktopCopy } from '../ui/i18n.js'
@@ -39,7 +39,8 @@ import { MemoryPane } from './settings-memory-pane.js'
 import { hydrateSessionWindowBagFromGeneral, readSessionWindowBag, writeSessionWindowBag } from '../session/session-window-bag.js'
 import { ToolsCatalogPane } from './settings-tools-pane.js'
 import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
-import { SETTINGS_FOLDED_GROUPS, SETTINGS_NAV_GROUPS, filterSettingsPanes, type SettingsNavPaneId } from './settings-nav-schema.js'
+import { SETTINGS_FOLDED_GROUPS, SETTINGS_NAV_GROUPS, SETTINGS_PANES, filterSettingsPanes, type SettingsNavPaneId } from './settings-nav-schema.js'
+import { SettingsNavDrawer } from './settings-nav-drawer.js'
 import { NotificationsPane } from './settings-notifications-pane.js'
 import { SettingsSandboxCompanionsSection } from './settings-sandbox-companions-pane.js'
 
@@ -79,6 +80,8 @@ export interface DesktopSettingsViewProps {
   readonly onBack?: () => void
   /** Cross-page navigation from settings entries that point to top-level desktop pages (扩展 / 工作区). */
   readonly onNavigatePage?: (page: '扩展' | '工作区') => void
+  /** Cross-page jump from ProfilePane to Usage & Billing page. */
+  readonly onOpenUsage?: () => void
   /** Deep-link pane: the ModelSelector's 前往模型设置 entry opens Settings directly on 模型;
    *  absent keeps the observed default landing pane (外观与显示). */
   readonly initialPane?: SettingsPane
@@ -116,11 +119,6 @@ const FIELD_IDS: Readonly<Record<DevicePreferenceKey, string>> = {
   style: 'style',
 }
 
-/**
- * BR-40 / frame 730:2: the five prototype style cards. The stored `dark` style is a legacy
- * composite; it maps to the standard card plus the dark appearance mode on read, without
- * rewriting the stored value until the user saves.
- */
 const APPEARANCE_STYLE_CARDS = [
   { value: 'sage', label: '商务 · 稳重', description: 'Sage 蓝 · 统一标准组件' },
   { value: 'sharp-electric', label: '新锐 · 电光', description: '电光紫 + 青柠 · 等距体块头像' },
@@ -174,8 +172,6 @@ const OPTION_LABELS = DEVICE_PREFERENCE_OPTION_LABELS
 function draftFrom(snapshot: DevicePreferencesControllerSnapshot): DevicePreferenceValues | null {
   if (snapshot.read.kind !== 'read') return null
   const requested = snapshot.read.value.requested
-  // Legacy `dark` was a whole-surface composite; keep its visual result without mutating the
-  // stored value until the user saves the new model.
   return requested.style === 'dark' ? { ...requested, style: 'sage', theme: 'dark' } : { ...requested }
 }
 
@@ -256,10 +252,6 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
       }
     })
   }
-  // Acceptance finding (2026-10-11): an authoritative read that lands WHILE the user is editing
-  // (the mount refresh can resolve mid-interaction) must never discard the unsaved draft. The
-  // draft is only re-adopted from a snapshot while it is clean; a submit re-arms the adoption so
-  // the read-back (saved or refused) still restores the authoritative values.
   const dirty = useRef(false)
   const [dirtyState, setDirtyState] = useState(false)
 
@@ -328,6 +320,11 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
   }
 
   const unavailable = draft === null
+  const effectiveTheme = draft === null
+    ? null
+    : draft.theme === 'system'
+      ? (snapshot.read.kind === 'read' ? snapshot.read.value.effectiveTheme : null)
+      : draft.theme
 
   return <section className="settings-appearance" aria-labelledby="device-preferences-title">
     <header>
@@ -346,10 +343,7 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
           <span className="appearance-field-label">主题风格</span>
           <div className="style-card-grid" role="radiogroup" aria-label="主题风格">
             {APPEARANCE_STYLE_CARDS.map((card) => {
-              const effective = draft === null ? null : draft.theme === 'system'
-                ? (snapshot.read.kind === 'read' ? snapshot.read.value.effectiveTheme : null)
-                : draft.theme
-              const tokens = effective === null ? null : resolveSageStyleTokens(card.value, effective)
+              const tokens = effectiveTheme === null ? null : resolveSageStyleTokens(card.value, effectiveTheme)
               return <button key={card.value} type="button" role="radio"
               aria-checked={draft?.style === card.value} className={`style-card${draft?.style === card.value ? ' is-selected' : ''}`}
               disabled={unavailable || snapshot.saving}
@@ -377,6 +371,9 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
               </span>
               <span className="style-card-head">
                 <span className="style-card-name">{card.label}</span>
+                {card.value === 'fashion-editorial'
+                  ? <span className="style-card-default-badge">2.7 默认</span>
+                  : null}
                 <span className="style-card-radio" aria-hidden="true" />
               </span>
               <span className="style-card-description">{card.description}</span>
@@ -384,6 +381,9 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
             })}
           </div>
         </div>
+        {draft !== null && effectiveTheme !== null
+          ? <AppearanceLivePreview style={draft.style} effectiveTheme={effectiveTheme} />
+          : null}
         <div className="appearance-inline-row">
           <span className="appearance-field-label">外观模式</span>
           <div className="appearance-choice-row" role="radiogroup" aria-label="外观模式">
@@ -501,16 +501,18 @@ export {
  *  label and description verbatim; a row with no wired control answers the honest featureUnavailable state.
  *  ADR-0474 removed the 常规 toggles, so no row in this pane exposes a switch anymore; the only
  *  surviving action is the 扩展管理 → 前往扩展页 cross-page jump. */
-function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant }: {
+function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, runtimeCapabilities, diagnostics, activeApprovalGrants, onRevokeApprovalGrant }: {
   readonly heading: string
   readonly note: string
   readonly groups: readonly SettingsObservedGroup[]
   readonly settings?: SettingsController
   readonly onNavigatePage?: (page: '扩展' | '工作区') => void
   readonly runtimeCapabilities?: import('../client/client.js').DesktopRuntimeCapabilities
+  readonly diagnostics?: DesktopReadoutDiagnostics
   readonly activeApprovalGrants?: readonly import('../session/session.js').DesktopApprovalGrant[]
   readonly onRevokeApprovalGrant?: (grantId: string) => Promise<import('../session/session-controls.js').SessionControlResult>
 }): ReactNode {
+  const i18n = useDesktopCopy()
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
   useEffect(() => {
     if (settings === undefined) return
@@ -551,10 +553,10 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, r
               {row.stateLabel !== undefined
                 ? row.stateLabel
                 : settings === undefined
-                  ? DESKTOP_COPY.common.featureUnavailable
+                  ? i18n.common.featureUnavailable
                   : isJumpExtension && onNavigatePage !== undefined
                     ? '可用'
-                    : DESKTOP_COPY.common.featureUnavailable}
+                    : i18n.common.featureUnavailable}
             </span>
           </li>
         })}
@@ -562,71 +564,11 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, r
     </section>)}
     {heading === '安全' ? <SettingsSandboxCompanionsSection
       {...(runtimeCapabilities?.state === 'read' ? { initialState: runtimeCapabilities } : {})}
+      {...(settings === undefined ? {} : { settings })}
+      {...(diagnostics === undefined ? {} : { diagnostics })}
       {...(activeApprovalGrants === undefined ? {} : { activeApprovalGrants })}
       {...(onRevokeApprovalGrant === undefined ? {} : { onRevokeApprovalGrant })}
     /> : null}
-  </section>
-}
-
-/** R17-A: the profile pane keeps only real facts — the identity session state and the real
- *  login/logout action. Account metering, subscription, editing and the credential buttons are
- *  named as unwired rather than reproduced with fabricated readings. */
-function ProfilePane({ account, settings }: {
-  readonly account: DesktopSettingsViewProps['account']
-  readonly settings?: SettingsController
-}): ReactNode {
-  const [settingsSnap, setSettingsSnap] = useState(() => settings?.snapshot() ?? null)
-  useEffect(() => {
-    if (settings === undefined) return
-    const unsubscribe = settings.subscribe(setSettingsSnap)
-    void settings.refresh()
-    return unsubscribe
-  }, [settings])
-  const onboarding = settingsSnap?.read.kind === 'read' ? settingsSnap.read.value.onboarding : null
-  const scopeItems = onboarding === null
-    ? []
-    : [...onboarding.markets, ...onboarding.channels, ...onboarding.categories].filter((part) => part.trim() !== '')
-  const authLabel = account === undefined
-    ? '身份状态未知'
-    : ({ 'signed-in': '已登录', 'signed-out': '未登录', pending: '登录中' } as const)[account.auth]
-  return <section className="settings-observed settings-profile" aria-label="个人资料">
-    <header>
-      <h2>个人资料</h2>
-      <p>查看当前登录账号和经营范围，不会显示密码或密钥。</p>
-    </header>
-    <section className="settings-observed-group settings-observed-card" aria-label="身份">
-      <h3>当前账号</h3>
-      <div className="settings-profile-row">
-        <div className="settings-profile-identity">
-          <span className="settings-profile-avatar" aria-hidden="true">S</span>
-          <span><strong>{authLabel}</strong><small>Sage 桌面账号</small></span>
-        </div>
-        {account !== undefined && account.auth !== 'pending'
-          ? <button type="button" className={account.auth === 'signed-in' ? 'text-button danger-button' : 'primary-button'} disabled={account.busy}
-            aria-label={account.auth === 'signed-in' ? '退出登录' : '登录'}
-            onClick={() => { void account.onAction(account.auth === 'signed-in' ? 'logout' : 'login') }}>
-            {account.auth === 'signed-in' ? '退出登录' : '登录'}
-          </button>
-          : null}
-        {account !== undefined && account.auth === 'pending' && account.onRefresh !== undefined
-          ? <button type="button" className="text-button" disabled={account.busy}
-            aria-label="重新读取身份状态" onClick={() => { void account.onRefresh?.() }}>
-            重新读取身份状态
-          </button>
-          : null}
-      </div>
-    </section>
-    {account !== undefined ? <CloudAccountSection auth={account.auth} busy={account.busy} /> : null}
-    {scopeItems.length > 0
-      ? <section className="settings-observed-group settings-observed-card" aria-label="业务范围">
-        <h3>业务范围</h3>
-        <p className="settings-observed-note">{scopeItems.join(' · ')}</p>
-      </section>
-      : null}
-    <section className="settings-observed-group settings-observed-card" aria-label="订阅">
-      <h3>套餐与用量</h3>
-      <FeatureGateNotice gateId="billing.cloud-quota" variant="inline" />
-    </section>
   </section>
 }
 
@@ -637,7 +579,8 @@ export type { SettingsPane }
 /** R17-A (wave 1, QDR.P06) + SUI-09 (ADR-0589): the settings surface — 3+1 seller-semantic
  *  navigation schema covering all 15 SettingsPane keys, deep-link initialPane, and bilingual
  *  keyword filtering; default pane remains 外观与显示. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics, activeSession, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, onOpenUsage, initialPane, diagnostics, activeSession, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant }: DesktopSettingsViewProps): ReactNode {
+  const copy = useDesktopCopy()
   const [pane, setPane] = useState<SettingsPane>('appearance')
   const [enterpriseOpen, setEnterpriseOpen] = useState(false)
   // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
@@ -647,7 +590,9 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
   const qTrim = query.trim().toLowerCase()
   const visible = filterSettingsPanes(query)
   const extraPage = SETTINGS_MISSING_PAGES.find((item) => item.pane === pane)
+  const currentPaneLabel = SETTINGS_PANES.find((entry) => entry.pane === pane)?.label ?? '设置'
   return <div className="settings-shell">
+    <SettingsNavDrawer currentLabel={currentPaneLabel}>
     <nav className="settings-nav" aria-label="设置导航">
       {onBack !== undefined
         ? <button type="button" className="text-button" aria-label="返回应用" onClick={() => onBack()}>返回应用</button>
@@ -682,11 +627,17 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
             </div>
         })}
     </nav>
+    </SettingsNavDrawer>
     <div className="settings-pane">
       {pane === 'appearance'
         ? <AppearancePane {...(controller === undefined ? {} : { controller })} {...(leaves === undefined ? {} : { leaves })} {...(settings === undefined ? {} : { settings })} />
         : pane === 'profile'
-          ? <ProfilePane account={account} {...(settings === undefined ? {} : { settings })} />
+          ? <ProfilePane
+              account={account}
+              {...(settings === undefined ? {} : { settings })}
+              {...(diagnostics === undefined ? {} : { diagnostics })}
+              {...(onOpenUsage === undefined ? {} : { onOpenUsage })}
+            />
           : pane === 'shortcuts'
             ? <ShortcutsPane {...(settings === undefined ? {} : { settings })} />
             : pane === 'models'
@@ -694,7 +645,9 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                   {...(credential === undefined ? {} : { credential })}
                   {...(modelRoutes === undefined ? {} : { modelRoutes })}
                   {...(routeMetrics === undefined ? {} : { routeMetrics })}
-                  {...(routing === undefined ? {} : { routing })} />
+                  {...(routing === undefined ? {} : { routing })}
+                  {...(settings === undefined ? {} : { settings })}
+                  {...(runtimeCapabilities === undefined ? {} : { runtimeCapabilities })} />
               : pane === 'notifications'
                 ? <NotificationsPane {...(settings === undefined ? {} : { settings })} />
                 : pane === 'memory'
@@ -706,56 +659,46 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                 : pane === 'enterprise-quota'
                   ? <EnterprisePane id="quota" />
                   : pane === 'enterprise-policy'
-                    ? <EnterprisePane id="policy" />
+                    ? <EnterprisePane
+                        id="policy"
+                        {...(diagnostics === undefined ? {} : { diagnostics })}
+                        {...(runtimeCapabilities === undefined ? {} : { runtimeCapabilities })}
+                        {...(activeApprovalGrants === undefined ? {} : { activeApprovalGrants })}
+                        {...(toolsCatalog === undefined ? {} : { toolsCatalog })}
+                      />
                     : pane === 'enterprise-offboarding'
                       ? <EnterprisePane id="offboarding" />
                       : pane === 'about'
-                        ? <AboutPane {...(diagnostics === undefined ? {} : { diagnostics })} />
+                        ? <AboutPane {...(diagnostics === undefined ? {} : { diagnostics })} {...(settings === undefined ? {} : { settings })} />
                         : pane === 'diagnostics'
-                          ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} {...(activeSession === undefined ? {} : { activeSession })} />
+                          ? <DiagnosticsPane
+                              {...(diagnostics === undefined ? {} : { diagnostics })}
+                              {...(activeSession === undefined ? {} : { activeSession })}
+                              onOpenAbout={() => setPane('about')}
+                            />
                           : extraPage !== undefined
                             ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
                               {...(settings === undefined ? {} : { settings })}
                               {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
                               {...(runtimeCapabilities === undefined ? {} : { runtimeCapabilities })}
+                              {...(diagnostics === undefined ? {} : { diagnostics })}
                               {...(activeApprovalGrants === undefined ? {} : { activeApprovalGrants })}
                               {...(onRevokeApprovalGrant === undefined ? {} : { onRevokeApprovalGrant })}
                               note={extraPage.note} />
-                            : <section className="settings-pane" aria-label={DESKTOP_COPY.common.featureUnavailable}><p>{DESKTOP_COPY.common.featureUnavailable}</p></section>}
+                            : <section className="settings-pane" aria-label={copy.common.featureUnavailable}><p>{copy.common.featureUnavailable}</p></section>}
     </div>
   </div>
-}
-
-/** Frame 79. Diagnostics already has a real read behind it (`readoutDiagnostics`); this pane
- *  surfaces those values and the route into the run monitor instead of inventing a copy action. */
-function DiagnosticsPane({ diagnostics, activeSession }: {
-  readonly diagnostics?: DesktopReadoutDiagnostics
-  readonly activeSession?: DiagnosticsTrajectoryInput | null
-}): ReactNode {
-  return <section className="settings-pane" aria-label={DESKTOP_COPY.settings.diagnosticsTitle}>
-    <h1>{DESKTOP_COPY.settings.diagnosticsTitle}</h1>
-    <p className="page-note">{DESKTOP_COPY.settings.diagnosticsSubtitle}</p>
-    <DiagnosticsExportSection {...(activeSession === undefined ? {} : { activeSession })} />
-    {/* ADR-0491 D5: runtime identifiers are support detail, not the first thing on the pane. */}
-    <details className="settings-observed-group">
-      <summary>技术详情：运行环境</summary>
-      <ul className="workspace-list" aria-label="诊断读数">
-        <li className="matter-row partition-row"><div className="partition-row-main"><strong>内核版本</strong><small>{diagnostics?.harnessVersion ?? '未读到'}</small></div></li>
-        <li className="matter-row partition-row"><div className="partition-row-main"><strong>配置版本</strong><small>{diagnostics?.profileGeneration ?? '未读到'}</small></div></li>
-        <li className="matter-row partition-row"><div className="partition-row-main"><strong>清单校验</strong><small>{diagnostics?.manifestSha256Short ?? '未读到'}</small></div></li>
-      </ul>
-    </details>
-    <RecentRefusalsSection />
-  </section>
 }
 
 /** B5: the product's own identity pane. Every row is a fact main can prove — the shell version,
  *  the packaged build stamp (or an honest "开发构建" when no stamp exists), and the data root.
  *  The signing lines say exactly what the artifact is: channel, mode, notarization. */
-function AboutPane({ diagnostics }: {
+function AboutPane({ diagnostics, settings }: {
   readonly diagnostics?: DesktopReadoutDiagnostics
+  readonly settings?: SettingsController
 }): ReactNode {
   const copy = useDesktopCopy()
+  const [copiedNote, setCopiedNote] = useState('')
   const build = diagnostics?.build ?? null
   const buildLabel = build === null
     ? (diagnostics === undefined ? '未读到' : '开发构建')
@@ -773,9 +716,30 @@ function AboutPane({ diagnostics }: {
         : build.signingMode === 'developer-id'
           ? PRODUCT_CLAIMS.developerIdDisclosure
           : build.signingMode
-  return <section className="settings-pane" aria-label={DESKTOP_COPY.settings.aboutTitle}>
-    <h1>{copy.settings.aboutTitle}</h1>
+  const copyVersionInfo = (): void => {
+    const info = [
+      `版本: ${diagnostics?.appVersion ?? '未读到'}`,
+      `构建: ${buildLabel}`,
+      ...(signingLabel === null ? [] : [`签名: ${signingLabel}`]),
+      `内核: ${diagnostics?.harnessVersion ?? '未读到'}`,
+    ].join('\n')
+    const writeText = typeof navigator !== 'undefined' ? navigator.clipboard?.writeText : undefined
+    if (typeof writeText === 'function') {
+      void writeText.call(navigator.clipboard, info).then(
+        () => setCopiedNote('已复制版本信息。'),
+        () => setCopiedNote('剪贴板写入未授权。'),
+      )
+    } else {
+      setCopiedNote('已生成版本摘要。')
+    }
+  }
+  return <section className="settings-pane" aria-label={copy.settings.aboutTitle}>
+    <div className="settings-pane-head">
+      <h1>{copy.settings.aboutTitle}</h1>
+      <button type="button" className="text-button" aria-label="复制版本信息" onClick={copyVersionInfo}>复制版本信息</button>
+    </div>
     <p className="page-note">{copy.settings.aboutSubtitle}</p>
+    {copiedNote !== '' ? <p className="page-note" role="status">{copiedNote}</p> : null}
     <ul className="workspace-list" aria-label="版本信息">
       <li className="matter-row partition-row"><div className="partition-row-main"><strong>版本</strong><small>{diagnostics?.appVersion ?? '未读到'}</small></div></li>
       <li className="matter-row partition-row"><div className="partition-row-main"><strong>构建</strong><small>{buildLabel}</small></div></li>
@@ -789,6 +753,6 @@ function AboutPane({ diagnostics }: {
         ? `这是内测构建：${PRODUCT_CLAIMS.gatekeeperWarning}按 DMG 窗口里的说明操作即可。`
         : `${PRODUCT_CLAIMS.gatekeeperWarning}${PRODUCT_CLAIMS.gatekeeperReason}`}</p>
     ) : null}
-    <SettingsUpdaterSection updater={diagnostics?.updater} />
+    <SettingsUpdaterSection updater={diagnostics?.updater} {...(settings === undefined ? {} : { settings })} />
   </section>
 }

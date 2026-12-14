@@ -100,7 +100,7 @@ describe('NA-04: 7-level ordered degradation of <sage_context_bar>', () => {
 
     const prompt = '请调用 [/skill:cross-border-margin-audit] 与 [/plugin:mcp-amazon-sp] 为 AGT-002 核算售价 $29.99 采购 ¥45 并结合【关联知识库：合规手册库】核查德国站退货与毛利'
     const res = resolveEffectiveContext(paths, prompt, { deferPersist: true, workspaceRef: 'ws-de' })
-    expect(res.enrichedText.length).toBeLessThanOrEqual(16_384)
+    expect(res.enrichedText.length).toBeLessThanOrEqual(65_536)
     expect(res.enrichedText).not.toContain('omitted:')
     expect(res.omittedCount).toBe(0)
     expect(res.omittedCategories).toEqual([])
@@ -114,7 +114,7 @@ describe('NA-04: 7-level ordered degradation of <sage_context_bar>', () => {
     ]))
   })
 
-  it('degrades <sage_context_bar> in exact 7-level order to keep 15,000+2,000 prompt within 16,384 chars and strips cleanly', () => {
+  it('degrades <sage_context_bar> in exact 7-level order to keep ~64K+2K prompt within 65,536 chars and strips cleanly', () => {
     const base = mkdtempSync(join(tmpdir(), 'sage-na04-trim-'))
     tempDirs.push(base)
     const paths = resolveSagePaths({ home: join(base, 'home'), platform: 'darwin', root: join(base, 'root') })
@@ -122,18 +122,18 @@ describe('NA-04: 7-level ordered degradation of <sage_context_bar>', () => {
     seedAllSevenCategories(paths.root)
 
     const triggerPrefix = '请调用 [/skill:cross-border-margin-audit] 与 [/plugin:mcp-amazon-sp] 为 AGT-002 核算售价 $29.99 采购 ¥45 并结合【关联知识库：合规手册库】核查德国站退货质检与毛利：'
-    // First confirm unconstrained meta is > 1500 chars so 15,000 + meta exceeds 16,384
+    // First confirm unconstrained meta is > 1500 chars so 64,152 + meta exceeds 65,536
     const baselineUnconstrained = resolveEffectiveContext(paths, triggerPrefix, { deferPersist: true, workspaceRef: 'ws-de' })
     const baselineTail = baselineUnconstrained.enrichedText.slice(triggerPrefix.length)
     expect(baselineTail.length).toBeGreaterThan(1500)
 
-    const padLen = 15_000 - triggerPrefix.length
+    const padLen = 64_152 - triggerPrefix.length
     const largePrompt = triggerPrefix + '测'.repeat(padLen)
-    expect(largePrompt.length).toBe(15_000)
+    expect(largePrompt.length).toBe(64_152)
 
     const res = resolveEffectiveContext(paths, largePrompt, { deferPersist: true, workspaceRef: 'ws-de' })
     expect(res.enrichedText.startsWith(largePrompt)).toBe(true)
-    expect(res.enrichedText.length).toBeLessThanOrEqual(16_384)
+    expect(res.enrichedText.length).toBeLessThanOrEqual(65_536)
     expect(res.contextBarDropped).toBe(false)
     expect(res.omittedCount).toBeGreaterThan(0)
     // Drop order: 1. commerce -> 2. plugin -> 3. memory -> 4. kb -> 5. sop -> 6. rule -> 7. expert
@@ -166,18 +166,18 @@ describe('NA-04: 7-level ordered degradation of <sage_context_bar>', () => {
     seedAllSevenCategories(paths.root)
 
     const triggerPrefix = '请调用 [/skill:cross-border-margin-audit] 与 [/plugin:mcp-amazon-sp] 为 AGT-002 核算售价 $29.99 采购 ¥45 并结合【关联知识库：合规手册库】核查德国站退货质检与毛利：'
-    // Pad to 15,950 chars (~434 char budget: enough for header + wrapper + expertLine ~369 chars, not rule)
-    const keepExpertPrompt = triggerPrefix + '试'.repeat(15_950 - triggerPrefix.length)
+    // Pad to 65,102 chars (~434 char budget: enough for header + wrapper + expertLine ~369 chars, not rule)
+    const keepExpertPrompt = triggerPrefix + '试'.repeat(65_102 - triggerPrefix.length)
     const keepExpertRes = resolveEffectiveContext(paths, keepExpertPrompt, { deferPersist: true, workspaceRef: 'ws-de' })
-    expect(keepExpertRes.enrichedText.length).toBeLessThanOrEqual(16_384)
+    expect(keepExpertRes.enrichedText.length).toBeLessThanOrEqual(65_536)
     expect(keepExpertRes.omittedCategories?.map((o) => o.category)).toEqual(['commerce', 'plugin', 'memory', 'kb', 'sop', 'rule'])
     expect(keepExpertRes.sources).toEqual(['expert:agt-002'])
     expect(keepExpertRes.contextBarDropped).toBe(false)
 
-    // Pad further to 16,180 chars (~204 char budget: too small even for expertLine, so all 7 drop in exact order while omitted header remains)
-    const dropAllPrompt = triggerPrefix + '试'.repeat(16_180 - triggerPrefix.length)
+    // Pad further to 65,332 chars (~204 char budget: too small even for expertLine, so all 7 drop in exact order while omitted header remains)
+    const dropAllPrompt = triggerPrefix + '试'.repeat(65_332 - triggerPrefix.length)
     const dropAllRes = resolveEffectiveContext(paths, dropAllPrompt, { deferPersist: true, workspaceRef: 'ws-de' })
-    expect(dropAllRes.enrichedText.length).toBeLessThanOrEqual(16_384)
+    expect(dropAllRes.enrichedText.length).toBeLessThanOrEqual(65_536)
     expect(dropAllRes.omittedCategories?.map((o) => o.category)).toEqual(['commerce', 'plugin', 'memory', 'kb', 'sop', 'rule', 'expert'])
     expect(dropAllRes.sources).toEqual([])
     expect(dropAllRes.enrichedText).toContain(' | omitted:commerce(')
@@ -194,29 +194,29 @@ describe('NA-04: 7-level ordered degradation of <sage_context_bar>', () => {
     seedAllSevenCategories(paths.root)
 
     const triggerPrefix = '请调用 [/skill:cross-border-margin-audit] 与 [/plugin:mcp-amazon-sp] 为 AGT-002 核算售价 $29.99 采购 ¥45 并结合【关联知识库：合规手册库】核查德国站退货质检与毛利：'
-    const nearCapPrompt = triggerPrefix + '极'.repeat(16_370 - triggerPrefix.length)
-    expect(nearCapPrompt.length).toBe(16_370)
+    const nearCapPrompt = triggerPrefix + '极'.repeat(65_522 - triggerPrefix.length)
+    expect(nearCapPrompt.length).toBe(65_522)
 
     const res = resolveEffectiveContext(paths, nearCapPrompt, { deferPersist: true, workspaceRef: 'ws-de' })
     expect(res.enrichedText).toBe(nearCapPrompt)
-    expect(res.enrichedText.length).toBe(16_370)
+    expect(res.enrichedText.length).toBe(65_522)
     expect(res.contextBarDropped).toBe(true)
     expect(res.omittedCount).toBeGreaterThan(0)
     expect(res.sources).toEqual([])
     expect(res.omittedCategories?.map((o) => o.category)).toEqual(['commerce', 'plugin', 'memory', 'kb', 'sop', 'rule', 'expert'])
   })
 
-  it('leaves user prompts already over 16,384 chars untouched so session-channel refuses them', () => {
+  it('leaves user prompts already over 65,536 chars untouched so session-channel refuses them', () => {
     const base = mkdtempSync(join(tmpdir(), 'sage-na04-oversize-'))
     tempDirs.push(base)
     const paths = resolveSagePaths({ home: join(base, 'home'), platform: 'darwin', root: join(base, 'root') })
     ensureSageDirectoriesSync(paths)
 
-    const overCapPrompt = '为 AGT-002 核对：' + '超'.repeat(16_490)
-    expect(overCapPrompt.length).toBeGreaterThan(16_384)
+    const overCapPrompt = '为 AGT-002 核对：' + '超'.repeat(65_600)
+    expect(overCapPrompt.length).toBeGreaterThan(65_536)
     const res = resolveEffectiveContext(paths, overCapPrompt, { deferPersist: true })
     expect(res.enrichedText).toBe(overCapPrompt)
-    expect(res.enrichedText.length).toBeGreaterThan(16_384)
+    expect(res.enrichedText.length).toBeGreaterThan(65_536)
     expect(res.contextBarDropped).toBe(true)
     expect(res.sources).toEqual([])
   })

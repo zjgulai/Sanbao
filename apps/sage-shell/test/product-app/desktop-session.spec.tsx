@@ -637,7 +637,7 @@ describe('default desktop session submission lifecycle', () => {
     await click(control(container, '扩展'))
     expect(container.querySelector('.extensions-page')).not.toBeNull()
     expect(container.querySelector('.extensions-page h1')?.textContent).toBe('扩展管理')
-    expect(container.textContent).toContain('管理本机已安装的插件、技能和连接器。')
+    expect(container.textContent).toContain('管理本机已安装的扩展包、连接器和技能。')
   })
 
   it('renders the approval wait card and posts the real answer with honest refusals (ADR-0313 S03)', async () => {

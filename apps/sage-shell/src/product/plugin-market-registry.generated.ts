@@ -21,32 +21,19 @@ export interface PluginMarketEntry {
   readonly peerNote: string | null
   readonly credentials: readonly string[]
   readonly permissions: string
+  readonly ownerExpert?: PluginMarketAttribution | null
   readonly homepage?: string | null
 }
 
-export interface PluginMarketCatalogSource {
-  readonly id: string
-  readonly indexUrl: string
-  readonly license: string
-  readonly format: number
-  readonly note: string
-}
-
-export const PLUGIN_MARKET_CATALOG_SOURCE: PluginMarketCatalogSource = {
-  "id": "dsh-plugin-catalog",
-  "indexUrl": "https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json",
-  "license": "CC0",
-  "format": 1,
-  "note": "社区插件目录 CDN 索引；目录条目只做发现与预审，不视为可信安装源"
+export interface PluginMarketAttribution {
+  readonly expertId: string
+  readonly expertAlias: string
+  readonly expertTitle: string
 }
 
 export const PLUGIN_MARKET_REGISTRY: readonly PluginMarketEntry[] = [
-    {"id":"seller-protocol","name":"dsh-plugin-seller-protocol","displayName":"Seller Protocol","tier":"preinstalled","origin":"community","trust":"verified","installSpec":"github:nx9161/seller-protocol","summary":"19 位亚马逊专家方法论 skill 集，零依赖 GitHub 直装","ecomReason":"覆盖选品、广告、合规与利润核算的亚马逊运营全流程方法论","category":"电商运营","peerRange":null,"peerOk":"ok","peerNote":"零依赖 GitHub 直装，无 Harness peer 约束","credentials":[],"permissions":"第三方 GitHub 包，安装时可能执行 install/build scripts；安装前请确认来源可信","homepage":"https://github.com/nx9161/seller-protocol"},
-    {"id":"translator","name":"dsh-experimental-translator","displayName":"Translator","tier":"preinstalled","origin":"official","trust":"official","installSpec":"github:deepseek-ai/deepseek-harness#path:/packages/experimental/translator","summary":"官方 experimental 翻译插件，随 Harness monorepo train 发布","ecomReason":"跨语种商品标题、详情与客服话术翻译","category":"效率工具","peerRange":"0.2.2-rc.5","peerOk":"ok","peerNote":"上游无 engines.dsh；dsh-* peers 精确钉 0.2.2 train，0.2.2-rc.5 实测全部满足——已随 seed 挂载","credentials":[],"permissions":"官方 experimental 包，随 monorepo train 发布","homepage":"https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/experimental/translator"},
-    {"id":"nexscope","name":"@nexscope/dsh-nexscope","displayName":"Nexscope","tier":"recommended","origin":"community","trust":"unverified","installSpec":"@nexscope/dsh-nexscope","summary":"Amazon / TikTok / Temu / Shopee / 1688 / eBay 多平台电商调研工具集","ecomReason":"一个插件覆盖选品、竞品、关键词与多平台数据采集","category":"数据分析","peerRange":">=0.2.0-rc.2 <0.3.0","peerOk":"ok","peerNote":"已解析 manifest engines.dsh >=0.2.0-rc.2 <0.3.0，dshPeerOk 判 ok；但 0.2.2-rc.5 隔离根实测（2026-11-23）安装失败：peerDependencies 要求 cordis ~4.0.5（@deepseek-ai scope），Sage 出货 cordis@4.1.0，pnpm ERR_PNPM_PEER_DEP_ISSUES 拒绝解析；上游发布兼容版前保持未验证","credentials":["Nexscope 付费账号 OAuth 登录（nexscope_sign_in 交互授权，非静态 key）"],"permissions":"第三方 npm 包，安装时可能执行 install/build scripts；安装前请确认来源可信","homepage":"https://www.npmjs.com/package/@nexscope/dsh-nexscope"},
+    {"id":"seller-protocol","name":"dsh-plugin-seller-protocol","displayName":"Seller Protocol","tier":"preinstalled","origin":"community","trust":"verified","installSpec":"github:nx9161/seller-protocol","summary":"19 位亚马逊专家方法论 skill 集，零依赖 GitHub 直装","ecomReason":"覆盖选品、广告、合规与利润核算的亚马逊运营全流程方法论","category":"电商运营","ownerExpert":{"expertId":"AGT-022","expertAlias":"觅位","expertTitle":"Amazon商品与搜索运营"},"peerRange":null,"peerOk":"ok","peerNote":"零依赖 GitHub 直装，无上游版本约束","credentials":[],"permissions":"第三方 GitHub 包，安装时可能执行 install/build scripts；安装前请确认来源可信","homepage":"https://github.com/nx9161/seller-protocol"},
+    {"id":"translator","name":"dsh-experimental-translator","displayName":"Translator","tier":"preinstalled","origin":"official","trust":"official","installSpec":"github:deepseek-ai/deepseek-harness#path:/packages/experimental/translator","summary":"官方实验性翻译插件，随上游发布批次提供","ecomReason":"跨语种商品标题、详情与客服话术翻译","category":"效率工具","peerRange":"0.2.2-rc.5","peerOk":"ok","peerNote":"上游无 engines.dsh；dsh-* peers 精确钉 0.2.2 train，0.2.2-rc.5 实测全部满足——已随 seed 挂载","credentials":[],"permissions":"官方实验性包，随上游发布批次提供","homepage":"https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/experimental/translator"},
     {"id":"browser-skill","name":"@wxg-prc-cpg/browser-skill-dsh-plugin","displayName":"BrowserSkill","tier":"recommended","origin":"community","trust":"verified","installSpec":"@wxg-prc-cpg/browser-skill-dsh-plugin","summary":"腾讯 BrowserSkill：在已登录浏览器里执行网页自动化","ecomReason":"复用已登录会话抓取店铺后台、广告后台与平台页面","category":"自动化","peerRange":"^0.1.5-rc.3 || ^0.2.0-rc.1","peerOk":"ok","peerNote":"无 engines.dsh；已解析 manifest 全部 dsh-* peer 为 ^0.1.5-rc.3 || ^0.2.0-rc.1；0.2.2-rc.5 隔离根实测（2026-11-23）：世代管线安装激活、pluginManager inventory fiberPhase:active、卸载后台账/补丁/依赖/node_modules 零残留；lazyTools 默认开，bsk_* 六工具在 browser-skill skill 调用后武装","credentials":["本机 bsk CLI 与浏览器扩展，使用已登录浏览器会话"],"permissions":"第三方 npm 包，安装时可能执行 install/build scripts；会操作本机浏览器会话，安装前请确认来源可信","homepage":"https://www.npmjs.com/package/@wxg-prc-cpg/browser-skill-dsh-plugin"},
-    {"id":"dsh-im","name":"@xmanrui/dsh-im","displayName":"DSH-IM 多平台消息","tier":"recommended","origin":"community","trust":"unverified","installSpec":"@xmanrui/dsh-im","summary":"微信 / 飞书 / 钉钉 / 企微 / QQ / Slack / Telegram / Discord / WhatsApp 消息接入","ecomReason":"把客服与群运营消息接到统一会话，多平台店铺不用逐个盯后台","category":"社媒与客服","peerRange":null,"peerOk":"unknown","peerNote":"上游未声明 engines.dsh；安装前须由 pluginManager.inspect 校验 0.2.2-rc.5 兼容","credentials":["对应 IM 平台 bot token 或扫码会话"],"permissions":"第三方 npm 包，安装时可能执行 install/build scripts；接入消息平台涉及账号凭据，安装前请确认来源可信","homepage":"https://www.npmjs.com/package/@xmanrui/dsh-im"},
     {"id":"modlens","name":"modlens","displayName":"ModLens 图片结构化","tier":"recommended","origin":"community","trust":"unverified","installSpec":"modlens","summary":"图片转结构化 JSON：OCR、版面与语义解析","ecomReason":"把竞品详情页截图、包装图与质检图转成可检索结构化数据","category":"内容创作","peerRange":null,"peerOk":"unknown","peerNote":"上游未声明 engines.dsh；安装前须由 pluginManager.inspect 校验 0.2.2-rc.5 兼容","credentials":[],"permissions":"第三方 npm 包，安装时可能执行 install/build scripts；安装前请确认来源可信","homepage":"https://www.npmjs.com/package/modlens"},
-    {"id":"dsh-web-search-pro","name":"dsh-web-search-pro","displayName":"Web Search Pro","tier":"recommended","origin":"community","trust":"verified","installSpec":"dsh-web-search-pro","summary":"多引擎搜索 + 社媒源 + 缓存 + 页面渲染","ecomReason":"站外舆情、竞品声量与关键词趋势的一体化检索","category":"数据分析","peerRange":">=0.2.0-rc.2 <0.2.1-0 || >=0.2.1-rc.2 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0","peerOk":"ok","peerNote":"npm 0.2.4 活跃；无 engines.dsh，已解析 peerDependencies 全部 dsh-* peer 同取 >=0.2.0-rc.2 <0.2.1-0 || >=0.2.1-rc.2 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0（含 0.2.2-rc.5）；隔离根实测安装激活、inventory active、卸载零残留；可选 browser 服务注入，缺 @anweat/dsh-browser 时非浏览器后端仍可用","credentials":["按启用的搜索引擎后端准备 API key"],"permissions":"第三方 npm 包，安装时可能执行 install/build scripts；安装前请确认来源可信","homepage":"https://www.npmjs.com/package/dsh-web-search-pro"},
-    {"id":"dsh-univer-office","name":"dsh-univer-office","displayName":"Univer Office","tier":"recommended","origin":"community","trust":"unverified","installSpec":"dsh-univer-office","summary":"办公文档读写：表格、文档与演示","ecomReason":"运营报表、选品清单与对账表的直接读写与导出","category":"效率工具","peerRange":null,"peerOk":"unknown","peerNote":"上游未声明 engines.dsh；安装前须由 pluginManager.inspect 校验 0.2.2-rc.5 兼容","credentials":[],"permissions":"第三方 npm 包，安装时可能执行 install/build scripts；安装前请确认来源可信","homepage":"https://www.npmjs.com/package/dsh-univer-office"},
 ]

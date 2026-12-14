@@ -26,6 +26,8 @@ import type {
   DiagnosticsOpenCrashDumpsOutcome,
   DomainTicketWriteOutcome,
   DomainTicketWriteRequest,
+  ExcelDiffLocalOutcome,
+  ExcelDiffLocalRequest,
   KnowledgeBaseDetail,
   NotificationWriteOutcome,
   NotificationWriteRequest,
@@ -73,6 +75,8 @@ export interface LocalSystemRunnerOptions {
   }) => ArtifactDiff | undefined
   readonly artifactExport?: (request: { readonly artifactId: string }) => ArtifactExportResult | undefined
   readonly artifactListAll?: () => ArtifactAllListResult | undefined
+  /** T-W3-04: the device-local Excel review acts behind the local-system admission. */
+  readonly excelDiffLocal?: (request: ExcelDiffLocalRequest) => ExcelDiffLocalOutcome
   /** T7: one run-local attachment's thumbnail read (sealed image bytes or the named refusal). */
   readonly attachmentsThumbnail?: (request: { readonly itemId: string }) => Promise<AttachmentThumbnail | undefined> | AttachmentThumbnail | undefined
   /** Figma workspace-rules domain (帧 17): device-local ledger keyed by workspaceRef. */
@@ -86,8 +90,9 @@ export interface LocalSystemRunnerOptions {
   readonly mcpSave?: (request: McpSaveRequest) => Promise<McpWriteOutcome>
   readonly mcpDelete?: (id: string, options?: { readonly clearCredentials?: boolean }) => Promise<McpWriteOutcome>
   readonly mcpProbe?: (request: McpProbeRequest) => Promise<McpWriteOutcome>
+  readonly mcpSmokeCheck?: (request: Extract<McpRouteWriteRequest, { readonly action: 'smoke-check' }>) => Promise<McpWriteOutcome>
   readonly mcpRestartHost?: (request: { readonly force: boolean }) => Promise<McpWriteOutcome>
-  readonly mcpOAuth?: (request: Extract<McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' }>) => Promise<McpWriteOutcome>
+  readonly mcpOAuth?: (request: Extract<McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' | 'oauth-revoke' }>) => Promise<McpWriteOutcome>
   /** T17 (ADR-0486): the generational plugin-install store — status read + install write. */
   readonly pluginInstallStatus?: () => Promise<PluginInstallStatus>
   readonly pluginInstall?: (request: import('../appservice/contracts.js').PluginInstallLegacyRequest) => Promise<PluginInstallWriteOutcome>
@@ -185,12 +190,32 @@ function hasOnlyAllowedKeys(record: Record<string, unknown>, required: readonly 
 
 function isValidMcpBindingView(value: unknown): boolean {
   if (!isRecord(value)) return false
-  if (!hasOnlyAllowedKeys(value, ['mcpServerName', 'usageProtocol', 'unavailableFallbackText'], ['recommendedPresetRef', 'connectorRemoved'])) return false
+  if (!hasOnlyAllowedKeys(value, ['mcpServerName', 'usageProtocol', 'unavailableFallbackText'], ['recommendedPresetRef', 'connectorRemoved', 'ownershipScope', 'sourceRange', 'connectorRemovedReason', 'connectorRemovedAt'])) return false
   return typeof value.mcpServerName === 'string' && value.mcpServerName !== ''
     && typeof value.usageProtocol === 'string'
     && typeof value.unavailableFallbackText === 'string'
     && (value.recommendedPresetRef === undefined || typeof value.recommendedPresetRef === 'string')
     && (value.connectorRemoved === undefined || typeof value.connectorRemoved === 'boolean')
+    && (value.ownershipScope === undefined || (typeof value.ownershipScope === 'string' && ['personal', 'org', 'business_domain', 'business_scenario', 'company', 'sage_pack'].includes(value.ownershipScope)))
+    && (value.sourceRange === undefined || isValidSourceRangeView(value.sourceRange))
+    && (value.connectorRemovedReason === undefined || (typeof value.connectorRemovedReason === 'string' && value.connectorRemovedReason.length <= 64))
+    && (value.connectorRemovedAt === undefined || (typeof value.connectorRemovedAt === 'string' && !Number.isNaN(Date.parse(value.connectorRemovedAt))))
+}
+
+function isValidSourceRangeView(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (!hasOnlyAllowedKeys(value, ['connectionId', 'rangeMode', 'containerRefs', 'validationState'], [])) return false
+  if (typeof value.connectionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value.connectionId)) return false
+  if (value.rangeMode !== 'entire_connection' && value.rangeMode !== 'scoped_containers') return false
+  if (value.validationState !== 'pending' && value.validationState !== 'verified' && value.validationState !== 'inaccessible' && value.validationState !== 'unsupported' && value.validationState !== 'stale') return false
+  if (!Array.isArray(value.containerRefs) || value.containerRefs.length > 64) return false
+  return value.containerRefs.every((raw) => {
+    if (!isRecord(raw)) return false
+    if (!hasOnlyAllowedKeys(raw, ['externalId', 'isDynamicContainer'], ['label'])) return false
+    return typeof raw.externalId === 'string' && raw.externalId !== ''
+      && (raw.label === undefined || typeof raw.label === 'string')
+      && typeof raw.isDynamicContainer === 'boolean'
+  })
 }
 
 /** R8 + MKB-06: the detail DTO is closed — a base summary plus entries, or the named unavailable. */
@@ -642,6 +667,42 @@ export function createAttentionReadRunner(options: LocalSystemRunnerOptions): ()
   }
 }
 
+function isExcelDiffLocalOutcome(value: unknown): value is ExcelDiffLocalOutcome {
+  if (!isRecord(value) || typeof value.state !== 'string') return false
+  if (value.state === 'opened' || value.state === 'read') {
+    return isRecord(value.review) && typeof value.review.reviewId === 'string' && value.review.reviewId !== ''
+  }
+  if (value.state === 'unsupported') {
+    return typeof value.code === 'string' && value.code !== '' && (value.side === 'original' || value.side === 'draft')
+  }
+  if (value.state === 'refused') return typeof value.code === 'string' && value.code !== ''
+  return value.state === 'discarded'
+}
+
+/** T-W3-04: open/read/discard the isolated workbook review. Opening reads two local files and
+ *  may open one window; every act is an explicit user act with a device-local side effect, so
+ *  the family rides the write admission (the read kernel would not cover the window/discard). */
+export function createExcelDiffReviewRunner(options: LocalSystemRunnerOptions): (request: ExcelDiffLocalRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<ExcelDiffLocalOutcome>({
+      correlation,
+      unavailableCode: 'excel-diff-unavailable',
+      validatesWriteValue: isExcelDiffLocalOutcome,
+      ports: {
+        ...createLocalSystemBasePorts(options),
+        write: async () => {
+          const run = options.excelDiffLocal
+          if (run === undefined) return { state: 'unavailable' as const }
+          const outcome = run(request)
+          return { state: 'allowed' as const, value: outcome }
+        },
+      },
+    })
+    return localSystemReply(result)
+  }
+}
+
 function isDiagnosticsOpenCrashDumpsOutcome(value: unknown): value is DiagnosticsOpenCrashDumpsOutcome {
   if (!isRecord(value)) return false
   if (value.state === 'opened') return hasExactKeys(value, ['state'])
@@ -982,7 +1043,9 @@ function isMcpServerView(value: unknown): boolean {
   if (!hasOnlyAllowedKeys(
     record,
     ['id', 'serverName', 'state', 'tools', 'transport'],
-    ['displayName', 'expandTemplates', 'credentialRefs', 'boundKnowledgeBaseId', 'editableConfig', 'allowFeedbackWithReadonly', 'updatedAt'],
+    ['displayName', 'expandTemplates', 'credentialRefs', 'boundKnowledgeBaseId', 'editableConfig', 'allowFeedbackWithReadonly', 'updatedAt',
+      'connectionId', 'connectorType', 'accountId', 'verifiedAccountSummary', 'authState', 'permissionTier',
+      'boundKnowledgeBaseIds', 'affectedExpertIds', 'affectedWorkflowSlugs'],
   )) {
     return false
   }
@@ -998,6 +1061,15 @@ function isMcpServerView(value: unknown): boolean {
     && (record.editableConfig === undefined || isMcpEditableConfigView(record.editableConfig))
     && (record.allowFeedbackWithReadonly === undefined || typeof record.allowFeedbackWithReadonly === 'boolean')
     && (record.updatedAt === undefined || typeof record.updatedAt === 'string')
+    && (record.connectionId === undefined || (typeof record.connectionId === 'string' && record.connectionId !== ''))
+    && (record.connectorType === undefined || (typeof record.connectorType === 'string' && record.connectorType !== ''))
+    && (record.accountId === undefined || (typeof record.accountId === 'string' && record.accountId !== ''))
+    && (record.verifiedAccountSummary === undefined || record.verifiedAccountSummary === null || typeof record.verifiedAccountSummary === 'string')
+    && (record.authState === undefined || record.authState === 'authorized' || record.authState === 'reauth_required' || record.authState === 'unauthorized' || record.authState === 'revoked')
+    && (record.permissionTier === undefined || record.permissionTier === 'read_only' || record.permissionTier === 'draft_write')
+    && (record.boundKnowledgeBaseIds === undefined || (Array.isArray(record.boundKnowledgeBaseIds) && record.boundKnowledgeBaseIds.every((id) => typeof id === 'string')))
+    && (record.affectedExpertIds === undefined || (Array.isArray(record.affectedExpertIds) && record.affectedExpertIds.every((id) => typeof id === 'string')))
+    && (record.affectedWorkflowSlugs === undefined || (Array.isArray(record.affectedWorkflowSlugs) && record.affectedWorkflowSlugs.every((slug) => typeof slug === 'string')))
 }
 
 function isMcpReadValue(value: unknown): value is { readonly state: 'read', readonly servers: readonly unknown[], readonly mountNote: string } {
@@ -1009,20 +1081,39 @@ function isMcpReadValue(value: unknown): value is { readonly state: 'read', read
     && Array.isArray(record.servers) && record.servers.every(isMcpServerView)
 }
 
+function isOperationStepReceipts(value: unknown): boolean {
+  if (!Array.isArray(value)) return false
+  return value.every((item) => isRecord(item)
+    && typeof item.operationId === 'string' && item.operationId !== ''
+    && typeof item.stepKey === 'string'
+    && typeof item.state === 'string'
+    && typeof item.retryableSingleStep === 'boolean')
+}
+
 function isMcpWriteOutcome(value: unknown): value is McpWriteOutcome {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   if (record.state === 'saved') {
-    return hasOnlyAllowedKeys(record, ['server', 'state'], ['restartRequired', 'createdBaseId'])
+    return hasOnlyAllowedKeys(record, ['server', 'state'], ['restartRequired', 'createdBaseId', 'operationSteps'])
       && isMcpServerView(record.server)
       && (record.restartRequired === undefined || typeof record.restartRequired === 'boolean')
       && (record.createdBaseId === undefined || (typeof record.createdBaseId === 'string' && record.createdBaseId !== ''))
+      && (record.operationSteps === undefined || isOperationStepReceipts(record.operationSteps))
   }
   if (record.state === 'deleted') {
-    return hasExactKeys(record, ['id', 'state']) && typeof record.id === 'string' && record.id !== ''
+    return hasOnlyAllowedKeys(record, ['id', 'state'], ['operationSteps'])
+      && typeof record.id === 'string' && record.id !== ''
+      && (record.operationSteps === undefined || isOperationStepReceipts(record.operationSteps))
   }
   if (record.state === 'probed') {
     return hasExactKeys(record, ['result', 'state']) && isMcpProbeResultView(record.result)
+  }
+  if (record.state === 'smoke-checked') {
+    return hasExactKeys(record, ['report', 'state'])
+      && isRecord(record.report)
+      && typeof record.report.ok === 'boolean'
+      && typeof record.report.toolCount === 'number'
+      && typeof record.report.handshakeMs === 'number'
   }
   if (record.state === 'restarting') {
     return hasExactKeys(record, ['state'])
@@ -1033,6 +1124,13 @@ function isMcpWriteOutcome(value: unknown): value is McpWriteOutcome {
       && typeof record.credentialRef === 'string' && record.credentialRef !== ''
       && typeof record.resource === 'string' && record.resource !== ''
       && (record.expiresAt === null || typeof record.expiresAt === 'string')
+  }
+  if (record.state === 'revoked') {
+    return hasOnlyAllowedKeys(record, ['local', 'remote', 'serverName', 'state'], ['code'])
+      && typeof record.serverName === 'string' && record.serverName !== ''
+      && (record.remote === 'revoked' || record.remote === 'unavailable' || record.remote === 'failed')
+      && (record.local === 'cleared' || record.local === 'vault-only')
+      && (record.code === undefined || (typeof record.code === 'string' && record.code !== ''))
   }
   if (record.state === 'refused' || record.state === 'unavailable') {
     return hasExactKeys(record, ['code', 'state']) && typeof record.code === 'string' && record.code !== ''
@@ -1083,7 +1181,9 @@ export function createMcpWriteRunner(options: LocalSystemRunnerOptions): (reques
                 ? options.mcpProbe === undefined ? undefined : await options.mcpProbe(request)
                 : request.action === 'restart-host'
                   ? options.mcpRestartHost === undefined ? undefined : await options.mcpRestartHost({ force: request.force === true })
-                  : options.mcpOAuth === undefined ? undefined : await options.mcpOAuth(request)
+                  : request.action === 'smoke-check'
+                    ? options.mcpSmokeCheck === undefined ? undefined : await options.mcpSmokeCheck(request)
+                    : options.mcpOAuth === undefined ? undefined : await options.mcpOAuth(request)
           if (written === undefined
             || (beforeStatus !== undefined && options.vault?.status() !== beforeStatus)) {
             return { state: 'unavailable' as const }
@@ -1132,8 +1232,9 @@ function isPluginInstallReadValue(value: unknown): value is PluginInstallStatus 
 
 function isPluginInstallWriteValue(value: unknown): value is PluginInstallWriteOutcome {
   if (!isRecord(value)) return false
-  if (hasExactKeys(value, ['job', 'state']) && value.state === 'accepted') {
+  if (hasOnlyAllowedKeys(value, ['job', 'state'], ['operationSteps']) && value.state === 'accepted') {
     return isPluginInstallJobView(value.job)
+      && (value.operationSteps === undefined || isOperationStepReceipts(value.operationSteps))
   }
   if (hasExactKeys(value, ['code', 'state']) && (value.state === 'refused' || value.state === 'unavailable')) {
     return typeof value.code === 'string' && value.code !== ''

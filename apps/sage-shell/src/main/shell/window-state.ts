@@ -12,7 +12,7 @@ import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 export const WINDOW_STATE_SCHEMA_VERSION = 'sage.window-state.v1'
 export const DEFAULT_WINDOW_WIDTH = 1280
 export const DEFAULT_WINDOW_HEIGHT = 840
-export const MIN_WINDOW_WIDTH = 880
+export const MIN_WINDOW_WIDTH = 800
 export const MIN_WINDOW_HEIGHT = 600
 const MAX_WINDOW_STATE_BYTES = 4_096
 const MIN_VISIBLE_OVERLAP_W = 120

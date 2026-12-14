@@ -33,6 +33,9 @@ function parseBuildStamp(resourcesPath: string): ReadoutBuildStamp | null {
   const distribution = (product as { distribution?: unknown }).distribution
   const trialBuild = (product as { trialBuild?: unknown }).trialBuild
   const rawFeedUrl = (product as { updateFeedUrl?: unknown }).updateFeedUrl
+  const rawCloudCommerceBaseUrl = (product as { cloudCommerceBaseUrl?: unknown }).cloudCommerceBaseUrl
+  const rawCloudCommerceWebsiteUrl = (product as { cloudCommerceWebsiteUrl?: unknown }).cloudCommerceWebsiteUrl
+  const rawCloudStoreMcpUrl = (product as { cloudStoreMcpUrl?: unknown }).cloudStoreMcpUrl
   const signingMode = (signing as { mode?: unknown }).mode
   const notarized = (signing as { notarized?: unknown }).notarized
   if (typeof distribution !== 'string' || distribution === ''
@@ -40,5 +43,23 @@ function parseBuildStamp(resourcesPath: string): ReadoutBuildStamp | null {
     || typeof signingMode !== 'string' || signingMode === ''
     || typeof notarized !== 'boolean') return null
   const updateFeedUrl = typeof rawFeedUrl === 'string' && rawFeedUrl.trim() !== '' ? rawFeedUrl.trim() : undefined
-  return { distribution, trialBuild, signingMode, notarized, ...(updateFeedUrl === undefined ? {} : { updateFeedUrl }) }
+  const cloudCommerceBaseUrl = typeof rawCloudCommerceBaseUrl === 'string' && rawCloudCommerceBaseUrl.trim() !== ''
+    ? rawCloudCommerceBaseUrl.trim()
+    : undefined
+  const cloudCommerceWebsiteUrl = typeof rawCloudCommerceWebsiteUrl === 'string' && rawCloudCommerceWebsiteUrl.trim() !== ''
+    ? rawCloudCommerceWebsiteUrl.trim()
+    : undefined
+  const cloudStoreMcpUrl = typeof rawCloudStoreMcpUrl === 'string' && rawCloudStoreMcpUrl.trim() !== ''
+    ? rawCloudStoreMcpUrl.trim()
+    : undefined
+  return {
+    distribution,
+    trialBuild,
+    signingMode,
+    notarized,
+    ...(updateFeedUrl === undefined ? {} : { updateFeedUrl }),
+    ...(cloudCommerceBaseUrl === undefined ? {} : { cloudCommerceBaseUrl }),
+    ...(cloudCommerceWebsiteUrl === undefined ? {} : { cloudCommerceWebsiteUrl }),
+    ...(cloudStoreMcpUrl === undefined ? {} : { cloudStoreMcpUrl }),
+  }
 }

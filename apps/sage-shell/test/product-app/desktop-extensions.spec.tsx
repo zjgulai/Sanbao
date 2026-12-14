@@ -51,7 +51,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
   it('shows the three active extension tabs with honest counts, the tool row and the named not-wired data area, without zombie 智能体 tab', async () => {
     const container = await mount(createElement(ExtensionsPage))
     expect(container.querySelector('h1')?.textContent).toBe('扩展管理')
-    expect(container.textContent).toContain('管理本机已安装的插件、技能和连接器。')
+    expect(container.textContent).toContain('管理本机已安装的扩展包、连接器和技能。')
     // Tool row: market entry, local refresh, installed search.
     expect(control(container, '市场')).not.toBeNull()
     expect(control(container, '刷新已安装项')).not.toBeNull()
@@ -60,58 +60,60 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'sanbao-fixture')
     await act(async () => { search.dispatchEvent(new Event('input', { bubbles: true })) })
     expect(search.value).toBe('sanbao-fixture')
-    // Three tabs, 插件 selected. 技能 counts the preset catalogue and 连接器 the built-in
-    // MCP schemas; 插件 keeps the honest dash while runtime is unread; 智能体 tab is retired (E04).
+    // Four tabs, 扩展包 selected. 技能 counts the preset catalogue and 连接器 the built-in
+    // MCP schemas; 扩展包 keeps the honest dash while runtime is unread; 市场 carries no count;
+    // 智能体 tab is retired (E04).
     const tablist = container.querySelector('[role="tablist"][aria-label="扩展类型"]')!
-    expect(tablist.querySelectorAll('[role="tab"]')).toHaveLength(3)
+    expect(tablist.querySelectorAll('[role="tab"]')).toHaveLength(4)
+    expect(tab(container, '市场').textContent).toBe('市场')
     expect(tablist.querySelector('[role="tab"][aria-label="智能体"]')).toBeNull()
-    expect(tab(container, '插件').textContent).toContain('—')
-    expect(tab(container, '插件').textContent).not.toContain('0')
+    expect(tab(container, '扩展包').textContent).toContain('—')
+    expect(tab(container, '扩展包').textContent).not.toContain('0')
     const catalog = presetSkillCatalog()
     expect(catalog.total).toBeGreaterThan(200)
     expect(catalog.groups).toHaveLength(8)
     expect(tab(container, '技能').textContent).toContain(String(catalog.total))
     expect(tab(container, '连接器').textContent).toContain('4')
-    expect(tab(container, '插件').getAttribute('aria-selected')).toBe('true')
+    expect(tab(container, '扩展包').getAttribute('aria-selected')).toBe('true')
     expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
     // Each tab keeps the same named not-wired area; counts never become numbers.
     for (const label of ['技能', '连接器']) {
       await click(tab(container, label))
       expect(tab(container, label).getAttribute('aria-selected')).toBe('true')
       expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
-      expect(tab(container, '插件').textContent).toContain('—')
+      expect(tab(container, '扩展包').textContent).toContain('—')
     }
     // "No provider" is never rendered as the observed store-empty wording.
     expect(container.textContent).not.toContain('暂无已安装')
     expect(container.textContent).not.toContain('从市场安装或本地上传的扩展会显示在这里')
   })
 
-  it('keeps the ADR-0306 添加 MCP inside the connector tab and omits the retired 智能体 tab', async () => {
+  it('keeps the ADR-0306 添加连接 inside the connector tab and omits the retired 智能体 tab', async () => {
     const container = await mount(createElement(ExtensionsPage))
     expect(container.querySelector('[role="tab"][aria-label="智能体"]')).toBeNull()
-    expect(control(container, '添加插件')).not.toBeNull()
+    expect(control(container, '添加扩展包')).not.toBeNull()
     await click(tab(container, '技能'))
     expect(control(container, '添加技能')).not.toBeNull()
     await click(tab(container, '连接器'))
-    expect(control(container, '添加 MCP')).not.toBeNull()
-    await click(control(container, '添加 MCP'))
-    expect(container.querySelector('[aria-label="添加自定义 MCP"]')).not.toBeNull()
+    expect(control(container, '添加连接')).not.toBeNull()
+    await click(control(container, '添加连接'))
+    expect(container.querySelector('[aria-label="添加自定义连接"]')).not.toBeNull()
     await click(control(container, '取消'))
-    expect(container.querySelector('[aria-label="添加自定义 MCP"]')).toBeNull()
+    expect(container.querySelector('[aria-label="添加自定义连接"]')).toBeNull()
     expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
   })
 
   it('opens the plugin add menu with the two observed entries and answers the named refusal (installed.plugins.add.open)', async () => {
     const container = await mount(createElement(ExtensionsPage))
-    await click(control(container, '添加插件'))
-    const menu = container.querySelector('[role="menu"][aria-label="插件添加菜单"]') as HTMLElement
+    await click(control(container, '添加扩展包'))
+    const menu = container.querySelector('[role="menu"][aria-label="扩展包添加菜单"]') as HTMLElement
     expect(menu).not.toBeNull()
     const items = menu.querySelectorAll('[role="menuitem"]')
     expect(items).toHaveLength(2)
     expect(items[0]!.textContent).toContain('通过对话创建')
-    expect(items[0]!.textContent).toContain('在新任务中创建个性化 Plugin，并保存在本地使用。')
+    expect(items[0]!.textContent).toContain('在新任务中创建个性化扩展包，并保存在本地使用。')
     expect(items[1]!.textContent).toContain('从扩展市场安装')
-    expect(items[1]!.textContent).toContain('前往统一插件市场完成预检与世代持久化安装。')
+    expect(items[1]!.textContent).toContain('前往「市场」完成安全校验并安装到本地。')
     await click(items[0] as HTMLElement)
     expect(statusNote(container).textContent).toBe('可在扩展市场安装连接器与技能包，或直接在代码文件夹管理本地扩展。')
   })
@@ -125,8 +127,8 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     const items = menu.querySelectorAll('[role="menuitem"]')
     expect(items).toHaveLength(2)
     expect(items[0]!.textContent).toContain('通过对话创建')
-    expect(items[0]!.textContent).toContain('在新任务中创建个性化 Skill，并保存在本地使用。')
-    expect(items[1]!.textContent).toContain('上传 Skill')
+    expect(items[0]!.textContent).toContain('在新任务中创建个性化技能，并保存在本地使用。')
+    expect(items[1]!.textContent).toContain('导入本地技能')
     expect(items[1]!.textContent).toContain('选择包含 SKILL.md 的技能文件夹，仅安装到本机。')
     await click(items[1] as HTMLElement)
     expect(statusNote(container).textContent).toBe('可在扩展市场安装连接器与技能包，或直接在代码文件夹管理本地扩展。')
@@ -138,13 +140,13 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     await click(control(container, '市场'))
     const market = container.querySelector('section[aria-label="扩展市场"]') as HTMLElement
     expect(market).not.toBeNull()
-    expect(market.querySelector('h1')?.textContent).toBe('发现 Skills')
-    expect(market.textContent).toContain('聚焦 效率提升、内容创作、官方精选。')
+    expect(market.querySelector('h1')?.textContent).toBe('发现 技能')
+    expect(market.textContent).toContain('聚焦 10 类经营场景与官方精选技能。')
     // Top bar: back entry, three kind tabs, market refresh, market search.
     expect(control(market, '已安装')).not.toBeNull()
-    const tabs = market.querySelector('[role="tablist"][aria-label="扩展类型"]')!
+    const tabs = market.querySelector('[role="tablist"][aria-label="市场分类"]')!
     expect(tabs.querySelectorAll('[role="tab"]')).toHaveLength(3)
-    expect(market.querySelector('[role="tab"][aria-label="技能"]')?.getAttribute('aria-selected')).toBe('true')
+    expect(market.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="技能"]')?.getAttribute('aria-selected')).toBe('true')
     // B4-04 (ADR-0442 Q3-10): 「刷新市场」 is gone — it polled no provider and only printed a
     // refusal note. The absence is asserted below with the rest of the deletions.
     expect(market.querySelector('[aria-label="刷新市场"]')).toBeNull()
@@ -182,28 +184,24 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
   it('switches the market between plugins and connectors with their real headings (market.plugins.registry / market.connectors.default)', async () => {
     const container = await mount(createElement(ExtensionsPage))
     await click(control(container, '市场'))
-    expect(container.querySelector('h1')?.textContent).toBe('发现 Plugins')
-    expect(container.textContent).toContain('预装与策展插件；社区目录只做发现与兼容性预审。')
-    expect(container.querySelector('[role="tab"][aria-label="插件"]')?.getAttribute('aria-selected')).toBe('true')
-    // T16 (ADR-0477): the 插件 tab is the registry-driven market — three layers render from
-    // the generated registry; the catalog feed degrades to its named unavailable when no
-    // provider answers (this mount stubs no fetch).
+    expect(container.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 扩展包')
+    expect(container.textContent).toContain('预装与 Sage 官方策展扩展包；首批仅上架 BrowserSkill 与 ModLens。')
+    expect(container.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="扩展包"]')?.getAttribute('aria-selected')).toBe('true')
+    // T16 (ADR-0477) + ADR-0652 D2: the 扩展包 tab is the Sage-official registry-driven market —
+    // two layers from the generated registry; the community catalog is retired.
     expect(container.querySelector('section[aria-label="预装插件"]')).not.toBeNull()
     expect(container.querySelector('section[aria-label="推荐插件"]')).not.toBeNull()
-    expect(container.querySelector('section[aria-label="社区目录"]')).not.toBeNull()
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
-    expect(container.querySelector('section[aria-label="社区目录"]')?.textContent).toContain('社区目录暂时读不出来')
-    expect(container.textContent).not.toContain('market-provider-unavailable')
-    await click(container.querySelector('[role="tab"][aria-label="连接器"]') as HTMLElement)
-    expect(container.querySelector('h1')?.textContent).toBe('发现 Connectors')
-    expect(container.textContent).toContain('聚焦 内容创作、知识研究。')
-    expect(statusNote(container).textContent).toBe('已接入标准 MCP 连接器目录，查看详情后可直接写入本机 MCP 配置。')
+    expect(container.querySelector('section[aria-label="社区目录"]')).toBeNull()
+    await click(container.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="连接器"]') as HTMLElement)
+    expect(container.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 连接器')
+    expect(container.textContent).toContain('聚焦 6 类标准系统连接器，按需接入授权能力。')
+    expect(statusNote(container).textContent).toBe('已接入标准连接目录，查看详情后可直接写入本机连接配置。')
     expect(container.textContent).not.toContain('扩展市场即将开放')
     expect(container.textContent).not.toContain('暂无')
     expect(control(container, '查看 GitHub 详情')).not.toBeNull()
     expect(control(container, '查看 Context7 详情')).not.toBeNull()
     const catButtons = [...container.querySelectorAll('[aria-label="市场类别"] button')].map((b) => b.textContent)
-    expect(catButtons).toEqual(['全部', '精选', '代码开发', '内容创作', '办公效率'])
+    expect(catButtons).toEqual(['全部', '精选', '电商平台', '广告与营销', '数据与搜索', '社媒与即时通讯', '文档与协同', 'ERP 与物流'])
   })
 })
 
@@ -263,7 +261,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     expect(container.textContent).toContain('Beta 插件')
     // The empty sentence must not appear beside real entries.
     expect(container.textContent).not.toContain('暂无已安装扩展')
-    expect(tab(container, '插件').textContent).toContain('2')
+    expect(tab(container, '扩展包').textContent).toContain('2')
   })
 
   /**
@@ -301,7 +299,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     const container = await mount(createElement(ExtensionsPage, { controller }))
     expect(refresh).toHaveBeenCalledTimes(1)
     // The plugins tab carries the real count; the other three keep the honest dash.
-    expect(tab(container, '插件').textContent).toContain('0')
+    expect(tab(container, '扩展包').textContent).toContain('0')
     expect(tab(container, '技能').textContent).toContain(String(presetSkillCatalog().total))
     expect(tab(container, '连接器').textContent).toContain('4')
     expect(container.querySelector('[role="tab"][aria-label="智能体"]')).toBeNull()
@@ -318,7 +316,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
   it('never renders the observed empty copy while the store is unavailable', async () => {
     const { controller } = stubController({ kind: 'unavailable', code: 'extensions-store-unavailable' })
     const container = await mount(createElement(ExtensionsPage, { controller }))
-    expect(tab(container, '插件').textContent).toContain('—')
+    expect(tab(container, '扩展包').textContent).toContain('—')
     expect(container.textContent).not.toContain('暂无已安装扩展')
     expect(container.textContent).not.toContain('从市场安装或本地上传的扩展会显示在这里')
     expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
@@ -383,7 +381,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     // Positive: the empty read reaches the pane — a real 0 with the observed empty copy.
     const empty = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/.sage/extensions'])
-    expect(tab(empty, '插件').textContent).toContain('0')
+    expect(tab(empty, '扩展包').textContent).toContain('0')
     expect(empty.textContent).toContain('暂无已安装扩展')
     expect(empty.textContent).toContain('从市场安装或本地上传的扩展会显示在这里。')
     // Negative control 1: a non-empty read renders its entries and never the empty copy.
@@ -399,7 +397,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
       },
     }
     const populated = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
-    expect(tab(populated, '插件').textContent).toContain('1')
+    expect(tab(populated, '扩展包').textContent).toContain('1')
     expect(populated.textContent).toContain('Alpha 插件')
     expect(populated.textContent).toContain('1.2.0')
     expect(populated.textContent).not.toContain('暂无已安装扩展')
@@ -409,7 +407,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     const refused = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
     expect(statusNote(refused).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
     expect(refused.textContent).not.toContain('暂无已安装扩展')
-    expect(tab(refused, '插件').textContent).toContain('—')
+    expect(tab(refused, '扩展包').textContent).toContain('—')
   })
 
   it('drives the real store controller over a stubbed global fetch for skills, connectors, agents, and the add menus with positive and negative controls (QDR.P04.installed.skills.empty / connectors.empty / agents.empty / plugins.add.open / skills.add.open)', async () => {
@@ -431,8 +429,8 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     expect(fetcher).toHaveBeenCalledWith('/.sage/extensions', expect.any(Object))
 
     // 1. QDR.P04.installed.plugins.add.open over real controller
-    await click(control(container, '添加插件'))
-    const pluginMenu = container.querySelector('[role="menu"][aria-label="插件添加菜单"]')
+    await click(control(container, '添加扩展包'))
+    const pluginMenu = container.querySelector('[role="menu"][aria-label="扩展包添加菜单"]')
     expect(pluginMenu).not.toBeNull()
     expect(pluginMenu?.textContent).toContain('通过对话创建')
     expect(pluginMenu?.textContent).toContain('从扩展市场安装')
@@ -453,7 +451,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     const skillMenu = container.querySelector('[role="menu"][aria-label="技能添加菜单"]')
     expect(skillMenu).not.toBeNull()
     expect(skillMenu?.textContent).toContain('通过对话创建')
-    expect(skillMenu?.textContent).toContain('上传 Skill')
+    expect(skillMenu?.textContent).toContain('导入本地技能')
 
     // 3. QDR.P04.installed.connectors.empty over real controller
     await click(tab(container, '连接器'))
@@ -468,6 +466,29 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
       expect(statusNote(refused).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
       expect(statusNote(refused).textContent).not.toContain('extensions-home-absent')
     }
+  })
+
+  it('shows 我的连接 count above the connector catalog (T-W2-02)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/.sage/extensions/mcp') {
+        return Response.json({
+          state: 'read', mountNote: '下次启动时挂载',
+          servers: [
+            { id: 'a', serverName: 'amazon-seller-a', transport: 'streamable-http', state: 'mounted', tools: ['list_orders'] },
+            { id: 'b', serverName: 'amazon-seller-b', transport: 'streamable-http', state: 'saved', tools: [] },
+          ],
+        })
+      }
+      return Response.json({ state: 'unavailable', code: 'not-found' }, { status: 404 })
+    }))
+    const container = await mount(createElement(ExtensionsPage))
+    await click(control(container, '市场'))
+    await click(container.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="连接器"]') as HTMLElement)
+    await act(async () => { await Promise.resolve() })
+    const mine = container.querySelector('section[aria-label="我的连接"]')
+    expect(mine?.textContent).toContain('已连 2 个')
+    expect(control(container, '去扩展管理')).not.toBeNull()
   })
 
   it('drives the market default views (skills, plugins, connectors) over the real extensions controller with read vs unavailable negative controls (QDR.P04.market.skills.default / plugins.default / connectors.default)', async () => {
@@ -488,24 +509,23 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     await click(control(readMarket, '市场'))
     const topbar = readMarket.querySelector('[aria-label="市场工具"]')!
     expect(topbar.getAttribute('data-installed-plugins-count')).toBe('0')
-    expect(readMarket.querySelector('h1')?.textContent).toBe('发现 Plugins')
-    await click(readMarket.querySelector('[role="tab"][aria-label="技能"]') as HTMLElement)
-    expect(readMarket.querySelector('h1')?.textContent).toBe('发现 Skills')
+    expect(readMarket.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 扩展包')
+    await click(readMarket.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="技能"]') as HTMLElement)
+    expect(readMarket.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 技能')
     expect(readMarket.querySelector('[aria-label="市场工具"]')?.getAttribute('data-installed-plugins-count')).toBe('0')
-    await click(readMarket.querySelector('[role="tab"][aria-label="连接器"]') as HTMLElement)
-    expect(readMarket.querySelector('h1')?.textContent).toBe('发现 Connectors')
+    await click(readMarket.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="连接器"]') as HTMLElement)
+    expect(readMarket.querySelector('section[aria-label="扩展市场"] h1')?.textContent).toBe('发现 连接器')
     expect(readMarket.querySelector('[aria-label="市场工具"]')?.getAttribute('data-installed-plugins-count')).toBe('0')
 
     // Negative control: when the extensions route refuses, data-installed-plugins-count is
-    // unverified. The curated layers stay registry-driven (the store refusal does not touch
-    // them); only the remote catalog feed degrades to its named unavailable.
+    // unverified. The registry-driven layers stay readable; the retired community catalog
+    // must not reappear as a fallback.
     wire = { code: 'extensions-store-unavailable', stage: 'local-system', retryable: true, correlation: 'corr:mkt-neg' }
     const unavailMarket = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
     await click(control(unavailMarket, '市场'))
     expect(unavailMarket.querySelector('[aria-label="市场工具"]')?.getAttribute('data-installed-plugins-count')).toBe('unverified')
     expect(unavailMarket.querySelectorAll('section[aria-label="预装插件"] .market-snapshot-card').length).toBeGreaterThan(0)
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
-    expect(unavailMarket.querySelector('section[aria-label="社区目录"]')?.textContent).toContain('社区目录暂时读不出来，请稍后重试。')
+    expect(unavailMarket.querySelector('section[aria-label="社区目录"]')).toBeNull()
   })
 
   it('drives the market registry board plus the skills/connectors search, filter and detail states over the real extensions controller (QDR.P04.market.*)', async () => {
@@ -529,48 +549,20 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
         agents: { state: 'unavailable', code: 'extensions-home-absent' },
       },
     }
-    // T16: the catalog route answers its own closed DTO — the stub forks on the path so the
-    // store read and the catalog read stay two distinct wire facts.
-    const catalogWire = {
-      state: 'read',
-      capturedAt: '2026-11-14T00:00:00.000Z',
-      query: '',
-      total: 2,
-      items: [
-        {
-          name: 'alpha-plugin', title: 'Alpha Plugin', description: 'alpha 描述', version: '1.0.0',
-          category: '自动化', enginesDsh: '>=0.2.0-rc.2', peerStatus: 'ok',
-          publishedAt: '2026-11-01T00:00:00.000Z', homepage: 'https://example.com/alpha', repository: null,
-        },
-        {
-          name: 'beta-plugin', title: 'Beta Plugin', description: null, version: null,
-          category: null, enginesDsh: null, peerStatus: 'unknown',
-          publishedAt: null, homepage: null, repository: null,
-        },
-      ],
-    }
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      if (url.startsWith('/.sage/extensions/catalog')) {
-        const q = decodeURIComponent(/[?&]q=([^&]*)/.exec(url)?.[1] ?? '')
-        if (q === 'sanbao-fixture-no-match-20261114') {
-          return Response.json({ state: 'read', capturedAt: catalogWire.capturedAt, query: q, total: 0, items: [] })
-        }
-        return Response.json({ ...catalogWire, query: q })
-      }
-      return Response.json(wire)
-    }))
+    // T16: the store read is the only wire fact on this mount — the retired catalog route is
+    // no longer read by the market board.
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(wire)))
 
     const container = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
     await click(control(container, '市场'))
 
-    // 1. T16 market.plugins.registry: three layers projected from the generated registry.
+    // 1. T16 market.plugins.registry: two layers projected from the generated registry.
     const board = container.querySelector('section[aria-label="插件市场"]') as HTMLElement
     expect(board).not.toBeNull()
     const preinstalledSection = board.querySelector('section[aria-label="预装插件"]') as HTMLElement
     expect(preinstalledSection.querySelectorAll('.market-snapshot-card')).toHaveLength(2)
     const recommendedSection = board.querySelector('section[aria-label="推荐插件"]') as HTMLElement
-    expect(recommendedSection.querySelectorAll('.market-snapshot-card')).toHaveLength(6)
+    expect(recommendedSection.querySelectorAll('.market-snapshot-card')).toHaveLength(2)
 
     // 2. Card facts: tier/trust badges, peer compatibility, credentials and permissions are
     // all visible — no safety fact hides behind a detail page.
@@ -586,9 +578,12 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     // peers satisfy — the card must now say compatible and mounted instead of blocked.
     expect(translatorCard.textContent).toContain('兼容 0.2.2-rc.5')
     expect(translatorCard.textContent).toContain('运行时在位')
-    const imCard = recommendedSection.querySelector('[data-market-entry="@xmanrui/dsh-im"]') as HTMLElement
-    expect(imCard.textContent).toContain('兼容性待验证')
-    expect(imCard.textContent).toContain('pluginManager.inspect')
+    expect(sellerCard.textContent).toContain('属于专家 觅位（Amazon商品与搜索运营）')
+    const browserCard = recommendedSection.querySelector('[data-market-entry="@wxg-prc-cpg/browser-skill-dsh-plugin"]') as HTMLElement
+    expect(browserCard.textContent).toContain('兼容 0.2.2-rc.5')
+    const modlensCard = recommendedSection.querySelector('[data-market-entry="modlens"]') as HTMLElement
+    expect(modlensCard.textContent).toContain('兼容性待验证')
+    expect(modlensCard.textContent).toContain('pluginManager.inspect')
 
     // 3. Honest install disclosure: mounted preinstalled cards disable the install
     // affordance (已装载) — never a fake success either direction.
@@ -597,27 +592,21 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     expect(control(translatorCard as HTMLElement, 'Translator 已装载').disabled).toBe(true)
     expect(translatorCard.textContent).not.toContain('安装动作未接线')
 
-    // 4. Catalog feed: the proxied CDN slice renders with peer badges after the debounce.
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
-    const catalogSection = board.querySelector('section[aria-label="社区目录"]') as HTMLElement
-    expect(catalogSection.textContent).toContain('匹配 2 条')
-    const alphaCard = catalogSection.querySelector('[data-market-entry="alpha-plugin"]') as HTMLElement
-    expect(alphaCard.textContent).toContain('兼容 0.2.2-rc.5')
-    const betaCard = catalogSection.querySelector('[data-market-entry="beta-plugin"]') as HTMLElement
-    expect(betaCard.textContent).toContain('兼容性待验证')
+    // 4. ADR-0652 D2: the community catalog is retired; the market keeps the Sage-official
+    // registry only, and the first batch is exactly BrowserSkill + ModLens.
+    expect(board.querySelector('section[aria-label="社区目录"]')).toBeNull()
+    expect(recommendedSection.textContent).toContain('首批仅上架 BrowserSkill 与 ModLens')
 
-    // 5. The shared market search filters curated cards locally (catalog refetches on query).
+    // 5. The shared market search filters curated cards locally.
     const marketSearch = container.querySelector<HTMLInputElement>('input[aria-label="搜索市场"]')!
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(marketSearch, 'sanbao-fixture-no-match-20261114')
     await act(async () => { marketSearch.dispatchEvent(new Event('input', { bubbles: true })) })
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
     expect(preinstalledSection.querySelectorAll('.market-snapshot-card')).toHaveLength(0)
-    expect(catalogSection.textContent).toContain('没有匹配的目录条目')
+    expect(recommendedSection.querySelectorAll('.market-snapshot-card')).toHaveLength(0)
     await click(control(container, '清空市场搜索'))
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
 
     // Switch to Skills market
-    await click(container.querySelector('[role="tab"][aria-label="技能"]') as HTMLElement)
+    await click(container.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="技能"]') as HTMLElement)
 
     // 6. QDR.P04.market.skills.featured
     const featuredBtn = [...container.querySelectorAll<HTMLButtonElement>('[aria-label="市场类别"] button')].find(b => b.textContent === '精选')!
@@ -654,7 +643,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     await click(control(container, '返回技能市场'))
 
     // 11. QDR.P04.market.connectors.github.detail
-    await click(container.querySelector('[role="tab"][aria-label="连接器"]') as HTMLElement)
+    await click(container.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="连接器"]') as HTMLElement)
     await click(control(container, '查看 GitHub 详情'))
     expect(container.querySelector('section[aria-label="GitHub连接器详情"]')).not.toBeNull()
     expect(container.textContent).toContain('https://api.githubcopilot.com/mcp/')
@@ -702,7 +691,7 @@ describe('installed-extension matrix cards and full-page details (ADR-0491 D12)'
     expect(detail!.textContent).toContain('未配置')
     // The detail's configure entry returns to the list with the MCP form open.
     await click(control(container, '配置此连接器'))
-    expect(container.querySelector('[aria-label="添加自定义 MCP"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="添加自定义连接"]')).not.toBeNull()
     await click(control(container, '取消'))
     await click(tab(container, '连接器'))
     const cardAgain = container.querySelector('article[data-extension-id="mcp:github"]')!
@@ -737,7 +726,7 @@ describe('installed-extension matrix cards and full-page details (ADR-0491 D12)'
     const container = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
     await click(tab(container, '连接器'))
     await act(async () => { await Promise.resolve() })
-    const section = container.querySelector('[aria-label="已保存的 MCP 服务器"]')!
+    const section = container.querySelector('[aria-label="已保存的连接"]')!
     expect(section.textContent).toContain('github-prod')
     expect(section.textContent).toContain('已挂载')
     const card = container.querySelector('article[data-extension-id="srv-1"]')!
@@ -747,7 +736,7 @@ describe('installed-extension matrix cards and full-page details (ADR-0491 D12)'
     expect(detail!.textContent).toContain('streamable-http')
     expect(detail!.textContent).toContain('search_repositories')
     await click(control(container, '返回连接器'))
-    expect(container.querySelector('[aria-label="已保存的 MCP 服务器"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="已保存的连接"]')).not.toBeNull()
   })
 
   it('opens installed-entry detail and removes a local declaration', async () => {
@@ -876,7 +865,7 @@ describe('connector market install writes a real MCP row (W9-B-1 / ADR-0517)', (
   const openGithubDetail = async (container: HTMLElement) => {
     await click(control(container, '市场'))
     const market = container.querySelector('section[aria-label="扩展市场"]') as HTMLElement
-    await click(market.querySelector('[role="tab"][aria-label="连接器"]') as HTMLElement)
+    await click(market.querySelector('[role="tablist"][aria-label="市场分类"] [role="tab"][aria-label="连接器"]') as HTMLElement)
     await click(control(market, '查看 GitHub 详情'))
     return container.querySelector('section[aria-label="GitHub连接器详情"]') as HTMLElement
   }
@@ -1038,7 +1027,7 @@ describe('local skill folder import — main-owned pick + token (BR-65)', () => 
   const openSkillForm = async (container: HTMLElement) => {
     await click(tab(container, '技能'))
     await click(control(container, '添加技能'))
-    await click(container.querySelector('[role="menuitem"][aria-label="技能添加 上传 Skill"]') as HTMLElement)
+    await click(container.querySelector('[role="menuitem"][aria-label="技能添加 导入本地技能"]') as HTMLElement)
     return container.querySelector('section[aria-label="登记本机技能"]') as HTMLElement
   }
 
@@ -1104,11 +1093,11 @@ describe('local skill folder import — main-owned pick + token (BR-65)', () => 
     const { fetcher } = knowledgeFetch()
     vi.stubGlobal('fetch', fetcher)
     const container = await mountPage()
-    await click(control(container, '添加插件'))
-    await click(container.querySelector('[role="menuitem"][aria-label="插件添加 从扩展市场安装"]') as HTMLElement)
+    await click(control(container, '添加扩展包'))
+    await click(container.querySelector('[role="menuitem"][aria-label="扩展包添加 从扩展市场安装"]') as HTMLElement)
     expect(container.querySelector('section[aria-label="登记本机插件"]')).toBeNull()
     const market = container.querySelector('section[aria-label="扩展市场"]') as HTMLElement
     expect(market).not.toBeNull()
-    expect(market.querySelector('[role="tab"][aria-label="插件"]')?.getAttribute('aria-selected')).toBe('true')
+    expect(market.querySelector('[role="tab"][aria-label="扩展包"]')?.getAttribute('aria-selected')).toBe('true')
   })
 })

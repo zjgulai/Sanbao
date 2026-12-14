@@ -141,23 +141,29 @@ describe('inbox channels section (S047/S051/S052)', () => {
     expect(post?.body).toEqual({ action: 'channel-remove', channelId: 'INB-BBBBBBBB' })
   })
 
-  it('添加渠道 opens the form and posts channel-create with poll wake policy', async () => {
+  it('添加渠道 defaults to platform source and posts channel-create after filling chatId', async () => {
     const calls = stubFetch()
     const container = await mountSection()
     const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
     act(() => { button(region, '添加消息渠道').click() })
     await act(async () => {})
+    const sourceSelect = region.querySelector<HTMLSelectElement>('select[aria-label="接入方式"]')!
+    expect(sourceSelect.value).toBe('platform')
     const nameInput = region.querySelector<HTMLInputElement>('input[aria-label="渠道名称"]')!
+    const chatInput = region.querySelector<HTMLInputElement>('input[aria-label="平台会话 ID"]')!
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
     act(() => {
       setter.call(nameInput, '海外群')
       nameInput.dispatchEvent(new Event('input', { bubbles: true }))
+      setter.call(chatInput, 'oc_overseas_01')
+      chatInput.dispatchEvent(new Event('input', { bubbles: true }))
     })
     act(() => { button(region, '保存新渠道').click() })
     await act(async () => {})
     const post = channelPosts(calls).at(-1)
     expect(post?.body).toMatchObject({
-      action: 'channel-create', type: 'feishu', name: '海外群',
+      action: 'channel-create', type: 'feishu', name: '海外群', source: 'platform',
+      chatId: 'oc_overseas_01',
       wakePolicy: { mode: 'poll', intervalSec: 300 },
       deliveryMode: 'realtime',
     })
@@ -281,7 +287,7 @@ describe('inbox channels section (S047/S051/S052)', () => {
     await act(async () => {})
     expect(region.querySelector('input[aria-label="渠道名称"]')?.getAttribute('aria-required')).toBe('true')
     expect(button(region, '保存新渠道').getAttribute('aria-describedby')).toBe('inbox-channel-required-note')
-    expect(region.querySelector('#inbox-channel-required-note')?.textContent).toContain('名称必填。填好后才能保存渠道。')
+    expect(region.querySelector('#inbox-channel-required-note')?.textContent).toContain('名称与会话 ID 必填。填好后才能保存渠道。')
   })
 
   it('平台接入缺会话 ID 时保存按钮禁用', async () => {

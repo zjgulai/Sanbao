@@ -1,4 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATIC_REFUSAL_CODES } from '../../../contracts.js'
+import type { DesktopReadoutKnowledge } from '../client/client-readout-parsers.js'
+import { selectDesktopInput } from './session-family.js'
 import type { DesktopApprovalGrantScope, DesktopClarificationAnswer } from './session.js'
 import { isRecord } from '../../../../base/record.js'
 
@@ -126,3 +128,32 @@ export const editQueueItem = (itemId: string, text: string): Promise<SessionCont
 
 export const removeQueueItem = (itemId: string): Promise<SessionControlResult> =>
   post(PATHS.queue, { action: 'remove', itemId })
+
+function normalizeConnectorKey(value: string): string {
+  return value.trim().toLowerCase()
+}
+
+export async function expandConnectorKnowledgeScope(
+  connectorId: string,
+  readoutKnowledge: DesktopReadoutKnowledge | undefined,
+): Promise<SessionControlResult> {
+  if (readoutKnowledge?.state !== 'read') {
+    return { ok: false, code: 'connector-kb-unavailable', receiptState: null }
+  }
+  const wanted = normalizeConnectorKey(connectorId)
+  const matched = readoutKnowledge.bases.find((base) =>
+    base.kind === 'mcp'
+    && base.mcpBinding?.connectorRemoved !== true
+    && normalizeConnectorKey(base.mcpBinding?.mcpServerName ?? '') === wanted)
+  if (matched === undefined) {
+    return { ok: false, code: 'connector-kb-not-found', receiptState: null }
+  }
+  const outcome = await selectDesktopInput({ kind: 'knowledge', ref: matched.baseId })
+  if (outcome.kind === 'selected' || outcome.kind === 'cleared') {
+    return { ok: true, code: null, receiptState: null }
+  }
+  if (outcome.kind === 'refused') {
+    return { ok: false, code: outcome.code, receiptState: null }
+  }
+  return { ok: false, code: 'connector-kb-expand-unknown', receiptState: null }
+}

@@ -209,17 +209,20 @@ export type CloudBaseUrlResolution =
 
 /** The base URL is configuration, not code. Packaged builds have none until a production
  *  resource server exists; development builds read one injected, origin-only https URL. */
+const RESOURCE_INDICATOR_HOST = /^api(?:\.[^.]+)?\.sagegogo\.com$/iu
+
 export function resolveCloudCommerceBaseUrl(input: {
   readonly isPackaged: boolean
   readonly env: Readonly<Record<string, string | undefined>>
+  readonly buildStampBaseUrl?: string | null | undefined
 }): CloudBaseUrlResolution {
-  if (input.isPackaged) return { ok: false, code: 'cloud-not-configured' }
-  const raw = input.env.SAGE_CLOUD_COMMERCE_BASE_URL
-  if (raw === undefined || raw.trim() === '') return { ok: false, code: 'cloud-not-configured' }
+  const raw = input.isPackaged ? (input.buildStampBaseUrl ?? undefined) : input.env.SAGE_CLOUD_COMMERCE_BASE_URL
+  if (typeof raw !== 'string' || raw.trim() === '') return { ok: false, code: 'cloud-not-configured' }
   const verdict = validateMarketHttpsUrl(raw)
   if (!verdict.ok) return { ok: false, code: 'cloud-base-url-invalid' }
   const url = new URL(verdict.url)
   if (url.pathname !== '/' || url.search !== '' || url.hash !== '') return { ok: false, code: 'cloud-base-url-invalid' }
+  if (RESOURCE_INDICATOR_HOST.test(url.hostname)) return { ok: false, code: 'cloud-base-url-invalid' }
   return { ok: true, baseUrl: url.origin }
 }
 
@@ -444,13 +447,13 @@ function parseOrderDetail(body: unknown): CloudOrderDetail | null {
 
 // ---------- transport ----------
 
-async function readBounded(response: Response): Promise<string | 'too-large'> {
+export async function readBoundedCloudBody(response: Response, maxBytes = CLOUD_COMMERCE_MAX_BODY_BYTES): Promise<string | 'too-large'> {
   const declared = Number(response.headers.get('content-length') ?? '')
-  if (Number.isFinite(declared) && declared > CLOUD_COMMERCE_MAX_BODY_BYTES) return 'too-large'
+  if (Number.isFinite(declared) && declared > maxBytes) return 'too-large'
   const reader = response.body?.getReader()
   if (reader === undefined) {
     const text = await response.text()
-    return Buffer.byteLength(text, 'utf8') > CLOUD_COMMERCE_MAX_BODY_BYTES ? 'too-large' : text
+    return Buffer.byteLength(text, 'utf8') > maxBytes ? 'too-large' : text
   }
   const chunks: Uint8Array[] = []
   let total = 0
@@ -459,7 +462,7 @@ async function readBounded(response: Response): Promise<string | 'too-large'> {
     if (done) break
     if (value === undefined) continue
     total += value.byteLength
-    if (total > CLOUD_COMMERCE_MAX_BODY_BYTES) {
+    if (total > maxBytes) {
       await reader.cancel().catch(() => undefined)
       return 'too-large'
     }
@@ -507,7 +510,7 @@ export function createCloudCommerceClient(deps: CloudCommerceClientDeps): CloudC
         headers: { accept: 'application/json', authorization: `Bearer ${token}` },
         signal: deps.signal === undefined ? AbortSignal.timeout(timeoutMs) : AbortSignal.any([deps.signal, AbortSignal.timeout(timeoutMs)]),
       })
-      text = await readBounded(response)
+      text = await readBoundedCloudBody(response)
     } catch {
       return refuse('cloud-unreachable')
     }

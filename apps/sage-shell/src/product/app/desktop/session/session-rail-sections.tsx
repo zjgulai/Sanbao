@@ -174,11 +174,13 @@ export function JobsSection({ jobs, onRead }: {
 export function SideChatsSection({
   sideChats,
   matterRef,
+  onAdoptToMain,
   onChanged,
   localState,
 }: {
   readonly sideChats: DesktopSideChats
   readonly matterRef?: string
+  readonly onAdoptToMain?: (text: string) => void
   readonly onChanged?: () => void
   readonly localState?: SideChatLocalController
 }): ReactNode {
@@ -272,6 +274,40 @@ export function SideChatsSection({
     }
   }
 
+  const adoptAssistantReply = async (sideChatId: string, text: string): Promise<void> => {
+    if (local.read().busyKey !== null || text.trim() === '') return
+    setBusyKey(`adopt:${sideChatId}`)
+    try {
+      const outcome = await returnDesktopSideChat(sideChatId, text)
+      if (outcome.kind === 'accepted') {
+        setNote(`已采纳到主对话（记录 ${outcome.mainRequestId}）。`)
+        if (local.isCurrent()) {
+          onAdoptToMain?.(text)
+          onChanged?.()
+        }
+      } else if (outcome.kind === 'unknown') {
+        recordRefusal('带回主对话未确认', outcome.code)
+        setNote('采纳到主对话超时了，请先核对主对话。')
+      } else {
+        setNote(explainRefusal('采纳到主对话没成功', outcome.code))
+      }
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  const copySideChatReply = (text: string): void => {
+    const clipboard = navigator.clipboard
+    if (clipboard === undefined) {
+      setNote('当前环境不支持自动复制，请手动复制文本。')
+      return
+    }
+    void clipboard.writeText(text).then(
+      () => setNote('已复制改写文案。'),
+      () => setNote('复制改写文案失败。'),
+    )
+  }
+
   const runReturn = async (sideChatId: string) => {
     if (local.read().busyKey !== null) return
     const lastViewedAssistant = viewed?.sideChatId === sideChatId
@@ -329,7 +365,23 @@ export function SideChatsSection({
           <strong>侧聊 {viewed.sideChatId} 消息记录（{viewed.messages.length}）</strong>
           {viewed.messages.length === 0
             ? <p className="control-note">该侧聊尚无消息。</p>
-            : <ul>{viewed.messages.map((msg, idx) => <li key={idx}><strong>{msg.role === 'user' ? '你' : 'Sage'}：</strong>{msg.text}</li>)}</ul>}
+            : <ul>{viewed.messages.map((msg, idx) => <li key={idx} className="side-chat-bubble" data-role={msg.role}>
+              <div><strong>{msg.role === 'user' ? '你' : 'Sage'}：</strong>{msg.text}</div>
+              {msg.role === 'assistant'
+                ? <div className="side-chat-bubble-actions">
+                  <button type="button" className="text-button" aria-label={`采纳回复到主会话 ${String(idx)}`}
+                    disabled={busyKey !== null}
+                    onClick={() => { void adoptAssistantReply(viewed.sideChatId, msg.text) }}>
+                    采纳到主会话
+                  </button>
+                  <button type="button" className="text-button" aria-label={`复制侧聊回复 ${String(idx)}`}
+                    disabled={busyKey !== null}
+                    onClick={() => copySideChatReply(msg.text)}>
+                    复制改写文案
+                  </button>
+                </div>
+                : null}
+            </li>)}</ul>}
         </div>
         : null}
       <button type="button" className="text-button" aria-label="新建侧聊" disabled={busyKey !== null} onClick={() => { void runCreate() }}>新建侧聊（派生主对话）</button>

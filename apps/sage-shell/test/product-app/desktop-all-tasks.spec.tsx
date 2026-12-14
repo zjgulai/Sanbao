@@ -88,7 +88,7 @@ describe('全部任务 table over the matterList projection (R4)', () => {
     const [first, second, third] = rows(container)
     expect(first?.textContent).toContain('事项 a1')
     expect(first?.textContent).toContain('设计工作区')
-    expect(first?.textContent).toContain('待我处理')
+    expect(first?.textContent).toContain('待决定')
     expect(first?.textContent).toContain('2026-11-06')
     expect(second?.textContent).toContain('事项 c1')
     expect(second?.textContent).toContain('待验收')
@@ -99,7 +99,7 @@ describe('全部任务 table over the matterList projection (R4)', () => {
 
   it('takes every chip count from matterList.counts, the same source as the sidebar badges', async () => {
     const container = await mount({ matterList: THREE_WAY })
-    expect(chips(container).map(chip => chip.textContent)).toEqual(['全部4', '待我处理1', '进行中2', '待验收1'])
+    expect(chips(container).map(chip => chip.textContent)).toEqual(['全部4', '进行中2', '待决定1', '已完成0', '已取消0'])
     expect(page(container, '全部任务')?.querySelector('.partition-count')?.textContent).toBe('4')
 
     const badgeOf = (label: string) => container.querySelector<HTMLElement>(`button[aria-label="${label}"] .sidebar-badge`)?.textContent
@@ -109,14 +109,42 @@ describe('全部任务 table over the matterList projection (R4)', () => {
 
   it('filters rows by partition without changing the counts', async () => {
     const container = await mount({ matterList: THREE_WAY })
-    await click(chips(container)[1]!)
+    await click(chips(container)[2]!)
     expect(rows(container).map(row => row.textContent)).toHaveLength(1)
     expect(rows(container)[0]?.textContent).toContain('事项 a1')
-    expect(chips(container).map(chip => chip.textContent)).toEqual(['全部4', '待我处理1', '进行中2', '待验收1'])
+    expect(chips(container).map(chip => chip.textContent)).toEqual(['全部4', '进行中2', '待决定1', '已完成0', '已取消0'])
 
-    await click(chips(container)[2]!)
+    await click(chips(container)[1]!)
     expect(rows(container).map(row => row.textContent)).toHaveLength(2)
     expect(rows(container)[1]?.textContent).toContain('事项 p2')
+  })
+
+  it('B2: renders the five persisted states and keeps terminal rows out of 进行中/待决定', async () => {
+    const withTerminal: DesktopMatterList = {
+      state: 'read', code: null,
+      items: [
+        item('p1', 'in-progress'),
+        item('done', 'in-progress', { lifecycle: 'archived', terminal: 'completed' }),
+        item('stop', 'action', { lifecycle: 'archived', terminal: 'cancelled' }),
+        item('decide', 'action'),
+      ],
+      counts: { all: 4, action: 1, inProgress: 1, acceptance: 0, completed: 1, cancelled: 1 },
+    }
+    const container = await mount({ matterList: withTerminal })
+    expect(chips(container).map(chip => chip.textContent)).toEqual(['全部4', '进行中1', '待决定1', '已完成1', '已取消1'])
+
+    await click(chips(container)[4]!)
+    expect(rows(container).map(row => row.textContent)).toHaveLength(1)
+    expect(rows(container)[0]?.textContent).toContain('事项 stop')
+    expect(rows(container)[0]?.textContent).toContain('已取消')
+
+    await click(chips(container)[1]!)
+    expect(rows(container).map(row => row.textContent)).toHaveLength(1)
+    expect(rows(container)[0]?.textContent).toContain('事项 p1')
+
+    await click(chips(container)[2]!)
+    expect(rows(container).map(row => row.textContent)).toHaveLength(1)
+    expect(rows(container)[0]?.textContent).toContain('事项 decide')
   })
 
   it('makes the whole row openable only while a context generation exists', async () => {
@@ -173,7 +201,7 @@ describe('全部任务 table over the matterList projection (R4)', () => {
     const empty = await mount({ matterList: EMPTY })
     expect(page(empty, '全部任务')?.textContent).toContain('还没有任务')
     expect(page(empty, '全部任务')?.textContent).not.toContain('任务列表暂时读不出来')
-    expect(chips(empty).map(chip => chip.textContent)).toEqual(['全部0', '待我处理0', '进行中0', '待验收0'])
+    expect(chips(empty).map(chip => chip.textContent)).toEqual(['全部0', '进行中0', '待决定0', '已完成0', '已取消0'])
     await click(empty.querySelector<HTMLButtonElement>('button[aria-label="开始新任务"]')!)
     expect(page(empty, '全部任务')).toBeNull()
     expect(empty.querySelector('textarea[aria-label="任务输入"]')).not.toBeNull()

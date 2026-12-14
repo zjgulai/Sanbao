@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 100,
+    "expected": 105,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -2712,6 +2712,69 @@
       }
     },
     {
+      "sourceConstant": "SAGE_EXCEL_DIFF_PATH",
+      "path": "/.sage/excel-diff",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "open",
+        "open-artifact",
+        "read",
+        "discard"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local workbook review; matterRef is a candidate paired with the main-owned default workspace link, the path is workspace-relative and every read passes assertSafePath; no revision or business-object authority exists",
+      "providers": [
+        "excelDiffReview"
+      ],
+      "persistence": "main-owned in-memory prepared review with a 30 minute TTL, plus the original and draft files read through assertSafePath; this route never writes a workbook",
+      "runtimeLevel": "L4 device-local workbook review opened in an isolated privileged window",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_EXCEL_DIFF_CONFIRM_PATH",
+      "path": "/.sage/excel-diff/confirm",
+      "method": "POST",
+      "classification": "protected-effect",
+      "policyProfile": "business-command",
+      "operations": [
+        "confirm"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "session-core precheck; reviewId is a candidate resolved against the main-owned prepared review, and the write re-validates both SHA-256 digests and assertSafePath before one 0600 atomic replace",
+      "providers": [
+        "confirmExcelDiff"
+      ],
+      "persistence": "matters/excel-writeback.jsonl append-only ledger; the original workbook is replaced atomically only after both digests match",
+      "runtimeLevel": "L4 protected local workbook write",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
+      }
+    },
+    {
       "sourceConstant": "SAGE_MATTER_ADMIN_PATH",
       "path": "/.sage/matter-admin",
       "method": "POST",
@@ -2786,6 +2849,7 @@
       "operations": [
         "create",
         "accept",
+        "update",
         "prepare-step",
         "execute-step"
       ],
@@ -2794,6 +2858,7 @@
       "providers": [
         "createPlan",
         "acceptPlan",
+        "updatePlan",
         "preparePlanStep",
         "executePlanStep"
       ],
@@ -3457,8 +3522,13 @@
       "operations": [
         "account",
         "billing",
+        "connector-impact",
+        "knowledge-resource-tree",
         "orders",
         "order-detail",
+        "store-drafts",
+        "store-run",
+        "store-runs",
         "subscriptions",
         "usage"
       ],
@@ -3486,12 +3556,21 @@
       "classification": "personal-cloud",
       "policyProfile": "personal-cloud",
       "operations": [
-        "open-website"
+        "open-website",
+        "knowledge-query-preview",
+        "knowledge-validate-range",
+        "operation-reconcile",
+        "operation-retry",
+        "store-appeal",
+        "store-draft-export",
+        "store-estimate",
+        "store-quote",
+        "store-start"
       ],
       "callerBinding": "CB1",
-      "activeContext": "personal-session; no matter; main-configured fixed website",
+      "activeContext": "personal-session; no matter; main-configured fixed website and cloud store actions",
       "providers": [
-        "cloudCommerceOpenWebsite"
+        "cloudCommerceAction"
       ],
       "persistence": "none in appservice; cloud authority remains server-owned",
       "runtimeLevel": "main-owned personal cloud provider; unavailable without explicit configuration",
@@ -3503,6 +3582,99 @@
       "currentAuthority": {
         "status": "compliant",
         "mode": "personal-cloud-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_COMMERCE_STORES_PATH",
+      "path": "/.sage/commerce/stores",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "list",
+        "register",
+        "remove"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "signed-in device-local store registry with an available OS vault; no matter/session authority",
+      "providers": [
+        "commerceStores"
+      ],
+      "persistence": "commerce/stores.json 0600 with proxy credentials sealed in OS vault; replies only renderer-safe views",
+      "runtimeLevel": "L4 device-local registry behind local-system admission plus fresh signed-in/vault check",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_MATTER_INTAKE_SCAN_PATH",
+      "path": "/.sage/matter/intake/scan",
+      "method": "GET",
+      "classification": "read-only",
+      "policyProfile": "projection-read",
+      "operations": [
+        "downloads-scan"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "active matter from main-owned admission; metadata-only Downloads listing; opaque scope-bound tokens; no file content reads",
+      "providers": [
+        "matterIntakeScan"
+      ],
+      "persistence": "none; metadata-only readdir/lstat; issued tokens expire and revoke on scope/sign-out change",
+      "runtimeLevel": "L4 projection read over metadata only behind full admission",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "projectionReadAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "projection-read-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_MATTER_INTAKE_WRITE_PATH",
+      "path": "/.sage/matter/intake/write",
+      "method": "POST",
+      "classification": "protected-effect",
+      "policyProfile": "business-command",
+      "operations": [
+        "clip-archive",
+        "downloads-import"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "main-owned active matter only; fresh session-core precheck then full projection-read scope and final synchronous freshness recheck",
+      "providers": [
+        "matterIntakeWrite"
+      ],
+      "persistence": "0600 artifacts in matters/<active>/inbox or artifacts; PII-scrubbed; no renderer path or amount accepted",
+      "runtimeLevel": "L4 matter-scoped write behind named session-core operations and fresh scope",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
       }
     }
   ]

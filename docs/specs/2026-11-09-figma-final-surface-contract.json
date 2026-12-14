@@ -1,6 +1,6 @@
 {
   "title": "Figma 唯一权威 · 桌面壳层界面与解耦契约（机器可读）",
-  "status": "active",
+  "status": "superseded",
   "frozenAt": "2026-12-07",
   "figma": {
     "fileKey": "dnmr3E1NLP19pX3X3ZSRxo",
@@ -27,31 +27,124 @@
     "门禁 figma-surface-alignment 读本文件做双向断言：required 缺失判红，forbidden 出现判红。"
   ],
   "sidebar": {
-    "brandRow": ["新任务"],
-    "navigation": ["搜索", "进行中", "收件", "成果", "专家", "知识中心", "扩展", "自动化"],
-    "groups": [
-      { "label": "工作", "items": ["进行中", "收件", "成果"] },
-      { "label": "资源", "items": ["专家", "知识中心", "扩展", "自动化"] }
+    "brandRow": [
+      "新任务"
     ],
-    "belowDivider": ["工作区", "全部任务"],
+    "navigation": [
+      "搜索",
+      "进行中",
+      "收件",
+      "成果",
+      "专家",
+      "知识中心",
+      "扩展",
+      "自动化"
+    ],
+    "groups": [
+      {
+        "label": "工作",
+        "items": [
+          "进行中",
+          "收件",
+          "成果"
+        ]
+      },
+      {
+        "label": "资源",
+        "items": [
+          "专家",
+          "知识中心",
+          "扩展",
+          "自动化"
+        ]
+      }
+    ],
+    "belowDivider": [
+      "工作区",
+      "全部任务"
+    ],
     "accountEntry": "账号与设置",
     "figmaHits": {
-      "新任务": 93, "搜索": 93, "专家": 99, "知识中心": 92, "扩展": 92, "收件": 92, "成果": 96,
-      "自动化": 92, "进行中": 95, "工作区": 97, "全部任务": 94
+      "新任务": 93,
+      "搜索": 93,
+      "专家": 99,
+      "知识中心": 92,
+      "扩展": 92,
+      "收件": 92,
+      "成果": 96,
+      "自动化": 92,
+      "进行中": 95,
+      "工作区": 97,
+      "全部任务": 94
     }
   },
   "forbidden": [
-    { "token": "编程", "where": "侧栏 mode-tabs", "figmaHits": 0, "decision": "ADR-0438 D4 + ADR-0448 Q1-A" },
-    { "token": "'通用'", "where": "Page 联合值 / mode-tabs / taskMode 分支", "figmaHits": 0, "decision": "ADR-0448 Q1-A（帧 82 的「通用组件」是标题，不是页面）" },
-    { "token": "'站点'", "where": "Page 联合值 / 侧栏底部行", "figmaHits": 0, "decision": "ADR-0448 Q1-A" },
-    { "token": "'运行模式'", "where": "Page 联合值 / 侧栏底部行 / composer chip", "figmaHits": 0, "decision": "ADR-0438 D3 + ADR-0448 Q1-A" },
-    { "token": "工作区待接入", "where": "侧栏工作区行 / 首页摘要卡 / composer chip", "figmaHits": 0, "decision": "ADR-0448 Q3-A（未读出不渲染）" },
-    { "token": "绑定状态未知", "where": "首页摘要卡", "figmaHits": 0, "decision": "ADR-0448 Q3-A" },
-    { "token": "运行模式未知", "where": "composer chip", "figmaHits": 0, "decision": "ADR-0448 Q3-A" },
-    { "token": "模型凭据", "where": "首页就绪条件条 / composer chip", "figmaHits": 0, "decision": "ADR-0448 Q2-A（凭据缺失在会话内报错）" },
-    { "token": "对话就绪条件", "where": "首页就绪条件条 aria-label", "figmaHits": 0, "decision": "ADR-0448 Q2-A" },
-    { "token": "从熟悉的同事开始", "where": "首页专家入口块", "figmaHits": 0, "decision": "ADR-0448 Q1-A" },
-    { "token": "通过 Qoder 创建", "where": "扩展页添加菜单 / 全壳", "figmaHits": 0, "decision": "ADR-0519 S02（异源品牌词清零，唯一以 Figma dnmr3E1NLP19pX3X3ZSRxo 为权威）" }
+    {
+      "token": "编程",
+      "where": "侧栏 mode-tabs",
+      "figmaHits": 0,
+      "decision": "ADR-0438 D4 + ADR-0448 Q1-A"
+    },
+    {
+      "token": "'通用'",
+      "where": "Page 联合值 / mode-tabs / taskMode 分支",
+      "figmaHits": 0,
+      "decision": "ADR-0448 Q1-A（帧 82 的「通用组件」是标题，不是页面）"
+    },
+    {
+      "token": "'站点'",
+      "where": "Page 联合值 / 侧栏底部行",
+      "figmaHits": 0,
+      "decision": "ADR-0448 Q1-A"
+    },
+    {
+      "token": "'运行模式'",
+      "where": "Page 联合值 / 侧栏底部行 / composer chip",
+      "figmaHits": 0,
+      "decision": "ADR-0438 D3 + ADR-0448 Q1-A"
+    },
+    {
+      "token": "工作区待接入",
+      "where": "侧栏工作区行 / 首页摘要卡 / composer chip",
+      "figmaHits": 0,
+      "decision": "ADR-0448 Q3-A（未读出不渲染）"
+    },
+    {
+      "token": "绑定状态未知",
+      "where": "首页摘要卡",
+      "figmaHits": 0,
+      "decision": "ADR-0448 Q3-A"
+    },
+    {
+      "token": "运行模式未知",
+      "where": "composer chip",
+      "figmaHits": 0,
+      "decision": "ADR-0448 Q3-A"
+    },
+    {
+      "token": "模型凭据",
+      "where": "首页就绪条件条 / composer chip",
+      "figmaHits": 0,
+      "decision": "ADR-0448 Q2-A（凭据缺失在会话内报错）"
+    },
+    {
+      "token": "对话就绪条件",
+      "where": "首页就绪条件条 aria-label",
+      "figmaHits": 0,
+      "decision": "ADR-0448 Q2-A"
+    },
+    {
+      "token": "从熟悉的同事开始",
+      "where": "首页专家入口块",
+      "figmaHits": 0,
+      "decision": "ADR-0448 Q1-A"
+    },
+    {
+      "token": "通过 Qoder 创建",
+      "where": "扩展页添加菜单 / 全壳",
+      "figmaHits": 0,
+      "decision": "ADR-0519 S02（异源品牌词清零，唯一以 Figma dnmr3E1NLP19pX3X3ZSRxo 为权威）"
+    }
   ],
   "runtimeDecoupling": {
     "forbiddenFiles": [
@@ -74,7 +167,11 @@
     ]
   },
   "requiredHomeTokens": [
-    { "token": "试试这些", "frame": "03 新建任务", "figmaHits": 8 }
+    {
+      "token": "试试这些",
+      "frame": "03 新建任务",
+      "figmaHits": 8
+    }
   ],
   "shellFiles": [
     "apps/sage-shell/src/product/app/desktop/desktop-sidebar-shell.tsx",
@@ -83,5 +180,21 @@
     "apps/sage-shell/src/product/app/desktop/page.tsx"
   ],
   "pageUnionFile": "apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx",
-  "sweepPages": ["新任务", "搜索", "专家", "知识中心", "扩展", "收件", "成果", "自动化", "进行中", "工作区", "全部任务", "账号与设置"]
+  "sweepPages": [
+    "新任务",
+    "搜索",
+    "专家",
+    "知识中心",
+    "扩展",
+    "收件",
+    "成果",
+    "自动化",
+    "进行中",
+    "工作区",
+    "全部任务",
+    "账号与设置"
+  ],
+  "supersededBy": "docs/specs/2026-12-12-stitch-27-surface-contract.json",
+  "supersededAt": "2026-12-12",
+  "supersededNote": "ADR-0653：桌面视觉权威由 Figma 转移为 Stitch SageOS 2.7。本文件降级为历史档案，文件保留以维持 17 处文档与 ADR 的链接可达（docs-link-integrity）；活动门禁 stitch-surface-alignment 只读新契约。"
 }

@@ -8,6 +8,7 @@ import { fetchSessionSubRuns, forkDesktopDraft, type DesktopSubRuns } from '../l
 import { explainRefusal } from '../ui/reason-copy.js'
 import { SessionCompanionBrowserPanel } from './session-companion-browser.js'
 import { SessionHeaderState } from './session-header-actions.js'
+import { deriveWorkflowProgressSteps, SessionWorkflowProgressRail } from './session-workflow-progress-rail.js'
 import { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
 import { SessionActionDock } from './session-action-dock.js'
 import { MAX_VISIBLE_TURNS, SessionMainColumn } from './session-main-column.js'
@@ -24,9 +25,11 @@ import { useSessionSuggestions } from './use-session-suggestions.js'
 import { useSideChatLocalState } from './side-chat-local-state.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
+import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews, DesktopUsage } from '../client/client.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopJobs, DesktopModelQueue, DesktopPendingItem, DesktopPlans, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import type { DesktopTurnStream } from './session-turns.js'
+import type { ContentReviewReportDTO, DiagnosticAction } from '../../../../domain/evo-contracts.js'
+import { firstKnowledgeCoverage } from './session-tool-results.js'
 import type {
   DesktopAnchorLocateOutcome,
   DesktopAnchorOutcome,
@@ -58,6 +61,8 @@ export interface DesktopSessionViewProps {
   readonly lastTurnEnd: string | null
   readonly paused: boolean
   readonly streamBroken: boolean
+  readonly readOnlyOffline?: boolean
+  readonly onReconnect?: () => void
   readonly messages: readonly { role: 'user' | 'assistant'; text: string, at?: string | null }[]
   readonly turns?: readonly DesktopTurnStream[]
   readonly messageEditableRefs?: readonly (string | null)[]
@@ -77,6 +82,7 @@ export interface DesktopSessionViewProps {
   readonly modelQueue?: DesktopModelQueue | null
   readonly pending?: readonly DesktopPendingItem[]
   readonly queue?: DesktopQueue
+  readonly queueKnowledgeScopes?: Readonly<Record<string, string>>
   readonly terminal?: DesktopTerminal | null
   readonly jobs?: DesktopJobs | null
   readonly onTerminalRead?: (terminalId: string) => Promise<DesktopTerminalRead>
@@ -127,6 +133,9 @@ export interface DesktopSessionViewProps {
   readonly observeNote?: string | null
   readonly onOpenExternal?: (url: string) => void
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
+  /** T-W6-01: a ready business action prepares its pending approval through main. */
+  readonly onBusinessAction?: (action: DiagnosticAction) => void
+  readonly onApplyContentReview?: (report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>
   readonly onRetryTurn?: (text: string) => void
   readonly onConfigureModels?: () => void
   readonly onOpenOrchestration?: () => void
@@ -136,6 +145,10 @@ export interface DesktopSessionViewProps {
   readonly promptSuggestionsEnabled?: boolean
   readonly openRailOrchestrationTick?: number
   readonly currentDraft?: string
+  readonly onStopExecution?: () => void
+  readonly initialWorkflowIntakeTitle?: string | null
+  readonly usage?: DesktopUsage
+  readonly onOpenBilling?: () => void
 }
 
 export { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection }
@@ -143,13 +156,13 @@ export { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, 
 const MODEL_SETTINGS_FAILURE_KINDS: ReadonlySet<string> = new Set(['quota', 'throttled', 'credential', 'license', 'model-unavailable'])
 
 export function DesktopSessionView({
-  title, execution, lastTurnEnd, paused, streamBroken, messages, turns, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamPhase = 'idle', streamingReasoning = [], pendingSend = null, settlingStale = null,
+  title, execution, lastTurnEnd, paused, streamBroken, readOnlyOffline = false, onReconnect, messages, turns, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamPhase = 'idle', streamingReasoning = [], pendingSend = null, settlingStale = null,
   turnProcess, artifacts, acceptance, onAcceptanceChanged, attachments, participants, companionBrowserEnabled, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
-  approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
+  approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null }, queueKnowledgeScopes,
   terminal = null, jobs = null, toolResults = null, plans = null, onPlansChanged, sideChats = null, matterRef, sessionId = null, agentPreset = null, onSideChatChanged, reviews, onReviewsChanged, onTitleCommit,
   onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
-  onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onRetryTurn, onConfigureModels, onOpenOrchestration,
+  onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onApplyContentReview, onRetryTurn, onConfigureModels, onOpenOrchestration, onStopExecution, initialWorkflowIntakeTitle = null, usage, onOpenBilling,
   dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft,
 }: DesktopSessionViewProps): ReactNode {
   const [railClosed, setRailClosed] = useState(() => consumeUiChromeRecoveryField('rightRailClosed') ?? true)
@@ -190,6 +203,7 @@ export function DesktopSessionView({
   const [replyNote, setReplyNote] = useState('')
   const [feedbackRequestId, setFeedbackRequestId] = useState<string | null>(null)
   const [subRuns, setSubRuns] = useState<DesktopSubRuns | null>(null)
+  const [workflowIntakeTitle, setWorkflowIntakeTitle] = useState<string | null>(initialWorkflowIntakeTitle)
   const [, bumpFallbackDock] = useState(0)
 
   const seenDockPendingIdsRef = useRef<Set<string>>(new Set())
@@ -516,6 +530,8 @@ export function DesktopSessionView({
     [reviews, matterRef],
   )
 
+  const knowledgeCoverage = useMemo(() => firstKnowledgeCoverage(toolResults), [toolResults])
+
   const nodes = useMemo(() => assembleConversation({
     executing: execution === 'executing',
     turns: visibleTurns,
@@ -557,6 +573,7 @@ export function DesktopSessionView({
     deliveryAcceptance,
     reviewReport,
     modelQueue,
+    toolResults,
     commandResult: lastCommand === null ? null : {
       command: lastCommand.kind,
       title: lastCommand.kind === 'success' ? '命令已完成' : '命令失败',
@@ -566,7 +583,7 @@ export function DesktopSessionView({
     mgtAdvisor: isMgtAdvisoryRef(agentPreset),
     localTokenWarning,
     failureTechDetail: replyError?.message ?? null,
-  }), [execution, visibleTurns, turnStreams, messages, messageEditableRefs, turnProcess, lastTurnEnd, replyError, failureCopy, failureActions, streamBroken, approvals, clarifications, effectiveSuggestions, artifacts, subRuns, deliveryAcceptance, reviewReport, modelQueue, lastCommand, agentPreset, localTokenWarning])
+  }), [execution, visibleTurns, turnStreams, messages, messageEditableRefs, turnProcess, lastTurnEnd, replyError, failureCopy, failureActions, streamBroken, approvals, clarifications, effectiveSuggestions, artifacts, subRuns, deliveryAcceptance, reviewReport, modelQueue, lastCommand, agentPreset, localTokenWarning, toolResults])
 
   const effectiveParticipants = useMemo(() => (
     participants !== undefined ? participants : (reviews?.state === 'read' && matterRef !== undefined
@@ -591,6 +608,15 @@ export function DesktopSessionView({
   const activeNewlyLapsed = (approvals?.state === 'read' ? (approvals.lapsed ?? []) : [])
     .filter((item) => seenDockPendingIdsRef.current.has(item.requestId) && !dismissedDockLapsedRef.current.has(item.requestId))
   const fallbackDockVisible = dockInComposer !== true && (pendingApprovals.length > 0 || pendingClarifications.length > 0 || activeNewlyLapsed.length > 0)
+  const attachmentCount = attachments?.state === 'read' ? attachments.items.filter((i) => i.stage !== 'cancelled').length : 0
+  const hasAcceptedPlan = plans?.state === 'read' && plans.plans.some((p) => p.state === 'accepted')
+  const readyArtifactCount = artifacts?.state === 'read' ? artifacts.cards.filter((c) => c.state === 'ready').length : 0
+  const acceptanceDecided = acceptance?.state === 'read' && acceptance.decisions.length > 0
+  const showWorkflowProgress = attachmentCount > 0 || hasAcceptedPlan || readyArtifactCount > 0 || execution === 'executing' || acceptanceDecided || workflowIntakeTitle !== null
+  const workflowSteps = showWorkflowProgress
+    ? deriveWorkflowProgressSteps({ attachmentCount, hasAcceptedPlan, executing: execution === 'executing', artifactCount: readyArtifactCount, acceptanceDecided })
+    : null
+  const workflowDoneCount = workflowSteps === null ? 0 : workflowSteps.filter((s) => s.state === 'done').length
 
   const focusActionDock = () => {
     const dock = document.querySelector<HTMLElement>('.sage-action-dock')
@@ -603,6 +629,7 @@ export function DesktopSessionView({
     <header className="session-header">
       <SessionTitleEdit title={title} {...(matterRef === undefined ? {} : { matterRef })} {...(onTitleCommit === undefined ? {} : { onCommit: onTitleCommit })} {...(onSuggest === undefined ? {} : { onNote: (text: string) => setReplyNote(text) })} />
       <SessionHeaderState state={state} label={label} {...(agentPreset === undefined ? {} : { agentPreset })} />
+      {workflowSteps !== null ? <span className="sage-rail-progress-pill" data-narrow-progress="true">{`运行进度 ${String(workflowDoneCount)}/4`}</span> : null}
       <button type="button" className="text-button side-panel-toggle" aria-label="侧面板"
         aria-pressed={railVisible} data-attention={railAttention ? 'true' : undefined}
         onClick={() => setRailClosed((value) => {
@@ -636,6 +663,8 @@ export function DesktopSessionView({
           execution={execution}
           lastTurnEnd={lastTurnEnd}
           streamBroken={streamBroken}
+          readOnlyOffline={readOnlyOffline}
+          {...(onReconnect === undefined ? {} : { onReconnect })}
           streaming={streaming}
           streamingReasoning={streamingReasoning}
           streamPhase={streamPhase}
@@ -645,7 +674,9 @@ export function DesktopSessionView({
           clarifications={clarifications}
           pending={pending}
           queue={queue}
+          {...(queueKnowledgeScopes === undefined ? {} : { queueKnowledgeScopes })}
           toolResults={toolResults}
+          {...(knowledgeCoverage === undefined ? {} : { knowledgeCoverage })}
           plans={plans}
           {...(onPlansChanged === undefined ? {} : { onPlansChanged })}
           {...(artifacts === undefined ? {} : { artifacts })}
@@ -687,6 +718,13 @@ export function DesktopSessionView({
           }}
           {...(lastUserPrompt !== null && onSuggest !== undefined ? { onRecoverFailurePrompt: () => onSuggest(lastUserPrompt, true) } : {})}
           onFocusActionDock={focusActionDock}
+          {...(onBusinessAction === undefined ? {} : { onBusinessAction })}
+          {...(onApplyContentReview === undefined ? {} : { onApplyContentReview })}
+          {...(attachments === undefined ? {} : { attachments })}
+          {...(onStopExecution === undefined ? {} : { onStopExecution })}
+          {...(usage === undefined ? {} : { usage })}
+          {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
+          {...(workflowIntakeTitle === null ? {} : { workflowIntakeTitle, onDismissWorkflowIntake: () => setWorkflowIntakeTitle(null) })}
         />
         {fallbackDockVisible
           ? <SessionActionDock
@@ -711,6 +749,7 @@ export function DesktopSessionView({
       </div>
       {railVisible
         ? <ArtifactRail title={title} {...(turnProcess === undefined ? {} : { turnProcess })} turnStatusSummary={turnStatusSummary}
+          {...(workflowSteps === null ? {} : { workflowProgress: <SessionWorkflowProgressRail steps={workflowSteps} /> })}
           {...(artifacts === undefined ? {} : { artifacts })}
           {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onArtifactRetry === undefined ? {} : { onArtifactRetry })}
           {...(onArtifactClose === undefined ? {} : { onArtifactClose })} {...(onArtifactFullscreen === undefined ? {} : { onArtifactFullscreen })}
@@ -737,6 +776,8 @@ export function DesktopSessionView({
               openTick: sideChatOpenTick,
               localState: sideChatLocal,
               sideChats,
+              quotedExcerpt: turnStatusSummary ?? messages.filter((m) => m.role === 'assistant').at(-1)?.text.slice(0, 120) ?? null,
+              ...(onSuggest === undefined ? {} : { onAdoptToMain: (text: string) => onSuggest(text, true) }),
               ...(matterRef === undefined ? {} : { matterRef }),
               onClose: closeSideChat,
               ...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged }),

@@ -141,8 +141,9 @@ describe('S001 登录页', () => {
     // 2026-11-15: the trial entry is a full button with its consequence stated beside it.
     expect(container.textContent).toContain('先试用，不登录')
     expect(container.textContent).toContain('试用身份的任务和数据只保存在这台电脑上，不会上传。')
-    // The brand column says what the product does, in three shipped capabilities.
-    expect(container.querySelectorAll('.first-run-points li')).toHaveLength(3)
+    // Stitch 2.7 (`app_01` / DESIGN.md:461): centered single-card frame with zero <aside>.
+    expect(container.querySelector('aside')).toBeNull()
+    expect(container.querySelector('header.first-run-brand')).not.toBeNull()
     // No request fires on mount — the OIDC act waits for the explicit CTA.
     expect(fetch).not.toHaveBeenCalled()
     await click(button(container, '使用账号登录'))

@@ -1,0 +1,151 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { createDesktopStoreClient } from '../src/main/commerce/desktop-store-client.js'
+
+const ACCOUNT = '12345678-1234-1234-1234-123456789abc'
+const DRAFT = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+const RUN = 'R123456789'
+
+function clientWith(handler: (url: string, init: RequestInit) => Promise<Response>) {
+  const requests: { readonly url: string; readonly init: RequestInit }[] = []
+  const client = createDesktopStoreClient({
+    baseUrl: 'https://store.example.test',
+    accessToken: () => 'test-token',
+    rootGeneration: () => 1,
+    fetchImpl: (url, init) => {
+      requests.push({ url, init })
+      return handler(url, init)
+    },
+  })
+  return { client, requests }
+}
+
+function accountsThen(payload: Response): (url: string) => Promise<Response> {
+  return async (url) => url.endsWith('/api/desktop/store/accounts')
+    ? Response.json({ user: { id: 'u', display_name: 'U' }, accounts: [{ id: ACCOUNT, name: '店', kind: 'personal', role: 'owner' }] })
+    : payload
+}
+
+describe('desktop store main transport', () => {
+  it('resolves the billing account once and sends it only as a header', async () => {
+    const { client, requests } = clientWith(accountsThen(Response.json({
+      estimate: { state: 'ok', estimated_reviews: 42, tier: 'low', suggest_90_days: false },
+    })))
+    const result = await client.act({ action: 'store-estimate', productRef: 'B08C1W5N87', days: 90 })
+    expect(result).toEqual({ state: 'read', data: { state: 'ok', estimated_reviews: 42, tier: 'low', suggest_90_days: false } })
+    expect(requests).toHaveLength(2)
+    expect(requests[1]?.url).toBe('https://store.example.test/api/desktop/store/sentiment/estimate')
+    const headers = requests[1]?.init.headers as Record<string, string>
+    expect(headers.authorization).toBe('Bearer test-token')
+    expect(headers['x-billing-account']).toBe(ACCOUNT)
+    expect(JSON.parse(String(requests[1]?.init.body))).toEqual({ product_ref: 'B08C1W5N87', review_window_days: 90 })
+  })
+
+  it('passes the 403 REVIEW_REQUIRED gate through unchanged', async () => {
+    const { client } = clientWith(accountsThen(Response.json({
+      error: { code: 'REVIEW_REQUIRED', message: '对外文案还没通过复核，暂不能复制或导出。' },
+    }, { status: 403 })))
+    const result = await client.act({ action: 'store-draft-export', draftId: DRAFT, format: 'copy' })
+    expect(result).toEqual({ state: 'refused', code: 'REVIEW_REQUIRED' })
+  })
+
+  it('refuses locally when no active billing account exists', async () => {
+    const { client, requests } = clientWith(async () => Response.json({ accounts: [] }))
+    expect(await client.runs()).toEqual({ state: 'refused', code: 'store-account-unavailable' })
+    expect(requests).toHaveLength(1)
+    expect(requests[0]?.url).toContain('/api/desktop/store/accounts')
+  })
+
+  it('reads a delivered run with three signed deliverables', async () => {
+    const run = {
+      run_id: RUN, workflow: 'user-sentiment-analysis', workflow_name_zh: '用户情绪分析',
+      state: 'delivered', sample_size: 60, sample_tier: 'ok', failure_code: '', charged: 200,
+      beta: false, appeal_deadline: '2026-12-15T00:00:00Z', finished_at: '2026-12-12T00:00:00Z',
+      deliverables: [
+        { kind: 'report', filename: 'report.md', size: 10, content_type: 'text/markdown', url: 'https://store.example.test/report' },
+        { kind: 'reviews', filename: 'reviews.csv', size: 11, content_type: 'text/csv', url: 'https://store.example.test/reviews' },
+        { kind: 'topics', filename: 'topics.csv', size: 12, content_type: 'text/csv', url: 'https://store.example.test/topics' },
+      ],
+    }
+    const { client } = clientWith(accountsThen(Response.json({ run })))
+    const result = await client.run(RUN)
+    expect(result.state).toBe('read')
+    if (result.state !== 'read') return
+    expect(result.data.deliverables.map((item) => item.kind)).toEqual(['report', 'reviews', 'topics'])
+    expect(result.data.deliverables[0]?.url).toBe('https://store.example.test/report')
+  })
+
+  it('normalizes the Sage-2.0 empty sample_tier to null while a run is in flight', async () => {
+    const run = {
+      run_id: RUN, workflow: 'user-sentiment-analysis', workflow_name_zh: '用户情绪分析',
+      state: 'running', sample_size: null, sample_tier: '', failure_code: '', charged: 0,
+      beta: false, appeal_deadline: null, finished_at: null, deliverables: [],
+    }
+    const { client } = clientWith(accountsThen(Response.json({ run })))
+    const result = await client.run(RUN)
+    expect(result.state).toBe('read')
+    if (result.state !== 'read') return
+    expect(result.data.sample_tier).toBeNull()
+  })
+
+  it('rejects a non-empty unknown sample_tier', async () => {
+    const run = {
+      run_id: RUN, workflow: 'user-sentiment-analysis', workflow_name_zh: '用户情绪分析',
+      state: 'running', sample_size: null, sample_tier: 'bogus', failure_code: '', charged: 0,
+      beta: false, appeal_deadline: null, finished_at: null, deliverables: [],
+    }
+    const { client } = clientWith(accountsThen(Response.json({ run })))
+    expect(await client.run(RUN)).toEqual({ state: 'refused', code: 'cloud-response-invalid' })
+  })
+
+  it('rejects a malformed action before any network call', async () => {
+    const { client, requests } = clientWith(async () => Response.json({}))
+    expect(await client.act({ action: 'store-start', quoteId: 'x' })).toEqual({ state: 'refused', code: 'cloud-request-invalid' })
+    expect(await client.run('../../x')).toEqual({ state: 'refused', code: 'cloud-request-invalid' })
+    expect(requests).toHaveLength(0)
+  })
+
+  it('keeps a signed-out or closed-root call local', async () => {
+    const signedOut = createDesktopStoreClient({
+      baseUrl: 'https://store.example.test', accessToken: () => null, rootGeneration: () => 1,
+    })
+    expect(await signedOut.runs()).toEqual({ state: 'refused', code: 'cloud-signed-out' })
+    const closed = createDesktopStoreClient({
+      baseUrl: 'https://store.example.test', accessToken: () => 'token', rootGeneration: () => null,
+    })
+    expect(await closed.runs()).toEqual({ state: 'refused', code: 'cloud-root-closed' })
+  })
+
+  it('turns a malformed body into cloud-response-invalid, never a partial run', async () => {
+    const { client } = clientWith(accountsThen(Response.json({ run: { run_id: RUN, workflow: 'x', state: 'delivered' } })))
+    expect(await client.run(RUN)).toEqual({ state: 'refused', code: 'cloud-response-invalid' })
+  })
+
+  it('normalizes the Sage-2.0 blocked field: null is affordable, a reason string is blocked', async () => {
+    const baseQuote = {
+      quote_id: 'AB12CD', workflow: 'user-sentiment-analysis', summary: '预计消耗 200 credits',
+      unit_price: 200, max_credits: 200, beta: false,
+    }
+    const affordable = clientWith(accountsThen(Response.json({ quote: { ...baseQuote, blocked: null } })))
+    expect(await affordable.client.act({ action: 'store-quote', productRef: 'amazon-ref', days: 90 }))
+      .toEqual({ state: 'read', data: { ...baseQuote, blocked: false } })
+    const blocked = clientWith(accountsThen(Response.json({ quote: { ...baseQuote, blocked: 'INSUFFICIENT_CREDITS' } })))
+    expect(await blocked.client.act({ action: 'store-quote', productRef: 'amazon-ref', days: 90 }))
+      .toEqual({ state: 'read', data: { ...baseQuote, blocked: true } })
+  })
+
+  it('still refuses a quote without the blocked field', async () => {
+    const { client } = clientWith(accountsThen(Response.json({
+      quote: { quote_id: 'AB12CD', workflow: 'user-sentiment-analysis', summary: 's', unit_price: 200, max_credits: 200, beta: false },
+    })))
+    expect(await client.act({ action: 'store-quote', productRef: 'amazon-ref', days: 90 }))
+      .toEqual({ state: 'refused', code: 'cloud-response-invalid' })
+  })
+
+  it('retries nothing: one action is one request after the account read', async () => {
+    const network = vi.fn(async () => { throw new Error('offline') })
+    const { client } = clientWith(network)
+    expect(await client.act({ action: 'store-start', quoteId: 'AB12CD' })).toEqual({ state: 'refused', code: 'cloud-unreachable' })
+    expect(network).toHaveBeenCalledTimes(1)
+  })
+})

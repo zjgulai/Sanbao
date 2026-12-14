@@ -15,7 +15,7 @@ export function RouteMetricsSection({ routeMetrics }: { readonly routeMetrics?: 
       ? <p className="settings-observed-note">{routeMetrics.unattributedTurns > 0
         ? `还没有分模型统计的对话；有 ${String(routeMetrics.unattributedTurns)} 轮未记录所属模型。`
         : '还没有分模型统计的对话。'}</p>
-      : <table className="usage-table" aria-label="各模型用量列表">
+      : <div className="usage-table-wrap"><table className="usage-table" aria-label="各模型用量列表">
         <thead>
           <tr>
             <th scope="col">模型</th>
@@ -39,7 +39,7 @@ export function RouteMetricsSection({ routeMetrics }: { readonly routeMetrics?: 
             <td className="is-num">{String(bucket.cacheReadTokens)}</td>
           </tr>)}
         </tbody>
-      </table>}
+      </table></div>}
     {routeMetrics.routes.length > 0 && routeMetrics.unattributedTurns > 0
       ? <p className="settings-observed-note">{`另有 ${String(routeMetrics.unattributedTurns)} 轮未记录所属模型，未计入上表。`}</p>
       : null}

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { createMatterList, type MatterListDeps, type MatterListDraftFact } from '../src/main/matter/matter-list.js'
+import { createMatterList, matterExpertIdsOf, type MatterListDeps, type MatterListDraftFact } from '../src/main/matter/matter-list.js'
 import { createActiveMatterContext, type ActiveMatterContextInput } from '../src/main/matter/active-matter-context.js'
+import { createMatterAdmin, matterTerminalOf } from '../src/main/matter/matter-admin.js'
+import { createSessionContextBindingsStore } from '../src/main/session/context-bindings-store.js'
+import { mutateReviewStore } from '../src/main/matter/review-store.js'
 
 /**
  * Ticket 022 (FW-015, US-090~096): the action-need derivation.
@@ -48,7 +54,7 @@ describe('the action-need derivation (US-090/092/093)', () => {
     })
     const state = instance.derive()
     expect(state.state).toBe('read')
-    expect(state.counts).toEqual({ action: 4, inProgress: 1, acceptance: 1 })
+    expect(state.counts).toEqual({ all: 6, action: 4, inProgress: 1, acceptance: 1, completed: 0, cancelled: 0 })
     const byId = new Map(state.items.map((item) => [item.itemId, item]))
     // Each action item carries the fact that put it there — a pending action outranks acceptance.
     expect(byId.get('receipt:1')).toMatchObject({ partition: 'action', triggers: [{ kind: 'pending-inputs', ref: 'receipt:1', count: 2 }] })
@@ -68,9 +74,9 @@ describe('the action-need derivation (US-090/092/093)', () => {
     const instance = list({
       listDraftFacts: () => ({ state: 'ready', facts: [fact({ matterRef: null, attempt })] }),
     })
-    expect(instance.derive().counts).toEqual({ action: 1, inProgress: 0, acceptance: 0 })
+    expect(instance.derive().counts).toEqual({ all: 1, action: 1, inProgress: 0, acceptance: 0, completed: 0, cancelled: 0 })
     attempt = null
-    expect(instance.derive().counts).toEqual({ action: 0, inProgress: 1, acceptance: 0 })
+    expect(instance.derive().counts).toEqual({ all: 1, action: 0, inProgress: 1, acceptance: 0, completed: 0, cancelled: 0 })
   })
 
   it('one item per matter: the newest record titles it, an open attempt anywhere still triggers', () => {
@@ -166,7 +172,7 @@ describe('the action-need derivation (US-090/092/093)', () => {
       state: 'unavailable',
       code: 'matter-list-locked',
       items: [],
-      counts: { action: 0, inProgress: 0, acceptance: 0 },
+      counts: { all: 0, action: 0, inProgress: 0, acceptance: 0, completed: 0, cancelled: 0 },
     })
   })
 })
@@ -242,5 +248,92 @@ describe('the sidebar pin/read fold (S2-6/S2-7/S2-8)', () => {
       expect(item.pinned).toBe(false)
       expect(item.unread).toBe(false)
     }
+  })
+})
+
+describe('B1: the persisted expert association', () => {
+  it('keeps a row with no binding empty — old records never invent an expert', () => {
+    const state = list().derive()
+    expect(state.state).toBe('read')
+    for (const item of state.items) expect(item.expertIds).toEqual([])
+    // A draft row cannot borrow the matter dep: it has no matterRef to look up.
+    const draftRow = list({
+      listDraftFacts: () => ({ state: 'ready', facts: [fact({ matterRef: null, attempt: { correlation: 'c-1', state: 'unknown' } })] }),
+      expertIdsOf: () => ['AGT-006'],
+    }).derive()
+    expect(draftRow.items[0]?.expertIds).toEqual([])
+  })
+
+  it('projects the active preset plus review participants, and filters a non-expert preset', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-matter-experts-'))
+    try {
+      const bindings = createSessionContextBindingsStore({ root })
+      expect(bindings.setActivePreset('matter:1', 'agt-006').state).toBe('saved')
+      expect(bindings.setActivePreset('matter:2', 'not-an-expert').state).toBe('saved')
+      const report = mutateReviewStore(root, {
+        kind: 'report-create',
+        matterId: 'matter:1',
+        verdict: 'pass',
+        expertIds: ['AGT-022', 'AGT-030', 'AGT-022'],
+        findings: [],
+      })
+      expect(report.state).toBe('saved')
+
+      expect(matterExpertIdsOf(root, bindings, 'matter:1')).toEqual(['AGT-006', 'AGT-022', 'AGT-030'])
+      // The preset is present but is not an expert ref: it is not projected as one.
+      expect(matterExpertIdsOf(root, bindings, 'matter:2')).toEqual([])
+      expect(matterExpertIdsOf(root, bindings, 'matter:missing')).toEqual([])
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('B2: the persisted terminal counts', () => {
+  it('moves exactly one item between the active partitions and the terminal counts', () => {
+    let terminal: 'completed' | 'cancelled' | null = null
+    const instance = list({
+      listDraftFacts: () => ({
+        state: 'ready',
+        facts: [
+          fact({ draftId: 'd-1', matterRef: 'matter:1', title: '完成后归位', updatedAt: '2026-10-02T12:00:00.000Z' }),
+          fact({ draftId: 'd-2', matterRef: 'matter:2', title: '保持进行中', updatedAt: '2026-10-02T11:00:00.000Z' }),
+        ],
+      }),
+      terminalOf: (matterRef) => (matterRef === 'matter:1' ? terminal : null),
+    })
+    expect(instance.derive().counts).toEqual({ all: 2, action: 0, inProgress: 2, acceptance: 0, completed: 0, cancelled: 0 })
+    terminal = 'completed'
+    expect(instance.derive().counts).toEqual({ all: 2, action: 0, inProgress: 1, acceptance: 0, completed: 1, cancelled: 0 })
+    terminal = 'cancelled'
+    expect(instance.derive().counts).toEqual({ all: 2, action: 0, inProgress: 1, acceptance: 0, completed: 0, cancelled: 1 })
+    terminal = null
+    expect(instance.derive().counts.inProgress).toBe(2)
+  })
+
+  it('projects the archive ground as the row terminal and maps the words once', () => {
+    const admin = createMatterAdmin({ now: () => '2026-10-03T10:00:00.000Z', knownMatter: () => true })
+    expect(matterTerminalOf(admin, 'matter:none')).toBeNull()
+    expect(admin.archive({ matterRef: 'matter:done', ground: 'completed' }).state).toBe('ok')
+    expect(admin.archive({ matterRef: 'matter:stopped', ground: 'stopped' }).state).toBe('ok')
+    expect(matterTerminalOf(admin, 'matter:done')).toBe('completed')
+    expect(matterTerminalOf(admin, 'matter:stopped')).toBe('cancelled')
+
+    const state = list({
+      listDraftFacts: () => ({
+        state: 'ready',
+        facts: [
+          fact({ draftId: 'd-1', matterRef: 'matter:done', title: '已完成' }),
+          fact({ draftId: 'd-2', matterRef: 'matter:stopped', title: '已取消' }),
+        ],
+      }),
+      archivedOf: (matterRef) => admin.isArchived(matterRef),
+      terminalOf: (matterRef) => matterTerminalOf(admin, matterRef),
+    }).derive()
+    expect(state.counts).toEqual({ all: 2, action: 0, inProgress: 0, acceptance: 0, completed: 1, cancelled: 1 })
+    expect(state.items.map((item) => [item.matterRef, item.lifecycle, item.terminal])).toEqual([
+      ['matter:done', 'archived', 'completed'],
+      ['matter:stopped', 'archived', 'cancelled'],
+    ])
   })
 })

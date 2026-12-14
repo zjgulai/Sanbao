@@ -6,7 +6,10 @@ import { recentRefusals, subscribeRefusals } from '../ui/reason-copy.js'
 export function RecentRefusalsSection(): ReactNode {
   const count = useSyncExternalStore(subscribeRefusals, () => recentRefusals().length)
   return <details className="settings-observed-group recent-refusals" data-count={count}>
-    <summary>技术详情：最近未完成的操作（{count}）</summary>
+    <summary>
+      <span>技术详情：最近未完成的操作</span>
+      <span className="sage-tone-badge" data-tone={count > 0 ? 'warning' : 'neutral'}>{String(count)} 条</span>
+    </summary>
     {count === 0
       ? <p className="settings-observed-note">本次运行还没有被拒绝或失败的操作。</p>
       : <ul>

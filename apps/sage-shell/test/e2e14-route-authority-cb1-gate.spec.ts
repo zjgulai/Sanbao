@@ -232,12 +232,31 @@ describe('E2E-14: 0 violations, complete CB1 & placeholder closure', () => {
       isDestroyed: () => false,
     }
 
+    const panelMainFrame: CallerGateFrameLike = {
+      origin: 'dsh-app://app',
+      detached: false,
+      parent: null,
+      get top() { return panelMainFrame },
+      isDestroyed: () => false,
+    }
+    const panelContents: CallerGateWebContentsLike = {
+      id: 303,
+      session: targetSession,
+      mainFrame: panelMainFrame,
+      isDestroyed: () => false,
+    }
+    const panelWindow: CallerGateWindowLike = {
+      webContents: panelContents,
+      isDestroyed: () => false,
+    }
+
     let nowMs = 1_000
     let nonceSeq = 0
     const gate = installSageCallerGate(targetSession, () => expectedWindow, {
       now: () => nowMs,
       ttlMs: 5_000,
       mintNonce: () => `nonce-${++nonceSeq}`,
+      getAdditionalWindows: () => [panelWindow],
     })
     expect(beforeRequest).not.toBeNull()
     expect(beforeSendHeaders).not.toBeNull()
@@ -293,6 +312,23 @@ describe('E2E-14: 0 violations, complete CB1 & placeholder closure', () => {
     beforeSendHeaders!({ id: 4, url: 'dsh-app://app/.sage/state', requestHeaders: {} }, (res) => { expHeaders = res.requestHeaders })
     nowMs += 6_000
     expect(gate.resolveVerifiedOrigin(new Request('dsh-app://app/.sage/state', { headers: expHeaders }))).toBeNull()
+
+    // T-W3-04: the main-created isolated window is admitted by the same per-window frame
+    // proof; a window that is not in the allowlist stays cancelled (id 202 below).
+    let panelDecision: { cancel?: boolean } = {}
+    beforeRequest!({
+      id: 5,
+      url: 'dsh-app://app/.sage/excel-diff',
+      webContentsId: 303,
+      webContents: panelContents,
+      frame: panelMainFrame,
+      resourceType: 'xhr',
+    }, (res) => { panelDecision = res })
+    expect(panelDecision).toEqual({})
+    let panelHeaders: Record<string, string> | undefined
+    beforeSendHeaders!({ id: 5, url: 'dsh-app://app/.sage/excel-diff', requestHeaders: {} }, (res) => { panelHeaders = res.requestHeaders })
+    expect(panelHeaders).toEqual({ [SAGE_CALLER_PROOF_HEADER]: 'nonce-4' })
+    expect(gate.resolveVerifiedOrigin(new Request('dsh-app://app/.sage/excel-diff', { headers: panelHeaders }))).toBe('dsh-app://app')
 
     // Untrusted callers are cancelled in onBeforeRequest.
     const subframe = createFrame({ parent: mainFrame, top: mainFrame })

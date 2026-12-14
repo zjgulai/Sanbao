@@ -13,7 +13,7 @@ import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
  * compaction remain inside the 高级 popover (P-07 single home).
  */
 
-export function ComposerBindingsRow({ activeExpert, onPickExpert, expertLocked = false, contextUsage, modelRoutesController, catalogDefault, onConfigureModels, presetRoster }: {
+export function ComposerBindingsRow({ activeExpert, onPickExpert, expertLocked = false, contextUsage, modelRoutesController, catalogDefault, onConfigureModels, presetRoster, reasoningDepth, onChangeReasoningDepth, companionBrowserOpen, onToggleCompanionBrowser, knowledgeBoundarySummary }: {
   readonly activeExpert: ExpertRecord | null | undefined
   readonly onPickExpert?: (expert: ExpertRecord | null) => void
   readonly expertLocked?: boolean
@@ -22,9 +22,14 @@ export function ComposerBindingsRow({ activeExpert, onPickExpert, expertLocked =
   readonly modelRoutesController: ModelRoutesController
   readonly catalogDefault?: string
   readonly onConfigureModels?: () => void
+  readonly reasoningDepth?: 'deep' | 'fast'
+  readonly onChangeReasoningDepth?: (next: 'deep' | 'fast') => void
+  readonly companionBrowserOpen?: boolean
+  readonly onToggleCompanionBrowser?: (next: boolean) => void
+  readonly knowledgeBoundarySummary?: string
 }): ReactNode {
   const expertLabel = activeExpert === null || activeExpert === undefined ? 'Sage 助手（自动）' : activeExpert.alias
-  const autonomyPolicy = activeExpert === null || activeExpert === undefined ? null : resolveExpertToolPolicy(activeExpert.id)
+  const autonomyPolicy = activeExpert === null || activeExpert === undefined ? null : resolveExpertToolPolicy({ expertId: activeExpert.id })
   return <div className="composer-bindings">
     {onPickExpert !== undefined
       ? <ComposerExpertBinding current={activeExpert} onPick={onPickExpert} presetRoster={presetRoster} locked={expertLocked} />
@@ -37,7 +42,12 @@ export function ComposerBindingsRow({ activeExpert, onPickExpert, expertLocked =
     <span className="composer-bindings-right">
       <ComposerAdvancedPopover contextUsage={contextUsage} modelRoutesController={modelRoutesController}
         {...(catalogDefault !== undefined ? { catalogDefault } : {})}
-        {...(onConfigureModels === undefined ? {} : { onConfigureModels })} />
+        {...(onConfigureModels === undefined ? {} : { onConfigureModels })}
+        {...(reasoningDepth === undefined ? {} : { reasoningDepth })}
+        {...(onChangeReasoningDepth === undefined ? {} : { onChangeReasoningDepth })}
+        {...(companionBrowserOpen === undefined ? {} : { companionBrowserOpen })}
+        {...(onToggleCompanionBrowser === undefined ? {} : { onToggleCompanionBrowser })}
+        {...(knowledgeBoundarySummary === undefined ? {} : { knowledgeBoundarySummary })} />
     </span>
   </div>
 }

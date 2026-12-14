@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 
 import { Button } from '../ui/button.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { ConfirmDialog } from '../ui/dialog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import type { WorkspaceRuleRecord } from './workspace-rules.js'
 
 function summarizeRuleLineDiff(prevText: string, currentText: string): string {
@@ -56,6 +56,7 @@ export function WorkspaceRuleEditor({
   onCancelCreate,
   onSubmit,
 }: WorkspaceRuleEditorProps): ReactNode {
+  const copy = useDesktopCopy()
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editBody, setEditBody] = useState('')
@@ -124,6 +125,7 @@ export function WorkspaceRuleEditor({
   const editing = editingRuleId === rule.ruleId
   const historyOpen = historyRuleId === rule.ruleId
   const latestVersion = rule.versions[rule.versions.length - 1]?.version
+  const prevVersion = rule.versions.length >= 2 ? rule.versions[rule.versions.length - 2]?.version : undefined
 
   return (
     <div className="ws-rules-editor">
@@ -196,6 +198,23 @@ export function WorkspaceRuleEditor({
               >
                 编辑
               </button>
+              {prevVersion === undefined ? null : (
+                <button
+                  type="button"
+                  className="text-button"
+                  aria-label={`一键回滚到上一版 v${String(prevVersion)}`}
+                  disabled={busy}
+                  onClick={() => {
+                    void onSubmit({
+                      action: 'rule-rollback',
+                      ruleId: rule.ruleId,
+                      version: prevVersion,
+                    })
+                  }}
+                >
+                  回滚上一版
+                </button>
+              )}
               <button
                 type="button"
                 className="text-button"
@@ -222,7 +241,7 @@ export function WorkspaceRuleEditor({
 
           {!historyOpen ? null : (
             <div className="workspace-block">
-              <p className="page-note">{DESKTOP_COPY.workspace.rulesHistoryLimitNotice}</p>
+              <p className="page-note">{copy.workspace.rulesHistoryLimitNotice}</p>
               <ol className="ws-rules-history" aria-label={`规则 ${rule.title} 版本历史`}>
                 {[...rule.versions].reverse().map((version) => (
                   <li key={version.version} className="ws-files-row">
@@ -269,7 +288,7 @@ export function WorkspaceRuleEditor({
               title={`删除规则「${rule.title}」？`}
               message="删除后该条规则将从本工作区移除，后续任务不再自动附带；如需恢复请重新新建。"
               confirmLabel="确认删除"
-              cancelLabel={DESKTOP_COPY.common.cancel}
+              cancelLabel={copy.common.cancel}
               busy={busy}
               onCancel={() => setConfirmingDelete(false)}
               onConfirm={() => {

@@ -23,7 +23,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = originalAct
 })
-
 async function mountJsx(node: ReturnType<typeof createElement>): Promise<HTMLElement> {
   const container = document.createElement('div')
   document.body.append(container)
@@ -164,5 +163,31 @@ describe('NA-03 UI: ComposerHints banner, UsageBillingPage LocalTokenLimitsCard,
       body: { family: 'tokenLimits', patch: { dailyTokenLimit: null, sessionTokenLimit: 600 } },
     })
     expect(requests[1]).toMatchObject({ url: '/.sage/settings', method: 'GET' })
+  })
+  it('T-W1-04 A2/A4: scope sentence precedes every number, and the 75/90 watermarks read the real ratio', async () => {
+    const page = await mountJsx(createElement(UsageBillingPage, {
+      usage: { state: 'read', plan: { remaining: 3240, total: 5000 }, resources: { remaining: 800, total: 1000 }, readAt: '2026-12-12T00:00:00.000Z' },
+      tokens: { state: 'read', pressureTokens: 78, contextWindow: 100, readAt: '2026-12-12T00:00:00.000Z' },
+    }))
+    // A2：声明必须在页面上，且「本地参考估算」与「云端账户」同一句。
+    expect(page.textContent).toContain('本地参考估算 · 实际扣费以云端账户为准')
+    // A4：78% 只触发 75% 档，90% 档保持未触发。
+    const marks = [...page.querySelectorAll<HTMLElement>('.usage-watermark')]
+    expect(marks.map((m) => m.textContent)).toEqual(['75% 预警', '90% 预警'])
+    expect(marks[0]!.getAttribute('data-triggered')).toBe('true')
+    expect(marks[1]!.getAttribute('data-triggered')).toBeNull()
+    const current = page.querySelector('.usage-watermark-current')
+    expect(current?.textContent).toBe('78% · 琥珀预警')
+    expect(current?.getAttribute('data-triggered')).toBe('true')
+  })
+
+  it('T-W1-04 A4: no ratio, no watermark — a missing reading is never rendered as 0%', async () => {
+    const page = await mountJsx(createElement(UsageBillingPage, {
+      usage: undefined,
+      tokens: { state: 'read', pressureTokens: null, contextWindow: null, readAt: '2026-12-12T00:00:00.000Z' },
+    }))
+    expect(page.querySelector('.usage-watermarks')).toBeNull()
+    // 但声明仍在：作用域说明不依赖任何读数。
+    expect(page.textContent).toContain('本地参考估算 · 实际扣费以云端账户为准')
   })
 })

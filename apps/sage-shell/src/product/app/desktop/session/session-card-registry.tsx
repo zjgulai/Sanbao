@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import type { ContentReviewReportDTO, DiagnosticAction } from '../../../../domain/evo-contracts.js'
 import { Icon } from '../ui/icons.js'
 import type {
   CommandResultNode,
@@ -9,6 +10,10 @@ import type {
   ReviewReportNode,
 } from './session-assembly.js'
 import { SessionArtifactCard, SessionArtifactGroup, type SessionArtifactNode } from './session-artifact-card.js'
+import { BusinessActionGroup } from './BusinessActionGroup.js'
+import { CommerceDiagnosticsCard } from './CommerceDiagnosticsCard.js'
+import { MarketInsightsCard } from './MarketInsightsCard.js'
+import { ReviewReportsSection } from './review-reports-section.js'
 import { ModelQueueCard } from './session-control-sections.js'
 import { SessionFailureCard } from './session-failure-card.js'
 import { SessionParallelSubRunsCard } from './session-parallel-subruns.js'
@@ -33,9 +38,17 @@ export interface RenderNodeContext {
   readonly onArtifactPreview?: (artifactRef: string) => void
   readonly onArtifactOpen?: (artifactRef: string) => void
   readonly onSelectSubRun?: (subSessionId: string) => void
+  readonly matterRef?: string
   readonly onVerifyQueue?: () => void
   readonly onWithdrawReceipt?: (requestId: string) => void
   readonly onSelectSuggestion?: (text: string) => void
+  /** UI-T14: the controlled seam into the ActionDock; absent = ready actions stay disabled. */
+  readonly onBusinessAction?: (action: DiagnosticAction) => void
+  /** UI-T17: documents loaded in the current view; refs outside it degrade to 查看原文档. */
+  readonly visibleDocIds?: ReadonlySet<string>
+  readonly onOpenDocument?: (docId: string) => void
+  /** UI-T18: the controlled write path for 采用全部; absence keeps the button disabled. */
+  readonly onApplyContentReview?: (report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>
   readonly currentDraft?: string
   readonly onLoadEarlierHistory?: (beforeSeq: number) => void
 }
@@ -140,6 +153,7 @@ export function renderNode(node: ConversationNode, ctx: RenderNodeContext = {}):
     case 'parallel-subruns':
       return <SessionParallelSubRunsCard
         sessionId={node.subRuns.parentSessionId}
+        {...(ctx.matterRef === undefined ? {} : { matterRef: ctx.matterRef })}
         executing={node.executing}
         initialSubRuns={node.subRuns}
         {...(ctx.onSelectSubRun === undefined ? {} : { onSelectSession: ctx.onSelectSubRun })} />
@@ -156,6 +170,19 @@ export function renderNode(node: ConversationNode, ctx: RenderNodeContext = {}):
         {...(ctx.onVerifyQueue === undefined ? {} : { onVerify: ctx.onVerifyQueue })} />
     case 'command-result':
       return <CommandResultCard node={node} />
+    case 'business-actions':
+      return <BusinessActionGroup actions={node.actions}
+        {...(ctx.onBusinessAction === undefined ? {} : { onInvoke: ctx.onBusinessAction })} />
+    case 'commerce-diagnostics':
+      return <CommerceDiagnosticsCard diagnostics={node.diagnostics}
+        {...(ctx.onBusinessAction === undefined ? {} : { onInvoke: ctx.onBusinessAction })} />
+    case 'market-insights':
+      return <MarketInsightsCard items={node.items}
+        {...(ctx.visibleDocIds === undefined ? {} : { visibleDocIds: ctx.visibleDocIds })}
+        {...(ctx.onOpenDocument === undefined ? {} : { onOpenDocument: ctx.onOpenDocument })} />
+    case 'content-review':
+      return <ReviewReportsSection contentReview={node.report}
+        {...(ctx.onApplyContentReview === undefined ? {} : { onApplyContentReview: ctx.onApplyContentReview })} />
     case 'user':
       return ctx.renderUser === undefined ? null : ctx.renderUser(node)
     case 'answer':

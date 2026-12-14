@@ -1,6 +1,9 @@
 import { DefaultModelSection, InstanceCredentialCard, ModelRouteRow, ModelSelectMenu, routeApiFor, routeSaveNotice, type DeepseekModelsRead, type ModelsPanel } from './settings-models-controls.js'
+import { EmbeddingConfigCard } from './settings-embedding-card.js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { RouteMetricsSection } from './settings-route-metrics.js'; import { RoutingSection } from './settings-routing-pane.js'
+import { ModelStrategySection } from './settings-model-strategy-section.js'
+import type { SettingsController } from './settings-controller.js'
 import { parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset, recordRelayFailure } from '../../../models/relay-hub-engine.js'
 
 import { Icon } from '../ui/icons.js'
@@ -24,15 +27,17 @@ import {
   PROVIDER_NAMES,
   type ModelProviderId,
 } from './settings-models.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
-export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
+export function ModelsPane({ credential, modelRoutes, routeMetrics, routing, settings, runtimeCapabilities }: {
   readonly credential?: InstanceCredentialController
   readonly modelRoutes?: ModelRoutesController
   /** A17: the per-route aggregate; absent keeps the pane without that section. */
   readonly routeMetrics?: import('./route-metrics-parsers.js').DesktopRouteMetrics | null
   readonly routing?: import('./route-metrics-parsers.js').DesktopRoutingPolicy
+  readonly settings?: SettingsController
+  readonly runtimeCapabilities?: import('../client/client.js').DesktopRuntimeCapabilities
 }): ReactNode {
   // Q3-20: 阿里云百炼 has no writable route, so it is no longer in the menu; the default form
   // must not open on a provider the list cannot show. DeepSeek is the one real route whose card
@@ -445,14 +450,15 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
     }
   }
   const routes = listRead !== null && listRead.kind === 'read' ? listRead.routes : null
-  return <section className="settings-observed settings-models" aria-label={DESKTOP_COPY.settings.modelsTitle}>
+  const copy = useDesktopCopy()
+  return <section className="settings-observed settings-models" aria-label={copy.settings.modelsTitle}>
     <header className="settings-models-heading">
       <div>
         <div className="settings-pane-head">
-          <h2>{DESKTOP_COPY.settings.modelsTitle}</h2>
+          <h2>{copy.settings.modelsTitle}</h2>
           {notice !== null && !formOpen && notice.includes('已') ? <span className="settings-saved-pill">✓ 已更新</span> : null}
         </div>
-        <p>{DESKTOP_COPY.settings.modelsSubtitle}</p>
+        <p>{copy.settings.modelsSubtitle}</p>
       </div>
       <button type="button" className="primary-button" aria-label="添加模型"
         onClick={() => { setProvider(defaultProvider); setPanel(null); setNotice(null); setFormOpen(true) }}><Icon name="plus" size={16} />添加模型</button>
@@ -461,6 +467,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
       ? <DefaultModelSection routes={routes} activeKey={activeDefaultModel} busy={busy} onSelect={applyDefaultModel} />
       : null}
     {credential !== undefined ? <InstanceCredentialCard controller={credential} /> : null}
+    <EmbeddingConfigCard initialConfig={runtimeCapabilities?.state === 'read' ? runtimeCapabilities.embeddingConfig : undefined} />
     {routes !== null && routes.length > 0
       ? <ul className="settings-models-list" aria-label="已配置模型">
         {routes.map(row => <ModelRouteRow
@@ -484,7 +491,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
       </ul>
       : routes === null && listRead !== null && listRead.kind === 'unavailable'
         ? <p className="settings-observed-note" role="status" data-reason={listRead.code}>模型列表没加载出来，请重试。</p>
-        : <p className="settings-models-empty">{DESKTOP_COPY.settings.modelsEmpty}</p>}
+        : <p className="settings-models-empty">{copy.settings.modelsEmpty}</p>}
     {notice !== null && !formOpen
       ? <div className="settings-observed-note-bar">
         <p className="settings-observed-note" role="status">{notice}</p>
@@ -763,6 +770,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
         className="settings-modal" backdropClassName="settings-modal-backdrop" />
       : null}
 
+      <ModelStrategySection {...(settings === undefined ? {} : { settings })} routes={routes} />
       <RouteMetricsSection {...(routeMetrics === undefined ? {} : { routeMetrics })} />
       <RoutingSection {...(routing === undefined ? {} : { routing })} {...(modelRoutes === undefined ? {} : { modelRoutes })} />
   </section>

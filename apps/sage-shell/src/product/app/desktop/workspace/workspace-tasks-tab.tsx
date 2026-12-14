@@ -4,7 +4,7 @@ import type { DesktopMatterLinks, DesktopMatterList, DesktopMatterListItem } fro
 import { NewMatterPanel } from '../matter/new-matter.js'
 import { matterTriggerText } from '../matter/matter-trigger-copy.js'
 import { Button } from '../ui/button.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { describeRosterUnavailable } from '../ui/reason-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { TaskRow, type TaskRowBadge } from '../ui/task-row.js'
@@ -47,6 +47,7 @@ export function WorkspaceTasksTab({
   onMatterCreated,
   onRetry,
 }: WorkspaceTasksTabProps): ReactNode {
+  const copy = useDesktopCopy()
   const [creating, setCreating] = useState(false)
 
   const linksUnavailable = matterLinks !== undefined && matterLinks.state !== 'read'
@@ -76,7 +77,7 @@ export function WorkspaceTasksTab({
           reason={matterList.code ?? 'matter-list-unavailable'}
           {...describeRosterUnavailable(matterList.code)}
           {...(onRetry === undefined ? {} : {
-            primary: { label: DESKTOP_COPY.common.retry, ariaLabel: '重新读取事项列表', onClick: onRetry },
+            primary: { label: copy.common.retry, ariaLabel: '重新读取事项列表', onClick: onRetry },
           })}
         />
       </>

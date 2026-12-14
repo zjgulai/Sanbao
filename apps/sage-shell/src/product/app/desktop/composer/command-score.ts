@@ -164,6 +164,7 @@ export function rankCommands(
 export const COMMAND_CANDIDATES: readonly CommandCandidate[] = Object.freeze([
   { id: 'page-新任务', label: '新任务', pinyin: 'xinrenwu', initials: 'xrw', keywords: ['new task', 'compose'], page: '新任务', hint: '⌘N' },
   { id: 'page-搜索', label: '搜索', pinyin: 'sousuo', initials: 'ss', keywords: ['search', 'find'], page: '搜索', hint: '⌘K' },
+  { id: 'page-工作流', label: '工作流', pinyin: 'gongzuoliu', initials: 'gzl', keywords: ['workflow'], page: '工作流' },
   { id: 'page-工作区', label: '工作区', pinyin: 'gongzuoqu', initials: 'gzq', keywords: ['workspace'], page: '工作区' },
   { id: 'page-专家', label: '专家', pinyin: 'zhuanjia', initials: 'zj', keywords: ['expert'], page: '专家' },
   { id: 'page-知识中心', label: '知识中心', pinyin: 'zhishizhongxin', initials: 'zszx', keywords: ['knowledge'], page: '知识中心' },

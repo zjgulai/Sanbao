@@ -111,8 +111,10 @@ describe('the Sage style matrix', () => {
 
   it('keeps the sampled frame colours exactly, so a drift shows up as a red test', () => {
     // Values measured from assets/figma-reference/2026-11-06-final/{084,087,090,093,096}.png.
+    // ADR-0653 (2026-12-12): fashion-editorial brand follows Stitch SageOS 2.7 DESIGN.md (#c81e34);
+    // the other rows still come from the Figma frames.
     expect(SAGE_STYLE_OVERLAYS['sharp-electric']).toMatchObject({ canvas: '#ffffff', sidebar: '#f8f7ff', brand: '#6f5bf7', accent: '#cff240' })
-    expect(SAGE_STYLE_OVERLAYS['fashion-editorial']).toMatchObject({ canvas: '#fcfbf9', sidebar: '#f6f3ee', brand: '#d5273c' })
+    expect(SAGE_STYLE_OVERLAYS['fashion-editorial']).toMatchObject({ canvas: '#fcfbf9', sidebar: '#f6f3ee', brand: '#c81e34' })
     expect(SAGE_STYLE_OVERLAYS['comfortable-legible']).toMatchObject({ canvas: '#ffffff', sidebar: '#f9f8f5', brand: '#07717e' })
     expect(SAGE_STYLE_OVERLAYS['minimal-focus']).toMatchObject({ canvas: '#ffffff', sidebar: '#fbfbfb', accent: '#ff7227' })
     // ADR-0641: legacy `dark` keeps Figma S096 dark surfaces and primary fill `#4a76ad`, while raising foreground `brand` to `#7ca6d6` (>= 4.5:1 AA on all surfaces).

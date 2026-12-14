@@ -11,6 +11,12 @@ import { BrowserWindow, nativeTheme, type WebContents } from 'electron'
 import { FramePolicy } from './frame-policy.js'
 import { sageWindowBackgroundColor, sageWindowChromeOptions } from './window-chrome.js'
 import { installEditContextMenu, installSageApplicationMenu } from './app-menu.js'
+import {
+  DEFAULT_WINDOW_HEIGHT,
+  DEFAULT_WINDOW_WIDTH,
+  MIN_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
+} from './window-state.js'
 
 const SCHEME = 'dsh-app'
 
@@ -79,10 +85,10 @@ export function attachFramePolicy(contents: WebContents, policy: FramePolicy): v
 /** Create the one privileged Sage window with the frame policy already attached. */
 export function createSageWindow(policy: FramePolicy): BrowserWindow {
   const window = new BrowserWindow({
-    width: 1280,
-    height: 840,
-    minWidth: 880,
-    minHeight: 600,
+    width: DEFAULT_WINDOW_WIDTH,
+    height: DEFAULT_WINDOW_HEIGHT,
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
     show: false,
     backgroundColor: sageWindowBackgroundColor(nativeTheme.shouldUseDarkColors === true),
     ...sageWindowChromeOptions(),
@@ -99,6 +105,38 @@ export function createSageWindow(policy: FramePolicy): BrowserWindow {
   })
   installSageApplicationMenu(() => (window.isDestroyed() ? null : window))
   installEditContextMenu(window)
+  return window
+}
+
+/** Create a second privileged document window through the same security shape. Only
+ *  main-owned intents call this; `allowNavigation` is required so a panel window cannot navigate
+ *  away from the one document it was created for. It is deliberately NOT attached to the main
+ *  window's frame policy: that policy describes the one primary renderer tree. */
+export function createIsolatedSageWindow(options: {
+  readonly parent: BrowserWindow
+  readonly width: number
+  readonly height: number
+  readonly minWidth: number
+  readonly minHeight: number
+  readonly allowNavigation: (url: string) => boolean
+}): BrowserWindow {
+  const window = new BrowserWindow({
+    parent: options.parent,
+    width: options.width,
+    height: options.height,
+    minWidth: options.minWidth,
+    minHeight: options.minHeight,
+    show: false,
+    backgroundColor: sageWindowBackgroundColor(nativeTheme.shouldUseDarkColors === true),
+    ...sageWindowChromeOptions(),
+    webPreferences: { ...SAGE_WINDOW_WEB_PREFERENCES },
+  })
+  const contents = window.webContents
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  contents.on('will-navigate', (event, url) => {
+    if (!options.allowNavigation(url)) event.preventDefault()
+  })
+  contents.on('will-attach-webview', (event) => { event.preventDefault() })
   return window
 }
 

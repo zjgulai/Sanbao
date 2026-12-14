@@ -119,9 +119,9 @@ export function McpForm({
     return first
   }
 
-  return <div className="mcp-form" role="dialog" aria-label={editingServer === undefined ? '添加自定义 MCP' : '编辑自定义 MCP'}>
+  return <div className="mcp-form" role="dialog" aria-label={editingServer === undefined ? '添加自定义连接' : '编辑自定义连接'}>
     <header className="mcp-form-header">
-      <h2>{editingServer === undefined ? '添加 MCP 连接器' : `编辑 ${editingServer.displayName ?? editingServer.serverName}`}</h2>
+      <h2>{editingServer === undefined ? '添加连接器' : `编辑 ${editingServer.displayName ?? editingServer.serverName}`}</h2>
       <button type="button" className="icon-button" aria-label="取消" onClick={onClose}>
         <Icon name="close" size={16} />
       </button>

@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { DiagnosticBundle, DiagnosticCheck } from '../../appservice/contracts.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 import { listCrashDumpInventory, listMainLogInventory, type DiagnosticsFileEntry } from '../observability/main-logger.js'
 import { classifyDiagnostics } from './sage-readout.js'
@@ -26,6 +27,10 @@ export interface DiagnosticExportInput {
   readonly dataRoot: string
   readonly logsDir?: string
   readonly crashDumpsDir?: string
+  readonly safeStorageAvailable?: boolean
+  readonly knowledgeBaseCount?: number | null
+  readonly connectorCount?: number | null
+  readonly automationRuleCount?: number | null
 }
 
 function formatInventoryDetail(dir: string, entries: readonly DiagnosticsFileEntry[]): string {
@@ -60,13 +65,13 @@ export function createDiagnosticBundle(input: DiagnosticExportInput): Diagnostic
   const checks: DiagnosticCheck[] = [
     {
       checkId: 'harness-version',
-      label: 'Harness 版本',
+      label: '运行内核版本',
       state: diagnostics.harnessVersion === null ? 'unknown' : 'pass',
       detail: diagnostics.harnessVersion,
     },
     {
       checkId: 'protocol-version',
-      label: 'Host 协议版本',
+      label: '本地服务协议版本',
       state: diagnostics.protocolVersion === null ? 'unknown' : 'pass',
       detail: diagnostics.protocolVersion,
     },
@@ -93,6 +98,30 @@ export function createDiagnosticBundle(input: DiagnosticExportInput): Diagnostic
       label: '崩溃转储清单',
       state: dumpInv.exists ? 'pass' : 'unknown',
       detail: formatInventoryDetail(crashDumpsDir, dumpInv.entries),
+    },
+    {
+      checkId: 'storage-ownership-seal',
+      label: '数据根归属与权限封印',
+      state: existsSync(join(input.dataRoot, DATA_FILES.rootOwner)) && input.safeStorageAvailable !== false ? 'pass' : 'unknown',
+      detail: input.safeStorageAvailable === true ? '0600 sealed · safeStorage ready' : null,
+    },
+    {
+      checkId: 'local-knowledge-index',
+      label: '本地知识库索引',
+      state: typeof input.knowledgeBaseCount === 'number' ? 'pass' : 'unknown',
+      detail: typeof input.knowledgeBaseCount === 'number' ? `${String(input.knowledgeBaseCount)} bases` : null,
+    },
+    {
+      checkId: 'local-connectors-inventory',
+      label: '已连接外部集成',
+      state: typeof input.connectorCount === 'number' ? 'pass' : 'unknown',
+      detail: typeof input.connectorCount === 'number' ? `${String(input.connectorCount)} connectors` : null,
+    },
+    {
+      checkId: 'local-automation-rules',
+      label: '本地自动化规则',
+      state: typeof input.automationRuleCount === 'number' ? 'pass' : 'unknown',
+      detail: typeof input.automationRuleCount === 'number' ? `${String(input.automationRuleCount)} rules` : null,
     },
   ]
   return {

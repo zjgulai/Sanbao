@@ -493,6 +493,11 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
   if (!Array.isArray(input.items)) return null
   const counts = input.counts
   if (!isRecord(counts) || !isSafeCount(counts.action) || !isSafeCount(counts.inProgress) || !isSafeCount(counts.acceptance)) return null
+  const extraCount = (value: unknown): number | undefined => value === undefined ? 0 : (isSafeCount(value) ? value : undefined)
+  const completed = extraCount(counts.completed)
+  const cancelled = extraCount(counts.cancelled)
+  const all = counts.all === undefined ? counts.action + counts.inProgress + counts.acceptance + (completed ?? 0) + (cancelled ?? 0) : extraCount(counts.all)
+  if (completed === undefined || cancelled === undefined || all === undefined) return null
   const items: DesktopMatterListItem[] = []
   for (const item of input.items) {
     if (!isRecord(item) || !isNonEmptyString(item.itemId)
@@ -519,6 +524,17 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
     const pinned = item.pinned === undefined ? false : item.pinned
     const unread = item.unread === undefined ? false : item.unread
     if (typeof pinned !== 'boolean' || typeof unread !== 'boolean') return null
+    // B1/B2: absent on payloads written before the fields existed. A present terminal value must be
+    // one of the two persisted words; a present expert list must parse whole (a half-read stack
+    // would claim a participation that was never recorded).
+    const terminal = item.terminal === undefined ? null : item.terminal
+    if (terminal !== null && terminal !== 'completed' && terminal !== 'cancelled') return null
+    let expertIds: readonly string[] = []
+    if (item.expertIds !== undefined) {
+      if (!Array.isArray(item.expertIds) || item.expertIds.length > 8
+        || !item.expertIds.every((id) => typeof id === 'string' && id !== '' && id.length <= 120)) return null
+      expertIds = item.expertIds as string[]
+    }
     // S047–S053 (DB-7): absent on older payloads; a present inbox link must parse whole —
     // a half-read link would let the filters claim a channel origin that was never verified.
     let inbox: DesktopMatterListItem['inbox']
@@ -526,7 +542,7 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
       if (!isRecord(item.inbox)) return null
       const source = item.inbox.source
       if (!isRecord(source)
-        || (source.channelType !== 'feishu' && source.channelType !== 'wecom')
+        || (source.channelType !== 'feishu' && source.channelType !== 'wecom' && source.channelType !== 'dingtalk' && source.channelType !== 'telegram')
         || typeof source.channelId !== 'string' || source.channelId === ''
         || typeof source.senderName !== 'string' || source.senderName === '') return null
       const nullable = (value: unknown): value is string | null => value === null || typeof value === 'string'
@@ -536,18 +552,24 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
         assignee: item.inbox.assignee, delegate: item.inbox.delegate, handoverNote: item.inbox.handoverNote,
       }
     }
+    if (item.scenarioSubId !== undefined && item.scenarioSubId !== null && typeof item.scenarioSubId !== 'string') return null
+    const scenarioSubId = typeof item.scenarioSubId === 'string' && item.scenarioSubId.trim() !== ''
+      ? item.scenarioSubId.trim()
+      : undefined
     items.push({
       itemId: item.itemId, matterRef: item.matterRef, title: item.title,
       workspaceRef, workspaceTitle,
       partition: item.partition,
       triggers, acceptanceCandidateCount: item.acceptanceCandidateCount, lifecycle: item.lifecycle, updatedAt: item.updatedAt,
+      terminal, expertIds,
       pinned, unread,
+      ...(scenarioSubId === undefined ? {} : { scenarioSubId }),
       ...(inbox === undefined ? {} : { inbox }),
     })
   }
   return {
     state: input.state, code: typeof input.code === 'string' ? input.code : null, items,
-    counts: { action: counts.action, inProgress: counts.inProgress, acceptance: counts.acceptance },
+    counts: { all, action: counts.action, inProgress: counts.inProgress, acceptance: counts.acceptance, completed, cancelled },
   }
 }
 

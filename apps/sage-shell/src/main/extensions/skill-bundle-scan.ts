@@ -1,5 +1,6 @@
 import { readdirSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { unzipSync } from 'fflate'
 
 import {
   MAX_SKILL_INSTALL_FILE_CHARS,
@@ -7,6 +8,7 @@ import {
   MAX_SKILL_INSTALL_TOTAL_CHARS,
   SKILL_INSTALL_PATH,
 } from '../../appservice/contracts.js'
+import { scanSkillContentSecurity } from '../../base/skill-ast-scanner.js'
 import type { SourceAdmission, SourceAdmissionRefusal } from '../source/source-admission.js'
 
 /**
@@ -26,6 +28,7 @@ export type SkillBundleScanFailure =
   | 'skill-manifest-missing'
   | 'skill-manifest-too-large'
   | 'skill-source-too-large'
+  | 'skill-security-violation'
   | SourceAdmissionRefusal
 
 export type SkillBundleScan =
@@ -130,6 +133,9 @@ export function scanSkillBundleDir(
     const admission = admit(file.abs)
     if (admission.state === 'refused') return { ok: false, code: admission.code }
     const content = admission.text
+    if (!scanSkillContentSecurity({ relativePath: file.rel, content }).ok) {
+      return { ok: false, code: 'skill-security-violation' }
+    }
     if (file.rel === SKILL_MANIFEST) {
       if (content.length === 0) return { ok: false, code: 'skill-manifest-missing' }
       if (content.length > MAX_SKILL_INSTALL_FILE_CHARS) return { ok: false, code: 'skill-manifest-too-large' }
@@ -156,6 +162,146 @@ export function scanSkillBundleDir(
     id,
     version: hints.version ?? '1.0.0',
     files: [{ rel: SKILL_MANIFEST, admission: manifest.admission }, ...kept],
+    skipped,
+  }
+}
+
+export interface ScannedSkillZipFile {
+  readonly path: string
+  readonly content: string
+  readonly bytes: Buffer
+}
+
+export type SkillZipScan =
+  | {
+    readonly ok: true
+    readonly archiveName: string
+    readonly id: string | null
+    readonly version: string
+    readonly files: readonly ScannedSkillZipFile[]
+    readonly skipped: readonly string[]
+  }
+  | { readonly ok: false; readonly code: SkillBundleScanFailure | 'skill-archive-invalid' }
+
+const MAX_ZIP_BYTES = 2 * 1024 * 1024
+const MAX_ZIP_UNCOMPRESSED_BYTES = 2 * 1024 * 1024
+const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true })
+
+function cleanZipEntryPath(rawPath: string): string | null {
+  if (rawPath === '' || rawPath.includes('\u0000') || rawPath.includes('\\')) return null
+  if (rawPath.startsWith('/')) return null
+  const normalized = rawPath.replace(/\/+$/u, '')
+  if (normalized === '') return null
+  const parts = normalized.split('/')
+  if (parts.some((seg) => seg === '' || seg === '.' || seg === '..')) return null
+  return normalized
+}
+
+export function scanSkillBundleZip(
+  zipBytes: Uint8Array,
+  archiveName = 'bundle.zip',
+): SkillZipScan {
+  if (zipBytes.byteLength === 0 || zipBytes.byteLength > MAX_ZIP_BYTES) {
+    return { ok: false, code: zipBytes.byteLength === 0 ? 'skill-source-empty' : 'skill-source-too-large' }
+  }
+  let entries: Record<string, Uint8Array>
+  try {
+    entries = unzipSync(zipBytes)
+  } catch {
+    return { ok: false, code: 'skill-archive-invalid' }
+  }
+
+  const rawFiles: { rel: string; data: Uint8Array }[] = []
+  let uncompressedTotal = 0
+  let entryCount = 0
+  for (const [entryName, data] of Object.entries(entries)) {
+    entryCount += 1
+    if (entryCount > MAX_WALK_ENTRIES) return { ok: false, code: 'skill-source-too-large' }
+    if (entryName.endsWith('/')) continue
+    if (entryName.includes('..') || entryName.startsWith('/') || entryName.includes('\\') || entryName.includes('\u0000')) {
+      return { ok: false, code: 'skill-archive-invalid' }
+    }
+    const clean = cleanZipEntryPath(entryName)
+    if (clean === null) return { ok: false, code: 'skill-archive-invalid' }
+    if (clean.startsWith('__MACOSX/') || clean === '.DS_Store' || clean.endsWith('/.DS_Store')) continue
+    uncompressedTotal += data.byteLength
+    if (uncompressedTotal > MAX_ZIP_UNCOMPRESSED_BYTES) {
+      return { ok: false, code: 'skill-source-too-large' }
+    }
+    rawFiles.push({ rel: clean, data })
+  }
+  if (rawFiles.length === 0) return { ok: false, code: 'skill-source-empty' }
+
+  const hasRootManifest = rawFiles.some((f) => f.rel === SKILL_MANIFEST)
+  let stripped = rawFiles
+  if (!hasRootManifest) {
+    const firstSegments = new Set(rawFiles.map((f) => f.rel.split('/')[0]!))
+    if (firstSegments.size === 1) {
+      const top = [...firstSegments][0]!
+      if (rawFiles.some((f) => f.rel === `${top}/${SKILL_MANIFEST}`)) {
+        stripped = rawFiles.map((f) => ({
+          rel: f.rel.slice(top.length + 1),
+          data: f.data,
+        }))
+      }
+    }
+  }
+
+  stripped.sort((a, b) => a.rel.localeCompare(b.rel))
+  let manifest: ScannedSkillZipFile | null = null
+  const kept: ScannedSkillZipFile[] = []
+  const skipped: string[] = []
+  let totalChars = 0
+
+  for (const file of stripped) {
+    if (!SKILL_INSTALL_PATH.test(file.rel) || file.rel.split('/').includes('..')) {
+      skipped.push(file.rel)
+      continue
+    }
+    if (file.data.byteLength === 0 || file.data.byteLength > MAX_PICKED_FILE_BYTES) {
+      if (file.rel === SKILL_MANIFEST) return { ok: false, code: file.data.byteLength === 0 ? 'skill-manifest-missing' : 'skill-manifest-too-large' }
+      skipped.push(file.rel)
+      continue
+    }
+    let text: string
+    try {
+      text = UTF8_FATAL.decode(file.data)
+    } catch {
+      if (file.rel === SKILL_MANIFEST) return { ok: false, code: 'skill-manifest-missing' }
+      skipped.push(file.rel)
+      continue
+    }
+    if (!scanSkillContentSecurity({ relativePath: file.rel, content: text }).ok) {
+      return { ok: false, code: 'skill-security-violation' }
+    }
+    if (file.rel === SKILL_MANIFEST) {
+      if (text.length === 0) return { ok: false, code: 'skill-manifest-missing' }
+      if (text.length > MAX_SKILL_INSTALL_FILE_CHARS) return { ok: false, code: 'skill-manifest-too-large' }
+      totalChars += text.length
+      if (totalChars > MAX_SKILL_INSTALL_TOTAL_CHARS) return { ok: false, code: 'skill-source-too-large' }
+      manifest = { path: SKILL_MANIFEST, content: text, bytes: Buffer.from(file.data) }
+      continue
+    }
+    if (text.length === 0 || text.length > MAX_SKILL_INSTALL_FILE_CHARS) {
+      skipped.push(file.rel)
+      continue
+    }
+    totalChars += text.length
+    if (totalChars > MAX_SKILL_INSTALL_TOTAL_CHARS) return { ok: false, code: 'skill-source-too-large' }
+    kept.push({ path: file.rel, content: text, bytes: Buffer.from(file.data) })
+  }
+
+  if (manifest === null) return { ok: false, code: 'skill-manifest-missing' }
+  if (kept.length + 1 > MAX_SKILL_INSTALL_FILES) return { ok: false, code: 'skill-source-too-large' }
+  const hints = manifestHints(manifest.content)
+  const stem = archiveName.replace(/\.zip$/iu, '')
+  const id = (hints.name === undefined ? null : skillIdCandidate(hints.name)) ?? skillIdCandidate(stem)
+  return {
+    ok: true,
+    archiveName,
+    id,
+    version: hints.version ?? '1.0.0',
+    files: [manifest, ...kept],
     skipped,
   }
 }

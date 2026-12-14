@@ -4,6 +4,7 @@ import type { DesktopArtifactCard, DesktopArtifacts } from '../client/client.js'
 import { decideDesktopAcceptance, type DesktopAcceptance, type DesktopAcceptanceDecideOutcome } from '../lifecycle-actions.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { SessionAppealModal } from './session-appeal-modal.js'
 
 /** 交付验收（帧 08）。
  *
@@ -53,11 +54,14 @@ function hasMissingRequiredDeliverable(contract?: DeliverableContractCheck): boo
   return contract !== undefined && contract.items.some((item) => item.required && !item.satisfied)
 }
 
-export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, deliverableContract, onDecided }: {
+export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, deliverableContract, enableAppeal = false, verifiedSourceCount, onNextStep, onDecided }: {
   readonly artifacts?: DesktopArtifacts
   readonly matterRef?: string
   readonly acceptance?: DesktopAcceptance
   readonly deliverableContract?: DeliverableContractCheck
+  readonly enableAppeal?: boolean
+  readonly verifiedSourceCount?: number
+  readonly onNextStep?: (prompt: string) => void
   readonly onDecided?: () => void
 }): ReactNode {
   const [returningFor, setReturningFor] = useState<string | null>(null)
@@ -67,6 +71,10 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, deliv
   const [playbookOpen, setPlaybookOpen] = useState(false)
   const [playbookName, setPlaybookName] = useState('')
   const [playbookNote, setPlaybookNote] = useState('')
+  const [appealModalOpen, setAppealModalOpen] = useState(false)
+  const [submittedAppeal, setSubmittedAppeal] = useState<string | null>(null)
+  const [supplementOpen, setSupplementOpen] = useState(false)
+  const [supplementDraft, setSupplementDraft] = useState('')
   if (artifacts === undefined || artifacts.state !== 'read' || artifacts.cards.length === 0) return null
   const boundMatter = matterRef?.trim() ?? ''
   const unbound = boundMatter === ''
@@ -90,6 +98,31 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, deliv
         : null
   const accepted = (effectiveNote?.kind === 'accepted' && effectiveNote.locked) || storedLock !== null
   const disabled = busy || accepted || unbound
+  const storedAppealReason = storedDecision?.outcome === 'returned' && storedDecision.reason.startsWith('【申诉')
+    ? storedDecision.reason
+    : null
+  const appealSummary = submittedAppeal ?? storedAppealReason
+  const isAppealing = !accepted && appealSummary !== null
+
+  const submitAppealDecision = async (artifactId: string, appealReason: string): Promise<boolean> => {
+    if (disabled) return false
+    setBusy(true)
+    const result: DesktopAcceptanceDecideOutcome = await decideDesktopAcceptance({
+      matterRef: boundMatter,
+      outcome: 'returned',
+      reason: appealReason,
+      artifactVersion: artifactId,
+    })
+    setBusy(false)
+    if (result.kind === 'saved') {
+      setSubmittedAppeal(appealReason)
+      setNote({ kind: 'returned' })
+      onDecided?.()
+      return true
+    }
+    setNote(result.kind === 'refused' ? { kind: 'refused', code: result.code } : { kind: 'unavailable' })
+    return false
+  }
 
   const decide = async (card: DesktopArtifactCard, outcome: 'accepted' | 'returned', written: string): Promise<void> => {
     if (disabled) return
@@ -167,6 +200,76 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, deliv
     {effectiveNote !== null
       ? <p className="control-note" role="status" data-acceptance-result={effectiveNote.kind}>{noteText(effectiveNote)}</p>
       : null}
+    {enableAppeal
+      ? <p className="delivery-source-verify control-note">
+        {verifiedSourceCount !== undefined && verifiedSourceCount > 0
+          ? `来源引用核验：已核验知识库来源 ${String(verifiedSourceCount)} 条；外部参考链接请人工复核。`
+          : '来源引用核验：未挂载企业知识来源，结论按通用规范生成；外部参考链接请人工复核。'}
+      </p>
+      : null}
+    {enableAppeal && !accepted && !isAppealing
+      ? <div className="delivery-card-actions">
+        <button type="button" className="text-button" aria-label="申诉这次交付" disabled={disabled}
+          onClick={() => setAppealModalOpen(true)}>申诉</button>
+      </div>
+      : null}
+    {enableAppeal && isAppealing
+      ? <div className="delivery-appeal-status" data-appeal-status="pending">
+        <div className="sage-chat-card-head">
+          <strong>交付与申诉</strong>
+          <span className="sage-tone-badge" data-tone="warning">申诉中</span>
+        </div>
+        <div className="delivery-appeal-timeline" aria-label="申诉处理进度">
+          <span className="delivery-appeal-step is-done">提交申诉</span>
+          <span className="delivery-appeal-step is-active">运营受理</span>
+          <span className="delivery-appeal-step">等待判定</span>
+        </div>
+        <p className="control-note">{appealSummary}</p>
+        {!supplementOpen
+          ? <button type="button" className="text-button" aria-label="补充申诉材料" disabled={disabled}
+            onClick={() => setSupplementOpen(true)}>补充材料</button>
+          : <div className="delivery-card-reason">
+            <textarea className="sg-field" rows={2} aria-label="补充申诉说明"
+              placeholder="输入补充证据或说明…" value={supplementDraft}
+              onChange={(event) => setSupplementDraft(event.currentTarget.value)} />
+            <div className="delivery-card-actions">
+              <button type="button" className="primary-button" aria-label="提交补充材料"
+                disabled={disabled || supplementDraft.trim() === ''}
+                onClick={() => {
+                  const firstCard = artifacts.cards[0]
+                  if (firstCard === undefined) return
+                  void submitAppealDecision(firstCard.artifactId, `【申诉补充】${supplementDraft.trim()}`).then((ok) => {
+                    if (ok) {
+                      setSupplementDraft('')
+                      setSupplementOpen(false)
+                    }
+                  })
+                }}>提交补充</button>
+              <button type="button" className="text-button" onClick={() => setSupplementOpen(false)}>取消</button>
+            </div>
+          </div>}
+      </div>
+      : null}
+    {onNextStep !== undefined
+      ? <div className="delivery-next-steps" aria-label="下一轮建议动作">
+        <span className="composer-advanced-label">基于本次结果 · 下一轮动作</span>
+        <div className="appeal-modal-chips">
+          <button type="button" className="text-button" onClick={() => onNextStep(`请基于已交付成果（${artifacts.cards.map((c) => c.name).join('、')}）进行合规与细节复核。`)}>基于成果发起复核</button>
+          <button type="button" className="text-button" onClick={() => onNextStep(`请整理「${artifacts.cards.map((c) => c.name).join('、')}」的执行摘要与行动建议。`)}>整理交付摘要</button>
+          <button type="button" className="text-button" onClick={() => onNextStep(`请针对「${artifacts.cards[0]?.name ?? '当前交付成果'}」进一步优化表达并标出修改点。`)}>继续优化当前成果</button>
+        </div>
+      </div>
+      : null}
+    <SessionAppealModal
+      open={enableAppeal && appealModalOpen}
+      cards={artifacts.cards}
+      busy={busy}
+      onClose={() => setAppealModalOpen(false)}
+      onSubmit={async (payload) => {
+        const ok = await submitAppealDecision(payload.artifactId, payload.reason)
+        if (ok) setAppealModalOpen(false)
+      }}
+    />
     {accepted
       ? <div className="delivery-playbook-save" aria-label="存为可复用流程">
           {!playbookOpen

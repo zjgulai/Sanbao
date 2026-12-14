@@ -107,7 +107,7 @@ export interface PendingInputsDeps {
 
 const FILE_VERSION = 'sage.pending-inputs.v1'
 const MAX_ITEMS = 128
-const MAX_TEXT = 16_384
+const MAX_TEXT = 65_536
 
 /** Why a record that EXISTS could not be read. Four facts that used to collapse into the same
  *  fabricated empty record — which was byte-identical to "no queued inputs", so the next mutation

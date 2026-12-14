@@ -5,6 +5,7 @@
  * header templates for lossless UI editing, decoupled from `cordis.local.patch.yml` Seatbelt wrapping.
  * Never persists plaintext sensitive headers.
  */
+import { randomUUID } from 'node:crypto'
 import { closeSync, constants, copyFileSync, lstatSync, openSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -18,9 +19,23 @@ const { O_NOFOLLOW, O_RDONLY } = constants
 export const MCP_METADATA_SCHEMA = 'sage.mcp.metadata.v1'
 
 const SERVER_NAME_RE = /^[A-Za-z0-9_-]{1,32}$/u
+/** T-W2-02: stable connection identity. Generated once and persisted; never derived from a name. */
+const CONNECTION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu
+const CONNECTOR_TYPE_RE = /^[a-z][a-z0-9-]{1,31}$/u
+const AUTH_STATES = ['authorized', 'reauth_required', 'unauthorized', 'revoked'] as const
+const PERMISSION_TIERS = ['read_only', 'draft_write'] as const
+
+/** Legacy records get this generic connector type until the user names a real one. */
+export const LEGACY_CONNECTOR_TYPE = 'mcp-server'
 
 export interface McpConnectorMetadataEntry {
   readonly serverName: string
+  /** T-W2-02: stable UUID for `(connectorType, accountId)` instances. Absent only in v1 legacy records. */
+  readonly connectionId?: string
+  readonly connectorType?: string
+  readonly accountId?: string
+  readonly authState?: (typeof AUTH_STATES)[number]
+  readonly permissionTier?: (typeof PERMISSION_TIERS)[number]
   readonly displayName: string
   readonly transport: 'stdio' | 'streamable-http'
   readonly stdio?: {
@@ -67,6 +82,11 @@ function parseEntry(value: unknown): McpConnectorMetadataEntry | null {
   if (!Array.isArray(credentialRefs) || credentialRefs.some((r) => typeof r !== 'string' || !MCP_CREDENTIAL_NAME.test(r))) return null
   if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
   if (value.allowFeedbackWithReadonly !== undefined && typeof value.allowFeedbackWithReadonly !== 'boolean') return null
+  if (value.connectionId !== undefined && (typeof value.connectionId !== 'string' || !CONNECTION_ID_RE.test(value.connectionId))) return null
+  if (value.connectorType !== undefined && (typeof value.connectorType !== 'string' || !CONNECTOR_TYPE_RE.test(value.connectorType))) return null
+  if (value.accountId !== undefined && (typeof value.accountId !== 'string' || value.accountId.trim() === '' || value.accountId.length > 64)) return null
+  if (value.authState !== undefined && !(AUTH_STATES as readonly unknown[]).includes(value.authState)) return null
+  if (value.permissionTier !== undefined && !(PERMISSION_TIERS as readonly unknown[]).includes(value.permissionTier)) return null
 
   let stdio: McpConnectorMetadataEntry['stdio']
   if (value.stdio !== undefined) {
@@ -105,6 +125,11 @@ function parseEntry(value: unknown): McpConnectorMetadataEntry | null {
 
   return {
     serverName,
+    ...(typeof value.connectionId === 'string' ? { connectionId: value.connectionId } : {}),
+    ...(typeof value.connectorType === 'string' ? { connectorType: value.connectorType } : {}),
+    ...(typeof value.accountId === 'string' ? { accountId: value.accountId.trim() } : {}),
+    ...(typeof value.authState === 'string' ? { authState: value.authState as NonNullable<McpConnectorMetadataEntry['authState']> } : {}),
+    ...(typeof value.permissionTier === 'string' ? { permissionTier: value.permissionTier as NonNullable<McpConnectorMetadataEntry['permissionTier']> } : {}),
     displayName: displayName.trim(),
     transport,
     ...(stdio === undefined ? {} : { stdio }),
@@ -158,6 +183,72 @@ export function readMcpMetadata(root: string): McpMetadataRead {
     return { state: 'unavailable', reason: 'mcp-metadata-store-unavailable' }
   }
   return { state: 'read', entries: loaded.entries }
+}
+
+/**
+ * T-W2-02: fill the stable connection identity on legacy `serverName`-only records.
+ *
+ * The UUID is generated once and persisted, never derived from a name. A failed write returns
+ * `unavailable` so a caller can never expose an ephemeral id as if it were stable. Existing v1
+ * records keep parsing unchanged; this is a lazy one-time migration, not a schema break.
+ */
+export function ensureMcpConnectionIdentities(
+  root: string,
+  options?: { readonly generateId?: () => string; readonly now?: () => string },
+): McpMetadataRead {
+  const file = mcpMetadataPath(root)
+  const loaded = loadEntries(file)
+  if (loaded.state === 'corrupt') {
+    return { state: 'unavailable', reason: 'mcp-metadata-store-unavailable' }
+  }
+  if (loaded.state === 'absent') return { state: 'read', entries: [] }
+  const generateId = options?.generateId ?? randomUUID
+  let changed = false
+  const entries = loaded.entries.map((entry): McpConnectorMetadataEntry => {
+    const connectionId = entry.connectionId ?? generateId()
+    const connectorType = entry.connectorType ?? LEGACY_CONNECTOR_TYPE
+    const accountId = entry.accountId ?? entry.serverName
+    const authState = entry.authState ?? (entry.credentialRefs.length > 0 ? 'authorized' : 'unauthorized')
+    if (entry.connectionId === connectionId && entry.connectorType === connectorType
+      && entry.accountId === accountId && entry.authState === authState) {
+      return entry
+    }
+    changed = true
+    return { ...entry, connectionId, connectorType, accountId, authState }
+  })
+  if (!changed) return { state: 'read', entries }
+  const written = writeAtomicJson0600(file, {
+    schemaVersion: MCP_METADATA_SCHEMA,
+    updatedAt: (options?.now ?? (() => new Date().toISOString()))(),
+    entries,
+  })
+  return written.ok
+    ? { state: 'read', entries }
+    : { state: 'unavailable', reason: 'mcp-metadata-store-unavailable' }
+}
+
+/** T-W2-02: persist the authorization axis without touching the config `updatedAt`. */
+export function setMcpMetadataAuthState(
+  root: string,
+  serverName: string,
+  authState: (typeof AUTH_STATES)[number],
+): McpMetadataWriteOutcome {
+  if (!SERVER_NAME_RE.test(serverName)) return { state: 'refused', code: 'mcp-metadata-invalid' }
+  const file = mcpMetadataPath(root)
+  const loaded = loadEntries(file)
+  if (loaded.state === 'corrupt') return { state: 'unavailable', reason: 'mcp-metadata-store-unavailable' }
+  const found = loaded.entries.find((entry) => entry.serverName === serverName)
+  if (found === undefined) return { state: 'refused', code: 'mcp-metadata-not-found' }
+  const updated: McpConnectorMetadataEntry = { ...found, authState }
+  const nextEntries = loaded.entries.map((entry) => entry.serverName === serverName ? updated : entry)
+  const written = writeAtomicJson0600(file, {
+    schemaVersion: MCP_METADATA_SCHEMA,
+    updatedAt: new Date().toISOString(),
+    entries: nextEntries,
+  })
+  return written.ok
+    ? { state: 'saved', entry: updated }
+    : { state: 'unavailable', reason: 'mcp-metadata-store-unavailable' }
 }
 
 function hasPlaintextSensitiveHeader(entry: McpConnectorMetadataEntry): boolean {
@@ -229,6 +320,10 @@ export function removeMcpMetadata(root: string, serverName: string): McpMetadata
 export function createMcpMetadataStore(root: string) {
   return {
     read: () => readMcpMetadata(root),
+    ensureIdentities: (options?: { readonly generateId?: () => string; readonly now?: () => string }) =>
+      ensureMcpConnectionIdentities(root, options),
+    setAuthState: (serverName: string, authState: (typeof AUTH_STATES)[number]) =>
+      setMcpMetadataAuthState(root, serverName, authState),
     upsert: (entry: McpConnectorMetadataEntry, options?: { readonly recoverCorrupt?: boolean }) =>
       upsertMcpMetadata(root, entry, options),
     remove: (serverName: string) => removeMcpMetadata(root, serverName),

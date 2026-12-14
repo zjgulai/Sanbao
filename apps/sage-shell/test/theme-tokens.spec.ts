@@ -41,6 +41,9 @@ const COLOR_ROLES = [
   'success',
   'warning',
   'danger',
+  'success-soft',
+  'warning-soft',
+  'danger-soft',
   'action',
   'action-hover',
   'action-pressed',
@@ -125,7 +128,7 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
     const expectedLight: Record<string, string> = {
       canvas: '#ffffff', sidebar: '#f6f8fc', surface: '#ffffff', raised: '#edf2f8', overlay: '#edf2f8', bubble: '#ebf1f8', highlight: '#14243a',
       ink: '#16283c', muted: '#526578', faint: '#63758a', quaternary: '#b9c5d1', divider: '#dce5ee', 'divider-hairline': '#eaf0f5', border: '#dce5ee', 'border-tertiary': '#eaf0f5', 'brand-border': '#7396bc',
-      brand: '#396397', focus: '#396397', success: '#2e7d5b', warning: '#9a5b13', danger: '#b44949',
+      brand: '#396397', focus: '#396397', success: '#2e7d5b', warning: '#9a5b13', danger: '#b44949', 'success-soft': '#edf6f1', 'warning-soft': '#fbf4e9', 'danger-soft': '#faeded',
       action: '#396397', 'action-hover': '#2e5384', 'action-pressed': '#274670', 'action-text': '#ffffff',
       'brand-action': '#396397', 'brand-action-hover': '#4a76ad', 'tag-text': '#396397',
       disabled: '#edf2f8', 'disabled-text': '#b9c5d1', accent: '#9a5b13',
@@ -134,7 +137,7 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
     const expectedDark: Record<string, string> = {
       canvas: '#0f151c', sidebar: '#141b24', surface: '#1d2631', raised: '#1c2a3b', overlay: '#2a3644', bubble: '#2a3644', highlight: '#e6edf5',
       ink: '#e6edf5', muted: '#a7b4c2', faint: '#8593a3', quaternary: '#3a4757', divider: '#2a3644', 'divider-hairline': '#1f2933', border: '#2a3644', 'border-tertiary': '#1f2933', 'brand-border': '#4a76ad',
-      brand: '#4a76ad', focus: '#4a76ad', success: '#2e7d5b', warning: '#9a5b13', danger: '#f19b9b',
+      brand: '#4a76ad', focus: '#4a76ad', success: '#2e7d5b', warning: '#9a5b13', danger: '#f19b9b', 'success-soft': '#142620', 'warning-soft': '#272015', 'danger-soft': '#291a1e',
       action: '#4a76ad', 'action-hover': '#5b90c4', 'action-pressed': '#396397', 'action-text': '#ffffff',
       'brand-action': '#396397', 'brand-action-hover': '#4a76ad', 'tag-text': '#e6edf5',
       disabled: '#2a3644', 'disabled-text': '#3a4757', accent: '#9a5b13',

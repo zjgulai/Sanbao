@@ -327,4 +327,41 @@ describe('side chats fork the main session and stay separate (US-102~104)', () =
       },
     })
   })
+
+  it('surfaces live assistant-stream partial tokens during executing side-chat turns and exposes sessionIds()', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-side-chats-stream-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const file = join(dir, 'side-chats.json')
+    writeFileSync(file, JSON.stringify({
+      'matter:1': [{ sideChatId: 'side-live', sessionId: 'child-live', atSeq: null, createdAt: '2026-10-02T00:00:00.000Z' }],
+    }))
+    const instance = createSideChats({
+      callBridge: async () => ({ ok: true, result: { records: [] } }),
+      streamCall: async (_ep, _payload, onFrame) => {
+        onFrame({ type: 'event', event: { type: 'turn/start', seq: 1, time: 1, data: { turn: 1 } } })
+        onFrame({ type: 'assistant-stream', index: 0, chunk: { type: 'text-delta', text: '实时分段' } })
+        onFrame({ type: 'assistant-stream', index: 1, chunk: { type: 'text-delta', text: '响应内容' } })
+        return { ok: true, result: { frames: 3 } }
+      },
+      ensureMainSession: async () => ({ ok: true, sessionId: 'main-1' }),
+      sendToMain: async () => ({ state: 'accepted' }),
+      isPaused: () => false,
+      now: () => '2026-10-02T00:00:00.000Z',
+      nextId: () => 'id-1',
+      file,
+    })
+
+    const result = await instance.read({ sideChatId: 'side-live' })
+    expect(result).toMatchObject({
+      state: 'read',
+      channel: {
+        execution: 'executing',
+        reply: { text: '实时分段响应内容', actions: [] },
+      },
+    })
+    if (result.state === 'read') {
+      expect(result.channel.turns[0]?.parts.some((p) => p.kind === 'text' && p.text === '实时分段响应内容')).toBe(true)
+    }
+    expect(instance.sessionIds?.()).toEqual(['child-live'])
+  })
 })

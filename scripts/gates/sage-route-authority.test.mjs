@@ -106,7 +106,7 @@ const cancelCheck = (patch = {}) => checkSageRouteAuthority({
 })
 const expectNamedFailure = (result, needle) => {
   assert.equal(result.status, 'fail', JSON.stringify(result))
-  assert.equal(result.expected, 100)
+  assert.equal(result.expected, 105)
   assert.equal(result.expected, result.checked + result.skipped + result.failed)
   assert.ok(result.violations.some((violation) => violation.includes(needle)), JSON.stringify(result.violations))
 }
@@ -150,17 +150,17 @@ test('missing or false protectedAdmission on the conversion-pipeline routes fail
   }
 })
 
-test('current 100-path registry (113 method records) matches source without claiming product availability', () => {
+test('current 105-path registry (118 method records) matches source without claiming product availability', () => {
   const result = check()
   assert.equal(result.status, 'pass', JSON.stringify(result))
   assert.deepEqual(
     { expected: result.expected, discovered: result.discovered, checked: result.checked, skipped: result.skipped, failed: result.failed },
-    { expected: 100, discovered: 100, checked: 100, skipped: 0, failed: 0 },
+    { expected: 105, discovered: 105, checked: 105, skipped: 0, failed: 0 },
   )
-  assert.match(result.reason, /100 Sage routes match/)
-  assert.match(result.note, /17 read-only routes enter projection-read admission/)
-  assert.match(result.note, /46 local-system route records enter device-local admission/)
-  assert.match(result.note, /45 protected-effect routes enter/)
+  assert.match(result.reason, /105 Sage routes match/)
+  assert.match(result.note, /18 read-only routes enter projection-read admission/)
+  assert.match(result.note, /48 local-system route records enter device-local admission/)
+  assert.match(result.note, /46 protected-effect routes enter/)
   assert.match(result.note, /0 protected-effect bypasses remain registered as violations/)
   assert.match(result.note, /0 direct-provider bypasses/)
   assert.match(result.note, /Matter link \(ADR-0348\)/)
@@ -2016,7 +2016,7 @@ test('E2E-14: auth-lifecycle admission, playbook precheck, edit-drafts/create pr
 // Cloud reads are personal-session scoped, never local-system or matter projections.
 test('personal cloud authority rejects exemption, provider bypass and widened website action', () => {
   expectNamedFailure(check({ identityRouteGateText: "new Set(['/.sage/cloud-commerce'])" }), 'must not be identity-exempt')
-  expectNamedFailure(check({ routeSkeletonText: baseline.routeSkeletonText.replace('if (!isCloudCommerceWebsiteAction(body)) return transportDenial(400)', '') }), 'sealed route grammar drift')
+  expectNamedFailure(check({ routeSkeletonText: baseline.routeSkeletonText.replace('if (storeAction === undefined) return transportDenial(400)', '') }), 'sealed route grammar drift')
   expectNamedFailure(check({ compositionText: baseline.compositionText.replace("cloudCommerceRead: options.cloudCommerceRead ??", "cloudCommerceRead: bypass ??") }), 'fail-closed composition drift')
   const matrix = JSON.parse(baseline.matrixText)
   matrix.routes.find(row => row.path === '/.sage/cloud-commerce').activeContext = 'local-system'
@@ -2030,7 +2030,7 @@ test('personal cloud main admission cannot lose freshness, caller binding or fix
     expectNamedFailure(check({ cloudCommerceRunnerText: runner.replace(part, 'removed') }), 'runner drift')
   }
   for (const part of ['await deps.identitySessions.ensureFresh()', 'await deps.openExternal(config.baseUrl)', 'controller.abort()']) {
-    expectNamedFailure(check({ cloudCommerceSessionText: service.replace(part, 'removed') }), 'service drift')
+    expectNamedFailure(check({ cloudCommerceSessionText: service.split(part).join('removed') }), 'service drift')
   }
   expectNamedFailure(check({ cloudCommerceSessionText: service.replace('if (!sameLease(lease) ||', 'if (false ||') }), 'pre/post freshness checks drift')
 })

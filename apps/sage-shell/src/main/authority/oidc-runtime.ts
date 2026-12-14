@@ -113,6 +113,7 @@ export function createProductionAdapter(vault: TokenVault, options: ProductionAd
     now: () => Math.floor(Date.now() / 1000),
     listen: (port: number, handler: (req: IncomingMessage) => void) => loopback.listen(port, handler),
     closeListen: () => loopback.closeListen(),
+    boundPort: () => loopback.port,
     randomBytes: (n: number) => nodeRandomBytes(n),
     resolveIdentity: options.resolveIdentity,
   }

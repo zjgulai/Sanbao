@@ -171,3 +171,24 @@ describe('A1+A2 process assembly — 进度 trajectory view', () => {
     expect(down.textContent).toContain('工具结果暂时读不出来——不据此断言无结果。')
   })
 })
+
+describe('UI-T14 — fallback fields render a collapsed diagnostic, never a blank card', () => {
+  it('keeps the row, names the degradation and folds the sanitized detail by default', () => {
+    const toolResults: DesktopToolResults = {
+      state: 'read',
+      results: [{
+        resultId: 'r1', tool: 'erp', title: '仓库回传', at: '', turn: 1, state: 'read',
+        fields: [{ kind: 'fallback', code: 'tool-result-shape-fallback', techDetail: '表格行含多余单元格 · kind=table' }],
+      }],
+    }
+    const node = render(createElement(ProcessResults, { toolResults }))
+    expect(node.textContent).toContain('仓库回传')
+    expect(node.textContent).toContain('这部分结果结构与预期不符，已降级展示（内容未丢弃）。')
+    const details = node.querySelector<HTMLDetailsElement>('details.sage-tech-detail-flat')
+    expect(details).not.toBeNull()
+    expect(details!.dataset.techDetail).toBe('true')
+    expect(details!.open).toBe(false)
+    expect(details!.textContent).toContain('表格行含多余单元格')
+    expect(node.querySelector('[data-reason="tool-result-shape-fallback"]')).not.toBeNull()
+  })
+})

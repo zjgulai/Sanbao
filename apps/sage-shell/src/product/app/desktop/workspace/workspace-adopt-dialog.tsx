@@ -6,8 +6,8 @@ import {
   type DesktopWorkspacePickOutcome,
 } from '../matter/adopt.js'
 import { Button } from '../ui/button.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Modal } from '../ui/dialog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { WorkspaceAppearancePicker, type WorkspaceAppearanceDraft } from './workspace-appearance-picker.js'
 import { mutateDesktopWorkspace, WORKSPACE_TITLE_MAX_LENGTH } from './workspace-mutations.js'
@@ -38,6 +38,7 @@ export function WorkspaceAdoptDialog({
   adopt = adoptDesktopWorkspace,
   mutate = mutateDesktopWorkspace,
 }: WorkspaceAdoptDialogProps): ReactNode {
+  const copy = useDesktopCopy()
   const [picked, setPicked] = useState<PickedCandidate | null>(null)
   const [committedWorkspace, setCommittedWorkspace] = useState<AdoptedWorkspaceReceipt | null>(null)
   const [title, setTitle] = useState('')
@@ -166,22 +167,22 @@ export function WorkspaceAdoptDialog({
   }
 
   return (
-    <Modal label={DESKTOP_COPY.workspace.adoptButton} onClose={onCancel} closeOnBackdrop={!busy} closeOnEsc={!busy}>
-      <h2>{DESKTOP_COPY.workspace.adoptButton}</h2>
+    <Modal label={copy.workspace.adoptButton} onClose={onCancel} closeOnBackdrop={!busy} closeOnEsc={!busy}>
+      <h2>{copy.workspace.adoptButton}</h2>
 
       <section className="ws-adopt-card" aria-label="目标文件夹">
         {picked === null ? (
           <>
-            <p className="sg-dialog-message">{DESKTOP_COPY.workspace.adoptPickPrompt}</p>
+            <p className="sg-dialog-message">{copy.workspace.adoptPickPrompt}</p>
             <div className="ws-toolbar">
               <Button
                 variant="secondary"
-                aria-label={DESKTOP_COPY.workspace.pickFolderButton}
+                aria-label={copy.workspace.pickFolderButton}
                 busy={picking}
                 disabled={committing}
                 onClick={() => { void handlePick() }}
               >
-                {DESKTOP_COPY.workspace.pickFolderButton}
+                {copy.workspace.pickFolderButton}
               </Button>
             </div>
           </>
@@ -190,21 +191,21 @@ export function WorkspaceAdoptDialog({
             <div className="ws-toolbar">
               <div className="ws-card-identity">
                 <strong>{picked.existingWorkspace?.title ?? picked.suggestedTitle}</strong>
-                <span className="ws-adopt-verified">{DESKTOP_COPY.workspace.adoptPickVerified}</span>
+                <span className="ws-adopt-verified">{copy.workspace.adoptPickVerified}</span>
                 <span className="ws-card-path" title={picked.displayPath}>{picked.displayPath}</span>
               </div>
               <Button
                 variant="ghost"
-                aria-label={DESKTOP_COPY.workspace.changeFolderButton}
+                aria-label={copy.workspace.changeFolderButton}
                 busy={picking}
                 disabled={committing}
                 onClick={() => { void handlePick() }}
               >
-                {DESKTOP_COPY.workspace.changeFolderButton}
+                {copy.workspace.changeFolderButton}
               </Button>
             </div>
             {!picked.alreadyAdopted ? null : (
-              <p className="workspace-note" role="status">{DESKTOP_COPY.workspace.adoptDuplicateHint}</p>
+              <p className="workspace-note" role="status">{copy.workspace.adoptDuplicateHint}</p>
             )}
           </>
         )}
@@ -242,16 +243,16 @@ export function WorkspaceAdoptDialog({
 
       <div className="sg-dialog-actions">
         <Button variant="ghost" onClick={onCancel} disabled={committing}>
-          {DESKTOP_COPY.common.cancel}
+          {copy.common.cancel}
         </Button>
         <Button
           variant="primary"
-          aria-label={DESKTOP_COPY.workspace.confirmAdoptButton}
+          aria-label={copy.workspace.confirmAdoptButton}
           busy={committing}
           disabled={picked === null || trimmedTitle === '' || picking}
           onClick={() => { void handleConfirm() }}
         >
-          {DESKTOP_COPY.workspace.confirmAdoptButton}
+          {copy.workspace.confirmAdoptButton}
         </Button>
       </div>
     </Modal>

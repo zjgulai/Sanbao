@@ -18,6 +18,12 @@ export type DesktopRuntimeCapabilities =
       readonly pairingUrl?: string | null
       readonly pairingLanEnabled?: boolean
       readonly pairingQrSvg?: string | null
+      readonly embeddingConfig?: {
+        readonly enabled: boolean
+        readonly baseUrl: string
+        readonly model: string
+        readonly hasApiKey: boolean
+      }
     }
   | { readonly state: 'unavailable' }
 
@@ -43,6 +49,19 @@ export function parseRuntimeCapabilities(value: unknown): DesktopRuntimeCapabili
   const pairingUrl = value.pairingUrl === null || typeof value.pairingUrl === 'string' ? value.pairingUrl : undefined
   const pairingLanEnabled = typeof value.pairingLanEnabled === 'boolean' ? value.pairingLanEnabled : undefined
   const pairingQrSvg = value.pairingQrSvg === null || typeof value.pairingQrSvg === 'string' ? value.pairingQrSvg : undefined
+  const rawEmbed = isRecord(value.embeddingConfig) ? value.embeddingConfig : null
+  const embeddingConfig = rawEmbed !== null
+    && typeof rawEmbed.enabled === 'boolean'
+    && typeof rawEmbed.baseUrl === 'string'
+    && typeof rawEmbed.model === 'string'
+    && typeof rawEmbed.hasApiKey === 'boolean'
+    ? {
+        enabled: rawEmbed.enabled,
+        baseUrl: rawEmbed.baseUrl,
+        model: rawEmbed.model,
+        hasApiKey: rawEmbed.hasApiKey,
+      }
+    : undefined
   return {
     state: 'read', sandboxMode, agentTeamEnabled, worktreeIsolationEnabled, sessionSearchEnabled,
     commerceOperatorsMcpEnabled, knowledgeRecallMcpEnabled, companionBrowserEnabled, pairingCode, pairingExpiresAt,
@@ -50,5 +69,6 @@ export function parseRuntimeCapabilities(value: unknown): DesktopRuntimeCapabili
     ...(pairingUrl === undefined ? {} : { pairingUrl }),
     ...(pairingLanEnabled === undefined ? {} : { pairingLanEnabled }),
     ...(pairingQrSvg === undefined ? {} : { pairingQrSvg }),
+    ...(embeddingConfig === undefined ? {} : { embeddingConfig }),
   }
 }

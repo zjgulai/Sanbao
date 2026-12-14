@@ -39,19 +39,55 @@ export interface FederatedHit {
   readonly matterRef?: string | null
 }
 
+export interface FederatedWorkspaceItem {
+  readonly workspaceId: string
+  readonly title: string
+  readonly path: string
+}
+
+export function renderHighlightedText(text: string, query: string): ReactNode {
+  const trimmed = query.trim()
+  if (trimmed === '' || text === '') return text
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+  const parts = text.split(new RegExp(`(${escaped})`, 'giu'))
+  if (parts.length <= 1) return text
+  return parts.map((part, index) => (
+    index % 2 === 1 && part !== ''
+      ? <mark key={index} className="search-highlight">{part}</mark>
+      : part
+  ))
+}
+
 export interface FederatedSearchInputs {
   readonly readoutKnowledge?: DesktopReadoutKnowledge | undefined
   readonly artifacts?: DesktopArtifacts | undefined
   readonly matterList?: DesktopMatterList | undefined
+  readonly workspaces?: readonly FederatedWorkspaceItem[] | undefined
   readonly onRetrySource?: (() => void) | undefined
   readonly onOpenPage?: ((page: string) => void) | undefined
   readonly onOpenMatter?: ((matterRef: string) => void) | undefined
+  readonly onOpenWorkspace?: ((workspaceId: string) => void) | undefined
   readonly onOpenExpert?: ((expertId: string) => void) | undefined
   readonly onOpenKnowledgeBase?: ((baseId: string) => void) | undefined
   readonly onOpenArtifact?: ((artifactId: string) => void) | undefined
 }
 
-export function computeFederatedHits(query: string, inputs: FederatedSearchInputs) {
+export function computeWorkspaceHits(
+  query: string,
+  workspaces?: readonly FederatedWorkspaceItem[],
+): readonly FederatedWorkspaceItem[] {
+  const needle = query.trim().toLowerCase()
+  if (needle === '' || workspaces === undefined) return []
+  return workspaces
+    .filter((ws) => ws.title.toLowerCase().includes(needle) || ws.path.toLowerCase().includes(needle))
+    .slice(0, 6)
+}
+
+export function computeFederatedHits(
+  query: string,
+  inputs: FederatedSearchInputs,
+  workspaceScope: string | null = null,
+) {
   const needle = query.trim().toLowerCase()
   if (needle === '') {
     return {
@@ -68,7 +104,8 @@ export function computeFederatedHits(query: string, inputs: FederatedSearchInput
     : inputs.readoutKnowledge.state === 'unavailable'
       ? 'unavailable'
       : inputs.readoutKnowledge.bases
-          .filter((b) => b.name.toLowerCase().includes(needle) || b.path.toLowerCase().includes(needle))
+          .filter((b) => (workspaceScope === null || b.scope === 'user' || b.workspaceRefs.includes(workspaceScope))
+            && (b.name.toLowerCase().includes(needle) || b.path.toLowerCase().includes(needle)))
           .slice(0, 10)
           .map((b) => ({
             id: b.baseId,
@@ -117,13 +154,16 @@ export function computeFederatedHits(query: string, inputs: FederatedSearchInput
     : inputs.matterList.state === 'unavailable'
       ? 'unavailable'
       : inputs.matterList.items
-          .filter((m) => m.partition === 'action' && m.title.toLowerCase().includes(needle))
+          .filter((m) => m.partition === 'action'
+            && (workspaceScope === null || m.workspaceRef === workspaceScope)
+            && m.title.toLowerCase().includes(needle))
           .slice(0, 8)
           .map((m) => ({
             id: m.matterRef ?? m.title,
             title: m.title,
             subtitle: '收件待办',
             category: 'inbox' as const,
+            ...(m.matterRef === null ? {} : { matterRef: m.matterRef }),
           }))
 
   return { knowledge, experts, skills, artifacts, inbox }
@@ -186,6 +226,7 @@ export function FederatedSectionView({
   activeIndex,
   baseIndex = 0,
   onSelect,
+  highlightQuery = '',
 }: {
   readonly label: string
   readonly hits: readonly FederatedHit[] | 'unavailable'
@@ -194,6 +235,7 @@ export function FederatedSectionView({
   readonly activeIndex?: number | undefined
   readonly baseIndex?: number | undefined
   readonly onSelect?: ((index: number) => void) | undefined
+  readonly highlightQuery?: string | undefined
 }): ReactNode {
   const onOptionKeyDown = (event: KeyboardEvent<HTMLLIElement>, hit: FederatedHit) => {
     if (isImeComposing(event)) return
@@ -225,8 +267,8 @@ export function FederatedSectionView({
                 onFocus={() => { if (interactive) onSelect?.(optionIndex) }}
                 onClick={() => { if (interactive) onSelect?.(optionIndex); onActivate(hit) }}
                 onKeyDown={(event) => onOptionKeyDown(event, hit)}>
-                <strong>{hit.title}</strong>
-                <small>{hit.subtitle}</small>
+                <strong>{renderHighlightedText(hit.title, highlightQuery)}</strong>
+                <small>{renderHighlightedText(hit.subtitle, highlightQuery)}</small>
               </li>
             })}
           </ul>}
@@ -267,26 +309,52 @@ export function SearchFederatedAllView({
   onOpenPage,
   onActivate,
   onRetrySource,
+  highlightQuery = '',
+  workspaceHits,
+  onOpenWorkspace,
 }: {
   readonly pageHits: readonly { readonly candidate: { readonly id: string; readonly label: string }; readonly reason: string }[]
   readonly fedHits: ReturnType<typeof computeFederatedHits>
   readonly onOpenPage: (candidate: any) => void
   readonly onActivate: (hit: FederatedHit) => void
   readonly onRetrySource?: (() => void) | undefined
+  readonly highlightQuery?: string | undefined
+  readonly workspaceHits?: readonly FederatedWorkspaceItem[] | undefined
+  readonly onOpenWorkspace?: ((workspaceId: string) => void) | undefined
 }): ReactNode {
   return <div className="search-federated-all" aria-label="跨分类综合命中">
+    {workspaceHits !== undefined && workspaceHits.length > 0 ? <section className="search-section" aria-label="工作区命中">
+      <h2>工作区</h2>
+      <ul className="search-hits">
+        {workspaceHits.map((ws) => <li
+          key={ws.workspaceId}
+          className="search-hit"
+          tabIndex={0}
+          onClick={() => onOpenWorkspace?.(ws.workspaceId)}
+          onKeyDown={(event) => {
+            if (!isImeComposing(event) && (event.key === 'Enter' || event.key === ' ')) {
+              event.preventDefault()
+              onOpenWorkspace?.(ws.workspaceId)
+            }
+          }}
+        >
+          <strong>{renderHighlightedText(ws.title, highlightQuery)}</strong>
+          <small>{renderHighlightedText(ws.path, highlightQuery)}</small>
+        </li>)}
+      </ul>
+    </section> : null}
     {pageHits.length > 0 ? <section className="search-section" aria-label="快捷页面">
       <h2>页面直达</h2>
       <ul className="search-hits">
         {pageHits.slice(0, 4).map((hit) => <li key={hit.candidate.id} className="search-hit" onClick={() => onOpenPage(hit.candidate)}>
-          <strong>{hit.candidate.label}</strong><small>{hit.reason}</small>
+          <strong>{renderHighlightedText(hit.candidate.label, highlightQuery)}</strong><small>{hit.reason}</small>
         </li>)}
       </ul>
     </section> : null}
-    {Array.isArray(fedHits.experts) && fedHits.experts.length > 0 ? <FederatedSectionView label="专家" hits={fedHits.experts} onActivate={onActivate} /> : null}
-    {Array.isArray(fedHits.knowledge) && fedHits.knowledge.length > 0 ? <FederatedSectionView label="资料" hits={fedHits.knowledge} onRetry={onRetrySource} onActivate={onActivate} /> : null}
-    {Array.isArray(fedHits.artifacts) && fedHits.artifacts.length > 0 ? <FederatedSectionView label="成果" hits={fedHits.artifacts} onRetry={onRetrySource} onActivate={onActivate} /> : null}
-    {Array.isArray(fedHits.skills) && fedHits.skills.length > 0 ? <FederatedSectionView label="技能" hits={fedHits.skills} onActivate={onActivate} /> : null}
-    {Array.isArray(fedHits.inbox) && fedHits.inbox.length > 0 ? <FederatedSectionView label="收件" hits={fedHits.inbox} onRetry={onRetrySource} onActivate={onActivate} /> : null}
+    {Array.isArray(fedHits.experts) && fedHits.experts.length > 0 ? <FederatedSectionView label="专家" hits={fedHits.experts} highlightQuery={highlightQuery} onActivate={onActivate} /> : null}
+    {Array.isArray(fedHits.knowledge) && fedHits.knowledge.length > 0 ? <FederatedSectionView label="资料" hits={fedHits.knowledge} highlightQuery={highlightQuery} onRetry={onRetrySource} onActivate={onActivate} /> : null}
+    {Array.isArray(fedHits.artifacts) && fedHits.artifacts.length > 0 ? <FederatedSectionView label="成果" hits={fedHits.artifacts} highlightQuery={highlightQuery} onRetry={onRetrySource} onActivate={onActivate} /> : null}
+    {Array.isArray(fedHits.skills) && fedHits.skills.length > 0 ? <FederatedSectionView label="技能" hits={fedHits.skills} highlightQuery={highlightQuery} onActivate={onActivate} /> : null}
+    {Array.isArray(fedHits.inbox) && fedHits.inbox.length > 0 ? <FederatedSectionView label="收件" hits={fedHits.inbox} highlightQuery={highlightQuery} onRetry={onRetrySource} onActivate={onActivate} /> : null}
   </div>
 }

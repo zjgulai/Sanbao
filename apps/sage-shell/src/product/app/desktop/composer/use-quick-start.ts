@@ -9,14 +9,14 @@ import type { DesktopSession, DesktopSessionAction } from '../session/session.js
 import type { ComposerWorkspacePick } from './composer-workspace-pick.js'
 import type { QuickStartView } from '../desktop-home-content.js'
 import { prepareQuickStart, startQuickMatter, fetchKickoffPlan, QUICK_START_FIELDS, type KickoffPlanState, type QuickStartPrepared } from './quick-start.js'
-import { clearDesktopInput, selectDesktopInput } from '../session/session-family.js'
+import type { KnowledgeSelectionIntent } from '../../../../domain/evo-contracts.js'
 import { describeReasonFamily, recordRefusal } from '../ui/reason-copy.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 
 export function useQuickStart({ state, session, actOnSession, refreshNow, setNotice, pendingWorkspace, clearWorkspacePick, agentPreset, pendingKbIds, pendingKbExcludedIds, clearPendingKb }: {
   readonly state: DesktopReadState
   readonly session: DesktopSession | undefined
-  readonly actOnSession: (kind: DesktopSessionAction['kind'], options?: { readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string }) => Promise<void>
+  readonly actOnSession: (kind: DesktopSessionAction['kind'], options?: { readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string; readonly knowledgeSelection?: KnowledgeSelectionIntent }) => Promise<void>
   readonly refreshNow: () => void
   readonly setNotice: (message: string) => void
   readonly pendingWorkspace: ComposerWorkspacePick | null
@@ -26,6 +26,7 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
   readonly pendingKbExcludedIds?: readonly string[]
   readonly clearPendingKb?: () => void
 }): { readonly begin: (text: string) => Promise<void>, readonly view: QuickStartView | undefined } {
+  const copy = useDesktopCopy()
   const [quickStart, setQuickStart] = useState<{ readonly phase: 'preparing' } | { readonly phase: 'confirm', readonly prepared: QuickStartPrepared } | { readonly phase: 'starting' } | null>(null)
   const [kickoffFields, setKickoffFields] = useState<{ readonly deliverable: string, readonly responsibility: string }>({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })
   const [kickoffPlan, setKickoffPlan] = useState<KickoffPlanState>({ state: 'loading' })
@@ -36,8 +37,16 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
     if (!quickSendPending.current || session === undefined) return
     quickSendPending.current = false
     setQuickStart(null)
-    void actOnSession('send', agentPreset === undefined ? undefined : { agentPreset })
-  }, [session, actOnSession, agentPreset])
+    const selection: KnowledgeSelectionIntent | undefined = (pendingKbIds?.length ?? 0) > 0
+      ? { mode: 'explicit_selected', selectedKbIds: [...pendingKbIds!], strictFailClosed: true }
+      : (pendingKbExcludedIds?.length ?? 0) > 0
+        ? { mode: 'explicit_none' }
+        : undefined
+    void actOnSession('send', {
+      ...(agentPreset === undefined ? {} : { agentPreset }),
+      ...(selection === undefined ? {} : { knowledgeSelection: selection }),
+    })
+  }, [session, actOnSession, agentPreset, pendingKbIds, pendingKbExcludedIds])
   const begin = async (text: string): Promise<void> => {
     if (quickStart !== null) return
     setKickoffFields({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })
@@ -63,7 +72,7 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
     if (gen === null) { setNotice('当前上下文代次未读到，暂不能开始；请稍后重试。'); return }
     const deliverable = kickoffFields.deliverable.trim()
     const responsibility = kickoffFields.responsibility.trim()
-    if (deliverable === '' || responsibility === '') { setNotice(DESKTOP_COPY.home.kickoffFieldsEmpty); return }
+    if (deliverable === '' || responsibility === '') { setNotice(copy.home.kickoffFieldsEmpty); return }
     const edited = deliverable !== QUICK_START_FIELDS.deliverable || responsibility !== QUICK_START_FIELDS.responsibility
     setQuickStart({ phase: 'starting' })
     const started = await startQuickMatter(quickStart.prepared, gen, pendingWorkspace?.workspaceId,
@@ -76,13 +85,7 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
     }
     const toSelect = pendingKbIds ?? []
     const toExclude = pendingKbExcludedIds ?? []
-    if (toSelect.length > 0 || toExclude.length > 0) {
-      await Promise.all([
-        ...toSelect.map((ref) => selectDesktopInput({ kind: 'knowledge', ref }).catch(() => undefined)),
-        ...toExclude.map((ref) => clearDesktopInput('knowledge', ref).catch(() => undefined)),
-      ])
-      clearPendingKb?.()
-    }
+    if (toSelect.length > 0 || toExclude.length > 0) clearPendingKb?.()
     clearWorkspacePick()
     quickSendPending.current = true
     refreshNow()

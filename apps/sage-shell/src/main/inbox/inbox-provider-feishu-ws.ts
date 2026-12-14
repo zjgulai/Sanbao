@@ -13,6 +13,7 @@ import type { InboxChannelRead, InboxChannelRecord } from './inbox-channel-store
 import type { InboxInboundMessage } from './inbox-poller.js'
 import type { CredentialResolveOutcome } from '../authority/instance-credential.js'
 import type { InboxPlatformFetch } from './inbox-provider-platform.js'
+import { authenticateImSenderMessage, rememberImSenderCandidate } from './im-sender-evidence.js'
 import { isRecord } from '../../base/record.js'
 
 const FEISHU_WS_ENDPOINT_URL = 'https://open.feishu.cn/callback/ws/endpoint'
@@ -386,13 +387,18 @@ function parseInboundEventObject(parsed: unknown): {
     : new Date().toISOString()
 
   const ackId = typeof header?.event_id === 'string' ? header.event_id : undefined
+  const message: InboxInboundMessage = {
+    externalId: messageId,
+    senderName: boundText(senderId, MAX_NAME),
+    text: boundText(text, MAX_TEXT),
+    receivedAt,
+  }
+  // Frame parsing is only a claim: the `feishu-user` fallback proves how untrusted this text is.
+  // The WebSocket manager stamps the real principal once the frame is read off its authenticated
+  // peer, so a parsed-but-unconnected frame can never carry an approved sender.
+  rememberImSenderCandidate(message, senderId)
   return {
-    message: {
-      externalId: messageId,
-      senderName: boundText(senderId, MAX_NAME),
-      text: boundText(text, MAX_TEXT),
-      receivedAt,
-    },
+    message,
     ...(ackId === undefined ? {} : { ackId }),
   }
 }
@@ -457,6 +463,14 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
   let syncTimer: ReturnType<typeof setInterval> | null = null
   const connections = new Map<string, ActiveWsEntry>()
   const failures = new Map<string, number>()
+
+  /** The endpoint URL was exchanged with the app credential at `open.feishu.cn/callback/ws/endpoint`,
+   *  so a frame read off this socket has an authenticated Feishu origin. Stamping happens here and
+   *  nowhere else in the parse path — that is the whole difference between a claimed sender and a
+   *  verified one. */
+  const verifyFeishuWsSender = (cur: ActiveWsEntry, message: InboxInboundMessage): void => {
+    authenticateImSenderMessage(message, cur.channel.channelId, 'feishu')
+  }
 
   const cleanupChannel = (channelId: string): void => {
     const existing = connections.get(channelId)
@@ -525,6 +539,7 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
     })
 
     const handleCompletePayload = (cur: ActiveWsEntry, decoded: NonNullable<ReturnType<typeof parseFeishuWsEventFrame>>): void => {
+      verifyFeishuWsSender(cur, decoded.message)
       const isNew = deps.recordMessage(cur.channel, decoded.message)
       if (isNew) deps.deliverArrival?.(cur.channel, [decoded.message])
       deps.recordPoll(cur.channel.channelId, true)
@@ -591,6 +606,7 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
           }
           if (Number.isSafeInteger(sum) && sum > 1) {
             // Final fragment already sent its frame ACK above; ingest the reassembled message now.
+            verifyFeishuWsSender(cur, eventOut.message)
             const isNew = deps.recordMessage(cur.channel, eventOut.message)
             if (isNew) deps.deliverArrival?.(cur.channel, [eventOut.message])
             deps.recordPoll(cur.channel.channelId, true)

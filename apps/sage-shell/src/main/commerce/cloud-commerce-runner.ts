@@ -22,10 +22,10 @@ export function createCloudCommerceRunners(options: SageAppServiceOptions) {
       const response = await options.cloudCommerceRead(request)
       return admission() ?? response
     },
-    cloudCommerceOpenWebsite: async (): Promise<Response> => {
+    cloudCommerceAction: async (action: Parameters<NonNullable<SageAppServiceOptions['cloudCommerceAction']>>[0]): Promise<Response> => {
       const refused = admission(); if (refused !== null) return refused
-      if (options.cloudCommerceOpenWebsite === undefined) return cloudRefusal('cloud-website-not-configured')
-      const response = await options.cloudCommerceOpenWebsite()
+      if (options.cloudCommerceAction === undefined) return cloudRefusal('cloud-not-configured')
+      const response = await options.cloudCommerceAction(action)
       return admission() ?? response
     },
   }

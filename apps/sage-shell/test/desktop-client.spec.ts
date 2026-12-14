@@ -60,7 +60,7 @@ describe('desktop service response classification', () => {
       settingsLeaves: [],
       // A11: the tool catalog slot names its own denial when the producer has no port.
       toolsCatalog: { state: 'unavailable', code: 'tools-catalog-unavailable' },
-      matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
+      matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { all: 0, action: 0, inProgress: 0, acceptance: 0, completed: 0, cancelled: 0 } },
       usage: { state: 'unavailable', reason: 'usage-provider-unavailable' },
       // R5: the acceptance slot rides the state read and names its store when unwired.
       acceptance: { state: 'unavailable', reason: 'acceptance-store-unavailable' },
@@ -295,7 +295,7 @@ describe('desktop service response classification', () => {
       settingsLeaves: [],
       // A11: the tool catalog slot names its own denial when the producer has no port.
       toolsCatalog: { state: 'unavailable', code: 'tools-catalog-unavailable' },
-      matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
+      matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { all: 0, action: 0, inProgress: 0, acceptance: 0, completed: 0, cancelled: 0 } },
       usage: { state: 'unavailable', reason: 'usage-provider-unavailable' },
       // R5: the acceptance slot rides the state read and names its store when unwired.
       acceptance: { state: 'unavailable', reason: 'acceptance-store-unavailable' },
@@ -1156,7 +1156,7 @@ describe('R12/R13/R14 diagnostics export, artifact versions and grant scopes', (
     expect(serialized).not.toContain('a'.repeat(64))
     expect(bundle.checks.find((check) => check.checkId === 'data-root-readable')?.detail).toBe('~/Library/Application Support/Sage')
     expect(bundle.checks.find((check) => check.checkId === 'harness-version'))
-      .toEqual({ checkId: 'harness-version', label: 'Harness 版本', state: 'pass', detail: '2.0.10' })
+      .toEqual({ checkId: 'harness-version', label: '运行内核版本', state: 'pass', detail: '2.0.10' })
     expect(bundle.checks.every((check) => ['pass', 'fail', 'unknown'].includes(check.state))).toBe(true)
   })
 

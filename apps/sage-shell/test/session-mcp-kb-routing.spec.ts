@@ -297,13 +297,13 @@ describe('MKB-08: context-bindings-store, persistent selections & multi-turn NA-
     expect(degraded.enrichedText).toContain(UNBOUND_MCP_ISOLATION_LINE)
 
     // NA-04 budget test: large prompt drops commerce/kb before expert
-    const tightPrompt = '[@preset:agt-048] 请核对售价 $29.99 采购 ¥45：' + '详'.repeat(15_850)
+    const tightPrompt = '[@preset:agt-048] 请核对售价 $29.99 采购 ¥45：' + '详'.repeat(65_002)
     const trimmed = resolveEffectiveContext(paths, tightPrompt, {
       deferPersist: true,
       matterRef: 'matter-nativo',
       liveMcpTools: { state: 'read', toolsByServer: { kb_nativo: ['mcp__kb_nativo__kb_search'] } },
     })
-    expect(trimmed.enrichedText.length).toBeLessThanOrEqual(16_384)
+    expect(trimmed.enrichedText.length).toBeLessThanOrEqual(65_536)
     expect(trimmed.omittedCategories?.map((c) => c.category)).toContain('kb')
     expect(trimmed.sources).toContain('expert:agt-048')
 

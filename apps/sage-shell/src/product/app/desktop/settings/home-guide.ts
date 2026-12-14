@@ -13,7 +13,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import type { InstanceCredentialController, InstanceCredentialRead, InstanceCredentialSaveOutcome } from './instance-credential.js'
-import { DEEPSEEK_OFFICIAL_PROVIDER, type ModelCatalogOutcome, type ModelRoutesController } from './model-routes.js'
+import { DEEPSEEK_OFFICIAL_PROVIDER, type ModelCatalogOutcome, type ModelRouteTestOutcome, type ModelRoutesController } from './model-routes.js'
 import { selectionLabel } from '../composer/model-selector.js'
 import type { SettingsController } from './settings-controller.js'
 
@@ -23,6 +23,7 @@ export interface HomeCredentialGuide {
   /** Saves the instance key from the home card itself (2026-11-15 overhaul): a saved outcome
    *  re-reads the credential, so the card retires through the same confirmed read that showed it. */
   readonly onSave: (value: string) => Promise<InstanceCredentialSaveOutcome>
+  readonly onTest?: () => Promise<ModelRouteTestOutcome>
 }
 
 export interface HomeGuideFacts {
@@ -104,13 +105,16 @@ export function useHomeGuideFacts(options: {
         onSave: async (value: string) => {
           const outcome = await credential.save(value)
           if (outcome.kind === 'saved') {
-            setCredentialRead(await credential.read())
             if (catalogDefaultProvider === null && firstDeepseekModel !== null) {
               const set = await modelRoutes.setDefault({ provider: DEEPSEEK_OFFICIAL_PROVIDER, model: firstDeepseekModel })
               if (set.kind === 'set') refreshCatalog()
             }
           }
           return outcome
+        },
+        onTest: () => modelRoutes.testConnection(DEEPSEEK_OFFICIAL_PROVIDER),
+        onVerified: async () => {
+          setCredentialRead(await credential.read())
         },
       }
     : undefined

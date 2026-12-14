@@ -41,7 +41,7 @@ export function SessionEmptyState({
     </div>
     {visibleTemplates.length > 0
       ? <div className="welcome-suggestions" aria-label="推荐场景模板">
-        <p className="welcome-suggestions-title">常用场景示例</p>
+        <p className="welcome-suggestions-title">常用工作</p>
         <div className="suggestion-grid">
           {visibleTemplates.map((template) => onSelectTemplate !== undefined
             ? <button key={template.id} type="button" className="suggestion-card"

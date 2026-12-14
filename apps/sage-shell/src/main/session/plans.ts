@@ -65,6 +65,7 @@ export interface PlansDeps {
 export interface PlansStore {
   readonly list: () => PlansStatus
   readonly create: (request: { readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }) => PlanOutcome
+  readonly update: (request: { readonly planId: string, readonly title: string, readonly steps: readonly string[] }) => PlanOutcome
   readonly accept: (request: { readonly planId: string }) => PlanOutcome
   readonly prepareStep: (request: { readonly planId: string, readonly stepNo: number }) => PlanStepOutcome
   readonly executeStep: (request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }) => Promise<PlanStepExecuteOutcome>
@@ -73,8 +74,8 @@ export interface PlansStore {
 interface PlanRecord {
   readonly planId: string
   readonly matterRef: string
-  readonly title: string
-  readonly steps: readonly { readonly stepNo: number, readonly title: string }[]
+  title: string
+  steps: readonly { readonly stepNo: number, readonly title: string }[]
   state: 'draft' | 'accepted'
   acceptedAt: string | null
   readonly createdAt: string
@@ -191,6 +192,34 @@ export function createPlans(deps: PlansDeps): PlansStore {
         plans.pop()
         return { state: 'refused', code: 'persistence-unavailable' }
       }
+      return { state: 'ok', plans: status(), planId: plan.planId }
+    },
+
+    update(request) {
+      const plan = plans.find((entry) => entry.planId === request.planId)
+      if (plan === undefined) return { state: 'refused', code: 'plan-not-found' }
+      const title = request.title.trim()
+      if (title === '' || title.length > MAX_TITLE) return { state: 'refused', code: 'plan-title-invalid' }
+      const steps = request.steps.map((step) => step.trim()).filter((step) => step !== '')
+      if (steps.length === 0 || steps.length > MAX_STEPS || steps.some((step) => step.length > MAX_TITLE)) {
+        return { state: 'refused', code: 'plan-steps-invalid' }
+      }
+      const prevTitle = plan.title
+      const prevSteps = plan.steps
+      const prevState = plan.state
+      const prevAccepted = plan.acceptedAt
+      plan.title = title
+      plan.steps = steps.map((step, index) => ({ stepNo: index + 1, title: step }))
+      plan.state = 'draft'
+      plan.acceptedAt = null
+      if (!persist()) {
+        plan.title = prevTitle
+        plan.steps = prevSteps
+        plan.state = prevState
+        plan.acceptedAt = prevAccepted
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
+      for (const prevStep of prevSteps) retirePending(plan.planId, prevStep.stepNo)
       return { state: 'ok', plans: status(), planId: plan.planId }
     },
 

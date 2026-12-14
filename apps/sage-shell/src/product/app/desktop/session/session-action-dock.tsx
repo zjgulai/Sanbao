@@ -8,6 +8,12 @@ import { explainRefusal } from '../ui/reason-copy.js'
 import { approvalWarningCopy, formatApprovalSummary, grantScopeLabel } from './session-copy.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 import {
+  ApprovalQueueTabs,
+  CommandApprovalPreview,
+  extractApprovalDiffLines,
+  WriteApprovalDiffPreview,
+} from './session-action-dock-helpers.js'
+import {
   SessionEstimatePanel,
   type ActionDockQuotaInfo,
   type EstimatePanelData,
@@ -61,6 +67,8 @@ export interface SessionActionDockProps {
   readonly onEditScope?: (nextScope: string) => void
   readonly onRetryEstimate?: () => void
   readonly onOpenBilling?: () => void
+  readonly onResumeAfterQuota?: () => void
+  readonly onExpandKnowledgeScope?: (connectorId: string) => Promise<SessionControlResult | void> | void
 }
 
 function scopeDisplayLabel(scope: DesktopApprovalGrantScope['scope']): string {
@@ -125,10 +133,15 @@ export function SessionActionDock({
   onEditScope,
   onRetryEstimate,
   onOpenBilling,
+  onResumeAfterQuota,
+  onExpandKnowledgeScope,
 }: SessionActionDockProps): ReactNode {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [highRiskArmed, setHighRiskArmed] = useState(false)
+  const [expandKnowledgeScope, setExpandKnowledgeScope] = useState(false)
+  const [exportSnapshotBeforeWrite, setExportSnapshotBeforeWrite] = useState(true)
+  const [activeApprovalIdx, setActiveApprovalIdx] = useState(0)
   const [selectedScopeKeys, setSelectedScopeKeys] = useState<ReadonlySet<string>>(() => new Set())
   const [grantExpiryChoice, setGrantExpiryChoice] = useState<'default' | '24' | '168' | '720'>('default')
   const [clarificationPicked, setClarificationPicked] = useState<Readonly<Record<string, readonly string[]>>>({})
@@ -165,6 +178,9 @@ export function SessionActionDock({
       setNotice(null)
     }
     setHighRiskArmed(false)
+    setExpandKnowledgeScope(false)
+    setExportSnapshotBeforeWrite(true)
+    setActiveApprovalIdx(0)
     if (typeof document === 'undefined') return
     const active = document.activeElement
     const insideConversation = active === null
@@ -184,6 +200,7 @@ export function SessionActionDock({
     ...(onEditScope === undefined ? {} : { onEditScope }),
     ...(onRetryEstimate === undefined ? {} : { onRetryEstimate }),
     ...(onOpenBilling === undefined ? {} : { onOpenBilling }),
+    ...(onResumeAfterQuota === undefined ? {} : { onResumeAfterQuota }),
   }
 
   // Priority 1: quota exhausted guard (Frame 761:2)
@@ -199,9 +216,72 @@ export function SessionActionDock({
     </section>
   }
 
+  // Priority 2a: T-W6-01 controlled business action. The card is amber 状态待核定 until the
+  // answer route records a receipt; it never renders as executed before that receipt exists.
+  if (pendingApprovals.length > 0 && pendingApprovals[0]!.businessAction !== undefined) {
+    const card = pendingApprovals[0]!
+    const action = card.businessAction!
+    const submitBusinessAction = async (outcome: 'allowed-once' | 'rejected') => {
+      if (onAnswerApproval === undefined || busy || inFlightRef.current) return
+      inFlightRef.current = true
+      setBusy(true)
+      setNotice(null)
+      try {
+        const result = await onAnswerApproval(card, outcome)
+        if (!result.ok) {
+          setNotice(describeControlRefusal(result.code) ?? explainRefusal('本次行动确认未生效', result.code))
+        } else if (result.receiptState === 'unknown') {
+          setNotice('结果未知（已记录，待核对，不自动重试）。')
+        } else if (outcome === 'rejected') {
+          setNotice('已拒绝，本次不执行。')
+        } else {
+          setNotice('已批准 · 等待执行回执')
+        }
+      } finally {
+        inFlightRef.current = false
+        setBusy(false)
+      }
+    }
+    return <section ref={dockRef} className="sage-action-dock sage-chat-card-l2 sage-approval-card"
+      data-dock-kind="business-action"
+      data-tone="warning"
+      data-dock-state="awaiting_approval"
+      data-request-id={card.requestId}
+      data-business-intent={action.intent}
+      role="region"
+      aria-label="受控行动待确认"
+      tabIndex={-1}
+      onKeyDown={blockEscape}>
+      <div className="sage-chat-card-head">
+        <strong><Icon name="bolt" size={14} /> 受控行动待确认</strong>
+        <span className="sage-tone-badge" data-tone="warning">状态待核定</span>
+      </div>
+      <div className="approval-summary-lines">
+        <p className="control-note"><strong>将要做什么：</strong>{action.label}</p>
+        <p className="control-note"><strong>影响范围：</strong>当前任务（单次）</p>
+        <p className="control-note" data-business-awaiting="true">未获批准与回执前不会执行，也不会提前标记为已生效。</p>
+      </div>
+      <details className="sage-tech-detail" data-tech-detail="true">
+        <summary>查看技术详情</summary>
+        <span>{`requestId:${card.requestId} · intent:${action.intent}`}</span>
+      </details>
+      {notice !== null ? <p className="control-note" role="status">{notice}</p> : null}
+      {onAnswerApproval !== undefined
+        ? <div className="control-actions">
+          <button type="button" className="primary-button" disabled={busy}
+            onClick={() => { void submitBusinessAction('allowed-once') }}>允许这一次</button>
+          <button type="button" className="text-button" disabled={busy}
+            onClick={() => { void submitBusinessAction('rejected') }}>不允许</button>
+        </div>
+        : <p className="business-action-hint">受控执行入口尚未接入</p>}
+    </section>
+  }
+
   // Priority 2: pending approval card
   if (pendingApprovals.length > 0) {
-    const card = pendingApprovals[0]!
+    const clampedApprovalIdx = Math.min(activeApprovalIdx, pendingApprovals.length - 1)
+    const card = pendingApprovals[clampedApprovalIdx]!
+    const approvalPosition = clampedApprovalIdx + 1
     const risk = summarizeApprovalRisk(card.toolName, card.reason)
     const summary = formatApprovalSummary(card.toolName, risk.riskLevel, card.reason ?? '', workspaceRoot)
     const connectorId = dockConnectorId(card.toolName)
@@ -229,6 +309,7 @@ export function SessionActionDock({
 
     const submitApproval = async (outcome: 'allowed-once' | 'rejected') => {
       if (onAnswerApproval === undefined || busy || inFlightRef.current) return
+      const shouldExpandKnowledge = outcome === 'allowed-once' && expandKnowledgeScope && connectorId !== null
       inFlightRef.current = true
       setBusy(true)
       setNotice(null)
@@ -246,8 +327,16 @@ export function SessionActionDock({
           setNotice(describeControlRefusal(result.code) ?? explainRefusal('本次授权确认未生效', result.code))
         } else if (result.receiptState === 'unknown') {
           setNotice('结果未知（已记录，待核对，不自动重试）。')
+        } else if (shouldExpandKnowledge && onExpandKnowledgeScope !== undefined) {
+          const expanded = await onExpandKnowledgeScope(connectorId)
+          if (expanded !== undefined && !expanded.ok) {
+            setNotice(describeControlRefusal(expanded.code) ?? explainRefusal('已单次放行，但知识库查询范围未能扩展', expanded.code))
+          } else {
+            setNotice('已单次放行，并扩展本轮关联知识库查询范围。')
+          }
         }
       } finally {
+        setExpandKnowledgeScope(false)
         inFlightRef.current = false
         setBusy(false)
       }
@@ -300,22 +389,51 @@ export function SessionActionDock({
             {risk.badgeLabel}
           </span>
           <span className="sage-tone-badge" data-tone={risk.riskLevel === 'high' ? 'danger' : 'warning'}>
-            {`第 1 / ${String(totalPending)} 项`}
+            {`第 ${String(approvalPosition)} / ${String(totalPending)} 项`}
           </span>
         </span>
       </div>
+      <ApprovalQueueTabs
+        cards={pendingApprovals}
+        activeIndex={clampedApprovalIdx}
+        onSelectIndex={(idx) => {
+          setActiveApprovalIdx(idx)
+          setHighRiskArmed(false)
+          setExpandKnowledgeScope(false)
+          setExportSnapshotBeforeWrite(true)
+          setSelectedScopeKeys(new Set())
+          setGrantExpiryChoice('default')
+          setNotice(null)
+        }}
+      />
       <div className="approval-summary-lines">
         <p className="control-note"><strong>将要做什么：</strong>{dockAction}</p>
         <p className="control-note"><strong>影响范围：</strong>{dockScope}</p>
         <p className="control-note"><strong>预计影响：</strong>{summary.impact}</p>
       </div>
+      <CommandApprovalPreview toolName={card.toolName} reason={card.reason} workspaceRoot={workspaceRoot} />
+      <WriteApprovalDiffPreview lines={extractApprovalDiffLines(card.reason)} />
+      {onAnswerApproval !== undefined && (mcpToolClass === 'write' || risk.riskLevel === 'high') && card.toolName.startsWith('mcp__')
+        ? <div className="approval-snapshot-option" data-snapshot-option="true">
+          <Checkbox checked={exportSnapshotBeforeWrite} onChange={setExportSnapshotBeforeWrite}
+            label="写入前自动导出线上原数据快照至工作区成果库" />
+        </div>
+        : null}
       {partialWarning !== null
         ? <p className="control-note" role="status" data-approval-warning={partialWarning}>
           {approvalWarningCopy(pendingApprovals.length > 0)}
         </p>
         : null}
       {onAnswerApproval !== undefined && mcpToolClass === 'write'
-        ? <p className="sg-approval-tier-note" data-mcp-tool-class="write">该连接器写操作仅支持单次确认，不可设为连接器长期放行。</p>
+        ? <>
+          <p className="sg-approval-tier-note" data-mcp-tool-class="write">该连接器写操作仅支持单次确认，不可设为连接器长期放行。</p>
+          <p className="sg-approval-single-write" data-single-write-approval="true">本次仅批准这一次写入（单次有效，不扩大知识库查询范围）。</p>
+          <div className="approval-knowledge-scope" data-knowledge-scope-expanded={expandKnowledgeScope ? 'true' : 'false'}>
+            <Checkbox checked={expandKnowledgeScope} onChange={setExpandKnowledgeScope}
+              label="单独确认：同时扩大本任务的知识库查询范围" />
+            <span className="approval-knowledge-default">默认不勾选</span>
+          </div>
+        </>
         : null}
       {effectiveGrantScopes.length > 0 || (estimate !== null && estimate !== undefined)
         ? <details className="approval-scope-panel" data-scope-disclosure="true">

@@ -3,7 +3,7 @@ import type { CloudCommerceRequest } from '../appservice/cloud-commerce-contract
  *  Lifted out of app-service.ts under the ADR-0426 2000-line ceiling: the runner bodies and
  *  their admission contracts stay pinned in the assembly module; the options surface they read
  *  lives here. Consumers keep importing from app-service.js, which re-exports this type. */
-import type { AcceptanceDecideOutcome, AcceptanceDecisionRequest, AcceptanceStatus, ActiveMatterSelectionOutcome, ActiveMatterSelectionRequest, AppUpdaterActionOutcome, AppUpdaterActionRequest, ApprovalAnswerOutcome, ApprovalGrantRevokeOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactAllListResult, ArtifactCloseOutcome, ArtifactDiff, ArtifactExportResult, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactVersionList, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentThumbnail, AttachmentUploadOutcome, AttentionSummaryView, AutomationStatus, AutomationWriteOutcome, AutomationWriteRequest, CompanionBrowserOutcome, CompanionBrowserRequest, DomainStatus, DomainTicketWriteOutcome, DomainTicketWriteRequest, BillingWriteRequest, CallerBinding, ClarificationAnswerOutcome, ClarificationStatus, CollaborationWriteRequest, CredentialOutcome, DiagnosticBundle, DiagnosticsOpenCrashDumpsOutcome, DraftCallerScope, DraftConversionRequest, DraftStatus, EditDraftCreatePreparation, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExpertDirectoryWriteRequest, ExtensionsRuntimeState, ExtensionsStoreStatus, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, ImportSourcePickOutcome, InputSelectionKind, InputSelectionOutcome, InputSelectionsStatus, JobOutputOutcome, JobsStatus, KickoffPlanOutcome, KnowledgeBaseCreateRequest, KnowledgeBaseDetail, LocalTokenLimitStatus, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, MemoryWriteRequest, ModelConfigOutcome, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteOutcome, NotificationWriteRequest, OnboardingGateStatus, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PlaybookListStatus, PlaybookOutcome, PlaybookRunRecord, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReviewStatus, ReviewWriteRequest, RunLogOutcome, RunMonitorView, RuntimeCapabilitiesStatus, ScheduleCatalogStatus, ScheduleWriteOutcome, SearchOutcome, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SessionSuggestionsOutcome, SessionSuggestionsRequest, SettingsLeaf, SettingsStatus, SettingsWriteRequest, SideChatCreateOutcome, SkillSourcePickOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, WorkspaceAdoptOutcome, WorkspaceAdoptRequest, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, WorkspacePickOutcome, WorkspaceRuleWriteRequest } from '../appservice/contracts.js'
+import type { AcceptanceDecideOutcome, AcceptanceDecisionRequest, AcceptanceStatus, ActiveMatterSelectionOutcome, ActiveMatterSelectionRequest, AppUpdaterActionOutcome, AppUpdaterActionRequest, ApprovalAnswerOutcome, ApprovalCardView, ApprovalGrantRevokeOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactAllListResult, ArtifactCloseOutcome, ArtifactDiff, ArtifactExportResult, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactVersionList, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentThumbnail, AttachmentUploadOutcome, AttentionSummaryView, AutomationStatus, AutomationWriteOutcome, AutomationWriteRequest, CompanionBrowserOutcome, CompanionBrowserRequest, DomainStatus, DomainTicketWriteOutcome, DomainTicketWriteRequest, BillingWriteRequest, CallerBinding, ClarificationAnswerOutcome, ClarificationStatus, CollaborationWriteRequest, CredentialOutcome, DiagnosticBundle, DiagnosticsOpenCrashDumpsOutcome, DraftCallerScope, DraftConversionRequest, DraftStatus, EditDraftCreatePreparation, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExcelDiffConfirmOutcome, ExcelDiffLocalOutcome, ExcelDiffLocalRequest, ExpertDirectoryWriteRequest, ExtensionsRuntimeState, ExtensionsStoreStatus, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, ImportSourcePickOutcome, InputSelectionKind, InputSelectionOutcome, InputSelectionsStatus, JobOutputOutcome, JobsStatus, KickoffPlanOutcome, KnowledgeBaseCreateRequest, KnowledgeBaseDetail, LocalTokenLimitStatus, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, MemoryWriteRequest, ModelConfigOutcome, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteOutcome, NotificationWriteRequest, OnboardingGateStatus, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PlaybookListStatus, PlaybookOutcome, PlaybookRunRecord, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReviewStatus, ReviewWriteRequest, RunLogOutcome, RunMonitorView, RuntimeCapabilitiesStatus, ScheduleCatalogStatus, ScheduleWriteOutcome, SearchOutcome, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SessionSuggestionsOutcome, SessionSuggestionsRequest, SettingsLeaf, SettingsStatus, SettingsWriteRequest, SideChatCreateOutcome, SkillSourcePickOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, WorkspaceAdoptOutcome, WorkspaceAdoptRequest, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, WorkspacePickOutcome, WorkspaceRuleWriteRequest } from '../appservice/contracts.js'
 import type { ActionConfirmationsWiring } from '../appservice/action-confirmations.js'
 import type { ActiveMatterContext } from './matter/active-matter-context.js'
 import type { BillingRead, BillingWriteOutcome } from './commerce/billing-store.js'
@@ -47,9 +47,14 @@ import type { WorkspaceRuleRecord, WorkspaceRuleWriteOutcome } from './workspace
  *  it travels as a written value too, so the kernel's freshness re-check still runs and the route
  *  can answer with the domain code instead of collapsing every failure into store-unavailable. */
 export interface SageAppServiceOptions {
+  readonly commerceVaultAvailable?: () => boolean
+  readonly commerceStoresLocal?: (request: import('../appservice/contracts.js').CommerceStoresRequest) => import('../appservice/contracts.js').CommerceStoresOutcome
+  readonly matterIntakeScanLocal?: () => import('../appservice/contracts.js').MatterIntakeScanOutcome
+  readonly matterIntakePrepare?: (request: import('../appservice/contracts.js').MatterIntakeWriteRequest, scope: import('../appservice/projection-read-admission.js').ProjectionReadScope) => (() => import('../appservice/contracts.js').MatterIntakeWriteOutcome) | { readonly state: 'refused'; readonly code: string }
+
   readonly viewState: SageViewState
   readonly cloudCommerceRead?: (request: CloudCommerceRequest) => Promise<Response>
-  readonly cloudCommerceOpenWebsite?: () => Promise<Response>
+  readonly cloudCommerceAction?: (action: import('../appservice/cloud-commerce-contracts.js').CloudCommerceAction) => Promise<Response>
   readonly vault: TokenVault
   readonly adapter: OidcAdapter
   /** AUTH-02A: request-local caller and main-owned active context. Neither may be reconstructed
@@ -274,8 +279,9 @@ export interface SageAppServiceOptions {
   readonly mcpSave?: (request: McpSaveRequest) => Promise<McpWriteOutcome>
   readonly mcpDelete?: (id: string, options?: { readonly clearCredentials?: boolean }) => Promise<McpWriteOutcome>
   readonly mcpProbe?: (request: McpProbeRequest) => Promise<McpWriteOutcome>
+  readonly mcpSmokeCheck?: (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'smoke-check' }>) => Promise<McpWriteOutcome>
   readonly mcpRestartHost?: (request: { readonly force: boolean }) => Promise<McpWriteOutcome>
-  readonly mcpOAuth?: (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' }>) => Promise<McpWriteOutcome>
+  readonly mcpOAuth?: (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' | 'oauth-revoke' }>) => Promise<McpWriteOutcome>
   /** Figma expert directory: custom experts + user teams under the data root. Absent keeps the
    *  named store denial. Same local-system family as the collaboration write — device-local
    *  catalogue data that binds no matter, session or external system. */
@@ -353,7 +359,7 @@ export interface SageAppServiceOptions {
     readonly modelIds?: readonly string[]
   }) => Promise<ModelConfigOutcome>
   /** Ticket 006: stop/resume and the pending-item edits. */
-  readonly sessionStop?: (request: { readonly matterRef: string }) => Promise<SessionControlOutcome>
+  readonly sessionStop?: (request: { readonly matterRef: string, readonly subSessionId?: string }) => Promise<SessionControlOutcome>
   readonly sessionResume?: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<SessionControlOutcome>
   /** C14 (ADR-0546 B3): the session-title rename act — wired to `sessionChannel.rename`. */
   readonly sessionTitle?: (request: { readonly matterRef: string, readonly title: string }) => Promise<SessionRenameOutcome>
@@ -429,6 +435,10 @@ export interface SageAppServiceOptions {
   readonly verifyEnvironment?: (request: { readonly intent: SageDispatchIntent }) => { readonly ok: true } | { readonly ok: false, readonly code: 'environment-unavailable' } | Promise<{ readonly ok: true } | { readonly ok: false, readonly code: 'environment-unavailable' }>
   /** Ticket 025: the confirmation store + its facts home (the matter's chosen environment). */
   readonly actionConfirmations?: ActionConfirmationsWiring
+  /** T-W6-01: the chat business-action prepare port (main-owned whitelist + pending store). */
+  readonly prepareBusinessAction?: (intent: import('../appservice/contracts.js').BusinessActionIntentV1) =>
+    | { readonly state: 'prepared', readonly card: ApprovalCardView }
+    | { readonly state: 'refused', readonly code: string }
   /** Ticket 027: matter edit drafts — the view and the five acts; absent keeps the family at
    *  its honest 'edit-draft-unavailable' refusal instead of pretending an empty shelf. */
   readonly editDrafts?: (caller?: DraftCallerScope) => EditDraftStatus
@@ -437,6 +447,9 @@ export interface SageAppServiceOptions {
   readonly editDraftDiff?: (request: { readonly draftId: string }) => Promise<EditDraftDiffOutcome>
   readonly editDraftPrepareWriteback?: (request: { readonly draftId: string, readonly matterRef?: string }) => Promise<EditDraftPrepareWritebackOutcome>
   readonly editDraftWriteback?: (request: { readonly draftId: string, readonly confirmationId?: string, readonly action?: 'undo', readonly matterRef?: string }) => Promise<EditDraftWritebackOutcome>
+  /** T-W3-04: the device-local review acts and the protected confirm port. */
+  readonly excelDiffLocal?: (request: ExcelDiffLocalRequest) => ExcelDiffLocalOutcome
+  readonly excelDiffConfirm?: (request: { readonly reviewId: string, readonly admittedMatterRef?: string }) => ExcelDiffConfirmOutcome
   readonly editDraftScope?: (draftId: string) => { readonly matterRef: string, readonly workspaceRoot: string } | undefined
   readonly sideChatScope?: (sideChatId: string) => { readonly matterRef: string } | undefined
   readonly matterAdmin?: () => MatterAdminStatus
@@ -451,6 +464,7 @@ export interface SageAppServiceOptions {
   readonly plans?: () => PlansStatus
   readonly planCreate?: (request: { readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }) => PlanOutcome
   readonly planAccept?: (request: { readonly planId: string }) => PlanOutcome
+  readonly planUpdate?: (request: { readonly planId: string, readonly title: string, readonly steps: readonly string[] }) => PlanOutcome
   readonly planPrepareStep?: (request: { readonly planId: string, readonly stepNo: number }) => PlanStepOutcome
   readonly planExecuteStep?: (request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }) => Promise<PlanStepExecuteOutcome>
   readonly attachments?: () => AttachmentStatus

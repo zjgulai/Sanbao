@@ -25,6 +25,7 @@ import type {
   MatterBatchRow,
   MatterBatchView,
   MatterRenameResult,
+  MatterTerminalState,
 } from '../../appservice/contracts.js'
 
 const MAX_BATCH = 32
@@ -49,6 +50,9 @@ export interface MatterAdminStore {
   readonly isPinned: (matterRef: string) => boolean
   /** S2-6: the last explicit read mark; `undefined` = never marked (reads as read). */
   readonly readAtOf: (matterRef: string) => string | undefined
+  /** B2: the declared ground of this matter's archive entry, or `undefined` when it has none.
+   *  This is the only persisted terminal declaration the product writes today. */
+  readonly groundOf: (matterRef: string) => 'completed' | 'stopped' | undefined
   readonly archive: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => MatterAdminOutcome
   readonly restore: (request: { readonly matterRef: string }) => MatterAdminOutcome
   readonly batch: (request: {
@@ -157,6 +161,7 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
     isArchived: (matterRef) => entries.has(matterRef),
     isPinned: (matterRef) => pinned.has(matterRef),
     readAtOf: (matterRef) => readAt.get(matterRef),
+    groundOf: (matterRef) => entries.get(matterRef)?.ground,
 
     archive(request) {
       const prevEntries = new Map(entries)
@@ -248,4 +253,21 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
       return { state: 'renamed', status: status() }
     },
   }
+}
+
+/** B2: map the archive store's declared ground onto the list's terminal vocabulary.
+ *
+ * `stopped` is the existing storage word for a cancelled matter; keeping the mapping in one
+ * function means the counts and the row badge can never disagree about which word means what.
+ * The domain's `BusinessMatterConclusion` (`completed | stopped`) shares this vocabulary;
+ * `conclusionOfMatterTerminal()` in `domain/business-matter.ts` is the one bridge between the
+ * list word `cancelled` and the domain word `stopped`. */
+export function matterTerminalOf(
+  admin: Pick<MatterAdminStore, 'groundOf'>,
+  matterRef: string,
+): MatterTerminalState | null {
+  const ground = admin.groundOf(matterRef)
+  if (ground === 'completed') return 'completed'
+  if (ground === 'stopped') return 'cancelled'
+  return null
 }

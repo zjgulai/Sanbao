@@ -331,6 +331,16 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(harness.grade).toBe('EXCELLENT')
     expect(harness.tableRows.length).toBe(5)
 
+    const harnessMissing = evaluateBetterHarnessAudit({
+      text: '工作区 AGENTS.md 规则下，售价 $29.99 -> 第 1 步产出 spec.md',
+      hasWorkspace: true,
+    })
+    expect(harnessMissing.grade).toBe('EXCELLENT')
+
+    const evalMissingMargin = evaluateCommercePromptTools('请核算售价 $29.99 的毛利率与 ROAS')
+    expect(evalMissingMargin.declarations.some((d) => d.tool === 'sage.commerce.margin_roas')).toBe(false)
+    expect(evalMissingMargin.promptBlock).toContain('缺少必填参数')
+
     const evalHarness = evaluateCommercePromptTools('【Better Harness 五维可靠性自检】工作区 AGENTS.md 售价 $29.99 -> 第 1 步产出 spec.md')
     expect(evalHarness.declarations.some((d) => d.tool === 'sage.commerce.better_harness')).toBe(true)
 
@@ -403,7 +413,10 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
 
   it('Wave 23-24 (Goal Convergence, Off-Peak Loop Schedule, WakerFlow 7-Element SOP & Team Insights 6-Metric Audit): verifies /goal, /loop, /flow, /insights and 18-command SLASH_COMMAND_REGISTRY', () => {
     expect(SLASH_COMMAND_REGISTRY.length).toBe(20)
-    const goal = buildCrossBorderGoalConvergence('美区便携咖啡机毛利 >=28% 且 0 违禁词')
+    const goalIncomplete = buildCrossBorderGoalConvergence('美区便携咖啡机毛利 >=28% 且 0 违禁词')
+    expect(goalIncomplete.convergenceStatus).toBe('ITERATING')
+    expect(goalIncomplete.tableRows[0]?.[2]).toContain('待补充')
+    const goal = buildCrossBorderGoalConvergence('美区便携咖啡机 售价 $39.99 / 采购 ¥45 / 头程 ¥18 毛利 >=28% 且 0 违禁词')
     expect(goal.maxRounds).toBe(3)
     expect(goal.restartPolicy).toBe('paused-on-restart')
     expect(goal.convergenceStatus).toBe('CONVERGED')
@@ -774,9 +787,10 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     const goldenEval = evaluateCommercePromptTools(goldenDraft)
     expect(goldenEval.declarations.some((d) => d.tool === 'sage.commerce.margin_roas')).toBe(true)
     expect(goldenEval.declarations.some((d) => d.tool === 'sage.commerce.volumetric_shipping')).toBe(true)
-    // Partial input (price only, no sourcing cost) must label sample baseline
+    // Partial input (price only, no sourcing cost) must prompt for missing parameters instead of fabricating ¥45/¥18
     const partialEval = evaluateCommercePromptTools('帮我测算毛利，售价 $39.99')
-    expect(partialEval.promptBlock).toContain('含示例基准：采购¥45/头程¥18')
+    expect(partialEval.promptBlock).toContain('缺少必填参数：采购成本(CNY)')
+    expect(partialEval.declarations.some((d) => d.tool === 'sage.commerce.margin_roas')).toBe(false)
 
     // 3. AUD-40: 53/53 experts in EXPERT_REGISTRY have matching EXPERT_PRESET_BUNDLES entries (including AGT-005)
     expect(EXPERT_REGISTRY.experts.length).toBe(53)

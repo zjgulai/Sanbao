@@ -1,0 +1,447 @@
+/**
+ * A3 界面工程用语清零门禁（ADR-0652 D8 / T-W0-04）。
+ *
+ * ## 为什么需要它
+ *
+ * 《规划 v1.1》WP13.4 要求卖家可见界面不得出现工程术语。C4 裁定把口径定成两层：主文案
+ * 绝对清零，技术标识只许待在 `data-reason` 属性与默认折叠的诊断区。
+ *
+ * ## 扫描什么（范围是本项的核心，宽一格就误杀）
+ *
+ * 只有三类文本是卖家可见文案：
+ * 1. JSX 文本节点（`>…<` 之间）；
+ * 2. 承载可见语义的 JSX 属性字面量（`aria-label` / `title` / `placeholder` / `alt` / `label` /
+ *    `summary` / `aria-description` / `aria-valuetext`）；
+ * 3. 文案字典文件里的全部字符串字面量（`copy-catalog.ts` / `copy-catalog-en.ts` /
+ *    `reason-copy.ts`）。
+ * 4. 技能目录与预设连接器的用户可见标题/简介字段（T-W8-01）：
+ *    `paper2skills.json` 的 `title` / `summaryZh`、`skill-display-names.json` 的 `names` 值、
+ *    `skill-sop-catalog-a/b/c.ts` 的 `title` / `summary`、生成的 `skill-display-titles.ts`
+ *    全部值、`mcp-preset-templates.ts` 的 `displayName` / `summary` / `setupNote`。
+ *
+ * ## 显式白名单（防误杀）
+ *
+ * - `data-reason="..."` 属性值 —— 机器码的法定住处；
+ * - `[data-tech-detail="true"]` 与 `.sage-tech-detail-flat` 诊断区 —— 默认折叠的技术摘要；
+ * - TypeScript 代码标识符与对象属性值（`'design_only'` 是状态值，不是文案）；
+ * - IPC 通道名、文件路径字符串、路由常量；
+ * - 测试文件；
+ * - 技能目录的技术字段：`paper2skills.json` 的 `name`（skill id）、`skill-sop-catalog` 的键名与
+ *   `sop` 执行方法原文、预设模板的 `serverName` / `command` / `args` / `url` / `credentialRef`。
+ *   `sop` 是技能的执行方法原文（与折叠诊断同性质），标题与简介才是卖家主文案。
+ *
+ * ## 本项不检查什么
+ *
+ * 渲染结果。真实 a11y 树由 `all-pages-sweep` 与 agent-desktop 取证管。
+ */
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join, relative } from 'node:path'
+
+const DESKTOP_ROOT = 'apps/sage-shell/src/product/app/desktop'
+
+/** 卖家可见禁用词。命中即判红。 */
+export const FORBIDDEN_TERMS = Object.freeze([
+  'MCP',
+  'BVS',
+  'design_only',
+  'Playbook',
+  'Host',
+  'DSH',
+  'Harness',
+  'Provider',
+  'generation',
+  'requestId',
+  'connectionId',
+  'data_achieve',
+  'Apify',
+  '经营流',
+  '价值流',
+  'CVS',
+  'FLOW-',
+  'SCN-',
+  '九场景',
+  '业务场景',
+])
+
+/** 文案字典：整份字面量都是卖家可见文案。 */
+export const TERMINOLOGY_DICTIONARIES = Object.freeze([
+  'ui/copy-catalog.ts',
+  'ui/copy-catalog-en.ts',
+  'ui/reason-copy.ts',
+])
+
+/** 承载可见语义的 JSX 属性。其余属性值是数据或标识符，不扫。 */
+export const VISIBLE_ATTRIBUTES = Object.freeze([
+  'aria-label',
+  'aria-description',
+  'aria-valuetext',
+  'title',
+  'placeholder',
+  'alt',
+  'label',
+  'summary',
+])
+
+const SOURCE_FILE = /\.(?:tsx|ts)$/u
+const TEST_FILE = /\.spec\.(?:tsx|ts)$/u
+
+/** 折叠诊断区的标记。带这些标记的行整行跳过。 */
+const TECH_DETAIL_MARKERS = ['data-tech-detail="true"', "data-tech-detail='true'", 'sage-tech-detail-flat']
+
+/** `data-reason` 属性（值内允许出现机器码）。 */
+const DATA_REASON_ATTR = /\bdata-reason\s*=\s*(?:"[^"]*"|'[^']*'|\{[^}]*\})/gu
+
+const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu
+const LINE_COMMENT = /\/\/[^\n]*/gu
+
+/** Folded technical-detail blocks may span lines; their whole body is whitelisted. */
+const TECH_DETAIL_BLOCK = /<details\b[^>]*?(?:data-tech-detail\s*=\s*["']true["']|sage-tech-detail-flat)[^>]*>[\s\S]*?<\/details>/gu
+
+/** 大写专名按词边界匹配，避免子串噪声。 */
+const WORD_BOUNDARY_TERMS = new Set(['Host', 'MCP', 'BVS', 'DSH', 'Harness', 'Provider', 'Apify', 'CVS'])
+
+/**
+ * 剥掉注释与 `data-reason` 属性值，剩下的就是候选文案面。
+ *
+ * 块注释按**等量换行**替换：把多行注释压成一行会让后面所有行号错位，而报错的行号是
+ * 修复者唯一的定位依据。
+ */
+export function stripToVisibleCopy(source) {
+  return source
+    .replace(BLOCK_COMMENT, (comment) => '\n'.repeat(comment.split('\n').length - 1))
+    .replace(TECH_DETAIL_BLOCK, (block) => '\n'.repeat(block.split('\n').length - 1))
+    .replace(LINE_COMMENT, '')
+    .replace(DATA_REASON_ATTR, (attr) => ' '.repeat(attr.length))
+}
+
+/**
+ * 抽出一份源码里的卖家可见文案片段。
+ *
+ * @param {string} source
+ * @param {{dictionary?: boolean}} options `dictionary: true` 时扫描全部字符串字面量。
+ * @returns {Array<{line: number, text: string, kind: string}>}
+ */
+export function extractVisibleCopy(source, options = {}) {
+  const clean = stripToVisibleCopy(source)
+  const fragments = []
+  const attributeAlternation = VISIBLE_ATTRIBUTES.join('|')
+  const attributePattern = new RegExp(`\\b(?:${attributeAlternation})\\s*=\\s*"([^"]*)"`, 'gu')
+
+  for (const [index, line] of clean.split('\n').entries()) {
+    if (TECH_DETAIL_MARKERS.some((marker) => line.includes(marker))) continue
+    const lineNumber = index + 1
+
+    for (const match of line.matchAll(/>([^<>]*)</gu)) {
+      // JSX text may embed `{expression}`; the literal parts on both sides are still seller copy.
+      for (const chunk of (match[1] ?? '').split(/\{[^{}]*\}/u)) {
+        const text = chunk.trim()
+        if (text !== '') fragments.push({ line: lineNumber, text, kind: 'jsx-text' })
+      }
+    }
+    for (const match of line.matchAll(attributePattern)) {
+      const text = (match[1] ?? '').trim()
+      if (text !== '') fragments.push({ line: lineNumber, text, kind: 'jsx-attribute' })
+    }
+    if (options.dictionary === true) {
+      for (const match of line.matchAll(/'([^'\\]*(?:\\.[^'\\]*)*)'|"([^"\\]*(?:\\.[^"\\]*)*)"/gu)) {
+        const text = (match[1] ?? match[2] ?? '').trim()
+        if (text !== '') fragments.push({ line: lineNumber, text, kind: 'dictionary' })
+      }
+    }
+  }
+  return fragments
+}
+
+/** 词是否出现在文本里。 */
+export function containsTerm(text, term) {
+  if (WORD_BOUNDARY_TERMS.has(term)) return new RegExp(`\\b${term}\\b`, 'u').test(text)
+  return text.includes(term)
+}
+
+/** T-W8-01: the skill-catalog and preset-connector copy surfaces. Wave 7's DOM sweep found
+ *  visible MCP / Apify strings here that the JSX-only scan could not see. Technical ids, catalog
+ *  keys and the long-form `sop` execution text stay outside the range (see the header whitelist). */
+export const SKILL_COPY_SURFACES = Object.freeze({
+  displayNames: 'assets/experts/skill-display-names.json',
+  manifest: 'assets/experts/paper2skills.json',
+  displayTitles: 'apps/sage-shell/src/product/experts/skill-display-titles.ts',
+  sopCatalogs: Object.freeze([
+    'apps/sage-shell/src/product/experts/skill-sop-catalog-a.ts',
+    'apps/sage-shell/src/product/experts/skill-sop-catalog-b.ts',
+    'apps/sage-shell/src/product/experts/skill-sop-catalog-c.ts',
+  ]),
+  presetTemplates: 'apps/sage-shell/src/product/app/desktop/extensions/mcp-preset-templates.ts',
+})
+
+/** 转义后的 TS 字符串字面量还原为可读文本（只用于命中判定，不还原成代码）。 */
+function unescapeTsLiteral(raw) {
+  return raw.replace(/\\n/gu, ' ').replace(/\\"/gu, '"').replace(/\\'/gu, "'").replace(/\\\\/gu, '\\')
+}
+
+/** `Record<id, {title, summary, sop}>` 形态的目录：只取 title / summary。 */
+function catalogEntryFragments(path, text) {
+  const fragments = []
+  const pattern = /^\s*"([^"]+)"\s*:\s*\{\s*"title"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,\s*"summary"\s*:\s*"((?:[^"\\]|\\.)*)"/gmu
+  for (const match of text.matchAll(pattern)) {
+    const id = match[1]
+    copyFragment(fragments, path, `${id}.title`, unescapeTsLiteral(match[2] ?? ''))
+    copyFragment(fragments, path, `${id}.summary`, unescapeTsLiteral(match[3] ?? ''))
+  }
+  return fragments
+}
+
+/** `Record<id, "可见文案">` 形态的目录（Part C 摘要与生成的展示标题）。 */
+function visibleRecordFragments(path, text) {
+  const fragments = []
+  const pattern = /^\s*"([^"]+)"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,?\s*$/gmu
+  for (const match of text.matchAll(pattern)) {
+    copyFragment(fragments, path, match[1], unescapeTsLiteral(match[2] ?? ''))
+  }
+  return fragments
+}
+
+/** 预设连接器模板：只取三项卖家可见文案。 */
+function presetTemplateFragments(path, text) {
+  const fragments = []
+  const pattern = /^\s*(displayName|summary|setupNote)\s*:\s*'((?:[^'\\]|\\.)*)'/gmu
+  let index = 0
+  for (const match of text.matchAll(pattern)) {
+    index += 1
+    copyFragment(fragments, path, `${match[1]}#${String(index)}`, unescapeTsLiteral(match[2] ?? ''))
+  }
+  return fragments
+}
+
+/** 按文件名选择解析器；导出只为反向单测能直接注入文本（不落盘 fixture）。 */
+export function extractSkillCopyFragments(relativePath, text) {
+  if (relativePath === SKILL_COPY_SURFACES.displayTitles || relativePath.endsWith('skill-sop-catalog-c.ts')) {
+    return visibleRecordFragments(relativePath, text)
+  }
+  if (relativePath === SKILL_COPY_SURFACES.presetTemplates) return presetTemplateFragments(relativePath, text)
+  return catalogEntryFragments(relativePath, text)
+}
+
+/**
+ * 收集技能目录与预设连接器的卖家可见标题/简介。
+ *
+ * 每个文件解析出 0 段文案都是 issue，不是空结果——射程静默缩小与「全部合规」长得一模一样。
+ *
+ * @param {string} repoRoot
+ * @returns {{fragments: Array<{path: string, field: string, text: string}>, issues: string[]}}
+ */
+export function collectTerminologySkillCopy(repoRoot) {
+  const fragments = []
+  const issues = []
+  const readText = (relativePath) => {
+    const absolute = join(repoRoot, relativePath)
+    if (!existsSync(absolute)) {
+      issues.push(`${relativePath} 不存在`)
+      return null
+    }
+    return readFileSync(absolute, 'utf8')
+  }
+  const readJson = (relativePath) => {
+    const text = readText(relativePath)
+    if (text === null) return null
+    try {
+      return JSON.parse(text)
+    } catch (error) {
+      issues.push(`${relativePath} 无法解析：${String(error?.message ?? error)}`)
+      return null
+    }
+  }
+  const requireFragments = (relativePath, collected) => {
+    if (collected.length === 0) issues.push(`${relativePath} 未解析出任何用户可见文案——射程不得静默缩小`)
+    fragments.push(...collected)
+  }
+
+  const displayNames = readJson(SKILL_COPY_SURFACES.displayNames)
+  if (displayNames !== null) {
+    const names = displayNames.names
+    const collected = []
+    if (names !== null && typeof names === 'object' && !Array.isArray(names)) {
+      for (const [id, value] of Object.entries(names)) copyFragment(collected, SKILL_COPY_SURFACES.displayNames, id, value)
+    }
+    requireFragments(SKILL_COPY_SURFACES.displayNames, collected)
+  }
+
+  const manifest = readJson(SKILL_COPY_SURFACES.manifest)
+  if (manifest !== null) {
+    const collected = []
+    for (const entry of Array.isArray(manifest.skills) ? manifest.skills : []) {
+      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) continue
+      const id = String(entry.name ?? 'unknown')
+      copyFragment(collected, SKILL_COPY_SURFACES.manifest, `${id}.title`, entry.title)
+      copyFragment(collected, SKILL_COPY_SURFACES.manifest, `${id}.summaryZh`, entry.summaryZh)
+    }
+    requireFragments(SKILL_COPY_SURFACES.manifest, collected)
+  }
+
+  for (const relativePath of SKILL_COPY_SURFACES.sopCatalogs) {
+    const text = readText(relativePath)
+    if (text === null) continue
+    requireFragments(relativePath, extractSkillCopyFragments(relativePath, text))
+  }
+
+  const displayTitles = readText(SKILL_COPY_SURFACES.displayTitles)
+  if (displayTitles !== null) requireFragments(SKILL_COPY_SURFACES.displayTitles, visibleRecordFragments(SKILL_COPY_SURFACES.displayTitles, displayTitles))
+
+  const presets = readText(SKILL_COPY_SURFACES.presetTemplates)
+  if (presets !== null) requireFragments(SKILL_COPY_SURFACES.presetTemplates, presetTemplateFragments(SKILL_COPY_SURFACES.presetTemplates, presets))
+
+  return { fragments, issues }
+}
+
+export function collectTerminologyFiles(repoRoot) {
+  const root = join(repoRoot, DESKTOP_ROOT)
+  if (!existsSync(root)) return []
+  return readdirSync(root, { recursive: true })
+    .filter((entry) => SOURCE_FILE.test(entry) && !TEST_FILE.test(entry))
+    .map((entry) => {
+      const absolute = join(root, entry)
+      return {
+        path: relative(repoRoot, absolute).split('\\').join('/'),
+        text: readFileSync(absolute, 'utf8'),
+      }
+    })
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+}
+
+/** T-W6-03: the user-visible copy fields of the registry assets. Technical ids, skill ids, file
+ *  paths, package names, install specs, URLs and status enums stay outside this list — they are
+ *  data, not seller copy, and scanning them would either false-positive or bury a real hit. */
+const EXPERT_REGISTRY_COPY_FIELDS = Object.freeze([
+  'alias', 'display_alias', 'title', 'mission', 'display_mission', 'personality', 'principle', 'soulDigest',
+])
+const EXPERT_KB_COPY_FIELDS = Object.freeze(['displayName', 'unavailableFallbackText'])
+const PLUGIN_ENTRY_COPY_FIELDS = Object.freeze(['displayName', 'summary', 'ecomReason', 'category', 'peerNote', 'permissions'])
+const PLUGIN_OWNER_COPY_FIELDS = Object.freeze(['expertAlias', 'expertTitle'])
+
+function copyFragment(fragments, path, field, value) {
+  if (typeof value !== 'string') return
+  const text = value.trim()
+  if (text === '') return
+  fragments.push({ path, field, text })
+}
+
+/**
+ * Collect the seller-visible strings from `assets/experts/*.json` and the plugin-market registry.
+ *
+ * A file that cannot be read is an issue, never an empty result: the caller turns it into a red
+ * gate, because a scanning range that silently shrank is indistinguishable from a clean result.
+ *
+ * @param {string} repoRoot
+ * @returns {{fragments: Array<{path: string, field: string, text: string}>, issues: string[]}}
+ */
+export function collectTerminologyAssetCopy(repoRoot) {
+  const fragments = []
+  const issues = []
+  const readJson = (relativePath) => {
+    const absolute = join(repoRoot, relativePath)
+    if (!existsSync(absolute)) {
+      issues.push(`${relativePath} 不存在`)
+      return null
+    }
+    try {
+      return JSON.parse(readFileSync(absolute, 'utf8'))
+    } catch (error) {
+      issues.push(`${relativePath} 无法解析：${String(error?.message ?? error)}`)
+      return null
+    }
+  }
+
+  const experts = readJson('assets/experts/expert-registry.json')
+  if (experts !== null) {
+    for (const expert of Array.isArray(experts.experts) ? experts.experts : []) {
+      if (expert === null || typeof expert !== 'object' || Array.isArray(expert)) continue
+      for (const field of EXPERT_REGISTRY_COPY_FIELDS) copyFragment(fragments, 'assets/experts/expert-registry.json', `${String(expert.id ?? 'unknown')}.${field}`, expert[field])
+    }
+  }
+
+  const recommendations = readJson('assets/experts/expert-kb-recommendations.json')
+  if (recommendations !== null) {
+    for (const entry of Array.isArray(recommendations.recommendations) ? recommendations.recommendations : []) {
+      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) continue
+      const ref = String(entry.serverName ?? 'unknown')
+      for (const field of EXPERT_KB_COPY_FIELDS) copyFragment(fragments, 'assets/experts/expert-kb-recommendations.json', `${ref}.${field}`, entry[field])
+      for (const [index, seat] of (Array.isArray(entry.seats) ? entry.seats : []).entries()) {
+        if (seat === null || typeof seat !== 'object' || Array.isArray(seat)) continue
+        copyFragment(fragments, 'assets/experts/expert-kb-recommendations.json', `${ref}.seats[${String(index)}].rationale`, seat.rationale)
+      }
+    }
+  }
+
+  const plugins = readJson('assets/plugin-market/plugin-market-registry.json')
+  if (plugins !== null) {
+    for (const entry of Array.isArray(plugins.entries) ? plugins.entries : []) {
+      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) continue
+      const ref = String(entry.id ?? 'unknown')
+      for (const field of PLUGIN_ENTRY_COPY_FIELDS) copyFragment(fragments, 'assets/plugin-market/plugin-market-registry.json', `${ref}.${field}`, entry[field])
+      for (const [index, credential] of (Array.isArray(entry.credentials) ? entry.credentials : []).entries()) {
+        copyFragment(fragments, 'assets/plugin-market/plugin-market-registry.json', `${ref}.credentials[${String(index)}]`, credential)
+      }
+      if (entry.ownerExpert !== null && typeof entry.ownerExpert === 'object' && !Array.isArray(entry.ownerExpert)) {
+        for (const field of PLUGIN_OWNER_COPY_FIELDS) copyFragment(fragments, 'assets/plugin-market/plugin-market-registry.json', `${ref}.ownerExpert.${field}`, entry.ownerExpert[field])
+      }
+    }
+  }
+
+  return { fragments, issues }
+}
+
+/** 该文件是否是文案字典。 */
+export function isDictionaryFile(path) {
+  return TERMINOLOGY_DICTIONARIES.some((entry) => path.endsWith(entry))
+}
+
+/**
+ * @param {{files: Array<{path: string, text: string}>, assets?: Array<{path: string, field: string, text: string}>, assetIssues?: string[]}} input
+ * @returns {{passed: boolean, violations: string[], note: string}}
+ */
+export function checkUiTerminology({ files, assets = [], assetIssues = [] }) {
+  if (!Array.isArray(files) || files.length === 0) {
+    return {
+      passed: false,
+      violations: [`${DESKTOP_ROOT} 下读不到任何卖家可见源文件——空射程不得判绿`],
+      note: 'scanned 0 files',
+    }
+  }
+  const violations = []
+  let scannedFragments = 0
+  let dictionaryCount = 0
+  for (const issue of assetIssues) {
+    violations.push(`资产文案门禁无法读取——${issue}——空射程不得判绿`)
+  }
+  for (const file of files) {
+    const dictionary = isDictionaryFile(file.path)
+    if (dictionary) dictionaryCount += 1
+    const fragments = extractVisibleCopy(file.text, { dictionary })
+    scannedFragments += fragments.length
+    for (const fragment of fragments) {
+      for (const term of FORBIDDEN_TERMS) {
+        if (!containsTerm(fragment.text, term)) continue
+        violations.push(
+          `卖家可见文案含禁用词「${term}」：${file.path}:${String(fragment.line)}（${fragment.kind}）→ ${fragment.text.slice(0, 70)}`
+          + '——技术标识只许进 data-reason 属性或默认折叠诊断区',
+        )
+      }
+    }
+  }
+  for (const asset of assets) {
+    for (const term of FORBIDDEN_TERMS) {
+      if (!containsTerm(asset.text, term)) continue
+      violations.push(
+        `卖家可见资产文案含禁用词「${term}」：${asset.path}#${asset.field} → ${asset.text.slice(0, 70)}`
+        + '——技术标识只许进 data-reason 属性或默认折叠诊断区',
+      )
+    }
+  }
+  return {
+    passed: violations.length === 0,
+    violations,
+    note: `扫描 ${String(files.length)} 个源文件（含 ${String(dictionaryCount)} 份文案字典）、${String(scannedFragments)} 段卖家可见文案，`
+      + `${String(assets.length)} 个资产可见字段；`
+      + `${String(FORBIDDEN_TERMS.length)} 个禁用词；`
+      + '白名单：data-reason 属性、[data-tech-detail="true"]、.sage-tech-detail-flat、代码标识符、IPC 通道名、路径、测试文件、资产技术字段（ID / skillId / installSpec / 状态枚举）',
+  }
+}

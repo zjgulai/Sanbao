@@ -11,6 +11,8 @@
  * actions (external link / artifact preview) built by the renderer.
  */
 import type {
+  ToolResultBusinessCard,
+  ToolResultFallbackField,
   ToolResultField,
   ToolResultUnsupportedView,
   ToolResultView,
@@ -19,6 +21,13 @@ import type {
 import { readExternalUrl } from '../shell/external-links.js'
 import type { ArtifactRecord } from '../matter/artifacts.js'
 import { isRecord } from '../../base/record.js'
+import { scrubSensitiveText } from './approval-summary.js'
+import {
+  parseCommerceDiagnosticsDTO,
+  parseContentReviewReport,
+  parseKnowledgeCoverageSummary,
+  parseMarketInsightItems,
+} from '../../domain/evo-contracts.js'
 
 const MAX_RESULTS = 32
 const MAX_TITLE = 200
@@ -31,6 +40,9 @@ const MAX_COLUMNS = 12
 const MAX_ROWS = 100
 const MAX_CELL = 400
 const MASK = '（已脱敏）'
+const FALLBACK_CODE = 'tool-result-shape-fallback'
+const MAX_TECH_DETAIL = 600
+const SENSITIVE_KEY = /(?:authorization|token|secret|password|passwd|api[_-]?key|access[_-]?key|cookie|credential)/iu
 
 export interface ToolResultsDeps {
   /** The declarations currently on offer (unwired in production ⇒ no source, honest unavailable). */
@@ -47,49 +59,135 @@ function boundedString(value: unknown, max: number): string | null {
   return typeof value === 'string' && value.length <= max ? value : null
 }
 
+/** UI-T14: scalar coercion for a tolerant table / key-values projection. `null` means the value
+ *  cannot be shown as text at all; the caller then degrades the whole field to `fallback` rather
+ *  than dropping it or inventing a substitute. */
+function tolerantText(value: unknown, max: number): string | null {
+  if (typeof value === 'string') return value.length <= max ? value : null
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  if (typeof value === 'boolean') return value ? '是' : '否'
+  return null
+}
+
+/** A sanitized structural snapshot for the collapsed diagnostic area. Values of sensitive-named
+ *  keys never enter it; strings, paths, tokens and shell fragments are scrubbed by the shared
+ *  main-process scrubber; the result is bounded. */
+function sanitizedSnapshot(raw: unknown): string {
+  const seen = new WeakSet<object>()
+  let json: string
+  try {
+    json = JSON.stringify(raw, (key, value: unknown) => {
+      if (SENSITIVE_KEY.test(key)) return MASK
+      if (typeof value === 'string') return value.length <= 160 ? value : `${value.slice(0, 160)}…`
+      if (typeof value === 'object' && value !== null) {
+        if (seen.has(value as object)) return '（循环引用）'
+        seen.add(value as object)
+      }
+      return value
+    }, 2) ?? ''
+  } catch {
+    json = `shape=${Array.isArray(raw) ? 'array' : typeof raw}`
+  }
+  return scrubSensitiveText(json).slice(0, MAX_TECH_DETAIL)
+}
+
+function fallbackOf(raw: Record<string, unknown>, reason: string): ToolResultFallbackField {
+  return { kind: 'fallback', code: FALLBACK_CODE, techDetail: `${reason} · ${sanitizedSnapshot(raw)}` }
+}
+
+/** T-W6-01: the four structured business types are projected only after their own domain guard
+ *  admits every field. A malformed payload never yields a partial card: it degrades to the same
+ *  sanitized `fallback` field the tolerant table path uses. */
+type StructuredBusiness = { readonly card: ToolResultBusinessCard } | { readonly reason: string }
+
+function structuredBusinessOf(raw: Record<string, unknown>): StructuredBusiness | null {
+  if (raw.type === 'commerce-diagnostics') {
+    const diagnostics = parseCommerceDiagnosticsDTO(raw.diagnostics)
+    return diagnostics === null
+      ? { reason: '经营诊断卡片缺少可核验字段' }
+      : { card: { kind: 'commerce-diagnostics', diagnostics } }
+  }
+  if (raw.type === 'market-insights') {
+    const items = parseMarketInsightItems(raw.items)
+    return items === null
+      ? { reason: '市场洞察卡片缺少可核验字段' }
+      : { card: { kind: 'market-insights', items } }
+  }
+  if (raw.type === 'content-review') {
+    const report = parseContentReviewReport(raw.report)
+    return report === null
+      ? { reason: '内容审核卡片缺少可核验字段' }
+      : { card: { kind: 'content-review', report } }
+  }
+  if (raw.type === 'knowledge-coverage') {
+    const coverage = parseKnowledgeCoverageSummary(raw.coverage)
+    return coverage === null
+      ? { reason: '知识覆盖摘要缺少可核验字段' }
+      : { card: { kind: 'knowledge-coverage', coverage } }
+  }
+  return null
+}
+
+/** Tolerant key-values: scalar values are shown, a missing name becomes an explicit placeholder,
+ *  a non-scalar entry degrades the whole field. Sensitive entries keep the mask. */
+function keyValuesField(raw: Record<string, unknown>): ToolResultField {
+  if (!Array.isArray(raw.fields) || raw.fields.length === 0 || raw.fields.length > MAX_FIELDS) {
+    return fallbackOf(raw, '键值字段无法按当前结构读取')
+  }
+  const entries: { name: string, value: string }[] = []
+  for (const entry of raw.fields) {
+    if (!isRecord(entry)) return fallbackOf(raw, '键值条目不是对象')
+    const name = entry.name === null || entry.name === undefined ? '' : tolerantText(entry.name, MAX_NAME)
+    // An absent value is named explicitly; it is never rendered as if it were an empty fact.
+    const valueText = entry.value === null || entry.value === undefined ? '' : tolerantText(entry.value, MAX_VALUE)
+    if (name === null || valueText === null) return fallbackOf(raw, '键值条目含无法展示的值')
+    if (entry.sensitive === true) {
+      entries.push({ name: name === '' ? '（未命名）' : name, value: MASK })
+      continue
+    }
+    entries.push({ name: name === '' ? '（未命名）' : name, value: valueText === '' ? '（无值）' : valueText })
+  }
+  return { kind: 'key-values', entries }
+}
+
+/** Tolerant table: scalar cells and short rows are normalized; a longer row or a non-scalar cell
+ *  would lose data, so that field degrades instead. */
+function tableField(raw: Record<string, unknown>): ToolResultField {
+  const columns = Array.isArray(raw.columns) ? raw.columns : null
+  const rows = Array.isArray(raw.rows) ? raw.rows : null
+  if (columns === null || rows === null || columns.length === 0 || columns.length > MAX_COLUMNS || rows.length > MAX_ROWS) {
+    return fallbackOf(raw, '表格字段无法按当前结构读取')
+  }
+  const header: string[] = []
+  for (const column of columns) {
+    const text = tolerantText(column, MAX_NAME)
+    if (text === null) return fallbackOf(raw, '表头含无法展示的值')
+    header.push(text === '' ? '（未命名列）' : text)
+  }
+  const body: string[][] = []
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length > columns.length) return fallbackOf(raw, '表格行含多余单元格')
+    const cells: string[] = []
+    for (const cell of row) {
+      // A null / absent cell is visibly blank, never dropped and never zero-filled.
+      const text = cell === null || cell === undefined ? '' : tolerantText(cell, MAX_CELL)
+      if (text === null) return fallbackOf(raw, '单元格含无法展示的值')
+      cells.push(text)
+    }
+    while (cells.length < columns.length) cells.push('')
+    body.push(cells)
+  }
+  return { kind: 'table', columns: header, rows: body }
+}
+
 /** One field of a supported declaration → its view, or a refused entry with its own code. */
 function fieldOf(raw: Record<string, unknown>): ToolResultField {
   if (raw.type === 'text') {
     const text = boundedString(raw.text, MAX_TEXT)
     return text === null ? { kind: 'refused', code: 'tool-result-field-invalid' } : { kind: 'text', text }
   }
-  if (raw.type === 'key-values') {
-    if (!Array.isArray(raw.fields) || raw.fields.length === 0 || raw.fields.length > MAX_FIELDS) return { kind: 'refused', code: 'tool-result-field-invalid' }
-    const entries: { name: string, value: string }[] = []
-    for (const entry of raw.fields) {
-      if (!isRecord(entry)) return { kind: 'refused', code: 'tool-result-field-invalid' }
-      const name = boundedString(entry.name, MAX_NAME)
-      const value = boundedString(entry.value, MAX_VALUE)
-      if (name === null || value === null) return { kind: 'refused', code: 'tool-result-field-invalid' }
-      entries.push({ name, value: entry.sensitive === true ? MASK : value })
-    }
-    return { kind: 'key-values', entries }
-  }
-  if (raw.type === 'table') {
-    const columns = Array.isArray(raw.columns) ? raw.columns : null
-    const rows = Array.isArray(raw.rows) ? raw.rows : null
-    if (columns === null || rows === null || columns.length === 0 || columns.length > MAX_COLUMNS || rows.length > MAX_ROWS) {
-      return { kind: 'refused', code: 'tool-result-field-invalid' }
-    }
-    const header: string[] = []
-    for (const column of columns) {
-      const text = boundedString(column, MAX_NAME)
-      if (text === null) return { kind: 'refused', code: 'tool-result-field-invalid' }
-      header.push(text)
-    }
-    const body: string[][] = []
-    for (const row of rows) {
-      if (!Array.isArray(row) || row.length !== columns.length) return { kind: 'refused', code: 'tool-result-field-invalid' }
-      const cells: string[] = []
-      for (const cell of row) {
-        const text = boundedString(cell, MAX_CELL)
-        if (text === null) return { kind: 'refused', code: 'tool-result-field-invalid' }
-        cells.push(text)
-      }
-      body.push(cells)
-    }
-    return { kind: 'table', columns: header, rows: body }
-  }
+  if (raw.type === 'key-values') return keyValuesField(raw)
+  if (raw.type === 'table') return tableField(raw)
   if (raw.type === 'link') {
     const label = boundedString(raw.label, MAX_NAME)
     const url = boundedString(raw.url, 2048)
@@ -126,6 +224,15 @@ export function createToolResults(deps: ToolResultsDeps): ToolResultsStore {
     // A2: the fold's turn stamp passes through when present; producers that predate it (or the
     // commerce declarations, which carry no turn fact) read as null — never inferred.
     const turn = typeof raw.turn === 'number' && Number.isSafeInteger(raw.turn) ? raw.turn : null
+    // T-W6-01: structured business payloads take their own guarded slot. A malformed payload is
+    // a renderable fallback field, never a partially-shaped card and never a vanished row.
+    const structured = structuredBusinessOf(raw)
+    if (structured !== null) {
+      if ('card' in structured) {
+        return { resultId, tool, title, at, turn, state: 'read', fields: [], businessCard: structured.card }
+      }
+      return { resultId, tool, title, at, turn, state: 'read', fields: [fallbackOf(raw, structured.reason)] }
+    }
     const supported = raw.type === 'text' || raw.type === 'key-values' || raw.type === 'table' || raw.type === 'link' || raw.type === 'image'
     if (supported) {
       const field = raw.type === 'image' ? imageFieldOf(raw) : fieldOf(raw)

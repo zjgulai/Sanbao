@@ -8,16 +8,20 @@ import {
   useDesktopFileReference,
   type DesktopFileCandidate,
 } from '../composer/files.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
+import { openDesktopExcelDiff } from '../composer/excel-diff.js'
+import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
+import { UndoWritebackStack } from './undo-writeback-stack.js'
 
 export interface WorkspaceFilesTabProps {
   readonly workspaceRoot: string
   readonly listFiles?: typeof listDesktopFileCandidates
   readonly editDrafts?: DesktopEditDraftSlot
   readonly matterSelected?: boolean
+  readonly matterRef?: string
   readonly onDraftsChanged?: () => void
 }
 
@@ -59,8 +63,10 @@ export function WorkspaceFilesTab({
   listFiles = listDesktopFileCandidates,
   editDrafts,
   matterSelected = false,
+  matterRef,
   onDraftsChanged,
 }: WorkspaceFilesTabProps): ReactNode {
+  const copy = useDesktopCopy()
   const [currentPath, setCurrentPath] = useState('')
   const [loading, setLoading] = useState(true)
   const [entries, setEntries] = useState<readonly DesktopFileCandidate[]>([])
@@ -152,6 +158,28 @@ export function WorkspaceFilesTab({
     }
   }
 
+  /** T-W3-04: the workbook review entry. It opens the isolated window; this tab only reports
+   *  whether that window was requested, never claims a diff was shown. */
+  const openExcelReview = async (entry: DesktopFileCandidate): Promise<void> => {
+    if (draftActionBusy !== null) return
+    if (matterRef === undefined) {
+      setDraftActionNote('请先在当前任务里选中一个事项，再打开单元格对比。')
+      return
+    }
+    setDraftActionBusy(`excel:${entry.path}`)
+    setDraftActionNote(null)
+    try {
+      const outcome = await openDesktopExcelDiff({ matterRef, path: entry.path })
+      if (outcome.state === 'opened') {
+        setDraftActionNote(`已打开「${entry.name}」的单元格对比窗口。`)
+        return
+      }
+      setDraftActionNote(excelDiffRefusalText(outcome.code))
+    } finally {
+      setDraftActionBusy(null)
+    }
+  }
+
   const openFileForDraft = async (entry: DesktopFileCandidate): Promise<void> => {
     if (draftActionBusy !== null) return
     if (!matterSelected) {
@@ -213,8 +241,12 @@ export function WorkspaceFilesTab({
 
   return (
     <div className="ws-files-panel" aria-label="工作区文件与草稿">
+      <UndoWritebackStack
+        {...(editDrafts === undefined ? {} : { slot: editDrafts })}
+        {...(onDraftsChanged === undefined ? {} : { onChanged: onDraftsChanged })}
+      />
       <section className="workspace-block" aria-label="目录文件只读浏览">
-        <p className="workspace-note" role="status">{DESKTOP_COPY.workspace.filesReadOnlyNotice}</p>
+        <p className="workspace-note" role="status">{copy.workspace.filesReadOnlyNotice}</p>
 
         <nav className="ws-files-breadcrumbs" aria-label="目录路径面包屑">
           <button
@@ -258,7 +290,7 @@ export function WorkspaceFilesTab({
             title="目录暂不可读"
             detail={errorText}
             primary={{
-              label: DESKTOP_COPY.common.retry,
+              label: copy.common.retry,
               onClick: () => { void loadDirectory(currentPath) },
             }}
           />
@@ -304,6 +336,17 @@ export function WorkspaceFilesTab({
                       >
                         预览
                       </button>
+                      {entry.name.toLowerCase().endsWith('.xlsx') ? (
+                        <button
+                          type="button"
+                          className="text-button"
+                          aria-label={`对比 ${entry.name} 的单元格修改稿`}
+                          disabled={draftActionBusy !== null}
+                          onClick={() => { void openExcelReview(entry) }}
+                        >
+                          {draftActionBusy === `excel:${entry.path}` ? '打开中…' : '单元格对比'}
+                        </button>
+                      ) : null}
                     </>
                   )}
                   <span className="page-note">{dir ? '文件夹' : matterSelected ? '点击创建草稿' : '只读文件'}</span>

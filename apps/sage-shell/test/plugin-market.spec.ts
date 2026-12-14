@@ -67,9 +67,11 @@ describe('plugin-market registry: curated peer claims are machine-checked', () =
     readonly entries: ReadonlyArray<{ id: string, tier: string, peerRange: string | null, peerOk: string, installSpec: string }>
   }
 
-  it('carries the decided first batch: 2 preinstalled + 6 recommended', () => {
+  it('carries the first batch: 2 preinstalled + 2 recommended', () => {
     expect(registry.entries.filter((e) => e.tier === 'preinstalled')).toHaveLength(2)
-    expect(registry.entries.filter((e) => e.tier === 'recommended')).toHaveLength(6)
+    expect(registry.entries.filter((e) => e.tier === 'recommended')).toHaveLength(2)
+    expect(registry.entries.filter((e) => e.tier === 'recommended').map((e) => e.id).sort())
+      .toEqual(['browser-skill', 'modlens'])
   })
 
   it('every declared peerOk agrees with the real evaluator when a range exists', () => {

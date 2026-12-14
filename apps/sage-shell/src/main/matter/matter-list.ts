@@ -16,7 +16,9 @@
  * the stores, so a fact change moves the item — no UI cache pins it (US-093). With the local record
  * gate unreadable the whole list is `unavailable` (US-096), never a fixture stand-in.
  */
-import type { MatterInboxLink, MatterListItem, MatterListState, MatterListTrigger, MatterListPartition, WorkspaceListStatus } from '../../appservice/contracts.js'
+import type { MatterInboxLink, MatterListItem, MatterListState, MatterListTrigger, MatterListPartition, MatterTerminalState, WorkspaceListStatus } from '../../appservice/contracts.js'
+import type { SessionContextBindingsStore } from '../session/context-bindings-store.js'
+import { readReviewStore } from './review-store.js'
 
 /** One converted draft's facts (or a draft still forming its matter). */
 export interface MatterListDraftFact {
@@ -54,6 +56,12 @@ export interface MatterListDeps {
    *  reads as read; the derived `unread` is `updatedAt > readAt`, so new activity after the
    *  mark flips it back without any second store. */
   readonly readAtOf?: (matterRef: string) => string | undefined
+  /** B1: the persisted expert binding for this matter (context binding `activePresetId` plus the
+   *  review reports' `expertIds`). Absent or empty keeps the row's list empty — no invented
+   *  expert is ever added to fill an avatar stack. */
+  readonly expertIdsOf?: (matterRef: string) => readonly string[]
+  /** B2: the persisted terminal declaration for this matter. `null` = no terminal record. */
+  readonly terminalOf?: (matterRef: string) => MatterTerminalState | null
 }
 
 export interface MatterList {
@@ -93,7 +101,7 @@ export function createMatterList(deps: MatterListDeps): MatterList {
           state: 'unavailable',
           code: gate.code,
           items: [],
-          counts: { action: 0, inProgress: 0, acceptance: 0 },
+          counts: { all: 0, action: 0, inProgress: 0, acceptance: 0, completed: 0, cancelled: 0 },
         }
       }
       // One item per matter: several drafts can carry the same matterRef (re-conversions); the
@@ -122,6 +130,8 @@ export function createMatterList(deps: MatterListDeps): MatterList {
         const inbox = fact.matterRef === null ? null : deps.inboxOf?.(fact.matterRef) ?? null
         const pinned = fact.matterRef !== null && deps.pinnedOf?.(fact.matterRef) === true
         const lastRead = fact.matterRef === null ? undefined : deps.readAtOf?.(fact.matterRef)
+        const terminal = fact.matterRef === null ? null : deps.terminalOf?.(fact.matterRef) ?? null
+        const expertIds = fact.matterRef === null ? [] : deps.expertIdsOf?.(fact.matterRef) ?? []
         // ISO strings compare lexically only at identical precision; Date.parse keeps the
         // derived unread honest across mixed stamp formats.
         const unread = lastRead !== undefined && Date.parse(fact.updatedAt) > Date.parse(lastRead)
@@ -135,6 +145,8 @@ export function createMatterList(deps: MatterListDeps): MatterList {
           triggers,
           acceptanceCandidateCount: candidates,
           lifecycle: deps.archivedOf !== undefined && fact.matterRef !== null && deps.archivedOf(fact.matterRef) ? 'archived' : 'active',
+          terminal,
+          expertIds,
           updatedAt: fact.updatedAt,
           pinned,
           unread,
@@ -164,9 +176,12 @@ export function createMatterList(deps: MatterListDeps): MatterList {
         code: null,
         items: capped,
         counts: {
-          action: capped.filter((item) => item.partition === 'action').length,
-          inProgress: capped.filter((item) => item.partition === 'in-progress').length,
-          acceptance: capped.filter((item) => item.partition === 'acceptance').length,
+          all: capped.length,
+          action: capped.filter((item) => item.partition === 'action' && item.terminal === null).length,
+          inProgress: capped.filter((item) => item.partition === 'in-progress' && item.terminal === null).length,
+          acceptance: capped.filter((item) => item.partition === 'acceptance' && item.terminal === null).length,
+          completed: capped.filter((item) => item.terminal === 'completed').length,
+          cancelled: capped.filter((item) => item.terminal === 'cancelled').length,
         },
       }
     },
@@ -175,7 +190,7 @@ export function createMatterList(deps: MatterListDeps): MatterList {
 
 /** The empty-but-honest default before any provider is wired. */
 export function unavailableMatterList(code: string): MatterListState {
-  return { state: 'unavailable', code, items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } }
+  return { state: 'unavailable', code, items: [], counts: { all: 0, action: 0, inProgress: 0, acceptance: 0, completed: 0, cancelled: 0 } }
 }
 
 /** R4 wiring: the row's workspace lookup, built from the main-owned link store and the folded
@@ -192,4 +207,40 @@ export function matterWorkspaceOf(
     const entry = fold?.state === 'read' ? fold.entries.find((row) => row.workspaceId === link.workspaceRef) : undefined
     return { workspaceRef: link.workspaceRef, title: entry?.title ?? null }
   }
+}
+
+/** B1: the one read that turns persisted expert records into a row's avatar list.
+ *
+ * Two sources exist today and both are writes the product already made:
+ *  - `sessions/context-bindings.json` keeps each matter's active expert preset (`activePresetId`);
+ *  - `matters/review-reports.json` keeps the experts who reviewed this matter's artifacts.
+ *
+ * Nothing else is consulted and nothing is minted: an old matter with neither record answers `[]`,
+ * so the row draws no avatar instead of a placeholder expert. The preset is normalised the same way
+ * the session satellites already normalise it (`agt-006` → `AGT-006`). */
+const EXPERT_PRESET_ID = /^(mgt|agt|usr)-[a-z0-9_-]{1,32}$/iu
+const SAFE_EXPERT_REF = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/u
+const MAX_ROW_EXPERTS = 8
+
+export function matterExpertIdsOf(
+  root: string,
+  bindings: Pick<SessionContextBindingsStore, 'get'>,
+  matterRef: string,
+): readonly string[] {
+  const ids = new Set<string>()
+  const preset = bindings.get(matterRef)?.activePresetId ?? null
+  if (preset !== null) {
+    const normalised = preset.trim().replace(/^(mgt|agt|usr)-/iu, (prefix) => prefix.toUpperCase())
+    if (EXPERT_PRESET_ID.test(normalised)) ids.add(normalised)
+  }
+  const reviews = readReviewStore(root)
+  if (reviews.state === 'read') {
+    for (const report of reviews.reports) {
+      if (report.matterId !== matterRef) continue
+      for (const expertId of report.expertIds) {
+        if (SAFE_EXPERT_REF.test(expertId)) ids.add(expertId)
+      }
+    }
+  }
+  return [...ids].sort((left, right) => left.localeCompare(right, 'en')).slice(0, MAX_ROW_EXPERTS)
 }

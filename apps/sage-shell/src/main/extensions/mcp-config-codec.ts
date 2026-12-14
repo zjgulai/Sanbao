@@ -4,6 +4,8 @@
  */
 import type { McpEditableConfig, McpEditableHeaderEntry, McpProbeResultView } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
+import { safeJsonParse } from '../../base/safe-json.js'
+import { isSensitiveEnvKeyName, looksLikeHighEntropySecret } from './secret-scrubber.js'
 import { validateSeatbeltExtraRoot } from '../../profile/sage-seatbelt.js'
 import { MCP_CREDENTIAL_NAME } from '../../protocol.js'
 import type { McpConnectorMetadataEntry } from './mcp-metadata-store.js'
@@ -151,12 +153,9 @@ export function normalizeHttpHeadersToRefs(
 }
 
 export function parseMcpServersJson(raw: string): McpJsonParseResult {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    return { ok: false, code: 'mcp-json-invalid' }
-  }
+  const decoded = safeJsonParse(raw)
+  if (!decoded.ok) return { ok: false, code: 'mcp-json-invalid' }
+  const parsed = decoded.value
   if (!isRecord(parsed)) return { ok: false, code: 'mcp-json-invalid' }
 
   const serverMap = isRecord(parsed.mcpServers) ? parsed.mcpServers : parsed
@@ -325,6 +324,22 @@ export function buildMcpEditableConfig(
     }
   }
   return undefined
+}
+
+/** Keep legacy credential template grammar while removing secret env values from the patch. */
+export function normalizeStdioEnvToRefs(serverName: string, env: Readonly<Record<string, string>>) {
+  const sanitizedEnv: Record<string, string> = {}
+  const credentialWrites: Record<string, string> = {}
+  for (const [key, value] of Object.entries(env)) {
+    if (value === '' || isCredentialRefHeaderValue(value) || (!isSensitiveEnvKeyName(key) && !looksLikeHighEntropySecret(value))) {
+      sanitizedEnv[key] = value
+      continue
+    }
+    const ref = suggestCredentialRef(serverName, `ENV_${key}`)
+    sanitizedEnv[key] = `\${credential:${ref}}`
+    credentialWrites[ref] = value
+  }
+  return { sanitizedEnv, credentialWrites }
 }
 
 export function collectMcpCredentialWrites(

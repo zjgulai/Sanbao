@@ -1,4 +1,7 @@
-import { parseCloudCommerceRequest, isCloudCommerceWebsiteAction } from './cloud-commerce-contracts.js'
+import { parseCommerceStoresRequest, parseMatterIntakeWriteRequest } from './commerce-intake-parser.js'
+import { parseCloudCommerceRequest, parseCloudCommerceAction } from './cloud-commerce-contracts.js'
+import { isAutomationWorkflowRef, type AutomationContentKind, type AutomationWorkflowRef } from '../domain/automation-workflow.js'
+import { parseDiagnosticAction } from '../domain/evo-contracts.js'
 /** Pure route skeleton for the main-owned /.sage/* surface (spec §3.1). */
 import type {
   AcceptanceDecisionRequest,
@@ -9,6 +12,7 @@ import type {
   AutomationSchedule,
   AutomationDefinition,
   AutomationWriteRequest,
+  BusinessActionIntentV1,
   CompanionBrowserBounds,
   DisplayPreferenceValues,
   ExternalLinkRouteRequest,
@@ -28,10 +32,11 @@ import type { BillingWriteRequest, DomainSourceSavePayload, DomainSourceType, Do
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
-import { MAX_SAGE_ACTION_BYTES, serviceJson } from './errors.js'
+import { MAX_SAGE_ACTION_BYTES, MAX_SAGE_SESSION_SEND_BYTES, MAX_SAGE_SESSION_TEXT_CHARS, serviceJson } from './errors.js'
 import type { ProjectionReadOperation, ProjectionReadScope } from './projection-read-admission.js'
 import { isIso } from '../base/time.js'
 import { isValidAutomationSchedule } from '../base/automation-schedule.js'
+import type { ExternalSourceRange, KnowledgeOwnershipScope } from '../domain/evo-contracts.js'
 
 const BUSINESS_LIFECYCLE_PATHS: ReadonlySet<string> = new Set([
   '/.sage/state',
@@ -104,6 +109,8 @@ const SAGE_DRAFT_KICKOFF_PLAN_PATH = '/.sage/draft/kickoff-plan'
 /** Ticket 011: one route for the three named link operations. */
 const SAGE_MATTER_LINK_PATH = '/.sage/matter/link'
 /** Ticket 005: one route admitting a prompt; the answer is the base's own acknowledgement. */
+import { parseKnowledgeSelectionIntent } from '../domain/evo-contracts.js'
+
 const SAGE_SESSION_SEND_PATH = '/.sage/session/send'
 /** Ticket 006: stop / resume / edit-or-remove a pending item. */
 const SAGE_SESSION_STOP_PATH = '/.sage/session/stop'
@@ -194,6 +201,10 @@ const SAGE_EDIT_DRAFTS_PREPARE_WRITEBACK_PATH = '/.sage/edit-drafts/prepare-writ
 const SAGE_EDIT_DRAFTS_WRITEBACK_PATH = '/.sage/edit-drafts/writeback'
 /** Ticket 029: matter administration — archive / restore / batch / rename. */
 const SAGE_MATTER_ADMIN_PATH = '/.sage/matter-admin'
+/** T-W3-04: the isolated spreadsheet review. Open/read/discard are local-system reads; confirm is
+ *  the one protected-effect write and runs the session-core precheck. */
+const SAGE_EXCEL_DIFF_PATH = '/.sage/excel-diff'
+const SAGE_EXCEL_DIFF_CONFIRM_PATH = '/.sage/excel-diff/confirm'
 /** Ticket 031: one bounded read of a workspace run-log page. */
 const SAGE_RUN_LOG_PATH = '/.sage/run-log'
 /** Ticket 032: the plan deliverable + the two-stage step dispatch. */
@@ -212,6 +223,9 @@ const SAGE_INBOX_CHANNELS_PATH = '/.sage/inbox/channels'
 const SAGE_INBOX_MESSAGES_PATH = '/.sage/inbox/messages'
 const SAGE_BILLING_PATH = '/.sage/billing'
 const SAGE_CLOUD_COMMERCE_PATH = '/.sage/cloud-commerce'
+const SAGE_COMMERCE_STORES_PATH = '/.sage/commerce/stores'
+const SAGE_MATTER_INTAKE_SCAN_PATH = '/.sage/matter/intake/scan'
+const SAGE_MATTER_INTAKE_WRITE_PATH = '/.sage/matter/intake/write'
 
 /** WT-02D.1 routing predicate: every /.sage/* pathname is terminated by the main-owned app service (single owner). */
 export function isSageServicePath(pathname: string): boolean {
@@ -272,7 +286,10 @@ function isProjectionReadTypedFailure(value: unknown): value is {
     && record.retryable === false
     && typeof record.code === 'string'
     && ROOT_ELIGIBILITY_FAILURE_CODES.has(record.code)
-  return (identity || rootRefusal || (expectedCode !== null && record.code === expectedCode))
+  // W4 (ADR-0669): the intake scan route reports an explicit no-active-matter refusal.
+  const noActiveMatter = record.state === 'unavailable' && record.stage === 'initial-context'
+    && record.retryable === false && record.code === 'no-active-matter'
+  return (identity || rootRefusal || noActiveMatter || (expectedCode !== null && record.code === expectedCode))
     && typeof record.stage === 'string' && record.stage.length > 0
     && typeof record.retryable === 'boolean'
     && typeof record.correlation === 'string' && record.correlation.length > 0
@@ -665,8 +682,9 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (contentType !== 'application/json') return transportDenial(415)
     const body = await readActionBodyWithinLimit(request)
     if (body === undefined) return transportDenial(413)
-    if (!isCloudCommerceWebsiteAction(body)) return transportDenial(400)
-    return deps.providers.cloudCommerceOpenWebsite()
+    const storeAction = parseCloudCommerceAction(body)
+    if (storeAction === undefined) return transportDenial(400)
+    return deps.providers.cloudCommerceAction(storeAction)
   }
 
   if (url.pathname === SAGE_BILLING_PATH) {
@@ -730,7 +748,9 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
 
   if (url.pathname === SAGE_LOGIN_PATH) {
     if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
-    return deps.providers.login()
+    return url.searchParams.get('mode') === 'local-byok'
+      ? deps.providers.login('local-byok')
+      : deps.providers.login()
   }
   if (url.pathname === SAGE_LOGOUT_PATH) {
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
@@ -845,13 +865,16 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType !== 'application/json') return transportDenial(415)
-    const body = await readActionBodyWithinLimit(request)
+    const bodyLimit = (url.pathname === SAGE_SESSION_QUEUE_PATH || url.pathname === SAGE_SESSION_PENDING_PATH)
+      ? MAX_SAGE_SESSION_SEND_BYTES
+      : MAX_SAGE_ACTION_BYTES
+    const body = await readActionBodyWithinLimit(request, bodyLimit)
     if (body === undefined) return transportDenial(413)
     const parsed = parseSessionControlRequest(body, url.pathname)
     if (parsed === undefined) {
       return serviceJson({ code: 'invalid-session-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
-    if (url.pathname === SAGE_SESSION_STOP_PATH) return deps.providers.stopSession(parsed as { matterRef: string })
+    if (url.pathname === SAGE_SESSION_STOP_PATH) return deps.providers.stopSession(parsed as { matterRef: string, subSessionId?: string })
     if (url.pathname === SAGE_SESSION_RESUME_PATH) return deps.providers.resumeSession(parsed as { matterRef: string, workspaceRoot: string })
     if (url.pathname === SAGE_SESSION_QUEUE_PATH) return deps.providers.updateQueueItem(parsed as never)
     return deps.providers.updatePendingInput(parsed as never)
@@ -975,7 +998,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType !== 'application/json') return transportDenial(415)
-    const body = await readActionBodyWithinLimit(request)
+    const body = await readActionBodyWithinLimit(request, MAX_SAGE_SESSION_SEND_BYTES)
     if (body === undefined) return transportDenial(413)
     const parsed = parseSessionEditsRequest(body)
     if (parsed === undefined) {
@@ -1155,7 +1178,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType !== 'application/json') return transportDenial(415)
-    const body = await readActionBodyWithinLimit(request)
+    const body = await readActionBodyWithinLimit(request, MAX_SAGE_SESSION_SEND_BYTES)
     if (body === undefined) return transportDenial(413)
     const parsed = parseSessionSendRequest(body)
     if (parsed === undefined) {
@@ -1209,7 +1232,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType !== 'application/json') return transportDenial(415)
-    const body = await readActionBodyWithinLimit(request)
+    const body = await readActionBodyWithinLimit(request, MAX_SAGE_SESSION_SEND_BYTES)
     if (body === undefined) return transportDenial(413)
     const parsed = parseSideChatRequest(body)
     if (parsed === undefined) {
@@ -1384,6 +1407,60 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     return deps.providers.writebackEditDraft(parsed as { draftId: string, confirmationId?: string, action?: 'undo' })
   }
 
+  if (url.pathname === SAGE_COMMERCE_STORES_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    if (request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseCommerceStoresRequest(body)
+    if (parsed === undefined) return transportDenial(400)
+    return deps.providers.commerceStores(parsed)
+  }
+  if (url.pathname === SAGE_MATTER_INTAKE_SCAN_PATH) {
+    if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
+    if (url.search !== '') return transportDenial(400)
+    return runProjectionRead(
+      deps, 'matter.intake.scan', { kind: 'active-matter' },
+      () => deps.providers.matterIntakeScan(),
+      () => serviceJson({ state: 'refused', code: 'matter-intake-unavailable' }, 200),
+    )
+  }
+  if (url.pathname === SAGE_MATTER_INTAKE_WRITE_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    if (request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseMatterIntakeWriteRequest(body)
+    if (parsed === undefined) return transportDenial(400)
+    return deps.providers.matterIntakeWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_EXCEL_DIFF_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseExcelDiffRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-excel-diff-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.excelDiffReview(parsed)
+  }
+
+  if (url.pathname === SAGE_EXCEL_DIFF_CONFIRM_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseExcelDiffConfirmRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-excel-diff-confirm-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.confirmExcelDiff(parsed)
+  }
+
   if (url.pathname === SAGE_MATTER_ADMIN_PATH) {
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
@@ -1412,6 +1489,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     }
     if (parsed.action === 'create') return deps.providers.createPlan(parsed)
     if (parsed.action === 'accept') return deps.providers.acceptPlan(parsed)
+    if (parsed.action === 'update') return deps.providers.updatePlan(parsed)
     if (parsed.action === 'prepare-step') return deps.providers.preparePlanStep(parsed)
     return deps.providers.executePlanStep(parsed)
   }
@@ -1746,6 +1824,9 @@ function parseAutomationScheduleValue(value: unknown): AutomationSchedule | unde
   if (value.kind === 'daily') {
     return { kind: 'daily', time: value.time, ...(value.timeZone === undefined ? {} : { timeZone: value.timeZone }) }
   }
+  if (value.kind === 'monthly') {
+    return { kind: 'monthly', day: value.day, time: value.time, ...(value.timeZone === undefined ? {} : { timeZone: value.timeZone }) }
+  }
   if (value.kind === 'weekly') {
     return { kind: 'weekly', weekdays: [...value.weekdays], time: value.time, ...(value.timeZone === undefined ? {} : { timeZone: value.timeZone }) }
   }
@@ -1765,7 +1846,7 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
     const definition = raw as Record<string, unknown>
     const keys = Object.keys(definition)
-    if (!keys.every((key) => ['definitionId', 'name', 'schedule', 'playbookRef', 'enabled', 'misfirePolicy', 'wakeWhenClosed', 'executor'].includes(key))) return undefined
+    if (!keys.every((key) => ['definitionId', 'name', 'schedule', 'playbookRef', 'enabled', 'misfirePolicy', 'wakeWhenClosed', 'executor', 'contentKind', 'workflow'].includes(key))) return undefined
     if (!keys.includes('name') || !keys.includes('schedule') || !keys.includes('playbookRef') || !keys.includes('enabled')) return undefined
     const misfireRaw = definition.misfirePolicy
     if (misfireRaw !== undefined && misfireRaw !== 'skip' && misfireRaw !== 'run-once') return undefined
@@ -1779,6 +1860,19 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
     if (schedule === undefined) return undefined
     const playbookRef = definition.playbookRef
     if (playbookRef !== null && (typeof playbookRef !== 'string' || playbookRef === '' || playbookRef.length > 256)) return undefined
+    const contentKindRaw = definition.contentKind
+    if (contentKindRaw !== undefined && contentKindRaw !== 'playbook_ref' && contentKindRaw !== 'workflow_ref') return undefined
+    const contentKind = contentKindRaw as AutomationContentKind | undefined
+    let workflow: AutomationWorkflowRef | undefined
+    if (definition.workflow !== undefined) {
+      if (!isAutomationWorkflowRef(definition.workflow)) return undefined
+      workflow = definition.workflow
+    }
+    if (contentKind === 'workflow_ref') {
+      if (playbookRef !== null || workflow === undefined) return undefined
+    } else if (workflow !== undefined) {
+      return undefined
+    }
     if (typeof definition.enabled !== 'boolean') return undefined
     const definitionId = definition.definitionId
     if (definitionId !== undefined && (typeof definitionId !== 'string' || definitionId === '' || definitionId.length > 128)) return undefined
@@ -1811,6 +1905,8 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
         schedule,
         playbookRef,
         enabled: definition.enabled,
+        ...(contentKind === undefined ? {} : { contentKind }),
+        ...(workflow === undefined ? {} : { workflow: { workflowSlug: workflow.workflowSlug, inputs: { ...workflow.inputs }, ...(workflow.threshold === undefined ? {} : { threshold: { ...workflow.threshold } }) } }),
         ...(misfirePolicy === undefined ? {} : { misfirePolicy }),
         ...(wakeWhenClosed === undefined ? {} : { wakeWhenClosed }),
         ...(executor === undefined ? {} : { executor }),
@@ -1866,6 +1962,7 @@ function parseDomainWrite(body: string): DomainTicketWriteRequest | undefined {
   const id = typeof record.id === 'string' && DOMAIN_SOURCE_ID_RE.test(record.id.trim()) ? record.id.trim() : undefined
   if (id === undefined) return undefined
   if (record.enabled !== undefined && typeof record.enabled !== 'boolean') return undefined
+  if (record.autoDispatch !== undefined && typeof record.autoDispatch !== 'boolean') return undefined
   const workspaceId = nullableTextField(record.workspaceId, 128)
   if ('workspaceId' in record && workspaceId === undefined) return undefined
   const expertRef = nullableTextField(record.expertRef, 256)
@@ -1875,12 +1972,13 @@ function parseDomainWrite(body: string): DomainTicketWriteRequest | undefined {
   const common = {
     id,
     ...(record.enabled === undefined ? {} : { enabled: record.enabled }),
+    ...(record.autoDispatch === undefined ? {} : { autoDispatch: record.autoDispatch }),
     ...(workspaceId === undefined ? {} : { workspaceId }),
     ...(expertRef === undefined ? {} : { expertRef }),
     ...(matterRef === undefined ? {} : { matterRef }),
   }
   if (record.sourceType === 'fs-watch') {
-    const allowed = new Set(['operation', 'sourceType', 'id', 'name', 'directory', 'instruction', 'workspaceId', 'expertRef', 'matterRef', 'enabled'])
+    const allowed = new Set(['operation', 'sourceType', 'id', 'name', 'directory', 'instruction', 'workspaceId', 'expertRef', 'matterRef', 'enabled', 'autoDispatch'])
     if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
     if (typeof record.directory !== 'string' || !record.directory.startsWith('/') || record.directory.includes(String.fromCharCode(0)) || record.directory.length > 4096) return undefined
     if (typeof record.instruction !== 'string' || record.instruction.trim() === '' || record.instruction.includes(String.fromCharCode(0)) || record.instruction.length > 4000) return undefined
@@ -1896,11 +1994,11 @@ function parseDomainWrite(body: string): DomainTicketWriteRequest | undefined {
     return { operation: 'source-save', ...payload }
   }
   if (record.sourceType === 'schedule') {
-    const allowed = new Set(['operation', 'sourceType', 'id', 'workspaceId', 'expertRef', 'matterRef', 'enabled'])
+    const allowed = new Set(['operation', 'sourceType', 'id', 'workspaceId', 'expertRef', 'matterRef', 'enabled', 'autoDispatch'])
     if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
     return { operation: 'source-save', sourceType: 'schedule', ...common }
   }
-  const allowed = new Set(['operation', 'sourceType', 'id', 'kind', 'secret', 'prompt', 'workspaceId', 'expertRef', 'matterRef', 'enabled'])
+  const allowed = new Set(['operation', 'sourceType', 'id', 'kind', 'secret', 'prompt', 'workspaceId', 'expertRef', 'matterRef', 'enabled', 'autoDispatch'])
   if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
   if (record.kind !== undefined && record.kind !== 'github') return undefined
   if (typeof record.secret !== 'string' || record.secret.trim() === '' || record.secret.includes(String.fromCharCode(0)) || record.secret.length > 256) return undefined
@@ -1930,6 +2028,46 @@ function parseRepoWikiGenerate(body: string): RepoWikiGenerateRequest | undefine
  *  `baseId`, `documentCount` and `updatedAt` are the store's to mint — accepting them here would
  *  let a caller claim an identity or backdate a row. The 50-character ceiling matches the dialog's
  *  own counter, so the boundary cannot accept a name the UI refuses to produce. */
+const OWNERSHIP_SCOPES: readonly KnowledgeOwnershipScope[] = ['personal', 'org', 'business_domain', 'business_scenario', 'company', 'sage_pack']
+const RANGE_MODES: readonly ExternalSourceRange['rangeMode'][] = ['entire_connection', 'scoped_containers']
+const RANGE_VALIDATION_STATES: readonly ExternalSourceRange['validationState'][] = ['pending', 'verified', 'inaccessible', 'unsupported', 'stale']
+const CONNECTION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu
+
+function parseOwnershipScopeField(value: unknown): KnowledgeOwnershipScope | undefined {
+  return typeof value === 'string' && (OWNERSHIP_SCOPES as readonly string[]).includes(value)
+    ? value as KnowledgeOwnershipScope : undefined
+}
+
+function parseExternalSourceRangeField(value: unknown): ExternalSourceRange | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (!Object.keys(record).every((key) => ['connectionId', 'rangeMode', 'containerRefs', 'validationState'].includes(key))) return undefined
+  if (typeof record.connectionId !== 'string' || !CONNECTION_ID_RE.test(record.connectionId)) return undefined
+  if (typeof record.rangeMode !== 'string' || !(RANGE_MODES as readonly string[]).includes(record.rangeMode)) return undefined
+  if (typeof record.validationState !== 'string' || !(RANGE_VALIDATION_STATES as readonly string[]).includes(record.validationState)) return undefined
+  if (!Array.isArray(record.containerRefs) || record.containerRefs.length > 64) return undefined
+  const refs: ExternalSourceRange['containerRefs'][number][] = []
+  for (const raw of record.containerRefs) {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+    const item = raw as Record<string, unknown>
+    if (!Object.keys(item).every((key) => ['externalId', 'label', 'isDynamicContainer'].includes(key))) return undefined
+    if (typeof item.externalId !== 'string' || item.externalId.trim() === '' || item.externalId.length > 256) return undefined
+    if (item.label !== undefined && (typeof item.label !== 'string' || item.label.length > 128)) return undefined
+    if (typeof item.isDynamicContainer !== 'boolean') return undefined
+    refs.push({
+      externalId: item.externalId.trim(),
+      ...(item.label === undefined ? {} : { label: item.label.trim() }),
+      isDynamicContainer: item.isDynamicContainer,
+    })
+  }
+  return {
+    connectionId: record.connectionId,
+    rangeMode: record.rangeMode as ExternalSourceRange['rangeMode'],
+    containerRefs: refs,
+    validationState: record.validationState as ExternalSourceRange['validationState'],
+  }
+}
+
 function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
@@ -2065,10 +2203,27 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
       ...(record.mobilePairingAllowLan === undefined ? {} : { mobilePairingAllowLan: record.mobilePairingAllowLan }),
     }
   }
-  if (record.kind === 'mcp-base-create') {
-    const allowed = new Set(['kind', 'name', 'mcpServerName', 'scope', 'workspaceRefs', 'usageProtocol', 'unavailableFallbackText', 'recommendedPresetRef'])
+  if (record.kind === 'embedding-config-update') {
+    const allowed = new Set(['kind', 'enabled', 'baseUrl', 'model', 'apiKey', 'clearApiKey'])
     if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
-    const { name, mcpServerName, scope, workspaceRefs, usageProtocol, unavailableFallbackText, recommendedPresetRef } = record
+    if (record.enabled !== undefined && typeof record.enabled !== 'boolean') return undefined
+    if (record.baseUrl !== undefined && (typeof record.baseUrl !== 'string' || record.baseUrl.length > 512)) return undefined
+    if (record.model !== undefined && (typeof record.model !== 'string' || record.model.length > 128)) return undefined
+    if (record.apiKey !== undefined && (typeof record.apiKey !== 'string' || record.apiKey.length > 512)) return undefined
+    if (record.clearApiKey !== undefined && typeof record.clearApiKey !== 'boolean') return undefined
+    return {
+      kind: 'embedding-config-update',
+      ...(record.enabled === undefined ? {} : { enabled: record.enabled }),
+      ...(record.baseUrl === undefined ? {} : { baseUrl: record.baseUrl }),
+      ...(record.model === undefined ? {} : { model: record.model }),
+      ...(record.apiKey === undefined ? {} : { apiKey: record.apiKey }),
+      ...(record.clearApiKey === undefined ? {} : { clearApiKey: record.clearApiKey }),
+    }
+  }
+  if (record.kind === 'mcp-base-create') {
+    const allowed = new Set(['kind', 'name', 'mcpServerName', 'scope', 'workspaceRefs', 'usageProtocol', 'unavailableFallbackText', 'recommendedPresetRef', 'ownershipScope', 'sourceRange'])
+    if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
+    const { name, mcpServerName, scope, workspaceRefs, usageProtocol, unavailableFallbackText, recommendedPresetRef, ownershipScope, sourceRange } = record
     if (typeof name !== 'string' || name.trim() === '' || name.trim().length > 64) return undefined
     if (typeof mcpServerName !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/u.test(mcpServerName.trim())) return undefined
     if (scope !== undefined && scope !== 'user' && scope !== 'workspace') return undefined
@@ -2080,6 +2235,10 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
     if (usageProtocol !== undefined && (typeof usageProtocol !== 'string' || usageProtocol.length > 2048)) return undefined
     if (unavailableFallbackText !== undefined && (typeof unavailableFallbackText !== 'string' || unavailableFallbackText.length > 512)) return undefined
     if (recommendedPresetRef !== undefined && (typeof recommendedPresetRef !== 'string' || recommendedPresetRef.trim() === '' || recommendedPresetRef.length > 64)) return undefined
+    const parsedOwnershipScope = parseOwnershipScopeField(ownershipScope)
+    if (ownershipScope !== undefined && parsedOwnershipScope === undefined) return undefined
+    const parsedSourceRange = parseExternalSourceRangeField(sourceRange)
+    if (sourceRange !== undefined && parsedSourceRange === undefined) return undefined
     return {
       kind: 'mcp-base-create',
       name: name.trim(),
@@ -2089,19 +2248,25 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
       ...(usageProtocol === undefined ? {} : { usageProtocol }),
       ...(unavailableFallbackText === undefined ? {} : { unavailableFallbackText }),
       ...(recommendedPresetRef === undefined ? {} : { recommendedPresetRef: recommendedPresetRef.trim() }),
+      ...(parsedOwnershipScope === undefined ? {} : { ownershipScope: parsedOwnershipScope }),
+      ...(parsedSourceRange === undefined ? {} : { sourceRange: parsedSourceRange }),
     }
   }
   if (record.kind === 'mcp-base-update') {
-    const allowed = new Set(['kind', 'baseId', 'name', 'mcpServerName', 'usageProtocol', 'unavailableFallbackText', 'recommendedPresetRef'])
+    const allowed = new Set(['kind', 'baseId', 'name', 'mcpServerName', 'usageProtocol', 'unavailableFallbackText', 'recommendedPresetRef', 'ownershipScope', 'sourceRange'])
     if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
-    const { baseId, name, mcpServerName, usageProtocol, unavailableFallbackText, recommendedPresetRef } = record
+    const { baseId, name, mcpServerName, usageProtocol, unavailableFallbackText, recommendedPresetRef, ownershipScope, sourceRange } = record
     if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
     if (name !== undefined && (typeof name !== 'string' || name.trim() === '' || name.trim().length > 64)) return undefined
     if (mcpServerName !== undefined && (typeof mcpServerName !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/u.test(mcpServerName.trim()))) return undefined
     if (usageProtocol !== undefined && (typeof usageProtocol !== 'string' || usageProtocol.length > 2048)) return undefined
     if (unavailableFallbackText !== undefined && (typeof unavailableFallbackText !== 'string' || unavailableFallbackText.length > 512)) return undefined
     if (recommendedPresetRef !== undefined && (typeof recommendedPresetRef !== 'string' || recommendedPresetRef.length > 64)) return undefined
-    if (name === undefined && mcpServerName === undefined && usageProtocol === undefined && unavailableFallbackText === undefined && recommendedPresetRef === undefined) return undefined
+    const parsedOwnershipScope = parseOwnershipScopeField(ownershipScope)
+    if (ownershipScope !== undefined && parsedOwnershipScope === undefined) return undefined
+    const parsedSourceRange = parseExternalSourceRangeField(sourceRange)
+    if (sourceRange !== undefined && parsedSourceRange === undefined) return undefined
+    if (name === undefined && mcpServerName === undefined && usageProtocol === undefined && unavailableFallbackText === undefined && recommendedPresetRef === undefined && ownershipScope === undefined && sourceRange === undefined) return undefined
     return {
       kind: 'mcp-base-update',
       baseId: baseId.trim(),
@@ -2110,6 +2275,8 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
       ...(usageProtocol === undefined ? {} : { usageProtocol }),
       ...(unavailableFallbackText === undefined ? {} : { unavailableFallbackText }),
       ...(recommendedPresetRef === undefined ? {} : { recommendedPresetRef }),
+      ...(parsedOwnershipScope === undefined ? {} : { ownershipScope: parsedOwnershipScope }),
+      ...(parsedSourceRange === undefined ? {} : { sourceRange: parsedSourceRange }),
     }
   }
   if (record.kind === 'expert-binding-set') {
@@ -2519,6 +2686,9 @@ function parseSessionControlRequest(body: string, pathname: string): unknown {  
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
   const isRef = (candidate: unknown): candidate is string => typeof candidate === 'string' && candidate !== '' && candidate.length <= 256
+  if (pathname.endsWith('/stop') && keys.length === 2 && keys.every((key) => key === 'matterRef' || key === 'subSessionId') && isRef(record.matterRef) && isRef(record.subSessionId)) {
+    return { matterRef: record.matterRef, subSessionId: record.subSessionId }
+  }
   if (pathname.endsWith('/stop')) {
     if (keys.length !== 1 || !isRef(record.matterRef)) return undefined
     return { matterRef: record.matterRef }
@@ -2531,7 +2701,7 @@ function parseSessionControlRequest(body: string, pathname: string): unknown {  
   // pending / queue: {action: 'edit', itemId, text} | {action: 'remove', itemId}
   if (record.action === 'edit') {
     if (keys.length !== 3 || !isRef(record.itemId)) return undefined
-    if (typeof record.text !== 'string' || record.text.trim() === '' || record.text.length > 16_384) return undefined
+    if (typeof record.text !== 'string' || record.text.trim() === '' || record.text.length > MAX_SAGE_SESSION_TEXT_CHARS) return undefined
     return { action: 'edit', itemId: record.itemId, text: record.text }
   }
   if (record.action === 'remove') {
@@ -2634,7 +2804,7 @@ function parseSessionEditsRequest(body: string):
   if (record.action === 'save') {
     if (keys.length !== 3 || !keys.every((key) => ['action', 'messageRef', 'text'].includes(key))) return undefined
     if (typeof record.messageRef !== 'string' || record.messageRef.trim() === '' || record.messageRef.length > 160) return undefined
-    if (typeof record.text !== 'string' || record.text.length > 16_384) return undefined
+    if (typeof record.text !== 'string' || record.text.length > MAX_SAGE_SESSION_TEXT_CHARS) return undefined
     return { action: 'save', messageRef: record.messageRef, text: record.text }
   }
   if (record.action === 'resend') {
@@ -2926,6 +3096,53 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
       ...(record.force === undefined ? {} : { force: record.force }),
     }
   }
+  if (record.action === 'oauth-revoke') {
+    const keys = Object.keys(record)
+    if (!keys.every((key) => ['action', 'serverName'].includes(key))) return undefined
+    if (typeof record.serverName !== 'string' || !readBoundedTextField(record.serverName, 64)) return undefined
+    return { action: 'oauth-revoke', serverName: record.serverName }
+  }
+  if (record.action === 'smoke-check') {
+    const allowed = [
+      'action', 'connectorId', 'productSlug', 'tier', 'transport', 'url', 'headers',
+      'toolsets', 'waitBudgetSec', 'command', 'args', 'cwd', 'env', 'unannotatedToolFallback',
+    ]
+    if (!Object.keys(record).every((key) => allowed.includes(key))) return undefined
+    if (typeof record.productSlug !== 'string' || !/^[a-z][a-z0-9_]{1,23}$/u.test(record.productSlug)) return undefined
+    if (record.transport !== 'streamable-http' && record.transport !== 'sse'
+      && record.transport !== 'auto-http' && record.transport !== 'stdio') return undefined
+    if (record.tier !== undefined && record.tier !== 'L1-EMG' && record.tier !== 'L0-UNIVERSAL') return undefined
+    if (record.connectorId !== undefined && !readBoundedTextField(record.connectorId, 64)) return undefined
+    if (record.url !== undefined && !readBoundedTextField(record.url, 512)) return undefined
+    if (record.headers !== undefined && !readStringMap(record.headers)) return undefined
+    if (record.toolsets !== undefined && (!Array.isArray(record.toolsets) || record.toolsets.length > 32
+      || !record.toolsets.every((t) => typeof t === 'string' && t.length <= 64))) return undefined
+    if (record.waitBudgetSec !== undefined && (typeof record.waitBudgetSec !== 'number' || !Number.isFinite(record.waitBudgetSec) || record.waitBudgetSec <= 0 || record.waitBudgetSec > 300)) return undefined
+    if (record.command !== undefined && !readBoundedTextField(record.command, 512)) return undefined
+    if (record.args !== undefined && (!Array.isArray(record.args) || record.args.length > 64
+      || !record.args.every((arg) => typeof arg === 'string' && arg.length <= 512))) return undefined
+    if (record.cwd !== undefined && !readBoundedTextField(record.cwd, 512)) return undefined
+    if (record.env !== undefined && !readStringMap(record.env)) return undefined
+    if (record.unannotatedToolFallback !== undefined
+      && record.unannotatedToolFallback !== 'require-approval'
+      && record.unannotatedToolFallback !== 'deny') return undefined
+    return {
+      action: 'smoke-check',
+      productSlug: record.productSlug,
+      transport: record.transport,
+      ...(typeof record.connectorId === 'string' ? { connectorId: record.connectorId } : {}),
+      ...(record.tier !== undefined ? { tier: record.tier } : {}),
+      ...(typeof record.url === 'string' ? { url: record.url } : {}),
+      ...(record.headers !== undefined ? { headers: record.headers as Record<string, string> } : {}),
+      ...(record.toolsets !== undefined ? { toolsets: record.toolsets as string[] } : {}),
+      ...(record.waitBudgetSec !== undefined ? { waitBudgetSec: record.waitBudgetSec } : {}),
+      ...(typeof record.command === 'string' ? { command: record.command } : {}),
+      ...(record.args !== undefined ? { args: record.args as string[] } : {}),
+      ...(typeof record.cwd === 'string' ? { cwd: record.cwd } : {}),
+      ...(record.env !== undefined ? { env: record.env as Record<string, string> } : {}),
+      ...(record.unannotatedToolFallback !== undefined ? { unannotatedToolFallback: record.unannotatedToolFallback } : {}),
+    }
+  }
   if (record.action === 'oauth-start' || record.action === 'oauth-refresh') {
     const keys = Object.keys(record)
     const allowed = record.action === 'oauth-start'
@@ -2960,7 +3177,7 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
     'url', 'headers', 'displayName', 'additionalWritableRoots', 'credentialWrites',
   ]
   const allowed = record.action === 'save'
-    ? [...baseAllowed, 'allowFeedbackWithReadonly', 'autoCreateKnowledgeBase']
+    ? [...baseAllowed, 'allowFeedbackWithReadonly', 'autoCreateKnowledgeBase', 'connectorType', 'accountId', 'permissionTier']
     : baseAllowed
   const keys = Object.keys(record)
   if (!keys.every((key) => allowed.includes(key))) return undefined
@@ -2983,6 +3200,9 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
     const entries = Object.entries(record.credentialWrites)
     if (entries.length > 16 || entries.some(([k]) => !/^MCP_[A-Z0-9_]{2,60}$/u.test(k))) return undefined
   }
+  if (record.connectorType !== undefined && !readBoundedTextField(record.connectorType, 32)) return undefined
+  if (record.accountId !== undefined && !readBoundedTextField(record.accountId, 64)) return undefined
+  if (record.permissionTier !== undefined && record.permissionTier !== 'read_only' && record.permissionTier !== 'draft_write') return undefined
   const out: Record<string, unknown> = {
     action: record.action,
     serverName: record.serverName,
@@ -2994,6 +3214,9 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
   if (record.action === 'save') {
     if (record.allowFeedbackWithReadonly !== undefined && typeof record.allowFeedbackWithReadonly !== 'boolean') return undefined
     if (record.allowFeedbackWithReadonly !== undefined) out.allowFeedbackWithReadonly = record.allowFeedbackWithReadonly
+    if (record.connectorType !== undefined) out.connectorType = record.connectorType
+    if (record.accountId !== undefined) out.accountId = record.accountId
+    if (record.permissionTier !== undefined) out.permissionTier = record.permissionTier
     if (record.autoCreateKnowledgeBase !== undefined) {
       const autoKb = parseMcpAutoCreateKb(record.autoCreateKnowledgeBase)
       if (autoKb === undefined) return undefined
@@ -3165,19 +3388,24 @@ function parseSessionSendRequest(body: string): { readonly matterRef: string, re
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
-  const allowed = ['matterRef', 'workspaceRoot', 'text', 'mode', 'agentPreset']
-  if (keys.length < 3 || keys.length > 5 || !keys.every((key) => allowed.includes(key))) return undefined
+  const allowed = ['matterRef', 'workspaceRoot', 'text', 'mode', 'agentPreset', 'knowledgeSelection']
+  if (keys.length < 3 || keys.length > 6 || !keys.every((key) => allowed.includes(key))) return undefined
   if (typeof record.matterRef !== 'string' || record.matterRef === '' || record.matterRef.length > 256) return undefined
   if (typeof record.workspaceRoot !== 'string' || record.workspaceRoot === '' || record.workspaceRoot.length > 4096) return undefined
-  if (typeof record.text !== 'string' || record.text.trim() === '' || record.text.length > 16_384) return undefined
+  if (typeof record.text !== 'string' || record.text.trim() === '' || record.text.length > MAX_SAGE_SESSION_TEXT_CHARS) return undefined
   if (record.mode !== undefined && record.mode !== 'queue' && record.mode !== 'steer') return undefined
   if (record.agentPreset !== undefined && (typeof record.agentPreset !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/u.test(record.agentPreset))) return undefined
+  const knowledgeSelection = record.knowledgeSelection === undefined
+    ? undefined
+    : parseKnowledgeSelectionIntent(record.knowledgeSelection)
+  if (record.knowledgeSelection !== undefined && knowledgeSelection === null) return undefined
   return {
     matterRef: record.matterRef,
     workspaceRoot: record.workspaceRoot,
     text: record.text,
     ...(record.mode === undefined ? {} : { mode: record.mode }),
     ...(record.agentPreset === undefined ? {} : { agentPreset: record.agentPreset }),
+    ...(knowledgeSelection === undefined || knowledgeSelection === null ? {} : { knowledgeSelection }),
   }
 }
 
@@ -3199,7 +3427,7 @@ function parseSideChatRequest(body: string):
   }
   if (record.action === 'send' || record.action === 'return') {
     const keys = Object.keys(record)
-    if (keys.length !== 3 || !bounded(record.sideChatId, 256) || !bounded(record.text, 16_384)) return undefined
+    if (keys.length !== 3 || !bounded(record.sideChatId, 256) || !bounded(record.text, MAX_SAGE_SESSION_TEXT_CHARS)) return undefined
     return { action: record.action, sideChatId: record.sideChatId, text: record.text }
   }
   if (record.action === 'read') {
@@ -3288,7 +3516,7 @@ function parseExternalLinkRequest(body: string): ExternalLinkRouteRequest | unde
     const bounds = parseCompanionBounds(record.bounds)
     return bounds === undefined ? undefined : { action: 'companion-bounds', bounds }
   }
-  if (record.action === 'companion-extract' || record.action === 'companion-close') {
+  if (record.action === 'companion-extract' || record.action === 'companion-capture' || record.action === 'companion-close') {
     return keys.length === 1 ? { action: record.action } : undefined
   }
   if (keys.length === 1 && keys[0] === 'updater' && record.updater !== null && typeof record.updater === 'object' && !Array.isArray(record.updater)) {
@@ -3640,6 +3868,51 @@ function parseMatterAdminRequest(body: string):
   return undefined
 }
 
+/** T-W3-04: one bounded grammar for the isolated spreadsheet review. Every action names its
+ *  exact members; a path is workspace-relative text, never an absolute path. */
+const EXCEL_REVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
+
+function parseExcelDiffRequest(body: string):
+  | { readonly action: 'open', readonly matterRef: string, readonly path: string }
+  | { readonly action: 'open-artifact', readonly artifactId: string }
+  | { readonly action: 'read' | 'discard', readonly reviewId: string }
+  | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  if (record.action === 'open') {
+    if (keys.length !== 3 || !keys.every((key) => ['action', 'matterRef', 'path'].includes(key))) return undefined
+    if (!boundedText(record.matterRef, 256) || !boundedText(record.path, 512)) return undefined
+    return { action: 'open', matterRef: record.matterRef, path: record.path }
+  }
+  if (record.action === 'open-artifact') {
+    if (keys.length !== 2 || !keys.every((key) => ['action', 'artifactId'].includes(key))) return undefined
+    if (!boundedText(record.artifactId, 256)) return undefined
+    return { action: 'open-artifact', artifactId: record.artifactId }
+  }
+  if (record.action === 'read' || record.action === 'discard') {
+    if (keys.length !== 2 || !keys.every((key) => ['action', 'reviewId'].includes(key))) return undefined
+    if (typeof record.reviewId !== 'string' || !EXCEL_REVIEW_ID.test(record.reviewId)) return undefined
+    return { action: record.action, reviewId: record.reviewId }
+  }
+  return undefined
+}
+
+function parseExcelDiffConfirmRequest(body: string): { readonly reviewId: string } | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length !== 1 || keys[0] !== 'reviewId') return undefined
+  if (typeof record.reviewId !== 'string' || !EXCEL_REVIEW_ID.test(record.reviewId)) return undefined
+  return { reviewId: record.reviewId }
+}
+
 /** Figma expert directory: one route per object, named actions, exact members per act. */
 function parseExpertWriteRequest(body: string): ExpertWriteRequest | undefined {
   let value: unknown
@@ -3809,6 +4082,10 @@ function parseMemoryWriteRequest(body: string): MemoryWriteRequest | undefined {
     if (keys.length !== 2 || !isMemoryId(record.memoryId)) return undefined
     return { kind: 'item-remove', memoryId: record.memoryId }
   }
+  if (record.action === 'items-clear-all') {
+    if (keys.length !== 1) return undefined
+    return { kind: 'items-clear-all' }
+  }
   if (record.action === 'proposal-create') {
     if (!keys.every((key) => ['action', 'clusterKey', 'content', 'sampleRefs'].includes(key))) return undefined
     if (!boundedText(record.clusterKey, 200) || !boundedText(record.content, 500)) return undefined
@@ -3834,16 +4111,18 @@ function parseMemoryWriteRequest(body: string): MemoryWriteRequest | undefined {
     return { kind: record.action, candidateId: record.candidateId }
   }
   if (record.action === 'settings-update') {
-    if (!keys.every((key) => ['action', 'autoMemory', 'distillModel', 'recallEnabled'].includes(key))) return undefined
+    if (!keys.every((key) => ['action', 'autoMemory', 'distillModel', 'recallEnabled', 'promptOnNewMemory'].includes(key))) return undefined
     if (keys.length < 2) return undefined
     if (record.autoMemory !== undefined && typeof record.autoMemory !== 'boolean') return undefined
     if (record.distillModel !== undefined && !boundedText(record.distillModel, 60)) return undefined
     if (record.recallEnabled !== undefined && typeof record.recallEnabled !== 'boolean') return undefined
+    if (record.promptOnNewMemory !== undefined && typeof record.promptOnNewMemory !== 'boolean') return undefined
     return {
       kind: 'settings-update',
       ...(record.autoMemory === undefined ? {} : { autoMemory: record.autoMemory as boolean }),
       ...(record.distillModel === undefined ? {} : { distillModel: record.distillModel as string }),
       ...(record.recallEnabled === undefined ? {} : { recallEnabled: record.recallEnabled as boolean }),
+      ...(record.promptOnNewMemory === undefined ? {} : { promptOnNewMemory: record.promptOnNewMemory as boolean }),
     }
   }
   return undefined
@@ -4121,10 +4400,12 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
   const isSource = (candidate: unknown): candidate is 'file' | 'platform' =>
     candidate === 'file' || candidate === 'platform'
   const isChatId = (candidate: unknown): candidate is string =>
-    typeof candidate === 'string' && /^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/u.test(candidate)
+    typeof candidate === 'string' && /^-?[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/u.test(candidate)
+  const isChannelType = (candidate: unknown): candidate is 'feishu' | 'wecom' | 'dingtalk' | 'telegram' =>
+    candidate === 'feishu' || candidate === 'wecom' || candidate === 'dingtalk' || candidate === 'telegram'
   if (record.action === 'channel-create') {
     if (!keys.every((key) => ['action', 'type', 'name', 'source', 'chatId', 'credentialsRef', 'wakePolicy', 'deliveryMode'].includes(key))) return undefined
-    if (record.type !== 'feishu' && record.type !== 'wecom') return undefined
+    if (!isChannelType(record.type)) return undefined
     if (!boundedText(record.name, 80)) return undefined
     if (record.source !== undefined && !isSource(record.source)) return undefined
     if (record.chatId !== undefined && record.chatId !== null && !isChatId(record.chatId)) return undefined
@@ -4132,7 +4413,7 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
     if (record.deliveryMode !== undefined && !isDeliveryMode(record.deliveryMode)) return undefined
     const wake = parseWake(record.wakePolicy)
     if (!wake.ok) return undefined
-    if (wake.value?.mode === 'webhook' && record.type !== 'wecom') return undefined
+    if (wake.value?.mode === 'webhook' && record.type !== 'wecom' && record.type !== 'dingtalk') return undefined
     if (wake.value?.mode === 'websocket' && record.type !== 'feishu') return undefined
     return {
       kind: 'channel-create', type: record.type, name: record.name,
@@ -4203,7 +4484,7 @@ function parseInboxMessageWriteRequest(body: string): InboxMessageWriteRequest |
   if (record.action === 'message-record') {
     if (!keys.every((key) => ['action', 'channelId', 'channelType', 'externalId', 'senderName', 'text', 'receivedAt'].includes(key))) return undefined
     if (!isChannelId(record.channelId)) return undefined
-    if (record.channelType !== 'feishu' && record.channelType !== 'wecom') return undefined
+    if (record.channelType !== 'feishu' && record.channelType !== 'wecom' && record.channelType !== 'dingtalk' && record.channelType !== 'telegram') return undefined
     if (!isExternalId(record.externalId)) return undefined
     if (!boundedText(record.senderName, 120)) return undefined
     if (typeof record.text !== 'string' || record.text.length > 2000) return undefined
@@ -4290,6 +4571,7 @@ function parseBillingWriteRequest(body: string): BillingWriteRequest | undefined
 function parsePlanRequest(body: string):
   | { readonly action: 'create', readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }
   | { readonly action: 'accept', readonly planId: string }
+  | { readonly action: 'update', readonly planId: string, readonly title: string, readonly steps: readonly string[] }
   | { readonly action: 'prepare-step', readonly planId: string, readonly stepNo: number }
   | { readonly action: 'execute-step', readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }
   | undefined {
@@ -4311,6 +4593,14 @@ function parsePlanRequest(body: string):
   if (record.action === 'accept') {
     if (keys.length !== 2 || !keys.every((key) => ['action', 'planId'].includes(key)) || !boundedRef(record.planId)) return undefined
     return { action: 'accept', planId: record.planId }
+  }
+  if (record.action === 'update') {
+    if (keys.length !== 4 || !keys.every((key) => ['action', 'planId', 'title', 'steps'].includes(key))) return undefined
+    if (!boundedRef(record.planId)) return undefined
+    if (typeof record.title !== 'string' || record.title.trim() === '' || record.title.length > 200) return undefined
+    if (!Array.isArray(record.steps) || record.steps.length === 0 || record.steps.length > 12) return undefined
+    if (!record.steps.every((step) => typeof step === 'string' && step.length <= 200)) return undefined
+    return { action: 'update', planId: record.planId, title: record.title, steps: record.steps as string[] }
   }
   if (record.action === 'prepare-step') {
     if (keys.length !== 3 || !keys.every((key) => ['action', 'planId', 'stepNo'].includes(key))) return undefined
@@ -4350,8 +4640,23 @@ function parseRunLogRequest(body: string): { readonly workspaceRoot: string, rea
 
 /** Ticket 025: the prepare route takes the exact bare business intent; the retry probe has no
  *  external effect and nothing to confirm. */
-function parseConfirmableIntent(body: string): SageActionIntentV2 | undefined {
+function parseConfirmableIntent(body: string): SageActionIntentV2 | BusinessActionIntentV1 | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
-  return parseSageActionIntentV2(value)
+  const actionIntent = parseSageActionIntentV2(value)
+  if (actionIntent !== undefined) return actionIntent
+  return parseBusinessActionIntent(value)
+}
+
+/** T-W6-01: `{matterRef, businessAction}` — exact keys; the action itself is re-validated by the
+ *  domain guard before main's store sees it. Nested payload data is refused, not flattened. */
+function parseBusinessActionIntent(value: unknown): BusinessActionIntentV1 | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length !== 2 || !keys.includes('matterRef') || !keys.includes('businessAction')) return undefined
+  if (typeof record.matterRef !== 'string' || record.matterRef.trim() === '' || record.matterRef.length > 256) return undefined
+  const action = parseDiagnosticAction(record.businessAction)
+  if (action === null) return undefined
+  return { matterRef: record.matterRef, businessAction: action }
 }

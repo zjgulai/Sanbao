@@ -1,0 +1,233 @@
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { DesktopBootstrapRead } from '../client/client.js'
+import type { DesktopAppUpdaterStatus } from '../client/client-readout-parsers.js'
+import type { Page } from '../desktop-home-content.js'
+import { runDesktopUpdaterAction } from '../session/governance.js'
+import {
+  DEVICE_PREFERENCE_OPTIONS,
+  DEVICE_PREFERENCE_OPTION_LABELS,
+  type DevicePreferencePatch,
+  type DevicePreferencesController,
+} from '../settings/device-preferences.js'
+import type { SettingsNavPaneId } from '../settings/settings-nav-schema.js'
+import { Modal } from './dialog.js'
+import { useDesktopCopy, useDesktopLocale } from './i18n.js'
+import { Icon, SageBrandMark } from './icons.js'
+import type { DesktopMonitorSummary } from './sidebar-usage-entry.js'
+
+export interface DesktopAccountState {
+  readonly read: DesktopBootstrapRead | { readonly kind: 'loading' }
+  readonly busy: boolean
+  readonly onAction: (action: 'login' | 'logout') => Promise<void>
+  readonly onRefresh: () => Promise<void>
+}
+
+const QUICK_APPEARANCE_FIELDS = [
+  { key: 'theme', label: '明暗模式' },
+  { key: 'language', label: '语言' },
+  { key: 'fontStyle', label: '字体风格' },
+  { key: 'contentWidth', label: '内容宽度' },
+] as const
+
+export function AccountEntry({
+  account,
+  navigate,
+  preferences,
+  diagnostics,
+  currentPage,
+  monitor,
+  onOpenSettingsPane,
+}: {
+  readonly account: DesktopAccountState
+  readonly navigate: (page: Page) => void
+  readonly preferences: DevicePreferencesController
+  /** T-W1-04 A1: settings subpages all highlight 账号与设置 in the rail. */
+  readonly currentPage?: Page
+  readonly diagnostics?: {
+    readonly appVersion?: string | null
+    readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null
+    readonly dataRoot?: string | null
+    readonly harnessVersion: string | null
+    readonly profileGeneration: string | null
+    readonly manifestSha256Short: string | null
+    readonly updater?: DesktopAppUpdaterStatus | undefined
+  }
+  readonly monitor?: DesktopMonitorSummary
+  readonly onOpenSettingsPane?: (pane: SettingsNavPaneId) => void
+}): ReactNode {
+  const [open, setOpen] = useState(false)
+  const [appearanceOpen, setAppearanceOpen] = useState(false)
+  const locale = useDesktopLocale()
+  const copy = useDesktopCopy()
+  const [aboutOpen, setAboutOpen] = useState(false)
+  const [updateNote, setUpdateNote] = useState<string | null>(null)
+  const [preferenceState, setPreferenceState] = useState(() => preferences.snapshot())
+  useEffect(() => preferences.subscribe(setPreferenceState), [preferences])
+  const root = useRef<HTMLDivElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const close = () => { setOpen(false); setAppearanceOpen(false); setUpdateNote(null); opener.current?.focus() }
+  const openAbout = () => {
+    setOpen(false)
+    setAppearanceOpen(false)
+    setAboutOpen(true)
+  }
+  const closeAbout = () => {
+    setAboutOpen(false)
+    opener.current?.focus()
+  }
+  useEffect(() => {
+    if (!open) return
+    const first = menu.current?.querySelector<HTMLElement>('button:not([disabled]), select:not([disabled]), input:not([disabled])')
+    if (first !== undefined && first !== null) first.focus()
+    else menu.current?.focus()
+    const outside = (event: Event) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) { setOpen(false); setAppearanceOpen(false) }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('click', outside)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('click', outside)
+    }
+  }, [open])
+  const keys = (event: KeyboardEvent) => {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() }
+  }
+  const identity = account.read.kind === 'read'
+    ? ({ 'signed-in': '已登录', 'signed-out': '未登录', pending: '登录中' } as const)[account.read.state.auth]
+    : '身份状态未知'
+  const runtime = account.read.kind === 'read'
+    ? ({ ready: '已连接', recovering: '恢复中', unavailable: '未连接' } as const)[account.read.state.runtime]
+    : null
+  const roundTokens = monitor?.usage !== undefined && monitor.usage !== null
+    ? monitor.usage.uncachedInputTokens + monitor.usage.outputTokens
+    : null
+  const footerSummary = roundTokens !== null && roundTokens > 0
+    ? `${identity} · 本轮 ${roundTokens.toLocaleString('en-US')} tokens`
+    : identity
+  const versionSuffix = diagnostics?.appVersion ? ` v${diagnostics.appVersion}` : ''
+  return <div className="account-root" ref={root} onKeyDown={open ? keys : undefined}
+    onBlur={event => { if (event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
+    <button className={`account-row${currentPage === '账号与设置' ? ' active' : ''}`} ref={opener} aria-label="账号与设置" title="账号与设置" aria-haspopup="dialog"
+      aria-current={currentPage === '账号与设置' ? 'page' : undefined}
+      aria-expanded={open} aria-controls={open ? 'sage-account-menu' : undefined}
+      onClick={() => { if (open) close(); else setOpen(true) }}>
+      <span className="avatar" aria-hidden="true">S</span><span><strong>账号与设置</strong><small>{footerSummary}</small></span><Icon name="down" size={16} />
+    </button>
+    {open && <div className="small-menu account-menu sg-account-menu" id="sage-account-menu" ref={menu} role="dialog" aria-label="账号菜单" tabIndex={-1}>
+      <div className="sg-account-profile">
+        <span className="avatar sg-account-avatar" aria-hidden="true">S</span>
+        <div>
+          <strong>Sage 桌面账号</strong>
+          <small className="account-menu-status">账号：{identity}{runtime === null ? '' : ` · 服务：${runtime}`}</small>
+        </div>
+      </div>
+      <small className="account-menu-status">套餐状态：{copy.shell.accountPlanHint}</small>
+      {account.read.kind === 'read' && (account.read.state.identityFailure === 'identity-refresh-unavailable'
+        || account.read.state.identityFailure === 'identity-refresh-rejected')
+        ? <p className="account-menu-status" role="status">会话自动续期失败，请重新登录。</p>
+        : null}
+      {account.read.kind === 'read' && account.read.state.auth === 'signed-out' && <button type="button" className="sg-menu-item" aria-label="登录"
+        disabled={account.busy} onClick={() => { void account.onAction('login') }}><Icon name="user" size={18} />登录</button>}
+      {account.read.kind === 'read' && account.read.state.auth === 'signed-in' && <button type="button" className="sg-menu-item" data-danger="true" aria-label="退出登录"
+        disabled={account.busy} onClick={() => { void account.onAction('logout') }}><Icon name="logout" size={18} />退出登录</button>}
+      {account.read.kind !== 'read' && <button type="button" className="sg-menu-item" aria-label="重新读取账号状态"
+        disabled={account.busy} onClick={() => { void account.onRefresh() }}><Icon name="refresh" size={18} />重新读取账号状态</button>}
+      {account.read.kind === 'read' && account.read.state.auth === 'pending' && <button type="button" className="sg-menu-item" aria-label="重新读取身份状态"
+        disabled={account.busy} onClick={() => { void account.onRefresh() }}><Icon name="refresh" size={18} />重新读取身份状态</button>}
+      <button type="button" className="sg-menu-item" aria-label="外观" aria-expanded={appearanceOpen} aria-controls="sage-account-appearance"
+        onClick={() => setAppearanceOpen(value => !value)}><Icon name="theme" size={18} />外观<Icon name="right" size={16} /></button>
+      {appearanceOpen && <div className="small-menu appearance-menu" role="group" aria-label="快捷外观" id="sage-account-appearance">
+        {preferenceState.read.kind !== 'read'
+          ? <p className="appearance-note" data-reason={preferenceState.read.code ?? 'device-preferences-unavailable'}>偏好暂时读不出来。</p>
+          : QUICK_APPEARANCE_FIELDS.map((field) => <label key={field.key} className="appearance-field">
+            {field.label}
+            <select
+              aria-label={field.label}
+              value={preferenceState.read.kind === 'read' ? preferenceState.read.value.requested[field.key] : ''}
+              disabled={preferenceState.saving}
+              onChange={(event) => { void preferences.save({ [field.key]: event.target.value } as DevicePreferencePatch) }}
+            >
+              {(DEVICE_PREFERENCE_OPTIONS[field.key] as readonly string[]).map((option) => <option key={option} value={option}>{DEVICE_PREFERENCE_OPTION_LABELS[option] ?? option}</option>)}
+            </select>
+          </label>)}
+      </div>}
+      <button type="button" className="sg-menu-item" aria-label="检查更新"
+        onClick={() => {
+          const updater = diagnostics?.updater
+          if (
+            updater === undefined
+            || updater.state === 'disabled-unnotarized'
+            || updater.state === 'unconfigured'
+            || updater.state === 'unsupported'
+          ) {
+            setUpdateNote(copy.shell.updateUnavailable)
+            return
+          }
+          setUpdateNote(locale === 'en' ? 'Checking for updates…' : '正在检查更新…')
+          void runDesktopUpdaterAction({ action: 'check' }).then((outcome) => {
+            if (outcome.state === 'refused') {
+              setUpdateNote(copy.shell.updateUnavailable)
+              return
+            }
+            const status = outcome.status
+            if (status === undefined) {
+              setUpdateNote(locale === 'en' ? 'Check complete.' : '已完成更新检查。')
+              return
+            }
+            if (status.state === 'available' || status.state === 'downloading') {
+              setUpdateNote(locale === 'en'
+                ? `Update ${status.availableVersion ?? ''} found — open Settings → About Sage`
+                : `发现可用更新${status.availableVersion ? ` ${status.availableVersion}` : ''}，请在 设置 → 关于 Sage 安装`)
+              return
+            }
+            if (status.state === 'downloaded') {
+              setUpdateNote(locale === 'en'
+                ? `Update ${status.availableVersion ?? ''} ready — restart in Settings → About Sage`
+                : `新版本${status.availableVersion ? ` ${status.availableVersion}` : ''} 已就绪，请在 设置 → 关于 Sage 重启安装`)
+              return
+            }
+            if (status.state === 'up-to-date') {
+              setUpdateNote(locale === 'en'
+                ? `Up to date (${status.currentVersion})`
+                : `当前已是最新版本（${status.currentVersion}）`)
+              return
+            }
+            setUpdateNote(locale === 'en'
+              ? 'Update check could not complete. Retry shortly.'
+              : '检查更新未完成，请稍后重试。')
+          })
+        }}><Icon name="refresh" size={18} />{locale === 'en' ? `Check for Updates${versionSuffix}` : `检查更新${versionSuffix}`}</button>
+      {updateNote !== null && <p className="account-menu-status" role="status">{updateNote}</p>}
+      <button type="button" className="sg-menu-item" aria-label="帮助与诊断"
+        onClick={() => {
+          close()
+          if (onOpenSettingsPane !== undefined) onOpenSettingsPane('diagnostics')
+          else navigate('账号与设置')
+        }}><Icon name="info" size={18} />帮助与诊断</button>
+      <button type="button" className="sg-menu-item" aria-label="关于 Sage"
+        onClick={openAbout}><Icon name="info" size={18} />关于 Sage</button>
+      <button type="button" className="sg-menu-item" aria-label="账号与设置页" onClick={() => { close(); navigate('账号与设置') }}>
+        <Icon name="settings" size={18} />账号与设置<kbd className="sidebar-kbd">⌘,</kbd>
+      </button>
+    </div>}
+    {aboutOpen && <Modal className="sg-about" labelledBy="sage-about-title" onClose={closeAbout} restoreFocus={false}>
+      <button type="button" className="icon-button sg-dialog-close" aria-label="关闭关于 Sage" onClick={closeAbout}>
+        <Icon name="close" size={18} />
+      </button>
+      <div className="sg-about-content">
+        <SageBrandMark width={72} height={93} className="sg-about-mark" />
+        <h2 id="sage-about-title">Sage</h2>
+        <dl>
+          <dt>版本</dt><dd>{diagnostics?.appVersion ?? '—'}（{diagnostics?.harnessVersion ?? '—'}）</dd>
+          <dt>构建</dt><dd>{diagnostics?.profileGeneration ?? '—'}</dd>
+          <dt>发布日期</dt><dd>{diagnostics?.manifestSha256Short !== undefined && diagnostics.manifestSha256Short !== null ? `manifest:${diagnostics.manifestSha256Short}` : '—'}</dd>
+        </dl>
+        <div className="sg-divider" />
+        <p>Copyright © 2026 Sage</p>
+      </div>
+    </Modal>}
+  </div>
+}

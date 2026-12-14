@@ -5,10 +5,38 @@
 import { useState, type ReactNode } from 'react'
 
 import type { McpProbeResultView } from '../../../../appservice/contracts.js'
+import type { ConnectorSystemCategory } from '../../../../domain/evo-contracts.js'
 import type { ExtensionEntryView } from './extensions-controller.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS, type McpConnectorToolSpec } from '../../../commerce/overseas-commerce-engine.js'
+import { connectorStateFacts } from './connector-drawer.js'
 import type { DesktopMcpCatalog, DesktopMcpServer } from '../lifecycle-actions.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import type { DesktopCopyCatalog } from '../ui/copy-catalog-en.js'
+import { useDesktopCopy } from '../ui/i18n.js'
+
+export const CONNECTOR_SYSTEM_CATEGORIES: readonly { readonly id: 'all' | ConnectorSystemCategory; readonly label: string }[] = [
+  { id: 'all', label: '全部类型' },
+  { id: 'ecommerce', label: '电商平台' },
+  { id: 'ads_marketing', label: '广告投放' },
+  { id: 'data_search', label: '数据检索' },
+  { id: 'social_im', label: '社媒IM' },
+  { id: 'docs_collab', label: '文档协作' },
+  { id: 'erp_logistics', label: 'ERP物流' },
+]
+
+export function inferConnectorSystemCategory(input: {
+  readonly connectorType?: string
+  readonly serverName?: string
+  readonly id?: string
+}): ConnectorSystemCategory {
+  const token = `${input.connectorType ?? ''} ${input.serverName ?? ''} ${input.id ?? ''}`.toLowerCase()
+  if (/(?:ads|meta|tiktok-ads|google-ads|campaign|\bad-)/u.test(token)) return 'ads_marketing'
+  if (/(?:amazon|shopify|ebay|etsy|walmart|temu|shein|shopee|lazada|ozon|store|seller|commerce)/u.test(token)) return 'ecommerce'
+  if (/(?:feishu|lark|slack|wechat|wecom|dingtalk|whatsapp|telegram|discord|mail|gmail)/u.test(token)) return 'social_im'
+  if (/(?:notion|confluence|github|gitlab|gdrive|docs|wiki|linear|jira)/u.test(token)) return 'docs_collab'
+  if (/(?:erp|wms|1688|ship|logistics|freight|inventory|lingxing|mabangerp)/u.test(token)) return 'erp_logistics'
+  return 'data_search'
+}
 
 export type InstalledExtensionDetail =
   | { readonly kind: 'builtin-connector'; readonly id: string }
@@ -32,11 +60,11 @@ export function originLabel(origin: ExtensionEntryView['origin']): string {
   return origin === 'user' ? '本机声明' : '本地上传'
 }
 
-export function mcpServerStateLabel(state: DesktopMcpServer['state']): string {
+export function mcpServerStateLabel(state: DesktopMcpServer['state'], copy: DesktopCopyCatalog = DESKTOP_COPY): string {
   switch (state) {
-    case 'mounted': return DESKTOP_COPY.mcp.stateMounted
-    case 'saved-no-tools': return DESKTOP_COPY.mcp.stateNoTools
-    default: return DESKTOP_COPY.mcp.stateSaved
+    case 'mounted': return copy.mcp.stateMounted
+    case 'saved-no-tools': return copy.mcp.stateNoTools
+    default: return copy.mcp.stateSaved
   }
 }
 
@@ -44,7 +72,7 @@ export function mcpTransportLabel(transport: DesktopMcpServer['transport']): str
   return transport === 'stdio' ? 'stdio（本机进程）' : 'streamable-http（远程服务）'
 }
 
-interface CardBadge { readonly label: string; readonly badge: 'origin' | 'state' | 'info' }
+interface CardBadge { readonly label: string; readonly badge: 'origin' | 'state' | 'info' | 'verified' }
 
 /** The one matrix card for every installed-extension row. The 查看详情 button is the single
  *  keyboard-reachable activation, matching the market cards; extra actions (移除) ride in the
@@ -107,7 +135,7 @@ export function ExtensionDetailShell({ backLabel, title, meta, ariaLabel, onBack
 }
 
 function McpToolRows({ tools }: { readonly tools: readonly McpConnectorToolSpec[] }): ReactNode {
-  return <ul className="extension-tool-list" aria-label="MCP 工具列表">
+  return <ul className="extension-tool-list" aria-label="连接工具列表">
     {tools.map((tool) => <li key={tool.name} className="extension-tool-row" data-tool-name={tool.name}>
       <strong>{tool.name}</strong>
       <span className="page-note">{tool.description}</span>
@@ -118,15 +146,17 @@ function McpToolRows({ tools }: { readonly tools: readonly McpConnectorToolSpec[
 
 /** The four built-in MCP schema contracts as matrix cards. They are tool contracts shipped with
  *  the product — 「未配置」 means no saved server record exists yet, never a fake connection. */
-export function BuiltinConnectorGrid({ query, onOpen }: {
+export function BuiltinConnectorGrid({ query, category = 'all', onOpen }: {
   readonly query: string
+  readonly category?: 'all' | ConnectorSystemCategory
   readonly onOpen: (id: string) => void
 }): ReactNode {
   const q = query.trim().toLowerCase()
   const entries = Object.entries(BUILTIN_MCP_TOOL_SCHEMAS)
     .map(([id, tools]) => ({ id, tools, name: builtinConnectorName(id) }))
-    .filter((entry) => q === '' || entry.name.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q)
-      || entry.tools.some((tool) => tool.name.toLowerCase().includes(q) || tool.description.toLowerCase().includes(q)))
+    .filter((entry) => (category === 'all' || inferConnectorSystemCategory({ id: entry.id }) === category)
+      && (q === '' || entry.name.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q)
+        || entry.tools.some((tool) => tool.name.toLowerCase().includes(q) || tool.description.toLowerCase().includes(q))))
   if (entries.length === 0) return null
   return <section className="preset-skills" aria-label="内置连接器">
     <p className="page-note extensions-section-label">内置连接器 · {String(entries.length)} 项 · 均未配置</p>
@@ -135,7 +165,7 @@ export function BuiltinConnectorGrid({ query, onOpen }: {
         badges={[{ label: '内置', badge: 'origin' }, { label: '未配置', badge: 'state' }]}
         description={entry.tools.map((t) => t.description).join('；')}
         note={entry.id}
-        facts={[{ label: 'MCP 工具', value: `${String(entry.tools.length)} 个` }]}
+        facts={[{ label: '工具', value: `${String(entry.tools.length)} 个` }]}
         onOpen={() => onOpen(entry.id)} />)}
     </div>
   </section>
@@ -144,51 +174,65 @@ export function BuiltinConnectorGrid({ query, onOpen }: {
 /** Saved MCP servers (the real configured connectors) as matrix cards. `null` catalog = the
  *  read has not answered yet; `unavailable` keeps an honest note without a status role so the
  *  store note stays the page's single status. */
-export function McpServerGrid({ catalog, query, onOpen, onEdit, onQuickBindKb, onRestartHost }: {
+export function McpServerGrid({ catalog, query, category = 'all', onOpen, onEdit, onQuickBindKb, onRestartHost }: {
   readonly catalog: DesktopMcpCatalog | null
   readonly query: string
+  readonly category?: 'all' | ConnectorSystemCategory
   readonly onOpen: (server: DesktopMcpServer) => void
   readonly onEdit?: (server: DesktopMcpServer) => void
   readonly onQuickBindKb?: (server: DesktopMcpServer) => void
   readonly onRestartHost?: () => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   if (catalog === null || catalog.state === 'unavailable') {
-    return catalog === null ? null : <p className="page-note" data-reason={catalog.code}>MCP 服务器列表暂时不可用。</p>
+    return catalog === null ? null : <p className="page-note" data-reason={catalog.code}>连接列表暂时不可用。</p>
   }
   const q = query.trim().toLowerCase()
-  const servers = catalog.servers.filter((server) => q === ''
-    || server.serverName.toLowerCase().includes(q)
-    || (server.displayName ?? '').toLowerCase().includes(q)
-    || server.id.toLowerCase().includes(q)
-    || server.tools.some((tool) => tool.toLowerCase().includes(q)))
+  const servers = catalog.servers.filter((server) =>
+    (category === 'all' || inferConnectorSystemCategory(server) === category)
+    && (q === ''
+      || server.serverName.toLowerCase().includes(q)
+      || (server.displayName ?? '').toLowerCase().includes(q)
+      || server.id.toLowerCase().includes(q)
+      || server.tools.some((tool) => tool.toLowerCase().includes(q))))
   if (servers.length === 0) return null
-  return <section className="preset-skills" aria-label="已保存的 MCP 服务器">
-    <p className="page-note extensions-section-label">已保存的 MCP 服务器 · {String(servers.length)} 项</p>
-    <div className="market-snapshot-grid" role="region" aria-label="已保存的 MCP 服务器列表">
+  return <section className="preset-skills" aria-label="已保存的连接">
+    <p className="page-note extensions-section-label">已保存的连接 · {String(servers.length)} 项</p>
+    <div className="market-snapshot-grid" role="region" aria-label="已保存的连接列表">
       {servers.map((server) => {
         const title = server.displayName ?? server.serverName
+        const facts = connectorStateFacts(server)
+        const kbCount = server.boundKnowledgeBaseIds?.length ?? (server.boundKnowledgeBaseId != null ? 1 : 0)
         const badges: CardBadge[] = [
-          { label: mcpServerStateLabel(server.state), badge: 'state' },
-          ...(server.boundKnowledgeBaseId != null ? [{ label: '已绑知识库', badge: 'info' as const }] : []),
+          { label: mcpServerStateLabel(server.state, copy), badge: 'state' },
+          ...(server.authState !== undefined ? [{ label: facts.auth, badge: server.authState === 'authorized' ? 'info' as const : 'state' as const }] : []),
+          ...(server.permissionTier !== undefined ? [{ label: server.permissionTier === 'draft_write' ? '写草稿' : '只读', badge: 'origin' as const }] : []),
+          ...(kbCount > 0 ? [{ label: kbCount > 1 ? `已绑知识库 · ${String(kbCount)}` : '已绑知识库', badge: 'info' as const }] : []),
+        ]
+        const cardFacts: { readonly label: string; readonly value: string }[] = [
+          ...(server.verifiedAccountSummary !== undefined || server.authState !== undefined
+            ? [{ label: '已核验账号', value: server.verifiedAccountSummary ?? '未知' }]
+            : []),
+          server.tools.length > 0
+            ? { label: '工具', value: server.tools.join('、') }
+            : { label: '工具', value: '无' },
         ]
         return <ExtensionCard key={server.id} id={server.id} title={title}
           badges={badges}
           note={`${server.serverName} · ${mcpTransportLabel(server.transport)}`}
-          facts={server.tools.length > 0
-            ? [{ label: '工具', value: server.tools.join('、') }]
-            : [{ label: '工具', value: '无' }]}
+          facts={cardFacts}
           onOpen={() => onOpen(server)}>
           {onEdit !== undefined
             ? <button type="button" className="text-button" aria-label={`编辑 ${server.serverName} 配置`}
-              onClick={() => onEdit(server)}>{DESKTOP_COPY.mcp.editButton}</button>
+              onClick={() => onEdit(server)}>{copy.mcp.editButton}</button>
             : null}
           {server.boundKnowledgeBaseId == null && onQuickBindKb !== undefined
             ? <button type="button" className="text-button" aria-label={`一键绑定 ${server.serverName} 知识库`}
-              onClick={() => onQuickBindKb(server)}>{DESKTOP_COPY.mcp.bindKbButton}</button>
+              onClick={() => onQuickBindKb(server)}>{copy.mcp.bindKbButton}</button>
             : null}
           {server.state === 'saved' && onRestartHost !== undefined
             ? <button type="button" className="text-button" aria-label={`重启挂载 ${server.serverName}`}
-              onClick={() => onRestartHost()}>{DESKTOP_COPY.mcp.restartButton}</button>
+              onClick={() => onRestartHost()}>{copy.mcp.restartButton}</button>
             : null}
         </ExtensionCard>
       })}
@@ -256,31 +300,32 @@ export function McpServerDetail({ server, onBack, onEdit, onProbe, onQuickBindKb
   readonly onQuickBindKb?: (server: DesktopMcpServer) => void
   readonly onRestartHost?: () => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [probeBusy, setProbeBusy] = useState(false)
   const [probeResult, setProbeResult] = useState<McpProbeResultView | { readonly ok: false; readonly message: string; readonly durationMs: number } | null>(null)
   const title = server.displayName ?? server.serverName
   return <ExtensionDetailShell backLabel="连接器" title={title}
-    meta={`${server.serverName} · ${mcpTransportLabel(server.transport)} · ${mcpServerStateLabel(server.state)}`}
+    meta={`${server.serverName} · ${mcpTransportLabel(server.transport)} · ${mcpServerStateLabel(server.state, copy)}`}
     ariaLabel={`${server.serverName} 连接器详情`} onBack={onBack}>
     <div className="page-tools">
       {onEdit !== undefined
         ? <button type="button" className="text-button" aria-label={`编辑 ${server.serverName} 配置`}
-          onClick={() => onEdit(server)}>{DESKTOP_COPY.mcp.editButton}</button>
+          onClick={() => onEdit(server)}>{copy.mcp.editButton}</button>
         : null}
       {onProbe !== undefined
         ? <button type="button" className="text-button" aria-label={`测试连接 ${server.serverName}`} disabled={probeBusy}
           onClick={() => {
             setProbeBusy(true)
             void onProbe(server).then((res) => { setProbeResult(res); setProbeBusy(false) })
-          }}>{probeBusy ? '测试中…' : DESKTOP_COPY.mcp.probeButton}</button>
+          }}>{probeBusy ? '测试中…' : copy.mcp.probeButton}</button>
         : null}
       {server.boundKnowledgeBaseId == null && onQuickBindKb !== undefined
         ? <button type="button" className="text-button" aria-label={`一键绑定 ${server.serverName} 知识库`}
-          onClick={() => onQuickBindKb(server)}>{DESKTOP_COPY.mcp.bindKbButton}</button>
+          onClick={() => onQuickBindKb(server)}>{copy.mcp.bindKbButton}</button>
         : null}
       {server.state === 'saved' && onRestartHost !== undefined
         ? <button type="button" className="primary-button" aria-label={`重启挂载 ${server.serverName}`}
-          onClick={() => onRestartHost()}>{DESKTOP_COPY.mcp.restartButton}</button>
+          onClick={() => onRestartHost()}>{copy.mcp.restartButton}</button>
         : null}
     </div>
     {probeResult !== null
@@ -294,7 +339,7 @@ export function McpServerDetail({ server, onBack, onEdit, onProbe, onQuickBindKb
     <section className="extension-detail-section" aria-label="连接状态">
       <h2>连接状态</h2>
       <dl className="market-card-facts">
-        <div><dt>状态</dt><dd>{mcpServerStateLabel(server.state)}</dd></div>
+        <div><dt>状态</dt><dd>{mcpServerStateLabel(server.state, copy)}</dd></div>
         <div><dt>传输</dt><dd>{server.transport}</dd></div>
         <div><dt>绑定知识库</dt><dd>{server.boundKnowledgeBaseId ?? '未绑定'}</dd></div>
         <div><dt>挂载说明</dt><dd>已保存的服务器在下次启动时挂载；「已挂载」表示当前工具注册表里能看到它的工具。</dd></div>
@@ -305,11 +350,11 @@ export function McpServerDetail({ server, onBack, onEdit, onProbe, onQuickBindKb
         </div>
         : null}
     </section>
-    <section className="extension-detail-section" aria-label="MCP 工具">
-      <h2>MCP 工具 <span>{String(server.tools.length)}</span></h2>
+    <section className="extension-detail-section" aria-label="连接工具">
+      <h2>连接工具 <span>{String(server.tools.length)}</span></h2>
       {server.tools.length === 0
         ? <p className="page-note">当前没有可见工具——服务器可能未启动或同步失败。</p>
-        : <ul className="extension-tool-list" aria-label="MCP 工具列表">
+        : <ul className="extension-tool-list" aria-label="连接工具列表">
           {server.tools.map((tool) => <li key={tool} className="extension-tool-row" data-tool-name={tool}>
             <strong>{tool}</strong>
           </li>)}

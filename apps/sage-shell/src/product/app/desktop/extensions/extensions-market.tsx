@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { BUSINESS_SCENARIO_CATEGORIES } from '../../../../domain/business-scenarios-catalog.js'
 import { PluginMarketBoard } from './plugin-market.js'
 import { UnifiedMarketBoard } from './unified-market-board.js'
 import { fetchMarketV2Sources } from '../market/market-v2-client.js'
@@ -20,27 +21,42 @@ import {
 
 export type { MarketDetailId } from '../market/market-catalog.js'
 
-/** Loop-Q R11 line A + MECE P3 + P04 market details wave + T16 (ADR-0477): the extension
- *  market shell. The 插件 tab is the real Sage plugin market — curated cards projected
- *  from plugin-market-registry plus the proxied community catalog; the observed
- *  PPT/Superpowers/Context7 snapshot was retired because it was never verified market
+/** Loop-Q R11 line A + MECE P3 + P04 market details wave + T16 (ADR-0477) + ADR-0652 D2: the
+ *  extension market shell. The 插件 tab is the real Sage plugin market — curated cards projected
+ *  from the Sage-official plugin-market-registry, first batch BrowserSkill + ModLens. The
+ *  observed PPT/Superpowers/Context7 snapshot was retired because it was never verified market
  *  data. 技能/连接器 keep their observed snapshots and the named provider status.
  *  W9-B-3 (ADR-0517 D5): entries carry typed install payloads in market-catalog.ts —
  *  a payload maps onto its governed write port, and entries without one stay
  *  visibly unconnected. */
-export const MARKET_KINDS = ['插件', '技能', '连接器'] as const
+export const MARKET_KINDS = ['扩展包', '连接器', '技能'] as const
 export type MarketKind = (typeof MARKET_KINDS)[number]
 
 const MARKET_HEADINGS: Record<MarketKind, readonly [string, string]> = {
-  插件: ['Plugins', '预装与策展插件；社区目录只做发现与兼容性预审。'],
-  技能: ['Skills', '聚焦 效率提升、内容创作、官方精选。'],
-  连接器: ['Connectors', '聚焦 内容创作、知识研究。'],
+  扩展包: ['扩展包', '预装与 Sage 官方策展扩展包；首批仅上架 BrowserSkill 与 ModLens。'],
+  技能: ['技能', '聚焦 10 类经营场景与官方精选技能。'],
+  连接器: ['连接器', '聚焦 6 类标准系统连接器，按需接入授权能力。'],
 }
 
 const MARKET_CATEGORIES: Record<MarketKind, readonly string[]> = {
-  插件: ['全部', '精选', '电商运营', '数据分析', '自动化', '社媒与客服', '内容创作', '效率工具'],
-  技能: ['全部', '精选'],
-  连接器: ['全部', '精选', '代码开发', '内容创作', '办公效率'],
+  扩展包: ['全部', '精选', '可视化与画布', '上下文管理', '系统工具'],
+  技能: ['全部', '精选', ...BUSINESS_SCENARIO_CATEGORIES.map((category) => category.nameZh)],
+  连接器: ['全部', '精选', '电商平台', '广告与营销', '数据与搜索', '社媒与即时通讯', '文档与协同', 'ERP 与物流'],
+}
+
+const SKILL_SCENARIO_ZH: Readonly<Record<string, string>> = {
+  'deep-research': '新品机会与老品改良',
+  'tech-diagram': '品牌建设',
+  'data-analyst-q': '经营复盘与财务',
+  'frontend-design': '新市场进入与上架',
+  'create-plan': '出海准备与政策',
+  'code-analysis': '经营复盘与财务',
+  'frontend-expert': '新市场进入与上架',
+  'debug-helper': '客服、售后与质量事件',
+  'image-to-excel': '补货、采购与履约',
+  'doc-ocr-parse': '出海准备与政策',
+  'db-operations': '经营复盘与财务',
+  'skill-audit': '客服、售后与质量事件',
 }
 
 type InstallExtensionEntry = {
@@ -153,9 +169,9 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
         <button type="button" className="text-button" aria-label="获取 GitHub"
           onClick={() => runMarketInstall(entry.install)}>获取</button>
       </header>
-      <p className="page-note">通过 MCP 汇集 GitHub 仓库、议题、Pull Request 与评论等研发上下文。</p>
-      <section className="extension-detail-section" aria-label="MCP 服务">
-        <h2>MCP 服务 <span>1</span></h2>
+      <p className="page-note">通过标准工具连接汇集 GitHub 仓库、议题、Pull Request 与评论等研发上下文。</p>
+      <section className="extension-detail-section" aria-label="连接服务">
+        <h2>连接服务 <span>1</span></h2>
         <p>传输协议：Streamable HTTP · 认证方式：Authorization 请求头（Bearer token）· 服务地址：https://api.githubcopilot.com/mcp/</p>
       </section>
       <section className="extension-detail-section" aria-label="一站式凭据绑定">
@@ -208,12 +224,14 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
   </section>
 }
 
-export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, onInstallExtension, pluginRuntime, pluginProjection, installedSkills, onMarketInstalled }: {
+export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, installedConnectorsCount, onInstallExtension, pluginRuntime, pluginProjection, installedSkills, onMarketInstalled }: {
   readonly kind: MarketKind
   readonly onKind: (next: MarketKind) => void
   readonly onBack: () => void
   readonly onAddConnector?: () => void
   readonly installedPluginsCount?: number | null
+  /** T-W2-02: existing connector instances; null means the read has not answered yet. */
+  readonly installedConnectorsCount?: number | null
   readonly onInstallExtension?: OnInstallExtension
   /** T16 (ADR-0477): the host pluginManager inventory fold — preinstalled cards cite it as
    *  mount evidence; absent/unavailable keeps the honest "运行时未观测" line. */
@@ -255,19 +273,26 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   const [enKind, subtitle] = MARKET_HEADINGS[kind]
   const categories = MARKET_CATEGORIES[kind]
   const CONNECTOR_CATEGORY_MAP: Readonly<Record<string, readonly string[]>> = {
-    代码开发: ['GitHub', 'Context7'],
-    内容创作: ['Context7'],
-    办公效率: ['GitHub'],
+    电商平台: [],
+    广告与营销: [],
+    数据与搜索: ['Context7'],
+    社媒与即时通讯: [],
+    文档与协同: ['GitHub', 'Context7'],
+    'ERP 与物流': [],
   }
+  const skillPool = category === '精选'
+    ? SKILLS_FEATURED
+    : sort === '最新'
+      ? SKILLS_LATEST
+      : SKILLS_DEFAULT
   const baseCatalog = kind === '连接器'
     ? (category === '全部' || category === '精选'
       ? (sort === '最新' ? [...CONNECTOR_ENTRIES].reverse() : CONNECTOR_ENTRIES)
       : CONNECTOR_ENTRIES.filter((entry) => (CONNECTOR_CATEGORY_MAP[category] ?? []).includes(entry.name)))
-    : category === '精选'
-      ? SKILLS_FEATURED
-      : sort === '最新'
-        ? SKILLS_LATEST
-        : SKILLS_DEFAULT
+    : category === '全部' || category === '精选'
+      ? skillPool
+      : [...SKILLS_DEFAULT, ...SKILLS_FEATURED, ...SKILLS_LATEST].filter((entry) =>
+        entry.detail !== undefined && SKILL_SCENARIO_ZH[entry.detail] === category)
   const q = query.trim().toLowerCase()
   const filteredCatalog = q === ''
     ? baseCatalog
@@ -276,7 +301,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   return <>
     <div className="page-tools market-topbar" aria-label="市场工具"
       data-installed-plugins-count={!storeVerified ? 'unverified' : String(installedPluginsCount)}>
-      <div className="page-tabs market-tabs" role="tablist" aria-label="扩展类型" onKeyDown={handleTablistKeyDown}>
+      <div className="page-tabs market-tabs" role="tablist" aria-label="市场分类" onKeyDown={handleTablistKeyDown}>
         {MARKET_KINDS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
           id={`extensions-kind-tab-${label}`}
           aria-controls="extensions-kind-panel"
@@ -311,7 +336,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           aria-pressed={category === label} className={category === label ? 'active' : ''}
           onClick={() => setCategory(label)}>{label}</button>)}
       </div>
-      {kind !== '插件'
+      {kind !== '扩展包'
         ? <div className="page-tools market-sort" aria-label="市场排序">
           {(['热门', '最新'] as const).map((label) => <button key={label} type="button"
             aria-pressed={sort === label} className={sort === label ? 'active' : ''}
@@ -319,22 +344,27 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
         </div>
         : null}
     </div>
-    {marketV2Ready && storeVerified && pluginProjection !== undefined && pluginProjection !== null && (kind === '插件' || kind === '技能')
+    {marketV2Ready && storeVerified && pluginProjection !== undefined && pluginProjection !== null && (kind === '扩展包' || kind === '技能')
       ? <UnifiedMarketBoard
-          assetKind={kind === '插件' ? 'plugin' : 'skill'}
+          assetKind={kind === '扩展包' ? 'plugin' : 'skill'}
           query={q}
           pluginProjection={pluginProjection}
           installedSkills={installedSkills}
           onInstalled={onMarketInstalled} />
-      : kind === '插件'
+      : kind === '扩展包'
       ? <PluginMarketBoard query={q} category={category} pluginRuntime={pluginRuntime} />
       : kind === '连接器'
       ? <>
-        <p className="page-note" role="status">已接入标准 MCP 连接器目录，查看详情后可直接写入本机 MCP 配置。</p>
+        <section className="usage-card" aria-label="我的连接">
+          <p className="page-note">我的连接 · 已连 {installedConnectorsCount === null || installedConnectorsCount === undefined ? '—' : String(installedConnectorsCount)} 个</p>
+          <button type="button" className="text-button" aria-label="去扩展管理" onClick={onBack}>去扩展管理</button>
+        </section>
+        <p className="page-note" role="status">已接入标准连接目录，查看详情后可直接写入本机连接配置。</p>
+        <p className="page-note">可添加连接器</p>
         {filteredCatalog.length === 0
           ? <div className="market-search-empty" role="region" aria-label="没有匹配的扩展">
             <h2>没有匹配的扩展</h2>
-            <p className="page-note">换个关键词，或切换插件、技能、连接器分类查看。</p>
+            <p className="page-note">换个关键词，或切换扩展包、连接器、技能分类查看。</p>
           </div>
           : <div className="market-snapshot-grid" role="region" aria-label={`${kind}目录`}>
             {filteredCatalog.map((entry) => (
@@ -350,12 +380,14 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           </div>}
       </>
       : <>
-        <div className="extensions-empty" role="status" data-reason="market-provider-unavailable">扩展市场即将开放，目前可从本地文件夹导入扩展。</div>
+        {!storeVerified
+          ? <div className="extensions-empty" role="status" data-reason="market-provider-unavailable">扩展市场即将开放，目前可从本地文件夹导入扩展。</div>
+          : null}
         {storeVerified
           ? (filteredCatalog.length === 0
             ? <div className="market-search-empty" role="region" aria-label="没有匹配的扩展">
               <h2>没有匹配的扩展</h2>
-              <p className="page-note">换个关键词，或切换插件、技能、连接器分类查看。</p>
+              <p className="page-note">换个关键词，或切换扩展包、连接器、技能分类查看。</p>
             </div>
             : <div className="market-snapshot-grid" role="region" aria-label={`${kind}目录`}>
               {filteredCatalog.map((entry) => (

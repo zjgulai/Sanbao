@@ -21,13 +21,15 @@ import {
 import type { ExtensionsController } from '../extensions/extensions-controller.js'
 import { NotificationCenterPage } from '../inbox/notification-center-page.js'
 import { ExtensionsPage } from '../knowledge/monitor-and-search-pages.js'
+import type { ExtensionTab } from '../knowledge/monitor-and-search-pages.js'
+import { WorkflowsPane } from '../extensions/workflows-pane.js'
 import { AutomationPage, KnowledgePage } from '../knowledge/observed-pages.js'
 import { MatterPartitionPage } from '../matter/matter-partition-page.js'
 import { AllTasksEntry } from '../session/all-tasks-entry.js'
 import { openDesktopArtifact } from '../session/artifacts.js'
 import { createDesktopPlan } from '../session/plans.js'
 import type { DesktopSession } from '../session/session.js'
-import type { SessionControlResult } from '../session/session-controls.js'
+import { answerDesktopApproval, describeControlRefusal, type SessionControlResult } from '../session/session-controls.js'
 import type { DevicePreferencesController } from '../settings/device-preferences.js'
 import type { InstanceCredentialController } from '../settings/instance-credential.js'
 import type { ModelRoutesController } from '../settings/model-routes.js'
@@ -35,7 +37,19 @@ import type { SettingsController } from '../settings/settings-controller.js'
 import { DesktopSettingsView, type SettingsPane } from '../settings/settings-view.js'
 import { UsageBillingPage } from '../settings/usage-billing-page.js'
 import { WorkspacePage } from '../workspace/workspace-and-matter-pages.js'
-import { DESKTOP_COPY } from './copy-catalog.js'
+import { useDesktopCopy } from './i18n.js'
+import { explainRefusal } from './reason-copy.js'
+
+function SecondaryFallbackPage({ page, onBack }: { readonly page: Page; readonly onBack: () => void }): ReactNode {
+  const copy = useDesktopCopy()
+  return <section className="welcome-content outstanding-feature">
+    <h1>{page}</h1>
+    <p>{copy.common.featureUnavailable}</p>
+    <button className="text-button" onClick={onBack}>{copy.common.backHome}</button>
+  </section>
+}
+
+export type DesktopAutomationSeed = { readonly workflowSlug?: string; readonly name?: string; readonly instruction?: string }
 
 export interface SecondaryDesktopPageContext {
   readonly page: Page
@@ -47,8 +61,10 @@ export interface SecondaryDesktopPageContext {
   readonly navigate: (next: Page, settingsPane?: SettingsPane) => void
   readonly setPage: (page: Page) => void
   readonly setComposeNew: (next: boolean) => void
-  readonly extensionsInitialTab: '插件' | '技能' | '连接器'
-  readonly setExtensionsInitialTab: (tab: '插件' | '技能' | '连接器') => void
+  readonly extensionsInitialTab: ExtensionTab
+  readonly setExtensionsInitialTab: (tab: ExtensionTab) => void
+  readonly automationSeed: DesktopAutomationSeed | null
+  readonly setAutomationSeed: (seed: DesktopAutomationSeed | null) => void
   readonly initialExpertId: string | null
   readonly setInitialExpertId: (id: string | null) => void
   readonly setActiveExpert: (expert: ExpertRecord | null) => void
@@ -76,6 +92,17 @@ export interface SecondaryDesktopPageContext {
   readonly actOnAccount: (action: 'login' | 'logout') => Promise<void>
   readonly refreshAccount: () => Promise<void>
   readonly onRevokeApprovalGrant?: (grantId: string) => Promise<SessionControlResult>
+}
+
+function readSessionRedactedCount(session: DesktopSession | undefined): number | null {
+  if (session === undefined || session.toolResults === null || session.toolResults.state !== 'read') return null
+  let total = 0
+  for (const result of session.toolResults.results) {
+    if (result.state === 'read' && result.businessCard?.kind === 'knowledge-coverage') {
+      total += result.businessCard.coverage.redactedCount ?? 0
+    }
+  }
+  return total
 }
 
 function buildUsageContextSnapshot(state: DesktopReadState, session: DesktopSession | undefined) {
@@ -108,6 +135,8 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
     setComposeNew,
     extensionsInitialTab,
     setExtensionsInitialTab,
+    automationSeed,
+    setAutomationSeed,
     initialExpertId,
     setInitialExpertId,
     setActiveExpert,
@@ -153,6 +182,10 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         {...(expertRoster === undefined ? {} : { expertRoster })}
         agentPresetMetrics={agentPresetMetrics}
         {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+        {...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {})}
+        {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
+          ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
+          : {})}
         onKnowledgeChanged={refreshNow}
         onOpenConnectorSetup={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }}
         onOpenTeams={() => navigate('专家团队')}
@@ -164,7 +197,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         onStartChat={(expert, promptText, _presetId, boundBaseIds) => {
           setActiveExpert(expert)
           changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`)
-          syncExpertSessionSelections({ hasSession: session !== undefined, expert, promptText, ...(boundBaseIds === undefined ? {} : { boundBaseIds }), setPendingKbIds, refreshNow })
+          syncExpertSessionSelections({ hasSession: session !== undefined, expert, promptText, ...(boundBaseIds === undefined ? {} : { boundBaseIds }), setPendingKbIds, refreshNow, setNotice })
           setNotice(`已选择专家「${expert.alias}（${expert.title}）」，交办目标已填入草稿，确认后可发送。`)
           setComposeNew(true)
           setPage('新任务')
@@ -180,10 +213,24 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
           if (session !== undefined) {
             void createDesktopPlan({ matterRef: session.context.matterRef, title: wf.planTitle, steps: [...wf.planSteps] }).then(() => refreshNow())
           }
-          setNotice(`已加载专家「${expert.alias}」的三步交付计划与标准产物模板「${wf.deliverableName}」。`)
+          setNotice(`已选择专家「${expert.alias}」的三步交付计划与标准产物模板「${wf.deliverableName}」；发送后按需执行。`)
           setComposeNew(false)
           setPage('新任务')
         }}
+      />
+    case '工作流':
+      // T-W4-02-WIRE: the Store catalogue now reaches the main-owned personal-cloud transport;
+      // a missing connection is rendered by the section's own honest StatePanel, not by a
+      // fabricated page-level reason. 进行中 tracks running instances.
+      return <WorkflowsPane
+        onRefresh={refreshNow}
+        onOpenMarket={() => { setExtensionsInitialTab('市场'); setPage('扩展') }}
+        onOpenInProgress={() => navigate('进行中')}
+        onOpenDeliverables={() => navigate('成果')}
+        onOpenExpert={(expertId) => { setInitialExpertId(expertId); setPage('专家') }}
+        {...(state.kind === 'read' && state.automation !== undefined ? { automation: state.automation } : {})}
+        onOpenAutomationForWorkflow={(workflowSlug) => { setAutomationSeed({ workflowSlug }); setPage('自动化') }}
+        onOpenAutomation={() => { setAutomationSeed(null); setPage('自动化') }}
       />
     case '扩展':
       return <ExtensionsPage
@@ -199,13 +246,24 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
           setComposeNew(true)
           setPage('新任务')
         }}
+        onOpenConnectorSetup={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }}
+        {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+        onReturnToSession={() => { setComposeNew(false); setPage('新任务') }}
         onUseSkill={(skill) => {
           const snippet = `[/skill:${skill.id}] 请使用「${skill.title}」技能（${skill.summary ?? ''}）处理以下任务：`
           changeDraft(draft.trim() === '' ? snippet : `${draft}\n${snippet}`)
           if (session !== undefined) {
-            void import('../session/session-family.js').then(({ selectDesktopInput }) => selectDesktopInput({ kind: 'skill', ref: skill.id })).then(() => refreshNow())
+            // T-W2-04 / EVO-R051: a selection is not a load. Only the kernel's real receipt may
+            // change the sentence; a refusal keeps the draft and names the cause, never 已加载.
+            void import('../session/session-family.js').then(({ selectDesktopInput }) => selectDesktopInput({ kind: 'skill', ref: skill.id })).then((outcome) => {
+              if (outcome.kind === 'selected') setNotice(`已选择技能「${skill.title}」；尚未加载，发送后按需加载。`)
+              else if (outcome.kind === 'refused') setNotice(explainRefusal('技能未加入本次请求', outcome.code, '草稿已保留。'))
+              else setNotice('没确认技能是否已选择；草稿已保留，可稍后重试。')
+              refreshNow()
+            })
+          } else {
+            setNotice(`已选择技能「${skill.title}」；尚未加载，发送后按需加载。`)
           }
-          setNotice(`已加载技能「${skill.title}」，补充具体任务后即可发送。`)
           setComposeNew(false)
           setPage('新任务')
         }}
@@ -219,6 +277,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
           setComposeNew(false)
           setPage('新任务')
         }}
+        sessionRedactedCount={readSessionRedactedCount(session)}
         {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
         {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
           ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
@@ -232,6 +291,17 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         list={state.kind === 'read' ? state.matterList : undefined}
         navigate={navigate}
         onRetry={retry}
+        {...(session !== undefined && session.approvals?.state === 'read' && session.approvals.pending.length > 0
+          ? {
+            pendingApprovalsByMatter: { [session.context.matterRef]: session.approvals.pending },
+            onAnswerApproval: async (matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected') => {
+              const res = await answerDesktopApproval(matterRef, requestId, outcome)
+              if (res.ok) refreshNow()
+              else setNotice(describeControlRefusal(res.code) ?? '审批提交未生效，请进入会话处理。')
+              return res
+            },
+          }
+          : {})}
         {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
           ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
           : {})}
@@ -258,6 +328,13 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         activeMatterTitle={session?.title ?? null}
         onOpenArtifact={(id) => { void runArtifactAction(() => openDesktopArtifact(id)); setPage('新任务') }}
         onArtifactRestored={() => refreshNow()}
+        onPromoteArtifactToAutomation={(seed) => { setAutomationSeed(seed); setPage('自动化') }}
+        automationModalContext={{
+          workflowOptions: [{ workflowSlug: 'user-sentiment-analysis', name: '用户情绪分析' }],
+          onSaved: () => { void refreshNow() },
+          onOpenWorkflow: (workflowSlug) => { setAutomationSeed({ workflowSlug }); setPage('工作流') },
+          onOpenAutomationPage: () => setPage('自动化'),
+        }}
         navigate={navigate}
         onRetry={retry}
         {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
@@ -283,7 +360,10 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
     case '专家协作网络':
       return <ExpertNetworkPage onBack={() => navigate('专家')} onOpenExpert={(expert) => { setInitialExpertId(expert.id); setPage('专家') }} />
     case '新建专家':
-      return <NewExpertWizardPage onBack={() => navigate('专家')} />
+      return <NewExpertWizardPage
+        onBack={() => navigate('专家')}
+        {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+      />
     case '编排视图':
       return <OrchestrationPage
         navigate={navigate}
@@ -349,6 +429,11 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         {...(state.kind === 'read' && state.domain !== undefined ? { domain: state.domain } : {})}
         {...(state.kind === 'read' && state.scheduleCatalog !== undefined ? { schedule: state.scheduleCatalog } : {})}
         {...(state.kind === 'read' ? { scheduleMatterRef: state.activeContext?.state === 'active' ? state.activeContext.matterId : null } : {})}
+        workflowOptions={[{ workflowSlug: 'user-sentiment-analysis', name: '用户情绪分析' }]}
+        {...(automationSeed?.workflowSlug === undefined ? {} : { initialWorkflowSlug: automationSeed.workflowSlug })}
+        {...(automationSeed?.name === undefined || automationSeed?.instruction === undefined ? {} : { initialDraft: { name: automationSeed.name, instruction: automationSeed.instruction } })}
+        onConsumedDraft={() => setAutomationSeed(null)}
+        onOpenWorkflow={(workflowSlug) => { setAutomationSeed({ workflowSlug }); setPage('工作流') }}
         onAutomationChanged={() => { void refreshNow() }}
         {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: (playbookRef: string) => runDesktopPlaybook(playbookRef, refreshNow) })}
       />
@@ -386,13 +471,10 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         activeSession={activeSession}
         onBack={() => navigate('新任务')}
         onNavigatePage={(target) => navigate(target)}
+        onOpenUsage={() => navigate('用量与账单')}
         {...(accountRead.kind === 'read' ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } } : {})}
       />
     default:
-      return <section className="welcome-content outstanding-feature">
-        <h1>{page}</h1>
-        <p>{DESKTOP_COPY.common.featureUnavailable}</p>
-        <button className="text-button" onClick={() => navigate('新任务')}>{DESKTOP_COPY.common.backHome}</button>
-      </section>
+      return <SecondaryFallbackPage page={page} onBack={() => navigate('新任务')} />
   }
 }

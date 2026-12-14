@@ -129,7 +129,7 @@ describe('generating an edit draft (US-140) reads the source and changes nothing
     })
     // Diff written nothing, read only the declared calls.
     expect(f.calls.map((entry) => entry.endpoint)).toEqual(['workspaceFiles/stat', 'workspaceFiles/read'])
-    expect(f.calls[1]?.payload).toEqual([{ workspaceRoot: f.root, path: 'notes/plan.md', range: { offset: 1, limit: 400 } }])
+    expect(f.calls[1]?.payload).toEqual([{ workspaceRoot: f.root, path: 'notes/plan.md', range: { offset: 1, limit: 10_000 } }])
     // The view is a pinned, controlled shape: the user's own working copy travels, the machine
     // root, the source snapshot and any payload-shaped field never do.
     expect(Object.keys(draft).sort()).toEqual([
@@ -169,7 +169,7 @@ describe('generating an edit draft (US-140) reads the source and changes nothing
     expect(await store.create({ referenceId: 'ref-9', matterRef: 'matter:1' })).toMatchObject({ state: 'refused', code: 'reference-not-found' })
     expect(f.calls.every((entry) => entry.endpoint === 'workspaceFiles/stat')).toBe(true)
 
-    const big = Array.from({ length: 401 }, (_, index) => `行 ${String(index + 1)}`).join('\n')
+    const big = Array.from({ length: 10_001 }, (_, index) => `行 ${String(index + 1)}`).join('\n')
     writeFileSync(f.absolute, big)
     const tooLarge = createEditDrafts(f.call, deps(f))
     expect(await tooLarge.create({ referenceId: 'ref-1', matterRef: 'matter:1' })).toMatchObject({ state: 'refused', code: 'draft-source-too-large' })

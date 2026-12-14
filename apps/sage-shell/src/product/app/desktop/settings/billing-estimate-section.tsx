@@ -8,7 +8,7 @@ import {
   type BillingRecordEntry,
   type BillingUnit,
 } from './billing-directory.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -58,6 +58,7 @@ function BreakdownDetails({ record }: { readonly record: BillingRecordEntry }): 
 }
 
 export function BillingEstimateSection(): ReactNode {
+  const copy = useDesktopCopy()
   const [snapshot, setSnapshot] = useState<BillingReadResult | 'loading'>('loading')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -110,7 +111,7 @@ export function BillingEstimateSection(): ReactNode {
     <header className="billing-estimate-header">
       <div>
         <h2>本地用量预估</h2>
-        <p className="page-note">{DESKTOP_COPY.settings.billingEstimateNote}</p>
+        <p className="page-note">{copy.settings.billingEstimateNote}</p>
       </div>
       <div className="billing-estimate-actions">
         <label className="billing-period-field">
@@ -129,7 +130,7 @@ export function BillingEstimateSection(): ReactNode {
         : <>
           {records.length === 0
             ? <p className="workspace-note" role="status">还没有估算记录。选好账期后点击「生成估算」，汇总本机参考消耗。</p>
-            : <table className="usage-table billing-records-table">
+            : <div className="usage-table-wrap"><table className="usage-table billing-records-table">
               <thead>
                 <tr>
                   <th scope="col">账期</th>
@@ -143,12 +144,12 @@ export function BillingEstimateSection(): ReactNode {
                 {records.map((record) => <tr key={record.recordId} data-record-id={record.recordId}>
                   <td>{periodLabel(record.period)}</td>
                   <td className="is-num">{money(record.amount, record.currency)}</td>
-                  <td><span className="control-item-badge">估算</span></td>
+                  <td><span className="sage-tone-badge" data-tone="neutral">估算</span></td>
                   <td>{formatRelativeTime(record.generatedAt) ?? record.generatedAt}</td>
                   <td><BreakdownDetails record={record} /></td>
                 </tr>)}
               </tbody>
-            </table>}
+            </table></div>}
 
           <details className="billing-price-fold">
             <summary>{`估算单价配置（${read?.priceBook.currency ?? 'CNY'}）`}</summary>

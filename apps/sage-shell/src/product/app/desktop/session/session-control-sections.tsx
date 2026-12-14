@@ -6,6 +6,7 @@ import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationA
 import { describeReasonFamily, explainRefusal } from '../ui/reason-copy.js'
 import { summarizeApprovalRisk } from '../../../experts/expert-tool-policy.js'
 import { classifyMcpToolClass } from '../../../../base/mcp-tool-classifier.js'
+import { KnowledgeCoverageSection, type KnowledgeCoverageView } from './KnowledgeCoverageSection.js'
 
 function formatDelayMs(ms: number): string {
   return ms % 1000 === 0 ? `${ms / 1000}s` : `${(ms / 1000).toFixed(1)}s`
@@ -227,11 +228,11 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGran
           : null}
       </p>)}
     </> : null}
-    {lapsed.map((item) => <p className="control-note" key={`lapsed:${item.requestId}`} data-approval-lapsed={item.lapse}>
-      {item.toolName}（{item.requestId}）· 已失效（{item.lapse === 'stopped' ? '会话暂停' : '等待已离开'}）
+    {lapsed.map((item) => <p className="control-note" key={`lapsed:${item.requestId}`} title={item.requestId} data-approval-lapsed={item.lapse}>
+      {item.toolName} · 已失效（{item.lapse === 'stopped' ? '会话暂停' : '等待已离开'}）
     </p>)}
-    {receipts.map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-approval-receipt={receipt.state}>
-      {receipt.requestId}{receipt.outcome !== null ? ` · ${APPROVAL_OUTCOME_LABEL[receipt.outcome]}` : ''}{receipt.via === 'grant' ? ' · 范围自动放行' : ''} · {APPROVAL_RECEIPT_LABEL[receipt.state]}{receipt.code !== null ? `：${describeReasonFamily(receipt.code)}` : ''}
+    {receipts.map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} title={receipt.requestId} data-approval-receipt={receipt.state}>
+      审批回执{receipt.outcome !== null ? ` · ${APPROVAL_OUTCOME_LABEL[receipt.outcome]}` : ''}{receipt.via === 'grant' ? ' · 范围自动放行' : receipt.via === 'remote-im' ? ' · 远程审批放行' : ''} · {APPROVAL_RECEIPT_LABEL[receipt.state]}{receipt.code !== null ? `：${describeReasonFamily(receipt.code)}` : ''}
     </p>)}
     {warning !== null ? <p className="control-note" role="status" data-approval-warning={warning}>{approvalWarningCopy(approvals.pending.length > 0)}</p> : null}
     {note !== '' ? <p className="approval-note" role="status">{note}</p> : null}
@@ -383,16 +384,16 @@ export function ClarificationsSection({ clarifications, onAnswer }: {
       {...(onAnswer === undefined ? {} : { onAnswer })} />)}
     {clarifications.pending.length === 0 && clarifications.deferred.length > 0 ? <strong>暂缓的澄清（{clarifications.deferred.length}）</strong> : null}
     {clarifications.deferred.map((item) => <p className="control-note" key={`deferred:${item.requestId}`} data-clarification-deferred={item.reason}>
-      {item.questions[0]?.question ?? item.requestId} · {item.reason === 'stopped' ? '待继续' : '已中止'}
+      {item.questions[0]?.question ?? '待补充问题'} · {item.reason === 'stopped' ? '待继续' : '已中止'}
     </p>)}
-    {clarifications.receipts.filter((r) => r.state === 'unknown' || r.state === 'aborted').map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-clarification-receipt={receipt.state}>
-      {receipt.requestId} · {CLARIFICATION_RECEIPT_LABEL[receipt.state]}
+    {clarifications.receipts.filter((r) => r.state === 'unknown' || r.state === 'aborted').map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} title={receipt.requestId} data-clarification-receipt={receipt.state}>
+      澄清回执 · {CLARIFICATION_RECEIPT_LABEL[receipt.state]}
     </p>)}
     {clarifications.receipts.some((r) => r.state === 'accepted' || r.state === 'effective')
       ? <details className="clarification-receipts-fold" data-clarification-receipts-fold="true">
         <summary>已确认的澄清回执（{clarifications.receipts.filter((r) => r.state === 'accepted' || r.state === 'effective').length}）</summary>
-        {clarifications.receipts.filter((r) => r.state === 'accepted' || r.state === 'effective').map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-clarification-receipt={receipt.state}>
-          {receipt.requestId} · {CLARIFICATION_RECEIPT_LABEL[receipt.state]}
+        {clarifications.receipts.filter((r) => r.state === 'accepted' || r.state === 'effective').map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} title={receipt.requestId} data-clarification-receipt={receipt.state}>
+          澄清回执 · {CLARIFICATION_RECEIPT_LABEL[receipt.state]}
         </p>)}
       </details>
       : null}
@@ -466,12 +467,16 @@ function controlItemNote(result: SessionControlResult, kind: 'edit' | 'remove'):
  *  every outcome is named in the list's own note. Editing is offered only where the list's facts
  *  allow it (pending: the item's own editable; queue: the queued position only), and only when a
  *  handler is wired — never a dead control. */
-export function ControlItemList({ label, items, onEdit, onRemove }: {
+export function ControlItemList({ label, ariaLabel, items, onEdit, onRemove }: {
   readonly label: string
+  /** Optional stable accessible name when the visible label carries a state suffix. */
+  readonly ariaLabel?: string
   readonly items: readonly {
     readonly id: string
     readonly text: string
     readonly badge: string
+    /** T-W2-05: the knowledge scope frozen at submission; never re-read from the composer. */
+    readonly scopeNote?: string
     /** Editing needs the FULL text. A truncated preview must never be written back. */
     readonly editable: boolean
     /** Removal only needs the item's identity, so it is its own permission: a truncated row is
@@ -500,7 +505,7 @@ export function ControlItemList({ label, items, onEdit, onRemove }: {
     if (onRemove === undefined) return
     void onRemove(itemId).then((result) => setNote(controlItemNote(result, 'remove')))
   }
-  return <div className="control-list" aria-label={label}>
+  return <div className="control-list" aria-label={ariaLabel ?? label}>
     <strong>{label}（{items.length}）</strong>
     <ul>{items.map((item) => <li key={item.id}>
       {editingId === item.id
@@ -512,6 +517,7 @@ export function ControlItemList({ label, items, onEdit, onRemove }: {
         : <>
           <span className="control-item-text">{item.text}</span>
           <span className="control-item-badge">{item.badge}</span>
+          {item.scopeNote === undefined ? null : <small className="control-item-scope">{item.scopeNote}</small>}
           {item.editable && onEdit !== undefined
             ? <button type="button" className="text-button" aria-label={`编辑项 ${item.text}`}
               onClick={() => { setEditingId(item.id); setDraft(item.text) }}>编辑</button>
@@ -607,35 +613,59 @@ export function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal, onS
       ? <button type="button" className="text-button" aria-label={`打开图片产物 ${field.name}`} onClick={() => onArtifactOpen(field.artifactId)}>{field.name}</button>
       : <span className="tool-result-link">{field.name}</span>
   }
+  if (field.kind === 'fallback') {
+    // UI-T14: the entry is kept, never approximated or dropped. The sanitized structural note
+    // lives only inside the collapsed diagnostic area; the main copy carries no machine code.
+    return <div className="tool-result-fallback" data-result-kind="fallback">
+      <p className="tool-result-note" role="status" data-reason={field.code}>这部分结果结构与预期不符，已降级展示（内容未丢弃）。</p>
+      <details className="sage-tech-detail-flat" data-tech-detail="true">
+        <summary>查看结构诊断</summary>
+        <pre className="tool-result-text">{field.techDetail}</pre>
+      </details>
+    </div>
+  }
   return <span className="tool-result-note" data-reason={field.code}>未受理。</span>
 }
 
-export function ToolResultsSection({ toolResults, onArtifactOpen, onOpenExternal, onSuggest }: {
+export function ToolResultsSection({ toolResults, onArtifactOpen, onOpenExternal, onSuggest, knowledgeCoverage }: {
   readonly toolResults: DesktopToolResults
   readonly onArtifactOpen?: (artifactId: string) => void
   readonly onOpenExternal?: (url: string) => void
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
+  readonly knowledgeCoverage?: KnowledgeCoverageView
 }): ReactNode {
+  const coverage = knowledgeCoverage === undefined
+    ? null
+    : <KnowledgeCoverageSection coverage={knowledgeCoverage} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
   if (toolResults.state !== 'read') {
     // An unavailable read is named with its reason — never rendered as "no results".
     return <section className="tool-results-section" aria-label="工具结果">
       <strong>工具结果</strong>
       <p className="control-note" role="status" data-reason={toolResults.reason}>工具结果暂时读不出来——不据此断言无结果。</p>
+      {coverage}
     </section>
   }
-  if (toolResults.results.length === 0) return null
+  if (toolResults.results.length === 0) {
+    return coverage === null ? null : <section className="tool-results-section" aria-label="工具结果">{coverage}</section>
+  }
+  // T-W6-01: a structured business result is projected as its own card, not as an empty row here.
+  const visibleResults = toolResults.results.filter((result) => result.state !== 'read' || result.businessCard === undefined)
+  if (visibleResults.length === 0) {
+    return coverage === null ? null : <section className="tool-results-section" aria-label="工具结果">{coverage}</section>
+  }
   return <section className="tool-results-section" aria-label="工具结果">
-    <strong>工具结果（{toolResults.results.length}）</strong>
-    <ul>{toolResults.results.map((result) => {
+    <strong>工具结果（{visibleResults.length}）</strong>
+    <ul>{visibleResults.map((result) => {
       // The log's event.time unit is not pinned by any evidence — no absolute timestamp is
       // fabricated from it (review fix); the row shows the title and tool only.
       return <li key={result.resultId} className="tool-result-row">
-        <div className="tool-result-head">{result.title === result.tool ? result.title : `${result.title} · ${result.tool}`}</div>
+        <div className="tool-result-head">{result.tool === '' || result.title === result.tool ? result.title : `${result.title} · ${result.tool}`}</div>
         {result.state === 'unsupported'
           ? <p className="tool-result-note">不支持的结果类型（{result.declaredType}）。</p>
           : result.fields.map((field, index) => <ToolResultFieldView field={field} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} key={index} />)}
       </li>
     })}</ul>
+    {coverage}
   </section>
 }
 

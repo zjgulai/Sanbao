@@ -34,7 +34,7 @@ WFB 跨渠道归因痛点:Amazon 14dclick、Meta 7dclick、TikTok 7dclick 归因
 
 ## ③ 业务应用场景
 
-- 业务问题:Momcozy 同投 Amazon SP + Meta DPA + TikTok Shop. 用户 6 天前在 TikTok 看吸奶器短视频, 2 天前看 Meta DPA 再营销, 5 分钟前在 Amazon 搜索点击购买. Amazon 14d-click 抢走 100% 归因信用, TikTok/Meta ROAS 系统性低估,导致削减二者预算 → 全渠道流量恶性循环 - 数据要求:三平台 click_time + 转化时间戳 + spend - PVM 配置: - 各平台触点统一映射到 $(-W, 0]$ 转化对齐时间轴 - PVM 按"同行报告时序概率"分配信用(Sof
+- 业务问题:目标出海品牌 同投 Amazon SP + Meta DPA + TikTok Shop. 用户 6 天前在 TikTok 看核心主力单品短视频, 2 天前看 Meta DPA 再营销, 5 分钟前在 Amazon 搜索点击购买. Amazon 14d-click 抢走 100% 归因信用, TikTok/Meta ROAS 系统性低估,导致削减二者预算 → 全渠道流量恶性循环 - 数据要求:三平台 click_time + 转化时间戳 + spend - PVM 配置: - 各平台触点统一映射到 $(-W, 0]$ 转化对齐时间轴 - PVM 按"同行报告时序概率"分配信用(Sof
 - 业务问题:大促后 Amazon 声称带来 GMV 500 万,Meta 声称 200 万,TikTok 声称 150 万,三者之和远超实际 GMV 600 万(双重计数). 无法判断真实渠道贡献 → 下一轮大促预算分配错误率 40%+ - 数据要求:大促期间(6.1-6.18)所有订单 + 三平台触点记录 - PVM 配置: - 窗口截断审计:每笔订单提取三平台窗口内最后点击 - 重复转化识别:同 order_id 多平台归因 → 强制 $\sum_i x_i \leq 1$ - 输出"渠道矫正 ROAS"+ 重复计数率报告 - 业务价值: - 跨渠道 ROAS 可比性 → 下一轮大促渠道
 
 ## ④ 输入数据要求

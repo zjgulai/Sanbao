@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 
 /**
  * ADR-0441 / B6 + CUX-09 (ADR-0585 §6 #1): the session header's state chip and optional MGT
@@ -14,10 +14,11 @@ export function SessionHeaderState({ state, label, agentPreset }: {
   readonly agentPreset?: string | null
   readonly onOpenOrchestration?: () => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   return <>
     <span className="session-state" data-session-state={state} role="status">{label}</span>
     {isMgtAdvisoryRef(agentPreset)
-      ? <span className="session-state" data-mgt-advisory="true">{DESKTOP_COPY.experts.mgtAdvisoryBadge}</span>
+      ? <span className="session-state" data-mgt-advisory="true">{copy.experts.mgtAdvisoryBadge}</span>
       : null}
   </>
 }

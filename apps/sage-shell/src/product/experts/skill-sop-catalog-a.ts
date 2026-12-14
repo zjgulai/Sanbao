@@ -51,8 +51,8 @@ export const SKILL_SOP_BRIEFS_PART_A: Readonly<Record<string, { readonly title: 
     "sop": "当用户需要生成跨境电商品类的完整商业可行性报告、判断一个品类是否值得进入跨境市场时使用。触发词：跨境品类可行性报告、可行性报告、品类分析、选品报告、供应链评估、cross-border-selection。何时不用：单 SKU 的 Go/No-Go 裁决（使用market-viability-logic-auditor）、已有方向的进入终审（使用market | 要点：# cross-border-category-feasibility ## 何时使用 当用户需要生成跨境电商品类的完整商业可行性报告、判断一个品类"
   },
   "accio-mcp-cli": {
-    "title": "MCP命令行网关",
-    "summary": "CLI 调用 Twitter/Gmail/Notion 等 MCP 工具",
+    "title": "标准工具命令行网关",
+    "summary": "CLI 调用 Twitter/Gmail/Notion 等外部工具",
     "sop": "- Use the accio-mcp-cli command-line tool to discover, search, and invoke MCP tools (Twitter, Gmail, Notion, Square, Apify, etc.) directly from the terminal. Use when the user asks | 要点：# accio-mcp-cli > **环境说明（DSH）**：本机未安装 accio-mcp-cli 二进制。请用通用工具（web 检索/浏"
   },
   "api-designer": {
@@ -157,8 +157,8 @@ export const SKILL_SOP_BRIEFS_PART_A: Readonly<Record<string, { readonly title: 
   },
   "market-insight-product-selection": {
     "title": "市场洞察选品",
-    "summary": "为 Momcozy 在 Amazon 与 Shopify DTC 之间做新品方向判断，考虑品牌协同、复购潜力、渠道打法和竞争空白。",
-    "sop": "为 Momcozy 在 Amazon 与 Shopify DTC 之间做新品方向判断，考虑品牌协同、复购潜力、渠道打法和竞争空白。触发词：市场洞察选品、选品、市场洞察、市场机会、产品方向、新品规划、趋势判断。何时不用：进入或放弃终审（Go/No-Go 进入裁决，即使同句带方向判断，最终诉求为裁决时交 market-viability-logic-audito | 要点：# market-insight-product-selection 本 Skill 的唯一职责：帮助 Momcozy 判断“这个方向值不值得做，以"
+    "summary": "为 目标出海品牌 在 Amazon 与 Shopify DTC 之间做新品方向判断，考虑品牌协同、复购潜力、渠道打法和竞争空白。",
+    "sop": "为 目标出海品牌 在 Amazon 与 Shopify DTC 之间做新品方向判断，考虑品牌协同、复购潜力、渠道打法和竞争空白。触发词：市场洞察选品、选品、市场洞察、市场机会、产品方向、新品规划、趋势判断。何时不用：进入或放弃终审（Go/No-Go 进入裁决，即使同句带方向判断，最终诉求为裁决时交 market-viability-logic-audito | 要点：# market-insight-product-selection 本 Skill 的唯一职责：帮助 目标出海品牌 判断“这个方向值不值得做，以"
   },
   "market-viability-logic-auditor": {
     "title": "市场可行性审计",
@@ -373,7 +373,7 @@ export const SKILL_SOP_BRIEFS_PART_A: Readonly<Record<string, { readonly title: 
   "etsy-seo-optimizer": {
     "title": "Etsy优化器",
     "summary": "优化 Etsy Listing，将 Etsy 作为品牌入口、定制化试验场和 Pinterest 协同流量通道。",
-    "sop": "优化 Etsy Listing，将 Etsy 作为品牌入口、定制化试验场和 Pinterest 协同流量通道。当用户提出 Etsy 平台 Listing 优化、关键词研究、标签策略、eRank 分析、标题与入口矩阵设计、Pinterest 协同流量规划、送礼/场景/品牌占位词优化需求时使用。触发词：Etsy优化器、Etsy SEO、Etsy关键词、Etsy优 | 要点：# etsy-seo-optimizer 本 Skill 的唯一职责：让 Etsy 不只是一个\"小平台 SEO 位\"，而是 **Momcozy 品牌"
+    "sop": "优化 Etsy Listing，将 Etsy 作为品牌入口、定制化试验场和 Pinterest 协同流量通道。当用户提出 Etsy 平台 Listing 优化、关键词研究、标签策略、eRank 分析、标题与入口矩阵设计、Pinterest 协同流量规划、送礼/场景/品牌占位词优化需求时使用。触发词：Etsy优化器、Etsy SEO、Etsy关键词、Etsy优 | 要点：# etsy-seo-optimizer 本 Skill 的唯一职责：让 Etsy 不只是一个\"小平台 SEO 位\"，而是 **目标出海品牌 品牌"
   },
   "google-shopping-feed-optimizer": {
     "title": "Google 购物信息源优化器",

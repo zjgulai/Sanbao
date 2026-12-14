@@ -10,83 +10,27 @@
  * - Extracted webpage content is sanitized and wrapped inside `<untrusted_reference>` before crossing back.
  */
 import type { Rectangle } from 'electron'
-import { BrowserWindow, WebContentsView } from 'electron'
+import { BrowserWindow, WebContentsView, clipboard } from 'electron'
 
 import type { CompanionBrowserBounds, CompanionBrowserOutcome, CompanionBrowserRequest } from '../../appservice/contracts.js'
 import { previewBoundsFromSlot } from './preview-window.js'
+import {
+  formatCompanionUntrustedExcerpt,
+  MAX_COMPANION_EXTRACT_CHARS,
+  validateCompanionUrl,
+  validateOperatorHttpsUrl,
+  fetchSanitizedPublicWebExcerpt,
+} from './companion-url-guard.js'
+
+export {
+  validateCompanionUrl,
+  validateOperatorHttpsUrl,
+  formatCompanionUntrustedExcerpt,
+  fetchSanitizedPublicWebExcerpt,
+}
 
 export const COMPANION_PARTITION = 'persist:sage-companion'
-const MAX_COMPANION_URL_LENGTH = 2048
-const MAX_EXTRACT_CHARS = 16_000
-
-const BLOCKED_HOSTS = new Set([
-  '169.254.169.254',
-  'metadata.google.internal',
-  'metadata',
-  '0.0.0.0',
-  '[::]',
-  '[::1]',
-])
-
-function isPrivateOrMetadataHost(rawHost: string): boolean {
-  const host = rawHost.toLowerCase()
-  if (BLOCKED_HOSTS.has(host)) return true
-  if (host.startsWith('[')) {
-    // Block IPv6 link-local (fe80::) and unique-local (fc00::/7 -> fc../fd..) plus loopback/unspecified.
-    const inner = host.slice(1, -1)
-    return inner === '::' || inner === '::1' || inner.startsWith('fe80:') || inner.startsWith('fc') || inner.startsWith('fd')
-  }
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(host)
-  if (ipv4 === null) return false
-  const octets = ipv4.slice(1).map((n) => Number.parseInt(n, 10))
-  if (octets.some((o) => o < 0 || o > 255)) return true
-  const [a = 0, b = 0] = octets
-  if (a === 127) return host !== '127.0.0.1'
-  if (a === 10 || a === 0) return true
-  if (a === 169 && b === 254) return true
-  if (a === 172 && b >= 16 && b <= 31) return true
-  if (a === 192 && b === 168) return true
-  return false
-}
-
-export function validateCompanionUrl(raw: string):
-  | { readonly ok: true; readonly url: string }
-  | { readonly ok: false; readonly code: string } {
-  const trimmed = raw.trim()
-  if (trimmed === '') return { ok: false, code: 'companion-url-invalid' }
-  if (trimmed.length > MAX_COMPANION_URL_LENGTH) return { ok: false, code: 'companion-url-too-long' }
-  let parsed: URL
-  try {
-    parsed = new URL(trimmed)
-  } catch {
-    return { ok: false, code: 'companion-url-invalid' }
-  }
-  if (parsed.username !== '' || parsed.password !== '') {
-    return { ok: false, code: 'companion-credentials-refused' }
-  }
-  const proto = parsed.protocol.toLowerCase()
-  const host = parsed.hostname.toLowerCase()
-  if (isPrivateOrMetadataHost(host)) {
-    return { ok: false, code: 'companion-host-refused' }
-  }
-  if (proto === 'https:') {
-    return { ok: true, url: parsed.toString() }
-  }
-  if (proto === 'http:' && (host === 'localhost' || host === '127.0.0.1')) {
-    return { ok: true, url: parsed.toString() }
-  }
-  return { ok: false, code: 'companion-scheme-refused' }
-}
-
-export function formatCompanionUntrustedExcerpt(url: string, title: string, markdown: string): string {
-  const safeUrl = url.replace(/"/gu, '')
-  const sanitize = (text: string): string =>
-    text.replace(/<\/?untrusted_reference[^>]*>/giu, '[tag-stripped]').trim()
-  const safeTitle = sanitize(title)
-  const safeBody = sanitize(markdown)
-  const combined = (safeTitle === '' ? safeBody : `# ${safeTitle}\n\n${safeBody}`).trim().slice(0, MAX_EXTRACT_CHARS)
-  return `<untrusted_reference source="companion-browser" url="${safeUrl}">\n${combined}\n</untrusted_reference>`
-}
+const MAX_EXTRACT_CHARS = MAX_COMPANION_EXTRACT_CHARS
 
 export interface CompanionViewHandle {
   readonly loadURL: (url: string) => Promise<void>
@@ -94,6 +38,7 @@ export interface CompanionViewHandle {
   readonly getTitle: () => string
   readonly setBounds: (bounds: Rectangle) => void
   readonly executeJavaScript: <T>(script: string) => Promise<T>
+  readonly capturePage?: () => Promise<{ readonly width: number; readonly height: number; readonly byteLength: number }>
   readonly destroy: () => void
 }
 
@@ -196,6 +141,17 @@ function createElectronView(parent: BrowserWindow, initialBounds: Rectangle): Co
       if (!destroyed && !parent.isDestroyed()) view.setBounds(bounds)
     },
     executeJavaScript: <T>(script: string) => view.webContents.executeJavaScript(script) as Promise<T>,
+    capturePage: async () => {
+      const image = await view.webContents.capturePage()
+      const png = image.toPNG()
+      const size = image.getSize()
+      try {
+        clipboard.writeImage(image)
+      } catch {
+        /* Clipboard writes stay best-effort in headless or restricted sessions. */
+      }
+      return { width: size.width, height: size.height, byteLength: png.byteLength }
+    },
     destroy: () => {
       if (destroyed) return
       destroyed = true
@@ -257,6 +213,29 @@ export function createCompanionBrowserController(deps: CompanionBrowserDeps) {
       lastSlotBounds = request.bounds
       activeView.setBounds(computeScaledBounds(deps.getParentWindow(), request.bounds))
       return { state: 'updated' }
+    }
+    if (request.action === 'companion-capture') {
+      if (activeView === null) return { state: 'refused', code: 'companion-not-open' }
+      if (activeView.capturePage === undefined) return { state: 'refused', code: 'companion-capture-unsupported' }
+      try {
+        const snapshot = await activeView.capturePage()
+        const currentUrl = activeView.getURL() || 'about:blank'
+        const title = activeView.getTitle().trim()
+        const capturedAt = new Date().toISOString()
+        const summary = `已截取当前画面（${String(snapshot.width)}×${String(snapshot.height)}，${String(snapshot.byteLength)} 字节，时间 ${capturedAt}）`
+        return {
+          state: 'captured',
+          url: currentUrl,
+          title,
+          width: snapshot.width,
+          height: snapshot.height,
+          byteLength: snapshot.byteLength,
+          capturedAt,
+          excerpt: formatCompanionUntrustedExcerpt(currentUrl, title === '' ? '网页画面快照' : title, summary),
+        }
+      } catch {
+        return { state: 'refused', code: 'companion-capture-failed' }
+      }
     }
     if (request.action === 'companion-extract') {
       if (activeView === null) return { state: 'refused', code: 'companion-not-open' }

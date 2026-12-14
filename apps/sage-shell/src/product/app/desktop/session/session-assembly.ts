@@ -4,13 +4,15 @@
  */
 
 import type { DesktopArtifactCard, DesktopReviewFinding, DesktopReviewReport } from '../client/client.js'
+import type { CommerceDiagnosticsDTO, ContentReviewReportDTO, DiagnosticAction, MarketInsightItemDTO } from '../../../../domain/evo-contracts.js'
 import type { DesktopSubRuns } from '../lifecycle-actions.js'
 import { toolTarget, toolVerb } from './session-copy.js'
 import { processToolMeta } from './session-process.js'
 import { uncoveredUserRowSplit } from './session-transcript-coverage.js'
 import type { DesktopTurnStream } from './session-turns.js'
 import type { SessionStreamReasoningBlock } from './session-transport.js'
-import type { DesktopModelQueue, DesktopTurnProcess } from './session.js'
+import type { DesktopModelQueue, DesktopToolResults, DesktopTurnProcess } from './session.js'
+import { businessCardNodesOf } from './session-business-cards.js'
 
 // §4.2 status — `running` only from a live execution flag (C1), never inferred.
 export type NodeStatus =
@@ -109,6 +111,34 @@ export type CommandResultNode = {
   readonly techDetail?: string | null
 }
 
+export type BusinessActionsNode = {
+  readonly kind: 'business-actions'
+  readonly key: string
+  readonly turn: number | null
+  readonly actions: readonly DiagnosticAction[]
+}
+
+export type CommerceDiagnosticsNode = {
+  readonly kind: 'commerce-diagnostics'
+  readonly key: string
+  readonly turn: number | null
+  readonly diagnostics: CommerceDiagnosticsDTO
+}
+
+export type MarketInsightsNode = {
+  readonly kind: 'market-insights'
+  readonly key: string
+  readonly turn: number | null
+  readonly items: readonly MarketInsightItemDTO[]
+}
+
+export type ContentReviewNode = {
+  readonly kind: 'content-review'
+  readonly key: string
+  readonly turn: number | null
+  readonly report: ContentReviewReportDTO
+}
+
 export type ConversationNode =
   | { readonly kind: 'user'; readonly key: string; readonly requestId: string | null; readonly text: string; readonly attachments: readonly { readonly attachmentId: string; readonly name: string; readonly bytes: number }[]; readonly version: number | null; readonly flatIndex?: number }
   | { readonly kind: 'turn-status'; readonly key: string; readonly turn: number | null; readonly status: NodeStatus; readonly headline: string; readonly stats: TurnStats; readonly steps: readonly StepItem[]; readonly reasoning?: readonly SessionStreamReasoningBlock[] }
@@ -122,6 +152,10 @@ export type ConversationNode =
   | { readonly kind: 'failure'; readonly key: string; readonly turn: number | null; readonly copy: FailureCopyNode; readonly actions: readonly FailureAction[]; readonly techDetail?: string | null }
   | { readonly kind: 'suggestions'; readonly key: string; readonly turn: number; readonly items: readonly string[] }
   | CommandResultNode
+  | BusinessActionsNode
+  | CommerceDiagnosticsNode
+  | MarketInsightsNode
+  | ContentReviewNode
   | { readonly kind: 'history-gap'; readonly key: string; readonly beforeSeq: number; readonly hiddenCount?: number }
 
 export interface AssemblyInput {
@@ -157,6 +191,17 @@ export interface AssemblyInput {
   readonly reviewReport?: ReviewReportViewModel | null
   readonly modelQueue?: DesktopModelQueue | null
   readonly commandResult?: { readonly command: string; readonly title: string; readonly body: string; readonly status?: 'ok' | 'info' | 'warning' | 'error'; readonly techDetail?: string | null } | null
+  /** UI-T14: backend-issued controlled actions; omitted = zero extra nodes. */
+  readonly diagnosticActions?: readonly DiagnosticAction[] | null
+  /** UI-T16: storefront diagnostics DTO; omitted = zero extra nodes. */
+  readonly commerceDiagnostics?: CommerceDiagnosticsDTO | null
+  /** UI-T17: market insight items; omitted or empty = zero extra nodes. */
+  readonly marketInsights?: readonly MarketInsightItemDTO[] | null
+  /** UI-T18: content review report DTO; omitted = zero extra nodes. */
+  readonly contentReview?: ContentReviewReportDTO | null
+  /** T-W6-01: the typed tool-results projection. Structured business cards ride their own
+   *  `businessCard` slot; malformed payloads were already degraded to a fallback field upstream. */
+  readonly toolResults?: DesktopToolResults | null
   readonly historyGap?: { readonly beforeSeq: number; readonly hiddenCount?: number } | null
   readonly mgtAdvisor?: boolean
   readonly localTokenWarning?: string | null
@@ -342,6 +387,15 @@ export function assembleConversation(input: AssemblyInput): readonly Conversatio
   }
 
   const pushTailAdditions = (turnNumber: number | null, isLastTurn: boolean) => {
+    // T-W6-01: a stamped structured result binds to its own turn, even when that turn is not the
+    // tail; an unstamped result belongs to the tail only.
+    for (const result of input.toolResults?.state === 'read' ? input.toolResults.results : []) {
+      if (result.state !== 'read' || result.businessCard === undefined) continue
+      if (result.turn === null) {
+        if (!isLastTurn) continue
+      } else if (result.turn !== turnNumber) continue
+      nodes.push(...businessCardNodesOf(result, turnNumber))
+    }
     if (!isLastTurn) return
 
     for (const card of input.artifacts ?? []) {
@@ -409,6 +463,44 @@ export function assembleConversation(input: AssemblyInput): readonly Conversatio
         ...(input.commandResult.techDetail === undefined ? {} : { techDetail: input.commandResult.techDetail }),
       })
     }
+
+    if (input.diagnosticActions !== null && input.diagnosticActions !== undefined && input.diagnosticActions.length > 0) {
+      nodes.push({
+        kind: 'business-actions',
+        key: `business-actions:${String(turnNumber ?? 'current')}`,
+        turn: turnNumber,
+        actions: input.diagnosticActions,
+      })
+    }
+
+    if (input.commerceDiagnostics !== null && input.commerceDiagnostics !== undefined) {
+      nodes.push({
+        kind: 'commerce-diagnostics',
+        key: `commerce-diagnostics:${String(turnNumber ?? 'current')}`,
+        turn: turnNumber,
+        diagnostics: input.commerceDiagnostics,
+      })
+    }
+
+    if (input.marketInsights !== null && input.marketInsights !== undefined && input.marketInsights.length > 0) {
+      nodes.push({
+        kind: 'market-insights',
+        key: `market-insights:${String(turnNumber ?? 'current')}`,
+        turn: turnNumber,
+        items: input.marketInsights,
+      })
+    }
+
+    if (input.contentReview !== null && input.contentReview !== undefined) {
+      nodes.push({
+        kind: 'content-review',
+        key: `content-review:${String(turnNumber ?? 'current')}:${input.contentReview.baselinePackageRevisionId}`,
+        turn: turnNumber,
+        report: input.contentReview,
+      })
+    }
+
+    // T-W6-01: a structured result with an unstamped turn is projected above, on the tail only.
 
     for (const receipt of input.approvalReceipts ?? []) {
       nodes.push({

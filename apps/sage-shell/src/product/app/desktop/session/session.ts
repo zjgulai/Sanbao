@@ -6,6 +6,8 @@ import { parseApprovals } from './session-approvals.js'
 import type { DesktopApprovals } from './session-approvals.js'
 import { parseContextUsage, type DesktopContextUsage } from './session-compaction.js'
 import { parseDesktopTurns, type DesktopTurnStream } from './session-turns.js'
+import { parseToolResults } from './session-tool-results.js'
+import type { ToolResultBusinessCard } from '../../../../appservice/contracts.js'
 
 export { generation, reference } from './session-parse.js'
 export type {
@@ -266,8 +268,9 @@ export type DesktopToolResultField =
   | { readonly kind: 'link', readonly label: string, readonly host: string, readonly url: string }
   | { readonly kind: 'image', readonly name: string, readonly artifactId: string, readonly version: string }
   | { readonly kind: 'refused', readonly code: string }
+  | { readonly kind: 'fallback', readonly code: string, readonly techDetail: string }
 export type DesktopToolResult =
-  | { readonly resultId: string, readonly tool: string, readonly title: string, readonly at: string, readonly turn: number | null, readonly state: 'read', readonly fields: readonly DesktopToolResultField[] }
+  | { readonly resultId: string, readonly tool: string, readonly title: string, readonly at: string, readonly turn: number | null, readonly state: 'read', readonly fields: readonly DesktopToolResultField[], readonly businessCard?: ToolResultBusinessCard }
   | { readonly resultId: string, readonly tool: string, readonly title: string, readonly at: string, readonly turn: number | null, readonly state: 'unsupported', readonly declaredType: string }
 export type DesktopToolResults =
   | { readonly state: 'read', readonly results: readonly DesktopToolResult[] }
@@ -286,8 +289,10 @@ export interface DesktopSideChats {
   readonly items: readonly DesktopSideChat[]
 }
 
+import type { KnowledgeSelectionIntent } from '../../../../domain/evo-contracts.js'
+
 export type DesktopSessionAction =
-  | { readonly kind: 'send'; readonly text: string; readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string; readonly clientRequestId?: string }
+  | { readonly kind: 'send'; readonly text: string; readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string; readonly clientRequestId?: string; readonly knowledgeSelection?: KnowledgeSelectionIntent }
   | { readonly kind: 'stop' | 'resume' }
 export type DesktopSessionOutcome =
   | { readonly kind: 'accepted'; readonly sessionId: string; readonly requestId: string }
@@ -567,68 +572,6 @@ function parseJobs(input: unknown): DesktopJobs | null {
     })
   }
   return { state: input.state, reason: typeof input.reason === 'string' ? input.reason : null, jobs }
-}
-
-function parseToolResultField(input: unknown): DesktopToolResultField | null {
-  if (!isRecord(input) || typeof input.kind !== 'string') return null
-  if (input.kind === 'text') return typeof input.text === 'string' ? { kind: 'text', text: input.text } : null
-  if (input.kind === 'key-values') {
-    if (!Array.isArray(input.entries)) return null
-    const entries: { name: string, value: string }[] = []
-    for (const entry of input.entries) {
-      if (!isRecord(entry) || typeof entry.name !== 'string' || typeof entry.value !== 'string') return null
-      entries.push({ name: entry.name, value: entry.value })
-    }
-    return { kind: 'key-values', entries }
-  }
-  if (input.kind === 'table') {
-    if (!Array.isArray(input.columns) || !input.columns.every((column) => typeof column === 'string') || !Array.isArray(input.rows)) return null
-    const rows: string[][] = []
-    for (const row of input.rows) {
-      if (!Array.isArray(row) || !row.every((cell) => typeof cell === 'string')) return null
-      rows.push(row as string[])
-    }
-    return { kind: 'table', columns: input.columns as string[], rows }
-  }
-  if (input.kind === 'link') {
-    return typeof input.label === 'string' && typeof input.host === 'string' && typeof input.url === 'string'
-      ? { kind: 'link', label: input.label, host: input.host, url: input.url } : null
-  }
-  if (input.kind === 'image') {
-    return reference(input.name) && reference(input.artifactId) && typeof input.version === 'string'
-      ? { kind: 'image', name: input.name, artifactId: input.artifactId, version: input.version } : null
-  }
-  if (input.kind === 'refused') return typeof input.code === 'string' ? { kind: 'refused', code: input.code } : null
-  return null
-}
-
-function parseToolResults(input: unknown): DesktopToolResults | null {
-  if (!isRecord(input)) return null
-  if (input.state === 'unavailable') return typeof input.reason === 'string' ? { state: 'unavailable', reason: input.reason } : null
-  if (input.state !== 'read' || !Array.isArray(input.results)) return null
-  const results: DesktopToolResult[] = []
-  for (const row of input.results) {
-    if (!isRecord(row) || !reference(row.resultId) || typeof row.tool !== 'string' || typeof row.title !== 'string'
-      || typeof row.at !== 'string') return null
-    // A2: turn is additive — producers that predate it (commerce declarations) read as null.
-    const rowTurn = row.turn
-    if (rowTurn !== null && rowTurn !== undefined && (typeof rowTurn !== 'number' || !Number.isSafeInteger(rowTurn))) return null
-    const turn = typeof rowTurn === 'number' ? rowTurn : null
-    if (row.state === 'unsupported') {
-      if (typeof row.declaredType !== 'string') return null
-      results.push({ resultId: row.resultId, tool: row.tool, title: row.title, at: row.at, turn, state: 'unsupported', declaredType: row.declaredType })
-      continue
-    }
-    if (row.state !== 'read' || !Array.isArray(row.fields)) return null
-    const fields: DesktopToolResultField[] = []
-    for (const field of row.fields) {
-      const parsed = parseToolResultField(field)
-      if (parsed === null) return null
-      fields.push(parsed)
-    }
-    results.push({ resultId: row.resultId, tool: row.tool, title: row.title, at: row.at, turn, state: 'read', fields })
-  }
-  return { state: 'read', results }
 }
 
 function parseSideChats(input: unknown): DesktopSideChats | null {

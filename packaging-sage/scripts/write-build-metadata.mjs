@@ -79,6 +79,10 @@ const relevantStatus = execFileSync('git', [
   'apps/sage-shell', 'packaging-sage', 'assets/sage',
 ], { encoding: 'utf8' }).trim()
 const relevantTrackedWorktreeClean = relevantStatus === ''
+const cloudCommerceBaseUrl = process.env.SAGE_BUILD_CLOUD_COMMERCE_BASE_URL?.trim()
+const cloudCommerceWebsiteUrl = process.env.SAGE_BUILD_CLOUD_COMMERCE_WEBSITE_URL?.trim()
+const cloudStoreMcpUrl = process.env.SAGE_BUILD_CLOUD_STORE_MCP_URL?.trim()
+
 const metadata = {
   schemaVersion: 4,
   product: {
@@ -91,6 +95,12 @@ const metadata = {
     // `readArtifactTrialBuild` (apps/sage-shell/src/main/authority/trial-mode.ts) 只认同 true。
     // 缺席与 false 等价——生产构建不会因为旧产物没有这个字段而意外进入试用模式。
     trialBuild: config.trialBuild,
+    ...(config.distribution === 'release'
+      ? { updateFeedUrl: process.env.SAGE_UPDATE_FEED_URL?.trim() || config.updateFeedUrl || 'https://sagegogo.com/releases/latest-mac.json' }
+      : {}),
+    ...(cloudCommerceBaseUrl ? { cloudCommerceBaseUrl } : {}),
+    ...(cloudCommerceWebsiteUrl ? { cloudCommerceWebsiteUrl } : {}),
+    ...(cloudStoreMcpUrl ? { cloudStoreMcpUrl } : {}),
   },
   runtime: {
     electronVersion: config.electronVersion,

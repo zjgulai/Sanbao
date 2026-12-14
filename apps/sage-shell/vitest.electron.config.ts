@@ -23,11 +23,13 @@ export const ELECTRON_SPECS = [
   'test/desktop-experts-window.spec.ts',
   'test/desktop-first-run.spec.ts',
   'test/desktop-send.spec.ts',
+  'test/excel-diff-real.spec.ts',
   'test/draft-custody-dispatch.spec.ts',
   'test/packaged-first-run.spec.ts',
   'test/sage-fixture-projection-window.spec.ts',
   'test/sage-frame-policy-window.spec.ts',
   'test/session-control-real.spec.ts',
+  'test/wave4-electron-partition.spec.ts',
 ] as const
 
 export default defineConfig({

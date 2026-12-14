@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { DesktopWorkspaceEntry } from '../client/client.js'
 import { Button, IconButton } from '../ui/button.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
@@ -37,6 +37,7 @@ export function WorkspaceCard({
   onMoveUp,
   onMoveDown,
 }: WorkspaceCardProps): ReactNode {
+  const copy = useDesktopCopy()
   const [menuOpen, setMenuOpen] = useState(false)
   const cardRef = useRef<HTMLElement | null>(null)
 
@@ -96,7 +97,7 @@ export function WorkspaceCard({
           aria-label={`进入工作区 ${entry.title}`}
           onClick={() => onEnter(entry.workspaceId)}
         >
-          {DESKTOP_COPY.workspace.enterWorkspaceButton}
+          {copy.workspace.enterWorkspaceButton}
         </Button>
         <IconButton
           icon="more"

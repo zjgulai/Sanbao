@@ -6350,7 +6350,7 @@
     },
     {
       "name": "p2s-agenttrust-runtime-safety-interception",
-      "title": "AgentTrust — 运行时安全拦截：95% 准确率，< 1ms，MCP 集成",
+      "title": "AgentTrust — 运行时安全拦截：95% 准确率，< 1ms，标准工具集成",
       "l1": "独立控制",
       "l2": "数据与AI运行",
       "l3": "访问控制",
@@ -7147,7 +7147,7 @@
       "l2": "数据与AI运行",
       "l3": "业务工具实现",
       "role": "AGT-047",
-      "summaryZh": "把商品、用户、行为搭成知识图谱，让客服能回答两个吸奶器差在哪、买了还要配什么这类关系问题。"
+      "summaryZh": "把商品、用户、行为搭成知识图谱，让客服能回答两个核心主力单品差在哪、买了还要配什么这类关系问题。"
     },
     {
       "name": "p2s-hgcn-hyperbolic-graph-convolutional-networks",
@@ -7601,7 +7601,7 @@
     },
     {
       "name": "p2s-mcp-a2a-protocol-stack",
-      "title": "MCP + A2A 双协议栈 — Orchestrated Multi-Agent 企业架构",
+      "title": "标准工具与代理双协议栈 — Orchestrated Multi-Agent 企业架构",
       "l1": "数据与Agent平台",
       "l2": "数据与AI运行",
       "l3": "接口契约",
@@ -7610,7 +7610,7 @@
     },
     {
       "name": "p2s-mcp-tool-use-benchmark",
-      "title": "MCP Tool Use 评估基准 — TFS/TEFS 双指标与干扰测试",
+      "title": "工具调用评估基准 — TFS/TEFS 双指标与干扰测试",
       "l1": "数据与Agent平台",
       "l2": "数据与AI运行",
       "l3": "运行监测",
@@ -7921,7 +7921,7 @@
       "l2": "数据与AI运行",
       "l3": "账号商品映射",
       "role": "AGT-045",
-      "summaryZh": "同一款吸奶器在三个平台各有各的 ID，让多个 Agent 自动问出关键差异、比对事实，把同款认出来并打通 ID。"
+      "summaryZh": "同一款核心主力单品在三个平台各有各的 ID，让多个 Agent 自动问出关键差异、比对事实，把同款认出来并打通 ID。"
     },
     {
       "name": "p2s-progent-privilege-control",
@@ -8186,7 +8186,7 @@
     },
     {
       "name": "p2s-sc-agent-mcp-erp-integration",
-      "title": "供应链智能体MCP多ERP集成 — Model Context Protocol驱动的多系统双向协调模式",
+      "title": "供应链智能体多 ERP 集成 — Model Context Protocol驱动的多系统双向协调模式",
       "l1": "数据与Agent平台",
       "l2": "数据与AI运行",
       "l3": "集成验证",
@@ -8609,12 +8609,12 @@
     },
     {
       "name": "p2s-tool-auto-discovery",
-      "title": "Tool Auto Discovery — Agent 工具自动发现：OpenAPI + MCP Schema 自注册",
+      "title": "Tool Auto Discovery — Agent 工具自动发现：OpenAPI + 工具协议 Schema 自注册",
       "l1": "数据与Agent平台",
       "l2": "数据与AI运行",
       "l3": "接口契约",
       "role": "AGT-047",
-      "summaryZh": "新供应商开放接口后不必手写工具定义，让 Agent 从 OpenAPI 或 MCP 描述里自动发现并注册。"
+      "summaryZh": "新供应商开放接口后不必手写工具定义，让 Agent 从 OpenAPI 或工具协议描述里自动发现并注册。"
     },
     {
       "name": "p2s-tool-call-decision-framework",
@@ -8636,7 +8636,7 @@
     },
     {
       "name": "p2s-tool-description-audit",
-      "title": "MCP Tool 描述质量审核 — 六维 Smell 扫描与动态路由",
+      "title": "工具描述质量审核 — 六维 Smell 扫描与动态路由",
       "l1": "数据与Agent平台",
       "l2": "数据与AI运行",
       "l3": "接口契约",
@@ -8884,7 +8884,7 @@
       "l2": "服务与体验",
       "l3": "体验分析",
       "role": "AGT-038",
-      "summaryZh": "一季度 3 万条吸奶器评论，2 小时抽出 Top10 差评维度排行并附证据片段，不用再花 3 人天人工总结。"
+      "summaryZh": "一季度 3 万条核心主力单品评论，2 小时抽出 Top10 差评维度排行并附证据片段，不用再花 3 人天人工总结。"
     },
     {
       "name": "p2s-long-term-preference-memory",
@@ -8965,7 +8965,7 @@
       "l2": "服务与体验",
       "l3": "体验分析",
       "role": "AGT-038",
-      "summaryZh": "吸奶器 150 条差评散在各处不知先修什么——ABSA 算出噪音占 41%、吸力 28%、漏液 19%，按优先级改。"
+      "summaryZh": "核心主力单品 150 条差评散在各处不知先修什么——ABSA 算出噪音占 41%、吸力 28%、漏液 19%，按优先级改。"
     },
     {
       "name": "p2s-nlp-text-classification",
@@ -9856,7 +9856,7 @@
       "l2": "渠道经营",
       "l3": "搜索意图分析",
       "role": "AGT-022",
-      "summaryZh": "让搜索能听懂话：用户说「安静的吸奶器」，也能召回写着 low noise breast pump 的商品。"
+      "summaryZh": "让搜索能听懂话：用户说「安静的核心主力单品」，也能召回写着 low noise breast pump 的商品。"
     },
     {
       "name": "p2s-dense-retrieval-ecommerce-semantic-search",
@@ -10018,7 +10018,7 @@
       "l2": "渠道经营",
       "l3": "组合设计",
       "role": "AGT-026",
-      "summaryZh": "让推荐系统学会分辨哪些配套关系更值钱——比如买吸奶器后买储奶袋的概率远高于汽车座椅，并把权重分布讲清楚。"
+      "summaryZh": "让推荐系统学会分辨哪些配套关系更值钱——比如买核心主力单品后买储奶袋的概率远高于汽车座椅，并把权重分布讲清楚。"
     },
     {
       "name": "p2s-graph-foundation-model-recommendation",
@@ -10819,7 +10819,7 @@
       "l2": "渠道经营",
       "l3": "转化优化",
       "role": "AGT-023",
-      "summaryZh": "用户刚点完静音吸奶器，下一秒推荐就跟着变，不用等第二天批量任务跑完。"
+      "summaryZh": "用户刚点完静音核心主力单品，下一秒推荐就跟着变，不用等第二天批量任务跑完。"
     },
     {
       "name": "p2s-regulatory-change-auto-monitor",
@@ -10999,7 +10999,7 @@
       "l2": "渠道经营",
       "l3": "转化优化",
       "role": "AGT-023",
-      "summaryZh": "同一个吸奶器，英语、德语、法语的搜法都不一样：把商品编成语义 ID，跨语言也能搜到同一件货。"
+      "summaryZh": "同一个核心主力单品，英语、德语、法语的搜法都不一样：把商品编成语义 ID，跨语言也能搜到同一件货。"
     },
     {
       "name": "p2s-seo-organic-ranking-optimization",
@@ -11872,7 +11872,7 @@
       "l2": "财务与合规",
       "l3": "宣称审查",
       "role": "AGT-044",
-      "summaryZh": "大模型写的吸奶器文案里塞了 clinically proven、FDA approved 这类红线词，发出去前先拦下并给出安全替代表达。"
+      "summaryZh": "大模型写的核心主力单品文案里塞了 clinically proven、FDA approved 这类红线词，发出去前先拦下并给出安全替代表达。"
     },
     {
       "name": "p2s-baby-food-allergen-label-validator",
@@ -12691,7 +12691,7 @@
       "l2": "财务与合规",
       "l3": "产品准入核对",
       "role": "AGT-044",
-      "summaryZh": "吸奶器上新同时撞上 FDA、CPSC、FTC 和平台四套规则时，十秒扫出违规点和最危险的组合风险。"
+      "summaryZh": "核心主力单品上新同时撞上 FDA、CPSC、FTC 和平台四套规则时，十秒扫出违规点和最危险的组合风险。"
     },
     {
       "name": "p2s-search-compliance-guard",

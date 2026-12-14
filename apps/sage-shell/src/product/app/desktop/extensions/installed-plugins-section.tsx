@@ -1,18 +1,25 @@
 /**
  * PM03 (ADR-0531): Rebuilt `扩展 › 插件` view & detail shell.
  *
- * Replaces the stale "插件安装链尚未建立" placeholder with two honest tiers:
- *   1. Preinstalled & built-in plugins (Tier 0, hydrated from Host runtime evidence)
- *   2. Community installed plugins (folded from install ledger + active job + local patch)
+ * T-W7-03 (Stitch A16/A16b) turns the detail into the 400px edge drawer: a flat
+ * 1px-line segmentation with no nested cards, the five declared extension points and the
+ * plugin's capability contributions. Built-in packages carry a solid disabled
+ * `随内核集成 · 不可卸载` button; market packages show the uninstall impact first and reuse
+ * the shared `OperationStepReceipt` three-state recovery view.
  */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import type {
   InstalledPluginView,
+  PluginCapabilityCounts,
   PluginInventoryProjection,
   PluginLifecycleState,
 } from '../../../plugin-inventory-projection.js'
-import { ExtensionCard, ExtensionDetailShell } from './extension-items.js'
+import type { OperationStepReceipt } from '../../../../domain/evo-contracts.js'
+import { EXTENSION_POINTS } from '../../../../domain/evo-registry.js'
+import { OperationReceiptPanel } from '../knowledge/operation-receipts-view.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
+import { ExtensionCard } from './extension-items.js'
 
 /** PM11 (ADR-0534): lifecycle actions the detail shell may offer — update and
  *  uninstall are destructive enough to arm a second click before they fire. */
@@ -22,10 +29,18 @@ const LIFECYCLE_LABEL: Readonly<Record<PluginLifecycleState, string>> = {
   active: '运行中',
   'builtin-ready': '内置就绪',
   'installed-pending-restart': '已安装 · 重启后生效',
-  installing: '物化中',
+  installing: '安装中',
   disabled: '已停用',
   error: '安装失败',
   unobserved: '待核验',
+}
+
+const EXTENSION_POINT_LABELS: Readonly<Record<string, string>> = {
+  theme: '主题',
+  visualization: '可视化',
+  context_management: '上下文管理',
+  file_format: '文件格式',
+  system_tools: '系统工具',
 }
 
 function matchesQuery(plugin: InstalledPluginView, query: string): boolean {
@@ -35,14 +50,59 @@ function matchesQuery(plugin: InstalledPluginView, query: string): boolean {
   return q.split(/\s+/u).filter(Boolean).every((term) => haystack.includes(term))
 }
 
-export function InstalledPluginDetail({ plugin, onBack, onAction, actionBusy = false }: {
+function capabilityLine(count: number | null, items: readonly string[]): string {
+  if (items.length > 0) return `${String(count ?? items.length)} 项：${items.join('、')}`
+  if (count === null) return '未声明'
+  if (count === 0) return '无'
+  return `${String(count)} 项（条目清单未随安装清单提供）`
+}
+
+function capabilityRows(counts: PluginCapabilityCounts, plugin: InstalledPluginView): readonly {
+  readonly label: string
+  readonly value: string
+}[] {
+  return [
+    { label: '技能', value: capabilityLine(counts.skills, plugin.declaredSkills) },
+    { label: '连接器', value: capabilityLine(counts.connectors, plugin.declaredConnectors) },
+    { label: '内置工具', value: capabilityLine(counts.builtinTools, plugin.declaredTools) },
+  ]
+}
+
+export function InstalledPluginDetail({
+  plugin,
+  onBack,
+  onAction,
+  actionBusy = false,
+  receipts,
+  onRetryStep,
+  onReconcile,
+  affectedKnowledgeBases,
+  receiptNotice,
+}: {
   readonly plugin: InstalledPluginView
   readonly onBack: () => void
   readonly onAction?: ((action: PluginLifecycleAction, plugin: InstalledPluginView) => void) | undefined
   readonly actionBusy?: boolean
+  readonly receipts?: readonly OperationStepReceipt[] | null | undefined
+  readonly onRetryStep?: ((receipt: OperationStepReceipt) => void) | undefined
+  readonly onReconcile?: ((receipt: OperationStepReceipt) => void) | undefined
+  readonly affectedKnowledgeBases?: readonly string[] | undefined
+  readonly receiptNotice?: string | null | undefined
 }): ReactNode {
-  const [armed, setArmed] = useState<PluginLifecycleAction | null>(null)
+  const [armed, setArmed] = useState<'update' | 'uninstall' | null>(null)
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!isImeComposing(event) && event.key === 'Escape') {
+        event.preventDefault()
+        onBack()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onBack])
   const actionable = onAction !== undefined && !plugin.readOnly && plugin.packageName !== ''
+  const points = EXTENSION_POINTS.filter((point) => plugin.extensionPoints.includes(point))
+  const undeclared = plugin.extensionPoints.filter((point) => !(EXTENSION_POINTS as readonly string[]).includes(point))
   const fire = (action: PluginLifecycleAction) => {
     if (action === 'update' || action === 'uninstall') {
       if (armed !== action) { setArmed(action); return }
@@ -50,45 +110,103 @@ export function InstalledPluginDetail({ plugin, onBack, onAction, actionBusy = f
     }
     onAction?.(action, plugin)
   }
-  return <ExtensionDetailShell
-    backLabel="插件管理"
-    title={plugin.displayName}
-    meta={`${plugin.originLabel} · ${plugin.category} · ${plugin.version} · ${LIFECYCLE_LABEL[plugin.lifecycleState]}`}
-    ariaLabel={`${plugin.displayName}插件详情`}
-    onBack={onBack}>
-    <p className="page-note">{plugin.summary}</p>
-    {actionable
-      ? <div className="market-card-actions" role="group" aria-label="插件生命周期操作">
-        <button type="button" className="text-button" disabled={actionBusy}
-          onClick={() => fire('toggle')}>
-          {plugin.lifecycleState === 'disabled' ? '启用' : '停用'}
-        </button>
-        <button type="button" className="text-button" disabled={actionBusy}
-          onClick={() => fire('check-update')}>检查更新</button>
-        <button type="button" className="text-button" disabled={actionBusy}
-          onClick={() => fire('update')}>
-          {armed === 'update' ? '确认更新' : '更新'}
-        </button>
-        <button type="button" className="text-button" disabled={actionBusy}
-          onClick={() => fire('uninstall')}>
-          {armed === 'uninstall' ? '确认卸载' : '卸载'}
-        </button>
-      </div>
-      : null}
-    {armed !== null ? <p className="page-note" role="note">再次点击同一按钮确认执行；操作将生成新世代，重启后生效。</p> : null}
-    <section className="extension-detail-section" aria-label="插件运行事实">
-      <h2>运行与能力事实</h2>
-      <dl className="market-card-facts">
-        <div><dt>包标识</dt><dd>{plugin.packageName}</dd></div>
-        <div><dt>挂载标识</dt><dd>{plugin.id}</dd></div>
-        <div><dt>运行状态</dt><dd>{plugin.runtimeDetail}</dd></div>
-        <div><dt>贡献能力</dt><dd>{plugin.contributions}</dd></div>
-        <div><dt>权限说明</dt><dd>{plugin.permissions}</dd></div>
-        {plugin.generation !== null ? <div><dt>目标世代</dt><dd>{plugin.generation}</dd></div> : null}
-        {plugin.errorCode !== null ? <div><dt>错误码</dt><dd>{plugin.errorCode}</dd></div> : null}
-      </dl>
+  return <aside className="plugin-drawer" role="dialog" aria-modal="true"
+    aria-label={`${plugin.displayName}扩展包详情`} data-plugin-tier={plugin.tier}>
+    <section className="plugin-drawer-body">
+      <header className="plugin-drawer-head">
+        <div>
+          <strong>{plugin.displayName}</strong>
+          <span className="page-note">{`${plugin.originLabel} · ${plugin.category} · ${plugin.version}`}</span>
+          <span className="page-note" data-plugin-lifecycle={plugin.lifecycleState}>{LIFECYCLE_LABEL[plugin.lifecycleState]}</span>
+        </div>
+        <button type="button" className="text-button" aria-label="返回扩展包" onClick={onBack}>返回扩展包</button>
+      </header>
+      <p className="page-note">{plugin.summary}</p>
+
+      <section aria-label="声明使用的受控扩展点">
+        <h2>受控扩展点</h2>
+        {points.length === 0 && undeclared.length === 0
+          ? <p className="page-note" data-extension-points="none">未声明受控扩展点；此扩展包不调用主题、可视化、上下文管理、文件格式或系统工具接缝。</p>
+          : <ul className="sg-list" data-extension-points="declared">
+            {points.map((point) => <li key={point} className="matter-row">
+              <span className="sg-count-badge sg-count-badge-brand">{EXTENSION_POINT_LABELS[point] ?? point}</span>
+              <span className="page-note">{point}</span>
+            </li>)}
+          </ul>}
+        {undeclared.length > 0
+          ? <p className="page-note" role="alert" data-reason="extension-point-undeclared">声明了未注册的扩展点：{undeclared.join('、')}；受控调用会被拒绝。</p>
+          : null}
+      </section>
+
+      <section aria-label="此扩展包贡献的能力">
+        <h2>能力贡献</h2>
+        <dl className="market-card-facts">
+          <div><dt>包标识</dt><dd>{plugin.packageName}</dd></div>
+          {capabilityRows(plugin.capabilityCounts, plugin).map((row) => <div key={row.label}>
+            <dt>{row.label}</dt><dd>{row.value}</dd>
+          </div>)}
+          <div><dt>声明摘要</dt><dd>{plugin.contributions}</dd></div>
+          <div><dt>权限</dt><dd>{plugin.permissions}</dd></div>
+          <div><dt>运行状态</dt><dd>{plugin.runtimeDetail}</dd></div>
+          {plugin.generation !== null ? <div><dt>版本批次</dt><dd>{plugin.generation}</dd></div> : null}
+          {plugin.errorCode !== null ? <div><dt>错误码</dt><dd data-reason={plugin.errorCode}>{plugin.errorCode}</dd></div> : null}
+        </dl>
+      </section>
+
+      <section aria-label="扩展包生命周期操作">
+        <h2>生命周期</h2>
+        {plugin.readOnly
+          ? <button type="button" className="plugin-uninstall-locked" disabled
+              aria-label={`${plugin.displayName} 随内核集成，不可卸载`}>随内核集成 · 不可卸载</button>
+          : actionable
+            ? <div className="market-card-actions" role="group" aria-label="扩展包生命周期操作">
+              <button type="button" className="text-button" disabled={actionBusy}
+                onClick={() => fire('toggle')}>{plugin.lifecycleState === 'disabled' ? '启用' : '停用'}</button>
+              <button type="button" className="text-button" disabled={actionBusy}
+                onClick={() => fire('check-update')}>检查更新</button>
+              <button type="button" className="text-button" disabled={actionBusy}
+                onClick={() => fire('update')}>{armed === 'update' ? '确认更新' : '更新'}</button>
+              <button type="button" className="text-button" disabled={actionBusy}
+                aria-label={armed === 'uninstall' ? '查看卸载影响面' : '卸载'}
+                onClick={() => fire('uninstall')}>{armed === 'uninstall' ? '查看影响面' : '卸载'}</button>
+            </div>
+            : <p className="page-note">当前安装清单没有提供可执行的生命周期入口。</p>}
+        {armed === 'uninstall' && !plugin.readOnly
+          ? <div className="plugin-uninstall-impact" role="region" aria-label="卸载影响面">
+            <h3>卸载影响面</h3>
+            <ul className="sg-list">
+              {capabilityRows(plugin.capabilityCounts, plugin).map((row) => <li key={row.label} className="matter-row">
+                <span className="sg-count-badge">{row.label}</span><span>{row.value}</span>
+              </li>)}
+              {affectedKnowledgeBases === undefined ? null : <li key="affected-kb" className="matter-row">
+                <span className="sg-count-badge">受影响知识库</span>
+                <span>{affectedKnowledgeBases.length === 0 ? '无' : affectedKnowledgeBases.join('、')}</span>
+              </li>}
+            </ul>
+            <p className="page-note" data-impact-note="remote-unaffected">远端业务资料不受影响 · 修改将在重启后生效</p>
+            <div className="market-card-actions">
+              <button type="button" className="primary-button" disabled={actionBusy}
+                aria-label={`确认卸载 ${plugin.displayName}`}
+                onClick={() => { setArmed(null); onAction?.('uninstall', plugin) }}>确认卸载</button>
+              <button type="button" className="text-button" onClick={() => setArmed(null)}>取消</button>
+            </div>
+          </div>
+          : null}
+        {armed === 'update' && !plugin.readOnly
+          ? <p className="page-note" role="note">再次点击「确认更新」确认本次更新；更新会写入新版本批次，重启后生效。</p>
+          : null}
+      </section>
+
+      {receiptNotice !== undefined && receiptNotice !== null && receiptNotice !== ''
+        ? <p className="page-note" role="status">{receiptNotice}</p>
+        : null}
+      <OperationReceiptPanel
+        receipts={receipts}
+        {...(onRetryStep === undefined ? {} : { onRetryStep })}
+        {...(onReconcile === undefined ? {} : { onReconcile })}
+      />
     </section>
-  </ExtensionDetailShell>
+  </aside>
 }
 
 export function InstalledPluginsSection({ projection, query, onOpen, onOpenMarket }: {

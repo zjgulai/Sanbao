@@ -13,12 +13,22 @@ import { asBridgeAnswer, type BridgeAnswer, type BridgeCaller } from '../runtime
 
 /** The names this product addresses. Mirrors the host handler's allowlist deliberately: the
  *  describe loop and the write guard must agree, and the spec pins the agreement. */
-export const APP_CREDENTIAL_NAMES: readonly string[] = ['DEEPSEEK_API_KEY', 'FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL']
+export const APP_CREDENTIAL_NAMES: readonly string[] = [
+  'DEEPSEEK_API_KEY',
+  'FEISHU_APP_CREDENTIAL',
+  'WECOM_APP_CREDENTIAL',
+  'DINGTALK_APP_CREDENTIAL',
+  'TELEGRAM_BOT_CREDENTIAL',
+  'STORE_MCP_API_KEY',
+  'EMAIL_NOTIFICATION_CREDENTIAL',
+]
 
 /** ADR-0515 D5: the only names the main-side resolver will ask the bridge for — mirrors the
  *  host's PLATFORM_CREDENTIAL_NAMES. The returned value lives only inside the caller's frame
  *  (the inbox platform provider); this module never logs, caches, or persists it. */
-export const PLATFORM_CREDENTIAL_NAMES: readonly string[] = ['FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL']
+export const PLATFORM_CREDENTIAL_NAMES: readonly string[] = [
+  'FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL', 'DINGTALK_APP_CREDENTIAL', 'TELEGRAM_BOT_CREDENTIAL',
+]
 
 async function callBridgeAnswer(
   callBridge: BridgeCaller,
@@ -49,7 +59,23 @@ function describeEntry(name: string, raw: unknown): CredentialEntryView {
   }
 }
 
-export function createCredentials(callBridge: BridgeCaller, identitySession: () => unknown | null) {
+export interface SealedCredentialStorePort {
+  isAvailable(): boolean
+  setSecret(name: string, plaintext: string): { readonly ok: true } | { readonly ok: false; readonly code: string }
+  deleteSecret(name: string): boolean
+  migrateAndScrubHarnessCredentialsYaml(harnessHome: string): { readonly migrated: number; readonly scrubbed: number }
+}
+
+export interface CredentialsPortOptions {
+  readonly sealedStore?: SealedCredentialStorePort
+  readonly harnessHome?: string
+}
+
+export function createCredentials(
+  callBridge: BridgeCaller,
+  identitySession: () => unknown | null,
+  options?: CredentialsPortOptions,
+) {
   return async (request: {
     readonly action: 'describe' | 'set' | 'unset'
     readonly name: string
@@ -72,11 +98,30 @@ export function createCredentials(callBridge: BridgeCaller, identitySession: () 
       return { state: 'read', entries: [describeEntry(request.name, answer.result)] }
     }
     if (request.action === 'unset') {
+      if (options?.sealedStore?.isAvailable()) {
+        const answer = await callBridgeAnswer(callBridge, 'credentials/unsetSealed', [{ name: request.name }])
+        if (!answer.ok) return { state: 'refused', code: answer.code, retryable: true }
+        options.sealedStore.deleteSecret(request.name)
+        return { state: 'removed', name: request.name }
+      }
       const answer = await callBridgeAnswer(callBridge, 'credentials/unset', [{ name: request.name }])
       if (!answer.ok) return { state: 'refused', code: answer.code, retryable: true }
       return { state: 'removed', name: request.name }
     }
     // The value never leaves this call frame: no local state, no log line, no echo.
+    if (options?.sealedStore?.isAvailable()) {
+      const answer = await callBridgeAnswer(callBridge, 'credentials/setSealed', [{ name: request.name, value: request.value ?? '' }])
+      if (!answer.ok) return { state: 'refused', code: answer.code, retryable: true }
+      const sealed = options.sealedStore.setSecret(request.name, request.value ?? '')
+      if (!sealed.ok) {
+        await callBridgeAnswer(callBridge, 'credentials/unsetSealed', [{ name: request.name }]).catch(() => undefined)
+        return { state: 'refused', code: sealed.code, retryable: false }
+      }
+      if (options.harnessHome !== undefined) {
+        options.sealedStore.migrateAndScrubHarnessCredentialsYaml(options.harnessHome)
+      }
+      return { state: 'saved', name: request.name }
+    }
     const answer = await callBridgeAnswer(callBridge, 'credentials/set', [{ name: request.name, value: request.value ?? '' }])
     if (!answer.ok) return { state: 'refused', code: answer.code, retryable: true }
     return { state: 'saved', name: request.name }

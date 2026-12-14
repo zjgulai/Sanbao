@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react'
 import { clearRelayCooldowns, deriveCrossRelayModelPool, isRelayInCooldown, pickSmartTierSelection, type ModelRoutingTier } from '../../../models/relay-hub-engine.js'
 
 import { Icon } from '../ui/icons.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import {
   type ModelCatalogOutcome,
   type ModelRoutesController,
@@ -45,6 +45,7 @@ function defaultRefusalLabel(code: string): string {
 }
 
 export function ModelSelector({ controller, initialDefault, onConfigureModels, binding }: { readonly controller?: ModelRoutesController; readonly initialDefault?: string; readonly onConfigureModels?: () => void; readonly binding?: boolean }): ReactNode {
+  const copy = useDesktopCopy()
   // P7-O4: show the default model name on the first screen before the menu is ever opened.
   // Lazy catalog read on open keeps the mount cost zero (ADR-0340 D2); the initialDefault prop
   // lets the parent pass a pre-read name so the button label is populated from the first render.
@@ -166,7 +167,7 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels, b
                   {catalog.failures.map(failure => <p key={failure.id}>{failure.name}：{failure.message}</p>)}
                 </div>
                 : null}
-              <p className="settings-observed-note">{DESKTOP_COPY.composer.modelDefaultHint}</p>
+              <p className="settings-observed-note">{copy.composer.modelDefaultHint}</p>
             </>}
           {notice !== null ? <p className="settings-observed-note" role="status">{notice}</p> : null}
           {onConfigureModels !== undefined

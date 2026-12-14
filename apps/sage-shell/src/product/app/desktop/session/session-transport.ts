@@ -32,21 +32,21 @@ export async function submitDesktopSession(session: DesktopSession | null, actio
   if (session === null || !session.canSubmit
     || (action.kind === 'stop' && (session.context.sessionId === null || session.execution !== 'executing'))
     || (action.kind === 'resume' && !session.paused)) return { kind: 'refused', code: 'session-context-unavailable' }
-  if (action.kind === 'send' && (action.text.trim().length === 0 || action.text.length > 16_384)) {
+  if (action.kind === 'send' && (action.text.trim().length === 0 || action.text.length > 65_536)) {
     return { kind: 'refused', code: 'invalid-session-request' }
   }
   const sendMode = action.kind === 'send' && action.mode === 'steer' ? 'steer' : 'queue'
-  const sendPreset = action.kind === 'send' && session.context.sessionId === null
+  const sendPreset = action.kind === 'send'
     && typeof action.agentPreset === 'string' && action.agentPreset.trim() !== ''
     ? action.agentPreset.trim()
     : undefined
   const body = JSON.stringify({
     matterRef: session.context.matterRef,
     ...(action.kind === 'stop' ? {} : { workspaceRoot: session.context.workspaceRoot }),
-    ...(action.kind === 'send' ? { text: action.text, mode: sendMode, ...(sendPreset === undefined ? {} : { agentPreset: sendPreset }) } : {}),
+    ...(action.kind === 'send' ? { text: action.text, mode: sendMode, ...(sendPreset === undefined ? {} : { agentPreset: sendPreset }), ...(action.knowledgeSelection === undefined ? {} : { knowledgeSelection: action.knowledgeSelection }) } : {}),
   })
-  // The existing route's 4096-byte body limit is smaller than its character limit.
-  if (new TextEncoder().encode(body).byteLength > 4096) return { kind: 'refused', code: 'request-too-large' }
+  // Session prompts and queued/steered messages allow up to 256 KiB UTF-8 JSON bodies.
+  if (new TextEncoder().encode(body).byteLength > 256 * 1024) return { kind: 'refused', code: 'request-too-large' }
   const headers: Record<string, string> = { 'content-type': 'application/json' }
   if (action.kind === 'send' && typeof action.clientRequestId === 'string' && action.clientRequestId !== '') {
     headers['x-sage-client-request-id'] = action.clientRequestId

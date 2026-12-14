@@ -1,18 +1,16 @@
 /**
- * PM07–PM09 (ADR-0533): Unified Four-View Extension Market (`发现 / 可安装 / 已安装 / 来源`),
- * aligned with `anywhere-labs/dsh-desktop` (`dsh-community-market`) and shared symmetrically by
- * both `插件 (Plugins)` and `技能 (Skills)`.
+ * PM07–PM09 (ADR-0533) + WP6.3 / WP6.6 / ADR-0659 D5: Seller Official-Source Market Board
+ * (`发现 / 可安装 / 已安装` with single-step direct install `preview -> confirm` and no `来源` tab).
  */
 import { useEffect, useState, type ReactNode } from 'react'
 
 import type { InstalledPluginView, PluginInventoryProjection } from '../../../plugin-inventory-projection.js'
 import type { ExtensionEntryView } from './extensions-controller.js'
 import { InstalledPluginDetail, InstalledPluginsSection, type PluginLifecycleAction } from './installed-plugins-section.js'
-import { MarketInstallConfirmDialog } from '../market/market-install-confirm-dialog.js'
-import { MarketSourcesPanel } from '../market/market-sources-panel.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { TabPanel } from '../ui/tab-panel.js'
+import { isImeComposing } from '../ui/keyboard-guards.js'
 import {
   fetchMarketV2Page,
   fetchMarketV2Sources,
@@ -25,11 +23,10 @@ import {
   type MarketV2View,
 } from '../market/market-v2-client.js'
 
-const VIEWS: ReadonlyArray<readonly [MarketV2View, string]> = [
+const VIEWS: ReadonlyArray<readonly [Exclude<MarketV2View, 'sources'>, string]> = [
   ['discover', '发现'],
   ['installable', '可安装'],
   ['installed', '已安装'],
-  ['sources', '来源'],
 ]
 
 const TRUST_TEXT: Readonly<Record<MarketV2Item['trust'], string>> = {
@@ -51,22 +48,36 @@ export function UnifiedMarketBoard({
   readonly installedSkills?: readonly ExtensionEntryView[] | undefined
   readonly onInstalled?: (() => void) | undefined
 }): ReactNode {
-  const [view, setView] = useState<MarketV2View>('discover')
+  const [view, setView] = useState<Exclude<MarketV2View, 'sources'>>('discover')
   const [category, setCategory] = useState('全部')
   const [sourcesConfig, setSourcesConfig] = useState<MarketV2SourcesConfig | null>(null)
   const [pageRead, setPageRead] = useState<MarketV2PageRead | null>(null)
   const [loading, setLoading] = useState(false)
-  const [preview, setPreview] = useState<MarketV2Preview | null>(null)
   const [busyAction, setBusyAction] = useState(false)
   const [notice, setNotice] = useState('')
+  const [noticeError, setNoticeError] = useState(false)
   const [openedPlugin, setOpenedPlugin] = useState<InstalledPluginView | null>(null)
+  const [inspectedItem, setInspectedItem] = useState<MarketV2Item | null>(null)
 
   useEffect(() => {
     setCategory('全部')
-    setPreview(null)
     setNotice('')
+    setNoticeError(false)
     setOpenedPlugin(null)
+    setInspectedItem(null)
   }, [assetKind])
+
+  useEffect(() => {
+    if (inspectedItem === null) return undefined
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!isImeComposing(event) && event.key === 'Escape') {
+        event.preventDefault()
+        setInspectedItem(null)
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [inspectedItem])
 
   useEffect(() => {
     let cancelled = false
@@ -99,40 +110,37 @@ export function UnifiedMarketBoard({
     return () => { cancelled = true }
   }, [assetKind, view, query, category, activeSourceId])
 
-  const requestPreview = async (item: MarketV2Item) => {
+  const installDirect = async (item: MarketV2Item): Promise<void> => {
     setBusyAction(true)
     setNotice('')
-    const res = await postMarketV2Action<{ ok?: boolean; preview?: MarketV2Preview; message?: string; code?: string }>({
+    setNoticeError(false)
+    const previewRes = await postMarketV2Action<{ ok?: boolean; preview?: MarketV2Preview; message?: string; code?: string }>({
       action: 'preview',
       sourceId: item.sourceId,
       itemId: item.id,
     })
-    setBusyAction(false)
-    if (res?.ok && res.preview !== undefined) {
-      setPreview(res.preview)
+    if (!previewRes?.ok || previewRes.preview === undefined) {
+      setBusyAction(false)
+      setNoticeError(true)
+      setNotice(previewRes?.message ?? explainRefusal('安装预检未通过', previewRes?.code ?? 'plugin-install-unavailable'))
       return
     }
-    setNotice(res?.message ?? explainRefusal('安装预检未通过', res?.code ?? 'plugin-install-unavailable'))
-  }
-
-  const confirmInstall = async () => {
-    if (preview === null) return
-    setBusyAction(true)
-    const target = preview
-    const res = await postMarketV2Action<{ state?: string; code?: string; message?: string }>({
+    const target = previewRes.preview
+    const confirmRes = await postMarketV2Action<{ state?: string; code?: string; message?: string }>({
       action: 'confirm',
       previewId: target.previewId,
     })
     setBusyAction(false)
-    setPreview(null)
-    if (res?.state === 'accepted' || res?.state === 'saved') {
+    if (confirmRes?.state === 'accepted' || confirmRes?.state === 'saved') {
+      setNoticeError(false)
       setNotice(target.kind === 'plugin'
-        ? `已受理安装 ${target.displayName}（${target.packageName}@${target.resolvedVersion}），已同步至「扩展 › 插件」并将在重启后激活。`
+        ? `已受理安装 ${target.displayName}（v${target.resolvedVersion}），已同步至「扩展 › 扩展包」并将在重启后激活。`
         : `已安装技能「${target.displayName}」，已同步至「扩展 › 技能」并立即生效。`)
       onInstalled?.()
       return
     }
-    setNotice(res?.message ?? explainRefusal('扩展安装未生效', res?.code ?? 'plugin-install-unavailable'))
+    setNoticeError(true)
+    setNotice(confirmRes?.message ?? explainRefusal('扩展安装未生效', confirmRes?.code ?? 'plugin-install-unavailable'))
   }
 
   /** PM11 (ADR-0534): installed-plugin lifecycle — toggle/check-update/update/uninstall
@@ -141,12 +149,14 @@ export function UnifiedMarketBoard({
   const runLifecycle = async (action: PluginLifecycleAction, plugin: InstalledPluginView) => {
     setBusyAction(true)
     setNotice('')
+    setNoticeError(false)
     const res = await postMarketV2Action<{ state?: string; code?: string; message?: string; updatable?: boolean; enabled?: boolean }>({
       action,
       name: plugin.packageName,
     })
     setBusyAction(false)
     if (res === null) {
+      setNoticeError(true)
       setNotice(explainRefusal('插件操作未生效', 'plugin-install-unavailable'))
       return
     }
@@ -163,6 +173,7 @@ export function UnifiedMarketBoard({
       onInstalled?.()
       return
     }
+    setNoticeError(true)
     setNotice(res.message ?? explainRefusal('插件操作未生效', res.code ?? 'plugin-install-unavailable'))
   }
 
@@ -183,7 +194,7 @@ export function UnifiedMarketBoard({
   ])
 
   return <section className="unified-market-board" aria-label={assetKind === 'plugin' ? '统一插件市场' : '统一技能市场'}>
-    <div className="page-tools" role="tablist" aria-label="市场四视图" onKeyDown={handleTablistKeyDown}>
+    <div className="page-tools" role="tablist" aria-label="市场视图" onKeyDown={handleTablistKeyDown}>
       {VIEWS.map(([id, label]) => <button
         key={id}
         type="button"
@@ -194,25 +205,14 @@ export function UnifiedMarketBoard({
         aria-selected={view === id}
         tabIndex={view === id ? 0 : -1}
         className={view === id ? 'active' : ''}
-        onClick={() => { setView(id); setNotice('') }}>
+        onClick={() => { setView(id); setNotice(''); setNoticeError(false) }}>
         {label}
       </button>)}
-      {pageRead?.state === 'read' ? <span className="page-note">{`当前来源：${pageRead.source.name}`}</span> : null}
     </div>
 
-    {notice !== '' ? <p className="page-note" role="status">{notice}</p> : null}
-    {preview !== null ? <MarketInstallConfirmDialog
-      preview={preview}
-      busy={busyAction}
-      onConfirm={() => { void confirmInstall() }}
-      onCancel={() => setPreview(null)} /> : null}
+    {notice !== '' ? <p className="page-note" role={noticeError ? 'alert' : 'status'}>{notice}</p> : null}
 
     <TabPanel id="market-view-panel" labelledBy={`market-view-tab-${view}`}>
-    {view === 'sources' ? <MarketSourcesPanel
-      kind={assetKind}
-      config={sourcesConfig}
-      onChanged={(next) => { setSourcesConfig(next); setView('discover') }} /> : null}
-
     {view === 'installed'
       ? (assetKind === 'plugin' && pluginProjection !== null && pluginProjection !== undefined
         ? <InstalledPluginsSection
@@ -227,7 +227,7 @@ export function UnifiedMarketBoard({
               : <div className="market-snapshot-grid">
                 {installedSkills!.map((s) => <article key={s.id} className="market-snapshot-card" data-extension-id={s.id}>
                   <strong>{s.displayName}</strong>
-                  <span className="page-note">{`${s.id} · ${s.version}`}</span>
+                  <span className="page-note">{s.version}</span>
                 </article>)}
               </div>}
           </section>)
@@ -274,8 +274,13 @@ export function UnifiedMarketBoard({
                 <button type="button" className="text-button"
                   aria-label={`安装 ${item.displayName}`}
                   disabled={busyAction || already || !item.installable}
-                  onClick={() => { void requestPreview(item) }}>
+                  onClick={() => { void installDirect(item) }}>
                   {already ? '已安装' : blocked ? '已阻断' : item.installable ? '安装' : '仅浏览'}
+                </button>
+                <button type="button" className="text-button"
+                  aria-label={`查看市场条目详情 ${item.displayName}`}
+                  onClick={() => setInspectedItem(item)}>
+                  查看详情
                 </button>
               </div>
             </article>
@@ -284,5 +289,49 @@ export function UnifiedMarketBoard({
         : null}
     </> : null}
     </TabPanel>
+    {inspectedItem !== null ? (() => {
+      const already = installedIds.has(inspectedItem.name) || installedIds.has(inspectedItem.id)
+      const blocked = inspectedItem.blacklistedReason !== null
+      const disabled = busyAction || already || !inspectedItem.installable
+      return <aside className="plugin-drawer" role="dialog" aria-modal="true"
+        aria-label={`市场条目详情 ${inspectedItem.displayName}`}>
+        <section className="plugin-drawer-body">
+          <header className="plugin-drawer-head">
+            <div>
+              <strong>{inspectedItem.displayName}</strong>
+              <span className="page-note">{`${TRUST_TEXT[inspectedItem.trust]} · ${inspectedItem.category}`}</span>
+            </div>
+            <button type="button" className="text-button" aria-label="关闭市场条目详情"
+              onClick={() => setInspectedItem(null)}>关闭</button>
+          </header>
+          <p className="page-note">{inspectedItem.summary}</p>
+          <section aria-label="能力说明与兼容状态">
+            <h2>能力与兼容性</h2>
+            <dl className="market-card-facts">
+              <div><dt>可信等级</dt><dd>{TRUST_TEXT[inspectedItem.trust]}</dd></div>
+              <div><dt>分类</dt><dd>{inspectedItem.category}</dd></div>
+              <div><dt>兼容性</dt><dd>{inspectedItem.peerStatus === 'incompatible' ? '不兼容' : '兼容'}</dd></div>
+            </dl>
+            <details className="sage-tech-detail-flat" data-tech-detail="true">
+              <summary>包标识详情</summary>
+              <p className="page-note">{inspectedItem.name}</p>
+            </details>
+            {inspectedItem.exclusiveOwnerWarning !== null ? <p className="page-note">{inspectedItem.exclusiveOwnerWarning}</p> : null}
+            {blocked ? <p className="page-note" role="note">{`已阻断：${inspectedItem.blacklistedReason}`}</p> : null}
+            {!blocked && !inspectedItem.installable && inspectedItem.nonInstallableReason !== null
+              ? <p className="page-note">{inspectedItem.nonInstallableReason}</p>
+              : null}
+          </section>
+          <footer className="plugin-drawer-foot">
+            <button type="button" className={disabled ? 'plugin-uninstall-locked' : 'primary-button'}
+              aria-label={`抽屉安装 ${inspectedItem.displayName}`}
+              disabled={disabled}
+              onClick={() => { void installDirect(inspectedItem) }}>
+              {already ? '已安装' : blocked ? '已阻断' : inspectedItem.installable ? '安装' : '仅浏览'}
+            </button>
+          </footer>
+        </section>
+      </aside>
+    })() : null}
   </section>
 }

@@ -19,6 +19,9 @@ export interface DesktopApprovalCard {
   readonly reason: string | null
   readonly withdrawable: boolean
   readonly summary?: DesktopApprovalSummary
+  /** T-W6-01: a locally minted chat business action. Present = the dock renders the amber
+   *  状态待核定 card; the technical intent stays in the collapsed diagnostic. */
+  readonly businessAction?: { readonly actionId: string, readonly intent: string, readonly label: string }
 }
 export interface DesktopApprovalLapsed extends DesktopApprovalCard {
   readonly lapse: 'stopped' | 'gone'
@@ -30,8 +33,9 @@ export interface DesktopApprovalReceipt {
   readonly submittedAt: string
   readonly code: string | null
   readonly verifyOnly: boolean
-  /** B03: `grant` = a recorded grant auto-answered this wait (audit distinction). */
-  readonly via?: 'user' | 'grant'
+  /** B03: `grant` = a recorded grant auto-answered this wait (audit distinction); `remote-im` =
+   *  a verified IM principal spent a single-use remote approval code (S054). */
+  readonly via?: 'user' | 'grant' | 'remote-im'
 }
 export type DesktopApprovalGrantToolClass = 'readonly' | 'feedback' | 'write' | 'all'
 const GRANT_TOOL_CLASSES = new Set<string>(['readonly', 'feedback', 'write', 'all'])
@@ -84,6 +88,12 @@ export function parseApprovals(input: unknown): DesktopApprovals | null {
       callId: typeof card.callId === 'string' && card.callId !== '' ? card.callId : null,
       reason: typeof card.reason === 'string' ? card.reason : null, withdrawable: card.withdrawable,
       ...(summary === undefined ? {} : { summary }),
+      ...(isRecord(card.businessAction)
+        && typeof card.businessAction.actionId === 'string' && card.businessAction.actionId !== ''
+        && typeof card.businessAction.intent === 'string' && card.businessAction.intent !== ''
+        && typeof card.businessAction.label === 'string'
+        ? { businessAction: { actionId: card.businessAction.actionId, intent: card.businessAction.intent, label: card.businessAction.label } }
+        : {}),
     })
   }
   const lapsed: DesktopApprovalLapsed[] = []
@@ -107,7 +117,7 @@ export function parseApprovals(input: unknown): DesktopApprovals | null {
         || (item.outcome !== null && item.outcome !== undefined && item.outcome !== 'allowed-once' && item.outcome !== 'rejected' && item.outcome !== 'withdrawn')
         || (item.code !== null && item.code !== undefined && typeof item.code !== 'string')
         || typeof item.verifyOnly !== 'boolean') warnings.push('receipt-item-malformed')
-      else receipts.push({ requestId: item.requestId, state: item.state, outcome: typeof item.outcome === 'string' ? item.outcome : null, submittedAt: item.submittedAt, code: typeof item.code === 'string' ? item.code : null, verifyOnly: item.verifyOnly, ...(item.via === 'grant' ? { via: 'grant' as const } : {}) })
+      else receipts.push({ requestId: item.requestId, state: item.state, outcome: typeof item.outcome === 'string' ? item.outcome : null, submittedAt: item.submittedAt, code: typeof item.code === 'string' ? item.code : null, verifyOnly: item.verifyOnly, ...(item.via === 'grant' || item.via === 'remote-im' ? { via: item.via as 'grant' | 'remote-im' } : {}) })
     }
   }
   const grants: DesktopApprovalGrant[] = []

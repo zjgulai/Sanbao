@@ -237,7 +237,8 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     const { container } = mount(async () => blocked)
     await settle()
     const labels = Array.from(container.querySelectorAll('.sidebar-content .sidebar-row')).map(item => item.getAttribute('aria-label'))
-    expect(labels.slice(0, 9)).toEqual(['新任务', '搜索', '进行中', '收件', '成果', '专家', '知识中心', '扩展', '自动化'])
+    // ADR-0653 D2 (2026-12-12): 工作流 leads the 工作 group per the Stitch SageOS 2.7 contract.
+    expect(labels.slice(0, 10)).toEqual(['新任务', '搜索', '工作流', '进行中', '收件', '成果', '专家', '知识中心', '扩展', '自动化'])
     expect(labels.filter(label => label === '进行中')).toHaveLength(1)
     const groupLabels = Array.from(container.querySelectorAll('.sidebar-content .sidebar-group-label')).map(item => item.textContent)
     expect(groupLabels).toEqual(['工作', '资源'])
@@ -541,7 +542,7 @@ describe('T01 desktop entry and token-only geometry', () => {
     expect(composerTextarea.maxHeight).toBe('240px')
     expect(getComputedStyle(node(container, '.composer-toolbar')).minHeight).toBe('37px')
     expect(SAGE_DESKTOP_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|--[\w-]+\s*:|var\([^)]*,/i)
-    const names = ['canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble', 'highlight', 'ink', 'muted', 'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary', 'brand-border', 'brand', 'focus', 'success', 'warning', 'danger', 'action', 'action-hover', 'action-pressed', 'action-text', 'brand-action', 'brand-action-hover', 'tag-text', 'disabled', 'disabled-text', 'accent', 'primary', 'primary-text', 'unread', 'unread-text', 'attachment', 'link', 'field-border', 'canvas-tertiary', 'radius', 'shadow', 'spacing', 'motion', 'density-nav-item-padding', 'density-main-padding', 'density-card-padding', 'density-row-gap', 'density-control-min-height', 'fs-xs', 'fs-sm', 'fs-body-sm', 'fs-body', 'fs-section', 'fs-page', 'fs-display']
+    const names = ['canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble', 'highlight', 'ink', 'muted', 'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary', 'brand-border', 'brand', 'focus', 'success', 'warning', 'danger', 'success-soft', 'warning-soft', 'danger-soft', 'action', 'action-hover', 'action-pressed', 'action-text', 'brand-action', 'brand-action-hover', 'tag-text', 'disabled', 'disabled-text', 'accent', 'primary', 'primary-text', 'unread', 'unread-text', 'attachment', 'link', 'field-border', 'canvas-tertiary', 'radius', 'shadow', 'spacing', 'motion', 'density-nav-item-padding', 'density-main-padding', 'density-card-padding', 'density-row-gap', 'density-control-min-height', 'fs-xs', 'fs-sm', 'fs-body-sm', 'fs-body', 'fs-section', 'fs-page', 'fs-display']
     const tokens = Array.from(SAGE_DESKTOP_CSS.matchAll(/var\(--([\w-]+)\)/g), match => match[1])
     expect(tokens.length).toBeGreaterThan(0)
     for (const token of tokens) expect(names.map(name => `sage-${name}`)).toContain(token)
@@ -756,8 +757,8 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     })
     expect(container.querySelector('[aria-label="外观模式"] [role="radio"][aria-checked="true"]')?.textContent).toBe('深色')
     expect(container.querySelector('[aria-label="界面密度"] [role="radio"][aria-checked="true"]')?.textContent).toBe('紧凑')
-    expect(document.documentElement.lang).toBe('zh-CN')
-    expect(container.querySelector('[data-feature-gate-id="i18n.english-pack"]')).not.toBeNull()
+    expect(document.documentElement.lang).toBe('en')
+    expect(container.querySelector('[data-feature-gate-id="i18n.english-pack"]')).toBeNull()
 
     // Figma final pins sidebar rows to fixed 34px/10px geometry, so nav-item-padding stays
     // declared in the density contract but is intentionally not consumed by the stylesheet.
@@ -1340,13 +1341,14 @@ describe('P7-O2 composer send readiness', () => {
     for (const label of ['自动化名称', '选择协作流程', '调度方式', '开启调度']) {
       expect(form.querySelector(`[aria-label="${label}"]`), label).not.toBeNull()
     }
-    // 手动触发 is the default schedule; BC-15 adds 每日 / 每周 / Cron 表达式 alongside 按间隔.
+    // T-W4-04 (E11): 每月 is the default schedule; the faster cadences stay available.
     const modes = [...form.querySelectorAll<HTMLButtonElement>('[aria-label="调度方式"] button')]
     expect(modes.map((item) => [item.textContent, item.getAttribute('aria-pressed')]))
       .toEqual([
-        ['手动触发', 'true'],
+        ['手动触发', 'false'],
         ['按间隔', 'false'],
         ['每日', 'false'],
+        ['每月', 'true'],
         ['每周', 'false'],
         ['Cron 表达式', 'false'],
       ])
@@ -1693,6 +1695,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/credentials' && body?.action === 'describe') {
         return Response.json({
           state: 'read',
@@ -1723,6 +1728,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/credentials' && body?.action === 'describe') {
         return Response.json({
           state: 'read',
@@ -1742,6 +1750,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/credentials' && body?.action === 'describe') {
         return Response.json({
           state: 'read',
@@ -1806,6 +1817,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/credentials' && body?.action === 'describe') {
         return Response.json({
           state: 'read',
@@ -1846,6 +1860,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/credentials' && body?.action === 'describe') {
         return Response.json({
           state: 'read',
@@ -2051,6 +2068,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/credentials' && body?.action === 'describe') {
         return Response.json({
           state: 'read',
@@ -2086,6 +2106,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body)) as Record<string, unknown>
       calls.push({ url, body })
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/prepare-confirm') return Response.json({ state: 'prepared', draftId: 'd1', card: { confirmationId: 'c1' } })
@@ -2146,6 +2169,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body)) as Record<string, unknown>
       calls.push({ url, body })
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/prepare-confirm') {
@@ -2189,6 +2215,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/prepare-confirm') return Response.json({ state: 'prepared', draftId: 'd1', card: { confirmationId: 'c1' } })
@@ -2219,6 +2248,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
       if (url === '/.sage/draft/prepare-confirm') return Response.json({ state: 'prepared', draftId: 'd1', card: { confirmationId: 'c1' } })
@@ -2244,6 +2276,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       if (url === '/.sage/draft/create') return Response.json({ state: 'unavailable', drafts: [], code: 'draft-custody-unavailable' })
       return Response.json({ state: 'refused', code: 'unavailable' })
     })
@@ -2263,6 +2298,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       return Response.json({ state: 'refused', code: 'unavailable' })
     })
     vi.stubGlobal('fetch', fetcher)
@@ -2304,6 +2342,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/model-config' && body?.action === 'test-connection') {
+        return Response.json({ state: 'tested', test: { state: 'ok', testedAt: '2026-11-15T00:00:01.000Z', current: true } })
+      }
       return Response.json({ state: 'refused', code: 'unavailable' })
     })
     vi.stubGlobal('fetch', fetcher)
@@ -2417,5 +2458,25 @@ describe('R1 Playbook run enablement follows the workspace read', () => {
     click(button(container, '自动化'))
     pickPlaybook(container, 'pb-1')
     expect(button(container, '立即运行流程').disabled).toBe(true)
+  })
+
+  it('activates Local BYOK standalone mode via GET /.sage/login?mode=local-byok when clicked on LoginPage', async () => {
+    const bootstrapReader = vi.fn<() => Promise<DesktopBootstrapRead>>()
+      .mockResolvedValueOnce({ kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' } })
+      .mockResolvedValue({ kind: 'read', state: { runtime: 'ready', auth: 'signed-in', displayName: '本机密钥模式', theme: 'system', density: 'comfortable' } })
+    const readState = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(blocked).mockResolvedValue(ready)
+    const { container } = mount(readState, bootstrapReader)
+    await settle()
+    expect(container.querySelector('.login-page')).not.toBeNull()
+    requests.mockImplementation(async (input: RequestInfo | URL) => {
+      if (String(input) === '/.sage/login?mode=local-byok') {
+        return new Response(JSON.stringify({ auth: 'signed-in', displayName: '本机密钥模式', authMode: 'local-byok' }), { status: 202 })
+      }
+      return new Response(JSON.stringify({ state: 'refused', code: 'unavailable' }), { status: 200 })
+    })
+    await act(async () => { button(container, '使用本机密钥直连').click() })
+    await settle()
+    expect(requests.mock.calls.filter(([url]) => url === '/.sage/login?mode=local-byok')).toHaveLength(1)
+    expect(readState).toHaveBeenCalledTimes(2)
   })
 })

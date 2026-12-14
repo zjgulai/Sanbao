@@ -276,3 +276,134 @@ describe('key stability (C05 acceptance)', () => {
     expect(failure?.techDetail).toBe('raw upstream error')
   })
 })
+
+describe('UI-T14 — business actions enter the registry as their own node', () => {
+  it('folds backend-issued actions into a stable business-actions node without touching other nodes', () => {
+    const nodes = assembleConversation({
+      ...BASE,
+      diagnosticActions: [{
+        actionId: 'act-1',
+        label: '调整满减阈值',
+        intent: 'adjust_free_shipping',
+        availability: 'missing_connector',
+        unavailableHint: '未接入 Shopify 连接器',
+        payload: {},
+      }],
+    })
+    const actionNode = nodes.find((node) => node.kind === 'business-actions')
+    expect(actionNode?.kind).toBe('business-actions')
+    expect(actionNode?.actions).toHaveLength(1)
+    expect(new Set(nodes.map((node) => node.key)).size).toBe(nodes.length)
+    // Omitted input keeps the node out entirely.
+    expect(assembleConversation(BASE).some((node) => node.kind === 'business-actions')).toBe(false)
+  })
+})
+
+describe('UI-T16 / UI-T17 — diagnostics and insights enter the registry as their own nodes', () => {
+  it('adds commerce-diagnostics and market-insights nodes only when their DTOs are supplied', () => {
+    const nodes = assembleConversation({
+      ...BASE,
+      commerceDiagnostics: {
+        coreMetrics: {
+          sessions: { state: 'missing', periodLabel: '近 7 天' },
+          conversionRatePct: { state: 'missing', periodLabel: '近 7 天' },
+          adSpend: { state: 'missing', periodLabel: '近 7 天' },
+          roas: { state: 'missing', periodLabel: '近 7 天' },
+        },
+        derivedInsights: [],
+        actions: [],
+      },
+      marketInsights: [{
+        insightId: 'i-1',
+        evidenceLevel: 'speculative',
+        claimText: '推测结论',
+        occurrenceRefs: [],
+      }],
+    })
+    expect(nodes.filter((node) => node.kind === 'commerce-diagnostics')).toHaveLength(1)
+    expect(nodes.filter((node) => node.kind === 'market-insights')).toHaveLength(1)
+    expect(new Set(nodes.map((node) => node.key)).size).toBe(nodes.length)
+    const plain = assembleConversation(BASE)
+    expect(plain.some((node) => node.kind === 'commerce-diagnostics' || node.kind === 'market-insights')).toBe(false)
+  })
+})
+
+describe('UI-T18 — content review enters the registry as its own node', () => {
+  it('adds a content-review node only when the report is supplied', () => {
+    const nodes = assembleConversation({
+      ...BASE,
+      contentReview: {
+        baselinePackageRevisionId: 'rev-882a',
+        coverageState: 'partial',
+        riskSummary: 'no_known_risk',
+        operationState: 'idle',
+        proposals: [],
+      },
+    })
+    const review = nodes.find((node) => node.kind === 'content-review')
+    expect(review?.kind).toBe('content-review')
+    expect(review?.report.coverageState).toBe('partial')
+    expect(new Set(nodes.map((node) => node.key)).size).toBe(nodes.length)
+    expect(assembleConversation(BASE).some((node) => node.kind === 'content-review')).toBe(false)
+  })
+})
+
+describe('T-W6-01 — structured tool results project into Wave 3 cards', () => {
+  const diagnostics = {
+    coreMetrics: {
+      sessions: { state: 'ok' as const, value: 10, periodLabel: '近 7 天' },
+      conversionRatePct: { state: 'ok' as const, value: 2.5, periodLabel: '近 7 天' },
+      adSpend: { state: 'missing' as const, periodLabel: '缺' },
+      roas: { state: 'missing' as const, periodLabel: '缺广告花费' },
+    },
+    derivedInsights: [],
+    actions: [],
+  }
+  const insights = [{ insightId: 'i1', evidenceLevel: 'speculative' as const, claimText: '推测', occurrenceRefs: [] }]
+  const review = {
+    baselinePackageRevisionId: 'rev-1', coverageState: 'partial' as const,
+    riskSummary: 'no_known_risk' as const, operationState: 'idle' as const, proposals: [],
+  }
+  const toolResults = {
+    state: 'read' as const,
+    results: [
+      { resultId: 'r1', tool: 'commerce', title: '经营诊断', at: 't', turn: 1, state: 'read' as const, fields: [], businessCard: { kind: 'commerce-diagnostics' as const, diagnostics } },
+      { resultId: 'r2', tool: 'commerce', title: '市场洞察', at: 't', turn: 1, state: 'read' as const, fields: [], businessCard: { kind: 'market-insights' as const, items: insights } },
+      { resultId: 'r3', tool: 'review', title: '内容审核', at: 't', turn: 1, state: 'read' as const, fields: [], businessCard: { kind: 'content-review' as const, report: review } },
+      { resultId: 'r4', tool: 'kb', title: '知识覆盖', at: 't', turn: 1, state: 'read' as const, fields: [], businessCard: { kind: 'knowledge-coverage' as const, coverage: { queries: [], sources: [], skills: [] } } },
+      { resultId: 'r5', tool: 'commerce', title: '畸形', at: 't', turn: 1, state: 'read' as const, fields: [{ kind: 'fallback' as const, code: 'tool-result-shape-fallback', techDetail: 'x' }] },
+    ],
+  }
+
+  it('adds the four card kinds from their tool results and skips the flat coverage block', () => {
+    const nodes = assembleConversation({ ...BASE, toolResults })
+    expect(nodes.filter((node) => node.kind === 'commerce-diagnostics')).toHaveLength(1)
+    expect(nodes.filter((node) => node.kind === 'market-insights')).toHaveLength(1)
+    expect(nodes.filter((node) => node.kind === 'content-review')).toHaveLength(1)
+    // Knowledge coverage renders as the flat process section, not a conversation card.
+    expect(nodes.some((node) => node.key.includes('knowledge-coverage'))).toBe(false)
+    expect(new Set(nodes.map((node) => node.key)).size).toBe(nodes.length)
+    const keys = nodes.map((node) => node.key)
+    expect(keys).toContain('commerce-diagnostics:tool:r1')
+    expect(keys).toContain('market-insights:tool:r2')
+    expect(keys).toContain('content-review:tool:r3:rev-1')
+  })
+
+  it('binds a stamped result to its own turn and an unstamped one to the tail', () => {
+    const older = turn({ runSeq: 1, turn: 1 })
+    const newer = turn({ runSeq: 2, turn: 2 })
+    const nodes = assembleConversation({
+      executing: false,
+      turns: [older, newer],
+      toolResults: {
+        state: 'read',
+        results: [
+          { resultId: 'old', tool: 'commerce', title: '旧卡', at: 't', turn: 1, state: 'read', fields: [], businessCard: { kind: 'commerce-diagnostics', diagnostics } },
+          { resultId: 'tail', tool: 'commerce', title: '尾卡', at: 't', turn: null, state: 'read', fields: [], businessCard: { kind: 'market-insights', items: insights } },
+        ],
+      },
+    })
+    expect(nodes.find((node) => node.kind === 'commerce-diagnostics')?.turn).toBe(1)
+    expect(nodes.find((node) => node.kind === 'market-insights')?.turn).toBe(2)
+  })
+})

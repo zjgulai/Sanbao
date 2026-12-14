@@ -190,12 +190,10 @@ function MessageCard({ message, matters, busy, armed, annotating, replying, onRe
         aria-label={`标注 ${message.senderName}`}
         aria-expanded={annotating}
         onClick={onAnnotate}>{annotating ? '收起标注' : '标注'}</button>
-      {message.channelType === 'feishu'
-        ? <button type="button" className="text-button" disabled={busy}
-          aria-label={`回复 ${message.senderName}`}
-          aria-expanded={replying}
-          onClick={onReplyToggle}>{replying ? '收起回复' : '回复'}</button>
-        : null}
+      <button type="button" className="text-button" disabled={busy}
+        aria-label={`回复 ${message.senderName}`}
+        aria-expanded={replying}
+        onClick={onReplyToggle}>{replying ? '收起回复' : '回复'}</button>
       {armed
         ? <span className="inbox-message-remove-confirm" role="group" aria-label={`确认移除 ${message.senderName} 的消息`}>
           <span>确定移除这条消息？</span>
@@ -239,19 +237,22 @@ function MessageCard({ message, matters, busy, armed, annotating, replying, onRe
       </div>
       : null}
     {replying
-      ? <div className="inbox-message-annotate" role="form" aria-label={`回复 ${message.senderName} 的飞书消息`}>
-        <label className="inbox-field">
-          <span>回复内容（人工确认后直达飞书原消息）</span>
-          <input type="text" value={replyDraft} aria-label="飞书回复内容" placeholder="输入回复正文…"
-            onChange={(event) => setReplyDraft(event.currentTarget.value)} />
-        </label>
-        <div className="inbox-channel-form-actions">
-          <button type="button" className="primary-button" disabled={busy || replyDraft.trim() === ''}
-            aria-label={`确认发送到飞书 ${message.senderName}`}
-            onClick={() => { onReplyConfirm(replyDraft.trim()); setReplyDraft('') }}>确认发送到飞书</button>
-          <button type="button" className="text-button" disabled={busy} onClick={onReplyToggle}>取消</button>
+      ? (() => {
+        const channelLabel = INBOX_MESSAGE_CHANNEL_LABELS[message.channelType]
+        return <div className="inbox-message-annotate" role="form" aria-label={`回复 ${message.senderName} 的${channelLabel}消息`}>
+          <label className="inbox-field">
+            <span>{`回复内容（人工确认后直达${channelLabel}原渠道）`}</span>
+            <input type="text" value={replyDraft} aria-label={`${channelLabel}回复内容`} placeholder="输入回复正文…"
+              onChange={(event) => setReplyDraft(event.currentTarget.value)} />
+          </label>
+          <div className="inbox-channel-form-actions">
+            <button type="button" className="primary-button" disabled={busy || replyDraft.trim() === ''}
+              aria-label={`确认发送到${channelLabel} ${message.senderName}`}
+              onClick={() => { onReplyConfirm(replyDraft.trim()); setReplyDraft('') }}>{`确认发送到${channelLabel}`}</button>
+            <button type="button" className="text-button" disabled={busy} onClick={onReplyToggle}>取消</button>
+          </div>
         </div>
-      </div>
+      })()
       : null}
   </li>
 }

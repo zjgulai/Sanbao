@@ -408,4 +408,49 @@ describe('oidc-adapter error matrix (one negative per LoginErrorCode)', () => {
     expect(result).toEqual({ ok: false, code: 'login-in-progress' })
     expect(vault.snapshot()).toEqual({ status: 'signed-in', displayName: 'Alice' })
   })
+
+  it('login-port-in-use when loopback listen rejects with EADDRINUSE', async () => {
+    const idp = await fakeIdp()
+    const deps = makeDeps(idp)
+    deps.listen = async () => {
+      const err = new Error('listen EADDRINUSE: address already in use 127.0.0.1:3000') as NodeJS.ErrnoException
+      err.code = 'EADDRINUSE'
+      throw err
+    }
+    const vault = makeVault()
+    const result = await createOidcAdapter(deps).startLogin(vault)
+    expect(result).toEqual({ ok: false, code: 'login-port-in-use' })
+    expect(vault.status()).toBe('signed-out')
+  })
+
+  it('resolves ephemeral boundPort in authorize and token redirect_uri when loopbackPort is 0', async () => {
+    const idp = await fakeIdp()
+    let seenAuthUrl = ''
+    const capturedTokenRedirects: string[] = []
+    const deps = makeDeps(idp, {
+      config: { ...TEST_OIDC_CONFIG, redirectUri: 'http://127.0.0.1:0/callback', loopbackPort: 0 },
+      boundPort: () => 49152,
+      openExternal: async (url) => { seenAuthUrl = url },
+    })
+    const origFetch = deps.fetchImpl
+    deps.fetchImpl = (async (url, init) => {
+      if (String(url) === idp.discovery.token_endpoint && typeof init?.body === 'string') {
+        const params = new URLSearchParams(init.body)
+        capturedTokenRedirects.push(params.get('redirect_uri') ?? '')
+      }
+      return origFetch(url, init)
+    }) as typeof fetch
+    deps.setTokenResponse({ access_token: idp.accessToken({ sub: 'user-1' }), id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }) })
+    deps.listen = (async (_port, handler) => {
+      deps.pendingHandler = async () => {
+        const query = { code: 'c', state: new URL(seenAuthUrl).searchParams.get('state') ?? '' }
+        handler({ url: `/callback?${new URLSearchParams(query).toString()}` } as import('node:http').IncomingMessage)
+      }
+    }) as OidcAdapterDeps['listen']
+
+    const { result } = await driveLogin(deps)
+    expect(result).toEqual({ ok: true, displayName: 'Alice' })
+    expect(new URL(seenAuthUrl).searchParams.get('redirect_uri')).toBe('http://127.0.0.1:49152/callback')
+    expect(capturedTokenRedirects).toEqual(['http://127.0.0.1:49152/callback'])
+  })
 })

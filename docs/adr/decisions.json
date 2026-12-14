@@ -23205,7 +23205,7 @@
           "id": "D1",
           "text": "恢复左侧导航栏「工作（进行中/收件/成果）+ 资源（专家/知识中心/扩展/自动化）」两分类并同批原子升级出货契约与门禁，同时隐藏就绪态 ReadStatus 与重复套餐占位。",
           "constraints": [
-            "figma-final-surface-contract.json 与 figma-surface-alignment.mjs 严禁在 SUI-05 代码落地前提前修改，必须同提交升级并校验 navigation 顺序与 group 归属",
+            "figma-final-surface-contract.json 与 stitch-surface-alignment.mjs 严禁在 SUI-05 代码落地前提前修改，必须同提交升级并校验 navigation 顺序与 group 归属",
             "分隔线下方仅保留 工作区 与 全部任务，移除孤立的 进行中 行",
             "UsageEntry 与 AccountEntry 不得重复渲染未开通的套餐额度占位卡，ReadStatus 仅在 loading/blocked/unavailable 异常态显示"
           ]
@@ -23380,7 +23380,7 @@
       "decisions": [
         {
           "id": "D1",
-          "text": "SUI-05落地ADR-0589 D1：左侧栏恢复「工作（进行中/收件/成果）」与「资源（专家/知识中心/扩展/自动化）」两分类并挂载SidebarNavGroups（删除分隔线下冗余进行中行），同提交原子升级figma-final-surface-contract.json与figma-surface-alignment.mjs组归属双向断言；ReadStatus在runtime=ready返回null并在.sage-desktop保留data-desktop-read探针锚点；UsageEntry迁出至ui/sidebar-usage-entry.tsx并与AccountEntry去重占位文案，使desktop-sidebar-shell.tsx维持于720行以内。",
+          "text": "SUI-05落地ADR-0589 D1：左侧栏恢复「工作（进行中/收件/成果）」与「资源（专家/知识中心/扩展/自动化）」两分类并挂载SidebarNavGroups（删除分隔线下冗余进行中行），同提交原子升级figma-final-surface-contract.json与stitch-surface-alignment.mjs组归属双向断言；ReadStatus在runtime=ready返回null并在.sage-desktop保留data-desktop-read探针锚点；UsageEntry迁出至ui/sidebar-usage-entry.tsx并与AccountEntry去重占位文案，使desktop-sidebar-shell.tsx维持于720行以内。",
           "constraints": [
             "desktop-sidebar-shell.tsx的const navigation顺序与group归属必须与figma-final-surface-contract.json完全一致",
             "ReadStatus仅在state.kind==='read'&&state.runtime.status==='ready'返回null，非ready态必须保留#desktop-read-status与#desktop-read-retry",
@@ -24908,7 +24908,7 @@
     {
       "id": "ADR-0631",
       "title": "ADR-0631 · 彻底解耦 `sanbao_ui` 原型、确立 Figma 唯一桌面视觉权威与全页面 UI/UX 升级",
-      "status": "accepted（2026-12-07）",
+      "status": "superseded（2026-12-12，D2 由 [ADR-0653](ADR-0653.md) 取代：桌面视觉权威转移为 Stitch SageOS 2.7；D1/D3/D4 仍然有效）",
       "date": "2026-12-07",
       "decisions": [
         {
@@ -25664,6 +25664,996 @@
             "移植提交附决策记录 Note",
             "不合并该分支的 2 个独有提交",
             "三重锚点逐个实测后才 branch -D"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0652",
+      "title": "ADR-0652 · SageOS 2.7 四源合一架构演进——锁死 DSH 基座、三对象扩展、状态真值分离与按结果计费工作流闭环",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-12",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "本周期锁定 DSH 0.2.2-rc.5 基座与 macOS arm64-only 出货；vendor/dsh-desktop/ 只 pin 不改，不触碰 shadows-shipped-ui slot，官方 UI 改写锚禁止钉哈希",
+          "constraints": [
+            "vendor/dsh-desktop 实际 checkout SHA 必须等于 vendor/dsh-desktop.pin 的 lute-sha 与 harness-submodule",
+            "主仓 git status 干净不构成底座未改的证明，vendor/dsh-desktop 被 .gitignore 忽略",
+            "file: 硬链接产物同步统一 tmp + mv",
+            "packaging-sage/product.json 出货版本号不得改动"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "锁定 SageOS 2.7 左侧栏导航拓扑、11 页 Zone 0 状态舱与扩展三对象（市场/扩展包/连接器/技能）",
+          "constraints": [
+            "工作流置顶无红点",
+            "A19 归口 27 专家目录并保留 ID 与深链",
+            "仅 Sage 官方源",
+            "首批市场扩展包仅 BrowserSkill 与 ModLens",
+            "Univer Office 不上架"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "EVO-T01 由唯一 Owner 落盘 evo-contracts.ts，五个共享写面串行合入，执行状态真值分离；落点为既有 domain/ 层，不新增顶层目录，不改 LAYER_PREFIXES 与 LAYER_RULES",
+          "constraints": [
+            "selected ≠ loaded",
+            "saved ≠ effective",
+            "verified ≠ 查询完成",
+            "0 ≠ 缺失",
+            "空检索 ≠ 失败",
+            "审核通过 ≠ 授予发布资格",
+            "未取得 revisionId / newPackageRevisionId 前强制显示状态待核定",
+            "任何迁移票不得写第二份 DTO",
+            "src/domain/evo-*.ts 只放纯类型、纯常量与无副作用纯函数，零 node:*/electron/react 导入",
+            "MetricCell 用判别联合，missing 分支不带 value 字段，使「missing 补 0」在编译期不可构造",
+            "登记常量必须有一手来源；无来源的声明数量只记数量不臆造成员（Store 10 类、5 扩展点、第三档权限）"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "知识归属 ownershipScope 与 ExternalSourceRange 正交分离，Composer 三态选库 fail-closed",
+          "constraints": [
+            "权限不向上冒",
+            "按需查询不自动同步",
+            "未知文档数写未知不写 0",
+            "严格范围能力缺失 fail-closed 保草稿，绝不降级宽查",
+            "无权依据仅报计数不露原文"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "Chat UI 查算分离、AST 链接熔断与精准行号替换",
+          "constraints": [
+            "MetricCell.state 为 missing 时强制渲染 '-'，不补 0，不前端自算 ROI",
+            "AST 阶段熔断 app://* 等操作性 Markdown 链接",
+            "审核卡仅 complete && no_known_risk 亮绿标",
+            "废除 String.prototype.replace 全局替换"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "Store 工作流按结果计费、律衡 AGT-043 硬门禁与自动化 E11–E15",
+          "constraints": [
+            "execution_ledger 对卖家接口不可见",
+            "未复核草稿复制/导出接口返 403 REVIEW_REQUIRED",
+            "阈值选填无默认",
+            "无单次费用上限",
+            "默认每月"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "零底座侵入主进程安全监狱与离线原子迁移落地于 main/security 与 main/migration",
+          "constraints": [
+            "path-jail 用 fs.realpathSync 防 ../ 与符号链接逃逸",
+            "ssrf-guard 拦截私有网段与 169.254.169.254，禁止外部配置覆盖代理",
+            "session-purge 监听 Logto 登出与 Token 吊销后物理清扫",
+            "atomic-migrator 挂载于 root-owner.json 解封核验之后、Host 启动之前",
+            "目录 0700、文件 0600 原子写，抛错 100% 字节级自动回滚",
+            "既有 safe-fetch.ts / root-startup-gate.ts / root-migration.ts 优先复用，不另写平行实现",
+            "main/security 与 main/migration 按 ADR-0560 在 MODULE_ROSTERS.main.modules 登记；LAYER_PREFIXES 与 LAYER_RULES 零改动",
+            "ssrf-guard 与 main/market/safe-fetch 共用同一份私网段判定，不写第二份区间表",
+            "atomic-migrator 复用 profile/digest 的 sha256Hex 与 persistence 的 0600 原子写语义",
+            "assertSafePath 为真实缺口（realpathSync 此前散落 18 个文件，无统一 helper）",
+            "01b 硬拒绝主文案走卖家语言，机器码只进 data-reason 与日志"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "A3 零术语门禁与 Craft v2.7 样式门禁挂载至 pnpm run gate",
+          "constraints": [
+            "gate-ui-terminology 白名单豁免 data-reason 属性、默认折叠技术诊断区、TypeScript 标识符、IPC 通道名、文件路径与测试文件",
+            "gate-craft-27 阻断 opacity-40/50、CSS @layer、sharp-electric 浅色 #c6f432 文字细线、中性灰 oklch color-mix",
+            "gate-ipc-security 静态核验文件写删 IPC 路由均经 assertSafePath 保护",
+            "新增门禁测试文件须同步登记进根 package.json 的 test:gate",
+            "scripts/gates/exemptions.json 只减不增",
+            "gate-ui-terminology 只扫 JSX 文本节点、可见属性字面量与文案字典",
+            "gate-ipc-security 严格按票据两条判据，内部 store 固定路径写入与出站 SSRF 不在射程",
+            "判据正则必须先经真实正反输入验证；三个门禁各配反向自测并登记进根 test:gate"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0653",
+      "title": "ADR-0653 · 桌面视觉权威由 Figma 转移为 Stitch SageOS 2.7 并替换出货壳层契约",
+      "status": "accepted（2026-12-12，用户裁定后签认）",
+      "date": "2026-12-12",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "桌面端唯一设计参考基准由 Figma 转移为 Stitch SageOS 2.7 本地原型 sage_evo_v5/stitch_sageos/；项目 DESIGN.md 全文采用 sage_desktop_2.7_design.md；ADR-0631 D2 就此被取代",
+          "constraints": [
+            "单一权威，不得双轨并存",
+            "DESIGN.md 与契约同源于 stitch_sageos/",
+            "ADR-0631 D1 的 sanbao_ui 解耦与 D3/D4 仍然有效"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新建 docs/specs/2026-12-12-stitch-27-surface-contract.json 为唯一期望值家；旧契约降级为历史档案但文件保留",
+          "constraints": [
+            "sidebar.navigation 为 9 项，工作流置于进行中之前",
+            "sweepPages 13 页",
+            "旧契约不得删除，17 处链接须保持可达",
+            "期望值只来自契约，不从实现生成"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "门禁 figma-surface-alignment 更名 stitch-surface-alignment 并指向新契约；自测文件同步更名；注册名同步",
+          "constraints": [
+            "注册名与 allowlist 两份副本同步更新",
+            "反向自测必须覆盖 kind 两类口径"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "forbidden 按 kind 分两类：shell 词的 stitchHits 必须为 0；page-union 词只禁 Page 联合成员，stitchHits 如实记录不参与自洽判红",
+          "constraints": [
+            "两条保护都保留",
+            "数字必须如实，不得为过门禁写成 0",
+            "page-union 判据只看 Page 联合成员，不扫壳层源码"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "命中数单位由 figmaHits（Figma 帧，分母 104）改为 stitchHits（原型画板，分母 125），契约内写明两者不可比较",
+          "constraints": [
+            "不得把两种单位混用",
+            "stitchHitsNote 写明分母"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "历史 ADR 不改写正文：ADR-0631 状态转 superseded，其余三篇只在相关行补指向本 ADR 的指针",
+          "constraints": [
+            "ADR-0631 D1/D3/D4 仍有效",
+            "正文与机器可读决策块不改写",
+            "沿用 ADR-0629 到 ADR-0644 的 superseded 成例"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "AGENTS.md 三处与 docs/architecture.md 一处的唯一桌面权威表述同步改为 Stitch SageOS 2.7 与新契约",
+          "constraints": [
+            "常驻规则与契约必须指向同一真源",
+            "不得留下指向 Figma 的活动权威表述"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0654",
+      "title": "ADR-0654 · 技能检验工作台与 L3 单一徽标",
+      "status": "accepted（2026-12-12）",
+      "date": "2026-12-12",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 skills-library/skill-lifecycle/workbench 落地 A–E 离线管线与 L0–L3 静态台账",
+          "constraints": [
+            "不调用模型",
+            "不写凭据",
+            "阈值锁定 97%/5%",
+            "一致性 20–30 次，候选 100 次"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "评测材料必须携带题源血缘；与技能来源重叠直接拒绝评测",
+          "constraints": [
+            "打分前抛 PROVENANCE_OVERLAP",
+            "不降级为扣分",
+            "正负控夹具必须覆盖"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "external 技能缺 source 或 license 标 pending_provenance 并停在 L0",
+          "constraints": [
+            "不进入正式可上线台账",
+            "补齐来源后重跑"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "真实台账只扫描实际存在的文件，不虚构候选池数量",
+          "constraints": [
+            "本仓 2 篇 + Sage pilot 23 篇",
+            "台账 JSON 与 HTML 随仓提交"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "桌面端只有 L3 渲染「已验证」，L0–L2 不渲染任何等级字样",
+          "constraints": [
+            "未知技能恒为 L0",
+            "卡片与 45 详情共用判据",
+            "正负控单测"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "B–D 真实成绩必须由真实模型运行产生；本轮不伪造成绩单",
+          "constraints": [
+            "只交付离线夹具与可执行管线",
+            "真实 Key 后按回执命令执行"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0655",
+      "title": "ADR-0655 · 领域 Agent 平台、统一 401 守卫与回答级评测",
+      "status": "accepted（2026-12-12）",
+      "date": "2026-12-12",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "domains.json 作为唯一领域配置源，新增领域只改配置",
+          "constraints": [
+            "KB_DOMAINS_FILE 可覆盖",
+            "缺字段/重复/未知域 fail-closed"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "stage_policy 阶段过滤：internal 读机检卡并标未定稿，formal 只读 final",
+          "constraints": [
+            "list/get/search/card-review 共用策略",
+            "不把机检卡当定稿"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "镜像只复制 cards/qa 与治理索引，排除 raw 原始资料",
+          "constraints": [
+            "Dockerfile 与 .dockerignore 双保险",
+            "镜像层不得含业务原文"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Workbench Web 除 health 与 MCP 外全部 Bearer 401；未配置 token fail-closed",
+          "constraints": [
+            "health 公开",
+            "MCP 保留自身守卫",
+            "不泄漏令牌"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "主管机器人 Z01 拒答架构/研发状态；答案脱敏路径与内部术语；Markdown 表格保留；P10 参数化",
+          "constraints": [
+            "拒答卡不带出处",
+            "P10_PROPOSAL_TIMEOUT_HOURS 注入 system prompt",
+            "负例覆盖业务架构不误拒"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "统一回答级评测运行器，G5 ≥85%，28 题双机器人夹具，fixture 显式标记",
+          "constraints": [
+            "逐题 must_include/must_not_include",
+            "fixture 不冒充真实成绩"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "Store MCP 暴露 sage_ad_diagnosis：准备中、白名单零 credits 报价、sage_run 关闭",
+          "constraints": [
+            "非白名单 WORKFLOW_NOT_READY",
+            "执行器未就绪不得伪造交付"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "核验 AGT-032 的 AD 技能与 kb-agent-qa 主绑定，并以只读测试固定 53 席位",
+          "constraints": [
+            "不改既有包生成器",
+            "不破坏 expert-registry-bundles 门禁"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0656",
+      "title": "ADR-0656 · VOC 第二洞察工作流、每份报告计价与方案 A 首发",
+      "status": "accepted（2026-12-12）",
+      "date": "2026-12-12",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "VOC 为 Store 候选工作流，归属新品机会与老品改良第二条洞察工作流，共用 data_achieve 与证据编号+URL+访问日期规范",
+          "constraints": [
+            "不复制采集器",
+            "不绕过去重"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "按每份报告计价",
+          "constraints": [
+            "不按条数/SKU/席位计价"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "首发选定方案 A 单/双竞品快速对比；方案 B 保留后续，不并轨",
+          "constraints": [
+            "B 需单独立项",
+            "不复用 A 的验收结论"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "七步链与门槛①–⑥：有效样本、100%证据回溯、零幻觉URL、编码一致性、P90、毛利",
+          "constraints": [
+            "样本不足只出方向性观察",
+            "无证据结论标推断"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "E7 对外准备中，仅内测白名单免扣费",
+          "constraints": [
+            "未复判前不承诺准确率",
+            "不扩大白名单"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "80 条预判只在本机运行，默认仓外隐私目录，拒绝写入 Git",
+          "constraints": [
+            "无 Key 只跑离线夹具并标 fixture",
+            "不输出 Key/原文到 stdout"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "只修订本机真实存在的活跃文档；不改历史 ADR 计数，不新建不存在的 portfolio-planning 文件",
+          "constraints": [
+            "缺失原文登记到总回执"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0657",
+      "title": "ADR-0657 · 独立桌面治理域、受控云端治理路由与 A16 扩展包抽屉",
+      "status": "accepted（2026-12-13）",
+      "date": "2026-12-13",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Sage-2.0 新建独立 desktop_governance app，自有 0001_initial；迁移依赖仅 backend.0022_store_drafts 与 AUTH_USER_MODEL，零 workbench 依赖",
+          "constraints": [
+            "不复制 workbench 迁移",
+            "不改上游基线"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "桌面端 6 个治理 operation 复用 /.sage/cloud-commerce 与 CB1 路由矩阵，只追加 operation",
+          "constraints": [
+            "不新增越权路由",
+            "不改 ssrf-guard/path-jail/既有判据"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "ConnectorConnection 以 (account, connector_type, external_account_id) 为唯一键，config/auth/runtime 三轴分离",
+          "constraints": [
+            "不合并状态轴",
+            "跨账户访问返回 404"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "6 层知识库 scope 服务端求交集；无权资源不返回原文，受控预览走服务端范围校验",
+          "constraints": [
+            "不在渲染层裁剪",
+            "不泄露无权原文"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "operationId 支持单步 retry；unknown_timeout 只允许 reconcile 核对",
+          "constraints": [
+            "未知超时不得重建步骤",
+            "核对不重发原操作"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "A16 抽屉宽度 min(400px, 100% - 24px)；5 扩展点稳定顺序；null 与 0 不混用；内置包实色禁用；市场包影响面 + 三态回执",
+          "constraints": [
+            "禁用态不用 opacity 变灰",
+            "不省略影响面"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "A3 门禁扫描技能展示名称、SOP 目录 title/summary 与预设模板 displayName/summary/setupNote",
+          "constraints": [
+            "技术 skillId、内部键名、sop 原文与 data-reason 保持白名单",
+            "不把词加回白名单换绿"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0658",
+      "title": "ADR-0658 · Stitch 133 份 HTML 全集并集建模、单总控 ADR 组织与 Wave D 遗留 UI 清零门禁",
+      "status": "accepted（2026-12-13，用户裁定）",
+      "date": "2026-12-13",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "以 3 份 MD 规范 + 133 份 HTML 全集建立并集建模，严禁仅以全景原型为底裁剪状态",
+          "constraints": [
+            "不遗漏 112 份独立切片状态",
+            "6 大 MECE 资产簇各司其职"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "采用 1 份总控 ADR + 1 份 MECE 主 Spec + 分波次原子 Ticket 矩阵，矩阵唯一绑定 five_ui_md 对照表",
+          "constraints": [
+            "不生成第二份权威 DTO",
+            "不派生双轨票据编号"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Wave A~C 保留双轨切换点保障秒级回退，Wave D 设立 Legacy UI 清零门禁票据彻底删除死代码",
+          "constraints": [
+            "Wave D 封板必须清零旧组件",
+            "通过 gate:strict"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "stitch-27-surface-contract.json 画板分母同步对齐为 133",
+          "constraints": [
+            "保持契约与文件系统读数一致"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0659",
+      "title": "ADR-0659 · SageOS 2.7 与单期全量开发规划 v1.3 终极对齐——经营场景单一真源、四类对象接入守卫、官方源直装市场与全仓双语收口",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "确立三级权威消歧律（仓内 ADR-0652..0659 与出货契约 > Stitch 2.7 全集与规划 v1.3 已确认口径 > ui_evo_task 早期草案），保留 src/domain/、src/main/、src/product/app/desktop/ 既有分层与已实装本地引擎",
+          "constraints": [
+            "严禁新增 src/shared/ 或 src/domains/ 顶层目录",
+            "已落地的 Hybrid RAG v4、Cron/LaunchAgent、CAS 写回、本机估算严禁退化为 Q4 契约桩",
+            "不触碰 vendor/dsh-desktop/ 与 packaging-sage/product.json"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "锁定侧栏 9 项（工作流置顶无红点）与扩展一页四签（市场 / 扩展包 / 连接器 / 技能），已连账号只在连接器管理",
+          "constraints": [
+            "市场 › 连接器仅列 6 类目录并显已连 N 个跳转管理页",
+            "工作区列表首项固定为全部任务"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "落盘 src/domain/business-scenarios-catalog.ts 作为 10 类 × 52 细分 × 15 平台标签 × 中英标准名唯一真源，修订 ADR-0652 D3 为 10 类全列并打通 App 五处场景入口",
+          "constraints": [
+            "第 3 类定稿命名为店铺增长与促销，统称英文为 Business scenarios",
+            "STORE_BUSINESS_SCENARIOS.hideEmptyCategories 修订为 false，空类显示即将开放与牵头专家入口",
+            "knowledge-access.ts 对外第 4 层显示名改为经营场景（内部键 business_scenario 保持兼容）",
+            "src/domain/business-scenarios-catalog.ts 保持纯 TS 零 node/electron/react 导入"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "新增 src/domain/evo-admission.ts 定义四类对象接入标准、工作流步骤知识库声明、安装位置识别与 Store 放行声明守卫",
+          "constraints": [
+            "工作流、任务模板、专家常参与场景仅引用对应表存在的 subScenarioId（A18 零孤儿）",
+            "Store 未放行对象在卖家界面不显示（A19）"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "扩展市场卖家 UI 收敛官方源与单步直装（去来源 Tab、去安装确认弹窗、去裸 dsh-* 包名），三对象按 5 扩展点 / 6 系统类型 / 10 经营场景分类",
+          "constraints": [
+            "保留 main/market/ SSRF 与既有 API 兼容",
+            "卖家文案统一扩展 › 扩展包，消除扩展 › 插件残留"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "局部更新 ADR-0656 D3，桌面工作流目录同步纳入 VOC 两套形态，在专家详情展示三大独立工作台受控入口",
+          "constraints": [
+            "未配置有效部署 URL 或未达标执行器一律诚实显示准备中或独立部署准备中",
+            "严禁硬编码未部署内网或占位 URL"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "扩展 A3 术语门禁拦截场景内部词，完成象限四残余原语收口与全仓 useDesktopCopy() 迁移，正式解锁 i18n.english-pack 为 wired",
+          "constraints": [
+            "gate-ui-terminology.mjs 扩展拦截经营流、价值流、CVS、FLOW-、SCN-、九场景、业务场景",
+            "遵守 desktop-bundle.js <= 3,600,000 字节上限",
+            "保留兼容测试所需选择器与折叠诊断区白名单"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0660",
+      "title": "ADR-0660 · Sage 0.2.7 发布批次升版、Stitch 2.7 与 v1.3 全壳换代双公证打包及 DMG-06 真机验收",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "packaging-sage 产品版本由 0.2.6 单调递增至 0.2.7（build 1，arm64，distribution=release，developer-id，notarized=true），保留 0.2.6 历史产物。",
+          "constraints": [
+            "product.json, lib.mjs, and README.md version synchronized to 0.2.7/1",
+            "preserve existing 0.2.6 artifacts in packaging-sage/release/"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在干净冻结源提交上完成 0.2.7 双公证构建、Squirrel 更新源生成与 DMG-06 四阶段真机验收并晋级证据。",
+          "constraints": [
+            "relevantTrackedWorktreeClean must be true",
+            "accept-dmg verifies Stitch 2.7 three-tab knowledge center, 320px zero-overflow, root seal, restart unseal, and Gatekeeper open"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "仅产出并验收 Sage-0.2.7-arm64.dmg，不覆盖 /Applications/Sage.app，亦不触碰用户日常数据根 ~/Library/Application Support/Sage。",
+          "constraints": [
+            "leave /Applications/Sage.app and ~/Library/Application Support/Sage untouched"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0661",
+      "title": "ADR-0661 · Sage 通用 MCP 宿主底座 Wave 1",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "通用 MCP 宿主底座在严格三进程边界下实现：base 存纯契约，main 独占 safeStorage 凭证洗密与注册表，host 承担 HTTP/SSE/stdio 协议与治理沙箱，renderer 零明文与零掩码投影，vendor/dsh-desktop 与 product.json 零改动。",
+          "constraints": [
+            "vendor/dsh-desktop and packaging-sage/product.json untouched",
+            "src/host imports only base/protocol/profile/node:*",
+            "zero plaintext or last-N mask in renderer IPC"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "SecretScrubber 拦截或剥离 URL Query 密钥并将 Headers/env 敏感值转存入 safeStorage，仅以 {{secret:<ref_id>}} 占位符原子落盘 0700/0600 registry.json；ConnectorRegistry 硬隔离 ad_kb 与 ad_growth 双预置；MacArm64RuntimeResolver 纯 fs.stat 确定性解析运行时。",
+          "constraints": [
+            "0700 directory and 0600 file modes via tmp+fsync+rename",
+            "ad_kb https://ad.sagegogo.com/mcp/ and ad_growth https://aigc.sagegogo.com/mcp strictly isolated",
+            "shell: false deterministic fs.stat runtime probing"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "UniversalHttpMcpClient 实现 Streamable HTTP 2025-03-26 优先与 Legacy SSE 2024-11-05 自动回退、45s 等待预算与 ACCEPTED_ASYNC_RUNNING 异步交接、跨 Origin 重定向剥离鉴权头；StdioMcpSandbox 使用最小白名单环境（删尽 undefined/null）、敏感 cwd 阻断、stdout 净化与 PGID 进程组回收。",
+          "constraints": [
+            "strip Authorization/X-MCP-Token on cross-origin redirects",
+            "forbid non-loopback http requests with secrets",
+            "never spread process.env and delete undefined/null env keys",
+            "reclaim entire PGID process tree on close or timeout"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "McpGovernanceBridge 实施 <productSlug>__<toolName> 命名空间、未标注 L0 工具默认需审、Taint Guard 轮次写锁、<=2MB 工作区内联桥、>32KB 及 sha256 校验产物 0600 归档、独立 SQLite 审计账本与复用 /.sage/extensions/mcp 的四步烟雾自检。",
+          "constraints": [
+            "unannotated L0 fallback defaults to REQUIRE_APPROVAL",
+            "workspace-bounded <=2MB inline bridge",
+            "isolated mcp-audit-v1.sqlite3 preserving business-matter v1 schema",
+            "reuse POST /.sage/extensions/mcp keeping 102 route count"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0662",
+      "title": "ADR-0662 · Sage 商业化 Stage 1 全链路运行时硬化与真机端到端闭环",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完成安全与凭证基座硬化：清零移动端审批 DOM/XSS 风险与示例品牌词，实现 0600 safeStorage 密文库（instance-secrets.vault.json）并清洗明文 .credentials.yaml，落盘独立 Local BYOK 登录入口、OIDC 动态端口 0 与 256KB/65536 字符聊天上限。",
+          "constraints": [
+            "0600 sealed vault with O_NOFOLLOW and zero plaintext sk- persistence",
+            "preserve credentialsPort binding in main/index.ts",
+            "vendor/dsh-desktop and packaging-sage/product.json untouched"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "移除跨境工具静默默认值并贯通实时会话架构：首启先于 Host 物化内置 MCP patch，支持会中预设热切换、插话上下文透传、Side-Chat 实时流式投影、内部会话检索排除、渐进式工具披露与 32 文件符号链接防越界技能安装。",
+          "constraints": [
+            "no silent commerce fallback numbers when inputs missing",
+            "ensureRuntimeCapabilitiesPatchInitializedSync before Host start",
+            "progressive-tool-disclosure registered in HOST_LIB_FILES",
+            "enforce lstatSync symlink traversal guard on skill install"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "打通混合 RAG 检索与记忆持久化：新增 Embedding 模型设置与密封存储、recallHybridWithQueryVector 接入、pptx/doc/xls 解析、文档/笔记自动知识图谱三元组抽取与 O_NOFOLLOW MEMORY.md 非可信标签注入。",
+          "constraints": [
+            "seal SAGE_EMBEDDING_API_KEY in SealedCredentialStore",
+            "read workspace MEMORY.md only via O_NOFOLLOW inside <untrusted_reference>"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "实现零 CDN 离线 SVG Mermaid 渲染（base/mermaid-svg.ts）与 SSRF 护栏抽离（companion-url-guard.ts），同步提升编辑草稿与产物观测上限。",
+          "constraints": [
+            "zero external CDN or runtime script loading for Mermaid SVG rendering",
+            "zero Electron imports inside companion-url-guard.ts shared with commerce-mcp-server.ts"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "以独立洁净物理临时 $SAGE_ROOT 完成真实 Electron 实弹对接 DeepSeek 官方接口的完整端到端验收（3,591 字符 / 8,493 字节提示词、实时流式、表格与 SVG Mermaid、零报错零密钥泄漏）。",
+          "constraints": [
+            "desktop-bundle.js <= 3600000 bytes and main/index.ts < 1665 lines",
+            "zero API keys persisted in git tree, vault plaintext, or handoff artifacts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0663",
+      "title": "ADR-0663 · Sage 商业化 Stage 2 多渠道 IM 网关、无头自动派发与打包态云端商务 URL 契约",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将收件网关扩展为支持 feishu/wecom/dingtalk/telegram 四渠道双向通信：新增 inbox-platform-reply.ts 外发适配器、Telegram getUpdates 游标轮询、/dingtalk/<channelId> HMAC-SHA256 防重放回调验签及 DINGTALK_APP_CREDENTIAL/TELEGRAM_BOT_CREDENTIAL 密封凭据槽位。",
+          "constraints": [
+            "outbound replies restricted to official platform HTTPS origins",
+            "wecom and dingtalk pollers keep returning inbox-provider-not-wired"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "实现触发源可选 autoDispatch 无头自动派发（仅当明确启用且具备 workspaceRoot 时自动确认）及 createAutomationWiring 冷启动 misfirePolicy=run-once 过期任务立即补发。",
+          "constraints": [
+            "default behavior remains manual human confirm when autoDispatch is omitted or false",
+            "tickets without workspaceRoot cannot auto-dispatch"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "通过 sage-build.json 构建元数据打通打包态 Cloud Commerce 与官网 URL 契约，打包模式下严格忽略运行期环境变量并拦截 api.*.sagegogo.com 主机。",
+          "constraints": [
+            "main/index.ts, shell.cordis.patch.yml, vendor/dsh-desktop, and packaging-sage/product.json untouched",
+            "omit optional build-stamp URL fields when absent"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0664",
+      "title": "Sage Stage 3 B 类本机 GA 收口：无头工作流、平台默认收件与远程控台、工作区写回、邮件投递、多分支与技能压缩包闭环",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "通过 STORE_MCP_API_KEY 与 EMAIL_NOTIFICATION_CREDENTIAL 实现定时 workflow_ref 无头调用 Store /mcp/v1 并接入 E12 routeAutomationOutcome，同时保持与 desktop-store-client 及 /.sage/cloud-commerce 的完全隔离。",
+          "constraints": [
+            "never touch desktop-store-client or /.sage/cloud-commerce from automation-store",
+            "return skipped / workflow-executor-not-wired when STORE_MCP_API_KEY is unset"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在 open_workspace_writeback 通过 O_NOFOLLOW 与非覆盖 .draft 落盘草稿，收件默认切为 platform 并在活跃通道支持 /status 与 /stop 远程控制，新增防 SSRF 的加密 HTTPS Webhook / SMTPS TLS 邮件外发适配器。",
+          "constraints": [
+            "block private-network and metadata SSRF hosts on email relay",
+            "remote IM commands run only on active platform channels"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "打通 Chat 多分支下游投影切换、fflate .zip 多文件技能包扫描安装与脚本 0o700 赋权，以及基于 base/expert-tool-policy-core.ts 的 53 席 Host 工具拦截、workspace_memory_read/write MCP 与启动孤儿 side-* 清理。",
+          "constraints": [
+            "keep base/ and host/ free of imports from product/",
+            "keep main/index.ts, shell.cordis.patch.yml, vendor/dsh-desktop, and packaging-sage/product.json untouched"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "在 commerce-session-bridge.ts 与 scripts/eval/run.mjs 注入任务无关的通用 SAGE_OUTPUT_HYGIENE_DIRECTIVE 以将 Sage live DeepSeek Harness 提升至 >=95% 通过率。",
+          "constraints": [
+            "no eval-question hardcoding or banned literal words in prompt directives"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0665",
+      "title": "云端生产域名二次握手对齐：专家工作台受控外链点亮、Store MCP 独立域名印章与 Squirrel.Mac 静态 JSON 更新契约",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 evo-registry.ts 点亮 ad-growth (https://aigc.sagegogo.com) 与 content-review (https://ca.luteos.com) 并在 ExpertProfileView 走 /.sage/external-link 受控打开，voc-workbench 保持 null 诚实显示独立部署准备中。",
+          "constraints": [
+            "open external workbench URLs exclusively through /.sage/external-link",
+            "keep voc-workbench deploymentUrl null until deployed"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在 sage-build.json 与 ReadoutBuildStamp 支持可选 cloudStoreMcpUrl（构建期 SAGE_BUILD_CLOUD_STORE_MCP_URL 注入），使无头工作流独立直连 https://store.sagegogo.com/mcp/v1 而与主站 https://sagegogo.com 商务 API 解耦。",
+          "constraints": [
+            "prefer signed build-stamp cloudStoreMcpUrl over runtime environment fallback"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "将正式版默认 updateFeedUrl 对齐为 https://sagegogo.com/releases/latest-mac.json，并在 write-update-manifest.mjs 同时输出 Squirrel.Mac serverType=json 所需的 currentRelease 与 releases[].updateTo 静态结构。",
+          "constraints": [
+            "preserve top-level manifest fields for parseSquirrelManifest backward compatibility"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0666",
+      "title": "Wave 1 零信任安全底座、全协议 MCP 控制面与数据面防雪崩沙箱、4MB 信用窗口背压回合总线及技能四层静态 AST 投毒门禁",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 base 层落地零外部依赖的 safe-json、semver、redacting-ring-logger，并在 main/security/artifact-receipt.ts 落地基于 realpathSync.native 与 timingSafeEqual HMAC-SHA256 的产物回执验签。",
+          "constraints": [
+            "keep base layer 100% free of node:* and external imports",
+            "reject symlinks and unverified paths outside allowedRoots"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "硬化 SecretScrubber 与 ConnectorRegistry（拦截 argv 密钥/危险 env/敏感 cwd、损坏注册表 0600 备份自愈、鉴权 Manifest 发现、三步吊销擦除、零密钥导出）并新增引用计数 PowerBlockerPort 租约。",
+          "constraints": [
+            "never persist plaintext secrets or export secretRef placeholders",
+            "zero static electron import in pure logic modules"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "升级 Host MCP 连接池与治理桥：默认拦截私网 SSRF、解析 401 OAuth 挑战、会话过期透明重握手、3 态熔断与缓存降级、stdio --use-system-ca 与 StringDecoder 无损解码 + 10m 空闲回收、CSV 买家 PII 洗密、>18 工具折叠、整数 microUsd $1.00 预算上限与 BLOCKED_VETO 透传。",
+          "constraints": [
+            "block private network MCP URLs unless allowPrivateNetwork is explicitly true",
+            "account matter MCP cost strictly in integer microUsd"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "落地 4MB 信用窗口背压 TurnMuxController（SYSTEM_CONTEXT_INJECTION 免锁旁路、0ms ABORTED_TOMBSTONE 瞬时中止、SingleFlight 复位）并将四层技能静态 AST 反投毒扫描接入 skill-bundle-scan 与 pnpm run gate。",
+          "constraints": [
+            "bound in-flight turn stream buffer to <= 4MB + 1 frame",
+            "fail closed on empty skill scan scope per P-02"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0667",
+      "title": "Wave 2 根封印感知五步 APFS 原子迁移与双 SQLite 物理拆分、三层记忆金字塔与账本锚定无损压缩、53 席声明式连接器懒加载与三路隔离并发专家 DAG 及防伪造产物血缘中心",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "物理拆分不可变事实库 ledger-v1.sqlite3（强制回读断言 foreign_keys=1、四检查点凝聚写、洗密与 16KB 上限）与可丢弃重建索引库 recall-index-v1.sqlite3（FTS5 + CJK 双字元），并落地根封印感知的五步 APFS COPYFILE_FICLONE 快照迁移与 <50ms 零损坏回滚。",
+          "constraints": [
+            "never modify frozen business-matter-v1.sqlite3",
+            "assert PRAGMA foreign_keys === 1 and verify root seal before and after migration"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "建立 L0 只读宪法规则（写操作抛 ERR_CONSTITUTIONAL_MEMORY_READONLY）、L1 效期感知核实事实与 L2 人工审批晋升草稿三层记忆金字塔，支持 DAG 情景分叉财务对比与 <=500 字叙事 + <ledger_pinned_anchor> 零漂移无损压缩。",
+          "constraints": [
+            "forbid automated agent/distiller promotion of L2 drafts into recall index",
+            "read <ledger_pinned_anchor> directly from ledger-v1.sqlite3"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 base/expert-connector-bundles.ts 声明全部 53 席按需连接器 toolsets 挂载（保持 expert-registry.json 零修改且非活跃连接器 0 Token 占用），并通过 MAX_EXPERT_DAG_LANES=3 隔离并发协调器与 domain/deterministic-merger.ts 确定性拦截跨域业务冲突。",
+          "constraints": [
+            "cap expert DAG fan-out lanes to <= 3",
+            "strip 100% of intermediate tool chatter from lane deliverables"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "落地基于 verifySignedArtifactReceipt 强制验签的 ArtifactLineageRegistry、1:1 磁盘存活实体计数对账器、审批门控跨仓飞轮提案以及 CSP default-src 'none' 零网络离屏缩略图缓存。",
+          "constraints": [
+            "verify signed artifact receipt on every lineage read or promotion",
+            "keep all new TypeScript files <= 380 physical lines"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0668",
+      "title": "Wave 3 公式血缘锁定与无损表格补丁、16.6ms 流式帧凝聚与四元组 30 分钟免审确认坞、生效工具集检查与 8 类自愈诊断及双门禁沙箱落地页草稿闭环",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 main/files/formula-preserving-patcher.ts 对含公式单元格实施 ERR_FORMULA_CELL_PROTECTED 硬血缘保护，仅无损更新上游输入单元格并重算派生 KPI 差值，落盘 0700/0600 历史快照后经 tmp+fsync+rename 原子回写。",
+          "constraints": [
+            "reject direct patches on formula cells unless allowFormulaOverride is explicitly true",
+            "never use eval or new Function for spreadsheet formula evaluation"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "落地 16.6ms rAF 流式帧凝聚、尾部未闭合 GFM 表格列对齐稳态化与 24px 磁吸滚动控制器，并建立绑定 (matterId, productSlug, toolName, canonicalWorkspace) 的 30 分钟免审租约库与全键盘零鼠标确认坞。",
+          "constraints": [
+            "refuse and hide 30m capability lease whenever destructiveHint or turnTainted is true",
+            "guard all keyboard shortcuts against IME composition"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 extensions/ 落地裁剪后生效工具集检查器、Esc/背景点击脏表单防丢失拦截器与覆盖 8 类连接故障的中文自愈诊断卡，将全部原始技术标识封闭于 data-tech-detail=true 折叠区。",
+          "constraints": [
+            "zero forbidden technical terms in seller-visible JSX copy and attributes",
+            "preserve backward compatibility for all existing ConnectorDrawer props"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "落地零外网 CSP 的静态 HTML 与 Shopify OS 2.0 双形态落地页编译器、广告连续性 + 四项 P0 合规双否决门禁、仅限 unpublished 草稿主题与 SSRF 安全预览网关的发布服务桥（审计入 ledger-v1.sqlite3）及沙箱 BusinessCanvasFrame。",
+          "constraints": [
+            "hard-refuse Shopify themes where role is main or not unpublished",
+            "style disabled UI controls with solid var(--sage-raised) and var(--sage-faint) without opacity-40/50"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0669",
+      "title": "Wave 4 多店铺物理隔离防关联与只读冻结、零 LLM 即时测算器及磁吸对话框与下载嗅探低摩擦取数",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "每个店铺绑定不可变分区 persist:sage_store_<storeId>，代理凭证即时剥离进 safeStorage 且 stores.json 只存无凭证规则与 proxySecretRef；专属代理探活失败或规则含 DIRECT 时立刻黑洞化为 http://0.0.0.0:1 并取消全部请求，配合 SSRF 护栏保证零本机 IP 裸连。",
+          "constraints": [
+            "configure partition proxy only via ses.setProxy, never via process.env",
+            "persist only credential-free scheme://host:port plus proxySecretRef in commerce/stores.json at mode 0600",
+            "refuse store open when canonical active workspace is not inside allowedWorkspaces"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Passkey/WebAuthn 只允许同分区同 origin 的真实用户手势顶层导航，CommerceWriteFreezeGuard 默认 STRICT_READONLY 拦截一切 isTrusted 为 false 的动作与卖家后台写按钮及主进程变更类 HTTP，并以 ERR_SELLER_WRITE_FROZEN 记入 ledger-v1.sqlite3；只读刷新链路要求 SESSION_ACTIVE、洗密后落盘并以整数分保证净额精确到分。",
+          "constraints": [
+            "deny window.open popups and script-initiated top-level navigation in the store partition",
+            "block mutation HTTP methods while writeFreezeMode is STRICT_READONLY",
+            "persist no buyer PII and abort artifact write when raw buyer tokens survive scrubCsvBuyerPii"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 product/commerce/ 落地零依赖纯计算即时测算器（体积重/6000、计费重取最大值、DE 0.19 与 UK/EU 0.20 净额剥离、保本 ROAS 与含 fba*r 项的目标拿货价反解），隔离窗口只允许导航到 #matter-clipper，一键归档以 0600 双写 JSON 与 Markdown 进事项 inbox 并更新 RecallIndexSqlite。",
+          "constraints": [
+            "instant-clipper-calc.ts must import nothing so it runs offline deterministically",
+            "state the net margin basis explicitly as NET_REVENUE_POST_VAT",
+            "jail every clip archive path with assertSafePath plus isUnderRoot before writing"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "createMatterMagneticDialogs 仅在当前事项工作区为既存非符号链接绝对目录时注入 defaultPath 并保持 createSourcePickWiring 单参数向后兼容；下载嗅探在识别阶段只用 readdirSync 与 lstatSync，文件内容零读取，只有显式导入点击后才校验常规文件、洗密并以 0600 原子落进当前事项 artifacts。",
+          "constraints": [
+            "zero file-content reads during detection, only readdirSync and lstatSync",
+            "read file bytes only inside importDetectedReport after an explicit user click",
+            "keep createSourcePickWiring callable with a single paths argument"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0670",
+      "title": "Wave 5 本地 $0 死区巡检、可验证远程审批端口、签名作战包与体积/零遥测门禁",
+      "status": "accepted（2026-12-14，部分交付：未闭环项见「边界与未闭环」）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "本地巡检以巡逻表租约（90s 租约/10s 心跳/15s 孤儿回收/CAS 写入）防死锁，健康判定只读已核准且未过期的商务事实并在健康时保持 modelCalls=0；异常仅产生待审批通知，恶化>=20% 进入 ROLLBACK_REQUIRED 且不自动回滚；生产注入经 active matter 快照与 readPolicyFor().checkMatterRead，缺省 fail closed。",
+          "constraints": [
+            "patrol state lives in the existing ledger sqlite file via rawDb; no new path outside DATA_FILES",
+            "never auto-execute external writes or rollbacks from patrol",
+            "authorizePatrolMatter absent or no active matter must deny"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "远程 IM 命令只接受 provider 已认证传输盖章的发信人；远程审批还需本次启动内存武装的核准人，单次 15 分钟 HMAC 令牌绑定渠道+主体+matter+request+卡片指纹|动词并在花费时重读实时卡片；审批回执以 via=remote-im 区分于桌面点击与自动放行。",
+          "constraints": [
+            "parsed sender claims are never trusted until authenticated transport stamps the exact message object",
+            "approver arming is memory-bound per boot and never persisted to inbox/channels.json",
+            "a reject code cannot answer /approve and a replayed code fails closed"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": ".sagepack 以 Ed25519 签名与每文件 SHA-256 导出导入，导出前物理剔除私钥、Cookie、token 与本机绝对路径并拒绝路径穿越；平台差异局限于 PlatformAdapterPort 描述符，macOS arm64 为唯一出货适配器；已有 mcp-oauth.ts 的 PKCE/DCR/refresh 实现复用不重写。",
+          "constraints": [
+            "exported bundle must contain no private key, cookie, bearer token or home path",
+            "import rejects unsupported schema, invalid signatures, digest mismatch and unsafe paths",
+            "vendor, product.json, shell patch config and dependency sets remain unchanged"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "AutoGoldenEvalHarvester 仅从已接受的 rejected 审批（含人工理由）与 ROLLBACK_REQUIRED 复核收割脱敏评测候选，按身份去重并原子写入已登记 DATA_FILES 路径；bundle-footprint 与 zero-telemetry 门禁及其反向自测注册进 gate.mjs 与 test:gate。",
+          "constraints": [
+            "rejections without a human reason are not harvested",
+            "candidate text is scrubbed before hashing and writing",
+            "empty gate scope must fail closed (P-02)"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "Wave 5 为部分交付：W5-02 生产接线、W5-03 离线主权与 Logto 透传、30s 冷启动运行时遥测观察以及 W1-W3 生产接线缺口均明确列为未闭环，不得宣称全部产品闭环。",
+          "constraints": [
+            "no push, deploy, DMG or notarization in this cycle",
+            "honest accounting of partial delivery in ADR, note and reports"
           ]
         }
       ]

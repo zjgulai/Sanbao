@@ -47,6 +47,12 @@ export interface SessionContextBindingsStore {
     options?: { readonly excludeDefault?: boolean },
   ) => SessionContextBindingWriteOutcome
   readonly clearKnowledgeBases: (matterRef: string) => SessionContextBindingWriteOutcome
+  /** T-W2-05: one atomic replacement of the selected/excluded KB lists for a send intent. */
+  readonly replaceKnowledgeBases: (
+    matterRef: string,
+    selectedBaseIds: readonly string[],
+    excludedBaseIds: readonly string[],
+  ) => SessionContextBindingWriteOutcome
 }
 
 export function sessionContextBindingsPath(root: string): string {
@@ -293,6 +299,28 @@ export function clearSessionKnowledgeBases(
   }))
 }
 
+/**
+ * T-W2-05: replace both lists in ONE write. A send intent is applied through this function so a
+ * first message cannot observe a half-applied selection; either the whole set lands or the send
+ * is refused before dispatch.
+ */
+export function replaceSessionKnowledgeBases(
+  root: string,
+  matterRef: string,
+  selectedBaseIds: readonly string[],
+  excludedBaseIds: readonly string[],
+  now: () => string = () => new Date().toISOString(),
+): SessionContextBindingWriteOutcome {
+  const selected = parseBaseIdList(selectedBaseIds, MAX_SELECTED_BASES)
+  const excluded = parseBaseIdList(excludedBaseIds, MAX_EXCLUDED_BASES)
+  if (selected === null || excluded === null) return { state: 'refused', code: 'selection-ref-invalid' }
+  if (selectedBaseIds.length > MAX_SELECTED_BASES) return { state: 'refused', code: 'selection-limit-reached' }
+  return updateMatterEntry(root, matterRef, now, (current, stamp) => ({
+    kind: 'save',
+    entry: { ...current, selectedBaseIds: selected, excludedBaseIds: excluded, updatedAt: stamp },
+  }))
+}
+
 export function createSessionContextBindingsStore(deps: {
   readonly root: string
   readonly now?: () => string
@@ -306,5 +334,6 @@ export function createSessionContextBindingsStore(deps: {
     selectKnowledgeBase: (matterRef, baseId) => selectSessionKnowledgeBase(deps.root, matterRef, baseId, now),
     deselectKnowledgeBase: (matterRef, baseId, options) => deselectSessionKnowledgeBase(deps.root, matterRef, baseId, options, now),
     clearKnowledgeBases: (matterRef) => clearSessionKnowledgeBases(deps.root, matterRef, now),
+    replaceKnowledgeBases: (matterRef, selectedBaseIds, excludedBaseIds) => replaceSessionKnowledgeBases(deps.root, matterRef, selectedBaseIds, excludedBaseIds, now),
   }
 }

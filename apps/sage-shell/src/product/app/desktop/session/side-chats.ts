@@ -152,7 +152,7 @@ export async function createDesktopSideChat(matterRef: string): Promise<DesktopS
 
 export async function sendDesktopSideChat(sideChatId: string, text: string): Promise<DesktopSideChatSendOutcome> {
   const trimmed = text.trim()
-  if (!reference(sideChatId) || trimmed === '' || trimmed.length > 16_384) {
+  if (!reference(sideChatId) || trimmed === '' || trimmed.length > 65_536) {
     return { kind: 'refused', code: 'invalid-side-chat-request' }
   }
   try {
@@ -173,7 +173,7 @@ export async function readDesktopSideChat(sideChatId: string): Promise<DesktopSi
 
 export async function returnDesktopSideChat(sideChatId: string, text: string): Promise<DesktopSideChatReturnOutcome> {
   const trimmed = text.trim()
-  if (!reference(sideChatId) || trimmed === '' || trimmed.length > 16_384) {
+  if (!reference(sideChatId) || trimmed === '' || trimmed.length > 65_536) {
     return { kind: 'refused', code: 'invalid-side-chat-request' }
   }
   try {

@@ -36,6 +36,30 @@ describe('default desktop document', () => {
     }
   })
 
+  it('serves the isolated Excel review document only with a UUID review hash', () => {
+    const reviewId = 'abcdef12-3456-4abc-9def-0123456789ab'
+    const response = serveDesktopDocument(request(`/index.html#excel-diff=${reviewId}`))
+    expect(response?.status).toBe(200)
+    expect(response?.headers.get('content-security-policy')).toBe(SAGE_DOCUMENT_CSP)
+    for (const bad of [
+      '#excel-diff=abc',
+      '#other',
+      `#excel-diff=${reviewId}-extra`,
+      `#excel-diff=${reviewId.toUpperCase()}`,
+    ]) {
+      expect(serveDesktopDocument(request(`/index.html${bad}`))?.status, bad).toBe(403)
+    }
+  })
+
+  it('serves the exact matter-clipper document fragment and rejects every variant', () => {
+    const response = serveDesktopDocument(request('/index.html#matter-clipper'))
+    expect(response?.status).toBe(200)
+    expect(response?.headers.get('content-security-policy')).toBe(SAGE_DOCUMENT_CSP)
+    for (const bad of ['#matter-clipper=1', '#Matter-Clipper', '#matter-clipper&x=1', '#matter-clipper/extra']) {
+      expect(serveDesktopDocument(request(`/index.html${bad}`))?.status, bad).toBe(403)
+    }
+  })
+
   it('serves exactly the 53 bundled expert avatars under the unchanged CSP', async () => {
     const { loadExpertRendererAssets } = await import('../../../scripts/experts/renderer-assets.mjs')
     const { avatarAssets } = loadExpertRendererAssets()

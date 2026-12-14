@@ -222,8 +222,20 @@ describe('existing session routes from the desktop', () => {
     expect(await submitDesktopSession(null, { kind: 'send', text: '问题' })).toEqual({ kind: 'refused', code: 'session-context-unavailable' })
     expect(await submitDesktopSession(session(), { kind: 'send', text: '  ' })).toEqual({ kind: 'refused', code: 'invalid-session-request' })
     expect(await submitDesktopSession({ ...session(), canSubmit: false }, { kind: 'send', text: '问题' })).toEqual({ kind: 'refused', code: 'session-context-unavailable' })
-    expect(await submitDesktopSession(session(), { kind: 'send', text: '中'.repeat(2000) })).toEqual({ kind: 'refused', code: 'request-too-large' })
+    expect(await submitDesktopSession(session(), { kind: 'send', text: '中'.repeat(70_000) })).toEqual({ kind: 'refused', code: 'invalid-session-request' })
     expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('allows multi-kilobyte (> 4 KB, up to 256 KB / 65,536 chars) prompts through submitDesktopSession', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:long', mode: 'queue' }))
+    vi.stubGlobal('fetch', fetchMock)
+    const longPrompt = '跨境电商深度分析：'.repeat(1500) // ~13,500 chars / ~40 KB UTF-8
+    expect(await submitDesktopSession(session(), { kind: 'send', text: longPrompt })).toEqual({
+      kind: 'accepted',
+      sessionId: 'session:one',
+      requestId: 'request:long',
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('never treats wrong-session receipts or transport loss as a safe retry, but trusts the service refusal verdict', async () => {

@@ -1,4 +1,5 @@
 import { createCloudCommerceRunners } from './commerce/cloud-commerce-runner.js'
+import { createCommerceIntakeRunners } from './commerce/commerce-intake-runners.js'
 /** The single assembly point for main's /.sage/* providers (WT-02D.1): main wiring and the
  * real-window fixture probe both consume this module, so the injection logic under test is
  * the production logic. WT-02D.2A adds the authorization-path assembly: a real step-2 port
@@ -9,7 +10,7 @@ import type { SageMatterViewState } from '../product/view-state.js'
 import { createSageFixtureViewState, parseSageFixtureStage } from '../product/view-state.js'
 import { createUnavailableFirstService } from '../appservice/composition.js'
 import { serviceJson } from '../appservice/errors.js'
-import type { ServiceProviders, WorkspaceListStatus, SettingsFamilies, ExtensionsEntries, ExtensionsRuntimeState, SettingsWriteRequest, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
+import type { CommerceStoresRequest, CommerceStoresOutcome, ServiceProviders, WorkspaceListStatus, SettingsFamilies, ExtensionsEntries, ExtensionsRuntimeState, SettingsWriteRequest, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
 
 import type { DevicePreferencesState, ProjectionReadValue } from '../appservice/contracts.js'
 import { resolveEffectiveDensity } from '../appservice/contracts.js'
@@ -23,6 +24,7 @@ import { sessionCoreIdentityFacts } from './session/session-core-identity.js'
 import { assembleSessionCoreAuthorizationRequest } from './authority/authorization-assembly.js'
 import { ACTION_AUTHORITY_TABLE } from './authority/action-authority-table.js'
 import { loadOrganizationPolicy } from './authority/organization-policy.js'
+import { ensureLocalByokOrganizationPolicy } from './authority/organization-policy-reconcile.js'
 import type { ActiveMatterContextStatus, CollaborationWriteRequest, ExpertDirectoryWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, BillingWriteRequest, GraphWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
 import { projectionReadScope } from './authority/projection-read-scope.js'
 import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './extensions/expert-directory-store.js'
@@ -30,7 +32,7 @@ import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from 
 import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './matter/review-store.js'
 import type { GraphWriteOutcome, KnowledgeGraphProjection } from './knowledge/graph-store.js'
 import type { BillingRead, BillingWriteOutcome } from './commerce/billing-store.js'
-import { createAcceptanceDecideRunner, createApprovalGrantRevokeRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAttachmentThumbnailRunner, createAttentionReadRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createDiagnosticsOpenCrashDumpsRunner, createDomainWriteRunner, createKnowledgeReadRunner, createLocalSystemBasePorts, createMcpReadRunner, createMcpWriteRunner, createNotificationWriteRunner, createPluginInstallReadRunner, createPluginInstallWriteRunner, createRepoWikiGenerateRunner, createWorkspacePickRunner, createWorkspaceRulesReadRunner, createWorkspaceRulesWriteRunner, localSystemReply } from './local-system-runners.js'
+import { createAcceptanceDecideRunner, createApprovalGrantRevokeRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAttachmentThumbnailRunner, createAttentionReadRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createDiagnosticsOpenCrashDumpsRunner, createDomainWriteRunner, createExcelDiffReviewRunner, createKnowledgeReadRunner, createLocalSystemBasePorts, createMcpReadRunner, createMcpWriteRunner, createNotificationWriteRunner, createPluginInstallReadRunner, createPluginInstallWriteRunner, createRepoWikiGenerateRunner, createWorkspacePickRunner, createWorkspaceRulesReadRunner, createWorkspaceRulesWriteRunner, localSystemReply } from './local-system-runners.js'
 import { createInboxChannelsReadRunner, createInboxChannelsWriteRunner, createInboxMessagesReadRunner, createInboxMessagesWriteRunner } from './app-service-inbox-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 import { collaborationRejectionBody, isBillingWriteOutcome, isCollaborationRejection, isCollaborationWriteOutcome, isExpertDirectorySliceRead, isExpertDirectoryWriteOutcome, isExtensionsStoredRead, isKnowledgeGraphReadValue, isGraphWriteOutcome, isKnowledgeWriteOutcome, isLocalSystemBootstrapState, isMemoryReadValue, isMemoryWriteOutcome, isPluginCatalogReadValue, isReviewReadValue, isReviewWriteOutcome, isSettingsSavedReceipt, skillInstallRejection } from './app-service-verdicts.js'
@@ -92,6 +94,17 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
           retryable: false as const,
           correlation,
         }
+      }
+    }
+
+    // W4: when signed in and the caller binding is valid but no matter is active, the scan
+    // route answers an explicit no-active-matter refusal instead of a generic unavailable/empty.
+    if (intent.operation === 'matter.intake.scan' && options.activeMatterContext !== undefined
+      && options.activeMatterContext.snapshot() === null) {
+      const binding = options.callerBinding
+      const identitySession = options.vault.identitySession()
+      if (identitySession !== null && (binding?.sessionRef === undefined || binding.sessionRef === identitySession.sessionRef)) {
+        return { state: 'unavailable' as const, code: 'no-active-matter', stage: 'initial-context' as const, retryable: false as const, correlation }
       }
     }
 
@@ -1083,6 +1096,51 @@ function createBillingWriteRunner(options: SageAppServiceOptions): (request: Bil
 
 
 /** Assemble providers for one request; callers pass a fresh `viewState` per evaluation. */
+function createCommerceStoresRunner(options: SageAppServiceOptions): (request: CommerceStoresRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const identity = options.vault.identitySession()
+    if (options.vault.status() !== 'signed-in' || identity === null || options.commerceVaultAvailable?.() !== true) {
+      return serviceJson({ state: 'refused', code: 'commerce-identity-or-vault-unavailable' }, 200)
+    }
+    const binding = options.callerBinding
+    if (binding?.sessionRef !== undefined && binding.sessionRef !== identity.sessionRef) {
+      return serviceJson({ state: 'refused', code: 'commerce-session-stale' }, 200)
+    }
+    if (options.identityFreshness === undefined || (await options.identityFreshness()).state !== 'fresh') {
+      return serviceJson({ state: 'refused', code: 'commerce-identity-not-fresh' }, 200)
+    }
+    const result = await admitLocalSystemWrite<CommerceStoresOutcome>({
+      correlation,
+      unavailableCode: 'commerce-stores-unavailable',
+      validatesWriteValue: isCommerceStoresOutcome,
+      ports: {
+        ...createLocalSystemBasePorts(options),
+        write: async () => {
+          if (options.commerceStoresLocal === undefined || options.vault.identitySession()?.sessionRef !== identity.sessionRef) {
+            return { state: 'unavailable' as const }
+          }
+          const written = options.commerceStoresLocal(request)
+          return { state: 'allowed' as const, value: written }
+        },
+      },
+    })
+    if (options.vault.identitySession()?.sessionRef !== identity.sessionRef || options.commerceVaultAvailable?.() !== true) {
+      return serviceJson({ state: 'refused', code: 'commerce-session-stale' }, 200)
+    }
+    return localSystemReply(result)
+  }
+}
+
+function isCommerceStoresOutcome(value: unknown): value is CommerceStoresOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'listed') return Array.isArray(record.stores)
+  if (record.state === 'registered') return typeof record.store === 'object' && record.store !== null
+  if (record.state === 'removed') return typeof record.storeId === 'string'
+  return (record.state === 'refused' || record.state === 'unavailable') && typeof record.code === 'string'
+}
+
 export function createSageAppServiceProviders(options: SageAppServiceOptions): ServiceProviders {
   const { viewState, vault, adapter } = options
   const sessionCoreAssembly = createSessionCoreProtectedEffectPorts(options)
@@ -1101,7 +1159,11 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.selectActiveMatter === undefined ? {} : { selectActiveMatter: options.selectActiveMatter }),
     ...createCloudCommerceRunners(options),
     runProjectionRead: createProjectionReadRunner(options),
+    commerceStores: createCommerceStoresRunner(options),
+    ...createCommerceIntakeRunners(options, createProjectionReadRunner(options), sessionCoreAssembly.ports),
     bootstrapRead: createLocalSystemBootstrapRunner(options),
+    excelDiffReview: createExcelDiffReviewRunner(options),
+    ...(options.excelDiffConfirm === undefined ? {} : { excelDiffConfirm: options.excelDiffConfirm }),
     devicePreferencesRead: createDevicePreferencesRunner(options),
     settingsRead: createSettingsReadRunner(options),
     settingsWrite: createSettingsWriteRunner(options),
@@ -1181,6 +1243,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
             readonly matterRef: string
             readonly text: string
             readonly mode: 'queue' | 'steer'
+            readonly agentPreset?: string
+            readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent
           }) => {
             const links = options.matterLinks?.()
             const defaults = links === undefined || links.state !== 'read'
@@ -1193,6 +1257,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
               workspaceRoot,
               text: request.text,
               mode: request.mode,
+              ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }),
+              ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }),
             })
             if (outcome.state === 'accepted') {
               return {
@@ -1321,6 +1387,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
         }),
     ...(options.verifyEnvironment === undefined ? {} : { verifyEnvironment: options.verifyEnvironment }),
     ...(options.actionConfirmations === undefined ? {} : { actionConfirmations: options.actionConfirmations }),
+    ...(options.prepareBusinessAction === undefined ? {} : { prepareBusinessAction: options.prepareBusinessAction }),
     ...(options.editDrafts === undefined ? {} : { editDrafts: options.editDrafts }),
     ...(options.editDraftPrepareCreate === undefined ? {} : { editDraftPrepareCreate: options.editDraftPrepareCreate }),
     ...(options.editDraftUpdate === undefined ? {} : { editDraftUpdate: options.editDraftUpdate }),
@@ -1338,6 +1405,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.plans === undefined ? {} : { plans: options.plans }),
     ...(options.planCreate === undefined ? {} : { planCreate: options.planCreate }),
     ...(options.planAccept === undefined ? {} : { planAccept: options.planAccept }),
+    ...(options.planUpdate === undefined ? {} : { planUpdate: options.planUpdate }),
     ...(options.planPrepareStep === undefined ? {} : { planPrepareStep: options.planPrepareStep }),
     ...(options.planExecuteStep === undefined ? {} : { planExecuteStep: options.planExecuteStep }),
     ...(options.attachments === undefined ? {} : { attachments: options.attachments }),
@@ -1378,7 +1446,59 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.authority === undefined
       ? {}
       : { commandPorts: createAuthorizationCommandPorts({ ...options, authority: options.authority }) }),
-    login: async () => {
+    login: async (mode?: 'local-byok') => {
+      if (mode === 'local-byok') {
+        if (options.authority?.policyPath !== undefined) {
+          const policyOutcome = ensureLocalByokOrganizationPolicy({
+            policyPath: options.authority.policyPath,
+            now: new Date(),
+          })
+          if (policyOutcome.state === 'refused' || policyOutcome.state === 'invalid') {
+            return serviceJson({
+              code: 'policy-provisioning-failed',
+              stage: 'login',
+              retryable: false,
+              correlation: randomUUID(),
+            }, 200)
+          }
+        }
+        const existingSession = vault.identitySession()
+        if (existingSession !== null && existingSession.issuer !== 'urn:sage:local-byok') {
+          return serviceJson({ auth: 'signed-in', displayName: vault.snapshot().displayName }, 202)
+        }
+        if (existingSession?.issuer === 'urn:sage:local-byok') {
+          options.onSessionStarted?.()
+          return serviceJson({ auth: 'signed-in', displayName: vault.snapshot().displayName, authMode: 'local-byok' }, 202)
+        }
+        if (vault.status() === 'pending') vault.signOut()
+        const flow = vault.beginPending()
+        if (flow !== null) {
+          const nowDate = new Date()
+          const expiresAt = new Date(nowDate.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString()
+          const applied = vault.signIn(flow, {
+            accessToken: '',
+            idToken: '',
+            displayName: '本机密钥模式',
+            identityHandle: 'identity:local-byok-operator',
+            issuer: 'urn:sage:local-byok',
+            authenticatedAt: nowDate.toISOString(),
+            expiresAt,
+          })
+          if (applied) {
+            options.onSessionStarted?.()
+            return serviceJson({ auth: 'signed-in', displayName: '本机密钥模式', authMode: 'local-byok' }, 202)
+          }
+        }
+        return serviceJson({
+          code: 'login-in-progress',
+          stage: 'login',
+          retryable: true,
+          correlation: randomUUID(),
+        }, 200)
+      }
+      if (vault.identitySession()?.issuer === 'urn:sage:local-byok') {
+        vault.signOut()
+      }
       const outcome = await adapter.startLogin(vault)
       if (outcome.ok) options.onSessionStarted?.()
       return serviceJson(

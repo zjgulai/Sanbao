@@ -20,6 +20,11 @@ const call = async (options: {
   readonly followup?: ReturnType<typeof vi.fn>
   readonly prepare?: ReturnType<typeof vi.fn>
   readonly mode?: 'queue' | 'steer'
+  readonly agentPreset?: string
+  readonly knowledgeSelection?: {
+    readonly mode: 'explicit_none' | 'explicit_selected'
+    readonly selectedKbIds: readonly string[]
+  }
   readonly probe?: boolean
 }) => {
   const previous = process.env.SAGE_DISPATCH_PROBE
@@ -56,6 +61,8 @@ const call = async (options: {
         workspaceRoot: '/w',
         text: '追加一句',
         ...(options.mode === undefined ? {} : { mode: options.mode }),
+        ...(options.agentPreset === undefined ? {} : { agentPreset: options.agentPreset }),
+        ...(options.knowledgeSelection === undefined ? {} : { knowledgeSelection: options.knowledgeSelection }),
       }),
     }), { callerBinding: { correlation: 'caller:session-core' }, providers })
     return await response.json() as Record<string, unknown>
@@ -147,6 +154,31 @@ describe('every other send keeps the pre-ADR path', () => {
       requestId: 'req-steer-1',
       mode: 'steer',
     })
+  })
+
+  it('forwards agentPreset and knowledgeSelection through midTurnFollowup when present', async () => {
+    const followup = vi.fn(async () => ({
+      state: 'accepted' as const,
+      sessionId: 'session:followup',
+      requestId: 'req-steer-kb',
+      mode: 'steer' as const,
+      agentPreset: 'agt-002',
+    }))
+    const body = await call({
+      midTurn: { state: 'executing', queueAccepting: true },
+      followup,
+      mode: 'steer',
+      agentPreset: 'agt-002',
+      knowledgeSelection: { mode: 'explicit_selected', selectedKbIds: ['kb-compliance'] },
+    })
+    expect(followup).toHaveBeenCalledWith({
+      matterRef: MATTER_ID,
+      text: '追加一句',
+      mode: 'steer',
+      agentPreset: 'agt-002',
+      knowledgeSelection: { mode: 'explicit_selected', selectedKbIds: ['kb-compliance'], strictFailClosed: true },
+    })
+    expect(body.agentPreset).toBe('agt-002')
   })
 
   it('an unwired deployment behaves exactly as before the ADR', async () => {

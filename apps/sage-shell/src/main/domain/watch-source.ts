@@ -60,6 +60,8 @@ export interface DomainWatchRule {
   readonly matterRef: string | null
   /** E2E-04: absent means enabled; explicit `false` disarms this rule without deleting it. */
   readonly enabled?: boolean
+  /** Opt-in headless automation: dispatch immediately on trigger without manual ticket click. */
+  readonly autoDispatch?: boolean
 }
 
 export interface DomainWatchStatusEntry {
@@ -94,7 +96,7 @@ type WatchRulesDocumentRead =
 
 function parseWatchRule(entry: unknown): DomainWatchRule | null {
   if (!isRecord(entry)) return null
-  const { watchId, name, directory, instruction, workspaceRoot, expertRef, matterRef, enabled } = entry
+  const { watchId, name, directory, instruction, workspaceRoot, expertRef, matterRef, enabled, autoDispatch } = entry
   if (!bounded(watchId, 128) || !/^[a-z0-9][a-z0-9-]*$/u.test(watchId)) return null
   if (name !== undefined && name !== null && !bounded(name, 200)) return null
   if (!adoptablePath(directory)) return null
@@ -102,6 +104,7 @@ function parseWatchRule(entry: unknown): DomainWatchRule | null {
   if (!nullableString(workspaceRoot, 4096) || !nullableString(expertRef, 256) || !nullableString(matterRef, 256)) return null
   if (workspaceRoot !== null && !adoptablePath(workspaceRoot)) return null
   if (enabled !== undefined && typeof enabled !== 'boolean') return null
+  if (autoDispatch !== undefined && typeof autoDispatch !== 'boolean') return null
   return {
     watchId,
     name: typeof name === 'string' ? name : null,
@@ -111,6 +114,7 @@ function parseWatchRule(entry: unknown): DomainWatchRule | null {
     expertRef,
     matterRef,
     ...(typeof enabled === 'boolean' ? { enabled } : {}),
+    ...(typeof autoDispatch === 'boolean' ? { autoDispatch } : {}),
   }
 }
 
@@ -295,6 +299,7 @@ export function createDomainWatchSource(deps: DomainWatchSourceDeps): DomainWatc
           workspaceRoot: rule.workspaceRoot,
           expertRef: rule.expertRef,
         },
+        ...(rule.autoDispatch === true ? { autoDispatch: true } : {}),
         payload: { watchId: rule.watchId, relPath: relpath, absolutePath: absolute, fileVersion: version ?? '' },
       })
     }

@@ -162,6 +162,7 @@ export type DesktopDomainSourceSavePayload =
     readonly expertRef?: string | null
     readonly matterRef?: string | null
     readonly enabled?: boolean
+    readonly autoDispatch?: boolean
   }
   | {
     readonly sourceType: 'schedule'
@@ -170,6 +171,7 @@ export type DesktopDomainSourceSavePayload =
     readonly expertRef?: string | null
     readonly matterRef?: string | null
     readonly enabled?: boolean
+    readonly autoDispatch?: boolean
   }
   | {
     readonly sourceType: 'webhook'
@@ -181,6 +183,7 @@ export type DesktopDomainSourceSavePayload =
     readonly expertRef?: string | null
     readonly matterRef?: string | null
     readonly enabled?: boolean
+    readonly autoDispatch?: boolean
   }
 
 export type DesktopDomainSourceWriteRequest =

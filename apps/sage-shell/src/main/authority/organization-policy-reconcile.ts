@@ -157,6 +157,39 @@ function writePolicyAtomic(path: string, body: string): void {
   if (!written.ok) throw new Error(`organization policy write failed: ${written.code}`)
 }
 
+function buildLocalByokOrganizationPolicy(now: Date): Record<string, unknown> {
+  const roleRefs = ['role:owner'] as const
+  const expiresAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString()
+  return {
+    schemaVersion: ORGANIZATION_POLICY_SCHEMA,
+    organizationId: 'org:sage-local-byok',
+    policy: { identity: 'urn:sage:local-byok:local-operator', version: 'local-byok-v1' },
+    validFrom: now.toISOString(),
+    expiresAt,
+    membership: { mode: 'instance-operator', roleRefs },
+    grants: sortGrants(expectedOrganizationPolicyGrants(roleRefs)),
+  }
+}
+
+export function ensureLocalByokOrganizationPolicy(input: {
+  readonly policyPath: string
+  readonly now: Date
+}): OrganizationPolicyReconcileResult | { readonly state: 'provisioned'; readonly grants: number } {
+  const kind = plainPolicyFileKind(input.policyPath)
+  if (kind === 'unreadable') return { state: 'refused', reason: 'unreadable' }
+  if (kind === 'not-plain') return { state: 'refused', reason: 'not-plain-file' }
+  if (kind === 'absent') {
+    const document = buildLocalByokOrganizationPolicy(input.now)
+    try {
+      writePolicyAtomic(input.policyPath, `${JSON.stringify(document, null, 2)}\n`)
+    } catch {
+      return { state: 'refused', reason: 'write-failed' }
+    }
+    return { state: 'provisioned', grants: (document.grants as unknown[]).length }
+  }
+  return reconcileOrganizationPolicyGrants({ policyPath: input.policyPath })
+}
+
 export function reconcileOrganizationPolicyGrants(input: {
   readonly policyPath: string
 }): OrganizationPolicyReconcileResult {

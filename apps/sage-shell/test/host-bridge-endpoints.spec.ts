@@ -36,6 +36,9 @@ describe('host-side read-only bridge', () => {
       ['credentials/describe', 'read'],
       ['credentials/set', 'write'],
       ['credentials/unset', 'write'],
+      ['credentials/hydrate', 'write'],
+      ['credentials/setSealed', 'write'],
+      ['credentials/unsetSealed', 'write'],
       ['credentials/resolve', 'read'],
       ['settings/describe', 'read'],
       ['directory/pick', 'interactive'],
@@ -88,6 +91,7 @@ describe('host-side read-only bridge', () => {
       ['schedule/delete', 'write'],
       ['mcp/tools', 'read'],
       ['mcp/probe', 'read'],
+      ['mcp/smoke-check', 'read'],
       ['tools/catalog', 'read'],
       ['extensions/plugin-inventory', 'read'],
       ['skills/snapshot', 'read'],
@@ -1773,5 +1777,88 @@ describe('CR-SB-002 session/create agentPreset binding', () => {
       ok: false,
       code: 'bridge-agent-preset-unmountable',
     })
+  })
+
+  it('performs real minimal /chat/completions and /v1/messages inference probes on modelConfig/test without leaking keys', async () => {
+    const fetchCalls: Array<{ readonly url: string; readonly headers: Record<string, string>; readonly body: unknown }> = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const urlStr = String(url)
+      const headers = (init?.headers ?? {}) as Record<string, string>
+      fetchCalls.push({ url: urlStr, headers, body: JSON.parse(String(init?.body ?? '{}')) })
+      if (headers.authorization === 'Bearer sk-bad-deepseek-key') {
+        return new Response(JSON.stringify({ error: { message: 'invalid api key' } }), { status: 401 })
+      }
+      return new Response(JSON.stringify({ id: 'cmpl-1', model: urlStr.includes('/messages') ? 'claude-sonnet-4-20250514' : 'deepseek-flash', choices: [{ index: 0 }] }), { status: 200 })
+    }))
+
+    try {
+      let currentKey = 'sk-valid-deepseek-key-1234'
+      const deepseekCtx = {
+        get: (name: string) => {
+          if (name === 'settingsController') return { describe: () => ({ namespaces: [{ ns: 'llm-pi-ai', revision: 7, value: { providers: {} } }] }) }
+          if (name === 'credentials') {
+            return {
+              describe: async () => ({ configured: true, source: 'file', writable: true }),
+              resolve: async () => ({ value: currentKey, source: 'file' }),
+            }
+          }
+          return undefined
+        },
+      }
+      const okOutcome = await resolveBridgeCall(deepseekCtx, 'modelConfig/test', [{ route: 'deepseek-official' }])
+      expect(okOutcome).toMatchObject({ ok: true, result: { state: 'ok', host: 'api.deepseek.com', modelIds: ['deepseek-flash'], credentialConfigured: true, revision: 7 } })
+      expect(JSON.stringify(okOutcome)).not.toContain(currentKey)
+      expect(fetchCalls[0]).toMatchObject({
+        url: 'https://api.deepseek.com/chat/completions',
+        headers: { authorization: `Bearer ${currentKey}` },
+        body: { model: 'deepseek-flash', max_tokens: 1, stream: false },
+      })
+
+      currentKey = 'sk-bad-deepseek-key'
+      const failOutcome = await resolveBridgeCall(deepseekCtx, 'modelConfig/test', [{ route: 'deepseek-official' }])
+      expect(failOutcome).toMatchObject({ ok: true, result: { state: 'failed', host: 'api.deepseek.com', credentialConfigured: true } })
+
+      // Custom Anthropic route when /models is unsupported falls back cleanly to POST /v1/messages
+      const anthropicController = {
+        describe: () => ({
+          namespaces: [{
+            ns: 'llm-pi-ai',
+            revision: 9,
+            value: {
+              providers: {
+                'claude-relay': {
+                  api: 'anthropic-messages',
+                  baseURL: 'https://relay.example.test',
+                  apiKeyEnv: 'CLAUDE_RELAY_KEY',
+                  models: [{ id: 'claude-sonnet-4-20250514' }],
+                },
+              },
+            },
+          }],
+        }),
+      }
+      const anthropicCtx = {
+        get: (name: string) => {
+          if (name === 'settingsController') return anthropicController
+          if (name === 'llm') return { discoverModels: async () => { throw { code: 'DISCOVERY_UNSUPPORTED' } } }
+          if (name === 'credentials') {
+            return {
+              describe: async () => ({ configured: true }),
+              resolve: async () => ({ value: 'sk-ant-valid-1234', source: 'file' }),
+            }
+          }
+          return undefined
+        },
+      }
+      const antOutcome = await resolveBridgeCall(anthropicCtx, 'modelConfig/test', [{ route: 'claude-relay' }])
+      expect(antOutcome).toMatchObject({ ok: true, result: { state: 'ok', host: 'relay.example.test', modelIds: ['claude-sonnet-4-20250514'], revision: 9 } })
+      expect(fetchCalls[2]).toMatchObject({
+        url: 'https://relay.example.test/v1/messages',
+        headers: { 'x-api-key': 'sk-ant-valid-1234', 'anthropic-version': '2023-06-01' },
+        body: { model: 'claude-sonnet-4-20250514', max_tokens: 1 },
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

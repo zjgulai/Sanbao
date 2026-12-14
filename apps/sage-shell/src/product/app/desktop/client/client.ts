@@ -10,11 +10,14 @@ import { parseModelConfigAgentPresetMetrics, parseModelConfigRouteMetrics, parse
 import { parseToolsCatalog, type DesktopToolsCatalog } from '../settings/tools-catalog-parser.js'
 import { parseArtifacts, parseLocalTokenLimits, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybookRuns, parsePlaybooks, parseReadoutDomainStores, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopLocalTokenLimits, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutDomainStores, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../../contracts.js'
+import type { InboxChannelType } from '../../../../appservice/contracts.js'
 import { parseDesktopSession, type DesktopSession } from '../session/session.js'
 import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from '../composer/edit-drafts.js'
 import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from '../composer/attachments.js'
 import { isNonEmptyString, isRecord, isSafeCount, parseArrayStrict } from '../../../../base/record.js'
+import type { OperationStepReceipt } from '../../../../domain/evo-contracts.js'
+import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
 import { beginStateRead, commitStateRead, failStateRead, finishStateReadNotModified, isCurrentStateRead } from './read-guard.js'
 
 export type DesktopRead =
@@ -215,6 +218,9 @@ export interface DesktopWorkspaceEntry {
   readonly icon?: string
   readonly color?: string
   readonly description?: string
+  /** T-W1-03-DATA B3: main resolved the directory at read time. Absent means it did not
+   *  check — the renderer must not read that as "verified". */
+  readonly pathVerification?: 'verified' | 'missing'
 }
 
 export interface DesktopWorkspaceList {
@@ -272,6 +278,14 @@ export interface DesktopMatterListItem {
   readonly triggers: readonly DesktopMatterTrigger[]
   readonly acceptanceCandidateCount: number
   readonly lifecycle: 'active' | 'archived'
+  /** The persisted terminal declaration; absent on payloads written before the field existed and
+   *  on matters without a terminal record (both read as null). */
+  readonly terminal?: 'completed' | 'cancelled' | null
+  /** Persisted expert association (active preset + review participants); absent on older payloads
+   *  and empty when no binding was ever recorded. */
+  readonly expertIds?: readonly string[]
+  /** WP29.5: optional internal Focus Area identifier derived into a seller scenario badge. */
+  readonly scenarioSubId?: string | null
   readonly updatedAt: string
   /** S2-7/S2-8: the admin pin fact; S2-6: derived unread (`updatedAt` past the last read
    *  mark). Absent on payloads written before the fields existed — parsed as false. */
@@ -280,7 +294,7 @@ export interface DesktopMatterListItem {
   /** S047–S053 (DB-7): channel-origin facts for the 收件 filters; absent on payloads
    *  written before the field existed and on matters that never came through a channel. */
   readonly inbox?: {
-    readonly source: { readonly channelType: 'feishu' | 'wecom', readonly channelId: string, readonly senderName: string }
+    readonly source: { readonly channelType: InboxChannelType, readonly channelId: string, readonly senderName: string }
     readonly assignee: string | null
     readonly delegate: string | null
     readonly handoverNote: string | null
@@ -342,7 +356,15 @@ export interface DesktopMatterList {
   readonly state: 'read' | 'unavailable'
   readonly code: string | null
   readonly items: readonly DesktopMatterListItem[]
-  readonly counts: { readonly action: number, readonly inProgress: number, readonly acceptance: number }
+  readonly counts: {
+    readonly action: number
+    readonly inProgress: number
+    readonly acceptance: number
+    /** B2: absent on payloads written before the five-state counts existed. */
+    readonly all?: number
+    readonly completed?: number
+    readonly cancelled?: number
+  }
 }
 /** Figma review domain (S023): reports + findings riding the state poll. */
 export interface DesktopReviewReport {
@@ -421,6 +443,9 @@ function parseWorkspaceEntry(value: unknown): DesktopWorkspaceEntry | null {
   const icon = optional(value.icon)
   const color = optional(value.color)
   const description = optional(value.description)
+  const verification = value.pathVerification === 'verified' || value.pathVerification === 'missing'
+    ? value.pathVerification
+    : undefined
   return isNonEmptyString(workspaceId) && typeof path === 'string'
     && typeof title === 'string' && typeof createdAt === 'string' && typeof updatedAt === 'string'
     && isSafeCount(sessionCount)
@@ -429,6 +454,7 @@ function parseWorkspaceEntry(value: unknown): DesktopWorkspaceEntry | null {
       ...(icon === undefined ? {} : { icon }),
       ...(color === undefined ? {} : { color }),
       ...(description === undefined ? {} : { description }),
+      ...(verification === undefined ? {} : { pathVerification: verification }),
     }
     : null
 }
@@ -488,6 +514,7 @@ export async function createDesktopKnowledgeBase(
   readonly baseId: string | null
   readonly code: string | null
   readonly pairing?: { readonly url: string | null; readonly expiresAt: string | null; readonly lanEnabled: boolean }
+  readonly operationSteps?: readonly OperationStepReceipt[]
 }> {
   try {
     const response = await fetch('/.sage/knowledge/bases', {
@@ -503,11 +530,16 @@ export async function createDesktopKnowledgeBase(
         && typeof result.pairing.lanEnabled === 'boolean'
         ? { url: result.pairing.url, expiresAt: result.pairing.expiresAt, lanEnabled: result.pairing.lanEnabled }
         : undefined
+      const operationSteps = result.operationSteps === undefined ? undefined : parseOperationStepReceipts(result.operationSteps)
+      if (result.operationSteps !== undefined && operationSteps === null) {
+        return { ok: false, baseId: null, code: 'knowledge-receipt-malformed' }
+      }
       return {
         ok: true,
         baseId: result.baseId === 'ext-declaration' ? null : result.baseId,
         code: null,
         ...(pairing === undefined ? {} : { pairing }),
+        ...(operationSteps === undefined || operationSteps === null ? {} : { operationSteps }),
       }
     }
     return {

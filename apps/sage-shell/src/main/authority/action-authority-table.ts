@@ -16,6 +16,14 @@ export interface ActionAuthorityEntry {
 }
 
 export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntry>> = Object.freeze({
+  'matter.intake.clip-archive': Object.freeze({
+    requiredRoleRef: 'role:owner', operation: 'matter.intake.clip-archive', actionScope: 'matter.intake',
+    effectClass: 'local-write', requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'matter.intake.downloads-import': Object.freeze({
+    requiredRoleRef: 'role:owner', operation: 'matter.intake.downloads-import', actionScope: 'matter.intake',
+    effectClass: 'local-write', requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
   'start-attempt': Object.freeze({
     requiredRoleRef: 'role:owner',
     operation: 'start-attempt',
@@ -494,6 +502,13 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     requiredRoleRef: 'role:owner',
     operation: 'edit-drafts.writeback',
     actionScope: 'edit-drafts',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'excel-diff.confirm': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'excel-diff.confirm',
+    actionScope: 'excel-diff',
     effectClass: 'local-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),

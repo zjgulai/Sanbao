@@ -1,11 +1,19 @@
 /** WT-02D.0.1 contracts: the main-owned /.sage/* service surface. */
 import type { DiscussionRecord, IssueRecord, ProjectRecord, WorkItemRecord } from '../domain/collaboration.js'
+import type { AutomationContentKind, AutomationWorkflowRef } from '../domain/automation-workflow.js'
 import type { McpToolClass } from '../base/mcp-tool-classifier.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
 import type { ActionConfirmationCard, ActionCostEstimate } from './action-confirmations.js'
 export type { ActionCostEstimate } from './action-confirmations.js'
+import type {
+  CommerceDiagnosticsDTO,
+  ContentReviewReportDTO,
+  DiagnosticAction,
+  KnowledgeCoverageSummaryDTO,
+  MarketInsightItemDTO,
+} from '../domain/evo-contracts.js'
 import type {
   ProjectionReadAdmissionResult,
   ProjectionReadIntent,
@@ -226,6 +234,9 @@ export interface WorkspaceListStatus {
     readonly icon?: string
     readonly color?: string
     readonly description?: string
+    /** T-W1-03-DATA B3: realpath proof of `path`. Absent on the base fold — main adds it
+     *  after resolving the directory, so a renderer never guesses "exists" from a string. */
+    readonly pathVerification?: 'verified' | 'missing'
   }[]
   readonly order: readonly string[]
   readonly archivedSessions: number
@@ -439,6 +450,162 @@ export type EditDraftWritebackOutcome =
   | { readonly state: 'not-ready', readonly draftId: string, readonly code: 'writeback-unavailable' }
   | { readonly state: 'refused', readonly draftId: string, readonly code: string }
   | { readonly state: 'unknown', readonly draftId: string, readonly code: string }
+
+/** T-W3-04: the isolated spreadsheet review. A change is a cell-level fact produced by main from
+ *  the two workbooks it read; the surface never derives a change from a filename or a guess. */
+export type ExcelCellChangeType =
+  | 'added'
+  | 'removed'
+  | 'value-changed'
+  | 'formula-changed'
+  | 'value-and-formula-changed'
+
+export interface ExcelCellChange {
+  readonly sheetName: string
+  readonly cellRef: string
+  readonly changeType: ExcelCellChangeType
+  readonly oldValue: string | null
+  readonly newValue: string | null
+  readonly oldFormula: string | null
+  readonly newFormula: string | null
+}
+
+/** The financial red-line bar's rows. `not-evaluated` means no labelled value was found; it is
+ *  never reported as a pass. Thresholds are review floors, not a claim about the business. */
+export type ExcelRedlineState = 'ok' | 'warn' | 'danger' | 'not-evaluated'
+
+export interface ExcelRedlineRow {
+  readonly rule: 'gross-margin' | 'break-even-roas'
+  readonly label: string
+  readonly cellRef: string | null
+  readonly observed: number | null
+  readonly threshold: number | null
+  readonly state: ExcelRedlineState
+  readonly regression: boolean
+}
+
+export interface ExcelDiffReviewView {
+  readonly reviewId: string
+  readonly matterRef: string
+  readonly fileName: string
+  readonly path: string
+  readonly originalSha256: string
+  readonly draftSha256: string
+  readonly originalBytes: number
+  readonly draftBytes: number
+  readonly preparedAt: string
+  readonly changes: readonly ExcelCellChange[]
+  readonly changeCounts: Readonly<Record<ExcelCellChangeType, number>>
+  readonly redlines: readonly ExcelRedlineRow[]
+  readonly truncated: boolean
+}
+
+export type ExcelDiffOpenOutcome =
+  | { readonly state: 'opened', readonly review: ExcelDiffReviewView }
+  | { readonly state: 'refused', readonly code: string }
+  | { readonly state: 'unsupported', readonly code: string, readonly side: 'original' | 'draft' }
+
+export type ExcelDiffReadOutcome =
+  | { readonly state: 'read', readonly review: ExcelDiffReviewView }
+  | { readonly state: 'refused', readonly code: string }
+
+export type ExcelDiffConfirmOutcome =
+  | {
+    readonly state: 'written'
+    readonly receiptRef: string
+    readonly draftSha256: string
+    readonly writtenAt: string
+    readonly ledger: 'recorded' | 'unavailable'
+  }
+  | { readonly state: 'refused', readonly code: string }
+
+export type ExcelDiffDiscardOutcome =
+  | { readonly state: 'discarded' }
+  | { readonly state: 'refused', readonly code: string }
+
+/** T-W3-04: the four local-system review acts, parsed once by the route and passed whole to the
+ *  one local-system runner. `confirm` is deliberately not here: it is the protected write. */
+export type ExcelDiffLocalRequest =
+  | { readonly action: 'open', readonly matterRef: string, readonly path: string }
+  | { readonly action: 'open-artifact', readonly artifactId: string }
+  | { readonly action: 'read' | 'discard', readonly reviewId: string }
+
+export type ExcelDiffLocalOutcome = ExcelDiffOpenOutcome | ExcelDiffReadOutcome | ExcelDiffDiscardOutcome
+
+/** SAGE-W4-03: the snapshot shape the clipper hands to main for archiving. Single home —
+ *  `MatterClipperCapsule` (renderer) and `matter-clipper-window.ts` (main) both `import type` it
+ *  from here; `sage-product-boundary` forbids the same exported type name in two files. */
+export interface MatterClipperSnapshot {
+  readonly sourceText: string
+  readonly market: string
+  readonly grossUnitPrice: number
+  readonly netMarginPct: number
+  readonly breakEvenRoas: number
+  readonly recommendedTargetUnitCostCny: number
+  readonly chargeableWeightKg: number
+  readonly netProfitUnit: number
+  readonly title?: string
+}
+
+/** SAGE-W4-01: the renderer-safe view of a registered store. Never carries proxy credentials,
+ *  never carries the secret reference id — only the boolean that a proxy is configured. */
+export interface CommerceStoreView {
+  readonly storeId: string
+  readonly displayName: string
+  readonly platform: string
+  readonly market: string
+  readonly partitionName: string
+  readonly proxyConfigured: boolean
+}
+
+export type CommerceStoresRequest =
+  | { readonly action: 'list' }
+  | {
+      readonly action: 'register'
+      readonly storeId: string
+      readonly displayName: string
+      readonly platform: string
+      readonly market: string
+      readonly dedicatedProxyUrl?: string
+    }
+  | { readonly action: 'remove', readonly storeId: string }
+
+export type CommerceStoresOutcome =
+  | { readonly state: 'listed', readonly stores: readonly CommerceStoreView[] }
+  | { readonly state: 'registered', readonly store: CommerceStoreView }
+  | { readonly state: 'removed', readonly storeId: string }
+  | { readonly state: 'unavailable', readonly code: string }
+  | { readonly state: 'refused', readonly code: string }
+
+/** SAGE-W4-04: one freshly downloaded report as the renderer sees it: an opaque token plus
+ *  safe metadata. The filesystem path stays in main. */
+export interface MatterIntakeDownloadCandidate {
+  readonly token: string
+  readonly fileName: string
+  readonly kind: string
+  readonly sizeBytes: number
+  readonly ageMs: number
+}
+
+export type MatterIntakeScanOutcome =
+  | { readonly state: 'read', readonly candidates: readonly MatterIntakeDownloadCandidate[] }
+  | { readonly state: 'no-active-matter' }
+  | { readonly state: 'refused', readonly code: string }
+
+export type MatterIntakeWriteRequest =
+  | { readonly action: 'clip-archive', readonly sourceText: string, readonly title?: string }
+  | { readonly action: 'downloads-import', readonly token: string }
+
+export type MatterIntakeWriteOutcome =
+  | { readonly state: 'archived', readonly relPath: string }
+  | {
+      readonly state: 'imported'
+      readonly relPath: string
+      readonly kind: string
+      readonly maskedColumnCount: number
+      readonly maskedCellCount: number
+    }
+  | { readonly state: 'refused', readonly code: string }
 
 /** Ticket 032 (US-165~167/170/171): the Sage-owned plan as a deliverable, its step readiness,
  *  and the read-only guide/environment facts. Accepting a plan is its own fact — it never
@@ -674,6 +841,9 @@ export interface ReadoutBuildStamp {
   readonly signingMode: string
   readonly notarized: boolean
   readonly updateFeedUrl?: string
+  readonly cloudCommerceBaseUrl?: string
+  readonly cloudCommerceWebsiteUrl?: string
+  readonly cloudStoreMcpUrl?: string
 }
 
 export type AppUpdaterState =
@@ -733,10 +903,10 @@ export interface ReadoutDiagnostics {
 /** A06: one import carries a whole document. The route's body cap derives from this bound. */
 export const MAX_KNOWLEDGE_IMPORT_CHARS = 300_000
 
-/** W9-B-2 / ADR-0517 D2: bounds for the skills install-extension file payload. */
-export const MAX_SKILL_INSTALL_FILES = 16
-export const MAX_SKILL_INSTALL_FILE_CHARS = 65_536
-export const MAX_SKILL_INSTALL_TOTAL_CHARS = 262_144
+/** W9-B-2 / ADR-0517 D2: bounds for the skills install-extension file payload (multi-file scripts/resources). */
+export const MAX_SKILL_INSTALL_FILES = 32
+export const MAX_SKILL_INSTALL_FILE_CHARS = 131_072
+export const MAX_SKILL_INSTALL_TOTAL_CHARS = 524_288
 /** Relative in-bundle path: no leading slash, no `..` segments, portable segment charset. */
 export const SKILL_INSTALL_PATH = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/u
 export const MAX_KNOWLEDGE_IMPORT_BYTES = 2 * 1024 * 1024
@@ -816,6 +986,15 @@ export type KnowledgeBaseCreateRequest =
     readonly mobilePairingAllowLan?: boolean
   }
   | {
+    /** B2: persist non-secret Embedding endpoint configuration while sealing optional API key. */
+    readonly kind: 'embedding-config-update'
+    readonly enabled?: boolean
+    readonly baseUrl?: string
+    readonly model?: string
+    readonly apiKey?: string
+    readonly clearApiKey?: boolean
+  }
+  | {
     readonly kind: 'base-rename'
     readonly baseId: string
     readonly name: string
@@ -845,6 +1024,8 @@ export type KnowledgeBaseCreateRequest =
     readonly usageProtocol?: string
     readonly unavailableFallbackText?: string
     readonly recommendedPresetRef?: string
+    readonly ownershipScope?: import('../domain/evo-contracts.js').KnowledgeOwnershipScope
+    readonly sourceRange?: import('../domain/evo-contracts.js').ExternalSourceRange
   }
   | {
     readonly kind: 'mcp-base-update'
@@ -854,6 +1035,8 @@ export type KnowledgeBaseCreateRequest =
     readonly usageProtocol?: string
     readonly unavailableFallbackText?: string
     readonly recommendedPresetRef?: string
+    readonly ownershipScope?: import('../domain/evo-contracts.js').KnowledgeOwnershipScope
+    readonly sourceRange?: import('../domain/evo-contracts.js').ExternalSourceRange
   }
   | {
     readonly kind: 'expert-binding-set'
@@ -1002,7 +1185,8 @@ export type MemoryWriteRequest =
     readonly source?: { readonly kind: string; readonly refId: string; readonly label: string }
   }
   | { readonly kind: 'item-remove'; readonly memoryId: string }
-  | { readonly kind: 'settings-update'; readonly autoMemory?: boolean; readonly distillModel?: string; readonly recallEnabled?: boolean }
+  | { readonly kind: 'items-clear-all' }
+  | { readonly kind: 'settings-update'; readonly autoMemory?: boolean; readonly distillModel?: string; readonly recallEnabled?: boolean; readonly promptOnNewMemory?: boolean }
   /** A16: one draft from a failure cluster. The store stamps the id and refuses duplicates. */
   | {
     readonly kind: 'proposal-create'
@@ -1143,7 +1327,7 @@ export type InboxDeliveryMode = 'realtime' | 'digest' | 'silent'
 export type InboxChannelWriteRequest =
   | {
     readonly kind: 'channel-create'
-    readonly type: 'feishu' | 'wecom'
+    readonly type: InboxChannelType
     readonly name: string
     /** ADR-0515 D3: absent means `file` (the shipped default); `platform` selects the
      *  Feishu/WeCom adapter and then requires `chatId` at poll time. */
@@ -1177,7 +1361,7 @@ export type InboxMessageWriteRequest =
   | {
     readonly kind: 'message-record'
     readonly channelId: string
-    readonly channelType: 'feishu' | 'wecom'
+    readonly channelType: InboxChannelType
     readonly externalId: string
     readonly senderName: string
     readonly text: string
@@ -1278,6 +1462,11 @@ export interface McpKnowledgeBinding {
   readonly unavailableFallbackText: string
   readonly recommendedPresetRef?: string
   readonly connectorRemoved?: boolean
+  /** T-W2-03: orthogonal ownership and controlled external range (UI-05 / UI-06). */
+  readonly ownershipScope?: import('../domain/evo-contracts.js').KnowledgeOwnershipScope
+  readonly sourceRange?: import('../domain/evo-contracts.js').ExternalSourceRange
+  readonly connectorRemovedReason?: string
+  readonly connectorRemovedAt?: string
 }
 
 export interface ExpertKnowledgeBindingRecord {
@@ -1497,6 +1686,7 @@ export type AutomationSchedule =
   | { readonly kind: 'manual' }
   | { readonly kind: 'minutes'; readonly everyMinutes: number }
   | { readonly kind: 'daily'; readonly time: string; readonly timeZone?: string }
+  | { readonly kind: 'monthly'; readonly day: number; readonly time: string; readonly timeZone?: string }
   | { readonly kind: 'weekly'; readonly weekdays: readonly number[]; readonly time: string; readonly timeZone?: string }
   | { readonly kind: 'cron'; readonly expression: string; readonly timeZone?: string }
 
@@ -1507,6 +1697,11 @@ export interface AutomationDefinition {
   readonly name: string
   readonly schedule: AutomationSchedule
   readonly playbookRef: string | null
+  /** T-W4-04 (E11): `playbook_ref` is the legacy default; `workflow_ref` stores only a
+   *  reference, its inputs and an optional threshold. */
+  readonly contentKind?: AutomationContentKind
+  /** Present exactly when `contentKind` is `workflow_ref`. */
+  readonly workflow?: AutomationWorkflowRef
   readonly enabled: boolean
   readonly nextRunAt: string | null
   readonly misfirePolicy?: AutomationMisfirePolicy
@@ -1562,6 +1757,8 @@ export type AutomationWriteRequest =
       readonly name: string
       readonly schedule: AutomationSchedule
       readonly playbookRef: string | null
+      readonly contentKind?: AutomationContentKind
+      readonly workflow?: AutomationWorkflowRef
       readonly enabled: boolean
       readonly misfirePolicy?: AutomationMisfirePolicy
       readonly wakeWhenClosed?: boolean
@@ -1667,6 +1864,7 @@ export type DomainSourceSavePayload =
     readonly expertRef?: string | null
     readonly matterRef?: string | null
     readonly enabled?: boolean
+    readonly autoDispatch?: boolean
   }
   | {
     readonly sourceType: 'schedule'
@@ -1675,6 +1873,7 @@ export type DomainSourceSavePayload =
     readonly expertRef?: string | null
     readonly matterRef?: string | null
     readonly enabled?: boolean
+    readonly autoDispatch?: boolean
   }
   | {
     readonly sourceType: 'webhook'
@@ -1686,6 +1885,7 @@ export type DomainSourceSavePayload =
     readonly expertRef?: string | null
     readonly matterRef?: string | null
     readonly enabled?: boolean
+    readonly autoDispatch?: boolean
   }
 
 /** T9 + E2E-12: the domain writes — human Ticket decision (`decide`, optional `operation` for compat) and local Source CRUD (`source-save`/`toggle`/`remove`). */
@@ -2176,9 +2376,11 @@ export function parseShortcutSettingsPatch(value: unknown): Partial<ShortcutSett
 export interface UsageThresholdValues {
   readonly planRemainingPercent: number | null
   readonly resourcesRemainingPercent: number | null
+  /** Stitch A13: optional configurable context-window amber warning watermark (75% or 90%). */
+  readonly contextWarningPercent?: 75 | 90
 }
 
-export const USAGE_THRESHOLD_KEYS = ['planRemainingPercent', 'resourcesRemainingPercent'] as const
+export const USAGE_THRESHOLD_KEYS = ['planRemainingPercent', 'resourcesRemainingPercent', 'contextWarningPercent'] as const
 
 export const USAGE_THRESHOLD_DEFAULTS: UsageThresholdValues = {
   planRemainingPercent: null,
@@ -2190,20 +2392,25 @@ function isPercentOrNull(value: unknown): value is number | null {
     || (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100)
 }
 
+function isContextWarningPercent(value: unknown): value is 75 | 90 {
+  return value === 75 || value === 90
+}
+
 /** Read side: per-key fallback to `null`, so a hand-edited percent outside 0-100 drops only
  *  itself instead of half-adopting the pair. */
 export function readUsageThresholdValues(value: unknown): UsageThresholdValues {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return USAGE_THRESHOLD_DEFAULTS
   const record = value as Record<string, unknown>
-  const pick = (key: keyof UsageThresholdValues): number | null =>
+  const pick = (key: 'planRemainingPercent' | 'resourcesRemainingPercent'): number | null =>
     isPercentOrNull(record[key]) ? record[key] : null
   return {
     planRemainingPercent: pick('planRemainingPercent'),
     resourcesRemainingPercent: pick('resourcesRemainingPercent'),
+    ...(isContextWarningPercent(record.contextWarningPercent) ? { contextWarningPercent: record.contextWarningPercent } : {}),
   }
 }
 
-/** The closed write grammar: the two percent keys, nothing else, at least one. An out-of-range
+/** The closed write grammar: the allowed keys, nothing else, at least one. An out-of-range
  *  number is a refusal rather than a clamp — silently rewriting the user's 250 into 100 would hide
  *  the typo that produced it. */
 export function parseUsageThresholdPatch(value: unknown): Partial<UsageThresholdValues> | undefined {
@@ -2212,7 +2419,13 @@ export function parseUsageThresholdPatch(value: unknown): Partial<UsageThreshold
   const keys = Object.keys(record)
   if (keys.length === 0 || keys.length > USAGE_THRESHOLD_KEYS.length) return undefined
   if (!keys.every((key) => (USAGE_THRESHOLD_KEYS as readonly string[]).includes(key))) return undefined
-  if (!keys.every((key) => isPercentOrNull(record[key]))) return undefined
+  for (const key of keys) {
+    if (key === 'contextWarningPercent') {
+      if (!isContextWarningPercent(record[key])) return undefined
+    } else if (!isPercentOrNull(record[key])) {
+      return undefined
+    }
+  }
   return record as Partial<UsageThresholdValues>
 }
 
@@ -2284,6 +2497,12 @@ export function parseTokenLimitPatch(value: unknown): Partial<LocalTokenLimitVal
  *  and the user's market/channel/category picks. It lives in the settings document, not the
  *  display preferences, because the picks are profile data — they decide which experts and
  *  assignment examples the product recommends, not how a fact is drawn. */
+export const ONBOARDING_MARKETS = ['美国', '德国', '英国', '法国', '日本', '东南亚', '中东', '其他'] as const
+export const ONBOARDING_CHANNELS = ['Amazon', '独立站', 'TikTok Shop', 'Temu', '线下零售', 'B2B 批发'] as const
+export const ONBOARDING_CATEGORIES = ['家用小家电', '个护美妆', '母婴', '户外运动', '家居', '3C 配件'] as const
+export const ONBOARDING_CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'CNY'] as const
+export type OnboardingCurrency = (typeof ONBOARDING_CURRENCIES)[number]
+
 export interface OnboardingSettingsValues {
   readonly completed: boolean
   readonly step: number
@@ -2294,15 +2513,12 @@ export interface OnboardingSettingsValues {
    *  it lives beside the wizard facts because both answer "has the user seen this first-run
    *  surface", not because it is a wizard step or a profile pick. */
   readonly credentialPromptDismissed: boolean
+  /** Stitch 2.7 (`app_74`/`app_99`): optional profile role title & settlement currency. */
+  readonly roleTitle?: string
+  readonly defaultCurrency?: OnboardingCurrency
 }
 
-/** The S002 option lists are closed sets: the wizard offers exactly these chips, so the wire
- *  grammar refuses anything else instead of storing free text nobody can render. */
-export const ONBOARDING_MARKETS = ['美国', '德国', '英国', '法国', '日本', '东南亚', '中东', '其他'] as const
-export const ONBOARDING_CHANNELS = ['Amazon', '独立站', 'TikTok Shop', 'Temu', '线下零售', 'B2B 批发'] as const
-export const ONBOARDING_CATEGORIES = ['家用小家电', '个护美妆', '母婴', '户外运动', '家居', '3C 配件'] as const
-
-export const ONBOARDING_KEYS = ['completed', 'step', 'markets', 'channels', 'categories', 'credentialPromptDismissed'] as const
+export const ONBOARDING_KEYS = ['completed', 'step', 'markets', 'channels', 'categories', 'credentialPromptDismissed', 'roleTitle', 'defaultCurrency'] as const
 
 export const ONBOARDING_DEFAULTS: OnboardingSettingsValues = {
   completed: false,
@@ -2328,6 +2544,13 @@ export function readOnboardingSettingsValues(value: unknown): OnboardingSettings
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return ONBOARDING_DEFAULTS
   const record = value as Record<string, unknown>
   const step = record.step
+  const roleTitle = typeof record.roleTitle === 'string' && record.roleTitle.trim() !== '' && record.roleTitle.length <= 60
+    ? record.roleTitle.trim()
+    : undefined
+  const defaultCurrency = typeof record.defaultCurrency === 'string'
+    && (ONBOARDING_CURRENCIES as readonly string[]).includes(record.defaultCurrency)
+    ? (record.defaultCurrency as OnboardingCurrency)
+    : undefined
   return {
     completed: record.completed === true,
     step: typeof step === 'number' && Number.isInteger(step) && step >= 1 && step <= 3 ? step : 1,
@@ -2335,10 +2558,12 @@ export function readOnboardingSettingsValues(value: unknown): OnboardingSettings
     channels: pickClosedList(record.channels, ONBOARDING_CHANNELS),
     categories: pickClosedList(record.categories, ONBOARDING_CATEGORIES),
     credentialPromptDismissed: record.credentialPromptDismissed === true,
+    ...(roleTitle === undefined ? {} : { roleTitle }),
+    ...(defaultCurrency === undefined ? {} : { defaultCurrency }),
   }
 }
 
-/** The closed write grammar: the five onboarding keys, at least one. Lists must already be
+/** The closed write grammar: the onboarding keys, at least one. Lists must already be
  *  members of the S002 option sets — the wizard sends complete selections, so a patch replaces
  *  the list wholesale rather than merging. */
 export function parseOnboardingPatch(value: unknown): Partial<OnboardingSettingsValues> | undefined {
@@ -2353,6 +2578,8 @@ export function parseOnboardingPatch(value: unknown): Partial<OnboardingSettings
   if ('channels' in record && !isClosedPickList(record.channels, ONBOARDING_CHANNELS)) return undefined
   if ('categories' in record && !isClosedPickList(record.categories, ONBOARDING_CATEGORIES)) return undefined
   if ('credentialPromptDismissed' in record && typeof record.credentialPromptDismissed !== 'boolean') return undefined
+  if ('roleTitle' in record && (typeof record.roleTitle !== 'string' || record.roleTitle.length > 60)) return undefined
+  if ('defaultCurrency' in record && (typeof record.defaultCurrency !== 'string' || !(ONBOARDING_CURRENCIES as readonly string[]).includes(record.defaultCurrency))) return undefined
   return record as Partial<OnboardingSettingsValues>
 }
 
@@ -2378,6 +2605,7 @@ export interface NotificationSettingsValues {
   readonly dndEnd: string
   readonly badgeNeedsAction: boolean
   readonly inboxWakeTier?: 'digest' | 'todo' | 'proactive'
+  readonly feishuForwardAfter3m?: boolean
 }
 
 export const NOTIFICATION_MATRIX_TYPES = ['needsAction', 'taskDone', 'mention', 'billing'] as const
@@ -2387,7 +2615,7 @@ export const NOTIFICATION_KEYS = [
   'taskDoneInApp', 'taskDonePush', 'taskDoneEmail',
   'mentionInApp', 'mentionPush', 'mentionEmail',
   'billingInApp', 'billingPush', 'billingEmail',
-  'dndEnabled', 'dndStart', 'dndEnd', 'badgeNeedsAction', 'inboxWakeTier',
+  'dndEnabled', 'dndStart', 'dndEnd', 'badgeNeedsAction', 'inboxWakeTier', 'feishuForwardAfter3m',
 ] as const
 
 /** Defaults: in-app reminders on (the notification center exists), push/email off (no delivery
@@ -2410,10 +2638,13 @@ function isClockTime(value: unknown): value is string {
 export function readNotificationSettingsValues(value: unknown): NotificationSettingsValues {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return NOTIFICATION_DEFAULTS
   const record = value as Record<string, unknown>
-  const pick = (key: Exclude<keyof NotificationSettingsValues, 'dndStart' | 'dndEnd' | 'inboxWakeTier'>): boolean =>
+  const pick = (key: Exclude<keyof NotificationSettingsValues, 'dndStart' | 'dndEnd' | 'inboxWakeTier' | 'feishuForwardAfter3m'>): boolean =>
     typeof record[key] === 'boolean' ? record[key] as boolean : NOTIFICATION_DEFAULTS[key]
   const wakeTier = record.inboxWakeTier === 'digest' || record.inboxWakeTier === 'todo' || record.inboxWakeTier === 'proactive'
     ? record.inboxWakeTier
+    : undefined
+  const feishuForwardAfter3m = typeof record.feishuForwardAfter3m === 'boolean'
+    ? record.feishuForwardAfter3m
     : undefined
   return {
     needsActionInApp: pick('needsActionInApp'), needsActionPush: pick('needsActionPush'), needsActionEmail: pick('needsActionEmail'),
@@ -2425,6 +2656,7 @@ export function readNotificationSettingsValues(value: unknown): NotificationSett
     dndEnd: isClockTime(record.dndEnd) ? record.dndEnd : NOTIFICATION_DEFAULTS.dndEnd,
     badgeNeedsAction: pick('badgeNeedsAction'),
     ...(wakeTier === undefined ? {} : { inboxWakeTier: wakeTier }),
+    ...(feishuForwardAfter3m === undefined ? {} : { feishuForwardAfter3m }),
   }
 }
 
@@ -2481,11 +2713,27 @@ export function parseAccessibilityPatch(value: unknown): Partial<AccessibilitySe
 }
 
 /** ADR-0642 (SRG-03): bounded device-local UI continuity state (`sage.settings.v1` seventh family). */
+export const MODEL_ROUTING_STRATEGIES = ['balanced', 'deep', 'fast'] as const
+export type ModelRoutingStrategy = (typeof MODEL_ROUTING_STRATEGIES)[number]
+
+export const UPDATE_CHANNELS = ['stable', 'beta'] as const
+export type UpdateChannel = (typeof UPDATE_CHANNELS)[number]
+
+export const STAGE_MODEL_KEYS = ['primary', 'deepAnalysis', 'structuredData'] as const
+export type StageModelKey = (typeof STAGE_MODEL_KEYS)[number]
+
 export interface UiSessionSettingsValues {
   readonly draftsByMatter: Readonly<Record<string, string>>
   readonly commandRecents: readonly string[]
   readonly sidebarCollapsed: boolean
   readonly expandedSidebarGroups: readonly string[]
+  readonly modelRoutingStrategy?: ModelRoutingStrategy
+  readonly stageModelPrefs?: Readonly<Partial<Record<StageModelKey, string>>>
+  readonly securityTouchIdConfirm?: boolean
+  readonly securityNewDeviceAlert?: boolean
+  readonly securityIdleLock15m?: boolean
+  readonly updateChannel?: UpdateChannel
+  readonly globalQuickLaunchShortcut?: string
 }
 
 export const MAX_UI_SESSION_DRAFTS = 16
@@ -2529,14 +2777,48 @@ function sanitizeUiSessionIdList(raw: unknown, maxItems: number, maxChars: numbe
   return out
 }
 
+function sanitizeStageModelPrefs(raw: unknown): Readonly<Partial<Record<StageModelKey, string>>> | undefined {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const out: Partial<Record<StageModelKey, string>> = {}
+  let hasEntry = false
+  for (const key of STAGE_MODEL_KEYS) {
+    const val = (raw as Record<string, unknown>)[key]
+    if (typeof val === 'string' && val.trim() !== '' && val.length <= 120) {
+      out[key] = val.trim()
+      hasEntry = true
+    }
+  }
+  return hasEntry ? out : undefined
+}
+
 export function readUiSessionSettingsValues(value: unknown): UiSessionSettingsValues {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return UI_SESSION_SETTINGS_DEFAULTS
   const record = value as Record<string, unknown>
+  const modelRoutingStrategy = typeof record.modelRoutingStrategy === 'string'
+    && (MODEL_ROUTING_STRATEGIES as readonly string[]).includes(record.modelRoutingStrategy)
+    ? (record.modelRoutingStrategy as ModelRoutingStrategy)
+    : undefined
+  const stageModelPrefs = sanitizeStageModelPrefs(record.stageModelPrefs)
+  const updateChannel = typeof record.updateChannel === 'string'
+    && (UPDATE_CHANNELS as readonly string[]).includes(record.updateChannel)
+    ? (record.updateChannel as UpdateChannel)
+    : undefined
+  const globalQuickLaunchShortcut = typeof record.globalQuickLaunchShortcut === 'string'
+    && record.globalQuickLaunchShortcut.trim() !== '' && record.globalQuickLaunchShortcut.length <= 40
+    ? record.globalQuickLaunchShortcut.trim()
+    : undefined
   return {
     draftsByMatter: sanitizeUiSessionDrafts(record.draftsByMatter),
     commandRecents: sanitizeUiSessionIdList(record.commandRecents, MAX_UI_SESSION_COMMAND_RECENTS, 64),
     sidebarCollapsed: typeof record.sidebarCollapsed === 'boolean' ? record.sidebarCollapsed : false,
     expandedSidebarGroups: sanitizeUiSessionIdList(record.expandedSidebarGroups, MAX_UI_SESSION_SIDEBAR_GROUPS, 128),
+    ...(modelRoutingStrategy === undefined ? {} : { modelRoutingStrategy }),
+    ...(stageModelPrefs === undefined ? {} : { stageModelPrefs }),
+    ...(typeof record.securityTouchIdConfirm === 'boolean' ? { securityTouchIdConfirm: record.securityTouchIdConfirm } : {}),
+    ...(typeof record.securityNewDeviceAlert === 'boolean' ? { securityNewDeviceAlert: record.securityNewDeviceAlert } : {}),
+    ...(typeof record.securityIdleLock15m === 'boolean' ? { securityIdleLock15m: record.securityIdleLock15m } : {}),
+    ...(updateChannel === undefined ? {} : { updateChannel }),
+    ...(globalQuickLaunchShortcut === undefined ? {} : { globalQuickLaunchShortcut }),
   }
 }
 
@@ -2545,7 +2827,19 @@ export function parseUiSessionPatch(value: unknown): Partial<UiSessionSettingsVa
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
   if (keys.length === 0) return undefined
-  const allowed = new Set(['draftsByMatter', 'commandRecents', 'sidebarCollapsed', 'expandedSidebarGroups'])
+  const allowed = new Set([
+    'draftsByMatter',
+    'commandRecents',
+    'sidebarCollapsed',
+    'expandedSidebarGroups',
+    'modelRoutingStrategy',
+    'stageModelPrefs',
+    'securityTouchIdConfirm',
+    'securityNewDeviceAlert',
+    'securityIdleLock15m',
+    'updateChannel',
+    'globalQuickLaunchShortcut',
+  ])
   if (!keys.every((key) => allowed.has(key))) return undefined
   let draftsByMatter: Readonly<Record<string, string>> | undefined
   if (Object.hasOwn(record, 'draftsByMatter')) {
@@ -2579,11 +2873,66 @@ export function parseUiSessionPatch(value: unknown): Partial<UiSessionSettingsVa
     if (!record.expandedSidebarGroups.every((item) => typeof item === 'string' && item.length > 0 && item.length <= 128)) return undefined
     expandedSidebarGroups = sanitizeUiSessionIdList(record.expandedSidebarGroups, MAX_UI_SESSION_SIDEBAR_GROUPS, 128)
   }
+  let modelRoutingStrategy: ModelRoutingStrategy | undefined
+  if (Object.hasOwn(record, 'modelRoutingStrategy')) {
+    if (typeof record.modelRoutingStrategy !== 'string' || !(MODEL_ROUTING_STRATEGIES as readonly string[]).includes(record.modelRoutingStrategy)) {
+      return undefined
+    }
+    modelRoutingStrategy = record.modelRoutingStrategy as ModelRoutingStrategy
+  }
+  let stageModelPrefs: Readonly<Partial<Record<StageModelKey, string>>> | undefined
+  if (Object.hasOwn(record, 'stageModelPrefs')) {
+    const rawStage = record.stageModelPrefs
+    if (rawStage === null || typeof rawStage !== 'object' || Array.isArray(rawStage)) return undefined
+    const stageKeys = Object.keys(rawStage as Record<string, unknown>)
+    if (!stageKeys.every((k) => (STAGE_MODEL_KEYS as readonly string[]).includes(k))) return undefined
+    const cleanedStage: Partial<Record<StageModelKey, string>> = {}
+    for (const k of stageKeys as StageModelKey[]) {
+      const v = (rawStage as Record<string, unknown>)[k]
+      if (typeof v !== 'string' || v.length > 120) return undefined
+      if (v.trim() !== '') cleanedStage[k] = v.trim()
+    }
+    stageModelPrefs = cleanedStage
+  }
+  let securityTouchIdConfirm: boolean | undefined
+  if (Object.hasOwn(record, 'securityTouchIdConfirm')) {
+    if (typeof record.securityTouchIdConfirm !== 'boolean') return undefined
+    securityTouchIdConfirm = record.securityTouchIdConfirm
+  }
+  let securityNewDeviceAlert: boolean | undefined
+  if (Object.hasOwn(record, 'securityNewDeviceAlert')) {
+    if (typeof record.securityNewDeviceAlert !== 'boolean') return undefined
+    securityNewDeviceAlert = record.securityNewDeviceAlert
+  }
+  let securityIdleLock15m: boolean | undefined
+  if (Object.hasOwn(record, 'securityIdleLock15m')) {
+    if (typeof record.securityIdleLock15m !== 'boolean') return undefined
+    securityIdleLock15m = record.securityIdleLock15m
+  }
+  let updateChannel: UpdateChannel | undefined
+  if (Object.hasOwn(record, 'updateChannel')) {
+    if (typeof record.updateChannel !== 'string' || !(UPDATE_CHANNELS as readonly string[]).includes(record.updateChannel)) {
+      return undefined
+    }
+    updateChannel = record.updateChannel as UpdateChannel
+  }
+  let globalQuickLaunchShortcut: string | undefined
+  if (Object.hasOwn(record, 'globalQuickLaunchShortcut')) {
+    if (typeof record.globalQuickLaunchShortcut !== 'string' || record.globalQuickLaunchShortcut.length > 40) return undefined
+    globalQuickLaunchShortcut = record.globalQuickLaunchShortcut.trim()
+  }
   return {
     ...(draftsByMatter === undefined ? {} : { draftsByMatter }),
     ...(commandRecents === undefined ? {} : { commandRecents }),
     ...(sidebarCollapsed === undefined ? {} : { sidebarCollapsed }),
     ...(expandedSidebarGroups === undefined ? {} : { expandedSidebarGroups }),
+    ...(modelRoutingStrategy === undefined ? {} : { modelRoutingStrategy }),
+    ...(stageModelPrefs === undefined ? {} : { stageModelPrefs }),
+    ...(securityTouchIdConfirm === undefined ? {} : { securityTouchIdConfirm }),
+    ...(securityNewDeviceAlert === undefined ? {} : { securityNewDeviceAlert }),
+    ...(securityIdleLock15m === undefined ? {} : { securityIdleLock15m }),
+    ...(updateChannel === undefined ? {} : { updateChannel }),
+    ...(globalQuickLaunchShortcut === undefined ? {} : { globalQuickLaunchShortcut }),
   }
 }
 
@@ -2655,6 +3004,12 @@ export interface ExtensionEntry {
   readonly displayName: string
   readonly version: string
   readonly origin: 'user' | 'local-upload'
+  /** T-W7-03 (Stitch A16): declared controlled extension points (the five registered seams). */
+  readonly extensionPoints?: readonly string[]
+  /** Declared capability contributions; absent is "not declared", never an empty claim. */
+  readonly declaredSkills?: readonly string[]
+  readonly declaredConnectors?: readonly string[]
+  readonly declaredTools?: readonly string[]
 }
 
 export type ExtensionsCategoryState =
@@ -3398,6 +3753,10 @@ export type McpRouteWriteRequest =
     readonly credentialWrites?: Readonly<Record<string, string>>
     readonly allowFeedbackWithReadonly?: boolean
     readonly autoCreateKnowledgeBase?: McpAutoCreateKnowledgeBaseInput
+    /** T-W2-02: labelled multi-store identity; omitted keeps the legacy defaults. */
+    readonly connectorType?: string
+    readonly accountId?: string
+    readonly permissionTier?: 'read_only' | 'draft_write'
   }
   | {
     readonly action: 'probe'
@@ -3417,6 +3776,25 @@ export type McpRouteWriteRequest =
   | { readonly action: 'restart-host', readonly force?: boolean }
   | { readonly action: 'oauth-start', readonly serverName: string, readonly url: string, readonly clientId?: string, readonly scope?: string }
   | { readonly action: 'oauth-refresh', readonly serverName: string, readonly url: string, readonly clientId?: string }
+  /** T-W2-02: delete local credentials first; the remote RFC 7009 call is a separate honest axis. */
+  | { readonly action: 'oauth-revoke', readonly serverName: string }
+  /** MCP-HOST-02: 4-step admission smoke check (handshake, tools/list, secret echo, annotations). */
+  | {
+    readonly action: 'smoke-check'
+    readonly connectorId?: string
+    readonly productSlug: string
+    readonly tier?: import('../base/mcp-universal-contract.js').ConnectorTier
+    readonly transport: import('../base/mcp-universal-contract.js').UniversalTransport
+    readonly url?: string
+    readonly headers?: Readonly<Record<string, string>>
+    readonly toolsets?: readonly string[]
+    readonly waitBudgetSec?: number
+    readonly command?: string
+    readonly args?: readonly string[]
+    readonly cwd?: string
+    readonly env?: Readonly<Record<string, string>>
+    readonly unannotatedToolFallback?: import('../base/mcp-universal-contract.js').UnannotatedToolFallback
+  }
 
 /** T17 (ADR-0486): the closed `/.sage/extensions/install` write grammar — one third-party
  *  dependency plus its mount-row id. `peerRange` is the card's declared engines.dsh claim
@@ -3567,6 +3945,15 @@ export interface ApprovalCardView {
   readonly withdrawable: boolean
   readonly raisedAt: string
   readonly summary?: ApprovalSummaryView
+  /** T-W6-01: present when this wait is a locally minted chat business action. The dock then
+   *  renders the amber 状态待核定 card instead of the tool-call approval copy. */
+  readonly businessAction?: ApprovalBusinessActionView
+}
+
+export interface ApprovalBusinessActionView {
+  readonly actionId: string
+  readonly intent: string
+  readonly label: string
 }
 
 /** CUX-14 (ADR-0585 §6 #12): post-turn follow-up suggestions read request and verdict. */
@@ -3617,8 +4004,9 @@ export interface ApprovalReceiptView {
   /** true when the receipt offers verification instead of the decision buttons. */
   readonly verifyOnly: boolean
   /** B03: `grant` means a recorded grant auto-answered this wait — the audit distinction
-   *  between the user clicking and a standing authorization covering it. */
-  readonly via?: 'user' | 'grant'
+   *  between the user clicking and a standing authorization covering it. `remote-im` means a
+   *  verified IM principal spent a single-use remote approval code (S054). */
+  readonly via?: 'user' | 'grant' | 'remote-im'
 }
 
 export interface ApprovalStatus {
@@ -3845,6 +4233,7 @@ export type CompanionBrowserRequest =
   | { readonly action: 'companion-navigate'; readonly url: string; readonly bounds?: CompanionBrowserBounds }
   | { readonly action: 'companion-bounds'; readonly bounds: CompanionBrowserBounds }
   | { readonly action: 'companion-extract' }
+  | { readonly action: 'companion-capture' }
   | { readonly action: 'companion-close' }
 
 export type ExternalLinkRouteRequest =
@@ -3856,6 +4245,7 @@ export type CompanionBrowserOutcome =
   | { readonly state: 'ready'; readonly url: string; readonly title: string }
   | { readonly state: 'updated' }
   | { readonly state: 'extracted'; readonly url: string; readonly title: string; readonly markdown: string; readonly excerpt: string }
+  | { readonly state: 'captured'; readonly url: string; readonly title: string; readonly width: number; readonly height: number; readonly byteLength: number; readonly capturedAt: string; readonly excerpt: string }
   | { readonly state: 'closed' }
   | { readonly state: 'refused'; readonly code: string }
 
@@ -3875,6 +4265,15 @@ export interface ToolResultImageField { readonly kind: 'image', readonly name: s
  *  ref): the row stays, the entry does not — and it is never replaced by substitute rendering. */
 export interface ToolResultRefusedField { readonly kind: 'refused', readonly code: string }
 
+/** UI-T14 (T-W3-01): a table / key-values declaration whose shape could not be admitted. The
+ *  entry is not dropped and nothing is approximated: the sanitized structural summary rides in
+ *  `techDetail`, rendered only inside a collapsed `.sage-tech-detail-flat` diagnostic area. */
+export interface ToolResultFallbackField {
+  readonly kind: 'fallback'
+  readonly code: string
+  readonly techDetail: string
+}
+
 export type ToolResultField =
   | ToolResultTextField
   | ToolResultKeyValuesField
@@ -3882,6 +4281,7 @@ export type ToolResultField =
   | ToolResultLinkField
   | ToolResultImageField
   | ToolResultRefusedField
+  | ToolResultFallbackField
 
 export interface ToolResultView {
   readonly resultId: string
@@ -3892,6 +4292,24 @@ export interface ToolResultView {
   readonly turn: number | null
   readonly state: 'read'
   readonly fields: readonly ToolResultField[]
+  /** T-W6-01: a structured business payload that already passed the negative-control guards.
+   *  Present = the card projection consumes it; `fields` then carries only diagnostics. */
+  readonly businessCard?: ToolResultBusinessCard
+}
+
+/** T-W6-01: the four structured business outputs with a renderer card home. The DTOs themselves
+ *  live in `domain/evo-contracts.ts`; this union only names the projection slot. */
+export type ToolResultBusinessCard =
+  | { readonly kind: 'commerce-diagnostics', readonly diagnostics: CommerceDiagnosticsDTO }
+  | { readonly kind: 'market-insights', readonly items: readonly MarketInsightItemDTO[] }
+  | { readonly kind: 'content-review', readonly report: ContentReviewReportDTO }
+  | { readonly kind: 'knowledge-coverage', readonly coverage: KnowledgeCoverageSummaryDTO }
+
+/** T-W6-01: a business action prepared for the controlled approval flow. The intent stays the
+ *  backend whitelist enum; the payload never crosses to the card surface. */
+export interface BusinessActionIntentV1 {
+  readonly matterRef: string
+  readonly businessAction: DiagnosticAction
 }
 
 export interface ToolResultUnsupportedView {
@@ -4006,6 +4424,12 @@ export type SideChatReturnOutcome =
  * a count and nothing resembling completion semantics (US-094). */
 export type MatterListPartition = 'action' | 'in-progress' | 'acceptance'
 
+/** The persisted terminal declaration a matter carries. `completed` and `cancelled` are the two
+ *  values the archive store already records (`ground: completed | stopped`); the domain
+ *  `BusinessMatterConclusion` uses the same vocabulary. A matter without a terminal record keeps
+ *  `null` — the list never derives completion from activity or title. */
+export type MatterTerminalState = 'completed' | 'cancelled'
+
 /** The fact that put an item into 待我处理; `ref` points at the record to examine (US-093). */
 export type MatterListTrigger =
   | { readonly kind: 'attempt-unknown', readonly ref: string }
@@ -4032,6 +4456,13 @@ export interface MatterListItem {
    *  (`archivedOf`). The lifecycle is presentation membership only — it is not the session's
    *  pause fact and not any hide preference (US-154). */
   readonly lifecycle: 'active' | 'archived'
+  /** The persisted terminal declaration, read from the same archive entry's `ground`.
+   *  `null` when no terminal record exists — never inferred from partition or archive alone. */
+  readonly terminal: MatterTerminalState | null
+  /** The active expert binding plus the experts who already reviewed this matter, both from
+   *  persisted records (context binding `activePresetId`, review reports `expertIds`). Empty means
+   *  no binding was ever recorded — the row renders no avatar. */
+  readonly expertIds: readonly string[]
   readonly updatedAt: string
   /** S2-7/S2-8 (Figma 备注帧 24/25): the matter-admin pin fact. False when the admin store
    *  has no pin for this matter — never inferred from order or title. */
@@ -4051,7 +4482,7 @@ export interface MatterListItem {
  *  all null until a real message or annotation sets them. */
 export interface MatterInboxLink {
   readonly source: {
-    readonly channelType: 'feishu' | 'wecom'
+    readonly channelType: InboxChannelType
     readonly channelId: string
     readonly senderName: string
   }
@@ -4176,7 +4607,16 @@ export interface MatterListState {
   /** unavailable-first: no store, no list — never fixture rows (US-096). */
   readonly code: string | null
   readonly items: readonly MatterListItem[]
-  readonly counts: { readonly action: number, readonly inProgress: number, readonly acceptance: number }
+  /** `all` is the visible roster size; the five state chips read these exact fields. The three
+   *  active partitions count only non-terminal items, so a terminal row is never also 进行中. */
+  readonly counts: {
+    readonly all: number
+    readonly action: number
+    readonly inProgress: number
+    readonly acceptance: number
+    readonly completed: number
+    readonly cancelled: number
+  }
 }
 
 /** Ticket 006: the outcome of stop/resume. `drained` went back to 待继续; `consumed` was taken by
@@ -4250,6 +4690,11 @@ export type DraftConvertOutcome =
 export type ActionConfirmationPrepareOutcome =
   | { readonly state: 'prepared', readonly card: ActionConfirmationCard }
   | { readonly state: 'refused', readonly code: 'confirmation-unavailable' | (string & {}) }
+
+/** T-W6-01: a prepared business action carries the approval card the ActionDock renders. */
+export type BusinessActionPrepareOutcome =
+  | { readonly state: 'prepared', readonly card: ApprovalCardView }
+  | { readonly state: 'refused', readonly code: string }
 
 /** Ticket 025: the draft flow's card; refusals mirror the convert gate's own states. */
 export type DraftConfirmationOutcome =
@@ -4390,6 +4835,12 @@ export type RuntimeCapabilitiesStatus =
       readonly pairingUrl?: string | null
       readonly pairingLanEnabled?: boolean
       readonly pairingQrSvg?: string | null
+      readonly embeddingConfig?: {
+        readonly enabled: boolean
+        readonly baseUrl: string
+        readonly model: string
+        readonly hasApiKey: boolean
+      }
     }
   | { readonly state: 'unavailable'; readonly code: 'runtime-capabilities-unavailable' }
 
@@ -4638,7 +5089,7 @@ export interface ServiceProviders {
    *  book, device-local behind local-system admission. Reads answer records plus the
    *  effective price book; writes are the two named acts above. */
   readonly cloudCommerceRead: (request: import('./cloud-commerce-contracts.js').CloudCommerceRequest) => Promise<Response>
-  readonly cloudCommerceOpenWebsite: () => Promise<Response>
+  readonly cloudCommerceAction: (action: import('./cloud-commerce-contracts.js').CloudCommerceAction) => Promise<Response>
   readonly billingRead: () => Promise<Response>
   readonly billingWrite: (request: BillingWriteRequest) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
@@ -4670,7 +5121,7 @@ export interface ServiceProviders {
    *  Ticket 025: once the confirmation store is wired, it also carries the one-time credential. */
   readonly convertDraft: (request: { readonly draftId: string, readonly confirmationId?: string }) => Promise<Response>
   /** Ticket 025: prepare the single pre-execution card for one exact intent / for the draft. */
-  readonly prepareActionConfirmation: (intent: SageActionIntentV2) => Promise<Response>
+  readonly prepareActionConfirmation: (intent: SageActionIntentV2 | BusinessActionIntentV1) => Promise<Response>
   readonly prepareDraftConfirmation: (request: { readonly draftId: string }) => Promise<Response>
   readonly kickoffPlanDraft: (request: { readonly draftId: string }) => Promise<Response>
   /** Ticket 011: the named link operations — add, remove, set/clear the default environment. */
@@ -4678,9 +5129,9 @@ export interface ServiceProviders {
   /** Ticket 003: reconcile the open creation attempt of one draft (same request, no replay). */
   readonly reconcileDraft: (request: { readonly draftId: string }) => Promise<Response>
   /** Ticket 005 (US-012): admit one prompt; the answer is an acknowledgement, nothing more. */
-  readonly sendSessionPrompt: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string }) => Promise<Response>
+  readonly sendSessionPrompt: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent }) => Promise<Response>
   /** Ticket 006: stop (cancel + drain into 待继续) and resume (dispatch in order). */
-  readonly stopSession: (request: { readonly matterRef: string }) => Promise<Response>
+  readonly stopSession: (request: { readonly matterRef: string, readonly subSessionId?: string }) => Promise<Response>
   readonly resumeSession: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<Response>
   /** C14 (ADR-0546 B3): rename one matter's bound session — a metadata write; the durable
    *  `session/title` event the base writes is the single title fact. */
@@ -4736,6 +5187,10 @@ export interface ServiceProviders {
   readonly diffEditDraft: (request: { readonly draftId: string }) => Promise<Response>
   readonly prepareEditDraftWriteback: (request: { readonly draftId: string }) => Promise<Response>
   readonly writebackEditDraft: (request: { readonly draftId: string, readonly confirmationId?: string, readonly action?: 'undo' }) => Promise<Response>
+  /** T-W3-04: the isolated spreadsheet review. The local runner admits open/read/discard; confirm
+   *  is the one protected-effect write and runs the session-core precheck in composition. */
+  readonly excelDiffReview: (request: ExcelDiffLocalRequest) => Promise<Response>
+  readonly confirmExcelDiff: (request: { readonly reviewId: string }) => Promise<Response>
   /** Ticket 029: matter administration — one archive, one restore, one batch, one rename. */
   readonly archiveMatter: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => Promise<Response>
   readonly restoreMatter: (request: { readonly matterRef: string }) => Promise<Response>
@@ -4812,10 +5267,17 @@ export interface ServiceProviders {
   /** Ticket 032: the plan deliverable + its two-stage step dispatch. */
   readonly createPlan: (request: { readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }) => Promise<Response>
   readonly acceptPlan: (request: { readonly planId: string }) => Promise<Response>
+  readonly updatePlan: (request: { readonly planId: string, readonly title: string, readonly steps: readonly string[] }) => Promise<Response>
   readonly preparePlanStep: (request: { readonly planId: string, readonly stepNo: number }) => Promise<Response>
   readonly executePlanStep: (request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }) => Promise<Response>
   /** Ticket 033: the controlled external-link entry + BC-11 companion WebContentsView actions. */
   readonly openExternalLink: (request: ExternalLinkRouteRequest) => Promise<Response>
+  /** SAGE-W4-01: device-local store registry behind local-system admission. */
+  readonly commerceStores: (request: CommerceStoresRequest) => Promise<Response>
+  /** SAGE-W4-04: metadata-only Downloads scan, full projection-read admission. */
+  readonly matterIntakeScan: () => Promise<Response>
+  /** SAGE-W4-03/04: matter-scoped archive/import write behind session-core precheck. */
+  readonly matterIntakeWrite: (request: MatterIntakeWriteRequest) => Promise<Response>
   /** Ticket 033: move the SAME loaded preview between panel and full view (no reload). */
   readonly fullscreenArtifact: (request: { readonly on: boolean }) => Promise<Response>
   /** Ticket 044: open/close the separate preview window (the same loaded version, explicit only). */
@@ -4823,7 +5285,7 @@ export interface ServiceProviders {
   readonly artifactWindowClose: () => Promise<Response>
   /** The business dispatch; ticket 025 added the one-time credential the gate consumes. */
   readonly dispatch: (intent: SageDispatchIntent, confirmationId?: string) => Promise<Response>
-  readonly login: () => Promise<Response>
+  readonly login: (mode?: 'local-byok') => Promise<Response>
   readonly logout: () => Promise<Response>
 }
 
@@ -4868,7 +5330,7 @@ export type GraphEntityStatus = 'current' | 'superseded'
 export type GraphEdgeKind = 'belongs-to' | 'requires' | 'plans-enter' | 'channel' | 'references'
 export type GraphComputedEdgeKind = 'collaborates' | 'handoff' | 'executed-collaborates' | 'executed-handoff'
 
-export type InboxChannelType = 'feishu' | 'wecom'
+export type InboxChannelType = 'feishu' | 'wecom' | 'dingtalk' | 'telegram'
 /** A13: how a channel's messages are ingested — `file` reads the local drop directory;
  *  `platform` waits for an approved Feishu/WeCom adapter. One declaration, imported by
  *  main and the renderer. */
@@ -4889,3 +5351,7 @@ export interface MemorySource {
   readonly refId: string
   readonly label: string
 }
+
+/** T-W4-02-WIRE: the Store action grammar stays in its own contract module; renderer code may
+ *  import the type here because `appservice/contracts` is an admitted renderer dependency. */
+export type { CloudCommerceAction } from './cloud-commerce-contracts.js'

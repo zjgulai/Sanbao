@@ -190,9 +190,13 @@ describe('matter projection slot (WT-02D.1)', () => {
       'cancelAttachment',
       'closeArtifact',
       // BC-19: personal cloud read and main-configured website opening.
-      'cloudCommerceOpenWebsite',
+      'cloudCommerceAction',
       'cloudCommerceRead',
       'collaborationWrite',
+      // ADR-0669 (W4): device-local commerce store vault read/write surface.
+      'commerceStores',
+      // T-W3-04: the protected workbook confirm act.
+      'confirmExcelDiff',
       'convertDraft',
       'createDraft',
       'createFileReference',
@@ -209,6 +213,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'dispatch',
       // T9: the domain Ticket decide write (the read half rides the `domain` state slot).
       'domainWrite',
+      // T-W3-04: the device-local workbook review acts (open/read/discard).
+      'excelDiffReview',
       'executePlanStep',
       'expertsRead',
       'expertsWrite',
@@ -240,6 +246,9 @@ describe('matter projection slot (WT-02D.1)', () => {
       'listFileCandidates',
       'login',
       'logout',
+      // ADR-0669 (W4): zero-LLM matter intake scan + write (clip archive / downloads import).
+      'matterIntakeScan',
+      'matterIntakeWrite',
       // T6 (dsh-mcp-client): the local-patch server catalog read + save/delete write pair.
       'mcpRead',
       'mcpWrite',
@@ -316,6 +325,7 @@ describe('matter projection slot (WT-02D.1)', () => {
       'updateDraft',
       'updateEditDraft',
       'updatePendingInput',
+      'updatePlan',
       // E2E-12: Playbook in-place update verb behind session-core precheck.
       'updatePlaybook',
       'updateQueueItem',

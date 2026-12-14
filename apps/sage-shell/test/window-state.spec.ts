@@ -86,6 +86,7 @@ describe('UX-W3-1 window-state persistence & multi-display clamping (ADR-0638)',
   const secondary: WindowDisplayLike = { workArea: { x: 1440, y: 0, width: 1920, height: 1080 } }
 
   it('keeps reachable bounds inside the matched display workArea and enforces min size', () => {
+    expect(MIN_WINDOW_WIDTH).toBe(800)
     const clamped = clampWindowBounds(
       { x: 1500, y: 40, width: 640, height: 420 },
       [primary, secondary],
@@ -94,7 +95,7 @@ describe('UX-W3-1 window-state persistence & multi-display clamping (ADR-0638)',
     expect(clamped).toEqual({
       x: 1500,
       y: 40,
-      width: MIN_WINDOW_WIDTH,
+      width: 800,
       height: MIN_WINDOW_HEIGHT,
     })
   })

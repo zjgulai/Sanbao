@@ -348,7 +348,9 @@ describe('linking is a metadata-only act (US-070) and leaves references alone', 
       expect(wiring.includes(banned), `wiring: ${banned}`).toBe(false)
     }
     // The fold the link path uses is the same follow-stream reader the state projection uses.
-    expect(wiring).toContain("readWorkspaceList((endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame))")
+    // T-W1-03-DATA B3 added an optional second argument (the realpath resolver); the reader is
+    // unchanged, so the assertion matches the call prefix rather than the closing paren.
+    expect(wiring).toContain("readWorkspaceList((endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame)")
   })
 
   it('keeps an existing reference pointing at its original source version after an unlink', async () => {

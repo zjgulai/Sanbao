@@ -120,10 +120,13 @@ const MOBILE_HTML = `<!doctype html>
 button{padding:8px 14px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer;margin-right:8px}
 button.primary{background:#2563eb;color:#fff;border-color:#2563eb}.card{border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin:12px 0}</style></head>
 <body><h2>Sage 移动审批桥</h2><p>输入桌面端 6 位一次性配对码以查看并处理待授权操作。</p>
-<div id="pair"><input id="code" maxlength="6" placeholder="6 位配对码"><button class="primary" onclick="pair()">配对</button></div>
+<div id="pair"><input id="code" maxlength="6" placeholder="6 位配对码"><button id="pairBtn" class="primary" type="button">配对</button></div>
 <div id="list"></div><script>
-let tok='';async function pair(){const r=await fetch('/pair',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:document.getElementById('code').value.trim()})});const d=await r.json();if(d.token){tok=d.token;document.getElementById('pair').style.display='none';load();}}
-async function load(){const r=await fetch('/api/approvals',{headers:{authorization:'Bearer '+tok}});const d=await r.json();document.getElementById('list').innerHTML=(d.pending||[]).map(i=>'<div class="card"><strong>'+i.toolName+'</strong><p>'+(i.reason||'')+'</p><button class="primary" onclick="ans(\\''+i.requestId+'\\',\\'allowed-once\\')">允许本次</button><button onclick="ans(\\''+i.requestId+'\\',\\'rejected\\')">拒绝</button></div>').join('')||'<p>当前没有待审批请求。</p>';}
+let tok='';
+document.getElementById('pairBtn').addEventListener('click',pair);
+async function pair(){const r=await fetch('/pair',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:document.getElementById('code').value.trim()})});const d=await r.json();if(d.token){tok=d.token;document.getElementById('pair').style.display='none';load();}}
+function renderApprovals(list,items){list.textContent='';if(!Array.isArray(items)||items.length===0){const empty=document.createElement('p');empty.textContent='当前没有待审批请求。';list.appendChild(empty);return;}for(const i of items){const card=document.createElement('div');card.className='card';const title=document.createElement('strong');title.textContent=String(i&&i.toolName||'');const reason=document.createElement('p');reason.textContent=String(i&&i.reason||'');const allow=document.createElement('button');allow.className='primary';allow.type='button';allow.textContent='允许本次';allow.addEventListener('click',()=>ans(String(i&&i.requestId||''),'allowed-once'));const reject=document.createElement('button');reject.type='button';reject.textContent='拒绝';reject.addEventListener('click',()=>ans(String(i&&i.requestId||''),'rejected'));card.appendChild(title);card.appendChild(reason);card.appendChild(allow);card.appendChild(reject);list.appendChild(card);}}
+async function load(){const r=await fetch('/api/approvals',{headers:{authorization:'Bearer '+tok}});const d=await r.json();renderApprovals(document.getElementById('list'),d.pending||[]);}
 async function ans(id,out){await fetch('/api/approvals/answer',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({requestId:id,outcome:out})});load();}
 </script></body></html>`
 

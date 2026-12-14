@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { DiagnosticBundle } from '../../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { exportScrubbedTrajectoryJsonl } from '../../../models/trajectory-export.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 /** R12: 诊断包导出。渲染面只取 `label` 与三态——`detail` 从不进入 DOM，因为它是唯一可能
@@ -17,6 +17,22 @@ type DiagnosticExportOutcome =
 
 const CHECK_STATE_COPY = { pass: '通过', fail: '失败', unknown: '未知' } as const
 const CANONICAL_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
+const SECRET_IN_TEXT = /\b(?:sk-[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._~+/=-]{8,})\b/gu
+const SECRET_ASSIGNMENT = /\b(?:api[_-]?key|token|secret|password)\s*[:=]\s*["']?[^\s"']+/giu
+const QUERY_IN_TEXT = /([?&](?:q|query|search)=)[^&\s]+/giu
+const CONVERSATION_IN_TEXT = /会话全文\s*[：:][^。]*/gu
+
+/** T-W2-06 / UI-12: the collapsed technical detail is still scrubbed before it reaches DOM. */
+export function scrubDiagnosticText(text: string): string {
+  return text
+    .replace(SECRET_IN_TEXT, '[REDACTED_SECRET]')
+    .replace(SECRET_ASSIGNMENT, '[REDACTED_SECRET]')
+    .replace(QUERY_IN_TEXT, '$1[REDACTED_QUERY]')
+    .replace(CONVERSATION_IN_TEXT, '[REDACTED_CONVERSATION]')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .slice(0, 400)
+}
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -54,7 +70,9 @@ export interface DiagnosticsTrajectoryInput {
 }
 
 export function DiagnosticsExportSection({ activeSession }: { readonly activeSession?: DiagnosticsTrajectoryInput | null } = {}): ReactNode {
+  const copy = useDesktopCopy()
   const [outcome, setOutcome] = useState<DiagnosticExportOutcome>({ state: 'idle' })
+  const [latencyMs, setLatencyMs] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [openingCrashDumps, setOpeningCrashDumps] = useState(false)
   const [crashDumpNote, setCrashDumpNote] = useState<string | null>(null)
@@ -65,19 +83,29 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
     if (busy) return
     setBusy(true)
     setCopiedNote(null)
+    const startedAt = typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? performance.now()
+      : Date.now()
     try {
       const response = await fetch('/.sage/diagnostics/export', {
         method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
       })
+      const finishedAt = typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : Date.now()
+      const elapsed = Math.max(1, Math.round(finishedAt - startedAt))
       const body: unknown = await response.json().catch(() => undefined)
       const bundle = response.ok ? parseDiagnosticBundle(body) : null
       if (bundle !== null) {
+        setLatencyMs(elapsed)
         setOutcome({ state: 'read', bundle })
         return
       }
+      setLatencyMs(null)
       const code = isPlainRecord(body) && typeof body.code === 'string' && body.code !== '' ? body.code : null
       setOutcome({ state: 'failed', reason: code ?? (response.ok ? 'diagnostics-export-unreadable' : `diagnostics-export-http-${String(response.status)}`) })
     } catch {
+      setLatencyMs(null)
       setOutcome({ state: 'failed', reason: 'diagnostics-export-request-failed' })
     } finally {
       setBusy(false)
@@ -97,26 +125,27 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
       })
       const body: unknown = await response.json().catch(() => undefined)
       if (response.ok && isPlainRecord(body) && body.state === 'opened') {
-        setCrashDumpNote(DESKTOP_COPY.settings.diagnosticsOpenCrashDumpsOpened)
+        setCrashDumpNote(copy.settings.diagnosticsOpenCrashDumpsOpened)
         return
       }
       const code = isPlainRecord(body) && typeof body.code === 'string' && body.code !== '' ? body.code : null
       const reason = code ?? (response.ok ? 'crash-dumps-open-failed' : `crash-dumps-open-http-${String(response.status)}`)
-      setCrashDumpNote(explainRefusal(DESKTOP_COPY.settings.diagnosticsOpenCrashDumpsFailedPrefix, reason))
+      setCrashDumpNote(explainRefusal(copy.settings.diagnosticsOpenCrashDumpsFailedPrefix, reason))
     } catch {
-      setCrashDumpNote(explainRefusal(DESKTOP_COPY.settings.diagnosticsOpenCrashDumpsFailedPrefix, 'crash-dumps-open-request-failed'))
+      setCrashDumpNote(explainRefusal(copy.settings.diagnosticsOpenCrashDumpsFailedPrefix, 'crash-dumps-open-request-failed'))
     } finally {
       setOpeningCrashDumps(false)
     }
   }
+  const buildSafeSummaryJson = (bundle: DiagnosticBundle): string => JSON.stringify({
+    generatedAt: bundle.generatedAt,
+    appVersion: bundle.appVersion,
+    platform: bundle.platform,
+    checks: bundle.checks.map(({ checkId, label, state }) => ({ checkId, label, state })),
+  }, null, 2)
   const copySummary = (): void => {
     if (outcome.state !== 'read') return
-    const safeSummary = JSON.stringify({
-      generatedAt: outcome.bundle.generatedAt,
-      appVersion: outcome.bundle.appVersion,
-      platform: outcome.bundle.platform,
-      checks: outcome.bundle.checks.map(({ checkId, label, state }) => ({ checkId, label, state })),
-    }, null, 2)
+    const safeSummary = buildSafeSummaryJson(outcome.bundle)
     const writeText = typeof navigator !== 'undefined' ? navigator.clipboard?.writeText : undefined
     if (typeof writeText === 'function') {
       void writeText.call(navigator.clipboard, safeSummary).then(
@@ -126,6 +155,24 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
     } else {
       setCopiedNote('已生成诊断摘要。')
     }
+  }
+  const downloadSafeBundle = (): void => {
+    if (outcome.state !== 'read') return
+    const safeSummary = buildSafeSummaryJson(outcome.bundle)
+    if (typeof document !== 'undefined' && typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      try {
+        const blob = new Blob([safeSummary], { type: 'application/json;charset=utf-8' })
+        const href = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = href
+        a.download = `sage-diagnostics-${outcome.bundle.generatedAt.slice(0, 10)}.json`
+        a.click()
+        URL.revokeObjectURL(href)
+      } catch {
+        // Non-browser DOM environments omit blob downloads cleanly.
+      }
+    }
+    setCopiedNote('已生成并导出脱敏诊断包文件。')
   }
   const exportTrajectory = (): void => {
     if (activeSession === undefined || activeSession === null || activeSession.messages.length < 2) {
@@ -162,10 +209,12 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
   }
   return <section className="diagnostics-export" aria-label="诊断包导出">
     <h2>诊断包</h2>
-    <p className="page-note">{DESKTOP_COPY.settings.diagnosticsNote}</p>
+    <p className="page-note">{copy.settings.diagnosticsNote}</p>
+    <p className="page-note" data-diagnostic-export-scope="summary-only">默认导出只含检查项与状态；不含会话全文、查询正文、密钥与令牌。技术标识默认折叠。</p>
     <div className="sg-row-actions">
       <button type="button" className="text-button" aria-label="导出诊断包" disabled={busy} onClick={() => { void run() }}>导出诊断包</button>
-      <button type="button" className="text-button" aria-label={DESKTOP_COPY.settings.diagnosticsOpenCrashDumps} disabled={openingCrashDumps} onClick={() => { void openCrashDumps() }}>{DESKTOP_COPY.settings.diagnosticsOpenCrashDumps}</button>
+      <button type="button" className="text-button" aria-label="重新检测运行健康度" disabled={busy} onClick={() => { void run() }}>重新检测</button>
+      <button type="button" className="text-button" aria-label={copy.settings.diagnosticsOpenCrashDumps} disabled={openingCrashDumps} onClick={() => { void openCrashDumps() }}>{copy.settings.diagnosticsOpenCrashDumps}</button>
       <button type="button" className="text-button" aria-label="导出脱敏轨迹" onClick={exportTrajectory}>导出脱敏轨迹</button>
     </div>
     {crashDumpNote !== null ? <p className="page-note" role="status">{crashDumpNote}</p> : null}
@@ -176,12 +225,22 @@ export function DiagnosticsExportSection({ activeSession }: { readonly activeSes
       : null}
     {outcome.state === 'read'
       ? <>
-        <p className="page-note">{`生成时间 ${outcome.bundle.generatedAt} · 应用版本 ${outcome.bundle.appVersion} · 平台 ${outcome.bundle.platform}`}</p>
-        <button type="button" className="text-button" aria-label="复制诊断摘要" onClick={copySummary}>复制诊断摘要</button>
+        <p className="page-note">
+          {`生成时间 ${outcome.bundle.generatedAt} · 应用版本 ${outcome.bundle.appVersion} · 平台 ${outcome.bundle.platform}`}
+          {latencyMs === null ? '' : ` · 网关往返 ${String(latencyMs)} ms`}
+        </p>
+        <div className="sg-row-actions">
+          <button type="button" className="text-button" aria-label="复制诊断摘要" onClick={copySummary}>复制诊断摘要</button>
+          <button type="button" className="text-button" aria-label="下载脱敏诊断包" onClick={downloadSafeBundle}>下载脱敏诊断包</button>
+        </div>
         {copiedNote !== null ? <p className="page-note" role="status">{copiedNote}</p> : null}
         <ul className="workspace-list" aria-label="诊断检查项">
           {outcome.bundle.checks.map(check => <li key={check.checkId} className="matter-row partition-row" data-check-state={check.state}>
             <div className="partition-row-main"><strong>{check.label}</strong><small>{CHECK_STATE_COPY[check.state]}</small></div>
+            <details className="sage-tech-detail-flat" data-tech-detail="true">
+              <summary>技术标识</summary>
+              <code>{check.checkId}</code>
+            </details>
           </li>)}
         </ul>
       </>

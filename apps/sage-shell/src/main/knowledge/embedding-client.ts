@@ -138,6 +138,15 @@ export function createEmbeddingClient(config: EmbeddingClientConfig): EmbeddingC
 const DEFAULT_EMBEDDING_MODEL = 'text-embedding-3-small'
 let cachedRuntimeClientKey = ''
 let cachedRuntimeClient: EmbeddingClient | null = null
+let savedConfigFallbackProvider: ((sageRoot?: string) => { readonly baseUrl: string; readonly apiKey: string; readonly model: string } | null) | null = null
+
+export function registerSavedEmbeddingFallback(
+  provider: ((sageRoot?: string) => { readonly baseUrl: string; readonly apiKey: string; readonly model: string } | null) | null,
+): void {
+  savedConfigFallbackProvider = provider
+  cachedRuntimeClientKey = ''
+  cachedRuntimeClient = null
+}
 
 export function isAllowedEmbeddingBaseUrl(rawUrl: string): boolean {
   try {
@@ -156,11 +165,23 @@ export function isAllowedEmbeddingBaseUrl(rawUrl: string): boolean {
 export function resolveRuntimeEmbeddingClient(
   env: Readonly<Record<string, string | undefined>> = process.env,
   fetchImpl?: typeof fetch,
+  sageRoot?: string,
 ): EmbeddingClient | null {
-  const baseUrl = env.SAGE_EMBEDDING_BASE_URL?.trim() ?? ''
+  const envBaseUrl = env.SAGE_EMBEDDING_BASE_URL?.trim() ?? ''
+  let baseUrl = envBaseUrl
+  let apiKey = env.SAGE_EMBEDDING_API_KEY?.trim() ?? ''
+  let model = env.SAGE_EMBEDDING_MODEL?.trim() || DEFAULT_EMBEDDING_MODEL
+
+  if (baseUrl === '' && savedConfigFallbackProvider !== null) {
+    const fallback = savedConfigFallbackProvider(sageRoot)
+    if (fallback !== null) {
+      baseUrl = fallback.baseUrl.trim()
+      if (apiKey === '') apiKey = fallback.apiKey.trim()
+      if (fallback.model.trim() !== '') model = fallback.model.trim()
+    }
+  }
+
   if (baseUrl === '' || !isAllowedEmbeddingBaseUrl(baseUrl)) return null
-  const apiKey = env.SAGE_EMBEDDING_API_KEY?.trim() ?? ''
-  const model = env.SAGE_EMBEDDING_MODEL?.trim() || DEFAULT_EMBEDDING_MODEL
   if (fetchImpl !== undefined) {
     return createEmbeddingClient({ baseUrl, apiKey, model, fetchImpl })
   }

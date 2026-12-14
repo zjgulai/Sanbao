@@ -152,7 +152,7 @@ export function classifySessionEditVerify(input: unknown): DesktopSessionEditVer
 
 export async function saveDesktopSessionEdit(messageRef: string, text: string): Promise<DesktopSessionEditSaveOutcome> {
   const trimmed = text.trim()
-  if (!reference(messageRef) || messageRef.length > 160 || trimmed === '' || trimmed.length > 16_384) {
+  if (!reference(messageRef) || messageRef.length > 160 || trimmed === '' || trimmed.length > 65_536) {
     return { kind: 'refused', code: 'invalid-session-request' }
   }
   try {

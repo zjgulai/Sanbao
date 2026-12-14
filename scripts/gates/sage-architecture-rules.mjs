@@ -306,7 +306,7 @@ export const MODULE_ROSTERS = Object.freeze({
       'main-session-satellites.ts',
       'route.ts',
     ]),
-    modules: Object.freeze(['authority', 'commerce', 'domain', 'extensions', 'inbox', 'knowledge', 'market', 'matter', 'memory', 'notification', 'observability', 'runtime', 'session', 'settings', 'shell', 'source', 'workspace']),
+    modules: Object.freeze(['authority', 'commerce', 'domain', 'extensions', 'files', 'inbox', 'knowledge', 'market', 'matter', 'memory', 'migration', 'notification', 'observability', 'runtime', 'security', 'session', 'settings', 'shell', 'source', 'workspace']),
   }),
   'product/app/desktop': Object.freeze({
     topLevel: Object.freeze([
@@ -325,7 +325,7 @@ export const MODULE_ROSTERS = Object.freeze({
       'styles-ui.ts',
       'styles.ts',
     ]),
-    modules: Object.freeze(['automation', 'client', 'composer', 'experts', 'extensions', 'inbox', 'knowledge', 'market', 'matter', 'session', 'settings', 'ui', 'workspace']),
+    modules: Object.freeze(['automation', 'client', 'composer', 'experts', 'extensions', 'inbox', 'knowledge', 'market', 'matter', 'session', 'settings', 'ui', 'windows', 'workspace']),
   }),
 })
 

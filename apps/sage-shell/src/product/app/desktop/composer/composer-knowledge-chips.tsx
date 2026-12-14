@@ -11,7 +11,6 @@ import type { DesktopInputSelections, DesktopReadoutKnowledge } from '../client/
 import { readDesktopMcpServers, type DesktopMcpServer } from '../extensions/mcp-actions.js'
 import { clearDesktopInput, selectDesktopInput } from '../session/session-family.js'
 import { Icon } from '../ui/icons.js'
-import { explainRefusal } from '../ui/reason-copy.js'
 import type { ComposerKnowledgeItem } from './composer-knowledge-submenu.js'
 
 function normalizeServerKey(name: string): string {
@@ -26,6 +25,38 @@ function resolveExpertIdFromPreset(presetId: string | null | undefined): string 
   return null
 }
 
+export type ComposerKnowledgeSelectionMode = 'use_default' | 'explicit_selected' | 'explicit_none'
+
+export function resolveComposerExpertDefaultIds(input: {
+  readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly inputSelections?: DesktopInputSelections
+  readonly activeExpert?: ExpertRecord | null
+  readonly hasSession: boolean
+}): readonly string[] {
+  if (input.readoutKnowledge?.state !== 'read') return []
+  const effectiveExpertId = input.activeExpert?.id
+    ?? (input.hasSession && input.inputSelections?.state === 'read'
+      ? resolveExpertIdFromPreset(input.inputSelections.activePresetId)
+      : null)
+  if (effectiveExpertId === null) return []
+  return (input.readoutKnowledge.expertKnowledgeBindings ?? [])
+    .filter((b) => b.expertId === effectiveExpertId && b.enabled && b.configured && b.baseId !== null)
+    .map((b) => b.baseId!)
+}
+
+/** EVO-R051 strict range: a local base is path-scoped. An external MCP base needs a declared
+ *  source range; a scoped container range must be verified. Missing capability fails closed. */
+export function composerKnowledgeBaseHasStrictScope(base: {
+  readonly kind?: string
+  readonly mcpBinding?: { readonly sourceRange?: { readonly rangeMode?: string; readonly validationState?: string } }
+}): boolean {
+  if (base.kind !== 'mcp') return true
+  const range = base.mcpBinding?.sourceRange
+  if (range === undefined) return false
+  if (range.rangeMode === 'entire_connection') return true
+  return range.rangeMode === 'scoped_containers' && range.validationState === 'verified'
+}
+
 export function buildComposerKnowledgeItems(input: {
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly inputSelections?: DesktopInputSelections
@@ -37,45 +68,36 @@ export function buildComposerKnowledgeItems(input: {
   readonly sessionAddedIds: readonly string[]
   readonly sessionRemovedIds: readonly string[]
   readonly mcpServers: readonly DesktopMcpServer[] | null
+  readonly selectionMode?: ComposerKnowledgeSelectionMode | null
+  readonly explicitSelectedIds?: readonly string[]
 }): readonly ComposerKnowledgeItem[] {
   const rk = input.readoutKnowledge
   if (rk === undefined || rk.state !== 'read') return []
   const activeBases = rk.bases.filter((b) => b.citationEnabled !== false && b.mcpBinding?.connectorRemoved !== true)
   if (activeBases.length === 0) return []
 
-  const effectiveExpertId = input.activeExpert?.id
-    ?? (input.hasSession && input.inputSelections?.state === 'read'
-      ? resolveExpertIdFromPreset(input.inputSelections.activePresetId)
-      : null)
-
-  const expertDefaultIds = new Set(
-    effectiveExpertId === null
-      ? []
-      : (rk.expertKnowledgeBindings ?? [])
-        .filter((b) => b.expertId === effectiveExpertId && b.enabled && b.configured && b.baseId !== null)
-        .map((b) => b.baseId!),
-  )
-
+  const expertDefaultIds = new Set(resolveComposerExpertDefaultIds(input))
+  const effectiveMode: ComposerKnowledgeSelectionMode = input.selectionMode
+    ?? ((input.explicitSelectedIds !== undefined && input.explicitSelectedIds.length > 0)
+      ? 'explicit_selected'
+      : expertDefaultIds.size > 0 ? 'use_default' : 'explicit_none')
   const selState = input.hasSession && input.inputSelections?.state === 'read' ? input.inputSelections : undefined
-  const selectedSet = new Set<string>(
-    selState !== undefined
-      ? [
-        ...expertDefaultIds,
-        ...(selState.selectedKnowledgeBaseIds ?? []),
-        ...input.sessionAddedIds,
-      ]
-      : [
-        ...expertDefaultIds,
-        ...(input.pendingBaseIds ?? []),
-        ...input.localSelectedIds,
-      ],
-  )
-  const excluded = new Set<string>(
-    selState !== undefined
-      ? [...(selState.excludedKnowledgeBaseIds ?? []), ...input.sessionRemovedIds]
-      : input.localExcludedIds,
-  )
-  for (const id of excluded) selectedSet.delete(id)
+  const selectedSet = new Set<string>()
+  if (effectiveMode === 'explicit_selected') {
+    for (const id of input.explicitSelectedIds ?? []) selectedSet.add(id)
+  } else if (effectiveMode === 'use_default') {
+    for (const id of expertDefaultIds) selectedSet.add(id)
+    const persisted = selState !== undefined
+      ? [...(selState.selectedKnowledgeBaseIds ?? []), ...input.sessionAddedIds]
+      : [...(input.pendingBaseIds ?? []), ...input.localSelectedIds]
+    for (const id of persisted) selectedSet.add(id)
+    const excluded = new Set<string>(
+      selState !== undefined
+        ? [...(selState.excludedKnowledgeBaseIds ?? []), ...input.sessionRemovedIds]
+        : input.localExcludedIds,
+    )
+    for (const id of excluded) selectedSet.delete(id)
+  }
 
   const serverMap = input.mcpServers === null
     ? null
@@ -140,11 +162,15 @@ export function useComposerKnowledgeState(input: {
   readonly onClearPendingBaseIds?: () => void
   readonly onRefreshState?: () => void
   readonly setNotice: (text: string) => void
+  /** T-W2-05: while a turn is executing, supplements may only add instruction text. */
+  readonly selectionLocked?: boolean
 }) {
   const [localSelectedIds, setLocalSelectedIds] = useState<readonly string[]>([])
   const [localExcludedIds, setLocalExcludedIds] = useState<readonly string[]>([])
   const [sessionAddedIds, setSessionAddedIds] = useState<readonly string[]>([])
   const [sessionRemovedIds, setSessionRemovedIds] = useState<readonly string[]>([])
+  const [selectionMode, setSelectionMode] = useState<ComposerKnowledgeSelectionMode | null>(null)
+  const [explicitSelectedIds, setExplicitSelectedIds] = useState<readonly string[]>([])
   const [mcpServers, setMcpServers] = useState<readonly DesktopMcpServer[] | null>(null)
   const flushedPendingRef = useRef<string>('')
 
@@ -162,9 +188,15 @@ export function useComposerKnowledgeState(input: {
   }, [hasMcpBases])
 
   useEffect(() => {
-    setSessionAddedIds([])
-    setSessionRemovedIds([])
+    setSessionAddedIds((prev) => (prev.length === 0 ? prev : []))
+    setSessionRemovedIds((prev) => (prev.length === 0 ? prev : []))
   }, [input.matterRef, input.inputSelections])
+
+  // A different matter is a different selection; never carry an explicit set across tasks.
+  useEffect(() => {
+    setSelectionMode(null)
+    setExplicitSelectedIds([])
+  }, [input.matterRef])
 
   useEffect(() => {
     if (!input.hasSession) { flushedPendingRef.current = ''; return }
@@ -200,47 +232,101 @@ export function useComposerKnowledgeState(input: {
     sessionAddedIds,
     sessionRemovedIds,
     mcpServers,
+    selectionMode,
+    explicitSelectedIds,
   })
 
   const toggleBase = (baseId: string, nextSelected: boolean): void => {
-    if (!input.hasSession) {
-      if (input.onTogglePendingBase !== undefined) {
-        input.onTogglePendingBase(baseId, nextSelected)
-        return
-      }
-      if (nextSelected) {
-        setLocalExcludedIds((prev) => prev.filter((id) => id !== baseId))
-        setLocalSelectedIds((prev) => (prev.includes(baseId) ? prev : [...prev, baseId]))
-      } else {
-        setLocalSelectedIds((prev) => prev.filter((id) => id !== baseId))
-        setLocalExcludedIds((prev) => (prev.includes(baseId) ? prev : [...prev, baseId]))
-      }
+    if (input.selectionLocked === true) {
+      input.setNotice('执行中补充只追加指令文字；需要改知识范围请发为下一任务。')
       return
     }
-    const call = nextSelected
-      ? selectDesktopInput({ kind: 'knowledge', ref: baseId })
-      : clearDesktopInput('knowledge', baseId)
-    void call.then((res) => {
-      if (res.kind === 'selected' || res.kind === 'cleared') {
-        if (nextSelected) {
-          setSessionRemovedIds((prev) => prev.filter((id) => id !== baseId))
-          setSessionAddedIds((prev) => (prev.includes(baseId) ? prev : [...prev, baseId]))
-        } else {
-          setSessionAddedIds((prev) => prev.filter((id) => id !== baseId))
-          setSessionRemovedIds((prev) => (prev.includes(baseId) ? prev : [...prev, baseId]))
-        }
-        input.onRefreshState?.()
-      } else if (res.kind === 'refused') {
-        input.setNotice(explainRefusal('知识库绑定未生效', res.code))
-      } else {
-        input.setNotice('知识库绑定超时了，请重试。')
+    const defaults = resolveComposerExpertDefaultIds(input)
+    const activeMode = selectionMode ?? (defaults.length > 0 ? 'use_default' : 'explicit_none')
+    const currentSelected = activeMode === 'explicit_selected'
+      ? explicitSelectedIds
+      : items.filter((item) => item.selected).map((item) => item.baseId)
+    const next = nextSelected
+      ? (currentSelected.includes(baseId) ? currentSelected : [...currentSelected, baseId])
+      : currentSelected.filter((id) => id !== baseId)
+    setSelectionMode(next.length > 0 ? 'explicit_selected' : 'explicit_none')
+    setExplicitSelectedIds(next)
+
+    const previous = new Set(items.filter((item) => item.selected).map((item) => item.baseId))
+    const toSelect = next.filter((id) => !previous.has(id))
+    const toRemove = [...previous].filter((id) => !next.includes(id))
+
+    if (!input.hasSession) {
+      if (input.onTogglePendingBase !== undefined) {
+        for (const id of toSelect) input.onTogglePendingBase(id, true)
+        for (const id of toRemove) input.onTogglePendingBase(id, false)
+        return
       }
+      setLocalSelectedIds((prev) => [...new Set([...prev.filter((id) => !toRemove.includes(id)), ...toSelect])])
+      setLocalExcludedIds((prev) => [...new Set([...prev.filter((id) => !toSelect.includes(id)), ...toRemove])])
+      return
+    }
+
+    const persisted = new Set(input.inputSelections?.state === 'read'
+      ? (input.inputSelections.selectedKnowledgeBaseIds ?? [])
+      : [])
+    const selectRefs = toSelect.filter((id) => !persisted.has(id))
+    const clearRefs = toRemove
+    if (selectRefs.length === 0 && clearRefs.length === 0) return
+    void Promise.all([
+      ...selectRefs.map(async (ref) => ({ ref, outcome: await selectDesktopInput({ kind: 'knowledge', ref }) })),
+      ...clearRefs.map(async (ref) => ({ ref, outcome: await clearDesktopInput('knowledge', ref) })),
+    ]).then((results) => {
+      const failed = results.filter((entry) => entry.outcome.kind !== 'selected' && entry.outcome.kind !== 'cleared')
+      if (failed.length > 0) {
+        input.setNotice(`知识库绑定有 ${String(failed.length)} 个未生效（${failed.map((entry) => entry.ref).join('、')}）；发送时会按所选范围重新核对。`)
+      }
+      if (toSelect.length > 0) setSessionAddedIds((prev) => [...new Set([...prev, ...toSelect])])
+      if (toRemove.length > 0) {
+        setSessionAddedIds((prev) => prev.filter((id) => !toRemove.includes(id)))
+        setSessionRemovedIds((prev) => [...new Set([...prev, ...toRemove])])
+      }
+      input.onRefreshState?.()
     })
   }
 
+  const defaults = resolveComposerExpertDefaultIds(input)
+  const activeMode = selectionMode ?? (defaults.length > 0 ? 'use_default' : 'explicit_none')
+  const selectedItems = items.filter((item) => item.selected)
+  const readoutRead = input.readoutKnowledge?.state === 'read'
+  const knowledgeSelection = !readoutRead
+    ? undefined
+    : activeMode === 'explicit_selected' && selectedItems.length > 0
+      ? { mode: 'explicit_selected' as const, selectedKbIds: selectedItems.map((item) => item.baseId), strictFailClosed: true as const }
+      : activeMode === 'use_default' && defaults.length > 0
+        ? { mode: 'use_default' as const, resolvedDefaultKbIds: defaults }
+        : { mode: 'explicit_none' as const }
+  const selectedNames = selectedItems.map((item) => item.name)
+  const knowledgeSummary = knowledgeSelection === undefined
+    ? '知识范围未核验（按上一次已保存范围发送）'
+    : knowledgeSelection.mode === 'explicit_none'
+      ? '不使用知识库'
+      : knowledgeSelection.mode === 'use_default'
+        ? `按专家默认库（${String(selectedNames.length)} 个：${selectedNames.join('、')}）`
+        : `已选知识库 ${String(selectedNames.length)} 个：${selectedNames.join('、')}`
+  const unsupported = readoutRead && knowledgeSelection?.mode !== 'explicit_none'
+    ? selectedItems
+      .filter((item) => item.kind === 'mcp')
+      .map((item) => input.readoutKnowledge?.state === 'read'
+        ? input.readoutKnowledge.bases.find((base) => base.baseId === item.baseId)
+        : undefined)
+      .filter((base): base is NonNullable<typeof base> => base !== undefined && !composerKnowledgeBaseHasStrictScope(base))
+    : []
+
   return {
     items,
-    selectedItems: items.filter((item) => item.selected),
+    selectedItems,
     toggleBase,
+    knowledgeSelection,
+    knowledgeSummary,
+    strictBlocked: unsupported.length > 0,
+    strictBlockReason: unsupported.length > 0
+      ? `连接器「${unsupported.map((base) => base.name).join('、')}」尚未提供严格范围能力`
+      : null,
   }
 }

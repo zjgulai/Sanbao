@@ -157,21 +157,21 @@ describe('E2E-10 UI: plugin market redirect & live connector market MCP install'
     }))
 
     const root = await mount(createElement(ExtensionsPage, { onUseSkill: () => undefined }))
-    await click(root.querySelector('button[aria-label="添加插件"]') as HTMLElement)
-    await click(root.querySelector('[role="menuitem"][aria-label="插件添加 从扩展市场安装"]') as HTMLElement)
+    await click(root.querySelector('button[aria-label="添加扩展包"]') as HTMLElement)
+    await click(root.querySelector('[role="menuitem"][aria-label="扩展包添加 从扩展市场安装"]') as HTMLElement)
 
     expect(root.querySelector('section[aria-label="登记本机插件"]')).toBeNull()
     const market = root.querySelector('section[aria-label="扩展市场"]') as HTMLElement
     expect(market).not.toBeNull()
-    expect(market.querySelector('[role="tab"][aria-label="插件"]')?.getAttribute('aria-selected')).toBe('true')
-    const bag = readSessionWindowBag() as { sageLocalExtensions?: { 插件?: unknown[] } }
-    expect(bag.sageLocalExtensions?.插件 ?? []).toHaveLength(0)
+    expect(market.querySelector('[role="tab"][aria-label="扩展包"]')?.getAttribute('aria-selected')).toBe('true')
+    const bag = readSessionWindowBag() as { sageLocalExtensions?: { 扩展包?: unknown[] } }
+    expect(bag.sageLocalExtensions?.扩展包 ?? []).toHaveLength(0)
 
     await click(market.querySelector('[role="tab"][aria-label="连接器"]') as HTMLElement)
     expect(market.textContent).not.toContain('扩展市场即将开放')
     expect(market.textContent).not.toContain('企业网盘同步')
     const categories = [...market.querySelectorAll('[aria-label="市场类别"] button')].map((b) => b.textContent)
-    expect(categories).toEqual(['全部', '精选', '代码开发', '内容创作', '办公效率'])
+    expect(categories).toEqual(['全部', '精选', '电商平台', '广告与营销', '数据与搜索', '社媒与即时通讯', '文档与协同', 'ERP 与物流'])
 
     await click(market.querySelector('button[aria-label="查看 GitHub 详情"]') as HTMLElement)
     await click(market.querySelector('button[aria-label="获取 GitHub"]') as HTMLElement)

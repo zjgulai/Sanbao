@@ -2,19 +2,22 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { adoptDesktopAttachmentBlob, cancelDesktopAttachment, pickDesktopAttachments, uploadDesktopAttachment, type DesktopAttachmentItem, type DesktopAttachmentStatus } from './attachments.js'
 import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopLocalTokenLimits, DesktopReadoutKnowledge, DesktopSessionPlanMode } from '../client/client.js'
 import { ComposerBindingsRow } from './composer-bindings-row.js'
+import type { KnowledgeSelectionIntent } from '../../../../domain/evo-contracts.js'
 import { ComposerChipStrip } from './composer-chip-strip.js'
+import { FirstConnectGuide } from './first-connect-guide.js'
 import { ComposerHints } from './composer-hints.js'
 import type { DesktopContextUsage } from '../session/session-compaction.js'
 import { useComposerKnowledgeState } from './composer-knowledge-chips.js'
 import { ComposerExpertEntry } from './composer-expert-picker.js'
 import { ComposerInputsEntry } from './composer-inputs-entry.js'
 import { ComposerMaterialsEntry } from './composer-materials-entry.js'
-import { ComposerPreSendPreviewBar, ComposerSlashMenu } from './composer-slash-and-preview.js'
+import { buildComposerSlashSuggestions, ComposerPreSendPreviewBar, ComposerSlashMenu, formatWorkspaceFileReference, type SlashMenuItem } from './composer-slash-and-preview.js'
 import { composerStateOf, composerStatusLineOf } from './composer-state.js'
 import type { Page } from '../desktop-home-content.js'
 import type { ExpertRecord } from '../../../expert-registry.generated.js'
 import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 import { makeWorkspaceRulesInjector } from './composer-workspace-rules.js'
+import { DownloadsIntakePill } from './downloads-intake-pill.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 import type { ModelRoutesController } from '../settings/model-routes.js'
@@ -33,15 +36,14 @@ export function receiptCode(value: unknown): string | null {
     : null
 }
 
-
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onForkWithSummary, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onForkWithSummary, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack, onOpenConnectors, companionBrowserOpen, onToggleCompanionBrowser }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
   readonly executing: boolean; readonly paused: boolean
   readonly contextUsage: DesktopContextUsage | null; readonly localTokenLimits?: DesktopLocalTokenLimits | null
   readonly workspaceRoot: string | undefined
-  readonly onAction: (kind: 'send' | 'stop' | 'resume', options?: { readonly mode?: 'queue' | 'steer' }) => Promise<void>
+  readonly onAction: (kind: 'send' | 'stop' | 'resume', options?: { readonly mode?: 'queue' | 'steer'; readonly knowledgeSelection?: KnowledgeSelectionIntent; readonly knowledgeSummary?: string }) => Promise<void>
   /** ADR-0340: the composer model selector's catalog/default port. */
   readonly modelRoutesController: ModelRoutesController
   /** P7-O4: the default model name read at mount for the first-screen label. */
@@ -87,6 +89,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly sessionGoal?: { readonly objective: string, readonly phase: string, readonly roundsStarted: number | null, readonly maxGoalRounds: number | null, readonly activation: string | null } | null
   readonly sessionColumn?: boolean
   readonly readoutKnowledge?: DesktopReadoutKnowledge
+  /** T-W2-04 / WP8.2: navigate to 扩展 › 连接器 without opening OAuth inside the conversation. */
+  readonly onOpenConnectors?: () => void
   readonly pendingKnowledgeBaseIds?: readonly string[]
   readonly pendingKnowledgeExcludedBaseIds?: readonly string[]
   readonly onTogglePendingKnowledgeBase?: (baseId: string, nextSelected: boolean) => void
@@ -94,9 +98,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly initialSelection?: { readonly start: number; readonly end: number } | null
   readonly restoreFocusOnMount?: boolean
   readonly onSelectionTrack?: (selection: { readonly start: number; readonly end: number }) => void
+  readonly companionBrowserOpen?: boolean
+  readonly onToggleCompanionBrowser?: (next: boolean) => void
 }): ReactNode {
   const kb = useComposerKnowledgeState({
-    hasSession, setNotice,
+    hasSession, setNotice, selectionLocked: executing && hasSession,
     ...(matterRef === undefined ? {} : { matterRef }),
     ...(activeExpert === undefined ? {} : { activeExpert }),
     ...(readoutKnowledge === undefined ? {} : { readoutKnowledge }),
@@ -107,9 +113,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     ...(onClearPendingKnowledgeBaseIds === undefined ? {} : { onClearPendingBaseIds: onClearPendingKnowledgeBaseIds }),
     ...(onRefreshState === undefined ? {} : { onRefreshState }),
   })
-  const composing = useRef(false)
-  const inputRef = useRef<HTMLTextAreaElement>(null)
-  const focusInput = () => inputRef.current?.focus({ preventScroll: true })
+  const composing = useRef(false); const inputRef = useRef<HTMLTextAreaElement>(null); const focusInput = () => inputRef.current?.focus({ preventScroll: true })
   // W5 O02 composer-local modes (QB5-01..02): goal/plan are mutually exclusive and purely local.
   // ADR-0474 deleted the 站点 chip + 起步模板 panel; the cross-border toolbox stays reachable
   // through the slash-command registry. None of these post anything — the exits are local
@@ -118,6 +122,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   // Figma composer card: three context entries (资料/专家/技能), at most one menu open.
   const [openEntry, setOpenEntry] = useState<'materials' | 'expert' | 'inputs' | null>(null)
   const [slashActive, setSlashActive] = useState(0)
+  const [reasoningDepth, setReasoningDepth] = useState<'fast' | 'deep'>('fast')
   const [skill, setSkill] = useState<DesktopInputSkill | null>(null)
   const [plugin, setPlugin] = useState<DesktopInputPlugin | null>(null)
   const prevSelectedCount = useRef<number>(inputSelections?.state === 'read' ? inputSelections.selected.length : 0)
@@ -381,30 +386,42 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     }
     if (trimmed.startsWith('/margin')) {
       const nums = trimmed.slice('/margin'.length).match(/\d+(?:\.\d+)?/gu)?.map(Number) ?? []
-      const hasCustom = (nums[0] ?? 0) > 0
-      const priceUsd = hasCustom ? nums[0]! : 29.99
-      const sourcingCny = (nums[1] ?? -1) >= 0 ? nums[1]! : 45
-      const shipCny = (nums[2] ?? -1) >= 0 ? nums[2]! : 18
-      const sampleMark = hasCustom ? '' : '（示例基准）'
+      if (nums.length < 2 || (nums[0] ?? 0) <= 0 || (nums[1] ?? -1) < 0) {
+        changeDraft('【/margin 跨境毛利与保本 ROAS 测算】缺少必填参数：请按 `/margin <售价USD> <采购CNY> [头程CNY]` 输入真实数值（例如：`/margin 39.99 52 18`）。')
+        return true
+      }
+      const priceUsd = nums[0]!
+      const sourcingCny = nums[1]!
+      const shipCny = nums[2] !== undefined && nums[2] >= 0 ? nums[2] : 0
+      const shipNote = nums[2] === undefined ? '（未填头程按 ¥0 计）' : ''
       const r = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: shipCny })
-      changeDraft(`【/margin 跨境毛利与保本 ROAS 测算${sampleMark}】售价 ${String(r.revenueUsd)} / 采购 ¥${String(sourcingCny)} / 头程 ¥${String(shipCny)} -> 毛利率 ${String(r.grossMarginRate)}%，保本 ROAS = ${String(r.breakEvenRoas)}x。`)
+      changeDraft(`【/margin 跨境毛利与保本 ROAS 测算】售价 $${String(r.revenueUsd)} / 采购 ¥${String(sourcingCny)} / 头程 ¥${String(shipCny)}${shipNote} -> 毛利率 ${String(r.grossMarginRate)}%，保本 ROAS = ${String(r.breakEvenRoas)}x。`)
       return true
     }
     if (trimmed.startsWith('/shipping')) {
       const tail = trimmed.slice('/shipping'.length).trim()
       const dm = tail.match(/(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/u)
-      const l = dm !== null ? Number(dm[1]) : 35
-      const w = dm !== null ? Number(dm[2]) : 25
-      const h = dm !== null ? Number(dm[3]) : 15
-      const afterDim = dm !== null && dm.index !== undefined ? tail.slice(dm.index + dm[0].length) : tail
+      if (dm === null) {
+        changeDraft('【/shipping 头程材积重测算】缺少外箱尺寸：请按 `/shipping <长>×<宽>×<高> [实重kg]` 输入真实规格（例如：`/shipping 40×30×20 2.5kg`）。')
+        return true
+      }
+      const l = Number(dm[1])
+      const w = Number(dm[2])
+      const h = Number(dm[3])
+      const afterDim = dm.index !== undefined ? tail.slice(dm.index + dm[0].length) : tail
       const wm = afterDim.match(/(\d+(?:\.\d+)?)\s*(?:kg)?/iu)
-      const actualWeightKg = wm !== null && Number(wm[1]) > 0 ? Number(wm[1]) : 1.2
+      const actualWeightKg = wm !== null && Number(wm[1]) > 0 ? Number(wm[1]) : 0
       const s = computeVolumetricShipping({ lengthCm: l, widthCm: w, heightCm: h, actualWeightKg })
-      changeDraft(`【/shipping 头程材积重测算】${String(l)}×${String(w)}×${String(h)}cm（实重 ${String(actualWeightKg)}kg${dm === null ? ' · 示例值' : ''}） -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。`)
+      const weightNote = actualWeightKg > 0 ? `实重 ${String(actualWeightKg)}kg` : '未填实重，仅按材积重测算'
+      changeDraft(`【/shipping 头程材积重测算】${String(l)}×${String(w)}×${String(h)}cm（${weightNote}） -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。`)
       return true
     }
     if (trimmed.startsWith('/compliance')) {
-      const sample = trimmed.slice('/compliance'.length).trim() || "Best Seller 100% organic antibacterial baby romper FDA approved"
+      const sample = trimmed.slice('/compliance'.length).trim()
+      if (sample === '') {
+        changeDraft('【欧美站点 Listing 合规扫描】请紧跟 `/compliance` 粘贴真实 Listing 标题或五点描述，再执行合规检测。')
+        return true
+      }
       const c = scanListingCompliance(sample)
       changeDraft(`【欧美站点 Listing 合规扫描】${c.summary}${c.hits.length > 0 ? ` 命中项：${c.hits.map((h) => `${h.term} -> 建议改为 ${h.replacement}`).join('；')}。` : ''}`)
       return true
@@ -463,7 +480,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       return true
     }
     if (trimmed.startsWith('/dream')) {
-      const payload = trimmed.slice('/dream'.length).trim() || '售价 $29.99 / 采购 ¥45 / 头程 ¥18'
+      const payload = trimmed.slice('/dream'.length).trim()
+      if (payload === '') {
+        changeDraft('【Dreams 记忆睡眠整合与知识卡片提炼】请在 `/dream` 后粘贴需要蒸馏沉淀的真实分析或定价复盘文本。')
+        return true
+      }
       const dream = distillCrossBorderMemoryDream({ text: payload })
       changeDraft(dream.dreamSummaryMarkdown)
       return true
@@ -520,8 +541,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   }
   const submit = () => {
     if (!draft.trim() || busy || uncertain) return
+    if (kb.strictBlocked) { setNotice(`${kb.strictBlockReason ?? '知识范围严格能力缺失'}；请先在知识中心为该连接器设置范围，或取消选择。草稿已保留。`); return }
     if (executing) {
-      if (!paused && hasSession) void onAction('send', { mode: 'queue' })
+      if (!paused && hasSession) void onAction('send', { mode: 'queue', knowledgeSummary: '执行中补充：仅追加指令文字，不改变当前任务的知识范围' })
       return
     }
     if (draft.trim() === '/') {
@@ -545,11 +567,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             })
           }
         }
-        await onAction('send')
+        await onAction('send', { ...(kb.knowledgeSelection === undefined ? {} : { knowledgeSelection: kb.knowledgeSelection }), knowledgeSummary: kb.knowledgeSummary })
       })()
       return
     }
-    void onAction('send')
+    void onAction('send', { ...(kb.knowledgeSelection === undefined ? {} : { knowledgeSelection: kb.knowledgeSelection }), knowledgeSummary: kb.knowledgeSummary })
   }
   // P7-O2: named send readiness — the reason the send button is blocked, for honest UX.
   // `null` = sendable. The order is the precedence when several hold at once. A `false` submit
@@ -558,6 +580,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const sendBlocked: string | null =
     executing ? '执行中' :
     uncertain ? '结果未知' :
+    kb.strictBlocked ? (kb.strictBlockReason ?? '知识范围严格能力缺失') :
     // ADR-0449: with no session the first message starts a matter (quick start) instead of being refused.
     !hasSession ? (busy ? '正在处理' : null) :
     !draft.trim() ? null :
@@ -565,21 +588,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     canSubmit === false ? SUBMIT_GATE_LABEL[submitBlocked ?? 'matter-not-ready'] :
     null
   const slashPrefix = draft.trimStart().startsWith('/') && !draft.includes('\n') ? draft.trimStart().split(/\s+/u)[0]!.toLowerCase() : null
-  // T12: the palette has two halves — the live session's mounted commands (dispatch through the
-  // send path) first, then the composer-local template registry (local exits). A name colliding
-  // across halves keeps the live one: it is the only entry that actually runs in the session.
-  const sessionSlash = (sessionCommands ?? []).map((item) => ({
-    command: `/${item.name}`,
-    syntax: item.hint === undefined || item.hint === '' ? `/${item.name}` : `/${item.name} ${item.hint}`,
-    summary: item.description,
-    session: true as const,
-  }))
-  const sessionSlashNames = new Set(sessionSlash.map((item) => item.command))
   const slashSuggestions = slashPrefix !== null
-    ? [
-        ...sessionSlash.filter((item) => item.command.startsWith(slashPrefix)),
-        ...SLASH_COMMAND_REGISTRY.filter((item) => item.command.startsWith(slashPrefix) && !sessionSlashNames.has(item.command)),
-      ]
+    ? buildComposerSlashSuggestions({
+      slashPrefix, sessionCommands, registry: SLASH_COMMAND_REGISTRY.filter((item) => item.command.startsWith(slashPrefix)),
+      inputSelections, readoutKnowledge, activeSkillName: skill?.name ?? null,
+    })
     : []
   const activeSlashIndex = slashSuggestions.length > 0
     ? Math.min(slashActive, slashSuggestions.length - 1)
@@ -587,7 +600,20 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const activeSlash = slashSuggestions[activeSlashIndex]
   const composerState = composerStateOf({ executing, paused, busy, uncertain, sendBlocked, draft })
   const statusLine = composerStatusLineOf({ executing, paused, busy, uncertain, sendBlocked, hasSession, draft })
+  const handlePickSlashItem = (item: SlashMenuItem): void => {
+    if ('session' in item && item.session === true) { changeDraft(`${item.command} `); focusInput(); return }
+    if (item.kind === 'skill' && item.skillName !== undefined) {
+      const matched = inputSelections?.state === 'read' ? inputSelections.skills.find((k) => k.name === item.skillName) : undefined
+      if (matched !== undefined) {
+        setSkill(matched)
+        if (hasSession) void selectDesktopInput({ kind: 'skill', ref: matched.name }).then(() => onRefreshState?.())
+      }
+      changeDraft(''); focusInput(); return
+    }
+    const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput()
+  }
   return <div className={sessionColumn ? 'home-composer home-composer--session' : 'home-composer'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} data-composer-state={composerState}>
+    <FirstConnectGuide expert={activeExpert ?? null} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} {...(onOpenConnectors === undefined ? {} : { onOpenConnectors })} />
     <div className={dragActive ? 'composer composer-with-context composer-drop-hover' : 'composer composer-with-context'}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes('Files')) return
@@ -605,10 +631,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         void adoptDroppedFiles([...event.dataTransfer.files])
       }}>
       {slashSuggestions.length > 0 && <div className="composer-slash-menu" role="listbox" aria-label="斜杠指令候选列表">
-        <ComposerSlashMenu items={slashSuggestions} activeIndex={activeSlashIndex} onPick={(item) => {
-          if ('session' in item && item.session === true) { changeDraft(`${item.command} `); focusInput(); return }
-          const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput()
-        }} />
+        <ComposerSlashMenu items={slashSuggestions} activeIndex={activeSlashIndex} onPick={handlePickSlashItem} />
       </div>}
       <ComposerChipStrip
         mode={mode} closeMode={closeMode}
@@ -673,20 +696,10 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
               setSlashActive((prev) => (prev - 1 + slashSuggestions.length) % slashSuggestions.length)
               return
             }
-            if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.shiftKey && activeSlash !== undefined) {
-              const cur = draft.trimStart()
-              if (!cur.includes(' ')) {
-                event.preventDefault()
-                if ('session' in activeSlash && activeSlash.session === true) {
-                  changeDraft(`${activeSlash.command} `)
-                  focusInput()
-                  return
-                }
-                if (expandSlashCommand(activeSlash.command)) {
-                  focusInput()
-                }
-                return
-              }
+            if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.shiftKey && activeSlash !== undefined && !draft.trimStart().includes(' ')) {
+              event.preventDefault()
+              handlePickSlashItem(activeSlash)
+              return
             }
           }
           if (event.key === 'Enter' && !ime) {
@@ -708,19 +721,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           {...(workspaceRoot !== undefined && matterRef !== undefined
             ? { onPickAttachments: () => { void pickFiles(workspaceRoot, matterRef) }, attachmentsBusy: pickBusy || pickNote === 'picking' }
             : {})}
-          onInsertFileText={(fileName, fileText) => {
-            const encoder = new TextEncoder()
-            const prefix = draft.trim() === '' ? '' : `${draft}\n\n`
-            const header = `【引用工作区文件 ${fileName}】\n`
-            const usedBytes = encoder.encode(`${prefix}${header}`).byteLength
-            const budgetBytes = Math.max(240, 3200 - usedBytes)
-            let snippet = fileText.slice(0, 1200)
-            while (snippet.length > 0 && encoder.encode(snippet).byteLength > budgetBytes) {
-              snippet = snippet.slice(0, Math.floor(snippet.length * 0.8))
-            }
-            const block = `${header}${snippet}`
-            changeDraft(`${prefix}${block}`)
-          }}
+          onInsertFileText={(fileName, fileText) => changeDraft(formatWorkspaceFileReference(draft, fileName, fileText))}
           {...(onRefreshState === undefined ? {} : { onRefreshState })}
           {...(onAddWorkspace === undefined ? {} : { onAddWorkspace })}
           {...(hasSession ? { addWorkspaceDisabledReason: '会话的工作目录在创建时确定；如需使用其他目录，请新建任务。' } : {})}
@@ -757,10 +758,10 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             return <span className="composer-send-group">
               <button type="button" className="composer-steer-button" data-composer-action="steer"
                 aria-label="插话" title="立即插话（下一推理步插入）" disabled={busy || uncertain}
-                onClick={() => { void onAction('send', { mode: 'steer' }) }}>插话</button>
+                onClick={() => { void onAction('send', { mode: 'steer', knowledgeSummary: '执行中插话：仅追加指令文字，不改变当前任务的知识范围' }) }}>插话</button>
               <button type="button" className="send-button" data-composer-action="queue"
                 aria-label="追加到队列" title="执行中 · 追加到队列" disabled={busy || uncertain}
-                onClick={() => { void onAction('send', { mode: 'queue' }) }}><Icon name="arrow" size={18} /></button>
+                onClick={() => { void onAction('send', { mode: 'queue', knowledgeSummary: '执行中补充：仅追加指令文字，不改变当前任务的知识范围' }) }}><Icon name="arrow" size={18} /></button>
             </span>
           }
           if (kind === 'stop') {
@@ -772,13 +773,14 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           return <button type="button" className="send-button" data-composer-action="send"
             aria-label="发送任务" title={sendBlocked ?? '发送任务'}
             data-send-readiness={sendBlocked !== null ? sendBlocked : undefined}
-            disabled={!draft.trim() || busy || uncertain || executing || (hasSession && canSubmit === false)}
+            disabled={!draft.trim() || busy || uncertain || executing || kb.strictBlocked || (hasSession && canSubmit === false)}
             onClick={submit}><Icon name="arrow" size={18} /></button>
         })()}
       </div>
       {pickNote !== '' && pickNote !== 'picking' && !notice && <p className="composer-local-note" role="status">{pickNote}</p>}
       {notice && <p className="composer-local-note" role="status">{notice}</p>}
-      <ComposerPreSendPreviewBar expertAlias={activeExpert?.alias ?? null} skillNames={[...(skill !== null ? [skill.name] : []), ...(inputSelections?.state === 'read' ? inputSelections.selected.filter((s) => s.kind === 'skill' && s.ref !== skill?.name).map((s) => s.ref) : [])]} attachmentCount={visibleAttachments.length} mode={mode} hasDraft={draft.trim() !== ''} />
+      <DownloadsIntakePill matterRef={matterRef} hasSession={hasSession} onRefreshState={onRefreshState} />
+      <ComposerPreSendPreviewBar expertAlias={activeExpert?.alias ?? null} skillNames={[...(skill !== null ? [skill.name] : []), ...(inputSelections?.state === 'read' ? inputSelections.selected.filter((s) => s.kind === 'skill' && s.ref !== skill?.name).map((s) => s.ref) : [])]} attachmentCount={visibleAttachments.length} mode={mode} hasDraft={draft.trim() !== ''} knowledgeSummary={kb.knowledgeSummary} strictBlocked={kb.strictBlocked} />
       <ComposerHints contextUsage={contextUsage} localTokenLimits={localTokenLimits ?? null} />
       <ComposerBindingsRow activeExpert={activeExpert}
         {...(onPickExpert === undefined ? {} : { onPickExpert })}
@@ -786,9 +788,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {...(expertRoster === undefined ? {} : { presetRoster: expertRoster })}
         contextUsage={contextUsage} modelRoutesController={modelRoutesController}
         {...(catalogDefault !== undefined ? { catalogDefault } : {})}
-        {...(onConfigureModels === undefined ? {} : { onConfigureModels })} />
+        {...(onConfigureModels === undefined ? {} : { onConfigureModels })}
+        reasoningDepth={reasoningDepth} onChangeReasoningDepth={setReasoningDepth}
+        {...(onToggleCompanionBrowser === undefined ? {} : { companionBrowserOpen: companionBrowserOpen === true, onToggleCompanionBrowser })}
+        knowledgeBoundarySummary={kb.knowledgeSummary} />
     </div>
     {statusLine !== null ? <p role="status" className="composer-status-line" data-composer-status={composerState}>{statusLine}</p> : null}
   </div>
 }
-

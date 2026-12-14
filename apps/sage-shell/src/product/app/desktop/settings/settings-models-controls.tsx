@@ -4,6 +4,7 @@ import { INSTANCE_CREDENTIAL_NAME, type InstanceCredentialController, type Insta
 import type { ModelRouteDraftProfile, ModelRouteRead, ModelRoutesController } from './model-routes.js'
 import type { ModelProviderId } from './settings-models.js'
 import { Icon } from '../ui/icons.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 export type ModelsPanel = 'provider' | 'type' | 'models' | 'api-type'
@@ -73,9 +74,11 @@ function credentialSaveLabel(outcome: InstanceCredentialSaveOutcome): string {
  *  The input never echoes a stored value (the read half cannot carry one); after a save the
  *  draft clears and the status line re-reads. */
 export function InstanceCredentialCard({ controller }: { readonly controller: InstanceCredentialController }): ReactNode {
+  const copy = useDesktopCopy()
   const [read, setRead] = useState<InstanceCredentialRead>({ kind: 'loading' })
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
+  const [verifying, setVerifying] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const refresh = async (): Promise<void> => {
     setRead(await controller.read())
@@ -97,7 +100,21 @@ export function InstanceCredentialCard({ controller }: { readonly controller: In
       await refresh()
     }
   }
-  const saveDisabled = busy || draft === ''
+  const verify = async (): Promise<void> => {
+    if (busy || verifying || controller.verifyConnection === undefined) return
+    setVerifying(true)
+    setNotice(null)
+    const outcome = await controller.verifyConnection()
+    setVerifying(false)
+    if (outcome.kind === 'tested') {
+      const verdict = routeTestLabel(outcome.test, true)
+      setNotice(verdict.label)
+      return
+    }
+    setNotice(explainRefusal('连接验证没完成', outcome.kind === 'refused' ? outcome.code : 'unreachable'))
+  }
+  const saveDisabled = busy || verifying || draft === ''
+  const verifyDisabled = busy || verifying || (read.kind === 'read' && !read.configured)
   return <section className="settings-models-credential" aria-label="实例 API Key">
     <div className="models-section-head">
       <h3>实例 API Key</h3>
@@ -111,8 +128,14 @@ export function InstanceCredentialCard({ controller }: { readonly controller: In
         onChange={event => setDraft(event.currentTarget.value)} />
       <button type="button" className="primary-button" aria-label="保存实例 API Key"
         disabled={saveDisabled} onClick={() => { void save() }}>
-        {busy ? '正在保存…' : '保存'}
+        {busy ? copy.common.saving : copy.common.save}
       </button>
+      {controller.verifyConnection !== undefined ? (
+        <button type="button" className="text-button" aria-label={copy.common.verifyConnection}
+          disabled={verifyDisabled} onClick={() => { void verify() }}>
+          {verifying ? copy.common.verifying : copy.common.verifyConnection}
+        </button>
+      ) : null}
     </div>
     <p className="usage-kpi-sub">{`环境变量名：${INSTANCE_CREDENTIAL_NAME}`}</p>
     {notice !== null ? <p role="status" className="settings-observed-note">{notice}</p> : null}

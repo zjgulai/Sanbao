@@ -8,6 +8,8 @@ import type {
   McpProbeResultView,
   McpRouteWriteRequest,
 } from '../../../../appservice/contracts.js'
+import type { OperationStepReceipt } from '../../../../domain/evo-contracts.js'
+import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
 import { isRecord } from '../../../../base/record.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import type { McpFormV2Draft, McpHeaderRowDraft } from './mcp-preset-templates.js'
@@ -16,6 +18,15 @@ import { nextDraftRowId } from './mcp-preset-templates.js'
 export interface DesktopMcpServer {
   readonly id: string
   readonly serverName: string
+  readonly connectionId?: string
+  readonly connectorType?: string
+  readonly accountId?: string
+  readonly verifiedAccountSummary?: string | null
+  readonly authState?: 'authorized' | 'reauth_required' | 'unauthorized' | 'revoked'
+  readonly permissionTier?: 'read_only' | 'draft_write'
+  readonly boundKnowledgeBaseIds?: readonly string[]
+  readonly affectedExpertIds?: readonly string[]
+  readonly affectedWorkflowSlugs?: readonly string[]
   readonly transport: 'stdio' | 'streamable-http'
   readonly state: 'saved' | 'mounted' | 'saved-no-tools'
   readonly tools: readonly string[]
@@ -98,9 +109,35 @@ function parseMcpServer(input: unknown): DesktopMcpServer | null {
     : undefined
   const editableConfig = input.editableConfig === undefined ? undefined : (parseEditableConfig(input.editableConfig) ?? undefined)
   const updatedAt = typeof input.updatedAt === 'string' && input.updatedAt !== '' ? input.updatedAt : undefined
+  const connectionId = typeof input.connectionId === 'string' && input.connectionId !== '' ? input.connectionId : undefined
+  const connectorType = typeof input.connectorType === 'string' && input.connectorType !== '' ? input.connectorType : undefined
+  const accountId = typeof input.accountId === 'string' && input.accountId !== '' ? input.accountId : undefined
+  const verifiedAccountSummary = input.verifiedAccountSummary === null || typeof input.verifiedAccountSummary === 'string'
+    ? input.verifiedAccountSummary : undefined
+  const authState = input.authState === 'authorized' || input.authState === 'reauth_required'
+    || input.authState === 'unauthorized' || input.authState === 'revoked' ? input.authState : undefined
+  const permissionTier = input.permissionTier === 'read_only' || input.permissionTier === 'draft_write'
+    ? input.permissionTier : undefined
+  const stringArray = (value: unknown): readonly string[] | undefined =>
+    Array.isArray(value) && value.every((item) => typeof item === 'string') ? value as readonly string[] : undefined
+  const boundKnowledgeBaseIds = input.boundKnowledgeBaseIds === undefined ? undefined : stringArray(input.boundKnowledgeBaseIds)
+  if (input.boundKnowledgeBaseIds !== undefined && boundKnowledgeBaseIds === undefined) return null
+  const affectedExpertIds = input.affectedExpertIds === undefined ? undefined : stringArray(input.affectedExpertIds)
+  if (input.affectedExpertIds !== undefined && affectedExpertIds === undefined) return null
+  const affectedWorkflowSlugs = input.affectedWorkflowSlugs === undefined ? undefined : stringArray(input.affectedWorkflowSlugs)
+  if (input.affectedWorkflowSlugs !== undefined && affectedWorkflowSlugs === undefined) return null
   return {
     id: input.id,
     serverName: input.serverName,
+    ...(connectionId === undefined ? {} : { connectionId }),
+    ...(connectorType === undefined ? {} : { connectorType }),
+    ...(accountId === undefined ? {} : { accountId }),
+    ...(verifiedAccountSummary === undefined ? {} : { verifiedAccountSummary }),
+    ...(authState === undefined ? {} : { authState }),
+    ...(permissionTier === undefined ? {} : { permissionTier }),
+    ...(boundKnowledgeBaseIds === undefined ? {} : { boundKnowledgeBaseIds }),
+    ...(affectedExpertIds === undefined ? {} : { affectedExpertIds }),
+    ...(affectedWorkflowSlugs === undefined ? {} : { affectedWorkflowSlugs }),
     transport: input.transport,
     state: input.state,
     tools: input.tools as readonly string[],
@@ -139,11 +176,12 @@ export async function readDesktopMcpServers(): Promise<DesktopMcpCatalog> {
 export type DesktopMcpWriteRequest = McpRouteWriteRequest
 
 export type DesktopMcpWriteOutcome =
-  | { readonly kind: 'saved'; readonly server: DesktopMcpServer; readonly restartRequired?: boolean; readonly createdBaseId?: string; readonly recoveredAfterTimeout?: boolean }
+  | { readonly kind: 'saved'; readonly server: DesktopMcpServer; readonly restartRequired?: boolean; readonly createdBaseId?: string; readonly recoveredAfterTimeout?: boolean; readonly operationSteps?: readonly OperationStepReceipt[] }
   | { readonly kind: 'deleted'; readonly id: string }
   | { readonly kind: 'probed'; readonly result: McpProbeResultView }
   | { readonly kind: 'restarting' }
   | { readonly kind: 'oauth-authorized'; readonly serverName: string; readonly credentialRef: string; readonly resource: string; readonly expiresAt: string | null }
+  | { readonly kind: 'revoked'; readonly serverName: string; readonly remote: 'revoked' | 'unavailable' | 'failed'; readonly local: 'cleared' | 'vault-only'; readonly code?: string; readonly operationSteps?: readonly OperationStepReceipt[] }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unavailable'; readonly code: string }
 
@@ -244,11 +282,14 @@ export async function writeDesktopMcp(
     if (result.state === 'saved') {
       const server = parseMcpServer(result.server)
       if (server === null) return { kind: 'unavailable', code: 'mcp-read-malformed' }
+      const operationSteps = result.operationSteps === undefined ? undefined : parseOperationStepReceipts(result.operationSteps)
+      if (result.operationSteps !== undefined && operationSteps === null) return { kind: 'unavailable', code: 'mcp-receipt-malformed' }
       return {
         kind: 'saved',
         server,
         ...(typeof result.restartRequired === 'boolean' ? { restartRequired: result.restartRequired } : {}),
         ...(typeof result.createdBaseId === 'string' ? { createdBaseId: result.createdBaseId } : {}),
+        ...(operationSteps === undefined || operationSteps === null ? {} : { operationSteps }),
       }
     }
     if (result.state === 'deleted' && typeof result.id === 'string') return { kind: 'deleted', id: result.id }
@@ -267,6 +308,21 @@ export async function writeDesktopMcp(
         credentialRef: result.credentialRef,
         resource: result.resource,
         expiresAt: typeof result.expiresAt === 'string' ? result.expiresAt : null,
+      }
+    }
+    if (result.state === 'revoked'
+      && typeof result.serverName === 'string'
+      && (result.remote === 'revoked' || result.remote === 'unavailable' || result.remote === 'failed')
+      && (result.local === 'cleared' || result.local === 'vault-only')) {
+      const operationSteps = result.operationSteps === undefined ? undefined : parseOperationStepReceipts(result.operationSteps)
+      if (result.operationSteps !== undefined && operationSteps === null) return { kind: 'unavailable', code: 'mcp-receipt-malformed' }
+      return {
+        kind: 'revoked',
+        serverName: result.serverName,
+        remote: result.remote,
+        local: result.local,
+        ...(typeof result.code === 'string' && result.code !== '' ? { code: result.code } : {}),
+        ...(operationSteps === undefined || operationSteps === null ? {} : { operationSteps }),
       }
     }
     const code = typeof result.code === 'string' && result.code !== '' ? result.code : 'mcp-store-unavailable'
@@ -301,6 +357,11 @@ export async function authorizeDesktopMcpOAuth(input: {
   })
 }
 
+/** T-W2-02: revoke local credentials first; the remote axis returns its own honest state. */
+export async function revokeDesktopMcpOAuth(serverName: string): Promise<DesktopMcpWriteOutcome> {
+  return writeDesktopMcp({ action: 'oauth-revoke', serverName: serverName.trim() })
+}
+
 export async function probeDesktopMcpServer(server: DesktopMcpServer): Promise<McpProbeResultView | { readonly ok: false; readonly message: string; readonly durationMs: number }> {
   const draft = mcpServerToFormV2Draft(server)
   const outcome = await writeDesktopMcp(mcpFormV2DraftToWriteRequest('probe', draft))
@@ -318,10 +379,16 @@ export function resolveKnownMcpPresetRef(serverName: string): 'kb-agent-qa' | 'k
 
 export function mcpServerToFormV2Draft(server: DesktopMcpServer): McpFormV2Draft {
   const cfg = server.editableConfig
+  const identity = {
+    ...(server.connectorType === undefined ? {} : { connectorType: server.connectorType }),
+    ...(server.accountId === undefined ? {} : { accountId: server.accountId }),
+    ...(server.permissionTier === undefined ? {} : { permissionTier: server.permissionTier }),
+  }
   if (cfg?.transport === 'stdio') {
     return {
       serverName: server.serverName,
       displayName: server.displayName ?? server.serverName,
+      ...identity,
       transport: 'stdio',
       command: cfg.command,
       args: [...cfg.args],
@@ -338,6 +405,7 @@ export function mcpServerToFormV2Draft(server: DesktopMcpServer): McpFormV2Draft
     return {
       serverName: server.serverName,
       displayName: server.displayName ?? server.serverName,
+      ...identity,
       transport: 'streamable-http',
       command: '',
       args: [],
@@ -359,6 +427,7 @@ export function mcpServerToFormV2Draft(server: DesktopMcpServer): McpFormV2Draft
   return {
     serverName: server.serverName,
     displayName: server.displayName ?? server.serverName,
+    ...identity,
     transport: server.transport,
     command: '',
     args: [],
@@ -378,6 +447,13 @@ export function mcpFormV2DraftToWriteRequest(
 ): DesktopMcpWriteRequest {
   const displayName = draft.displayName.trim()
   const credentialWrites: Record<string, string> = {}
+  const identity = action === 'save'
+    ? {
+      ...(draft.connectorType === undefined || draft.connectorType.trim() === '' ? {} : { connectorType: draft.connectorType.trim() }),
+      ...(draft.accountId === undefined || draft.accountId.trim() === '' ? {} : { accountId: draft.accountId.trim() }),
+      ...(draft.permissionTier === undefined ? {} : { permissionTier: draft.permissionTier }),
+    }
+    : {}
 
   if (draft.transport === 'stdio') {
     const env: Record<string, string> = {}
@@ -403,6 +479,7 @@ export function mcpFormV2DraftToWriteRequest(
       ...(draft.additionalWritableRoots.length === 0 ? {} : { additionalWritableRoots: draft.additionalWritableRoots }),
       ...(displayName === '' ? {} : { displayName }),
       ...(Object.keys(credentialWrites).length === 0 ? {} : { credentialWrites }),
+      ...identity,
     }
     if (action === 'probe') return base
     const presetRef = resolveKnownMcpPresetRef(draft.serverName)
@@ -441,6 +518,7 @@ export function mcpFormV2DraftToWriteRequest(
     ...(Object.keys(headers).length === 0 ? {} : { headers }),
     ...(displayName === '' ? {} : { displayName }),
     ...(Object.keys(credentialWrites).length === 0 ? {} : { credentialWrites }),
+    ...identity,
   }
   if (action === 'probe') return base
   const presetRef = resolveKnownMcpPresetRef(draft.serverName)

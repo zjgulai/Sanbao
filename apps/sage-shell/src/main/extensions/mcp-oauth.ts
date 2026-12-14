@@ -38,7 +38,19 @@ export interface McpOAuthMetadata {
   readonly authorizationEndpoint: string
   readonly tokenEndpoint: string
   readonly registrationEndpoint?: string
+  /** RFC 8414 / RFC 7009 revocation endpoint, when the authorization server publishes one. */
+  readonly revocationEndpoint?: string
 }
+
+/** T-W2-02: local revocation always happens; the remote axis reports its own honest state. */
+export type McpOAuthRevokeOutcome =
+  | {
+    readonly state: 'revoked'
+    readonly remote: 'revoked' | 'unavailable' | 'failed'
+    readonly local: 'cleared' | 'vault-only'
+    readonly code?: string
+  }
+  | { readonly state: 'refused'; readonly code: string }
 
 export interface PkcePair {
   readonly codeVerifier: string
@@ -157,6 +169,7 @@ export async function discoverMcpOAuthMetadata(
       authorizationEndpoint: asMeta.authorization_endpoint as string,
       tokenEndpoint: asMeta.token_endpoint as string,
       ...(isAllowedEndpointUrl(asMeta.registration_endpoint) ? { registrationEndpoint: asMeta.registration_endpoint } : {}),
+      ...(isAllowedEndpointUrl(asMeta.revocation_endpoint) ? { revocationEndpoint: asMeta.revocation_endpoint } : {}),
     },
   }
 }
@@ -262,12 +275,15 @@ interface StoredOAuthRefreshEntry {
   readonly tokenEndpoint: string
   readonly resource: string
   readonly refreshToken: string
+  readonly revocationEndpoint?: string
 }
 
 export interface McpOAuthCoordinatorDeps {
   readonly sageRoot: string
   readonly openExternal: (url: string) => Promise<void>
   readonly setCredential: (name: string, value: string) => Promise<boolean>
+  /** T-W2-02: delete a Host credential ref; revocation must make later reads fail immediately. */
+  readonly unsetCredential?: (name: string) => Promise<boolean>
   readonly fetcher?: McpOAuthFetch
   readonly createTransport?: () => LoopbackTransport
   readonly randomBytes?: (size: number) => Buffer
@@ -297,6 +313,7 @@ export function createMcpOAuthCoordinator(deps: McpOAuthCoordinatorDeps) {
           tokenEndpoint: raw.tokenEndpoint,
           resource: raw.resource,
           refreshToken: raw.refreshToken,
+          ...(typeof raw.revocationEndpoint === 'string' ? { revocationEndpoint: raw.revocationEndpoint } : {}),
         }
       }
     }
@@ -337,6 +354,7 @@ export function createMcpOAuthCoordinator(deps: McpOAuthCoordinatorDeps) {
     tokenEndpoint: string,
     resource: string,
     token: TokenEndpointResponse,
+    revocationEndpoint?: string,
   ): Promise<McpWriteOutcome> => {
     const refs = mcpOAuthCredentialNames(serverName)
     const accessOk = await deps.setCredential(refs.accessRef, `Bearer ${token.accessToken}`)
@@ -348,6 +366,7 @@ export function createMcpOAuthCoordinator(deps: McpOAuthCoordinatorDeps) {
         tokenEndpoint,
         resource,
         refreshToken: token.refreshToken,
+        ...(revocationEndpoint === undefined ? {} : { revocationEndpoint }),
       })
     }
     const expiresAt = token.expiresInSec !== undefined
@@ -456,7 +475,7 @@ export function createMcpOAuthCoordinator(deps: McpOAuthCoordinatorDeps) {
         fetcher,
       })
       if (!exchanged.ok) return { state: 'refused', code: exchanged.code }
-      return persistTokens(input.serverName.trim(), resolvedClientId, metadata.tokenEndpoint, metadata.resource, exchanged.token)
+      return persistTokens(input.serverName.trim(), resolvedClientId, metadata.tokenEndpoint, metadata.resource, exchanged.token, metadata.revocationEndpoint)
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'mcp-oauth-failed'
       const code = msg.startsWith('mcp-oauth-') ? msg : 'mcp-oauth-failed'
@@ -488,8 +507,54 @@ export function createMcpOAuthCoordinator(deps: McpOAuthCoordinatorDeps) {
       fetcher,
     })
     if (!refreshed.ok) return { state: 'refused', code: refreshed.code }
-    return persistTokens(serverName, clientId, stored.tokenEndpoint, resource, refreshed.token)
+    return persistTokens(serverName, clientId, stored.tokenEndpoint, resource, refreshed.token, stored.revocationEndpoint)
   }
 
-  return { authorize, refresh }
+  const revoke = async (input: {
+    readonly serverName: string
+    readonly fetcher?: McpOAuthFetch
+  }): Promise<McpOAuthRevokeOutcome> => {
+    const serverName = input.serverName.trim()
+    if (!SERVER_NAME_RE.test(serverName)) return { state: 'refused', code: 'mcp-name-invalid' }
+    const refs = mcpOAuthCredentialNames(serverName)
+    const vault = readVault()
+    const stored = vault[serverName]
+
+    // Local first: delete the sealed vault entry, then the Host credential refs. A later read
+    // must fail even when the remote service is unreachable.
+    if (stored !== undefined) {
+      const next = { ...vault }
+      delete next[serverName]
+      writeAtomicBytes0600(vaultFile, sealer.seal({ schemaVersion: SCHEMA_VERSION, servers: next }))
+    }
+    let local: 'cleared' | 'vault-only' = 'vault-only'
+    if (deps.unsetCredential !== undefined) {
+      const accessCleared = await deps.unsetCredential(refs.accessRef)
+      const refreshCleared = await deps.unsetCredential(refs.refreshRef)
+      if (!accessCleared && !refreshCleared) return { state: 'refused', code: 'mcp-credential-unset-failed' }
+      local = 'cleared'
+    }
+
+    if (stored?.revocationEndpoint === undefined) {
+      return { state: 'revoked', remote: 'unavailable', local, code: 'remote-revoke-unavailable' }
+    }
+    try {
+      const response = await (input.fetcher ?? fetcher)(stored.revocationEndpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+        body: new URLSearchParams({
+          token: stored.refreshToken,
+          token_type_hint: 'refresh_token',
+          client_id: stored.clientId,
+        }).toString(),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      })
+      if (!response.ok) return { state: 'revoked', remote: 'failed', local, code: 'remote-revoke-failed' }
+      return { state: 'revoked', remote: 'revoked', local }
+    } catch {
+      return { state: 'revoked', remote: 'failed', local, code: 'remote-revoke-failed' }
+    }
+  }
+
+  return { authorize, refresh, revoke }
 }

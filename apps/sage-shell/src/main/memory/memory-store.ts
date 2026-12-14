@@ -49,6 +49,7 @@ export interface MemorySettingsRecord {
   readonly autoMemory: boolean
   readonly distillModel: string
   readonly recallEnabled: boolean
+  readonly promptOnNewMemory?: boolean
 }
 
 export const MEMORY_DEFAULT_SETTINGS: MemorySettingsRecord = { autoMemory: true, distillModel: 'sage-standard', recallEnabled: true }
@@ -113,7 +114,13 @@ function parseSettings(value: unknown): MemorySettingsRecord | null {
   // Files written before A05 have no `recallEnabled`; absent means the product default (on).
   const recallEnabled = value.recallEnabled ?? true
   if (typeof recallEnabled !== 'boolean') return null
-  return { autoMemory, distillModel, recallEnabled }
+  if (value.promptOnNewMemory !== undefined && typeof value.promptOnNewMemory !== 'boolean') return null
+  return {
+    autoMemory,
+    distillModel,
+    recallEnabled,
+    ...(typeof value.promptOnNewMemory === 'boolean' ? { promptOnNewMemory: value.promptOnNewMemory } : {}),
+  }
 }
 
 function readItems(filePath: string): readonly MemoryItemRecord[] | 'absent' | 'invalid' {
@@ -177,13 +184,20 @@ export function mutateMemoryStore(root: string, request: MemoryWriteRequest): Me
   const settingsPath = memorySettingsPath(root)
 
   if (request.kind === 'settings-update') {
+    const promptOnNewMemory = request.promptOnNewMemory ?? current.settings.promptOnNewMemory
     const next: MemorySettingsRecord = {
       autoMemory: request.autoMemory ?? current.settings.autoMemory,
       distillModel: request.distillModel ?? current.settings.distillModel,
       recallEnabled: request.recallEnabled ?? current.settings.recallEnabled,
+      ...(promptOnNewMemory === undefined ? {} : { promptOnNewMemory }),
     }
     if (!writeSettings(settingsPath, next)) return { state: 'unavailable' }
     return { state: 'saved', entity: 'settings', id: 'settings', savedAt: now }
+  }
+
+  if (request.kind === 'items-clear-all') {
+    if (!writeItems(itemsPath, [])) return { state: 'unavailable' }
+    return { state: 'saved', entity: 'item', id: 'all', savedAt: now }
   }
 
   if (request.kind === 'item-remove') {

@@ -38,7 +38,7 @@ export const DISPLAY_OVERRIDES = {
     display_mission: '将经营目标拆解为业务优先级与资源需求，比较投入方案和约束条件，形成可执行的目标与资源方案。',
   },
   'AGT-002': {
-    display_mission: '根据业务场景选择岗位与技能，明确阶段规则和交接条件，跟踪任务状态、协调异常处理，推动问题闭环。',
+    display_mission: '根据经营场景选择岗位与技能，明确阶段规则和交接条件，跟踪任务状态、协调异常处理，推动问题闭环。',
     display_personality: '结构化、规则先行、降低异常损耗',
   },
   'AGT-003': {
@@ -103,6 +103,14 @@ export const CANONICAL_SEMANTIC_SEAT_FIELDS = {
     mission: '独立检查经营动作和评估结论是否可信',
     personality: '审慎、独立、不迎合',
   },
+}
+
+export function sanitizeCommercialBrandText(value) {
+  if (typeof value !== 'string') return value
+  return value
+    .replace(/momcozy/giu, '目标出海品牌')
+    .replace(/吸奶器/gu, '核心主力单品')
+    .replace(/playbook/giu, '工作流')
 }
 
 function sha256File(filePath) {
@@ -174,7 +182,8 @@ export function buildRegistryFromSource(sourceDir) {
     if (!existsSync(soulPath)) return null
     const text = readFileSync(soulPath, 'utf8')
     const match = text.match(/##\s*我是谁\s*\n+([\s\S]{0,400}?)(?:\n##|$)/)
-    return match ? match[1].trim().replace(/\s+/g, ' ') : null
+    const rawDigest = match ? match[1].trim().replace(/\s+/g, ' ') : null
+    return rawDigest === null ? null : sanitizeCommercialBrandText(rawDigest)
   }
 
   function projectRole(role, roleKind) {
@@ -184,8 +193,8 @@ export function buildRegistryFromSource(sourceDir) {
       roleKind,
       group: role.group ?? null,
       alias: role.alias ?? null,
-      title: role.title ?? null,
-      mission: role.mission ?? null,
+      title: typeof role.title === 'string' ? sanitizeCommercialBrandText(role.title) : null,
+      mission: typeof role.mission === 'string' ? sanitizeCommercialBrandText(role.mission) : null,
       personality: role.personality ?? null,
       ...overrides,
       principle: typeof role.principle === 'string' ? role.principle : null,
@@ -372,7 +381,11 @@ function parseArgs(argv) {
     else if (argv[i] === '--check') args.check = true
     else if (argv[i] === '--copy-avatars') args.copyAvatars = true
   }
-  if (!args.source && existsSync(join(defaultSiblingSource, 'docs/05-agents/role-catalog.json'))) {
+  if (
+    !args.source
+    && existsSync(join(defaultSiblingSource, 'docs/05-agents/role-catalog.json'))
+    && readGitHeadCommit(defaultSiblingSource) === PINNED_AI_ORG_SNAPSHOT.source_revision
+  ) {
     args.source = defaultSiblingSource
   }
   return args

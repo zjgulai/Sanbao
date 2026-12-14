@@ -17,6 +17,7 @@ vi.mock('electron', () => ({
 import {
   compareSemver,
   createAppAutoUpdater,
+  createMainAutoUpdater,
   parseSquirrelManifest,
   validateUpdateFeedUrl,
   type ElectronAutoUpdaterLike,
@@ -231,6 +232,23 @@ describe('BC-20: macOS notarized auto-updater coordinator & manifest CLI', () =>
 
     const badRes = await post({ updater: { action: 'bogus' } })
     expect(badRes.status).toBe(400)
+
+    const releaseDir = makeTempDir('sage-main-updater-release-')
+    writeFileSync(join(releaseDir, 'sage-build.json'), JSON.stringify({
+      schemaVersion: 4,
+      product: { distribution: 'release', trialBuild: false },
+      signing: { mode: 'developer-id', notarized: true },
+    }), 'utf8')
+    const mainReleaseUpdater = createMainAutoUpdater({
+      isPackaged: true,
+      currentVersion: '0.2.7',
+      resourcesPath: releaseDir,
+    })
+    expect(mainReleaseUpdater.status()).toMatchObject({
+      state: 'idle',
+      currentVersion: '0.2.7',
+      feedUrl: 'https://sagegogo.com/releases/latest-mac.json',
+    })
   })
 
   it('writes Squirrel feed manifest only for notarized Accepted release builds via write-update-manifest.mjs', async () => {
@@ -263,8 +281,20 @@ describe('BC-20: macOS notarized auto-updater coordinator & manifest CLI', () =>
       '--notes', 'Signed release 0.2.2',
     ], { stdio: 'pipe' })
 
-    const written = JSON.parse(readFileSync(outPath, 'utf8')) as Record<string, string>
+    const written = JSON.parse(readFileSync(outPath, 'utf8')) as Record<string, unknown>
     expect(written).toMatchObject({
+      currentRelease: '0.2.2',
+      releases: [
+        {
+          version: '0.2.2',
+          updateTo: {
+            version: '0.2.2',
+            url: 'https://updates.sage.example/Sage-0.2.2-arm64-mac.zip',
+            name: 'Sage 0.2.2',
+            notes: 'Signed release 0.2.2',
+          },
+        },
+      ],
       url: 'https://updates.sage.example/Sage-0.2.2-arm64-mac.zip',
       name: 'Sage 0.2.2',
       version: '0.2.2',

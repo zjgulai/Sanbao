@@ -5,8 +5,9 @@ import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../../experts/expert
 import { SKILL_DISPLAY_TITLES } from '../../../experts/skill-display-titles.js'
 import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
 import { MarkdownText, normalizeCiteUrl } from '../../markdown.js'
-import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews, DesktopUsage } from '../client/client.js'
+import type { DesktopAttachmentStatus } from '../composer/attachments.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
 import { DeliveryAcceptanceCard } from './delivery-acceptance-card.js'
@@ -19,8 +20,12 @@ import {
 import { renderConversationNodes } from './session-card-registry.js'
 import { ApprovalsSection, ClarificationsSection, ControlItemList, ToolResultsSection } from './session-control-sections.js'
 import { SessionPlanCard } from './session-plan-card.js'
+import { SessionBatchProgressCard } from './session-batch-progress-card.js'
+import { SessionWorkflowIntakeCard } from './session-workflow-intake-card.js'
+import type { KnowledgeCoverageView } from './KnowledgeCoverageSection.js'
 import { deriveDeliverableContractFromArtifacts } from './session-view-helpers.js'
 import type { DesktopSessionEditRecord } from './session-edits.js'
+import { projectNodesForSelectedBranches } from './session-branch-projection.js'
 import { SessionEmptyState, type SessionEmptyTemplate } from './session-empty-state.js'
 import { SessionHistoryBanner } from './session-history-banner.js'
 import { MessageFlagBadge } from './session-message-flag.js'
@@ -32,6 +37,8 @@ import type { StreamRenderPhase } from './session-stream-buffer.js'
 import type { PendingSendEcho, SettlingStaleSnapshot } from './session-controller.js'
 import type { SessionStreamReasoningBlock } from './session-transport.js'
 import type { DesktopTurnStream } from './session-turns.js'
+import type { ContentReviewReportDTO, DiagnosticAction } from '../../../../domain/evo-contracts.js'
+import { applyContentReviewReport } from './review-directory.js'
 import type {
   DesktopApprovals,
   DesktopClarifications,
@@ -148,6 +155,8 @@ export interface SessionMainColumnProps {
   readonly execution: 'idle' | 'executing'
   readonly lastTurnEnd: string | null
   readonly streamBroken: boolean
+  readonly readOnlyOffline?: boolean
+  readonly onReconnect?: () => void
   readonly streaming: string | null
   readonly streamingReasoning: readonly SessionStreamReasoningBlock[]
   readonly streamPhase: StreamRenderPhase
@@ -157,6 +166,10 @@ export interface SessionMainColumnProps {
   readonly clarifications: DesktopClarifications | null
   readonly pending: readonly DesktopPendingItem[]
   readonly queue: DesktopQueue
+  /** T-W2-05: queueItemId -> frozen knowledge-scope summary captured at submission. */
+  readonly queueKnowledgeScopes?: Readonly<Record<string, string>>
+  /** UI-10: knowledge-query coverage view; absent = no coverage section. */
+  readonly knowledgeCoverage?: KnowledgeCoverageView
   readonly toolResults?: DesktopToolResults | null
   readonly plans?: DesktopPlans | null
   readonly onPlansChanged?: () => void
@@ -193,6 +206,16 @@ export interface SessionMainColumnProps {
   readonly onFailureAction?: (action: FailureAction, node: Extract<ConversationNode, { kind: 'failure' }>) => void
   readonly onRecoverFailurePrompt?: () => void
   readonly onFocusActionDock?: () => void
+  /** T-W6-01: the controlled seam from a ready business action into the ActionDock. */
+  readonly onBusinessAction?: (action: DiagnosticAction) => void
+  readonly onApplyContentReview?: (report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>
+  readonly attachments?: DesktopAttachmentStatus
+  readonly onPickAttachments?: () => void
+  readonly onStopExecution?: () => void
+  readonly workflowIntakeTitle?: string | null
+  readonly onDismissWorkflowIntake?: () => void
+  readonly usage?: DesktopUsage
+  readonly onOpenBilling?: () => void
 }
 
 export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
@@ -216,6 +239,8 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     execution,
     lastTurnEnd,
     streamBroken,
+    readOnlyOffline = false,
+    onReconnect,
     streaming,
     streamingReasoning,
     streamPhase,
@@ -225,7 +250,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     clarifications,
     pending,
     queue,
+    queueKnowledgeScopes = {},
     toolResults,
+    knowledgeCoverage,
     plans,
     onPlansChanged,
     artifacts,
@@ -261,14 +288,30 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     onFailureAction,
     onRecoverFailurePrompt,
     onFocusActionDock,
+    onBusinessAction,
+    onApplyContentReview,
+    attachments,
+    onPickAttachments,
+    onStopExecution,
+    workflowIntakeTitle,
+    onDismissWorkflowIntake,
+    usage,
+    onOpenBilling,
   } = props
 
+  const copy = useDesktopCopy()
   const [expandedOlderKeys, setExpandedOlderKeys] = useState<ReadonlySet<string>>(() => new Set())
   const [expandedReasoningIndices, setExpandedReasoningIndices] = useState<ReadonlySet<number>>(() => new Set())
+  const [selectedBranchPosByRef, setSelectedBranchPosByRef] = useState<Readonly<Record<string, number>>>({})
   useEffect(() => {
     setExpandedOlderKeys(new Set())
     setExpandedReasoningIndices(new Set())
+    setSelectedBranchPosByRef({})
   }, [matterRef])
+  const projectedNodes = useMemo(
+    () => projectNodesForSelectedBranches(nodes, sessionEdits, selectedBranchPosByRef),
+    [nodes, sessionEdits, selectedBranchPosByRef],
+  )
   const toggleReasoningBlock = (blockIndex: number) => {
     setExpandedReasoningIndices((prev) => {
       const next = new Set(prev)
@@ -280,13 +323,58 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
 
   const verifiedToolUrls = useMemo(() => collectVerifiedToolUrls(toolResults), [toolResults])
 
+  const visibleDocIds = useMemo(() => {
+    const ids = new Set<string>()
+    if (artifacts?.state === 'read') {
+      for (const card of artifacts.cards) {
+        ids.add(card.artifactId)
+        if (card.name !== '') ids.add(card.name)
+      }
+    }
+    if (knowledgeCoverage !== undefined) {
+      for (const source of knowledgeCoverage.sources) {
+        ids.add(source.refId)
+      }
+    }
+    return ids
+  }, [artifacts, knowledgeCoverage])
+
+  const openDocument = onArtifactOpen === undefined && onOpenExternal === undefined
+    ? undefined
+    : (docId: string): void => {
+      if (artifacts?.state === 'read') {
+        const matched = artifacts.cards.find((card) => card.artifactId === docId || card.name === docId)
+        if (matched !== undefined) {
+          onArtifactOpen?.(matched.artifactId)
+          return
+        }
+      }
+      const externalUrl = knowledgeCoverage?.sources.find((source) => source.refId === docId)?.url
+      if (externalUrl !== undefined && onOpenExternal !== undefined) {
+        onOpenExternal(externalUrl)
+        return
+      }
+      onArtifactOpen?.(docId)
+    }
+
+  const handleApplyContentReview = onApplyContentReview ?? (
+    matterRef === undefined
+      ? undefined
+      : async (report: ContentReviewReportDTO): Promise<ContentReviewReportDTO | null> => {
+        const primaryArtifactId = artifacts?.state === 'read' ? artifacts.cards[0]?.artifactId : undefined
+        const updated = await applyContentReviewReport(matterRef, report, primaryArtifactId)
+        if (updated !== null) onReviewsChanged?.()
+        return updated
+      }
+  )
+
   const olderTurns = !streamBroken && turns.length > MAX_VISIBLE_TURNS
     ? turns.slice(0, turns.length - MAX_VISIBLE_TURNS)
     : []
 
   let lastAnswerKey: string | null = null
-  for (let index = nodes.length - 1; index >= 0; index -= 1) {
-    const candidate = nodes[index]
+  for (let index = projectedNodes.length - 1; index >= 0; index -= 1) {
+    const candidate = projectedNodes[index]
     if (candidate?.kind === 'answer') {
       lastAnswerKey = candidate.key
       break
@@ -319,6 +407,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
       text={node.text}
       messageRef={node.requestId}
       initialRecord={node.requestId !== null ? (sessionEdits?.find((r) => r.messageRef === node.requestId) ?? null) : null}
+      onViewPositionChange={(ref, pos) => {
+        setSelectedBranchPosByRef((prev) => ({ ...prev, [ref]: pos }))
+      }}
       {...(workspace === undefined ? {} : { workspacePath: workspace.path })}
       {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })}
       {...flags}
@@ -338,7 +429,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
         {flagged ? <MessageFlagBadge pending={assistantFlagPending} /> : null}
         {showAdvisorNote
           ? <span className="sage-tone-badge" data-tone="brand" data-mgt-advisory="true">
-            {DESKTOP_COPY.experts.mgtAdvisoryBadge}
+            {copy.experts.mgtAdvisoryBadge}
           </span>
           : null}
       </div>
@@ -384,6 +475,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
       {...(matterRef === undefined ? {} : { matterRef })}
       {...(acceptance === undefined ? {} : { acceptance })}
       {...(deliverableContract === undefined ? {} : { deliverableContract })}
+      enableAppeal={true}
+      {...(knowledgeCoverage === undefined ? {} : { verifiedSourceCount: knowledgeCoverage.sources.length })}
+      {...(onSuggest === undefined ? {} : { onNextStep: (prompt) => onSuggest(prompt, false) })}
       {...(onAcceptanceChanged === undefined ? {} : { onDecided: onAcceptanceChanged })}
     />,
     renderReviewReport: () => <ReviewReportsSection
@@ -402,6 +496,11 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     }),
     ...(onSuggest === undefined ? {} : { onSelectSuggestion: (text: string) => onSuggest(text, false) }),
     ...(currentDraft === undefined ? {} : { currentDraft }),
+    ...(onBusinessAction === undefined ? {} : { onBusinessAction }),
+    ...(matterRef === undefined ? {} : { matterRef }),
+    ...(artifacts !== undefined || knowledgeCoverage !== undefined ? { visibleDocIds } : {}),
+    ...(openDocument === undefined ? {} : { onOpenDocument: openDocument }),
+    ...(handleApplyContentReview === undefined ? {} : { onApplyContentReview: handleApplyContentReview }),
   }}
 
   const renderTailApprovals = approvals !== null && (
@@ -427,8 +526,28 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     })
   }
 
+  const offlineReadOnly = streamBroken || readOnlyOffline
   return <><div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scrollerRef}>
     <div className="message-scroll">
+      {offlineReadOnly
+        ? <div className="session-offline-banner" role="status" data-offline-mode="read-only">
+          <div className="session-offline-banner-copy">
+            <span className="sage-tone-badge" data-tone="danger">连接中断 · 本地只读</span>
+            <span>网络暂时不可达，当前以本地缓存只读展示对话记录。未发送草稿与已生成内容均已安全保留，恢复连接后将自动同步。</span>
+          </div>
+          {onReconnect === undefined ? null
+            : <button type="button" className="primary-button session-offline-reconnect" onClick={onReconnect}>立即重连同步</button>}
+        </div>
+        : null}
+      {offlineReadOnly && currentDraft !== undefined && currentDraft.trim() !== ''
+        ? <div className="session-offline-draft" data-offline-draft="preserved">
+          <div className="session-offline-draft-head">
+            <span>未发送草稿已自动保存 · 恢复连接后可继续发送</span>
+            <span className="sage-tone-badge">只读保护中</span>
+          </div>
+          <div className="session-offline-draft-body">{currentDraft}</div>
+        </div>
+        : null}
       <SessionHistoryBanner key={matterRef ?? 'none'} matterRef={matterRef} turnsCount={turns.length} scrollerRef={scrollerRef} />
       {olderTurns.length > 0
         ? <div className="sage-collapsed-turns" aria-label="已折叠早期轮次">
@@ -464,7 +583,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           {...(onSuggest === undefined ? {} : { onSelectTemplate: (tpl) => onSuggest(tpl.prompt, false) })}
         />
         : [
-          ...renderConversationNodes(nodes, buildRenderContext(true)),
+          ...renderConversationNodes(projectedNodes, buildRenderContext(true)),
           ...(hasLiveStream
             ? [<div key={liveAnswerSlotKey} className="sage-node-slot" data-node-kind="answer">
               <div className="assistant-message streaming-message sage-chat-answer"
@@ -502,7 +621,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
                 <div className="assistant-heading">
                   {activeExpertRecord === undefined ? null : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={20} />}
                   <strong>Sage</strong>
-                  <span className="sage-tone-badge" data-tone="muted">同步中</span>
+                  <span className="sage-tone-badge" data-tone="warning">等待同步归档 · 已保底保留</span>
                 </div>
                 {settlingStale.reasoning.map((block) => <ReasoningDisclosure
                   key={block.index} block={block}
@@ -514,10 +633,10 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
                     <MarkdownText text={settlingStale.text} verifiedUrls={verifiedToolUrls} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
                   </div>
                   : null}
-                <div className="settling-stale-bar" role="status" aria-live="polite">
-                  <span>回复已收到，正在同步至本机记录…</span>
-                  {onVerifyQueue !== undefined
-                    ? <button type="button" className="text-button" onClick={onVerifyQueue}>重新同步</button>
+                <div className="settling-stale-bar" role="status" aria-live="polite" data-persist-state="local-only">
+                  <span>回复已在本机显示，尚未写入会话记录；重新同步完成前以本地保底内容为准。</span>
+                  {onVerifyQueue !== undefined || onReconnect !== undefined
+                    ? <button type="button" className="text-button" onClick={onVerifyQueue ?? onReconnect}>重新同步</button>
                     : null}
                 </div>
               </div>
@@ -564,7 +683,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           onRemove: (itemId: string) => onPendingChange({ kind: 'remove', itemId }),
         })}
       />
-      <ControlItemList label="队列"
+      <ControlItemList label="用户任务排队（范围已冻结）" ariaLabel="队列"
         items={queue.occurrences.map((occurrence) => {
           const integrityUnknown = occurrence.truncated === null
           const truncated = occurrence.truncated === true
@@ -572,6 +691,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           return {
             id: occurrence.queueItemId, text: occurrence.preview,
             badge: { queued: '排队', steering: '插队', context: '上下文' }[occurrence.position],
+            scopeNote: queueKnowledgeScopes[occurrence.queueItemId] ?? '提交时的知识范围未知（历史排队项）',
             editable: queued && !truncated && !integrityUnknown,
             removable: queued,
             ...(queued
@@ -593,15 +713,50 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           排队信息没加载出来，请刷新再看。
         </p>
         : null}
-      {toolResults !== undefined && toolResults !== null && (toolResults.state === 'unavailable' || toolResults.results.length > 0)
+      {knowledgeCoverage !== undefined || (toolResults !== undefined && toolResults !== null && (toolResults.state === 'unavailable' || toolResults.results.length > 0))
         ? <ToolResultsSection
-          toolResults={toolResults}
+          toolResults={toolResults ?? { state: 'read', results: [] }}
+          {...(knowledgeCoverage === undefined ? {} : { knowledgeCoverage })}
           {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })}
           {...(onOpenExternal === undefined ? {} : { onOpenExternal })}
           {...(onSuggest === undefined ? {} : { onSuggest })}
         />
         : null}
-      <SessionPlanCard {...(plans === undefined ? {} : { plans })} {...(onPlansChanged === undefined ? {} : { onPlansChanged })} />
+      <SessionBatchProgressCard
+        executing={execution === 'executing'}
+        lastTurnEnd={lastTurnEnd}
+        {...(plans === undefined ? {} : { plans })}
+        {...(artifacts === undefined ? {} : { artifacts })}
+        {...(onStopExecution === undefined ? {} : { onStopExecution })}
+        {...(onArtifactOpen === undefined ? {} : { onOpenFirstArtifact: onArtifactOpen })}
+      />
+      {workflowIntakeTitle !== undefined && workflowIntakeTitle !== null && workflowIntakeTitle !== ''
+        ? <SessionWorkflowIntakeCard
+          workflowTitle={workflowIntakeTitle}
+          {...(attachments === undefined ? {} : { attachments })}
+          {...(onPickAttachments === undefined ? {} : { onPickAttachments })}
+          onSubmitIntake={(payload) => {
+            const parts = [
+              `【已提交补充资料 · ${workflowIntakeTitle}】`,
+              `品类：${payload.category}`,
+              ...(payload.fileNames.length > 0 ? [`资料：${payload.fileNames.join('、')}`] : []),
+              ...(payload.note !== '' ? [`要求：${payload.note}`] : []),
+            ]
+            onSuggest?.(parts.join('\n'), false)
+            onDismissWorkflowIntake?.()
+          }}
+          {...(onDismissWorkflowIntake === undefined ? {} : { onDismiss: onDismissWorkflowIntake })}
+        />
+        : null}
+      <SessionPlanCard
+        {...(plans === undefined ? {} : { plans })}
+        {...(matterRef === undefined ? {} : { matterRef })}
+        {...(usage === undefined ? {} : { usage })}
+        {...(knowledgeCoverage === undefined || knowledgeCoverage.sources.length === 0 ? {} : { knowledgeBasisSummary: `已挂载 ${String(knowledgeCoverage.sources.length)} 条知识来源 · 按平台规则核对` })}
+        {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
+        {...(onPlansChanged === undefined ? {} : { onPlansChanged })}
+        {...(onSuggest === undefined ? {} : { onReplan: (prompt: string) => onSuggest(prompt, false) })}
+      />
       <div ref={transcriptEndRef} aria-hidden="true" data-transcript-end="true" />
     </div>
   </div>

@@ -23,6 +23,7 @@
  * tools follow the normal pipeline. The catalog says so verbatim rather than implying a
  * separate MCP grant exists.
  */
+import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
@@ -30,8 +31,16 @@ import type {
   McpAutoCreateKnowledgeBaseInput,
   McpEditableConfig,
   McpProbeResultView,
+  McpRouteWriteRequest,
 } from '../../appservice/contracts.js'
+import type { McpSmokeCheckReport } from '../../base/mcp-universal-contract.js'
+import { resolveMacArm64Runtimes } from './mac-arm64-runtime-resolver.js'
+import { validateConnectorProcessInput, validateConnectorUrl } from './secret-scrubber.js'
+import { getActiveSealedCredentialStore } from '../authority/sealed-credential-store.js'
+import type { OperationStepReceipt } from '../../domain/evo-contracts.js'
+import type { OperationReceiptStore } from './operation-receipt-store.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../../profile/paths.js'
 import { applyLocalPatchRemint, withLocalPatchMutex, type LocalPatchWriteOutcome } from '../runtime/generation-remint.js'
@@ -45,10 +54,12 @@ import {
   extractCredentialRefs,
   isMcpProbeResultView,
   normalizeHttpHeadersToRefs,
+  normalizeStdioEnvToRefs,
   validateAdditionalWritableRoots,
 } from './mcp-config-codec.js'
 import {
-  readMcpMetadata,
+  ensureMcpConnectionIdentities,
+  LEGACY_CONNECTOR_TYPE,
   removeMcpMetadata,
   upsertMcpMetadata,
   type McpConnectorMetadataEntry,
@@ -57,12 +68,61 @@ import {
 export const MCP_CLIENT_PACKAGE = '@deepseek-ai/dsh-mcp-client'
 const MAX_SERVERS = 16
 
+/** Persist one connector credential. When OS sealing is available both the live Host overlay and
+ * the main-owned sealed vault must agree; otherwise the save is refused before the patch is written. */
+async function persistConnectorCredential(
+  deps: McpStoreDeps,
+  name: string,
+  value: string,
+): Promise<{ readonly ok: true } | { readonly ok: false; readonly code: string }> {
+  const sealed = getActiveSealedCredentialStore()
+  if (sealed !== null) {
+    if (sealed.filePath !== join(deps.sageRoot, DATA_FILES.authorityInstanceSecretsVault)) {
+      return { ok: false, code: 'mcp-secret-vault-scope-mismatch' }
+    }
+    if (!sealed.isAvailable()) return { ok: false, code: 'safe-storage-unavailable' }
+  }
+  const endpoint = sealed === null ? 'credentials/set' : 'credentials/setSealed'
+  let answer: unknown
+  try {
+    answer = await deps.callBridge(endpoint, [{ name, value }])
+  } catch {
+    return { ok: false, code: 'bridge-unreachable' }
+  }
+  if (!isRecord(answer) || answer.ok !== true) {
+    return { ok: false, code: isRecord(answer) && typeof answer.code === 'string' && answer.code !== '' ? answer.code : 'mcp-credential-write-failed' }
+  }
+  if (sealed?.isAvailable() !== true) return { ok: true }
+  const stored = sealed.setSecret(name, value)
+  if (stored.ok) return { ok: true }
+  try { await deps.callBridge('credentials/unsetSealed', [{ name }]) } catch { /* rollback is best-effort; the save stays refused */ }
+  return { ok: false, code: stored.code }
+}
+
+async function removeConnectorCredential(deps: McpStoreDeps, name: string): Promise<void> {
+  const sealed = getActiveSealedCredentialStore()
+  try {
+    await deps.callBridge(sealed?.isAvailable() === true ? 'credentials/unsetSealed' : 'credentials/unset', [{ name }])
+  } catch {
+    // The connector row is already durable; a failed cleanup must be reported by the later catalog state.
+  }
+  sealed?.deleteSecret(name)
+}
+
 export type McpServerState = 'saved' | 'mounted' | 'saved-no-tools'
 
 export interface McpServerView {
   /** The patch row id (`mcp-client-<serverName>`), also the delete handle. */
   readonly id: string
   readonly serverName: string
+  /** T-W2-02: stable UUID, only ever surfaced inside the folded diagnostic area. */
+  readonly connectionId?: string
+  readonly connectorType?: string
+  readonly accountId?: string
+  /** Null until a real remote identity read succeeds; the UI then says 未知. */
+  readonly verifiedAccountSummary?: string | null
+  readonly authState?: 'authorized' | 'reauth_required' | 'unauthorized' | 'revoked'
+  readonly permissionTier?: 'read_only' | 'draft_write'
   readonly transport: 'stdio' | 'streamable-http'
   readonly state: McpServerState
   /** Live model-visible tool names under this server's namespace; empty until mounted. */
@@ -71,6 +131,11 @@ export interface McpServerView {
   readonly expandTemplates?: boolean
   readonly credentialRefs?: readonly string[]
   readonly boundKnowledgeBaseId?: string | null
+  /** WP7.7: the full bound list, never truncated to one base. */
+  readonly boundKnowledgeBaseIds?: readonly string[]
+  /** Revocation impact surface; absent means the main process could not verify it. */
+  readonly affectedExpertIds?: readonly string[]
+  readonly affectedWorkflowSlugs?: readonly string[]
   readonly editableConfig?: McpEditableConfig
   readonly allowFeedbackWithReadonly?: boolean
   readonly updatedAt?: string
@@ -81,11 +146,13 @@ export type McpServersStatus =
   | { readonly state: 'unavailable', readonly code: string }
 
 export type McpWriteOutcome =
-  | { readonly state: 'saved', readonly server: McpServerView, readonly restartRequired?: boolean, readonly createdBaseId?: string }
-  | { readonly state: 'deleted', readonly id: string }
+  | { readonly state: 'saved', readonly server: McpServerView, readonly restartRequired?: boolean, readonly createdBaseId?: string, readonly operationSteps?: readonly OperationStepReceipt[] }
+  | { readonly state: 'deleted', readonly id: string, readonly operationSteps?: readonly OperationStepReceipt[] }
   | { readonly state: 'probed', readonly result: McpProbeResultView }
+  | { readonly state: 'smoke-checked', readonly report: McpSmokeCheckReport }
   | { readonly state: 'restarting' }
   | { readonly state: 'oauth-authorized', readonly serverName: string, readonly credentialRef: string, readonly resource: string, readonly expiresAt: string | null }
+  | { readonly state: 'revoked', readonly serverName: string, readonly remote: 'revoked' | 'unavailable' | 'failed', readonly local: 'cleared' | 'vault-only', readonly code?: string }
   | { readonly state: 'refused' | 'unavailable', readonly code: string }
 
 export interface McpStoreDeps {
@@ -94,8 +161,14 @@ export interface McpStoreDeps {
   readonly callBridge: BridgeCaller
   readonly homeDir?: string
   readonly findBoundKnowledgeBaseId?: (serverName: string) => string | null
+  readonly findBoundKnowledgeBaseIds?: (serverName: string) => readonly string[] | undefined
+  readonly findConnectorImpact?: (serverName: string) => {
+    readonly expertIds: readonly string[]
+    readonly workflowSlugs: readonly string[]
+  } | undefined
   readonly onAutoCreateKnowledgeBase?: (serverName: string, input: McpAutoCreateKnowledgeBaseInput) => string | undefined
   readonly onServerDeleted?: (serverName: string) => void
+  readonly operationReceipts?: OperationReceiptStore
   /** ADR-0518: the patch file is a sealed-generation input, so every mutation must leave the
    *  active generation able to pair the post-write runtime descriptor. Production wires
    *  `applyLocalPatchRemint`; specs may inject a passthrough. */
@@ -119,6 +192,10 @@ export interface McpSaveRequest {
   readonly credentialWrites?: Readonly<Record<string, string>>
   readonly allowFeedbackWithReadonly?: boolean
   readonly autoCreateKnowledgeBase?: McpAutoCreateKnowledgeBaseInput
+  /** T-W2-02: optional labelled instance identity; main defaults legacy names safely. */
+  readonly connectorType?: string
+  readonly accountId?: string
+  readonly permissionTier?: 'read_only' | 'draft_write'
 }
 
 export interface McpProbeRequest {
@@ -133,6 +210,9 @@ export interface McpProbeRequest {
   readonly displayName?: string
   readonly additionalWritableRoots?: readonly string[]
   readonly credentialWrites?: Readonly<Record<string, string>>
+  readonly connectorType?: string
+  readonly accountId?: string
+  readonly permissionTier?: 'read_only' | 'draft_write'
 }
 
 const NUL = String.fromCharCode(0)
@@ -234,7 +314,7 @@ export function createMcpStore(deps: McpStoreDeps) {
   }
 
   const readMetadataMap = (): ReadonlyMap<string, McpConnectorMetadataEntry> => {
-    const meta = readMcpMetadata(deps.sageRoot)
+    const meta = ensureMcpConnectionIdentities(deps.sageRoot)
     if (meta.state !== 'read') return new Map()
     return new Map(meta.entries.map((entry) => [entry.serverName, entry]))
   }
@@ -276,13 +356,23 @@ export function createMcpStore(deps: McpStoreDeps) {
       ...(rawHeaders === undefined ? {} : { headers: rawHeaders }),
       ...(rawEnv === undefined ? {} : { env: rawEnv }),
     })
-    const boundKnowledgeBaseId = deps.findBoundKnowledgeBaseId ? deps.findBoundKnowledgeBaseId(serverName) : null
+    const singleBoundId = deps.findBoundKnowledgeBaseId?.(serverName) ?? null
+    const boundKnowledgeBaseIds = deps.findBoundKnowledgeBaseIds?.(serverName)
+      ?? (singleBoundId === null ? undefined : [singleBoundId])
+    const boundKnowledgeBaseId = boundKnowledgeBaseIds === undefined ? singleBoundId : (boundKnowledgeBaseIds[0] ?? null)
+    const impact = deps.findConnectorImpact?.(serverName)
     const tools = live === null || !live.has(serverName) ? [] : (live.get(serverName) ?? [])
     const state: McpServerState = live === null || !live.has(serverName)
       ? 'saved' : tools.length === 0 ? 'saved-no-tools' : 'mounted'
     return {
       id,
       serverName,
+      ...(meta?.connectionId === undefined ? {} : { connectionId: meta.connectionId }),
+      ...(meta?.connectorType === undefined ? {} : { connectorType: meta.connectorType }),
+      ...(meta?.accountId === undefined ? {} : { accountId: meta.accountId }),
+      verifiedAccountSummary: null,
+      ...(meta?.authState === undefined ? {} : { authState: meta.authState }),
+      permissionTier: meta?.permissionTier ?? 'read_only',
       transport,
       state,
       tools,
@@ -290,6 +380,11 @@ export function createMcpStore(deps: McpStoreDeps) {
       expandTemplates: config.expandTemplates === true,
       credentialRefs,
       boundKnowledgeBaseId,
+      ...(boundKnowledgeBaseIds === undefined ? {} : { boundKnowledgeBaseIds }),
+      ...(impact === undefined ? {} : {
+        affectedExpertIds: impact.expertIds,
+        affectedWorkflowSlugs: impact.workflowSlugs,
+      }),
       allowFeedbackWithReadonly: meta?.allowFeedbackWithReadonly ?? false,
       ...(meta?.updatedAt === undefined ? {} : { updatedAt: meta.updatedAt }),
       ...(editableConfig === undefined ? {} : { editableConfig }),
@@ -312,9 +407,24 @@ export function createMcpStore(deps: McpStoreDeps) {
     }
     const built = buildMcpTransportConfig(candidate)
     if (built === undefined) return { ok: false as const, code: 'mcp-input-invalid' }
+    const boundaryCode = candidate.transport === 'stdio'
+      ? validateConnectorProcessInput({ ...candidate, homeDir, protectedRoots: [deps.sageRoot] })
+      : validateConnectorUrl(candidate.url ?? '')
+    if (boundaryCode !== null) return { ok: false as const, code: boundaryCode }
     if (request.displayName !== undefined) {
       const validDisplay = bounded(request.displayName, 64)
       if (validDisplay === null) return { ok: false as const, code: 'mcp-input-invalid' }
+    }
+    const connectorType = request.connectorType === undefined ? undefined : bounded(request.connectorType, 32)
+    if (request.connectorType !== undefined && (connectorType === null || connectorType === undefined || !/^[a-z][a-z0-9-]{1,31}$/u.test(connectorType))) {
+      return { ok: false as const, code: 'mcp-input-invalid' }
+    }
+    const accountId = request.accountId === undefined ? undefined : bounded(request.accountId, 64)
+    if (request.accountId !== undefined && accountId === null) {
+      return { ok: false as const, code: 'mcp-input-invalid' }
+    }
+    if (request.permissionTier !== undefined && request.permissionTier !== 'read_only' && request.permissionTier !== 'draft_write') {
+      return { ok: false as const, code: 'mcp-input-invalid' }
     }
     const serverName = built.serverName as string
     const displayName = bounded(request.displayName, 64) ?? serverName
@@ -332,6 +442,10 @@ export function createMcpStore(deps: McpStoreDeps) {
       const normalized = normalizeHttpHeadersToRefs(serverName, built.headers as Record<string, string>)
       normalizedWrites = normalized.credentialWrites
       finalBuilt = { ...built, headers: normalized.sanitizedHeaders }
+    } else {
+      const normalized = normalizeStdioEnvToRefs(serverName, built.env as Record<string, string>)
+      normalizedWrites = normalized.credentialWrites
+      finalBuilt = { ...built, env: normalized.sanitizedEnv }
     }
 
     const credMerge = collectMcpCredentialWrites(normalizedWrites, request.credentialWrites)
@@ -357,6 +471,9 @@ export function createMcpStore(deps: McpStoreDeps) {
       validatedRoots,
       credentialWrites: credMerge.writes,
       credentialRefs,
+      ...(connectorType === undefined || connectorType === null ? {} : { connectorType }),
+      ...(accountId === undefined || accountId === null ? {} : { accountId }),
+      ...(request.permissionTier === undefined ? {} : { permissionTier: request.permissionTier }),
     }
   }
 
@@ -377,17 +494,8 @@ export function createMcpStore(deps: McpStoreDeps) {
     }
 
     for (const [credName, credValue] of Object.entries(prepared.credentialWrites)) {
-      let answer: unknown
-      try {
-        answer = await deps.callBridge('credentials/set', [{ name: credName, value: credValue }])
-      } catch {
-        return { state: 'refused', code: 'bridge-unreachable' }
-      }
-      if (!isRecord(answer) || answer.ok !== true) {
-        const code = isRecord(answer) && typeof answer.code === 'string' && answer.code !== ''
-          ? answer.code : 'mcp-credential-write-failed'
-        return { state: 'refused', code }
-      }
+      const written = await persistConnectorCredential(deps, credName, credValue)
+      if (!written.ok) return { state: 'refused', code: written.code }
     }
 
     const next = rows.rows.filter((row) => mcpRow(row)?.id !== id)
@@ -403,8 +511,21 @@ export function createMcpStore(deps: McpStoreDeps) {
     }
 
     const now = new Date().toISOString()
+    const existingMeta = readMetadataMap().get(prepared.serverName)
+    const connectionId = existingMeta?.connectionId ?? randomUUID()
+    const connectorType = prepared.connectorType ?? existingMeta?.connectorType ?? LEGACY_CONNECTOR_TYPE
+    const accountId = prepared.accountId ?? existingMeta?.accountId ?? prepared.serverName
+    const permissionTier = prepared.permissionTier ?? existingMeta?.permissionTier ?? 'read_only'
+    const authState = prepared.credentialRefs.length > 0
+      ? 'authorized' as const
+      : (existingMeta?.authState ?? 'unauthorized' as const)
     const baseMeta = {
       serverName: prepared.serverName,
+      connectionId,
+      connectorType,
+      accountId,
+      authState,
+      permissionTier,
       displayName: prepared.displayName,
       credentialRefs: prepared.credentialRefs,
       ...(typeof request.allowFeedbackWithReadonly === 'boolean' ? { allowFeedbackWithReadonly: request.allowFeedbackWithReadonly } : {}),
@@ -440,11 +561,42 @@ export function createMcpStore(deps: McpStoreDeps) {
       id, serverName: prepared.serverName, transport: prepared.wrappedConfig.transport as 'stdio' | 'streamable-http',
       state: 'saved', tools: [], displayName: prepared.displayName, updatedAt: now,
     }
+    const savedServer = viewOf(id, prepared.wrappedConfig, live.ok ? live.byServer : null, metaMap) ?? fallback
+    let operationSteps: readonly OperationStepReceipt[] | undefined
+    if (deps.operationReceipts !== undefined) {
+      const operationId = `mcp-save:${prepared.serverName}:${randomUUID().slice(0, 8)}`
+      const steps: OperationStepReceipt[] = [
+        {
+          operationId,
+          stepKey: 'save_connection',
+          state: 'succeeded',
+          retainedObjectSummary: `已保存连接器配置 ${prepared.displayName}`,
+          retryableSingleStep: false,
+        },
+        ...(createdBaseId === undefined ? [] : [{
+          operationId,
+          stepKey: 'register_kb' as const,
+          state: 'succeeded' as const,
+          retainedObjectSummary: `已关联知识库 ${createdBaseId}`,
+          retryableSingleStep: false,
+        }]),
+        {
+          operationId,
+          stepKey: 'verify_runtime',
+          state: savedServer.state === 'mounted' ? 'succeeded' : 'pending',
+          retainedObjectSummary: savedServer.state === 'mounted' ? `已注册 ${String(savedServer.tools.length)} 个运行时工具` : '等待应用重启后挂载工具',
+          retryableSingleStep: false,
+        },
+      ]
+      const recorded = deps.operationReceipts.record({ operationId, targetType: 'mcp', targetRef: prepared.serverName, steps })
+      operationSteps = recorded?.steps ?? steps
+    }
     return {
       state: 'saved',
-      server: viewOf(id, prepared.wrappedConfig, live.ok ? live.byServer : null, metaMap) ?? fallback,
+      server: savedServer,
       restartRequired: !identicalPatch,
       ...(createdBaseId === undefined ? {} : { createdBaseId }),
+      ...(operationSteps === undefined ? {} : { operationSteps }),
     }
   }
 
@@ -458,6 +610,8 @@ export function createMcpStore(deps: McpStoreDeps) {
     const serverName = bounded(matchedRow.config.serverName, 32) ?? wanted.slice('mcp-client-'.length)
     const beforeMeta = readMetadataMap()
     const removedRefs = beforeMeta.get(serverName)?.credentialRefs ?? []
+    const boundBaseIdsBefore = deps.findBoundKnowledgeBaseIds?.(serverName) ?? []
+    const impactBefore = deps.findConnectorImpact?.(serverName)
 
     const next = rows.rows.filter((row) => mcpRow(row)?.id !== wanted)
     if (next.length === 0) {
@@ -488,15 +642,43 @@ export function createMcpStore(deps: McpStoreDeps) {
       }
       for (const ref of removedRefs) {
         if (stillReferenced.has(ref)) continue
-        try {
-          await deps.callBridge('credentials/unset', [{ name: ref }])
-        } catch {
-          // Best-effort credential cleanup after durable removal
-        }
+        await removeConnectorCredential(deps, ref)
       }
     }
 
-    return { state: 'deleted', id: wanted }
+    let deleteSteps: readonly OperationStepReceipt[] | undefined
+    if (deps.operationReceipts !== undefined) {
+      const operationId = `mcp-delete:${serverName}:${randomUUID().slice(0, 8)}`
+      const expertCount = impactBefore?.expertIds.length ?? 0
+      const workflowCount = impactBefore?.workflowSlugs.length ?? 0
+      const impactSummary = boundBaseIdsBefore.length > 0 || expertCount > 0 || workflowCount > 0
+        ? `卸载影响：${String(boundBaseIdsBefore.length)} 个关联知识库（已保留本地记录，仅断连）、${String(expertCount)} 位专家、${String(workflowCount)} 条定时规则`
+        : '卸载前扫描：无关联知识库或下游自动化受影响'
+      const steps: OperationStepReceipt[] = [
+        {
+          operationId,
+          stepKey: 'register_kb',
+          state: 'succeeded',
+          retainedObjectSummary: impactSummary,
+          retryableSingleStep: false,
+        },
+        {
+          operationId,
+          stepKey: 'save_connection',
+          state: 'succeeded',
+          retainedObjectSummary: `已移除连接器 ${serverName}`,
+          retryableSingleStep: false,
+        },
+      ]
+      const recorded = deps.operationReceipts.record({ operationId, targetType: 'mcp', targetRef: serverName, steps })
+      deleteSteps = recorded?.steps ?? steps
+    }
+
+    return {
+      state: 'deleted',
+      id: wanted,
+      ...(deleteSteps === undefined ? {} : { operationSteps: deleteSteps }),
+    }
   }
 
   const probeImpl = async (request: McpProbeRequest): Promise<McpWriteOutcome> => {
@@ -528,6 +710,47 @@ export function createMcpStore(deps: McpStoreDeps) {
     return { state: 'probed', result: answer.result }
   }
 
+  const smokeCheckImpl = async (
+    request: Extract<McpRouteWriteRequest, { readonly action: 'smoke-check' }>,
+  ): Promise<McpWriteOutcome> => {
+    const runtimeRes = request.transport === 'stdio'
+      ? resolveMacArm64Runtimes({ sageRoot: deps.sageRoot, homeDir })
+      : undefined
+    let answer: unknown
+    try {
+      answer = await deps.callBridge('mcp/smoke-check', [{
+        ...(request.connectorId === undefined ? {} : { connectorId: request.connectorId }),
+        productSlug: request.productSlug,
+        ...(request.tier === undefined ? {} : { tier: request.tier }),
+        transport: request.transport,
+        ...(request.url === undefined ? {} : { url: request.url }),
+        ...(request.headers === undefined ? {} : { headers: request.headers }),
+        ...(request.toolsets === undefined ? {} : { toolsets: request.toolsets }),
+        ...(request.waitBudgetSec === undefined ? {} : { waitBudgetSec: request.waitBudgetSec }),
+        ...(request.command === undefined ? {} : { command: request.command }),
+        ...(request.args === undefined ? {} : { args: request.args }),
+        ...(request.cwd === undefined ? {} : { cwd: request.cwd }),
+        ...(runtimeRes === undefined ? {} : { resolvedPath: runtimeRes.cleanPath }),
+        ...(request.env === undefined ? {} : { env: request.env }),
+        ...(request.unannotatedToolFallback === undefined ? {} : { unannotatedToolFallback: request.unannotatedToolFallback }),
+        timeoutMs: 10_000,
+      }])
+    } catch {
+      return { state: 'unavailable', code: 'bridge-unreachable' }
+    }
+    if (!isRecord(answer)) return { state: 'unavailable', code: 'mcp-smoke-check-unavailable' }
+    if (answer.ok !== true) {
+      return {
+        state: 'unavailable',
+        code: typeof answer.code === 'string' && answer.code !== '' ? answer.code : 'mcp-smoke-check-unavailable',
+      }
+    }
+    if (!isRecord(answer.result) || typeof answer.result.ok !== 'boolean' || typeof answer.result.toolCount !== 'number') {
+      return { state: 'unavailable', code: 'mcp-smoke-check-unreadable' }
+    }
+    return { state: 'smoke-checked', report: answer.result as unknown as McpSmokeCheckReport }
+  }
+
   return {
     catalog: async (): Promise<McpServersStatus> => {
       const rows = readRows()
@@ -552,5 +775,6 @@ export function createMcpStore(deps: McpStoreDeps) {
     remove: (id: string, removeOptions?: { readonly clearCredentials?: boolean }) =>
       serialize(() => removeImpl(id, removeOptions)),
     probe: (request: McpProbeRequest) => probeImpl(request),
+    smokeCheck: (request: Extract<McpRouteWriteRequest, { readonly action: 'smoke-check' }>) => smokeCheckImpl(request),
   }
 }

@@ -160,7 +160,7 @@ function ProcessResultItem({ result, handlers }: {
   // B2: a known tool heads its row with the action it performed; the raw name stays in
   // data-process-tool for diagnostics. An unknown tool keeps its raw title — nothing is invented.
   const action = processToolAction(result.tool)
-  const head = action ?? (result.title === result.tool ? result.title : `${result.title} · ${result.tool}`)
+  const head = action ?? (result.tool === '' || result.title === result.tool ? result.title : `${result.title} · ${result.tool}`)
   return <li className="tool-result-row" data-process-tool={result.tool}>
     <div className="tool-result-head">{head}</div>
     {result.state === 'unsupported'

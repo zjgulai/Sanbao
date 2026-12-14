@@ -224,3 +224,42 @@ describe('the projection', () => {
     expect(state.workspaces).toMatchObject({ state: 'unavailable', reason: 'not-read', entries: [] })
   })
 })
+
+/**
+ * T-W1-03-DATA B3: `pathVerification` is filled at the read exit only, from an injected
+ * resolver. The tests pin the three states that matter — absent (no check ran), verified and
+ * missing — because "did not check" must never be rendered as "verified".
+ */
+describe('T-W1-03-DATA B3: workspace path verification', () => {
+  const baseline = (path: string): unknown[] => [{
+    type: 'baseline',
+    value: { items: [{ workspaceId: 'w1', path, title: 'w1', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', sessionIds: [] }] },
+  }]
+
+  const streamOf = (frames: unknown[]) => async (_e: string, _p: readonly unknown[], onFrame: (f: unknown) => void): Promise<unknown> => {
+    for (const frame of frames) onFrame(frame)
+    return { ok: true }
+  }
+
+  it('没有注入 resolver 时不写字段 —— 未核验不是已核验', async () => {
+    const status = await readWorkspaceList(streamOf(baseline('/Users/someone/w1')))
+    expect(status.state).toBe('read')
+    expect(status.entries[0]?.pathVerification).toBeUndefined()
+  })
+
+  it('resolver 返回 verified 时标注已校验', async () => {
+    const status = await readWorkspaceList(streamOf(baseline('/Users/someone/w1')), () => 'verified')
+    expect(status.entries[0]?.pathVerification).toBe('verified')
+  })
+
+  it('resolver 返回 missing 时标注路径不存在', async () => {
+    const status = await readWorkspaceList(streamOf(baseline('/Users/someone/gone')), () => 'missing')
+    expect(status.entries[0]?.pathVerification).toBe('missing')
+  })
+
+  it('resolver 收到的正是该行的 path', async () => {
+    const seen: string[] = []
+    await readWorkspaceList(streamOf(baseline('/Users/someone/w1')), (path) => { seen.push(path); return 'verified' })
+    expect(seen).toEqual(['/Users/someone/w1'])
+  })
+})

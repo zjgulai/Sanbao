@@ -334,8 +334,8 @@ describe('CUX-15 (B5): cross-matter attention aggregator, route admission, and O
   })
 })
 
-describe('CUX-16 (B6 + C14): turn-1 agentPreset persistence, turn-2 lock, and dual-end title sync', () => {
-  it('persists agentPreset only on turn 1 creation and ignores turn 2 switches while stripping legacy prefix', async () => {
+describe('CUX-16 + B1: turn-1 agentPreset persistence, mid-session hot-switch, and dual-end title sync', () => {
+  it('persists turn-1 agentPreset, supports mid-session hot-switch with legacy prefix stripping, and avoids duplicate session/create', async () => {
     const { root, bindingsFile } = await makeTempEnv()
     const contextBindings = createSessionContextBindingsStore({ root, now: () => '2026-12-02T00:00:00.000Z' })
     const createPayloads: unknown[] = []
@@ -385,17 +385,17 @@ describe('CUX-16 (B6 + C14): turn-1 agentPreset persistence, turn-2 lock, and du
       state: 'accepted',
       sessionId: 'session:preset-locked',
       mode: 'queue',
-      agentPreset: 'ops-ads',
+      agentPreset: 'ops-listing',
     })
     expect(createPayloads).toHaveLength(1)
-    expect(contextBindings.get('matter:preset-1')?.activePresetId).toBe('ops-ads')
+    expect(contextBindings.get('matter:preset-1')?.activePresetId).toBe('ops-listing')
     expect(promptPayloads[1]).toMatchObject({
       sessionId: 'session:preset-locked',
       text: '改用另一专家重跑',
     })
   })
 
-  it('validates optional agentPreset and <= 4096B body limit on POST /.sage/session/send', async () => {
+  it('validates optional agentPreset, allows > 4 KB prompts, and enforces <= 256 KB body limit on POST /.sage/session/send', async () => {
     const sendSessionPrompt = vi.fn(async (req: { readonly agentPreset?: string }) =>
       Response.json({
         state: 'accepted',
@@ -451,13 +451,29 @@ describe('CUX-16 (B6 + C14): turn-1 agentPreset persistence, turn-2 lock, and du
       expect(await badRes.json()).toMatchObject({ code: 'invalid-session-request', stage: 'intent' })
     }
 
+    const longPrompt = '字'.repeat(10_000) // ~30 KB UTF-8 (> old 4 KB limit)
+    const longRes = await handleSageServiceRequest(new Request('dsh-app://app/.sage/session/send', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        matterRef: 'matter:r1',
+        workspaceRoot: '/ws',
+        text: longPrompt,
+        agentPreset: 'ops-ads',
+      }),
+    }), {
+      callerBinding: { correlation: 'caller:send-preset' },
+      providers,
+    })
+    expect(longRes.status).toBe(200)
+
     const oversizedRes = await handleSageServiceRequest(new Request('dsh-app://app/.sage/session/send', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         matterRef: 'matter:r1',
         workspaceRoot: '/ws',
-        text: '字'.repeat(2000), // UTF-8 > 4096 bytes
+        text: '字'.repeat(90_000), // UTF-8 > 256 KB
         agentPreset: 'ops-ads',
       }),
     }), {

@@ -183,7 +183,7 @@ describe('MKB-09 4-surface UI & Action Dock tiered MCP approvals', () => {
     // Click edit config -> opens McpFormV2 prefilled with server and redacted credential badge
     const editBtn = root.querySelector<HTMLButtonElement>('button[aria-label="编辑 kb-nativo 配置"]')!
     await act(async () => { editBtn.click() })
-    const dialog = root.querySelector('[role="dialog"][aria-label="编辑自定义 MCP"]')
+    const dialog = root.querySelector('[role="dialog"][aria-label="编辑自定义连接"]')
     expect(dialog).not.toBeNull()
     expect(dialog?.textContent).toContain('已写入凭据库 MCP_KB_NATIVO_AUTH')
   })
@@ -223,7 +223,7 @@ describe('MKB-09 4-surface UI & Action Dock tiered MCP approvals', () => {
 
     const mcpCard = root.querySelector('[data-knowledge-base-id="kb-mcp-ad"]')!
     expect(mcpCard.getAttribute('data-kb-kind')).toBe('mcp')
-    expect(mcpCard.textContent).toContain('外部 MCP')
+    expect(mcpCard.textContent).toContain('外部连接')
     expect(mcpCard.querySelector('button[aria-label^="沉淀知识卡片"]')).toBeNull()
 
     const disconnectedCard = root.querySelector('[data-knowledge-base-id="kb-mcp-nativo"]')!
@@ -234,7 +234,7 @@ describe('MKB-09 4-surface UI & Action Dock tiered MCP approvals', () => {
     expect(localCard.querySelector('button[aria-label^="沉淀知识卡片"]')).not.toBeNull()
 
     // Open Create MCP KB modal and submit
-    const openModalBtn = root.querySelector<HTMLButtonElement>('button[aria-label="创建外部 MCP 知识库"]')!
+    const openModalBtn = root.querySelector<HTMLButtonElement>('button[aria-label="创建外部连接知识库"]')!
     openModalBtn.focus()
     await act(async () => { openModalBtn.click() })
     await flush()

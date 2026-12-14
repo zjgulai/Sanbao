@@ -413,7 +413,7 @@ async function captureSettingsVisual(prefix, spec, rows) {
     accessibility,
     screenshots,
     reducedMotion: { reduce: root.reducedMotion, noPreference: root.noPreference },
-    viewportNote: 'The real window minWidth is 880 (main/shell/window.ts:81); widths below 880 are synthetic viewports',
+    viewportNote: 'The real window minWidth is 800 (main/shell/window.ts:81); widths below 800 are synthetic viewports',
     stateFallback: {
       stateDependent: false,
       label: null,
@@ -462,8 +462,8 @@ async function captureSettingsGeometry(prefix, spec) {
       }
     })()`)
     const dpr = await evaluate('devicePixelRatio')
-    geometry.synthetic = width < 880
-    geometry.syntheticLabel = width < 880 ? `合成视口 @${width}` : `窗口兼容视口 @${width}`
+    geometry.synthetic = width < 800
+    geometry.syntheticLabel = width < 800 ? `合成视口 @${width}` : `窗口兼容视口 @${width}`
     const shot = await screenshot(`desktop-settings-${prefix}-${width}-${theme}-${expectedDensity ?? 'unknown'}.png`, true)
     geometry.dpr = dpr
     geometry.screenshot = shot
@@ -599,14 +599,14 @@ try {
     selects: [...document.querySelectorAll('.settings-appearance select')].map(control => ({ id: control.id, name: control.name, value: control.value, disabled: control.disabled })),
     copy: document.querySelector('.settings-appearance header p')?.textContent,
   })`)
-  assert.equal(evidence.reads.settings.heading, '外观与显示')
+  assert.equal(evidence.reads.settings.heading, requestedPreferences.language === 'en' ? 'Appearance & Display' : '外观与显示')
   assert.deepEqual(evidence.reads.settings.selects.map(({ name }) => name).sort(), ['contentWidth', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'terminalTheme'])
   assert.ok(evidence.reads.settings.selects.every(({ disabled }) => !disabled), 'all six advanced controls must be enabled')
   // The pane exposes six controls; the preference document may carry retired keys.
   const uiValues = await settingsValues()
   const uiKeys = Object.keys(uiValues).filter((key) => requestedPreferences[key] !== undefined)
   assert.deepEqual(Object.fromEntries(uiKeys.map((key) => [key, uiValues[key]])), Object.fromEntries(uiKeys.map((key) => [key, requestedPreferences[key]])))
-  assert.match(evidence.reads.settings.copy, /选择主题风格、明暗和界面松紧/)
+  assert.match(evidence.reads.settings.copy, requestedPreferences.language === 'en' ? /Pick a theme style, color mode, and density/ : /选择主题风格、明暗和界面松紧/)
 
   if (phase === 'first-save') {
     const freshDefaults = {
@@ -850,9 +850,9 @@ try {
     })()`)
     assert.equal(shell.heading, '知识中心')
     assert.equal(shell.tablist, true)
-    // B4-03 (ADR-0442 Q3-09) removed the Repo Wiki tab; G8/S042 later added 知识图谱 as the
-    // second view, so the tablist is exactly these two — order pinned.
-    assert.deepEqual(shell.tabs, ['知识库', '知识图谱'])
+    // B4-03 (ADR-0442 Q3-09) removed the Repo Wiki tab; G8/S042 added 知识图谱 and Stitch 2.7
+    // `app_42` added 授权范围, so the tablist is exactly these three — order pinned.
+    assert.deepEqual(shell.tabs, ['知识库', '知识图谱', '授权范围'])
     assert.equal(shell.refresh, true)
     assert.equal(shell.feedback, true)
     assert.equal(shell.search, true)

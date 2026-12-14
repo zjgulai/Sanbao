@@ -141,7 +141,7 @@ export interface ListingComplianceResult {
   readonly tableRows: readonly (readonly string[])[]
 }
 
-const COMPLIANCE_RULES: readonly { readonly pattern: RegExp; readonly term: string; readonly category: ListingComplianceHit['category']; readonly replacement: string }[] = [
+export const COMPLIANCE_RULES: readonly { readonly pattern: RegExp; readonly term: string; readonly category: ListingComplianceHit['category']; readonly replacement: string }[] = [
   { pattern: /\bfda\s*approved\b/iu, term: 'FDA Approved', category: '医疗与FDA宣称', replacement: 'Designed for daily wellness / Complies with applicable standards' },
   { pattern: /\bcure[sd]?\b/iu, term: 'cure', category: '医疗与FDA宣称', replacement: 'soothe / support comfort' },
   { pattern: /\bprevent\s+(disease|infection|virus|illness)\b/iu, term: 'prevent disease/infection', category: '医疗与FDA宣称', replacement: 'help maintain clean daily habits' },
@@ -312,26 +312,29 @@ export function evaluateCommercePromptTools(
   const costMatch = text.match(/(?:采购(?:价|成本)?\s*[:=]?\s*¥?|成本\s*[:=]?\s*¥?|拿货\s*[:=]?\s*¥?|¥)(\d+(?:\.\d+)?)/iu)
   const shipMatch = text.match(/(?:头程(?:运费)?\s*[:=]?\s*¥?)(\d+(?:\.\d+)?)/iu)
   if (/毛利|roas|acos|定价|利润|核价|cost|margin/iu.test(text) && (priceMatch !== null || costMatch !== null)) {
-    const priceUsd = priceMatch !== null ? Number(priceMatch[1]) : 29.99
-    const sourcingCny = costMatch !== null ? Number(costMatch[1]) : 45
-    const shipCny = shipMatch !== null ? Number(shipMatch[1]) : 18
-    const sampleNotes = [
-      ...(priceMatch === null ? ['售价$29.99'] : []),
-      ...(costMatch === null ? ['采购¥45'] : []),
-      ...(shipMatch === null ? ['头程¥18'] : []),
-    ]
-    const sampleTag = sampleNotes.length > 0 ? `（含示例基准：${sampleNotes.join('/')}）` : ''
-    const margin = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: shipCny })
-    blocks.push(`【Sage 跨境确定性财务核算引擎结果】售价 ${String(margin.revenueUsd)}、采购 ¥${String(sourcingCny)}、头程 ¥${String(shipCny)}${sampleTag} 时：广告前单件毛利 $${String(margin.grossProfitBeforeAdsUsd)}（¥${String(margin.grossProfitBeforeAdsCny)}），广告前毛利率 ${String(margin.grossMarginRate)}%，保本 ROAS = ${String(margin.breakEvenRoas)}x，保本 ACOS = ${String(margin.breakEvenAcosRate)}%，保留 15% 净利的最大允许 CPA = $${String(margin.maxCpaAt15NetMarginUsd)}。`)
-    declarations.push({
-      resultId: `commerce-margin-${String(Date.now())}`,
-      tool: 'sage.commerce.margin_roas',
-      title: `跨境毛利与保本 ROAS 核算（$${String(margin.revenueUsd)}${sampleTag}）`,
-      at: now,
-      type: 'table',
-      columns: margin.tableColumns,
-      rows: margin.tableRows,
-    })
+    if (priceMatch === null || costMatch === null) {
+      const missingFields = [
+        ...(priceMatch === null ? ['售价(USD)'] : []),
+        ...(costMatch === null ? ['采购成本(CNY)'] : []),
+      ]
+      blocks.push(`【Sage 跨境确定性财务核算引擎提示】缺少必填参数：${missingFields.join('、')}。暂不按默认样本估值，请补充真实售价与采购成本后再测算。`)
+    } else {
+      const priceUsd = Number(priceMatch[1])
+      const sourcingCny = Number(costMatch[1])
+      const shipCny = shipMatch !== null ? Number(shipMatch[1]) : 0
+      const shipNote = shipMatch === null ? '（未填头程运费，按 ¥0 计）' : ''
+      const margin = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: shipCny })
+      blocks.push(`【Sage 跨境确定性财务核算引擎结果】售价 ${String(margin.revenueUsd)}、采购 ¥${String(sourcingCny)}、头程 ¥${String(shipCny)}${shipNote} 时：广告前单件毛利 $${String(margin.grossProfitBeforeAdsUsd)}（¥${String(margin.grossProfitBeforeAdsCny)}），广告前毛利率 ${String(margin.grossMarginRate)}%，保本 ROAS = ${String(margin.breakEvenRoas)}x，保本 ACOS = ${String(margin.breakEvenAcosRate)}%，保留 15% 净利的最大允许 CPA = $${String(margin.maxCpaAt15NetMarginUsd)}。`)
+      declarations.push({
+        resultId: `commerce-margin-${String(Date.now())}`,
+        tool: 'sage.commerce.margin_roas',
+        title: `跨境毛利与保本 ROAS 核算（$${String(margin.revenueUsd)}${shipNote}）`,
+        at: now,
+        type: 'table',
+        columns: margin.tableColumns,
+        rows: margin.tableRows,
+      })
+    }
   }
 
   const dimMatch = text.match(/(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/u)
@@ -339,7 +342,9 @@ export function evaluateCommercePromptTools(
     const l = Number(dimMatch[1])
     const w = Number(dimMatch[2])
     const h = Number(dimMatch[3])
-    const ship = computeVolumetricShipping({ lengthCm: l, widthCm: w, heightCm: h, actualWeightKg: 1.2 })
+    const weightMatch = text.match(/(?:实重|毛重|重量)?\s*(\d+(?:\.\d+)?)\s*kg/iu)
+    const actualWeightKg = weightMatch !== null ? Number(weightMatch[1]) : 0
+    const ship = computeVolumetricShipping({ lengthCm: l, widthCm: w, heightCm: h, actualWeightKg })
     blocks.push(`【Sage 跨境头程材积核算引擎结果】包装 ${String(l)}×${String(w)}×${String(h)}cm：材积重 ${String(ship.volumetricWeightKg)}kg，计费重 ${String(ship.chargeableWeightKg)}kg，单件头程运费 ¥${String(ship.shippingCostCny)}。${ship.recommendation}`)
     declarations.push({
       resultId: `commerce-volumetric-${String(Date.now())}`,
@@ -616,8 +621,8 @@ export function distillCrossBorderMemoryDream(input: { readonly text: string }):
   const compliance = scanListingCompliance(input.text)
   const priceMatch = /(?:\$|售价\s*[:=]?\s*\$?)(\d+(?:\.\d+)?)/iu.exec(input.text)
   const costMatch = /(?:采购(?:价|成本)?\s*[:=]?\s*¥?|¥)(\d+(?:\.\d+)?)/iu.exec(input.text)
-  const priceStr = priceMatch !== null ? `$${priceMatch[1]}` : '$29.99'
-  const costStr = costMatch !== null ? `¥${costMatch[1]}` : '¥45'
+  const priceStr = priceMatch !== null ? `$${priceMatch[1]}` : '待用户提供实际售价'
+  const costStr = costMatch !== null ? `¥${costMatch[1]}` : '待用户提供实际采购成本'
 
   const rows: (readonly [string, string, string, string])[] = [
     ['KC-01 合规护栏卡', '站点禁售与替换词记忆', '工作区 + 全局规则层', compliance.hits.length > 0 ? `禁用 ${compliance.hits.map((h) => h.term).join('/')}，统一替换为客观材质描述` : '保持 0 FDA 医疗宣称与 0 绝对化促销词'],
@@ -649,19 +654,33 @@ export function buildCrossBorderGoalConvergence(rawGoal: string): {
   const pm = /(?:\$|售价\s*[:=]?\s*\$?)(\d+(?:\.\d+)?)/iu.exec(clean)
   const cm = /(?:采购(?:价|成本)?\s*[:=]?\s*¥?|成本\s*[:=]?\s*¥?|¥)(\d+(?:\.\d+)?)/iu.exec(clean)
   const sm = /(?:头程(?:运费)?\s*[:=]?\s*¥?)(\d+(?:\.\d+)?)/iu.exec(clean)
-  const priceUsd = pm !== null ? Number(pm[1]) : 29.99
-  const sourcingCostCny = cm !== null ? Number(cm[1]) : 45
-  const firstLegShippingCny = sm !== null ? Number(sm[1]) : 18
-  const isSampleParam = pm === null && cm === null
-  const margin = computeCrossBorderMargin({ priceUsd, sourcingCostCny, firstLegShippingCny })
+  const hasPricingParams = pm !== null && cm !== null
+  const margin = hasPricingParams
+    ? computeCrossBorderMargin({
+        priceUsd: Number(pm[1]),
+        sourcingCostCny: Number(cm[1]),
+        firstLegShippingCny: sm !== null ? Number(sm[1]) : 0,
+      })
+    : null
   const compliance = scanListingCompliance(clean)
-  const marginOk = margin.grossMarginRate >= 25
+  const marginOk = margin !== null && margin.grossMarginRate >= 25
+  const roasOk = margin !== null && margin.breakEvenRoas <= 2.5
   const complianceOk = compliance.riskLevel !== 'high'
   const converged = marginOk && complianceOk
 
   const rows: (readonly [string, string, string, string])[] = [
-    ['G1. 广告前毛利率红线', '>= 25.0%', `${String(margin.grossMarginRate)}% (${String(margin.grossProfitBeforeAdsUsd)}${isSampleParam ? ' · 示例基准' : ''})`, marginOk ? 'PASS (已收敛)' : 'RETRY (需调价或降本)'],
-    ['G2. 保本 ROAS 阈值', '<= 2.50x', `${String(margin.breakEvenRoas)}x (ACOS ${String(margin.breakEvenAcosRate)}%)`, margin.breakEvenRoas <= 2.5 ? 'PASS (已收敛)' : 'RETRY (需优化转化)'],
+    [
+      'G1. 广告前毛利率红线',
+      '>= 25.0%',
+      margin === null ? '缺少实际售价与采购成本（待补充）' : `${String(margin.grossMarginRate)}% (${String(margin.grossProfitBeforeAdsUsd)})`,
+      margin === null ? 'RETRY (请先输入售价与成本)' : marginOk ? 'PASS (已收敛)' : 'RETRY (需调价或降本)',
+    ],
+    [
+      'G2. 保本 ROAS 阈值',
+      '<= 2.50x',
+      margin === null ? '缺少成本参数，暂不推算 ROAS' : `${String(margin.breakEvenRoas)}x (ACOS ${String(margin.breakEvenAcosRate)}%)`,
+      margin === null ? 'RETRY (请先输入售价与成本)' : roasOk ? 'PASS (已收敛)' : 'RETRY (需优化转化)',
+    ],
     ['G3. 欧美站点合规红线', '0 高危违禁词 (PASS)', compliance.riskLevel.toUpperCase(), complianceOk ? 'PASS (已收敛)' : 'RETRY (需替换违禁词)'],
     ['G4. 循环预算与重启保护', 'maxRounds = 3 · paused-on-restart', '当前第 1/3 轮', 'PASS (重启后保持暂停，不自发重跑)'],
   ]

@@ -43,8 +43,9 @@ function loopbackRedirect(value: string | undefined): { readonly uri: string; re
     const url = new URL(value)
     if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.pathname !== '/callback') return null
     if (url.username || url.password || url.search || url.hash) return null
+    if (url.port === '') return null
     const port = Number(url.port)
-    if (!Number.isSafeInteger(port) || port < 1 || port > 65535) return null
+    if (!Number.isSafeInteger(port) || port < 0 || port > 65535) return null
     return { uri: url.toString(), port }
   } catch {
     return null

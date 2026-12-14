@@ -47,11 +47,11 @@ describe('Wave M3 routes (PM07, ADR-0533): GET /.sage/extensions/catalog?v=2 & P
         code: 'plugin-readonly',
       }),
       fetchImpl: async (url) => {
-        if (url === 'https://registry.npmjs.org/@nexscope/dsh-nexscope/latest') {
+        if (url === 'https://registry.npmjs.org/@wxg-prc-cpg/browser-skill-dsh-plugin/latest') {
           return Response.json({
-            name: '@nexscope/dsh-nexscope',
-            version: '0.5.3',
-            engines: { dsh: '>=0.2.0-rc.2 <0.3.0' },
+            name: '@wxg-prc-cpg/browser-skill-dsh-plugin',
+            version: '0.2.0',
+            engines: { dsh: '^0.1.5-rc.3 || ^0.2.0-rc.1' },
             dsh: { bundle: { patch: './cordis.patch.yml' } },
           })
         }
@@ -81,17 +81,17 @@ describe('Wave M3 routes (PM07, ADR-0533): GET /.sage/extensions/catalog?v=2 & P
     const pageRes = await call('/.sage/extensions/catalog?v=2&mode=page&kind=plugin&view=discover')
     const pageJson = await pageRes.json() as { state: string; items: Array<{ id: string }> }
     expect(pageJson.state).toBe('read')
-    expect(pageJson.items.some((i) => i.id === 'nexscope')).toBe(true)
+    expect(pageJson.items.some((i) => i.id === 'browser-skill')).toBe(true)
 
     // 2. Preview -> Confirm via POST /.sage/extensions/install
     const prevRes = await call('/.sage/extensions/install', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'preview', sourceId: 'sage-curated-plugins', itemId: 'nexscope' }),
+      body: JSON.stringify({ action: 'preview', sourceId: 'sage-curated-plugins', itemId: 'browser-skill' }),
     })
     const prevJson = await prevRes.json() as { ok: boolean; preview: { previewId: string; resolvedVersion: string } }
     expect(prevJson.ok).toBe(true)
-    expect(prevJson.preview.resolvedVersion).toBe('0.5.3')
+    expect(prevJson.preview.resolvedVersion).toBe('0.2.0')
 
     const confRes = await call('/.sage/extensions/install', {
       method: 'POST',

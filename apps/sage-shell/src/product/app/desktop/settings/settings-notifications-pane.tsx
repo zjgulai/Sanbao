@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { NotificationSettingsValues } from '../../../../appservice/contracts.js'
 import { isFeatureWired } from '../../../feature-gate.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
 
@@ -32,6 +32,7 @@ function matrixValue(values: NotificationSettingsValues, type: string, channel: 
 }
 
 export function NotificationsPane({ settings }: { readonly settings?: SettingsController } = {}): ReactNode {
+  const copy = useDesktopCopy()
   const [snapshot, setSnapshot] = useState<SettingsControllerSnapshot | null>(settings?.snapshot() ?? null)
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
@@ -101,12 +102,12 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
   }
 
   const headerNote = settings === undefined
-    ? `${DESKTOP_COPY.settings.notificationsSubtitle}（当前只读）`
+    ? `${copy.settings.notificationsSubtitle}（当前只读）`
     : readKind === 'pending'
-      ? `${DESKTOP_COPY.settings.notificationsSubtitle}（正在加载…）`
+      ? `${copy.settings.notificationsSubtitle}（正在加载…）`
       : readKind === 'read'
-        ? DESKTOP_COPY.settings.notificationsSubtitle
-        : `${DESKTOP_COPY.settings.notificationsSubtitle}（设置没加载出来）`
+        ? copy.settings.notificationsSubtitle
+        : `${copy.settings.notificationsSubtitle}（设置没加载出来）`
 
   return <section className="settings-observed settings-notifications" aria-label="通知">
     <header>
@@ -187,6 +188,23 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
           '22:00 – 08:00'
         )}
       </p>
+    </section>
+
+    <section className="settings-observed-group" aria-label="多端推送通道">
+      <h3>多端推送通道</h3>
+      <label className="settings-toggle-row">
+        <input
+          type="checkbox"
+          className="sg-toggle-input"
+          aria-label="飞书机器人审批同步"
+          data-pending={isFieldPending('feishuForwardAfter3m') ? 'true' : undefined}
+          aria-busy={isFieldPending('feishuForwardAfter3m') || undefined}
+          checked={values?.feishuForwardAfter3m === true}
+          disabled={!canSave}
+          onChange={(event) => persist({ feishuForwardAfter3m: event.currentTarget.checked })}
+        />
+        <span>离开桌面 3 分钟未响应时自动转发审批提醒至飞书（需在「扩展 › 连接器」完成飞书授权）</span>
+      </label>
     </section>
 
     <section className="settings-observed-group" aria-label="App 图标角标">

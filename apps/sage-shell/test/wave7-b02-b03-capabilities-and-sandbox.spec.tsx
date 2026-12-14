@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resolveHostRuntime } from '../src/main/runtime/runtime.js'
 import {
   applyRuntimeCapabilitiesSync,
+  ensureRuntimeCapabilitiesPatchInitializedSync,
   readRuntimeCapabilities,
   updateRuntimeCapabilities,
 } from '../src/main/runtime/runtime-capabilities-store.js'
@@ -96,6 +97,7 @@ describe('Wave 7 B02 + B03: 0.2.2-rc.5 Native Capabilities, Process Sandbox & Co
       worktreeIsolationEnabled: false,
       sessionSearchEnabled: false,
       agentTeamEnabled: true,
+      commerceOperatorsMcpEnabled: false,
       knowledgeRecallMcpEnabled: false,
       mobilePairingAction: 'revoke',
     })
@@ -120,7 +122,7 @@ describe('Wave 7 B02 + B03: 0.2.2-rc.5 Native Capabilities, Process Sandbox & Co
     expect(dom.textContent).toContain('已切到「只读保护」')
 
     // Enable Git Worktree parallel write isolation
-    const wtCheck = dom.querySelector<HTMLInputElement>('input[aria-label="启用并行改文件隔离"]')!
+    const wtCheck = dom.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="启用并行改文件隔离"]')!
     await act(async () => { wtCheck.click(); await Promise.resolve() })
     expect(dom.textContent).toContain('已开启并行改文件隔离')
 
@@ -132,5 +134,25 @@ describe('Wave 7 B02 + B03: 0.2.2-rc.5 Native Capabilities, Process Sandbox & Co
     const revokeBtn = dom.querySelector<HTMLButtonElement>('button[aria-label="停用手机配对码"]')!
     await act(async () => { revokeBtn.click(); await Promise.resolve() })
     expect(dom.textContent).toContain('已停用当前配对码')
+  })
+
+  it('first-boot helper materializes both built-in MCP servers into cordis.local.patch.yml on fresh root and stays idempotent', () => {
+    const base = mkdtempSync(join(tmpdir(), 'sage-init-cap-'))
+    tempDirs.push(base)
+    const paths = resolveSagePaths({ home: join(base, 'home'), platform: 'darwin', root: join(base, 'root') })
+    ensureSageDirectoriesSync(paths)
+
+    const patchPath = join(paths.root, LOCAL_PATCH_FILE)
+    expect(existsSync(patchPath)).toBe(false)
+    expect(ensureRuntimeCapabilitiesPatchInitializedSync(paths)).toBe(true)
+    expect(existsSync(patchPath)).toBe(true)
+
+    const patchText = readFileSync(patchPath, 'utf8')
+    expect(patchText).toContain('mcp-client-sage-knowledge-recall')
+    expect(patchText).toContain('mcp-client-sage-commerce-operators')
+    expect(readRuntimeCapabilities(paths.root).commerceOperatorsMcpEnabled).toBe(true)
+
+    // Repeat call or existing config does not overwrite custom patch.
+    expect(ensureRuntimeCapabilitiesPatchInitializedSync(paths)).toBe(false)
   })
 })

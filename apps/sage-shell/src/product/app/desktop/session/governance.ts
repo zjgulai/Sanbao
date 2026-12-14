@@ -128,6 +128,20 @@ export async function runCompanionBrowserAction(
   if (body.state === 'ready' && typeof body.url === 'string' && typeof body.title === 'string') {
     return { state: 'ready', url: body.url, title: body.title }
   }
+  if (body.state === 'captured' && typeof body.url === 'string' && typeof body.title === 'string'
+    && typeof body.width === 'number' && typeof body.height === 'number'
+    && typeof body.byteLength === 'number' && typeof body.capturedAt === 'string' && typeof body.excerpt === 'string') {
+    return {
+      state: 'captured',
+      url: body.url,
+      title: body.title,
+      width: body.width,
+      height: body.height,
+      byteLength: body.byteLength,
+      capturedAt: body.capturedAt,
+      excerpt: body.excerpt,
+    }
+  }
   if (body.state === 'extracted' && typeof body.url === 'string' && typeof body.title === 'string'
     && typeof body.markdown === 'string' && typeof body.excerpt === 'string') {
     return { state: 'extracted', url: body.url, title: body.title, markdown: body.markdown, excerpt: body.excerpt }

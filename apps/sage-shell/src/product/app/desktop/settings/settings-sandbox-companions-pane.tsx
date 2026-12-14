@@ -7,13 +7,16 @@
  * updates `$SAGE_ROOT/preferences/runtime-capabilities.json`, writes `cordis.local.patch.yml`,
  * and re-seals the active generation (`ADR-0518`).
  */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { encodeQrMatrix, encodeQrPathData } from '../../../qr-encoder.js'
-import { createDesktopKnowledgeBase } from '../client/client.js'
+import { createDesktopKnowledgeBase, type DesktopReadoutDiagnostics } from '../client/client.js'
 import type { SessionControlResult } from '../session/session-controls.js'
 import type { DesktopApprovalGrant } from '../session/session.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
+import { Switch } from '../ui/field-controls.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import type { SettingsController } from './settings-controller.js'
 
 export interface SandboxCapabilitiesViewState {
   readonly sandboxMode: 'workspace-write' | 'read-only'
@@ -35,7 +38,7 @@ const DEFAULT_VIEW: SandboxCapabilitiesViewState = {
   agentTeamEnabled: true,
   worktreeIsolationEnabled: false,
   sessionSearchEnabled: false,
-  commerceOperatorsMcpEnabled: false,
+  commerceOperatorsMcpEnabled: true,
   knowledgeRecallMcpEnabled: true,
   companionBrowserEnabled: false,
   pairingCode: null,
@@ -72,21 +75,59 @@ const GRANT_SCOPE_TEXT: Readonly<Record<DesktopApprovalGrant['scope'], string>> 
 
 export function SettingsSandboxCompanionsSection({
   initialState,
+  settings,
+  diagnostics,
   activeApprovalGrants,
   onRevokeApprovalGrant,
 }: {
   readonly initialState?: Partial<SandboxCapabilitiesViewState> | undefined
+  readonly settings?: SettingsController | undefined
+  readonly diagnostics?: DesktopReadoutDiagnostics | undefined
   readonly activeApprovalGrants?: readonly DesktopApprovalGrant[] | undefined
   readonly onRevokeApprovalGrant?: ((grantId: string) => Promise<SessionControlResult>) | undefined
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [state, setState] = useState<SandboxCapabilitiesViewState>(() => ({
     ...DEFAULT_VIEW,
     ...initialState,
   }))
+  const [settingsSnap, setSettingsSnap] = useState(() => settings?.snapshot())
+  const [protectBusy, setProtectBusy] = useState(false)
+  const [protectNote, setProtectNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [revokingGrantId, setRevokingGrantId] = useState<string | null>(null)
   const [grantNote, setGrantNote] = useState('')
+  const [grantRevokeState, setGrantRevokeState] = useState<'idle' | 'ok' | 'unknown' | 'failed'>('idle')
   const [note, setNote] = useState('')
+
+  useEffect(() => {
+    if (settings === undefined) return
+    return settings.subscribe(setSettingsSnap)
+  }, [settings])
+
+  const uiSession = settingsSnap?.read.kind === 'read' ? settingsSnap.read.value.uiSession : undefined
+  const canSaveProtection = settings?.saveUiSession !== undefined && !protectBusy
+
+  const toggleProtection = (
+    key: 'securityTouchIdConfirm' | 'securityNewDeviceAlert' | 'securityIdleLock15m',
+    checked: boolean,
+    label: string,
+  ): void => {
+    if (settings?.saveUiSession === undefined || protectBusy) return
+    setProtectBusy(true)
+    setProtectNote('')
+    void settings.saveUiSession({ [key]: checked }).then((outcome) => {
+      setProtectBusy(false)
+      setProtectNote(
+        outcome.outcome === 'saved'
+          ? `${label}${checked ? '已开启' : '已关闭'}。`
+          : '会话保护偏好保存未成功，请重试。',
+      )
+    }, () => {
+      setProtectBusy(false)
+      setProtectNote('会话保护偏好保存未成功，请重试。')
+    })
+  }
 
   const handleRevokeGrant = async (grantId: string) => {
     if (onRevokeApprovalGrant === undefined || revokingGrantId !== null) return
@@ -95,8 +136,10 @@ export function SettingsSandboxCompanionsSection({
     try {
       const result = await onRevokeApprovalGrant(grantId)
       if (!result.ok) {
+        setGrantRevokeState('failed')
         setGrantNote(explainRefusal('撤销自动放行授权未生效', result.code ?? 'unknown'))
       } else {
+        setGrantRevokeState(result.receiptState === 'unknown' ? 'unknown' : 'ok')
         setGrantNote(result.receiptState === 'unknown' ? '撤销结果未知（已记录，待核对）。' : '已撤销该自动放行授权。')
       }
     } finally {
@@ -156,7 +199,7 @@ export function SettingsSandboxCompanionsSection({
 
   return (
     <section className="settings-observed-group" aria-label="文件与工具安全权限">
-      <h3>{DESKTOP_COPY.settings.sandboxTitle}</h3>
+      <h3>{copy.settings.sandboxTitle}</h3>
       <ul>
         <li className="settings-observed-row">
           <span className="settings-row-text">
@@ -181,48 +224,48 @@ export function SettingsSandboxCompanionsSection({
             <strong>多专家共同处理同一任务</strong>
             <small>允许多个岗位专家共享任务进度并协同推进。</small>
           </span>
-          <input type="checkbox" className="sg-toggle-input" aria-label="启用多专家共享任务板" checked={state.agentTeamEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ agentTeamEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启多专家协同。' : '已关闭多专家协同。')} />
+          <Switch label="启用多专家共享任务板" checked={state.agentTeamEnabled} disabled={busy}
+            onChange={(checked) => applyPatch({ agentTeamEnabled: checked }, checked ? '已开启多专家协同。' : '已关闭多专家协同。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
             <strong>多任务并行改文件隔离</strong>
             <small>多位专家同时修改文件时各自建副本，互不覆盖原文件。</small>
           </span>
-          <input type="checkbox" className="sg-toggle-input" aria-label="启用并行改文件隔离" checked={state.worktreeIsolationEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ worktreeIsolationEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启并行改文件隔离，重启后生效。' : '已关闭并行改文件隔离。')} />
+          <Switch label="启用并行改文件隔离" checked={state.worktreeIsolationEnabled} disabled={busy}
+            onChange={(checked) => applyPatch({ worktreeIsolationEnabled: checked }, checked ? '已开启并行改文件隔离，重启后生效。' : '已关闭并行改文件隔离。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
             <strong>历史对话全文快搜</strong>
             <small>首次搜索时建立本地索引，加快翻查过往任务记录。</small>
           </span>
-          <input type="checkbox" className="sg-toggle-input" aria-label="启用历史对话全文快搜" checked={state.sessionSearchEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ sessionSearchEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启历史对话快搜。' : '已关闭历史对话快搜。')} />
+          <Switch label="启用历史对话全文快搜" checked={state.sessionSearchEnabled} disabled={busy}
+            onChange={(checked) => applyPatch({ sessionSearchEnabled: checked }, checked ? '已开启历史对话快搜。' : '已关闭历史对话快搜。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
             <strong>跨境电商利润与运费计算工具</strong>
             <small>提供毛利、材积重、1688 到仓成本和站点合规检查计算工具。</small>
           </span>
-          <input type="checkbox" className="sg-toggle-input" aria-label="启用跨境电商计算工具" checked={state.commerceOperatorsMcpEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ commerceOperatorsMcpEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启跨境计算工具，重启后生效。' : '已停用跨境计算工具。')} />
+          <Switch label="启用跨境电商计算工具" checked={state.commerceOperatorsMcpEnabled} disabled={busy}
+            onChange={(checked) => applyPatch({ commerceOperatorsMcpEnabled: checked }, checked ? '已开启跨境计算工具，重启后生效。' : '已停用跨境计算工具。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
-            <strong>本地知识库与记忆召回工具 (MCP)</strong>
+            <strong>本地知识库与记忆召回工具（标准工具连接）</strong>
             <small>默认开启，允许助手按需检索全局个人知识库与过往记忆（遵循工作区隔离）。</small>
           </span>
-          <input type="checkbox" className="sg-toggle-input" aria-label="启用本地知识库与记忆召回工具" checked={state.knowledgeRecallMcpEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ knowledgeRecallMcpEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启本地知识召回工具，重启后生效。' : '已停用本地知识召回工具，重启后生效。')} />
+          <Switch label="启用本地知识库与记忆召回工具" checked={state.knowledgeRecallMcpEnabled} disabled={busy}
+            onChange={(checked) => applyPatch({ knowledgeRecallMcpEnabled: checked }, checked ? '已开启本地知识召回工具，重启后生效。' : '已停用本地知识召回工具，重启后生效。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
             <strong>对话内受控网页浏览</strong>
             <small>开启后可在任务旁打开隔离网页窗口查看店铺或竞品页面。</small>
           </span>
-          <input type="checkbox" className="sg-toggle-input" aria-label="启用受控网页浏览" checked={state.companionBrowserEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ companionBrowserEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启受控网页浏览。' : '已关闭受控网页浏览。')} />
+          <Switch label="启用受控网页浏览" checked={state.companionBrowserEnabled} disabled={busy}
+            onChange={(checked) => applyPatch({ companionBrowserEnabled: checked }, checked ? '已开启受控网页浏览。' : '已关闭受控网页浏览。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
@@ -251,15 +294,13 @@ export function SettingsSandboxCompanionsSection({
             <strong>允许局域网手机访问</strong>
             <small>默认仅绑定本机回环（127.0.0.1）；开启后绑定私网 IPv4 地址，方便同局域网手机扫码审批。</small>
           </span>
-          <input
-            type="checkbox"
-            className="sg-toggle-input"
-            aria-label="允许局域网手机访问"
+          <Switch
+            label="允许局域网手机访问"
             checked={state.pairingAllowLan === true}
             disabled={busy}
-            onChange={(e) => applyPatch(
-              { mobilePairingAllowLan: e.currentTarget.checked },
-              e.currentTarget.checked ? '已开启局域网手机访问，扫码地址将优先使用私网地址。' : '已关闭局域网手机访问，配对桥将仅监听本机回环。',
+            onChange={(checked) => applyPatch(
+              { mobilePairingAllowLan: checked },
+              checked ? '已开启局域网手机访问，扫码地址将优先使用私网地址。' : '已关闭局域网手机访问，配对桥将仅监听本机回环。',
             )}
           />
         </li>
@@ -271,16 +312,18 @@ export function SettingsSandboxCompanionsSection({
           <span className="settings-observed-state">默认锁定</span>
         </li>
       </ul>
+      <FeatureGateNotice gateId="automation.computer-use" variant="inline" compact />
       {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
       {activeApprovalGrants !== undefined
         ? <section className="settings-observed-group" aria-label="已保存的自动放行授权">
           <h3>已保存的自动放行授权</h3>
+          <p className="page-note">授权按任务、工作区或连接器限定；撤销后下一次调用会重新询问，不影响已有任务结果。</p>
           {activeApprovalGrants.length === 0
             ? <p className="page-note">当前任务暂无已保存的长期自动放行授权。</p>
             : <ul>
               {activeApprovalGrants.map((grant) => (
                 <li key={grant.grantId} className="settings-observed-row">
-                  <span className="settings-row-text">
+                  <span className="settings-row-text" data-grant-scope={grant.scope}>
                     <strong>{`${GRANT_SCOPE_TEXT[grant.scope]} · ${grant.ref}`}</strong>
                     <small>{grant.expiresAt === null ? '长期有效' : `有效期至 ${grant.expiresAt}`}</small>
                   </span>
@@ -297,9 +340,83 @@ export function SettingsSandboxCompanionsSection({
                 </li>
               ))}
             </ul>}
-          {grantNote !== '' ? <p className="page-note" role="status">{grantNote}</p> : null}
+          {grantNote !== '' ? <p className="page-note" role="status" data-revoke-result={grantRevokeState}>{grantNote}</p> : null}
         </section>
         : null}
+
+      <section className="settings-observed-group settings-observed-card" aria-label="数据根归属与安全启动门控">
+        <div className="models-section-head">
+          <h3>数据根归属与安全启动门控</h3>
+          <span className="settings-policy-badge" data-seal-state={diagnostics?.dataRoot ? 'sealed' : 'pending'}>
+            {diagnostics?.dataRoot ? '0600 已封印' : '待核验'}
+          </span>
+        </div>
+        <p className="page-note">
+          当前数据目录绑定本机 hardware/safeStorage 钥匙串与当前账号，跨账号或越权文件写入会被启动门控拦截。
+        </p>
+        <details className="matter-admin-details">
+          <summary>查看归属回执</summary>
+          <p className="page-note">
+            {`数据目录：${diagnostics?.dataRoot || '未读到'} · 清单摘要：${diagnostics?.manifestSha256Short ?? '未读到'}`}
+          </p>
+        </details>
+      </section>
+
+      <section className="settings-observed-group settings-observed-card" aria-label="高风险操作与会话保护">
+        <h3>高风险操作与会话保护</h3>
+        <ul>
+          <li className="settings-observed-row">
+            <span className="settings-row-text">
+              <strong>外部发布与付费动作需生物识别复核</strong>
+              <small>包含发送对外邮件、变更账单限额与授权新连接器前进行本机身份复核。</small>
+            </span>
+            <Switch
+              label="外部发布与付费动作需生物识别复核"
+              checked={uiSession?.securityTouchIdConfirm === true}
+              disabled={!canSaveProtection}
+              onChange={(checked) => toggleProtection('securityTouchIdConfirm', checked, '高风险生物识别复核')}
+            />
+          </li>
+          <li className="settings-observed-row">
+            <span className="settings-row-text">
+              <strong>新设备登录即时提醒</strong>
+              <small>有新终端验证登录时记录提醒并要求本机复核。</small>
+            </span>
+            <Switch
+              label="新设备登录即时提醒"
+              checked={uiSession?.securityNewDeviceAlert === true}
+              disabled={!canSaveProtection}
+              onChange={(checked) => toggleProtection('securityNewDeviceAlert', checked, '新设备登录即时提醒')}
+            />
+          </li>
+          <li className="settings-observed-row">
+            <span className="settings-row-text">
+              <strong>闲置 15 分钟后自动锁定桌面端</strong>
+              <small>锁定期间本地自动化与调度规则保持按计划执行。</small>
+            </span>
+            <Switch
+              label="闲置 15 分钟后自动锁定桌面端"
+              checked={uiSession?.securityIdleLock15m === true}
+              disabled={!canSaveProtection}
+              onChange={(checked) => toggleProtection('securityIdleLock15m', checked, '闲置 15 分钟自动锁定')}
+            />
+          </li>
+        </ul>
+        {settings === undefined
+          ? <p className="page-note">当前仅展示，连接本机设置服务后可保存本地会话保护偏好。</p>
+          : null}
+        {protectNote !== '' ? <p className="page-note" role="status">{protectNote}</p> : null}
+      </section>
+
+      <section className="settings-observed-group settings-observed-card" aria-label="多端登录设备">
+        <div className="models-section-head">
+          <h3>已登录设备</h3>
+          <span className="settings-policy-badge">当前设备</span>
+        </div>
+        <p className="page-note">
+          当前桌面版本仅追踪本机单设备会话与一次性手机配对审批码；跨设备远程下线能力随云端账户同步服务一并开放。
+        </p>
+      </section>
     </section>
   )
 }

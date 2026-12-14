@@ -14,7 +14,7 @@ p2s_card_id: "Skill-Entity-Resolution-KG-Dedup"
 p2s_src_domain: "08-知识图谱"
 quality_tier: "preview"
 user_summary: "把亚马逊、独立站、天猫上叫法不同的同一款商品认出来，合成一个规范节点，让竞品分析不再漏项。"
-user_try: "试试：把三个渠道的 SKU 表做一次实体消歧，找出同一款吸奶器的重复节点并合并成规范实体。"
+user_try: "试试：把三个渠道的 SKU 表做一次实体消歧，找出同一款核心主力单品的重复节点并合并成规范实体。"
 whenToUse: "当同一商品在不同渠道、不同语言下命名各异、KG 里已出现重复孤立节点时用本技能做离线消歧合并；若要在查询时实时做跨平台 SKU 映射，改用「产品知识图谱查询」；若要保证各平台标签与统一编码一致，改用「SKU统一标识与标签同步」。"
 workflow: "定义实体记录结构：名称、别名、来源、品类与属性键值 → 用 Token Blocking 加 LSH 阻塞压缩候选对（卡页示例从 40 万平方降至 3.2 万对） → 计算词法、语义、结构三维相似度 → 按权重融合打分并与阈值比较 → 对连通分量做聚类与规范名合并"
 enabled: "true"
@@ -26,17 +26,17 @@ user-invocable: "true"
 
 ## ① 解决的问题
 
-业务背景：某母婴出海品牌同时运营亚马逊、独立站、天猫国际三个渠道，SKU 数据由不同团队维护，同一款"Spectra S1 双边电动吸奶器"在三个平台分别叫： - Amazon：`Spectra - S1 Plus Electric Breast Pump` - 独立站：`Spectra S1+ 双边吸奶器` - 天猫：`贝瑞克S1Plus吸奶器双边电动`
+业务背景：某母婴出海品牌同时运营亚马逊、独立站、天猫国际三个渠道，SKU 数据由不同团队维护，同一款"Spectra S1 双边电动核心主力单品"在三个平台分别叫： - Amazon：`Spectra - S1 Plus Electric Breast Pump` - 独立站：`Spectra S1+ 双边核心主力单品` - 天猫：`贝瑞克S1Plus核心主力单品双边电动`
 
 ## ② 核心算法逻辑
 
-电商知识图谱中同一商品在不同数据源有多种命名：中文名"吸奶器"、英文名"breast pump"、闽南语"集乳器"、品牌型号"Spectra S1"、Amazon ASIN"B07XYZ123"——若不做统一，KG 会出现大量重复节点，导致关系断裂、推理失效、检索召回率下降。实体消歧（Entity Resolution） 通过三步流水线将多源异构实体识别为同一现实对象并合并。
+电商知识图谱中同一商品在不同数据源有多种命名：中文名"核心主力单品"、英文名"breast pump"、闽南语"集乳器"、品牌型号"Spectra S1"、Amazon ASIN"B07XYZ123"——若不做统一，KG 会出现大量重复节点，导致关系断裂、推理失效、检索召回率下降。实体消歧（Entity Resolution） 通过三步流水线将多源异构实体识别为同一现实对象并合并。
 
 ## ③ 业务应用场景
 
-业务背景：某母婴出海品牌同时运营亚马逊、独立站、天猫国际三个渠道，SKU 数据由不同团队维护，同一款"Spectra S1 双边电动吸奶器"在三个平台分别叫： - Amazon：`Spectra - S1 Plus Electric Breast Pump` - 独立站：`Spectra S1+ 双边吸奶器` - 天猫：`贝瑞克S1Plus吸奶器双边电动`
+业务背景：某母婴出海品牌同时运营亚马逊、独立站、天猫国际三个渠道，SKU 数据由不同团队维护，同一款"Spectra S1 双边电动核心主力单品"在三个平台分别叫： - Amazon：`Spectra - S1 Plus Electric Breast Pump` - 独立站：`Spectra S1+ 双边核心主力单品` - 天猫：`贝瑞克S1Plus核心主力单品双边电动`
 KG 中存在 3 个孤立节点，导致"同款商品竞品分析"查询结果不完整。
-解决过程： 1. 阻塞：品类="吸奶器" + LSH，候选对从 40万² 降至 3.2 万对（RR=99.6%） 2. 相似度：Jaccard=0.18，余弦（multilingual-e5）=0.91，结构重叠（品牌 Spectra、双边、电动）=0.85 3. 融合分 $s = 0.2×0.18 + 0.6×0.91 + 0.2×0.85 = 0.75$，超过阈值 $\theta=0.65$，判定为同一实体
+解决过程： 1. 阻塞：品类="核心主力单品" + LSH，候选对从 40万² 降至 3.2 万对（RR=99.6%） 2. 相似度：Jaccard=0.18，余弦（multilingual-e5）=0.91，结构重叠（品牌 Spectra、双边、电动）=0.85 3. 融合分 $s = 0.2×0.18 + 0.6×0.91 + 0.2×0.85 = 0.75$，超过阈值 $\theta=0.65$，判定为同一实体
 
 ## ④ 输入数据要求
 
@@ -92,7 +92,7 @@ class Entity:
     entity_id: str
     name: str
     source: str                          # 数据来源："amazon" / "shopify" / "tmall"
-    category: str                        # 品类："吸奶器" / "奶瓶"
+    category: str                        # 品类："核心主力单品" / "奶瓶"
     attributes: Dict[str, str] = field(default_factory=dict)  # 属性键值对
     aliases: List[str] = field(default_factory=list)          # 别名列表
 

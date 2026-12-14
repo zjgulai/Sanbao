@@ -2,8 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import type { DesktopWorkspaceEntry } from '../client/client.js'
 import { Button } from '../ui/button.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { ConfirmDialog, Modal } from '../ui/dialog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { WorkspaceAppearancePicker, type WorkspaceAppearanceDraft } from './workspace-appearance-picker.js'
 import { mutateDesktopWorkspace, WORKSPACE_TITLE_MAX_LENGTH } from './workspace-mutations.js'
@@ -31,6 +31,7 @@ export function WorkspaceEditDialog({
   onSaved,
   mutate = mutateDesktopWorkspace,
 }: WorkspaceEditDialogProps): ReactNode {
+  const copy = useDesktopCopy()
   const [title, setTitle] = useState('')
   const [appearance, setAppearance] = useState<WorkspaceAppearanceDraft>({ icon: '', color: '', description: '' })
   const [busy, setBusy] = useState(false)
@@ -131,7 +132,7 @@ export function WorkspaceEditDialog({
       )}
 
       <div className="sg-dialog-actions">
-        <Button variant="ghost" onClick={onCancel} disabled={busy}>{DESKTOP_COPY.common.cancel}</Button>
+        <Button variant="ghost" onClick={onCancel} disabled={busy}>{copy.common.cancel}</Button>
         <Button
           variant="primary"
           aria-label="保存工作区信息"
@@ -139,7 +140,7 @@ export function WorkspaceEditDialog({
           disabled={trimmedTitle === ''}
           onClick={() => { void handleSave() }}
         >
-          {DESKTOP_COPY.common.save}
+          {copy.common.save}
         </Button>
       </div>
     </Modal>
@@ -153,15 +154,16 @@ export function WorkspaceRemoveDialog({
   onConfirm,
   onCancel,
 }: WorkspaceRemoveDialogProps): ReactNode {
+  const copy = useDesktopCopy()
   if (entry === null) return null
 
   return (
     <ConfirmDialog
       variant="danger"
       title={`移出「${entry.title}」？`}
-      message={DESKTOP_COPY.workspace.removePreserveDiskNotice}
+      message={copy.workspace.removePreserveDiskNotice}
       confirmLabel="确认移出"
-      cancelLabel={DESKTOP_COPY.common.cancel}
+      cancelLabel={copy.common.cancel}
       busy={busy}
       onConfirm={() => onConfirm(entry)}
       onCancel={onCancel}

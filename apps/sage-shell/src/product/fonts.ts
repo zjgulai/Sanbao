@@ -25,7 +25,7 @@ export const SAGE_FONT_FAMILY = '"Manrope", -apple-system, BlinkMacSystemFont, "
 /** Brand display font stack (Manrope + Noto Sans SC). */
 export const SAGE_BRAND_FONT_FAMILY = '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif'
 
-export const SAGE_MONO_FONT_FAMILY = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+export const SAGE_MONO_FONT_FAMILY = '"Cousine", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
 
 const uiStack = (latin: string) => `"${latin}", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif`
 const brandStack = (latin: string) => `"${latin}", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`
@@ -39,5 +39,6 @@ export const SAGE_STYLE_FONT_CSS = [
   `:root[data-sage-style="comfortable-legible"] .sage-desktop:not([data-font-style="serif"]) ${BRAND_FONT_TARGETS} { font-family: ${brandStack('Atkinson Hyperlegible')}; }`,
   `:root[data-sage-style="minimal-focus"] body:not(:has(.sage-desktop[data-font-style="serif"])), :root[data-sage-style="minimal-focus"] .sage-desktop:not([data-font-style="serif"]) { font-family: ${uiStack('Geist')}; }`,
   `:root[data-sage-style="minimal-focus"] .sage-desktop:not([data-font-style="serif"]) ${BRAND_FONT_TARGETS} { font-family: ${brandStack('Geist')}; }`,
-  `:root[data-sage-style="minimal-focus"] .sage-desktop :is(code, pre, .diff-hunk pre, .edit-draft-field textarea, .edit-draft-diff-body) { font-family: "Cousine", ${SAGE_MONO_FONT_FAMILY}; }`,
+  `.sage-desktop :is(code, pre, .diff-hunk pre, .edit-draft-field textarea, .edit-draft-diff-body) { font-family: ${SAGE_MONO_FONT_FAMILY}; }`,
+  `:root[data-sage-style="minimal-focus"] .sage-desktop :is(.sidebar-badge, .sg-count-badge, .sage-tone-badge, .market-badge, .review-badge, .wf-status-pill, .wf-pill, .sg-feature-gate-badge) { font-family: ${SAGE_MONO_FONT_FAMILY}; }`,
 ].join('\n')

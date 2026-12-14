@@ -1693,7 +1693,7 @@
 
 - **症状**：同一份判据有两个入口，只跑了一个，而跑的那个入口恰好无法暴露缺陷。本轮两个形态：①`sage-policy-grant-reconcile` 的门禁入口 `checkPolicyGrantReconcile()` 传了读操作源，CLI 入口 `main()` 漏传，于是 `node scripts/gates/sage-policy-grant-reconcile.mjs` 报 `no PROJECTION_READ_OPERATIONS parsed` 并 `exit 1`，而同一次 `pnpm run gate` 里这一项是绿的——两条入口对「reconcile 是什么」的定义已经分叉，门禁那条看不见；②判断一个新门禁文件是否接进了 gate，用「文件名在 `gate.mjs` 里出现几次」当代理指标，得到 `0` 次，实际它经 `sage-sanbao-state-matrix.mjs` 间接 import 并在 `:306` 调用——**依赖跨了一层，仪器看错了层**，于是一个正在运行的判据被判成死文件。
 - **根因类**：验证者与被验证者是两个独立实现时，没有东西强制它们对齐。判据的执行路径（门禁调用哪个函数）和它的验证路径（人跑了哪条命令、grep 了哪个文件）各自演化，分叉不产生任何信号。与 P-02（仪器假绿）同族但更隐蔽：那里仪器量错了对象，这里是**仪器量的对象本来就少了一块，而那一块正是有缺陷的那块**。两句必问：这份判据有几个入口？我验证时跑的是哪一个？
-- **已落地机制**：当前无门禁拦这一类。`gate:sage-policy-grant-reconcile` 与 `gate:sage-policy-grant-reconcile-selftest` 覆盖的是 grant 三方集合本身，**不**断言「CLI 退出码与门禁结论一致」；原 `sage-sanbao-state-matrix` 已随 ADR-0631 彻底解耦退役，现行表面权威由 `gate:figma-surface-alignment` 与 `gate:figma-surface-alignment-selftest` 守住。两条形态本轮都是人工发现的——这是缺口，不是成绩。形态 ② 目前唯一的可行做法是构造一个会被抓的输入看它是否报红，这比读代码可靠。
+- **已落地机制**：当前无门禁拦这一类。`gate:sage-policy-grant-reconcile` 与 `gate:sage-policy-grant-reconcile-selftest` 覆盖的是 grant 三方集合本身，**不**断言「CLI 退出码与门禁结论一致」；原 `sage-sanbao-state-matrix` 已随 ADR-0631 彻底解耦退役，现行表面权威由 `gate:stitch-surface-alignment` 与 `gate:stitch-surface-alignment-selftest` 守住。两条形态本轮都是人工发现的——这是缺口，不是成绩。形态 ② 目前唯一的可行做法是构造一个会被抓的输入看它是否报红，这比读代码可靠。
 - **下一版默认动作**：新增判据时，先把它的**入口清单**写下（谁调用它、从哪几个地方），再写实现；每条入口都跑一次并把退出码记进交付说明。验证一个「是否接入」的断言，不要用文件名命中次数——用「构造一个必然被它抓住的输入，看它是否报红」。若两条入口共享同一实现，把共享函数抽出来，让两侧都只经过它。
 - **详见**：[P0 遗留缺陷票](plans/2026-10-16-sage-p0-residual-defect-tickets.md)。
 
@@ -1795,9 +1795,9 @@
   ① `desktop-page.spec.tsx:175/901/914/933/1402-1480` 把这些文字写成**正向断言**，删除先让 `sage-shell-quality` 红，于是缺陷获得回归保护；
   ② `all-pages-sweep` 的页面清单从侧栏实现抄（注释原文 mirroring `PAGES` in the probe），它只能证「能渲染」不能证「应该有」；
   全仓 `scripts/` 对 figma 0 命中，没有任何机制拿设计稿当期望值。决策写进 ADR 即被当作完成（ADR-0438 票据 B5-4 范围改写后标「完成」）。
-- **已落地机制**：`gate:figma-surface-alignment` 读 `docs/specs/2026-11-09-figma-final-surface-contract.json`（期望值的唯一家，每条禁止词带 Figma 命中数且必须为 0）做双向断言：
+- **已落地机制**：`gate:stitch-surface-alignment` 读 `docs/specs/2026-11-09-figma-final-surface-contract.json`（期望值的唯一家，每条禁止词带 Figma 命中数且必须为 0）做双向断言：
   侧栏 navigation 定序逐项相同、禁止词不得出现在壳层非注释源码、Page 联合不得含禁止值、首页必备词在位；
-  `gate:figma-surface-alignment-selftest` 钉住「多一行 / 多一枚 chip / 多一个 Page 值 / 契约混进非 0 命中词 / 契约消失」都必须红。
+  `gate:stitch-surface-alignment-selftest` 钉住「多一行 / 多一枚 chip / 多一个 Page 值 / 契约混进非 0 命中词 / 契约消失」都必须红。
   `script:apps/sage-shell/test/support/all-pages-sweep-probe.mjs` 与 `script:apps/sage-shell/test/all-pages-sweep.spec.ts` 的页面清单改从同一契约读；
   `script:apps/sage-shell/test/product-app/desktop-page.spec.tsx` 的 5 条正向断言改为反向断言。批 0 提交时门禁**必须红**，红项全部是批 1 删除项（[ADR-0448](adr/ADR-0448.md) D10）。
 - **下一版默认动作**：决策要求「删除 X」时，同一提交里先把钉 X 的正向断言改成反向断言，再建一条从**设计稿或契约**读期望值的门禁，确认它红，然后才删 X。
@@ -1925,6 +1925,6 @@
 
 - **症状**：`sage-gate-scope-selftest` 单项耗时 250 s（漏列 22 GB `tmp/` 等 ignored 前缀做全盘扫描）；`sage-sanbao-state-matrix` 逐条拉起上千个 `git ls-files` 子进程耗时 73 s；`sage-idle-render` `finally` 仅 `SIGKILL` 父进程导致 Electron 6 进程树永久残留占用内存与调试端口。
 - **根因类**：P-02 与 P-08 同族。脚本把「进程退出码 0」当作无副作用，忽略子进程组回收与算法复杂度退化（$O(N)$ 次子进程冷启、全盘 ignored 目录递归、串行长尾门禁）。
-- **已落地机制**：`gate:sage-gate-scope-selftest`、`gate:figma-surface-alignment-selftest`、`gate:sage-idle-render`（`detached: true` + `process.kill(-pid)` 整组回收）与 `script:scripts/lib/repo-snapshot.mjs`（原 `sage-sanbao-state-matrix` 已随 ADR-0631 彻底解耦退役）。
+- **已落地机制**：`gate:sage-gate-scope-selftest`、`gate:stitch-surface-alignment-selftest`、`gate:sage-idle-render`（`detached: true` + `process.kill(-pid)` 整组回收）与 `script:scripts/lib/repo-snapshot.mjs`（原 `sage-sanbao-state-matrix` 已随 ADR-0631 彻底解耦退役）。
 - **下一版默认动作**：新增或修改门禁与探针时，批量化 git/文件查询（单次 `git status`/`git ls-files -z`），任何派生 Electron/子进程树的探针必须使用独立进程组并在 `finally` 中整组回收。
 

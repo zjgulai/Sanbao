@@ -127,16 +127,16 @@ describe('Wave A UI Closure (BC-01, BC-03, BC-04, BC-05)', () => {
     })
     cleanups.push(() => { act(() => root.unmount()); container.remove() })
 
-    const toggle = container.querySelector<HTMLInputElement>('input[aria-label="启用本地知识库与记忆召回工具"]')!
-    expect(toggle.checked).toBe(true)
+    const toggle = container.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="启用本地知识库与记忆召回工具"]')!
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
     act(() => { toggle.click() })
     await flushMicrotasks()
 
     expect(requests).toEqual([{ kind: 'runtime-capabilities-update', knowledgeRecallMcpEnabled: false }])
-    expect(toggle.checked).toBe(false)
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
   })
 
-  it('BC-05: useQuickStart flushes pendingKbIds before actOnSession(send)', async () => {
+  it('BC-05: useQuickStart commits pendingKbIds atomically with actOnSession(send)', async () => {
     const callOrder: string[] = []
     let hasSession = false
     let rerender!: () => void
@@ -197,13 +197,9 @@ describe('Wave A UI Closure (BC-01, BC-03, BC-04, BC-05)', () => {
     await flushMicrotasks()
 
     expect(clearPendingKb).toHaveBeenCalledTimes(1)
-    expect(actOnSession).toHaveBeenCalledWith('send', undefined)
-    const selectIdx = callOrder.indexOf('select:knowledge:kb-alpha')
-    const clearIdx = callOrder.indexOf('clear:knowledge:kb-beta')
-    const sendIdx = callOrder.indexOf('act:send')
-    expect(selectIdx).toBeGreaterThanOrEqual(0)
-    expect(clearIdx).toBeGreaterThanOrEqual(0)
-    expect(sendIdx).toBeGreaterThan(selectIdx)
-    expect(sendIdx).toBeGreaterThan(clearIdx)
+    expect(actOnSession).toHaveBeenCalledWith('send', {
+      knowledgeSelection: { mode: 'explicit_selected', selectedKbIds: ['kb-alpha'], strictFailClosed: true },
+    })
+    expect(callOrder.filter((entry) => entry.startsWith('select:') || entry.startsWith('clear:'))).toEqual([])
   })
 })

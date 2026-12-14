@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { ComposerKnowledgeSubmenu, type ComposerKnowledgeItem } from './composer-knowledge-submenu.js'
 import { createDesktopEditDraft } from './edit-drafts.js'
 import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference, type DesktopFileCandidate } from './files.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -41,6 +41,7 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
   readonly activeExpertName?: string | null
   readonly onToggleKnowledgeBase?: (baseId: string, nextSelected: boolean) => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [filesOpen, setFilesOpen] = useState(false)
   const [knowledgeOpen, setKnowledgeOpen] = useState(false)
   const [filesQuery, setFilesQuery] = useState('')
@@ -262,15 +263,15 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
         </button>}
       {onToggleKnowledgeBase !== undefined
         ? <div className="context-files">
-          <button type="button" role="menuitem" ref={knowledgeItem} aria-label={DESKTOP_COPY.knowledge.composerSubmenuLabel}
+          <button type="button" role="menuitem" ref={knowledgeItem} aria-label={copy.knowledge.composerSubmenuLabel}
             aria-haspopup="menu" aria-expanded={knowledgeOpen} className={knowledgeOpen ? 'active' : ''}
             onClick={() => {
               if (knowledgeOpen) { setKnowledgeOpen(false); knowledgeItem.current?.focus() }
               else { resetSubmenu(); setKnowledgeOpen(true) }
             }}>
-            <span className="composer-context-item"><Icon name="grid" size={16} />{DESKTOP_COPY.knowledge.composerSubmenuLabel}</span>
+            <span className="composer-context-item"><Icon name="grid" size={16} />{copy.knowledge.composerSubmenuLabel}</span>
           </button>
-          {knowledgeOpen && <div className="small-menu context-files-menu" aria-label={DESKTOP_COPY.knowledge.composerSubmenuLabel}>
+          {knowledgeOpen && <div className="small-menu context-files-menu" aria-label={copy.knowledge.composerSubmenuLabel}>
             <ComposerKnowledgeSubmenu activeExpertName={activeExpertName ?? null} items={knowledgeItems ?? []} onToggleBase={onToggleKnowledgeBase} />
           </div>}
         </div>

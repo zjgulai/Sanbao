@@ -15,9 +15,11 @@ import { mutateInboxChannels, readInboxChannels } from './inbox/inbox-channel-st
 import { createInboxArrivalDelivery } from './inbox/inbox-delivery.js'
 import { mutateInboxMessages, readInboxMessages, recordInboxMessageReply, type InboxMessageWriteOutcome } from './inbox/inbox-message-store.js'
 import { createInboxFileDropProvider } from './inbox/inbox-provider-file.js'
-import { createInboxPlatformProvider, sendFeishuMessageReply, type InboxPlatformFetch } from './inbox/inbox-provider-platform.js'
+import { createInboxPlatformProvider, sendPlatformMessageReply, type InboxPlatformFetch } from './inbox/inbox-provider-platform.js'
 import { createFeishuWsManager, type FeishuWsClientLike } from './inbox/inbox-provider-feishu-ws.js'
 import { createWecomWebhookReceiver, type WecomChannelBinding } from './inbox/inbox-provider-wecom-webhook.js'
+import { handleInboxRemoteCommand, withInboxRemoteCommandHandlers, type InboxRemoteCommandHandlers } from './inbox/inbox-remote-commands.js'
+import { createRemoteApprovalPorts, type RemoteApprovalAnswerInput, type RemoteApprovalCard } from './inbox/remote-approval-ports.js'
 import type { CredentialResolveOutcome } from './authority/instance-credential.js'
 import type { InboxMessageWriteRequest } from '../appservice/contracts.js'
 import {
@@ -49,9 +51,18 @@ export interface InboxWiringDeps {
   /** Test seam: injectable HTTP/WebSocket factories for Feishu WSClient + reply. */
   readonly fetchImpl?: InboxPlatformFetch
   readonly createWebSocket?: (url: string) => FeishuWsClientLike
+  readonly remoteCommandHandlers?: InboxRemoteCommandHandlers
+  /** S054: arms remote IM approval for this boot. Absent means `/matters`, `/approve` and `/reject`
+   *  answer "未被授权" — a channel that was never wired cannot approve anything, and nothing is
+   *  persisted, so a restart re-arms nothing. */
+  readonly remoteApproval?: {
+    readonly readPending: () => Promise<readonly RemoteApprovalCard[]> | readonly RemoteApprovalCard[]
+    readonly answer: (input: RemoteApprovalAnswerInput) => Promise<{ readonly ok: boolean; readonly code?: string }>
+    readonly nowMs?: () => number
+  }
 }
 
-function parseWecomCredential(raw: string): { readonly verifyKey: string; readonly hmacSecret?: string } | null {
+function parseWebhookChannelCredential(raw: string): { readonly verifyKey: string; readonly hmacSecret?: string } | null {
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
@@ -59,18 +70,23 @@ function parseWecomCredential(raw: string): { readonly verifyKey: string; readon
     return null
   }
   if (!isRecord(parsed)) return null
-  const verifyKey = typeof parsed.verifyKey === 'string' ? parsed.verifyKey.trim() : ''
-  if (verifyKey === '' || verifyKey.length > 512) return null
+  const verifyRaw = typeof parsed.verifyKey === 'string' ? parsed.verifyKey.trim()
+    : typeof parsed.secret === 'string' ? parsed.secret.trim() : ''
+  if (verifyRaw === '' || verifyRaw.length > 512) return null
   const hmacRaw = typeof parsed.hmacSecret === 'string' ? parsed.hmacSecret.trim() : ''
   return hmacRaw !== '' && hmacRaw.length <= 512
-    ? { verifyKey, hmacSecret: hmacRaw }
-    : { verifyKey }
+    ? { verifyKey: verifyRaw, hmacSecret: hmacRaw }
+    : { verifyKey: verifyRaw }
 }
 
 export function createInboxWiring(deps: InboxWiringDeps) {
   const fileProvider = createInboxFileDropProvider({ root: deps.root })
   const resolveCredential = deps.resolveCredential ?? (async (): Promise<CredentialResolveOutcome> => ({ state: 'refused', code: 'credentials-unavailable' }))
-  const platformProvider = createInboxPlatformProvider({ resolveCredential })
+  const platformProvider = createInboxPlatformProvider({
+    resolveCredential,
+    ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+    ...(deps.now === undefined ? {} : { now: deps.now }),
+  })
   const provider: InboxPollProvider = async (input) =>
     input.channel.source === 'file' ? fileProvider(input) : platformProvider(input)
   const recordPoll = (channelId: string, ok: boolean, error?: string): void => {
@@ -86,9 +102,44 @@ export function createInboxWiring(deps: InboxWiringDeps) {
       text: message.text,
       ...(message.receivedAt === undefined ? {} : { receivedAt: message.receivedAt }),
     }, deps.messageDeps)
-    return outcome.state === 'saved' && outcome.deduplicated !== true
+    const isNew = outcome.state === 'saved' && outcome.deduplicated !== true
+    if (isNew && channel.source === 'platform' && channel.status === 'active') {
+      void handleInboxRemoteCommand({
+        channel,
+        message,
+        handlers: commandHandlers(),
+      }).then(async (cmdOutcome) => {
+        if (!cmdOutcome.handled || cmdOutcome.replyText === undefined) return
+        const sent = await sendPlatformMessageReply(
+          {
+            resolveCredential,
+            ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+            ...(deps.now === undefined ? {} : { now: deps.now }),
+          },
+          { channel, externalId: message.externalId, senderName: message.senderName, text: cmdOutcome.replyText },
+        ).catch(() => null)
+        if (sent?.ok === true && outcome.state === 'saved') {
+          recordInboxMessageReply(deps.root, outcome.id, cmdOutcome.replyText)
+        }
+      }).catch(() => undefined)
+    }
+    return isNew
   }
   const deliverArrival = createInboxArrivalDelivery({ deliver: deps.deliver })
+  // Built once per boot: the code store is memory-bound, single-use and expiring.
+  const remoteApprovals = deps.remoteApproval === undefined
+    ? null
+    : createRemoteApprovalPorts({
+      readPending: deps.remoteApproval.readPending,
+      answer: deps.remoteApproval.answer,
+      ...(deps.remoteApproval.nowMs === undefined ? {} : { nowMs: deps.remoteApproval.nowMs }),
+    })
+  // Resolved per message, not once here: `main-domain-wiring` registers the `/status` and `/stop`
+  // handlers after this wiring is constructed, and a snapshot taken now would silently drop them.
+  const commandHandlers = (): InboxRemoteCommandHandlers => withInboxRemoteCommandHandlers({
+    ...(deps.remoteCommandHandlers ?? {}),
+    ...(remoteApprovals === null ? {} : { approvals: remoteApprovals.ports }),
+  })
   const poller = createInboxPoller({
     channels: () => readInboxChannels(deps.root),
     credentialPresence: deps.credentialPresence,
@@ -100,6 +151,7 @@ export function createInboxWiring(deps: InboxWiringDeps) {
   })
   const receiver = createWecomWebhookReceiver({
     ...(deps.wecomWebhookPort === undefined ? {} : { port: deps.wecomWebhookPort }),
+    ...(deps.now === undefined ? {} : { now: deps.now }),
     resolveChannel: async (channelId): Promise<WecomChannelBinding | null> => {
       if (deps.resolveCredential === undefined) return null
       const channels = readInboxChannels(deps.root)
@@ -108,7 +160,7 @@ export function createInboxWiring(deps: InboxWiringDeps) {
       if (
         entry === undefined
         || entry.status === 'paused'
-        || entry.type !== 'wecom'
+        || (entry.type !== 'wecom' && entry.type !== 'dingtalk')
         || entry.source !== 'platform'
         || entry.wakePolicy.mode !== 'webhook'
         || entry.credentialsRef === null
@@ -117,7 +169,7 @@ export function createInboxWiring(deps: InboxWiringDeps) {
       }
       const outcome = await resolveCredential(entry.credentialsRef)
       if (outcome.state !== 'resolved') return null
-      const parsed = parseWecomCredential(outcome.value)
+      const parsed = parseWebhookChannelCredential(outcome.value)
       if (parsed === null) return null
       return {
         channelId: entry.channelId,
@@ -158,9 +210,13 @@ export function createInboxWiring(deps: InboxWiringDeps) {
     if (channels.state !== 'read') return { state: 'unavailable' }
     const channel = channels.channels.find((item) => item.channelId === message.channelId)
     if (channel === undefined) return { state: 'rejected', code: 'channel-not-found', message: '来源渠道不存在。' }
-    const sent = await sendFeishuMessageReply(
-      { resolveCredential, ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }) },
-      { channel, externalId: message.externalId, text: request.text },
+    const sent = await sendPlatformMessageReply(
+      {
+        resolveCredential,
+        ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+        ...(deps.now === undefined ? {} : { now: deps.now }),
+      },
+      { channel, externalId: message.externalId, senderName: message.senderName, text: request.text },
     )
     if (!sent.ok) return { state: 'rejected', code: sent.code, message: sent.message }
     return recordInboxMessageReply(deps.root, request.messageId, request.text)
@@ -177,6 +233,9 @@ export function createInboxWiring(deps: InboxWiringDeps) {
     syncFeishuWs: () => feishuWs.sync(),
     activeFeishuWsChannels: () => feishuWs.activeChannelIds(),
     replyMessage,
+    /** Logout, scope loss and matter closure must invalidate the codes already sent out. */
+    revokeRemoteApprovalMatter: (matterId: string): void => remoteApprovals?.revokeMatter(matterId),
+    clearRemoteApprovals: (): void => remoteApprovals?.clear(),
     stop: () => {
       poller.stop()
       feishuWs.stop()

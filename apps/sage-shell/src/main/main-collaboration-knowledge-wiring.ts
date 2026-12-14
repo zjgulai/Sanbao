@@ -15,7 +15,8 @@ import { createBridgeDistillInvoker, distillTurnMemoryCandidates, distillTurnMem
 import { join } from 'node:path'
 import type { BridgeCaller } from './runtime/bridge-answer.js'
 import { mutateReviewStore, readReviewStore } from './matter/review-store.js'
-import { mutateGraphStore, readKnowledgeGraphProjection } from './knowledge/graph-store.js'
+import { extractAndUpsertKnowledgeGraphFromText, mutateGraphStore, readKnowledgeGraphProjection } from './knowledge/graph-store.js'
+import { updateEmbeddingConfig } from './knowledge/embedding-config-store.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox/inbox-channel-store.js'
 import { installSkillFiles, skillBodyExists, uninstallSkillFiles } from './extensions/skill-install.js'
 import { readProposals } from './knowledge/proposal-store.js'
@@ -30,13 +31,16 @@ import { createSourcePickWiring } from './source/source-pick-wiring.js'
 import { createMobileApprovalBridge, type MobileApprovalBridgeDeps } from './session/mobile-approval-bridge.js'
 import { applyRuntimeCapabilitiesSync } from './runtime/runtime-capabilities-store.js'
 
-export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
+export function createKnowledgeAndCollaborationWiring(
+  paths: SagePaths,
+  options?: { readonly resolveActiveWorkspaceDir?: () => string | undefined } | undefined,
+) {
   // BR-65: canonical protected root for source admission — same root the sandbox
   // profile denies reads on.
   const protectedRoots: readonly string[] = canonicalProtectedRoots(paths.root)
   // BR-65: the pick providers issue the tokens knowledgeCreate verifies below —
   // issuer and verifier share this wiring unit and the same protectedRoots.
-  const sourcePickWiring = createSourcePickWiring(paths)
+  const sourcePickWiring = createSourcePickWiring(paths, options)
   let approvalPorts: Pick<MobileApprovalBridgeDeps, 'listPendingApprovals' | 'answerApproval'> = {
     listPendingApprovals: () => [],
     answerApproval: () => ({ ok: false, code: 'no-active-approval-session' }),
@@ -142,6 +146,15 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
           }
         })()
       }
+      if (request.kind === 'embedding-config-update') {
+        const applied = updateEmbeddingConfig(paths.root, request)
+        if (!applied.ok) {
+          return applied.code === 'persistence-unavailable'
+            ? { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+            : { state: 'unavailable' as const, reason: applied.code }
+        }
+        return { state: 'saved' as const, baseId: 'embedding-config', savedAt: applied.config.updatedAt }
+      }
       // BR-65 + BC-07: document-import must carry a main-issued source token; main re-reads
       // raw bytes, verifies fingerprint, and runs parseDocumentBuffer (never renderer echo).
       if (request.kind === 'document-import') {
@@ -165,6 +178,7 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
           const saved = createKnowledgeBase(paths.root, { ...importRequest, text: parsed.text })
           if (saved.state === 'saved') {
             void syncMissingRecallVectorsAsync(paths.root).catch(() => 0)
+            try { extractAndUpsertKnowledgeGraphFromText(paths.root, { title: importRequest.fileName, text: parsed.text }) } catch {}
           }
           return saved
         })()
@@ -179,6 +193,9 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
       const created = createKnowledgeBase(paths.root, request)
       if (created.state === 'saved') {
         void syncMissingRecallVectorsAsync(paths.root).catch(() => 0)
+        if (request.kind === 'note-append') {
+          try { extractAndUpsertKnowledgeGraphFromText(paths.root, { title: request.title, text: request.content, ...(request.sourceRef === undefined ? {} : { sourceRef: request.sourceRef }) }) } catch {}
+        }
       }
       return created
     },
@@ -376,8 +393,8 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
         channels: store.channels.map((channel) => ({
           ...channel,
           dropDirectory: channel.source === 'file' ? inboxDropDir(paths.root, channel.channelId) : null,
-          webhookEndpoint: channel.type === 'wecom' && channel.wakePolicy.mode === 'webhook' && webhookPort !== null
-            ? `http://127.0.0.1:${String(webhookPort)}/wecom/${channel.channelId}`
+          webhookEndpoint: (channel.type === 'wecom' || channel.type === 'dingtalk') && channel.wakePolicy.mode === 'webhook' && webhookPort !== null
+            ? `http://127.0.0.1:${String(webhookPort)}/${channel.type}/${channel.channelId}`
             : null,
         })),
         capturedAt: store.capturedAt,

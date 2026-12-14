@@ -7,14 +7,17 @@ import { submitDesktopFeedback } from '../session/governance.js'
  * 它们的变化原因是「源产品的某一页长什么样」，不是「壳如何装配页面」。混在同一个 2500 行
  * 文件里时，改一页的观察形状要在装配代码里翻找。
  */
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { Icon } from '../ui/icons.js'
-import { createDesktopKnowledgeBase, pickDesktopImportSource, type DesktopPlaybookRun, type DesktopReadoutKnowledge } from '../client/client.js'
+import { createDesktopKnowledgeBase, type DesktopPlaybookRun, type DesktopReadoutKnowledge } from '../client/client.js'
 import type { DesktopKnowledgeBase } from '../client/client-readout-parsers.js'
-import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopAutomationDefinition, type DesktopDomain, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry, type DesktopScheduleCatalog } from '../lifecycle-actions.js'
+import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopAutomationDefinition, type DesktopDomain, type DesktopKnowledgeBaseDetail, type DesktopScheduleCatalog } from '../lifecycle-actions.js'
 import { AutomationRunsPanel } from '../automation/automation-runs-panel.js'
+import { KnowledgeOwnershipGroups, accessTierText, readableOnly } from './knowledge-ownership-view.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import type { DesktopCopyCatalog } from '../ui/copy-catalog-en.js'
+import { useDesktopCopy } from '../ui/i18n.js'
 import { PageHeader } from '../ui/page-header.js'
 import { Modal } from '../ui/dialog.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
@@ -24,18 +27,22 @@ import { StatePanel } from '../ui/state-panel.js'
 import { DomainTicketsPanel } from '../matter/domain-tickets-panel.js'
 import { SchedulePanel } from '../session/schedule-panel.js'
 import { KnowledgeGraphView } from './knowledge-graph-view.js'
-import { KnowledgeDocumentDetail } from './knowledge-document-detail.js'
+import { KB_SCOPE_LABEL, KnowledgeBaseDetail, type KnowledgeBaseSessionPick } from './knowledge-base-detail.js'
+import { KnowledgeAuthScopeView } from './knowledge-auth-scope-view.js'
 import { KnowledgeBaseActions } from './knowledge-base-actions.js'
 import { RepoWikiSection } from './repo-wiki-section.js'
 import { CreateMcpKnowledgeDialog } from './mcp-kb-create-dialog.js'
-import { ExtensionCard, ExtensionDetailShell } from '../extensions/extension-items.js'
+import { ExtensionCard } from '../extensions/extension-items.js'
 
-const KB_SCOPE_LABEL: Record<string, string> = { user: '我的', workspace: '工作区' }
+export type { KnowledgeBaseSessionPick }
 
 function knowledgeBaseCardFacts(base: DesktopKnowledgeBase): { readonly label: string, readonly value: string }[] {
   if (base.kind === 'mcp' && base.mcpBinding !== undefined) {
+    const range = base.mcpBinding.sourceRange
     return [
       { label: '连接器', value: base.mcpBinding.mcpServerName },
+      { label: '资料范围', value: range === undefined ? '未声明' : range.rangeMode === 'entire_connection' ? '整个连接' : '指定范围' },
+      { label: '文档数', value: '未知' },
       { label: '更新', value: base.updatedAt },
     ]
   }
@@ -45,14 +52,6 @@ function knowledgeBaseCardFacts(base: DesktopKnowledgeBase): { readonly label: s
   ]
   if (base.workspaceRefs.length > 0) facts.push({ label: '关联工作区', value: `${String(base.workspaceRefs.length)} 个` })
   return facts
-}
-
-export type KnowledgeBaseSessionPick = {
-  readonly baseId?: string
-  readonly kind?: 'local' | 'mcp'
-  readonly name: string
-  readonly path: string
-  readonly notes?: readonly string[]
 }
 
 /** T09 knowledge list: `read` renders the real local bases as matrix cards plus the Repo Wiki
@@ -74,8 +73,10 @@ function knowledgeBasesView(
     readonly onToggleBaseCitation?: (baseId: string, nextEnabled: boolean) => void
     readonly onKnowledgeChanged?: () => void
     readonly onTopNote?: (text: string) => void
+    readonly copy?: DesktopCopyCatalog
   },
 ): ReactNode {
+  const copy = options.copy ?? DESKTOP_COPY
   if (slot === undefined) {
     return <div className="empty-card"><p className="page-note" role="status">知识库列表尚未读取。</p></div>
   }
@@ -106,16 +107,16 @@ function knowledgeBasesView(
     return <>{empty}{wikiSection}</>
   }
   return <>
-    <ul className="knowledge-bases" aria-label="知识库列表">
-      {visibleBases.map((base) => {
+    <KnowledgeOwnershipGroups bases={visibleBases} renderBase={(base) => {
         const isMcp = base.kind === 'mcp'
         const disconnected = isMcp && base.mcpBinding?.connectorRemoved === true
         return <li key={base.baseId} data-knowledge-base-id={base.baseId} data-kb-kind={isMcp ? 'mcp' : 'local'} data-citation={base.citationEnabled === false ? 'disabled' : 'enabled'}>
           <ExtensionCard id={base.baseId} title={base.name}
             badges={[
-              { label: isMcp ? DESKTOP_COPY.knowledge.kindMcp : DESKTOP_COPY.knowledge.kindLocal, badge: 'info' },
+              { label: isMcp ? copy.knowledge.kindMcp : copy.knowledge.kindLocal, badge: 'info' },
               { label: KB_SCOPE_LABEL[base.scope] ?? base.scope, badge: 'origin' },
-              ...(disconnected ? [{ label: DESKTOP_COPY.knowledge.mcpDisconnected, badge: 'state' as const }] : []),
+              { label: accessTierText(base), badge: 'state' },
+              ...(disconnected ? [{ label: copy.knowledge.mcpDisconnected, badge: 'state' as const }] : []),
               ...(base.citationEnabled === false ? [{ label: '引用关闭态', badge: 'state' as const }] : []),
             ]}
             note={isMcp && base.mcpBinding !== undefined ? `连接器：${base.mcpBinding.mcpServerName}` : base.path}
@@ -127,7 +128,7 @@ function knowledgeBasesView(
                   {base.citationEnabled === false ? '开启引用' : '暂停引用'}
                 </button>
               : null}
-            {!isMcp && options.onAppendDiskCard !== undefined
+            {!isMcp && !readableOnly(base) && options.onAppendDiskCard !== undefined
               ? <button type="button" className="text-button" aria-label={`沉淀知识卡片 ${base.name}`}
                 onClick={() => options.onAppendDiskCard!(base.baseId, base.name)}>沉淀卡片</button>
               : null}
@@ -135,191 +136,17 @@ function knowledgeBasesView(
               ? <button type="button" className="text-button" aria-label={`带入知识库 ${base.name}`}
                 onClick={() => options.onUseKnowledgeBase!({
                   baseId: base.baseId, kind: isMcp ? 'mcp' : 'local', name: base.name, path: base.path,
-                  notes: isMcp && base.mcpBinding !== undefined ? [`外部 MCP 连接器：${base.mcpBinding.mcpServerName}`] : [`已落盘条目数：${String(base.documentCount)}`],
+                  notes: isMcp && base.mcpBinding !== undefined ? [`外部连接器：${base.mcpBinding.mcpServerName}`] : [`已落盘条目数：${String(base.documentCount)}`],
                 })}>带入会话</button>
               : null}
             <KnowledgeBaseActions baseId={base.baseId} baseName={base.name}
-              {...(options.onKnowledgeChanged === undefined ? {} : { onRenamed: options.onKnowledgeChanged, onDeleted: options.onKnowledgeChanged })}
+              {...(options.onKnowledgeChanged === undefined ? {} : { onRenamed: options.onKnowledgeChanged, onDeleted: options.onKnowledgeChanged, onRefresh: options.onKnowledgeChanged })}
               {...(options.onTopNote === undefined ? {} : { onStatus: options.onTopNote })} />
           </ExtensionCard>
         </li>
-      })}
-    </ul>
+    }} />
     {wikiSection}
   </>
-}
-
-const KNOWLEDGE_SUMMARY_CHARS = 120
-
-/** R8: each entry's own text is the only summary that exists — it is the head of the entry, never
- *  a generated blurb. The full body stays one expand away: `content` is the real field. */
-function knowledgeEntrySummary(entry: DesktopKnowledgeEntry): string {
-  const text = entry.content.trim()
-  if (text === '') return '（本条没有正文）'
-  return text.length > KNOWLEDGE_SUMMARY_CHARS ? `${text.slice(0, KNOWLEDGE_SUMMARY_CHARS)}…` : text
-}
-
-/** R8 + K2: one named base's own page — full-page detail shell, real base facts, searchable
- *  entries whose full `content` expands in place. `unavailable` keeps the store's reason; a true
- *  empty read says 「还没有资料」 and offers no add action, because no add action is wired. */
-function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppendCard, onImported, onDeleted }: {
-  readonly base: DesktopKnowledgeBase | null
-  readonly detail: DesktopKnowledgeBaseDetail | null
-  readonly onBack: () => void
-  readonly onUseKnowledgeBase?: (base: KnowledgeBaseSessionPick) => void
-  readonly onAppendCard?: (baseId: string, baseName: string) => void
-  /** A06: the detail is its own read, so an import must re-read it, not just the state slot. */
-  readonly onImported?: () => void
-  readonly onDeleted?: () => void
-}): ReactNode {
-  const [entryQuery, setEntryQuery] = useState('')
-  const [openEntryId, setOpenEntryId] = useState<string | null>(null)
-  const [detailEntryId, setDetailEntryId] = useState<string | null>(null)
-  const [importing, setImporting] = useState(false)
-  const [importNote, setImportNote] = useState('')
-  const resolvedBase = detail !== null && detail.state === 'read' ? detail.base : base
-  const baseCitationEnabled = resolvedBase?.citationEnabled !== false
-  const name = base?.name ?? (detail !== null && detail.state === 'read' ? detail.base.name : '')
-  const needle = entryQuery.trim().toLowerCase()
-  const entries = detail !== null && detail.state === 'read'
-    ? needle === '' ? detail.entries
-      : detail.entries.filter((entry) => entry.title.toLowerCase().includes(needle) || entry.content.toLowerCase().includes(needle))
-    : []
-  const focusedEntry = detailEntryId !== null && detail !== null && detail.state === 'read'
-    ? detail.entries.find((e) => e.entryId === detailEntryId) ?? null
-    : null
-  if (focusedEntry !== null) {
-    return <KnowledgeDocumentDetail baseName={name} baseCitationEnabled={baseCitationEnabled} entry={focusedEntry}
-      onBack={() => setDetailEntryId(null)} onChanged={onImported} />
-  }
-  const meta = base === null ? '' : [
-    KB_SCOPE_LABEL[base.scope] ?? base.scope,
-    base.workspaceRefs.length > 0 ? `关联工作区 ${String(base.workspaceRefs.length)} 个` : null,
-    base.path,
-    `更新于 ${base.updatedAt}`,
-  ].filter((part): part is string => part !== null).join(' · ')
-  // A06 + BR-65: the renderer asks main to pick; main owns the dialog, reads the
-  // file itself and issues the submit token. The receipt is not the projection —
-  // a success re-reads the base's own detail.
-  const runImport = async (): Promise<void> => {
-    if (base === null) return
-    setImporting(true)
-    setImportNote('')
-    try {
-      const pick = await pickDesktopImportSource()
-      if (!pick.ok) {
-        if (!pick.cancelled) setImportNote(explainRefusal('导入未生效', pick.code ?? 'source-pick-unavailable', '没有写入任何内容。'))
-        return
-      }
-      const outcome = await createDesktopKnowledgeBase({ kind: 'document-import', baseId: base.baseId, fileName: pick.fileName, text: pick.text, sourceToken: pick.token })
-      if (outcome.ok) {
-        setImportNote(`已导入「${pick.fileName}」。条目数已更新。`)
-        onImported?.()
-      } else {
-        setImportNote(explainRefusal('导入未生效', outcome.code ?? 'knowledge-store-unavailable', '没有写入任何内容。'))
-      }
-    } catch {
-      setImportNote('读取文件失败——没有写入任何内容。')
-    } finally {
-      setImporting(false)
-    }
-  }
-  return <ExtensionDetailShell backLabel="知识库" title={name === '' ? '知识库详情' : name}
-    meta={meta} ariaLabel={name === '' ? '知识库详情' : `知识库详情 ${name}`} onBack={onBack}>
-    {base !== null
-      ? <div className="knowledge-detail-actions">
-        {base.kind !== 'mcp'
-          ? <>
-            <button type="button" className="text-button" aria-label={`导入文件到 ${name}`}
-              disabled={importing} onClick={() => void runImport()}>
-              {importing ? '正在导入…' : '导入文件'}
-            </button>
-            {onAppendCard !== undefined
-              ? <button type="button" className="text-button" aria-label={`沉淀知识卡片 ${name}`}
-                onClick={() => onAppendCard(base.baseId, name)}>沉淀卡片</button>
-              : null}
-          </>
-          : null}
-        {onUseKnowledgeBase !== undefined
-          ? <button type="button" className="text-button" aria-label={`带入知识库 ${name}`}
-            onClick={() => {
-              const realNotes = base.kind === 'mcp' && base.mcpBinding !== undefined
-                ? [`外部 MCP 连接器：${base.mcpBinding.mcpServerName}`]
-                : detail !== null && detail.state === 'read' && detail.entries.length > 0
-                  ? detail.entries.slice(0, 5).map((entry) => `${entry.title}：${knowledgeEntrySummary(entry)}`)
-                  : [`已落盘条目数：${String(base.documentCount)}`]
-              onUseKnowledgeBase({ baseId: base.baseId, kind: base.kind ?? 'local', name: base.name, path: base.path, notes: realNotes })
-            }}>带入会话</button>
-          : null}
-        <button type="button" role="switch" aria-label={`切换知识库对话引用 ${name}`} aria-checked={baseCitationEnabled}
-          className={baseCitationEnabled ? 'switch-pill active' : 'switch-pill'}
-          onClick={() => {
-            void createDesktopKnowledgeBase({ kind: 'citation-toggle', baseId: base.baseId, citationEnabled: !baseCitationEnabled }).then((outcome) => {
-              if (outcome.ok) onImported?.()
-              else setImportNote(explainRefusal('引用开关更新未生效', outcome.code ?? 'knowledge-store-unavailable'))
-            })
-          }} />
-        <KnowledgeBaseActions baseId={base.baseId} baseName={name}
-          {...(onImported === undefined ? {} : { onRenamed: onImported })}
-          onDeleted={onDeleted ?? onBack}
-          onStatus={setImportNote} />
-      </div>
-      : null}
-    {!baseCitationEnabled ? <p className="page-note" role="status" data-citation="disabled">当前知识库处于引用关闭态：发送消息时不会自动检索库内资料。</p> : null}
-    {importNote !== '' ? <p className="page-note" role="status">{importNote}</p> : null}
-    {resolvedBase?.kind === 'mcp' && resolvedBase.mcpBinding !== undefined
-      ? <section className="usage-card" aria-label="外部 MCP 知识库详情">
-        <h2>{DESKTOP_COPY.knowledge.kindMcp}</h2>
-        <dl className="market-card-facts">
-          <div><dt>连接器</dt><dd>{resolvedBase.mcpBinding.mcpServerName}</dd></div>
-          <div><dt>状态</dt><dd>{resolvedBase.mcpBinding.connectorRemoved ? DESKTOP_COPY.knowledge.mcpDisconnected : '已绑定'}</dd></div>
-          <div><dt>降级提示</dt><dd>{resolvedBase.mcpBinding.unavailableFallbackText || '默认提示'}</dd></div>
-        </dl>
-        {resolvedBase.mcpBinding.usageProtocol !== '' ? <pre className="tool-result-text">{resolvedBase.mcpBinding.usageProtocol}</pre> : null}
-      </section>
-      : detail === null
-      ? <p className="page-note" role="status">{`正在读取知识库「${name}」…`}</p>
-      : detail.state === 'unavailable'
-        ? <div className="empty-card"><p className="page-note" role="status" data-reason={detail.reason}>{detail.reason === 'knowledge-base-not-found'
-          ? '这个知识库已不存在——请返回列表刷新后重试。'
-          : '知识库详情暂时读不出来——不据此断言没有资料。'}</p></div>
-        : detail.entries.length === 0
-          ? <div className="empty-card"><p className="page-note" role="status">还没有资料</p></div>
-          : <>
-            <input className="knowledge-entry-search" aria-label="搜索条目" placeholder="搜索条目标题或正文"
-              value={entryQuery} onChange={(event) => setEntryQuery(event.currentTarget.value)} />
-            {entries.length === 0
-              ? <div className="empty-card"><p className="page-note" role="status">没有匹配的条目——换个关键词试试。</p></div>
-              : <ul className="knowledge-entries" aria-label="知识库条目">
-                {entries.map((entry) => {
-                  const open = openEntryId === entry.entryId
-                  return <li className="knowledge-entry" key={entry.entryId} data-knowledge-entry-id={entry.entryId} data-citation={entry.citationEnabled === false || !baseCitationEnabled ? 'disabled' : 'enabled'}>
-                    <div className="settings-observed-row">
-                      <button type="button" className="knowledge-entry-toggle" aria-expanded={open}
-                        aria-label={`${open ? '收起' : '展开'}条目 ${entry.title}`}
-                        onClick={() => setOpenEntryId(open ? null : entry.entryId)}>
-                        <strong className="knowledge-entry-title">{entry.title}</strong>
-                        {!open ? <span className="knowledge-entry-summary">{knowledgeEntrySummary(entry)}</span> : null}
-                      </button>
-                      <button type="button" className="text-button" aria-label={`资料详情 ${entry.title}`}
-                        onClick={() => setDetailEntryId(entry.entryId)}>资料详情</button>
-                    </div>
-                    {open
-                      ? <p className="knowledge-entry-full">{entry.content.trim() === '' ? '（本条没有正文）' : entry.content}</p>
-                      : null}
-                    <small className="page-note">
-                      {[
-                        entry.citationEnabled === false || !baseCitationEnabled ? '引用关闭态' : '已索引',
-                        `被引用 ${String(entry.citationCount ?? 0)} 次`,
-                        entry.sourceRef === null ? null : `来源 ${entry.sourceRef}`,
-                        `更新于 ${entry.createdAt}`,
-                      ].filter((part) => part !== null).join(' · ')}
-                    </small>
-                  </li>
-                })}
-              </ul>}
-          </>}
-  </ExtensionDetailShell>
 }
 
 export interface KnowledgeWorkspaceOption {
@@ -477,14 +304,16 @@ function AppendKnowledgeCardDialog({ baseId, baseName, onClose, onCreated }: {
   </Modal>
 }
 
-export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeChanged, onUseKnowledgeBase, onOpenConnectors }: {
+export function KnowledgePage({ readoutKnowledge, sessionRedactedCount = null, workspaces = [], onKnowledgeChanged, onUseKnowledgeBase, onOpenConnectors }: {
   readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly sessionRedactedCount?: number | null
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
   /** Re-read `/.sage/state` after a committed create. The receipt is not a projection. */
   readonly onKnowledgeChanged?: () => void
   readonly onUseKnowledgeBase?: (base: KnowledgeBaseSessionPick) => void
   readonly onOpenConnectors?: () => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [kbQuery, setKbQuery] = useState('')
   const [filterOpen, setFilterOpen] = useState(false)
   const [filter, setFilter] = useState<string>('全部工作区')
@@ -514,8 +343,36 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   const openedBase = openedBaseId !== null && readoutKnowledge !== undefined && readoutKnowledge.state === 'read'
     ? readoutKnowledge.bases.find((base) => base.baseId === openedBaseId) ?? null
     : null
-  // S042: the graph is a second tab inside 知识中心 — same shell, separate read route.
-  const [knowledgeView, setKnowledgeView] = useState<'知识库' | '知识图谱'>('知识库')
+  // S042 + Wave R3 (Stitch 2.7 `app_39` / `app_42`): 知识库 / 知识图谱 / 授权范围.
+  const [knowledgeView, setKnowledgeView] = useState<'知识库' | '知识图谱' | '授权范围'>('知识库')
+  const toggleSingleBaseCitation = (baseId: string, nextEnabled: boolean): void => {
+    void createDesktopKnowledgeBase({ kind: 'citation-toggle', baseId, citationEnabled: nextEnabled }).then((outcome) => {
+      if (outcome.ok) onKnowledgeChanged?.()
+      else setTopNote(explainRefusal('引用开关更新未生效', outcome.code ?? 'knowledge-store-unavailable'))
+    })
+  }
+  const toggleAllCitations = async (nextEnabled: boolean): Promise<void> => {
+    if (readoutKnowledge?.state !== 'read') return
+    const targets = readoutKnowledge.bases.filter((base) => (base.citationEnabled !== false) !== nextEnabled)
+    if (targets.length === 0) return
+    let updated = 0
+    let firstFailureCode: string | null = null
+    for (const target of targets) {
+      const outcome = await createDesktopKnowledgeBase({ kind: 'citation-toggle', baseId: target.baseId, citationEnabled: nextEnabled })
+      if (outcome.ok) updated += 1
+      else if (firstFailureCode === null) firstFailureCode = outcome.code ?? 'knowledge-store-unavailable'
+    }
+    if (updated > 0) onKnowledgeChanged?.()
+    if (firstFailureCode === null) {
+      setTopNote(nextEnabled ? `已恢复 ${String(updated)} 座知识库的对话引用。` : `已暂停 ${String(updated)} 座知识库的对话引用。`)
+    } else {
+      setTopNote(explainRefusal(`批量更新完成 ${String(updated)}/${String(targets.length)}`, firstFailureCode))
+    }
+  }
+  const engineTotalCount = readoutKnowledge?.state === 'read' ? readoutKnowledge.bases.length : null
+  const engineEnabledCount = readoutKnowledge?.state === 'read'
+    ? readoutKnowledge.bases.filter((base) => base.citationEnabled !== false).length
+    : null
   return <section className="knowledge-page" aria-label="知识中心">
     <PageHeader
       title="知识中心"
@@ -548,12 +405,19 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           }}>问题反馈</button>
         {knowledgeView === '知识库' && openedBaseId === null
           ? <div className="page-tools" aria-label="知识库工具">
-            <button type="button" className="text-button" aria-label="创建外部 MCP 知识库" onClick={() => setCreatingMcp(true)}>+ {DESKTOP_COPY.knowledge.createMcpButton}</button>
+            <button type="button" className="text-button" aria-label="创建外部连接知识库" onClick={() => setCreatingMcp(true)}>+ {copy.knowledge.createMcpButton}</button>
             <button type="button" className="primary-button" aria-label="创建知识库" onClick={() => setCreating(true)}><Icon name="plus" size={16} />创建知识库</button>
           </div>
           : null}
       </div>}
     />
+    <div className="kb-engine-bar" aria-label="知识检索引擎概览">
+      <span className="kb-engine-pill">Schema v4 · FTS5 + 向量 RRF</span>
+      <span className="kb-engine-pill">范围：本地库 + 外部按需查询</span>
+      {engineTotalCount !== null && engineEnabledCount !== null
+        ? <span className="kb-engine-pill kb-engine-pill-num">{`共 ${String(engineTotalCount)} 座 · 已开启引用 ${String(engineEnabledCount)} 座`}</span>
+        : null}
+    </div>
     <div className="sg-toolbar knowledge-topbar">
       <div className="page-tabs" role="tablist" aria-label="知识视图" onKeyDown={handleTablistKeyDown}>
         <button type="button" role="tab" aria-label="知识库" aria-selected={knowledgeView === '知识库'}
@@ -566,6 +430,11 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           tabIndex={knowledgeView === '知识图谱' ? 0 : -1}
           className={knowledgeView === '知识图谱' ? 'active' : ''}
           onClick={() => { setKnowledgeView('知识图谱'); setTopNote(''); closeBase() }}>知识图谱</button>
+        <button type="button" role="tab" aria-label="授权范围" aria-selected={knowledgeView === '授权范围'}
+          id="knowledge-view-tab-auth" aria-controls="knowledge-view-panel"
+          tabIndex={knowledgeView === '授权范围' ? 0 : -1}
+          className={knowledgeView === '授权范围' ? 'active' : ''}
+          onClick={() => { setKnowledgeView('授权范围'); setTopNote(''); closeBase() }}>授权范围</button>
       </div>
       <div className="knowledge-topbar-tools">
         {knowledgeView === '知识库' && openedBaseId === null
@@ -582,8 +451,10 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
               : null}
           </div>
           : null}
-        <input aria-label="搜索知识库" placeholder="搜索知识库" value={kbQuery}
-          onChange={(event) => setKbQuery(event.target.value)} />
+        {knowledgeView !== '授权范围'
+          ? <input aria-label="搜索知识库" placeholder="搜索知识库" value={kbQuery}
+            onChange={(event) => setKbQuery(event.target.value)} />
+          : null}
       </div>
     </div>
     {knowledgeView === '知识库' && openedBaseId === null
@@ -605,6 +476,17 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
             : null}
           <KnowledgeGraphView />
         </></TabPanel>
+      : knowledgeView === '授权范围'
+        ? <TabPanel id="knowledge-view-panel" labelledBy="knowledge-view-tab-auth"><>
+            {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
+            <KnowledgeAuthScopeView
+              {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+              sessionRedactedCount={sessionRedactedCount}
+              onToggleBaseCitation={toggleSingleBaseCitation}
+              onToggleAllCitations={toggleAllCitations}
+              onOpenBase={(baseId) => { setKnowledgeView('知识库'); openBase(baseId) }}
+            />
+          </></TabPanel>
       : openedBaseId !== null
       ? <TabPanel id="knowledge-view-panel" labelledBy="knowledge-view-tab-list"><KnowledgeBaseDetail base={openedBase} detail={baseDetail} onBack={closeBase}
         {...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase })}
@@ -626,13 +508,9 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           onOpenBase: openBase,
           onAppendDiskCard: (baseId, baseName) => setCardTarget({ baseId, name: baseName }),
           onCreate: () => setCreating(true),
-          onToggleBaseCitation: (baseId, nextEnabled) => {
-            void createDesktopKnowledgeBase({ kind: 'citation-toggle', baseId, citationEnabled: nextEnabled }).then((outcome) => {
-              if (outcome.ok) onKnowledgeChanged?.()
-              else setTopNote(explainRefusal('引用开关更新未生效', outcome.code ?? 'knowledge-store-unavailable'))
-            })
-          },
+          onToggleBaseCitation: toggleSingleBaseCitation,
           onTopNote: setTopNote,
+          copy,
           ...(onKnowledgeChanged === undefined ? {} : { onKnowledgeChanged }),
           ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }),
         })}
@@ -649,7 +527,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   </section>
 }
 
-export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbooks, playbookRuns, onRunPlaybook, automation, domain, schedule, scheduleMatterRef, onAutomationChanged }: {
+export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbooks, playbookRuns, onRunPlaybook, automation, domain, schedule, scheduleMatterRef, onAutomationChanged, workflowOptions, initialWorkflowSlug, initialDraft, onConsumedDraft, lastSampleSize, onOpenWorkflow }: {
   readonly onBack: () => void
   readonly onOpenOrchestration?: () => void
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
@@ -667,14 +545,25 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
   /** T4: the admitted matter for schedule writes; null disables creating, undefined is hidden. */
   readonly scheduleMatterRef?: string | null
   readonly onAutomationChanged?: () => void | Promise<void>
+  readonly workflowOptions?: readonly { readonly workflowSlug: string, readonly name: string }[]
+  readonly initialWorkflowSlug?: string | null
+  readonly initialDraft?: { readonly name: string, readonly instruction: string } | null
+  readonly onConsumedDraft?: () => void
+  readonly lastSampleSize?: number | null
+  readonly onOpenWorkflow?: (workflowSlug: string) => void
 }): ReactNode {
+  const copy = useDesktopCopy()
   const [tab, setTab] = useState<'规则' | '运行记录' | '模板'>('规则')
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(initialDraft != null)
   const [editingDef, setEditingDef] = useState<DesktopAutomationDefinition | null>(null)
-  const [prefillName, setPrefillName] = useState<string | null>(null)
-  const [prefillTask, setPrefillTask] = useState<string | null>(null)
+  const [prefillName, setPrefillName] = useState<string | null>(initialDraft?.name ?? null)
+  const [prefillTask, setPrefillTask] = useState<string | null>(initialDraft?.instruction ?? null)
   const [playbookRef, setPlaybookRef] = useState('')
   const [runNote, setRunNote] = useState('')
+  useEffect(() => {
+    if (initialDraft == null) return
+    setPrefillName(initialDraft.name); setPrefillTask(initialDraft.instruction); setEditingDef(null); setCreating(true)
+  }, [initialDraft])
   const panelView = tab === '模板' ? null : tab === '运行记录' ? 'runs' as const : 'all' as const
   return <section className="automation-page" aria-label="自动化"
     data-automation-tab={tab}
@@ -685,7 +574,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       primaryAction={{ label: '新建自动化', icon: 'plus', ariaLabel: '新建自动化', onClick: () => { setPrefillName(null); setPrefillTask(null); setEditingDef(null); setCreating(true) } }}
       secondaryActions={<div className="page-tools">
         {onOpenOrchestration === undefined ? null : <button type="button" className="text-button" aria-label="管理协作流程" onClick={onOpenOrchestration}>管理协作流程</button>}
-        <button type="button" className="text-button" onClick={onBack}>{DESKTOP_COPY.common.backHome}</button>
+        <button type="button" className="text-button" onClick={onBack}>{copy.common.backHome}</button>
       </div>}
     />
     <div className="sg-toolbar market-filter-row">
@@ -701,13 +590,15 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       ? <section className="empty-card outstanding-feature" role="status">
         <p>{tab === '模板'
           ? '先选用下面的跨境常用模板，快速建立定时巡检。'
-          : DESKTOP_COPY.automation.pendingNote}</p>
+          : copy.automation.pendingNote}</p>
       </section>
       : null}
     {panelView !== null && automation !== undefined
       ? <AutomationRunsPanel automation={automation} view={panelView} onRefresh={onAutomationChanged}
           onEdit={(def) => { setPrefillName(null); setPrefillTask(null); setEditingDef(def); setCreating(true) }}
           {...(playbooks === undefined ? {} : { playbooks })}
+          {...(initialWorkflowSlug == null ? {} : { workflowSlugFilter: initialWorkflowSlug })}
+          {...(onOpenWorkflow === undefined ? {} : { onOpenWorkflow })}
           {...(onRunPlaybook === undefined ? {} : { onRunPlaybook })} />
       : null}
     {tab === '模板'
@@ -724,9 +615,9 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
     <section className="usage-card" aria-label="运行内容">
       <h2>按协作流程运行</h2>
       {playbooks === undefined
-        ? <p className="page-note" role="status">{DESKTOP_COPY.common.loading}</p>
+        ? <p className="page-note" role="status">{copy.common.loading}</p>
         : playbooks.length === 0
-          ? <p className="page-note" role="status">{DESKTOP_COPY.automation.noWorkflows}</p>
+          ? <p className="page-note" role="status">{copy.automation.noWorkflows}</p>
           : <div className="automation-playbook-row">
             <label className="workspace-create-field">协作流程
               <select aria-label="选择协作流程" value={playbookRef} onChange={(event) => setPlaybookRef(event.currentTarget.value)}>
@@ -773,11 +664,14 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       ? <p className="page-note automation-workspace-status">{`已读取可用工作区：${String(workspaces.length)} 个`}</p>
       : null}
     {creating ? <AutomationForm
-      onClose={() => { setEditingDef(null); setPrefillTask(null); setCreating(false) }}
+      onClose={() => { setEditingDef(null); setPrefillName(null); setPrefillTask(null); setCreating(false); onConsumedDraft?.() }}
       {...(playbooks === undefined ? {} : { playbooks })}
       {...(prefillName === null ? {} : { initialName: prefillName })}
       {...(prefillTask === null ? {} : { initialInstruction: prefillTask })}
       {...(editingDef === null ? {} : { editingDefinition: editingDef })}
+      {...(workflowOptions === undefined ? {} : { workflowOptions })}
+      {...(initialWorkflowSlug == null ? {} : { initialWorkflowSlug })}
+      {...(lastSampleSize === undefined ? {} : { lastSampleSize })}
       {...(onAutomationChanged === undefined ? {} : { onSaved: onAutomationChanged })} /> : null}
   </section>
 }

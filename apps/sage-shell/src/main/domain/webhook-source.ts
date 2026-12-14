@@ -48,6 +48,7 @@ export interface DomainWebhookSource {
   readonly prompt: string | null
   /** E2E-04: absent means enabled; explicit `false` disables ingress without deleting the row. */
   readonly enabled?: boolean
+  readonly autoDispatch?: boolean
 }
 
 export interface DomainWebhookStatusEntry {
@@ -83,7 +84,7 @@ type WebhookSourcesDocumentRead =
 
 function parseWebhookSourceEntry(entry: unknown): DomainWebhookSource | null {
   if (!isRecord(entry)) return null
-  const { sourceId, kind, secret, workspaceRoot, expertRef, matterRef, prompt, enabled } = entry
+  const { sourceId, kind, secret, workspaceRoot, expertRef, matterRef, prompt, enabled, autoDispatch } = entry
   if (!bounded(sourceId, 64) || !/^[a-z0-9][a-z0-9-]*$/u.test(sourceId)) return null
   if (kind !== 'github') return null
   if (!bounded(secret, 256)) return null
@@ -94,6 +95,7 @@ function parseWebhookSourceEntry(entry: unknown): DomainWebhookSource | null {
   if (!nullableString(root, 4096) || !nullableString(expert, 256) || !nullableString(ref, 256) || !nullableString(prefix, 4000)) return null
   if (root !== null && !adoptablePath(root)) return null
   if (enabled !== undefined && typeof enabled !== 'boolean') return null
+  if (autoDispatch !== undefined && typeof autoDispatch !== 'boolean') return null
   return {
     sourceId,
     kind: 'github',
@@ -103,6 +105,7 @@ function parseWebhookSourceEntry(entry: unknown): DomainWebhookSource | null {
     matterRef: ref,
     prompt: prefix,
     ...(typeof enabled === 'boolean' ? { enabled } : {}),
+    ...(typeof autoDispatch === 'boolean' ? { autoDispatch } : {}),
   }
 }
 
@@ -270,6 +273,7 @@ export function createDomainWebhookSource(deps: DomainWebhookSourceDeps): Domain
         workspaceRoot: source.workspaceRoot,
         expertRef: source.expertRef,
       },
+      ...(source.autoDispatch === true ? { autoDispatch: true } : {}),
       payload: { webhookSource: source.sourceId, eventName: event, deliveryId: delivery },
     })
     send(202, 'accepted')

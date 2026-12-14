@@ -4,6 +4,7 @@
  *  here, not stored. MGT seats carry no runtime skills (Q7-A) and are excluded by construction. */
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_DISPLAY_TITLES, SKILL_SOP_BRIEFS } from '../../../experts/expert-skill-bundles.js'
+import { presetSkillHasBody } from '../../../experts/preset-skill-bodies.js'
 import { SKILL_SUMMARIES_PART_C } from '../../../experts/skill-sop-catalog-c.js'
 
 export interface PresetSkill {
@@ -13,6 +14,15 @@ export interface PresetSkill {
   readonly title: string
   readonly summary: string | null
   readonly hasSop: boolean
+  /** EVO-R049: real source, never confused with purpose. The preset catalogue ships with the
+   *  product; installed user/market skills live in the extensions store and carry their own row. */
+  readonly source: 'builtin'
+  /** EVO-R049: these bundles are authored for cross-border expert roles. A skill without this
+   *  registration would render 未分类 rather than borrowing the source as its purpose. */
+  readonly purpose: '跨境岗位技能'
+  /** EVO-R051: a body exists under assets/experts/pilot-skills. `false` means declaration-only:
+   *  the card may not label it available and the use action stays disabled. */
+  readonly hasBody: boolean
   readonly experts: readonly { readonly id: string; readonly alias: string; readonly title: string; readonly group: string }[]
 }
 
@@ -54,6 +64,9 @@ export function presetSkillCatalog(): PresetSkillCatalog {
       title: brief?.title ?? SKILL_DISPLAY_TITLES[entry.id] ?? entry.id,
       summary: brief?.summary ?? fallbackSummary,
       hasSop: brief !== undefined || fallbackSummary !== null,
+      source: 'builtin',
+      purpose: '跨境岗位技能',
+      hasBody: presetSkillHasBody(entry.id),
       experts: entry.experts,
     })
   }

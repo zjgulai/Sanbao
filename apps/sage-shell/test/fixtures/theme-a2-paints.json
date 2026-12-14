@@ -1,236 +1,981 @@
 {
-  "version": "2418744910092471861",
-  "sourceSha256": "23516c99f8c52a016d427905b0f39fa1570b2173c9aa3fba54aeca02aaa6f482",
   "themes": [
     {
-      "style": "sage", "mode": "light", "matrixNode": "731:29",
+      "style": "sage",
+      "mode": "light",
       "tokens": {
-        "canvas": {"value": "#ffffff", "node": "731:29", "property": "fills", "opacity": 1.0},
-        "sidebar": {"value": "#f6f8fc", "node": "731:30", "property": "fills", "opacity": 1.0},
-        "border": {"value": "#dce5ee", "node": "731:29", "property": "strokes", "opacity": 1.0},
-        "ink": {"value": "#16283c", "node": "731:52", "property": "fills", "opacity": 1.0},
-        "muted": {"value": "#526578", "node": "731:91", "property": "fills", "opacity": 1.0},
-        "tertiary": {"value": "#63758a", "node": "731:78", "property": "fills", "opacity": 1.0},
-        "raised": {"value": "#edf2f8", "node": "731:58", "property": "fills", "opacity": 1.0},
-        "action": {"value": "#396397", "node": "731:65", "property": "fills", "opacity": 1.0},
-        "actionText": {"value": "#ffffff", "node": "731:66", "property": "fills", "opacity": 1.0},
-        "accent": {"value": "#396397", "node": "731:103", "property": "fills", "opacity": 1.0},
-        "accentText": {"value": "#ffffff", "node": "731:104", "property": "fills", "opacity": 1.0},
-        "selectionMark": {"value": "#396397", "node": "731:45", "property": "fills", "opacity": 1.0},
-        "link": {"value": "#396397", "node": "731:102", "property": "fills", "opacity": 1.0},
-        "success": {"value": "#2e7d5b", "node": "731:94", "property": "fills", "opacity": 1.0},
-        "warning": {"value": "#9a5b13", "node": "731:99", "property": "fills", "opacity": 1.0},
-        "selectedSurface": {"value": "#ebf1f8", "node": "731:87", "property": "fills", "opacity": 1.0},
-        "focusBorder": {"value": "#396397", "node": "731:53", "property": "strokes", "opacity": 1.0}
+        "canvas": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "sidebar": {
+          "value": "#f4f6f9",
+          "property": "fills",
+          "opacity": 1
+        },
+        "border": {
+          "value": "#dce5ee",
+          "property": "strokes",
+          "opacity": 1
+        },
+        "ink": {
+          "value": "#0f151c",
+          "property": "fills",
+          "opacity": 1
+        },
+        "muted": {
+          "value": "#424e5c",
+          "property": "fills",
+          "opacity": 1
+        },
+        "tertiary": {
+          "value": "#63758a",
+          "property": "fills",
+          "opacity": 1
+        },
+        "raised": {
+          "value": "#edf2f8",
+          "property": "fills",
+          "opacity": 1
+        },
+        "action": {
+          "value": "#396397",
+          "property": "fills",
+          "opacity": 1
+        },
+        "actionText": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accent": {
+          "value": "#c8102e",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accentText": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectionMark": {
+          "value": "#396397",
+          "property": "fills",
+          "opacity": 1
+        },
+        "link": {
+          "value": "#396397",
+          "property": "fills",
+          "opacity": 1
+        },
+        "success": {
+          "value": "#1f6f50",
+          "property": "fills",
+          "opacity": 1
+        },
+        "warning": {
+          "value": "#8d520e",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectedSurface": {
+          "value": "#ebf1f8",
+          "property": "fills",
+          "opacity": 1
+        },
+        "focusBorder": {
+          "value": "#396397",
+          "property": "strokes",
+          "opacity": 1
+        }
       },
-      "roleScope": {"selectedSurface": "matrix progress-status badge background, not a universal navigation selection color", "border": "matrix outer frame stroke, not every nested separator", "raised": "matrix attachment chip background", "accent": "unread badge background"}
+      "roleScope": {
+        "selectedSurface": "matrix progress-status badge background, not a universal navigation selection color",
+        "border": "matrix outer frame stroke, not every nested separator",
+        "raised": "matrix attachment chip background",
+        "accent": "unread badge background"
+      }
     },
     {
-      "style": "sharp-electric", "mode": "light", "matrixNode": "731:106",
+      "style": "sharp-electric",
+      "mode": "light",
       "tokens": {
-        "canvas": {"value": "#ffffff", "node": "731:106", "property": "fills", "opacity": 1.0},
-        "sidebar": {"value": "#f6f5ff", "node": "731:107", "property": "fills", "opacity": 1.0},
-        "border": {"value": "#e0ddf5", "node": "731:106", "property": "strokes", "opacity": 1.0},
-        "ink": {"value": "#14122b", "node": "731:129", "property": "fills", "opacity": 1.0},
-        "muted": {"value": "#4a4766", "node": "731:169", "property": "fills", "opacity": 1.0},
-        "tertiary": {"value": "#625e7a", "node": "731:156", "property": "fills", "opacity": 1.0},
-        "raised": {"value": "#eeecfb", "node": "731:136", "property": "fills", "opacity": 1.0},
-        "action": {"value": "#5b3df5", "node": "731:143", "property": "fills", "opacity": 1.0},
-        "actionText": {"value": "#ffffff", "node": "731:144", "property": "fills", "opacity": 1.0},
-        "accent": {"value": "#c6f432", "node": "731:181", "property": "fills", "opacity": 1.0},
-        "accentText": {"value": "#111111", "node": "731:182", "property": "fills", "opacity": 1.0},
-        "selectionMark": {"value": "#c6f432", "node": "731:122", "property": "fills", "opacity": 1.0},
-        "link": {"value": "#5b3df5", "node": "731:180", "property": "fills", "opacity": 1.0},
-        "success": {"value": "#2e7d5b", "node": "731:172", "property": "fills", "opacity": 1.0},
-        "warning": {"value": "#9a5b13", "node": "731:177", "property": "fills", "opacity": 1.0},
-        "selectedSurface": {"value": "#efebff", "node": "731:165", "property": "fills", "opacity": 1.0},
-        "focusBorder": {"value": "#5b3df5", "node": "731:131", "property": "strokes", "opacity": 1.0}
+        "canvas": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "sidebar": {
+          "value": "#f6f5ff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "border": {
+          "value": "#e0ddf5",
+          "property": "strokes",
+          "opacity": 1
+        },
+        "ink": {
+          "value": "#0b0a14",
+          "property": "fills",
+          "opacity": 1
+        },
+        "muted": {
+          "value": "#4a4766",
+          "property": "fills",
+          "opacity": 1
+        },
+        "tertiary": {
+          "value": "#625e7a",
+          "property": "fills",
+          "opacity": 1
+        },
+        "raised": {
+          "value": "#eeecfb",
+          "property": "fills",
+          "opacity": 1
+        },
+        "action": {
+          "value": "#5b3df5",
+          "property": "fills",
+          "opacity": 1
+        },
+        "actionText": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accent": {
+          "value": "#c8102e",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accentText": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectionMark": {
+          "value": "#c6f432",
+          "property": "fills",
+          "opacity": 1
+        },
+        "link": {
+          "value": "#5b3df5",
+          "property": "fills",
+          "opacity": 1
+        },
+        "success": {
+          "value": "#2e7d5b",
+          "property": "fills",
+          "opacity": 1
+        },
+        "warning": {
+          "value": "#9a5b13",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectedSurface": {
+          "value": "#efebff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "focusBorder": {
+          "value": "#5b3df5",
+          "property": "strokes",
+          "opacity": 1
+        }
       },
-      "roleScope": {"selectedSurface": "matrix progress-status badge background, not a universal navigation selection color", "border": "matrix outer frame stroke, not every nested separator", "raised": "matrix attachment chip background", "accent": "unread badge background"}
+      "roleScope": {
+        "selectedSurface": "matrix progress-status badge background, not a universal navigation selection color",
+        "border": "matrix outer frame stroke, not every nested separator",
+        "raised": "matrix attachment chip background",
+        "accent": "unread badge background"
+      }
     },
     {
-      "style": "fashion-editorial", "mode": "light", "matrixNode": "731:184",
+      "style": "fashion-editorial",
+      "mode": "light",
       "tokens": {
-        "canvas": {"value": "#fbfaf7", "node": "731:184", "property": "fills", "opacity": 1.0},
-        "sidebar": {"value": "#f3f0ea", "node": "731:185", "property": "fills", "opacity": 1.0},
-        "border": {"value": "#dfd9ce", "node": "731:184", "property": "strokes", "opacity": 1.0},
-        "ink": {"value": "#111111", "node": "731:207", "property": "fills", "opacity": 1.0},
-        "muted": {"value": "#4f4a43", "node": "731:243", "property": "fills", "opacity": 1.0},
-        "tertiary": {"value": "#6b665e", "node": "731:231", "property": "fills", "opacity": 1.0},
-        "raised": {"value": "#ece8e0", "node": "731:213", "property": "fills", "opacity": 1.0},
-        "action": {"value": "#111111", "node": "731:219", "property": "fills", "opacity": 1.0},
-        "actionText": {"value": "#ffffff", "node": "731:220", "property": "fills", "opacity": 1.0},
-        "accent": {"value": "#c8102e", "node": "731:254", "property": "fills", "opacity": 1.0},
-        "accentText": {"value": "#ffffff", "node": "731:255", "property": "fills", "opacity": 1.0},
-        "selectionMark": {"value": "#c8102e", "node": "731:200", "property": "fills", "opacity": 1.0},
-        "link": {"value": "#111111", "node": "731:253", "property": "fills", "opacity": 1.0},
-        "success": {"value": "#2e7d5b", "node": "731:245", "property": "fills", "opacity": 1.0},
-        "warning": {"value": "#9a5b13", "node": "731:250", "property": "fills", "opacity": 1.0},
-        "selectedSurface": {"value": "#ece8e0", "node": "731:239", "property": "fills", "opacity": 1.0},
-        "focusBorder": {"value": "#111111", "node": "731:209", "property": "strokes", "opacity": 1.0}
+        "canvas": {
+          "value": "#fbfaf7",
+          "property": "fills",
+          "opacity": 1
+        },
+        "sidebar": {
+          "value": "#f3f0ea",
+          "property": "fills",
+          "opacity": 1
+        },
+        "border": {
+          "value": "#dfd9ce",
+          "property": "strokes",
+          "opacity": 1
+        },
+        "ink": {
+          "value": "#111111",
+          "property": "fills",
+          "opacity": 1
+        },
+        "muted": {
+          "value": "#4f4a43",
+          "property": "fills",
+          "opacity": 1
+        },
+        "tertiary": {
+          "value": "#656058",
+          "property": "fills",
+          "opacity": 1
+        },
+        "raised": {
+          "value": "#ece8e0",
+          "property": "fills",
+          "opacity": 1
+        },
+        "action": {
+          "value": "#111111",
+          "property": "fills",
+          "opacity": 1
+        },
+        "actionText": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accent": {
+          "value": "#c8102e",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accentText": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectionMark": {
+          "value": "#c8102e",
+          "property": "fills",
+          "opacity": 1
+        },
+        "link": {
+          "value": "#111111",
+          "property": "fills",
+          "opacity": 1
+        },
+        "success": {
+          "value": "#246e4f",
+          "property": "fills",
+          "opacity": 1
+        },
+        "warning": {
+          "value": "#8d520e",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectedSurface": {
+          "value": "#ece8e0",
+          "property": "fills",
+          "opacity": 1
+        },
+        "focusBorder": {
+          "value": "#111111",
+          "property": "strokes",
+          "opacity": 1
+        }
       },
-      "roleScope": {"selectedSurface": "matrix progress-status badge background, not a universal navigation selection color", "border": "matrix outer frame stroke, not every nested separator", "raised": "matrix attachment chip background", "accent": "unread badge background"}
+      "roleScope": {
+        "selectedSurface": "matrix progress-status badge background, not a universal navigation selection color",
+        "border": "matrix outer frame stroke, not every nested separator",
+        "raised": "matrix attachment chip background",
+        "accent": "unread badge background"
+      }
     },
     {
-      "style": "comfortable-legible", "mode": "light", "matrixNode": "731:256",
+      "style": "comfortable-legible",
+      "mode": "light",
       "tokens": {
-        "canvas": {"value": "#ffffff", "node": "731:256", "property": "fills", "opacity": 1.0},
-        "sidebar": {"value": "#f7f6f2", "node": "731:257", "property": "fills", "opacity": 1.0},
-        "border": {"value": "#dad8cf", "node": "731:256", "property": "strokes", "opacity": 1.0},
-        "ink": {"value": "#14201e", "node": "731:279", "property": "fills", "opacity": 1.0},
-        "muted": {"value": "#3e4a48", "node": "731:319", "property": "fills", "opacity": 1.0},
-        "tertiary": {"value": "#4e5f5c", "node": "731:306", "property": "fills", "opacity": 1.0},
-        "raised": {"value": "#efeee8", "node": "731:286", "property": "fills", "opacity": 1.0},
-        "action": {"value": "#0f5e6b", "node": "731:293", "property": "fills", "opacity": 1.0},
-        "actionText": {"value": "#ffffff", "node": "731:294", "property": "fills", "opacity": 1.0},
-        "accent": {"value": "#0f5e6b", "node": "731:331", "property": "fills", "opacity": 1.0},
-        "accentText": {"value": "#ffffff", "node": "731:332", "property": "fills", "opacity": 1.0},
-        "selectionMark": {"value": "#0f5e6b", "node": "731:272", "property": "fills", "opacity": 1.0},
-        "link": {"value": "#0f5e6b", "node": "731:330", "property": "fills", "opacity": 1.0},
-        "success": {"value": "#2e7d5b", "node": "731:322", "property": "fills", "opacity": 1.0},
-        "warning": {"value": "#9a5b13", "node": "731:327", "property": "fills", "opacity": 1.0},
-        "selectedSurface": {"value": "#e6f2f3", "node": "731:315", "property": "fills", "opacity": 1.0},
-        "focusBorder": {"value": "#0f5e6b", "node": "731:281", "property": "strokes", "opacity": 1.0}
+        "canvas": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "sidebar": {
+          "value": "#f2f6f6",
+          "property": "fills",
+          "opacity": 1
+        },
+        "border": {
+          "value": "#dad8cf",
+          "property": "strokes",
+          "opacity": 1
+        },
+        "ink": {
+          "value": "#0c1416",
+          "property": "fills",
+          "opacity": 1
+        },
+        "muted": {
+          "value": "#3e4a48",
+          "property": "fills",
+          "opacity": 1
+        },
+        "tertiary": {
+          "value": "#4e5f5c",
+          "property": "fills",
+          "opacity": 1
+        },
+        "raised": {
+          "value": "#efeee8",
+          "property": "fills",
+          "opacity": 1
+        },
+        "action": {
+          "value": "#0f5e6b",
+          "property": "fills",
+          "opacity": 1
+        },
+        "actionText": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accent": {
+          "value": "#c8102e",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accentText": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectionMark": {
+          "value": "#0f5e6b",
+          "property": "fills",
+          "opacity": 1
+        },
+        "link": {
+          "value": "#0f5e6b",
+          "property": "fills",
+          "opacity": 1
+        },
+        "success": {
+          "value": "#2e7d5b",
+          "property": "fills",
+          "opacity": 1
+        },
+        "warning": {
+          "value": "#9a5b13",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectedSurface": {
+          "value": "#e6f2f3",
+          "property": "fills",
+          "opacity": 1
+        },
+        "focusBorder": {
+          "value": "#0f5e6b",
+          "property": "strokes",
+          "opacity": 1
+        }
       },
-      "roleScope": {"selectedSurface": "matrix progress-status badge background, not a universal navigation selection color", "border": "matrix outer frame stroke, not every nested separator", "raised": "matrix attachment chip background", "accent": "unread badge background"}
+      "roleScope": {
+        "selectedSurface": "matrix progress-status badge background, not a universal navigation selection color",
+        "border": "matrix outer frame stroke, not every nested separator",
+        "raised": "matrix attachment chip background",
+        "accent": "unread badge background"
+      }
     },
     {
-      "style": "minimal-focus", "mode": "light", "matrixNode": "731:334",
+      "style": "minimal-focus",
+      "mode": "light",
       "tokens": {
-        "canvas": {"value": "#ffffff", "node": "731:334", "property": "fills", "opacity": 1.0},
-        "sidebar": {"value": "#fafafa", "node": "731:335", "property": "fills", "opacity": 1.0},
-        "border": {"value": "#e5e5e5", "node": "731:334", "property": "strokes", "opacity": 1.0},
-        "ink": {"value": "#0a0a0a", "node": "731:357", "property": "fills", "opacity": 1.0},
-        "muted": {"value": "#525252", "node": "731:397", "property": "fills", "opacity": 1.0},
-        "tertiary": {"value": "#6b6b6b", "node": "731:384", "property": "fills", "opacity": 1.0},
-        "raised": {"value": "#f2f2f2", "node": "731:364", "property": "fills", "opacity": 1.0},
-        "action": {"value": "#111111", "node": "731:371", "property": "fills", "opacity": 1.0},
-        "actionText": {"value": "#ffffff", "node": "731:372", "property": "fills", "opacity": 1.0},
-        "accent": {"value": "#ff5b1f", "node": "731:409", "property": "fills", "opacity": 1.0},
-        "accentText": {"value": "#111111", "node": "731:410", "property": "fills", "opacity": 1.0},
-        "selectionMark": {"value": "#ff5b1f", "node": "731:350", "property": "fills", "opacity": 1.0},
-        "link": {"value": "#111111", "node": "731:408", "property": "fills", "opacity": 1.0},
-        "success": {"value": "#2e7d5b", "node": "731:400", "property": "fills", "opacity": 1.0},
-        "warning": {"value": "#9a5b13", "node": "731:405", "property": "fills", "opacity": 1.0},
-        "selectedSurface": {"value": "#f2f2f2", "node": "731:393", "property": "fills", "opacity": 1.0},
-        "focusBorder": {"value": "#111111", "node": "731:359", "property": "strokes", "opacity": 1.0}
+        "canvas": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "sidebar": {
+          "value": "#fafafa",
+          "property": "fills",
+          "opacity": 1
+        },
+        "border": {
+          "value": "#e5e5e5",
+          "property": "strokes",
+          "opacity": 1
+        },
+        "ink": {
+          "value": "#0a0a0a",
+          "property": "fills",
+          "opacity": 1
+        },
+        "muted": {
+          "value": "#525252",
+          "property": "fills",
+          "opacity": 1
+        },
+        "tertiary": {
+          "value": "#6b6b6b",
+          "property": "fills",
+          "opacity": 1
+        },
+        "raised": {
+          "value": "#f2f2f2",
+          "property": "fills",
+          "opacity": 1
+        },
+        "action": {
+          "value": "#111111",
+          "property": "fills",
+          "opacity": 1
+        },
+        "actionText": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accent": {
+          "value": "#b53508",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accentText": {
+          "value": "#ffffff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectionMark": {
+          "value": "#ff5b1f",
+          "property": "fills",
+          "opacity": 1
+        },
+        "link": {
+          "value": "#111111",
+          "property": "fills",
+          "opacity": 1
+        },
+        "success": {
+          "value": "#2e7d5b",
+          "property": "fills",
+          "opacity": 1
+        },
+        "warning": {
+          "value": "#9a5b13",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectedSurface": {
+          "value": "#f2f2f2",
+          "property": "fills",
+          "opacity": 1
+        },
+        "focusBorder": {
+          "value": "#111111",
+          "property": "strokes",
+          "opacity": 1
+        }
       },
-      "roleScope": {"selectedSurface": "matrix progress-status badge background, not a universal navigation selection color", "border": "matrix outer frame stroke, not every nested separator", "raised": "matrix attachment chip background", "accent": "unread badge background"}
+      "roleScope": {
+        "selectedSurface": "matrix progress-status badge background, not a universal navigation selection color",
+        "border": "matrix outer frame stroke, not every nested separator",
+        "raised": "matrix attachment chip background",
+        "accent": "unread badge background"
+      }
     },
     {
-      "style": "sage", "mode": "dark", "matrixNode": "731:418",
+      "style": "sage",
+      "mode": "dark",
       "tokens": {
-        "canvas": {"value": "#0f151c", "node": "731:418", "property": "fills", "opacity": 1.0},
-        "sidebar": {"value": "#141b24", "node": "731:419", "property": "fills", "opacity": 1.0},
-        "border": {"value": "#2a3644", "node": "731:418", "property": "strokes", "opacity": 1.0},
-        "ink": {"value": "#e6edf5", "node": "731:441", "property": "fills", "opacity": 1.0},
-        "muted": {"value": "#a7b4c2", "node": "731:476", "property": "fills", "opacity": 1.0},
-        "tertiary": {"value": "#8593a3", "node": "731:464", "property": "fills", "opacity": 1.0},
-        "raised": {"value": "#1d2631", "node": "731:446", "property": "fills", "opacity": 1.0},
-        "action": {"value": "#4a76ad", "node": "731:452", "property": "fills", "opacity": 1.0},
-        "actionText": {"value": "#ffffff", "node": "731:453", "property": "fills", "opacity": 1.0},
-        "accent": {"value": "#396397", "node": "731:487", "property": "fills", "opacity": 1.0},
-        "accentText": {"value": "#ffffff", "node": "731:488", "property": "fills", "opacity": 1.0},
-        "selectionMark": {"value": "#396397", "node": "731:434", "property": "fills", "opacity": 1.0},
-        "link": {"value": "#8fb0d6", "node": "731:486", "property": "fills", "opacity": 1.0},
-        "success": {"value": "#5bb98c", "node": "731:478", "property": "fills", "opacity": 1.0},
-        "warning": {"value": "#e0a458", "node": "731:483", "property": "fills", "opacity": 1.0},
-        "selectedSurface": {"value": "#1c2a3b", "node": "731:472", "property": "fills", "opacity": 1.0},
-        "focusBorder": {"value": "#4a76ad", "node": "731:442", "property": "strokes", "opacity": 1.0}
+        "canvas": {
+          "value": "#0f151c",
+          "property": "fills",
+          "opacity": 1
+        },
+        "sidebar": {
+          "value": "#141b24",
+          "property": "fills",
+          "opacity": 1
+        },
+        "border": {
+          "value": "#2a3644",
+          "property": "strokes",
+          "opacity": 1
+        },
+        "ink": {
+          "value": "#f0f4f8",
+          "property": "fills",
+          "opacity": 1
+        },
+        "muted": {
+          "value": "#a7b4c2",
+          "property": "fills",
+          "opacity": 1
+        },
+        "tertiary": {
+          "value": "#8593a3",
+          "property": "fills",
+          "opacity": 1
+        },
+        "raised": {
+          "value": "#1d2631",
+          "property": "fills",
+          "opacity": 1
+        },
+        "action": {
+          "value": "#7aa3d9",
+          "property": "fills",
+          "opacity": 1
+        },
+        "actionText": {
+          "value": "#0f151c",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accent": {
+          "value": "#f25f71",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accentText": {
+          "value": "#111111",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectionMark": {
+          "value": "#396397",
+          "property": "fills",
+          "opacity": 1
+        },
+        "link": {
+          "value": "#8fb0d6",
+          "property": "fills",
+          "opacity": 1
+        },
+        "success": {
+          "value": "#5bb98c",
+          "property": "fills",
+          "opacity": 1
+        },
+        "warning": {
+          "value": "#e0a458",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectedSurface": {
+          "value": "#1c2a3b",
+          "property": "fills",
+          "opacity": 1
+        },
+        "focusBorder": {
+          "value": "#4a76ad",
+          "property": "strokes",
+          "opacity": 1
+        }
       },
-      "roleScope": {"selectedSurface": "matrix progress-status badge background, not a universal navigation selection color", "border": "matrix outer frame stroke, not every nested separator", "raised": "matrix attachment chip background", "accent": "unread badge background"}
+      "roleScope": {
+        "selectedSurface": "matrix progress-status badge background, not a universal navigation selection color",
+        "border": "matrix outer frame stroke, not every nested separator",
+        "raised": "matrix attachment chip background",
+        "accent": "unread badge background"
+      }
     },
     {
-      "style": "sharp-electric", "mode": "dark", "matrixNode": "731:489",
+      "style": "sharp-electric",
+      "mode": "dark",
       "tokens": {
-        "canvas": {"value": "#0b0a14", "node": "731:489", "property": "fills", "opacity": 1.0},
-        "sidebar": {"value": "#121022", "node": "731:490", "property": "fills", "opacity": 1.0},
-        "border": {"value": "#2b2747", "node": "731:489", "property": "strokes", "opacity": 1.0},
-        "ink": {"value": "#eeedfa", "node": "731:512", "property": "fills", "opacity": 1.0},
-        "muted": {"value": "#b4b0d0", "node": "731:547", "property": "fills", "opacity": 1.0},
-        "tertiary": {"value": "#8e8aa8", "node": "731:535", "property": "fills", "opacity": 1.0},
-        "raised": {"value": "#1c1931", "node": "731:517", "property": "fills", "opacity": 1.0},
-        "action": {"value": "#6a4df7", "node": "731:523", "property": "fills", "opacity": 1.0},
-        "actionText": {"value": "#ffffff", "node": "731:524", "property": "fills", "opacity": 1.0},
-        "accent": {"value": "#c6f432", "node": "731:558", "property": "fills", "opacity": 1.0},
-        "accentText": {"value": "#111111", "node": "731:559", "property": "fills", "opacity": 1.0},
-        "selectionMark": {"value": "#c6f432", "node": "731:505", "property": "fills", "opacity": 1.0},
-        "link": {"value": "#b3a6ff", "node": "731:557", "property": "fills", "opacity": 1.0},
-        "success": {"value": "#5bb98c", "node": "731:549", "property": "fills", "opacity": 1.0},
-        "warning": {"value": "#e0a458", "node": "731:554", "property": "fills", "opacity": 1.0},
-        "selectedSurface": {"value": "#1f1a44", "node": "731:543", "property": "fills", "opacity": 1.0},
-        "focusBorder": {"value": "#6a4df7", "node": "731:513", "property": "strokes", "opacity": 1.0}
+        "canvas": {
+          "value": "#0b0a14",
+          "property": "fills",
+          "opacity": 1
+        },
+        "sidebar": {
+          "value": "#121022",
+          "property": "fills",
+          "opacity": 1
+        },
+        "border": {
+          "value": "#2b2747",
+          "property": "strokes",
+          "opacity": 1
+        },
+        "ink": {
+          "value": "#eeedfa",
+          "property": "fills",
+          "opacity": 1
+        },
+        "muted": {
+          "value": "#b4b0d0",
+          "property": "fills",
+          "opacity": 1
+        },
+        "tertiary": {
+          "value": "#8e8aa8",
+          "property": "fills",
+          "opacity": 1
+        },
+        "raised": {
+          "value": "#1c1931",
+          "property": "fills",
+          "opacity": 1
+        },
+        "action": {
+          "value": "#a190ff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "actionText": {
+          "value": "#0b0a14",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accent": {
+          "value": "#f25f71",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accentText": {
+          "value": "#111111",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectionMark": {
+          "value": "#c6f432",
+          "property": "fills",
+          "opacity": 1
+        },
+        "link": {
+          "value": "#b3a6ff",
+          "property": "fills",
+          "opacity": 1
+        },
+        "success": {
+          "value": "#5bb98c",
+          "property": "fills",
+          "opacity": 1
+        },
+        "warning": {
+          "value": "#e0a458",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectedSurface": {
+          "value": "#1f1a44",
+          "property": "fills",
+          "opacity": 1
+        },
+        "focusBorder": {
+          "value": "#6a4df7",
+          "property": "strokes",
+          "opacity": 1
+        }
       },
-      "roleScope": {"selectedSurface": "matrix progress-status badge background, not a universal navigation selection color", "border": "matrix outer frame stroke, not every nested separator", "raised": "matrix attachment chip background", "accent": "unread badge background"}
+      "roleScope": {
+        "selectedSurface": "matrix progress-status badge background, not a universal navigation selection color",
+        "border": "matrix outer frame stroke, not every nested separator",
+        "raised": "matrix attachment chip background",
+        "accent": "unread badge background"
+      }
     },
     {
-      "style": "fashion-editorial", "mode": "dark", "matrixNode": "731:560",
+      "style": "fashion-editorial",
+      "mode": "dark",
       "tokens": {
-        "canvas": {"value": "#0e0d0c", "node": "731:560", "property": "fills", "opacity": 1.0},
-        "sidebar": {"value": "#161412", "node": "731:561", "property": "fills", "opacity": 1.0},
-        "border": {"value": "#322e29", "node": "731:560", "property": "strokes", "opacity": 1.0},
-        "ink": {"value": "#f3f0ea", "node": "731:583", "property": "fills", "opacity": 1.0},
-        "muted": {"value": "#bdb6aa", "node": "731:618", "property": "fills", "opacity": 1.0},
-        "tertiary": {"value": "#8f8a82", "node": "731:606", "property": "fills", "opacity": 1.0},
-        "raised": {"value": "#211e1b", "node": "731:588", "property": "fills", "opacity": 1.0},
-        "action": {"value": "#f3f0ea", "node": "731:594", "property": "fills", "opacity": 1.0},
-        "actionText": {"value": "#111111", "node": "731:595", "property": "fills", "opacity": 1.0},
-        "accent": {"value": "#c8102e", "node": "731:629", "property": "fills", "opacity": 1.0},
-        "accentText": {"value": "#ffffff", "node": "731:630", "property": "fills", "opacity": 1.0},
-        "selectionMark": {"value": "#c8102e", "node": "731:576", "property": "fills", "opacity": 1.0},
-        "link": {"value": "#f3f0ea", "node": "731:628", "property": "fills", "opacity": 1.0},
-        "success": {"value": "#5bb98c", "node": "731:620", "property": "fills", "opacity": 1.0},
-        "warning": {"value": "#e0a458", "node": "731:625", "property": "fills", "opacity": 1.0},
-        "selectedSurface": {"value": "#26221e", "node": "731:614", "property": "fills", "opacity": 1.0},
-        "focusBorder": {"value": "#f3f0ea", "node": "731:584", "property": "strokes", "opacity": 1.0}
+        "canvas": {
+          "value": "#0e0d0c",
+          "property": "fills",
+          "opacity": 1
+        },
+        "sidebar": {
+          "value": "#161412",
+          "property": "fills",
+          "opacity": 1
+        },
+        "border": {
+          "value": "#322e29",
+          "property": "strokes",
+          "opacity": 1
+        },
+        "ink": {
+          "value": "#f3f0ea",
+          "property": "fills",
+          "opacity": 1
+        },
+        "muted": {
+          "value": "#bdb6aa",
+          "property": "fills",
+          "opacity": 1
+        },
+        "tertiary": {
+          "value": "#8f8a82",
+          "property": "fills",
+          "opacity": 1
+        },
+        "raised": {
+          "value": "#211e1b",
+          "property": "fills",
+          "opacity": 1
+        },
+        "action": {
+          "value": "#f3f0ea",
+          "property": "fills",
+          "opacity": 1
+        },
+        "actionText": {
+          "value": "#111111",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accent": {
+          "value": "#f25f71",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accentText": {
+          "value": "#111111",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectionMark": {
+          "value": "#c8102e",
+          "property": "fills",
+          "opacity": 1
+        },
+        "link": {
+          "value": "#f3f0ea",
+          "property": "fills",
+          "opacity": 1
+        },
+        "success": {
+          "value": "#5bb98c",
+          "property": "fills",
+          "opacity": 1
+        },
+        "warning": {
+          "value": "#e0a458",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectedSurface": {
+          "value": "#26221e",
+          "property": "fills",
+          "opacity": 1
+        },
+        "focusBorder": {
+          "value": "#f3f0ea",
+          "property": "strokes",
+          "opacity": 1
+        }
       },
-      "roleScope": {"selectedSurface": "matrix progress-status badge background, not a universal navigation selection color", "border": "matrix outer frame stroke, not every nested separator", "raised": "matrix attachment chip background", "accent": "unread badge background"}
+      "roleScope": {
+        "selectedSurface": "matrix progress-status badge background, not a universal navigation selection color",
+        "border": "matrix outer frame stroke, not every nested separator",
+        "raised": "matrix attachment chip background",
+        "accent": "unread badge background"
+      }
     },
     {
-      "style": "comfortable-legible", "mode": "dark", "matrixNode": "731:631",
+      "style": "comfortable-legible",
+      "mode": "dark",
       "tokens": {
-        "canvas": {"value": "#0c1416", "node": "731:631", "property": "fills", "opacity": 1.0},
-        "sidebar": {"value": "#111c1e", "node": "731:632", "property": "fills", "opacity": 1.0},
-        "border": {"value": "#263739", "node": "731:631", "property": "strokes", "opacity": 1.0},
-        "ink": {"value": "#eaf1f0", "node": "731:654", "property": "fills", "opacity": 1.0},
-        "muted": {"value": "#b7c6c4", "node": "731:689", "property": "fills", "opacity": 1.0},
-        "tertiary": {"value": "#97a9a7", "node": "731:677", "property": "fills", "opacity": 1.0},
-        "raised": {"value": "#19272a", "node": "731:659", "property": "fills", "opacity": 1.0},
-        "action": {"value": "#2a7f8d", "node": "731:665", "property": "fills", "opacity": 1.0},
-        "actionText": {"value": "#ffffff", "node": "731:666", "property": "fills", "opacity": 1.0},
-        "accent": {"value": "#8fd3dd", "node": "731:700", "property": "fills", "opacity": 1.0},
-        "accentText": {"value": "#0c1416", "node": "731:701", "property": "fills", "opacity": 1.0},
-        "selectionMark": {"value": "#8fd3dd", "node": "731:647", "property": "fills", "opacity": 1.0},
-        "link": {"value": "#8fd3dd", "node": "731:699", "property": "fills", "opacity": 1.0},
-        "success": {"value": "#5bb98c", "node": "731:691", "property": "fills", "opacity": 1.0},
-        "warning": {"value": "#e0a458", "node": "731:696", "property": "fills", "opacity": 1.0},
-        "selectedSurface": {"value": "#16333a", "node": "731:685", "property": "fills", "opacity": 1.0},
-        "focusBorder": {"value": "#2a7f8d", "node": "731:655", "property": "strokes", "opacity": 1.0}
+        "canvas": {
+          "value": "#0c1416",
+          "property": "fills",
+          "opacity": 1
+        },
+        "sidebar": {
+          "value": "#111c1e",
+          "property": "fills",
+          "opacity": 1
+        },
+        "border": {
+          "value": "#263739",
+          "property": "strokes",
+          "opacity": 1
+        },
+        "ink": {
+          "value": "#eaf1f0",
+          "property": "fills",
+          "opacity": 1
+        },
+        "muted": {
+          "value": "#b7c6c4",
+          "property": "fills",
+          "opacity": 1
+        },
+        "tertiary": {
+          "value": "#97a9a7",
+          "property": "fills",
+          "opacity": 1
+        },
+        "raised": {
+          "value": "#19272a",
+          "property": "fills",
+          "opacity": 1
+        },
+        "action": {
+          "value": "#58b4c4",
+          "property": "fills",
+          "opacity": 1
+        },
+        "actionText": {
+          "value": "#0c1416",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accent": {
+          "value": "#f25f71",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accentText": {
+          "value": "#111111",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectionMark": {
+          "value": "#8fd3dd",
+          "property": "fills",
+          "opacity": 1
+        },
+        "link": {
+          "value": "#8fd3dd",
+          "property": "fills",
+          "opacity": 1
+        },
+        "success": {
+          "value": "#5bb98c",
+          "property": "fills",
+          "opacity": 1
+        },
+        "warning": {
+          "value": "#e0a458",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectedSurface": {
+          "value": "#16333a",
+          "property": "fills",
+          "opacity": 1
+        },
+        "focusBorder": {
+          "value": "#2a7f8d",
+          "property": "strokes",
+          "opacity": 1
+        }
       },
-      "roleScope": {"selectedSurface": "matrix progress-status badge background, not a universal navigation selection color", "border": "matrix outer frame stroke, not every nested separator", "raised": "matrix attachment chip background", "accent": "unread badge background"}
+      "roleScope": {
+        "selectedSurface": "matrix progress-status badge background, not a universal navigation selection color",
+        "border": "matrix outer frame stroke, not every nested separator",
+        "raised": "matrix attachment chip background",
+        "accent": "unread badge background"
+      }
     },
     {
-      "style": "minimal-focus", "mode": "dark", "matrixNode": "731:702",
+      "style": "minimal-focus",
+      "mode": "dark",
       "tokens": {
-        "canvas": {"value": "#0a0a0a", "node": "731:702", "property": "fills", "opacity": 1.0},
-        "sidebar": {"value": "#111111", "node": "731:703", "property": "fills", "opacity": 1.0},
-        "border": {"value": "#2a2a2a", "node": "731:702", "property": "strokes", "opacity": 1.0},
-        "ink": {"value": "#ededed", "node": "731:725", "property": "fills", "opacity": 1.0},
-        "muted": {"value": "#a3a3a3", "node": "731:760", "property": "fills", "opacity": 1.0},
-        "tertiary": {"value": "#8a8a8a", "node": "731:748", "property": "fills", "opacity": 1.0},
-        "raised": {"value": "#1a1a1a", "node": "731:730", "property": "fills", "opacity": 1.0},
-        "action": {"value": "#ededed", "node": "731:736", "property": "fills", "opacity": 1.0},
-        "actionText": {"value": "#0a0a0a", "node": "731:737", "property": "fills", "opacity": 1.0},
-        "accent": {"value": "#ff5b1f", "node": "731:771", "property": "fills", "opacity": 1.0},
-        "accentText": {"value": "#111111", "node": "731:772", "property": "fills", "opacity": 1.0},
-        "selectionMark": {"value": "#ff5b1f", "node": "731:718", "property": "fills", "opacity": 1.0},
-        "link": {"value": "#ededed", "node": "731:770", "property": "fills", "opacity": 1.0},
-        "success": {"value": "#5bb98c", "node": "731:762", "property": "fills", "opacity": 1.0},
-        "warning": {"value": "#e0a458", "node": "731:767", "property": "fills", "opacity": 1.0},
-        "selectedSurface": {"value": "#222222", "node": "731:756", "property": "fills", "opacity": 1.0},
-        "focusBorder": {"value": "#ededed", "node": "731:726", "property": "strokes", "opacity": 1.0}
+        "canvas": {
+          "value": "#0a0a0a",
+          "property": "fills",
+          "opacity": 1
+        },
+        "sidebar": {
+          "value": "#111111",
+          "property": "fills",
+          "opacity": 1
+        },
+        "border": {
+          "value": "#2a2a2a",
+          "property": "strokes",
+          "opacity": 1
+        },
+        "ink": {
+          "value": "#f5f5f5",
+          "property": "fills",
+          "opacity": 1
+        },
+        "muted": {
+          "value": "#a3a3a3",
+          "property": "fills",
+          "opacity": 1
+        },
+        "tertiary": {
+          "value": "#8a8a8a",
+          "property": "fills",
+          "opacity": 1
+        },
+        "raised": {
+          "value": "#1a1a1a",
+          "property": "fills",
+          "opacity": 1
+        },
+        "action": {
+          "value": "#ededed",
+          "property": "fills",
+          "opacity": 1
+        },
+        "actionText": {
+          "value": "#0a0a0a",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accent": {
+          "value": "#ff8a5c",
+          "property": "fills",
+          "opacity": 1
+        },
+        "accentText": {
+          "value": "#0a0a0a",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectionMark": {
+          "value": "#ff5b1f",
+          "property": "fills",
+          "opacity": 1
+        },
+        "link": {
+          "value": "#ededed",
+          "property": "fills",
+          "opacity": 1
+        },
+        "success": {
+          "value": "#5bb98c",
+          "property": "fills",
+          "opacity": 1
+        },
+        "warning": {
+          "value": "#e0a458",
+          "property": "fills",
+          "opacity": 1
+        },
+        "selectedSurface": {
+          "value": "#222222",
+          "property": "fills",
+          "opacity": 1
+        },
+        "focusBorder": {
+          "value": "#ededed",
+          "property": "strokes",
+          "opacity": 1
+        }
       },
-      "roleScope": {"selectedSurface": "matrix progress-status badge background, not a universal navigation selection color", "border": "matrix outer frame stroke, not every nested separator", "raised": "matrix attachment chip background", "accent": "unread badge background"}
+      "roleScope": {
+        "selectedSurface": "matrix progress-status badge background, not a universal navigation selection color",
+        "border": "matrix outer frame stroke, not every nested separator",
+        "raised": "matrix attachment chip background",
+        "accent": "unread badge background"
+      }
     }
-  ]
+  ],
+  "source": {
+    "kind": "stitch-sageos-2.7",
+    "root": "sage_evo_v5/stitch_sageos",
+    "designDoc": "sage_desktop_2.7_design.md",
+    "migratedAt": "2026-12-12",
+    "note": "ADR-0653：视觉真源由 Figma 矩阵 731:2 转移为 Stitch SageOS 2.7。node 字段已置空——Figma 节点 ID 与 Stitch 画板不对应。"
+  }
 }

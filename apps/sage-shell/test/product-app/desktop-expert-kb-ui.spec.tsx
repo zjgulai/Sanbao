@@ -106,6 +106,29 @@ describe('MKB-04 ExpertKnowledgePanel', () => {
     await act(async () => { addBtn?.click() })
     expect(onAddBinding).toHaveBeenCalledWith('kb-extra', 'secondary')
   })
+
+  it('keeps the three binding states apart and shows a per-base failure without a raw code', async () => {
+    const root = await mount(createElement(ExpertKnowledgePanel, {
+      expertId: 'AGT-032',
+      bindings: [
+        { baseId: 'kb-ready', name: '已就绪库', kind: 'mcp', role: 'primary', origin: 'recommended', enabled: true, configured: true, mountState: 'mounted', toolCount: 3 },
+        { baseId: 'kb-paused', name: '暂停库', kind: 'mcp', role: 'secondary', origin: 'user', enabled: false, configured: true, mountState: 'mounted', toolCount: 2 },
+        { baseId: 'kb-missing', name: '推荐库', kind: 'mcp', role: 'secondary', origin: 'recommended', enabled: true, configured: false },
+      ],
+      availableBases: [],
+      onToggleBinding: () => {},
+      onAddBinding: () => {},
+      onRemoveBinding: () => {},
+      bindingErrors: { 'kb-paused': { message: '保存没成功：服务暂时连不上，请稍后重试。', code: 'knowledge-store-unavailable' } },
+    }))
+    expect(root.querySelector('[data-kb-state="bound_queryable"]')?.textContent).toContain('已绑定可查询')
+    expect(root.querySelector('[data-kb-state="bound_unavailable"]')?.textContent).toContain('已绑定不可用')
+    expect(root.querySelector('[data-kb-state="recommended_unconnected"]')?.textContent).toContain('推荐未接入')
+    const error = root.querySelector('[data-reason="knowledge-store-unavailable"]')
+    expect(error?.textContent).toContain('保存没成功')
+    expect(error?.textContent).not.toContain('knowledge-store-unavailable')
+    expect(root.textContent).toContain('解绑仅解除关联，不删除知识库')
+  })
 })
 
 describe('MKB-04 ComposerKnowledgeSubmenu', () => {

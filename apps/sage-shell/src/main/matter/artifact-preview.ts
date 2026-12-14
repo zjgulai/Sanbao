@@ -17,6 +17,7 @@
  */
 import type { ArtifactFullscreenOutcome, ArtifactKind, ArtifactOpenOutcome, ArtifactPreviewState, ArtifactWindowOutcome } from '../../appservice/contracts.js'
 import type { ArtifactRecord } from './artifacts.js'
+import { renderMermaidSvgString } from '../../base/mermaid-svg.js'
 import { buildCsvDocument, buildCsvEmptyDocument, CSV_PREVIEW_CAPS, parseCsv } from '../commerce/csv.js'
 import { isRecord } from '../../base/record.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
@@ -86,6 +87,133 @@ function escapeHtml(text: string): string {
   return text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;')
 }
 
+function isSafeMarkdownHref(rawHref: string): boolean {
+  const trimmed = rawHref.trim().toLowerCase()
+  return trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('mailto:')
+}
+
+function renderInlineMarkdown(text: string): string {
+  const tokens: string[] = []
+  const stash = (html: string): string => {
+    const id = tokens.length
+    tokens.push(html)
+    return `\u0000MD${String(id)}\u0000`
+  }
+  let safe = escapeHtml(text)
+  safe = safe.replace(/`([^`\n]+)`/gu, (_m, code: string) => stash(`<code>${code}</code>`))
+  safe = safe.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/gu, (_m, label: string, href: string) => (
+    isSafeMarkdownHref(href)
+      ? stash(`<a href="${href}" rel="noreferrer noopener">${label}</a>`)
+      : label
+  ))
+  safe = safe.replace(/\*\*([^*\n]+)\*\*/gu, '<strong>$1</strong>')
+  safe = safe.replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,;:!?])/gu, '$1<em>$2</em>')
+  return safe.replace(/\u0000MD(\d+)\u0000/gu, (_m, idx: string) => tokens[Number(idx)] ?? '')
+}
+
+function isTableSeparatorRow(line: string): boolean {
+  const cells = line.trim().replace(/^\|/u, '').replace(/\|$/u, '').split('|')
+  return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/u.test(cell.trim()))
+}
+
+function splitTableRow(line: string): readonly string[] {
+  return line.trim().replace(/^\|/u, '').replace(/\|$/u, '').split('|').map((cell) => cell.trim())
+}
+
+/** Script-free Markdown-to-HTML renderer for offline artifact preview (CSP: no scripts). */
+export function renderSafeMarkdownHtml(markdown: string): string {
+  const lines = markdown.replace(/\r\n?/gu, '\n').split('\n')
+  const blocks: string[] = []
+  let i = 0
+  while (i < lines.length) {
+    const line = lines[i] ?? ''
+    if (line.trim() === '') { i += 1; continue }
+    const fenceMatch = /^```([^\s`]*)\s*$/u.exec(line.trim())
+    if (fenceMatch !== null) {
+      const codeLines: string[] = []
+      i += 1
+      while (i < lines.length && !/^```\s*$/u.test((lines[i] ?? '').trim())) {
+        codeLines.push(lines[i] ?? '')
+        i += 1
+      }
+      if (i < lines.length) i += 1
+      const lang = fenceMatch[1] ?? ''
+      const source = codeLines.join('\n')
+      if (lang.toLowerCase() === 'mermaid') {
+        const svg = renderMermaidSvgString(source)
+        if (svg !== null) {
+          blocks.push(`<figure class="md-mermaid">${svg}</figure>`)
+          continue
+        }
+      }
+      const attr = lang === '' ? '' : ` data-lang="${escapeHtml(lang)}"`
+      blocks.push(`<pre class="md-code"${attr}><code>${escapeHtml(source)}</code></pre>`)
+      continue
+    }
+    const headingMatch = /^(#{1,6})\s+(.+)$/u.exec(line.trim())
+    if (headingMatch !== null) {
+      const level = headingMatch[1]!.length
+      blocks.push(`<h${String(level)}>${renderInlineMarkdown(headingMatch[2]!)}</h${String(level)}>`)
+      i += 1
+      continue
+    }
+    if (/^(?:---+|\*\*\*+)\s*$/u.test(line.trim())) {
+      blocks.push('<hr>')
+      i += 1
+      continue
+    }
+    if (line.includes('|') && i + 1 < lines.length && isTableSeparatorRow(lines[i + 1] ?? '')) {
+      const headers = splitTableRow(line)
+      i += 2
+      const rows: string[] = []
+      while (i < lines.length && (lines[i] ?? '').includes('|') && (lines[i] ?? '').trim() !== '') {
+        const cells = splitTableRow(lines[i]!)
+        rows.push(`<tr>${headers.map((_h, colIdx) => `<td>${renderInlineMarkdown(cells[colIdx] ?? '')}</td>`).join('')}</tr>`)
+        i += 1
+      }
+      blocks.push(`<table><thead><tr>${headers.map((h) => `<th>${renderInlineMarkdown(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`)
+      continue
+    }
+    if (/^>\s?/u.test(line)) {
+      const quoteLines: string[] = []
+      while (i < lines.length && /^>\s?/u.test(lines[i] ?? '')) {
+        quoteLines.push((lines[i] ?? '').replace(/^>\s?/u, ''))
+        i += 1
+      }
+      blocks.push(`<blockquote>${quoteLines.map((q) => renderInlineMarkdown(q)).join('<br>')}</blockquote>`)
+      continue
+    }
+    if (/^[-*]\s+/u.test(line.trim())) {
+      const items: string[] = []
+      while (i < lines.length && /^[-*]\s+/u.test((lines[i] ?? '').trim())) {
+        items.push(`<li>${renderInlineMarkdown((lines[i] ?? '').trim().replace(/^[-*]\s+/u, ''))}</li>`)
+        i += 1
+      }
+      blocks.push(`<ul>${items.join('')}</ul>`)
+      continue
+    }
+    if (/^\d+\.\s+/u.test(line.trim())) {
+      const items: string[] = []
+      while (i < lines.length && /^\d+\.\s+/u.test((lines[i] ?? '').trim())) {
+        items.push(`<li>${renderInlineMarkdown((lines[i] ?? '').trim().replace(/^\d+\.\s+/u, ''))}</li>`)
+        i += 1
+      }
+      blocks.push(`<ol>${items.join('')}</ol>`)
+      continue
+    }
+    const paraLines: string[] = []
+    while (i < lines.length) {
+      const cur = lines[i] ?? ''
+      if (cur.trim() === '' || /^(?:#{1,6}\s|```|>\s?|[-*]\s+|\d+\.\s+|---+\s*$|\*\*\*+\s*$)/u.test(cur.trim())) break
+      if (cur.includes('|') && i + 1 < lines.length && isTableSeparatorRow(lines[i + 1] ?? '')) break
+      paraLines.push(cur)
+      i += 1
+    }
+    blocks.push(`<p>${paraLines.map((p) => renderInlineMarkdown(p)).join('<br>')}</p>`)
+  }
+  return blocks.join('\n')
+}
+
 /** A self-contained, script-free viewer document for one text-family page. */
 export function buildTextDocument(input: {
   readonly name: string
@@ -95,23 +223,52 @@ export function buildTextDocument(input: {
   readonly eof: boolean
   readonly bytes: number | null
 }): string {
-  const kindLabel = input.kind === 'markdown' ? 'Markdown（以源文本查看）'
+  const isMarkdown = input.kind === 'markdown'
+  const kindLabel = isMarkdown ? 'Markdown（离线渲染预览）'
     : input.kind === 'code' ? '代码' : '纯文本'
   const pageNote = input.eof ? '' : `本页到第 ${String(input.lines)} 行；更后内容未显示（分页后置）。`
+  const metaHeader = `<header><h1>${escapeHtml(input.name)}</h1><span>${kindLabel} · ${input.bytes === null ? '字节数未知' : String(input.bytes) + ' 字节'} · 按卡片版本读取</span></header>`
+  const bodyHtml = isMarkdown
+    ? `<input type="radio" name="md-view" id="md-rendered" checked><input type="radio" name="md-view" id="md-source">
+<div class="md-tabs"><label for="md-rendered">渲染预览</label><label for="md-source">原始 Markdown</label></div>
+<article class="md-rendered">${renderSafeMarkdownHtml(input.text)}</article>
+<pre class="md-source">${escapeHtml(input.text)}</pre>`
+    : `<pre>${escapeHtml(input.text)}</pre>`
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>${escapeHtml(input.name)}</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
 <style>
-body { margin: 0; padding: 1.2rem 1.4rem; background: #111a18; color: #f2f4ef; font: 13px/1.6 -apple-system, "SF Mono", ui-monospace, monospace; }
-header { display: flex; gap: .6rem; align-items: baseline; padding-bottom: .6rem; border-bottom: 1px solid rgb(160 185 173 / 18%); }
-h1 { font-size: .82rem; margin: 0; font-weight: 600; }
-span { color: #9ba8a2; font-size: .72rem; }
-pre { margin: .9rem 0 0; white-space: pre-wrap; word-break: break-word; }
-.note { margin-top: .8rem; color: #9ba8a2; font-size: .72rem; }
+body { margin: 0; padding: 1.5rem 2rem; background: #111a18; color: #f2f4ef; font: 13px/1.65 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
+header { display: flex; gap: 1rem; align-items: baseline; padding-bottom: .75rem; border-bottom: 1px solid rgb(160 185 173 / 18%); margin-bottom: 1.1rem; color: #9ba8a2; font-size: .78rem; }
+header h1 { font-size: 1rem; font-weight: 600; color: #f2f4ef; margin: 0; }
+input[name="md-view"] { position: absolute; opacity: 0; pointer-events: none; }
+.md-tabs { display: flex; gap: .5rem; margin-bottom: 1rem; }
+.md-tabs label { padding: .25rem .75rem; border: 1px solid rgb(160 185 173 / 28%); border-radius: 6px; color: #9ba8a2; font-size: .78rem; cursor: pointer; }
+#md-rendered:checked ~ .md-tabs label[for="md-rendered"], #md-source:checked ~ .md-tabs label[for="md-source"] { border-color: #9ec9b6; color: #f2f4ef; background: rgb(158 201 182 / 12%); }
+#md-rendered:checked ~ .md-source { display: none; }
+#md-source:checked ~ .md-rendered { display: none; }
+.md-rendered { max-width: 74ch; }
+.md-rendered h1, .md-rendered h2, .md-rendered h3, .md-rendered h4 { margin: 1.2rem 0 .5rem; color: #f2f4ef; line-height: 1.35; }
+.md-rendered h1 { font-size: 1.25rem; }
+.md-rendered h2 { font-size: 1.08rem; }
+.md-rendered h3 { font-size: .96rem; }
+.md-rendered p { margin: .55rem 0; }
+.md-rendered ul, .md-rendered ol { margin: .5rem 0; padding-left: 1.4rem; }
+.md-rendered blockquote { margin: .7rem 0; padding: .35rem .8rem; border-left: 3px solid #9ec9b6; background: rgb(160 185 173 / 8%); color: #d8e1dc; }
+.md-rendered pre.md-code { margin: .7rem 0; padding: .75rem .9rem; border-radius: 6px; background: rgb(0 0 0 / 28%); overflow: auto; }
+.md-rendered figure.md-mermaid { margin: .7rem 0; padding: .6rem; border-radius: 6px; border: 1px solid rgb(160 185 173 / 22%); background: rgb(0 0 0 / 18%); overflow: auto; }
+.md-rendered code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.md-rendered table { width: 100%; border-collapse: collapse; margin: .8rem 0; font-size: 12px; }
+.md-rendered th, .md-rendered td { padding: .4rem .6rem; border: 1px solid rgb(160 185 173 / 22%); text-align: left; }
+.md-rendered th { background: rgb(160 185 173 / 10%); font-weight: 600; }
+.md-rendered a { color: #9ec9b6; text-decoration: underline; }
+.md-rendered hr { border: 0; border-top: 1px solid rgb(160 185 173 / 20%); margin: 1rem 0; }
+pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.note { margin-top: 1.2rem; color: #9ba8a2; font-size: .78rem; }
 </style></head>
 <body>
-<header><h1>${escapeHtml(input.name)}</h1><span>${kindLabel} · ${input.bytes === null ? '字节数未知' : String(input.bytes) + ' 字节'} · 按卡片版本读取</span></header>
-<pre>${escapeHtml(input.text)}</pre>
+${metaHeader}
+${bodyHtml}
 ${pageNote === '' ? '' : `<p class="note">${pageNote}</p>`}
 </body></html>`
 }

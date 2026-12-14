@@ -18,14 +18,31 @@ import { formatRelativeTime } from '../ui/relative-time.js'
  *  已由 page.tsx 注入 `notifications` 时直接消费投影，打开通知中心不再发起重复的 `/.sage/state` 请求；
  *  仅当独立挂载且未传入 `notifications` 时退回本地加载。 */
 
-type FilterId = 'all' | 'unread' | 'task' | 'service'
+type FilterId = 'all' | 'unread' | 'task' | 'service' | 'billing'
 
 const FILTERS: readonly { readonly id: FilterId, readonly label: string }[] = [
   { id: 'all', label: '全部' },
   { id: 'unread', label: '未读' },
   { id: 'task', label: '任务进展' },
   { id: 'service', label: '服务' },
+  { id: 'billing', label: '账务' },
 ]
+
+export function isBillingNotification(item: Pick<DesktopNotification, 'title' | 'body'>): boolean {
+  return /额度|账单|计费|配额|扣费|余额|token|billing|quota|credits/iu.test(`${item.title} ${item.body}`)
+}
+
+function matchNotificationMatter(item: Pick<DesktopNotification, 'title' | 'body'>, list: DesktopMatterList | undefined): { readonly matterRef: string; readonly title: string } | null {
+  if (list?.state !== 'read') return null
+  const haystack = `${item.title} ${item.body}`
+  for (const m of list.items) {
+    if (m.matterRef === null || m.lifecycle !== 'active') continue
+    if (haystack.includes(m.matterRef) || (m.title.trim() !== '' && haystack.includes(m.title))) {
+      return { matterRef: m.matterRef, title: m.title }
+    }
+  }
+  return null
+}
 
 const KIND_COPY: Record<DesktopNotification['kind'], string> = {
   task: '任务进展',
@@ -57,6 +74,7 @@ export type NotificationCenterPageProps = {
 function matchesFilter(item: DesktopNotification, filter: FilterId): boolean {
   if (filter === 'all') return true
   if (filter === 'unread') return item.readAt === null
+  if (filter === 'billing') return isBillingNotification(item)
   return item.kind === filter
 }
 
@@ -64,6 +82,7 @@ function emptyCopy(filter: FilterId): string {
   if (filter === 'unread') return '没有未读通知。'
   if (filter === 'task') return '还没有任务进展通知。任务开始、完成或失败时会产生这里的通知。'
   if (filter === 'service') return '还没有服务通知。服务状态变化时会产生这里的通知。'
+  if (filter === 'billing') return '还没有账务与额度通知。配额阈值或计费提醒会出现在这里。'
   return '还没有通知。任务进展、服务状态变化和系统消息会产生通知，出现在这里。'
 }
 
@@ -108,6 +127,7 @@ export function NotificationCenterPage({ list, notifications, navigate, onOpenMa
     if (ledger.state !== 'read') return null
     if (id === 'all') return items.length
     if (id === 'unread') return unread
+    if (id === 'billing') return items.filter(isBillingNotification).length
     return items.filter(item => item.kind === id).length
   }
 
@@ -209,6 +229,8 @@ export function NotificationCenterPage({ list, notifications, navigate, onOpenMa
           : <ul className="workspace-list partition-list" aria-label="通知条目">
             {filtered.map(item => {
               const created = formatRelativeTime(item.createdAt)
+              const matchedMatter = matchNotificationMatter(item, list)
+              const billing = isBillingNotification(item)
               return <li key={item.notificationId} className="matter-row partition-row" data-notification-kind={item.kind}
                 data-notification-read={item.readAt === null ? 'false' : 'true'}>
                 <span className="partition-row-icon" aria-hidden="true"><Icon name={KIND_ICON[item.kind]} size={16} /></span>
@@ -219,6 +241,16 @@ export function NotificationCenterPage({ list, notifications, navigate, onOpenMa
                     ? null
                     : <time className="partition-row-note" dateTime={item.createdAt} title={item.createdAt}>{`创建于 ${created}`}</time>}
                 </div>
+                {matchedMatter !== null && onOpenMatter !== undefined
+                  ? <button type="button" className="text-button" aria-label={`打开关联事项 ${item.title}`}
+                    onClick={() => onOpenMatter(matchedMatter.matterRef)}>查看事项</button>
+                  : billing
+                    ? <button type="button" className="text-button" aria-label={`查看账单 ${item.title}`}
+                      onClick={() => navigate('用量与账单')}>查看用量与账单</button>
+                    : /收件|验收|待决定/u.test(`${item.title} ${item.body}`)
+                      ? <button type="button" className="text-button" aria-label={`前往收件 ${item.title}`}
+                        onClick={() => navigate('收件')}>去收件</button>
+                      : null}
                 {item.action?.kind === 'domain-ticket'
                   ? <span className="partition-row-actions" data-ticket-action={item.action.ticketId}>
                     <button type="button" className="primary-button" aria-label={`确认工单 ${item.title}`} disabled={busy}

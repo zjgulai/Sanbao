@@ -161,11 +161,11 @@ describe('Wave M2 (PM04–PM06, ADR-0532): multi-source market engine, SSRF guar
         return { ok: true, id: req.id }
       },
       fetchImpl: async (url) => {
-        if (url === 'https://registry.npmjs.org/@nexscope/dsh-nexscope/latest') {
+        if (url === 'https://registry.npmjs.org/@wxg-prc-cpg/browser-skill-dsh-plugin/latest') {
           return Response.json({
-            name: '@nexscope/dsh-nexscope',
-            version: '0.5.2',
-            engines: { dsh: '>=0.2.0-rc.2 <0.3.0' },
+            name: '@wxg-prc-cpg/browser-skill-dsh-plugin',
+            version: '0.2.0',
+            engines: { dsh: '^0.1.5-rc.3 || ^0.2.0-rc.1' },
             dsh: { bundle: { patch: './cordis.patch.yml' } },
           })
         }
@@ -189,12 +189,12 @@ describe('Wave M2 (PM04–PM06, ADR-0532): multi-source market engine, SSRF guar
     expect(badPatch).toMatchObject({ ok: false, code: 'npm-bundle-patch-missing' })
 
     // Valid npm latest preview mints single-use previewId
-    const okPreview = await controller.previewInstall({ sourceId: 'sage-curated-plugins', itemId: 'nexscope' })
+    const okPreview = await controller.previewInstall({ sourceId: 'sage-curated-plugins', itemId: 'browser-skill' })
     expect(okPreview.ok).toBe(true)
     if (!okPreview.ok) return
     expect(okPreview.preview).toMatchObject({
-      packageName: '@nexscope/dsh-nexscope',
-      resolvedVersion: '0.5.2',
+      packageName: '@wxg-prc-cpg/browser-skill-dsh-plugin',
+      resolvedVersion: '0.2.0',
       bundlePatchPath: './cordis.patch.yml',
       peerStatus: 'ok',
     })
@@ -205,13 +205,13 @@ describe('Wave M2 (PM04–PM06, ADR-0532): multi-source market engine, SSRF guar
     expect(drifted).toMatchObject({ state: 'refused', code: 'stale-preview' })
 
     // Fresh preview -> confirm succeeds ONCE -> replay fails!
-    const freshPreview = await controller.previewInstall({ sourceId: 'sage-curated-plugins', itemId: 'nexscope' })
+    const freshPreview = await controller.previewInstall({ sourceId: 'sage-curated-plugins', itemId: 'browser-skill' })
     expect(freshPreview.ok).toBe(true)
     if (!freshPreview.ok) return
     const confirmed = await controller.confirmInstall(freshPreview.preview.previewId)
     expect(confirmed).toMatchObject({ state: 'accepted', kind: 'plugin' })
     expect(pluginCalls).toHaveLength(1)
-    expect(pluginCalls[0]).toMatchObject({ name: '@nexscope/dsh-nexscope', spec: '0.5.2', mountId: 'nexscope' })
+    expect(pluginCalls[0]).toMatchObject({ name: '@wxg-prc-cpg/browser-skill-dsh-plugin', spec: '0.2.0', mountId: 'browser-skill' })
 
     const replay = await controller.confirmInstall(freshPreview.preview.previewId)
     expect(replay).toMatchObject({ state: 'refused', code: 'preview-not-found' })
