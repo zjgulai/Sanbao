@@ -35,6 +35,10 @@ export interface IdentitySessionManagerDeps {
   /** Revoke the active matter context and the projection-read ledger (old refs must not survive).
    *  `reason` distinguishes a successful token rotation (`refreshed`) from a lost session (`lost`). */
   readonly invalidate: (reason?: 'refreshed' | 'lost') => void
+  /** ADR-0670 T1: called only when the refresh endpoint is UNREACHABLE (`identity-refresh-unavailable`).
+   *  Production seeds a memory-only local offline session and returns its new sessionRef; null
+   *  keeps the original fail-closed answer. Absent (tests / strict callers) → unchanged behaviour. */
+  readonly enterOfflineSovereign?: () => string | null
 }
 
 export function createIdentitySessionManager(deps: IdentitySessionManagerDeps): IdentitySessionManager {
@@ -56,12 +60,30 @@ export function createIdentitySessionManager(deps: IdentitySessionManagerDeps): 
     const material = deps.vault.refreshMaterial()
     if (lease === null || material === null) return { state: 'signed-out', code: failure?.code ?? null }
     // No local refresh token: this session cannot auto-recover; clear it and say so.
-    if (material.refreshToken === null) return fail(lease, 'identity-refresh-unavailable')
+    if (material.refreshToken === null) {
+      const offlineRef = deps.enterOfflineSovereign?.()
+      if (offlineRef !== null && offlineRef !== undefined) {
+        failure = { code: 'identity-refresh-unavailable', sessionRef: offlineRef }
+        deps.invalidate('refreshed')
+        return { state: 'fresh' }
+      }
+      return fail(lease, 'identity-refresh-unavailable')
+    }
 
     const outcome = await deps.refresh(material)
     if (!outcome.ok) {
       // A logout or newer sign-in happened during the grant: the answer is stale, not a failure.
       if (!deps.vault.clearIfCurrent(lease)) return { state: 'signed-out', code: 'identity-refresh-superseded' }
+      // ADR-0670 T1: an unreachable identity service degrades into the memory-only local offline
+      // session instead of locking the owner out. A rejection above never enters this branch.
+      if (outcome.code === 'identity-refresh-unavailable') {
+        const offlineRef = deps.enterOfflineSovereign?.()
+        if (offlineRef !== null && offlineRef !== undefined) {
+          failure = { code: outcome.code, sessionRef: offlineRef }
+          deps.invalidate('refreshed')
+          return { state: 'fresh' }
+        }
+      }
       failure = { code: outcome.code, sessionRef: lease.sessionRef }
       deps.invalidate('lost')
       return { state: 'signed-out', code: outcome.code }

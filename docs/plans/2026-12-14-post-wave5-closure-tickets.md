@@ -6,6 +6,7 @@
 
 ## T1 · W5-03a 离线永不锁机主权（`ZeroBrickSovereignty`）
 
+- **状态（2026-12-15，第一切片）**：`main/authority/offline-sovereignty.ts` + `identity-session-manager` 可选 `enterOfflineSovereign` + `main/index.ts` 注入已交付：刷新遇到 `identity-refresh-unavailable`（或无可刷新令牌）时种入内存态「本地离线操作员」会话（无令牌/无 verifiedClaims → 不落盘），`identity-refresh-rejected` 与未注入回退仍 fail closed。剩余：全新未登录且离线时的登录页离线入口、模型路由自动故障转移（Primary Cloud → Secondary Proxy → Local Ollama/LM Studio）。
 - **目标**：当 Logto 身份服务不可达 / 外网断联 / 主模型 API 401/429/5xx 时，桌面端不得锁死在登录遮罩。允许进入本地离线主权模式：查阅 `$SAGE_ROOT` 历史事项与知识库、运行本地确定性财务核算器、导出本地交付物；模型路由支持 Primary Cloud → Secondary Proxy → Local Ollama/LM Studio 故障转移。
 - **现状（未实现）**：`product/app/desktop/page.tsx` 的 `deriveDesktopShellGate` 在 `auth === 'signed-out'` 且非 `trialEntry` 时固定返回 `'login'`（无论 `identityFailure` 是否为 `identity-refresh-unavailable`）；`main/authority/identity-session-manager.ts` 刷新失败即落 `identity-refresh-unavailable`，本地路由（`state.read` 等）因无身份会话而拒绝。`main/authority/trial-mode.ts` 只在启动期由构建身份 / `SAGE_TRIAL_MODE` 决定，不可在运行期切为离线身份。
 - **入口文件**：`main/authority/identity-session-manager.ts`、`main/authority/trial-mode.ts`、`main/authority/organization-policy-reconcile.ts`、`appservice/composition.ts`、`appservice/projection-read-admission.ts`、`product/app/desktop/page.tsx`（`deriveDesktopShellGate`）、`product/app/desktop/login-page.tsx`、`main/index.ts`（行预算 `<1680`）。

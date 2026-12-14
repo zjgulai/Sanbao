@@ -16,6 +16,7 @@ import { createReadQuitActivity } from './shell/quit-activity.js'
 import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
 import { createMainAutoUpdater } from './shell/auto-updater.js'
 import { createRootLifecycleController, handleBootFailureShutdown } from './shell/root-lifecycle.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
+import { enterOfflineSovereignSession } from './authority/offline-sovereignty.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
 import { reconcileGenerationPairingAtBoot } from './runtime/generation-remint.js'
 import { assertBundledProfileAdmissibleSync } from '../profile/bundled-profile.js'
@@ -1210,6 +1211,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       if (reason !== 'refreshed') { cloudCommerce.cancelPending(); void rootLifecycle.onSessionEnded('identity-lost') }
       else invalidateActiveMatterContext()
     },
+    // ADR-0670 T1: identity provider unreachable → memory-only offline local operator session,
+    // so local matters/knowledge/calculators stay reachable instead of a login lock-out.
+    enterOfflineSovereign: () => (enterOfflineSovereignSession(vault, new Date()) === null ? null : vault.identitySession()?.sessionRef ?? null),
   })
   const cloudCommerce = createCloudCommerceSessionService({ isPackaged: app.isPackaged, env: process.env, vault, identitySessions, rootEligibility, openExternal: (url) => shell.openExternal(url), localOperationRecovery })
   if (hydratedFromDisk) void identitySessions.ensureFresh().catch(() => undefined)
