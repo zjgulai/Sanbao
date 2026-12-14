@@ -35,9 +35,12 @@ import type {
 } from '../../appservice/contracts.js'
 import type { McpSmokeCheckReport } from '../../base/mcp-universal-contract.js'
 import { resolveMacArm64Runtimes } from './mac-arm64-runtime-resolver.js'
+import { validateConnectorProcessInput, validateConnectorUrl } from './secret-scrubber.js'
+import { getActiveSealedCredentialStore } from '../authority/sealed-credential-store.js'
 import type { OperationStepReceipt } from '../../domain/evo-contracts.js'
 import type { OperationReceiptStore } from './operation-receipt-store.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../../profile/paths.js'
 import { applyLocalPatchRemint, withLocalPatchMutex, type LocalPatchWriteOutcome } from '../runtime/generation-remint.js'
@@ -51,6 +54,7 @@ import {
   extractCredentialRefs,
   isMcpProbeResultView,
   normalizeHttpHeadersToRefs,
+  normalizeStdioEnvToRefs,
   validateAdditionalWritableRoots,
 } from './mcp-config-codec.js'
 import {
@@ -63,6 +67,47 @@ import {
 
 export const MCP_CLIENT_PACKAGE = '@deepseek-ai/dsh-mcp-client'
 const MAX_SERVERS = 16
+
+/** Persist one connector credential. When OS sealing is available both the live Host overlay and
+ * the main-owned sealed vault must agree; otherwise the save is refused before the patch is written. */
+async function persistConnectorCredential(
+  deps: McpStoreDeps,
+  name: string,
+  value: string,
+): Promise<{ readonly ok: true } | { readonly ok: false; readonly code: string }> {
+  const sealed = getActiveSealedCredentialStore()
+  if (sealed !== null) {
+    if (sealed.filePath !== join(deps.sageRoot, DATA_FILES.authorityInstanceSecretsVault)) {
+      return { ok: false, code: 'mcp-secret-vault-scope-mismatch' }
+    }
+    if (!sealed.isAvailable()) return { ok: false, code: 'safe-storage-unavailable' }
+  }
+  const endpoint = sealed === null ? 'credentials/set' : 'credentials/setSealed'
+  let answer: unknown
+  try {
+    answer = await deps.callBridge(endpoint, [{ name, value }])
+  } catch {
+    return { ok: false, code: 'bridge-unreachable' }
+  }
+  if (!isRecord(answer) || answer.ok !== true) {
+    return { ok: false, code: isRecord(answer) && typeof answer.code === 'string' && answer.code !== '' ? answer.code : 'mcp-credential-write-failed' }
+  }
+  if (sealed?.isAvailable() !== true) return { ok: true }
+  const stored = sealed.setSecret(name, value)
+  if (stored.ok) return { ok: true }
+  try { await deps.callBridge('credentials/unsetSealed', [{ name }]) } catch { /* rollback is best-effort; the save stays refused */ }
+  return { ok: false, code: stored.code }
+}
+
+async function removeConnectorCredential(deps: McpStoreDeps, name: string): Promise<void> {
+  const sealed = getActiveSealedCredentialStore()
+  try {
+    await deps.callBridge(sealed?.isAvailable() === true ? 'credentials/unsetSealed' : 'credentials/unset', [{ name }])
+  } catch {
+    // The connector row is already durable; a failed cleanup must be reported by the later catalog state.
+  }
+  sealed?.deleteSecret(name)
+}
 
 export type McpServerState = 'saved' | 'mounted' | 'saved-no-tools'
 
@@ -362,6 +407,10 @@ export function createMcpStore(deps: McpStoreDeps) {
     }
     const built = buildMcpTransportConfig(candidate)
     if (built === undefined) return { ok: false as const, code: 'mcp-input-invalid' }
+    const boundaryCode = candidate.transport === 'stdio'
+      ? validateConnectorProcessInput({ ...candidate, homeDir, protectedRoots: [deps.sageRoot] })
+      : validateConnectorUrl(candidate.url ?? '')
+    if (boundaryCode !== null) return { ok: false as const, code: boundaryCode }
     if (request.displayName !== undefined) {
       const validDisplay = bounded(request.displayName, 64)
       if (validDisplay === null) return { ok: false as const, code: 'mcp-input-invalid' }
@@ -393,6 +442,10 @@ export function createMcpStore(deps: McpStoreDeps) {
       const normalized = normalizeHttpHeadersToRefs(serverName, built.headers as Record<string, string>)
       normalizedWrites = normalized.credentialWrites
       finalBuilt = { ...built, headers: normalized.sanitizedHeaders }
+    } else {
+      const normalized = normalizeStdioEnvToRefs(serverName, built.env as Record<string, string>)
+      normalizedWrites = normalized.credentialWrites
+      finalBuilt = { ...built, env: normalized.sanitizedEnv }
     }
 
     const credMerge = collectMcpCredentialWrites(normalizedWrites, request.credentialWrites)
@@ -441,17 +494,8 @@ export function createMcpStore(deps: McpStoreDeps) {
     }
 
     for (const [credName, credValue] of Object.entries(prepared.credentialWrites)) {
-      let answer: unknown
-      try {
-        answer = await deps.callBridge('credentials/set', [{ name: credName, value: credValue }])
-      } catch {
-        return { state: 'refused', code: 'bridge-unreachable' }
-      }
-      if (!isRecord(answer) || answer.ok !== true) {
-        const code = isRecord(answer) && typeof answer.code === 'string' && answer.code !== ''
-          ? answer.code : 'mcp-credential-write-failed'
-        return { state: 'refused', code }
-      }
+      const written = await persistConnectorCredential(deps, credName, credValue)
+      if (!written.ok) return { state: 'refused', code: written.code }
     }
 
     const next = rows.rows.filter((row) => mcpRow(row)?.id !== id)
@@ -598,11 +642,7 @@ export function createMcpStore(deps: McpStoreDeps) {
       }
       for (const ref of removedRefs) {
         if (stillReferenced.has(ref)) continue
-        try {
-          await deps.callBridge('credentials/unset', [{ name: ref }])
-        } catch {
-          // Best-effort credential cleanup after durable removal
-        }
+        await removeConnectorCredential(deps, ref)
       }
     }
 

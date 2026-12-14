@@ -227,6 +227,36 @@ export function isSensitiveConnectorCwd(
   return false
 }
 
+export function validateConnectorProcessInput(input: {
+  readonly args?: readonly string[]
+  readonly env?: Readonly<Record<string, string | undefined | null>>
+  readonly cwd?: string
+  readonly homeDir?: string
+  readonly protectedRoots?: readonly string[]
+}): ConnectorScrubErrorCode | null {
+  if (input.args !== undefined && hasSecretInArgv(input.args)) return 'ERR_ARGV_SECRET_FORBIDDEN'
+  if (input.cwd !== undefined && isSensitiveConnectorCwd(input.cwd, {
+    ...(input.homeDir === undefined ? {} : { homeDir: input.homeDir }),
+    ...(input.protectedRoots === undefined ? {} : { protectedRoots: input.protectedRoots }),
+  })) return 'ERR_SENSITIVE_CWD_FORBIDDEN'
+  if (Object.entries(input.env ?? {}).some(([key, value]) => value != null && isDangerousUserEnvKeyName(key))) {
+    return 'ERR_DANGEROUS_ENV_FORBIDDEN'
+  }
+  return null
+}
+
+/** Persisted legacy URLs must not carry credentials; callers use header credential references. */
+export function validateConnectorUrl(rawUrl: string): ConnectorScrubErrorCode | null {
+  try {
+    const url = new URL(rawUrl)
+    if (!['http:', 'https:'].includes(url.protocol) || url.username !== '' || url.password !== '') return 'mcp-url-invalid'
+    if ([...url.searchParams.keys()].some(key => QUERY_SECRET_KEYS.has(key.toLowerCase()))) return 'mcp-url-query-secret-forbidden'
+    return null
+  } catch {
+    return 'mcp-url-invalid'
+  }
+}
+
 export function scrubUrlQuerySecrets(
   rawUrl: string,
   productSlug: string,
@@ -308,26 +338,8 @@ export function scrubConnectorSecrets(
   },
   vault: ConnectorSecretVault,
 ): ConnectorScrubOutcome {
-  if (input.args !== undefined && hasSecretInArgv(input.args)) {
-    return { ok: false, code: 'ERR_ARGV_SECRET_FORBIDDEN' }
-  }
-  if (
-    input.cwd !== undefined
-    && isSensitiveConnectorCwd(input.cwd, {
-      ...(input.homeDir === undefined ? {} : { homeDir: input.homeDir }),
-      ...(input.protectedRoots === undefined ? {} : { protectedRoots: input.protectedRoots }),
-    })
-  ) {
-    return { ok: false, code: 'ERR_SENSITIVE_CWD_FORBIDDEN' }
-  }
-  if (input.env !== undefined) {
-    for (const [rawKey, rawVal] of Object.entries(input.env)) {
-      if (rawVal === undefined || rawVal === null) continue
-      if (isDangerousUserEnvKeyName(rawKey)) {
-        return { ok: false, code: 'ERR_DANGEROUS_ENV_FORBIDDEN' }
-      }
-    }
-  }
+  const inputFailure = validateConnectorProcessInput(input)
+  if (inputFailure !== null) return { ok: false, code: inputFailure }
 
   const scrubbedRefs = new Set<string>()
   let cleanedUrl: string | undefined = input.url

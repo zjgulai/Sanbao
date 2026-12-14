@@ -296,7 +296,7 @@ describe('MKB-05: Seatbelt extra roots & unwrapped metadata decoupling', () => {
       command: '/usr/bin/python3',
       args: ['-m', 'kb_ops.mcp'],
       cwd: projectSrc,
-      env: { PYTHONPATH: projectSrc },
+      env: { WORKSPACE_LABEL: 'fixture-workspace' },
       additionalWritableRoots: [stagingDir],
       allowFeedbackWithReadonly: false,
     })
@@ -336,7 +336,7 @@ describe('MKB-05: Seatbelt extra roots & unwrapped metadata decoupling', () => {
         command: '/usr/bin/python3',
         args: ['-m', 'kb_ops.mcp'],
         cwd: projectSrc,
-        envKeys: ['PYTHONPATH'],
+        envKeys: ['WORKSPACE_LABEL'],
         additionalWritableRoots: [stagingDir],
       },
     })
