@@ -10,6 +10,8 @@ import { isRecord } from '../base/record.js'
 
 export const PROJECTION_READ_OPERATIONS = [
   'state.read',
+  'matter.intake.scan',
+  'matter.intake.prepare',
   'workspace.files.list-candidates',
   'workspace.files.create-reference',
   'workspace.files.use-reference',
@@ -185,6 +187,15 @@ export type ProjectionReadAdmissionFailure =
       readonly state: 'unavailable' | 'stale'
       readonly code: ProjectionReadRootFailureCode
       readonly stage: 'admission' | 'post-read-freshness'
+      readonly retryable: false
+      readonly correlation: string
+    }
+  // W4 (ADR-0669): intake scan with a valid signed-in caller but no active matter is an
+  // explicit, non-retryable refusal — never an empty available result.
+  | {
+      readonly state: 'unavailable'
+      readonly code: 'no-active-matter'
+      readonly stage: 'initial-context'
       readonly retryable: false
       readonly correlation: string
     }

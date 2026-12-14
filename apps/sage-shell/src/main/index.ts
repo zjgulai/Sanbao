@@ -11,6 +11,8 @@ import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, nativeTheme, protocol, safeStorage, session, shell } from 'electron'
+import { installW4MainWiring } from './commerce/w4-main-wiring.js'
+import { createReadQuitActivity } from './shell/quit-activity.js'
 import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
 import { createMainAutoUpdater } from './shell/auto-updater.js'
 import { createRootLifecycleController, handleBootFailureShutdown } from './shell/root-lifecycle.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
@@ -82,7 +84,7 @@ import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
 import { readWorkspaceList, verifyWorkspacePathRealpath } from './workspace/workspace-list.js'
 import { resolveSageElectronPaths } from './runtime/runtime.js'
-import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, classifyQuitMatter, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type QuitActivity } from './main-boot-resilience.js'
+import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog } from './main-boot-resilience.js'
 import { routeSchemeRequest } from './route.js'
 import { FramePolicy } from './shell/frame-policy.js'
 import { verifySageServiceCaller } from './appservice-binding.js'
@@ -383,7 +385,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         : { state: 'read' as const, completed: snapshot.families.onboarding.completed }
     },
   }
-  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge, readMobileBridgeStatus, readRepoWikiProjects, createRepoWikiGenerate } = createKnowledgeAndCollaborationWiring(paths)
+  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge, readMobileBridgeStatus, readRepoWikiProjects, createRepoWikiGenerate } = createKnowledgeAndCollaborationWiring(paths, { resolveActiveWorkspaceDir: () => { const m = selectedMatterRef(); return m ? trustedDefaultWorkspaceRoot(m) : undefined } })
   const knowledgeReadWiring = createKnowledgeReadWiring(paths); const acceptanceWiring = createAcceptanceWiring(paths)
   const { wiring: notificationWiring, delivery: notificationDelivery } = createNotificationRuntime({
     paths,
@@ -1202,7 +1204,29 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const cloudCommerce = createCloudCommerceSessionService({ isPackaged: app.isPackaged, env: process.env, vault, identitySessions, rootEligibility, openExternal: (url) => shell.openExternal(url), localOperationRecovery })
   if (hydratedFromDisk) void identitySessions.ensureFresh().catch(() => undefined)
 
-  const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow, { getAdditionalWindows: excelDiffWiring.windows })
+  const w4Main = installW4MainWiring({
+    sageRoot: paths.root,
+    downloadsDir: app.getPath('downloads'),
+    secretVault: sealedStore,
+    secretVaultAvailable: () => mainSafeStorageCipher.isEncryptionAvailable(),
+    getParentWindow: () => sageWindow,
+    getActiveScope: () => {
+      const snap = activeMatterContext.snapshot()
+      if (snap === null) return null
+      return {
+        scope: {
+          matterRef: snap.matterId, revisionRef: snap.revisionId, workspaceRef: snap.workspaceRef,
+          trustedWorkspaceRoot: snap.trustedWorkspaceRoot, sessionRef: snap.sessionRef ?? '',
+          actorScopeRef: snap.actorScopeRef, contextGeneration: snap.contextGeneration,
+          frameGeneration: snap.frameGeneration,
+        },
+        rootGeneration: rootLifecycle.currentRootGeneration() ?? 0,
+      }
+    },
+    getActiveWorkspaceRoot: () => { const m = selectedMatterRef(); return m ? trustedDefaultWorkspaceRoot(m) : undefined },
+    isForeground: () => { const w = sagePrimaryWindow; return w !== null && !w.isDestroyed() && w.isFocused() },
+  })
+  const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow, { getAdditionalWindows: () => [...excelDiffWiring.windows(), ...w4Main.additionalWindows()] })
 
   // Hoist all request-invariant provider closures and factory outputs out of protocol.handle()
   // so 2-second polling and UI requests stop allocating ~120 fresh closures per request in Main.
@@ -1428,6 +1452,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     ...matterLinkWiring,
     ...editDraftWiring,
     excelDiffLocal: excelDiffWiring.providers.excelDiffLocal, excelDiffConfirm: excelDiffWiring.providers.excelDiffConfirm,
+    ...w4Main.providerOptions,
     ...matterAdminWiring,
     ...monitorWiring,
     ...planWiring,
@@ -1502,7 +1527,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   sageWindow = window
   sagePrimaryWindow = window
   await loadTrustedUrl(window, framePolicy, `${SCHEME}://app/index.html`)
-  schedulePostBootV8Compaction(5_000)
+  schedulePostBootV8Compaction(5_000); w4Main.activateShortcut()
   bindMainWindowResilience({ window, framePolicy, url: `${SCHEME}://app/index.html`, paths })
   if (trialScope.mode === 'active') {
     const injectBanner = (): void => {
@@ -1524,33 +1549,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     if (process.platform !== 'darwin') app.quit()
   })
 
-  const readQuitActivity = async (): Promise<QuitActivity> => {
-    try {
-      const matterRef = selectedMatterRef()
-      if (matterRef === undefined) return classifyQuitMatter({ kind: 'absent' })
-      const quitMatterRead = sessionPromptAttempts.readMatter(matterRef)
-      if (quitMatterRead === undefined) return classifyQuitMatter({ kind: 'unreadable' })
-      if ('denied' in quitMatterRead) return classifyQuitMatter({ kind: 'absent' })
-
-      const projection = projectBusinessMatter(quitMatterRead.matter)
-      let execution: 'idle' | 'executing' | undefined
-      try {
-        const status = await sessionChannel.read({ matterRef })
-        if (status.state === 'read') execution = status.execution
-        else if (status.state === 'no-session') execution = 'idle'
-      } catch {
-        execution = undefined
-      }
-      return classifyQuitMatter({
-        kind: 'present',
-        activeAttemptId: projection.activeAttemptId,
-        attempts: projection.attempts,
-        execution,
-      })
-    } catch {
-      return { kind: 'unknown', code: 'session-attempt-status-unavailable' }
-    }
-  }
+  const readQuitActivity = createReadQuitActivity({ selectedMatterRef, readMatter: (m) => sessionPromptAttempts.readMatter(m), readSessionChannel: (m) => sessionChannel.read({ matterRef: m }) })
 
   const quitLifecycle = bindMainQuitLifecycle({
     stopInbox: () => inboxPoller.stopAsync(),
@@ -1558,7 +1557,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     revokeMobileBridge,
     closeOidcLoopback: () => loopback.closeListen(),
     abortSessionStreams: () => sessionUxWiring.abortAllStreams(),
-    disposeCompanionBrowser: () => companionBrowser.dispose(),
+    disposeCompanionBrowser: () => { companionBrowser.dispose(); w4Main.dispose() },
     stopHost: () => host.stop(),
     stopHostManaged: () => host.stopWithFacts(12_000),
     closePersistenceStores,

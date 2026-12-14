@@ -47,6 +47,11 @@ import type { WorkspaceRuleRecord, WorkspaceRuleWriteOutcome } from './workspace
  *  it travels as a written value too, so the kernel's freshness re-check still runs and the route
  *  can answer with the domain code instead of collapsing every failure into store-unavailable. */
 export interface SageAppServiceOptions {
+  readonly commerceVaultAvailable?: () => boolean
+  readonly commerceStoresLocal?: (request: import('../appservice/contracts.js').CommerceStoresRequest) => import('../appservice/contracts.js').CommerceStoresOutcome
+  readonly matterIntakeScanLocal?: () => import('../appservice/contracts.js').MatterIntakeScanOutcome
+  readonly matterIntakePrepare?: (request: import('../appservice/contracts.js').MatterIntakeWriteRequest, scope: import('../appservice/projection-read-admission.js').ProjectionReadScope) => (() => import('../appservice/contracts.js').MatterIntakeWriteOutcome) | { readonly state: 'refused'; readonly code: string }
+
   readonly viewState: SageViewState
   readonly cloudCommerceRead?: (request: CloudCommerceRequest) => Promise<Response>
   readonly cloudCommerceAction?: (action: import('../appservice/cloud-commerce-contracts.js').CloudCommerceAction) => Promise<Response>

@@ -229,7 +229,7 @@ describe('local organization policy provider (WT-02B.2E)', () => {
   })
 
   describe('RD-1: P0-5-T3 fresh-root provisioning sample reconciles with ACTION_AUTHORITY_TABLE and ADR-0352', () => {
-    it('reconciles the 65 in-table + 2 out-of-table + 22 read grants with zero set difference', () => {
+    it('reconciles the 67 in-table + 2 out-of-table + 24 read grants with zero set difference', () => {
       const repoRoot = fileURLToPath(new URL('../../..', import.meta.url))
       const noteText = readFileSync(join(repoRoot, 'docs/notes/implemented/security/2026-10-15-fresh-root-provisioning-p0-5-t3.md'), 'utf8')
       const adrText = readFileSync(join(repoRoot, 'docs/adr/ADR-0352.md'), 'utf8')
@@ -244,15 +244,15 @@ describe('local organization policy provider (WT-02B.2E)', () => {
           readonly requiresDecision: boolean
         }>
       }
-      expect(parsed.grants).toHaveLength(89)
+      expect(parsed.grants).toHaveLength(93)
 
       const tableEntries = Object.entries(ACTION_AUTHORITY_TABLE)
-      expect(tableEntries).toHaveLength(65)
+      expect(tableEntries).toHaveLength(67)
 
       const readGrants = parsed.grants.filter((grant) => grant.effectClass === 'local-read')
       const nonReadGrants = parsed.grants.filter((grant) => grant.effectClass !== 'local-read')
-      expect(readGrants).toHaveLength(22)
-      expect(nonReadGrants).toHaveLength(67)
+      expect(readGrants).toHaveLength(24)
+      expect(nonReadGrants).toHaveLength(69)
 
       const expectedReadOps = new Set(['matter.read', ...PROJECTION_READ_OPERATIONS])
       const actualReadOps = new Set(readGrants.map((grant) => grant.operation))
@@ -265,7 +265,7 @@ describe('local organization policy provider (WT-02B.2E)', () => {
       const outOfTableGrants = nonReadGrants.filter((grant) => !tableOps.has(grant.operation))
       const missingTableOps = [...tableOps].filter((op) => !nonReadGrants.some((grant) => grant.operation === op))
       expect(missingTableOps).toEqual([])
-      expect(inTableGrants).toHaveLength(65)
+      expect(inTableGrants).toHaveLength(67)
 
       // Every in-table grant must match all 4 dimensions of ACTION_AUTHORITY_TABLE.
       for (const grant of inTableGrants) {
@@ -293,8 +293,8 @@ describe('local organization policy provider (WT-02B.2E)', () => {
       expect(outOfTableGrants.map((grant) => grant.operation).sort()).toEqual(expectedOutOfTable)
 
       // Neither ADR-0352 nor the Note prose may claim a stale split.
-      expect(noteText).toContain('`ACTION_AUTHORITY_TABLE` 含 67 条非读取 grant 中的 65 条 operation；另外 2 条是')
-      expect(adrText).toContain('65 条与 `ACTION_AUTHORITY_TABLE` 的 operation 集合')
+      expect(noteText).toContain('`ACTION_AUTHORITY_TABLE` 含 69 条非读取 grant 中的 67 条 operation；另外 2 条是')
+      expect(adrText).toContain('67 条与 `ACTION_AUTHORITY_TABLE` 的 operation 集合')
     })
 
     it('rejects organization-policy.json bytes containing invalid UTF-8 instead of decoding lossily with U+FFFD (ADR-0426 D6)', () => {

@@ -17,6 +17,7 @@ import type { Page } from '../desktop-home-content.js'
 import type { ExpertRecord } from '../../../expert-registry.generated.js'
 import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 import { makeWorkspaceRulesInjector } from './composer-workspace-rules.js'
+import { DownloadsIntakePill } from './downloads-intake-pill.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 import type { ModelRoutesController } from '../settings/model-routes.js'
@@ -778,6 +779,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       </div>
       {pickNote !== '' && pickNote !== 'picking' && !notice && <p className="composer-local-note" role="status">{pickNote}</p>}
       {notice && <p className="composer-local-note" role="status">{notice}</p>}
+      <DownloadsIntakePill matterRef={matterRef} hasSession={hasSession} onRefreshState={onRefreshState} />
       <ComposerPreSendPreviewBar expertAlias={activeExpert?.alias ?? null} skillNames={[...(skill !== null ? [skill.name] : []), ...(inputSelections?.state === 'read' ? inputSelections.selected.filter((s) => s.kind === 'skill' && s.ref !== skill?.name).map((s) => s.ref) : [])]} attachmentCount={visibleAttachments.length} mode={mode} hasDraft={draft.trim() !== ''} knowledgeSummary={kb.knowledgeSummary} strictBlocked={kb.strictBlocked} />
       <ComposerHints contextUsage={contextUsage} localTokenLimits={localTokenLimits ?? null} />
       <ComposerBindingsRow activeExpert={activeExpert}
@@ -794,4 +796,3 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     {statusLine !== null ? <p role="status" className="composer-status-line" data-composer-status={composerState}>{statusLine}</p> : null}
   </div>
 }
-

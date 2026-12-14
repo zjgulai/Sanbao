@@ -60,6 +60,10 @@ export const PRODUCTION_FAIL_CLOSED_PORTS: CommandPipelinePorts = {
 }
 
 export interface ServiceOptions {
+  readonly commerceStores?: (request: import('./contracts.js').CommerceStoresRequest) => Promise<Response>
+  readonly matterIntakeScan?: () => Promise<Response>
+  readonly matterIntakeWrite?: (request: import('./contracts.js').MatterIntakeWriteRequest) => Promise<Response>
+
   readonly authSnapshot?: () => { readonly status: 'signed-out' | 'signed-in' | 'pending'; readonly displayName: string | null }
   readonly login?: (mode?: 'local-byok') => Promise<Response>
   readonly logout?: () => Promise<Response>
@@ -575,6 +579,8 @@ type SessionCoreProtectedEffectOperation =
   | 'feedback.submit'
   | 'feedback.verify'
   | 'edit-drafts.writeback'
+  | 'matter.intake.clip-archive'
+  | 'matter.intake.downloads-import'
   | 'excel-diff.confirm'
   | 'plan.execute-step'
 
@@ -2335,6 +2341,23 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         onThrow: () => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-writeback-failed' }),
         refuse: (code) => ({ state: 'refused', draftId: request.draftId, code }),
       })
+    },
+    async commerceStores(request): Promise<Response> {
+      return options.commerceStores?.(request) ?? serviceJson({ state: 'refused', code: 'commerce-stores-unavailable' }, 200)
+    },
+    async matterIntakeScan(): Promise<Response> {
+      return options.matterIntakeScan?.() ?? serviceJson({ state: 'refused', code: 'matter-intake-unavailable' }, 200)
+    },
+    async matterIntakeWrite(request): Promise<Response> {
+      if (options.matterIntakeWrite !== undefined) return options.matterIntakeWrite(request)
+      // No main producer: refuse through the protected-effect kernel instead of a bare 200.
+      const denial = await admitSessionCoreProtectedEffect(
+        options,
+        request.action === 'clip-archive' ? 'matter.intake.clip-archive' : 'matter.intake.downloads-import',
+        { kind: 'active-session' },
+        { action: request.action },
+      )
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(denial) }, 200)
     },
     async excelDiffReview(request: ExcelDiffLocalRequest): Promise<Response> {
       const run = options.excelDiffReview

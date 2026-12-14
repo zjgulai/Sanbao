@@ -1,4 +1,5 @@
 import { createCloudCommerceRunners } from './commerce/cloud-commerce-runner.js'
+import { createCommerceIntakeRunners } from './commerce/commerce-intake-runners.js'
 /** The single assembly point for main's /.sage/* providers (WT-02D.1): main wiring and the
  * real-window fixture probe both consume this module, so the injection logic under test is
  * the production logic. WT-02D.2A adds the authorization-path assembly: a real step-2 port
@@ -9,7 +10,7 @@ import type { SageMatterViewState } from '../product/view-state.js'
 import { createSageFixtureViewState, parseSageFixtureStage } from '../product/view-state.js'
 import { createUnavailableFirstService } from '../appservice/composition.js'
 import { serviceJson } from '../appservice/errors.js'
-import type { ServiceProviders, WorkspaceListStatus, SettingsFamilies, ExtensionsEntries, ExtensionsRuntimeState, SettingsWriteRequest, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
+import type { CommerceStoresRequest, CommerceStoresOutcome, ServiceProviders, WorkspaceListStatus, SettingsFamilies, ExtensionsEntries, ExtensionsRuntimeState, SettingsWriteRequest, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
 
 import type { DevicePreferencesState, ProjectionReadValue } from '../appservice/contracts.js'
 import { resolveEffectiveDensity } from '../appservice/contracts.js'
@@ -93,6 +94,17 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
           retryable: false as const,
           correlation,
         }
+      }
+    }
+
+    // W4: when signed in and the caller binding is valid but no matter is active, the scan
+    // route answers an explicit no-active-matter refusal instead of a generic unavailable/empty.
+    if (intent.operation === 'matter.intake.scan' && options.activeMatterContext !== undefined
+      && options.activeMatterContext.snapshot() === null) {
+      const binding = options.callerBinding
+      const identitySession = options.vault.identitySession()
+      if (identitySession !== null && (binding?.sessionRef === undefined || binding.sessionRef === identitySession.sessionRef)) {
+        return { state: 'unavailable' as const, code: 'no-active-matter', stage: 'initial-context' as const, retryable: false as const, correlation }
       }
     }
 
@@ -1084,6 +1096,51 @@ function createBillingWriteRunner(options: SageAppServiceOptions): (request: Bil
 
 
 /** Assemble providers for one request; callers pass a fresh `viewState` per evaluation. */
+function createCommerceStoresRunner(options: SageAppServiceOptions): (request: CommerceStoresRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const identity = options.vault.identitySession()
+    if (options.vault.status() !== 'signed-in' || identity === null || options.commerceVaultAvailable?.() !== true) {
+      return serviceJson({ state: 'refused', code: 'commerce-identity-or-vault-unavailable' }, 200)
+    }
+    const binding = options.callerBinding
+    if (binding?.sessionRef !== undefined && binding.sessionRef !== identity.sessionRef) {
+      return serviceJson({ state: 'refused', code: 'commerce-session-stale' }, 200)
+    }
+    if (options.identityFreshness === undefined || (await options.identityFreshness()).state !== 'fresh') {
+      return serviceJson({ state: 'refused', code: 'commerce-identity-not-fresh' }, 200)
+    }
+    const result = await admitLocalSystemWrite<CommerceStoresOutcome>({
+      correlation,
+      unavailableCode: 'commerce-stores-unavailable',
+      validatesWriteValue: isCommerceStoresOutcome,
+      ports: {
+        ...createLocalSystemBasePorts(options),
+        write: async () => {
+          if (options.commerceStoresLocal === undefined || options.vault.identitySession()?.sessionRef !== identity.sessionRef) {
+            return { state: 'unavailable' as const }
+          }
+          const written = options.commerceStoresLocal(request)
+          return { state: 'allowed' as const, value: written }
+        },
+      },
+    })
+    if (options.vault.identitySession()?.sessionRef !== identity.sessionRef || options.commerceVaultAvailable?.() !== true) {
+      return serviceJson({ state: 'refused', code: 'commerce-session-stale' }, 200)
+    }
+    return localSystemReply(result)
+  }
+}
+
+function isCommerceStoresOutcome(value: unknown): value is CommerceStoresOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'listed') return Array.isArray(record.stores)
+  if (record.state === 'registered') return typeof record.store === 'object' && record.store !== null
+  if (record.state === 'removed') return typeof record.storeId === 'string'
+  return (record.state === 'refused' || record.state === 'unavailable') && typeof record.code === 'string'
+}
+
 export function createSageAppServiceProviders(options: SageAppServiceOptions): ServiceProviders {
   const { viewState, vault, adapter } = options
   const sessionCoreAssembly = createSessionCoreProtectedEffectPorts(options)
@@ -1102,6 +1159,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.selectActiveMatter === undefined ? {} : { selectActiveMatter: options.selectActiveMatter }),
     ...createCloudCommerceRunners(options),
     runProjectionRead: createProjectionReadRunner(options),
+    commerceStores: createCommerceStoresRunner(options),
+    ...createCommerceIntakeRunners(options, createProjectionReadRunner(options), sessionCoreAssembly.ports),
     bootstrapRead: createLocalSystemBootstrapRunner(options),
     excelDiffReview: createExcelDiffReviewRunner(options),
     ...(options.excelDiffConfirm === undefined ? {} : { excelDiffConfirm: options.excelDiffConfirm }),

@@ -20,6 +20,8 @@ describe('action authority table (WT-02D.2A)', () => {
     // (ADR-0370) and the four matter-governance rows (ADR-0320). The pin stays exact on purpose:
     // a new action type must be a deliberate edit.
     expect(Object.keys(ACTION_AUTHORITY_TABLE)).toEqual([
+      // ADR-0669 (W4): zero-LLM matter intake writes (clip archive + downloads import).
+      'matter.intake.clip-archive', 'matter.intake.downloads-import',
       'start-attempt', 'create-matter', 'session.send', 'session.stop', 'session.resume',
       'session.clarification.answer', 'session.plan-mode.switch',
       'session.side-chat.create', 'session.side-chat.send', 'session.side-chat.read', 'session.side-chat.return',

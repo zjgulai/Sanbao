@@ -31,13 +31,16 @@ import { createSourcePickWiring } from './source/source-pick-wiring.js'
 import { createMobileApprovalBridge, type MobileApprovalBridgeDeps } from './session/mobile-approval-bridge.js'
 import { applyRuntimeCapabilitiesSync } from './runtime/runtime-capabilities-store.js'
 
-export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
+export function createKnowledgeAndCollaborationWiring(
+  paths: SagePaths,
+  options?: { readonly resolveActiveWorkspaceDir?: () => string | undefined } | undefined,
+) {
   // BR-65: canonical protected root for source admission — same root the sandbox
   // profile denies reads on.
   const protectedRoots: readonly string[] = canonicalProtectedRoots(paths.root)
   // BR-65: the pick providers issue the tokens knowledgeCreate verifies below —
   // issuer and verifier share this wiring unit and the same protectedRoots.
-  const sourcePickWiring = createSourcePickWiring(paths)
+  const sourcePickWiring = createSourcePickWiring(paths, options)
   let approvalPorts: Pick<MobileApprovalBridgeDeps, 'listPendingApprovals' | 'answerApproval'> = {
     listPendingApprovals: () => [],
     answerApproval: () => ({ ok: false, code: 'no-active-approval-session' }),

@@ -532,6 +532,81 @@ export type ExcelDiffLocalRequest =
 
 export type ExcelDiffLocalOutcome = ExcelDiffOpenOutcome | ExcelDiffReadOutcome | ExcelDiffDiscardOutcome
 
+/** SAGE-W4-03: the snapshot shape the clipper hands to main for archiving. Single home —
+ *  `MatterClipperCapsule` (renderer) and `matter-clipper-window.ts` (main) both `import type` it
+ *  from here; `sage-product-boundary` forbids the same exported type name in two files. */
+export interface MatterClipperSnapshot {
+  readonly sourceText: string
+  readonly market: string
+  readonly grossUnitPrice: number
+  readonly netMarginPct: number
+  readonly breakEvenRoas: number
+  readonly recommendedTargetUnitCostCny: number
+  readonly chargeableWeightKg: number
+  readonly netProfitUnit: number
+  readonly title?: string
+}
+
+/** SAGE-W4-01: the renderer-safe view of a registered store. Never carries proxy credentials,
+ *  never carries the secret reference id — only the boolean that a proxy is configured. */
+export interface CommerceStoreView {
+  readonly storeId: string
+  readonly displayName: string
+  readonly platform: string
+  readonly market: string
+  readonly partitionName: string
+  readonly proxyConfigured: boolean
+}
+
+export type CommerceStoresRequest =
+  | { readonly action: 'list' }
+  | {
+      readonly action: 'register'
+      readonly storeId: string
+      readonly displayName: string
+      readonly platform: string
+      readonly market: string
+      readonly dedicatedProxyUrl?: string
+    }
+  | { readonly action: 'remove', readonly storeId: string }
+
+export type CommerceStoresOutcome =
+  | { readonly state: 'listed', readonly stores: readonly CommerceStoreView[] }
+  | { readonly state: 'registered', readonly store: CommerceStoreView }
+  | { readonly state: 'removed', readonly storeId: string }
+  | { readonly state: 'unavailable', readonly code: string }
+  | { readonly state: 'refused', readonly code: string }
+
+/** SAGE-W4-04: one freshly downloaded report as the renderer sees it: an opaque token plus
+ *  safe metadata. The filesystem path stays in main. */
+export interface MatterIntakeDownloadCandidate {
+  readonly token: string
+  readonly fileName: string
+  readonly kind: string
+  readonly sizeBytes: number
+  readonly ageMs: number
+}
+
+export type MatterIntakeScanOutcome =
+  | { readonly state: 'read', readonly candidates: readonly MatterIntakeDownloadCandidate[] }
+  | { readonly state: 'no-active-matter' }
+  | { readonly state: 'refused', readonly code: string }
+
+export type MatterIntakeWriteRequest =
+  | { readonly action: 'clip-archive', readonly sourceText: string, readonly title?: string }
+  | { readonly action: 'downloads-import', readonly token: string }
+
+export type MatterIntakeWriteOutcome =
+  | { readonly state: 'archived', readonly relPath: string }
+  | {
+      readonly state: 'imported'
+      readonly relPath: string
+      readonly kind: string
+      readonly maskedColumnCount: number
+      readonly maskedCellCount: number
+    }
+  | { readonly state: 'refused', readonly code: string }
+
 /** Ticket 032 (US-165~167/170/171): the Sage-owned plan as a deliverable, its step readiness,
  *  and the read-only guide/environment facts. Accepting a plan is its own fact — it never
  *  dispatches; a step runs only through its own confirmation card, and a step whose premises are
@@ -5196,6 +5271,12 @@ export interface ServiceProviders {
   readonly executePlanStep: (request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }) => Promise<Response>
   /** Ticket 033: the controlled external-link entry + BC-11 companion WebContentsView actions. */
   readonly openExternalLink: (request: ExternalLinkRouteRequest) => Promise<Response>
+  /** SAGE-W4-01: device-local store registry behind local-system admission. */
+  readonly commerceStores: (request: CommerceStoresRequest) => Promise<Response>
+  /** SAGE-W4-04: metadata-only Downloads scan, full projection-read admission. */
+  readonly matterIntakeScan: () => Promise<Response>
+  /** SAGE-W4-03/04: matter-scoped archive/import write behind session-core precheck. */
+  readonly matterIntakeWrite: (request: MatterIntakeWriteRequest) => Promise<Response>
   /** Ticket 033: move the SAME loaded preview between panel and full view (no reload). */
   readonly fullscreenArtifact: (request: { readonly on: boolean }) => Promise<Response>
   /** Ticket 044: open/close the separate preview window (the same loaded version, explicit only). */

@@ -613,6 +613,34 @@
       "actionScope": "plan",
       "effectClass": "local-write",
       "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.intake.clip-archive",
+      "actionScope": "matter.intake",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.intake.downloads-import",
+      "actionScope": "matter.intake",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.intake.scan",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.intake.prepare",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
     }
   ]
 }

@@ -87,10 +87,12 @@ export const SAGE_DOCUMENT_CSP = "default-src 'none'; script-src 'unsafe-inline'
 
 /**
  * Keep the custom-scheme contract exact: no alternate port, credentials, query, or arbitrary
- * fragment. The only accepted fragment is the isolated Excel review document T-W3-04 opens in
- * its own privileged window; the review id is a UUID v4 minted by main.
+ * fragment. The only accepted fragments are the isolated Excel review document T-W3-04 opens in
+ * its own privileged window (the review id is a UUID v4 minted by main) and the exact
+ * SAGE-W4-03 matter-clipper document fragment.
  */
 export const SAGE_EXCEL_DIFF_HASH_PREFIX = '#excel-diff=' as const
+export const SAGE_MATTER_CLIPPER_HASH = '#matter-clipper' as const
 const EXCEL_DIFF_HASH = /^#excel-diff=[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
 
 export function excelDiffPanelHash(reviewId: string): string {
@@ -109,7 +111,7 @@ export function isExactSageAppUrl(url: URL): boolean {
     && url.username === ''
     && url.password === ''
     && url.search === ''
-    && (url.hash === '' || excelDiffReviewIdFromHash(url.hash) !== null)
+    && (url.hash === '' || excelDiffReviewIdFromHash(url.hash) !== null || url.hash === SAGE_MATTER_CLIPPER_HASH)
 }
 
 /** Runtime availability states that are intentionally narrower than business workflow state. */

@@ -34,7 +34,7 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 
 ## Grant 样例全量（85 条）
 
-以下是 policy 样例的 85 条 grant（2026-11-15 随 [ADR-0489](../../../adr/ADR-0489.md) 新增 `schedule.create`/`schedule.delete` 两条 external-write grant，复用 `session.queue` scope），按 actionScope 分组：67 条非读取 grant（65 条在 `ACTION_AUTHORITY_TABLE` 内、2 条表外）+ 20 条读取 grant。`ACTION_AUTHORITY_TABLE` 含 67 条非读取 grant 中的 65 条 operation；另外 2 条是 `generic-action`、`session.clarification.withdraw`（`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 进入表内，其余 12 条会话内写操作随 [ADR-0428](../../../adr/ADR-0428.md) 进入表内）。这些表外 grant 是惰性的：`session-core-identity.ts` 在读取 policy 前对未注册 operation 返回 `unavailable`，因此不会求值表外 grant；见 [ADR-0352 D2](../../../adr/ADR-0352.md)。
+以下是 policy 样例的 93 条 grant（2026-12-14 随 [ADR-0669](../../../adr/ADR-0669.md) 新增 `matter.intake.clip-archive`/`matter.intake.downloads-import` 两条写入 grant 与 `matter.intake.scan`/`matter.intake.prepare` 两条读取 grant），按 actionScope 分组：69 条非读取 grant（67 条在 `ACTION_AUTHORITY_TABLE` 内、2 条表外）+ 24 条读取 grant。`ACTION_AUTHORITY_TABLE` 含 69 条非读取 grant 中的 67 条 operation；另外 2 条是 `generic-action`、`session.clarification.withdraw`（`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 进入表内，其余 12 条会话内写操作随 [ADR-0428](../../../adr/ADR-0428.md) 进入表内）。这些表外 grant 是惰性的：`session-core-identity.ts` 在读取 policy 前对未注册 operation 返回 `unavailable`，因此不会求值表外 grant；见 [ADR-0352 D2](../../../adr/ADR-0352.md)。
 
 ### 1. matter.create（1 条）
 - `create-matter`：external-write，不需 decision
@@ -736,6 +736,34 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
     {
       "roleRef": "role:owner",
       "operation": "run-log.read",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.intake.clip-archive",
+      "actionScope": "matter.intake",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.intake.downloads-import",
+      "actionScope": "matter.intake",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.intake.scan",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.intake.prepare",
       "actionScope": "projection.read",
       "effectClass": "local-read",
       "requiresDecision": false

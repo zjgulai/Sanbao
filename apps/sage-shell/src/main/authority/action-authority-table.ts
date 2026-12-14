@@ -16,6 +16,14 @@ export interface ActionAuthorityEntry {
 }
 
 export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntry>> = Object.freeze({
+  'matter.intake.clip-archive': Object.freeze({
+    requiredRoleRef: 'role:owner', operation: 'matter.intake.clip-archive', actionScope: 'matter.intake',
+    effectClass: 'local-write', requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'matter.intake.downloads-import': Object.freeze({
+    requiredRoleRef: 'role:owner', operation: 'matter.intake.downloads-import', actionScope: 'matter.intake',
+    effectClass: 'local-write', requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
   'start-attempt': Object.freeze({
     requiredRoleRef: 'role:owner',
     operation: 'start-attempt',

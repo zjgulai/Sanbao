@@ -193,6 +193,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'cloudCommerceAction',
       'cloudCommerceRead',
       'collaborationWrite',
+      // ADR-0669 (W4): device-local commerce store vault read/write surface.
+      'commerceStores',
       // T-W3-04: the protected workbook confirm act.
       'confirmExcelDiff',
       'convertDraft',
@@ -244,6 +246,9 @@ describe('matter projection slot (WT-02D.1)', () => {
       'listFileCandidates',
       'login',
       'logout',
+      // ADR-0669 (W4): zero-LLM matter intake scan + write (clip archive / downloads import).
+      'matterIntakeScan',
+      'matterIntakeWrite',
       // T6 (dsh-mcp-client): the local-patch server catalog read + save/delete write pair.
       'mcpRead',
       'mcpWrite',

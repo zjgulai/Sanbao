@@ -29,6 +29,7 @@ export const ELECTRON_SPECS = [
   'test/sage-fixture-projection-window.spec.ts',
   'test/sage-frame-policy-window.spec.ts',
   'test/session-control-real.spec.ts',
+  'test/wave4-electron-partition.spec.ts',
 ] as const
 
 export default defineConfig({

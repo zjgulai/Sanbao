@@ -51,6 +51,15 @@ describe('default desktop document', () => {
     }
   })
 
+  it('serves the exact matter-clipper document fragment and rejects every variant', () => {
+    const response = serveDesktopDocument(request('/index.html#matter-clipper'))
+    expect(response?.status).toBe(200)
+    expect(response?.headers.get('content-security-policy')).toBe(SAGE_DOCUMENT_CSP)
+    for (const bad of ['#matter-clipper=1', '#Matter-Clipper', '#matter-clipper&x=1', '#matter-clipper/extra']) {
+      expect(serveDesktopDocument(request(`/index.html${bad}`))?.status, bad).toBe(403)
+    }
+  })
+
   it('serves exactly the 53 bundled expert avatars under the unchanged CSP', async () => {
     const { loadExpertRendererAssets } = await import('../../../scripts/experts/renderer-assets.mjs')
     const { avatarAssets } = loadExpertRendererAssets()

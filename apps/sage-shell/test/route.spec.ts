@@ -8,6 +8,9 @@ describe('routeSchemeRequest', () => {
     expect(routeSchemeRequest(new URL('dsh-app://evil/index.html'))).toEqual({ target: 'reject' })
     expect(routeSchemeRequest(new URL('dsh-app://app:123/index.html'))).toEqual({ target: 'reject' })
     expect(routeSchemeRequest(new URL('dsh-app://app/index.html?unexpected=true'))).toEqual({ target: 'reject' })
+    expect(routeSchemeRequest(new URL('dsh-app://app/index.html#matter-clipper'))).toEqual({ target: 'app' })
+    expect(routeSchemeRequest(new URL('dsh-app://app/index.html#matter-clipper-x'))).toEqual({ target: 'reject' })
+    expect(routeSchemeRequest(new URL('dsh-app://app/index.html#matter-clipper?x=1'))).toEqual({ target: 'reject' })
   })
 
   it('admits /.sage/* service reads with the route grammar query, still rejects creds/port/fragment', () => {

@@ -1,3 +1,4 @@
+import { parseCommerceStoresRequest, parseMatterIntakeWriteRequest } from './commerce-intake-parser.js'
 import { parseCloudCommerceRequest, parseCloudCommerceAction } from './cloud-commerce-contracts.js'
 import { isAutomationWorkflowRef, type AutomationContentKind, type AutomationWorkflowRef } from '../domain/automation-workflow.js'
 import { parseDiagnosticAction } from '../domain/evo-contracts.js'
@@ -222,6 +223,9 @@ const SAGE_INBOX_CHANNELS_PATH = '/.sage/inbox/channels'
 const SAGE_INBOX_MESSAGES_PATH = '/.sage/inbox/messages'
 const SAGE_BILLING_PATH = '/.sage/billing'
 const SAGE_CLOUD_COMMERCE_PATH = '/.sage/cloud-commerce'
+const SAGE_COMMERCE_STORES_PATH = '/.sage/commerce/stores'
+const SAGE_MATTER_INTAKE_SCAN_PATH = '/.sage/matter/intake/scan'
+const SAGE_MATTER_INTAKE_WRITE_PATH = '/.sage/matter/intake/write'
 
 /** WT-02D.1 routing predicate: every /.sage/* pathname is terminated by the main-owned app service (single owner). */
 export function isSageServicePath(pathname: string): boolean {
@@ -282,7 +286,10 @@ function isProjectionReadTypedFailure(value: unknown): value is {
     && record.retryable === false
     && typeof record.code === 'string'
     && ROOT_ELIGIBILITY_FAILURE_CODES.has(record.code)
-  return (identity || rootRefusal || (expectedCode !== null && record.code === expectedCode))
+  // W4 (ADR-0669): the intake scan route reports an explicit no-active-matter refusal.
+  const noActiveMatter = record.state === 'unavailable' && record.stage === 'initial-context'
+    && record.retryable === false && record.code === 'no-active-matter'
+  return (identity || rootRefusal || noActiveMatter || (expectedCode !== null && record.code === expectedCode))
     && typeof record.stage === 'string' && record.stage.length > 0
     && typeof record.retryable === 'boolean'
     && typeof record.correlation === 'string' && record.correlation.length > 0
@@ -1398,6 +1405,34 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     }
     if (url.pathname === SAGE_EDIT_DRAFTS_PREPARE_WRITEBACK_PATH) return deps.providers.prepareEditDraftWriteback(parsed as { draftId: string })
     return deps.providers.writebackEditDraft(parsed as { draftId: string, confirmationId?: string, action?: 'undo' })
+  }
+
+  if (url.pathname === SAGE_COMMERCE_STORES_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    if (request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseCommerceStoresRequest(body)
+    if (parsed === undefined) return transportDenial(400)
+    return deps.providers.commerceStores(parsed)
+  }
+  if (url.pathname === SAGE_MATTER_INTAKE_SCAN_PATH) {
+    if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
+    if (url.search !== '') return transportDenial(400)
+    return runProjectionRead(
+      deps, 'matter.intake.scan', { kind: 'active-matter' },
+      () => deps.providers.matterIntakeScan(),
+      () => serviceJson({ state: 'refused', code: 'matter-intake-unavailable' }, 200),
+    )
+  }
+  if (url.pathname === SAGE_MATTER_INTAKE_WRITE_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    if (request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseMatterIntakeWriteRequest(body)
+    if (parsed === undefined) return transportDenial(400)
+    return deps.providers.matterIntakeWrite(parsed)
   }
 
   if (url.pathname === SAGE_EXCEL_DIFF_PATH) {

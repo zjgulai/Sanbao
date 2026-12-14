@@ -5,6 +5,8 @@ import { SAGE_DESKTOP_SHELL_CSS } from './styles-shell.js'
 import { SAGE_DESKTOP_UI_CSS } from './styles-ui.js'
 import { SAGE_DESKTOP_WORKSPACE_CSS } from './workspace/styles-workspace.js'
 import { SAGE_EXCEL_DIFF_CSS } from './windows/styles-excel-diff.js'
+import { SAGE_MATTER_CLIPPER_CSS } from './windows/styles-matter-clipper.js'
+import { SAGE_DOWNLOADS_PILL_CSS } from './composer/styles-downloads-pill.js'
 import { SAGE_SESSION_CSS } from './session/styles-session.js'
 import { SAGE_SESSION_EDITORIAL_CSS } from './session/styles-session-editorial.js'
 import { SAGE_PREVIEW_PANEL_WIDTH } from '../../contracts.js'
@@ -761,3 +763,5 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 + `\n` + SAGE_SESSION_CSS
 + `\n` + SAGE_SESSION_EDITORIAL_CSS
 + `\n` + SAGE_EXCEL_DIFF_CSS
++ `\n` + SAGE_MATTER_CLIPPER_CSS
++ `\n` + SAGE_DOWNLOADS_PILL_CSS

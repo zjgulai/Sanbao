@@ -26561,6 +26561,50 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0669",
+      "title": "Wave 4 多店铺物理隔离防关联与只读冻结、零 LLM 即时测算器及磁吸对话框与下载嗅探低摩擦取数",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "每个店铺绑定不可变分区 persist:sage_store_<storeId>，代理凭证即时剥离进 safeStorage 且 stores.json 只存无凭证规则与 proxySecretRef；专属代理探活失败或规则含 DIRECT 时立刻黑洞化为 http://0.0.0.0:1 并取消全部请求，配合 SSRF 护栏保证零本机 IP 裸连。",
+          "constraints": [
+            "configure partition proxy only via ses.setProxy, never via process.env",
+            "persist only credential-free scheme://host:port plus proxySecretRef in commerce/stores.json at mode 0600",
+            "refuse store open when canonical active workspace is not inside allowedWorkspaces"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Passkey/WebAuthn 只允许同分区同 origin 的真实用户手势顶层导航，CommerceWriteFreezeGuard 默认 STRICT_READONLY 拦截一切 isTrusted 为 false 的动作与卖家后台写按钮及主进程变更类 HTTP，并以 ERR_SELLER_WRITE_FROZEN 记入 ledger-v1.sqlite3；只读刷新链路要求 SESSION_ACTIVE、洗密后落盘并以整数分保证净额精确到分。",
+          "constraints": [
+            "deny window.open popups and script-initiated top-level navigation in the store partition",
+            "block mutation HTTP methods while writeFreezeMode is STRICT_READONLY",
+            "persist no buyer PII and abort artifact write when raw buyer tokens survive scrubCsvBuyerPii"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 product/commerce/ 落地零依赖纯计算即时测算器（体积重/6000、计费重取最大值、DE 0.19 与 UK/EU 0.20 净额剥离、保本 ROAS 与含 fba*r 项的目标拿货价反解），隔离窗口只允许导航到 #matter-clipper，一键归档以 0600 双写 JSON 与 Markdown 进事项 inbox 并更新 RecallIndexSqlite。",
+          "constraints": [
+            "instant-clipper-calc.ts must import nothing so it runs offline deterministically",
+            "state the net margin basis explicitly as NET_REVENUE_POST_VAT",
+            "jail every clip archive path with assertSafePath plus isUnderRoot before writing"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "createMatterMagneticDialogs 仅在当前事项工作区为既存非符号链接绝对目录时注入 defaultPath 并保持 createSourcePickWiring 单参数向后兼容；下载嗅探在识别阶段只用 readdirSync 与 lstatSync，文件内容零读取，只有显式导入点击后才校验常规文件、洗密并以 0600 原子落进当前事项 artifacts。",
+          "constraints": [
+            "zero file-content reads during detection, only readdirSync and lstatSync",
+            "read file bytes only inside importDetectedReport after an explicit user click",
+            "keep createSourcePickWiring callable with a single paths argument"
+          ]
+        }
+      ]
     }
   ]
 }
