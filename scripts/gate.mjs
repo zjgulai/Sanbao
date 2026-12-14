@@ -77,6 +77,7 @@ import {
 } from './gates/gate-ui-terminology.mjs'
 import { checkCraft27, collectCraftFiles } from './gates/gate-craft-27.mjs'
 import { checkIpcSecurity, collectIpcSecurityFiles } from './gates/gate-ipc-security.mjs'
+import { checkSkillAndMcpSecurity, collectSkillSecurityFiles } from './gates/gate-skill-and-mcp-security.mjs'
 
 import { describeTestRunFailure, runNodeArgsAsync, runScript } from './lib/run-script.mjs'
 import { nodeCommand } from './lib/real-node.mjs'
@@ -922,6 +923,23 @@ const CHECKS = [
       return runNodeTestFile('scripts/gates/stitch-surface-alignment.test.mjs', 'Stitch 壳层对齐判据的反向自测失败')
     },
   },
+  {
+    name: 'skill-and-mcp-security',
+    remediation:
+      '扫描 assets/experts 下全部 SKILL.md 与技能脚本的四层静态安全红线（零宽/Bidi 控制字符与 HTML 注释提示注入、'
+      + '禁入 $SAGE_ROOT/connectors / secrets.sealed / Keychains / .ssh/id_* / ../ 路径、child_process.exec / execSync / eval / new Function / 169.254.169.254 / 裸公网 IP 外传、包路径穿越）；空射程必判红（ADR-0666 / P-02）。',
+    run() {
+      return checkSkillAndMcpSecurity({ files: collectSkillSecurityFiles(repoRoot) })
+    },
+  },
+  {
+    name: 'skill-and-mcp-security-selftest',
+    remediation:
+      '跑 node --test scripts/gates/gate-skill-and-mcp-security.test.mjs；基线非空通过、空射程判红以及四层静态投毒反例都必须判红（ADR-0666）。',
+    run() {
+      return runNodeTestFile('scripts/gates/gate-skill-and-mcp-security.test.mjs', '技能静态 AST 投毒与 MCP 安全门禁反向自测失败')
+    },
+  },
 ]
 
 // Sage BASE 的射程是显式 allowlist：注册表已只剩 Sage 检查，legacy scope 退役。
@@ -995,6 +1013,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'craft-27',
   'ipc-security',
   'wave0-gates-selftest',
+  'skill-and-mcp-security',
+  'skill-and-mcp-security-selftest',
 ])
 
 export function checksForScope(scope) {

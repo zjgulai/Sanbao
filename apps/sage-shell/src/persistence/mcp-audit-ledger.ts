@@ -1,24 +1,25 @@
 /**
- * Hardened SQLite audit ledger for Universal MCP invocations (`MCP-HOST-02`).
+ * Hardened SQLite audit ledger for Universal MCP invocations (`MCP-HOST-02` & `SAGE-W1-03`).
  *
  * Stored in an isolated database (`$SAGE_ROOT/data/mcp-audit/mcp-audit-v1.sqlite3`) so the
  * frozen `business-matter-v1.sqlite3` v1 schema remains 100% untouched. Enforces `0700/0600`,
- * rejects symlinks, and scrubs/blocks any secret-shaped tokens before persisting.
+ * rejects symlinks, scrubs secret-shaped tokens before persisting, and stores integer
+ * `cost_micro_usd` (`1 USD = 1_000_000 microUsd`) with backwards-compatible schema migration.
  */
 import { chmodSync, lstatSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import type { McpApprovalDecision, McpAuditRecord } from '../base/mcp-universal-contract.js'
+import { createRedactingRingLogger } from '../base/redacting-ring-logger.js'
 
 export const MCP_AUDIT_DB_FILENAME = 'mcp-audit-v1.sqlite3'
 export const MCP_AUDIT_RELATIVE_DIR = join('data', 'mcp-audit')
 
-const SECRET_LEAK_RE = /(?:\bBearer\s+[A-Za-z0-9._~+/=-]{6,}|[?&](?:token|access_token|api_key|secret)=|\bsge_[A-Za-z0-9_-]+|\bmn_(?:live|test)_[A-Za-z0-9_-]+)/iu
-
 export interface McpAuditLedger {
   readonly dbPath: string
   record(entry: McpAuditRecord, knownSecrets?: readonly string[]): void
+  sumMatterCostMicroUsd(matterId: string): number
   list(filter?: {
     readonly matterId?: string
     readonly connectorSlug?: string
@@ -28,18 +29,17 @@ export interface McpAuditLedger {
 }
 
 function scrubAuditText(value: string, knownSecrets: readonly string[]): string {
-  let out = value
-  for (const secret of [...knownSecrets].filter((s) => s.length >= 4).sort((a, b) => b.length - a.length)) {
-    out = out.replaceAll(secret, '[REDACTED]')
-    out = out.replaceAll(encodeURIComponent(secret), '[REDACTED]')
+  return createRedactingRingLogger({ capacity: 1, knownSecrets }).append(value)
+}
+
+function resolveCostMicroUsd(entry: McpAuditRecord): number | null {
+  if (typeof entry.costMicroUsd === 'number' && Number.isFinite(entry.costMicroUsd)) {
+    return Math.max(0, Math.round(entry.costMicroUsd))
   }
-  if (SECRET_LEAK_RE.test(out)) {
-    out = out
-      .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}/giu, '$1[REDACTED]')
-      .replace(/([?&](?:token|access_token|api_key|secret)=)[^&\s]+/giu, '$1[REDACTED]')
-      .replace(/\b(?:sge_|mn_(?:live|test)_)[A-Za-z0-9_-]+/gu, '[REDACTED]')
+  if (typeof entry.costReceiptUsd === 'number' && Number.isFinite(entry.costReceiptUsd)) {
+    return Math.max(0, Math.round(entry.costReceiptUsd * 1_000_000))
   }
-  return out
+  return null
 }
 
 export function openMcpAuditLedger(options: { readonly sageRoot: string }): McpAuditLedger {
@@ -76,6 +76,7 @@ export function openMcpAuditLedger(options: { readonly sageRoot: string }): McpA
       duration_ms INTEGER NOT NULL,
       approval_mode TEXT NOT NULL,
       cost_receipt_usd REAL,
+      cost_micro_usd INTEGER,
       artifact_sha256 TEXT,
       tainted INTEGER NOT NULL,
       status TEXT NOT NULL,
@@ -83,13 +84,23 @@ export function openMcpAuditLedger(options: { readonly sageRoot: string }): McpA
     ) STRICT;
     CREATE INDEX IF NOT EXISTS idx_mcp_audit_matter ON mcp_tool_invocations (matter_id, recorded_at);
   `)
+
+  const existingCols = db.prepare('PRAGMA table_info(mcp_tool_invocations)').all() as Array<{ name?: string }>
+  if (!existingCols.some((col) => col.name === 'cost_micro_usd')) {
+    db.exec('ALTER TABLE mcp_tool_invocations ADD COLUMN cost_micro_usd INTEGER;')
+  }
   chmodSync(dbPath, 0o600)
 
   const insertStmt = db.prepare(`
     INSERT OR REPLACE INTO mcp_tool_invocations (
       call_id, matter_id, connector_slug, tool_name, duration_ms,
-      approval_mode, cost_receipt_usd, artifact_sha256, tainted, status, recorded_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      approval_mode, cost_receipt_usd, cost_micro_usd, artifact_sha256, tainted, status, recorded_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `)
+  const sumMatterStmt = db.prepare(`
+    SELECT COALESCE(SUM(cost_micro_usd), 0) AS total_micro_usd
+    FROM mcp_tool_invocations
+    WHERE matter_id = ?
   `)
 
   return {
@@ -101,6 +112,7 @@ export function openMcpAuditLedger(options: { readonly sageRoot: string }): McpA
       const cleanSlug = scrubAuditText(entry.connectorSlug, knownSecrets)
       const cleanTool = scrubAuditText(entry.toolName, knownSecrets)
       const cleanSha = entry.artifactSha256 === null ? null : scrubAuditText(entry.artifactSha256, knownSecrets)
+      const costMicroUsd = resolveCostMicroUsd(entry)
       insertStmt.run(
         cleanCallId,
         cleanMatterId,
@@ -109,11 +121,17 @@ export function openMcpAuditLedger(options: { readonly sageRoot: string }): McpA
         Math.max(0, Math.trunc(entry.durationMs)),
         entry.approvalMode,
         entry.costReceiptUsd,
+        costMicroUsd,
         cleanSha,
         entry.tainted ? 1 : 0,
         entry.status,
         entry.recordedAt,
       )
+    },
+
+    sumMatterCostMicroUsd(matterId) {
+      const row = sumMatterStmt.get(matterId) as { total_micro_usd?: number } | undefined
+      return typeof row?.total_micro_usd === 'number' ? Math.max(0, Math.trunc(row.total_micro_usd)) : 0
     },
 
     list(filter) {
@@ -131,7 +149,7 @@ export function openMcpAuditLedger(options: { readonly sageRoot: string }): McpA
       const limit = Math.max(1, Math.min(500, Math.trunc(filter?.limit ?? 100)))
       const sql = `
         SELECT call_id, matter_id, connector_slug, tool_name, duration_ms,
-               approval_mode, cost_receipt_usd, artifact_sha256, tainted, status, recorded_at
+               approval_mode, cost_receipt_usd, cost_micro_usd, artifact_sha256, tainted, status, recorded_at
         FROM mcp_tool_invocations
         ${where}
         ORDER BY recorded_at DESC
@@ -145,6 +163,7 @@ export function openMcpAuditLedger(options: { readonly sageRoot: string }): McpA
         duration_ms: number
         approval_mode: string
         cost_receipt_usd: number | null
+        cost_micro_usd: number | null
         artifact_sha256: string | null
         tainted: number
         status: string
@@ -158,6 +177,7 @@ export function openMcpAuditLedger(options: { readonly sageRoot: string }): McpA
         durationMs: row.duration_ms,
         approvalMode: row.approval_mode as McpApprovalDecision,
         costReceiptUsd: row.cost_receipt_usd,
+        costMicroUsd: row.cost_micro_usd,
         artifactSha256: row.artifact_sha256,
         tainted: row.tainted === 1,
         status: row.status as McpAuditRecord['status'],

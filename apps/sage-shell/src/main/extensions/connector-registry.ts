@@ -1,17 +1,21 @@
 /**
- * Universal ConnectorRegistry & L1 Manifest Auto-Discovery (MCP-HOST-01):
+ * Universal ConnectorRegistry & L1 Manifest Auto-Discovery (MCP-HOST-01 & SAGE-W1-02, `ADR-0666`):
  * - Compatible with standard `{ "mcpServers": { "<id>": { ... } } }` plus optional `sage` block.
- * - Maintains strict isolation between existing `ad_kb` (`https://ad.sagegogo.com/mcp/`) and
- *   new `ad_growth` (`https://aigc.sagegogo.com/mcp`) enterprise presets.
- * - Enforces `SecretScrubber` + `safeStorage` before writing `$SAGE_ROOT/connectors/registry.json`
- *   with `0700` dir / `0600` file permissions and `tmp + fsync + rename` atomic persistence.
+ * - Maintains strict isolation & deep freeze between `ad_kb` (`https://ad.sagegogo.com/mcp/`) and
+ *   `ad_growth` (`https://aigc.sagegogo.com/mcp`) enterprise presets.
+ * - Corrupt `registry.json` resilience (`registry.json.corrupt.<ts>.bak` `0600` + empty-safe boot).
+ * - Authenticated manifest discovery (`/.well-known/mcp.json` -> `/api/v4/mcp-manifest` with decrypted
+ *   `Authorization` / `X-MCP-Token`), 3-step `revokeConnector` wipe, and zero-secret `exportSanitizedConnectors`.
  */
-import { chmodSync, closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync } from 'node:fs'
+import { chmodSync, closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import { freezeDeep } from '../../base/freeze.js'
 import {
   DEFAULT_WAIT_BUDGET_SEC,
   PRODUCT_SLUG_RE,
+  SECRET_PLACEHOLDER_EXACT_RE,
+  extractSecretPlaceholders,
   isValidProductSlug,
   normalizeProductSlug,
   type ConnectorTier,
@@ -23,13 +27,19 @@ import {
   type UniversalTransport,
 } from '../../base/mcp-universal-contract.js'
 import { isRecord } from '../../base/record.js'
+import { createRedactingRingLogger, type RedactingRingLogger } from '../../base/redacting-ring-logger.js'
+import { safeJsonParse } from '../../base/safe-json.js'
 import { writeAtomicJson0600Fsync } from '../../persistence/atomic-json-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 import { checkRedirectHop, checkSsrfUrl } from '../security/ssrf-guard.js'
 import type { ConnectorSecretVault } from './connector-secret-vault.js'
 import {
+  isSensitiveEnvKeyName,
+  isSensitiveHeaderKeyName,
+  looksLikeHighEntropySecret,
   projectConnectorForRenderer,
   scrubConnectorSecrets,
+  type ConnectorScrubErrorCode,
   type UrlQuerySecretMode,
 } from './secret-scrubber.js'
 
@@ -38,7 +48,7 @@ const MAX_REGISTRY_BYTES = 2 * 1024 * 1024
 
 export const CONNECTORS_REGISTRY_SCHEMA = 'sage.connectors.registry.v1'
 
-export const AD_GROWTH_AVAILABLE_TOOLSETS = Object.freeze([
+export const AD_GROWTH_AVAILABLE_TOOLSETS = freezeDeep([
   'core',
   'meta_ops',
   'creative_compliance',
@@ -56,35 +66,36 @@ export interface EnterpriseConnectorPreset {
   readonly sage: SageGovernanceConfig
 }
 
-export const ENTERPRISE_CONNECTOR_PRESETS: Readonly<Record<'ad_kb' | 'ad_growth', EnterpriseConnectorPreset>> = Object.freeze({
-  ad_kb: {
-    id: 'ad_kb',
-    displayName: 'AD-Agent 广告投放知识库',
-    canonicalUrl: 'https://ad.sagegogo.com/mcp/',
-    sage: {
-      tier: 'L1-EMG',
-      productSlug: 'ad_kb',
-      transport: 'streamable-http',
-      waitBudgetSec: DEFAULT_WAIT_BUDGET_SEC,
-      unannotatedToolFallback: 'require-approval',
+export const ENTERPRISE_CONNECTOR_PRESETS: Readonly<Record<'ad_kb' | 'ad_growth', EnterpriseConnectorPreset>> =
+  freezeDeep({
+    ad_kb: {
+      id: 'ad_kb',
+      displayName: 'AD-Agent 广告投放知识库',
+      canonicalUrl: 'https://ad.sagegogo.com/mcp/',
+      sage: {
+        tier: 'L1-EMG',
+        productSlug: 'ad_kb',
+        transport: 'streamable-http',
+        waitBudgetSec: DEFAULT_WAIT_BUDGET_SEC,
+        unannotatedToolFallback: 'require-approval',
+      },
     },
-  },
-  ad_growth: {
-    id: 'ad_growth',
-    displayName: 'AD-Growth 双脑增长与数据枢纽',
-    canonicalUrl: 'https://aigc.sagegogo.com/mcp',
-    availableToolsets: AD_GROWTH_AVAILABLE_TOOLSETS,
-    defaultToolsets: ['core'],
-    sage: {
-      tier: 'L1-EMG',
-      productSlug: 'ad_growth',
-      transport: 'streamable-http',
-      toolsets: ['core'],
-      waitBudgetSec: DEFAULT_WAIT_BUDGET_SEC,
-      unannotatedToolFallback: 'require-approval',
+    ad_growth: {
+      id: 'ad_growth',
+      displayName: 'AD-Growth 双脑增长与数据枢纽',
+      canonicalUrl: 'https://aigc.sagegogo.com/mcp',
+      availableToolsets: AD_GROWTH_AVAILABLE_TOOLSETS,
+      defaultToolsets: ['core'],
+      sage: {
+        tier: 'L1-EMG',
+        productSlug: 'ad_growth',
+        transport: 'streamable-http',
+        toolsets: ['core'],
+        waitBudgetSec: DEFAULT_WAIT_BUDGET_SEC,
+        unannotatedToolFallback: 'require-approval',
+      },
     },
-  },
-})
+  })
 
 interface PersistedRegistryEnvelope {
   readonly schemaVersion: typeof CONNECTORS_REGISTRY_SCHEMA
@@ -105,18 +116,23 @@ export type RegistryImportOutcome =
       | 'mcp-json-empty'
       | 'mcp-connector-invalid'
       | 'connector-slug-conflict'
-      | 'mcp-url-invalid'
-      | 'mcp-url-query-secret-forbidden'
-      | 'safe-storage-unavailable'
-      | 'invalid-secret-ref'
-      | 'invalid-secret-value'
-      | 'persistence-unavailable'
+      | ConnectorScrubErrorCode
     readonly connectorId?: string
   }
 
 export type ManifestDiscoveryOutcome =
   | { readonly ok: true; readonly manifest: L1McpManifest; readonly sourceUrl: string }
   | { readonly ok: false; readonly code: string }
+
+export interface ConnectorRevocationOutcome {
+  readonly ok: boolean
+  readonly purgedSecretRefs: readonly string[]
+  readonly terminated: boolean
+}
+
+export interface SanitizedExportEnvelope {
+  readonly mcpServers: Readonly<Record<string, Record<string, unknown>>>
+}
 
 export function connectorRegistryPath(sageRoot: string): string {
   return join(sageRoot, DATA_FILES.connectorsRegistry)
@@ -137,12 +153,10 @@ function parseTransport(raw: unknown, hasCommand: boolean, hasUrl: boolean): Uni
 }
 
 function parseStringArrayField(raw: unknown): readonly string[] | undefined {
-  if (raw === undefined) return undefined
-  if (!Array.isArray(raw)) return undefined
-  const items = raw
+  if (raw === undefined || !Array.isArray(raw)) return undefined
+  return raw
     .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
     .map((item) => item.trim())
-  return items
 }
 
 function parseSageGovernance(
@@ -213,15 +227,29 @@ function parseSageGovernance(
   }
 }
 
-function readRegistryMap(filePath: string): Record<string, UniversalConnectorRecord> | null {
+function quarantineCorruptRegistryFile(filePath: string, timestampMs: number): void {
+  const backupPath = `${filePath}.corrupt.${String(timestampMs)}.bak`
+  try {
+    renameSync(filePath, backupPath)
+    chmodSync(backupPath, 0o600)
+  } catch {
+    // Best-effort backup; cold start still proceeds with empty safe map
+  }
+}
+
+function readRegistryMap(filePath: string, nowMs: () => number): Record<string, UniversalConnectorRecord> | null {
   let st
   try {
     st = lstatSync(filePath)
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'ENOENT' ? {} : null
   }
-  if (st.isSymbolicLink() || !st.isFile() || st.size <= 0 || st.size > MAX_REGISTRY_BYTES) {
+  if (st.isSymbolicLink() || !st.isFile() || st.size > MAX_REGISTRY_BYTES) {
     return null
+  }
+  if (st.size === 0) {
+    quarantineCorruptRegistryFile(filePath, nowMs())
+    return {}
   }
   let raw: string
   try {
@@ -234,21 +262,27 @@ function readRegistryMap(filePath: string): Record<string, UniversalConnectorRec
   } catch {
     return null
   }
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed) || parsed.schemaVersion !== CONNECTORS_REGISTRY_SCHEMA || !isRecord(parsed.connectors)) {
-      return null
-    }
-    const out: Record<string, UniversalConnectorRecord> = {}
-    for (const [id, item] of Object.entries(parsed.connectors)) {
-      if (isRecord(item) && typeof item.id === 'string' && isRecord(item.sage) && typeof item.sage.productSlug === 'string') {
-        out[id] = item as unknown as UniversalConnectorRecord
-      }
-    }
-    return out
-  } catch {
-    return null
+
+  const parsedOutcome = safeJsonParse(raw)
+  if (!parsedOutcome.ok) {
+    quarantineCorruptRegistryFile(filePath, nowMs())
+    return {}
   }
+  const parsed = parsedOutcome.value
+  if (!isRecord(parsed) || parsed.schemaVersion !== CONNECTORS_REGISTRY_SCHEMA || !isRecord(parsed.connectors)) {
+    quarantineCorruptRegistryFile(filePath, nowMs())
+    return {}
+  }
+
+  const out: Record<string, UniversalConnectorRecord> = {}
+  for (const [id, item] of Object.entries(parsed.connectors)) {
+    if (!isRecord(item) || typeof item.id !== 'string' || !isRecord(item.sage) || typeof item.sage.productSlug !== 'string') {
+      quarantineCorruptRegistryFile(filePath, nowMs())
+      return {}
+    }
+    out[id] = item as unknown as UniversalConnectorRecord
+  }
+  return out
 }
 
 function writeRegistryMap(filePath: string, connectors: Record<string, UniversalConnectorRecord>, nowIso: string): boolean {
@@ -274,19 +308,72 @@ function writeRegistryMap(filePath: string, connectors: Record<string, Universal
   return true
 }
 
+function extractManifestAuthHeaders(
+  input: {
+    readonly headers?: Readonly<Record<string, string>>
+    readonly token?: string
+    readonly vault?: ConnectorSecretVault
+  },
+): Record<string, string> {
+  const rawCombined: Record<string, string> = {}
+  if (input.headers !== undefined) {
+    for (const [key, val] of Object.entries(input.headers)) {
+      if (typeof val === 'string' && val.trim() !== '') rawCombined[key] = val.trim()
+    }
+  }
+  if (input.token !== undefined && input.token.trim() !== '') {
+    const tok = input.token.trim()
+    rawCombined.Authorization = /^Bearer\s+/iu.test(tok) ? tok : `Bearer ${tok}`
+  }
+  if (Object.keys(rawCombined).length === 0) return {}
+
+  const out: Record<string, string> = {}
+  for (const [key, val] of Object.entries(rawCombined)) {
+    const lower = key.trim().toLowerCase()
+    if (lower !== 'authorization' && lower !== 'x-mcp-token') continue
+    const exact = SECRET_PLACEHOLDER_EXACT_RE.exec(val.trim())
+    if (exact !== null && exact[2] !== undefined) {
+      if (input.vault === undefined) continue
+      const plain = input.vault.getSecret(exact[2])
+      if (plain === null) continue
+      const prefix = exact[1] ?? ''
+      out[key] = prefix !== '' && /^Bearer\s+/iu.test(plain) ? plain : `${prefix}${plain}`
+    } else if (val.includes('{{secret:')) {
+      if (input.vault === undefined) continue
+      let missing = false
+      const resolved = val.replace(/\{\{secret:(mcp_[a-z0-9_]{2,80})\}\}/gu, (_full, refId: string) => {
+        const plain = input.vault!.getSecret(refId)
+        if (plain === null) {
+          missing = true
+          return ''
+        }
+        return plain
+      })
+      if (!missing && resolved.trim() !== '') out[key] = resolved
+    } else {
+      out[key] = val
+    }
+  }
+  return out
+}
+
 async function fetchManifestCandidate(
   url: string,
   fetchImpl: typeof fetch,
   allowLoopback: boolean,
   timeoutMs: number,
+  authHeaders: Readonly<Record<string, string>>,
 ): Promise<Response | null> {
   const initial = checkSsrfUrl(url, { allowedSchemes: allowLoopback ? ['https:', 'http:'] : ['https:'], allowLoopback })
   if (!initial.ok) return null
+  const initialOrigin = new URL(initial.url).origin
   let currentUrl = initial.url
+  let currentHeaders: Record<string, string> = { accept: 'application/json', ...authHeaders }
+
   for (let hop = 0; hop < 4; hop += 1) {
     const resp = await fetchImpl(currentUrl, {
       method: 'GET',
-      headers: { accept: 'application/json' },
+      headers: currentHeaders,
       redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs),
     })
@@ -298,6 +385,9 @@ async function fetchManifestCandidate(
         allowLoopback,
       })
       if (!nextHop.ok) return null
+      if (new URL(nextHop.url).origin !== initialOrigin) {
+        currentHeaders = { accept: 'application/json' }
+      }
       currentUrl = nextHop.url
       continue
     }
@@ -346,11 +436,23 @@ function parseManifestBody(raw: unknown, fallbackOrigin: string): L1McpManifest 
   }
 }
 
+export interface DiscoverManifestOptions {
+  readonly fetchImpl?: typeof fetch
+  readonly allowLoopback?: boolean
+  readonly allowPrivateNetwork?: boolean
+  readonly timeoutMs?: number
+  readonly headers?: Readonly<Record<string, string>>
+  readonly token?: string
+  readonly vault?: ConnectorSecretVault
+  readonly productSlug?: string
+  readonly connectorId?: string
+}
+
 export async function discoverL1Manifest(
   baseUrl: string,
-  options?: { readonly fetchImpl?: typeof fetch; readonly allowLoopback?: boolean; readonly timeoutMs?: number },
+  options?: DiscoverManifestOptions,
 ): Promise<ManifestDiscoveryOutcome> {
-  const allowLoopback = options?.allowLoopback === true
+  const allowLoopback = options?.allowLoopback === true || options?.allowPrivateNetwork === true
   const verdict = checkSsrfUrl(baseUrl, {
     allowedSchemes: allowLoopback ? ['https:', 'http:'] : ['https:'],
     allowLoopback,
@@ -361,14 +463,21 @@ export async function discoverL1Manifest(
   const fetchImpl = options?.fetchImpl ?? fetch
   const timeoutMs = options?.timeoutMs ?? 8_000
   const origin = new URL(verdict.url).origin
+  const authHeaders = extractManifestAuthHeaders({
+    ...(options?.headers === undefined ? {} : { headers: options.headers }),
+    ...(options?.token === undefined ? {} : { token: options.token }),
+    ...(options?.vault === undefined ? {} : { vault: options.vault }),
+  })
   const candidates = [`${origin}/.well-known/mcp.json`, `${origin}/api/v4/mcp-manifest`]
 
   for (const candidateUrl of candidates) {
     try {
-      const resp = await fetchManifestCandidate(candidateUrl, fetchImpl, allowLoopback, timeoutMs)
+      const resp = await fetchManifestCandidate(candidateUrl, fetchImpl, allowLoopback, timeoutMs, authHeaders)
       if (resp === null || !resp.ok) continue
-      const body: unknown = await resp.json()
-      const parsed = parseManifestBody(body, origin)
+      const rawText = await resp.text()
+      const parsedJson = safeJsonParse(rawText)
+      if (!parsedJson.ok) continue
+      const parsed = parseManifestBody(parsedJson.value, origin)
       if (parsed !== null) {
         return { ok: true, manifest: parsed, sourceUrl: candidateUrl }
       }
@@ -377,6 +486,21 @@ export async function discoverL1Manifest(
     }
   }
   return { ok: false, code: 'mcp-manifest-not-found' }
+}
+
+function sanitizeMapForSafeExport(
+  source: Readonly<Record<string, string>> | undefined,
+  kind: 'header' | 'env',
+): Readonly<Record<string, string>> | undefined {
+  if (source === undefined) return undefined
+  const out: Record<string, string> = {}
+  for (const [key, val] of Object.entries(source)) {
+    const isSecret = extractSecretPlaceholders(val).length > 0
+      || looksLikeHighEntropySecret(val)
+      || (kind === 'header' ? isSensitiveHeaderKeyName(key) : isSensitiveEnvKeyName(key))
+    out[key] = isSecret ? '' : val
+  }
+  return Object.keys(out).length === 0 ? undefined : out
 }
 
 export interface ConnectorRegistry {
@@ -395,29 +519,67 @@ export interface ConnectorRegistry {
     options?: { readonly token?: string; readonly toolsets?: readonly string[] },
   ): RegistryImportOutcome
   removeConnector(id: string, options?: { readonly clearSecrets?: boolean }): boolean
+  revokeConnector(
+    id: string,
+    options?: { readonly terminateSession?: (record: UniversalConnectorRecord) => void | Promise<void> },
+  ): Promise<ConnectorRevocationOutcome>
+  exportSanitizedConnectors(): SanitizedExportEnvelope
+  getConnectorLogger(id: string): RedactingRingLogger
   listSanitized(): readonly SanitizedConnectorView[]
   getRecord(id: string): UniversalConnectorRecord | undefined
   getAllRecords(): readonly UniversalConnectorRecord[]
   discoverManifest(
     baseUrl: string,
-    options?: { readonly allowLoopback?: boolean; readonly timeoutMs?: number },
+    options?: Omit<DiscoverManifestOptions, 'fetchImpl' | 'vault'>,
   ): Promise<ManifestDiscoveryOutcome>
 }
 
 export function createConnectorRegistry(options: {
   readonly sageRoot: string
   readonly vault: ConnectorSecretVault
+  readonly homeDir?: string
+  readonly protectedRoots?: readonly string[]
   readonly fetchImpl?: typeof fetch
   readonly now?: () => string
+  readonly nowMs?: () => number
+  readonly onTerminateConnector?: (record: UniversalConnectorRecord) => void | Promise<void>
 }): ConnectorRegistry {
   const filePath = connectorRegistryPath(options.sageRoot)
   const now = options.now ?? (() => new Date().toISOString())
+  const nowMs = options.nowMs ?? (() => Date.now())
+  const protectedRoots = [options.sageRoot, ...(options.protectedRoots ?? [])]
+  const connectorLoggers = new Map<string, RedactingRingLogger>()
+
+  const purgeConnectorSecretRefs = (
+    removed: UniversalConnectorRecord,
+    remainingMap: Readonly<Record<string, UniversalConnectorRecord>>,
+  ): readonly string[] => {
+    const referencedByOthers = new Set(
+      Object.values(remainingMap).flatMap((rec) =>
+        projectConnectorForRenderer(rec, options.vault).secretEntries.map((s) => s.secretRef),
+      ),
+    )
+    const candidateRefs = new Set<string>(
+      projectConnectorForRenderer(removed, options.vault).secretEntries.map((s) => s.secretRef),
+    )
+    const slugPrefix = `mcp_${removed.sage.productSlug}_`
+    for (const refId of options.vault.listSecretRefs()) {
+      if (refId.startsWith(slugPrefix)) candidateRefs.add(refId)
+    }
+    const purged: string[] = []
+    for (const refId of [...candidateRefs].sort((a, b) => a.localeCompare(b, 'en'))) {
+      if (!referencedByOthers.has(refId) && options.vault.deleteSecret(refId)) {
+        purged.push(refId)
+      }
+    }
+    return purged
+  }
 
   const upsertEntries = (
     serverEntries: readonly [string, unknown][],
     querySecretMode?: UrlQuerySecretMode,
   ): RegistryImportOutcome => {
-    const existing = readRegistryMap(filePath)
+    const existing = readRegistryMap(filePath, nowMs)
     if (existing === null) {
       return { ok: false, code: 'persistence-unavailable' }
     }
@@ -477,6 +639,10 @@ export function createConnectorRegistry(options: {
         const scrubbed = scrubConnectorSecrets(
           {
             productSlug: sage.productSlug,
+            args,
+            ...(cwd === undefined ? {} : { cwd }),
+            ...(options.homeDir === undefined ? {} : { homeDir: options.homeDir }),
+            protectedRoots,
             env: rawEnv as Readonly<Record<string, string | undefined | null>>,
             ...(querySecretMode === undefined ? {} : { querySecretMode }),
           },
@@ -552,11 +718,9 @@ export function createConnectorRegistry(options: {
     importMcpServersJson(rawOrObj, importOptions) {
       let parsed: unknown
       if (typeof rawOrObj === 'string') {
-        try {
-          parsed = JSON.parse(rawOrObj)
-        } catch {
-          return { ok: false, code: 'mcp-json-invalid' }
-        }
+        const safe = safeJsonParse(rawOrObj)
+        if (!safe.ok) return { ok: false, code: 'mcp-json-invalid' }
+        parsed = safe.value
       } else {
         parsed = rawOrObj
       }
@@ -593,28 +757,87 @@ export function createConnectorRegistry(options: {
     },
 
     removeConnector(id, removeOptions) {
-      const existing = readRegistryMap(filePath)
+      const existing = readRegistryMap(filePath, nowMs)
       if (existing === null || !Object.hasOwn(existing, id)) return false
       const removed = existing[id]!
       const nextMap: Record<string, UniversalConnectorRecord> = { ...existing }
       delete nextMap[id]
       if (!writeRegistryMap(filePath, nextMap, now())) return false
       if (removeOptions?.clearSecrets === true) {
-        const remainingView = Object.values(nextMap).flatMap((rec) =>
-          projectConnectorForRenderer(rec, options.vault).secretEntries.map((s) => s.secretRef),
-        )
-        const referenced = new Set(remainingView)
-        for (const entry of projectConnectorForRenderer(removed, options.vault).secretEntries) {
-          if (!referenced.has(entry.secretRef)) {
-            options.vault.deleteSecret(entry.secretRef)
-          }
-        }
+        purgeConnectorSecretRefs(removed, nextMap)
       }
+      connectorLoggers.get(id)?.clear()
+      connectorLoggers.delete(id)
       return true
     },
 
+    async revokeConnector(id, revokeOptions) {
+      const existing = readRegistryMap(filePath, nowMs)
+      if (existing === null || !Object.hasOwn(existing, id)) {
+        return { ok: false, purgedSecretRefs: [], terminated: false }
+      }
+      const removed = existing[id]!
+      const nextMap: Record<string, UniversalConnectorRecord> = { ...existing }
+      delete nextMap[id]
+
+      // Step 1: terminate active HTTP session (`DELETE /mcp`) or kill stdio process group
+      let terminated = false
+      const terminator = revokeOptions?.terminateSession ?? options.onTerminateConnector
+      if (terminator !== undefined) {
+        try {
+          await terminator(removed)
+          terminated = true
+        } catch {
+          terminated = false
+        }
+      }
+
+      // Step 2: purge all associated secretRefs from safeStorage vault
+      const purgedSecretRefs = purgeConnectorSecretRefs(removed, nextMap)
+
+      // Step 3: atomically rewrite registry.json without the connector & clear ring logger
+      const persisted = writeRegistryMap(filePath, nextMap, now())
+      connectorLoggers.get(id)?.clear()
+      connectorLoggers.delete(id)
+      return { ok: persisted, purgedSecretRefs, terminated }
+    },
+
+    exportSanitizedConnectors() {
+      const existing = readRegistryMap(filePath, nowMs) ?? {}
+      const mcpServers: Record<string, Record<string, unknown>> = {}
+      for (const id of Object.keys(existing).sort((a, b) => a.localeCompare(b, 'en'))) {
+        const rec = existing[id]!
+        const cleanHeaders = sanitizeMapForSafeExport(rec.headers, 'header')
+        const cleanEnv = sanitizeMapForSafeExport(rec.env, 'env')
+        mcpServers[id] = {
+          displayName: rec.displayName,
+          type: rec.transport,
+          ...(rec.url === undefined ? {} : { url: rec.url }),
+          ...(rec.command === undefined ? {} : { command: rec.command }),
+          ...(rec.args === undefined ? {} : { args: [...rec.args] }),
+          ...(rec.cwd === undefined ? {} : { cwd: rec.cwd }),
+          ...(cleanHeaders === undefined ? {} : { headers: cleanHeaders }),
+          ...(cleanEnv === undefined ? {} : { env: cleanEnv }),
+          sage: { ...rec.sage },
+        }
+      }
+      return { mcpServers }
+    },
+
+    getConnectorLogger(id) {
+      let logger = connectorLoggers.get(id)
+      if (logger === undefined) {
+        logger = createRedactingRingLogger({
+          capacity: 200,
+          knownSecrets: options.vault.allSecretValuesForRedaction(),
+        })
+        connectorLoggers.set(id, logger)
+      }
+      return logger
+    },
+
     listSanitized() {
-      const existing = readRegistryMap(filePath)
+      const existing = readRegistryMap(filePath, nowMs)
       if (existing === null) return []
       return Object.values(existing)
         .sort((a, b) => a.id.localeCompare(b.id, 'en'))
@@ -622,21 +845,51 @@ export function createConnectorRegistry(options: {
     },
 
     getRecord(id) {
-      const existing = readRegistryMap(filePath)
+      const existing = readRegistryMap(filePath, nowMs)
       if (existing === null) return undefined
       return existing[id]
     },
 
     getAllRecords() {
-      const existing = readRegistryMap(filePath)
+      const existing = readRegistryMap(filePath, nowMs)
       if (existing === null) return []
       return Object.values(existing).sort((a, b) => a.id.localeCompare(b.id, 'en'))
     },
 
     discoverManifest(baseUrl, discoverOptions) {
+      const existing = readRegistryMap(filePath, nowMs) ?? {}
+      let storedHeaders: Record<string, string> = {}
+      if (discoverOptions?.connectorId !== undefined && Object.hasOwn(existing, discoverOptions.connectorId)) {
+        storedHeaders = options.vault.resolveRecordSecrets(existing[discoverOptions.connectorId]!).headers
+      } else {
+        try {
+          const targetOrigin = new URL(baseUrl).origin
+          const matched = Object.values(existing).find((rec) => {
+            if (rec.url === undefined) return false
+            try {
+              return new URL(rec.url).origin === targetOrigin
+            } catch {
+              return false
+            }
+          })
+          if (matched !== undefined) {
+            storedHeaders = options.vault.resolveRecordSecrets(matched).headers
+          }
+        } catch {
+          // Invalid URL will be rejected cleanly by discoverL1Manifest
+        }
+      }
+
+      const mergedHeaders = {
+        ...storedHeaders,
+        ...(discoverOptions?.headers ?? {}),
+      }
+
       return discoverL1Manifest(baseUrl, {
         ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+        vault: options.vault,
         ...discoverOptions,
+        ...(Object.keys(mergedHeaders).length === 0 ? {} : { headers: mergedHeaders }),
       })
     },
   }

@@ -26441,6 +26441,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0666",
+      "title": "Wave 1 零信任安全底座、全协议 MCP 控制面与数据面防雪崩沙箱、4MB 信用窗口背压回合总线及技能四层静态 AST 投毒门禁",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 base 层落地零外部依赖的 safe-json、semver、redacting-ring-logger，并在 main/security/artifact-receipt.ts 落地基于 realpathSync.native 与 timingSafeEqual HMAC-SHA256 的产物回执验签。",
+          "constraints": [
+            "keep base layer 100% free of node:* and external imports",
+            "reject symlinks and unverified paths outside allowedRoots"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "硬化 SecretScrubber 与 ConnectorRegistry（拦截 argv 密钥/危险 env/敏感 cwd、损坏注册表 0600 备份自愈、鉴权 Manifest 发现、三步吊销擦除、零密钥导出）并新增引用计数 PowerBlockerPort 租约。",
+          "constraints": [
+            "never persist plaintext secrets or export secretRef placeholders",
+            "zero static electron import in pure logic modules"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "升级 Host MCP 连接池与治理桥：默认拦截私网 SSRF、解析 401 OAuth 挑战、会话过期透明重握手、3 态熔断与缓存降级、stdio --use-system-ca 与 StringDecoder 无损解码 + 10m 空闲回收、CSV 买家 PII 洗密、>18 工具折叠、整数 microUsd $1.00 预算上限与 BLOCKED_VETO 透传。",
+          "constraints": [
+            "block private network MCP URLs unless allowPrivateNetwork is explicitly true",
+            "account matter MCP cost strictly in integer microUsd"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "落地 4MB 信用窗口背压 TurnMuxController（SYSTEM_CONTEXT_INJECTION 免锁旁路、0ms ABORTED_TOMBSTONE 瞬时中止、SingleFlight 复位）并将四层技能静态 AST 反投毒扫描接入 skill-bundle-scan 与 pnpm run gate。",
+          "constraints": [
+            "bound in-flight turn stream buffer to <= 4MB + 1 frame",
+            "fail closed on empty skill scan scope per P-02"
+          ]
+        }
+      ]
     }
   ]
 }

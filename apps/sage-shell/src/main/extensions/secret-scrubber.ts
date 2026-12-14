@@ -1,12 +1,19 @@
 /**
- * Auto-scrubber (`SecretScrubber`) for MCP-HOST-01:
+ * Auto-scrubber (`SecretScrubber`) for MCP-HOST-01 & SAGE-W1-02 (`ADR-0666`):
  * - Strips or rejects URL query secrets (`?token=`, `access_token`, `api_key`, `secret`, etc.)
  *   before anything is persisted to disk or sent over the wire.
+ * - Rejects `stdio` `args` carrying secret flags/literals (`ERR_ARGV_SECRET_FORBIDDEN`),
+ *   dangerous runtime hijack `env` keys (`ERR_DANGEROUS_ENV_FORBIDDEN`), and sensitive `cwd`
+ *   directories (`ERR_SENSITIVE_CWD_FORBIDDEN`).
  * - Detects plaintext secrets in `headers` and `env`, moves them into main-owned `safeStorage`,
  *   and rewrites config fields in-place to `{{secret:mcp_<productSlug>_<key>}}`.
  * - Drops `undefined` / `null` env keys cleanly so they never become `"undefined"` strings.
  * - Produces zero-plaintext, zero-last-4-char-mask sanitized views for renderer IPC.
  */
+import { realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
+
 import {
   SECRET_PLACEHOLDER_EXACT_RE,
   SECRET_REF_ID_RE,
@@ -16,6 +23,8 @@ import {
   type SanitizedSecretEntry,
   type UniversalConnectorRecord,
 } from '../../base/mcp-universal-contract.js'
+import { createRedactingRingLogger } from '../../base/redacting-ring-logger.js'
+import { isUnderRoot } from '../../profile/root-identity.js'
 import type { ConnectorSecretVault } from './connector-secret-vault.js'
 
 const QUERY_SECRET_KEYS = new Set([
@@ -36,7 +45,18 @@ const QUERY_SECRET_KEYS = new Set([
 const SENSITIVE_HEADER_KEY_RE = /^(?:authorization|x-mcp-token|x-api-key|api[-_]?key|cookie|proxy-authorization)$/iu
 const SENSITIVE_ENV_KEY_RE = /(?:^|_)(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH)$/iu
 const BEARER_PREFIX_RE = /^Bearer\s+(\S+)$/iu
-const KNOWN_SECRET_PREFIX_RE = /^(?:sge_|sk-[A-Za-z0-9_-]{6,}|mn_(?:live|test)_[A-Za-z0-9_-]{4,}|ghp_[A-Za-z0-9]{8,}|xox[baprs]-[A-Za-z0-9-]{8,})/u
+const KNOWN_SECRET_PREFIX_RE =
+  /^(?:sge_|sk-[A-Za-z0-9_-]{6,}|mn_(?:live|test)_[A-Za-z0-9_-]{4,}|ghp_[A-Za-z0-9]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}|enc:v1:[A-Za-z0-9+/=_.:-]+)/u
+
+const DANGEROUS_USER_ENV_KEY_RE =
+  /^(?:NODE_OPTIONS|ELECTRON_RUN_AS_NODE|PYTHONPATH|LD_PRELOAD|LD_LIBRARY_PATH|DYLD_[A-Z0-9_]*)$/iu
+
+const ARGV_SECRET_FLAG_INLINE_RE =
+  /^--?(?:token|access[-_]?token|api[-_]?key|apikey|secret|client[-_]?secret|password|passwd|auth[-_]?token)=/iu
+const ARGV_SECRET_FLAG_STANDALONE_RE =
+  /^--?(?:token|access[-_]?token|api[-_]?key|apikey|secret|client[-_]?secret|password|passwd|auth[-_]?token)$/iu
+const ARGV_SECRET_LITERAL_RE =
+  /(?:\bBearer\s+\S+|\bsk-[A-Za-z0-9_-]{6,}|\bsge_[A-Za-z0-9_-]{3,}|\bmn_(?:live|test)_[A-Za-z0-9_-]{3,}|\bghp_[A-Za-z0-9]{8,}|\benc:v1:[A-Za-z0-9+/=_.:-]+|[?&](?:token|access_token|api_key|apikey|secret|password)=)/iu
 
 export type UrlQuerySecretMode = 'strip-to-header' | 'reject'
 
@@ -54,6 +74,17 @@ export type UrlScrubOutcome =
     readonly params?: readonly string[]
   }
 
+export type ConnectorScrubErrorCode =
+  | 'mcp-url-invalid'
+  | 'mcp-url-query-secret-forbidden'
+  | 'safe-storage-unavailable'
+  | 'invalid-secret-ref'
+  | 'invalid-secret-value'
+  | 'persistence-unavailable'
+  | 'ERR_ARGV_SECRET_FORBIDDEN'
+  | 'ERR_DANGEROUS_ENV_FORBIDDEN'
+  | 'ERR_SENSITIVE_CWD_FORBIDDEN'
+
 export type ConnectorScrubOutcome =
   | {
     readonly ok: true
@@ -65,13 +96,7 @@ export type ConnectorScrubOutcome =
   }
   | {
     readonly ok: false
-    readonly code:
-      | 'mcp-url-invalid'
-      | 'mcp-url-query-secret-forbidden'
-      | 'safe-storage-unavailable'
-      | 'invalid-secret-ref'
-      | 'invalid-secret-value'
-      | 'persistence-unavailable'
+    readonly code: ConnectorScrubErrorCode
   }
 
 function normalizeRefSegment(raw: string): string {
@@ -122,6 +147,84 @@ export function isSensitiveHeaderKeyName(name: string): boolean {
 
 export function isSensitiveEnvKeyName(name: string): boolean {
   return SENSITIVE_ENV_KEY_RE.test(name.trim())
+}
+
+export function isDangerousUserEnvKeyName(name: string): boolean {
+  return DANGEROUS_USER_ENV_KEY_RE.test(name.trim())
+}
+
+export function hasSecretInArgv(args: readonly string[]): boolean {
+  for (const rawArg of args) {
+    if (typeof rawArg !== 'string') continue
+    const trimmed = rawArg.trim()
+    if (trimmed === '') continue
+    if (
+      ARGV_SECRET_FLAG_INLINE_RE.test(trimmed)
+      || ARGV_SECRET_FLAG_STANDALONE_RE.test(trimmed)
+      || ARGV_SECRET_LITERAL_RE.test(trimmed)
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+function canonicalWithAncestors(target: string): string {
+  const pending: string[] = []
+  let current = resolve(target)
+  for (;;) {
+    try {
+      const canonical = realpathSync.native(current)
+      return pending.length === 0 ? canonical : resolve(canonical, ...[...pending].reverse())
+    } catch {
+      const parent = dirname(current)
+      if (parent === current) return resolve(target)
+      pending.push(current.slice(parent.length + sep.length))
+      current = parent
+    }
+  }
+}
+
+export function isSensitiveConnectorCwd(
+  rawCwd: string,
+  options: { readonly homeDir?: string; readonly protectedRoots?: readonly string[] } = {},
+): boolean {
+  const trimmed = rawCwd.trim()
+  if (trimmed === '') return false
+  if (trimmed.includes('\u0000')) return true
+
+  const home = options.homeDir ?? homedir()
+  const expanded = trimmed === '~'
+    ? home
+    : trimmed.startsWith('~/') || trimmed.startsWith('~\\')
+      ? join(home, trimmed.slice(2))
+      : trimmed
+  if (!isAbsolute(expanded)) return false
+
+  const canonicalCwd = canonicalWithAncestors(expanded)
+  const canonicalHome = canonicalWithAncestors(home)
+
+  const forbiddenCandidates = [
+    join(canonicalHome, '.ssh'),
+    join(canonicalHome, 'Library', 'Keychains'),
+    join(canonicalHome, '.gnupg'),
+    join(canonicalHome, '.aws'),
+    join(canonicalHome, '.kube'),
+    '/etc',
+    '/private/etc',
+    '/System',
+    '/private/var/db',
+    ...(options.protectedRoots ?? []),
+  ]
+
+  for (const forbidden of forbiddenCandidates) {
+    if (typeof forbidden !== 'string' || forbidden.trim() === '') continue
+    const canonicalForbidden = canonicalWithAncestors(forbidden)
+    if (isUnderRoot(canonicalCwd, canonicalForbidden)) {
+      return true
+    }
+  }
+  return false
 }
 
 export function scrubUrlQuerySecrets(
@@ -197,10 +300,35 @@ export function scrubConnectorSecrets(
     readonly url?: string
     readonly headers?: Readonly<Record<string, string | undefined | null>>
     readonly env?: Readonly<Record<string, string | undefined | null>>
+    readonly args?: readonly string[]
+    readonly cwd?: string
+    readonly homeDir?: string
+    readonly protectedRoots?: readonly string[]
     readonly querySecretMode?: UrlQuerySecretMode
   },
   vault: ConnectorSecretVault,
 ): ConnectorScrubOutcome {
+  if (input.args !== undefined && hasSecretInArgv(input.args)) {
+    return { ok: false, code: 'ERR_ARGV_SECRET_FORBIDDEN' }
+  }
+  if (
+    input.cwd !== undefined
+    && isSensitiveConnectorCwd(input.cwd, {
+      ...(input.homeDir === undefined ? {} : { homeDir: input.homeDir }),
+      ...(input.protectedRoots === undefined ? {} : { protectedRoots: input.protectedRoots }),
+    })
+  ) {
+    return { ok: false, code: 'ERR_SENSITIVE_CWD_FORBIDDEN' }
+  }
+  if (input.env !== undefined) {
+    for (const [rawKey, rawVal] of Object.entries(input.env)) {
+      if (rawVal === undefined || rawVal === null) continue
+      if (isDangerousUserEnvKeyName(rawKey)) {
+        return { ok: false, code: 'ERR_DANGEROUS_ENV_FORBIDDEN' }
+      }
+    }
+  }
+
   const scrubbedRefs = new Set<string>()
   let cleanedUrl: string | undefined = input.url
   let strippedQueryParams: readonly string[] = []
@@ -259,7 +387,6 @@ export function scrubConnectorSecrets(
   const sanitizedEnv: Record<string, string> = {}
   if (input.env !== undefined) {
     for (const [rawKey, rawVal] of Object.entries(input.env)) {
-      // Drop undefined / null keys so they never serialize or become "undefined".
       if (rawVal === undefined || rawVal === null) continue
       const key = rawKey.trim()
       if (key === '') continue
@@ -365,18 +492,5 @@ export function projectConnectorForRenderer(
 }
 
 export function scrubSecretsFromText(text: string, knownSecrets: readonly string[] = []): string {
-  let out = text
-  const candidates = new Set<string>()
-  for (const secret of knownSecrets) {
-    if (typeof secret !== 'string' || secret.length < 4) continue
-    candidates.add(secret)
-    candidates.add(encodeURIComponent(secret))
-  }
-  for (const secret of [...candidates].sort((a, b) => b.length - a.length)) {
-    out = out.replaceAll(secret, '[REDACTED]')
-  }
-  out = out.replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}/giu, '$1[REDACTED]')
-  out = out.replace(/([?&](?:token|access_token|api_key|apikey|secret|client_secret|auth|password|sig)=)[^&\s"']+/giu, '$1[REDACTED]')
-  out = out.replace(/\b(?:sge_|sk-[A-Za-z0-9_-]{6,}|mn_(?:live|test)_[A-Za-z0-9_-]{4,}|ghp_[A-Za-z0-9]{8,})\S*/gu, '[REDACTED]')
-  return out
+  return createRedactingRingLogger({ capacity: 1, knownSecrets }).append(text)
 }

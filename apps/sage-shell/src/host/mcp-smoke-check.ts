@@ -17,8 +17,11 @@ import {
   type UnannotatedToolFallback,
   type UniversalTransport,
 } from '../base/mcp-universal-contract.js'
+import { createMcpGovernanceBridge } from './mcp-governance-bridge.js'
 import { createStdioMcpSandbox } from './stdio-mcp-sandbox.js'
 import { createUniversalHttpMcpClient, type RawMcpTool } from './universal-http-mcp-client.js'
+
+export { createMcpGovernanceBridge }
 
 const SECRET_PATTERN_RE = /(?:\bBearer\s+[A-Za-z0-9._~+/=-]{8,}|\bsge_[A-Za-z0-9_-]{4,}|\bmn_(?:live|test)_[A-Za-z0-9_-]{4,}|\bsk-[A-Za-z0-9_-]{8,}|[?&](?:token|access_token|api_key|secret)=)/iu
 
@@ -31,6 +34,7 @@ export interface SmokeCheckInput {
   readonly headers?: Readonly<Record<string, string>>
   readonly toolsets?: readonly string[]
   readonly waitBudgetSec?: number
+  readonly allowPrivateNetwork?: boolean
   readonly command?: string
   readonly args?: readonly string[]
   readonly cwd?: string
@@ -184,6 +188,7 @@ export async function runConnectorSmokeCheck(input: SmokeCheckInput): Promise<Mc
       ...(input.headers === undefined ? {} : { headers: input.headers }),
       ...(input.toolsets === undefined ? {} : { toolsets: input.toolsets }),
       ...(input.waitBudgetSec === undefined ? {} : { waitBudgetSec: input.waitBudgetSec }),
+      ...(input.allowPrivateNetwork === undefined ? {} : { allowPrivateNetwork: input.allowPrivateNetwork }),
       ...(input.fetchImpl === undefined ? {} : { fetchImpl: input.fetchImpl }),
       ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
     })

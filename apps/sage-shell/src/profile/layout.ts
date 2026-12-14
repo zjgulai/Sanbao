@@ -16,6 +16,9 @@ export const SEED_FILES = ['package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yam
 export const HOST_LIB_FILES = [
   'base/record.js',
   'base/probe-log.js',
+  'base/safe-json.js',
+  'base/redacting-ring-logger.js',
+  'base/csv-pii-scrubber.js',
   'base/mcp-tool-classifier.js',
   'base/mcp-universal-contract.js',
   'base/expert-tool-policy-core.js',
@@ -32,6 +35,8 @@ export const HOST_LIB_FILES = [
   'host/approval-relay.js',
   'host/mcp-tool-approval.js',
   'host/progressive-tool-disclosure.js',
+  'host/mcp-circuit-breaker.js',
+  'host/mcp-schema-normalizer.js',
   'host/universal-http-mcp-client.js',
   'host/stdio-mcp-sandbox.js',
   'host/mcp-governance-bridge.js',

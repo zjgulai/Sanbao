@@ -17,6 +17,7 @@ export const MAX_INLINE_FILE_BYTES = 2 * 1024 * 1024
 export const ARTIFACT_ARCHIVE_THRESHOLD_BYTES = 32 * 1024
 export const ARTIFACT_PREVIEW_MAX_BYTES = 4 * 1024
 export const TOOLSET_TRIM_RECOMMENDATION_THRESHOLD = 18
+export const DEFAULT_MATTER_MCP_BUDGET_MICRO_USD = 1_000_000
 
 export type ConnectorTier = 'L1-EMG' | 'L0-UNIVERSAL'
 export type UniversalTransport = 'streamable-http' | 'sse' | 'auto-http' | 'stdio'
@@ -106,6 +107,7 @@ export interface McpAuditRecord {
   readonly durationMs: number
   readonly approvalMode: McpApprovalDecision
   readonly costReceiptUsd: number | null
+  readonly costMicroUsd?: number | null
   readonly artifactSha256: string | null
   readonly tainted: boolean
   readonly status: 'succeeded' | 'failed' | 'async_accepted' | 'denied' | 'cancelled'

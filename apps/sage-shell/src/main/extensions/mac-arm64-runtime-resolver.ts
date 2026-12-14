@@ -9,6 +9,8 @@ import { readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, isAbsolute, join } from 'node:path'
 
+import { compareSemVer, parseSemVer } from '../../base/semver.js'
+
 export type RuntimeBinaryName = 'npx' | 'node' | 'uvx' | 'uv' | 'python3'
 
 export interface MissingRuntimeRemediation {
@@ -33,29 +35,20 @@ const REMEDIATION_ZH: Readonly<Record<RuntimeBinaryName, string>> = Object.freez
   python3: '未检测到 `python3`：请执行 `brew install python` 或通过 Xcode Command Line Tools 安装 Python 3。',
 })
 
-function parseSemverTuple(raw: string): readonly [number, number, number] | null {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)/u.exec(raw.trim())
-  if (match === null) return null
-  return [Number(match[1]), Number(match[2]), Number(match[3])]
-}
-
 function compareSemverDesc(a: string, b: string): number {
-  const ta = parseSemverTuple(a)
-  const tb = parseSemverTuple(b)
-  if (ta === null && tb === null) return b.localeCompare(a, 'en')
-  if (ta === null) return 1
-  if (tb === null) return -1
-  for (let i = 0; i < 3; i += 1) {
-    if (ta[i]! !== tb[i]!) return tb[i]! - ta[i]!
-  }
-  return 0
+  const validA = parseSemVer(a) !== null
+  const validB = parseSemVer(b) !== null
+  if (!validA && !validB) return b.localeCompare(a, 'en')
+  if (!validA) return 1
+  if (!validB) return -1
+  return -compareSemVer(a, b)
 }
 
 function findLatestSemverBinDirs(baseDir: string, suffixSegments: readonly string[]): readonly string[] {
   try {
     const entries = readdirSync(baseDir, { withFileTypes: true })
     const versionNames = entries
-      .filter((entry) => entry.isDirectory() && parseSemverTuple(entry.name) !== null)
+      .filter((entry) => entry.isDirectory() && parseSemVer(entry.name) !== null)
       .map((entry) => entry.name)
       .sort(compareSemverDesc)
     return versionNames.map((version) => join(baseDir, version, ...suffixSegments))

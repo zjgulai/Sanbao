@@ -81,6 +81,8 @@ const REQUIRED_SAGE_CHECKS = [
   'craft-27',
   'ipc-security',
   'wave0-gates-selftest',
+  'skill-and-mcp-security',
+  'skill-and-mcp-security-selftest',
 ]
 
 const FORBIDDEN_IN_SAGE = [

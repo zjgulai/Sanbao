@@ -2158,7 +2158,7 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     const req = payload[0]
     const reqAllowed = new Set([
       'connectorId', 'productSlug', 'tier', 'transport', 'url', 'headers',
-      'toolsets', 'waitBudgetSec', 'command', 'args', 'cwd', 'resolvedPath',
+      'toolsets', 'waitBudgetSec', 'allowPrivateNetwork', 'command', 'args', 'cwd', 'resolvedPath',
       'env', 'unannotatedToolFallback', 'ephemeralSecrets', 'ephemeralCredentials', 'timeoutMs',
     ])
     if (!Object.keys(req).every((k) => reqAllowed.has(k))) return { ok: false, code: 'bridge-payload-invalid' }
@@ -2229,6 +2229,7 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
         ...(headers === undefined ? {} : { headers }),
         ...(Array.isArray(req.toolsets) && req.toolsets.every((t) => typeof t === 'string') ? { toolsets: req.toolsets } : {}),
         ...(typeof req.waitBudgetSec === 'number' && Number.isFinite(req.waitBudgetSec) ? { waitBudgetSec: req.waitBudgetSec } : {}),
+        ...(typeof req.allowPrivateNetwork === 'boolean' ? { allowPrivateNetwork: req.allowPrivateNetwork } : {}),
         ...(typeof req.command === 'string' ? { command: req.command } : {}),
         ...(Array.isArray(req.args) && req.args.every((a) => typeof a === 'string') ? { args: req.args } : {}),
         ...(typeof req.cwd === 'string' ? { cwd: req.cwd } : {}),

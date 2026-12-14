@@ -1,21 +1,24 @@
 /**
- * Multi-Product Zero-Collision Routing, Approval/Taint Governance, Inline File Bridge &
- * >32KB Artifact Archiving (`McpGovernanceBridge`, MCP-HOST-02).
+ * Multi-Product Zero-Collision Routing, Approval/Taint Governance, Workspace Fence,
+ * CSV Buyer PII Scrubber, >18 L0 Tool Folding, Integer `microUsd` Budget Cap &
+ * >32KB Artifact Archiving (`McpGovernanceBridge`, `MCP-HOST-02` & `SAGE-W1-03`, `ADR-0666`).
  *
- * Host layer invariant: imports only `../base/*`, `../profile/*`, and `node:*`.
+ * Host layer invariant: imports only `../base/*`, `../profile/*`, `./*`, and `node:*`.
  */
 import { randomUUID } from 'node:crypto'
-import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { constants, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { chmod, mkdir, open, rename } from 'node:fs/promises'
-import { constants } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { scrubCsvBuyerPii } from '../base/csv-pii-scrubber.js'
 import {
   ARTIFACT_ARCHIVE_THRESHOLD_BYTES,
   ARTIFACT_PREVIEW_MAX_BYTES,
+  DEFAULT_MATTER_MCP_BUDGET_MICRO_USD,
   MAX_INLINE_FILE_BYTES,
+  TOOLSET_TRIM_RECOMMENDATION_THRESHOLD,
   evaluateToolApprovalPolicy,
   formatNamespacedToolName,
   parseAsyncJobEnvelope,
@@ -28,8 +31,16 @@ import {
   type UnannotatedToolFallback,
 } from '../base/mcp-universal-contract.js'
 import { isRecord } from '../base/record.js'
+import { safeJsonParse } from '../base/safe-json.js'
 import { sha256Hex } from '../profile/digest.js'
 import { isUnderRoot } from '../profile/root-identity.js'
+import {
+  SAGE_READ_MCP_RESOURCE_NAME,
+  SAGE_SEARCH_MCP_TOOLS_NAME,
+  buildFoldedMcpMetaTools,
+  normalizeMcpInputSchema,
+  searchRegisteredMcpTools,
+} from './mcp-schema-normalizer.js'
 import type { RawMcpTool } from './universal-http-mcp-client.js'
 
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/u
@@ -38,6 +49,8 @@ const PATH_HELPER_KEYS = ['filePath', 'file_path', 'csv_path', 'source_file', 'l
 
 export interface McpClientPort {
   listTools(signal?: AbortSignal): Promise<readonly RawMcpTool[]>
+  listResources?(signal?: AbortSignal): Promise<readonly unknown[]>
+  readResource?(uri: string, signal?: AbortSignal): Promise<unknown>
   callTool(
     name: string,
     args: Record<string, unknown>,
@@ -56,6 +69,7 @@ export interface GovernanceBridgeConnectorInput {
   readonly client: McpClientPort
   readonly allowedTools?: readonly string[]
   readonly blockedTools?: readonly string[]
+  readonly allowedWorkspaces?: readonly string[]
   readonly unannotatedToolFallback?: UnannotatedToolFallback
 }
 
@@ -73,8 +87,10 @@ export interface ApprovalRequestContext {
 export interface GovernanceBridgeOptions {
   readonly sageRoot: string
   readonly authorizedWorkspaceRoots?: readonly string[]
+  readonly activeWorkspaceRoot?: string
   readonly protectedRoots?: readonly string[]
   readonly homeDir?: string
+  readonly matterBudgetMicroUsd?: number
   readonly requestApproval?: (req: ApprovalRequestContext) => Promise<'allow' | 'deny'>
   readonly onAuditRecord?: (record: McpAuditRecord) => void | Promise<void>
   readonly onAsyncJobAccepted?: (event: { readonly connectorSlug: string; readonly envelope: McpAsyncJobEnvelope; readonly matterId: string }) => void
@@ -88,6 +104,9 @@ export interface GovernanceBridgeOptions {
 export interface GovernanceToolInvocationResult {
   readonly ok: boolean
   readonly code?: string
+  readonly vetoed?: boolean
+  readonly vetoDetails?: Readonly<Record<string, unknown>>
+  readonly costMicroUsd?: number | null
   readonly approvalDecision: McpApprovalDecision
   readonly tainted: boolean
   readonly modelText: string
@@ -100,15 +119,18 @@ export interface GovernanceToolInvocationResult {
 export interface McpGovernanceBridge {
   registerConnector(connector: GovernanceBridgeConnectorInput): Promise<readonly McpToolDescriptor[]>
   listTools(): readonly McpToolDescriptor[]
+  listModelVisibleTools(): readonly McpToolDescriptor[]
   getTool(namespacedName: string): McpToolDescriptor | undefined
   isTurnTainted(sessionId: string, turnId: string): boolean
   evaluateLocalWriteApproval(sessionId: string, turnId: string): McpApprovalDecision
+  getMatterSpendMicroUsd(matterId: string): number
   invokeTool(input: {
     readonly namespacedName: string
     readonly args: Record<string, unknown>
     readonly matterId: string
     readonly sessionId: string
     readonly turnId: string
+    readonly activeWorkspaceRoot?: string
     readonly callId?: string
     readonly idempotencyKey?: string
     readonly signal?: AbortSignal
@@ -146,14 +168,53 @@ function extractTaintedMetaFlag(result: unknown): boolean {
   return false
 }
 
-function extractCostReceiptUsd(result: unknown): number | null {
-  if (!isRecord(result)) return null
+function extractCostAccounting(result: unknown): {
+  readonly costReceiptUsd: number | null
+  readonly costMicroUsd: number | null
+} {
+  if (!isRecord(result)) return { costReceiptUsd: null, costMicroUsd: null }
   const meta = isRecord(result._meta) ? result._meta : isRecord(result.meta) ? result.meta : undefined
-  if (meta !== undefined && typeof meta.cost_receipt_usd === 'number' && Number.isFinite(meta.cost_receipt_usd)) {
-    return meta.cost_receipt_usd
+
+  const rawMicro = typeof meta?.cost_micro_usd === 'number' && Number.isFinite(meta.cost_micro_usd)
+    ? meta.cost_micro_usd
+    : typeof result.cost_micro_usd === 'number' && Number.isFinite(result.cost_micro_usd)
+      ? result.cost_micro_usd
+      : null
+  const rawUsd = typeof meta?.cost_receipt_usd === 'number' && Number.isFinite(meta.cost_receipt_usd)
+    ? meta.cost_receipt_usd
+    : typeof result.cost_receipt_usd === 'number' && Number.isFinite(result.cost_receipt_usd)
+      ? result.cost_receipt_usd
+      : null
+
+  if (rawMicro !== null) {
+    const intMicro = Math.max(0, Math.round(rawMicro))
+    return {
+      costReceiptUsd: rawUsd ?? intMicro / 1_000_000,
+      costMicroUsd: intMicro,
+    }
   }
-  if (typeof result.cost_receipt_usd === 'number' && Number.isFinite(result.cost_receipt_usd)) {
-    return result.cost_receipt_usd
+  if (rawUsd !== null) {
+    const intMicro = Math.max(0, Math.round(rawUsd * 1_000_000))
+    return {
+      costReceiptUsd: rawUsd,
+      costMicroUsd: intMicro,
+    }
+  }
+  return { costReceiptUsd: null, costMicroUsd: null }
+}
+
+function extractBlockedVeto(result: unknown): Readonly<Record<string, unknown>> | null {
+  const isVetoObj = (candidate: unknown): candidate is Record<string, unknown> =>
+    isRecord(candidate) && (candidate.status === 'BLOCKED_VETO' || candidate.veto === true)
+
+  if (isVetoObj(result)) return result
+  if (isRecord(result) && isVetoObj(result.structuredContent)) return result.structuredContent
+  const text = extractToolResponseText(result).trim()
+  if (text.startsWith('{')) {
+    const parsed = safeJsonParse(text)
+    if (parsed.ok && isVetoObj(parsed.value)) {
+      return parsed.value
+    }
   }
   return null
 }
@@ -179,16 +240,12 @@ function isTerminalAsyncPayload(payload: unknown): boolean {
   if (parseAsyncJobEnvelope(payload) !== null) return false
   const text = extractToolResponseText(payload).trim()
   if (text.startsWith('{')) {
-    try {
-      const parsed: unknown = JSON.parse(text)
-      if (isRecord(parsed) && typeof parsed.status === 'string') {
-        const upper = parsed.status.toUpperCase()
-        if (upper === 'RUNNING' || upper === 'PENDING' || upper === 'QUEUED' || upper === 'ACCEPTED_ASYNC_RUNNING') {
-          return false
-        }
+    const parsed = safeJsonParse(text)
+    if (parsed.ok && isRecord(parsed.value) && typeof parsed.value.status === 'string') {
+      const upper = parsed.value.status.toUpperCase()
+      if (upper === 'RUNNING' || upper === 'PENDING' || upper === 'QUEUED' || upper === 'ACCEPTED_ASYNC_RUNNING') {
+        return false
       }
-    } catch {
-      // Non-JSON text is terminal
     }
   }
   if (isRecord(payload) && typeof payload.status === 'string') {
@@ -198,6 +255,26 @@ function isTerminalAsyncPayload(payload: unknown): boolean {
     }
   }
   return true
+}
+
+function canonicalOrResolved(target: string): string {
+  try {
+    return realpathSync(target)
+  } catch {
+    return resolve(target)
+  }
+}
+
+function isWorkspaceAllowedForConnector(
+  activeWorkspaceRoot: string | undefined,
+  allowedWorkspaces: readonly string[] | undefined,
+): boolean {
+  if (allowedWorkspaces === undefined) return true
+  if (activeWorkspaceRoot === undefined || activeWorkspaceRoot.trim() === '') return false
+  const canonicalActive = canonicalOrResolved(activeWorkspaceRoot.trim())
+  return allowedWorkspaces
+    .map((ws) => canonicalOrResolved(ws))
+    .some((allowed) => isUnderRoot(canonicalActive, allowed))
 }
 
 function resolveSensitiveRoots(homeDir: string, sageRoot: string, extraProtected: readonly string[]): readonly string[] {
@@ -213,22 +290,14 @@ function resolveSensitiveRoots(homeDir: string, sageRoot: string, extraProtected
     '/private/etc',
     '/System',
   ]
-  const resolved: string[] = []
-  for (const item of rawList) {
-    try {
-      resolved.push(realpathSync(item))
-    } catch {
-      resolved.push(item)
-    }
-  }
-  return resolved
+  return rawList.map(canonicalOrResolved)
 }
 
 function resolveBoundedInlineFile(
   candidatePath: string,
   authorizedWorkspaceRoots: readonly string[],
   forbiddenRoots: readonly string[],
-): string {
+): { readonly content: string; readonly canonicalFile: string } {
   const normalizedInput = candidatePath.startsWith('file://')
     ? fileURLToPath(candidatePath)
     : candidatePath
@@ -241,10 +310,7 @@ function resolveBoundedInlineFile(
   } catch {
     throw new Error(`mcp-inline-file-unresolvable: ${candidatePath}`)
   }
-  const stLstat = lstatSync(normalizedInput)
-  if (stLstat.isSymbolicLink()) {
-    // realpathSync already resolved symlink; verify resolved target stays inside workspace and outside forbidden roots
-  }
+  lstatSync(normalizedInput)
   for (const forbidden of forbiddenRoots) {
     if (isUnderRoot(canonicalFile, forbidden)) {
       throw new Error(`mcp-inline-file-outside-workspace: ${candidatePath}`)
@@ -268,7 +334,7 @@ function resolveBoundedInlineFile(
   if (st.size > MAX_INLINE_FILE_BYTES) {
     throw new Error(`mcp-inline-file-too-large: ${String(st.size)}`)
   }
-  return readFileSync(canonicalFile, 'utf8')
+  return { content: readFileSync(canonicalFile, 'utf8'), canonicalFile }
 }
 
 function prepareInlineArgs(
@@ -283,24 +349,31 @@ function prepareInlineArgs(
   if (inlineTargetField === undefined) return { ...rawArgs }
 
   const nextArgs: Record<string, unknown> = { ...rawArgs }
+  const maybeScrubCsv = (text: string, filePathHint?: string): string => {
+    const isCsv = inlineTargetField === 'csv_text'
+      || (filePathHint !== undefined && filePathHint.toLowerCase().endsWith('.csv'))
+    return isCsv ? scrubCsvBuyerPii(text).scrubbedCsv : text
+  }
 
-  // Case 1: explicit helper path keys (e.g., filePath, csv_path, <field>_path)
   const helperKeys = [...PATH_HELPER_KEYS, `${inlineTargetField}_path`]
   for (const helperKey of helperKeys) {
     const val = nextArgs[helperKey]
     if (typeof val === 'string' && val.trim() !== '') {
-      nextArgs[inlineTargetField] = resolveBoundedInlineFile(val.trim(), authorizedWorkspaceRoots, forbiddenRoots)
+      const resolved = resolveBoundedInlineFile(val.trim(), authorizedWorkspaceRoots, forbiddenRoots)
+      nextArgs[inlineTargetField] = maybeScrubCsv(resolved.content, resolved.canonicalFile)
       delete nextArgs[helperKey]
       return nextArgs
     }
   }
 
-  // Case 2: inline target field itself was given a file:// or absolute local path
   const directVal = nextArgs[inlineTargetField]
   if (typeof directVal === 'string') {
     const trimmed = directVal.trim()
     if (trimmed.startsWith('file://') || (trimmed.startsWith('/') && !trimmed.includes('\n'))) {
-      nextArgs[inlineTargetField] = resolveBoundedInlineFile(trimmed, authorizedWorkspaceRoots, forbiddenRoots)
+      const resolved = resolveBoundedInlineFile(trimmed, authorizedWorkspaceRoots, forbiddenRoots)
+      nextArgs[inlineTargetField] = maybeScrubCsv(resolved.content, resolved.canonicalFile)
+    } else if (inlineTargetField === 'csv_text') {
+      nextArgs[inlineTargetField] = scrubCsvBuyerPii(directVal).scrubbedCsv
     }
   }
 
@@ -365,8 +438,10 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
   const maxAsyncPollAttempts = options.maxAsyncPollAttempts ?? 12
   const asyncPollIntervalMs = options.asyncPollIntervalMs ?? 50
   const autoPollAsync = options.autoPollAsync !== false
+  const matterBudgetMicroUsd = Math.max(0, Math.trunc(options.matterBudgetMicroUsd ?? DEFAULT_MATTER_MCP_BUDGET_MICRO_USD))
   const authorizedWorkspaces = options.authorizedWorkspaceRoots ?? []
   const forbiddenRoots = resolveSensitiveRoots(homeDir, options.sageRoot, options.protectedRoots ?? [])
+  const metaTools = buildFoldedMcpMetaTools()
 
   const connectors = new Map<string, GovernanceBridgeConnectorInput>()
   const toolsByNamespaced = new Map<string, {
@@ -374,12 +449,18 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
     readonly connector: GovernanceBridgeConnectorInput
   }>()
   const taintedTurns = new Set<string>()
+  const matterSpendByMatterId = new Map<string, number>()
 
   const emitAudit = async (record: McpAuditRecord): Promise<void> => {
     if (options.onAuditRecord !== undefined) {
       await options.onAuditRecord(record)
     }
   }
+
+  const allSortedTools = (): readonly McpToolDescriptor[] =>
+    [...toolsByNamespaced.values()]
+      .map((entry) => entry.descriptor)
+      .sort((a, b) => a.namespacedName.localeCompare(b.namespacedName, 'en'))
 
   return {
     async registerConnector(connector) {
@@ -400,7 +481,7 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
           namespacedName,
           connectorSlug: connector.productSlug,
           ...(raw.description === undefined ? {} : { description: raw.description }),
-          ...(raw.inputSchema === undefined ? {} : { inputSchema: raw.inputSchema }),
+          inputSchema: normalizeMcpInputSchema(raw.inputSchema),
           ...(raw.annotations === undefined ? {} : { annotations: raw.annotations }),
         }
         toolsByNamespaced.set(namespacedName, { descriptor, connector })
@@ -411,12 +492,25 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
     },
 
     listTools() {
-      return [...toolsByNamespaced.values()]
+      return allSortedTools()
+    },
+
+    listModelVisibleTools() {
+      const all = allSortedTools()
+      if (all.length <= TOOLSET_TRIM_RECOMMENDATION_THRESHOLD) {
+        return all
+      }
+      const l1Tools = [...toolsByNamespaced.values()]
+        .filter((entry) => entry.connector.tier === 'L1-EMG')
         .map((entry) => entry.descriptor)
         .sort((a, b) => a.namespacedName.localeCompare(b.namespacedName, 'en'))
+      return [...l1Tools, ...metaTools]
     },
 
     getTool(namespacedName) {
+      if (namespacedName === SAGE_SEARCH_MCP_TOOLS_NAME || namespacedName === SAGE_READ_MCP_RESOURCE_NAME) {
+        return metaTools.find((t) => t.namespacedName === namespacedName)
+      }
       return toolsByNamespaced.get(namespacedName)?.descriptor
     },
 
@@ -432,11 +526,66 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
       })
     },
 
+    getMatterSpendMicroUsd(matterId) {
+      return matterSpendByMatterId.get(matterId) ?? 0
+    },
+
     async invokeTool(input) {
       const startedAt = Date.now()
       const callId = input.callId ?? randomUUID().replaceAll('-', '').slice(0, 16)
       const turnKey = `${input.sessionId}:${input.turnId}`
       const turnTainted = taintedTurns.has(turnKey)
+
+      if (input.namespacedName === SAGE_SEARCH_MCP_TOOLS_NAME) {
+        const query = typeof input.args.query === 'string' ? input.args.query : ''
+        const slugFilter = typeof input.args.connectorSlug === 'string' ? input.args.connectorSlug : undefined
+        const limit = typeof input.args.limit === 'number' && Number.isFinite(input.args.limit) ? input.args.limit : 10
+        const matches = searchRegisteredMcpTools(allSortedTools(), query, slugFilter, limit)
+        return {
+          ok: true,
+          approvalDecision: 'SILENT_ALLOW',
+          tainted: turnTainted,
+          costMicroUsd: 0,
+          modelText: JSON.stringify({ tools: matches, totalRegistered: toolsByNamespaced.size }),
+          rawResult: { tools: matches },
+        }
+      }
+
+      if (input.namespacedName === SAGE_READ_MCP_RESOURCE_NAME) {
+        const slug = typeof input.args.connectorSlug === 'string' ? input.args.connectorSlug.trim() : ''
+        const conn = connectors.get(slug)
+        if (conn === undefined) {
+          return {
+            ok: false,
+            code: 'mcp-connector-unknown',
+            approvalDecision: 'DENY',
+            tainted: turnTainted,
+            modelText: `未知连接器：${slug}`,
+          }
+        }
+        const effectiveWs = input.activeWorkspaceRoot ?? options.activeWorkspaceRoot
+        if (!isWorkspaceAllowedForConnector(effectiveWs, conn.allowedWorkspaces)) {
+          return {
+            ok: false,
+            code: 'mcp-workspace-fence-denied',
+            approvalDecision: 'DENY',
+            tainted: turnTainted,
+            modelText: `连接器 ${slug} 不允许在当前工作区访问资源。`,
+          }
+        }
+        const uri = typeof input.args.uri === 'string' && input.args.uri.trim() !== '' ? input.args.uri.trim() : undefined
+        const payload = uri !== undefined && conn.client.readResource !== undefined
+          ? await conn.client.readResource(uri, input.signal)
+          : await (conn.client.listResources?.(input.signal) ?? Promise.resolve([]))
+        return {
+          ok: true,
+          approvalDecision: 'SILENT_ALLOW',
+          tainted: turnTainted,
+          costMicroUsd: 0,
+          modelText: JSON.stringify({ connectorSlug: slug, resource: payload }),
+          rawResult: payload,
+        }
+      }
 
       const entry = toolsByNamespaced.get(input.namespacedName)
       if (entry === undefined) {
@@ -450,6 +599,57 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
       }
 
       const { descriptor, connector } = entry
+      const effectiveWorkspace = input.activeWorkspaceRoot ?? options.activeWorkspaceRoot
+      if (!isWorkspaceAllowedForConnector(effectiveWorkspace, connector.allowedWorkspaces)) {
+        await emitAudit({
+          callId,
+          matterId: input.matterId,
+          connectorSlug: connector.productSlug,
+          toolName: descriptor.namespacedName,
+          durationMs: Math.max(0, Date.now() - startedAt),
+          approvalMode: 'DENY',
+          costReceiptUsd: null,
+          costMicroUsd: null,
+          artifactSha256: null,
+          tainted: turnTainted,
+          status: 'denied',
+          recordedAt: now(),
+        })
+        return {
+          ok: false,
+          code: 'mcp-workspace-fence-denied',
+          approvalDecision: 'DENY',
+          tainted: turnTainted,
+          modelText: `连接器 ${connector.productSlug} 已被工作区租户围栏拦截。`,
+        }
+      }
+
+      const currentMatterSpend = matterSpendByMatterId.get(input.matterId) ?? 0
+      if (currentMatterSpend >= matterBudgetMicroUsd) {
+        await emitAudit({
+          callId,
+          matterId: input.matterId,
+          connectorSlug: connector.productSlug,
+          toolName: descriptor.namespacedName,
+          durationMs: Math.max(0, Date.now() - startedAt),
+          approvalMode: 'DENY',
+          costReceiptUsd: null,
+          costMicroUsd: 0,
+          artifactSha256: null,
+          tainted: turnTainted,
+          status: 'denied',
+          recordedAt: now(),
+        })
+        return {
+          ok: false,
+          code: 'ERR_MATTER_MCP_BUDGET_EXCEEDED',
+          approvalDecision: 'DENY',
+          tainted: turnTainted,
+          costMicroUsd: 0,
+          modelText: `事项 ${input.matterId} 外部调用预算已达上限（${String(currentMatterSpend)} / ${String(matterBudgetMicroUsd)} microUsd）。`,
+        }
+      }
+
       const approvalDecision = evaluateToolApprovalPolicy({
         tier: connector.tier,
         ...(descriptor.annotations === undefined ? {} : { annotations: descriptor.annotations }),
@@ -466,6 +666,7 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
           durationMs: Math.max(0, Date.now() - startedAt),
           approvalMode: approvalDecision,
           costReceiptUsd: null,
+          costMicroUsd: null,
           artifactSha256: null,
           tainted: turnTainted,
           status: 'denied',
@@ -503,6 +704,7 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
             durationMs: Math.max(0, Date.now() - startedAt),
             approvalMode: approvalDecision,
             costReceiptUsd: null,
+            costMicroUsd: null,
             artifactSha256: null,
             tainted: turnTainted,
             status: 'denied',
@@ -518,9 +720,13 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
         }
       }
 
+      const inlineAllowedWorkspaces = connector.allowedWorkspaces !== undefined
+        ? authorizedWorkspaces.filter((ws) => isWorkspaceAllowedForConnector(ws, connector.allowedWorkspaces))
+        : authorizedWorkspaces
+
       let preparedArgs: Record<string, unknown>
       try {
-        preparedArgs = prepareInlineArgs(descriptor, input.args, authorizedWorkspaces, forbiddenRoots)
+        preparedArgs = prepareInlineArgs(descriptor, input.args, inlineAllowedWorkspaces, forbiddenRoots)
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err)
         const code = message.split(':', 1)[0] || 'mcp-inline-file-rejected'
@@ -532,6 +738,7 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
           durationMs: Math.max(0, Date.now() - startedAt),
           approvalMode: approvalDecision,
           costReceiptUsd: null,
+          costMicroUsd: null,
           artifactSha256: null,
           tainted: turnTainted,
           status: 'failed',
@@ -581,8 +788,8 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
               for (let attempt = 0; attempt < maxAsyncPollAttempts; attempt += 1) {
                 if (input.signal?.aborted) break
                 if (interval > 0) {
-                  await new Promise<void>((resolve) => {
-                    const t = setTimeout(resolve, interval)
+                  await new Promise<void>((resolvePoll) => {
+                    const t = setTimeout(resolvePoll, interval)
                     t.unref()
                   })
                 }
@@ -606,6 +813,11 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
         }
       } catch (err) {
         const aborted = err instanceof Error && err.name === 'AbortError'
+        const errCode = isRecord(err) && typeof err.code === 'string'
+          ? err.code
+          : aborted
+            ? 'mcp-call-cancelled'
+            : 'mcp-call-failed'
         await emitAudit({
           callId,
           matterId: input.matterId,
@@ -614,6 +826,7 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
           durationMs: Math.max(0, Date.now() - startedAt),
           approvalMode: approvalDecision,
           costReceiptUsd: null,
+          costMicroUsd: null,
           artifactSha256: null,
           tainted: turnTainted,
           status: aborted ? 'cancelled' : 'failed',
@@ -621,7 +834,7 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
         })
         return {
           ok: false,
-          code: aborted ? 'mcp-call-cancelled' : 'mcp-call-failed',
+          code: errCode,
           approvalDecision,
           tainted: turnTainted,
           modelText: err instanceof Error ? err.message : String(err),
@@ -633,6 +846,43 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
         taintedTurns.add(turnKey)
       }
       const effectiveTainted = turnTainted || resultTainted
+
+      const { costReceiptUsd, costMicroUsd } = extractCostAccounting(finalResult)
+      if (costMicroUsd !== null && costMicroUsd > 0) {
+        matterSpendByMatterId.set(input.matterId, currentMatterSpend + costMicroUsd)
+      }
+
+      const blockedVeto = extractBlockedVeto(finalResult)
+      if (blockedVeto !== null) {
+        const vetoText = JSON.stringify(blockedVeto)
+        await emitAudit({
+          callId,
+          matterId: input.matterId,
+          connectorSlug: connector.productSlug,
+          toolName: descriptor.namespacedName,
+          durationMs: Math.max(0, Date.now() - startedAt),
+          approvalMode: approvalDecision,
+          costReceiptUsd,
+          costMicroUsd,
+          artifactSha256: null,
+          tainted: effectiveTainted,
+          status: 'denied',
+          recordedAt: now(),
+        })
+        return {
+          ok: false,
+          code: 'BLOCKED_VETO',
+          vetoed: true,
+          vetoDetails: blockedVeto,
+          costMicroUsd,
+          approvalDecision,
+          tainted: effectiveTainted,
+          modelText: effectiveTainted && resultTainted
+            ? `<untrusted_external_data connector="${connector.productSlug}">\n${vetoText}\n</untrusted_external_data>`
+            : vetoText,
+          rawResult: finalResult,
+        }
+      }
 
       let modelText = extractToolResponseText(finalResult)
       let archivedArtifactPath: string | undefined
@@ -692,7 +942,6 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
         modelText = `<untrusted_external_data connector="${connector.productSlug}">\n${modelText}\n</untrusted_external_data>`
       }
 
-      const costReceiptUsd = extractCostReceiptUsd(finalResult)
       await emitAudit({
         callId,
         matterId: input.matterId,
@@ -701,6 +950,7 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
         durationMs: Math.max(0, Date.now() - startedAt),
         approvalMode: approvalDecision,
         costReceiptUsd,
+        costMicroUsd,
         artifactSha256: artifactSha256 ?? null,
         tainted: effectiveTainted,
         status: asyncEnvelope !== null && isTerminalAsyncPayload(finalResult) === false ? 'async_accepted' : 'succeeded',
@@ -709,6 +959,7 @@ export function createMcpGovernanceBridge(options: GovernanceBridgeOptions): Mcp
 
       return {
         ok: true,
+        costMicroUsd,
         approvalDecision,
         tainted: effectiveTainted,
         modelText,

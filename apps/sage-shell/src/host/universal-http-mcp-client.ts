@@ -1,17 +1,13 @@
 /**
- * Tri-state Universal HTTP MCP Client (MCP-HOST-02):
- * - Streamable HTTP (`2025-03-26`) primary with `Mcp-Session-Id` lifecycle (`DELETE` on close)
- *   and dual `application/json` / `text/event-stream` (`notifications/progress`) support.
+ * Tri-state Universal HTTP MCP Client (`MCP-HOST-02` & `SAGE-W1-03`, `ADR-0666`):
+ * - Streamable HTTP (`2025-03-26`) primary with `Mcp-Session-Id` lifecycle (`DELETE` on close),
+ *   transparent container hot-reload session re-handshake (`404` / `-32001`), and dual JSON / SSE.
  * - Automatic Legacy SSE (`2024-11-05`) fallback when `transport === 'auto-http'` receives `404/405`.
- * - Enterprise `L1-EMG` context headers (`X-Sage-Actor`, `X-Sage-Workspace`, `X-Sage-Matter-Id`,
- *   `X-Trace-Id`, `X-MCP-Wait-Budget-Sec: 45`, `X-MCP-Toolsets`), `X-Idempotency-Key` on mutations,
- *   and `notifications/cancelled` on `AbortSignal`.
- * - Recognizes `ACCEPTED_ASYNC_RUNNING` 45s handoff envelopes.
- * - SSRF & redirect guardrails: strips all auth headers on cross-origin redirects; forbids sending
- *   secret headers over non-loopback `http://` or URLs carrying query secrets.
+ * - Private-network SSRF block by default (`allowPrivateNetwork: false`), `401 WWW-Authenticate`
+ *   structured OAuth challenge extraction, 3-state circuit breaker (`3` failures -> `60s` open),
+ *   `2500ms` cached `listTools` non-blocking fallback, and deterministic `ERR_MCP_JOB_QUEUE_FULL`.
  */
 import { randomUUID } from 'node:crypto'
-import { isIP } from 'node:net'
 
 import {
   DEFAULT_WAIT_BUDGET_SEC,
@@ -21,37 +17,36 @@ import {
   type McpToolAnnotations,
 } from '../base/mcp-universal-contract.js'
 import { isRecord } from '../base/record.js'
+import { safeJsonParse } from '../base/safe-json.js'
+import {
+  McpCircuitOpenError,
+  McpHttpAuthChallengeError,
+  McpJobQueueFullError,
+  createMcpCircuitBreaker,
+  parseWwwAuthenticateChallenge,
+  stripSensitiveMcpHeaders,
+  validateMcpHttpTargetUrl,
+  type McpCircuitState,
+} from './mcp-circuit-breaker.js'
 
-const SENSITIVE_HEADER_NAMES = new Set([
-  'authorization',
-  'x-mcp-token',
-  'x-api-key',
-  'api-key',
-  'cookie',
-  'proxy-authorization',
-])
-
-const QUERY_SECRET_KEYS = new Set([
-  'token',
-  'access_token',
-  'api_key',
-  'apikey',
-  'secret',
-  'client_secret',
-  'auth',
-  'password',
-  'sig',
-  'signature',
-])
-
-const METADATA_HOSTS = new Set([
-  'metadata',
-  'metadata.google.internal',
-  'instance-data',
-  'instance-data.ec2.internal',
-])
+export {
+  McpCircuitOpenError,
+  McpHttpAuthChallengeError,
+  McpJobQueueFullError,
+  validateMcpHttpTargetUrl as validateMcpHttpTarget,
+  type McpCircuitState,
+  type McpOAuthChallenge,
+} from './mcp-circuit-breaker.js'
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
+const DEFAULT_LIST_TOOLS_CACHE_TIMEOUT_MS = 2_500
+
+class SessionExpiredRpcError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SessionExpiredRpcError'
+  }
+}
 
 export interface RawMcpTool {
   readonly name: string
@@ -68,6 +63,11 @@ export interface UniversalHttpClientOptions {
   readonly headers?: Readonly<Record<string, string>>
   readonly toolsets?: readonly string[]
   readonly waitBudgetSec?: number
+  readonly allowPrivateNetwork?: boolean
+  readonly failureThreshold?: number
+  readonly circuitCooldownMs?: number
+  readonly listToolsTimeoutMs?: number
+  readonly nowMs?: () => number
   readonly contextHeaders?: {
     readonly actor?: string
     readonly workspace?: string
@@ -109,69 +109,8 @@ export interface UniversalHttpMcpClient {
   ): Promise<HttpMcpToolCallResult>
   getSessionId(): string | null
   getTransportUsed(): 'streamable-http' | 'sse' | null
+  getCircuitState(): McpCircuitState
   close(): Promise<void>
-}
-
-function isLoopbackHost(hostname: string): boolean {
-  const bare = hostname.replace(/^\[|\]$/gu, '').toLowerCase()
-  return bare === 'localhost' || bare === '127.0.0.1' || bare === '::1' || bare === '0:0:0:0:0:0:0:1'
-}
-
-function isMetadataOrBlockedIp(hostname: string): boolean {
-  const bare = hostname.replace(/^\[|\]$/gu, '').toLowerCase()
-  if (METADATA_HOSTS.has(bare) || bare.endsWith('.internal')) return true
-  const ipKind = isIP(bare)
-  if (ipKind === 4) {
-    const parts = bare.split('.').map((p) => Number.parseInt(p, 10))
-    if (parts[0] === 169 && parts[1] === 254) return true
-  }
-  if (ipKind === 6 && bare.startsWith('fe80')) return true
-  return false
-}
-
-function hasSensitiveHeaders(headers: Readonly<Record<string, string>>): boolean {
-  return Object.entries(headers).some(([key, val]) => {
-    const lower = key.toLowerCase()
-    return (SENSITIVE_HEADER_NAMES.has(lower) || lower.includes('token') || lower.includes('secret'))
-      && val.trim() !== ''
-  })
-}
-
-function stripSensitiveHeaders(headers: Record<string, string>): Record<string, string> {
-  const cleaned: Record<string, string> = {}
-  for (const [key, val] of Object.entries(headers)) {
-    const lower = key.toLowerCase()
-    if (SENSITIVE_HEADER_NAMES.has(lower) || lower.includes('token') || lower.includes('secret')) {
-      continue
-    }
-    cleaned[key] = val
-  }
-  return cleaned
-}
-
-export function validateMcpHttpTarget(
-  rawUrl: string,
-  headers: Readonly<Record<string, string>>,
-): URL {
-  const parsed = new URL(rawUrl)
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error(`mcp-http-scheme-refused: ${parsed.protocol}`)
-  }
-  if (parsed.username !== '' || parsed.password !== '') {
-    throw new Error('mcp-http-url-credentials-refused')
-  }
-  for (const paramKey of parsed.searchParams.keys()) {
-    if (QUERY_SECRET_KEYS.has(paramKey.trim().toLowerCase())) {
-      throw new Error(`mcp-http-url-query-secret-forbidden: ${paramKey}`)
-    }
-  }
-  if (isMetadataOrBlockedIp(parsed.hostname)) {
-    throw new Error(`mcp-http-ssrf-blocked: ${parsed.hostname}`)
-  }
-  if (parsed.protocol === 'http:' && !isLoopbackHost(parsed.hostname) && hasSensitiveHeaders(headers)) {
-    throw new Error(`mcp-http-plaintext-secret-forbidden: ${parsed.hostname}`)
-  }
-  return parsed
 }
 
 function buildEffectiveUrl(baseUrl: string, tier: ConnectorTier, toolsets?: readonly string[]): string {
@@ -196,6 +135,40 @@ function combineSignals(signal?: AbortSignal, timeoutMs?: number): AbortSignal |
   return signal ?? timeoutSig
 }
 
+function isQueueFullIndicator(textOrCode: unknown): boolean {
+  if (typeof textOrCode === 'number') return textOrCode === -32029
+  if (typeof textOrCode === 'string') {
+    return /ERR_MCP_JOB_QUEUE_FULL|JOB_QUEUE_FULL|QUEUE_FULL/iu.test(textOrCode)
+  }
+  if (isRecord(textOrCode)) {
+    return isQueueFullIndicator(textOrCode.code)
+      || isQueueFullIndicator(textOrCode.status)
+      || isQueueFullIndicator(textOrCode.error)
+      || isQueueFullIndicator(textOrCode.message)
+      || isQueueFullIndicator(textOrCode.data)
+  }
+  return false
+}
+
+function isSessionNotFoundRpcError(errorObj: Record<string, unknown>): boolean {
+  if (errorObj.code === -32001) return true
+  if (typeof errorObj.message === 'string') {
+    return /session[\s_-]*(?:not[\s_-]*found|expired|invalid|unknown)|unknown[\s_-]*session/iu.test(errorObj.message)
+  }
+  return false
+}
+
+function classifyRpcError(errorObj: Record<string, unknown>): Error {
+  const message = typeof errorObj.message === 'string' ? errorObj.message : 'mcp-rpc-error'
+  if (isQueueFullIndicator(errorObj)) {
+    return new McpJobQueueFullError(message)
+  }
+  if (isSessionNotFoundRpcError(errorObj)) {
+    return new SessionExpiredRpcError(message)
+  }
+  return new Error(message)
+}
+
 async function fetchWithRedirectGuard(
   fetchImpl: typeof fetch,
   initialUrl: string,
@@ -204,9 +177,11 @@ async function fetchWithRedirectGuard(
     readonly headers: Record<string, string>
     readonly body?: string
     readonly signal?: AbortSignal
+    readonly allowPrivateNetwork: boolean
   },
 ): Promise<{ readonly response: Response; readonly finalUrl: string; readonly finalHeaders: Record<string, string> }> {
-  let currentUrl = validateMcpHttpTarget(initialUrl, init.headers).toString()
+  const targetOpts = { allowPrivateNetwork: init.allowPrivateNetwork }
+  let currentUrl = validateMcpHttpTargetUrl(initialUrl, init.headers, targetOpts).toString()
   let currentHeaders = { ...init.headers }
   let currentMethod = init.method
   let currentBody = init.body
@@ -228,22 +203,18 @@ async function fetchWithRedirectGuard(
     if (location === null || location.trim() === '') {
       throw new Error(`mcp-http-redirect-missing-location: ${String(response.status)}`)
     }
-    try {
-      await response.body?.cancel()
-    } catch {
-      // Ignore cancel failures
-    }
+    await response.body?.cancel().catch(() => undefined)
 
     const prevOrigin = new URL(currentUrl).origin
     const resolved = new URL(location, currentUrl)
     if (resolved.origin !== prevOrigin) {
-      currentHeaders = stripSensitiveHeaders(currentHeaders)
+      currentHeaders = stripSensitiveMcpHeaders(currentHeaders)
     }
     if (response.status === 303) {
       currentMethod = 'GET'
       currentBody = undefined
     }
-    currentUrl = validateMcpHttpTarget(resolved.toString(), currentHeaders).toString()
+    currentUrl = validateMcpHttpTargetUrl(resolved.toString(), currentHeaders, targetOpts).toString()
   }
 
   throw new Error('mcp-http-too-many-redirects')
@@ -302,19 +273,37 @@ function parseRawTool(raw: unknown): RawMcpTool | null {
   }
 }
 
+function shouldCountAsCircuitFailure(err: unknown, callerSignal?: AbortSignal): boolean {
+  if (callerSignal?.aborted) return false
+  if (err instanceof McpCircuitOpenError) return false
+  if (err instanceof McpHttpAuthChallengeError) return false
+  if (err instanceof McpJobQueueFullError) return false
+  if (err instanceof Error && err.name === 'AbortError' && callerSignal?.aborted) return false
+  return true
+}
+
 export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions): UniversalHttpMcpClient {
   const fetchImpl = options.fetchImpl ?? fetch
+  const allowPrivateNetwork = options.allowPrivateNetwork === true
   const waitBudgetSec = options.waitBudgetSec ?? DEFAULT_WAIT_BUDGET_SEC
+  const listToolsTimeoutMs = options.listToolsTimeoutMs ?? DEFAULT_LIST_TOOLS_CACHE_TIMEOUT_MS
   const baseHeaders: Record<string, string> = { ...(options.headers ?? {}) }
   const initialUrl = buildEffectiveUrl(options.url, options.tier, options.toolsets)
-  validateMcpHttpTarget(initialUrl, baseHeaders)
+  validateMcpHttpTargetUrl(initialUrl, baseHeaders, { allowPrivateNetwork })
+
+  const circuitBreaker = createMcpCircuitBreaker({
+    productSlug: options.productSlug,
+    ...(options.failureThreshold === undefined ? {} : { failureThreshold: options.failureThreshold }),
+    ...(options.circuitCooldownMs === undefined ? {} : { cooldownMs: options.circuitCooldownMs }),
+    ...(options.nowMs === undefined ? {} : { nowMs: options.nowMs }),
+  })
 
   let nextRpcId = 1
   let sessionId: string | null = null
   let transportUsed: 'streamable-http' | 'sse' | null = null
   let protocolVersion: string | null = null
+  let cachedTools: readonly RawMcpTool[] | null = null
 
-  // Legacy SSE channel state
   let sseEndpointUrl: string | null = null
   let sseEndpointHeaders: Record<string, string> = { ...baseHeaders }
   let sseStreamAbort: AbortController | null = null
@@ -322,6 +311,12 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
     readonly resolve: (value: unknown) => void
     readonly reject: (err: Error) => void
   }>()
+
+  const initParams = {
+    protocolVersion: '2025-03-26',
+    capabilities: {},
+    clientInfo: { name: 'sage-desktop-host', version: '0.2.7' },
+  }
 
   const buildRequestHeaders = (extra?: {
     readonly traceId?: string
@@ -372,14 +367,14 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
       if (waiter !== undefined) {
         pendingSseWaiters.delete(msgId)
         if (isRecord(msg.error)) {
-          waiter.reject(new Error(typeof msg.error.message === 'string' ? msg.error.message : 'mcp-rpc-error'))
+          waiter.reject(classifyRpcError(msg.error))
         } else {
           waiter.resolve(msg.result)
         }
       }
       if (targetId !== undefined && msgId === targetId) {
         if (isRecord(msg.error)) {
-          throw new Error(typeof msg.error.message === 'string' ? msg.error.message : 'mcp-rpc-error')
+          throw classifyRpcError(msg.error)
         }
         return msg.result
       }
@@ -394,6 +389,18 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
     let buffer = ''
     let matchedResult: { readonly found: boolean; readonly value?: unknown } = { found: false }
 
+    const consumeFrames = (frames: readonly SseFrame[]): void => {
+      for (const frame of frames) {
+        const parsedOutcome = safeJsonParse(frame.data)
+        if (!parsedOutcome.ok) continue
+        const parsed = parsedOutcome.value
+        const resolved = handleJsonRpcPayload(parsed, targetId)
+        if (resolved !== undefined || (isRecord(parsed) && parsed.id === targetId)) {
+          matchedResult = { found: true, value: resolved }
+        }
+      }
+    }
+
     try {
       for (;;) {
         const chunk = await reader.read()
@@ -401,41 +408,14 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
         buffer += decoder.decode(chunk.value, { stream: true })
         const { frames, rest } = consumeSseBuffer(buffer, false)
         buffer = rest
-        for (const frame of frames) {
-          let parsed: unknown
-          try {
-            parsed = JSON.parse(frame.data)
-          } catch {
-            continue
-          }
-          const resolved = handleJsonRpcPayload(parsed, targetId)
-          if (resolved !== undefined || (isRecord(parsed) && parsed.id === targetId)) {
-            matchedResult = { found: true, value: resolved }
-          }
-        }
+        consumeFrames(frames)
         if (matchedResult.found) break
       }
       if (!matchedResult.found && buffer.trim() !== '') {
-        const { frames } = consumeSseBuffer(buffer, true)
-        for (const frame of frames) {
-          let parsed: unknown
-          try {
-            parsed = JSON.parse(frame.data)
-          } catch {
-            continue
-          }
-          const resolved = handleJsonRpcPayload(parsed, targetId)
-          if (resolved !== undefined || (isRecord(parsed) && parsed.id === targetId)) {
-            matchedResult = { found: true, value: resolved }
-          }
-        }
+        consumeFrames(consumeSseBuffer(buffer, true).frames)
       }
     } finally {
-      try {
-        await reader.cancel()
-      } catch {
-        // Ignore cancel failure
-      }
+      await reader.cancel().catch(() => undefined)
     }
 
     if (!matchedResult.found) {
@@ -454,6 +434,7 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
         headers: buildRequestHeaders({ isJsonRpcPost: true, baseOverride: targetHeaders }),
         body,
         signal: AbortSignal.timeout(3_000),
+        allowPrivateNetwork,
       })
       await response.body?.cancel().catch(() => undefined)
     } catch {
@@ -461,14 +442,36 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
     }
   }
 
+  const throwForNonOkResponse = async (response: Response, prefix: string): Promise<never> => {
+    const wwwAuth = response.headers.get('www-authenticate')
+    const errText = await response.text().catch(() => '')
+    if (response.status === 401) {
+      const challenge = parseWwwAuthenticateChallenge(wwwAuth)
+      throw new McpHttpAuthChallengeError(
+        `${prefix}-401: ${challenge?.error ?? (errText.slice(0, 120) || 'unauthorized')}`,
+        challenge,
+      )
+    }
+    if ((response.status === 429 || response.status === 503) && isQueueFullIndicator(errText)) {
+      throw new McpJobQueueFullError(errText.slice(0, 200))
+    }
+    throw new Error(`${prefix}-${String(response.status)}: ${errText.slice(0, 200)}`)
+  }
+
   const postStreamableRpc = async (
     method: string,
     params: Record<string, unknown>,
-    callOpts?: { readonly signal?: AbortSignal; readonly traceId?: string; readonly idempotencyKey?: string },
+    callOpts?: {
+      readonly signal?: AbortSignal
+      readonly timeoutOverrideMs?: number
+      readonly traceId?: string
+      readonly idempotencyKey?: string
+    },
   ): Promise<{ readonly status: number; readonly result: unknown }> => {
     const id = nextRpcId++
     const body = JSON.stringify({ jsonrpc: '2.0', id, method, params })
-    const combinedSignal = combineSignals(callOpts?.signal, options.timeoutMs)
+    const effectiveTimeout = callOpts?.timeoutOverrideMs ?? options.timeoutMs
+    const combinedSignal = combineSignals(callOpts?.signal, effectiveTimeout)
 
     const onAbort = (): void => {
       void sendStreamableNotification('notifications/cancelled', {
@@ -488,6 +491,7 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
         }),
         body,
         ...(combinedSignal === undefined ? {} : { signal: combinedSignal }),
+        allowPrivateNetwork,
       })
 
       const respSession = response.headers.get('mcp-session-id')
@@ -500,8 +504,7 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
         return { status: response.status, result: undefined }
       }
       if (!response.ok) {
-        const errText = await response.text().catch(() => '')
-        throw new Error(`mcp-http-status-${String(response.status)}: ${errText.slice(0, 200)}`)
+        await throwForNonOkResponse(response, 'mcp-http-status')
       }
 
       const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
@@ -510,11 +513,20 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
         return { status: response.status, result }
       }
 
-      const parsed: unknown = await response.json()
-      if (isRecord(parsed) && isRecord(parsed.error)) {
-        throw new Error(typeof parsed.error.message === 'string' ? parsed.error.message : 'mcp-rpc-error')
+      const rawText = await response.text()
+      const parsedJson = safeJsonParse(rawText)
+      if (!parsedJson.ok) {
+        throw new Error(`mcp-http-invalid-json: ${parsedJson.error}`)
       }
-      return { status: response.status, result: isRecord(parsed) ? parsed.result : parsed }
+      const parsed = parsedJson.value
+      if (isRecord(parsed) && isRecord(parsed.error)) {
+        throw classifyRpcError(parsed.error)
+      }
+      const result = isRecord(parsed) ? parsed.result : parsed
+      if (isQueueFullIndicator(result)) {
+        throw new McpJobQueueFullError('server reported job queue full')
+      }
+      return { status: response.status, result }
     } finally {
       callOpts?.signal?.removeEventListener('abort', onAbort)
     }
@@ -532,7 +544,11 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
       method: 'GET',
       headers: buildRequestHeaders({ isJsonRpcPost: false }),
       signal: sseStreamAbort.signal,
+      allowPrivateNetwork,
     })
+    if (response.status === 401) {
+      await throwForNonOkResponse(response, 'mcp-sse-connect')
+    }
     if (!response.ok || response.body === null) {
       throw new Error(`mcp-sse-connect-failed: ${String(response.status)}`)
     }
@@ -563,8 +579,8 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
               const baseOrigin = new URL(finalUrl).origin
               sseEndpointHeaders = target.origin === baseOrigin
                 ? { ...finalHeaders }
-                : stripSensitiveHeaders(finalHeaders)
-              validateMcpHttpTarget(target.toString(), sseEndpointHeaders)
+                : stripSensitiveMcpHeaders(finalHeaders)
+              validateMcpHttpTargetUrl(target.toString(), sseEndpointHeaders, { allowPrivateNetwork })
               sseEndpointUrl = target.toString()
               if (!endpointResolved) {
                 endpointResolved = true
@@ -572,13 +588,9 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
               }
               continue
             }
-            let parsed: unknown
-            try {
-              parsed = JSON.parse(frame.data)
-            } catch {
-              continue
-            }
-            handleJsonRpcPayload(parsed)
+            const parsedOutcome = safeJsonParse(frame.data)
+            if (!parsedOutcome.ok) continue
+            handleJsonRpcPayload(parsedOutcome.value)
           }
         }
       } catch (err) {
@@ -601,12 +613,17 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
   const postLegacySseRpc = async (
     method: string,
     params: Record<string, unknown>,
-    callOpts?: { readonly signal?: AbortSignal; readonly traceId?: string; readonly idempotencyKey?: string },
+    callOpts?: {
+      readonly signal?: AbortSignal
+      readonly timeoutOverrideMs?: number
+      readonly traceId?: string
+      readonly idempotencyKey?: string
+    },
   ): Promise<unknown> => {
     if (sseEndpointUrl === null) throw new Error('mcp-sse-not-connected')
     const id = nextRpcId++
     const body = JSON.stringify({ jsonrpc: '2.0', id, method, params })
-    const combined = combineSignals(callOpts?.signal, options.timeoutMs)
+    const combined = combineSignals(callOpts?.signal, callOpts?.timeoutOverrideMs ?? options.timeoutMs)
     if (combined?.aborted) throw createAbortError()
 
     const waiterPromise = new Promise<unknown>((resolve, reject) => {
@@ -629,18 +646,22 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
       }),
       body,
       ...(combined === undefined ? {} : { signal: combined }),
+      allowPrivateNetwork,
     })
 
     if (!response.ok) {
       pendingSseWaiters.delete(id)
-      throw new Error(`mcp-sse-post-failed: ${String(response.status)}`)
+      await throwForNonOkResponse(response, 'mcp-sse-post-failed')
     }
     const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
     if (response.status === 200 && contentType.includes('application/json')) {
-      const json: unknown = await response.json()
+      const rawText = await response.text()
       pendingSseWaiters.delete(id)
+      const parsedJson = safeJsonParse(rawText)
+      if (!parsedJson.ok) throw new Error(`mcp-sse-invalid-json: ${parsedJson.error}`)
+      const json = parsedJson.value
       if (isRecord(json) && isRecord(json.error)) {
-        throw new Error(typeof json.error.message === 'string' ? json.error.message : 'mcp-rpc-error')
+        throw classifyRpcError(json.error)
       }
       return isRecord(json) ? json.result : json
     }
@@ -648,36 +669,123 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
     return waiterPromise
   }
 
+  const reinitializeStreamableSession = async (signal?: AbortSignal): Promise<void> => {
+    sessionId = null
+    const reinit = await postStreamableRpc('initialize', initParams, {
+      ...(signal === undefined ? {} : { signal }),
+    })
+    if (reinit.status === 404 || reinit.status === 405) {
+      throw new Error(`mcp-http-status-${String(reinit.status)}`)
+    }
+    const initObj = isRecord(reinit.result) ? reinit.result : {}
+    protocolVersion = typeof initObj.protocolVersion === 'string' ? initObj.protocolVersion : '2025-03-26'
+    await sendStreamableNotification('notifications/initialized', {})
+  }
+
   const dispatchRpc = async (
     method: string,
     params: Record<string, unknown>,
-    callOpts?: { readonly signal?: AbortSignal; readonly traceId?: string; readonly idempotencyKey?: string },
+    callOpts?: {
+      readonly signal?: AbortSignal
+      readonly timeoutOverrideMs?: number
+      readonly traceId?: string
+      readonly idempotencyKey?: string
+      readonly canRetryOnSessionExpiry?: boolean
+    },
   ): Promise<unknown> => {
     if (transportUsed === 'sse') {
       return postLegacySseRpc(method, params, callOpts)
     }
-    const res = await postStreamableRpc(method, params, callOpts)
-    if (res.status === 404 || res.status === 405) {
-      throw new Error(`mcp-http-status-${String(res.status)}`)
+
+    const hadActiveSession = sessionId !== null
+    try {
+      const res = await postStreamableRpc(method, params, callOpts)
+      if (res.status === 404 && hadActiveSession) {
+        await reinitializeStreamableSession(callOpts?.signal)
+        if (callOpts?.canRetryOnSessionExpiry !== true) {
+          throw new Error('mcp-http-session-expired-reinitialized')
+        }
+        const retryRes = await postStreamableRpc(method, params, callOpts)
+        if (retryRes.status === 404 || retryRes.status === 405) {
+          throw new Error(`mcp-http-status-${String(retryRes.status)}`)
+        }
+        return retryRes.result
+      }
+      if (res.status === 404 || res.status === 405) {
+        throw new Error(`mcp-http-status-${String(res.status)}`)
+      }
+      return res.result
+    } catch (err) {
+      if (err instanceof SessionExpiredRpcError && hadActiveSession) {
+        await reinitializeStreamableSession(callOpts?.signal)
+        if (callOpts?.canRetryOnSessionExpiry !== true) {
+          throw err
+        }
+        const retryRes = await postStreamableRpc(method, params, callOpts)
+        if (retryRes.status === 404 || retryRes.status === 405) {
+          throw new Error(`mcp-http-status-${String(retryRes.status)}`)
+        }
+        return retryRes.result
+      }
+      throw err
     }
-    return res.result
+  }
+
+  const executeWithCircuit = async <T>(fn: () => Promise<T>, callerSignal?: AbortSignal): Promise<T> => {
+    circuitBreaker.beforeRequest()
+    try {
+      const out = await fn()
+      circuitBreaker.recordSuccess()
+      return out
+    } catch (err) {
+      if (shouldCountAsCircuitFailure(err, callerSignal)) {
+        circuitBreaker.recordFailure()
+      }
+      throw err
+    }
   }
 
   return {
     async connect(signal) {
-      const startedAt = Date.now()
-      const initParams = {
-        protocolVersion: '2025-03-26',
-        capabilities: {},
-        clientInfo: { name: 'sage-desktop-host', version: '0.2.7' },
-      }
+      return executeWithCircuit(async () => {
+        const startedAt = Date.now()
 
-      if (options.transport === 'sse') {
-        await startLegacySseChannel(signal)
-        transportUsed = 'sse'
-        const initRes = await postLegacySseRpc('initialize', initParams, { ...(signal === undefined ? {} : { signal }) })
-        const initObj = isRecord(initRes) ? initRes : {}
-        protocolVersion = typeof initObj.protocolVersion === 'string' ? initObj.protocolVersion : '2024-11-05'
+        const completeSseHandshake = async (): Promise<HttpMcpConnectInfo> => {
+          await startLegacySseChannel(signal)
+          transportUsed = 'sse'
+          const initRes = await postLegacySseRpc('initialize', initParams, { ...(signal === undefined ? {} : { signal }) })
+          const initObj = isRecord(initRes) ? initRes : {}
+          protocolVersion = typeof initObj.protocolVersion === 'string' ? initObj.protocolVersion : '2024-11-05'
+          await sendStreamableNotification('notifications/initialized', {})
+          const serverInfo = isRecord(initObj.serverInfo)
+            ? {
+              ...(typeof initObj.serverInfo.name === 'string' ? { name: initObj.serverInfo.name } : {}),
+              ...(typeof initObj.serverInfo.version === 'string' ? { version: initObj.serverInfo.version } : {}),
+            }
+            : undefined
+          return {
+            transportUsed: 'sse',
+            protocolVersion,
+            ...(serverInfo === undefined ? {} : { serverInfo }),
+            handshakeMs: Math.max(0, Date.now() - startedAt),
+          }
+        }
+
+        if (options.transport === 'sse') {
+          return completeSseHandshake()
+        }
+
+        const first = await postStreamableRpc('initialize', initParams, { ...(signal === undefined ? {} : { signal }) })
+        if ((first.status === 404 || first.status === 405) && options.transport === 'auto-http') {
+          return completeSseHandshake()
+        }
+        if (first.status === 404 || first.status === 405) {
+          throw new Error(`mcp-http-status-${String(first.status)}`)
+        }
+
+        transportUsed = 'streamable-http'
+        const initObj = isRecord(first.result) ? first.result : {}
+        protocolVersion = typeof initObj.protocolVersion === 'string' ? initObj.protocolVersion : '2025-03-26'
         await sendStreamableNotification('notifications/initialized', {})
         const serverInfo = isRecord(initObj.serverInfo)
           ? {
@@ -686,68 +794,70 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
           }
           : undefined
         return {
-          transportUsed: 'sse',
+          transportUsed: 'streamable-http',
           protocolVersion,
           ...(serverInfo === undefined ? {} : { serverInfo }),
           handshakeMs: Math.max(0, Date.now() - startedAt),
         }
-      }
-
-      const first = await postStreamableRpc('initialize', initParams, { ...(signal === undefined ? {} : { signal }) })
-      if ((first.status === 404 || first.status === 405) && options.transport === 'auto-http') {
-        await startLegacySseChannel(signal)
-        transportUsed = 'sse'
-        const initRes = await postLegacySseRpc('initialize', initParams, { ...(signal === undefined ? {} : { signal }) })
-        const initObj = isRecord(initRes) ? initRes : {}
-        protocolVersion = typeof initObj.protocolVersion === 'string' ? initObj.protocolVersion : '2024-11-05'
-        await sendStreamableNotification('notifications/initialized', {})
-        const serverInfo = isRecord(initObj.serverInfo)
-          ? {
-            ...(typeof initObj.serverInfo.name === 'string' ? { name: initObj.serverInfo.name } : {}),
-            ...(typeof initObj.serverInfo.version === 'string' ? { version: initObj.serverInfo.version } : {}),
-          }
-          : undefined
-        return {
-          transportUsed: 'sse',
-          protocolVersion,
-          ...(serverInfo === undefined ? {} : { serverInfo }),
-          handshakeMs: Math.max(0, Date.now() - startedAt),
-        }
-      }
-
-      if (first.status === 404 || first.status === 405) {
-        throw new Error(`mcp-http-status-${String(first.status)}`)
-      }
-
-      transportUsed = 'streamable-http'
-      const initObj = isRecord(first.result) ? first.result : {}
-      protocolVersion = typeof initObj.protocolVersion === 'string' ? initObj.protocolVersion : '2025-03-26'
-      await sendStreamableNotification('notifications/initialized', {})
-      const serverInfo = isRecord(initObj.serverInfo)
-        ? {
-          ...(typeof initObj.serverInfo.name === 'string' ? { name: initObj.serverInfo.name } : {}),
-          ...(typeof initObj.serverInfo.version === 'string' ? { version: initObj.serverInfo.version } : {}),
-        }
-        : undefined
-      return {
-        transportUsed: 'streamable-http',
-        protocolVersion,
-        ...(serverInfo === undefined ? {} : { serverInfo }),
-        handshakeMs: Math.max(0, Date.now() - startedAt),
-      }
+      }, signal)
     },
 
     async listTools(signal) {
-      const res = await dispatchRpc('tools/list', {}, { ...(signal === undefined ? {} : { signal }) })
-      if (!isRecord(res) || !Array.isArray(res.tools)) return []
-      return res.tools
-        .map(parseRawTool)
-        .filter((tool): tool is RawMcpTool => tool !== null)
+      if (cachedTools !== null) {
+        circuitBreaker.beforeRequest()
+        const cacheAbort = new AbortController()
+        let timedOutForCache = false
+        const timer = setTimeout(() => {
+          timedOutForCache = true
+          cacheAbort.abort()
+        }, listToolsTimeoutMs)
+        timer.unref()
+        const combinedSig = signal !== undefined
+          ? AbortSignal.any([signal, cacheAbort.signal])
+          : cacheAbort.signal
+        try {
+          const res = await dispatchRpc('tools/list', {}, {
+            signal: combinedSig,
+            timeoutOverrideMs: listToolsTimeoutMs + 500,
+            canRetryOnSessionExpiry: true,
+          })
+          circuitBreaker.recordSuccess()
+          if (isRecord(res) && Array.isArray(res.tools)) {
+            cachedTools = res.tools.map(parseRawTool).filter((tool): tool is RawMcpTool => tool !== null)
+          }
+          return cachedTools
+        } catch (err) {
+          if (timedOutForCache && !signal?.aborted) {
+            return cachedTools
+          }
+          if (shouldCountAsCircuitFailure(err, signal)) {
+            circuitBreaker.recordFailure()
+          }
+          throw err
+        } finally {
+          clearTimeout(timer)
+        }
+      }
+
+      return executeWithCircuit(async () => {
+        const res = await dispatchRpc('tools/list', {}, {
+          ...(signal === undefined ? {} : { signal }),
+          canRetryOnSessionExpiry: true,
+        })
+        const tools = !isRecord(res) || !Array.isArray(res.tools)
+          ? []
+          : res.tools.map(parseRawTool).filter((tool): tool is RawMcpTool => tool !== null)
+        cachedTools = tools
+        return tools
+      }, signal)
     },
 
     async listResources(signal) {
       try {
-        const res = await dispatchRpc('resources/list', {}, { ...(signal === undefined ? {} : { signal }) })
+        const res = await dispatchRpc('resources/list', {}, {
+          ...(signal === undefined ? {} : { signal }),
+          canRetryOnSessionExpiry: true,
+        })
         if (!isRecord(res) || !Array.isArray(res.resources)) return []
         return res.resources
       } catch {
@@ -756,20 +866,29 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
     },
 
     async callTool(name, args, callOpts) {
-      const traceId = callOpts?.traceId ?? options.contextHeaders?.traceId ?? randomUUID()
-      const needsIdempotency = callOpts?.annotations?.readOnlyHint !== true
-      const idempotencyKey = needsIdempotency ? (callOpts?.idempotencyKey ?? randomUUID()) : undefined
+      return executeWithCircuit(async () => {
+        const traceId = callOpts?.traceId ?? options.contextHeaders?.traceId ?? randomUUID()
+        const needsIdempotency = callOpts?.annotations?.readOnlyHint !== true
+        const idempotencyKey = needsIdempotency ? (callOpts?.idempotencyKey ?? randomUUID()) : callOpts?.idempotencyKey
+        const canRetryOnSessionExpiry = callOpts?.annotations?.readOnlyHint === true
+          || callOpts?.annotations?.idempotentHint === true
+          || callOpts?.idempotencyKey !== undefined
 
-      const result = await dispatchRpc('tools/call', { name, arguments: args }, {
-        ...(callOpts?.signal === undefined ? {} : { signal: callOpts.signal }),
-        traceId,
-        ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
-      })
-      const asyncEnvelope = parseAsyncJobEnvelope(result)
-      if (asyncEnvelope !== null) {
-        options.onAsyncJobAccepted?.(asyncEnvelope)
-      }
-      return { result, asyncEnvelope, traceId }
+        const result = await dispatchRpc('tools/call', { name, arguments: args }, {
+          ...(callOpts?.signal === undefined ? {} : { signal: callOpts.signal }),
+          traceId,
+          ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+          canRetryOnSessionExpiry,
+        })
+        if (isQueueFullIndicator(result)) {
+          throw new McpJobQueueFullError(`tool ${name} rejected: queue full`)
+        }
+        const asyncEnvelope = parseAsyncJobEnvelope(result)
+        if (asyncEnvelope !== null) {
+          options.onAsyncJobAccepted?.(asyncEnvelope)
+        }
+        return { result, asyncEnvelope, traceId }
+      }, callOpts?.signal)
     },
 
     getSessionId() {
@@ -778,6 +897,10 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
 
     getTransportUsed() {
       return transportUsed
+    },
+
+    getCircuitState() {
+      return circuitBreaker.getState()
     },
 
     async close() {
@@ -797,6 +920,7 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
             method: 'DELETE',
             headers: { ...baseHeaders, 'mcp-session-id': activeSession },
             signal: AbortSignal.timeout(2_000),
+            allowPrivateNetwork,
           })
           await response.body?.cancel().catch(() => undefined)
         } catch {

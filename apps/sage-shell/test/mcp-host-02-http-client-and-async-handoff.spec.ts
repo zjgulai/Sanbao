@@ -159,6 +159,7 @@ describe('MCP-HOST-02: UniversalHttpMcpClient tri-state transport, 45s async han
       transport: 'auto-http',
       tier: 'L1-EMG',
       productSlug: 'ad_growth',
+      allowPrivateNetwork: true,
       headers: { Authorization: 'Bearer sge_live_test' },
       toolsets: ['core', 'meta_ops'],
       waitBudgetSec: 45,
@@ -266,6 +267,7 @@ describe('MCP-HOST-02: UniversalHttpMcpClient tri-state transport, 45s async han
       transport: 'auto-http',
       tier: 'L0-UNIVERSAL',
       productSlug: 'legacy_srv',
+      allowPrivateNetwork: true,
     })
     const info = await client.connect()
     expect(info.transportUsed).toBe('sse')
@@ -307,6 +309,7 @@ describe('MCP-HOST-02: UniversalHttpMcpClient tri-state transport, 45s async han
       transport: 'streamable-http',
       tier: 'L0-UNIVERSAL',
       productSlug: 'redirect_test',
+      allowPrivateNetwork: true,
       headers: {
         Authorization: 'Bearer super_secret_token',
         'X-MCP-Token': 'mcp_secret_xyz',

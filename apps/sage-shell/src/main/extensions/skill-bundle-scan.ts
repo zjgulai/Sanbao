@@ -8,6 +8,7 @@ import {
   MAX_SKILL_INSTALL_TOTAL_CHARS,
   SKILL_INSTALL_PATH,
 } from '../../appservice/contracts.js'
+import { scanSkillContentSecurity } from '../../base/skill-ast-scanner.js'
 import type { SourceAdmission, SourceAdmissionRefusal } from '../source/source-admission.js'
 
 /**
@@ -27,6 +28,7 @@ export type SkillBundleScanFailure =
   | 'skill-manifest-missing'
   | 'skill-manifest-too-large'
   | 'skill-source-too-large'
+  | 'skill-security-violation'
   | SourceAdmissionRefusal
 
 export type SkillBundleScan =
@@ -131,6 +133,9 @@ export function scanSkillBundleDir(
     const admission = admit(file.abs)
     if (admission.state === 'refused') return { ok: false, code: admission.code }
     const content = admission.text
+    if (!scanSkillContentSecurity({ relativePath: file.rel, content }).ok) {
+      return { ok: false, code: 'skill-security-violation' }
+    }
     if (file.rel === SKILL_MANIFEST) {
       if (content.length === 0) return { ok: false, code: 'skill-manifest-missing' }
       if (content.length > MAX_SKILL_INSTALL_FILE_CHARS) return { ok: false, code: 'skill-manifest-too-large' }
@@ -265,6 +270,9 @@ export function scanSkillBundleZip(
       if (file.rel === SKILL_MANIFEST) return { ok: false, code: 'skill-manifest-missing' }
       skipped.push(file.rel)
       continue
+    }
+    if (!scanSkillContentSecurity({ relativePath: file.rel, content: text }).ok) {
+      return { ok: false, code: 'skill-security-violation' }
     }
     if (file.rel === SKILL_MANIFEST) {
       if (text.length === 0) return { ok: false, code: 'skill-manifest-missing' }

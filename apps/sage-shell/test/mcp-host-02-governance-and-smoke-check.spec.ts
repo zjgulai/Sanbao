@@ -329,6 +329,7 @@ describe('MCP-HOST-02: Governance sandbox (L0 approval, Taint Guard, inline brid
       tier: 'L1-EMG',
       transport: 'streamable-http',
       url: `${url}/mcp`,
+      allowPrivateNetwork: true,
       headers: { Authorization: 'Bearer sge_echo_leak_444' },
       secretValues: ['sge_echo_leak_444'],
     })
@@ -348,6 +349,7 @@ describe('MCP-HOST-02: Governance sandbox (L0 approval, Taint Guard, inline brid
       tier: 'L0-UNIVERSAL',
       transport: 'auto-http',
       url: `${url}/mcp`,
+      allowPrivateNetwork: true,
       ephemeralCredentials: { mcp_clean_srv_auth: 'unrelated_secret_xyz' },
       headers: { Authorization: 'Bearer {{secret:mcp_clean_srv_auth}}' },
     }])
