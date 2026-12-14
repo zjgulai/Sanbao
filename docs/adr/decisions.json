@@ -26481,6 +26481,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0667",
+      "title": "Wave 2 根封印感知五步 APFS 原子迁移与双 SQLite 物理拆分、三层记忆金字塔与账本锚定无损压缩、53 席声明式连接器懒加载与三路隔离并发专家 DAG 及防伪造产物血缘中心",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "物理拆分不可变事实库 ledger-v1.sqlite3（强制回读断言 foreign_keys=1、四检查点凝聚写、洗密与 16KB 上限）与可丢弃重建索引库 recall-index-v1.sqlite3（FTS5 + CJK 双字元），并落地根封印感知的五步 APFS COPYFILE_FICLONE 快照迁移与 <50ms 零损坏回滚。",
+          "constraints": [
+            "never modify frozen business-matter-v1.sqlite3",
+            "assert PRAGMA foreign_keys === 1 and verify root seal before and after migration"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "建立 L0 只读宪法规则（写操作抛 ERR_CONSTITUTIONAL_MEMORY_READONLY）、L1 效期感知核实事实与 L2 人工审批晋升草稿三层记忆金字塔，支持 DAG 情景分叉财务对比与 <=500 字叙事 + <ledger_pinned_anchor> 零漂移无损压缩。",
+          "constraints": [
+            "forbid automated agent/distiller promotion of L2 drafts into recall index",
+            "read <ledger_pinned_anchor> directly from ledger-v1.sqlite3"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 base/expert-connector-bundles.ts 声明全部 53 席按需连接器 toolsets 挂载（保持 expert-registry.json 零修改且非活跃连接器 0 Token 占用），并通过 MAX_EXPERT_DAG_LANES=3 隔离并发协调器与 domain/deterministic-merger.ts 确定性拦截跨域业务冲突。",
+          "constraints": [
+            "cap expert DAG fan-out lanes to <= 3",
+            "strip 100% of intermediate tool chatter from lane deliverables"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "落地基于 verifySignedArtifactReceipt 强制验签的 ArtifactLineageRegistry、1:1 磁盘存活实体计数对账器、审批门控跨仓飞轮提案以及 CSP default-src 'none' 零网络离屏缩略图缓存。",
+          "constraints": [
+            "verify signed artifact receipt on every lineage read or promotion",
+            "keep all new TypeScript files <= 380 physical lines"
+          ]
+        }
+      ]
     }
   ]
 }

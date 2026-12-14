@@ -1,4 +1,8 @@
-import { toolCategoryOf } from '../base/expert-tool-policy-core.js'
+import {
+  getRecommendedConnectorSlugsForSeat,
+  type ExpertMatterStage,
+} from '../base/expert-connector-bundles.js'
+import { resolveSeatRuntimeToolCategories, toolCategoryOf } from '../base/expert-tool-policy-core.js'
 import { isRecord } from '../base/record.js'
 
 /**
@@ -115,6 +119,18 @@ export interface ProgressiveToolDisclosureRegistry {
   readonly getSessionPolicy: (sessionId: string) => ProgressiveSeatToolPolicy | undefined
   readonly clearSession: (sessionId: string) => void
   readonly evaluate: (sessionId: string | undefined, toolName: string) => ProgressiveToolDecision
+}
+
+export function buildDeclarativeSeatToolPolicy(
+  presetId: string,
+  stage: ExpertMatterStage = 'discovery',
+): ProgressiveSeatToolPolicy {
+  const allowedToolCategories = resolveSeatRuntimeToolCategories(presetId)
+  return {
+    presetId,
+    allowedMcpServers: getRecommendedConnectorSlugsForSeat(presetId, stage),
+    ...(allowedToolCategories === undefined ? {} : { allowedToolCategories }),
+  }
 }
 
 export function createProgressiveToolDisclosureRegistry(): ProgressiveToolDisclosureRegistry {
