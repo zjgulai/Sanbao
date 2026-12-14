@@ -192,6 +192,7 @@ export const SAGE_SESSION_CSS: string = [
   `.sage-desktop .send-button:not(:disabled):active { transform: scale(0.95); }`,
   `.sage-desktop .session-turn-status.sage-chat-turn-status { align-items: flex-start; padding: 8px 12px; gap: 8px; }`,
   `.sage-desktop .session-turn-headline { display: inline-flex; align-items: center; gap: 8px; }`,
+  `.sage-desktop .sage-keyboard-approval-dock { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); padding: 12px 16px; }`,
   `html[data-sage-style="fashion-editorial"] .sage-desktop .user-message > span, html[data-sage-style="fashion-editorial"] .sage-desktop .sage-chat-user-bubble { background: var(--sage-bubble); color: var(--sage-ink); border: 1px solid var(--sage-border); border-radius: 14px; }`,
   `html[data-sage-style="fashion-editorial"] .sage-desktop .home-page .home-composer .composer { border-color: var(--sage-border); border-radius: 14px; }`,
   `html[data-sage-style="fashion-editorial"] .sage-desktop .home-page .home-composer .composer:focus-within { border-color: var(--sage-highlight); box-shadow: 0 8px 24px -8px color-mix(in oklab, var(--sage-highlight) 14%, transparent); }`,

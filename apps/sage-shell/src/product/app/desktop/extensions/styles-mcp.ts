@@ -116,4 +116,7 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .sage-desktop .mcp-a18b-step-row[data-state="timeout"] { border-left-color: var(--sage-warning); }
 .sage-desktop .mcp-a18b-step-row[data-state="failed"] { border-left-color: var(--sage-danger); }
 .sage-desktop .mcp-a18b-step-meta { font-size: var(--sage-fs-xs); color: var(--sage-muted); font-variant-numeric: tabular-nums; }
+.sage-desktop .sg-dirty-close-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--sage-border); border-left: 2px solid var(--sage-warning); border-radius: 10px; background: var(--sage-raised); font-size: var(--sage-fs-sm); color: var(--sage-ink); }
+.sage-desktop .sage-effective-toolset-inspector { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); padding: 12px 16px; }
+.sage-desktop .sage-connector-self-heal-card { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); padding: 12px 16px; }
 `

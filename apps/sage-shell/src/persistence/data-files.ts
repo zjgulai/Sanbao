@@ -9,6 +9,7 @@
 export const DATA_FILES = Object.freeze({
   acceptanceDecisions: 'acceptance/decisions.v1',
   analyticsMetrics: 'analytics/metrics.json',
+  approvalsCapabilityLeases: 'approvals/capability-leases.v1.json',
   approvalsGrants: 'approvals/grants.v1',
   authorityInstanceSecretsVault: 'authority/instance-secrets.vault.json',
   authoritySessionVault: 'authority/session-vault.sealed.v1',
@@ -113,6 +114,7 @@ export type DataFileKey = keyof typeof DATA_FILES
 export const DATA_FILE_WRITERS = Object.freeze({
   acceptanceDecisions: 'main/matter/acceptance-store.ts',
   analyticsMetrics: 'main/commerce/qoder-domain-stores.ts',
+  approvalsCapabilityLeases: 'main/authority/scoped-capability-lease.ts',
   approvalsGrants: 'main/authority/approval-grants.ts',
   authorityInstanceSecretsVault: 'main/authority/sealed-credential-store.ts',
   authoritySessionVault: 'main/authority/token-vault-persistence.ts',
@@ -224,6 +226,7 @@ export const DYNAMIC_OR_NON_DATA_ROOT_WRITERS = Object.freeze({
   electronBootHealthLog: 'main/shell/safe-mode.ts',
   trialOrganizationPolicy: 'main/authority/trial-mode.ts',
   offscreenThumbnailsBySha: 'main/knowledge/offscreen-thumbnail-worker.ts',
+  spreadsheetArtifactVersionsByMatter: 'main/files/formula-preserving-patcher.ts',
   workspaceMemoryMarkdown: 'main/memory/workspace-memory-md.ts',
 } as const)
 

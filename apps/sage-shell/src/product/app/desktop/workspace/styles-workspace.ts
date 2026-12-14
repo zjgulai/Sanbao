@@ -74,6 +74,9 @@ export const SAGE_DESKTOP_WORKSPACE_CSS: string = [
   `.sage-desktop .ws-undo-state-pill[data-state="undone"] { border-color: var(--sage-border-tertiary); background: var(--sage-disabled); color: var(--sage-disabled-text); }`,
   `.sage-desktop .ws-undo-diff { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-surface); min-width: 0; }`,
   `.sage-desktop .sg-dialog > h2 { margin: 0; font-size: var(--sage-fs-section); line-height: 24px; font-weight: 600; color: var(--sage-ink); }`,
+  `.sage-desktop .sage-business-canvas-storefront-pane { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); padding: 16px; }`,
+  `.sage-desktop .sage-business-canvas-frame-wrap { border: 1px solid var(--sage-border); border-radius: 14px; overflow: hidden; background: var(--sage-surface); }`,
+  `.sage-desktop .sage-business-canvas-iframe { width: 100%; border: none; display: block; background: var(--sage-canvas); }`,
   `@media (max-width: 840px) { .sage-desktop .ws-rules-workbench { grid-template-columns: minmax(0, 1fr); } }`,
   `@media (max-width: 800px) { .sage-desktop .ws-grid { grid-template-columns: minmax(0, 1fr); } }`,
 ].join('\n')

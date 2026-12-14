@@ -14,6 +14,7 @@ import { explainRefusal } from '../ui/reason-copy.js'
 import { reconcileDesktopOperation, retryDesktopOperation } from '../client/external-governance.js'
 import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
 import { LifecycleBoundaryLegend, OperationReceiptPanel } from '../knowledge/operation-receipts-view.js'
+import { DIRTY_CLOSE_PROMPT_COPY, createDirtyCloseInterceptor } from './dirty-form-guard.js'
 import type { DesktopMcpServer, DesktopMcpWriteOutcome } from './mcp-actions.js'
 
 export interface ConnectorStateFacts {
@@ -56,6 +57,8 @@ export function ConnectorDrawer({
   onRevoke,
   onQuickBindKb,
   onRestartHost,
+  isDirty = false,
+  onSaveDirty,
 }: {
   readonly server: DesktopMcpServer
   readonly onClose: () => void
@@ -64,27 +67,34 @@ export function ConnectorDrawer({
   readonly onRevoke?: (server: DesktopMcpServer) => Promise<DesktopMcpWriteOutcome>
   readonly onQuickBindKb?: (server: DesktopMcpServer) => void
   readonly onRestartHost?: () => void
+  readonly isDirty?: boolean
+  readonly onSaveDirty?: () => void | Promise<void>
 }): ReactNode {
   const facts = connectorStateFacts(server)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [dirtyPromptOpen, setDirtyPromptOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ readonly text: string; readonly reason?: string } | null>(null)
   const [probe, setProbe] = useState<{ readonly ok: boolean; readonly durationMs: number; readonly message?: string } | null>(null)
   const [receipts, setReceipts] = useState<readonly import('../../../../domain/evo-contracts.js').OperationStepReceipt[] | null | undefined>(undefined)
   const title = server.displayName ?? server.serverName
   const boundIds = server.boundKnowledgeBaseIds
+  const closeGuard = createDirtyCloseInterceptor({
+    isDirty: () => isDirty,
+    onCloseImmediate: onClose,
+    onPromptDirtyClose: () => setDirtyPromptOpen(true),
+  })
 
   useEffect(() => {
     if (confirmOpen) return undefined
     const onKeyDown = (event: KeyboardEvent): void => {
       if (!isImeComposing(event) && event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
+        closeGuard.handleEscapeKey(event)
       }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [confirmOpen, onClose])
+  }, [confirmOpen, isDirty, onClose])
 
   const runProbe = (): void => {
     if (onProbe === undefined) return
@@ -155,15 +165,31 @@ export function ConnectorDrawer({
     })
   }
 
-  return <aside className="connector-drawer" role="dialog" aria-modal="true" aria-label="连接详情">
+  return <aside className="connector-drawer" role="dialog" aria-modal="true" aria-label="连接详情"
+    onClick={(e) => { closeGuard.handleBackdropClick(e) }}>
     <section className="connector-drawer-body" aria-label={`${server.serverName} 连接器详情`}>
       <header className="connector-drawer-head">
         <div>
           <strong>{title}</strong>
           <span className="page-note">{server.serverName}</span>
         </div>
-        <button type="button" className="text-button" aria-label="返回连接器" onClick={onClose}>返回连接器</button>
+        <button type="button" className="text-button" aria-label="返回连接器" onClick={() => { closeGuard.requestClose() }}>返回连接器</button>
       </header>
+      {dirtyPromptOpen
+        ? <div className="sg-dirty-close-bar" role="alert" aria-label={DIRTY_CLOSE_PROMPT_COPY.headline}>
+          <span>{DIRTY_CLOSE_PROMPT_COPY.headline}</span>
+          <div className="page-tools">
+            {onSaveDirty !== undefined
+              ? <button type="button" className="text-button" aria-label={DIRTY_CLOSE_PROMPT_COPY.saveLabel}
+                onClick={() => { setDirtyPromptOpen(false); void onSaveDirty() }}>{DIRTY_CLOSE_PROMPT_COPY.saveLabel}</button>
+              : null}
+            <button type="button" className="text-button" aria-label={DIRTY_CLOSE_PROMPT_COPY.discardLabel}
+              onClick={() => { setDirtyPromptOpen(false); onClose() }}>{DIRTY_CLOSE_PROMPT_COPY.discardLabel}</button>
+            <button type="button" className="text-button" aria-label={DIRTY_CLOSE_PROMPT_COPY.continueLabel}
+              onClick={() => setDirtyPromptOpen(false)}>{DIRTY_CLOSE_PROMPT_COPY.continueLabel}</button>
+          </div>
+        </div>
+        : null}
 
       <section aria-label="账号与授权凭据状态">
         <h2>账号与授权凭据状态</h2>

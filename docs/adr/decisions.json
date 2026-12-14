@@ -26521,6 +26521,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0668",
+      "title": "Wave 3 公式血缘锁定与无损表格补丁、16.6ms 流式帧凝聚与四元组 30 分钟免审确认坞、生效工具集检查与 8 类自愈诊断及双门禁沙箱落地页草稿闭环",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 main/files/formula-preserving-patcher.ts 对含公式单元格实施 ERR_FORMULA_CELL_PROTECTED 硬血缘保护，仅无损更新上游输入单元格并重算派生 KPI 差值，落盘 0700/0600 历史快照后经 tmp+fsync+rename 原子回写。",
+          "constraints": [
+            "reject direct patches on formula cells unless allowFormulaOverride is explicitly true",
+            "never use eval or new Function for spreadsheet formula evaluation"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "落地 16.6ms rAF 流式帧凝聚、尾部未闭合 GFM 表格列对齐稳态化与 24px 磁吸滚动控制器，并建立绑定 (matterId, productSlug, toolName, canonicalWorkspace) 的 30 分钟免审租约库与全键盘零鼠标确认坞。",
+          "constraints": [
+            "refuse and hide 30m capability lease whenever destructiveHint or turnTainted is true",
+            "guard all keyboard shortcuts against IME composition"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 extensions/ 落地裁剪后生效工具集检查器、Esc/背景点击脏表单防丢失拦截器与覆盖 8 类连接故障的中文自愈诊断卡，将全部原始技术标识封闭于 data-tech-detail=true 折叠区。",
+          "constraints": [
+            "zero forbidden technical terms in seller-visible JSX copy and attributes",
+            "preserve backward compatibility for all existing ConnectorDrawer props"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "落地零外网 CSP 的静态 HTML 与 Shopify OS 2.0 双形态落地页编译器、广告连续性 + 四项 P0 合规双否决门禁、仅限 unpublished 草稿主题与 SSRF 安全预览网关的发布服务桥（审计入 ledger-v1.sqlite3）及沙箱 BusinessCanvasFrame。",
+          "constraints": [
+            "hard-refuse Shopify themes where role is main or not unpublished",
+            "style disabled UI controls with solid var(--sage-raised) and var(--sage-faint) without opacity-40/50"
+          ]
+        }
+      ]
     }
   ]
 }
