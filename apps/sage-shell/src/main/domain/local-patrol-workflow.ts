@@ -3,6 +3,7 @@ import type { AutomationWorkflowRef } from '../../domain/automation-workflow.js'
 import { openLedgerSqliteStore, type LedgerSqliteStore } from '../../persistence/ledger-sqlite-store.js'
 import { createPatrolSqliteStore } from '../../persistence/patrol-sqlite-store.js'
 import { createCyberneticPatrolEngine, type CyberneticPatrolPlan } from './cybernetic-patrol-engine.js'
+import { createAutoGoldenEvalHarvester } from './auto-golden-eval-harvester.js'
 import type { HeadlessWorkflowExecutionOutcome } from './headless-workflow-executor.js'
 
 export const LOCAL_PATROL_WORKFLOW_SLUG = 'local-sense-gate-patrol'
@@ -51,6 +52,20 @@ export function createLocalPatrolWorkflowExecutor(deps: LocalPatrolWorkflowDeps)
           engine = createCyberneticPatrolEngine({
             ledger, store: createPatrolSqliteStore(ledger), bootId, authorizeMatter,
             notify: notice => deps.notify(notice.matterId, notice.summary),
+            // SAGE-W5-04: a ROLLBACK_REQUIRED recheck becomes a scrubbed golden-eval candidate.
+            onRollbackRequired: input => {
+              const worst = Object.entries(input.baseline).map(([key, value]) => {
+                const actual = input.metrics[key]
+                return { key, value, driftPct: actual === undefined || value <= 0 ? 0 : ((actual - value) / value) * 100 }
+              }).sort((a, b) => a.driftPct - b.driftPct)[0]
+              if (worst === undefined) return
+              createAutoGoldenEvalHarvester({ root: deps.sageRoot }).harvest({
+                source: 'rollback-required', matterRef: input.matterId, requestId: input.planId,
+                toolName: 'cybernetic-patrol', reason: '复核指标恶化达到20%；禁止自动回滚，需人工审批。',
+                inputSummary: `recheck:${input.taskId}`, baselineMetric: { key: worst.key, value: worst.value },
+                driftPct: Number(worst.driftPct.toFixed(2)),
+              })
+            },
           })
           engine.start()
         }

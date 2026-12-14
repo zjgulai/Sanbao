@@ -1,0 +1,40 @@
+# Wave 5 本地 $0 巡检、远程审批端口、签名作战包与体积/零遥测门禁
+
+- 关联 ADR：[ADR-0670](../../../adr/ADR-0670.md)
+- 日期：2026-12-14
+
+## Problem
+
+Wave 1~4（[ADR-0666](../../../adr/ADR-0666.md)、[ADR-0667](../../../adr/ADR-0667.md)、[ADR-0668](../../../adr/ADR-0668.md)、[ADR-0669](../../../adr/ADR-0669.md)）交付零信任底座、双 SQLite 事实账本、公式血缘锁与多店铺物理隔离后，商业化 GA 的最后一段闭环卡在四处：
+
+1. **定时自动化成本与挂死**：每次巡检都调模型会烧 Token 并制造群噪音；进程被强杀后停在 `RECONCILING` 的记录没有租约可回收。需要一个确定性、模型调用为 0 的健康判定与有界租约状态机。
+2. **远程审批的来源可信度**：IM 文本里的发送人字段是可伪造的声明。没有经已认证传输盖章的发信人与显式武装的核准人时，远程审批不应存在。
+3. **可复用作战包与出货边界**：专家工作台需要可导入导出的 `.sagepack`；跨平台兼容只能停留在端口描述层；OAuth 能力已有实现不能重写。
+4. **出货与零遥测无可判红门禁**：新增运行时依赖、`.map` 泄露、悬空 `.bin` 软链、更新流清单与 `product.json` 漂移、第三方遥测 SDK 引用都靠人工检查。
+
+## Decision
+
+按 [ADR-0670](../../../adr/ADR-0670.md) D1–D5 实施：
+
+1. `persistence/patrol-sqlite-store.ts` + `main/domain/cybernetic-patrol-engine.ts` + `local-patrol-workflow.ts` + `main-domain-wiring.ts` + `main/index.ts` 的 `authorizePatrolMatter` 注入：复用现有 ledger sqlite 文件，90s 租约/10s 心跳/15s 孤儿回收/CAS 写入；健康判定只读已核准未过期事实并在健康时 `modelCalls=0`；异常转待审批、恶化 ≥20% 进入 `ROLLBACK_REQUIRED` 且不自动回滚；无 active matter 或无读策略拒绝。
+2. `main/inbox/im-sender-evidence.ts`、三个 provider、`inbox-remote-commands.ts`、`remote-approver-registry.ts`、`remote-hmac-approval.ts`、`remote-approval-ports.ts` 与 `main-inbox-wiring.ts`：仅在已认证官方 API / WS 对端 / 验签 webhook 后盖章发信人；命令要求已认证发信人且渠道一致；`/matters` `/approve` `/reject` 需要本次启动内存武装的核准人；15 分钟单次 HMAC 码绑定渠道、主体、matter、request、卡片指纹与动词；花费时重读实时卡片。`via: 'remote-im'` 贯穿审批回执。
+3. `main/knowledge/sagepack-bundle.ts`（Ed25519/SHA-256、导出前物理剔除敏感内容与绝对路径、导入验签与摘要核对、拒绝路径穿越）与 `base/platform-adapter-port.ts`（仅 `darwin-arm64` 为出货适配器）；复核 `main/extensions/mcp-oauth.ts` 已有 PKCE/DCR/refresh 并复用。
+4. `main/domain/auto-golden-eval-harvester.ts` + 审批 `onRejected` + 巡检 `onRollbackRequired` + `DATA_FILES.evalsGoldenCandidates`；`scripts/gates/gate-bundle-footprint.mjs` 与 `scripts/gates/gate-zero-telemetry.mjs` 及其反向自测，注册进 `scripts/gate.mjs` 与 `package.json` 的 `test:gate`。
+
+## Alternatives considered
+
+- **给巡检接入模型调用做健康判断**：否决。健康态本可由已验证事实确定性判断，模型调用会让「健康巡检」持续烧 Token，也违反 `$0` 死区要求。
+- **把核准人名单持久化到 `inbox/channels.json`**：否决。该文件是本机同用户可读的普通配置，把审批权等价凭据写入磁盘会扩大暴露面；改用与移动审批桥同构的「本次启动内存武装」模型，重启归零。
+- **让 `/approve <requestId>` 直接生效，不引入令牌**：否决。群聊中任一群成员都能伪造发送人声明；两步令牌把审批绑定到具体主体与实时卡片指纹，并由单次消费与 TTL 防重放。
+- **重写一套 MCP OAuth 客户端**：否决。`mcp-oauth.ts` 已具备 PKCE S256、RFC 9728/8707、RFC 7591 DCR 与 refresh token 轮换，重写只会引入回归。
+- **在门禁里直接启动 Electron 做 30 秒冷启动以测零遥测**：本轮未采用。它会显著拉长 `gate:full` 并引入窗口负载波动；先交付静态扫描与可复用的冷启动观察校验函数，运行时观察留给独立的 Electron 探针。
+
+## Consequences
+
+- 本地巡检、远程审批输入侧、审批回执 `via=remote-im`、Golden Eval 收割、`.sagepack` 与两个新门禁均已有真实测试与运行证据（具体命令见执行记录）。`pnpm run gate:full` 在 W4 收口时为 69/69；注册新门禁后需以最新运行结果为准。
+- **未闭环项（不得宣称完成）**：
+  - `main/index.ts` 尚未传入 `remoteApproval` 依赖，也没有武装核准人的 UI/路由，远程审批在生产中是 fail closed 的 inert 状态；
+  - `ZeroBrickSovereignty` 离线本地身份模式与 Logto 舰队透传未实现；
+  - 30 秒冷启动运行时遥测观察尚未自动化进门禁；
+  - `TurnMuxController`、`power-blocker-lease`、Host 连接器运行时、启动迁移、`/compact` 压缩器、公式保护确认链等 W1–W3 模块仍主要由测试调用，真实产品调用链接线待后续波次。
+- 所有改动只在本地分支提交，没有推送、部署、DMG 或公证。

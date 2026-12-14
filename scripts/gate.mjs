@@ -78,6 +78,8 @@ import {
 import { checkCraft27, collectCraftFiles } from './gates/gate-craft-27.mjs'
 import { checkIpcSecurity, collectIpcSecurityFiles } from './gates/gate-ipc-security.mjs'
 import { checkSkillAndMcpSecurity, collectSkillSecurityFiles } from './gates/gate-skill-and-mcp-security.mjs'
+import { checkBundleFootprint, collectBundleFootprintFacts } from './gates/gate-bundle-footprint.mjs'
+import { checkZeroTelemetry, collectTelemetryScanFiles } from './gates/gate-zero-telemetry.mjs'
 
 import { describeTestRunFailure, runNodeArgsAsync, runScript } from './lib/run-script.mjs'
 import { nodeCommand } from './lib/real-node.mjs'
@@ -940,6 +942,43 @@ const CHECKS = [
       return runNodeTestFile('scripts/gates/gate-skill-and-mcp-security.test.mjs', '技能静态 AST 投毒与 MCP 安全门禁反向自测失败')
     },
   },
+  {
+    name: 'bundle-footprint',
+    remediation:
+      '核对 apps/sage-shell 与根 package.json 的运行时依赖白名单、tracked/packaged lib 的 .map 泄露、'
+      + '悬空 node_modules/.bin 软链，以及 latest-mac.json 与 packaging-sage/product.json 的版本/https/'
+      + 'sha256 一致性和本机 release zip 字节哈希（SAGE-W5-04 / DA-10）。',
+    run() {
+      return checkBundleFootprint(collectBundleFootprintFacts(repoRoot))
+    },
+  },
+  {
+    name: 'bundle-footprint-selftest',
+    remediation:
+      '跑 node --test scripts/gates/gate-bundle-footprint.test.mjs；基线通过，新增依赖/空 version/'
+      + 'http 地址/错误 sha256/zip 哈希不符/源码 map/悬空 bin 软链任一漂移都必须判红（SAGE-W5-04）。',
+    run() {
+      return runNodeTestFile('scripts/gates/gate-bundle-footprint.test.mjs', '体积与 DA-10 更新流门禁自测失败')
+    },
+  },
+  {
+    name: 'zero-telemetry',
+    remediation:
+      '扫描 apps/sage-shell/src 与已构建桌面 bundle：不得出现分析/遥测域名或遥测 SDK 引用；'
+      + '空射程必判红（SAGE-W5-04 / P-02）。',
+    run() {
+      return checkZeroTelemetry({ files: collectTelemetryScanFiles(repoRoot) })
+    },
+  },
+  {
+    name: 'zero-telemetry-selftest',
+    remediation:
+      '跑 node --test scripts/gates/gate-zero-telemetry.test.mjs；基线通过，空射程、分析域名、'
+      + 'SDK 引用与冷启动遥测请求反例都必须判红（SAGE-W5-04）。',
+    run() {
+      return runNodeTestFile('scripts/gates/gate-zero-telemetry.test.mjs', '零遥测门禁自测失败')
+    },
+  },
 ]
 
 // Sage BASE 的射程是显式 allowlist：注册表已只剩 Sage 检查，legacy scope 退役。
@@ -1015,6 +1054,10 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'wave0-gates-selftest',
   'skill-and-mcp-security',
   'skill-and-mcp-security-selftest',
+  'bundle-footprint',
+  'bundle-footprint-selftest',
+  'zero-telemetry',
+  'zero-telemetry-selftest',
 ])
 
 export function checksForScope(scope) {

@@ -83,6 +83,10 @@ const REQUIRED_SAGE_CHECKS = [
   'wave0-gates-selftest',
   'skill-and-mcp-security',
   'skill-and-mcp-security-selftest',
+  'bundle-footprint',
+  'bundle-footprint-selftest',
+  'zero-telemetry',
+  'zero-telemetry-selftest',
 ]
 
 const FORBIDDEN_IN_SAGE = [

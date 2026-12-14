@@ -26605,6 +26605,58 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0670",
+      "title": "Wave 5 本地 $0 死区巡检、可验证远程审批端口、签名作战包与体积/零遥测门禁",
+      "status": "accepted（2026-12-14，部分交付：未闭环项见「边界与未闭环」）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "本地巡检以巡逻表租约（90s 租约/10s 心跳/15s 孤儿回收/CAS 写入）防死锁，健康判定只读已核准且未过期的商务事实并在健康时保持 modelCalls=0；异常仅产生待审批通知，恶化>=20% 进入 ROLLBACK_REQUIRED 且不自动回滚；生产注入经 active matter 快照与 readPolicyFor().checkMatterRead，缺省 fail closed。",
+          "constraints": [
+            "patrol state lives in the existing ledger sqlite file via rawDb; no new path outside DATA_FILES",
+            "never auto-execute external writes or rollbacks from patrol",
+            "authorizePatrolMatter absent or no active matter must deny"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "远程 IM 命令只接受 provider 已认证传输盖章的发信人；远程审批还需本次启动内存武装的核准人，单次 15 分钟 HMAC 令牌绑定渠道+主体+matter+request+卡片指纹|动词并在花费时重读实时卡片；审批回执以 via=remote-im 区分于桌面点击与自动放行。",
+          "constraints": [
+            "parsed sender claims are never trusted until authenticated transport stamps the exact message object",
+            "approver arming is memory-bound per boot and never persisted to inbox/channels.json",
+            "a reject code cannot answer /approve and a replayed code fails closed"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": ".sagepack 以 Ed25519 签名与每文件 SHA-256 导出导入，导出前物理剔除私钥、Cookie、token 与本机绝对路径并拒绝路径穿越；平台差异局限于 PlatformAdapterPort 描述符，macOS arm64 为唯一出货适配器；已有 mcp-oauth.ts 的 PKCE/DCR/refresh 实现复用不重写。",
+          "constraints": [
+            "exported bundle must contain no private key, cookie, bearer token or home path",
+            "import rejects unsupported schema, invalid signatures, digest mismatch and unsafe paths",
+            "vendor, product.json, shell patch config and dependency sets remain unchanged"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "AutoGoldenEvalHarvester 仅从已接受的 rejected 审批（含人工理由）与 ROLLBACK_REQUIRED 复核收割脱敏评测候选，按身份去重并原子写入已登记 DATA_FILES 路径；bundle-footprint 与 zero-telemetry 门禁及其反向自测注册进 gate.mjs 与 test:gate。",
+          "constraints": [
+            "rejections without a human reason are not harvested",
+            "candidate text is scrubbed before hashing and writing",
+            "empty gate scope must fail closed (P-02)"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "Wave 5 为部分交付：W5-02 生产接线、W5-03 离线主权与 Logto 透传、30s 冷启动运行时遥测观察以及 W1-W3 生产接线缺口均明确列为未闭环，不得宣称全部产品闭环。",
+          "constraints": [
+            "no push, deploy, DMG or notarization in this cycle",
+            "honest accounting of partial delivery in ADR, note and reports"
+          ]
+        }
+      ]
     }
   ]
 }

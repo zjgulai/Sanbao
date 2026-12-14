@@ -83,6 +83,15 @@ export interface ApprovalsDeps {
     readonly requestId: string
     readonly toolName: string
   }) => void
+  /** SAGE-W5-04: fired after an ACCEPTED `rejected` answer — the human supplied the correction
+   *  reason (wrong action + ground truth). Throwing observers never break the answer. */
+  readonly onRejected?: (input: {
+    readonly matterRef: string
+    readonly requestId: string
+    readonly toolName: string
+    readonly reason: string | null
+    readonly via: 'user' | 'grant' | 'remote-im'
+  }) => void
   /** T-W6-01: the local chat business-action waits. They ride the same approval surface and the
    *  same C07 observation, but their decision is executed by the business-action store. */
   readonly businessActions?: BusinessActionsStore
@@ -520,6 +529,16 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       if (accepted && input.outcome === 'allowed-once' && input.grantScopes !== undefined && input.grantScopes.length > 0) {
         try {
           deps.onGrantScopes?.({ scopes: input.grantScopes, matterRef: input.matterRef, requestId: input.requestId, toolName: card.toolName })
+        } catch { /* observers never break the answer */ }
+      }
+      // SAGE-W5-04: only an ACCEPTED rejection is human ground truth; an unconfirmed submit is
+      // `unknown` and must not become an eval fixture.
+      if (accepted && input.outcome === 'rejected') {
+        try {
+          deps.onRejected?.({
+            matterRef: input.matterRef, requestId: input.requestId, toolName: card.toolName,
+            reason: card.reason, via: input.via ?? 'user',
+          })
         } catch { /* observers never break the answer */ }
       }
       return { state: 'recorded', receipt: receiptViewOf(record2) }

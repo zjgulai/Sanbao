@@ -76,6 +76,7 @@ import type { SagePaths } from '../profile/paths.js'
 import type { createRuntimeInventoryReadiness } from './runtime/runtime-inventory-readiness.js'
 import type { TokenLimitStore } from './observability/token-limit-store.js'
 import { DATA_FILES } from '../persistence/data-files.js'
+import { createAutoGoldenEvalHarvester } from './domain/auto-golden-eval-harvester.js'
 
 export interface SessionSatellitesDeps {
   readonly paths: SagePaths
@@ -524,6 +525,14 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     ...(deps.approvalGrants === undefined ? {} : { grants: deps.approvalGrants }),
     ...(deps.workspaceRootOf === undefined ? {} : { workspaceRootOf: deps.workspaceRootOf }),
     businessActions,
+    // SAGE-W5-04: an accepted rejection with a human reason becomes a scrubbed golden-eval
+    // candidate. The observer never throws into the answer path.
+    onRejected: (input) => {
+      createAutoGoldenEvalHarvester({ root: paths.root, now: () => new Date().toISOString() }).harvest({
+        source: 'approval-rejected', matterRef: input.matterRef, requestId: input.requestId,
+        toolName: input.toolName, reason: input.reason, inputSummary: `approval:${input.requestId}`,
+      })
+    },
   })
   const modelQueue = createModelQueue({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),

@@ -31,6 +31,15 @@ export interface CyberneticPatrolDeps {
   /** Prepares a human-decision request; it must not execute a model or an external mutation. */
   readonly requestPrescription?: (plan: CyberneticPatrolPlan, anomalies: readonly string[]) => void | Promise<void>
   readonly validateExecutionReceipt?: (receiptId: string, matterId: string) => Promise<boolean>
+  /** SAGE-W5-04: a degraded recheck is human-relevant ground truth for the eval harvest.
+   *  Observers must not mutate state, and a throwing observer never breaks the recheck. */
+  readonly onRollbackRequired?: (input: {
+    readonly matterId: string
+    readonly planId: string
+    readonly taskId: string
+    readonly baseline: Readonly<Record<string, number>>
+    readonly metrics: Readonly<Record<string, number>>
+  }) => void
 }
 
 function validPlan(plan: CyberneticPatrolPlan): boolean {
@@ -79,6 +88,7 @@ export function createCyberneticPatrolEngine(deps: CyberneticPatrolDeps) {
         const state = degraded ? 'ROLLBACK_REQUIRED' : 'VERIFIED'
         if (deps.store.finishRecheck(task.taskId, state) && degraded) {
           await deps.notify({ matterId: task.matterId, planId: task.planId, kind: 'rollback-required', summary: '复核指标恶化达到20%；请核对处方与执行回执，并逐次审批回滚。' })
+          try { deps.onRollbackRequired?.({ matterId: task.matterId, planId: task.planId, taskId: task.taskId, baseline: task.baseline, metrics }) } catch { /* observers never break a recheck */ }
         }
       }
     } finally { verifying = false }

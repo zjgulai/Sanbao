@@ -23,7 +23,7 @@ import { createBusinessActions } from '../src/main/session/business-actions.js'
 
 const cleanups = useCleanupStack()
 
-async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void, readonly onGrantScopes?: ApprovalsDeps['onGrantScopes'], readonly grants?: import('../src/main/authority/approval-grants.js').ApprovalGrantStore, readonly workspaceRootOf?: (matterRef: string) => string | undefined, readonly businessActions?: import('../src/main/session/business-actions.js').BusinessActionsStore } = {}) {
+async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void, readonly onGrantScopes?: ApprovalsDeps['onGrantScopes'], readonly onRejected?: ApprovalsDeps['onRejected'], readonly grants?: import('../src/main/authority/approval-grants.js').ApprovalGrantStore, readonly workspaceRootOf?: (matterRef: string) => string | undefined, readonly businessActions?: import('../src/main/session/business-actions.js').BusinessActionsStore } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-approvals-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -58,6 +58,7 @@ async function harness(options: { readonly sessions?: Record<string, string>, re
     pending: { isPaused: () => paused.value },
     ...(options.onNewPending === undefined ? {} : { onNewPending: options.onNewPending }),
     ...(options.onGrantScopes === undefined ? {} : { onGrantScopes: options.onGrantScopes }),
+    ...(options.onRejected === undefined ? {} : { onRejected: options.onRejected }),
     ...(options.grants === undefined ? {} : { grants: options.grants }),
     ...(options.workspaceRootOf === undefined ? {} : { workspaceRootOf: options.workspaceRootOf }),
     ...(options.businessActions === undefined ? {} : { businessActions: options.businessActions }),
@@ -229,6 +230,21 @@ describe('the approvals store (ticket 041)', () => {
     const desktop = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-2', outcome: 'allowed-once' })
     expect(desktop.state).toBe('recorded')
     expect(desktop).not.toHaveProperty('receipt.via')
+  })
+
+  it('SAGE-W5-04: fires onRejected only after an ACCEPTED rejection — the golden-eval harvest seam', async () => {
+    const seen: unknown[] = []
+    const h = await harness({ onRejected: (input) => { seen.push(input) } })
+    h.approvalsResponses.push(pending(card({ requestId: 'appr-1' }), card({ requestId: 'appr-2' }), card({ requestId: 'appr-3' })))
+    await h.store.read({ matterRef: 'matter:1' })
+    await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-1', outcome: 'allowed-once' })
+    expect(seen).toHaveLength(0)
+    h.approveResponses.push({ ok: false, code: 'bridge-host-not-ready' })
+    await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-2', outcome: 'rejected' })
+    expect(seen).toHaveLength(0)
+    const rejected = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-3', outcome: 'rejected', via: 'remote-im' })
+    expect(rejected.state).toBe('recorded')
+    expect(seen).toEqual([{ matterRef: 'matter:1', requestId: 'appr-3', toolName: 'mcp__shell__run', reason: '该工具将执行受控命令', via: 'remote-im' }])
   })
 
   it('lists only the grants relevant to the matter and revokes by id; an unreadable ledger omits the field', async () => {
