@@ -13,7 +13,8 @@
  * (or a caller-pinned key) and reports `signatureValid: boolean` to the caller — trust anchoring
  * is the caller's decision.
  */
-import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto'
+import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto'
+import { sha256Hex } from '../../profile/digest.js'
 
 export const SAGEPACK_SCHEMA = 'sage.sagepack.v1'
 const MAX_FILES = 64
@@ -72,10 +73,6 @@ function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
   const row = value as Record<string, unknown>
   return `{${Object.keys(row).sort().map((key) => `${JSON.stringify(key)}:${canonical(row[key])}`).join(',')}}`
-}
-
-function sha256Hex(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex')
 }
 
 function safeRelativePath(path: string): boolean {
