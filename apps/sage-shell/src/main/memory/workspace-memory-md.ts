@@ -1,4 +1,4 @@
-import { closeSync, constants, lstatSync, openSync, readFileSync } from 'node:fs'
+import { closeSync, constants, lstatSync, openSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 
 import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
@@ -33,9 +33,34 @@ function isValidWorkspaceRoot(workspaceRoot: string): boolean {
   }
 }
 
+function resolveMemoryTargetFile(workspaceRoot: string): { readonly path: string; readonly symlinkRefused: boolean } {
+  const dotSageDir = join(workspaceRoot, '.sage')
+  try {
+    const dirSt = lstatSync(dotSageDir)
+    if (dirSt.isSymbolicLink()) return { path: join(dotSageDir, WORKSPACE_MEMORY_FILENAME), symlinkRefused: true }
+    if (dirSt.isDirectory()) {
+      const dotSageMem = join(dotSageDir, WORKSPACE_MEMORY_FILENAME)
+      try {
+        const memSt = lstatSync(dotSageMem)
+        if (memSt.isSymbolicLink()) return { path: dotSageMem, symlinkRefused: true }
+        return { path: dotSageMem, symlinkRefused: false }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          return { path: join(workspaceRoot, WORKSPACE_MEMORY_FILENAME), symlinkRefused: false }
+        }
+      }
+    }
+  } catch {
+    // `.sage` absent — fall back to workspace root `MEMORY.md`
+  }
+  return { path: join(workspaceRoot, WORKSPACE_MEMORY_FILENAME), symlinkRefused: false }
+}
+
 export function readWorkspaceMemoryMd(workspaceRoot: string): WorkspaceMemoryReadOutcome {
   if (!isValidWorkspaceRoot(workspaceRoot)) return { state: 'unavailable', code: 'workspace-memory-invalid' }
-  const target = join(workspaceRoot, WORKSPACE_MEMORY_FILENAME)
+  const resolvedTarget = resolveMemoryTargetFile(workspaceRoot)
+  if (resolvedTarget.symlinkRefused) return { state: 'unavailable', code: 'workspace-memory-symlink' }
+  const target = resolvedTarget.path
   let st
   try {
     st = lstatSync(target)
@@ -118,8 +143,59 @@ export function promoteRulesToWorkspaceMemoryMd(
   if (Buffer.byteLength(nextText, 'utf8') > MAX_WORKSPACE_MEMORY_BYTES) {
     return { state: 'refused', code: 'workspace-memory-too-large' }
   }
-  const written = writeAtomicBytes0600(join(workspaceRoot, WORKSPACE_MEMORY_FILENAME), nextText)
+  const writtenTarget = resolveMemoryTargetFile(workspaceRoot)
+  if (writtenTarget.symlinkRefused) return { state: 'refused', code: 'workspace-memory-symlink' }
+  const written = writeAtomicBytes0600(writtenTarget.path, nextText)
   if (!written.ok) return { state: 'refused', code: 'workspace-memory-write-failed' }
   const added = linesToAppend.filter((l) => l.startsWith('- ')).length
   return { state: 'saved', added, skippedDuplicates }
+}
+
+const DEFAULT_ORPHAN_MAX_AGE_MS = 24 * 60 * 60 * 1000
+const ORPHAN_SESSION_PREFIX_RE = /^(?:side-|internal-|kickoff-|suggest-|distill-)/iu
+
+/**
+ * Clean up stale side-chat / internal helper session files under `$DSH_HOME/sessions`
+ * older than `maxAgeMs` (default 24h) without following symlinks.
+ */
+export function cleanupOrphanSideSessions(
+  dshHome: string,
+  options?: { readonly maxAgeMs?: number; readonly nowMs?: number },
+): { readonly scanned: number; readonly removed: number } {
+  if (typeof dshHome !== 'string' || dshHome.trim() === '' || !isAbsolute(dshHome)) {
+    return { scanned: 0, removed: 0 }
+  }
+  const sessionsDir = join(dshHome, 'sessions')
+  let dirSt
+  try {
+    dirSt = lstatSync(sessionsDir)
+  } catch {
+    return { scanned: 0, removed: 0 }
+  }
+  if (dirSt.isSymbolicLink() || !dirSt.isDirectory()) return { scanned: 0, removed: 0 }
+  const maxAgeMs = options?.maxAgeMs ?? DEFAULT_ORPHAN_MAX_AGE_MS
+  const nowMs = options?.nowMs ?? Date.now()
+  let entries
+  try {
+    entries = readdirSync(sessionsDir, { withFileTypes: true })
+  } catch {
+    return { scanned: 0, removed: 0 }
+  }
+  let scanned = 0
+  let removed = 0
+  for (const entry of entries) {
+    scanned += 1
+    if (!ORPHAN_SESSION_PREFIX_RE.test(entry.name)) continue
+    const fullPath = join(sessionsDir, entry.name)
+    try {
+      const st = lstatSync(fullPath)
+      if (st.isSymbolicLink()) continue
+      if (nowMs - st.mtimeMs < maxAgeMs) continue
+      rmSync(fullPath, { recursive: st.isDirectory(), force: true })
+      removed += 1
+    } catch {
+      // Ignore concurrent deletion / permission races.
+    }
+  }
+  return { scanned, removed }
 }

@@ -6,7 +6,9 @@ import { app, Notification } from 'electron'
 import type { BillingWriteRequest } from '../../appservice/contracts.js'
 import type { SagePaths } from '../../profile/paths.js'
 
+import { getActiveSealedCredentialStore } from '../authority/sealed-credential-store.js'
 import type { BillingRead, BillingWriteOutcome } from '../commerce/billing-store.js'
+import { createConfigurableEmailRelay } from './email-delivery.js'
 import { createNotificationDelivery, type NotificationDeepLink, type NotificationDelivery } from './notification-delivery.js'
 import { createNotificationWiring } from './notification-wiring.js'
 import type { SettingsSnapshot } from '../settings/settings.js'
@@ -47,6 +49,9 @@ export function createNotificationRuntime(deps: {
       if (process.platform === 'darwin') app.dock?.setBadge(count === 0 ? '' : String(count))
       else if (typeof app.setBadgeCount === 'function') app.setBadgeCount(count)
     },
+    email: createConfigurableEmailRelay({
+      readSecret: () => getActiveSealedCredentialStore()?.getSecret('EMAIL_NOTIFICATION_CREDENTIAL') ?? null,
+    }),
   })
   // The billing domain's one real producer this batch: a generated estimate is a service
   // event the matrix can gate. Other categories stay unwired until a real event exists.

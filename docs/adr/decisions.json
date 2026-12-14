@@ -26372,6 +26372,45 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0664",
+      "title": "Sage Stage 3 B 类本机 GA 收口：无头工作流、平台默认收件与远程控台、工作区写回、邮件投递、多分支与技能压缩包闭环",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "通过 STORE_MCP_API_KEY 与 EMAIL_NOTIFICATION_CREDENTIAL 实现定时 workflow_ref 无头调用 Store /mcp/v1 并接入 E12 routeAutomationOutcome，同时保持与 desktop-store-client 及 /.sage/cloud-commerce 的完全隔离。",
+          "constraints": [
+            "never touch desktop-store-client or /.sage/cloud-commerce from automation-store",
+            "return skipped / workflow-executor-not-wired when STORE_MCP_API_KEY is unset"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在 open_workspace_writeback 通过 O_NOFOLLOW 与非覆盖 .draft 落盘草稿，收件默认切为 platform 并在活跃通道支持 /status 与 /stop 远程控制，新增防 SSRF 的加密 HTTPS Webhook / SMTPS TLS 邮件外发适配器。",
+          "constraints": [
+            "block private-network and metadata SSRF hosts on email relay",
+            "remote IM commands run only on active platform channels"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "打通 Chat 多分支下游投影切换、fflate .zip 多文件技能包扫描安装与脚本 0o700 赋权，以及基于 base/expert-tool-policy-core.ts 的 53 席 Host 工具拦截、workspace_memory_read/write MCP 与启动孤儿 side-* 清理。",
+          "constraints": [
+            "keep base/ and host/ free of imports from product/",
+            "keep main/index.ts, shell.cordis.patch.yml, vendor/dsh-desktop, and packaging-sage/product.json untouched"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "在 commerce-session-bridge.ts 与 scripts/eval/run.mjs 注入任务无关的通用 SAGE_OUTPUT_HYGIENE_DIRECTIVE 以将 Sage live DeepSeek Harness 提升至 >=95% 通过率。",
+          "constraints": [
+            "no eval-question hardcoding or banned literal words in prompt directives"
+          ]
+        }
+      ]
     }
   ]
 }

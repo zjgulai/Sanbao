@@ -23,7 +23,11 @@ export function createSourcePickWiring(paths: SagePaths) {
       }
     },
     skillSourcePick: async () => {
-      const picked = await dialog.showOpenDialog({ properties: ['openDirectory'], title: '选择技能文件夹' })
+      const picked = await dialog.showOpenDialog({
+        properties: ['openDirectory', 'openFile'],
+        title: '选择技能文件夹或 .zip 归档包',
+        filters: [{ name: '技能归档（.zip）', extensions: ['zip'] }],
+      })
       const dirPath = picked.canceled ? undefined : picked.filePaths[0]
       if (dirPath === undefined) return { state: 'cancelled' as const }
       try {

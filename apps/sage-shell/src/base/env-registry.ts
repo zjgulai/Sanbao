@@ -132,6 +132,16 @@ export const SAGE_ENV_REGISTRY = Object.freeze({
     scrubbed: true,
     owner: 'main/commerce/cloud-commerce-client.ts',
   },
+  SAGE_STORE_MCP_URL: {
+    layer: 'main',
+    category: 'direct',
+    defaultValue: null,
+    parser: 'validated https Store MCP /mcp/v1 endpoint URL (loopback http allowed in local dev/test)',
+    secret: false,
+    passedToHost: false,
+    scrubbed: true,
+    owner: 'main/domain/headless-workflow-executor.ts',
+  },
   DSH_TELEMETRY_DISABLED: {
     layer: 'host',
     category: 'direct',

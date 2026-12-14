@@ -36,6 +36,7 @@ interface IssuedToken {
   readonly kind: SourceTokenKind
   readonly expiresAt: number
   readonly entries: readonly SourceTokenEntry[]
+  readonly archiveExtractor?: (bytes: Buffer) => readonly { readonly path: string; readonly bytes: Buffer }[] | null
 }
 
 /** Pick→submit is one user gesture; ten minutes covers a slow folder review. */
@@ -61,6 +62,18 @@ export function issueSourceToken(
   }
   const nonce = randomUUID()
   issued.set(nonce, { kind, expiresAt: now + TOKEN_TTL_MS, entries })
+  return nonce
+}
+
+export function issueSourceArchiveToken(
+  kind: SourceTokenKind,
+  entry: SourceTokenEntry,
+  archiveExtractor: (bytes: Buffer) => readonly { readonly path: string; readonly bytes: Buffer }[] | null,
+  now: number = Date.now(),
+): string {
+  sweep(now)
+  const nonce = randomUUID()
+  issued.set(nonce, { kind, expiresAt: now + TOKEN_TTL_MS, entries: [entry], archiveExtractor })
   return nonce
 }
 
@@ -121,7 +134,17 @@ export function verifySourceTokenBytes(
     if (createHash('sha256').update(bytes).digest('hex') !== entry.sha256) {
       return { state: 'refused', code: 'source-drifted' }
     }
-    files.push({ path: entry.rel, bytes })
+    if (record.archiveExtractor !== undefined) {
+      const extracted = record.archiveExtractor(bytes)
+      if (extracted === null || extracted.length === 0) {
+        return { state: 'refused', code: 'source-drifted' }
+      }
+      for (const item of extracted) {
+        files.push({ path: item.path, bytes: item.bytes })
+      }
+    } else {
+      files.push({ path: entry.rel, bytes })
+    }
   }
   return { state: 'verified', files }
 }

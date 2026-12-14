@@ -1,17 +1,18 @@
+import { toolCategoryOf } from '../base/expert-tool-policy-core.js'
 import { isRecord } from '../base/record.js'
 
 /**
  * Progressive MCP tool disclosure & per-seat runtime connector isolation.
  *
  * Keeps core workspace tools, built-in Sage operators, and in-seat MCP connectors
- * accessible while denying out-of-seat external MCP servers until explicitly unlocked
- * by a `skill` invocation or explicit session grant. Fail-open when a session has no
- * seat connector allowlist registered so unconfigured sessions keep working.
+ * accessible while denying out-of-seat external MCP servers (and out-of-profile
+ * built-in tool categories when `allowedToolCategories` is declared) until unlocked.
  */
 
 export interface ProgressiveSeatToolPolicy {
   readonly presetId: string
   readonly allowedMcpServers?: readonly string[]
+  readonly allowedToolCategories?: readonly string[]
   readonly unlockedSkills?: readonly string[]
   readonly unlockedMcpServers?: readonly string[]
 }
@@ -61,7 +62,21 @@ export function evaluateProgressiveToolAccess(
   policy: ProgressiveSeatToolPolicy | undefined,
 ): ProgressiveToolDecision {
   const trimmed = toolName.trim()
-  if (!trimmed.startsWith('mcp__')) return { allowed: true }
+  if (trimmed === 'skill' || trimmed === 'load_skill') return { allowed: true }
+  if (!trimmed.startsWith('mcp__')) {
+    if (policy?.allowedToolCategories === undefined) return { allowed: true }
+    const category = toolCategoryOf(trimmed)
+    if (category === null) return { allowed: true }
+    if (policy.allowedToolCategories.includes(category)) return { allowed: true }
+    return {
+      allowed: false,
+      reason: `当前专家席位「${policy.presetId}」不允许调用 ${category} 类工具（${trimmed}）。`,
+      displayReason: {
+        en: `Tool "${trimmed}" (category "${category}") is outside active seat "${policy.presetId}" policy.`,
+        zh: `当前专家席位「${policy.presetId}」的最小权限策略禁止调用 ${category} 类工具（${trimmed}）。`,
+      },
+    }
+  }
   const serverKey = extractMcpServerKey(trimmed)
   if (serverKey === null || serverKey === '') {
     return {
@@ -106,6 +121,7 @@ export function createProgressiveToolDisclosureRegistry(): ProgressiveToolDisclo
   const policies = new Map<string, {
     presetId: string
     allowedMcpServers?: readonly string[]
+    allowedToolCategories?: readonly string[]
     unlockedSkills: Set<string>
     unlockedMcpServers: Set<string>
   }>()
@@ -130,6 +146,7 @@ export function createProgressiveToolDisclosureRegistry(): ProgressiveToolDisclo
     return {
       presetId: entry.presetId,
       ...(entry.allowedMcpServers === undefined ? {} : { allowedMcpServers: [...entry.allowedMcpServers] }),
+      ...(entry.allowedToolCategories === undefined ? {} : { allowedToolCategories: [...entry.allowedToolCategories] }),
       unlockedSkills: [...entry.unlockedSkills],
       unlockedMcpServers: [...entry.unlockedMcpServers],
     }
@@ -143,6 +160,7 @@ export function createProgressiveToolDisclosureRegistry(): ProgressiveToolDisclo
       policies.set(sessionId, {
         presetId: policy.presetId,
         ...(policy.allowedMcpServers === undefined ? {} : { allowedMcpServers: [...policy.allowedMcpServers] }),
+        ...(policy.allowedToolCategories === undefined ? {} : { allowedToolCategories: [...policy.allowedToolCategories] }),
         unlockedSkills: new Set([...(prev?.unlockedSkills ?? []), ...(policy.unlockedSkills ?? [])]),
         unlockedMcpServers: new Set([...(prev?.unlockedMcpServers ?? []), ...(policy.unlockedMcpServers ?? [])]),
       })

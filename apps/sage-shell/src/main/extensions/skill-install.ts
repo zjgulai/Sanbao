@@ -1,6 +1,8 @@
 import { existsSync, lstatSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 
+import { scanSkillBundleZip, type SkillZipScan } from './skill-bundle-scan.js'
+
 /**
  * W9-B-2 / ADR-0517 D2: skill bundle materialization.
  *
@@ -80,14 +82,43 @@ export function installSkillFiles(harnessHome: string, skillId: string, files: r
       }
     }
     for (const target of targets) {
+      const relPath = target.segments.join('/')
+      const isExecutableScript = relPath.startsWith('scripts/')
+        || /\.(?:py|sh)$/iu.test(relPath)
+        || target.content.startsWith('#!')
       const tmp = `${target.absolute}.tmp-${process.pid}`
-      writeFileSync(tmp, target.content, { mode: 0o600 })
+      writeFileSync(tmp, target.content, { mode: isExecutableScript ? 0o700 : 0o600 })
       renameSync(tmp, target.absolute)
     }
   } catch {
     return { state: 'unavailable', code: 'skill-write-unavailable' }
   }
   return { state: 'installed' }
+}
+
+/**
+ * Scan and install a `.zip` multi-file skill archive (`SKILL.md` + `scripts/*.py` etc.)
+ * into `$DSH_HOME/skills/<id>/`.
+ */
+export function installSkillZipArchive(
+  harnessHome: string,
+  skillIdHint: string | null,
+  zipBytes: Uint8Array,
+): SkillInstallOutcome & { readonly skillId?: string; readonly scanCode?: string } {
+  const scan: SkillZipScan = scanSkillBundleZip(zipBytes, skillIdHint ?? 'bundle.zip')
+  if (!scan.ok) {
+    return {
+      state: 'refused',
+      code: scan.code === 'skill-archive-invalid' || scan.code === 'skill-manifest-missing'
+        ? 'skill-path-refused'
+        : 'skill-files-refused',
+      scanCode: scan.code,
+    }
+  }
+  const skillId = (skillIdHint !== null && SKILL_ID.test(skillIdHint) ? skillIdHint : scan.id) ?? ''
+  if (!SKILL_ID.test(skillId)) return { state: 'refused', code: 'skill-id-refused' }
+  const outcome = installSkillFiles(harnessHome, skillId, scan.files.map((file) => ({ path: file.path, content: file.content })))
+  return outcome.state === 'installed' ? { ...outcome, skillId } : outcome
 }
 
 export type SkillUninstallOutcome =

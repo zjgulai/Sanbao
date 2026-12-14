@@ -35,6 +35,7 @@ const EXACT_READONLY_TOOLS = new Set([
   'commerce_1688_sourcing_calc',
   'commerce_compliance_check',
   'companion_web_extract',
+  'workspace_memory_read',
   'review_describe',
   'review_get_job',
   'review_get_image',

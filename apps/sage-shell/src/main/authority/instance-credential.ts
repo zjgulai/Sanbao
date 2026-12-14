@@ -14,7 +14,13 @@ import { asBridgeAnswer, type BridgeAnswer, type BridgeCaller } from '../runtime
 /** The names this product addresses. Mirrors the host handler's allowlist deliberately: the
  *  describe loop and the write guard must agree, and the spec pins the agreement. */
 export const APP_CREDENTIAL_NAMES: readonly string[] = [
-  'DEEPSEEK_API_KEY', 'FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL', 'DINGTALK_APP_CREDENTIAL', 'TELEGRAM_BOT_CREDENTIAL',
+  'DEEPSEEK_API_KEY',
+  'FEISHU_APP_CREDENTIAL',
+  'WECOM_APP_CREDENTIAL',
+  'DINGTALK_APP_CREDENTIAL',
+  'TELEGRAM_BOT_CREDENTIAL',
+  'STORE_MCP_API_KEY',
+  'EMAIL_NOTIFICATION_CREDENTIAL',
 ]
 
 /** ADR-0515 D5: the only names the main-side resolver will ask the bridge for — mirrors the

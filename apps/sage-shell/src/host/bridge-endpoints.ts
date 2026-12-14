@@ -31,6 +31,8 @@ import type { AttachmentUploads } from './attachment-uploads.js'
 import type { SessionPageSource, SessionQueryProviderLike } from './session-page.js'
 import type { UserQuestionsRelay } from './user-questions-relay.js'
 import type { ApprovalRelay } from './approval-relay.js'
+import type { ProgressiveToolDisclosureRegistry } from './progressive-tool-disclosure.js'
+import { resolveSeatRuntimeToolCategories } from '../base/expert-tool-policy-core.js'
 import { isRecord } from '../base/record.js'
 import {
   PRODUCT_SLUG_RE,
@@ -239,6 +241,7 @@ export interface BridgeCallDeps {
   readonly observedFiles?: ReadonlyMap<string, ObservedWorkspaceClue>
   readonly profileDir?: string
   readonly probeMcpServer?: McpProbeRunner
+  readonly disclosureRegistry?: ProgressiveToolDisclosureRegistry
 }
 
 /** One canonical base64 chunk: strict decoding only, so a lenient encode cannot smuggle bytes. */
@@ -489,7 +492,13 @@ function classifyProviderFailure(error: unknown): string {
  *  provider route reads its key through the dsh credential store; the surface is name-allowlisted
  *  so no arbitrary environment name can be written or probed through Sage. */
 const APP_CREDENTIAL_NAMES: readonly string[] = [
-  'DEEPSEEK_API_KEY', 'FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL', 'DINGTALK_APP_CREDENTIAL', 'TELEGRAM_BOT_CREDENTIAL',
+  'DEEPSEEK_API_KEY',
+  'FEISHU_APP_CREDENTIAL',
+  'WECOM_APP_CREDENTIAL',
+  'DINGTALK_APP_CREDENTIAL',
+  'TELEGRAM_BOT_CREDENTIAL',
+  'STORE_MCP_API_KEY',
+  'EMAIL_NOTIFICATION_CREDENTIAL',
 ]
 /** ADR-0515 D1: the ONLY names `credentials/resolve` may return a value for — platform
  *  inbox transports. App/model secrets stay unresolvable so a channel config can never
@@ -1293,6 +1302,20 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       })
     } catch (error) {
       return { ok: false, code: classifyProviderFailure(error) }
+    }
+    if (agentPreset !== undefined && deps.disclosureRegistry !== undefined && isRecord(created)) {
+      const createdId = typeof created.id === 'string' && created.id !== ''
+        ? created.id
+        : typeof created.sessionId === 'string' && created.sessionId !== ''
+          ? created.sessionId
+          : undefined
+      if (createdId !== undefined) {
+        const allowedToolCategories = resolveSeatRuntimeToolCategories(agentPreset)
+        deps.disclosureRegistry.bindSessionSeat(createdId, {
+          presetId: agentPreset,
+          ...(allowedToolCategories === undefined ? {} : { allowedToolCategories }),
+        })
+      }
     }
     return crossable(created)
   }

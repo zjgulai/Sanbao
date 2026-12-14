@@ -269,6 +269,16 @@ export function createSealedCredentialStore(input: {
   }
 }
 
+let activeSealedCredentialStore: SealedCredentialStore | null = null
+
+export function setActiveSealedCredentialStore(store: SealedCredentialStore | null): void {
+  activeSealedCredentialStore = store
+}
+
+export function getActiveSealedCredentialStore(): SealedCredentialStore | null {
+  return activeSealedCredentialStore
+}
+
 export function createMainSealedCredentialWiring(input: {
   readonly sageRoot: string
   readonly harnessHome: string
@@ -282,6 +292,7 @@ export function createMainSealedCredentialWiring(input: {
   hydrateHostOnBoot(): Promise<{ readonly hydrated: number; readonly migrated: number; readonly scrubbed: number }>
 } {
   const sealedStore = createSealedCredentialStore({ sageRoot: input.sageRoot, cipher: input.cipher })
+  setActiveSealedCredentialStore(sealedStore)
   const credentialsPort = createCredentials(input.callBridge, input.identitySession, {
     sealedStore,
     harnessHome: input.harnessHome,

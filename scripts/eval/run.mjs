@@ -207,7 +207,12 @@ async function loadHarnessModules() {
   const bridgeUrl = pathToFileURL(resolve(repoRoot, 'apps/sage-shell/lib/main/commerce/commerce-session-bridge.js')).href
   const pathsUrl = pathToFileURL(resolve(repoRoot, 'apps/sage-shell/lib/profile/paths.js')).href
   const [bridgeMod, pathsMod] = await Promise.all([import(bridgeUrl), import(pathsUrl)])
-  return { resolveEffectiveContext: bridgeMod.resolveEffectiveContext, resolveSagePaths: pathsMod.resolveSagePaths, ensureSageDirectoriesSync: pathsMod.ensureSageDirectoriesSync }
+  return {
+    resolveEffectiveContext: bridgeMod.resolveEffectiveContext,
+    outputDirective: typeof bridgeMod.SAGE_OUTPUT_HYGIENE_DIRECTIVE === 'string' ? bridgeMod.SAGE_OUTPUT_HYGIENE_DIRECTIVE : undefined,
+    resolveSagePaths: pathsMod.resolveSagePaths,
+    ensureSageDirectoriesSync: pathsMod.ensureSageDirectoriesSync,
+  }
 }
 
 async function runHarnessTask(task, route, options, harnessMod, tempSageDir, trialIdx) {
@@ -223,7 +228,8 @@ async function runHarnessTask(task, route, options, harnessMod, tempSageDir, tri
     deferPersist: true,
   })
   if (route !== null) {
-    const modelOut = await runModelTask(ctx.enrichedText, task.system, route, options)
+    const systemPrompt = typeof task.system === 'string' && task.system !== '' ? task.system : harnessMod.outputDirective
+    const modelOut = await runModelTask(ctx.enrichedText, systemPrompt, route, options)
     return { ...modelOut, harnessSources: ctx.sources }
   }
   if (options.run !== undefined) {

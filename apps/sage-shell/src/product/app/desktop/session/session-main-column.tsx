@@ -25,6 +25,7 @@ import { SessionWorkflowIntakeCard } from './session-workflow-intake-card.js'
 import type { KnowledgeCoverageView } from './KnowledgeCoverageSection.js'
 import { deriveDeliverableContractFromArtifacts } from './session-view-helpers.js'
 import type { DesktopSessionEditRecord } from './session-edits.js'
+import { projectNodesForSelectedBranches } from './session-branch-projection.js'
 import { SessionEmptyState, type SessionEmptyTemplate } from './session-empty-state.js'
 import { SessionHistoryBanner } from './session-history-banner.js'
 import { MessageFlagBadge } from './session-message-flag.js'
@@ -301,10 +302,16 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
   const copy = useDesktopCopy()
   const [expandedOlderKeys, setExpandedOlderKeys] = useState<ReadonlySet<string>>(() => new Set())
   const [expandedReasoningIndices, setExpandedReasoningIndices] = useState<ReadonlySet<number>>(() => new Set())
+  const [selectedBranchPosByRef, setSelectedBranchPosByRef] = useState<Readonly<Record<string, number>>>({})
   useEffect(() => {
     setExpandedOlderKeys(new Set())
     setExpandedReasoningIndices(new Set())
+    setSelectedBranchPosByRef({})
   }, [matterRef])
+  const projectedNodes = useMemo(
+    () => projectNodesForSelectedBranches(nodes, sessionEdits, selectedBranchPosByRef),
+    [nodes, sessionEdits, selectedBranchPosByRef],
+  )
   const toggleReasoningBlock = (blockIndex: number) => {
     setExpandedReasoningIndices((prev) => {
       const next = new Set(prev)
@@ -366,8 +373,8 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     : []
 
   let lastAnswerKey: string | null = null
-  for (let index = nodes.length - 1; index >= 0; index -= 1) {
-    const candidate = nodes[index]
+  for (let index = projectedNodes.length - 1; index >= 0; index -= 1) {
+    const candidate = projectedNodes[index]
     if (candidate?.kind === 'answer') {
       lastAnswerKey = candidate.key
       break
@@ -400,6 +407,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
       text={node.text}
       messageRef={node.requestId}
       initialRecord={node.requestId !== null ? (sessionEdits?.find((r) => r.messageRef === node.requestId) ?? null) : null}
+      onViewPositionChange={(ref, pos) => {
+        setSelectedBranchPosByRef((prev) => ({ ...prev, [ref]: pos }))
+      }}
       {...(workspace === undefined ? {} : { workspacePath: workspace.path })}
       {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })}
       {...flags}
@@ -573,7 +583,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           {...(onSuggest === undefined ? {} : { onSelectTemplate: (tpl) => onSuggest(tpl.prompt, false) })}
         />
         : [
-          ...renderConversationNodes(nodes, buildRenderContext(true)),
+          ...renderConversationNodes(projectedNodes, buildRenderContext(true)),
           ...(hasLiveStream
             ? [<div key={liveAnswerSlotKey} className="sage-node-slot" data-node-kind="answer">
               <div className="assistant-message streaming-message sage-chat-answer"

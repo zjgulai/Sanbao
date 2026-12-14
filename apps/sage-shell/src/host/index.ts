@@ -229,7 +229,7 @@ export async function runShellHost(input: {
   const approvalRelay = createApprovalRelay({ now: () => new Date().toISOString(), mintId: () => randomUUID() })
   installApprovalRelay(ctx, approvalRelay)
   // Progressive MCP disclosure runs ahead of write approval so out-of-seat connectors deny before prompting.
-  installProgressiveToolDisclosure(ctx as unknown as ProgressiveToolDisclosureHostContext)
+  const disclosureRegistry = installProgressiveToolDisclosure(ctx as unknown as ProgressiveToolDisclosureHostContext)
   // DEF-MCP-01: MCP write tools ask through the same pipeline; the relay above is the answerer.
   installMcpToolApproval(ctx as unknown as McpToolApprovalHostContext)
   // MEM100-02: advertise all 53 expert presets and mount their Cordis trees lazily on first use.
@@ -333,6 +333,7 @@ export async function runShellHost(input: {
       pageSource: sessionPageSource,
       observedFiles,
       profileDir,
+      disclosureRegistry,
     }),
     bridgeStream: (endpoint, payload, emit) => resolveBridgeStreamCall(ctx, endpoint, payload, emit, undefined, {
       uploads: attachmentUploads,

@@ -32,7 +32,9 @@ import type {
 import type { SagePaths } from '../../profile/paths.js'
 import type { DomainTrigger } from './types.js'
 
+import type { AutomationWorkflowRef } from '../../domain/automation-workflow.js'
 import { computeNextRunAt, createAutomationStore, type AutomationStore } from './automation-store.js'
+import type { HeadlessWorkflowExecutionOutcome } from './headless-workflow-executor.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../../product/experts/mgt-advisory.js'
 import { TOKEN_LIMIT_EXCEEDED_CODE, type TokenLimitStore } from '../observability/token-limit-store.js'
@@ -52,17 +54,21 @@ export interface AutomationTickPlan {
   readonly due: readonly AutomationDueFiring[]
 }
 
-/** One firing whose Playbook run has not finished yet. */
+/** One firing whose Playbook or Workflow run has not finished yet. */
 export interface AutomationDueFiring {
   readonly runId: string
   readonly definitionId: string
-  readonly playbookRef: string
+  readonly playbookRef: string | null
   readonly startedAt: string
+  readonly definitionName?: string
+  readonly workflow?: AutomationWorkflowRef
 }
 
 export interface AutomationTickOptions {
   /** A08: a due firing opens a `running` row and waits for the executor's outcome. */
   readonly execute?: boolean
+  /** True when a configured headless Store MCP workflow executor is ready. */
+  readonly executeWorkflow?: boolean
   /** Definition ids whose previous firing has not reached a terminal outcome. */
   readonly inFlight?: ReadonlySet<string>
   /** NA-03: true when today's local token limit has been reached or exceeded. */
@@ -140,7 +146,19 @@ export function planAutomationTick(
     }
     const firingRunId = `automation-run-${runId()}`
     if (definition.playbookRef === null) {
-      runs.push({ runId: firingRunId, definitionId: definition.definitionId, startedAt: now, endedAt: now, outcome: 'skipped', reason: 'workflow-executor-not-wired' })
+      if (definition.workflow !== undefined && options.executeWorkflow === true) {
+        runs.push({ runId: firingRunId, definitionId: definition.definitionId, startedAt: now, endedAt: null, outcome: 'running', reason: null })
+        due.push({
+          runId: firingRunId,
+          definitionId: definition.definitionId,
+          playbookRef: null,
+          startedAt: now,
+          definitionName: definition.name,
+          workflow: definition.workflow,
+        })
+      } else {
+        runs.push({ runId: firingRunId, definitionId: definition.definitionId, startedAt: now, endedAt: now, outcome: 'skipped', reason: 'workflow-executor-not-wired' })
+      }
     } else if (options.execute === true) {
       // Criterion 3 still holds: the firing is durable before anything runs, so a crash
       // mid-execution leaves a `running` row rather than no row at all.
@@ -168,6 +186,12 @@ export interface AutomationSchedulerDeps {
   readonly intervalMs?: number
   /** A08: runs one Playbook for a due firing. Absent keeps the honest `executor-not-wired` row. */
   readonly execute?: (playbookRef: string) => Promise<AutomationExecutionResult>
+  /** Opt-in headless `workflow_ref` executor backed by STORE_MCP_API_KEY + Store `/mcp/v1`. */
+  readonly canExecuteWorkflow?: () => boolean
+  readonly executeWorkflow?: (
+    workflow: AutomationWorkflowRef,
+    context: { readonly definitionId: string; readonly definitionName: string; readonly startedAt: string },
+  ) => Promise<HeadlessWorkflowExecutionOutcome>
   /** NA-03: returns true when today's local token limit has been reached or exceeded. */
   readonly checkTokenLimit?: () => boolean
   /** T9: fired after a tick's run rows are durable. The definition is the
@@ -198,14 +222,33 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
 
   /** A08: close one firing's `running` row with the executor's real outcome. */
   const finishFiring = async (firing: AutomationDueFiring): Promise<void> => {
-    const execute = deps.execute
-    if (execute === undefined) return
     const startedEpoch = stopEpoch
     let result: AutomationExecutionResult
-    try {
-      result = await execute(firing.playbookRef)
-    } catch {
-      result = { ok: false, reason: 'executor-failed' }
+    if (firing.playbookRef === null) {
+      const executeWorkflow = deps.executeWorkflow
+      if (executeWorkflow === undefined || firing.workflow === undefined) return
+      try {
+        const outcome = await executeWorkflow(firing.workflow, {
+          definitionId: firing.definitionId,
+          definitionName: firing.definitionName ?? firing.definitionId,
+          startedAt: firing.startedAt,
+        })
+        result = outcome.state === 'not-wired'
+          ? { ok: false, reason: 'workflow-executor-not-wired' }
+          : outcome.outcome === 'succeeded'
+            ? { ok: true, runRef: outcome.runRef ?? firing.runId }
+            : { ok: false, reason: outcome.reason ?? 'workflow-failed', ...(outcome.runRef === null ? {} : { runRef: outcome.runRef }) }
+      } catch {
+        result = { ok: false, reason: 'workflow-executor-failed' }
+      }
+    } else {
+      const execute = deps.execute
+      if (execute === undefined) return
+      try {
+        result = await execute(firing.playbookRef)
+      } catch {
+        result = { ok: false, reason: 'executor-failed' }
+      }
     }
     // Never write back to the ledger after shutdown `stop()` has already drained the root.
     if (schedulerState === 'stopped' && stopEpoch !== startedEpoch) return
@@ -215,7 +258,7 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
       ? {
         ...run,
         endedAt: deps.now(),
-        outcome: result.ok ? 'succeeded' as const : 'failed' as const,
+        outcome: result.ok ? 'succeeded' as const : result.reason === 'workflow-executor-not-wired' ? 'skipped' as const : 'failed' as const,
         reason: result.ok ? null : result.reason,
         playbookRunRef: result.runRef ?? null,
       }
@@ -230,8 +273,10 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
     const ledger = deps.ledger.read()
     if (ledger === null) return
     const inFlight = new Set(ledger.runs.filter((run) => run.outcome === 'running').map((run) => run.definitionId))
+    const workflowReady = deps.executeWorkflow !== undefined && (deps.canExecuteWorkflow === undefined || deps.canExecuteWorkflow())
     const plan = planAutomationTick(deps.now(), ledger.definitions, deps.runId, {
       ...(deps.execute === undefined ? {} : { execute: true }),
+      ...(workflowReady ? { executeWorkflow: true } : {}),
       ...(deps.checkTokenLimit?.() === true ? { dailyTokenLimitExceeded: true } : {}),
       inFlight,
     })
@@ -344,6 +389,10 @@ export function createAutomationWiring(
   domain?: { readonly ingest: (trigger: DomainTrigger) => void },
   execute?: (playbookRef: string) => Promise<AutomationExecutionResult>,
   tokenLimits?: Pick<TokenLimitStore, 'evaluate' | 'recordAlert'>,
+  workflowDeps?: {
+    readonly canExecuteWorkflow?: () => boolean
+    readonly executeWorkflow?: AutomationSchedulerDeps['executeWorkflow']
+  },
 ) {
   const checkDailyLimit = tokenLimits === undefined
     ? undefined
@@ -361,6 +410,8 @@ export function createAutomationWiring(
     randomKey: () => randomBytes(32),
     ...(checkDailyLimit === undefined ? {} : { checkTokenLimit: (definitionId) => checkDailyLimit(`automation:${definitionId}`) }),
     ...(execute === undefined ? {} : { execute }),
+    ...(workflowDeps?.canExecuteWorkflow === undefined ? {} : { canExecuteWorkflow: workflowDeps.canExecuteWorkflow }),
+    ...(workflowDeps?.executeWorkflow === undefined ? {} : { executeWorkflow: workflowDeps.executeWorkflow }),
   })
   const ingestRun = (run: AutomationRun, known?: AutomationDefinition): void => {
     if (domain === undefined) return
@@ -381,6 +432,8 @@ export function createAutomationWiring(
     runId: () => randomUUID(),
     ...(checkDailyLimit === undefined ? {} : { checkTokenLimit: () => checkDailyLimit('automation:scheduler') }),
     ...(execute === undefined ? {} : { execute }),
+    ...(workflowDeps?.canExecuteWorkflow === undefined ? {} : { canExecuteWorkflow: workflowDeps.canExecuteWorkflow }),
+    ...(workflowDeps?.executeWorkflow === undefined ? {} : { executeWorkflow: workflowDeps.executeWorkflow }),
     ...(domain === undefined ? {} : { onRun: ingestRun }),
   })
   scheduler.start()

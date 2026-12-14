@@ -210,6 +210,7 @@ export const SHARED_ROOT_FILE_WRITERS = Object.freeze({
  * still use canonical writes inside the closed writer set.
  */
 export const DYNAMIC_OR_NON_DATA_ROOT_WRITERS = Object.freeze({
+  automationDeliverablesByDefId: 'main/main-domain-wiring.ts',
   draftRecordsById: 'main/matter/draft-store.ts',
   editDraftBackupsById: 'main/session/edit-draft-backups.ts',
   pendingInputsByMatter: 'main/session/pending-inputs.ts',

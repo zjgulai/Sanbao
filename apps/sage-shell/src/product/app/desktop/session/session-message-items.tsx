@@ -82,6 +82,7 @@ export const UserMessageItem = memo(function UserMessageItem({
   initialRecord = null,
   workspacePath,
   onChanged,
+  onViewPositionChange,
   flagged = false,
   flagPending = false,
   onToggleFlag,
@@ -91,6 +92,7 @@ export const UserMessageItem = memo(function UserMessageItem({
   readonly initialRecord?: DesktopSessionEditRecord | null
   readonly workspacePath?: string
   readonly onChanged?: () => void
+  readonly onViewPositionChange?: (messageRef: string, position: number) => void
   /** A2-5: the matter's flag projection says this row is marked; the toggle rides the real write. */
   readonly flagged?: boolean
   readonly flagPending?: boolean
@@ -240,10 +242,18 @@ export const UserMessageItem = memo(function UserMessageItem({
     {record !== null && versionCount > 1
       ? <div className="user-message-version-nav" aria-label={`历史版本「${excerpt}」`}>
         <button type="button" className="text-button" aria-label={`上一个版本「${excerpt}」`} disabled={busy || position === 0}
-          onClick={() => setViewPos(position - 1)}><Icon name="back" size={14} /></button>
+          onClick={() => {
+            const nextPos = position - 1
+            setViewPos(nextPos)
+            if (messageRef !== null) onViewPositionChange?.(messageRef, nextPos)
+          }}><Icon name="back" size={14} /></button>
         <span className="control-item-badge">{position === 0 ? '原文' : `v${String(viewingVersion?.version ?? '')}`} {String(position + 1)}/{String(versionCount)}</span>
         <button type="button" className="text-button" aria-label={`下一个版本「${excerpt}」`} disabled={busy || position >= versionCount - 1}
-          onClick={() => setViewPos(position + 1)}><Icon name="right" size={14} /></button>
+          onClick={() => {
+            const nextPos = position + 1
+            setViewPos(nextPos)
+            if (messageRef !== null) onViewPositionChange?.(messageRef, nextPos)
+          }}><Icon name="right" size={14} /></button>
       </div>
       : null}
     {ecHash !== null

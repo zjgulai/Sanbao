@@ -18,6 +18,7 @@ import { createInboxFileDropProvider } from './inbox/inbox-provider-file.js'
 import { createInboxPlatformProvider, sendPlatformMessageReply, type InboxPlatformFetch } from './inbox/inbox-provider-platform.js'
 import { createFeishuWsManager, type FeishuWsClientLike } from './inbox/inbox-provider-feishu-ws.js'
 import { createWecomWebhookReceiver, type WecomChannelBinding } from './inbox/inbox-provider-wecom-webhook.js'
+import { handleInboxRemoteCommand, type InboxRemoteCommandHandlers } from './inbox/inbox-remote-commands.js'
 import type { CredentialResolveOutcome } from './authority/instance-credential.js'
 import type { InboxMessageWriteRequest } from '../appservice/contracts.js'
 import {
@@ -49,6 +50,7 @@ export interface InboxWiringDeps {
   /** Test seam: injectable HTTP/WebSocket factories for Feishu WSClient + reply. */
   readonly fetchImpl?: InboxPlatformFetch
   readonly createWebSocket?: (url: string) => FeishuWsClientLike
+  readonly remoteCommandHandlers?: InboxRemoteCommandHandlers
 }
 
 function parseWebhookChannelCredential(raw: string): { readonly verifyKey: string; readonly hmacSecret?: string } | null {
@@ -91,7 +93,28 @@ export function createInboxWiring(deps: InboxWiringDeps) {
       text: message.text,
       ...(message.receivedAt === undefined ? {} : { receivedAt: message.receivedAt }),
     }, deps.messageDeps)
-    return outcome.state === 'saved' && outcome.deduplicated !== true
+    const isNew = outcome.state === 'saved' && outcome.deduplicated !== true
+    if (isNew && channel.source === 'platform' && channel.status === 'active') {
+      void handleInboxRemoteCommand({
+        channel,
+        message,
+        ...(deps.remoteCommandHandlers === undefined ? {} : { handlers: deps.remoteCommandHandlers }),
+      }).then(async (cmdOutcome) => {
+        if (!cmdOutcome.handled || cmdOutcome.replyText === undefined) return
+        const sent = await sendPlatformMessageReply(
+          {
+            resolveCredential,
+            ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+            ...(deps.now === undefined ? {} : { now: deps.now }),
+          },
+          { channel, externalId: message.externalId, senderName: message.senderName, text: cmdOutcome.replyText },
+        ).catch(() => null)
+        if (sent?.ok === true && outcome.state === 'saved') {
+          recordInboxMessageReply(deps.root, outcome.id, cmdOutcome.replyText)
+        }
+      }).catch(() => undefined)
+    }
+    return isNew
   }
   const deliverArrival = createInboxArrivalDelivery({ deliver: deps.deliver })
   const poller = createInboxPoller({

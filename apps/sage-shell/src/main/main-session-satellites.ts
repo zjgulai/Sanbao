@@ -15,6 +15,7 @@ import { app, shell } from 'electron'
 
 import { isRuntimeEffectiveObservation } from '../protocol.js'
 
+import { materializeWorkspaceWritebackDraft } from './commerce/workspace-writeback-materialize.js'
 import { buildCommercePromptEnrichment } from './commerce/commerce-session-bridge.js'
 import { resolveRuntimeEmbeddingClient } from './knowledge/embedding-client.js'
 import { syncMissingRecallVectorsAsync } from './memory/memory-recall.js'
@@ -225,13 +226,29 @@ export function createBusinessActionExecutor(
       case 'open_workspace_writeback': {
         const workspaceRoot = deps.trustedDefaultWorkspaceRoot(matterRef)
         if (workspaceRoot === undefined) return { ok: false, code: 'session-workspace-unavailable' }
-        const targetPath = resolveContainedWorkspaceTarget(workspaceRoot, firstNonEmptyPayloadString(action.payload, ['path']))
+        const requestedRel = firstNonEmptyPayloadString(action.payload, ['path'])
+        const targetPath = resolveContainedWorkspaceTarget(workspaceRoot, requestedRel)
         if (targetPath === null) return { ok: false, code: 'workspace-path-outside-root' }
+        const draftBody = firstNonEmptyPayloadString(action.payload, ['content', 'rawInput', 'summary'])
+        let materializedPath: string | undefined
+        if (draftBody !== undefined) {
+          const writeOutcome = materializeWorkspaceWritebackDraft({
+            workspaceRoot,
+            ...(requestedRel === undefined ? {} : { relativePath: requestedRel }),
+            content: draftBody,
+          })
+          if (!writeOutcome.ok) return { ok: false, code: writeOutcome.code }
+          materializedPath = writeOutcome.writtenPath
+        }
+        const targetToOpen = materializedPath ?? targetPath
         if (deps.openWorkspacePath !== undefined) {
-          const openError = await deps.openWorkspacePath(targetPath)
+          const openError = await deps.openWorkspacePath(targetToOpen)
           return openError === ''
             ? { ok: true, receiptId: `ba-exec:${nextReceiptSuffix()}` }
             : { ok: false, code: 'workspace-open-failed' }
+        }
+        if (materializedPath !== undefined) {
+          return { ok: true, receiptId: `ba-exec:${nextReceiptSuffix()}` }
         }
         return deps.invokeLocalBusinessAction !== undefined
           ? deps.invokeLocalBusinessAction(action, matterRef)

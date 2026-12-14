@@ -81,7 +81,7 @@ export function InboxChannelsSection({
   const [notice, setNotice] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [draftType, setDraftType] = useState<InboxChannelType>('feishu')
-  const [draftSource, setDraftSource] = useState<'file' | 'platform'>('file')
+  const [draftSource, setDraftSource] = useState<'file' | 'platform'>('platform')
   const [draftName, setDraftName] = useState('')
   const [draftChatId, setDraftChatId] = useState('')
   const [draftInterval, setDraftInterval] = useState('300')
@@ -138,7 +138,6 @@ export function InboxChannelsSection({
     const isDingtalkWebhook = platform && draftType === 'dingtalk'
     const isWebhookChannel = isWecomWebhook || isDingtalkWebhook
     const isFeishuWs = platform && draftType === 'feishu' && draftFeishuWakeMode === 'websocket'
-    const isTelegram = platform && draftType === 'telegram'
     const ok = await write({
       action: 'channel-create',
       type: draftType,
@@ -146,7 +145,7 @@ export function InboxChannelsSection({
       source: draftSource,
       ...(platform
         ? {
-            ...((isWebhookChannel || isFeishuWs || isTelegram) && draftChatId.trim() === '' ? {} : { chatId: draftChatId.trim() }),
+            ...(draftChatId.trim() === '' ? {} : { chatId: draftChatId.trim() }),
             credentialsRef: platformCredentialNameFor(draftType),
           }
         : {}),
@@ -161,7 +160,7 @@ export function InboxChannelsSection({
       setAdding(false)
       setDraftName('')
       setDraftChatId('')
-      setDraftSource('file')
+      setDraftSource('platform')
       setDraftInterval('300')
       setDraftFeishuWakeMode('poll')
       setDraftDelivery('realtime')

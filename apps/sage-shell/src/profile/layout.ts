@@ -18,6 +18,7 @@ export const HOST_LIB_FILES = [
   'base/probe-log.js',
   'base/mcp-tool-classifier.js',
   'base/mcp-universal-contract.js',
+  'base/expert-tool-policy-core.js',
   'profile/paths.js',
   'profile/root-identity.js',
   'profile/trial-root-marker.js',

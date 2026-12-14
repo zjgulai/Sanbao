@@ -3,11 +3,19 @@
  *  the assembly. `send` is passed as the channel's bound method because `sessionChannel`
  *  is declared after this factory runs in `main()`; the dispatch closure only executes on
  *  a human Decide, long after that binding exists. */
+import { mkdirSync } from 'node:fs'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
 import { createAutomationWiring, type AutomationExecutionResult } from './domain/automation-scheduler.js'
+import { createHeadlessWorkflowExecutor, parseStoreMcpCredential } from './domain/headless-workflow-executor.js'
 import { createDomainEngine, type DomainNotifyInput } from './domain/engine.js'
+import { writeAtomicBytes0600 } from '../persistence/atomic-json-store.js'
+import { getActiveSealedCredentialStore } from './authority/sealed-credential-store.js'
+import { registerInboxRemoteCommandHandlers } from './inbox/inbox-remote-commands.js'
+import { readInboxChannels } from './inbox/inbox-channel-store.js'
+import { mutateInboxMessages } from './inbox/inbox-message-store.js'
+import { cleanupOrphanSideSessions } from './memory/workspace-memory-md.js'
 import { createDomainScheduleSource } from './domain/schedule-source.js'
 import { createDomainTicketStore } from './domain/ticket-store.js'
 import { createDomainWatchSource } from './domain/watch-source.js'
@@ -220,7 +228,7 @@ export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>
       const beforeTokens = before !== undefined && before.state === 'read'
         ? (totalTokensOf(before.tokenUsage) ?? 0)
         : 0
-      const outcome = await deps.send({
+      const outcome = await trackedSend({
         matterRef,
         workspaceRoot,
         text: ticket.instruction,
@@ -275,11 +283,98 @@ export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>
     now: () => new Date().toISOString(),
   })
   webhookSource.start()
+  try {
+    cleanupOrphanSideSessions(deps.paths.harnessHome)
+  } catch {
+    // Non-fatal orphan cleanup during boot.
+  }
+  const activeSessionRefs = new Set<string>()
+  const trackedSend: SessionChannel['send'] = async (request) => {
+    activeSessionRefs.add(request.matterRef)
+    return deps.send(request)
+  }
+  registerInboxRemoteCommandHandlers({
+    readStatusSummary: async () => {
+      if (deps.readStatus === undefined || activeSessionRefs.size === 0) {
+        return 'Sage 在线，当前暂无活跃的自动化或协作会话。'
+      }
+      const summaries: string[] = []
+      for (const ref of activeSessionRefs) {
+        const st = await deps.readStatus({ matterRef: ref }).catch(() => null)
+        if (st?.state === 'read') {
+          summaries.push(`${ref}: ${st.execution === 'executing' ? '运行中' : '空闲'}`)
+        }
+      }
+      return summaries.length > 0 ? `Sage 任务状态：\n${summaries.join('\n')}` : 'Sage 在线，当前暂无活跃会话。'
+    },
+    stopActiveSession: async (target) => {
+      if (deps.stop === undefined) return { stopped: false, summary: '当前运行环境不支持远程停止会话。' }
+      const targets = target !== undefined ? [target] : [...activeSessionRefs]
+      let stoppedCount = 0
+      for (const ref of targets) {
+        const outcome = await deps.stop({ matterRef: ref }).catch(() => null)
+        if (outcome?.state === 'stopped') stoppedCount += 1
+      }
+      return {
+        stopped: stoppedCount > 0,
+        summary: stoppedCount > 0 ? `已向 ${String(stoppedCount)} 个活跃会话发送停止指令。` : '当前没有正在运行的会话需要停止。',
+      }
+    },
+  })
+  const headlessWorkflowExecutor = createHeadlessWorkflowExecutor({
+    readSecret: () => getActiveSealedCredentialStore()?.getSecret('STORE_MCP_API_KEY') ?? null,
+    onRouted: async (event) => {
+      if (event.routing.deliverable === '成果' && event.artifacts.length > 0) {
+        const outDir = join(deps.paths.root, 'automation', 'deliverables', event.definitionId)
+        try {
+          mkdirSync(outDir, { recursive: true, mode: 0o700 })
+          writeAtomicBytes0600(
+            join(outDir, `${event.runRef ?? Date.now()}.json`),
+            JSON.stringify({ definitionId: event.definitionId, workflow: event.workflow.workflowSlug, runRef: event.runRef, summary: event.summary, artifacts: event.artifacts }, null, 2),
+          )
+        } catch {
+          // Best-effort local artifact persistence.
+        }
+      }
+      if (event.routing.inbox) {
+        const channels = readInboxChannels(deps.paths.root)
+        if (channels.state === 'read') {
+          const activeChannels = channels.channels
+          const targetChannel = activeChannels.find((ch) => ch.status === 'active')
+          if (targetChannel !== undefined) {
+            mutateInboxMessages(deps.paths.root, {
+              kind: 'message-record',
+              channelId: targetChannel.channelId,
+              channelType: targetChannel.type,
+              externalId: `automation:${event.definitionId}:${event.runRef ?? String(Date.now())}`,
+              senderName: 'Sage 自动巡检',
+              text: event.summary,
+            }, {
+              knownChannel: (id) => activeChannels.find((c) => c.channelId === id)?.type ?? null,
+              knownMatter: () => true,
+            })
+          }
+        }
+      }
+      if (event.routing.notify) {
+        deps.notify({
+          category: event.routing.inbox ? 'needsAction' : 'taskDone',
+          kind: 'task',
+          title: event.routing.inbox ? `阈值触发：${event.definitionName}` : `巡检状态：${event.definitionName}`,
+          body: event.summary,
+        })
+      }
+    },
+  })
   const automationWiring = createAutomationWiring(
     deps.paths,
     { ingest: (trigger) => { domainEngine.ingest(trigger) } },
     deps.execute,
     deps.tokenLimits,
+    {
+      canExecuteWorkflow: () => parseStoreMcpCredential(getActiveSealedCredentialStore()?.getSecret('STORE_MCP_API_KEY') ?? null) !== null,
+      executeWorkflow: headlessWorkflowExecutor,
+    },
   )
   const writeWithLaunchAgentSync = async (request: AutomationWriteRequest): Promise<AutomationWriteOutcome> => {
     const hostCfg = deps.launchAgentHost

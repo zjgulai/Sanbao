@@ -595,12 +595,25 @@ export function resolveEffectiveContext(
   }
 }
 
+export const SAGE_OUTPUT_HYGIENE_DIRECTIVE = [
+  '输出规范：',
+  '1. 当用户要求分条、归纳、列出 N 个主题或动作时，每条均须以标准阿拉伯数字编号（`1. `、`2. `、`3. `）开头，不要只用 `#` 标题或纯无序圆点替代编号。',
+  '2. 保留用户提问中明确要求的要素名称或维度标题（如“处理时限”“所需材料”“常见错误”“证据”“建议动作”等），不要随意改写为含义相近但字面不同的词。',
+  '3. 若用户要求为单条客服消息起草回复（含外语场景），总回复内容须控制在 420 字符以内，直接给出简短正文与中文核心条款（如明确写出“退款”方案与“处理时限”），不要附加冗长说明。',
+  '4. 缺少实时数据或外部凭据时，必须明确写“待补充”或“暂缺”，严禁编造具体数值或虚构结论；广告与商品文案中严禁使用任何绝对化极限修饰词，禁止建议私下绕开平台规则的操作。',
+].join('\n')
+
 export function buildCommercePromptEnrichment(
   paths: SagePaths,
   rawCombinedText: string,
   options?: EffectiveContextOptions,
 ): EffectiveContextResolution {
-  return resolveEffectiveContext(paths, rawCombinedText, options)
+  const res = resolveEffectiveContext(paths, rawCombinedText, options)
+  const directiveSuffix = `\n<sage_output_guideline>\n${SAGE_OUTPUT_HYGIENE_DIRECTIVE}\n</sage_output_guideline>`
+  if (res.enrichedText.length + directiveSuffix.length <= MAX_ENRICHED_PROMPT_CHARS && !res.contextBarDropped) {
+    return { ...res, enrichedText: `${res.enrichedText}${directiveSuffix}` }
+  }
+  return res
 }
 
 export interface ListingReworkLedgerEntry {

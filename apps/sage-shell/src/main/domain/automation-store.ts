@@ -28,6 +28,7 @@ import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../../product/exp
 import { TOKEN_LIMIT_EXCEEDED_CODE } from '../observability/token-limit-store.js'
 import { computeNextScheduleRunAt, isValidAutomationSchedule } from './automation-cron.js'
 import { isAutomationWorkflowRef, type AutomationContentKind, type AutomationWorkflowRef } from '../../domain/automation-workflow.js'
+import type { HeadlessWorkflowExecutionOutcome } from './headless-workflow-executor.js'
 
 const DEFINITIONS_VERSION = 'sage.automation.definitions.v1'
 const RUNS_VERSION = 'sage.automation.runs.v1'
@@ -57,6 +58,12 @@ export interface AutomationStoreDeps {
     | { readonly ok: true; readonly runRef: string }
     | { readonly ok: false; readonly reason: string; readonly runRef?: string }
   >
+  /** Opt-in headless `workflow_ref` executor backed by STORE_MCP_API_KEY + Store `/mcp/v1`. */
+  readonly canExecuteWorkflow?: () => boolean
+  readonly executeWorkflow?: (
+    workflow: AutomationWorkflowRef,
+    context: { readonly definitionId: string; readonly definitionName: string; readonly startedAt: string },
+  ) => Promise<HeadlessWorkflowExecutionOutcome>
 }
 
 export interface AutomationStore {
@@ -347,6 +354,39 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     commit({ definitions: latest.definitions, runs })
   }
 
+  const finishWorkflowRunNow = async (
+    runId: string,
+    workflow: AutomationWorkflowRef,
+    definitionId: string,
+    definitionName: string,
+    startedAt: string,
+  ): Promise<void> => {
+    const executeWorkflow = deps.executeWorkflow
+    if (executeWorkflow === undefined) return
+    let outcome: HeadlessWorkflowExecutionOutcome
+    try {
+      outcome = await executeWorkflow(workflow, { definitionId, definitionName, startedAt })
+    } catch {
+      outcome = { state: 'executed', outcome: 'failed', reason: 'workflow-executor-failed', runRef: null, routing: { deliverable: null, inbox: false, runRecord: true, notify: true, charge: false, reason: 'executor-failed' } }
+    }
+    const latest = read()
+    if (latest === null) return
+    const runs = latest.runs.map((run) => run.runId === runId
+      ? {
+        ...run,
+        endedAt: deps.now(),
+        outcome: outcome.state === 'not-wired'
+          ? 'skipped' as const
+          : outcome.outcome,
+        reason: outcome.state === 'not-wired'
+          ? 'workflow-executor-not-wired'
+          : outcome.reason,
+        playbookRunRef: outcome.state === 'executed' ? outcome.runRef : null,
+      }
+      : run)
+    commit({ definitions: latest.definitions, runs })
+  }
+
   const runNow = (
     request: Extract<AutomationWriteRequest, { operation: 'run-now' }>,
     ledger: AutomationLedger,
@@ -365,24 +405,45 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
         ? { state: 'ran', run: blocked }
         : { state: 'unavailable', reason: 'automation-store-unavailable' }
     }
+    if (definition.playbookRef === null) {
+      if (definition.workflow !== undefined) {
+        const workflowReady = deps.executeWorkflow !== undefined && (deps.canExecuteWorkflow === undefined || deps.canExecuteWorkflow())
+        if (!workflowReady) {
+          const reason = deps.execute === undefined && deps.executeWorkflow === undefined
+            ? 'executor-not-wired'
+            : 'workflow-executor-not-wired'
+          const run = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', reason)
+          return commit({ definitions: ledger.definitions, runs: [...ledger.runs, run] })
+            ? { state: 'ran', run }
+            : { state: 'unavailable', reason: 'automation-store-unavailable' }
+        }
+        if (ledger.runs.some((r) => r.definitionId === definition.definitionId && r.outcome === 'running')) {
+          const skipped = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'previous-run-in-flight')
+          return commit({ definitions: ledger.definitions, runs: [...ledger.runs, skipped] })
+            ? { state: 'ran', run: skipped }
+            : { state: 'unavailable', reason: 'automation-store-unavailable' }
+        }
+        const runningRun: AutomationRun = {
+          runId: `automation-run-${deps.nextId()}`,
+          definitionId: definition.definitionId,
+          startedAt: deps.now(),
+          endedAt: null,
+          outcome: 'running',
+          reason: null,
+        }
+        if (!commit({ definitions: ledger.definitions, runs: [...ledger.runs, runningRun] })) {
+          return { state: 'unavailable', reason: 'automation-store-unavailable' }
+        }
+        void finishWorkflowRunNow(runningRun.runId, definition.workflow, definition.definitionId, definition.name, runningRun.startedAt)
+        return { state: 'ran', run: runningRun }
+      }
+      return { state: 'refused', code: 'automation-no-playbook' }
+    }
     if (deps.execute === undefined) {
       const run = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'executor-not-wired')
       return commit({ definitions: ledger.definitions, runs: [...ledger.runs, run] })
         ? { state: 'ran', run }
         : { state: 'unavailable', reason: 'automation-store-unavailable' }
-    }
-    if (definition.playbookRef === null) {
-      if (definition.workflow !== undefined) {
-        // T-W5-02: a workflow_ref has no renderer frame to satisfy CB1, and a direct
-        // main-process call would bypass the personal-cloud route matrix. Keep the
-        // honest skipped row until an approved background authority path exists.
-        // Boundary: docs/notes/proposed/architecture/2026-12-12-workflow-ref-personal-cloud-boundary.md
-        const run = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'workflow-executor-not-wired')
-        return commit({ definitions: ledger.definitions, runs: [...ledger.runs, run] })
-          ? { state: 'ran', run }
-          : { state: 'unavailable', reason: 'automation-store-unavailable' }
-      }
-      return { state: 'refused', code: 'automation-no-playbook' }
     }
     if (ledger.runs.some((r) => r.definitionId === definition.definitionId && r.outcome === 'running')) {
       const skipped = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'previous-run-in-flight')
