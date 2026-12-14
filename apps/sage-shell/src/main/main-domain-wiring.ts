@@ -9,6 +9,7 @@ import { join } from 'node:path'
 
 import { createAutomationWiring, type AutomationExecutionResult } from './domain/automation-scheduler.js'
 import { createHeadlessWorkflowExecutor, parseStoreMcpCredential } from './domain/headless-workflow-executor.js'
+import { createLocalPatrolWorkflowExecutor, LOCAL_PATROL_WORKFLOW_SLUG } from './domain/local-patrol-workflow.js'
 import { createDomainEngine, type DomainNotifyInput } from './domain/engine.js'
 import { writeAtomicBytes0600 } from '../persistence/atomic-json-store.js'
 import { getActiveSealedCredentialStore } from './authority/sealed-credential-store.js'
@@ -39,6 +40,8 @@ export interface DomainAutomationDeps {
   readonly notify: (input: DomainNotifyInput) => void
   readonly send: SessionChannel['send']
   readonly stop?: SessionChannel['stop']
+  /** Fresh main-owned read authorization; absent denies local business patrol reads. */
+  readonly authorizePatrolMatter?: (matterId: string) => Promise<boolean>
   /** T15a: the schedule bridge polls `schedule/catalog` through the same host
    *  bridge the Automation page's management read uses. */
   readonly callBridge: BridgeCaller
@@ -366,14 +369,21 @@ export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>
       }
     },
   })
+  const localPatrol = createLocalPatrolWorkflowExecutor({
+    sageRoot: deps.paths.root, primary: headlessWorkflowExecutor,
+    ...(deps.authorizePatrolMatter === undefined ? {} : { authorizeMatter: deps.authorizePatrolMatter }),
+    notify: (_matterId, summary) => deps.notify({ category: 'needsAction', kind: 'task', title: '本地巡检待确认', body: summary }),
+  })
   const automationWiring = createAutomationWiring(
     deps.paths,
     { ingest: (trigger) => { domainEngine.ingest(trigger) } },
     deps.execute,
     deps.tokenLimits,
     {
-      canExecuteWorkflow: () => parseStoreMcpCredential(getActiveSealedCredentialStore()?.getSecret('STORE_MCP_API_KEY') ?? null) !== null,
-      executeWorkflow: headlessWorkflowExecutor,
+      canExecuteWorkflow: (workflow) => workflow?.workflowSlug === LOCAL_PATROL_WORKFLOW_SLUG
+        ? deps.authorizePatrolMatter !== undefined
+        : parseStoreMcpCredential(getActiveSealedCredentialStore()?.getSecret('STORE_MCP_API_KEY') ?? null) !== null,
+      executeWorkflow: localPatrol.execute,
     },
   )
   const writeWithLaunchAgentSync = async (request: AutomationWriteRequest): Promise<AutomationWriteOutcome> => {
@@ -499,6 +509,7 @@ export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>
       scheduleSource.stop()
       watchSource.stop()
       automationWiring.stop()
+      localPatrol.stop()
     },
   }
 }

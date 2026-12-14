@@ -18,7 +18,8 @@ import { createInboxFileDropProvider } from './inbox/inbox-provider-file.js'
 import { createInboxPlatformProvider, sendPlatformMessageReply, type InboxPlatformFetch } from './inbox/inbox-provider-platform.js'
 import { createFeishuWsManager, type FeishuWsClientLike } from './inbox/inbox-provider-feishu-ws.js'
 import { createWecomWebhookReceiver, type WecomChannelBinding } from './inbox/inbox-provider-wecom-webhook.js'
-import { handleInboxRemoteCommand, type InboxRemoteCommandHandlers } from './inbox/inbox-remote-commands.js'
+import { handleInboxRemoteCommand, withInboxRemoteCommandHandlers, type InboxRemoteCommandHandlers } from './inbox/inbox-remote-commands.js'
+import { createRemoteApprovalPorts, type RemoteApprovalAnswerInput, type RemoteApprovalCard } from './inbox/remote-approval-ports.js'
 import type { CredentialResolveOutcome } from './authority/instance-credential.js'
 import type { InboxMessageWriteRequest } from '../appservice/contracts.js'
 import {
@@ -51,6 +52,14 @@ export interface InboxWiringDeps {
   readonly fetchImpl?: InboxPlatformFetch
   readonly createWebSocket?: (url: string) => FeishuWsClientLike
   readonly remoteCommandHandlers?: InboxRemoteCommandHandlers
+  /** S054: arms remote IM approval for this boot. Absent means `/matters`, `/approve` and `/reject`
+   *  answer "未被授权" — a channel that was never wired cannot approve anything, and nothing is
+   *  persisted, so a restart re-arms nothing. */
+  readonly remoteApproval?: {
+    readonly readPending: () => Promise<readonly RemoteApprovalCard[]> | readonly RemoteApprovalCard[]
+    readonly answer: (input: RemoteApprovalAnswerInput) => Promise<{ readonly ok: boolean; readonly code?: string }>
+    readonly nowMs?: () => number
+  }
 }
 
 function parseWebhookChannelCredential(raw: string): { readonly verifyKey: string; readonly hmacSecret?: string } | null {
@@ -98,7 +107,7 @@ export function createInboxWiring(deps: InboxWiringDeps) {
       void handleInboxRemoteCommand({
         channel,
         message,
-        ...(deps.remoteCommandHandlers === undefined ? {} : { handlers: deps.remoteCommandHandlers }),
+        handlers: commandHandlers(),
       }).then(async (cmdOutcome) => {
         if (!cmdOutcome.handled || cmdOutcome.replyText === undefined) return
         const sent = await sendPlatformMessageReply(
@@ -117,6 +126,20 @@ export function createInboxWiring(deps: InboxWiringDeps) {
     return isNew
   }
   const deliverArrival = createInboxArrivalDelivery({ deliver: deps.deliver })
+  // Built once per boot: the code store is memory-bound, single-use and expiring.
+  const remoteApprovals = deps.remoteApproval === undefined
+    ? null
+    : createRemoteApprovalPorts({
+      readPending: deps.remoteApproval.readPending,
+      answer: deps.remoteApproval.answer,
+      ...(deps.remoteApproval.nowMs === undefined ? {} : { nowMs: deps.remoteApproval.nowMs }),
+    })
+  // Resolved per message, not once here: `main-domain-wiring` registers the `/status` and `/stop`
+  // handlers after this wiring is constructed, and a snapshot taken now would silently drop them.
+  const commandHandlers = (): InboxRemoteCommandHandlers => withInboxRemoteCommandHandlers({
+    ...(deps.remoteCommandHandlers ?? {}),
+    ...(remoteApprovals === null ? {} : { approvals: remoteApprovals.ports }),
+  })
   const poller = createInboxPoller({
     channels: () => readInboxChannels(deps.root),
     credentialPresence: deps.credentialPresence,
@@ -210,6 +233,9 @@ export function createInboxWiring(deps: InboxWiringDeps) {
     syncFeishuWs: () => feishuWs.sync(),
     activeFeishuWsChannels: () => feishuWs.activeChannelIds(),
     replyMessage,
+    /** Logout, scope loss and matter closure must invalidate the codes already sent out. */
+    revokeRemoteApprovalMatter: (matterId: string): void => remoteApprovals?.revokeMatter(matterId),
+    clearRemoteApprovals: (): void => remoteApprovals?.clear(),
     stop: () => {
       poller.stop()
       feishuWs.stop()

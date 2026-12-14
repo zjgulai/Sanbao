@@ -69,6 +69,7 @@ export interface AutomationTickOptions {
   readonly execute?: boolean
   /** True when a configured headless Store MCP workflow executor is ready. */
   readonly executeWorkflow?: boolean
+  readonly canExecuteWorkflow?: (workflow: AutomationWorkflowRef) => boolean
   /** Definition ids whose previous firing has not reached a terminal outcome. */
   readonly inFlight?: ReadonlySet<string>
   /** NA-03: true when today's local token limit has been reached or exceeded. */
@@ -146,7 +147,7 @@ export function planAutomationTick(
     }
     const firingRunId = `automation-run-${runId()}`
     if (definition.playbookRef === null) {
-      if (definition.workflow !== undefined && options.executeWorkflow === true) {
+      if (definition.workflow !== undefined && options.executeWorkflow === true && options.canExecuteWorkflow?.(definition.workflow) !== false) {
         runs.push({ runId: firingRunId, definitionId: definition.definitionId, startedAt: now, endedAt: null, outcome: 'running', reason: null })
         due.push({
           runId: firingRunId,
@@ -187,7 +188,7 @@ export interface AutomationSchedulerDeps {
   /** A08: runs one Playbook for a due firing. Absent keeps the honest `executor-not-wired` row. */
   readonly execute?: (playbookRef: string) => Promise<AutomationExecutionResult>
   /** Opt-in headless `workflow_ref` executor backed by STORE_MCP_API_KEY + Store `/mcp/v1`. */
-  readonly canExecuteWorkflow?: () => boolean
+  readonly canExecuteWorkflow?: (workflow?: AutomationWorkflowRef) => boolean
   readonly executeWorkflow?: (
     workflow: AutomationWorkflowRef,
     context: { readonly definitionId: string; readonly definitionName: string; readonly startedAt: string },
@@ -273,10 +274,11 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
     const ledger = deps.ledger.read()
     if (ledger === null) return
     const inFlight = new Set(ledger.runs.filter((run) => run.outcome === 'running').map((run) => run.definitionId))
-    const workflowReady = deps.executeWorkflow !== undefined && (deps.canExecuteWorkflow === undefined || deps.canExecuteWorkflow())
+    const workflowReady = deps.executeWorkflow !== undefined
     const plan = planAutomationTick(deps.now(), ledger.definitions, deps.runId, {
       ...(deps.execute === undefined ? {} : { execute: true }),
       ...(workflowReady ? { executeWorkflow: true } : {}),
+      ...(deps.canExecuteWorkflow === undefined ? {} : { canExecuteWorkflow: deps.canExecuteWorkflow }),
       ...(deps.checkTokenLimit?.() === true ? { dailyTokenLimitExceeded: true } : {}),
       inFlight,
     })
@@ -390,7 +392,7 @@ export function createAutomationWiring(
   execute?: (playbookRef: string) => Promise<AutomationExecutionResult>,
   tokenLimits?: Pick<TokenLimitStore, 'evaluate' | 'recordAlert'>,
   workflowDeps?: {
-    readonly canExecuteWorkflow?: () => boolean
+    readonly canExecuteWorkflow?: (workflow?: AutomationWorkflowRef) => boolean
     readonly executeWorkflow?: AutomationSchedulerDeps['executeWorkflow']
   },
 ) {

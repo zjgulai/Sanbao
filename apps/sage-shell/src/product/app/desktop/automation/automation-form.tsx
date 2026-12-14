@@ -10,6 +10,7 @@ import { explainRefusal } from '../ui/reason-copy.js'
 import { FormField } from '../ui/form-field.js'
 import { Icon } from '../ui/icons.js'
 import { ConfirmDialog, Modal } from '../ui/dialog.js'
+import { LOCAL_PATROL_SLUG, LocalPatrolFields, isLocalPatrolDraftValid, localPatrolInputs, type LocalPatrolDraft } from './local-patrol-fields.js'
 
 const INTERVAL_MINUTES_ERROR = '间隔分钟数需填写 1 到 10080 的整数。'
 const DAILY_TIME_ERROR = '每日执行时间须符合 HH:MM（00:00–23:59）。'
@@ -114,6 +115,14 @@ export function AutomationForm({
   const [instructionText, setInstructionText] = useState(seedInstruction)
   const [workflowSlug, setWorkflowSlug] = useState(seedWorkflowSlug)
   const [productRef, setProductRef] = useState(seedProductRef)
+  const [localPatrol, setLocalPatrol] = useState<LocalPatrolDraft>(() => ({
+    matterRef: String(editingDefinition?.workflow?.inputs.matterRef ?? ''),
+    skuCode: String(editingDefinition?.workflow?.inputs.skuCode ?? ''),
+    market: String(editingDefinition?.workflow?.inputs.market ?? 'US'),
+    minInventoryCoveragePct: String(editingDefinition?.workflow?.inputs.minInventoryCoveragePct ?? 90),
+    minMarginPct: String(editingDefinition?.workflow?.inputs.minMarginPct ?? 15),
+  }))
+  const isLocalPatrol = workflowSlug === LOCAL_PATROL_SLUG
   const [threshold, setThreshold] = useState(seedThreshold)
   const [scheduleKind, setScheduleKind] = useState<AutomationSchedule['kind']>(seedScheduleKind)
   const [everyMinutes, setEveryMinutes] = useState(seedMinutes)
@@ -175,13 +184,13 @@ export function AutomationForm({
   const scheduleValid = scheduleError === null
   const intervalInvalid = scheduleKind === 'minutes' && !scheduleValid
   const playbookReady = playbooks !== undefined && playbooks.length > 0
-  const workflowReady = workflowOptions !== undefined && workflowOptions.length > 0
+  const workflowReady = isLocalPatrol || (workflowOptions !== undefined && workflowOptions.length > 0)
   const blocked = busy
     ? copy.common.saving
     : name.trim() === ''
       ? '先填写自动化名称。'
       : contentMode === 'workflow'
-        ? (workflowOptions === undefined
+        ? (isLocalPatrol ? (isLocalPatrolDraftValid(localPatrol) ? scheduleError : '请填写有效的事项、商品与巡检阈值。') : workflowOptions === undefined
           ? copy.common.loading
           : !workflowReady
             ? '还没有可定期运行的工作流。'
@@ -227,19 +236,21 @@ export function AutomationForm({
         disabled={busy} onClick={() => setContentMode('playbook')}>{copy.automation.modeWorkflow}</button>
       <button type="button" aria-pressed={contentMode === 'instruction'} className={contentMode === 'instruction' ? 'active' : ''}
         disabled={busy} onClick={() => setContentMode('instruction')}>{copy.automation.modePrompt}</button>
-      {workflowOptions === undefined ? null : <button type="button" aria-pressed={contentMode === 'workflow'}
+      {<button type="button" aria-pressed={contentMode === 'workflow'}
         className={contentMode === 'workflow' ? 'active' : ''} disabled={busy}
         onClick={() => setContentMode('workflow')}>运行工作流</button>}
     </fieldset>
     {contentMode === 'workflow'
       ? <>
         <FormField label="工作流" variant="mcp">
-          <select aria-label="选择工作流" value={workflowSlug} disabled={busy || !workflowReady}
+          <select aria-label="选择工作流" value={workflowSlug} disabled={busy}
             onChange={(event) => setWorkflowSlug(event.target.value)}>
-            <option value="">{workflowOptions === undefined ? copy.common.loading : '选择工作流'}</option>
+            <option value="">{'选择工作流'}</option>
+            <option value={LOCAL_PATROL_SLUG}>本地已核准指标巡检</option>
             {(workflowOptions ?? []).map((option) => <option key={option.workflowSlug} value={option.workflowSlug}>{option.name}</option>)}
           </select>
         </FormField>
+        {isLocalPatrol ? <LocalPatrolFields draft={localPatrol} onChange={setLocalPatrol} busy={busy} /> : <>
         <FormField label="商品链接或 ASIN" variant="mcp">
           <input aria-label="定期运行的商品链接或 ASIN" placeholder="https://www.amazon.com/dp/… 或 10 位 ASIN"
             value={productRef} disabled={busy} onChange={(event) => setProductRef(event.target.value)} />
@@ -249,7 +260,7 @@ export function AutomationForm({
             value={threshold} disabled={busy} aria-invalid={thresholdInvalid || undefined}
             onChange={(event) => setThreshold(event.target.value)} />
         </FormField>
-        <p className="page-note">阈值留空表示不监控；只有填了阈值且真正触发时，才会在「收件」生成一条待处理。</p>
+        <p className="page-note">阈值留空表示不监控；只有填了阈值且真正触发时，才会在「收件」生成一条待处理。</p></>}
       </>
       : contentMode === 'playbook'
         ? <FormField label="协作流程" variant="mcp">
@@ -394,8 +405,8 @@ export function AutomationForm({
             const workflow = contentMode === 'workflow'
               ? {
                 workflowSlug,
-                inputs: { productRef: productRef.trim(), reviewWindowDays: 90 },
-                ...(thresholdValue === null ? {} : { threshold: { metric: 'negative_ratio_pct' as const, atLeast: thresholdValue } }),
+                inputs: isLocalPatrol ? localPatrolInputs(localPatrol) : { productRef: productRef.trim(), reviewWindowDays: 90 },
+                ...(isLocalPatrol || thresholdValue === null ? {} : { threshold: { metric: 'negative_ratio_pct' as const, atLeast: thresholdValue } }),
               }
               : undefined
             const outcome = await writeDesktopAutomation({

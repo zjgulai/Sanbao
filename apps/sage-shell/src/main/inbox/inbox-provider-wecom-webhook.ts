@@ -11,6 +11,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 
 import { isRecord } from '../../base/record.js'
+import { authenticateImSenderMessage, rememberImSenderCandidate } from './im-sender-evidence.js'
 import type { InboxInboundMessage } from './inbox-poller.js'
 
 const MAX_BODY_BYTES = 256 * 1024
@@ -67,12 +68,18 @@ export function parseDingtalkCallbackPayload(raw: string): InboxInboundMessage |
   if (!isRecord(parsed)) return null
   const textObj = isRecord(parsed.text) ? parsed.text : null
   const content = textObj?.content ?? parsed.text ?? parsed.content
-  return normalizeInbound({
+  const message = normalizeInbound({
     externalId: parsed.msgId ?? parsed.externalId ?? parsed.msgid,
     senderName: parsed.senderNick ?? parsed.senderStaffId ?? parsed.senderId ?? parsed.senderName,
     text: content,
     receivedAt: parsed.createAt ?? parsed.receivedAt ?? parsed.timestamp,
   })
+  // `senderNick` is display text anyone can rename, so it is never a principal. Only the
+  // org-assigned staff/user id is remembered as a candidate sender.
+  if (message !== null) {
+    rememberImSenderCandidate(message, parsed.senderStaffId ?? parsed.senderId ?? null)
+  }
+  return message
 }
 
 function safeEqualUtf8(a: string, b: string): boolean {
@@ -166,12 +173,16 @@ export function parseWecomCallbackPayload(raw: string): InboxInboundMessage | nu
     const createTime = readXmlTag(trimmed, 'CreateTime')
     const msgId = readXmlTag(trimmed, 'MsgId')
       ?? (sender !== null && createTime !== null ? `${sender}:${createTime}` : null)
-    return normalizeInbound({
+    const message = normalizeInbound({
       externalId: msgId,
       senderName: sender,
       text: content,
       receivedAt: createTime ?? undefined,
     })
+    // WeCom's `FromUserName` is the directory account id, so the display name and the
+    // principal coincide here.
+    if (message !== null) rememberImSenderCandidate(message, sender)
+    return message
   }
 
   let parsed: unknown
@@ -181,12 +192,16 @@ export function parseWecomCallbackPayload(raw: string): InboxInboundMessage | nu
     return null
   }
   if (!isRecord(parsed)) return null
-  return normalizeInbound({
+  const message = normalizeInbound({
     externalId: parsed.externalId ?? parsed.msgId ?? parsed.MsgId,
     senderName: parsed.senderName ?? parsed.fromUser ?? parsed.FromUserName,
     text: parsed.text ?? parsed.content ?? parsed.Content,
     receivedAt: parsed.receivedAt ?? parsed.timestamp ?? parsed.CreateTime,
   })
+  if (message !== null) {
+    rememberImSenderCandidate(message, parsed.fromUser ?? parsed.FromUserName ?? parsed.senderName ?? null)
+  }
+  return message
 }
 
 async function readBoundedBody(req: IncomingMessage): Promise<Buffer | null> {
@@ -274,6 +289,9 @@ export function createWecomWebhookReceiver(deps: WecomWebhookReceiverDeps) {
         return
       }
       if (markSeen(`${channel.channelId}:${msg.externalId}`)) {
+        // A passing signature is the proof of origin for this body — stamp the sender here, not
+        // in the parser, so an unsigned POST can never reach a remote command.
+        authenticateImSenderMessage(msg, channel.channelId, 'dingtalk')
         await deps.onMessage(channel.channelId, msg)
       }
       respond(res, 200, 'success')
@@ -334,6 +352,9 @@ export function createWecomWebhookReceiver(deps: WecomWebhookReceiverDeps) {
     }
 
     if (markSeen(`${channel.channelId}:${msg.externalId}`)) {
+      // Same rule as DingTalk: only a body that verified against the channel token/HMAC carries
+      // a verified sender.
+      authenticateImSenderMessage(msg, channel.channelId, 'wecom')
       await deps.onMessage(channel.channelId, msg)
     }
     respond(res, 200, 'success')

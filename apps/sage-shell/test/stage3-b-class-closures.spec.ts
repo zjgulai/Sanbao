@@ -24,6 +24,7 @@ import { createAutomationStore } from '../src/main/domain/automation-store.js'
 import { scanSkillBundleZip } from '../src/main/extensions/skill-bundle-scan.js'
 import { installSkillZipArchive } from '../src/main/extensions/skill-install.js'
 import { handleInboxRemoteCommand, parseInboxRemoteCommand } from '../src/main/inbox/inbox-remote-commands.js'
+import { authenticateImSenderMessage, rememberImSenderCandidate } from '../src/main/inbox/im-sender-evidence.js'
 import { cleanupOrphanSideSessions, readWorkspaceMemoryMd } from '../src/main/memory/workspace-memory-md.js'
 import { createConfigurableEmailRelay, dispatchEmailNotification, parseEmailDeliveryCredential } from '../src/main/notification/email-delivery.js'
 import { pickSkillSource } from '../src/main/source/source-pick.js'
@@ -183,10 +184,17 @@ describe('Stage 3 B-class local GA closures (ADR-0664)', () => {
     expect(escaped).toEqual({ ok: false, code: 'workspace-path-outside-root' })
   })
 
-  it('B1.4: parses and executes /status and /stop commands only on active platform channels', async () => {
+  it('B1.4: parses and executes /status and /stop commands only on verified senders of active platform channels', async () => {
     expect(parseInboxRemoteCommand('/status')).toEqual({ command: 'status' })
     expect(parseInboxRemoteCommand('/stop matter:abc')).toEqual({ command: 'stop', target: 'matter:abc' })
     expect(parseInboxRemoteCommand('hello world')).toBeNull()
+    expect(parseInboxRemoteCommand('/matters')).toEqual({ command: 'matters' })
+    // The dot is the nonce/signature separator of an approval code, so it must parse; anything
+    // malformed beyond the grammar is refused before the store ever sees it.
+    expect(parseInboxRemoteCommand('/approve abc.def')).toEqual({ command: 'approve', target: 'abc.def' })
+    expect(parseInboxRemoteCommand('/approve bad token!')).toBeNull()
+    expect(parseInboxRemoteCommand('/reject abc_def-1.2')).toEqual({ command: 'reject', target: 'abc_def-1.2' })
+    expect(parseInboxRemoteCommand('/approve AAAA')).toEqual({ command: 'approve', target: 'AAAA' })
 
     const platformChannel = {
       channelId: 'INB-11112222',
@@ -203,10 +211,28 @@ describe('Stage 3 B-class local GA closures (ADR-0664)', () => {
       createdAt: '2026-12-14T00:00:00.000Z',
       updatedAt: '2026-12-14T00:00:00.000Z',
     }
+    // A message only carries an authorized sender once a provider has stamped it over its own
+    // authenticated transport. The test reproduces that exact two-step, not a hand-written claim.
+    const verified = (externalId: string, text: string) => {
+      const message = { externalId, senderName: 'Boss', text }
+      rememberImSenderCandidate(message, 'ou_boss_001')
+      expect(authenticateImSenderMessage(message, platformChannel.channelId, 'feishu')).toBe(true)
+      return message
+    }
+
+    // Negative control: an unstamped message must never reach the handler.
     const stopSpy = vi.fn(async (target?: string) => ({ stopped: true, summary: `stopped:${target ?? 'all'}` }))
+    const unverified = await handleInboxRemoteCommand({
+      channel: platformChannel,
+      message: { externalId: 'm0', senderName: 'Boss', text: '/stop m-9' },
+      handlers: { stopActiveSession: stopSpy },
+    })
+    expect(unverified.replyText).toContain('未认证')
+    expect(stopSpy).not.toHaveBeenCalled()
+
     const stopRes = await handleInboxRemoteCommand({
       channel: platformChannel,
-      message: { externalId: 'm1', senderName: 'Boss', text: '/stop m-9' },
+      message: verified('m1', '/stop m-9'),
       handlers: { stopActiveSession: stopSpy },
     })
     expect(stopRes).toEqual({ handled: true, command: 'stop', replyText: 'stopped:m-9' })

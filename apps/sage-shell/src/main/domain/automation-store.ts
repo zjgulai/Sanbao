@@ -59,7 +59,7 @@ export interface AutomationStoreDeps {
     | { readonly ok: false; readonly reason: string; readonly runRef?: string }
   >
   /** Opt-in headless `workflow_ref` executor backed by STORE_MCP_API_KEY + Store `/mcp/v1`. */
-  readonly canExecuteWorkflow?: () => boolean
+  readonly canExecuteWorkflow?: (workflow?: AutomationWorkflowRef) => boolean
   readonly executeWorkflow?: (
     workflow: AutomationWorkflowRef,
     context: { readonly definitionId: string; readonly definitionName: string; readonly startedAt: string },
@@ -407,7 +407,7 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     }
     if (definition.playbookRef === null) {
       if (definition.workflow !== undefined) {
-        const workflowReady = deps.executeWorkflow !== undefined && (deps.canExecuteWorkflow === undefined || deps.canExecuteWorkflow())
+        const workflowReady = deps.executeWorkflow !== undefined && (deps.canExecuteWorkflow === undefined || deps.canExecuteWorkflow(definition.workflow))
         if (!workflowReady) {
           const reason = deps.execute === undefined && deps.executeWorkflow === undefined
             ? 'executor-not-wired'

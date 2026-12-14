@@ -22,6 +22,7 @@ import type { InboxChannelRecord } from './inbox-channel-store.js'
 import type { CredentialResolveOutcome } from '../authority/instance-credential.js'
 import type { InboxInboundMessage, InboxPollFetch, InboxPollProvider } from './inbox-poller.js'
 import { sendMultiChannelReply, type PlatformReplyOutcome } from './inbox-platform-reply.js'
+import { authenticateImSenderMessage, rememberImSenderCandidate } from './im-sender-evidence.js'
 import { isRecord } from '../../base/record.js'
 
 const FEISHU_BASE = 'https://open.feishu.cn/open-apis'
@@ -96,12 +97,17 @@ function parseFeishuItem(item: unknown): InboxInboundMessage | null {
     text = `[${msgType}]`
   }
   const receivedAt = new Date(Number(createTime)).toISOString()
-  return {
+  const message: InboxInboundMessage = {
     externalId: messageId,
     senderName: boundText(senderId, MAX_NAME),
     text: boundText(text, MAX_TEXT),
     receivedAt,
   }
+  // S054: the platform id the payload claims, kept private to this process. A claim is not
+  // yet an authenticated fact — `fetchFeishu` stamps it only over its own bearer-authenticated
+  // response, so a dropped-file or stubbed path can never self-declare a sender.
+  rememberImSenderCandidate(message, senderId)
+  return message
 }
 
 export function createInboxPlatformProvider(deps: {
@@ -199,6 +205,9 @@ export function createInboxPlatformProvider(deps: {
       if (message === null) return { state: 'unavailable', code: 'inbox-provider-response-invalid' }
       messages.push(message)
     }
+    // The items arrived from `open.feishu.cn` under a tenant token this provider minted from
+    // the OS-vault credential: that transport is the proof, so the claimed sender is stamped.
+    for (const message of messages) authenticateImSenderMessage(message, channel.channelId, 'feishu')
     return { state: 'fetched', messages }
   }
 
@@ -244,6 +253,13 @@ export function createInboxPlatformProvider(deps: {
       const chatIdStr = String(msg.chat.id)
       if (channel.chatId !== null && chatIdStr !== channel.chatId) continue
       const from = isRecord(msg.from) ? msg.from : null
+      // `username`/`first_name` are self-chosen display text; only the numeric `id` is a
+      // Telegram-assigned principal, so that is what a remote approval may ever bind to.
+      const principalId = typeof from?.id === 'number' && Number.isSafeInteger(from.id)
+        ? String(from.id)
+        : typeof from?.id === 'string' && from.id !== ''
+          ? from.id
+          : null
       const senderRaw = typeof from?.username === 'string' && from.username !== ''
         ? from.username
         : typeof from?.first_name === 'string' && from.first_name !== ''
@@ -257,14 +273,18 @@ export function createInboxPlatformProvider(deps: {
           ? msg.caption
           : '[media]'
       const dateMs = typeof msg.date === 'number' && Number.isFinite(msg.date) ? msg.date * 1000 : now()
-      messages.push({
+      const message: InboxInboundMessage = {
         externalId: `${chatIdStr}:${String(msg.message_id)}`,
         senderName: boundText(senderRaw, MAX_NAME),
         text: boundText(textRaw, MAX_TEXT),
         receivedAt: new Date(dateMs).toISOString(),
-      })
+      }
+      rememberImSenderCandidate(message, principalId)
+      messages.push(message)
     }
     if (maxUpdateId >= 0) telegramOffsets.set(channel.channelId, maxUpdateId + 1)
+    // `getUpdates` answered under the bot token: an authenticated Telegram origin.
+    for (const message of messages) authenticateImSenderMessage(message, channel.channelId, 'telegram')
     return { state: 'fetched', messages }
   }
 
