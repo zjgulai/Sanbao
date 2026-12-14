@@ -220,6 +220,17 @@ describe('the approvals store (ticket 041)', () => {
     expect(manual).not.toHaveProperty('receipt.via')
   })
 
+  it('S054: marks a remote IM decision on the receipt without inventing a via for a desktop click', async () => {
+    const h = await harness()
+    h.approvalsResponses.push(pending(card({ toolName: 'store.price.update' }), card({ requestId: 'appr-2' })))
+    await h.store.read({ matterRef: 'matter:1' })
+    const remote = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-1', outcome: 'rejected', via: 'remote-im' })
+    expect(remote).toMatchObject({ state: 'recorded', receipt: { requestId: 'appr-1', outcome: 'rejected', via: 'remote-im' } })
+    const desktop = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-2', outcome: 'allowed-once' })
+    expect(desktop.state).toBe('recorded')
+    expect(desktop).not.toHaveProperty('receipt.via')
+  })
+
   it('lists only the grants relevant to the matter and revokes by id; an unreadable ledger omits the field', async () => {
     const view = (grantId: string, scope: 'matter' | 'workspace' | 'connector', ref: string) =>
       ({ grantId, scope, ref, allowedOnce: false, expiresAt: null, createdAt: '2026-11-14T00:00:00.000Z' })

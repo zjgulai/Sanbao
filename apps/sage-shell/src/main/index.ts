@@ -422,6 +422,14 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     readStatus: (req) => sessionChannel.read(req),
     onTurnEnd: (m, s, meta) => { telemetry.recordTurnEnd(m, s, meta) },
     launchAgentHost: { enabled: app.isPackaged && process.platform === 'darwin', homeDir: homedir(), executablePath: process.execPath },
+    // SAGE-W5-01: a local patrol run reads verified business facts only for the ACTIVE matter, and
+    // only after the same fresh read-policy check the projection routes use. No scope or no policy
+    // answers false, which keeps the workflow executor fail-closed.
+    authorizePatrolMatter: async (matterId) => {
+      const snap = activeMatterContext.snapshot()
+      if (snap === null || snap.matterId !== matterId) return false
+      return readPolicyFor().checkMatterRead({ sessionRef: snap.sessionRef ?? '', matterId })?.state === 'allowed'
+    },
   })
   app.on('will-quit', () => automationWiring.stop())
   const pendingInputs = createPendingInputs({

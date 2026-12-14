@@ -4004,8 +4004,9 @@ export interface ApprovalReceiptView {
   /** true when the receipt offers verification instead of the decision buttons. */
   readonly verifyOnly: boolean
   /** B03: `grant` means a recorded grant auto-answered this wait — the audit distinction
-   *  between the user clicking and a standing authorization covering it. */
-  readonly via?: 'user' | 'grant'
+   *  between the user clicking and a standing authorization covering it. `remote-im` means a
+   *  verified IM principal spent a single-use remote approval code (S054). */
+  readonly via?: 'user' | 'grant' | 'remote-im'
 }
 
 export interface ApprovalStatus {

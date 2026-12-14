@@ -95,8 +95,9 @@ export interface ApprovalsStore {
     readonly requestId: string
     readonly outcome: 'allowed-once' | 'rejected'
     readonly grantScopes?: readonly ApprovalGrantScope[]
-    /** Internal only — the route parser never carries it; `grant` marks a ledger auto-answer. */
-    readonly via?: 'user' | 'grant'
+    /** Internal only — the route parser never carries it; `grant` marks a ledger auto-answer,
+     *  `remote-im` marks a verified remote IM decision (S054). */
+    readonly via?: 'user' | 'grant' | 'remote-im'
   }) => Promise<ApprovalAnswerOutcome>
   readonly withdraw: (input: { readonly matterRef: string, readonly requestId: string }) => Promise<ApprovalWithdrawOutcome>
   readonly revokeGrant: (input: { readonly matterRef: string, readonly grantId: string }) => ApprovalGrantRevokeOutcome
@@ -114,8 +115,9 @@ interface ReceiptRecord {
   state: ApprovalReceiptState
   readonly submittedAt: string
   code: string | null
-  /** B03: `grant` = a recorded grant auto-answered this wait; `user` = an explicit decision. */
-  via: 'user' | 'grant'
+  /** B03: `grant` = a recorded grant auto-answered this wait; `user` = an explicit decision;
+   *  `remote-im` = a verified IM principal answered remotely (S054). */
+  via: 'user' | 'grant' | 'remote-im'
 }
 
 /** A live card plus its main-private run binding and raw tool args (never part of the public DTO). */
@@ -235,9 +237,9 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
     code: record.code,
     // Only an unknown/unconfirmed receipt offers verification — a settled one has its decision.
     verifyOnly: record.state === 'accepted' || record.state === 'unknown',
-    // The grant distinction is audit-relevant; plain user receipts keep the field absent so
-    // existing consumers see no shape change.
-    ...(record.via === 'grant' ? { via: 'grant' as const } : {}),
+    // The grant/remote-im distinction is audit-relevant; plain user receipts keep the field absent
+    // so existing consumers see no shape change.
+    ...(record.via === 'grant' || record.via === 'remote-im' ? { via: record.via } : {}),
   })
 
   /** B03: the live grants this matter's waits could be covered by — its own matter scope, its

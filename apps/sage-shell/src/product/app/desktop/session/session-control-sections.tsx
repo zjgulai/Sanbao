@@ -232,7 +232,7 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGran
       {item.toolName} · 已失效（{item.lapse === 'stopped' ? '会话暂停' : '等待已离开'}）
     </p>)}
     {receipts.map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} title={receipt.requestId} data-approval-receipt={receipt.state}>
-      审批回执{receipt.outcome !== null ? ` · ${APPROVAL_OUTCOME_LABEL[receipt.outcome]}` : ''}{receipt.via === 'grant' ? ' · 范围自动放行' : ''} · {APPROVAL_RECEIPT_LABEL[receipt.state]}{receipt.code !== null ? `：${describeReasonFamily(receipt.code)}` : ''}
+      审批回执{receipt.outcome !== null ? ` · ${APPROVAL_OUTCOME_LABEL[receipt.outcome]}` : ''}{receipt.via === 'grant' ? ' · 范围自动放行' : receipt.via === 'remote-im' ? ' · 远程审批放行' : ''} · {APPROVAL_RECEIPT_LABEL[receipt.state]}{receipt.code !== null ? `：${describeReasonFamily(receipt.code)}` : ''}
     </p>)}
     {warning !== null ? <p className="control-note" role="status" data-approval-warning={warning}>{approvalWarningCopy(approvals.pending.length > 0)}</p> : null}
     {note !== '' ? <p className="approval-note" role="status">{note}</p> : null}

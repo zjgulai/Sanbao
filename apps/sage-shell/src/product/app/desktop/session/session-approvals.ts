@@ -33,8 +33,9 @@ export interface DesktopApprovalReceipt {
   readonly submittedAt: string
   readonly code: string | null
   readonly verifyOnly: boolean
-  /** B03: `grant` = a recorded grant auto-answered this wait (audit distinction). */
-  readonly via?: 'user' | 'grant'
+  /** B03: `grant` = a recorded grant auto-answered this wait (audit distinction); `remote-im` =
+   *  a verified IM principal spent a single-use remote approval code (S054). */
+  readonly via?: 'user' | 'grant' | 'remote-im'
 }
 export type DesktopApprovalGrantToolClass = 'readonly' | 'feedback' | 'write' | 'all'
 const GRANT_TOOL_CLASSES = new Set<string>(['readonly', 'feedback', 'write', 'all'])
@@ -116,7 +117,7 @@ export function parseApprovals(input: unknown): DesktopApprovals | null {
         || (item.outcome !== null && item.outcome !== undefined && item.outcome !== 'allowed-once' && item.outcome !== 'rejected' && item.outcome !== 'withdrawn')
         || (item.code !== null && item.code !== undefined && typeof item.code !== 'string')
         || typeof item.verifyOnly !== 'boolean') warnings.push('receipt-item-malformed')
-      else receipts.push({ requestId: item.requestId, state: item.state, outcome: typeof item.outcome === 'string' ? item.outcome : null, submittedAt: item.submittedAt, code: typeof item.code === 'string' ? item.code : null, verifyOnly: item.verifyOnly, ...(item.via === 'grant' ? { via: 'grant' as const } : {}) })
+      else receipts.push({ requestId: item.requestId, state: item.state, outcome: typeof item.outcome === 'string' ? item.outcome : null, submittedAt: item.submittedAt, code: typeof item.code === 'string' ? item.code : null, verifyOnly: item.verifyOnly, ...(item.via === 'grant' || item.via === 'remote-im' ? { via: item.via as 'grant' | 'remote-im' } : {}) })
     }
   }
   const grants: DesktopApprovalGrant[] = []
