@@ -26632,11 +26632,12 @@
         },
         {
           "id": "D3",
-          "text": ".sagepack 以 Ed25519 签名与每文件 SHA-256 导出导入，导出前物理剔除私钥、Cookie、token 与本机绝对路径并拒绝路径穿越；平台差异局限于 PlatformAdapterPort 描述符，macOS arm64 为唯一出货适配器；已有 mcp-oauth.ts 的 PKCE/DCR/refresh 实现复用不重写。",
+          "text": ".sagepack 以 Ed25519 签名与每文件 SHA-256 导出导入，导出前物理剔除私钥、Cookie、token 与本机绝对路径并拒绝路径穿越；平台差异局限于 PlatformAdapterPort 描述符，macOS arm64 为唯一出货适配器；已有 mcp-oauth.ts 的 PKCE/DCR/refresh 实现复用不重写；离线身份不可达时种入内存态本地离线操作员会话；模型路由按 Primary Cloud → Secondary Proxy → Local Ollama/LM Studio 分层排序，在真实 session/select-model 上对 401/403/429/5xx 等供应商级失败执行内存冷却与切换，不自动重放失败回合。",
           "constraints": [
             "exported bundle must contain no private key, cookie, bearer token or home path",
             "import rejects unsupported schema, invalid signatures, digest mismatch and unsafe paths",
-            "vendor, product.json, shell patch config and dependency sets remain unchanged"
+            "vendor, product.json, shell patch config and dependency sets remain unchanged",
+            "route failover never auto-replays a failed turn, skips cooling routes, and never bypasses approvals or audit"
           ]
         },
         {

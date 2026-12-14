@@ -517,6 +517,8 @@ export interface Fold {
 export interface FoldedTurnError {
   readonly code: string
   readonly message: string
+  /** ADR-0670 T1: provider HTTP status when the durable failure carried one. */
+  readonly status?: number
 }
 
 export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, tokenUsage: null, modelSelection: null, agentPreset: null, contextBreakdown: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null, compaction: null, imageOffloadCount: 0, openCompaction: null, turns: [], pendingUserParts: [] }
@@ -549,7 +551,10 @@ export function turnEndError(data: unknown): FoldedTurnError | null {
   const error = data.reason.error
   if (!isRecord(error)) return null
   if (typeof error.code !== 'string' || typeof error.message !== 'string') return null
-  return { code: error.code, message: error.message }
+  const status = typeof error.status === 'number' && Number.isInteger(error.status) && error.status >= 100 && error.status <= 599
+    ? error.status
+    : undefined
+  return { code: error.code, message: error.message, ...(status === undefined ? {} : { status }) }
 }
 
 

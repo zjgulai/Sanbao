@@ -21,6 +21,154 @@ export interface RouteChoice {
   readonly reasoningEffort?: string
 }
 
+/** ADR-0670 T1: built-in local model route profiles. Configuration only names endpoints;
+ *  a local model id is required in the routing rule before it can participate in failover. */
+export const LOCAL_MODEL_ROUTE_DEFAULTS = Object.freeze({
+  'ollama-local': Object.freeze({
+    provider: 'ollama-local',
+    displayName: 'Ollama (本机)',
+    api: 'openai-completions',
+    baseURL: 'http://127.0.0.1:11434/v1',
+  }),
+  'lmstudio-local': Object.freeze({
+    provider: 'lmstudio-local',
+    displayName: 'LM Studio (本机)',
+    api: 'openai-completions',
+    baseURL: 'http://127.0.0.1:1234/v1',
+  }),
+} as const)
+
+export type RouteTier = 'cloud' | 'proxy' | 'local'
+
+const LOCAL_PROVIDER_PATTERN = /(?:ollama|lm-?studio|local(?:[-_]?model)?|localhost)/iu
+const PROXY_PROVIDER_PATTERN = /(?:proxy|relay|gateway|openrouter|oneapi|newapi|aggregator|中转|代理)/iu
+const OFFICIAL_CLOUD_PROVIDERS = new Set([
+  'deepseek', 'deepseek-official', 'openai', 'anthropic', 'google', 'gemini', 'azure', 'bedrock', 'vertex',
+])
+
+function isLoopbackOrPrivateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/gu, '')
+  if (host === 'localhost' || host === '0.0.0.0' || host === '::1') return true
+  if (host.startsWith('127.')) return true
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(host)
+  if (ipv4 === null) return false
+  const first = Number(ipv4[1])
+  const second = Number(ipv4[2])
+  return first === 10 || (first === 192 && second === 168) || (first === 172 && second >= 16 && second <= 31)
+}
+
+/** Classify a route into the three failover tiers: cloud → proxy → local. */
+export function classifyRouteTier(route: { readonly provider: string; readonly baseURL?: string | null }): RouteTier {
+  const provider = route.provider.trim().toLowerCase()
+  if (LOCAL_PROVIDER_PATTERN.test(provider)) return 'local'
+  if (typeof route.baseURL === 'string' && route.baseURL !== '') {
+    try {
+      const parsed = new URL(route.baseURL)
+      if (isLoopbackOrPrivateHost(parsed.hostname)) return 'local'
+    } catch {
+      // An unparsable baseURL stays classified by its provider id, never assumed local.
+    }
+  }
+  if (PROXY_PROVIDER_PATTERN.test(provider)) return 'proxy'
+  if (OFFICIAL_CLOUD_PROVIDERS.has(provider)) return 'cloud'
+  if (typeof route.baseURL === 'string' && route.baseURL !== '') return 'proxy'
+  return 'cloud'
+}
+
+function routeKey(choice: RouteChoice): string {
+  return `${choice.provider}/${choice.model}`
+}
+
+/** ADR-0670 T1: ordered failover chain: primary first, then non-local fallbacks (proxy), then
+ *  local Ollama/LM Studio fallbacks last. `localRoutes` are extra configured local choices
+ *  discovered from the Host's saved `llm-pi-ai` routes. Deduped by provider/model. */
+export function resolveFailoverChain(
+  rules: readonly RoutingRule[],
+  preset: string,
+  options?: { readonly localRoutes?: readonly RouteChoice[] },
+): readonly RouteChoice[] {
+  const rule = rules.find((entry) => entry.preset === preset)
+  if (rule === undefined) return []
+  const declaredLocal = rule.fallbacks.filter((choice) => classifyRouteTier(choice) === 'local')
+  const declaredOther = rule.fallbacks.filter((choice) => classifyRouteTier(choice) !== 'local')
+  const extraLocal = (options?.localRoutes ?? []).filter((choice) => classifyRouteTier(choice) === 'local')
+  const ordered: RouteChoice[] = []
+  const seen = new Set<string>()
+  for (const choice of [rule.primary, ...declaredOther, ...declaredLocal, ...extraLocal]) {
+    const key = routeKey(choice)
+    if (seen.has(key)) continue
+    seen.add(key)
+    ordered.push(choice)
+  }
+  return ordered
+}
+
+/** Runtime failure classes that justify trying the next route (401/403/429/5xx, transport,
+ *  timeout, quota, missing/invalid credential). A caller mistake (invalid payload, aborted
+ *  turn, context overflow, unknown model) is never masked by another provider. */
+const RUNTIME_FAILOVER_CODES = new Set([
+  'AUTH', 'RATE_LIMIT', 'QUOTA', 'ACCOUNT_QUOTA', 'SERVER', 'TIMEOUT', 'TRANSPORT',
+  'EMPTY_RESPONSE', 'INVALID_CREDENTIAL', 'MISSING_CREDENTIAL',
+  'llm/auth-failed', 'llm/network-failed', 'llm/rate-limited', 'llm/provider-failed',
+  'bridge-provider-failed', 'bridge-provider-unavailable',
+  'session/model-unavailable', 'session/provider-models-unavailable',
+])
+
+export function isRuntimeFailoverFailure(failure: { readonly code?: unknown; readonly status?: unknown }): boolean {
+  if (typeof failure.code === 'string' && RUNTIME_FAILOVER_CODES.has(failure.code)) return true
+  if (typeof failure.status === 'number' && Number.isInteger(failure.status)) {
+    if (failure.status === 401 || failure.status === 403 || failure.status === 429) return true
+    if (failure.status >= 500 && failure.status <= 599) return true
+  }
+  const code = typeof failure.code === 'string' ? failure.code : ''
+  const httpMatch = /\b(?:401|403|429|5\d\d)\b/u.exec(code)
+  return httpMatch !== null
+}
+
+export interface RouteHealthTracker {
+  markFailure(choice: RouteChoice, failure?: { readonly code?: unknown; readonly status?: unknown }): void
+  isCoolingDown(choice: RouteChoice): boolean
+  clear(choice: RouteChoice): void
+  clearAll(): void
+}
+
+/** In-memory route cooldown tracker. A rate-limited route cools for 60s; every other outage
+ *  class cools for 180s, matching the relay-hub conventions without persisting failure state. */
+export function createRouteHealthTracker(options?: {
+  readonly nowMs?: () => number
+  readonly rateLimitCooldownMs?: number
+  readonly defaultCooldownMs?: number
+}): RouteHealthTracker {
+  const now = options?.nowMs ?? (() => Date.now())
+  const rateLimitMs = options?.rateLimitCooldownMs ?? 60_000
+  const defaultMs = options?.defaultCooldownMs ?? 180_000
+  const cooldownUntil = new Map<string, number>()
+  return {
+    markFailure(choice, failure) {
+      const until = now() + (failure !== undefined && isRuntimeFailoverFailure(failure) && (
+        failure.status === 429 || failure.code === 'RATE_LIMIT' || failure.code === 'QUOTA' || failure.code === 'ACCOUNT_QUOTA'
+      ) ? rateLimitMs : defaultMs)
+      const key = routeKey(choice)
+      cooldownUntil.set(key, Math.max(cooldownUntil.get(key) ?? 0, until))
+    },
+    isCoolingDown(choice) {
+      const until = cooldownUntil.get(routeKey(choice))
+      if (until === undefined) return false
+      if (until <= now()) {
+        cooldownUntil.delete(routeKey(choice))
+        return false
+      }
+      return true
+    },
+    clear(choice) {
+      cooldownUntil.delete(routeKey(choice))
+    },
+    clearAll() {
+      cooldownUntil.clear()
+    },
+  }
+}
+
 export interface RoutingRule {
   /** The agent preset this rule applies to, e.g. `agt-001` or `standard`. */
   readonly preset: string

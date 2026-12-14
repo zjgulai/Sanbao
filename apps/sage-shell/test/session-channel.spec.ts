@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createSessionChannel, foldSessionFrames, turnEndError, turnProcessView, turnStreamsView } from '../src/main/session/session-channel.js'
+import { resolveFailoverChain } from '../src/main/settings/model-routing.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 
@@ -1296,5 +1297,97 @@ describe('per-preset routing chain at the send seam (A17)', () => {
 
     const tooLongRes = await h.channel.send({ matterRef: 'matter:too-long', workspaceRoot: '/w', text: '长'.repeat(65_537) })
     expect(tooLongRes).toMatchObject({ state: 'refused', code: 'session-text-invalid' })
+  })
+})
+
+describe('ADR-0670 T1 runtime model failover (session/select-model)', () => {
+  const rules = [{
+    preset: 'agt-001',
+    primary: { provider: 'deepseek', model: 'deepseek-chat' },
+    fallbacks: [
+      { provider: 'relay-proxy', model: 'gpt-4o' },
+      { provider: 'ollama-local', model: 'qwen2.5:7b' },
+    ],
+  }]
+  const chain = resolveFailoverChain(rules, 'agt-001')
+
+  it('fails over cloud → proxy → local Ollama on durable 429/5xx turn errors and dedupes repeated reads', async () => {
+    const answers: Record<string, unknown> = {
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/select-model': { ok: true, result: { selected: true } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: true, result: {} },
+    }
+    const frames: unknown[] = [
+      snapshot([turnStart(1), turnEndObject(2, { kind: 'error', error: { code: 'RATE_LIMIT', message: '429 Too Many Requests', status: 429 } })], 2),
+    ]
+    const h = await channel(answers, frames, [], [], { routingChain: () => chain })
+    await h.channel.send({ matterRef: 'matter:failover', workspaceRoot: '/w', text: '你好', agentPreset: 'agt-001' })
+    const selectPayloads = () => h.calls.filter((call) => call.endpoint === 'session/select-model').map((call) => call.payload[0])
+    expect(selectPayloads()).toEqual([
+      { sessionId: 'session-1', provider: 'deepseek', model: 'deepseek-chat' },
+    ])
+
+    const firstRead = await h.channel.read({ matterRef: 'matter:failover' })
+    expect(firstRead.state).toBe('read')
+    expect(firstRead.reply).toMatchObject({ failed: true, error: { code: 'RATE_LIMIT', message: '429 Too Many Requests', status: 429 } })
+    expect(selectPayloads()).toHaveLength(2)
+    expect(selectPayloads()[1]).toMatchObject({ sessionId: 'session-1', provider: 'relay-proxy', model: 'gpt-4o' })
+
+    // Re-reading the same durable failure must not re-select another route.
+    await h.channel.read({ matterRef: 'matter:failover' })
+    expect(selectPayloads()).toHaveLength(2)
+
+    frames.splice(0, frames.length,
+      snapshot([
+        turnStart(1),
+        turnEndObject(2, { kind: 'error', error: { code: 'RATE_LIMIT', message: '429 Too Many Requests', status: 429 } }),
+        turnStart(3),
+        turnEndObject(4, { kind: 'error', error: { code: 'SERVER', message: '503 Service Unavailable', status: 503 } }),
+      ], 4))
+    await h.channel.read({ matterRef: 'matter:failover' })
+    expect(selectPayloads()).toHaveLength(3)
+    expect(selectPayloads()[2]).toMatchObject({ sessionId: 'session-1', provider: 'ollama-local', model: 'qwen2.5:7b' })
+
+    // The next send keeps the healthy local route without calling select-model again.
+    await h.channel.send({ matterRef: 'matter:failover', workspaceRoot: '/w', text: '继续' })
+    expect(selectPayloads()).toHaveLength(3)
+  })
+
+  it('advances the session route when session/prompt is refused with a provider-level failure before accepting', async () => {
+    const answers: Record<string, unknown> = {
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/select-model': { ok: true, result: { selected: true } },
+      'session/prompt': { ok: false, code: 'llm/auth-failed' },
+      'session/follow': { ok: true, result: {} },
+    }
+    const h = await channel(answers, [], [], [], { routingChain: () => chain })
+    const first = await h.channel.send({ matterRef: 'matter:auth', workspaceRoot: '/w', text: '你好', agentPreset: 'agt-001' })
+    expect(first).toEqual({ state: 'refused', code: 'llm/auth-failed' })
+    const selectPayloads = () => h.calls.filter((call) => call.endpoint === 'session/select-model').map((call) => call.payload[0])
+    expect(selectPayloads()).toEqual([
+      { sessionId: 'session-1', provider: 'deepseek', model: 'deepseek-chat' },
+      { sessionId: 'session-1', provider: 'relay-proxy', model: 'gpt-4o' },
+    ])
+    answers['session/prompt'] = { ok: true, result: { accepted: true } }
+    const second = await h.channel.send({ matterRef: 'matter:auth', workspaceRoot: '/w', text: '重试' })
+    expect(second.state).toBe('accepted')
+    expect(selectPayloads()).toHaveLength(2)
+  })
+
+  it('does not mask caller mistakes such as context overflow with another route', async () => {
+    const answers: Record<string, unknown> = {
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/select-model': { ok: true, result: { selected: true } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: true, result: {} },
+    }
+    const frames = [
+      snapshot([turnStart(1), turnEndObject(2, { kind: 'error', error: { code: 'CONTEXT_WINDOW_EXCEEDED', message: 'request too long' } })], 2),
+    ]
+    const h = await channel(answers, frames, [], [], { routingChain: () => chain })
+    await h.channel.send({ matterRef: 'matter:ctx', workspaceRoot: '/w', text: '你好', agentPreset: 'agt-001' })
+    await h.channel.read({ matterRef: 'matter:ctx' })
+    expect(h.calls.filter((call) => call.endpoint === 'session/select-model')).toHaveLength(1)
   })
 })

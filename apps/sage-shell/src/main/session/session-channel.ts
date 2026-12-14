@@ -1,4 +1,6 @@
 import { collectStreamHints, EMPTY_TURN_PROCESS, appendUserMessages, eventOf, foldSessionFrames, foldSessionRecords, liveChunkDeltaOf, occurrencesFromInbox, queuePreviewFact, turnEndError, turnEndKind, turnProcessView, turnStreamsView, type QueueOccurrence, type SessionStreamHint } from './session-channel-fold.js'
+import { createSessionRouteFailover } from './session-route-failover.js'
+import { isRuntimeFailoverFailure } from '../settings/model-routing.js'
 import { isRecord } from '../../base/record.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 export { foldSessionFrames, liveChunkDeltaOf, turnEndError, turnEndKind, turnProcessView, turnStreamsView, type SessionStreamHint }
@@ -212,29 +214,12 @@ export interface SessionChannel {
 }
 
 export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChannelDeps): SessionChannel {
-  const routedSessions = new Set<string>()
-  /** One select-model per session per process. A restart re-applies once; that is cheaper than
-   *  a bridge round trip on every message and never leaves a session unrouted. */
-  const applyRoutingChain = async (preset: string, sessionId: string): Promise<void> => {
-    if (routedSessions.has(sessionId)) return
-    const chain = deps.routingChain?.(preset) ?? []
-    if (chain.length === 0) return
-    for (const choice of chain) {
-      const answer = asBridgeAnswer(await callBridge('session/select-model', [{ sessionId, ...choice }]))
-      if (answer.ok) { routedSessions.add(sessionId); return }
-      if (!ROUTE_UNUSABLE_CODES.has(answer.code)) return
-    }
-  }
-
-/** A17: codes that mean "this route is not usable" — the only ones a fallback may answer.
- *  Anything else is our own mistake and must surface, never be masked by trying another route. */
-const ROUTE_UNUSABLE_CODES = new Set([
-  'bridge-provider-unavailable',
-  'bridge-provider-failed',
-  'session/provider-models-unavailable',
-  'llm/auth-failed',
-  'llm/network-failed',
-])
+  // ADR-0670 T1: real Host `session/select-model` failover with in-memory route cooldowns.
+  const routeFailover = createSessionRouteFailover({
+    callBridge,
+    ...(deps.routingChain === undefined ? {} : { routingChain: deps.routingChain }),
+    nowMs: () => { const at = Date.parse(deps.now()); return Number.isFinite(at) ? at : Date.now() },
+  })
 
   /** BUG-3.2a: per-matter bounded LRU caches so background reads of matterB never clobber matterA. */
   const MAX_CACHED_MATTERS = 32
@@ -450,13 +435,14 @@ const ROUTE_UNUSABLE_CODES = new Set([
       }
       const persistedPreset = deps.contextBindings?.get(input.matterRef)?.activePresetId ?? lastSentPresetByMatter.get(input.matterRef) ?? null
       const switchingPreset = !session.created && requestedPreset !== undefined && requestedPreset !== persistedPreset
+      const activePreset = requestedPreset ?? (session.created ? null : persistedPreset)
       if ((session.created || switchingPreset) && requestedPreset !== undefined) {
-        if (switchingPreset) routedSessions.delete(session.sessionId)
+        if (switchingPreset) routeFailover.resetSession(session.sessionId)
         lastSentPresetByMatter.set(input.matterRef, requestedPreset)
         deps.contextBindings?.setActivePreset(input.matterRef, requestedPreset)
-        await applyRoutingChain(requestedPreset, session.sessionId)
+        await routeFailover.applyRoutingChain(requestedPreset, session.sessionId)
       } else if (persistedPreset !== null && persistedPreset !== '') {
-        await applyRoutingChain(persistedPreset, session.sessionId)
+        await routeFailover.applyRoutingChain(persistedPreset, session.sessionId)
       }
       const responsePreset = requestedPreset ?? (session.created ? null : persistedPreset)
       const presetReply = responsePreset !== null || input.agentPreset !== undefined ? { agentPreset: responsePreset } : {}
@@ -492,7 +478,12 @@ const ROUTE_UNUSABLE_CODES = new Set([
         text: cleanText,
         ...(attachments.length === 0 ? {} : { receipts: attachments.map((attachment) => attachment.receiptId) }),
       }]))
-      if (!answer.ok) return { state: 'refused', code: answer.code }
+      if (!answer.ok) {
+        if (activePreset !== null && isRuntimeFailoverFailure({ code: answer.code })) {
+          await routeFailover.advanceAfterRuntimeFailure({ sessionId: session.sessionId, preset: activePreset, failure: { code: answer.code } })
+        }
+        return { state: 'refused', code: answer.code }
+      }
       // The base's ack is exactly `{accepted: true}`: admitted, and nothing more is claimed here.
       const accepted = isRecord(answer.result) && answer.result.accepted === true
       if (!accepted) return { state: 'refused', code: 'bridge-answer-unrecognised' }
@@ -691,6 +682,15 @@ const ROUTE_UNUSABLE_CODES = new Set([
         ?? lastSentPresetByMatter.get(input.matterRef)
         ?? deps.contextBindings?.get(input.matterRef)?.activePresetId
         ?? null
+      if (fold.lastTurnError !== null && resolvedAgentPreset !== null) {
+        await routeFailover.handleTurnError({
+          sessionId,
+          preset: resolvedAgentPreset,
+          failure: fold.lastTurnError,
+          observed: fold.modelSelection,
+          signature: `${fold.lastTurnEndEdge ?? ''}:${fold.lastTurnError.code}`,
+        })
+      }
       return {
         state: 'read',
         sessionId,
@@ -788,6 +788,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
       if (sessionId === undefined) return
       let lastChunkIndex = -1
       const openToolNames = new Map<string, string>()
+      const liveFailureHolder: { value: { readonly seq: string; readonly error: { readonly code: string; readonly message: string; readonly status?: number } } | null } = { value: null }
       while (!input.signal.aborted) {
         let sawTurnEnd = false
         try {
@@ -825,6 +826,13 @@ const ROUTE_UNUSABLE_CODES = new Set([
                   openToolNames.clear()
                 } else if (event.type === 'turn/end') {
                   sawTurnEnd = true
+                  const failure = turnEndError(event.data)
+                  if (failure !== null) {
+                    liveFailureHolder.value = {
+                      seq: String(typeof event.seq === 'number' ? event.seq : ''),
+                      error: failure,
+                    }
+                  }
                 } else if (input.onHint !== undefined) {
                   for (const hint of collectStreamHints(event, openToolNames)) input.onHint(hint)
                 }
@@ -835,6 +843,12 @@ const ROUTE_UNUSABLE_CODES = new Set([
         } catch {
           // A host hiccup between re-subscribes must not fabricate a delta; the loop retries
           // below while the caller still wants the stream.
+        }
+        if (liveFailureHolder.value !== null) {
+          const detected = liveFailureHolder.value
+          liveFailureHolder.value = null
+          const preset = lastSentPresetByMatter.get(input.matterRef) ?? deps.contextBindings?.get(input.matterRef)?.activePresetId ?? null
+          await routeFailover.handleTurnError({ sessionId, preset, failure: detected.error, signature: `${detected.seq}:${detected.error.code}` })
         }
         if (sawTurnEnd || input.signal.aborted) return
         // Breathe between bounded re-subscribes so a dead host is not hammered.
