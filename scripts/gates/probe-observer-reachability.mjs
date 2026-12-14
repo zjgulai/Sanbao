@@ -7,6 +7,7 @@ import { blankStringsAndComments } from '../lib/strip-comments.mjs'
 export const PROBE_OBSERVER_ROOT = 'apps/sage-shell/test/support'
 export const ACTIVE_OBSERVER_FILES = new Set([
   `${PROBE_OBSERVER_ROOT}/electron-caller-binding-probe.mjs`,
+  `${PROBE_OBSERVER_ROOT}/zero-telemetry-cold-start-probe.mjs`,
 ])
 const PROBE_FILE = /^[^/]*probe[^/]*\.mjs$/u
 const REGISTRATION = /\b[A-Za-z_$][\w$]*\??\.webRequest\s*\.\s*on[A-Za-z]+\s*\(/gu

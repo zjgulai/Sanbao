@@ -79,7 +79,7 @@ import { checkCraft27, collectCraftFiles } from './gates/gate-craft-27.mjs'
 import { checkIpcSecurity, collectIpcSecurityFiles } from './gates/gate-ipc-security.mjs'
 import { checkSkillAndMcpSecurity, collectSkillSecurityFiles } from './gates/gate-skill-and-mcp-security.mjs'
 import { checkBundleFootprint, collectBundleFootprintFacts } from './gates/gate-bundle-footprint.mjs'
-import { checkZeroTelemetry, collectTelemetryScanFiles } from './gates/gate-zero-telemetry.mjs'
+import { checkZeroTelemetry, collectTelemetryScanFiles, zeroTelemetryObservationPath } from './gates/gate-zero-telemetry.mjs'
 
 import { describeTestRunFailure, runNodeArgsAsync, runScript } from './lib/run-script.mjs'
 import { nodeCommand } from './lib/real-node.mjs'
@@ -965,9 +965,12 @@ const CHECKS = [
     name: 'zero-telemetry',
     remediation:
       '扫描 apps/sage-shell/src 与已构建桌面 bundle：不得出现分析/遥测域名或遥测 SDK 引用；'
-      + '空射程必判红（SAGE-W5-04 / P-02）。',
+      + '并读取真实 Electron 30s 冷启动探针产出的观察 JSON（缺失、空观察、静置不足 30s 或命中遥测域名均判红，SAGE-W5-04 / P-02）。',
     run() {
-      return checkZeroTelemetry({ files: collectTelemetryScanFiles(repoRoot) })
+      return checkZeroTelemetry({
+        files: collectTelemetryScanFiles(repoRoot),
+        observationPath: zeroTelemetryObservationPath(repoRoot),
+      })
     },
   },
   {

@@ -30,6 +30,8 @@
 
 ## T3 · W5-04a 30s 冷启动零遥测运行时观察
 
+- **状态（2026-12-15，已完成）**：新增 `test/support/zero-telemetry-cold-start-probe.mjs`（真实 Electron fresh-root 试用模式冷启动、webRequest 观察、取消非回环外网、loopback 标记可达性、可选 analytics URL 注入负控）与 `test/zero-telemetry-cold-start.spec.ts`（写入 `tmp/outputs/zero-telemetry-cold-start-observation.json`）；`gate-zero-telemetry.mjs` 强制读取并校验观察文件，缺失/畸形/未完成/静置不足 30s/空观察/遥测域名全部判红（P-02）；探针登记进 `ACTIVE_OBSERVER_FILES` 与 `vitest.electron.config.ts`，`gate.mjs` 已接线。
+
 - **目标**：把 `scripts/gates/gate-zero-telemetry.mjs` 导出的 `checkObservedLifecycleRequests` 接到真实 Electron 冷启动 30 秒静置探针，产出观察文件供门禁读取（替代当前「no runtime observation input (static scan only)」说明）。
 - **入口文件**：`scripts/gates/gate-zero-telemetry.mjs`、`apps/sage-shell/test/support/*-probe.mjs`、`apps/sage-shell/vitest.electron.config.ts`、`scripts/gate.mjs`。
 - **约束**：探针只做本地冷启动，不登录、不访问真实外网业务接口；不得把空观察或未跑到的探针判绿（P-02）。

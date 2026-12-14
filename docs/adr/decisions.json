@@ -26643,11 +26643,12 @@
         },
         {
           "id": "D4",
-          "text": "AutoGoldenEvalHarvester 仅从已接受的 rejected 审批（含人工理由）与 ROLLBACK_REQUIRED 复核收割脱敏评测候选，按身份去重并原子写入已登记 DATA_FILES 路径；bundle-footprint 与 zero-telemetry 门禁及其反向自测注册进 gate.mjs 与 test:gate。",
+          "text": "AutoGoldenEvalHarvester 仅从已接受的 rejected 审批（含人工理由）与 ROLLBACK_REQUIRED 复核收割脱敏评测候选，按身份去重并原子写入已登记 DATA_FILES 路径；bundle-footprint 与 zero-telemetry 门禁及其反向自测注册进 gate.mjs 与 test:gate；zero-telemetry 强制读取真实 Electron 30s 冷启动探针观察 JSON，缺失、未完成、静置不足 30s、空观察或遥测域名命中均判红。",
           "constraints": [
             "rejections without a human reason are not harvested",
             "candidate text is scrubbed before hashing and writing",
-            "empty gate scope must fail closed (P-02)"
+            "empty gate scope and empty runtime observation must fail closed (P-02)",
+            "cold-start probe runs locally in trial mode without login, records webRequest activity and cancels external non-loopback requests"
           ]
         },
         {

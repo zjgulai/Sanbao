@@ -35,7 +35,7 @@ Wave 1~4（[ADR-0666](../../../adr/ADR-0666.md)、[ADR-0667](../../../adr/ADR-06
 - **W5-02 生产接线已补（2026-12-14）**：`main/index.ts` 传入 `remoteApproval`（`createRemoteApprovalWiring` 复用 `approvals` 存储，`via: 'remote-im'`）；`/.sage/inbox/channels` POST 新增 `remote-approver-arm`（仅平台渠道，主体写后不回显，授权仅内存有效）；平台渠道卡片渲染 `RemoteApprovalArming`；读投影仅返回布尔 `remoteApprovalArmed`。
 - **未闭环项（不得宣称完成）**：
   - `ZeroBrickSovereignty` 第一切片已交付（2026-12-15）：身份刷新遇 `identity-refresh-unavailable` 时降级为内存态本地离线操作员会话，不落盘、不增 grant，刷新被拒仍落登录；全新未登录离线入口已由既有 `local-byok` 登录（登录页「使用本机密钥直连」）提供；模型路由自动故障转移（Primary Cloud → Secondary Proxy → Local Ollama/LM Studio）已接线：`model-routing.ts` 负责分层/排序/失败分类/冷却，`session-route-failover.ts` 驱动真实 Host `session/select-model` 切换，`session-channel.ts` 在持久 `turn/end` 供应商级失败与 `session/prompt` 拒绝时切换且不自动重放失败回合；Logto 舰队受控透传已交付：`logto-mcp-passthrough.ts` 校验连接器声明的非秘密 scopes/主体/组织，输出裁剪后的声明作用域授权，跨主体/跨组织、离线令牌与缺失作用域失败，过期与 probe 401 触发重取一次；声明仅入 metadata，不写入 `cordis.local.patch.yml`、日志或审计账本；`universal-http-mcp-client.ts` 支持逐请求动态头与 401 单次刷新重试；边界是 Sage 边界裁剪声明作用域集合，未改写上游 bearer 令牌本身；
-  - 30 秒冷启动运行时遥测观察尚未自动化进门禁；
+  - 30 秒冷启动运行时遥测观察已交付（T3）：`zero-telemetry-cold-start-probe.mjs` 以 fresh `SAGE_ROOT` 试用模式冷启动真实 Electron 主进程（不登录），通过 `webRequest` 记录请求并取消非回环外网请求，本地 loopback 标记证明观察者可达，30s 静置后输出观察 JSON；`gate-zero-telemetry.mjs` 强制读取观察文件，缺失/未完成/静置不足/空观察/命中遥测域名均判红，注入 `https://www.google-analytics.com/x` 负控经真实观察判红；探针登记进 `ACTIVE_OBSERVER_FILES` 与 `ELECTRON_SPECS`；
   - `TurnMuxController`、`power-blocker-lease`、Host 连接器运行时、启动迁移、`/compact` 压缩器、公式保护确认链等 W1–W3 模块仍主要由测试调用，真实产品调用链接线待后续波次。
 - 所有改动只在本地分支提交，没有推送、部署、DMG 或公证。
 - 剩余收口小票拆分见：[post-wave5 收口专项小票](../../../plans/2026-12-14-post-wave5-closure-tickets.md)。

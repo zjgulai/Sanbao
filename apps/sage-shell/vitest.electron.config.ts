@@ -30,6 +30,7 @@ export const ELECTRON_SPECS = [
   'test/sage-frame-policy-window.spec.ts',
   'test/session-control-real.spec.ts',
   'test/wave4-electron-partition.spec.ts',
+  'test/zero-telemetry-cold-start.spec.ts',
 ] as const
 
 export default defineConfig({
