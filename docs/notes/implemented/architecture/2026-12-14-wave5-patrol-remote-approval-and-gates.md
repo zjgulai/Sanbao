@@ -38,3 +38,4 @@ Wave 1~4（[ADR-0666](../../../adr/ADR-0666.md)、[ADR-0667](../../../adr/ADR-06
   - 30 秒冷启动运行时遥测观察尚未自动化进门禁；
   - `TurnMuxController`、`power-blocker-lease`、Host 连接器运行时、启动迁移、`/compact` 压缩器、公式保护确认链等 W1–W3 模块仍主要由测试调用，真实产品调用链接线待后续波次。
 - 所有改动只在本地分支提交，没有推送、部署、DMG 或公证。
+- 剩余收口小票拆分见：[post-wave5 收口专项小票](../../../plans/2026-12-14-post-wave5-closure-tickets.md)。
