@@ -13,6 +13,7 @@ import { isRecord } from '../../base/record.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 import { MCP_CREDENTIAL_NAME, isCredentialRefHeaderValue, isSensitiveHeaderName } from './mcp-config-codec.js'
+import { normalizeLogtoPassthroughDeclaration, type LogtoPassthroughDeclaration } from './logto-mcp-passthrough.js'
 
 const { O_NOFOLLOW, O_RDONLY } = constants
 
@@ -51,6 +52,8 @@ export interface McpConnectorMetadataEntry {
   }
   readonly credentialRefs: readonly string[]
   readonly allowFeedbackWithReadonly?: boolean
+  /** ADR-0670 T2: non-secret Logto passthrough scope declaration; the raw token is never stored. */
+  readonly logtoPassthrough?: LogtoPassthroughDeclaration
   readonly updatedAt: string
 }
 
@@ -87,6 +90,12 @@ function parseEntry(value: unknown): McpConnectorMetadataEntry | null {
   if (value.accountId !== undefined && (typeof value.accountId !== 'string' || value.accountId.trim() === '' || value.accountId.length > 64)) return null
   if (value.authState !== undefined && !(AUTH_STATES as readonly unknown[]).includes(value.authState)) return null
   if (value.permissionTier !== undefined && !(PERMISSION_TIERS as readonly unknown[]).includes(value.permissionTier)) return null
+  let logtoPassthrough: LogtoPassthroughDeclaration | undefined
+  if (value.logtoPassthrough !== undefined) {
+    const parsed = normalizeLogtoPassthroughDeclaration(value.logtoPassthrough)
+    if (parsed === null) return null
+    logtoPassthrough = parsed
+  }
 
   let stdio: McpConnectorMetadataEntry['stdio']
   if (value.stdio !== undefined) {
@@ -136,6 +145,7 @@ function parseEntry(value: unknown): McpConnectorMetadataEntry | null {
     ...(http === undefined ? {} : { http }),
     credentialRefs: [...(credentialRefs as string[])],
     ...(value.allowFeedbackWithReadonly === undefined ? {} : { allowFeedbackWithReadonly: value.allowFeedbackWithReadonly }),
+    ...(logtoPassthrough === undefined ? {} : { logtoPassthrough }),
     updatedAt,
   }
 }

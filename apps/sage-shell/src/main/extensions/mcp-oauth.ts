@@ -558,3 +558,17 @@ export function createMcpOAuthCoordinator(deps: McpOAuthCoordinatorDeps) {
 
   return { authorize, refresh, revoke }
 }
+
+export {
+  authorizeLogtoPassthrough,
+  buildLogtoSessionToken,
+  createLogtoMcpPassthroughBroker,
+  normalizeLogtoPassthroughDeclaration,
+  parseAccessTokenClaims,
+  type LogtoMcpPassthroughBroker,
+  type LogtoMcpPassthroughDeps,
+  type LogtoPassthroughDeclaration,
+  type LogtoPassthroughGrant,
+  type LogtoPassthroughResult,
+  type LogtoSessionToken,
+} from './logto-mcp-passthrough.js'

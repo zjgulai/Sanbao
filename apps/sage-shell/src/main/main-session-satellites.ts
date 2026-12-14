@@ -51,7 +51,7 @@ import { createJobs } from './session/jobs.js'
 import { createSchedule, type ScheduleSelector } from './session/schedule.js'
 import { createMcpStore, type McpProbeRequest, type McpSaveRequest } from './extensions/mcp.js'
 import { createLocalOperationRecovery, createOperationReceiptStore } from './extensions/operation-receipt-store.js'
-import { createMcpOAuthCoordinator } from './extensions/mcp-oauth.js'
+import { buildLogtoSessionToken, createLogtoMcpPassthroughBroker, createMcpOAuthCoordinator } from './extensions/mcp-oauth.js'
 import { setMcpMetadataAuthState } from './extensions/mcp-metadata-store.js'
 import { readKnowledgeBases } from './knowledge/knowledge-store.js'
 import { resolveExpertKnowledgeBases } from './knowledge/expert-kb-bindings.js'
@@ -117,6 +117,17 @@ export interface SessionSatellitesDeps {
   readonly observeMatterArtifacts?: (matterRef: string, workspaceRoot: string) => Promise<readonly string[]>
   readonly openWorkspacePath?: (workspaceRoot: string) => Promise<string>
   readonly invokeLocalBusinessAction?: (action: DiagnosticAction, matterRef: string) => Promise<LocalBusinessActionOutcome>
+  /** ADR-0670 T2: Logto fleet token source for controlled internal MCP connector passthrough. */
+  readonly mcpLogto?: {
+    readonly readSession: () => {
+      readonly accessToken: string
+      readonly issuer: string
+      readonly subject: string
+      readonly expiresAtIso: string
+    } | null
+    readonly refreshSession: () => Promise<boolean>
+    readonly expectedOrganizationId?: () => string | null
+  }
 }
 
 export type LocalBusinessActionOutcome =
@@ -642,6 +653,22 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
   })
   // T6 + MKB-05/06: one saved server IS one plugin row in cordis.local.patch.yml plus unwrapped
   // metadata and optional linked external MCP knowledge base.
+  const mcpLogto = deps.mcpLogto
+  const mcpLogtoBroker = mcpLogto === undefined ? null : createLogtoMcpPassthroughBroker({
+    readToken: () => {
+      const session = mcpLogto.readSession()
+      if (session === null) return null
+      const expiresMs = Date.parse(session.expiresAtIso)
+      return buildLogtoSessionToken({
+        accessToken: session.accessToken,
+        issuer: session.issuer,
+        subject: session.subject,
+        expiresAtMs: Number.isFinite(expiresMs) ? expiresMs : null,
+      })
+    },
+    refreshToken: () => mcpLogto.refreshSession(),
+    ...(mcpLogto.expectedOrganizationId === undefined ? {} : { expectedOrganizationId: mcpLogto.expectedOrganizationId }),
+  })
   const mcpStore = createMcpStore({
     sageRoot: paths.root,
     paths,
@@ -652,6 +679,10 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     onAutoCreateKnowledgeBase,
     onServerDeleted,
     operationReceipts,
+    ...(mcpLogtoBroker === null ? {} : {
+      resolveLogtoAuthorization: ({ serverName, declaration, forceRefresh }) =>
+        mcpLogtoBroker.resolve(serverName, declaration, forceRefresh === true ? { forceRefresh: true } : undefined),
+    }),
   })
   const mcpOAuth = createMcpOAuthCoordinator({
     sageRoot: paths.root,

@@ -20,6 +20,8 @@
 
 ## T2 · W5-03b Logto 舰队 OIDC Token 受控透传
 
+- **状态（2026-12-15，已完成）**：`main/extensions/logto-mcp-passthrough.ts`（`mcp-oauth.ts` 导出）实现连接器非秘密声明校验、JWT 声明提取、声明作用域裁剪、跨主体/跨组织/离线令牌拒绝、过期经注入刷新重取一次；`mcp.ts` + `mcp-metadata-store.ts` 仅把声明存 metadata，probe 通过临时 `${credential:...}` 模板 + `ephemeralCredentials` 注入授权头并在 401 时强制刷新重试一次，`cordis.local.patch.yml` 不写令牌/声明；`host/universal-http-mcp-client.ts` 支持逐请求 `dynamicHeaders` 与 401 `refreshHeaders` 单次重试；`main-session-satellites.ts` 接入真实 TokenVault/identitySessions/组织策略；新 spec 覆盖裁剪、拒绝重取与审计账本无明文令牌负控。边界：裁剪的是 Sage 边界上的声明作用域集合，不改写上游 bearer 令牌本身。
+
 - **目标**：内部 `L1-EMG` 产品矩阵 MCP 连接器可直接透传经受控作用域裁剪的 Logto OIDC Token。
 - **现状（未实现）**：`main/extensions/mcp-oauth.ts` 已具备 PKCE S256、RFC 9728/8707、RFC 7591 动态注册与 refresh token 轮换及密封存储；但没有 Logto 内部令牌透传分支。
 - **入口文件**：`main/extensions/mcp-oauth.ts`、`main/extensions/mcp.ts`、`host/universal-http-mcp-client.ts`。

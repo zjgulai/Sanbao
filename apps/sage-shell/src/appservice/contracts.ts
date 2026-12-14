@@ -3766,6 +3766,12 @@ export type McpRouteWriteRequest =
     readonly connectorType?: string
     readonly accountId?: string
     readonly permissionTier?: 'read_only' | 'draft_write'
+    /** ADR-0670 T2: non-secret Logto passthrough scope declaration. */
+    readonly logtoPassthrough?: {
+      readonly scopes: readonly string[]
+      readonly organizationId?: string
+      readonly subject?: string
+    }
   }
   | {
     readonly action: 'probe'

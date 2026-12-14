@@ -64,6 +64,11 @@ import {
   upsertMcpMetadata,
   type McpConnectorMetadataEntry,
 } from './mcp-metadata-store.js'
+import {
+  normalizeLogtoPassthroughDeclaration,
+  type LogtoPassthroughDeclaration,
+  type LogtoPassthroughResult,
+} from './logto-mcp-passthrough.js'
 
 export const MCP_CLIENT_PACKAGE = '@deepseek-ai/dsh-mcp-client'
 const MAX_SERVERS = 16
@@ -138,6 +143,8 @@ export interface McpServerView {
   readonly affectedWorkflowSlugs?: readonly string[]
   readonly editableConfig?: McpEditableConfig
   readonly allowFeedbackWithReadonly?: boolean
+  /** ADR-0670 T2: declared Logto passthrough scopes / identity binding (never the token). */
+  readonly logtoPassthrough?: LogtoPassthroughDeclaration
   readonly updatedAt?: string
 }
 
@@ -169,6 +176,12 @@ export interface McpStoreDeps {
   readonly onAutoCreateKnowledgeBase?: (serverName: string, input: McpAutoCreateKnowledgeBaseInput) => string | undefined
   readonly onServerDeleted?: (serverName: string) => void
   readonly operationReceipts?: OperationReceiptStore
+  /** ADR-0670 T2: resolve a clipped Logto bearer header at request time (never persisted). */
+  readonly resolveLogtoAuthorization?: (input: {
+    readonly serverName: string
+    readonly declaration: LogtoPassthroughDeclaration
+    readonly forceRefresh?: boolean
+  }) => Promise<LogtoPassthroughResult>
   /** ADR-0518: the patch file is a sealed-generation input, so every mutation must leave the
    *  active generation able to pair the post-write runtime descriptor. Production wires
    *  `applyLocalPatchRemint`; specs may inject a passthrough. */
@@ -196,6 +209,12 @@ export interface McpSaveRequest {
   readonly connectorType?: string
   readonly accountId?: string
   readonly permissionTier?: 'read_only' | 'draft_write'
+  /** ADR-0670 T2: non-secret Logto passthrough scope declaration. */
+  readonly logtoPassthrough?: {
+    readonly scopes: readonly string[]
+    readonly organizationId?: string
+    readonly subject?: string
+  }
 }
 
 export interface McpProbeRequest {
@@ -213,6 +232,12 @@ export interface McpProbeRequest {
   readonly connectorType?: string
   readonly accountId?: string
   readonly permissionTier?: 'read_only' | 'draft_write'
+  /** ADR-0670 T2: non-secret Logto passthrough scope declaration. */
+  readonly logtoPassthrough?: {
+    readonly scopes: readonly string[]
+    readonly organizationId?: string
+    readonly subject?: string
+  }
 }
 
 const NUL = String.fromCharCode(0)
@@ -386,6 +411,7 @@ export function createMcpStore(deps: McpStoreDeps) {
         affectedWorkflowSlugs: impact.workflowSlugs,
       }),
       allowFeedbackWithReadonly: meta?.allowFeedbackWithReadonly ?? false,
+      ...(meta?.logtoPassthrough === undefined ? {} : { logtoPassthrough: meta.logtoPassthrough }),
       ...(meta?.updatedAt === undefined ? {} : { updatedAt: meta.updatedAt }),
       ...(editableConfig === undefined ? {} : { editableConfig }),
     }
@@ -411,6 +437,13 @@ export function createMcpStore(deps: McpStoreDeps) {
       ? validateConnectorProcessInput({ ...candidate, homeDir, protectedRoots: [deps.sageRoot] })
       : validateConnectorUrl(candidate.url ?? '')
     if (boundaryCode !== null) return { ok: false as const, code: boundaryCode }
+    let logtoPassthrough: LogtoPassthroughDeclaration | undefined
+    if (request.logtoPassthrough !== undefined) {
+      if (built.transport !== 'streamable-http') return { ok: false as const, code: 'mcp-logto-passthrough-unsupported' }
+      const normalized = normalizeLogtoPassthroughDeclaration(request.logtoPassthrough)
+      if (normalized === null) return { ok: false as const, code: 'mcp-logto-declaration-invalid' }
+      logtoPassthrough = normalized
+    }
     if (request.displayName !== undefined) {
       const validDisplay = bounded(request.displayName, 64)
       if (validDisplay === null) return { ok: false as const, code: 'mcp-input-invalid' }
@@ -474,6 +507,7 @@ export function createMcpStore(deps: McpStoreDeps) {
       ...(connectorType === undefined || connectorType === null ? {} : { connectorType }),
       ...(accountId === undefined || accountId === null ? {} : { accountId }),
       ...(request.permissionTier === undefined ? {} : { permissionTier: request.permissionTier }),
+      ...(logtoPassthrough === undefined ? {} : { logtoPassthrough }),
     }
   }
 
@@ -519,6 +553,7 @@ export function createMcpStore(deps: McpStoreDeps) {
     const authState = prepared.credentialRefs.length > 0
       ? 'authorized' as const
       : (existingMeta?.authState ?? 'unauthorized' as const)
+    const logtoPassthrough = prepared.logtoPassthrough ?? existingMeta?.logtoPassthrough
     const baseMeta = {
       serverName: prepared.serverName,
       connectionId,
@@ -529,6 +564,7 @@ export function createMcpStore(deps: McpStoreDeps) {
       displayName: prepared.displayName,
       credentialRefs: prepared.credentialRefs,
       ...(typeof request.allowFeedbackWithReadonly === 'boolean' ? { allowFeedbackWithReadonly: request.allowFeedbackWithReadonly } : {}),
+      ...(logtoPassthrough === undefined ? {} : { logtoPassthrough }),
       updatedAt: now,
     }
     const metaEntry: McpConnectorMetadataEntry = prepared.rawBuilt.transport === 'stdio'
@@ -686,17 +722,56 @@ export function createMcpStore(deps: McpStoreDeps) {
     if (!rows.ok) return { state: 'unavailable', code: rows.code }
     const prepared = prepareCandidate(request, rows.rows)
     if (!prepared.ok) return { state: 'refused', code: prepared.code }
-    const hasEphemeral = Object.keys(prepared.credentialWrites).length > 0
-    let answer: unknown
-    try {
-      answer = await deps.callBridge('mcp/probe', [{
-        config: prepared.wrappedConfig,
-        ...(hasEphemeral ? { ephemeralCredentials: prepared.credentialWrites } : {}),
-        timeoutMs: 10_000,
-      }])
-    } catch {
-      return { state: 'unavailable', code: 'bridge-unreachable' }
+    const declaration = prepared.logtoPassthrough ?? readMetadataMap().get(request.serverName)?.logtoPassthrough
+    const refName = `MCP_LOGTO_${request.serverName.toUpperCase().replace(/[^A-Z0-9_]/gu, '_').slice(0, 40)}_ACCESS`
+    const baseHeaders = isRecord(prepared.wrappedConfig.headers)
+      ? { ...(prepared.wrappedConfig.headers as Record<string, string>) }
+      : {}
+    const bearerOf = (grant: Extract<LogtoPassthroughResult, { readonly state: 'authorized' }>): string =>
+      grant.authorizationHeader.replace(/^Bearer\s+/iu, '')
+    const callProbe = async (config: Record<string, unknown>, ephemeral: Readonly<Record<string, string>>): Promise<unknown> => {
+      try {
+        return await deps.callBridge('mcp/probe', [{
+          config,
+          ...(Object.keys(ephemeral).length > 0 ? { ephemeralCredentials: ephemeral } : {}),
+          timeoutMs: 10_000,
+        }])
+      } catch {
+        return undefined
+      }
     }
+    let probeConfig: Record<string, unknown> = prepared.wrappedConfig
+    let ephemeral: Readonly<Record<string, string>> = prepared.credentialWrites
+    let grant: Extract<LogtoPassthroughResult, { readonly state: 'authorized' }> | undefined
+    if (declaration !== undefined) {
+      if (deps.resolveLogtoAuthorization === undefined) return { state: 'refused', code: 'mcp-logto-auth-unavailable' }
+      const resolved = await deps.resolveLogtoAuthorization({ serverName: request.serverName, declaration })
+      if (resolved.state !== 'authorized') return { state: 'refused', code: resolved.code }
+      grant = resolved
+      probeConfig = {
+        ...prepared.wrappedConfig,
+        headers: { ...baseHeaders, Authorization: `Bearer \${credential:${refName}}` },
+        expandTemplates: true,
+      }
+      ephemeral = { ...prepared.credentialWrites, [refName]: bearerOf(grant) }
+    }
+    let answer = await callProbe(probeConfig, ephemeral)
+    if (grant !== undefined && declaration !== undefined && deps.resolveLogtoAuthorization !== undefined
+      && isRecord(answer) && answer.ok === true && isRecord(answer.result)
+      && answer.result.ok === false && /\b401\b|unauthori[sz]ed/iu.test(String(answer.result.message ?? ''))) {
+      const refreshed = await deps.resolveLogtoAuthorization({ serverName: request.serverName, declaration, forceRefresh: true })
+      if (refreshed.state === 'authorized') {
+        grant = refreshed
+        probeConfig = {
+          ...prepared.wrappedConfig,
+          headers: { ...baseHeaders, Authorization: `Bearer \${credential:${refName}}` },
+          expandTemplates: true,
+        }
+        ephemeral = { ...prepared.credentialWrites, [refName]: bearerOf(grant) }
+        answer = await callProbe(probeConfig, ephemeral)
+      }
+    }
+    if (answer === undefined) return { state: 'unavailable', code: 'bridge-unreachable' }
     if (!isRecord(answer)) return { state: 'unavailable', code: 'mcp-probe-unavailable' }
     if (answer.ok !== true) {
       return {

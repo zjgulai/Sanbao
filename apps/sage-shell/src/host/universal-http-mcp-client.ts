@@ -61,6 +61,10 @@ export interface UniversalHttpClientOptions {
   readonly tier: ConnectorTier
   readonly productSlug: string
   readonly headers?: Readonly<Record<string, string>>
+  /** ADR-0670 T2: per-request dynamic headers (e.g. a clipped Logto bearer token). Never persisted. */
+  readonly dynamicHeaders?: () => Promise<Readonly<Record<string, string>> | null> | Readonly<Record<string, string>> | null
+  /** ADR-0670 T2: re-fetch auth headers after a 401; true retries the request once. */
+  readonly refreshHeaders?: () => Promise<boolean> | boolean
   readonly toolsets?: readonly string[]
   readonly waitBudgetSec?: number
   readonly allowPrivateNetwork?: boolean
@@ -318,13 +322,14 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
     clientInfo: { name: 'sage-desktop-host', version: '0.2.7' },
   }
 
-  const buildRequestHeaders = (extra?: {
+  const buildRequestHeaders = async (extra?: {
     readonly traceId?: string
     readonly idempotencyKey?: string
     readonly isJsonRpcPost?: boolean
     readonly baseOverride?: Record<string, string>
-  }): Record<string, string> => {
-    const out: Record<string, string> = { ...(extra?.baseOverride ?? baseHeaders) }
+  }): Promise<Record<string, string>> => {
+    const dynamic = options.dynamicHeaders === undefined ? null : await options.dynamicHeaders()
+    const out: Record<string, string> = { ...(extra?.baseOverride ?? baseHeaders), ...(dynamic ?? {}) }
     if (extra?.isJsonRpcPost !== false) {
       out['content-type'] = 'application/json'
       out.accept = 'application/json, text/event-stream'
@@ -431,7 +436,7 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
     try {
       const { response } = await fetchWithRedirectGuard(fetchImpl, targetUrl, {
         method: 'POST',
-        headers: buildRequestHeaders({ isJsonRpcPost: true, baseOverride: targetHeaders }),
+        headers: await buildRequestHeaders({ isJsonRpcPost: true, baseOverride: targetHeaders }),
         body,
         signal: AbortSignal.timeout(3_000),
         allowPrivateNetwork,
@@ -482,9 +487,9 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
     callOpts?.signal?.addEventListener('abort', onAbort, { once: true })
 
     try {
-      const { response } = await fetchWithRedirectGuard(fetchImpl, initialUrl, {
+      const postOnce = async () => fetchWithRedirectGuard(fetchImpl, initialUrl, {
         method: 'POST',
-        headers: buildRequestHeaders({
+        headers: await buildRequestHeaders({
           isJsonRpcPost: true,
           ...(callOpts?.traceId === undefined ? {} : { traceId: callOpts.traceId }),
           ...(callOpts?.idempotencyKey === undefined ? {} : { idempotencyKey: callOpts.idempotencyKey }),
@@ -493,6 +498,14 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
         ...(combinedSignal === undefined ? {} : { signal: combinedSignal }),
         allowPrivateNetwork,
       })
+      let fetched = await postOnce()
+      if (fetched.response.status === 401 && options.refreshHeaders !== undefined) {
+        if (await options.refreshHeaders()) {
+          await fetched.response.body?.cancel().catch(() => undefined)
+          fetched = await postOnce()
+        }
+      }
+      const { response } = fetched
 
       const respSession = response.headers.get('mcp-session-id')
       if (respSession !== null && respSession.trim() !== '') {
@@ -533,19 +546,28 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
   }
 
   const startLegacySseChannel = async (signal?: AbortSignal): Promise<void> => {
-    sseStreamAbort = new AbortController()
+    const streamAbort = new AbortController()
+    sseStreamAbort = streamAbort
     const combined = combineSignals(signal, options.timeoutMs)
     const onCallerAbort = (): void => {
-      sseStreamAbort?.abort()
+      streamAbort.abort()
     }
     combined?.addEventListener('abort', onCallerAbort, { once: true })
 
-    const { response, finalUrl, finalHeaders } = await fetchWithRedirectGuard(fetchImpl, initialUrl, {
+    const startOnce = async () => fetchWithRedirectGuard(fetchImpl, initialUrl, {
       method: 'GET',
-      headers: buildRequestHeaders({ isJsonRpcPost: false }),
-      signal: sseStreamAbort.signal,
+      headers: await buildRequestHeaders({ isJsonRpcPost: false }),
+      signal: streamAbort.signal,
       allowPrivateNetwork,
     })
+    let started = await startOnce()
+    if (started.response.status === 401 && options.refreshHeaders !== undefined) {
+      if (await options.refreshHeaders()) {
+        await started.response.body?.cancel().catch(() => undefined)
+        started = await startOnce()
+      }
+    }
+    const { response, finalUrl, finalHeaders } = started
     if (response.status === 401) {
       await throwForNonOkResponse(response, 'mcp-sse-connect')
     }
@@ -636,9 +658,9 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
       combined?.addEventListener('abort', onAbort, { once: true })
     })
 
-    const { response } = await fetchWithRedirectGuard(fetchImpl, sseEndpointUrl, {
+    const postOnce = async () => fetchWithRedirectGuard(fetchImpl, sseEndpointUrl!, {
       method: 'POST',
-      headers: buildRequestHeaders({
+      headers: await buildRequestHeaders({
         isJsonRpcPost: true,
         baseOverride: sseEndpointHeaders,
         ...(callOpts?.traceId === undefined ? {} : { traceId: callOpts.traceId }),
@@ -648,6 +670,14 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
       ...(combined === undefined ? {} : { signal: combined }),
       allowPrivateNetwork,
     })
+    let fetched = await postOnce()
+    if (fetched.response.status === 401 && options.refreshHeaders !== undefined) {
+      if (await options.refreshHeaders()) {
+        await fetched.response.body?.cancel().catch(() => undefined)
+        fetched = await postOnce()
+      }
+    }
+    const { response } = fetched
 
     if (!response.ok) {
       pendingSseWaiters.delete(id)
@@ -916,9 +946,10 @@ export function createUniversalHttpMcpClient(options: UniversalHttpClientOptions
       pendingSseWaiters.clear()
       if (activeSession !== null && transportUsed === 'streamable-http') {
         try {
+          const dynamic = options.dynamicHeaders === undefined ? null : await options.dynamicHeaders()
           const { response } = await fetchWithRedirectGuard(fetchImpl, initialUrl, {
             method: 'DELETE',
-            headers: { ...baseHeaders, 'mcp-session-id': activeSession },
+            headers: { ...baseHeaders, ...(dynamic ?? {}), 'mcp-session-id': activeSession },
             signal: AbortSignal.timeout(2_000),
             allowPrivateNetwork,
           })

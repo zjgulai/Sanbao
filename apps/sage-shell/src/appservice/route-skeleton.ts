@@ -3177,7 +3177,7 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
     'url', 'headers', 'displayName', 'additionalWritableRoots', 'credentialWrites',
   ]
   const allowed = record.action === 'save'
-    ? [...baseAllowed, 'allowFeedbackWithReadonly', 'autoCreateKnowledgeBase', 'connectorType', 'accountId', 'permissionTier']
+    ? [...baseAllowed, 'allowFeedbackWithReadonly', 'autoCreateKnowledgeBase', 'connectorType', 'accountId', 'permissionTier', 'logtoPassthrough']
     : baseAllowed
   const keys = Object.keys(record)
   if (!keys.every((key) => allowed.includes(key))) return undefined
@@ -3203,6 +3203,17 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
   if (record.connectorType !== undefined && !readBoundedTextField(record.connectorType, 32)) return undefined
   if (record.accountId !== undefined && !readBoundedTextField(record.accountId, 64)) return undefined
   if (record.permissionTier !== undefined && record.permissionTier !== 'read_only' && record.permissionTier !== 'draft_write') return undefined
+  if (record.logtoPassthrough !== undefined) {
+    if (record.action !== 'save') return undefined
+    const raw = record.logtoPassthrough
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+    const lp = raw as Record<string, unknown>
+    if (!Object.keys(lp).every((key) => ['scopes', 'organizationId', 'subject'].includes(key))) return undefined
+    if (!Array.isArray(lp.scopes) || lp.scopes.length === 0 || lp.scopes.length > 32
+      || !lp.scopes.every((scope) => typeof scope === 'string' && scope.length <= 128 && /^[A-Za-z0-9][A-Za-z0-9:._/-]*$/u.test(scope))) return undefined
+    if (lp.organizationId !== undefined && !readBoundedTextField(lp.organizationId, 128)) return undefined
+    if (lp.subject !== undefined && !readBoundedTextField(lp.subject, 128)) return undefined
+  }
   const out: Record<string, unknown> = {
     action: record.action,
     serverName: record.serverName,
@@ -3217,6 +3228,7 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
     if (record.connectorType !== undefined) out.connectorType = record.connectorType
     if (record.accountId !== undefined) out.accountId = record.accountId
     if (record.permissionTier !== undefined) out.permissionTier = record.permissionTier
+    if (record.logtoPassthrough !== undefined) out.logtoPassthrough = record.logtoPassthrough
     if (record.autoCreateKnowledgeBase !== undefined) {
       const autoKb = parseMcpAutoCreateKb(record.autoCreateKnowledgeBase)
       if (autoKb === undefined) return undefined
