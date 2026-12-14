@@ -34,7 +34,7 @@ Wave 1~4（[ADR-0666](../../../adr/ADR-0666.md)、[ADR-0667](../../../adr/ADR-06
 - 本地巡检、远程审批输入侧、审批回执 `via=remote-im`、Golden Eval 收割、`.sagepack` 与两个新门禁均已有真实测试与运行证据（具体命令见执行记录）。`pnpm run gate:full` 在 W4 收口时为 69/69；注册新门禁后需以最新运行结果为准。
 - **W5-02 生产接线已补（2026-12-14）**：`main/index.ts` 传入 `remoteApproval`（`createRemoteApprovalWiring` 复用 `approvals` 存储，`via: 'remote-im'`）；`/.sage/inbox/channels` POST 新增 `remote-approver-arm`（仅平台渠道，主体写后不回显，授权仅内存有效）；平台渠道卡片渲染 `RemoteApprovalArming`；读投影仅返回布尔 `remoteApprovalArmed`。
 - **未闭环项（不得宣称完成）**：
-  - `ZeroBrickSovereignty` 第一切片已交付（2026-12-15）：身份刷新遇 `identity-refresh-unavailable` 时降级为内存态本地离线操作员会话，不落盘、不增 grant，刷新被拒仍落登录；全新未登录离线入口、模型路由故障转移与 Logto 舰队透传仍未实现；
+  - `ZeroBrickSovereignty` 第一切片已交付（2026-12-15）：身份刷新遇 `identity-refresh-unavailable` 时降级为内存态本地离线操作员会话，不落盘、不增 grant，刷新被拒仍落登录；全新未登录离线入口已由既有 `local-byok` 登录（登录页「使用本机密钥直连」）提供；模型路由故障转移与 Logto 舰队透传仍未实现；
   - 30 秒冷启动运行时遥测观察尚未自动化进门禁；
   - `TurnMuxController`、`power-blocker-lease`、Host 连接器运行时、启动迁移、`/compact` 压缩器、公式保护确认链等 W1–W3 模块仍主要由测试调用，真实产品调用链接线待后续波次。
 - 所有改动只在本地分支提交，没有推送、部署、DMG 或公证。
