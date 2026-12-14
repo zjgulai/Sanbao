@@ -50,6 +50,9 @@ import { createTerminal } from './shell/terminal.js'
 import { createJobs } from './session/jobs.js'
 import { createSchedule, type ScheduleSelector } from './session/schedule.js'
 import { createMcpStore, type McpProbeRequest, type McpSaveRequest } from './extensions/mcp.js'
+import { createConnectorRegistry, type ConnectorRegistry } from './extensions/connector-registry.js'
+import { createConnectorSecretVault } from './extensions/connector-secret-vault.js'
+import type { SafeStorageCipherPort } from './authority/token-vault-persistence.js'
 import { createLocalOperationRecovery, createOperationReceiptStore } from './extensions/operation-receipt-store.js'
 import { buildLogtoSessionToken, createLogtoMcpPassthroughBroker, createMcpOAuthCoordinator } from './extensions/mcp-oauth.js'
 import { setMcpMetadataAuthState } from './extensions/mcp-metadata-store.js'
@@ -117,6 +120,8 @@ export interface SessionSatellitesDeps {
   readonly observeMatterArtifacts?: (matterRef: string, workspaceRoot: string) => Promise<readonly string[]>
   readonly openWorkspacePath?: (workspaceRoot: string) => Promise<string>
   readonly invokeLocalBusinessAction?: (action: DiagnosticAction, matterRef: string) => Promise<LocalBusinessActionOutcome>
+  /** ADR-0670 T4-4: safeStorage cipher for the connector registry secret vault (fail-closed when null). */
+  readonly connectorSecretCipher?: () => SafeStorageCipherPort | null
   /** ADR-0670 T2: Logto fleet token source for controlled internal MCP connector passthrough. */
   readonly mcpLogto?: {
     readonly readSession: () => {
@@ -800,6 +805,16 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
   })
   // T3/T4/T6 service ports — jobs/schedule are owner-fenced bridge reads + bounded writes,
   // pluginCatalog/mcp are the local-store catalog and the local-patch server ledger.
+  let connectorRegistry: ConnectorRegistry | null = null
+  const getConnectorRegistry = (): ConnectorRegistry => {
+    if (connectorRegistry === null) {
+      connectorRegistry = createConnectorRegistry({
+        sageRoot: paths.root,
+        vault: createConnectorSecretVault({ sageRoot: paths.root, cipher: deps.connectorSecretCipher?.() ?? null }),
+      })
+    }
+    return connectorRegistry
+  }
   const capabilityWiring = {
     jobs: () => jobs.status({ matterRef: scopedMatterRef() }),
     jobRead: (request: { readonly jobId: string, readonly offset?: number }) => jobs.read({ matterRef: scopedMatterRef(), ...request }),
@@ -906,6 +921,38 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       if (outcome.state === 'refused') return outcome
       setMcpMetadataAuthState(paths.root, request.serverName, 'revoked')
       return { ...outcome, serverName: request.serverName }
+    },
+    mcpConnectorRegistry: async (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'connector-export' | 'connector-discover' | 'connector-revoke' }>) => {
+      try {
+        const registry = getConnectorRegistry()
+        if (request.action === 'connector-export') {
+          return {
+            state: 'connector-registry' as const,
+            operation: 'export' as const,
+            payload: { mcpServers: registry.exportSanitizedConnectors().mcpServers },
+          }
+        }
+        if (request.action === 'connector-revoke') {
+          const revoked = await registry.revokeConnector(request.id)
+          return {
+            state: 'connector-registry' as const,
+            operation: 'revoke' as const,
+            payload: { ok: revoked.ok, purgedSecretRefs: [...revoked.purgedSecretRefs], terminated: revoked.terminated },
+          }
+        }
+        const discovered = await registry.discoverManifest(
+          request.baseUrl,
+          request.connectorId === undefined ? {} : { connectorId: request.connectorId },
+        )
+        if (!discovered.ok) return { state: 'refused' as const, code: discovered.code }
+        return {
+          state: 'connector-registry' as const,
+          operation: 'discover' as const,
+          payload: { manifest: discovered.manifest, sourceUrl: discovered.sourceUrl },
+        }
+      } catch {
+        return { state: 'unavailable' as const, code: 'mcp-connector-registry-unavailable' }
+      }
     },
     // A11: the global tool catalog + the connector-grant footnote. The reader never consumes
     // grants (list() is the revocation surface); an absent ledger reports `grantsState:

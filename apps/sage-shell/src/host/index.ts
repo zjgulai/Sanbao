@@ -52,6 +52,7 @@ import { installSageFsGuard } from './sage-fs.js'
 import { installSageSubprocessGuard } from './sage-subprocess.js'
 import { ROOT_CONFIG_CONTENT, SHELL_LABEL, composeShellPatches, rootConfigPath } from './composition.js'
 import { installLazyExpertPresets } from './lazy-expert-presets.js'
+import { extractHardenedMcpRows, installHardenedMcpConnectors, type HardenedMcpHostContext } from './hardened-mcp-connectors.js'
 import { observeRuntimeEffective } from './runtime-effective.js'
 import type { FetchHandler } from './handler.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
@@ -138,6 +139,11 @@ export async function runShellHost(input: {
   sageRoot: string
   writeResponse: (frame: Buffer) => Promise<void>
   onRuntimeInvalidated?: () => void
+  /** ADR-0670 T4: loopback-only test seam; production leaves private-network SSRF blocking on. */
+  hardenedMcp?: {
+    readonly allowPrivateNetwork?: boolean
+    readonly authorizedWorkspaceRoots?: readonly string[]
+  }
 }): Promise<HostController> {
   const { writeResponse } = input
   // startHostProcess validates this against the active Sage generation before it reaches the host.
@@ -160,6 +166,7 @@ export async function runShellHost(input: {
     }
   }
   const environment = loadLayeredEnv(SHELL_LABEL)
+  const hardenedMcpSource = extractHardenedMcpRows(composition.patches)
   // BR-63: canonicalize once — Seatbelt matches physical paths, and a root that cannot
   // be resolved fails the boot rather than silently narrowing the read-deny set.
   const sandboxProtectedRoots = [realpathSync(input.sageRoot)]
@@ -173,7 +180,7 @@ export async function runShellHost(input: {
     runtimeInvalidationSent = true
     input.onRuntimeInvalidated?.()
   }
-  const ctx = await boot(SHELL_LABEL, rootConfig, composition.patches, (hostCtx) => {
+  const ctx = await boot(SHELL_LABEL, rootConfig, hardenedMcpSource.patches as typeof composition.patches, (hostCtx) => {
     current = hostCtx
     hostCtx.provide(DSH_LAUNCH_ENVIRONMENT_KEY, environment)
     // ADR-0339: the settings/config-editor/plugin-manager rows gate on `profileContext`; the
@@ -232,6 +239,17 @@ export async function runShellHost(input: {
   const disclosureRegistry = installProgressiveToolDisclosure(ctx as unknown as ProgressiveToolDisclosureHostContext)
   // DEF-MCP-01: MCP write tools ask through the same pipeline; the relay above is the answerer.
   installMcpToolApproval(ctx as unknown as McpToolApprovalHostContext)
+  // SAGE-W1-03: upstream mcp-client rows removed from boot patches load through the hardened
+  // transports + governance bridge with the same mcp__ names and tools/pre-execute approval.
+  const hardenedMcp = await installHardenedMcpConnectors(ctx as unknown as HardenedMcpHostContext, {
+    sageRoot: input.sageRoot,
+    rows: hardenedMcpSource.rows,
+    profileDir,
+    ...(input.hardenedMcp?.allowPrivateNetwork === true ? { allowPrivateNetwork: true } : {}),
+    ...(input.hardenedMcp?.authorizedWorkspaceRoots === undefined
+      ? {}
+      : { authorizedWorkspaceRoots: input.hardenedMcp.authorizedWorkspaceRoots }),
+  })
   // MEM100-02: advertise all 53 expert presets and mount their Cordis trees lazily on first use.
   const disposeLazyExpertPresets = installLazyExpertPresets(
     ctx as unknown as { readonly get?: (name: string) => unknown },
@@ -262,6 +280,7 @@ export async function runShellHost(input: {
 
   const dispose = async (): Promise<void> => {
     disposing ??= (async () => {
+      await hardenedMcp.dispose()
       await disposeLazyExpertPresets()
       userQuestionsRelay.dispose()
       approvalRelay.dispose()

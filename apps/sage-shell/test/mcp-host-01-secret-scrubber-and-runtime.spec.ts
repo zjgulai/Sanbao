@@ -10,7 +10,7 @@ import { createConnectorSecretVault } from '../src/main/extensions/connector-sec
 import { resolveCommandAbsolutePath, resolveMacArm64Runtimes } from '../src/main/extensions/mac-arm64-runtime-resolver.js'
 import { scrubSecretsFromText } from '../src/main/extensions/secret-scrubber.js'
 import type { SafeStorageCipherPort } from '../src/main/authority/token-vault-persistence.js'
-import { openMcpAuditLedger } from '../src/persistence/mcp-audit-ledger.js'
+import { openMcpAuditLedger } from '../src/host/mcp-audit-ledger.js'
 
 const tempDirs: string[] = []
 

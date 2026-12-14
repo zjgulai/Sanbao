@@ -29,6 +29,14 @@ Wave 1~4（[ADR-0666](../../../adr/ADR-0666.md)、[ADR-0667](../../../adr/ADR-06
 - **重写一套 MCP OAuth 客户端**：否决。`mcp-oauth.ts` 已具备 PKCE S256、RFC 9728/8707、RFC 7591 DCR 与 refresh token 轮换，重写只会引入回归。
 - **在门禁里直接启动 Electron 做 30 秒冷启动以测零遥测**：本轮未采用。它会显著拉长 `gate:full` 并引入窗口负载波动；先交付静态扫描与可复用的冷启动观察校验函数，运行时观察留给独立的 Electron 探针。
 
+### T4 · W1 生产调用链接线（2026-12-15）
+
+- **T4-1 TurnMux**：`turn-mux-controller.ts` 唯一实现迁入 `base/`（main 原路径保留 re-export），Host `session/follow` 使用 4MB 信用窗与可等待异步 emitter 背压，主进程 `sessionStream` 以 `ReadableStream` pull 门控与 TurnMux 窗口串联；composer/cancel 触发 `abortTurn()` 与流关闭。
+- **T4-2 PowerBlocker**：新增 `main/runtime/power-blocker-runtime.ts`（按 key 引用计数、幂等释放、TTL、全量释放），`sessionChannel.followLive` 上报 `onTurnActive` 边界，`sessionUxWiring` 在 turn 活跃时取得租约并在 turn 结束/取消/`abortAllStreams`（含退出与会话结束排空）释放；`main/index.ts` 仅向 runtime 注入 `powerSaveBlocker` 端口。
+- **T4-3 Host 硬化 MCP**：新增 `host/hardened-mcp-config.ts`、`hardened-mcp-clients.ts`、`hardened-mcp-connectors.ts` 与 `host/mcp-audit-ledger.ts`；`runShellHost` 在 boot 前从 patches 剥离上游 `@deepseek-ai/dsh-mcp-client` 行（保留 `mcp-client-*` 配置与 metadata），boot 后按行加载硬化 HTTP/stdio 客户端、经 `mcp-governance-bridge` 注册并以已装 `createMcpToolDefinition` 注册同名 `mcp__<server>__<tool>`；审批保留在 Host `tools/pre-execute`，审计落 SQLite，SSRF 默认拒绝私网；`HOST_LIB_FILES` 已登记全部新增 Host/base 模块。
+- **T4-4 ConnectorRegistry**：`/.sage/extensions/mcp` POST 新增 `connector-export` / `connector-discover` / `connector-revoke`（route parser、outcome 校验、main `capabilityWiring.mcpConnectorRegistry`、route-authority 事实同步）；`createConnectorSecretVault` 使用与 authority vault 同一 safeStorage 加密可用性判定。
+- 验证：`test/t4-production-wiring-turnmux-power.spec.ts`、`test/t4-hardened-mcp-runtime.spec.ts`（Loopback 51 工具、stdio Electron Node 模式、SSRF 与审计负控）、`test/t4-connector-registry-wiring.spec.ts`、相关回归 spec 与 `pnpm run typecheck` 通过；`node --test scripts/gates/sage-architecture-rules.test.mjs scripts/gates/sage-route-authority.test.mjs` 108/108 通过。
+
 ## Consequences
 
 - 本地巡检、远程审批输入侧、审批回执 `via=remote-im`、Golden Eval 收割、`.sagepack` 与两个新门禁均已有真实测试与运行证据（具体命令见执行记录）。`pnpm run gate:full` 在 W4 收口时为 69/69；注册新门禁后需以最新运行结果为准。

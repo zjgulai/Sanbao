@@ -10,7 +10,7 @@ import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promis
 import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, dialog, nativeTheme, protocol, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, powerSaveBlocker, protocol, safeStorage, session, shell } from 'electron'
 import { installW4MainWiring } from './commerce/w4-main-wiring.js'
 import { createReadQuitActivity } from './shell/quit-activity.js'
 import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
@@ -457,6 +457,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     return scope.matterRef
   }
   const rootEligibility = createRootEligibility(); rootEligibility.activate(paths.root)
+  const mainSafeStorageCipher = {
+    isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
+    encryptString: (plain: string) => safeStorage.encryptString(plain),
+    decryptString: (buf: Buffer) => safeStorage.decryptString(buf),
+  }
+  const connectorSecretCipher = trialScope.mode !== 'active' && (app.isPackaged || app.commandLine.hasSwitch('use-mock-keychain')) ? mainSafeStorageCipher : null
   const sessionUxWiring = createSessionUxWiring({
     scopedMatterRef,
     sessionChannel,
@@ -465,7 +471,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     readPromptSuggestionsEnabled: () => settings.snapshot().families.general.promptSuggestions !== false,
     recordUsage: (matterRef, status, meta) => { telemetry.recordTurnEnd(matterRef, status, meta) },
     nextId: () => randomUUID(),
-    rootEligibility,
+    rootEligibility, powerBlockerPort: { start: (type) => powerSaveBlocker.start(type), stop: (id) => powerSaveBlocker.stop(id), isStarted: (id) => powerSaveBlocker.isStarted(id) },
     attention: {
       bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
       listActiveMatters: () => {
@@ -595,7 +601,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
     observeMatterArtifacts: (matterRef, workspaceRoot) => observeMatterArtifactsImpl !== null ? observeMatterArtifactsImpl(matterRef, workspaceRoot) : Promise.resolve([]),
     openWorkspacePath: (targetPath) => shell.openPath(targetPath),
-    mcpLogto: { readSession: () => { const material = vault.refreshMaterial(); const session = vault.identitySession(); return material !== null && session !== null && material.verifiedClaims !== null ? { accessToken: material.accessToken, issuer: session.issuer, subject: material.verifiedClaims.subject, expiresAtIso: material.expiresAt } : null }, refreshSession: async () => (await identitySessions.ensureFresh()).state === 'fresh', expectedOrganizationId: () => { const load = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) }); return load.kind === 'loaded' ? load.policy.organizationId : null } },
+    mcpLogto: { readSession: () => { const material = vault.refreshMaterial(); const session = vault.identitySession(); return material !== null && session !== null && material.verifiedClaims !== null ? { accessToken: material.accessToken, issuer: session.issuer, subject: material.verifiedClaims.subject, expiresAtIso: material.expiresAt } : null }, refreshSession: async () => (await identitySessions.ensureFresh()).state === 'fresh', expectedOrganizationId: () => { const load = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) }); return load.kind === 'loaded' ? load.policy.organizationId : null } }, connectorSecretCipher: () => connectorSecretCipher,
   })
   bindMobileApprovalPorts({ listPendingApprovals: async () => { const m = selectedMatterRef(); if (m === undefined) return []; const s = await approvals.read({ matterRef: m }); return s.state === 'read' ? s.pending.map((p) => ({ requestId: p.requestId, toolName: p.toolName, reason: p.reason })) : [] }, answerApproval: async ({ requestId, outcome }) => { const m = selectedMatterRef(); if (m === undefined) return { ok: false, code: 'no-active-matter' }; const r = await approvals.answer({ matterRef: m, requestId, outcome }); return r.state === 'recorded' ? { ok: true } : { ok: false, code: r.code } } })
   const matterAdmin = createMatterAdmin({
@@ -1114,11 +1120,6 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     matterAdminBatch: matterAdmin.batch,
     matterAdminRename: sessionUxWiring.matterAdminRename,
   }
-  const mainSafeStorageCipher = {
-    isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
-    encryptString: (plain: string) => safeStorage.encryptString(plain),
-    decryptString: (buf: Buffer) => safeStorage.decryptString(buf),
-  }
   const { vault, identityRegistry, hydratedFromDisk } = createMainAuthorityVault({
     sageRoot: paths.root,
     isPackaged: app.isPackaged,
@@ -1129,7 +1130,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     randomBase64Url: () => randomBytes(32).toString('base64url'),
   })
   const { sealedStore, credentialResolver, hydrateHostOnBoot } = createMainSealedCredentialWiring({
-    sageRoot: paths.root, harnessHome: paths.harnessHome, cipher: trialScope.mode !== 'active' && (app.isPackaged || app.commandLine.hasSwitch('use-mock-keychain')) ? mainSafeStorageCipher : null,
+    sageRoot: paths.root, harnessHome: paths.harnessHome, cipher: connectorSecretCipher,
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload), identitySession: () => vault.identitySession(),
   })
   const credentialsPort = createCredentials((endpoint, payload) => host.bridgeCall(endpoint, payload), () => vault.identitySession(), { sealedStore, harnessHome: paths.harnessHome })

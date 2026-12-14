@@ -26,6 +26,7 @@ import { pathToFileURL } from 'node:url'
 import { types as utilTypes } from 'node:util'
 
 import { isAnyProbeEnabled, isProbeEnabled, writeProbeStdout } from '../base/probe-log.js'
+import { DEFAULT_TURN_CREDIT_WINDOW_BYTES, TurnEpochAbortedError, createTurnMuxController } from '../base/turn-mux-controller.js'
 import { BRIDGE_ENDPOINTS, BRIDGE_STREAM_QUIET_MS, MAX_ATTACHMENT_CHUNK_BYTES, MAX_BRIDGE_STREAM_FRAMES, MCP_CREDENTIAL_NAME } from '../protocol.js'
 import type { AttachmentUploads } from './attachment-uploads.js'
 import type { SessionPageSource, SessionQueryProviderLike } from './session-page.js'
@@ -3133,8 +3134,9 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
   return { ok: false, code: 'bridge-endpoint-unsupported' }
 }
 
-/** Push one frame to the consumer. Returning false means "stop": the consumer's bound was hit. */
-export type BridgeStreamEmitter = (frame: unknown) => boolean
+/** Push one frame to the consumer. Returning false means "stop": the consumer's bound was hit.
+ *  Async consumers may return a Promise so the TurnMux credit window holds the bytes until delivery. */
+export type BridgeStreamEmitter = (frame: unknown) => boolean | Promise<boolean>
 
 /** Resolves to `'quiet'` when no frame arrives within the read's quiet window. */
 function nextFrameOrQuiet(
@@ -3244,6 +3246,43 @@ export async function resolveBridgeStreamCall(
     if (typeof sessions?.follow !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
     const cancellation = new AbortController()
     let frames = 0
+    let emitClosed = false
+    type FollowFrame = { readonly frame: unknown; readonly encodedBytes: number }
+    const mux = createTurnMuxController<FollowFrame>({
+      windowBytes: DEFAULT_TURN_CREDIT_WINDOW_BYTES,
+      onFrameAdmitted: (admitted) => {
+        const { frame, encodedBytes } = admitted.payload
+        const releaseBytes = (): void => { mux.ackBytes(encodedBytes, admitted.turnEpoch) }
+        let outcome: boolean | Promise<boolean>
+        try {
+          outcome = emit(frame)
+        } catch {
+          emitClosed = true
+          mux.abortTurn()
+          releaseBytes()
+          return
+        }
+        if (typeof outcome === 'boolean') {
+          if (!outcome) {
+            emitClosed = true
+            mux.abortTurn()
+          }
+          releaseBytes()
+          return
+        }
+        void Promise.resolve(outcome).then((keepGoing) => {
+          if (!keepGoing) {
+            emitClosed = true
+            mux.abortTurn()
+          }
+        }, () => {
+          emitClosed = true
+          mux.abortTurn()
+        }).finally(releaseBytes)
+      },
+    })
+    const claim = mux.claimTurn('USER_DESKTOP')
+    const turnEpoch = claim.admitted ? claim.turnEpoch : mux.getCurrentEpoch()
     try {
       const iterator = (sessions.follow({
         address: { kind: 'session', sessionId: record.sessionId as string },
@@ -3260,12 +3299,26 @@ export async function resolveBridgeStreamCall(
         if (!isPlainData(frame, new Set<object>())) return { ok: false, code: 'bridge-result-not-plain-data' }
         if (frames >= MAX_BRIDGE_STREAM_FRAMES) return { ok: false, code: 'bridge-stream-overflow' }
         frames += 1
-        if (!emit(frame)) return { ok: false, code: 'bridge-stream-closed' }
+        const encodedBytes = Buffer.byteLength(JSON.stringify(frame), 'utf8')
+        try {
+          await mux.pushFrame({
+            originClass: 'USER_DESKTOP',
+            turnEpoch,
+            byteLength: encodedBytes,
+            payload: { frame, encodedBytes },
+          })
+        } catch (error) {
+          if (error instanceof TurnEpochAbortedError || emitClosed) return { ok: false, code: 'bridge-stream-closed' }
+          throw error
+        }
+        if (emitClosed) return { ok: false, code: 'bridge-stream-closed' }
       }
     } catch (error) {
+      if (emitClosed) return { ok: false, code: 'bridge-stream-closed' }
       return { ok: false, code: classifyProviderFailure(error) }
     } finally {
       cancellation.abort()
+      mux.abortTurn()
     }
   }
 

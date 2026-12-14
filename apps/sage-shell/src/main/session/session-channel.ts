@@ -188,6 +188,7 @@ export interface SessionChannel {
     readonly onDelta: (text: string) => void
     readonly onReasoning?: (text: string, blockIndex: number) => void
     readonly onHint?: (hint: SessionStreamHint) => void
+    readonly onTurnActive?: (active: boolean) => void
   }) => Promise<void>
   /** Ticket 008 (US-027): edit/remove one still-pending queue occurrence; `queue-item-not-found`
    *  means the base already started processing it. */
@@ -787,6 +788,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       const sessionId = binding.bindings[input.matterRef]
       if (sessionId === undefined) return
       let lastChunkIndex = -1
+      let turnActive = false
       const openToolNames = new Map<string, string>()
       const liveFailureHolder: { value: { readonly seq: string; readonly error: { readonly code: string; readonly message: string; readonly status?: number } } | null } = { value: null }
       while (!input.signal.aborted) {
@@ -810,13 +812,15 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
             } else if (isRecord(frame) && frame.type === 'snapshot' && Array.isArray(frame.records)) {
               // BUG-3.2b: walk snapshot turn boundaries in order so a historical turn/end followed
               // by a newer active turn/start does NOT prematurely close the Turn 2+ live stream.
+              let snapshotTurnActive = false
               for (const record of frame.records) {
                 const event = eventOf(record)
                 if (event !== undefined) {
-                  if (event.type === 'turn/start') sawTurnEnd = false
-                  else if (event.type === 'turn/end') sawTurnEnd = true
+                  if (event.type === 'turn/start') { sawTurnEnd = false; snapshotTurnActive = true }
+                  else if (event.type === 'turn/end') { sawTurnEnd = true; snapshotTurnActive = false }
                 }
               }
+              if (snapshotTurnActive !== turnActive) { turnActive = snapshotTurnActive; input.onTurnActive?.(turnActive) }
             } else {
               const event = eventOf(frame)
               if (event !== undefined) {
@@ -824,8 +828,10 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
                   sawTurnEnd = false
                   lastChunkIndex = -1
                   openToolNames.clear()
+                  if (!turnActive) { turnActive = true; input.onTurnActive?.(true) }
                 } else if (event.type === 'turn/end') {
                   sawTurnEnd = true
+                  if (turnActive) { turnActive = false; input.onTurnActive?.(false) }
                   const failure = turnEndError(event.data)
                   if (failure !== null) {
                     liveFailureHolder.value = {

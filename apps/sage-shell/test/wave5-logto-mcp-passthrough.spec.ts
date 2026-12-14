@@ -14,7 +14,7 @@ import { createMcpStore, type McpStoreDeps } from '../src/main/extensions/mcp.js
 import { readMcpMetadata } from '../src/main/extensions/mcp-metadata-store.js'
 import { createMcpGovernanceBridge } from '../src/host/mcp-governance-bridge.js'
 import { McpHttpAuthChallengeError, createUniversalHttpMcpClient } from '../src/host/universal-http-mcp-client.js'
-import { openMcpAuditLedger } from '../src/persistence/mcp-audit-ledger.js'
+import { openMcpAuditLedger } from '../src/host/mcp-audit-ledger.js'
 import { LOCAL_PATCH_FILE, resolveSagePaths } from '../src/profile/paths.js'
 import { startLoopbackAdGrowthTwin } from './support/loopback-ad-growth-twin.js'
 

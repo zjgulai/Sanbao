@@ -3076,6 +3076,25 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
+  if (record.action === 'connector-export') {
+    if (Object.keys(record).length !== 1) return undefined
+    return { action: 'connector-export' }
+  }
+  if (record.action === 'connector-discover') {
+    if (!Object.keys(record).every((key) => key === 'action' || key === 'baseUrl' || key === 'connectorId')) return undefined
+    if (!readBoundedTextField(record.baseUrl, 1024)) return undefined
+    if (record.connectorId !== undefined && !readBoundedTextField(record.connectorId, 64)) return undefined
+    return {
+      action: 'connector-discover',
+      baseUrl: record.baseUrl,
+      ...(record.connectorId === undefined ? {} : { connectorId: record.connectorId }),
+    }
+  }
+  if (record.action === 'connector-revoke') {
+    if (!Object.keys(record).every((key) => key === 'action' || key === 'id')) return undefined
+    if (!readBoundedTextField(record.id, 128)) return undefined
+    return { action: 'connector-revoke', id: record.id }
+  }
   if (record.action === 'delete') {
     const keys = Object.keys(record)
     if (!keys.every((key) => ['action', 'clearCredentials', 'id'].includes(key))) return undefined

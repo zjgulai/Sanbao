@@ -164,7 +164,7 @@ const LOCAL_SYSTEM_ROUTE_FACTS = new Map([
   ]],
   ['/.sage/extensions/mcp', [
     { method: 'GET', operations: ['read'], providers: ['mcpRead'] },
-    { method: 'POST', operations: ['save', 'delete', 'probe', 'restart-host'], providers: ['mcpWrite'] },
+    { method: 'POST', operations: ['save', 'delete', 'probe', 'restart-host', 'connector-export', 'connector-discover', 'connector-revoke'], providers: ['mcpWrite'] },
   ]],
   ['/.sage/diagnostics/export', [{ method: 'GET', operations: ['read'], providers: ['diagnosticsExport'] }]],
   ['/.sage/diagnostics/open-crash-dumps', [{ method: 'POST', operations: ['open'], providers: ['diagnosticsOpenCrashDumps'] }]],

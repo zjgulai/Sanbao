@@ -3810,6 +3810,9 @@ export type McpRouteWriteRequest =
     readonly env?: Readonly<Record<string, string>>
     readonly unannotatedToolFallback?: import('../base/mcp-universal-contract.js').UnannotatedToolFallback
   }
+  | { readonly action: 'connector-export' }
+  | { readonly action: 'connector-discover'; readonly baseUrl: string; readonly connectorId?: string }
+  | { readonly action: 'connector-revoke'; readonly id: string }
 
 /** T17 (ADR-0486): the closed `/.sage/extensions/install` write grammar — one third-party
  *  dependency plus its mount-row id. `peerRange` is the card's declared engines.dsh claim

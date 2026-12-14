@@ -35,7 +35,7 @@ import {
   createSingleFlight,
   createTurnMuxController,
 } from '../src/main/session/turn-mux-controller.js'
-import { openMcpAuditLedger } from '../src/persistence/mcp-audit-ledger.js'
+import { openMcpAuditLedger } from '../src/host/mcp-audit-ledger.js'
 import {
   makeTestAesCipher,
   startLegacySseAndRedirectFixtures,

@@ -161,6 +161,11 @@ export type McpWriteOutcome =
   | { readonly state: 'oauth-authorized', readonly serverName: string, readonly credentialRef: string, readonly resource: string, readonly expiresAt: string | null }
   | { readonly state: 'revoked', readonly serverName: string, readonly remote: 'revoked' | 'unavailable' | 'failed', readonly local: 'cleared' | 'vault-only', readonly code?: string }
   | { readonly state: 'refused' | 'unavailable', readonly code: string }
+  | {
+    readonly state: 'connector-registry'
+    readonly operation: 'export' | 'discover' | 'revoke'
+    readonly payload: Readonly<Record<string, unknown>>
+  }
 
 export interface McpStoreDeps {
   readonly sageRoot: string

@@ -39,6 +39,8 @@
 
 ## T4 · W1 生产调用链接线
 
+- **状态（2026-12-15，已完成）**：TurnMux 4MB 背压接入 Host `session/follow` 与主进程 SSE（`base/turn-mux-controller.ts`、`host/bridge-endpoints.ts`、`main/session/session-ux-wiring.ts`）；`power-blocker-runtime` 随真实 turn 活跃/结束、流取消与退出持有/释放租约（`main/runtime/power-blocker-runtime.ts`、`session-channel.ts`、`main/index.ts`）；Host 启动剥离上游 `dsh-mcp-client` 行并由硬化 `universal-http-mcp-client` / `stdio-mcp-sandbox` / `mcp-governance-bridge` 加载、审批与审计，使用 `createMcpToolDefinition` 保留 `mcp__` 命名，新增模块已登记 `HOST_LIB_FILES`；`connector-registry` 的 export/discover/revoke 接入 `/.sage/extensions/mcp` 的 `connector-export`/`connector-discover`/`connector-revoke` 动作并同步路由矩阵与 gate 事实。
+
 - **T4-1 `TurnMuxController`**：接入真实会话流式输出与背压路径（入口：`main/main-session-satellites.ts`、`host/bridge-endpoints.ts`、`main/index.ts`）；保持 4MB 帧预算与取消语义；真实组合测试覆盖大帧背压与客户端取消。
 - **T4-2 `power-blocker-lease`**：接入真实长回合 / 异步任务生命周期（入口：`main/index.ts` 行预算内抽模块、`main/runtime/*`）；turn/进程结束必须释放；禁止无租约调用系统电源接口。
 - **T4-3 Host 连接器硬化运行时**：把 `host/universal-http-mcp-client.ts` / `stdio-mcp-sandbox.ts` / `mcp-governance-bridge.ts` 接到真实 Host 连接器加载与工具调用（可用已安装 `@deepseek-ai/dsh-mcp-client` 的 `createMcpToolDefinition` / `ToolsService.register` 公共 API），保留既有 `mcp-client-*` 配置、审批与命名；新增模块需登记 `profile/layout.ts` 的 `HOST_LIB_FILES`。

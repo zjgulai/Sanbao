@@ -93,6 +93,8 @@ export interface LocalSystemRunnerOptions {
   readonly mcpSmokeCheck?: (request: Extract<McpRouteWriteRequest, { readonly action: 'smoke-check' }>) => Promise<McpWriteOutcome>
   readonly mcpRestartHost?: (request: { readonly force: boolean }) => Promise<McpWriteOutcome>
   readonly mcpOAuth?: (request: Extract<McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' | 'oauth-revoke' }>) => Promise<McpWriteOutcome>
+  /** T4-4: Universal connector registry bridge (export / discover / revoke). */
+  readonly mcpConnectorRegistry?: (request: Extract<McpRouteWriteRequest, { readonly action: 'connector-export' | 'connector-discover' | 'connector-revoke' }>) => Promise<McpWriteOutcome>
   /** T17 (ADR-0486): the generational plugin-install store — status read + install write. */
   readonly pluginInstallStatus?: () => Promise<PluginInstallStatus>
   readonly pluginInstall?: (request: import('../appservice/contracts.js').PluginInstallLegacyRequest) => Promise<PluginInstallWriteOutcome>
@@ -1135,6 +1137,11 @@ function isMcpWriteOutcome(value: unknown): value is McpWriteOutcome {
   if (record.state === 'refused' || record.state === 'unavailable') {
     return hasExactKeys(record, ['code', 'state']) && typeof record.code === 'string' && record.code !== ''
   }
+  if (record.state === 'connector-registry') {
+    return hasExactKeys(record, ['operation', 'payload', 'state'])
+      && (record.operation === 'export' || record.operation === 'discover' || record.operation === 'revoke')
+      && isRecord(record.payload)
+  }
   return false
 }
 
@@ -1183,7 +1190,9 @@ export function createMcpWriteRunner(options: LocalSystemRunnerOptions): (reques
                   ? options.mcpRestartHost === undefined ? undefined : await options.mcpRestartHost({ force: request.force === true })
                   : request.action === 'smoke-check'
                     ? options.mcpSmokeCheck === undefined ? undefined : await options.mcpSmokeCheck(request)
-                    : options.mcpOAuth === undefined ? undefined : await options.mcpOAuth(request)
+                    : request.action === 'connector-export' || request.action === 'connector-discover' || request.action === 'connector-revoke'
+                      ? options.mcpConnectorRegistry === undefined ? undefined : await options.mcpConnectorRegistry(request)
+                      : options.mcpOAuth === undefined ? undefined : await options.mcpOAuth(request)
           if (written === undefined
             || (beforeStatus !== undefined && options.vault?.status() !== beforeStatus)) {
             return { state: 'unavailable' as const }

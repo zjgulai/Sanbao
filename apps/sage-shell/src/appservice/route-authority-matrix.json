@@ -790,7 +790,10 @@
         "save",
         "delete",
         "probe",
-        "restart-host"
+        "restart-host",
+        "connector-export",
+        "connector-discover",
+        "connector-revoke"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local MCP server layer; serverName/transport/config fields are candidates validated by the route grammar then re-judged against the plugin's own config contract; no matter, session, workspace or business-object authority is carried",

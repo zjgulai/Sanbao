@@ -1375,6 +1375,23 @@ describe('ADR-0670 T1 runtime model failover (session/select-model)', () => {
     expect(selectPayloads()).toHaveLength(2)
   })
 
+  it('reports live turn activity boundaries so long-turn power leases acquire and release', async () => {
+    const observed: boolean[] = []
+    const h = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: true, result: { frames: 3 } },
+    }, [turnStart(1), assistantEvent(2, 'working'), turnEnd(3, 'completed')])
+    await h.channel.send({ matterRef: 'matter:turn-activity', workspaceRoot: '/w', text: 'hi' })
+    await h.channel.followLive({
+      matterRef: 'matter:turn-activity',
+      signal: new AbortController().signal,
+      onDelta: () => undefined,
+      onTurnActive: (active) => { observed.push(active) },
+    })
+    expect(observed).toEqual([true, false])
+  })
+
   it('does not mask caller mistakes such as context overflow with another route', async () => {
     const answers: Record<string, unknown> = {
       'session/create': { ok: true, result: { sessionId: 'session-1' } },

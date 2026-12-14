@@ -14,10 +14,14 @@ import type {
   SessionSuggestionsRequest,
 } from '../../appservice/contracts.js'
 import type { RootEligibility } from '../../base/root-eligibility.js'
+import { DEFAULT_TURN_CREDIT_WINDOW_BYTES, createTurnMuxController } from '../../base/turn-mux-controller.js'
 import type { SessionChannel } from './session-channel.js'
 import { createSessionAttention, type AttentionActiveMatterFact } from './session-attention.js'
 import { createSessionSuggestions, type SuggestionTurnSnapshot } from './session-suggestions.js'
 import type { NotificationDeepLink } from '../notification/notification-delivery.js'
+import { createPowerBlockerRuntime } from '../runtime/power-blocker-runtime.js'
+import type { PowerBlockerLeaseHandle } from '../runtime/power-blocker-runtime.js'
+import type { PowerBlockerPort } from '../runtime/power-blocker-lease.js'
 
 export interface DeepLinkWindowHost {
   isDestroyed(): boolean
@@ -76,6 +80,8 @@ export interface SessionUxWiringDeps {
   }
   /** BR-72 (RG10): live SSE streams refuse closed/stale roots and abort on generation change. */
   readonly rootEligibility?: RootEligibility
+  /** SAGE-W1-02: Electron powerSaveBlocker port for active long-turn / stream leases. */
+  readonly powerBlockerPort?: PowerBlockerPort
 }
 
 function turnSnapshotFromStatus(status: SessionChannelStatus): SuggestionTurnSnapshot | null {
@@ -111,6 +117,7 @@ export function createSessionUxWiring(deps: SessionUxWiringDeps) {
   })
   const attention = deps.attention === undefined ? null : createSessionAttention(deps.attention)
   const activeStreams = new Set<AbortController>()
+  const powerRuntime = deps.powerBlockerPort === undefined ? null : createPowerBlockerRuntime(deps.powerBlockerPort)
 
   return {
     sessionStream: async (): Promise<Response> => {
@@ -126,29 +133,123 @@ export function createSessionUxWiring(deps: SessionUxWiringDeps) {
       const abort = new AbortController()
       activeStreams.add(abort)
       const encoder = new TextEncoder()
+      const streamKey = `session-stream:${deps.nextId()}`
+      let powerLease: PowerBlockerLeaseHandle | null = null
+      const releasePowerLease = (): void => {
+        powerLease?.release()
+        powerLease = null
+      }
+      const syncTurnActive = (active: boolean): void => {
+        if (powerRuntime === null) return
+        if (active && !abort.signal.aborted) {
+          powerLease ??= powerRuntime.acquire(streamKey, { reason: 'session-turn' })
+        } else {
+          releasePowerLease()
+        }
+      }
+      let wakePullWaiters: () => void = () => {}
+      let maybeClose: () => void = () => {}
       const stream = new ReadableStream<Uint8Array>({
         start(streamController) {
-          const closeStream = (): void => {
+          let closed = false
+          let closeRequested = false
+          let pendingDeliveries = 0
+          let pendingPushes = 0
+          const pullWaiters: Array<() => void> = []
+          wakePullWaiters = (): void => {
+            for (const waiter of pullWaiters.splice(0)) waiter()
+          }
+          const finalize = (): void => {
+            if (closed) return
+            closed = true
             activeStreams.delete(abort)
+            releasePowerLease()
+            wakePullWaiters()
             try { streamController.close() } catch { /* already closed or cancelled */ }
           }
-          abort.signal.addEventListener('abort', closeStream, { once: true })
+          maybeClose = (): void => {
+            if (!closeRequested || closed || pendingDeliveries > 0 || pendingPushes > 0) return
+            finalize()
+          }
+          const canEnqueueNow = (): boolean =>
+            !closed && !abort.signal.aborted && streamController.desiredSize !== null && streamController.desiredSize > 0
+          const enqueueNow = (bytes: Uint8Array): boolean => {
+            if (!canEnqueueNow()) return false
+            try {
+              streamController.enqueue(bytes)
+              return true
+            } catch {
+              abort.abort()
+              return false
+            }
+          }
+          let deliveryTail: Promise<void> = Promise.resolve()
+          const mux = createTurnMuxController<Uint8Array>({
+            windowBytes: DEFAULT_TURN_CREDIT_WINDOW_BYTES,
+            onFrameAdmitted: (admitted) => {
+              const bytes = admitted.payload
+              if (enqueueNow(bytes)) {
+                mux.ackBytes(admitted.byteLength, admitted.turnEpoch)
+                return
+              }
+              pendingDeliveries += 1
+              deliveryTail = deliveryTail.then(async () => {
+                while (!closed && !abort.signal.aborted
+                  && streamController.desiredSize !== null && streamController.desiredSize <= 0) {
+                  await new Promise<void>((resolve) => pullWaiters.push(resolve))
+                }
+                if (!closed && !abort.signal.aborted) {
+                  try { streamController.enqueue(bytes) } catch { abort.abort() }
+                }
+              }).catch(() => undefined).finally(() => {
+                pendingDeliveries -= 1
+                mux.ackBytes(admitted.byteLength, admitted.turnEpoch)
+                maybeClose()
+              })
+            },
+          })
+          const claim = mux.claimTurn('USER_DESKTOP')
+          const turnEpoch = claim.admitted ? claim.turnEpoch : mux.getCurrentEpoch()
           // T7 + CUX-12 (B1): `{text}`, `{reasoning,block}`, and `{event:'tool'|'attention',...}` hints.
           const write = (payload: Record<string, unknown>): void => {
-            if (abort.signal.aborted) return
+            if (closed || abort.signal.aborted) return
             if (streamGen !== undefined && deps.rootEligibility?.admit(streamGen).state === 'refused') {
               abort.abort()
               return
             }
-            try { streamController.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)) } catch { /* cancelled */ }
+            const bytes = encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)
+            pendingPushes += 1
+            void mux.pushFrame({
+              originClass: 'USER_DESKTOP',
+              turnEpoch,
+              byteLength: bytes.byteLength,
+              payload: bytes,
+            }).catch(() => undefined).finally(() => {
+              pendingPushes -= 1
+              maybeClose()
+            })
           }
+          abort.signal.addEventListener('abort', () => {
+            releasePowerLease()
+            mux.abortTurn()
+            wakePullWaiters()
+            finalize()
+          }, { once: true })
           void deps.sessionChannel.followLive({
             matterRef,
             signal: abort.signal,
             onDelta: (text) => write({ text }),
             onReasoning: (text, block) => write({ reasoning: text, block }),
             onHint: (hint) => write(hint),
-          }).finally(closeStream)
+            onTurnActive: syncTurnActive,
+          }).catch(() => undefined).finally(() => {
+            closeRequested = true
+            maybeClose()
+          })
+        },
+        pull() {
+          wakePullWaiters()
+          maybeClose()
         },
         cancel() {
           activeStreams.delete(abort)
@@ -163,9 +264,12 @@ export function createSessionUxWiring(deps: SessionUxWiringDeps) {
     abortAllStreams: (): void => {
       for (const controller of [...activeStreams]) controller.abort()
       activeStreams.clear()
+      powerRuntime?.releaseAll()
     },
 
     activeStreamCount: (): number => activeStreams.size,
+
+    activePowerLeaseCount: (): number => powerRuntime?.activeCount() ?? 0,
 
     sessionSuggestions: (request: SessionSuggestionsRequest = {}): Promise<SessionSuggestionsOutcome> =>
       suggestions.generate(deps.scopedMatterRef(), request),

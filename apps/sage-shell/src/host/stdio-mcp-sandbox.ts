@@ -40,6 +40,9 @@ export interface StdioMcpSandboxOptions {
   readonly tmpDir?: string
   readonly sslCertFile?: string
   readonly explicitEnv?: Readonly<Record<string, string | undefined | null>>
+  /** Sage-owned Electron binary rows (command === process.execPath) need Node mode set
+   *  explicitly; generic explicitEnv overrides stay forbidden. */
+  readonly electronRunAsNode?: boolean
   readonly protectedRoots?: readonly string[]
   readonly secretValues?: readonly string[]
   readonly handshakeTimeoutMs?: number
@@ -72,6 +75,7 @@ export function buildCleanStdioEnvironment(options: {
   readonly tmpDir: string
   readonly sslCertFile?: string
   readonly explicitEnv?: Readonly<Record<string, string | undefined | null>>
+  readonly electronRunAsNode?: boolean
 }): Record<string, string> {
   const cleanChildEnv: Record<string, string> = {
     PATH: options.resolvedPath,
@@ -104,6 +108,9 @@ export function buildCleanStdioEnvironment(options: {
 
   // Enforce immutable system-CA and host-configured SSL_CERT_FILE after processing user keys.
   cleanChildEnv.NODE_OPTIONS = '--use-system-ca'
+  if (options.electronRunAsNode === true) {
+    cleanChildEnv.ELECTRON_RUN_AS_NODE = '1'
+  }
   if (options.sslCertFile !== undefined && options.sslCertFile.trim() !== '') {
     cleanChildEnv.SSL_CERT_FILE = options.sslCertFile.trim()
   }
@@ -414,6 +421,7 @@ export function createStdioMcpSandbox(options: StdioMcpSandboxOptions): StdioMcp
       tmpDir: tmp,
       ...(options.sslCertFile === undefined ? {} : { sslCertFile: options.sslCertFile }),
       ...(options.explicitEnv === undefined ? {} : { explicitEnv: options.explicitEnv }),
+      ...(options.electronRunAsNode === undefined ? {} : { electronRunAsNode: options.electronRunAsNode }),
     })
 
     const spawned = spawn(options.command, [...(options.args ?? [])], {

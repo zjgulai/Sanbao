@@ -9,7 +9,7 @@ import { evaluateToolApprovalPolicy, type McpAuditRecord } from '../src/base/mcp
 import { resolveBridgeCall } from '../src/host/bridge-endpoints.js'
 import { createMcpGovernanceBridge, type McpClientPort } from '../src/host/mcp-governance-bridge.js'
 import { runConnectorSmokeCheck } from '../src/host/mcp-smoke-check.js'
-import { openMcpAuditLedger } from '../src/persistence/mcp-audit-ledger.js'
+import { openMcpAuditLedger } from '../src/host/mcp-audit-ledger.js'
 
 const tempDirs: string[] = []
 const servers: Server[] = []
