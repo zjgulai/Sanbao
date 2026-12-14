@@ -1927,6 +1927,7 @@ function parseDomainWrite(body: string): DomainTicketWriteRequest | undefined {
   const id = typeof record.id === 'string' && DOMAIN_SOURCE_ID_RE.test(record.id.trim()) ? record.id.trim() : undefined
   if (id === undefined) return undefined
   if (record.enabled !== undefined && typeof record.enabled !== 'boolean') return undefined
+  if (record.autoDispatch !== undefined && typeof record.autoDispatch !== 'boolean') return undefined
   const workspaceId = nullableTextField(record.workspaceId, 128)
   if ('workspaceId' in record && workspaceId === undefined) return undefined
   const expertRef = nullableTextField(record.expertRef, 256)
@@ -1936,12 +1937,13 @@ function parseDomainWrite(body: string): DomainTicketWriteRequest | undefined {
   const common = {
     id,
     ...(record.enabled === undefined ? {} : { enabled: record.enabled }),
+    ...(record.autoDispatch === undefined ? {} : { autoDispatch: record.autoDispatch }),
     ...(workspaceId === undefined ? {} : { workspaceId }),
     ...(expertRef === undefined ? {} : { expertRef }),
     ...(matterRef === undefined ? {} : { matterRef }),
   }
   if (record.sourceType === 'fs-watch') {
-    const allowed = new Set(['operation', 'sourceType', 'id', 'name', 'directory', 'instruction', 'workspaceId', 'expertRef', 'matterRef', 'enabled'])
+    const allowed = new Set(['operation', 'sourceType', 'id', 'name', 'directory', 'instruction', 'workspaceId', 'expertRef', 'matterRef', 'enabled', 'autoDispatch'])
     if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
     if (typeof record.directory !== 'string' || !record.directory.startsWith('/') || record.directory.includes(String.fromCharCode(0)) || record.directory.length > 4096) return undefined
     if (typeof record.instruction !== 'string' || record.instruction.trim() === '' || record.instruction.includes(String.fromCharCode(0)) || record.instruction.length > 4000) return undefined
@@ -1957,11 +1959,11 @@ function parseDomainWrite(body: string): DomainTicketWriteRequest | undefined {
     return { operation: 'source-save', ...payload }
   }
   if (record.sourceType === 'schedule') {
-    const allowed = new Set(['operation', 'sourceType', 'id', 'workspaceId', 'expertRef', 'matterRef', 'enabled'])
+    const allowed = new Set(['operation', 'sourceType', 'id', 'workspaceId', 'expertRef', 'matterRef', 'enabled', 'autoDispatch'])
     if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
     return { operation: 'source-save', sourceType: 'schedule', ...common }
   }
-  const allowed = new Set(['operation', 'sourceType', 'id', 'kind', 'secret', 'prompt', 'workspaceId', 'expertRef', 'matterRef', 'enabled'])
+  const allowed = new Set(['operation', 'sourceType', 'id', 'kind', 'secret', 'prompt', 'workspaceId', 'expertRef', 'matterRef', 'enabled', 'autoDispatch'])
   if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
   if (record.kind !== undefined && record.kind !== 'github') return undefined
   if (typeof record.secret !== 'string' || record.secret.trim() === '' || record.secret.includes(String.fromCharCode(0)) || record.secret.length > 256) return undefined
@@ -4363,10 +4365,12 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
   const isSource = (candidate: unknown): candidate is 'file' | 'platform' =>
     candidate === 'file' || candidate === 'platform'
   const isChatId = (candidate: unknown): candidate is string =>
-    typeof candidate === 'string' && /^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/u.test(candidate)
+    typeof candidate === 'string' && /^-?[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/u.test(candidate)
+  const isChannelType = (candidate: unknown): candidate is 'feishu' | 'wecom' | 'dingtalk' | 'telegram' =>
+    candidate === 'feishu' || candidate === 'wecom' || candidate === 'dingtalk' || candidate === 'telegram'
   if (record.action === 'channel-create') {
     if (!keys.every((key) => ['action', 'type', 'name', 'source', 'chatId', 'credentialsRef', 'wakePolicy', 'deliveryMode'].includes(key))) return undefined
-    if (record.type !== 'feishu' && record.type !== 'wecom') return undefined
+    if (!isChannelType(record.type)) return undefined
     if (!boundedText(record.name, 80)) return undefined
     if (record.source !== undefined && !isSource(record.source)) return undefined
     if (record.chatId !== undefined && record.chatId !== null && !isChatId(record.chatId)) return undefined
@@ -4374,7 +4378,7 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
     if (record.deliveryMode !== undefined && !isDeliveryMode(record.deliveryMode)) return undefined
     const wake = parseWake(record.wakePolicy)
     if (!wake.ok) return undefined
-    if (wake.value?.mode === 'webhook' && record.type !== 'wecom') return undefined
+    if (wake.value?.mode === 'webhook' && record.type !== 'wecom' && record.type !== 'dingtalk') return undefined
     if (wake.value?.mode === 'websocket' && record.type !== 'feishu') return undefined
     return {
       kind: 'channel-create', type: record.type, name: record.name,
@@ -4445,7 +4449,7 @@ function parseInboxMessageWriteRequest(body: string): InboxMessageWriteRequest |
   if (record.action === 'message-record') {
     if (!keys.every((key) => ['action', 'channelId', 'channelType', 'externalId', 'senderName', 'text', 'receivedAt'].includes(key))) return undefined
     if (!isChannelId(record.channelId)) return undefined
-    if (record.channelType !== 'feishu' && record.channelType !== 'wecom') return undefined
+    if (record.channelType !== 'feishu' && record.channelType !== 'wecom' && record.channelType !== 'dingtalk' && record.channelType !== 'telegram') return undefined
     if (!isExternalId(record.externalId)) return undefined
     if (!boundedText(record.senderName, 120)) return undefined
     if (typeof record.text !== 'string' || record.text.length > 2000) return undefined

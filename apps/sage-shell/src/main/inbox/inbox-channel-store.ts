@@ -80,8 +80,8 @@ const SAFE_CHANNEL_ID = /^INB-[A-Za-z0-9]{8}$/u
 const SAFE_CRED_REF = /^[A-Z][A-Z0-9_]{0,127}$/u
 // chatId is a platform chat/container identifier (Feishu `oc_*`, WeCom chatid) — bounded,
 // not a secret, and it must never carry whitespace or path-ish characters.
-const SAFE_CHAT_ID = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/u
-const CHANNEL_TYPES: readonly InboxChannelType[] = ['feishu', 'wecom']
+const SAFE_CHAT_ID = /^-?[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/u
+const CHANNEL_TYPES: readonly InboxChannelType[] = ['feishu', 'wecom', 'dingtalk', 'telegram']
 const WAKE_MODES: readonly InboxWakeMode[] = ['poll', 'webhook', 'websocket']
 const STATUSES: readonly InboxChannelStatus[] = ['active', 'paused', 'error']
 const DELIVERY_MODES: readonly InboxDeliveryMode[] = ['realtime', 'digest', 'silent']
@@ -95,7 +95,7 @@ function parseWakePolicy(value: unknown, type: InboxChannelType): InboxWakePolic
   if (typeof value.mode !== 'string' || !WAKE_MODES.includes(value.mode as InboxWakeMode)) return null
   if (typeof value.intervalSec !== 'number' || !Number.isSafeInteger(value.intervalSec)
     || value.intervalSec < MIN_INTERVAL_SEC || value.intervalSec > MAX_INTERVAL_SEC) return null
-  if (value.mode === 'webhook' && type !== 'wecom') return null
+  if (value.mode === 'webhook' && type !== 'wecom' && type !== 'dingtalk') return null
   if (value.mode === 'websocket' && type !== 'feishu') return null
   return { mode: value.mode as InboxWakeMode, intervalSec: value.intervalSec }
 }
@@ -163,14 +163,14 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
       if (current.channels.some((channel) => channel.type === request.type && channel.name === request.name.trim())) {
         return reject('channel-duplicate', '同类型同名渠道已存在。')
       }
-      if (request.wakePolicy?.mode === 'webhook' && request.type !== 'wecom') {
-        return reject('webhook-unsupported-channel', '仅企业微信渠道支持本机回调模式。')
+      if (request.wakePolicy?.mode === 'webhook' && request.type !== 'wecom' && request.type !== 'dingtalk') {
+        return reject('webhook-unsupported-channel', '仅企业微信与钉钉渠道支持本机回调模式。')
       }
       if (request.wakePolicy?.mode === 'websocket' && request.type !== 'feishu') {
         return reject('websocket-unsupported-channel', '仅飞书渠道支持出站长连接模式。')
       }
       const channelId = `INB-${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`
-      const defaultWake: InboxWakePolicy = request.type === 'wecom' && request.source === 'platform'
+      const defaultWake: InboxWakePolicy = (request.type === 'wecom' || request.type === 'dingtalk') && request.source === 'platform'
         ? { mode: 'webhook', intervalSec: 300 }
         : { mode: 'poll', intervalSec: 300 }
       const channel: InboxChannelRecord = {
@@ -196,8 +196,8 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
     case 'channel-update': {
       const target = byId.get(request.channelId)
       if (target === undefined) return reject('channel-not-found', '收件渠道不存在。')
-      if (request.wakePolicy?.mode === 'webhook' && target.type !== 'wecom') {
-        return reject('webhook-unsupported-channel', '仅企业微信渠道支持本机回调模式。')
+      if (request.wakePolicy?.mode === 'webhook' && target.type !== 'wecom' && target.type !== 'dingtalk') {
+        return reject('webhook-unsupported-channel', '仅企业微信与钉钉渠道支持本机回调模式。')
       }
       if (request.wakePolicy?.mode === 'websocket' && target.type !== 'feishu') {
         return reject('websocket-unsupported-channel', '仅飞书渠道支持出站长连接模式。')

@@ -15,7 +15,7 @@ import { mutateInboxChannels, readInboxChannels } from './inbox/inbox-channel-st
 import { createInboxArrivalDelivery } from './inbox/inbox-delivery.js'
 import { mutateInboxMessages, readInboxMessages, recordInboxMessageReply, type InboxMessageWriteOutcome } from './inbox/inbox-message-store.js'
 import { createInboxFileDropProvider } from './inbox/inbox-provider-file.js'
-import { createInboxPlatformProvider, sendFeishuMessageReply, type InboxPlatformFetch } from './inbox/inbox-provider-platform.js'
+import { createInboxPlatformProvider, sendPlatformMessageReply, type InboxPlatformFetch } from './inbox/inbox-provider-platform.js'
 import { createFeishuWsManager, type FeishuWsClientLike } from './inbox/inbox-provider-feishu-ws.js'
 import { createWecomWebhookReceiver, type WecomChannelBinding } from './inbox/inbox-provider-wecom-webhook.js'
 import type { CredentialResolveOutcome } from './authority/instance-credential.js'
@@ -51,7 +51,7 @@ export interface InboxWiringDeps {
   readonly createWebSocket?: (url: string) => FeishuWsClientLike
 }
 
-function parseWecomCredential(raw: string): { readonly verifyKey: string; readonly hmacSecret?: string } | null {
+function parseWebhookChannelCredential(raw: string): { readonly verifyKey: string; readonly hmacSecret?: string } | null {
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
@@ -59,18 +59,23 @@ function parseWecomCredential(raw: string): { readonly verifyKey: string; readon
     return null
   }
   if (!isRecord(parsed)) return null
-  const verifyKey = typeof parsed.verifyKey === 'string' ? parsed.verifyKey.trim() : ''
-  if (verifyKey === '' || verifyKey.length > 512) return null
+  const verifyRaw = typeof parsed.verifyKey === 'string' ? parsed.verifyKey.trim()
+    : typeof parsed.secret === 'string' ? parsed.secret.trim() : ''
+  if (verifyRaw === '' || verifyRaw.length > 512) return null
   const hmacRaw = typeof parsed.hmacSecret === 'string' ? parsed.hmacSecret.trim() : ''
   return hmacRaw !== '' && hmacRaw.length <= 512
-    ? { verifyKey, hmacSecret: hmacRaw }
-    : { verifyKey }
+    ? { verifyKey: verifyRaw, hmacSecret: hmacRaw }
+    : { verifyKey: verifyRaw }
 }
 
 export function createInboxWiring(deps: InboxWiringDeps) {
   const fileProvider = createInboxFileDropProvider({ root: deps.root })
   const resolveCredential = deps.resolveCredential ?? (async (): Promise<CredentialResolveOutcome> => ({ state: 'refused', code: 'credentials-unavailable' }))
-  const platformProvider = createInboxPlatformProvider({ resolveCredential })
+  const platformProvider = createInboxPlatformProvider({
+    resolveCredential,
+    ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+    ...(deps.now === undefined ? {} : { now: deps.now }),
+  })
   const provider: InboxPollProvider = async (input) =>
     input.channel.source === 'file' ? fileProvider(input) : platformProvider(input)
   const recordPoll = (channelId: string, ok: boolean, error?: string): void => {
@@ -100,6 +105,7 @@ export function createInboxWiring(deps: InboxWiringDeps) {
   })
   const receiver = createWecomWebhookReceiver({
     ...(deps.wecomWebhookPort === undefined ? {} : { port: deps.wecomWebhookPort }),
+    ...(deps.now === undefined ? {} : { now: deps.now }),
     resolveChannel: async (channelId): Promise<WecomChannelBinding | null> => {
       if (deps.resolveCredential === undefined) return null
       const channels = readInboxChannels(deps.root)
@@ -108,7 +114,7 @@ export function createInboxWiring(deps: InboxWiringDeps) {
       if (
         entry === undefined
         || entry.status === 'paused'
-        || entry.type !== 'wecom'
+        || (entry.type !== 'wecom' && entry.type !== 'dingtalk')
         || entry.source !== 'platform'
         || entry.wakePolicy.mode !== 'webhook'
         || entry.credentialsRef === null
@@ -117,7 +123,7 @@ export function createInboxWiring(deps: InboxWiringDeps) {
       }
       const outcome = await resolveCredential(entry.credentialsRef)
       if (outcome.state !== 'resolved') return null
-      const parsed = parseWecomCredential(outcome.value)
+      const parsed = parseWebhookChannelCredential(outcome.value)
       if (parsed === null) return null
       return {
         channelId: entry.channelId,
@@ -158,9 +164,13 @@ export function createInboxWiring(deps: InboxWiringDeps) {
     if (channels.state !== 'read') return { state: 'unavailable' }
     const channel = channels.channels.find((item) => item.channelId === message.channelId)
     if (channel === undefined) return { state: 'rejected', code: 'channel-not-found', message: '来源渠道不存在。' }
-    const sent = await sendFeishuMessageReply(
-      { resolveCredential, ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }) },
-      { channel, externalId: message.externalId, text: request.text },
+    const sent = await sendPlatformMessageReply(
+      {
+        resolveCredential,
+        ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+        ...(deps.now === undefined ? {} : { now: deps.now }),
+      },
+      { channel, externalId: message.externalId, senderName: message.senderName, text: request.text },
     )
     if (!sent.ok) return { state: 'rejected', code: sent.code, message: sent.message }
     return recordInboxMessageReply(deps.root, request.messageId, request.text)

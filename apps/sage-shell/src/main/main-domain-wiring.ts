@@ -14,7 +14,7 @@ import { createDomainWatchSource } from './domain/watch-source.js'
 import { createDomainWebhookSource } from './domain/webhook-source.js'
 import { installLaunchAgent, parseAutomationWakeArgv, runSystemLaunchctl, uninstallLaunchAgent } from './domain/launch-agent.js'
 import { handleDomainSourceWrite } from './domain/domain-source-mutations.js'
-import type { DomainScope, DomainTicket } from './domain/types.js'
+import type { DomainScope, DomainTicket, DomainTrigger } from './domain/types.js'
 import type { AutomationWriteOutcome, AutomationWriteRequest, DomainStatus, DomainTicketRecord, DomainTicketWriteRequest, DomainTicketWriteOutcome, PlaybookOutcome, SessionChannelStatus, WorkspaceListStatus } from '../appservice/contracts.js'
 import { isRuntimeEffectiveObservation, type RuntimeEffectiveObservation } from '../protocol.js'
 import type { ShellHostProcess } from './runtime/host-process.js'
@@ -234,13 +234,23 @@ export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>
       return { ok: false, code: outcome.state === 'refused' ? outcome.code : outcome.state }
     },
   })
+  const ingestAndMaybeAutoDispatch = (trigger: DomainTrigger): void => {
+    const outcome = domainEngine.ingest(trigger)
+    if (
+      trigger.autoDispatch === true
+      && outcome.state === 'ticketed'
+      && outcome.ticket.mandate.scope.workspaceRoot !== null
+    ) {
+      void domainEngine.decide(outcome.ticket.ticketId, 'confirm').catch(() => undefined)
+    }
+  }
   // T9 second Source: the device-local filesystem watch. Rules live in
   // `domain/watch-sources.json`; the Source holds its read position in the
   // sealed `domain/watch-state.v1` so a restart never replays seen files.
   const watchSource = createDomainWatchSource({
     rulesFile: join(deps.paths.root, DATA_FILES.domainWatchSources),
     stateFile: join(deps.paths.root, DATA_FILES.domainWatchState),
-    ingest: (trigger) => { domainEngine.ingest(trigger) },
+    ingest: ingestAndMaybeAutoDispatch,
     now: () => new Date().toISOString(),
     randomKey: () => randomBytes(32),
   })
@@ -252,7 +262,7 @@ export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>
     bindingsFile: join(deps.paths.root, DATA_FILES.domainScheduleBindings),
     stateFile: join(deps.paths.root, DATA_FILES.domainScheduleState),
     callBridge: deps.callBridge,
-    ingest: (trigger) => { domainEngine.ingest(trigger) },
+    ingest: ingestAndMaybeAutoDispatch,
     now: () => new Date().toISOString(),
     randomKey: () => randomBytes(32),
   })
@@ -261,7 +271,7 @@ export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>
   // no listener exists at all — the HTTP edge is strictly opt-in.
   const webhookSource = createDomainWebhookSource({
     sourcesFile: join(deps.paths.root, DATA_FILES.domainWebhookSources),
-    ingest: (trigger) => { domainEngine.ingest(trigger) },
+    ingest: ingestAndMaybeAutoDispatch,
     now: () => new Date().toISOString(),
   })
   webhookSource.start()

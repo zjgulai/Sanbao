@@ -488,11 +488,15 @@ function classifyProviderFailure(error: unknown): string {
 /** ADR-0334: the instance credential names this bridge may address. The deepseek-official
  *  provider route reads its key through the dsh credential store; the surface is name-allowlisted
  *  so no arbitrary environment name can be written or probed through Sage. */
-const APP_CREDENTIAL_NAMES: readonly string[] = ['DEEPSEEK_API_KEY', 'FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL']
+const APP_CREDENTIAL_NAMES: readonly string[] = [
+  'DEEPSEEK_API_KEY', 'FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL', 'DINGTALK_APP_CREDENTIAL', 'TELEGRAM_BOT_CREDENTIAL',
+]
 /** ADR-0515 D1: the ONLY names `credentials/resolve` may return a value for — platform
  *  inbox transports. App/model secrets stay unresolvable so a channel config can never
  *  route them to a third-party endpoint. */
-const PLATFORM_CREDENTIAL_NAMES: readonly string[] = ['FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL']
+const PLATFORM_CREDENTIAL_NAMES: readonly string[] = [
+  'FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL', 'DINGTALK_APP_CREDENTIAL', 'TELEGRAM_BOT_CREDENTIAL',
+]
 
 /** The dsh credential seam, narrowed to what this bridge needs. Values are write-only here
  *  except through `credentials/resolve`, whose allowlist above is the whole read surface. */

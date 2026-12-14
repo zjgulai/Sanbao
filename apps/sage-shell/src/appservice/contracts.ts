@@ -766,6 +766,8 @@ export interface ReadoutBuildStamp {
   readonly signingMode: string
   readonly notarized: boolean
   readonly updateFeedUrl?: string
+  readonly cloudCommerceBaseUrl?: string
+  readonly cloudCommerceWebsiteUrl?: string
 }
 
 export type AppUpdaterState =
@@ -1249,7 +1251,7 @@ export type InboxDeliveryMode = 'realtime' | 'digest' | 'silent'
 export type InboxChannelWriteRequest =
   | {
     readonly kind: 'channel-create'
-    readonly type: 'feishu' | 'wecom'
+    readonly type: InboxChannelType
     readonly name: string
     /** ADR-0515 D3: absent means `file` (the shipped default); `platform` selects the
      *  Feishu/WeCom adapter and then requires `chatId` at poll time. */
@@ -1283,7 +1285,7 @@ export type InboxMessageWriteRequest =
   | {
     readonly kind: 'message-record'
     readonly channelId: string
-    readonly channelType: 'feishu' | 'wecom'
+    readonly channelType: InboxChannelType
     readonly externalId: string
     readonly senderName: string
     readonly text: string
@@ -1786,6 +1788,7 @@ export type DomainSourceSavePayload =
     readonly expertRef?: string | null
     readonly matterRef?: string | null
     readonly enabled?: boolean
+    readonly autoDispatch?: boolean
   }
   | {
     readonly sourceType: 'schedule'
@@ -1794,6 +1797,7 @@ export type DomainSourceSavePayload =
     readonly expertRef?: string | null
     readonly matterRef?: string | null
     readonly enabled?: boolean
+    readonly autoDispatch?: boolean
   }
   | {
     readonly sourceType: 'webhook'
@@ -1805,6 +1809,7 @@ export type DomainSourceSavePayload =
     readonly expertRef?: string | null
     readonly matterRef?: string | null
     readonly enabled?: boolean
+    readonly autoDispatch?: boolean
   }
 
 /** T9 + E2E-12: the domain writes — human Ticket decision (`decide`, optional `operation` for compat) and local Source CRUD (`source-save`/`toggle`/`remove`). */
@@ -4400,7 +4405,7 @@ export interface MatterListItem {
  *  all null until a real message or annotation sets them. */
 export interface MatterInboxLink {
   readonly source: {
-    readonly channelType: 'feishu' | 'wecom'
+    readonly channelType: InboxChannelType
     readonly channelId: string
     readonly senderName: string
   }
@@ -5242,7 +5247,7 @@ export type GraphEntityStatus = 'current' | 'superseded'
 export type GraphEdgeKind = 'belongs-to' | 'requires' | 'plans-enter' | 'channel' | 'references'
 export type GraphComputedEdgeKind = 'collaborates' | 'handoff' | 'executed-collaborates' | 'executed-handoff'
 
-export type InboxChannelType = 'feishu' | 'wecom'
+export type InboxChannelType = 'feishu' | 'wecom' | 'dingtalk' | 'telegram'
 /** A13: how a channel's messages are ingested — `file` reads the local drop directory;
  *  `platform` waits for an approved Feishu/WeCom adapter. One declaration, imported by
  *  main and the renderer. */

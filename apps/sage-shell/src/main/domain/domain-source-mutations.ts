@@ -80,6 +80,7 @@ export async function handleDomainSourceWrite(
         expertRef: request.expertRef !== undefined ? request.expertRef : (existing?.expertRef ?? null),
         matterRef: request.matterRef !== undefined ? request.matterRef : (existing?.matterRef ?? null),
         ...(request.enabled !== undefined ? { enabled: request.enabled } : existing?.enabled !== undefined ? { enabled: existing.enabled } : {}),
+        ...(request.autoDispatch !== undefined ? { autoDispatch: request.autoDispatch } : existing?.autoDispatch !== undefined ? { autoDispatch: existing.autoDispatch } : {}),
       })
       if (!ok) return { state: 'refused', code: 'source-invalid' }
       deps.watchSource.reload()
@@ -95,6 +96,7 @@ export async function handleDomainSourceWrite(
         expertRef: request.expertRef !== undefined ? request.expertRef : (existing?.expertRef ?? null),
         matterRef: request.matterRef !== undefined ? request.matterRef : (existing?.matterRef ?? null),
         ...(request.enabled !== undefined ? { enabled: request.enabled } : existing?.enabled !== undefined ? { enabled: existing.enabled } : {}),
+        ...(request.autoDispatch !== undefined ? { autoDispatch: request.autoDispatch } : existing?.autoDispatch !== undefined ? { autoDispatch: existing.autoDispatch } : {}),
       })
       if (!ok) return { state: 'refused', code: 'source-invalid' }
       await deps.scheduleSource.reload()
@@ -112,6 +114,7 @@ export async function handleDomainSourceWrite(
       matterRef: request.matterRef !== undefined ? request.matterRef : (existing?.matterRef ?? null),
       prompt: request.prompt !== undefined ? request.prompt : (existing?.prompt ?? null),
       ...(request.enabled !== undefined ? { enabled: request.enabled } : existing?.enabled !== undefined ? { enabled: existing.enabled } : {}),
+      ...(request.autoDispatch !== undefined ? { autoDispatch: request.autoDispatch } : existing?.autoDispatch !== undefined ? { autoDispatch: existing.autoDispatch } : {}),
     })
     if (!ok) return { state: 'refused', code: 'source-invalid' }
     deps.webhookSource.reload()

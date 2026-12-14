@@ -384,6 +384,17 @@ export function createAutomationWiring(
     ...(domain === undefined ? {} : { onRun: ingestRun }),
   })
   scheduler.start()
+  // Cold-boot catch-up: any enabled `run-once` definition whose persisted `nextRunAt`
+  // fell overdue while the app was closed executes immediately on startup instead of
+  // waiting for the next 30s poll interval (already-processed or future runs are untouched).
+  if (bootLedger !== null && bootLedger.definitions.some((def) =>
+    def.enabled
+    && def.misfirePolicy === 'run-once'
+    && def.nextRunAt !== null
+    && Number.isFinite(Date.parse(def.nextRunAt))
+    && Date.parse(def.nextRunAt) <= Date.now())) {
+    scheduler.tick()
+  }
   // Boot reconcile (bounded): the only un-offered runs a crash can leave are
   // run rows committed between the ledger commit and the synchronous ingest
   // offer — a microsecond-scale window, but the run row is durable while the

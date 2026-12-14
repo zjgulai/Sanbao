@@ -11,11 +11,16 @@ import { isRecord } from '../../../../base/record.js'
 
 export const FEISHU_PLATFORM_CREDENTIAL = 'FEISHU_APP_CREDENTIAL' as const
 export const WECOM_PLATFORM_CREDENTIAL = 'WECOM_APP_CREDENTIAL' as const
+export const DINGTALK_PLATFORM_CREDENTIAL = 'DINGTALK_APP_CREDENTIAL' as const
+export const TELEGRAM_PLATFORM_CREDENTIAL = 'TELEGRAM_BOT_CREDENTIAL' as const
 
 /** The credential NAME a platform channel of this type resolves through — derived, never
  *  free-typed, so a channel cannot point the resolver at an unrelated secret. */
-export function platformCredentialNameFor(type: 'feishu' | 'wecom'): string {
-  return type === 'feishu' ? FEISHU_PLATFORM_CREDENTIAL : WECOM_PLATFORM_CREDENTIAL
+export function platformCredentialNameFor(type: 'feishu' | 'wecom' | 'dingtalk' | 'telegram'): string {
+  if (type === 'feishu') return FEISHU_PLATFORM_CREDENTIAL
+  if (type === 'wecom') return WECOM_PLATFORM_CREDENTIAL
+  if (type === 'dingtalk') return DINGTALK_PLATFORM_CREDENTIAL
+  return TELEGRAM_PLATFORM_CREDENTIAL
 }
 
 export type PlatformCredentialRead =
@@ -105,18 +110,53 @@ export async function saveFeishuAppCredential(
   )
 }
 
-/** The WeCom webhook verification credential `{ verifyKey, hmacSecret? }` sent once to `/.sage/credentials`. */
+/** The WeCom webhook verification credential `{ verifyKey, hmacSecret?, webhookKey? }` sent once to `/.sage/credentials`. */
 export async function saveWecomWebhookCredential(
   verifyKey: string,
   hmacSecret = '',
-  fetcher: CredentialFetch = fetch,
+  webhookKeyOrFetcher: string | CredentialFetch = '',
+  maybeFetcher?: CredentialFetch,
 ): Promise<PlatformCredentialSave> {
+  const webhookKey = typeof webhookKeyOrFetcher === 'string' ? webhookKeyOrFetcher.trim() : ''
+  const fetcher: CredentialFetch = typeof webhookKeyOrFetcher === 'function'
+    ? webhookKeyOrFetcher
+    : (maybeFetcher ?? fetch)
   const secretTrimmed = hmacSecret.trim()
   const value = JSON.stringify({
     verifyKey: verifyKey.trim(),
     ...(secretTrimmed === '' ? {} : { hmacSecret: secretTrimmed }),
+    ...(webhookKey === '' ? {} : { webhookKey }),
   })
   return classifyPlatformCredentialSave(
     await postCredential({ action: 'set', name: WECOM_PLATFORM_CREDENTIAL, value }, fetcher),
+  )
+}
+
+/** The DingTalk credential `{ verifyKey, secret, accessToken? }` sent once to `/.sage/credentials`. */
+export async function saveDingtalkCredential(
+  secret: string,
+  accessToken = '',
+  fetcher: CredentialFetch = fetch,
+): Promise<PlatformCredentialSave> {
+  const tokenTrimmed = accessToken.trim()
+  const secretTrimmed = secret.trim()
+  const value = JSON.stringify({
+    verifyKey: secretTrimmed,
+    secret: secretTrimmed,
+    ...(tokenTrimmed === '' ? {} : { accessToken: tokenTrimmed }),
+  })
+  return classifyPlatformCredentialSave(
+    await postCredential({ action: 'set', name: DINGTALK_PLATFORM_CREDENTIAL, value }, fetcher),
+  )
+}
+
+/** The Telegram Bot credential `{ botToken }` sent once to `/.sage/credentials`. */
+export async function saveTelegramBotCredential(
+  botToken: string,
+  fetcher: CredentialFetch = fetch,
+): Promise<PlatformCredentialSave> {
+  const value = JSON.stringify({ botToken: botToken.trim() })
+  return classifyPlatformCredentialSave(
+    await postCredential({ action: 'set', name: TELEGRAM_PLATFORM_CREDENTIAL, value }, fetcher),
   )
 }

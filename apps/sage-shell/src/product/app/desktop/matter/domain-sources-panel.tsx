@@ -77,6 +77,7 @@ export function DomainSourcesPanel({ sources, workspaces, onChanged }: {
   const [workspaceId, setWorkspaceId] = useState('')
   const [expertRef, setExpertRef] = useState('')
   const [matterRef, setMatterRef] = useState('')
+  const [autoDispatch, setAutoDispatch] = useState(false)
 
   const busy = pendingKey !== null
   const idTrim = sourceId.trim()
@@ -119,6 +120,7 @@ export function DomainSourcesPanel({ sources, workspaces, onChanged }: {
       ...(workspaceId === '' ? {} : { workspaceId }),
       ...(expertRef.trim() === '' ? {} : { expertRef: expertRef.trim() }),
       ...(matterRef.trim() === '' ? {} : { matterRef: matterRef.trim() }),
+      ...(autoDispatch ? { autoDispatch: true } : {}),
     }
     if (sourceType === 'fs-watch') {
       return {
@@ -156,6 +158,7 @@ export function DomainSourcesPanel({ sources, workspaces, onChanged }: {
       setPrompt('')
       setExpertRef('')
       setMatterRef('')
+      setAutoDispatch(false)
       await onChanged?.()
       return
     }
@@ -291,6 +294,11 @@ export function DomainSourcesPanel({ sources, workspaces, onChanged }: {
         <label className="workspace-create-field">关联事项 ID（可选）
           <input aria-label="关联事项 ID" value={matterRef} maxLength={64}
             onChange={(event) => setMatterRef(event.currentTarget.value)} />
+        </label>
+        <label className="workspace-create-field">
+          <input type="checkbox" checked={autoDispatch} aria-label="触发后自动派发执行"
+            onChange={(event) => setAutoDispatch(event.currentTarget.checked)} />
+          {' '}触发后自动派发执行（无需人工点确认）
         </label>
         <button type="button" className="primary-button" aria-label="保存监听源" disabled={!canSave || busy}
           onClick={() => void runSave()}>保存监听源</button>

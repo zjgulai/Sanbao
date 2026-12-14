@@ -7,11 +7,15 @@ import { createCloudCommerceClient, resolveCloudCommerceBaseUrl, type CloudComme
 import { createDesktopGovernanceClient } from './desktop-governance-client.js'
 import { createDesktopStoreClient } from './desktop-store-client.js'
 import type { LocalOperationRecovery } from '../extensions/operation-receipt-store.js'
+import { readArtifactBuildStamp } from '../shell/build-stamp.js'
 
 export const cloudRefusal = (code: string): Response => Response.json({ state: 'refused', code })
 export interface CloudCommerceSessionDeps {
   readonly isPackaged: boolean
   readonly env: Readonly<Record<string, string | undefined>>
+  readonly resourcesPath?: string
+  readonly buildStampBaseUrl?: string | null
+  readonly buildStampWebsiteUrl?: string | null
   readonly vault: TokenVault
   readonly identitySessions: Pick<IdentitySessionManager, 'ensureFresh'>
   readonly rootEligibility: RootEligibility
@@ -21,6 +25,34 @@ export interface CloudCommerceSessionDeps {
 }
 export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps) {
   const pending = new Set<AbortController>()
+  const readStamp = () => {
+    if (!deps.isPackaged) return null
+    const resourcesPath = deps.resourcesPath
+      ?? (typeof process !== 'undefined' && typeof (process as { resourcesPath?: unknown }).resourcesPath === 'string'
+        ? (process as { resourcesPath: string }).resourcesPath
+        : undefined)
+    return resourcesPath ? readArtifactBuildStamp(resourcesPath) : null
+  }
+  const resolveApiConfig = () => {
+    const buildStampBaseUrl = deps.buildStampBaseUrl !== undefined
+      ? deps.buildStampBaseUrl
+      : readStamp()?.cloudCommerceBaseUrl
+    return resolveCloudCommerceBaseUrl({
+      isPackaged: deps.isPackaged,
+      env: deps.env,
+      buildStampBaseUrl,
+    })
+  }
+  const resolveWebsiteConfig = () => {
+    const buildStampWebsiteUrl = deps.buildStampWebsiteUrl !== undefined
+      ? deps.buildStampWebsiteUrl
+      : readStamp()?.cloudCommerceWebsiteUrl
+    return resolveCloudCommerceBaseUrl({
+      isPackaged: deps.isPackaged,
+      env: { SAGE_CLOUD_COMMERCE_BASE_URL: deps.env.SAGE_CLOUD_COMMERCE_WEBSITE_URL },
+      buildStampBaseUrl: buildStampWebsiteUrl,
+    })
+  }
   const sameLease = (lease: VaultLease): boolean => {
     const current = deps.vault.sessionLease()
     return current?.epoch === lease.epoch && current.sessionRef === lease.sessionRef
@@ -35,7 +67,7 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
   return {
     cancelPending() { for (const controller of pending) controller.abort(); pending.clear() },
     async read(request: CloudCommerceRequest): Promise<Response> {
-      const config = resolveCloudCommerceBaseUrl(deps)
+      const config = resolveApiConfig()
       if (!config.ok) return cloudRefusal(config.code)
       const root = deps.rootEligibility.current()
       if (root === null) return cloudRefusal('cloud-root-closed')
@@ -85,12 +117,12 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         return Response.json(localOutcome)
       }
       if (action.action === 'open-website') {
-        const config = resolveCloudCommerceBaseUrl({ isPackaged: deps.isPackaged, env: { SAGE_CLOUD_COMMERCE_BASE_URL: deps.env.SAGE_CLOUD_COMMERCE_WEBSITE_URL } })
+        const config = resolveWebsiteConfig()
         if (!config.ok) return cloudRefusal(config.code === 'cloud-not-configured' ? 'cloud-website-not-configured' : 'cloud-website-url-invalid')
         try { await deps.openExternal(config.baseUrl); return Response.json({ state: 'opened' }) }
         catch { return cloudRefusal('cloud-website-open-failed') }
       }
-      const config = resolveCloudCommerceBaseUrl(deps)
+      const config = resolveApiConfig()
       if (!config.ok) return cloudRefusal(config.code)
       const root = deps.rootEligibility.current()
       if (root === null) return cloudRefusal('cloud-root-closed')

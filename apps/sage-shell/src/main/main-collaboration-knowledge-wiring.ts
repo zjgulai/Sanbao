@@ -390,8 +390,8 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
         channels: store.channels.map((channel) => ({
           ...channel,
           dropDirectory: channel.source === 'file' ? inboxDropDir(paths.root, channel.channelId) : null,
-          webhookEndpoint: channel.type === 'wecom' && channel.wakePolicy.mode === 'webhook' && webhookPort !== null
-            ? `http://127.0.0.1:${String(webhookPort)}/wecom/${channel.channelId}`
+          webhookEndpoint: (channel.type === 'wecom' || channel.type === 'dingtalk') && channel.wakePolicy.mode === 'webhook' && webhookPort !== null
+            ? `http://127.0.0.1:${String(webhookPort)}/${channel.type}/${channel.channelId}`
             : null,
         })),
         capturedAt: store.capturedAt,

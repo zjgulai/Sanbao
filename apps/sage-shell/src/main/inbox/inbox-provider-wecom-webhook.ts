@@ -35,8 +35,44 @@ export interface WecomChannelBinding {
 
 export interface WecomWebhookReceiverDeps {
   readonly port?: number
+  readonly now?: () => number
   readonly resolveChannel: (channelId: string) => WecomChannelBinding | null | Promise<WecomChannelBinding | null>
   readonly onMessage: (channelId: string, message: InboxInboundMessage) => Promise<void> | void
+}
+
+const DINGTALK_TS_WINDOW_MS = 3_600_000
+
+export function verifyDingtalkSignature(params: {
+  readonly secret: string
+  readonly timestamp: string
+  readonly sign: string
+  readonly nowMs?: number
+}): boolean {
+  const { secret, timestamp, sign } = params
+  if (secret === '' || timestamp === '' || sign === '' || !/^\d{10,15}$/u.test(timestamp.trim())) return false
+  const tsNum = Number(timestamp.trim())
+  const nowMs = params.nowMs ?? Date.now()
+  if (!Number.isFinite(tsNum) || Math.abs(nowMs - tsNum) > DINGTALK_TS_WINDOW_MS) return false
+  const digest = createHmac('sha256', secret).update(`${timestamp.trim()}\n${secret}`, 'utf8').digest('base64')
+  return safeEqualUtf8(sign.trim(), digest)
+}
+
+export function parseDingtalkCallbackPayload(raw: string): InboxInboundMessage | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw.trim())
+  } catch {
+    return null
+  }
+  if (!isRecord(parsed)) return null
+  const textObj = isRecord(parsed.text) ? parsed.text : null
+  const content = textObj?.content ?? parsed.text ?? parsed.content
+  return normalizeInbound({
+    externalId: parsed.msgId ?? parsed.externalId ?? parsed.msgid,
+    senderName: parsed.senderNick ?? parsed.senderStaffId ?? parsed.senderId ?? parsed.senderName,
+    text: content,
+    receivedAt: parsed.createAt ?? parsed.receivedAt ?? parsed.timestamp,
+  })
 }
 
 function safeEqualUtf8(a: string, b: string): boolean {
@@ -194,14 +230,53 @@ export function createWecomWebhookReceiver(deps: WecomWebhookReceiverDeps) {
 
   const handleRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
-    const match = /^\/wecom\/([A-Za-z0-9_-]{1,64})$/u.exec(url.pathname)
+    const match = /^\/(wecom|dingtalk)\/([A-Za-z0-9_-]{1,64})$/u.exec(url.pathname)
     if (match === null) {
       respond(res, 404, 'unknown-channel')
       return
     }
-    const channel = await deps.resolveChannel(match[1]!)
+    const kind = match[1]!
+    const channel = await deps.resolveChannel(match[2]!)
     if (channel === null) {
       respond(res, 404, 'unknown-channel')
+      return
+    }
+
+    if (kind === 'dingtalk') {
+      if (req.method !== 'POST') {
+        respond(res, 405, 'method-not-allowed')
+        return
+      }
+      const body = await readBoundedBody(req)
+      if (body === null) {
+        respond(res, 413, 'body-invalid-or-too-large')
+        return
+      }
+      const tsHeader = Array.isArray(req.headers.timestamp) ? req.headers.timestamp[0] : req.headers.timestamp
+      const signHeader = Array.isArray(req.headers.sign) ? req.headers.sign[0] : req.headers.sign
+      const hmacHeaderRaw = req.headers['x-dingtalk-signature-256']
+      const hmacHeader = Array.isArray(hmacHeaderRaw) ? hmacHeaderRaw[0] : hmacHeaderRaw
+      const dtOk = verifyDingtalkSignature({
+        secret: channel.verifyKey,
+        timestamp: tsHeader ?? '',
+        sign: signHeader ?? '',
+        ...(deps.now === undefined ? {} : { nowMs: deps.now() }),
+      })
+      const hmacOk = (channel.hmacSecret ?? channel.verifyKey) !== ''
+        && verifyWecomHmacSignature(hmacHeader, channel.hmacSecret ?? channel.verifyKey, body)
+      if (!dtOk && !hmacOk) {
+        respond(res, 401, 'bad-signature')
+        return
+      }
+      const msg = parseDingtalkCallbackPayload(body.toString('utf8'))
+      if (msg === null) {
+        respond(res, 400, 'invalid-dingtalk-payload')
+        return
+      }
+      if (markSeen(`${channel.channelId}:${msg.externalId}`)) {
+        await deps.onMessage(channel.channelId, msg)
+      }
+      respond(res, 200, 'success')
       return
     }
 

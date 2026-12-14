@@ -26340,6 +26340,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0663",
+      "title": "ADR-0663 · Sage 商业化 Stage 2 多渠道 IM 网关、无头自动派发与打包态云端商务 URL 契约",
+      "status": "accepted（2026-12-14）",
+      "date": "2026-12-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将收件网关扩展为支持 feishu/wecom/dingtalk/telegram 四渠道双向通信：新增 inbox-platform-reply.ts 外发适配器、Telegram getUpdates 游标轮询、/dingtalk/<channelId> HMAC-SHA256 防重放回调验签及 DINGTALK_APP_CREDENTIAL/TELEGRAM_BOT_CREDENTIAL 密封凭据槽位。",
+          "constraints": [
+            "outbound replies restricted to official platform HTTPS origins",
+            "wecom and dingtalk pollers keep returning inbox-provider-not-wired"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "实现触发源可选 autoDispatch 无头自动派发（仅当明确启用且具备 workspaceRoot 时自动确认）及 createAutomationWiring 冷启动 misfirePolicy=run-once 过期任务立即补发。",
+          "constraints": [
+            "default behavior remains manual human confirm when autoDispatch is omitted or false",
+            "tickets without workspaceRoot cannot auto-dispatch"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "通过 sage-build.json 构建元数据打通打包态 Cloud Commerce 与官网 URL 契约，打包模式下严格忽略运行期环境变量并拦截 api.*.sagegogo.com 主机。",
+          "constraints": [
+            "main/index.ts, shell.cordis.patch.yml, vendor/dsh-desktop, and packaging-sage/product.json untouched",
+            "omit optional build-stamp URL fields when absent"
+          ]
+        }
+      ]
     }
   ]
 }

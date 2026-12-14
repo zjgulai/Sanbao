@@ -5,7 +5,7 @@
  *  fabricates inbound items; it only reads the ledger and triages it
  *  (message-read / message-update / message-remove). */
 
-export type InboxMessageChannelType = 'feishu' | 'wecom'
+export type InboxMessageChannelType = 'feishu' | 'wecom' | 'dingtalk' | 'telegram'
 
 export interface InboxMessageEntry {
   readonly messageId: string
@@ -43,6 +43,8 @@ export type InboxMessageWriteResult = {
 export const INBOX_MESSAGE_CHANNEL_LABELS: Readonly<Record<InboxMessageChannelType, string>> = {
   feishu: '飞书',
   wecom: '企业微信',
+  dingtalk: '钉钉',
+  telegram: 'Telegram',
 }
 
 const isInboxMessage = (value: unknown): value is InboxMessageEntry => {
@@ -50,7 +52,7 @@ const isInboxMessage = (value: unknown): value is InboxMessageEntry => {
   const record = value as Record<string, unknown>
   return typeof record.messageId === 'string'
     && typeof record.channelId === 'string'
-    && (record.channelType === 'feishu' || record.channelType === 'wecom')
+    && (record.channelType === 'feishu' || record.channelType === 'wecom' || record.channelType === 'dingtalk' || record.channelType === 'telegram')
     && typeof record.senderName === 'string'
     && typeof record.text === 'string'
     && typeof record.receivedAt === 'string'

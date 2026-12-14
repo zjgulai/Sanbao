@@ -10,6 +10,7 @@ import { parseModelConfigAgentPresetMetrics, parseModelConfigRouteMetrics, parse
 import { parseToolsCatalog, type DesktopToolsCatalog } from '../settings/tools-catalog-parser.js'
 import { parseArtifacts, parseLocalTokenLimits, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybookRuns, parsePlaybooks, parseReadoutDomainStores, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopLocalTokenLimits, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutDomainStores, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../../contracts.js'
+import type { InboxChannelType } from '../../../../appservice/contracts.js'
 import { parseDesktopSession, type DesktopSession } from '../session/session.js'
 import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from '../composer/edit-drafts.js'
@@ -293,7 +294,7 @@ export interface DesktopMatterListItem {
   /** S047–S053 (DB-7): channel-origin facts for the 收件 filters; absent on payloads
    *  written before the field existed and on matters that never came through a channel. */
   readonly inbox?: {
-    readonly source: { readonly channelType: 'feishu' | 'wecom', readonly channelId: string, readonly senderName: string }
+    readonly source: { readonly channelType: InboxChannelType, readonly channelId: string, readonly senderName: string }
     readonly assignee: string | null
     readonly delegate: string | null
     readonly handoverNote: string | null

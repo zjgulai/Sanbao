@@ -21,6 +21,8 @@ export interface DomainTrigger {
   /** Mandate payload text handed to the Executor verbatim on dispatch. */
   readonly instruction: string
   readonly scope: DomainScope
+  /** Opt-in headless execution: when true and a bound workspace exists, domain wiring confirms and dispatches automatically without waiting for human click. */
+  readonly autoDispatch?: boolean
   /** Source-specific firing facts the gate may read (run outcome/reason). */
   readonly payload?: Record<string, string>
 }

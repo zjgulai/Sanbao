@@ -160,7 +160,10 @@ describe('BC-13: Feishu WSClient, Human-Confirmed Reply & Persisted Wake Tier', 
           text: msg.text,
           ...(msg.receivedAt ? { receivedAt: msg.receivedAt } : {}),
         }, {
-          knownChannel: (id) => readInboxChannels(root).state === 'read' ? (readInboxChannels(root) as { channels: { channelId: string; type: 'feishu' | 'wecom' }[] }).channels.find((c) => c.channelId === id)?.type ?? null : null,
+          knownChannel: (id) => {
+            const read = readInboxChannels(root)
+            return read.state === 'read' ? read.channels.find((c) => c.channelId === id)?.type ?? null : null
+          },
           knownMatter: () => true,
         })
         return res.state === 'saved' && !res.deduplicated

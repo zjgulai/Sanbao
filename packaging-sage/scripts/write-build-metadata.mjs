@@ -79,6 +79,9 @@ const relevantStatus = execFileSync('git', [
   'apps/sage-shell', 'packaging-sage', 'assets/sage',
 ], { encoding: 'utf8' }).trim()
 const relevantTrackedWorktreeClean = relevantStatus === ''
+const cloudCommerceBaseUrl = process.env.SAGE_BUILD_CLOUD_COMMERCE_BASE_URL?.trim()
+const cloudCommerceWebsiteUrl = process.env.SAGE_BUILD_CLOUD_COMMERCE_WEBSITE_URL?.trim()
+
 const metadata = {
   schemaVersion: 4,
   product: {
@@ -94,6 +97,8 @@ const metadata = {
     ...(config.distribution === 'release'
       ? { updateFeedUrl: process.env.SAGE_UPDATE_FEED_URL?.trim() || config.updateFeedUrl || 'https://sagegogo.com/releases' }
       : {}),
+    ...(cloudCommerceBaseUrl ? { cloudCommerceBaseUrl } : {}),
+    ...(cloudCommerceWebsiteUrl ? { cloudCommerceWebsiteUrl } : {}),
   },
   runtime: {
     electronVersion: config.electronVersion,

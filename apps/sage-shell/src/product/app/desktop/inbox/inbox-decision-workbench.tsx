@@ -11,7 +11,7 @@ import { explainRefusal } from '../ui/reason-copy.js'
  * app_48: Split-pane Inbox Decision Workbench inspector card.
  */
 
-const CHANNEL_LABEL: Record<string, string> = { feishu: '飞书', wecom: '企业微信' }
+const CHANNEL_LABEL: Record<string, string> = { feishu: '飞书', wecom: '企业微信', dingtalk: '钉钉', telegram: 'Telegram' }
 
 function urgencyBadgeFor(item: DesktopMatterListItem): { readonly label: string; readonly tone: 'danger' | 'warning' | 'brand' } {
   if (item.triggers.some((t) => t.kind === 'attempt-failed')) return { label: '异常待重试', tone: 'danger' }

@@ -35,6 +35,8 @@ export type InboxChannelsReadResult =
 export const INBOX_CHANNEL_TYPE_LABELS: Readonly<Record<InboxChannelType, string>> = {
   feishu: '飞书',
   wecom: '企业微信',
+  dingtalk: '钉钉',
+  telegram: 'Telegram',
 }
 
 export const INBOX_CHANNEL_STATUS_LABELS: Readonly<Record<InboxChannelStatus, string>> = {

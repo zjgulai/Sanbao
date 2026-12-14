@@ -542,7 +542,7 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
       if (!isRecord(item.inbox)) return null
       const source = item.inbox.source
       if (!isRecord(source)
-        || (source.channelType !== 'feishu' && source.channelType !== 'wecom')
+        || (source.channelType !== 'feishu' && source.channelType !== 'wecom' && source.channelType !== 'dingtalk' && source.channelType !== 'telegram')
         || typeof source.channelId !== 'string' || source.channelId === ''
         || typeof source.senderName !== 'string' || source.senderName === '') return null
       const nullable = (value: unknown): value is string | null => value === null || typeof value === 'string'
