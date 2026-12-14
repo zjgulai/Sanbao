@@ -44,6 +44,8 @@ export interface RelayApprovalRecord {
   /** Whether this wait can be withdrawn — true for every wait this relay holds. */
   readonly withdrawable: boolean
   readonly raisedAt: string
+  /** W3: true when the Host MCP taint guard observed external untrusted content in this turn. */
+  readonly turnTainted?: boolean
 }
 
 export type RelayApprovalAnswerOutcome = { readonly ok: true } | { readonly ok: false, readonly code: string }
@@ -64,6 +66,12 @@ export interface ApprovalRelay {
 export interface ApprovalRelayDeps {
   readonly now: () => string
   readonly mintId: () => string
+  /** W3: optional taint oracle consulted when a pending approval is claimed. */
+  readonly isTurnTainted?: (input: {
+    readonly sessionId: string
+    readonly callId: string | null
+    readonly toolName: string
+  }) => boolean
 }
 
 const MAX_ID_CHARS = 128
@@ -96,6 +104,7 @@ export function createApprovalRelay(deps: ApprovalRelayDeps): ApprovalRelay {
     readonly reason: string | null
     readonly withdrawable: boolean
     readonly raisedAt: string
+    readonly turnTainted: boolean
     readonly resolve: (outcome: string) => void
     readonly signal?: AbortSignal
     readonly onAbort?: () => void
@@ -117,6 +126,7 @@ export function createApprovalRelay(deps: ApprovalRelayDeps): ApprovalRelay {
       const callId = request.callId === undefined ? null : (boundedText(request.callId, MAX_ID_CHARS) ?? null)
       const reason = request.reason === undefined ? null : (boundedText(request.reason, MAX_REASON_CHARS) ?? null)
       const requestId = deps.mintId()
+      const turnTainted = deps.isTurnTainted?.({ sessionId, callId, toolName }) === true
       let resolve!: (outcome: string) => void
       const promise = new Promise<string>((res) => {
         resolve = res
@@ -129,6 +139,7 @@ export function createApprovalRelay(deps: ApprovalRelayDeps): ApprovalRelay {
         reason,
         withdrawable: true,
         raisedAt: deps.now(),
+        turnTainted,
         resolve,
         ...(request.signal === undefined ? {} : { signal: request.signal }),
       }
@@ -163,6 +174,7 @@ export function createApprovalRelay(deps: ApprovalRelayDeps): ApprovalRelay {
           reason: entry.reason,
           withdrawable: entry.withdrawable,
           raisedAt: entry.raisedAt,
+          ...(entry.turnTainted ? { turnTainted: true } : {}),
         })
       }
       return { pending }

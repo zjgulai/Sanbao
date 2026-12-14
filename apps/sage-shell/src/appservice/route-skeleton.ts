@@ -28,7 +28,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { MAX_KNOWLEDGE_IMPORT_BYTES, MAX_KNOWLEDGE_IMPORT_CHARS, MAX_SKILL_INSTALL_FILES, MAX_SKILL_INSTALL_FILE_CHARS, MAX_SKILL_INSTALL_TOTAL_CHARS, REGRESSION_EVIDENCE_REF, SKILL_INSTALL_PATH, parseAccessibilityPatch, parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseTokenLimitPatch, parseUiSessionPatch, parseUsageThresholdPatch } from './contracts.js'
-import type { BillingWriteRequest, DomainSourceSavePayload, DomainSourceType, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MarketV2InstallActionRequest, McpRouteWriteRequest, MemoryWriteRequest, PluginInstallRouteRequest, RepoWikiGenerateRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
+import type { BillingWriteRequest, DomainSourceSavePayload, DomainSourceType, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MarketV2InstallActionRequest, McpRouteWriteRequest, MemoryWriteRequest, PluginInstallRouteRequest, RepoWikiGenerateRequest, ReviewWriteRequest, StorefrontDraftRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -216,6 +216,8 @@ const SAGE_EXPERT_TEAMS_PATH = '/.sage/teams'
 const SAGE_MEMORY_PATH = '/.sage/memory'
 /** Figma workspace-rules domain (帧 17): workspace-scoped convention rules + versions. */
 const SAGE_WORKSPACE_RULES_PATH = '/.sage/workspace-rules'
+/** T6-5 (W3): workspace storefront draft preview/publish route. */
+const SAGE_WORKSPACE_STOREFRONT_PATH = '/.sage/workspace/storefront'
 /** Figma review domain (S023): multi-expert review reports + findings. */
 const SAGE_REVIEWS_PATH = '/.sage/reviews'
 const SAGE_KNOWLEDGE_GRAPH_PATH = '/.sage/knowledge/graph'
@@ -612,6 +614,19 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-workspace-rule-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.workspaceRulesWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_WORKSPACE_STOREFRONT_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseStorefrontDraftRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-storefront-draft-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.storefrontDraftWrite(parsed)
   }
 
   if (url.pathname === SAGE_REVIEWS_PATH) {
@@ -3326,24 +3341,27 @@ export function parseApprovalGrantScopes(value: unknown): readonly ApprovalGrant
   return scopes
 }
 
-/** `{matterRef, requestId, outcome, grantScopes?}` — exactly the declared members; the decision
- *  is one of the two user words (041). R14 adds the optional grant list and nothing else. */
+/** `{matterRef, requestId, outcome, grantScopes?, capabilityLease?}` — exactly the declared
+ *  members; the decision is one of the two user words (041). R14 adds the optional grant list
+ *  and W3 the optional 30m capability-lease request. */
 export function parseApprovalAnswerRequest(body: string): ApprovalAnswerRequest | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
-  if (keys.length < 3 || keys.length > 4 || !keys.every((key) => ['matterRef', 'requestId', 'outcome', 'grantScopes'].includes(key))) return undefined
+  if (keys.length < 3 || keys.length > 5 || !keys.every((key) => ['matterRef', 'requestId', 'outcome', 'grantScopes', 'capabilityLease'].includes(key))) return undefined
   if (typeof record.matterRef !== 'string' || record.matterRef.trim() === '' || record.matterRef.length > 256) return undefined
   if (typeof record.requestId !== 'string' || record.requestId.trim() === '' || record.requestId.length > 128) return undefined
   if (record.outcome !== 'allowed-once' && record.outcome !== 'rejected') return undefined
+  if (record.capabilityLease !== undefined && typeof record.capabilityLease !== 'boolean') return undefined
   const grantScopes = record.grantScopes === undefined ? undefined : parseApprovalGrantScopes(record.grantScopes)
   return {
     matterRef: record.matterRef,
     requestId: record.requestId,
     outcome: record.outcome,
     ...(grantScopes === undefined ? {} : { grantScopes }),
+    ...(record.capabilityLease === true ? { capabilityLease: true } : {}),
   }
 }
 
@@ -4202,6 +4220,41 @@ function parseWorkspaceRuleWriteRequest(body: string): WorkspaceRuleWriteRequest
     return { kind: 'rule-rollback', ruleId: record.ruleId, version: record.version }
   }
   return undefined
+}
+
+function parseStorefrontDraftRequest(body: string): StorefrontDraftRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const isRef = (candidate: unknown): candidate is string => typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= 128 && !candidate.includes('\0')
+  if (record.action === 'preview') {
+    if (keys.length !== 2 || !keys.every((key) => ['action', 'workspaceId'].includes(key))) return undefined
+    if (!isRef(record.workspaceId)) return undefined
+    return { action: 'preview', workspaceId: record.workspaceId.trim() }
+  }
+  if (record.action !== 'publish') return undefined
+  const allowed = ['action', 'workspaceId', 'humanApproved', 'channel', 'gatewayUrl', 'shopDomain', 'targetThemeId', 'pageHandle', 'secretRef']
+  if (!keys.every((key) => allowed.includes(key))) return undefined
+  if (!isRef(record.workspaceId) || typeof record.humanApproved !== 'boolean') return undefined
+  if (record.channel !== undefined && record.channel !== 'shopify-draft-theme' && record.channel !== 'static-preview-webhook') return undefined
+  if (record.gatewayUrl !== undefined && (typeof record.gatewayUrl !== 'string' || record.gatewayUrl.length > 2048)) return undefined
+  if (record.shopDomain !== undefined && (typeof record.shopDomain !== 'string' || record.shopDomain.length > 253)) return undefined
+  if (record.targetThemeId !== undefined && ((typeof record.targetThemeId !== 'string' && typeof record.targetThemeId !== 'number') || String(record.targetThemeId).length > 64)) return undefined
+  if (record.pageHandle !== undefined && (typeof record.pageHandle !== 'string' || record.pageHandle.length > 128)) return undefined
+  if (record.secretRef !== undefined && (typeof record.secretRef !== 'string' || record.secretRef.length > 128)) return undefined
+  return {
+    action: 'publish',
+    workspaceId: record.workspaceId.trim(),
+    humanApproved: record.humanApproved,
+    ...(record.channel === undefined ? {} : { channel: record.channel }),
+    ...(record.gatewayUrl === undefined ? {} : { gatewayUrl: record.gatewayUrl as string }),
+    ...(record.shopDomain === undefined ? {} : { shopDomain: record.shopDomain as string }),
+    ...(record.targetThemeId === undefined ? {} : { targetThemeId: record.targetThemeId as string | number }),
+    ...(record.pageHandle === undefined ? {} : { pageHandle: record.pageHandle as string }),
+    ...(record.secretRef === undefined ? {} : { secretRef: record.secretRef as string }),
+  }
 }
 
 /** Figma review domain (S023): one route, five named acts — reports and findings share the

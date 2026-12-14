@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../ui/dialog.js'
 import { FormField } from '../ui/form-field.js'
 import { SegmentedControl } from '../ui/choice-controls.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { hasDirtyFormChanged } from './dirty-form-guard.js'
 import { authorizeDesktopMcpOAuth, type DesktopMcpWriteOutcome } from './mcp-actions.js'
 import {
   ConnectorStepFeedback,
@@ -108,20 +109,22 @@ export function McpFormV2({
   const [confirmKind, setConfirmKind] = useState<'discard' | 'restart' | 'delete' | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const dirty = serverName !== initialDraft.serverName
-    || displayName !== initialDraft.displayName
-    || connectorType !== (initialDraft.connectorType ?? '')
-    || accountId !== (initialDraft.accountId ?? '')
-    || permissionTier !== (initialDraft.permissionTier ?? 'read_only')
-    || transport !== initialDraft.transport
-    || command !== initialDraft.command
-    || JSON.stringify(argumentRows.map((row) => row.value)) !== JSON.stringify(initialDraft.args)
-    || cwd !== initialDraft.cwd
-    || url !== initialDraft.url
-    || headerRows !== initialDraft.headers
-    || envRows !== initialDraft.env
-    || envMode !== initialDraft.envMode
-    || writableRootsText !== initialDraft.additionalWritableRoots.join('\n')
+  const dirty = hasDirtyFormChanged(
+    {
+      serverName: initialDraft.serverName, displayName: initialDraft.displayName,
+      connectorType: initialDraft.connectorType ?? '', accountId: initialDraft.accountId ?? '',
+      permissionTier: initialDraft.permissionTier ?? 'read_only', transport: initialDraft.transport,
+      command: initialDraft.command, args: initialDraft.args, cwd: initialDraft.cwd,
+      url: initialDraft.url, headers: initialDraft.headers, env: initialDraft.env,
+      envMode: initialDraft.envMode, additionalWritableRoots: initialDraft.additionalWritableRoots,
+    },
+    {
+      serverName, displayName, connectorType, accountId, permissionTier, transport,
+      command, args: argumentRows.map((row) => row.value), cwd, url,
+      headers: headerRows, env: envRows, envMode,
+      additionalWritableRoots: writableRootsText.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 4),
+    },
+  )
 
   const buildCurrentDraft = (): McpFormV2Draft => ({
     serverName: serverName.trim(),

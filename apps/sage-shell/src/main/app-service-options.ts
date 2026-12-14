@@ -1,4 +1,5 @@
 import type { CloudCommerceRequest } from '../appservice/cloud-commerce-contracts.js'
+import type { StorefrontDraftOutcome, StorefrontDraftRequest } from '../appservice/contracts.js'
 /** The single options contract for every provider the app-service assembly wires.
  *  Lifted out of app-service.ts under the ADR-0426 2000-line ceiling: the runner bodies and
  *  their admission contracts stay pinned in the assembly module; the options surface they read
@@ -313,6 +314,8 @@ export interface SageAppServiceOptions {
     readonly capturedAt: string
   } | undefined
   readonly workspaceRulesStoreWrite?: (request: WorkspaceRuleWriteRequest) => WorkspaceRuleWriteOutcome | undefined
+  /** T6-5 (W3): workspace storefront draft preview + publish port. */
+  readonly storefrontDraftWrite?: (request: StorefrontDraftRequest) => Promise<StorefrontDraftOutcome> | StorefrontDraftOutcome
   /** Figma review domain (S023): review reports + findings under matters/. Same
    *  local-system family — device-local review ledger bound to a matter reference,
    *  never a runtime grant. */
@@ -400,7 +403,7 @@ export interface SageAppServiceOptions {
   readonly feedback?: () => FeedbackStatus
   readonly feedbackSubmit?: (request: { readonly action: 'submit', readonly text: string, readonly code?: string, readonly stage?: string, readonly correlation?: string }) => Promise<FeedbackReceiptView>
   readonly feedbackVerify?: (request: { readonly action: 'verify', readonly requestId: string }) => Promise<FeedbackReceiptView>
-  readonly sessionApprovalAnswer?: (request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly ApprovalGrantScope[] }) => Promise<ApprovalAnswerOutcome>
+  readonly sessionApprovalAnswer?: (request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly ApprovalGrantScope[], readonly capabilityLease?: boolean }) => Promise<ApprovalAnswerOutcome>
   readonly sessionApprovalWithdraw?: (request: { readonly matterRef: string, readonly requestId: string }) => Promise<ApprovalWithdrawOutcome>
   /** B03: revoke one recorded approval grant — device-local ledger domain port; the
    *  local-system runner wraps it with caller/frame admission before it reaches the route. */

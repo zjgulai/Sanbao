@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { isProbeEnabled, writeProbeStderr } from '../base/probe-log.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
+import type { StorefrontDraftRequest } from './contracts.js'
 import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, AppUpdaterActionOutcome, AppUpdaterActionRequest, ApprovalAnswerOutcome, ApprovalCardView, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, BusinessActionIntentV1, BusinessActionPrepareOutcome, CompanionBrowserOutcome, CompanionBrowserRequest, DomainStatus, DomainTicketWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, KickoffPlanOutcome, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExcelDiffConfirmOutcome, ExcelDiffLocalRequest, ExternalLinkOutcome, ExternalLinkRouteRequest, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionKind, InputSelectionOutcome, InputSelectionsStatus, JobOutputOutcome, JobsStatus, LocalTokenLimitStatus, ScheduleCatalogStatus, ScheduleWriteOutcome, McpRouteWriteRequest, PluginInstallRouteRequest, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, WorkspaceRuleWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, RuntimeCapabilitiesStatus, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SessionSuggestionsOutcome, SessionSuggestionsRequest, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceAdoptRequest, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
 import type { KnowledgeSelectionIntent } from '../domain/evo-contracts.js'
 import { DEFAULT_DISPLAY_PREFERENCE_VALUES, PlaybookListStatus, PlaybookRunRecord, PlaybookOutcome} from './contracts.js'
@@ -134,6 +135,8 @@ export interface ServiceOptions {
   /** Figma workspace-rules domain (帧 17); absent keeps the named store denial. */
   readonly workspaceRulesRead?: () => Promise<Response>
   readonly workspaceRulesWrite?: (request: WorkspaceRuleWriteRequest) => Promise<Response>
+  /** T6-5 (W3): workspace storefront draft preview + publish; absent keeps the named denial. */
+  readonly storefrontDraftWrite?: (request: StorefrontDraftRequest) => Promise<Response>
   /** Figma review domain (S023); absent keeps the named store denial on both providers. */
   readonly reviewRead?: () => Promise<Response>
   readonly reviewWrite?: (request: ReviewWriteRequest) => Promise<Response>
@@ -331,7 +334,7 @@ export interface ServiceOptions {
   readonly feedback?: () => FeedbackStatus
   readonly feedbackSubmit?: (request: { readonly action: 'submit', readonly text: string, readonly code?: string, readonly stage?: string, readonly correlation?: string }) => Promise<FeedbackReceiptView>
   readonly feedbackVerify?: (request: { readonly action: 'verify', readonly requestId: string }) => Promise<FeedbackReceiptView>
-  readonly sessionApprovalAnswer?: (request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly ApprovalGrantScope[] }) => Promise<ApprovalAnswerOutcome>
+  readonly sessionApprovalAnswer?: (request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly ApprovalGrantScope[], readonly capabilityLease?: boolean }) => Promise<ApprovalAnswerOutcome>
   readonly sessionApprovalWithdraw?: (request: { readonly matterRef: string, readonly requestId: string }) => Promise<ApprovalWithdrawOutcome>
   /** B03: revoke one recorded approval grant — the local-system runner (Response), assembled
    *  by app-service; absent keeps the stable device-local denial. */
@@ -941,6 +944,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     memoryWrite: options.memoryWrite ?? localSystemFallback('memory-store-unavailable'),
     workspaceRulesRead: options.workspaceRulesRead ?? localSystemFallback('workspace-rules-unavailable'),
     workspaceRulesWrite: options.workspaceRulesWrite ?? localSystemFallback('workspace-rules-unavailable'),
+    storefrontDraftWrite: options.storefrontDraftWrite ?? localSystemFallback('storefront-draft-unavailable'),
     reviewRead: options.reviewRead ?? localSystemFallback('review-store-unavailable'),
     reviewWrite: options.reviewWrite ?? localSystemFallback('review-store-unavailable'),
     knowledgeGraphRead: options.knowledgeGraphRead ?? localSystemFallback('knowledge-graph-unavailable'),
@@ -1851,12 +1855,12 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           : { state: 'refused', code: protectedEffectFailureCode(admission) }
       return serviceJson(outcome, 200)
     },
-    async sessionApprovalAnswer(request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly ApprovalGrantScope[] }): Promise<Response> {
+    async sessionApprovalAnswer(request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly ApprovalGrantScope[], readonly capabilityLease?: boolean }): Promise<Response> {
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.approval.answer',
         { kind: 'matter', matterRef: request.matterRef },
-        { requestId: request.requestId, outcome: request.outcome, ...(request.grantScopes === undefined ? {} : { grantScopes: request.grantScopes }) },
+        { requestId: request.requestId, outcome: request.outcome, ...(request.grantScopes === undefined ? {} : { grantScopes: request.grantScopes }), ...(request.capabilityLease === true ? { capabilityLease: true } : {}) },
       )
       // B batch stage 3 (ADR-0317 D4): the dispatched receipt carries the handler's own receipt
       // view, paired to the request's identity — no re-read, no re-derivation at the route.

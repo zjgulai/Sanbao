@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 105,
+    "expected": 106,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -3679,6 +3679,37 @@
       "currentAuthority": {
         "status": "compliant",
         "mode": "protected-effect-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_WORKSPACE_STOREFRONT_PATH",
+      "path": "/.sage/workspace/storefront",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "preview",
+        "publish"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "workspace draft file storefront-draft.json in a main-listed workspace; preview compiles and evaluates the dual gate, publish requires humanApproved and only pushes unpublished draft themes or SSRF-checked preview gateways; no matter/session authority is assumed",
+      "providers": [
+        "storefrontDraftWrite"
+      ],
+      "persistence": "reads <workspace>/storefront-draft.json; publishes via ledger-v1.sqlite3 audit checkpoint and never writes a live/main Shopify theme",
+      "runtimeLevel": "L4 workspace draft compile/gate/publish behind local-system write admission; unavailable-first without its main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
       }
     }
   ]

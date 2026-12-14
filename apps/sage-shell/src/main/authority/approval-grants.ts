@@ -22,6 +22,9 @@ export type { ApprovalGrantToolClassScope }
 
 import { createDeviceSealer, readSealedDocument } from '../matter/draft-store.js'
 import { classifyMcpToolClass } from '../../base/mcp-tool-classifier.js'
+import { summarizeApprovalRisk } from '../../base/expert-tool-policy-core.js'
+import { toolEffect } from '../../domain/tool-authorization.js'
+import { capabilityLeaseProductSlugForTool, type ScopedCapabilityLeaseStore } from './scoped-capability-lease.js'
 import { isRecord, parseArrayStrict } from '../../base/record.js'
 
 const FILE_VERSION = 'sage.approval-grants.v1'
@@ -258,6 +261,7 @@ const clipNoticeText = (text: string): string => (text.length > 200 ? `${text.sl
  *  main resolves from the matter's own facts, so a client-asserted ref grants nothing. */
 export function createApprovalGrantHooks(deps: {
   readonly grants: ApprovalGrantStore
+  readonly capabilityLeases?: ScopedCapabilityLeaseStore
   readonly workspaceRootOf: (matterRef: string) => string | undefined
   readonly answer: (request: {
     readonly matterRef: string
@@ -279,6 +283,7 @@ export function createApprovalGrantHooks(deps: {
       readonly requestId: string
       readonly toolName: string
       readonly reason: string | null
+      readonly turnTainted?: boolean
     }): void {
       const deliverNotice = (): void => {
         const reason = event.reason === null || event.reason === '' ? '' : ` — ${clipNoticeText(event.reason)}`
@@ -290,6 +295,7 @@ export function createApprovalGrantHooks(deps: {
           deepLink: { matterRef: event.matterRef, requestId: event.requestId },
         })
       }
+      const workspaceRoot = deps.workspaceRootOf(event.matterRef)
       const covered = deps.grants.covers({
         matterRef: event.matterRef,
         workspaceRoot: deps.workspaceRootOf(event.matterRef),
@@ -311,6 +317,31 @@ export function createApprovalGrantHooks(deps: {
           },
         )
         return
+      }
+      if (deps.capabilityLeases !== undefined && workspaceRoot !== undefined) {
+        const destructiveHint = summarizeApprovalRisk(event.toolName, event.reason).riskLevel === 'high'
+          || toolEffect(event.toolName) === 'destructive'
+        const lease = deps.capabilityLeases.checkLease({
+          matterId: event.matterRef,
+          productSlug: capabilityLeaseProductSlugForTool(event.toolName),
+          toolName: event.toolName,
+          canonicalWorkspace: workspaceRoot,
+        }, { destructiveHint, turnTainted: event.turnTainted === true })
+        if (lease.ok && lease.allowed) {
+          void Promise.resolve(
+            deps.answer({ matterRef: event.matterRef, requestId: event.requestId, outcome: 'allowed-once', via: 'grant' }),
+          ).then(
+            (outcome) => {
+              if (isRecord(outcome) && (outcome.state === 'refused' || outcome.state === 'unavailable')) {
+                deliverNotice()
+              }
+            },
+            () => {
+              deliverNotice()
+            },
+          )
+          return
+        }
       }
       deliverNotice()
     },

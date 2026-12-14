@@ -34,6 +34,13 @@ import type {
   ApprovalWithdrawOutcome,
 } from '../../appservice/contracts.js'
 import type { ApprovalGrantStore } from '../authority/approval-grants.js'
+import {
+  capabilityLeaseProductSlugForTool,
+  computeCapabilityLeaseKey,
+  type CapabilityLeaseTuple,
+  type ScopedCapabilityLeaseStore,
+} from '../authority/scoped-capability-lease.js'
+import { summarizeApprovalRisk } from '../../base/expert-tool-policy-core.js'
 import { readSessionPages, type SessionPageChainEvent } from './session-page-chain.js'
 import { toolArgumentsOf } from './session-channel-fold.js'
 import { deriveApprovalSummary } from './approval-summary.js'
@@ -68,7 +75,10 @@ export interface ApprovalsDeps {
     readonly requestId: string
     readonly toolName: string
     readonly reason: string | null
+    readonly turnTainted?: boolean
   }) => void
+  /** W3: persisted 30m 4-tuple capability leases issued by accepted non-destructive approvals. */
+  readonly capabilityLeases?: ScopedCapabilityLeaseStore
   /** B03: the device-local grant ledger — `read` lists the grants relevant to the matter,
    *  `revokeGrant` retires one. Absent means the surface omits grants entirely. */
   readonly grants?: ApprovalGrantStore
@@ -104,6 +114,8 @@ export interface ApprovalsStore {
     readonly requestId: string
     readonly outcome: 'allowed-once' | 'rejected'
     readonly grantScopes?: readonly ApprovalGrantScope[]
+    /** W3: request a 30m 4-tuple capability lease on an accepted non-destructive `allowed-once`. */
+    readonly capabilityLease?: boolean
     /** Internal only — the route parser never carries it; `grant` marks a ledger auto-answer,
      *  `remote-im` marks a verified remote IM decision (S054). */
     readonly via?: 'user' | 'grant' | 'remote-im'
@@ -302,6 +314,7 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       reason,
       withdrawable: value.withdrawable === true,
       raisedAt,
+      ...(value.turnTainted === true ? { turnTainted: true } : {}),
       ...(rawArgs === undefined ? {} : { rawArgs }),
     }
   }
@@ -408,7 +421,7 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
           c07.append(buildC07Record({ at: deps.now(), toolName: card.toolName, matterRef: input.matterRef, effect, decision: decideToolPermission({ effect }) }))
         } catch { /* the ledger never breaks the read */ }
         try {
-          deps.onNewPending?.({ matterRef: input.matterRef, requestId: card.requestId, toolName: card.toolName, reason: card.reason })
+          deps.onNewPending?.({ matterRef: input.matterRef, requestId: card.requestId, toolName: card.toolName, reason: card.reason, ...(card.turnTainted === true ? { turnTainted: true } : {}) })
         } catch { /* observers never break the read */ }
       }
       const seenBusiness = new Set(business.receipts.map((receipt) => receipt.requestId))
@@ -493,6 +506,25 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
 
       const card = state.lastPending.find((entry) => entry.requestId === input.requestId)
       if (card === undefined) return { state: 'refused', code: 'approval-not-pending' }
+      const wantsLease = input.outcome === 'allowed-once' && input.capabilityLease === true
+      let leaseTuple: CapabilityLeaseTuple | null = null
+      if (wantsLease) {
+        if (deps.capabilityLeases === undefined) return { state: 'refused', code: 'capability-lease-unavailable' }
+        const workspaceRoot = deps.workspaceRootOf?.(input.matterRef)
+        if (workspaceRoot === undefined) return { state: 'refused', code: 'capability-lease-workspace-unavailable' }
+        const destructiveHint = summarizeApprovalRisk(card.toolName, card.reason).riskLevel === 'high'
+          || toolEffect(card.toolName) === 'destructive'
+        if (destructiveHint || card.turnTainted === true) {
+          return { state: 'refused', code: 'ERR_LEASE_FORBIDDEN_FOR_DESTRUCTIVE_OR_TAINTED' }
+        }
+        leaseTuple = {
+          matterId: input.matterRef,
+          productSlug: capabilityLeaseProductSlugForTool(card.toolName),
+          toolName: card.toolName,
+          canonicalWorkspace: workspaceRoot,
+        }
+        if (computeCapabilityLeaseKey(leaseTuple) === null) return { state: 'refused', code: 'ERR_LEASE_TUPLE_INVALID' }
+      }
       if (inFlight.has(key)) return { state: 'refused', code: 'approval-inflight' }
       inFlight.add(key)
 
@@ -526,6 +558,12 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       // B03: grants register only on an ACCEPTED allowed-once answer — an unconfirmed or
       // rejected submission must never mint a standing authorization. `rejected` ignores
       // scopes entirely: the two words are mutually exclusive.
+      if (accepted && leaseTuple !== null && deps.capabilityLeases !== undefined) {
+        try {
+          const issued = deps.capabilityLeases.issueLease(leaseTuple, { sourceApprovalId: input.requestId })
+          if (!issued.ok) record2.code = issued.code
+        } catch { /* a lease failure never turns an unconfirmed answer into approval */ }
+      }
       if (accepted && input.outcome === 'allowed-once' && input.grantScopes !== undefined && input.grantScopes.length > 0) {
         try {
           deps.onGrantScopes?.({ scopes: input.grantScopes, matterRef: input.matterRef, requestId: input.requestId, toolName: card.toolName })

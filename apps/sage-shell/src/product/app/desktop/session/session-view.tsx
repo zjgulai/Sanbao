@@ -1,6 +1,6 @@
 import { ArtifactPreviewControls, ArtifactRail } from './session-artifact-rail.js'
 import { SAGE_PREVIEW_PANEL_WIDTH } from '../../../contracts.js'
-import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isExplicitSend, nextAnchorState } from './session-scroll.js'
+import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isExplicitSend, nextAnchorState } from './session-scroll.js'; import { stabilizeInFlightMarkdownTable } from './stream-frame-coalescer.js'
 import { SessionTitleEdit } from './session-title-edit.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
@@ -98,7 +98,7 @@ export interface DesktopSessionViewProps {
   readonly onSideChatChanged?: () => void
   readonly reviews?: DesktopReviews
   readonly onReviewsChanged?: () => void
-  readonly onApprovalAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected', grantScopes?: readonly DesktopApprovalGrantScope[]) => Promise<SessionControlResult>
+  readonly onApprovalAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected', grantScopes?: readonly DesktopApprovalGrantScope[], capabilityLease?: boolean) => Promise<SessionControlResult>
   readonly onApprovalWithdraw?: (requestId: string) => Promise<SessionControlResult>
   readonly onGrantRevoke?: (grantId: string) => Promise<SessionControlResult>
   readonly workspaceRoot?: string
@@ -665,7 +665,7 @@ export function DesktopSessionView({
           streamBroken={streamBroken}
           readOnlyOffline={readOnlyOffline}
           {...(onReconnect === undefined ? {} : { onReconnect })}
-          streaming={streaming}
+          streaming={streaming === null ? streaming : stabilizeInFlightMarkdownTable(streaming)}
           streamingReasoning={streamingReasoning}
           streamPhase={streamPhase}
           pendingSend={pendingSend}
@@ -732,7 +732,7 @@ export function DesktopSessionView({
             clarifications={clarifications}
             {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
             {...(onApprovalAnswer === undefined ? {} : {
-              onAnswerApproval: (card, outcome, scopes) => onApprovalAnswer(card.requestId, outcome, scopes),
+              onAnswerApproval: (card, outcome, scopes, capabilityLease) => capabilityLease === true ? onApprovalAnswer(card.requestId, outcome, scopes, true) : onApprovalAnswer(card.requestId, outcome, scopes),
             })}
             {...(onApprovalWithdraw === undefined ? {} : {
               onWithdrawApproval: (card) => onApprovalWithdraw(card.requestId),

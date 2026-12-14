@@ -35,6 +35,7 @@ import type { SessionPromptAttemptStorePort } from './session/session-prompt-att
 import { createInputSelections } from './session/input-selections.js'
 import { buildLocalSkillsRoster } from './main-collaboration-knowledge-wiring.js'
 import { createApprovals } from './session/approvals.js'
+import type { ScopedCapabilityLeaseStore } from './authority/scoped-capability-lease.js'
 import { createBusinessActions } from './session/business-actions.js'
 import { createModelQueue } from './session/model-queue.js'
 import { createPlanMode } from './session/plan-mode.js'
@@ -105,6 +106,7 @@ export interface SessionSatellitesDeps {
     readonly requestId: string
     readonly toolName: string
     readonly reason: string | null
+    readonly turnTainted?: boolean
   }) => void
   /** B03: fired after an accepted allowed-once answer carrying grantScopes — index.ts verifies
    *  each scope's ref and registers the device-local grant ledger. */
@@ -116,6 +118,8 @@ export interface SessionSatellitesDeps {
   }) => void
   /** B03: the device-local grant ledger + the matter's workspace resolver. */
   readonly approvalGrants?: import('./authority/approval-grants.js').ApprovalGrantStore
+  /** W3: persisted 30m 4-tuple capability leases shared by approvals and auto-answer hooks. */
+  readonly capabilityLeases?: ScopedCapabilityLeaseStore
   readonly sessionContextBindings?: SessionContextBindingsStore
   readonly workspaceRootOf?: (matterRef: string) => string | undefined
   readonly workspaceRefOf?: (matterRef: string) => string | null
@@ -580,6 +584,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     ...(deps.onApprovalPending === undefined ? {} : { onNewPending: deps.onApprovalPending }),
     ...(deps.onApprovalGrantScopes === undefined ? {} : { onGrantScopes: deps.onApprovalGrantScopes }),
     ...(deps.approvalGrants === undefined ? {} : { grants: deps.approvalGrants }),
+    ...(deps.capabilityLeases === undefined ? {} : { capabilityLeases: deps.capabilityLeases }),
     ...(deps.workspaceRootOf === undefined ? {} : { workspaceRootOf: deps.workspaceRootOf }),
     businessActions,
     // SAGE-W5-04: an accepted rejection with a human reason becomes a scrubbed golden-eval

@@ -1,4 +1,5 @@
 import type { SessionStreamReasoningBlock } from './session-transport.js'
+import { createStreamFrameCoalescer } from './stream-frame-coalescer.js'
 
 /**
  * CUX-02 (ADR-0585 §4.1): rAF-batched streaming buffer + Settling Bridge state machine.
@@ -76,13 +77,21 @@ export function createSessionStreamBuffer(options: SessionStreamBufferOptions): 
     reasoning: EMPTY_REASONING,
     matterRef: null,
   }
-  let pendingText = ''
   const pendingReasoning = new Map<number, string>()
   let rafId: number | null = null
   let settleTimerId: ReturnType<typeof setTimeout> | null = null
   let settleTimeoutCallback: (() => void) | undefined
   let settleStaleCallback: ((retained: SessionStreamBufferSnapshot) => void) | undefined
   let disposed = false
+  let pendingTextFlag = false
+  let lastStabilizedText = ''
+  // W3: text chunks pass through the shared 16.6ms coalescer + GFM table stabilizer; its own
+  // scheduler is disabled because this buffer owns the single rAF that also batches reasoning.
+  const coalescer = createStreamFrameCoalescer({
+    onFlush: (batch) => { lastStabilizedText = batch.stabilizedText },
+    requestFrame: () => 0,
+    cancelFrame: () => undefined,
+  })
 
   const emit = (next: SessionStreamBufferSnapshot) => {
     current = next
@@ -106,11 +115,17 @@ export function createSessionStreamBuffer(options: SessionStreamBufferOptions): 
   }
 
   const mergePending = (nextPhaseOverride?: StreamRenderPhase): SessionStreamBufferSnapshot | null => {
-    if (pendingText === '' && pendingReasoning.size === 0 && nextPhaseOverride === undefined) {
+    if (!pendingTextFlag && pendingReasoning.size === 0 && nextPhaseOverride === undefined) {
       return null
     }
-    const nextText = (current.text ?? '') + pendingText
-    pendingText = ''
+    let nextText: string
+    if (pendingTextFlag) {
+      coalescer.flushNow()
+      pendingTextFlag = false
+      nextText = lastStabilizedText
+    } else {
+      nextText = current.text ?? ''
+    }
 
     let nextReasoning = current.reasoning
     if (pendingReasoning.size > 0) {
@@ -152,7 +167,9 @@ export function createSessionStreamBuffer(options: SessionStreamBufferOptions): 
   const clear = (nextPhase: 'idle' | 'durable' = 'idle') => {
     cancelArmedFrame()
     cancelSettleTimer()
-    pendingText = ''
+    coalescer.reset()
+    pendingTextFlag = false
+    lastStabilizedText = ''
     pendingReasoning.clear()
     if (current.phase === nextPhase && current.text === null && current.reasoning.length === 0 && current.matterRef === null) {
       return
@@ -172,7 +189,9 @@ export function createSessionStreamBuffer(options: SessionStreamBufferOptions): 
       if (disposed) return
       cancelArmedFrame()
       cancelSettleTimer()
-      pendingText = ''
+      coalescer.reset()
+      pendingTextFlag = false
+      lastStabilizedText = ''
       pendingReasoning.clear()
       emit({
         phase: 'thinking',
@@ -185,7 +204,8 @@ export function createSessionStreamBuffer(options: SessionStreamBufferOptions): 
     pushText(delta: string) {
       if (disposed || delta === '') return
       if (current.phase !== 'thinking' && current.phase !== 'streaming') return
-      pendingText += delta
+      coalescer.pushChunk(delta)
+      pendingTextFlag = true
       scheduleFrame()
     },
 
@@ -254,7 +274,8 @@ export function createSessionStreamBuffer(options: SessionStreamBufferOptions): 
       disposed = true
       cancelArmedFrame()
       cancelSettleTimer()
-      pendingText = ''
+      coalescer.dispose()
+      pendingTextFlag = false
       pendingReasoning.clear()
     },
   }

@@ -43,6 +43,7 @@ import type {
 import { DATA_FILES } from '../../persistence/data-files.js'
 import { loadPersistedArray, savePersistedArray } from '../../persistence/atomic-json-store.js'
 import { assertSafePath, PathJailError } from '../security/path-jail.js'
+import { patchSpreadsheetBytes, type SpreadsheetPatchOp } from './formula-preserving-patcher.js'
 import { colRefToIndex, indexToColRef, readXlsxWorkbook, type XlsxCell, type XlsxSheet } from './ooxml.js'
 
 const MAX_SOURCE_BYTES = 32 * 1024 * 1024
@@ -280,6 +281,33 @@ function refuse(code: string): ExcelDiffOpenOutcome {
   return { state: 'refused', code }
 }
 
+/** Build static-write ops for every cell whose draft has no formula. The formula-preserving
+ *  patcher then rejects any op targeting an original formula cell (normal or shared) while
+ *  allowing formula-to-formula updates already accepted by the review contract. */
+function collectFormulaGuardOps(
+  originalSheets: readonly XlsxSheet[],
+  draftSheets: readonly XlsxSheet[],
+): readonly SpreadsheetPatchOp[] {
+  const ops: SpreadsheetPatchOp[] = []
+  for (const draftSheet of draftSheets) {
+    const originalCells = originalSheets.find((sheet) => sheet.name === draftSheet.name)?.cells
+    for (const [ref, cell] of draftSheet.cells) {
+      if (cell.formula !== null) continue
+      const before = originalCells?.get(ref)
+      if (before !== undefined && before.formula === null && before.value === cell.value) continue
+      ops.push({ sheet: draftSheet.name, cellRef: ref, nextValue: cell.value, reason: 'excel-diff-confirm' })
+    }
+  }
+  for (const originalSheet of originalSheets) {
+    const draftCells = draftSheets.find((sheet) => sheet.name === originalSheet.name)?.cells
+    for (const [ref, cell] of originalSheet.cells) {
+      if (cell.formula === null || draftCells?.get(ref) !== undefined) continue
+      ops.push({ sheet: originalSheet.name, cellRef: ref, nextValue: '', reason: 'excel-diff-confirm-formula-removed' })
+    }
+  }
+  return ops
+}
+
 export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDiffEngine {
   const now = options.now ?? (() => new Date().toISOString())
   const prepared = new Map<string, PreparedReview>()
@@ -420,6 +448,22 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
       return { state: 'refused', code: 'excel-original-unreadable' }
     }
 
+    const originalRead = readXlsxWorkbook(originalBytes)
+    const draftRead = readXlsxWorkbook(draftBytes)
+    if (originalRead.state !== 'read' || draftRead.state !== 'read') {
+      return { state: 'refused', code: 'excel-formula-guard-unreadable' }
+    }
+    const guardOps = collectFormulaGuardOps(originalRead.sheets, draftRead.sheets)
+    const formulaGuard = guardOps.length === 0
+      ? null
+      : patchSpreadsheetBytes(originalBytes, guardOps)
+    if (formulaGuard !== null && !formulaGuard.ok) {
+      return {
+        state: 'refused',
+        code: formulaGuard.code === 'ERR_FORMULA_CELL_PROTECTED' ? formulaGuard.code : 'excel-formula-guard-failed',
+      }
+    }
+
     const tempPath = `${originalPath}.${randomUUID()}.tmp`
     try {
       const fd = openSync(tempPath, 'wx', 0o600)
@@ -458,6 +502,9 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
       bytes: review.draftBytes,
       changes: review.view.changes.length,
       redlineWarnings: review.view.redlines.filter((row) => row.state === 'warn' || row.state === 'danger').length,
+      formulaPreserved: true,
+      formulaGuard: formulaGuard === null ? 'no-static-write' : 'passed',
+      recalculatedFormulas: formulaGuard === null ? 0 : formulaGuard.recalculatedFormulas.length,
       mode,
     })
     return {

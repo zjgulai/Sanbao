@@ -6,6 +6,9 @@ import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationA
 import { describeReasonFamily, explainRefusal } from '../ui/reason-copy.js'
 import { summarizeApprovalRisk } from '../../../experts/expert-tool-policy.js'
 import { classifyMcpToolClass } from '../../../../base/mcp-tool-classifier.js'
+import { toolEffect } from '../../../../domain/tool-authorization.js'
+import { KeyboardApprovalDock, type DryRunFinancialDiffItem } from './keyboard-approval-dock.js'
+import { extractApprovalDiffLines } from './session-action-dock-helpers.js'
 import { KnowledgeCoverageSection, type KnowledgeCoverageView } from './KnowledgeCoverageSection.js'
 
 function formatDelayMs(ms: number): string {
@@ -51,7 +54,7 @@ const APPROVAL_GRANT_DRAFT_DEFAULT: ApprovalGrantDraft = { tier: 'once', hours: 
  *  state is per-card (a card unmounting mid-answer loses only its own unsent picker). */
 export function ApprovalPendingCard({ card, onAnswer, onWithdraw, matterRef, workspaceRoot }: {
   readonly card: DesktopApprovals['pending'][number]
-  readonly onAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected', grantScopes?: readonly DesktopApprovalGrantScope[]) => Promise<SessionControlResult>
+  readonly onAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected', grantScopes?: readonly DesktopApprovalGrantScope[], capabilityLease?: boolean) => Promise<SessionControlResult>
   readonly onWithdraw?: (requestId: string) => Promise<SessionControlResult>
   readonly matterRef?: string
   readonly workspaceRoot?: string
@@ -100,6 +103,13 @@ export function ApprovalPendingCard({ card, onAnswer, onWithdraw, matterRef, wor
     : risk.riskLevel === 'medium'
       ? '预计影响与范围：单次文件或连接器操作 · 用量中等'
       : '预计影响与范围：只读查看或检索 · 用量较小'
+  const keyboardDiffs: readonly DryRunFinancialDiffItem[] = extractApprovalDiffLines(card.reason).map((line, index) => ({
+    label: `变更 ${String(index + 1)}`,
+    beforeText: line.kind === 'add' ? '（无）' : line.text,
+    afterText: line.kind === 'del' ? '（无）' : line.text,
+    deltaText: line.kind === 'del' ? '删除' : line.kind === 'add' ? '新增' : '调整',
+    severity: line.kind === 'del' ? 'danger' as const : line.kind === 'add' ? 'normal' as const : 'warn' as const,
+  }))
   return <div className="approval-card" data-risk-level={risk.riskLevel} data-approval-tool={card.toolName}>
     <div className="approval-card-head">
       <span className="approval-tool">{toolVerb(card.toolName)}</span>
@@ -154,6 +164,22 @@ export function ApprovalPendingCard({ card, onAnswer, onWithdraw, matterRef, wor
           onClick={() => run(() => onWithdraw(card.requestId), '已撤回等待。')}>撤回等待</button>
         : null}
     </div>
+    {onAnswer !== undefined
+      ? <div className="sg-keyboard-approval-slot" data-keyboard-approval-dock="true">
+        <KeyboardApprovalDock
+          title={`${toolVerb(card.toolName)} · ${risk.badgeLabel}`}
+          summaryText={summaryBody === '' ? `${toolVerb(card.toolName)} · 需要你确认` : summaryBody}
+          scopeLabels={{ matterLabel: matterRef ?? '当前任务', productLabel: connectorId ?? '本地', actionLabel: toolVerb(card.toolName), workspaceLabel: workspaceRoot ?? '当前工作区' }}
+          destructiveHint={risk.riskLevel === 'high' || toolEffect(card.toolName) === 'destructive'}
+          turnTainted={card.turnTainted === true}
+          dryRunDiffs={keyboardDiffs}
+          disabled={busy}
+          onApproveOnce={() => run(() => onAnswer(card.requestId, 'allowed-once', undefined), '已提交并等待服务记录。')}
+          onApproveWith30mLease={() => run(() => onAnswer(card.requestId, 'allowed-once', undefined, true), '已提交并等待服务记录。')}
+          onReject={() => run(() => onAnswer(card.requestId, 'rejected'), '已提交并等待服务记录。')}
+        />
+      </div>
+      : null}
     {note !== '' ? <p className="approval-note" role="status">{note}</p> : null}
   </div>
 }
@@ -173,7 +199,7 @@ export function approvalsSectionHasContent(approvals: DesktopApprovals): boolean
 
 export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGrant, matterRef, workspaceRoot }: {
   readonly approvals: DesktopApprovals
-  readonly onAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected', grantScopes?: readonly DesktopApprovalGrantScope[]) => Promise<SessionControlResult>
+  readonly onAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected', grantScopes?: readonly DesktopApprovalGrantScope[], capabilityLease?: boolean) => Promise<SessionControlResult>
   readonly onWithdraw?: (requestId: string) => Promise<SessionControlResult>
   readonly onRevokeGrant?: (grantId: string) => Promise<SessionControlResult>
   /** B03: the session's own matter/workspace facts — absent means only 仅本次 is offered. */

@@ -50,6 +50,7 @@ export interface HardenedMcpInstaller {
 
 export interface HardenedMcpHostContext {
   get(name: string): unknown
+  provide?(name: string, value: unknown): unknown
   readonly tools?: unknown
   readonly logger?: { warn?(message: string): void }
 }
@@ -179,6 +180,9 @@ export async function installHardenedMcpConnectors(
     // mcp__ calls were already user-approved there, so the bridge only records the decision.
     requestApproval: async () => 'allow',
     onAuditRecord: (record) => { ledger.record(record, [...knownSecrets]) },
+  })
+  ctx.provide?.('sageMcpGovernanceBridge', {
+    isTurnTainted: (sessionId: string, turnId: string) => bridge.isTurnTainted(sessionId, turnId),
   })
   const seenServerNames = new Set<string>()
   const signal = connectSignal(options)

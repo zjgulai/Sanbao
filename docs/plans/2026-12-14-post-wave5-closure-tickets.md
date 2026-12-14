@@ -60,6 +60,8 @@
 
 ## T6 · W3 生产调用链接线
 
+- **状态（2026-12-15，已完成）**：公式保护预检接入 `excel-diff-engine.ts` 确认写回（静态覆盖/删除公式返回 `ERR_FORMULA_CELL_PROTECTED` 且零写盘）；`ScopedCapabilityLeaseStore` 持久化接入真实 approvals 与自动放行（30m 四元组、破坏性/污点拒绝，Host 污点经 approval-relay → bridge → 桌面 DTO 传播），`KeyboardApprovalDock` 接入 `SessionActionDock`/`ApprovalPendingCard` 真实审批键盘流；`stream-frame-coalescer` 接入 `session-stream-buffer` 与 `session-view`；`EffectiveToolsetInspector`、`ConnectorSelfHealCard`、`dirty-form-guard` 接入 `ConnectorDrawer`/`McpFormV2`；`storefront-draft-runtime` 与 `/.sage/workspace/storefront` 路由接到工作区 `WorkspaceFilesTab` 的 `BusinessCanvasStorefrontPane`（EU `cures mastitis` → `BLOCKED_VETO` 并锁定发布；`publishStorefrontDraft` 写真实 ledger）。
+
 - **T6-1 公式保护补丁**：`main/files/formula-preserving-patcher.ts` 接到 `.sage/excel-diff` 确认写回链路（入口：`main/index.ts` / `main/main-session-satellites.ts` 的 excelDiff 写回）。
 - **T6-2 审批坞与租约**：`keyboard-approval-dock.tsx`、`main/authority/scoped-capability-lease.ts` 接到真实 approvals 存储与桌面审批 UI；保持 30 分钟四元组租约污点失效。
 - **T6-3 流式帧凝聚**：`stream-frame-coalescer.ts` 接到真实会话流视图渲染（入口：`desktop/session/session-view.tsx`）。

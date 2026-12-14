@@ -83,6 +83,7 @@ export type ApprovalAnswerPort = (request: {
   readonly requestId: string
   readonly outcome: 'allowed-once' | 'rejected'
   readonly grantScopes?: readonly ApprovalGrantScope[]
+  readonly capabilityLease?: boolean
 }) => Promise<ApprovalAnswerOutcome>
 
 export type ApprovalWithdrawPort = (request: {
@@ -194,7 +195,7 @@ function isRefString(value: unknown): value is string {
  *  facts or undefined: every undefined answer becomes not-dispatched at the call site. */
 type PreparedDispatch =
   | { readonly op: 'session.send', readonly text: string, readonly mode: 'queue' | 'steer' | undefined, readonly agentPreset: string | undefined, readonly knowledgeSelection?: KnowledgeSelectionIntent }
-  | { readonly op: 'session.approval.answer', readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly ApprovalGrantScope[] }
+  | { readonly op: 'session.approval.answer', readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly ApprovalGrantScope[], readonly capabilityLease?: boolean }
   | { readonly op: 'session.approval.withdraw', readonly requestId: string }
   | { readonly op: 'session.pending.edit', readonly itemId: string, readonly text: string }
   | { readonly op: 'session.pending.remove', readonly itemId: string }
@@ -228,7 +229,8 @@ function prepareDispatch(
       if (outcome !== 'allowed-once' && outcome !== 'rejected') return undefined
       const grantScopes = parseDispatchGrantScopes(payload.grantScopes)
       if (payload.grantScopes !== undefined && grantScopes === undefined) return undefined
-      return { op: 'session.approval.answer', requestId, outcome, ...(grantScopes === undefined ? {} : { grantScopes }) }
+      if (payload.capabilityLease !== undefined && typeof payload.capabilityLease !== 'boolean') return undefined
+      return { op: 'session.approval.answer', requestId, outcome, ...(grantScopes === undefined ? {} : { grantScopes }), ...(payload.capabilityLease === true ? { capabilityLease: true } : {}) }
     }
     case 'session.approval.withdraw': {
       const requestId = payload.requestId
@@ -479,6 +481,7 @@ export function createSessionPromptDispatchPort(
           requestId: prepared.requestId,
           outcome: prepared.outcome,
           ...(prepared.grantScopes === undefined ? {} : { grantScopes: prepared.grantScopes }),
+          ...(prepared.capabilityLease === true ? { capabilityLease: true } : {}),
         })
       } catch {
         return answerUnknownForRequest()

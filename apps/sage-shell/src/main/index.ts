@@ -1,5 +1,5 @@
 import { createCloudCommerceSessionService } from './commerce/cloud-commerce-session-service.js'
-import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'; import { ensureRuntimeCapabilitiesPatchInitializedSync, readRuntimeCapabilities } from './runtime/runtime-capabilities-store.js'
+import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'; import { ensureRuntimeCapabilitiesPatchInitializedSync, readRuntimeCapabilities } from './runtime/runtime-capabilities-store.js'; import { createStorefrontDraftRuntime } from './commerce/storefront-draft-runtime.js'
 import { createSessionAttemptAdjudication, createSessionSatellitesWiring } from './main-session-satellites.js'
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
@@ -66,7 +66,7 @@ import { createEditDrafts } from './session/edit-drafts.js'; import { createMatt
 import { shapeRunMonitor } from './observability/run-monitor.js'
 import { createRunLogs } from './observability/run-logs.js'; import { createRunTelemetry } from './observability/run-telemetry.js'; import { createTokenLimitStore } from './observability/token-limit-store.js'
 import { createPlans } from './session/plans.js'; import { createArtifactPreview } from './matter/artifact-preview.js'
-import { createPreviewContainer, createPreviewWindowContainer } from './shell/preview-window.js'; import { createExcelDiffWiring } from './files/excel-diff-wiring.js'
+import { createPreviewContainer, createPreviewWindowContainer } from './shell/preview-window.js'; import { createExcelDiffWiring } from './files/excel-diff-wiring.js'; import { createScopedCapabilityLeaseStore, capabilityLeaseStorePath } from './authority/scoped-capability-lease.js'
 import { createCompanionBrowserController } from './shell/companion-browser.js'
 import { createExternalLinks } from './shell/external-links.js'; import { createSessionHistory } from './session/session-history.js'
 import { createClarifications } from './session/clarifications.js'
@@ -566,11 +566,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const wanted = normalizeMcpServerKey(connectorId)
       return meta.entries.some((entry) => normalizeMcpServerKey(entry.serverName) === wanted && entry.allowFeedbackWithReadonly === true)
     },
-  })
+  }); const capabilityLeases = createScopedCapabilityLeaseStore({ filePath: capabilityLeaseStorePath(paths.root) })
   // B03: coverage auto-answer + scope registration live next to the grant ledger; `approvals`
   // binds after the satellites call returns, so the closures below only run post-wiring.
   const approvalGrantHooks = createApprovalGrantHooks({
-    grants: approvalGrants,
+    grants: approvalGrants, capabilityLeases,
     workspaceRootOf: trustedDefaultWorkspaceRoot,
     answer: (request) => approvals.answer(request),
     deliver: (notice) => notificationDelivery.deliver(notice),
@@ -589,7 +589,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     scopedMatterRef,
     commerceToolResultsByMatter,
     tokenLimits,
-    approvalGrants,
+    approvalGrants, capabilityLeases,
     sessionContextBindings,
     workspaceRootOf: trustedDefaultWorkspaceRoot,
     onApprovalPending: approvalGrantHooks.onApprovalPending,
@@ -835,7 +835,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     sessionPlanMode: () => planMode.read({ matterRef: scopedMatterRef() }),
     sessionPlanModeSwitch: (req: { readonly active: boolean }, admittedMatterRef?: string) => { const m = admittedMatterRef ?? selectedMatterRef(); return m === undefined ? Promise.resolve({ state: 'refused' as const, code: 'plan-mode-no-session' }) : planMode.switch({ matterRef: m, active: req.active }) },
     sessionApprovals: () => approvals.read({ matterRef: scopedMatterRef() }),
-    sessionApprovalAnswer: (request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly import('../appservice/contracts.js').ApprovalGrantScope[] }) => approvals.answer(request),
+    sessionApprovalAnswer: (request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly import('../appservice/contracts.js').ApprovalGrantScope[], readonly capabilityLease?: boolean }) => approvals.answer(request),
     sessionApprovalWithdraw: (request: { readonly matterRef: string, readonly requestId: string }) => approvals.withdraw(request),
     approvalGrantRevoke: (request: { readonly matterRef: string, readonly grantId: string }) => approvals.revokeGrant(request),
     pendingUpdate: (
@@ -1449,7 +1449,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     ...collaborationWiring,
     ...expertDirectoryWiring,
     ...memoryWiring,
-    ...workspaceRulesWiring,
+    ...workspaceRulesWiring, storefrontDraftWrite: createStorefrontDraftRuntime({ ledgerStore: wave2Runtime.ledger, listWorkspaces: () => foldWorkspaces() }),
     ...reviewWiring,
     ...graphWiring,
     ...inboxWiring,

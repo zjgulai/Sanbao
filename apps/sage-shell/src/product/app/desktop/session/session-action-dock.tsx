@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { summarizeApprovalRisk } from '../../../experts/expert-tool-policy.js'
+import { toolEffect } from '../../../../domain/tool-authorization.js'
 import { classifyMcpToolClass } from '../../../../base/mcp-tool-classifier.js'
 import { Checkbox } from '../ui/choice-controls.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { approvalWarningCopy, formatApprovalSummary, grantScopeLabel } from './session-copy.js'
+import { KeyboardApprovalDock, type DryRunFinancialDiffItem } from './keyboard-approval-dock.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 import {
   ApprovalQueueTabs,
@@ -53,6 +55,7 @@ export interface SessionActionDockProps {
     card: DesktopApprovalCard,
     outcome: 'allowed-once' | 'rejected',
     selectedScopes?: readonly DesktopApprovalGrantScope[],
+    capabilityLease?: boolean,
   ) => Promise<SessionControlResult>
   readonly onWithdrawApproval?: (card: DesktopApprovalCard) => Promise<SessionControlResult>
   readonly onAnswerClarification?: (
@@ -307,9 +310,9 @@ export function SessionActionDock({
       })
     }
 
-    const submitApproval = async (outcome: 'allowed-once' | 'rejected') => {
+    const submitApproval = async (outcome: 'allowed-once' | 'rejected', capabilityLease = false) => {
       if (onAnswerApproval === undefined || busy || inFlightRef.current) return
-      const shouldExpandKnowledge = outcome === 'allowed-once' && expandKnowledgeScope && connectorId !== null
+      const shouldExpandKnowledge = outcome === 'allowed-once' && !capabilityLease && expandKnowledgeScope && connectorId !== null
       inFlightRef.current = true
       setBusy(true)
       setNotice(null)
@@ -322,11 +325,15 @@ export function SessionActionDock({
                   expiresAt: new Date(Date.now() + Number(grantExpiryChoice) * 3_600_000).toISOString(),
                 })))
           : undefined
-        const result = await onAnswerApproval(card, outcome, resolvedScopes)
+        const result = capabilityLease
+          ? await onAnswerApproval(card, outcome, resolvedScopes, true)
+          : await onAnswerApproval(card, outcome, resolvedScopes)
         if (!result.ok) {
           setNotice(describeControlRefusal(result.code) ?? explainRefusal('本次授权确认未生效', result.code))
         } else if (result.receiptState === 'unknown') {
           setNotice('结果未知（已记录，待核对，不自动重试）。')
+        } else if (capabilityLease) {
+          setNotice('已单次放行，并签发 30 分钟同类免审租约。')
         } else if (shouldExpandKnowledge && onExpandKnowledgeScope !== undefined) {
           const expanded = await onExpandKnowledgeScope(connectorId)
           if (expanded !== undefined && !expanded.ok) {
@@ -372,6 +379,14 @@ export function SessionActionDock({
       ? (card.summary.target !== '' ? `${card.summary.action}（${card.summary.target}）` : card.summary.action)
       : summary.action
     const dockScope = card.summary !== undefined ? card.summary.scope : summary.scope
+    const keyboardDiffs: readonly DryRunFinancialDiffItem[] = extractApprovalDiffLines(card.reason).map((line, index) => ({
+      label: `变更 ${String(index + 1)}`,
+      beforeText: line.kind === 'add' ? '（无）' : line.text,
+      afterText: line.kind === 'del' ? '（无）' : line.text,
+      deltaText: line.kind === 'del' ? '删除' : line.kind === 'add' ? '新增' : '调整',
+      severity: line.kind === 'del' ? 'danger' as const : line.kind === 'add' ? 'normal' as const : 'warn' as const,
+    }))
+    const destructiveApproval = risk.riskLevel === 'high' || toolEffect(card.toolName) === 'destructive'
     return <section ref={dockRef} className="sage-action-dock sage-chat-card-l2 sage-approval-card"
       data-dock-kind="approval"
       data-request-id={card.requestId}
@@ -507,6 +522,30 @@ export function SessionActionDock({
             ? <button type="button" className="text-button" aria-label={`撤回等待 ${card.toolName}`} disabled={busy}
               onClick={() => { setHighRiskArmed(false); void withdrawApproval() }}>撤回等待</button>
             : null}
+        </div>
+        : null}
+      {onAnswerApproval !== undefined
+        ? <div className="sg-keyboard-approval-slot" data-keyboard-approval-dock="true">
+          <KeyboardApprovalDock
+            title={risk.badgeLabel}
+            summaryText={`${dockAction} · ${summary.impact}`}
+            scopeLabels={{ matterLabel: card.summary?.scope ?? '当前任务', productLabel: connectorId ?? '本地', actionLabel: dockAction, workspaceLabel: workspaceRoot ?? '当前工作区' }}
+            destructiveHint={destructiveApproval}
+            turnTainted={card.turnTainted === true}
+            dryRunDiffs={keyboardDiffs}
+            disabled={busy}
+            onApproveOnce={() => {
+              if (risk.riskLevel === 'high' && !highRiskArmed) {
+                setHighRiskArmed(true)
+                setNotice('高风险操作：请再次确认允许，或点击「确认允许这一次」。')
+                return
+              }
+              setHighRiskArmed(false)
+              void submitApproval('allowed-once')
+            }}
+            onApproveWith30mLease={() => { setHighRiskArmed(false); void submitApproval('allowed-once', true) }}
+            onReject={() => { setHighRiskArmed(false); void submitApproval('rejected') }}
+          />
         </div>
         : null}
     </section>

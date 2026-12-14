@@ -38,6 +38,8 @@ import type {
   WorkspaceRuleRecord,
   WorkspaceRuleWriteOutcome,
   WorkspaceRuleWriteRequest,
+  StorefrontDraftOutcome,
+  StorefrontDraftRequest,
 } from '../appservice/contracts.js'
 import { isArtifactAllListResult, isArtifactDiff, isArtifactExportResult, isArtifactVersionList } from './matter/artifact-versions.js'
 import { isDiagnosticBundle } from './settings/diagnostics-bundle.js'
@@ -85,6 +87,8 @@ export interface LocalSystemRunnerOptions {
     readonly capturedAt: string
   } | undefined
   readonly workspaceRulesStoreWrite?: (request: WorkspaceRuleWriteRequest) => WorkspaceRuleWriteOutcome | undefined
+  /** T6-5 (W3): workspace storefront draft preview + publish port. */
+  readonly storefrontDraftWrite?: (request: StorefrontDraftRequest) => Promise<StorefrontDraftOutcome> | StorefrontDraftOutcome
   /** Ticket T6 + MKB-05/06: the MCP server layer — patch rows + live registry fold, save/delete/probe/restart writes. */
   readonly mcpCatalog?: () => Promise<McpServersStatus>
   readonly mcpSave?: (request: McpSaveRequest) => Promise<McpWriteOutcome>
@@ -998,6 +1002,63 @@ export function createWorkspaceRulesWriteRunner(options: LocalSystemRunnerOption
         ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.workspaceRulesStoreWrite?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+      },
+    })
+    return localSystemReply(result)
+  }
+}
+
+function isStorefrontGateView(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (value.status !== 'PASS' && value.status !== 'BLOCKED_VETO') return false
+  if (typeof value.publishLocked !== 'boolean' || typeof value.continuityPassed !== 'boolean' || typeof value.compliancePassed !== 'boolean') return false
+  if (!Array.isArray(value.violations)) return false
+  return value.violations.every((item) => isRecord(item)
+    && typeof item.gateId === 'string' && item.gateId !== ''
+    && (item.gateGroup === 'ad_hook_continuity' || item.gateGroup === 'p0_compliance')
+    && typeof item.categoryZh === 'string' && typeof item.field === 'string'
+    && typeof item.offendingSegment === 'string' && typeof item.guidanceZh === 'string')
+}
+
+function isStorefrontDraftOutcome(value: unknown): value is StorefrontDraftOutcome {
+  if (!isRecord(value)) return false
+  if (value.state === 'preview') {
+    return typeof value.workspaceId === 'string' && value.workspaceId !== ''
+      && typeof value.skuLabel === 'string' && typeof value.marketLabel === 'string'
+      && typeof value.priceSummary === 'string' && typeof value.buildSha256 === 'string'
+      && typeof value.srcDoc === 'string' && typeof value.publishable === 'boolean'
+      && isStorefrontGateView(value.gate)
+  }
+  if (value.state === 'published') {
+    return typeof value.workspaceId === 'string' && value.workspaceId !== ''
+      && (value.channel === 'shopify-draft-theme' || value.channel === 'static-preview-webhook')
+      && typeof value.previewUrl === 'string' && typeof value.buildSha256 === 'string'
+      && typeof value.auditEventId === 'string' && isStorefrontGateView(value.gate)
+  }
+  if (value.state === 'refused') {
+    return typeof value.code === 'string' && value.code !== ''
+      && (value.gate === undefined || isStorefrontGateView(value.gate))
+      && (value.observedRole === undefined || typeof value.observedRole === 'string')
+      && (value.messageZh === undefined || typeof value.messageZh === 'string')
+  }
+  return false
+}
+
+/** T6-5 (W3): workspace storefront draft preview + publish behind local-system write admission. */
+export function createStorefrontDraftRunner(options: LocalSystemRunnerOptions): (request: StorefrontDraftRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<StorefrontDraftOutcome>({
+      correlation,
+      unavailableCode: 'storefront-draft-unavailable',
+      validatesWriteValue: isStorefrontDraftOutcome,
+      ports: {
+        ...createLocalSystemBasePorts(options),
+        write: async () => {
+          const written = await options.storefrontDraftWrite?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },

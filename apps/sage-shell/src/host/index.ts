@@ -44,7 +44,7 @@ import { createAttachmentUploads } from './attachment-uploads.js'
 import { createSessionPageSource } from './session-page.js'
 import { createUserQuestionsRelay, installUserQuestionsRelay } from './user-questions-relay.js'
 import { createApprovalRelay, installApprovalRelay } from './approval-relay.js'
-import { installMcpToolApproval, type McpToolApprovalHostContext } from './mcp-tool-approval.js'
+import { installMcpToolApproval, createApprovalTurnTaintRegistry, type McpToolApprovalHostContext } from './mcp-tool-approval.js'
 import { installProgressiveToolDisclosure, type ProgressiveToolDisclosureHostContext } from './progressive-tool-disclosure.js'
 import { LOCAL_PATCH_FILE, SETTINGS_PATCH_FILE, assertActiveProfile, resolveSagePaths } from '../profile/paths.js'
 import { provideSageSandbox } from './sage-sandbox.js'
@@ -233,12 +233,16 @@ export async function runShellHost(input: {
   const userQuestionsRelay = createUserQuestionsRelay({ now: () => new Date().toISOString(), mintId: () => randomUUID() })
   installUserQuestionsRelay(ctx, userQuestionsRelay)
   // Ticket 041: the approval question rides the same relay shape — the Shell is the answerer.
-  const approvalRelay = createApprovalRelay({ now: () => new Date().toISOString(), mintId: () => randomUUID() })
+  const approvalTaintRegistry = createApprovalTurnTaintRegistry()
+  const approvalRelay = createApprovalRelay({
+    now: () => new Date().toISOString(), mintId: () => randomUUID(),
+    isTurnTainted: ({ sessionId, callId }) => callId !== null && approvalTaintRegistry.isTainted(`${sessionId}:${callId}`),
+  })
   installApprovalRelay(ctx, approvalRelay)
   // Progressive MCP disclosure runs ahead of write approval so out-of-seat connectors deny before prompting.
   const disclosureRegistry = installProgressiveToolDisclosure(ctx as unknown as ProgressiveToolDisclosureHostContext)
   // DEF-MCP-01: MCP write tools ask through the same pipeline; the relay above is the answerer.
-  installMcpToolApproval(ctx as unknown as McpToolApprovalHostContext)
+  installMcpToolApproval(ctx as unknown as McpToolApprovalHostContext, { taintRegistry: approvalTaintRegistry })
   // SAGE-W1-03: upstream mcp-client rows removed from boot patches load through the hardened
   // transports + governance bridge with the same mcp__ names and tools/pre-execute approval.
   const hardenedMcp = await installHardenedMcpConnectors(ctx as unknown as HardenedMcpHostContext, {

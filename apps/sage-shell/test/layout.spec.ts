@@ -167,6 +167,8 @@ describe('layout', () => {
     builtHostScope.add('base/mcp-universal-contract.js')
     builtHostScope.add('base/expert-tool-policy-core.js')
     builtHostScope.add('base/expert-connector-bundles.js')
+    // T4-1: the host stream backpressure controller lives in base/ and is materialized too.
+    builtHostScope.add('base/turn-mux-controller.js')
     builtHostScope.add('profile/paths.js')
     builtHostScope.add('profile/digest.js')
     builtHostScope.add('profile/sage-seatbelt.js')

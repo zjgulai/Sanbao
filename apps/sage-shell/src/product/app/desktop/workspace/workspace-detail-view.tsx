@@ -244,6 +244,7 @@ export function WorkspaceDetailView({
         ) : (
           <WorkspaceFilesTab
             workspaceRoot={entry.path}
+            workspaceId={entry.workspaceId}
             {...(listFiles === undefined ? {} : { listFiles })}
             {...(editDrafts === undefined ? {} : { editDrafts })}
             {...(matterSelected === undefined ? {} : { matterSelected })}

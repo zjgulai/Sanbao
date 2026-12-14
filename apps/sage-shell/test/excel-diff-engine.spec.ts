@@ -1,4 +1,5 @@
 import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -200,6 +201,48 @@ describe('the isolated review and its atomic writeback', () => {
       expect(engine.confirm(prepared.review.reviewId, 'matter:2'))
         .toEqual({ state: 'refused', code: 'excel-matter-mismatch' })
       expect(await readFile(originalPath)).toEqual(before)
+    } finally {
+      await fixture.cleanup()
+    }
+  })
+
+  it('refuses a draft that overwrites or removes a formula cell with ERR_FORMULA_CELL_PROTECTED and writes zero bytes', async () => {
+    const fixture = await workspace()
+    try {
+      const overwrittenDraft = workbook(DRAFT_SHEET.replace('<c r="C4"><f>A4*3</f><v>300</v></c>', '<c r="C4"><v>300</v></c>'), SHARED)
+      await writePair(fixture.root, originalBytes(), overwrittenDraft)
+      const originalPath = join(fixture.root, 'quote.xlsx')
+      const before = await readFile(originalPath)
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot })
+      const prepared = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      expect(prepared.state).toBe('opened')
+      if (prepared.state !== 'opened') return
+
+      expect(engine.confirm(prepared.review.reviewId)).toEqual({ state: 'refused', code: 'ERR_FORMULA_CELL_PROTECTED' })
+      expect(await readFile(originalPath)).toEqual(before)
+      expect(existsSync(join(fixture.dataRoot, 'matters/excel-writeback.json'))).toBe(false)
+      expect(engine.confirm(prepared.review.reviewId)).toEqual({ state: 'refused', code: 'excel-review-unavailable' })
+    } finally {
+      await fixture.cleanup()
+    }
+  })
+
+  it('records the formula-preserving guard on a confirmed writeback and keeps the draft bytes', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const originalPath = join(fixture.root, 'quote.xlsx')
+      const engine = createExcelDiffEngine({ dataRoot: fixture.dataRoot })
+      const prepared = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      expect(prepared.state).toBe('opened')
+      if (prepared.state !== 'opened') return
+      const written = engine.confirm(prepared.review.reviewId)
+      expect(written).toMatchObject({ state: 'written', ledger: 'recorded' })
+      expect(await readFile(originalPath)).toEqual(draftBytes())
+      const ledger = await readFile(join(fixture.dataRoot, 'matters/excel-writeback.json'), 'utf8')
+      const record = (JSON.parse(ledger) as { readonly records: readonly Record<string, unknown>[] }).records[0]!
+      expect(record).toMatchObject({ formulaPreserved: true, formulaGuard: 'passed', draftSha256: prepared.review.draftSha256 })
+      expect(typeof record.recalculatedFormulas).toBe('number')
     } finally {
       await fixture.cleanup()
     }

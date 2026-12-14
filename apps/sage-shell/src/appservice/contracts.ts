@@ -1240,6 +1240,71 @@ export type WorkspaceRuleWriteOutcome =
   | { readonly state: 'rejected'; readonly code: string; readonly message: string }
   | { readonly state: 'unavailable' }
 
+/** T6-5 (W3): workspace storefront draft preview + dual-gate publish. The draft source of truth
+ *  is the workspace file `storefront-draft.json`; the renderer supplies only the workspace id
+ *  and the named publish act. */
+export type StorefrontDraftChannel = 'shopify-draft-theme' | 'static-preview-webhook'
+
+export type StorefrontDraftRequest =
+  | { readonly action: 'preview'; readonly workspaceId: string }
+  | {
+    readonly action: 'publish'
+    readonly workspaceId: string
+    readonly humanApproved: boolean
+    readonly channel?: StorefrontDraftChannel
+    readonly gatewayUrl?: string
+    readonly shopDomain?: string
+    readonly targetThemeId?: string | number
+    readonly pageHandle?: string
+    readonly secretRef?: string
+  }
+
+export interface StorefrontDraftGateViolationView {
+  readonly gateId: string
+  readonly gateGroup: 'ad_hook_continuity' | 'p0_compliance'
+  readonly categoryZh: string
+  readonly field: string
+  readonly offendingSegment: string
+  readonly guidanceZh: string
+}
+
+export interface StorefrontDraftGateView {
+  readonly status: 'PASS' | 'BLOCKED_VETO'
+  readonly publishLocked: boolean
+  readonly continuityPassed: boolean
+  readonly compliancePassed: boolean
+  readonly violations: readonly StorefrontDraftGateViolationView[]
+}
+
+export type StorefrontDraftOutcome =
+  | {
+    readonly state: 'preview'
+    readonly workspaceId: string
+    readonly skuLabel: string
+    readonly marketLabel: string
+    readonly priceSummary: string
+    readonly buildSha256: string
+    readonly srcDoc: string
+    readonly gate: StorefrontDraftGateView
+    readonly publishable: boolean
+  }
+  | {
+    readonly state: 'published'
+    readonly workspaceId: string
+    readonly channel: StorefrontDraftChannel
+    readonly previewUrl: string
+    readonly buildSha256: string
+    readonly auditEventId: string
+    readonly gate: StorefrontDraftGateView
+  }
+  | {
+    readonly state: 'refused'
+    readonly code: string
+    readonly gate?: StorefrontDraftGateView
+    readonly observedRole?: string
+    readonly messageZh?: string
+  }
+
 /** Figma review domain (S023 — 任务内多专家并行审核结果卡): structured review reports plus
  *  their findings. Device-local data behind local-system admission. The caller never
  *  supplies timestamps or ids; the store stamps and mints `RPT-`/`FND-` ids. Finding
@@ -2039,12 +2104,14 @@ export interface ApprovalGrantScope {
 
 /** Ticket 041 / R14 / B03: the one approval answer request. `grantScopes` travels whole or
  *  not at all; accepted answers register the verifiable scopes into the device-local grant
- *  ledger, which then auto-answers covered waits. */
+ *  ledger, which then auto-answers covered waits. `capabilityLease` asks the accepted answer
+ *  to also issue the 30m 4-tuple capability lease for the exact tool/workspace. */
 export interface ApprovalAnswerRequest {
   readonly matterRef: string
   readonly requestId: string
   readonly outcome: 'allowed-once' | 'rejected'
   readonly grantScopes?: readonly ApprovalGrantScope[]
+  readonly capabilityLease?: boolean
 }
 
 /** QDR.P07: the collaboration readout — the list half of the write route.
@@ -3962,6 +4029,9 @@ export interface ApprovalCardView {
   /** Whether this wait can be withdrawn (the asker supplied a cancellation signal). */
   readonly withdrawable: boolean
   readonly raisedAt: string
+  /** W3: the Host relay observed this turn as tainted (external open-world content); the 30m
+   *  capability lease is suspended and cannot be issued for this wait. */
+  readonly turnTainted?: boolean
   readonly summary?: ApprovalSummaryView
   /** T-W6-01: present when this wait is a locally minted chat business action. The dock then
    *  renders the amber 状态待核定 card instead of the tool-call approval copy. */
@@ -5084,6 +5154,8 @@ export interface ServiceProviders {
    *  answers the named store denial. */
   readonly workspaceRulesRead: () => Promise<Response>
   readonly workspaceRulesWrite: (request: WorkspaceRuleWriteRequest) => Promise<Response>
+  /** T6-5 (W3): workspace storefront draft preview + publish behind local-system admission. */
+  readonly storefrontDraftWrite: (request: StorefrontDraftRequest) => Promise<Response>
   /** Figma review domain (S023): review reports + findings under matters/. Same
    *  device-local admission family; absent provider answers the named store denial. */
   readonly reviewRead: () => Promise<Response>

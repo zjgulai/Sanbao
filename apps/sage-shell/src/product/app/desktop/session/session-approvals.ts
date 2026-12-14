@@ -18,6 +18,7 @@ export interface DesktopApprovalCard {
   readonly callId: string | null
   readonly reason: string | null
   readonly withdrawable: boolean
+  readonly turnTainted?: boolean
   readonly summary?: DesktopApprovalSummary
   /** T-W6-01: a locally minted chat business action. Present = the dock renders the amber
    *  状态待核定 card; the technical intent stays in the collapsed diagnostic. */
@@ -87,6 +88,7 @@ export function parseApprovals(input: unknown): DesktopApprovals | null {
       requestId: card.requestId, toolName: card.toolName,
       callId: typeof card.callId === 'string' && card.callId !== '' ? card.callId : null,
       reason: typeof card.reason === 'string' ? card.reason : null, withdrawable: card.withdrawable,
+      ...(card.turnTainted === true ? { turnTainted: true } : {}),
       ...(summary === undefined ? {} : { summary }),
       ...(isRecord(card.businessAction)
         && typeof card.businessAction.actionId === 'string' && card.businessAction.actionId !== ''

@@ -8,6 +8,7 @@ import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 
 import { canonicalJson } from '../../base/canonical-json.js'
+import { normalizeProductSlug } from '../../base/mcp-universal-contract.js'
 import { isRecord } from '../../base/record.js'
 import { writeAtomicJson0600Fsync } from '../../persistence/atomic-json-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
@@ -95,6 +96,14 @@ export function computeCapabilityLeaseKey(tuple: CapabilityLeaseTuple): string |
 
 export function capabilityLeaseStorePath(sageRoot: string): string {
   return join(sageRoot, DATA_FILES.approvalsCapabilityLeases)
+}
+
+/** Stable product slug dimension for a real approval tool name: MCP tools use their connector
+ *  slug, everything else falls in the local product bucket. */
+export function capabilityLeaseProductSlugForTool(toolName: string): string {
+  if (!toolName.startsWith('mcp__')) return 'local'
+  const server = toolName.split('__')[1] ?? ''
+  return normalizeProductSlug(server === '' ? 'mcp' : server)
 }
 
 function parsePersistedLeases(filePath: string): CapabilityLeaseRecord[] {

@@ -29,6 +29,7 @@ export type SessionComposerSlotProps = ComposerProps & {
     requestId: string,
     outcome: 'allowed-once' | 'rejected',
     grantScopes?: readonly DesktopApprovalGrantScope[],
+    capabilityLease?: boolean,
   ) => Promise<SessionControlResult>
   readonly onWithdrawApproval?: (requestId: string) => Promise<SessionControlResult>
   readonly onAnswerClarification?: (
@@ -166,7 +167,10 @@ export function SessionComposerSlot({
         {...(onRetryEstimate === undefined ? {} : { onRetryEstimate })}
         {...(onExpandKnowledgeScope === undefined ? {} : { onExpandKnowledgeScope })}
         {...(onAnswerApproval === undefined ? {} : {
-          onAnswerApproval: (card, outcome, scopes) => onAnswerApproval(card.requestId, outcome, scopes),
+          onAnswerApproval: (card, outcome, scopes, capabilityLease) =>
+            capabilityLease === true
+              ? onAnswerApproval(card.requestId, outcome, scopes, true)
+              : onAnswerApproval(card.requestId, outcome, scopes),
         })}
         {...(onWithdrawApproval === undefined ? {} : {
           onWithdrawApproval: (card) => onWithdrawApproval(card.requestId),

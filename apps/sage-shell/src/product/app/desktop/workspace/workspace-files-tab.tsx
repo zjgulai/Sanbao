@@ -15,9 +15,11 @@ import { StatePanel } from '../ui/state-panel.js'
 import { openDesktopExcelDiff } from '../composer/excel-diff.js'
 import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
 import { UndoWritebackStack } from './undo-writeback-stack.js'
+import { StorefrontDraftSection } from './storefront-draft-section.js'
 
 export interface WorkspaceFilesTabProps {
   readonly workspaceRoot: string
+  readonly workspaceId?: string
   readonly listFiles?: typeof listDesktopFileCandidates
   readonly editDrafts?: DesktopEditDraftSlot
   readonly matterSelected?: boolean
@@ -60,6 +62,7 @@ function isDirectoryEntry(entry: DesktopFileCandidate): boolean {
 /** WSX-03 (ADR-0587): read-only workspace directory browser paired with controlled EditDraftsSection. */
 export function WorkspaceFilesTab({
   workspaceRoot,
+  workspaceId,
   listFiles = listDesktopFileCandidates,
   editDrafts,
   matterSelected = false,
@@ -245,6 +248,7 @@ export function WorkspaceFilesTab({
         {...(editDrafts === undefined ? {} : { slot: editDrafts })}
         {...(onDraftsChanged === undefined ? {} : { onChanged: onDraftsChanged })}
       />
+      {workspaceId === undefined ? null : <StorefrontDraftSection workspaceId={workspaceId} />}
       <section className="workspace-block" aria-label="目录文件只读浏览">
         <p className="workspace-note" role="status">{copy.workspace.filesReadOnlyNotice}</p>
 

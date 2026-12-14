@@ -15,6 +15,8 @@ import { reconcileDesktopOperation, retryDesktopOperation } from '../client/exte
 import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
 import { LifecycleBoundaryLegend, OperationReceiptPanel } from '../knowledge/operation-receipts-view.js'
 import { DIRTY_CLOSE_PROMPT_COPY, createDirtyCloseInterceptor } from './dirty-form-guard.js'
+import { ConnectorSelfHealCard } from './connector-self-heal-card.js'
+import { EffectiveToolsetInspector } from './effective-toolset-inspector.js'
 import type { DesktopMcpServer, DesktopMcpWriteOutcome } from './mcp-actions.js'
 
 export interface ConnectorStateFacts {
@@ -79,6 +81,13 @@ export function ConnectorDrawer({
   const [receipts, setReceipts] = useState<readonly import('../../../../domain/evo-contracts.js').OperationStepReceipt[] | null | undefined>(undefined)
   const title = server.displayName ?? server.serverName
   const boundIds = server.boundKnowledgeBaseIds
+  const probeFailureCode = probe !== null && !probe.ok
+    ? (probe.message !== undefined && probe.message.trim() !== '' ? probe.message : 'connector-probe-failed')
+    : null
+  const stateFailureCode = facts.attention === 'reauth'
+    ? (server.authState === 'revoked' ? 'connector-revoked-401' : 'connector-reauth-required-401')
+    : server.state === 'saved-no-tools' ? 'connector-saved-no-tools-manifest' : null
+  const selfHealCode = probe !== null && probe.ok ? null : probeFailureCode ?? stateFailureCode
   const closeGuard = createDirtyCloseInterceptor({
     isDirty: () => isDirty,
     onCloseImmediate: onClose,
@@ -224,10 +233,14 @@ export function ConnectorDrawer({
             {probe.message !== undefined ? <p className="page-note">{probe.message}</p> : null}
           </div>
           : null}
+        {selfHealCode !== null
+          ? <ConnectorSelfHealCard errorCode={selfHealCode} busy={busy} {...(onProbe === undefined ? {} : { onRecheck: runProbe })} />
+          : null}
       </section>
 
       <section aria-label="暴露工具">
         <h2>暴露工具 <span>{String(server.tools.length)}</span></h2>
+        <EffectiveToolsetInspector tools={server.tools} connectorTitle={title} allowFeedbackAutoPass={server.allowFeedbackWithReadonly === true} />
         {server.tools.length === 0
           ? <p className="page-note">当前没有可见工具。</p>
           : <ul className="extension-tool-list" aria-label="连接工具列表">

@@ -378,4 +378,5 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .state-panel-skeleton { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 180px; margin-bottom: 8px; }
 .sage-desktop .state-panel-skeleton-bar { width: 100%; height: 12px; border-radius: 6px; background: var(--sage-raised); }
 .sage-desktop .state-panel-skeleton-bar:last-child { width: 65%; }`,
+  `.sage-desktop .sg-keyboard-approval-slot { display: flex; flex-direction: column; gap: 8px; }`,
 ].join('\n')

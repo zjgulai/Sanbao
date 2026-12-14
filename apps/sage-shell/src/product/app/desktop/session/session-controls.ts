@@ -54,8 +54,8 @@ async function post(path: string, body: Record<string, unknown>): Promise<Sessio
   }
 }
 
-export const answerDesktopApproval = (matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected', grantScopes?: readonly DesktopApprovalGrantScope[]): Promise<SessionControlResult> =>
-  post(PATHS.approvalAnswer, { matterRef, requestId, outcome, ...(grantScopes === undefined ? {} : { grantScopes }) })
+export const answerDesktopApproval = (matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected', grantScopes?: readonly DesktopApprovalGrantScope[], capabilityLease?: boolean): Promise<SessionControlResult> =>
+  post(PATHS.approvalAnswer, { matterRef, requestId, outcome, ...(grantScopes === undefined ? {} : { grantScopes }), ...(capabilityLease === true ? { capabilityLease: true } : {}) })
 
 export const withdrawDesktopApproval = (matterRef: string, requestId: string): Promise<SessionControlResult> =>
   post(PATHS.approvalWithdraw, { matterRef, requestId })

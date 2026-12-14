@@ -38,6 +38,13 @@
    "services": [
     "agentPresets"
    ]
+  },
+  {
+   "file": "apps/sage-shell/src/host/hardened-mcp-connectors.ts",
+   "services": [
+    "credentials",
+    "tools"
+   ]
   }
  ]
 }
