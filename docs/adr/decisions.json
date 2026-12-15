@@ -26663,6 +26663,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0671",
+      "title": "ADR-0671 · Sage 0.2.8 发布批次升版、Stage 1–3 商业 GA、Wave 1–5 与 T1–T6 生产接线双公证打包及 DMG-06 真机验收",
+      "status": "accepted（2026-12-15）",
+      "date": "2026-12-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "packaging-sage 产品版本由 0.2.7 单调递增至 0.2.8（build 1，arm64，distribution=release，developer-id，notarized=true），保留 0.2.7 历史产物。",
+          "constraints": [
+            "product.json, lib.mjs, and README.md version synchronized to 0.2.8/1",
+            "preserve existing 0.2.7 artifacts in packaging-sage/release/"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在干净冻结源提交上完成 0.2.8 双公证构建、Squirrel 更新源生成与 DMG-06 四阶段真机验收并晋级证据，构建印章注入线上云端 API/官网与独立 Store MCP URL。",
+          "constraints": [
+            "relevantTrackedWorktreeClean must be true",
+            "assemble injects non-secret production OIDC config and cloud commerce/store URL build stamps",
+            "accept-dmg verifies four phases including Gatekeeper open and root seal"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "仅产出并验收 Sage-0.2.8-arm64.dmg，不覆盖 /Applications/Sage.app，亦不触碰用户日常数据根 ~/Library/Application Support/Sage。",
+          "constraints": [
+            "leave /Applications/Sage.app and ~/Library/Application Support/Sage untouched"
+          ]
+        }
+      ]
     }
   ]
 }
