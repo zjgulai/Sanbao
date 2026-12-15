@@ -59,3 +59,14 @@ source: human+ai
 - 每项能力必须分别标注「已实现 / 已接线 / 已在 staging 验证 / 已在生产验证」。源码存在不得写成已上线。
 - 未核实项保持未核实：旧分支真实内容、staging 与生产的 `desktop.store` scope 与 0023 迁移状态、线上目录与销售开关、打包产物实际注入的 scopes、真实 token 下的联调结果。
 - 本记录不授权部署、发布或生产写入。
+
+## W1-1 设计补充（2026-12-16）
+
+W0-4 只读核对确认：生产 Logto 与打包 `oidc-config.json` 都只有 `desktop.commerce.read`，没有 `desktop.store`；生产 Store 代码与 0023 迁移已上线，但 scope 未绑定。故 W1-1 采用以下兼容边界：
+
+1. `desktop.commerce.read` 保持登录与 refresh 的必需 resource scope。
+2. `desktop.store` 由授权请求申请，但作为可选能力；未授予时普通登录、refresh 与个人商务读取不受影响。
+3. Store 调用由服务端返回 `403 desktop-token-scope-denied`；Sage 只透传并在产品文案中说明当前账号没有 Store 权限。
+4. 发布打包配置必须同时包含两个 resource scope，否则构建中止。
+
+验证：登录与 refresh 的 Store 可选用例先红后绿；Commerce 缺失仍拒绝；打包 scope 校验覆盖缺 Commerce、缺 Store 与写入成功。生产 Logto、staging 镜像、目录上架与销售开关不在本轮写入范围。

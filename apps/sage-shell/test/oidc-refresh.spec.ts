@@ -115,6 +115,21 @@ describe('OIDC refresh (A3)', () => {
     expect(await granted.adapter.refreshSession(material())).toMatchObject({ ok: true })
   })
 
+  it('keeps desktop.store optional during refresh', async () => {
+    const idp = fakeIdp()
+    const config = { ...TEST_OIDC_CONFIG, scopes: 'openid profile offline_access desktop.commerce.read desktop.store' }
+    const commerceOnly = makeAdapter(idp, () => Response.json({
+      access_token: idp.accessToken({ sub: 'subject-1', scope: 'openid profile offline_access desktop.commerce.read' }),
+      expires_in: 3600,
+    }), config)
+    expect(await commerceOnly.adapter.refreshSession(material())).toMatchObject({ ok: true })
+    const storeGranted = makeAdapter(idp, () => Response.json({
+      access_token: idp.accessToken({ sub: 'subject-1', scope: 'openid profile offline_access desktop.commerce.read desktop.store' }),
+      expires_in: 3600,
+    }), config)
+    expect(await storeGranted.adapter.refreshSession(material())).toMatchObject({ ok: true })
+  })
+
   it('rotates the refresh token when returned and keeps it when omitted', async () => {
     const idp = fakeIdp()
     const rotated = makeAdapter(idp, () => Response.json({ access_token: idp.accessToken({ sub: 'subject-1' }), expires_in: 600, refresh_token: 'rt-2' }))

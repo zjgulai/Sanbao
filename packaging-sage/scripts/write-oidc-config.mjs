@@ -3,17 +3,34 @@
  * the package instead of producing an app that silently cannot sign in. */
 import { writeFileSync } from 'node:fs'
 
-const output = process.argv[2]
-if (!output) throw new Error('usage: write-oidc-config.mjs <output.json>')
-const required = ['SAGE_OIDC_ISSUER', 'SAGE_OIDC_CLIENT_ID', 'SAGE_OIDC_REDIRECT_URI', 'SAGE_OIDC_RESOURCE']
-const values = {}
-for (const key of [...required, 'SAGE_OIDC_SCOPES', 'SAGE_OIDC_LOGIN_TIMEOUT_MS']) {
-  const value = process.env[key]
-  if (value === undefined || value === '') {
-    if (required.includes(key)) throw new Error('missing packaged OIDC value: ' + key)
-    continue
-  }
-  values[key] = value
+export const REQUIRED_RESOURCE_SCOPES = Object.freeze(['desktop.commerce.read', 'desktop.store'])
+
+export function packagedOidcScopesIssue(scopes) {
+  if (typeof scopes !== 'string' || scopes.trim() === '') return 'missing packaged OIDC value: SAGE_OIDC_SCOPES'
+  const granted = new Set(scopes.trim().split(/\s+/))
+  const missing = REQUIRED_RESOURCE_SCOPES.filter((scope) => !granted.has(scope))
+  return missing.length === 0 ? null : `packaged OIDC scopes missing: ${missing.join(', ')}`
 }
-writeFileSync(output, JSON.stringify(values, null, 2) + '\n', { mode: 0o644 })
-process.stdout.write('oidc config written: ' + output + '\n')
+
+function writePackagedOidcConfig(output, env = process.env) {
+  const required = ['SAGE_OIDC_ISSUER', 'SAGE_OIDC_CLIENT_ID', 'SAGE_OIDC_REDIRECT_URI', 'SAGE_OIDC_RESOURCE']
+  const values = {}
+  for (const key of [...required, 'SAGE_OIDC_SCOPES', 'SAGE_OIDC_LOGIN_TIMEOUT_MS']) {
+    const value = env[key]
+    if (value === undefined || value === '') {
+      if (required.includes(key)) throw new Error('missing packaged OIDC value: ' + key)
+      continue
+    }
+    values[key] = value
+  }
+  const scopeIssue = packagedOidcScopesIssue(values.SAGE_OIDC_SCOPES)
+  if (scopeIssue !== null) throw new Error(scopeIssue)
+  writeFileSync(output, JSON.stringify(values, null, 2) + '\n', { mode: 0o644 })
+  process.stdout.write('oidc config written: ' + output + '\n')
+}
+
+if (process.argv[1] !== undefined && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+  const output = process.argv[2]
+  if (!output) throw new Error('usage: write-oidc-config.mjs <output.json>')
+  writePackagedOidcConfig(output)
+}

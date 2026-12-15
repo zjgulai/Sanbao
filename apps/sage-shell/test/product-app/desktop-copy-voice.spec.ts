@@ -102,6 +102,7 @@ describe('desktop copy voice (B3)', () => {
   it('names the cause by family and never echoes the code', () => {
     expect(describeReasonFamily('identity-refresh-unavailable')).toBe('需要先登录')
     expect(describeReasonFamily('matter-link-access-denied')).toBe('当前账号没有操作权限')
+    expect(describeReasonFamily('desktop-token-scope-denied')).toBe('当前账号没有 Store 权限，请使用已授权账号或联系管理员')
     expect(describeReasonFamily('active-context-stale')).toBe('页面内容已过期，请刷新后再试')
     expect(describeReasonFamily('duplicate-id')).toBe('已经存在相同内容，请换个名称或编号')
     expect(describeReasonFamily('input-selections-limit-reached')).toBe('已经达到数量上限，请精简后再试')
