@@ -889,7 +889,8 @@ const CHECKS = [
     name: 'craft-27',
     remediation:
       'Craft v2.7 五条硬红线里静态可判的四条：禁用态清零 opacity-40/50 类名与 opacity: 0.4 / 0.5 数值'
-      + '（改用 var(--sage-raised) 实色底 + var(--sage-faint) 文本）；不引入 CSS @layer；'
+      + '（代码用 var(--sage-disabled) 底 + var(--sage-disabled-text) 文本，其值必须等于同表面的 raised / faint；'
+      + '明暗文本对比度 >= 4.5:1 由 stitch-27-disabled-contrast.spec.ts 守，本项不测对比度）；不引入 CSS @layer；'
       + 'sharp-electric 浅色 #ffffff 上严禁 #c6f432 作文字或细线；中性灰禁用 color-mix(in oklch, …)，改 oklab。',
     run() {
       return checkCraft27({ files: collectCraftFiles(repoRoot) })

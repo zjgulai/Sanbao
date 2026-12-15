@@ -1942,4 +1942,29 @@
 - **已落地机制**：`gate:sage-data-isolation`（强制约束 `configurePreLockElectronPaths` 在首个 await 前、`prepareSageRootForLockSync` < `acquireStartupLock` < `enforceElectronStartupRootGate` < `ensureSageDirectoriesSync` < `configureElectronPaths` < 最终 `app.whenReady()`，严禁在根门禁通过前执行目录创建与真实路径绑定，ADR-0677）与 `gate:sage-data-isolation-selftest`。
 - **下一版默认动作**：任何涉及数据目录归属判定与交互确认的门禁，必须在隔离的临时存储（如 OS 临时目录）下完成所有弹窗与核验；仅在门禁显式 `proceed` 且完全获准后，才可将真实物理路径绑定给宿主框架并建立目录树。
 
+## P-92 · 设计红线写在文档里，而量它的仪器只覆盖 legacy 别名
 
+
+- **症状**：`DESIGN.md` 明文规定禁用态必须用实色 `raised` 底 + `faint` 字且文本对比度 `>= 4.5:1`。默认主题 `fashion-editorial` 的禁用态实际是已退役的 Figma 冷蓝对（明面 `#edf2f8` / `#b9c5d1`），实测 **1.56:1**；暗面 **2.77:1**。74 条门禁全绿。影响面 36 处，覆盖几乎所有禁用态控件。
+- **根因类**：P-02（仪器假绿）与 P-03（知道没有变成拦住）在**设计面**的合体。三条仪器各少一块：`gate:craft-27` 只禁 `opacity` 写法，其文件头自述「本项不检查对比度实测值」；`test/theme-a2.spec.ts` 里的 AA 对比度断言只对 `style === 'dark'` 的 legacy 别名跑；`test/theme-tokens.spec.ts` 则把已退役的 Figma 调色板钉成「pinned design value」——**被退役的权威仍在受门禁保护，而现行权威只接上了默认主题的一部分角色**。
+- **已落地机制**：`gate:sage-shell-quality`（经 `pnpm run test` 执行新增的 `test/product-app/stitch-27-disabled-contrast.spec.ts`：断言 `disabled === raised`、`disabled-text === faint`、明面两值等于 `DESIGN.md` frontmatter、明暗两面禁用态文本对比度 `>= 4.5:1`；变异自测实测有区分度——把明面改回冷蓝只红 light，把暗面改回 `bubble` 只红 dark）与 `gate:craft-27`（仍只管 `opacity` 等静态禁令，对比度不归它管；其 remediation 已补明 `--sage-disabled` 对与 `raised` / `faint` 的等值关系）。记录见 [禁用态单一来源记录](notes/implemented/surface/2026-12-16-stitch-27-disabled-state-single-source.md)。
+- **下一版默认动作**：一条设计红线必须同时回答三个问题，缺一不写成「已拦住」：① 文档里写了吗；② 量它的仪器叫什么名字；③ **仪器的射程覆盖哪些主题/表面/页面**——凡断言写在 `if (style === ...)`、`if (page === ...)`、`if (mode === ...)` 分支里的，先问分支外是不是零覆盖。另：视觉权威转移时，必须同步点名并退役旧权威的测试锚，否则旧值会以「回归保护」的名义复活。
+
+## P-93 · 绕过官方测试入口直接跑裸 vitest，168 个测试假红
+
+- **症状**：用 `./node_modules/.bin/vitest run` 直接跑 `apps/sage-shell` 的单元段，得到 `25 failed | 575 passed (600)` 文件、`168 failed | 5312 passed` 测试的汇总。失败文件集中在调用 `openBusinessMatterEventStore` 的 spec，错误签名是 `The BusinessMatter store requires Electron 43.3.0 / Node 24.18.1.`。看上去像大面积回归。
+- **根因类**：P-02 的新形态——**仪器用错了入口**。官方入口 `apps/sage-shell/scripts/test.mjs` 用 **Electron 43.3.0 的可执行文件**（`ELECTRON_RUN_AS_NODE=1`）拉起 vitest，所以 `process.versions.electron === '43.3.0'`、`process.versions.node === '24.18.1'`（Electron 43 内置）成立；`openBusinessMatterEventStore` 里的 `assertPinnedRuntime()` 守卫自然放行。裸 `vitest` 则跑在宿主 Node 上，`process.versions.electron` 为 `undefined`，守卫必然抛 `capability-unavailable`。**被测代码没问题，错的是测量它的仪器。**
+- **已落地机制**：`gate:sage-shell-quality`（只经 `pnpm run test` / `pnpm run test:electron` 两个官方入口执行；仓内没有第二个能产出测试结论的入口）。实测：官方入口 `pnpm run test` → **600/600 文件通过、5493 passed / 1 skipped、0 失败**，耗时 113.93s。⚠️ 该机制防的是「错入口」而非「错结论」：它保证 CI 跑的是官方入口，但**人手工排查时仍会绕过它**。因此新增一条纪律（见下条）。
+- **下一版默认动作**：**任何关于「仓库测试是否通过」的结论，只能由官方入口产出**（`pnpm run test` / `pnpm run test:electron`）。直接跑 `vitest` / `jest` / `node --test` 的结果只能当**探索信号**，不得当结论，也不得据此开缺陷票。若用非官方入口得到了与门禁不一致的读数，**先查明入口差异**（运行时版本、`ELECTRON_RUN_AS_NODE`、环境变量、配置文件分段），再谈缺陷。实测本仓的裸 vitest 与官方入口差异高达 168 个测试。- **下一版默认动作**：**任何关于「仓库测试是否通过」的结论，只能由官方入口产出**（`pnpm run test` / `pnpm run test:electron`）。直接跑 `vitest` / `jest` / `node --test` 的结果只能当**探索信号**，不得当结论，也不得据此开缺陷票。若用非官方入口得到了与门禁不一致的读数，**先查明入口差异**（运行时版本、`ELECTRON_RUN_AS_NODE`、环境变量、配置文件分段），再谈缺陷。实测本仓的裸 vitest 与官方入口差异高达 168 个测试。
+
+## P-94 · 并行测试共用安装缓存：一个进程删掉另一个正在读的目录
+
+- **症状**：`pnpm run test:electron` 并行跑 13 个 spec 时，其中 4 个（`desktop-first-run`、`excel-diff-real`、`session-control-real`、`zero-telemetry-cold-start`）报同一个错：`Error: materialize failed (status=null):`——`status=null` 表示子进程**被信号杀**，不是非零退出。单独跑同一个 spec 则 **1 passed / 46.7s / EXIT=0**。差异只有「并行」与「串行」。
+- **根因类**：P-02（仪器假绿）的镜像——**仪器自己互相破坏**。`apps/sage-shell/lib/profile/materialize.js` 的 `defaultInstall()` 把安装产物缓存到**全局共享**路径 `$(tmpdir)/sage-default-install-cache-v1/<cacheKey>`，而 `cacheKey` 由 manifest + lockfile 内容算出；多个 spec 的 profile 内容相同 → **命中同一个 cacheEntry**。其中两处并发不安全：
+  1. 健康检查不通过时 `rm(cacheEntry, { recursive: true, force: true })`——**删掉了另一个并发进程正在 `cp -cRpP` 读取的目录**。
+  2. 填充路径 `rename(stageEntry, cacheEntry)` 与 `existsSync(join(cacheEntry, '.ready'))` 的检查非原子；`stageEntry` 带 `randomUUID` 后缀所以自身不冲突，但与上面那条删除组合后会读到半成品。
+  （[ADR-0631](adr/ADR-0631.md) 与 [2026-12-07 加固记录](notes/implemented/architecture/2026-12-07-decouple-sanbao-ui-figma-authority-uiux-100x.md) 已处理「macOS `dirhelper` 清理缓存导致复用损坏」与「12 小时 TTL + `.ready` 校验」，但**没有覆盖并发互相删除**。）
+- **已落地机制**：暂无仓内判据拦截——这 4 个 spec 的失败目前只在全量并行跑时出现，串行与单跑均绿，所以现有门禁形态看不见它。（`gate:sage-shell-quality` 跑 `pnpm run test:electron` 时会撞上，但它是「4 个失败」的形态，与真实产品缺陷同形。）**本条记录的是「读数」而不是「已拦住」**：在给出稳定复现与判据之前，不得声称该问题已被拦住。
+- **复现性（实测，如实记录）**：① 全量 13 spec 并行 → 4 个失败，全部 `materialize failed (status=null)`，其余 9 个通过；② `excel-diff-real` 单跑 → **1 passed / 46.7s / EXIT=0**；③ 同样 4 个 spec 再并行一次 → `excel-diff-real`、`desktop-first-run`、`zero-telemetry-cold-start` **这次通过**（105.5s / 111.7s / 202.5s），`session-control-real` 失败但错误签名**不同**：`the Sage window did not appear`（`booted:false`，materialize 已成功，真实应用启动后窗口没起来，157s）；④ `session-control-real` **单跑 → 1 passed / 80.3s / EXIT=0**（`booted:true`）。**结论：两类失败都不是稳定复现，是并发/负载相关的偶发。** 全量那一轮 4 个同时失败，说明当时并发与负载把它推到了临界。**不得**把它写成「确定性缺陷」，也**不得**因为「重跑就绿」就当它不存在——`status=null` 的那 4 个在失败时是真实的红。
+- **两类失败必须分开（读数纪律）**：同一次并行里至少有两种形态——(a) `materialize failed (status=null)`（被信号杀，发生在 install/缓存阶段）；(b) `the Sage window did not appear`（materialize 成功，真实应用启动后窗口未出现）。**两者根因不同**，但错误文本都长成「这个 spec 红了」，所以排查时极易被归成一类。分类依据必须是**失败发生在哪一阶段**，不是错误码的大小。
+- **下一版默认动作**：共享缓存目录的**删除**操作必须先确认没有其他读者（原子 rename 到墓碑路径，而不是直接 `rm`）；或者给缓存填充加**进程级互斥锁**（同 cacheKey 串行化）。另外：**「`status=null`」必须被读数层显式区分于「非零退出码」**——前者是被信号杀（多半是并发或超时），后者是进程自己报错；两者混在一起会让排查方向完全跑偏（本轮就差点判成超时）。并且报红时必须带上**当时的机器读数**（并发度、机器负载，见 P-31 同一纪律）。

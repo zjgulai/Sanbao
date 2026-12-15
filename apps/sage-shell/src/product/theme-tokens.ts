@@ -279,6 +279,11 @@ const FASHION_EDITORIAL: SageStyleOverlay = Object.freeze({
   // ADR-0653: DESIGN.md 的 fashion-editorial danger 是 #a83e3e。base light 的 #b44949 被
   // theme-a2-compatibility.json 的 sage/dark 行钉住，所以只在本 overlay 覆盖，不动 base。
   danger: '#a83e3e',
+  // Stitch 2.7 Craft Addendum（DESIGN.md:540/549）：禁用态必须是实色 raised 底 + faint 字，
+  // 禁止透明度降级，文本对比度 >= 4.5:1。此前未覆盖，回落到已退役的 Figma 冷蓝 base
+  // （#edf2f8 / #b9c5d1，实测 1.56:1）。取值等于同表面 raised / faint，调色板变更自动跟随。
+  disabled: '#f4f0e8',
+  'disabled-text': '#656058',
   radius: '10px',
   shadow: '0 10px 28px rgba(17, 17, 17, 0.08), 0 1px 2px rgba(17, 17, 17, 0.04)',
   motion: '160ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -523,8 +528,10 @@ const DARK_STYLE_OVERRIDES: Readonly<Partial<Record<SageStyleName, SageStyleOver
     'brand-action': '#c8102e',
     'brand-action-hover': '#a80d26',
     'tag-text': '#e8b4bc',
-    disabled: '#25211d',
-    'disabled-text': '#6b655c',
+    // Stitch 2.7 Craft Addendum：暗面同样必须用实色 raised + faint（见明面 overlay 注释）。
+    // 此前 disabled 回落成 bubble（#25211d），disabled-text 是未在任何设计源定义的私造值。
+    disabled: '#221f1b',
+    'disabled-text': '#9c9589',
     shadow: '0 14px 36px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.32)',
   }),
   'comfortable-legible': Object.freeze({
