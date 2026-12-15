@@ -184,20 +184,20 @@ describe('default desktop document', () => {
     expect(entry).toContain('createSageWindow(framePolicy)')
     const bootstrap = entry.slice(entry.indexOf('async function bootstrap()'))
     const guard = bootstrap.indexOf('assertDesktopBundleAvailable()')
+    const preLockConfigure = bootstrap.indexOf('configurePreLockElectronPaths(paths)')
     const configure = bootstrap.indexOf('configureElectronPaths(paths)')
     // ADR-0518: the bundled-profile install moved inside reconcileGenerationPairingAtBoot
     // (main/runtime/generation-remint.ts); the call site is the ordering marker now.
     const generationReconcile = bootstrap.indexOf('await reconcileGenerationPairingAtBoot({')
     const ready = bootstrap.indexOf('await app.whenReady()')
     expect(guard).toBeGreaterThan(-1)
-    // TRT-3: the bundle guard moved from before `ensureSageDirectoriesSync` to after
-    // `configureElectronPaths`. The old order let a missing-bundle launch reach the failure
-    // surface with Chromium still writing to the default userData (the same path as the default
-    // data root). What must hold now is that the guard still runs before the first await and
-    // before `app.whenReady()` — it is no longer required to precede directory creation.
-    expect(guard).toBeGreaterThan(configure)
+    // TRT-3: the bundle guard runs after Electron storage is isolated from the target root.
+    // ADR-0675 keeps pre-lock Chromium storage in an OS temp directory, so a missing-bundle
+    // launch never reaches the failure surface with Chromium pointed at a default Sage root.
+    expect(guard).toBeGreaterThan(preLockConfigure)
     expect(guard).toBeLessThan(ready)
-    // `configureElectronPaths` already sits before bootstrap's first await (pinned by the
+    expect(configure).toBeGreaterThan(preLockConfigure)
+    // `configurePreLockElectronPaths` already sits before bootstrap's first await (pinned by the
     // sage-data-isolation gate), so the guard inherits that ordering. Asserting it again here by
     // searching for the literal `await ` would match the prose in this file's own comments.
     expect(bootstrap).toContain('if (app.isPackaged)')
