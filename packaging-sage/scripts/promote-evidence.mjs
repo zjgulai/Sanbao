@@ -11,6 +11,31 @@ import { assertNotarizationReceipt } from './notarization-evidence.mjs'
 export const RELEASE_MANIFEST_PATH = 'docs/notes/implemented/packaging/evidence/current-release-manifest.json'
 const PHASES = { firstLaunch: 'first-save', restart: 'restart', knowledge: 'knowledge' }
 const PNG_SIGNATURE = Buffer.from('89504e470d0a1a0a', 'hex')
+const REQUIRED_PRODUCT_FIELDS = ['name', 'bundleId', 'version', 'build', 'architecture', 'distribution', 'trialBuild']
+const OPTIONAL_PRODUCT_FIELDS = ['updateFeedUrl', 'cloudCommerceBaseUrl', 'cloudCommerceWebsiteUrl', 'cloudStoreMcpUrl']
+
+/** Validate installed `sage-build.json` product metadata against packaging config.
+ * Optional build-stamp URL fields written by ADR-0663/0665 are admitted only as non-empty
+ * strings; unknown fields remain a hard failure. Returns the normalized product object for
+ * evidence promotion so release metadata keeps the same optional fields it shipped. */
+export function assertInstalledProductMetadata(metadataProduct, expectedProduct, label = 'installed product') {
+  assert.ok(metadataProduct !== null && typeof metadataProduct === 'object' && !Array.isArray(metadataProduct),
+    `${label} metadata must be an object`)
+  for (const key of REQUIRED_PRODUCT_FIELDS) {
+    assert.equal(metadataProduct[key], expectedProduct[key], `${label} ${key} must match packaging config`)
+  }
+  for (const [key, value] of Object.entries(metadataProduct)) {
+    if (REQUIRED_PRODUCT_FIELDS.includes(key)) continue
+    assert.ok(OPTIONAL_PRODUCT_FIELDS.includes(key), `${label} carries unknown field ${key}`)
+    assert.equal(typeof value, 'string', `${label} ${key} must be a string`)
+    assert.ok(value.trim() !== '', `${label} ${key} must be non-empty`)
+  }
+  return Object.fromEntries([
+    ...REQUIRED_PRODUCT_FIELDS.map(key => [key, expectedProduct[key]]),
+    ...OPTIONAL_PRODUCT_FIELDS.filter(key => Object.hasOwn(metadataProduct, key))
+      .map(key => [key, metadataProduct[key]]),
+  ])
+}
 
 function inputFile(root, path, label) {
   assert.equal(typeof path, 'string', `${label} path is required`)
@@ -87,7 +112,7 @@ export function promoteEvidence({ repoRoot, dmg, acceptance, replace = false }) 
     name: config.productName, bundleId: config.bundleId, version: config.version, build: config.build,
     architecture: config.arch, distribution: config.distribution, trialBuild: config.trialBuild,
   }
-  assert.deepEqual(metadata.product, product, 'installed product must match packaging config')
+  const metadataProduct = assertInstalledProductMetadata(metadata.product, product)
   assert.equal(treeDigest(installed), receipt.app.treeSha256, 'installed tree changed after acceptance')
   execFileSync('git', ['-C', root, 'merge-base', '--is-ancestor', commit, 'HEAD'], { stdio: ['ignore', 'pipe', 'pipe'] })
 
@@ -145,7 +170,7 @@ export function promoteEvidence({ repoRoot, dmg, acceptance, replace = false }) 
   }
   const receiptRef = put('dmg-receipt.json', jsonBytes(receipt))
   const metadataRef = put('sage-build.json', jsonBytes({ schemaVersion: metadata.schemaVersion,
-    product, source: { commit, relevantTrackedWorktreeClean: true } }))
+    product: metadataProduct, source: { commit, relevantTrackedWorktreeClean: true } }))
   let notarizationRef
   let acceptanceNotarization
   let acceptanceGatekeeper

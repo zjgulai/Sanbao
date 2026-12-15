@@ -35,7 +35,13 @@ export async function withEvidence(callback) {
     writeJson(join(installedApp, 'Contents/Resources/sage-build.json'), {
       schemaVersion: 4,
       product: { name: config.productName, bundleId: config.bundleId, version: config.version,
-        build: config.build, architecture: config.arch, distribution: config.distribution, trialBuild: config.trialBuild },
+        build: config.build, architecture: config.arch, distribution: config.distribution, trialBuild: config.trialBuild,
+        ...(config.distribution === 'release' ? {
+          updateFeedUrl: 'https://sagegogo.com/releases/latest-mac.json',
+          cloudCommerceBaseUrl: 'https://sagegogo.com',
+          cloudCommerceWebsiteUrl: 'https://sagegogo.com',
+          cloudStoreMcpUrl: 'https://store.sagegogo.com/mcp/v1',
+        } : {}) },
       source: { commit, relevantTrackedWorktreeClean: true },
     })
     const tree = treeDigest(installedApp)

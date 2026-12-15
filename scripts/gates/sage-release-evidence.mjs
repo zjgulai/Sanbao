@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { lstatSync, readFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { RELEASE_MANIFEST_PATH } from '../../packaging-sage/scripts/promote-evidence.mjs'
+import { RELEASE_MANIFEST_PATH, assertInstalledProductMetadata } from '../../packaging-sage/scripts/promote-evidence.mjs'
 import { assertDmgReceipt } from '../../packaging-sage/scripts/accept-dmg.mjs'
 import { assertNotarizationReceipt } from '../../packaging-sage/scripts/notarization-evidence.mjs'
 import { assertDirectory, assertInside, assertRegularFile, loadConfig, sha256Bytes } from '../../packaging-sage/scripts/lib.mjs'
@@ -95,7 +95,7 @@ export function checkSageReleaseEvidence(repoRoot) {
     assert.deepEqual(receipt.signing, manifest.signing, 'recorded signing declaration')
     assert.deepEqual(manifest.product, product, 'recorded product declaration')
     assert.equal(metadata.schemaVersion, 4, 'recorded metadata schema')
-    assert.deepEqual(metadata.product, product, 'metadata product')
+    assertInstalledProductMetadata(metadata.product, product, 'metadata product')
     assert.deepEqual(metadata.source, manifest.source, 'metadata source')
     assert.equal(acceptance.expectedSourceCommit, manifest.source.commit, 'expected source commit')
     assert.equal(acceptance.artifact.sourceCommit, manifest.source.commit, 'observed source commit')

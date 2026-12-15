@@ -25,6 +25,13 @@ test('promotes allowlisted JSON summaries and unchanged screenshots without runt
     assert.equal(manifest.artifact.sha256, sha256File(dmg))
     assert.equal(manifest.product.distribution, productConfig.distribution)
     assert.equal(manifest.product.trialBuild, productConfig.trialBuild)
+    const promotedMetadata = JSON.parse(readFileSync(join(repo, manifest.metadataRef), 'utf8'))
+    if (productConfig.distribution === 'release') {
+      assert.equal(promotedMetadata.product.updateFeedUrl, 'https://sagegogo.com/releases/latest-mac.json')
+      assert.equal(promotedMetadata.product.cloudCommerceBaseUrl, 'https://sagegogo.com')
+      assert.equal(promotedMetadata.product.cloudCommerceWebsiteUrl, 'https://sagegogo.com')
+      assert.equal(promotedMetadata.product.cloudStoreMcpUrl, 'https://store.sagegogo.com/mcp/v1')
+    }
     if (BATCH_NOTARIZED) {
       assert.equal(manifest.notarizationRef, manifest.receiptRef.replace('dmg-receipt.json', 'dmg-notarization-receipt.json'))
       const notarization = JSON.parse(readFileSync(join(repo, manifest.notarizationRef), 'utf8'))
