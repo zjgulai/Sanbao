@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 4,
+  "product": {
+    "name": "Sage",
+    "bundleId": "com.lute.sage",
+    "version": "0.2.9",
+    "build": "1",
+    "architecture": "arm64",
+    "distribution": "release",
+    "trialBuild": false,
+    "updateFeedUrl": "https://sagegogo.com/releases/latest-mac.json",
+    "cloudCommerceBaseUrl": "https://sagegogo.com",
+    "cloudCommerceWebsiteUrl": "https://sagegogo.com",
+    "cloudStoreMcpUrl": "https://store.sagegogo.com/mcp/v1"
+  },
+  "source": {
+    "commit": "56b36d2df1048cae625a65adbe503000ab6761ed",
+    "relevantTrackedWorktreeClean": true
+  }
+}

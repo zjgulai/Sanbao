@@ -39,4 +39,16 @@ source: human+ai
 
 ## Verification
 
-- 冻结源提交与双公证流水线待执行后回填：冻结提交 SHA、Apple `.app`/`.dmg` 公证 `submissionId`、`Sage-0.2.9-arm64.dmg` 与 `Sage-0.2.9-mac.zip` SHA-256、`latest-mac.json`、四阶段 `DMG-06` 验收结果、`promote-evidence` 目录与最终门禁读数。
+- 干净冻结源提交：`56b36d2df1048cae625a65adbe503000ab6761ed`（包含 `ffd9cf494` ADR-0673 根锁修复、审查加固提交与 `1ff26db76` 升版）；`sage-build.json` 记录 `version=0.2.9`、`build=1`、`source.relevantTrackedWorktreeClean=true`、`cloudCommerceBaseUrl=https://sagegogo.com`、`cloudCommerceWebsiteUrl=https://sagegogo.com`、`cloudStoreMcpUrl=https://store.sagegogo.com/mcp/v1`、`updateFeedUrl=https://sagegogo.com/releases/latest-mac.json`。
+- 构建与装配：`(cd apps/sage-shell && pnpm run build)` 退出码 0；`CI=1 bash packaging-sage/produce-inputs.sh --replace` 退出码 0；`bash packaging-sage/assemble.sh --app-runtime packaging-sage/staging/input/app-runtime --profile-template packaging-sage/staging/input/profile-template --output packaging-sage/staging/Sage.app --replace` 退出码 0。
+- Developer ID 签名：`bash packaging-sage/sign.sh --app packaging-sage/staging/Sage.app --execute --identity-sha256 9DE5A8E61BF417997A5FD4A62CF3417A4E92492C39B699390156B624545D62E9` 退出码 0，signer 为 `Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)`（sha256 `9de5a8e61bf417997a5fd4a62cf3417a4e92492c39b699390156b624545d62e9`）。
+- 双目标公证与 staple：
+  - `.app`：submission `714a8543-33ed-4ea0-a07a-663a15031658`，Status `Accepted`，stapledAt `2026-12-15T12:01:13.558Z`，targetSha256 `20e52f60f8feeb80e3c855e6860aa99c0be880c6f0d2854096e0d9a599f97a30`（`packaging-sage/staging/Sage.app.notarization-receipt.json`）。
+  - `.dmg`：submission `0d8eaea7-bb37-4341-882d-8942b6f028ae`，Status `Accepted`，stapledAt `2026-12-15T12:19:33.694Z`，targetSha256 `5fc278b3eff2684b3fb65b0b8290ed52e91d48e29cd466709d0d52c9787e2652`（`packaging-sage/release/Sage-0.2.9-arm64.dmg.notarization-receipt.json`）。
+- 产物摘要：
+  - `packaging-sage/release/Sage-0.2.9-arm64.dmg`：657464541 bytes，sha256 `5fc278b3eff2684b3fb65b0b8290ed52e91d48e29cd466709d0d52c9787e2652`。
+  - `packaging-sage/release/Sage-0.2.9-mac.zip`：471928545 bytes，sha256 `53f07e80ce3014818f821817f20b881c607c9657361e9596717242f8b510fd0a`。
+  - `packaging-sage/release/latest-mac.json`：642 bytes，sha256 `c48cdcddd29f9645608e2a29e27a2e7da80964e1dc4d783ba103487c2b429b10`，`version=0.2.9`，url `https://sagegogo.com/releases/Sage-0.2.9-mac.zip`，zip sha256 一致。
+- DMG-06 验收：`node packaging-sage/scripts/accept-dmg.mjs --dmg packaging-sage/release/Sage-0.2.9-arm64.dmg --evidence packaging-sage/staging/dmg-06-acceptance-0-2-9-20261215-2019 --expect-source-commit 56b36d2df1048cae625a65adbe503000ab6761ed` 退出码 0，`passed=true`，firstLaunch/restart/knowledge/gatekeeper 四阶段 ready，`spctl` 为 `accepted / source=Notarized Developer ID`，`stapledTargets=["app","dmg"]`，`cleanup.*` 全部为 `true`。
+- 证据晋级：`node packaging-sage/scripts/promote-evidence.mjs --dmg packaging-sage/release/Sage-0.2.9-arm64.dmg --acceptance packaging-sage/staging/dmg-06-acceptance-0-2-9-20261215-2019/acceptance-result.json --replace` 退出码 0，写入 `docs/notes/implemented/packaging/evidence/5fc278b3eff2684b3fb65b0b8290ed52e91d48e29cd466709d0d52c9787e2652-4ae947a72f31aa7a/` 并更新 `current-release-manifest.json`（source commit `56b36d2df1048cae625a65adbe503000ab6761ed`、appTreeSha256 `20e52f60f8feeb80e3c855e6860aa99c0be880c6f0d2854096e0d9a599f97a30`）。
+- 本机隔离：按 A2 边界仅写入 `packaging-sage/staging/` 与 `packaging-sage/release/`；未覆盖 `/Applications/Sage.app`，未读写用户日常数据根 `~/Library/Application Support/Sage`，`packaging-sage/release/Sage-0.2.8-*` 历史产物保留。
