@@ -56,9 +56,22 @@ W1-1 将 `desktop.commerce.read` 保持为登录与 refresh 必需 scope，将 `
 - 装配：`bash packaging-sage/assemble.sh --app-runtime packaging-sage/staging/input/app-runtime --profile-template packaging-sage/staging/input/profile-template --output packaging-sage/staging/Sage.app --replace` 退出码 0，产出 `Sage 0.2.11 (1) arm64`，45965 文件，bundle identity 与 MCP build capability 校验通过。
 - 注入的 OIDC 配置：`SAGE_OIDC_SCOPES=openid profile desktop.commerce.read desktop.store offline_access`，`SAGE_OIDC_RESOURCE=https://api.sagegogo.com`。
 - 签名：`bash packaging-sage/sign.sh --app packaging-sage/staging/Sage.app --execute --identity-sha256 9DE5A8E61BF417997A5FD4A62CF3417A4E92492C39B699390156B624545D62E9` 退出码 0，signer 为 `Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)`（sha256 `9de5a8e61bf417997a5fd4a62cf3417a4e92492c39b699390156b624545d62e9`），签名计划对 45965 文件、33 个 Mach-O 校验通过。
-- 公证、DMG、更新源、DMG-06 验收、根归属矩阵与证据晋级：进行中，读数待回填。
+- 公证、DMG、更新源、DMG-06 验收、根归属矩阵与证据晋级：已完成，读数见下。
 - 真实 token 联调：未验证（本轮没有可用的已授权用户 token 通道）。
 - 生产目录状态：8 项全部 `preparing`，`StoreBetaAccess` 0 行，销售开关 false；本批次未修改。
+
+### 双公证与产物摘要
+
+- `.app` 公证：submission `69c7b466-f4ea-47e5-9faf-12981493606d`，Status `Accepted`，stapledAt `2026-12-15T18:41:31.771Z`，targetSha256 `ffb18e72d185e919a1b75ec6351a367a40bca0ebafccf458f4843da0577c4ce0`（`packaging-sage/staging/Sage.app.notarization-receipt.json`）；`xcrun stapler validate` 与 `codesign --verify --deep --strict` 均通过。
+- `.dmg` 公证：submission `8165b55a-69b4-4f1e-b4cc-fba787c6b05e`，Status `Accepted`，stapledAt `2026-12-15T20:59:34.521Z`，targetSha256 `8a7dae06b0f4239ae51d6d260fb5c38f49cba4af2e15a4ddf66b59d0d37135c1`（`packaging-sage/release/Sage-0.2.11-arm64.dmg.notarization-receipt.json`）；`xcrun stapler validate` 通过，manifest 已按 staple 后字节重写。
+- 产物：
+  - `packaging-sage/release/Sage-0.2.11-arm64.dmg`：656,611,002 字节，sha256 `8a7dae06b0f4239ae51d6d260fb5c38f49cba4af2e15a4ddf66b59d0d37135c1`。
+  - `packaging-sage/release/Sage-0.2.11-mac.zip`：471,929,702 字节，sha256 `eb42cb736d4f0b0946fd63d3286f14aeabaaa1a048dbe621c963510be06547c2`。
+  - `packaging-sage/release/latest-mac.json`：650 字节，`version=0.2.11`，`url=https://sagegogo.com/releases/Sage-0.2.11-mac.zip`，zip sha256 一致。
+- DMG-06 验收：`node packaging-sage/scripts/accept-dmg.mjs --dmg packaging-sage/release/Sage-0.2.11-arm64.dmg --evidence packaging-sage/staging/dmg-06-acceptance-0-2-11-20261216-0501 --expect-source-commit 0eafcc38f80e432e4cd76cc9d0c93d5821d51454` 退出码 0，`kind=sage.packaged-acceptance.v1`、`passed=true`；firstLaunch / restart / knowledge / gatekeeper 四阶段齐备，`cleanup.*` 全部为 `true`（进程组已空、CDP 端口已关、镜像已卸载）。
+- 证据晋级：`node packaging-sage/scripts/promote-evidence.mjs --dmg packaging-sage/release/Sage-0.2.11-arm64.dmg --acceptance packaging-sage/staging/dmg-06-acceptance-0-2-11-20261216-0501/acceptance-result.json --replace` 退出码 0，写入内容寻址目录 `docs/notes/implemented/packaging/evidence/8a7dae06…-44f4f311b6787146/` 并更新 `current-release-manifest.json`（source commit `0eafcc38f80e432e4cd76cc9d0c93d5821d51454`、appTreeSha256 `ffb18e72d185e919a1b75ec6351a367a40bca0ebafccf458f4843da0577c4ce0`）。
+- 签名 App 根归属矩阵复验：`node scripts/acceptance/root-ownership-matrix.mjs --app packaging-sage/staging/Sage.app --out docs/evidence/2026-12-16-signed-0-2-11-root-ownership-matrix.json --expect-source-commit 0eafcc38f80e432e4cd76cc9d0c93d5821d51454` 退出码 0，`summary={verified:6, partial:16, gap:0}`；未登录业务拒绝全部成立（`signedOutConfirmed=true`、`businessRouteDenied=true`、credentialVaultAbsent、businessConfigPathsAbsent），旧根零写入缺口未出现。
+- 本机隔离：只写入 `packaging-sage/staging/` 与 `packaging-sage/release/`；未覆盖 `/Applications/Sage.app`，未读写用户日常数据根 `~/Library/Application Support/Sage`，未改动 Keychain 项；`0.2.10` 及更早产物保留。
 
 ### 门禁读数（2026-12-16，`pnpm run gate:full`，隔离 worktree）
 
