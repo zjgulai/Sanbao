@@ -49,4 +49,21 @@ W1-1 将 `desktop.commerce.read` 保持为登录与 refresh 必需 scope，将 `
 
 ## Verification
 
-待回填：冻结源提交、门禁结果、构建命令、签名与公证 submission、DMG-06 验收、根归属矩阵、产物 SHA-256、证据晋级与发布结果。
+### 已确认读数（2026-12-16）
+
+- 冻结源提交：`0eafcc38f80e432e4cd76cc9d0c93d5821d51454`（`release/0.2.11`，含 ADR-0679、W1-1、ADR-0680 与打包清单分母修复）。
+- 桌面构建：`pnpm --dir apps/sage-shell run build` 退出码 0；`CI=1 bash packaging-sage/produce-inputs.sh --replace` 退出码 0，profile generation `sage-0-2-11-build-1-arm64`，profile 模板 43556 文件、16 个 Mach-O 均 arm64，运行时 2149 文件、2 个 Mach-O 均 arm64。
+- 装配：`bash packaging-sage/assemble.sh --app-runtime packaging-sage/staging/input/app-runtime --profile-template packaging-sage/staging/input/profile-template --output packaging-sage/staging/Sage.app --replace` 退出码 0，产出 `Sage 0.2.11 (1) arm64`，45965 文件，bundle identity 与 MCP build capability 校验通过。
+- 注入的 OIDC 配置：`SAGE_OIDC_SCOPES=openid profile desktop.commerce.read desktop.store offline_access`，`SAGE_OIDC_RESOURCE=https://api.sagegogo.com`。
+- 签名：`bash packaging-sage/sign.sh --app packaging-sage/staging/Sage.app --execute --identity-sha256 9DE5A8E61BF417997A5FD4A62CF3417A4E92492C39B699390156B624545D62E9` 退出码 0，signer 为 `Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)`（sha256 `9de5a8e61bf417997a5fd4a62cf3417a4e92492c39b699390156b624545d62e9`），签名计划对 45965 文件、33 个 Mach-O 校验通过。
+- 公证、DMG、更新源、DMG-06 验收、根归属矩阵与证据晋级：进行中，读数待回填。
+- 真实 token 联调：未验证（本轮没有可用的已授权用户 token 通道）。
+- 生产目录状态：8 项全部 `preparing`，`StoreBetaAccess` 0 行，销售开关 false；本批次未修改。
+
+### 门禁读数（2026-12-16，`pnpm run gate:full`，隔离 worktree）
+
+66/73 通过。失败项分两类：
+
+- 真实回归并已修复：打包契约自测写死 19 个入口与 15 个 pure，新增第 21 个测试后需同步分母；修复提交 `0eafcc38`，自测 6/6 通过。
+- 发布链正常前置：`sage-release-evidence` 要求当前清单指向 `Sage-0.2.11-arm64.dmg`，只有本批 DMG 产出并晋级后才成立。
+- 环境前置未满足：隔离 worktree 缺 `vendor/dsh-desktop` 检出文件（`expert-registry-bundles`）、缺 Electron 运行时的 `apps/sage-shell/lib` 构建产物（`sage-shell-quality`）、缺冷启动运行时观察（`zero-telemetry`）、产品窗口未在调试端口出现（`sage-idle-render`）。这些不是本批次代码回归；vendor 已按 pin 固定到 `62c600f8` 与 `b830ec95`，Electron 运行时复用同版本 `43.3.0`。
