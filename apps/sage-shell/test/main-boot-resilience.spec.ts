@@ -16,6 +16,12 @@ const electronMock = vi.hoisted(() => {
       listeners.get(event)?.delete(listener)
       return app
     },
+    emit(event: string, ...args: unknown[]) {
+      for (const listener of [...(listeners.get(event) ?? [])]) listener(...args)
+    },
+    resetListeners() {
+      listeners.clear()
+    },
   }
   return {
     app,
@@ -42,7 +48,9 @@ vi.mock('electron', () => ({
   shell: { showItemInFolder: () => undefined },
 }))
 
-import { bindMainQuitLifecycle, requireUpdateDrainReleased } from '../src/main/main-boot-resilience.js'
+import { bindMainQuitLifecycle, installElectronStartupQuitGuard, requireUpdateDrainReleased } from '../src/main/main-boot-resilience.js'
+import { handleBootFailureShutdown } from '../src/main/shell/root-lifecycle.js'
+import { createStartupOwnerRegistry } from '../src/main/shell/startup-quit-guard.js'
 
 function lifecycleInput(overrides: Partial<Parameters<typeof bindMainQuitLifecycle>[0]> = {}) {
   const events: string[] = []
@@ -113,10 +121,81 @@ describe('main quit lifecycle relaunch discipline', () => {
     expect(quitHarness.events).not.toContain('release')
   })
 
-  it('requireUpdateDrainReleased aborts update install only when the lock was kept', async () => {
+  it('requireUpdateDrainReleased requires an explicit released result', async () => {
     await expect(requireUpdateDrainReleased(async () => ({ state: 'released', branch: 'quit' }))).resolves.toBeUndefined()
-    await expect(requireUpdateDrainReleased(null)).resolves.toBeUndefined()
+    await expect(requireUpdateDrainReleased(null)).rejects.toThrow('update drain is unavailable')
     await expect(requireUpdateDrainReleased(async () => ({ state: 'lock-kept', branch: 'quit', failures: ['host: stuck'] })))
       .rejects.toThrow('data-root lock was kept')
+    await expect(requireUpdateDrainReleased(async () => ({ state: 'unknown' }))).rejects.toThrow('did not report released')
+    await expect(requireUpdateDrainReleased(async () => undefined)).rejects.toThrow('did not report released')
+  })
+
+  it('drains startup owners, stops the host, closes persistence, then releases the lock', async () => {
+    const events: string[] = []
+    const result = await handleBootFailureShutdown({
+      host: { stopWithFacts: async () => { events.push('host'); return { state: 'stopped' } } },
+      stopOwners: async () => { events.push('owners'); return { state: 'drained' } },
+      closePersistence: () => { events.push('persistence') },
+      releaseLock: () => { events.push('release') },
+    })
+    expect(result).toEqual({ state: 'released', branch: 'boot-failure' })
+    expect(events).toEqual(['owners', 'host', 'persistence', 'release'])
+  })
+
+  it('keeps the lock when owner drain fails but still stops the host and closes persistence', async () => {
+    const events: string[] = []
+    const released = vi.fn()
+    const result = await handleBootFailureShutdown({
+      host: { stopWithFacts: async () => { events.push('host'); return { state: 'stopped' } } },
+      stopOwners: async () => ({ state: 'locked', failures: [{ name: 'automation', reason: 'timer stuck' }] }),
+      closePersistence: () => { events.push('persistence') },
+      releaseLock: released,
+    })
+    expect(result).toEqual({ state: 'lock-kept', branch: 'boot-failure', failures: ['automation: timer stuck'] })
+    expect(events).toEqual(['host'])
+    expect(released).not.toHaveBeenCalled()
+  })
+
+  it('turns a throwing owner drain into a kept lock while still stopping the host', async () => {
+    const released = vi.fn()
+    const hostStop = vi.fn(async () => ({ state: 'stopped' as const }))
+    const result = await handleBootFailureShutdown({
+      host: { stopWithFacts: hostStop },
+      stopOwners: async () => { throw new Error('owner drain failed') },
+      releaseLock: released,
+    })
+    expect(result).toEqual({ state: 'lock-kept', branch: 'boot-failure', failures: ['startup-owners: owner drain failed'] })
+    expect(hostStop).toHaveBeenCalledTimes(1)
+    expect(released).not.toHaveBeenCalled()
+  })
+
+  it('drains registered startup owners in dispatch-first order', async () => {
+    const events: string[] = []
+    const registry = createStartupOwnerRegistry()
+    registry.register('w4-main', () => { events.push('w4-main') })
+    registry.register('companion-browser', () => { events.push('companion-browser') })
+    registry.register('inbox', () => { events.push('inbox') })
+    registry.register('automation', () => { events.push('automation') })
+    expect(await registry.drain()).toEqual({ state: 'drained' })
+    expect(events).toEqual(['inbox', 'automation', 'companion-browser', 'w4-main'])
+  })
+
+  it('electron startup guard drains owners, stops the host, and closes persistence on early before-quit', async () => {
+    electronMock.app.resetListeners()
+    electronMock.app.exit.mockClear()
+    const events: string[] = []
+    const guard = installElectronStartupQuitGuard(() => ({
+      stopWithFacts: async () => { events.push('host'); return { state: 'stopped' as const } },
+    }))
+    guard.registerOwner('automation', () => { events.push('automation') })
+    guard.registerOwner('inbox', () => { events.push('inbox') })
+    guard.registerPersistenceClose(() => { events.push('persistence') })
+    const preventDefault = vi.fn()
+    electronMock.app.emit('before-quit', { preventDefault })
+    await vi.waitFor(() => expect(electronMock.app.exit).toHaveBeenCalledWith(0))
+    expect(preventDefault).toHaveBeenCalledTimes(1)
+    expect(guard.isQuitRequested()).toBe(true)
+    expect(events).toEqual(['inbox', 'automation', 'host', 'persistence'])
+    guard.dispose()
   })
 })

@@ -28,10 +28,10 @@ source: human+ai
 
 按 [ADR-0673](../../../adr/ADR-0673.md) 落地四项改动：
 
-1. `root-lock.ts` 新增 `isRootLockHolderAlive`（`process.kill(pid, 0)` + `ps -p <pid> -o lstart=` 启动时间核验防 PID 复用）；`root-lock-startup.ts` 将拒绝结果拆为 `holder-alive` / `holder-stale` / `record-invalid`，保持残留锁不自动删除、不自动接管。
+1. `root-lock.ts` 新增 `isRootLockHolderAlive`（`process.kill(pid, 0)` + `ps -p <pid> -o lstart=` 启动时间核验防 PID 复用），仅 `ESRCH` 视为死 PID，`EPERM` 与其他探测失败按 fail-closed 视为存活；`root-lock-startup.ts` 将拒绝结果拆为 `holder-alive` / `holder-stale` / `record-invalid`，保持残留锁不自动删除、不自动接管。
 2. 新增 `root-lock-recovery.ts`，将启动拒绝弹窗改为 `showMessageBox`：活体只提供「打开数据目录 / 退出」；残留提供「打开数据目录 / 选择独立新空目录启动 / 退出」，空目录重启复用 `prepareCleanRootRestart` 与 `--sage-root`。
-3. 新增 `startup-quit-guard.ts`，在 `acquireStartupLock` 成功后立即安装启动期 `before-quit` 与 `process` `exit` 守卫；`main()` 将 `bindMainQuitLifecycle` 提前到窗口加载前并在接管后解除守卫。
-4. `finishQuit(relaunch)` 仅在 `stopCoordinator.stop('quit')` 返回 `released` 时调用 `app.relaunch()`，`lock-kept` 时提示「Sage 无法安全重启」而不重启；窗口恢复耗尽走同一生命周期；自动更新经 `requireUpdateDrainReleased` 在 `lock-kept` 时中止；安全模式仅在 `bootStop.state === 'released'` 时可提供；`mcpRestartHost` 缺少 `scheduleHostRestart` 时返回 `host-restart-unavailable`。
+3. 新增 `startup-quit-guard.ts`，在 `acquireStartupLock` 成功后立即安装启动期 `before-quit` 与 `process` `exit` 守卫：按 quit-drain 顺序排空已注册启动 writer（inbox、automation、mobile-bridge、OIDC loopback、session streams、companion browser、w4-main），再停止 Host，并在全部干净后关闭持久化 store 再释放锁；quit 请求后 `main()` 不再启动新 owner，守卫在 `bindMainQuitLifecycle` 接管时解除且不再延迟退出，`bootstrap().catch` 走同一排空与持久化关闭路径。
+4. `finishQuit(relaunch)` 仅在 `stopCoordinator.stop('quit')` 返回 `released` 时调用 `app.relaunch()`，`lock-kept` 时提示「Sage 无法安全重启」而不重启；窗口恢复耗尽走同一生命周期；自动更新经 `requireUpdateDrainReleased` 仅在显式 `released` 时安装；安全模式仅在 `bootStop.state === 'released'` 时可提供；`mcpRestartHost` 在缺少或拒绝 `scheduleHostRestart` 时返回 `host-restart-unavailable`。
 
 ## Alternatives considered
 
@@ -48,7 +48,7 @@ source: human+ai
 ## Verification
 
 - `cd apps/sage-shell && ./node_modules/.bin/tsc --noEmit`：退出码 0。
-- 定向 9 套件 56 项全部通过（`node scripts/test.mjs run test/root-lock.spec.ts test/root-lock-recovery.spec.ts test/main-boot-resilience.spec.ts test/root-lock-cross-process.spec.ts test/quit-drain.spec.ts test/root-startup-gate.spec.ts test/bundled-profile.spec.ts test/startup-failure.spec.ts test/wave-d-updater-and-i18n.spec.ts`）：`9 passed (9)` / `56 passed (56)`，含死 PID `stale（pid 999999，进程已不存在）` 分类、PID 复用时间校验、只读恢复弹窗、启动期退出守卫与 `lock-kept` 拒绝重启用例。
+- 审查修复后定向 10 套件 69 项全部通过（`node scripts/test.mjs run test/root-lock.spec.ts test/root-lock-recovery.spec.ts test/main-boot-resilience.spec.ts test/bc18-root-ownership-wiring.spec.ts test/quit-drain.spec.ts test/root-lock-cross-process.spec.ts test/root-startup-gate.spec.ts test/bundled-profile.spec.ts test/startup-failure.spec.ts test/wave-d-updater-and-i18n.spec.ts`）：`10 passed (10)` / `69 passed (69)`，含 EPERM/ESRCH 存活分类、启动 owner 排空顺序、持久化关闭先于释锁、handoff dispose 抑制延迟退出、显式 `released` 更新门禁用例。
 - `node scripts/test.mjs run --config vitest.electron.config.ts test/session-control-real.spec.ts`：`1 passed (1)`（54.9s，probe 输出 `booted: true`、`fatal: null`）。首次 `pnpm run gate` 中该 Electron 用例因并行另一条全量门禁叠加至 load 17.91 出现超时抖动失败；独立复跑通过。
 - `CI=1 pnpm run gate`（仅将 Electron 用例串行化以减少机器争抢）：退出码 0，`72/72 项通过`（`objects: expected=1195, discovered=1195, checked=1195, skipped=0, failed=0`），耗时 6m23s；仅 `sage-release-worktree-clean`、`sage-idle-render` 属 full/strict 未覆盖项。
-- `node scripts/gates/adr-agent-records.mjs`：`PASS 扫描 673 篇 ADR；有决策块 552 篇；豁免 121 篇；共 2641 条 machine-readable decision`。
+- `node scripts/gates/adr-agent-records.mjs`：`PASS 扫描 674 篇 ADR；有决策块 553 篇；豁免 121 篇；共 2644 条 machine-readable decision`。

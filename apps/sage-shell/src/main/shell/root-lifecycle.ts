@@ -121,16 +121,38 @@ export async function handleBootFailureShutdown(input: {
   readonly host: { readonly stopWithFacts: (budgetMs?: number) => Promise<ManagedStop> } | null
   readonly releaseLock: () => void
   readonly budgetMs?: number
+  /** Startup writers; drained before the Host and before the root lock can be released. */
+  readonly stopOwners?: () => Promise<DrainOutcome>
+  /** Main-side persistent stores; closed after a clean stop and before releasing the lock. */
+  readonly closePersistence?: () => void
 }): Promise<StopResult> {
   const coordinator = createStopCoordinator({
     drain: async () => {
-      if (input.host === null) {
-        return { drain: { state: 'drained' }, host: { state: 'stopped' } }
+      let drain: DrainOutcome
+      if (input.stopOwners === undefined) {
+        drain = { state: 'drained' }
+      } else {
+        try {
+          drain = await input.stopOwners()
+        } catch (error) {
+          drain = {
+            state: 'locked',
+            failures: [{ name: 'startup-owners', reason: error instanceof Error ? error.message : String(error) }],
+          }
+        }
       }
-      const host = await input.host.stopWithFacts(input.budgetMs)
-      return { drain: { state: 'drained' }, host }
+      const host: ManagedStop = input.host === null
+        ? { state: 'stopped' }
+        : await input.host.stopWithFacts(input.budgetMs).catch((error: unknown): ManagedStop => ({
+            state: 'failed',
+            reason: error instanceof Error ? error.message : String(error),
+          }))
+      return { drain, host }
     },
-    releaseLock: input.releaseLock,
+    releaseLock: () => {
+      try { input.closePersistence?.() } catch { /* best-effort close before lock release */ }
+      input.releaseLock()
+    },
   })
   return coordinator.stop('boot-failure')
 }

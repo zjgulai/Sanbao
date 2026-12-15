@@ -85,7 +85,7 @@ import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
 import { readWorkspaceList, verifyWorkspacePathRealpath } from './workspace/workspace-list.js'
 import { resolveSageElectronPaths } from './runtime/runtime.js'
-import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, installElectronStartupQuitGuard, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, requireUpdateDrainReleased, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog } from './main-boot-resilience.js'
+import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, installElectronStartupQuitGuard, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, requireUpdateDrainReleased, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type ElectronStartupQuitGuard } from './main-boot-resilience.js'
 import { routeSchemeRequest } from './route.js'
 import { FramePolicy } from './shell/frame-policy.js'
 import { verifySageServiceCaller } from './appservice-binding.js'
@@ -137,7 +137,7 @@ function configureElectronPaths(paths: SagePaths): void {
   app.setAppLogsPath(electron.logs)
 }
 
-async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
+async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronStartupQuitGuard): Promise<void> { if (startup.isQuitRequested()) return
   const activePolicyPath = trialScope.mode === 'active' ? paths.trialOrganizationPolicyFile : paths.organizationPolicyFile
   const trialStartedAt = new Date()
   if (trialScope.mode === 'active') {
@@ -151,11 +151,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       : 'reason' in policyReconcile ? policyReconcile.reason : ''
     process.stdout.write(`sage shell: organization policy reconcile ${policyReconcile.state}${reconcileDetail === '' ? '' : ` (${reconcileDetail})`}\n`)
   }
-  const activeProfile = await readActiveProfile(paths)
+  const activeProfile = await readActiveProfile(paths); if (startup.isQuitRequested()) return
   if (activeProfile === null) {
     throw new Error('sage shell: no active Sage profile — run pnpm run materialize before launching')
   }
-  const runtime = await prepareResilientHostRuntime({ execPath: process.execPath, paths, activeProfile, env: process.env })
+  const runtime = await prepareResilientHostRuntime({ execPath: process.execPath, paths, activeProfile, env: process.env }); if (startup.isQuitRequested()) return
   const host = new ShellHostProcess(runtime)
   activeHostForShutdown = host
   const modelRoutesPort = createModelConfig(
@@ -164,7 +164,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     () => new Date().toISOString(),
     { save: (rules) => writeRoutingPolicy(paths.root, rules as never) },
   )
-  const ready = await host.start()
+  const ready = await host.start(); if (startup.isQuitRequested()) return
   process.stdout.write(`sage shell: host ready, dsh ${ready.dshVersion}\n`)
 
   const matterRehydrate = createMatterRehydratePort({ sagePaths: paths })
@@ -186,7 +186,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     try { sessionPromptAttempts.close() } catch { /* best-effort */ }
     try { revisionDigestStore?.close() } catch { /* best-effort */ }; try { wave2Runtime.close() } catch { /* best-effort */ }
   }
-  app.on('will-quit', closePersistenceStores)
+  app.on('will-quit', closePersistenceStores); startup.registerPersistenceClose(closePersistenceStores)
 
   const capabilityRegistryPublication = loadSessionPromptCapabilityRegistry()
   if (!capabilityRegistryPublication.ok) {
@@ -386,7 +386,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         : { state: 'read' as const, completed: snapshot.families.onboarding.completed }
     },
   }
-  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge, readMobileBridgeStatus, readRepoWikiProjects, createRepoWikiGenerate } = createKnowledgeAndCollaborationWiring(paths, { resolveActiveWorkspaceDir: () => { const m = selectedMatterRef(); return m ? trustedDefaultWorkspaceRoot(m) : undefined } })
+  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge, readMobileBridgeStatus, readRepoWikiProjects, createRepoWikiGenerate } = createKnowledgeAndCollaborationWiring(paths, { resolveActiveWorkspaceDir: () => { const m = selectedMatterRef(); return m ? trustedDefaultWorkspaceRoot(m) : undefined } }); startup.registerOwner('mobile-bridge', revokeMobileBridge)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths); const acceptanceWiring = createAcceptanceWiring(paths)
   const { wiring: notificationWiring, delivery: notificationDelivery } = createNotificationRuntime({
     paths,
@@ -432,7 +432,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       return readPolicyFor().checkMatterRead({ sessionRef: snap.sessionRef ?? '', matterId })?.state === 'allowed'
     },
   })
-  app.on('will-quit', () => automationWiring.stop())
+  app.on('will-quit', () => automationWiring.stop()); startup.registerOwner('automation', () => automationWiring.stop())
   const pendingInputs = createPendingInputs({
     pendingDir: join(paths.root, 'pending-inputs'),
     now: () => new Date().toISOString(),
@@ -489,7 +489,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       renameSession: (req) => sessionChannel.rename(req),
       renameMatter: (req) => matterAdmin.rename(req),
     },
-  })
+  }); startup.registerOwner('session-streams', () => sessionUxWiring.abortAllStreams())
   const selectedMatterRef = (): string | undefined => activeMatterContext.snapshot()?.matterId
   const attachments = createAttachments({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
@@ -594,7 +594,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     workspaceRootOf: trustedDefaultWorkspaceRoot,
     onApprovalPending: approvalGrantHooks.onApprovalPending,
     onApprovalGrantScopes: approvalGrantHooks.onApprovalGrantScopes,
-    scheduleHostRestart: () => { scheduleHostRestartImpl?.() },
+    scheduleHostRestart: () => { if (scheduleHostRestartImpl === null) return false; scheduleHostRestartImpl(); return true },
     saveAutomationDraft: async (name, playbookRef) => {
       const saved = await Promise.resolve(automationWiring.providers.automationWrite({ operation: 'save', definition: { name, schedule: { kind: 'manual' }, playbookRef, enabled: false } }))
       return saved.state === 'saved' ? { ok: true, receiptId: saved.definition.definitionId } : { ok: false, code: saved.state === 'refused' ? saved.code : 'automation-store-unavailable' }
@@ -781,7 +781,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     openExternal: (url) => shell.openExternal(url),
     now: () => new Date().toISOString(),
   })
-  const companionBrowser = createCompanionBrowserController({ isEnabled: () => readRuntimeCapabilities(paths.root).companionBrowserEnabled, getParentWindow: () => sageWindow })
+  const companionBrowser = createCompanionBrowserController({ isEnabled: () => readRuntimeCapabilities(paths.root).companionBrowserEnabled, getParentWindow: () => sageWindow }); startup.registerOwner('companion-browser', () => companionBrowser.dispose())
   let drainForUpdateImpl: (() => Promise<unknown>) | null = null
   const appUpdater = createMainAutoUpdater({ isPackaged: app.isPackaged, currentVersion: app.getVersion(), resourcesPath: process.resourcesPath, beforeQuitAndInstall: async () => { await requireUpdateDrainReleased(drainForUpdateImpl) } })
   const externalLinkWiring = {
@@ -1135,7 +1135,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
   const credentialsPort = createCredentials((endpoint, payload) => host.bridgeCall(endpoint, payload), () => vault.identitySession(), { sealedStore, harnessHome: paths.harnessHome })
   setActiveEmbeddingContext({ sageRoot: paths.root, sealedStore }); registerSavedEmbeddingFallback(resolveSavedEmbeddingRuntimeConfig)
-  await hydrateHostOnBoot().catch(() => undefined)
+  await hydrateHostOnBoot().catch(() => undefined); if (startup.isQuitRequested()) return
   // S047–S053 (Q-H3) + A13: the local-first wake runner. Each channel polls at its own
   // wakePolicy.intervalSec with exponential backoff; the provider is chosen by the channel's
   // source — file drop by default, platform still the named not-wired answer.
@@ -1152,7 +1152,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     // S054: production remote approval uses the SAME approvals store; arming stays explicit (memory-only).
     remoteApproval: createRemoteApprovalWiring({ selectedMatterRef, approvals }),
   })
-  inboxPoller.start(); inboxReplyRunner = (req) => req.kind === 'message-reply' ? inboxPoller.replyMessage(req) : Promise.resolve({ state: 'unavailable' as const })
+  inboxPoller.start(); startup.registerOwner('inbox', () => inboxPoller.stopAsync()); inboxReplyRunner = (req) => req.kind === 'message-reply' ? inboxPoller.replyMessage(req) : Promise.resolve({ state: 'unavailable' as const })
   bindInboxWebhookPort(() => inboxPoller.webhookPort())
   void inboxPoller.startWebhook().catch(() => undefined)
   app.on('will-quit', () => { inboxPoller.stop(); inboxPoller.clearRemoteApprovals(); companionBrowser.dispose() })
@@ -1190,7 +1190,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     config: resolvedOidcConfig.ok ? resolvedOidcConfig.config : null,
     openExternal: (url) => shell.openExternal(url),
     resolveIdentity: (input) => identityRegistry.resolve(input),
-  })
+  }); startup.registerOwner('oidc-loopback', () => loopback.closeListen())
   const rootLifecycle = createRootLifecycleController({
     rootEligibility,
     isSignedIn: () => vault.identitySession() !== null,
@@ -1241,7 +1241,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
     getActiveWorkspaceRoot: () => { const m = selectedMatterRef(); return m ? trustedDefaultWorkspaceRoot(m) : undefined },
     isForeground: () => { const w = sagePrimaryWindow; return w !== null && !w.isDestroyed() && w.isFocused() },
-  })
+  }); startup.registerOwner('w4-main', () => w4Main.dispose())
   const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow, { getAdditionalWindows: () => [...excelDiffWiring.windows(), ...w4Main.additionalWindows()] })
 
   // Hoist all request-invariant provider closures and factory outputs out of protocol.handle()
@@ -1553,7 +1553,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     releaseStartupLock,
     readQuitActivity,
   })
-  scheduleHostRestartImpl = quitLifecycle.scheduleHostRestart; drainForUpdateImpl = quitLifecycle.drainForUpdate; startupQuitGuardDispose?.(); startupQuitGuardDispose = null
+  scheduleHostRestartImpl = quitLifecycle.scheduleHostRestart; drainForUpdateImpl = quitLifecycle.drainForUpdate; startup.dispose()
   const window = createSageWindow(framePolicy)
   bindMainWindowGeometry(window, paths)
   sageWindow = window
@@ -1586,7 +1586,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
 }
 
 let sageBootPaths: SagePaths | null = null
-let activeHostForShutdown: ShellHostProcess | null = null; let startupQuitGuardDispose: (() => void) | null = null
+let activeHostForShutdown: ShellHostProcess | null = null; let startupQuitGuard: ElectronStartupQuitGuard | null = null
 let dispatchAutomationWakeImpl: ((argv: readonly string[]) => void) | null = null
 async function bootstrap(): Promise<void> {
   const buildMetadataPath = join(process.resourcesPath, 'sage-build.json')
@@ -1627,8 +1627,8 @@ async function bootstrap(): Promise<void> {
   }
   // BUG-1.6e: acquire exclusive root lock BEFORE any disk-mutating boot step (boot attempts,
   // profile reconcile, trial provisioning, generation pairing).
-  const rootLock = acquireStartupLock(paths.root); if (rootLock.state === 'refused') return refuseDuplicateRootLaunch(rootLock, paths); startupQuitGuardDispose = installElectronStartupQuitGuard(() => activeHostForShutdown)
-  const schemaMigration = runStartupSchemaMigration(paths); if (schemaMigration.state === 'refused-invalid-seal' || schemaMigration.state === 'rolled-back' || schemaMigration.state === 'migrated') writeMainBootLog(`schema migration: ${schemaMigration.state}`); const rootAdmitted = await enforceElectronStartupRootGate(paths, trialScope.mode === 'active')
+  const rootLock = acquireStartupLock(paths.root); if (rootLock.state === 'refused') return refuseDuplicateRootLaunch(rootLock, paths); const startup = installElectronStartupQuitGuard(() => activeHostForShutdown); startupQuitGuard = startup
+  const schemaMigration = runStartupSchemaMigration(paths); if (schemaMigration.state === 'refused-invalid-seal' || schemaMigration.state === 'rolled-back' || schemaMigration.state === 'migrated') writeMainBootLog(`schema migration: ${schemaMigration.state}`); const rootAdmitted = await enforceElectronStartupRootGate(paths, trialScope.mode === 'active'); if (startup.isQuitRequested()) return
   if (!rootAdmitted) return
   sageBootPaths = paths; recordBootAttempt(paths)
   initMainObservability(paths)
@@ -1641,7 +1641,7 @@ async function bootstrap(): Promise<void> {
   })
   const profileTemplateRoot = join(process.resourcesPath, 'sage-profile-template')
   if (app.isPackaged) {
-    const reconciled = await reconcileProfileState({ paths, templateRoot: profileTemplateRoot })
+    const reconciled = await reconcileProfileState({ paths, templateRoot: profileTemplateRoot }); if (startup.isQuitRequested()) return
     process.stdout.write(`sage shell: profile reconcile ${reconciled.state}\n`)
   }
   if (app.isPackaged && !existsSync(paths.activeProfileFile)) {
@@ -1656,13 +1656,15 @@ async function bootstrap(): Promise<void> {
     templateRoot: profileTemplateRoot,
     packaged: app.isPackaged,
     write: (line) => { process.stdout.write(line) },
-  })
-  await app.whenReady()
-  await main(paths, trialScope)
+  }); if (startup.isQuitRequested()) return
+  await app.whenReady(); if (startup.isQuitRequested()) return
+  await main(paths, trialScope, startup)
 }
 
 void bootstrap().catch(async (error: unknown) => {
-  const bootStop = await handleBootFailureShutdown({ host: activeHostForShutdown, releaseLock: releaseStartupLock })
+  if (startupQuitGuard?.isQuitRequested() === true) return
+  const startupGuard = startupQuitGuard; startupGuard?.dispose()
+  const bootStop = await handleBootFailureShutdown({ host: activeHostForShutdown, releaseLock: releaseStartupLock, ...(startupGuard === null ? {} : { stopOwners: startupGuard.drainOwners, closePersistence: startupGuard.closePersistence }) })
   await surfaceStartupFailure(error, {
     writeLog: writeMainBootLog,
     whenReady: () => app.whenReady(),

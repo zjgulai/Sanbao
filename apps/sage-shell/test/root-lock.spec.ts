@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { closeSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { acquireRootLock, isRootLockHolderAlive, ROOT_LOCK_FILE, rootLockPath } from '../src/main/shell/root-lock.js'
 import { acquireStartupLock, releaseStartupLock } from '../src/main/shell/root-lock-startup.js'
@@ -141,6 +141,20 @@ describe('startup lock slice', () => {
       expect(isRootLockHolderAlive({ pid: child.pid!, acquiredAt: beforeChildStarted })).toBe(false)
     } finally {
       child.kill('SIGKILL')
+    }
+  })
+
+  it('classifies EPERM as alive and only ESRCH as a dead PID', () => {
+    const kill = vi.spyOn(process, 'kill')
+    try {
+      kill.mockImplementation(() => { throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' }) })
+      expect(isRootLockHolderAlive({ pid: 1, acquiredAt: new Date().toISOString() })).toBe(true)
+      kill.mockImplementation(() => { throw Object.assign(new Error('no such process'), { code: 'ESRCH' }) })
+      expect(isRootLockHolderAlive({ pid: 999999, acquiredAt: new Date().toISOString() })).toBe(false)
+      kill.mockImplementation(() => { throw new Error('unexpected probe failure') })
+      expect(isRootLockHolderAlive({ pid: 1, acquiredAt: new Date().toISOString() })).toBe(true)
+    } finally {
+      kill.mockRestore()
     }
   })
 

@@ -124,7 +124,7 @@ export interface SessionSatellitesDeps {
   readonly workspaceRootOf?: (matterRef: string) => string | undefined
   readonly workspaceRefOf?: (matterRef: string) => string | null
   readonly hasActiveSessionTurn?: () => Promise<boolean>
-  readonly scheduleHostRestart?: () => void
+  readonly scheduleHostRestart?: () => boolean
   /** NA-03: non-blocking local token limit evaluator & alert logger for user-initiated sends. */
   readonly tokenLimits?: Pick<TokenLimitStore, 'evaluate' | 'recordAlert'>
   readonly saveAutomationDraft?: (name: string, playbookRef: string | null) => Promise<LocalBusinessActionOutcome> | LocalBusinessActionOutcome
@@ -963,9 +963,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
         }
         if (busy) return { state: 'refused' as const, code: 'session-busy-confirm-required' }
       }
-      if (deps.scheduleHostRestart !== undefined) {
-        deps.scheduleHostRestart()
-      } else {
+      if (deps.scheduleHostRestart === undefined || !deps.scheduleHostRestart()) {
         return { state: 'refused' as const, code: 'host-restart-unavailable' }
       }
       return { state: 'restarting' as const }

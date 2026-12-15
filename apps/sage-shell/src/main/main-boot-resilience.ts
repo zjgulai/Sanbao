@@ -15,7 +15,8 @@ import { releaseStartupLock, type StartupLockRefusal } from './shell/root-lock-s
 import { surfaceRootLockRefusal } from './shell/root-lock-recovery.js'
 import { handleBootFailureShutdown } from './shell/root-lifecycle.js'
 import { runStartupRootGate } from './shell/root-startup-gate.js'
-import { installStartupQuitGuard, type StartupQuitGuardHost } from './shell/startup-quit-guard.js'
+import type { DrainOutcome } from './shell/root-drain.js'
+import { createStartupOwnerRegistry, installStartupQuitGuard, type StartupOwnerName, type StartupOwnerStop, type StartupQuitGuardHost } from './shell/startup-quit-guard.js'
 import { activateSafeModeFallback, canOfferSafeMode, recordBootAttempt, recordBootHealthy } from './shell/safe-mode.js'
 import { buildCleanRootRelaunchArgs, revealSageDataRoot } from './shell/startup-data-root.js'
 import { resolveSystemProxyEnv } from './shell/system-proxy.js'
@@ -182,23 +183,51 @@ export async function refuseDuplicateRootLaunch(refusal: StartupLockRefusal, pat
   })
 }
 
-export function installElectronStartupQuitGuard(getActiveHost: () => StartupQuitGuardHost | null): () => void {
-  return installStartupQuitGuard({
+export interface ElectronStartupQuitGuard {
+  readonly dispose: () => void
+  readonly isQuitRequested: () => boolean
+  readonly registerOwner: (name: StartupOwnerName, stop: StartupOwnerStop) => void
+  readonly registerPersistenceClose: (close: () => void) => void
+  readonly closePersistence: () => void
+  readonly drainOwners: () => Promise<DrainOutcome>
+}
+
+export function installElectronStartupQuitGuard(getActiveHost: () => StartupQuitGuardHost | null): ElectronStartupQuitGuard {
+  const owners = createStartupOwnerRegistry()
+  let closePersistence: (() => void) | undefined
+  const guard = installStartupQuitGuard({
     onBeforeQuit: (listener) => { app.on('before-quit', listener) },
     offBeforeQuit: (listener) => { app.off('before-quit', listener) },
     onProcessExit: (listener) => { process.once('exit', listener) },
     offProcessExit: (listener) => { process.off('exit', listener) },
     getActiveHost,
-    shutdown: (input) => handleBootFailureShutdown(input),
+    shutdown: (input) => handleBootFailureShutdown({
+      ...input,
+      stopOwners: owners.drain,
+      ...(closePersistence === undefined ? {} : { closePersistence }),
+    }),
     releaseLock: releaseStartupLock,
     exit: (code) => { app.exit(code) },
   })
+  return {
+    dispose: guard.dispose,
+    isQuitRequested: guard.isQuitRequested,
+    registerOwner: owners.register,
+    registerPersistenceClose: (close) => { closePersistence = close },
+    closePersistence: () => { closePersistence?.() },
+    drainOwners: owners.drain,
+  }
 }
 
 export async function requireUpdateDrainReleased(drain: (() => Promise<unknown>) | null): Promise<void> {
-  const result = await drain?.()
-  if (result !== null && typeof result === 'object' && 'state' in result && (result as { readonly state?: unknown }).state === 'lock-kept') {
-    throw new Error('sage shell: data-root lock was kept; update install aborted')
+  if (drain === null) throw new Error('sage shell: update drain is unavailable; update install aborted')
+  const result = await drain()
+  const state = result !== null && typeof result === 'object' && 'state' in result
+    ? (result as { readonly state?: unknown }).state
+    : undefined
+  if (state !== 'released') {
+    const detail = state === 'lock-kept' ? 'data-root lock was kept' : 'data-root drain did not report released'
+    throw new Error(`sage shell: ${detail}; update install aborted`)
   }
 }
 

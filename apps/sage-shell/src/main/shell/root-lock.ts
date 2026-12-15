@@ -62,8 +62,12 @@ export function isRootLockHolderAlive(holder: Pick<RootLockHolder, 'pid' | 'acqu
   if (holder.pid === process.pid) return true
   try {
     process.kill(holder.pid, 0)
-  } catch {
-    return false
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ESRCH') return false
+    // EPERM means the process exists but this user cannot signal it. Any other probe
+    // failure is also fail-closed: without ESRCH we cannot call the holder dead.
+    if (code !== 'EPERM') return true
   }
   const startedAtMs = readProcessStartTimeMs(holder.pid)
   const acquiredAtMs = Date.parse(holder.acquiredAt)

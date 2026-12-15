@@ -151,16 +151,17 @@ describe('startup quit guard', () => {
       releaseLock: () => { events.push('release') },
       exit: (code) => { events.push(`exit:${code}`) },
     }
-    const dispose = installStartupQuitGuard(deps)
+    const guard = installStartupQuitGuard(deps)
     let prevented = false
     beforeQuit!({ preventDefault: () => { prevented = true } })
     expect(prevented).toBe(true)
+    expect(guard.isQuitRequested()).toBe(true)
     await vi.waitFor(() => expect(events).toContain('exit:0'))
     expect(events).toEqual(['shutdown:host', 'release', 'exit:0'])
 
     exitListener!()
     expect(events.filter((event) => event === 'release')).toHaveLength(1)
-    dispose()
+    guard.dispose()
     expect(beforeQuit).toBeNull()
     expect(exitListener).toBeNull()
   })
@@ -179,10 +180,35 @@ describe('startup quit guard', () => {
       releaseLock: () => { events.push('release') },
       exit: (code) => { events.push(`exit:${code}`) },
     }
-    const dispose = installStartupQuitGuard(deps)
+    const guard = installStartupQuitGuard(deps)
     exitListener!()
     expect(events).toEqual(['release'])
-    dispose()
+    expect(guard.isQuitRequested()).toBe(false)
+    guard.dispose()
     expect(beforeQuit).toBeNull()
+  })
+
+  it('does not exit after dispose takes over an in-flight shutdown', async () => {
+    const events: string[] = []
+    let beforeQuit: ((event: { preventDefault: () => void }) => void) | null = null
+    let finishShutdown!: () => void
+    const pending = new Promise<void>((resolve) => { finishShutdown = resolve })
+    const deps: StartupQuitGuardDeps = {
+      onBeforeQuit: (listener) => { beforeQuit = listener },
+      offBeforeQuit: () => { beforeQuit = null },
+      onProcessExit: () => undefined,
+      offProcessExit: () => undefined,
+      getActiveHost: () => null,
+      shutdown: async () => { events.push('shutdown'); await pending },
+      releaseLock: () => { events.push('release') },
+      exit: (code) => { events.push(`exit:${code}`) },
+    }
+    const guard = installStartupQuitGuard(deps)
+    beforeQuit!({ preventDefault: () => {} })
+    expect(guard.isQuitRequested()).toBe(true)
+    guard.dispose()
+    finishShutdown()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(events).toEqual(['shutdown'])
   })
 })
