@@ -38,4 +38,13 @@ source: human+ai
 
 ## Verification
 
-- 冻结源提交与双公证流水线待执行后回填：冻结提交 SHA、Apple `.app`/`.dmg` 公证 `submissionId`、`Sage-0.2.8-arm64.dmg` 与 `Sage-0.2.8-mac.zip` SHA-256、`latest-mac.json`、四阶段 `DMG-06` 验收结果、`promote-evidence` 目录与最终门禁读数。
+1. **冻结源提交**：`b66ad7413fc0b58411cbf4a5a7307515a8e8db66`（在 `c5e155b46` 升版提交后补齐 ADR-0672 remint 就绪标记修复；`relevantTrackedWorktreeClean: true`）。
+2. **验收期兼容修复**：
+   - [ADR-0672](../../../adr/ADR-0672.md)（`b66ad7413`）：打包态 remint lineage 重启保留 `sage shell: bundled profile existing` 就绪标记，修复首次 `accept-dmg` restart 判据；新增 `generation-remint.spec.ts` 用例。
+   - `10f3d2289`：`promote-evidence.mjs` 与 `sage-release-evidence.mjs` 接受 ADR-0663/0665 写入 `sage-build.json` 的可选 URL 字段（`updateFeedUrl`、`cloudCommerceBaseUrl`、`cloudCommerceWebsiteUrl`、`cloudStoreMcpUrl`）并在晋级证据 `sage-build.json` 中保留；未知字段仍拒绝。
+3. **双公证**：`Sage.app` 提交 `eaa837a8-9aec-446c-8177-989c408019f9`（`Accepted`、`stapledAt: 2026-12-15T07:51:07.778Z`）；`Sage-0.2.8-arm64.dmg` 提交 `fce16059-68d9-4f93-ba40-d7bb71c75010`（`Accepted`、`stapledAt: 2026-12-15T08:06:15.342Z`）；`spctl` 返回 `accepted`、`source=Notarized Developer ID`（`Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)`）。
+4. **产物摘要**：DMG `639,994,794` bytes，`sha256: 9653f89154318b3ceb18b2e4ce662fb163c46608cf28ec3e201c07ac6d49e324`；`Sage-0.2.8-mac.zip` `471,921,434` bytes，`sha256: 6e16a4ef4e978af3f0fc4a786e4971b161b2d64271927ec0b9b7d8d61c022bca`；`latest-mac.json`（`url: https://sagegogo.com/releases/Sage-0.2.8-mac.zip`、`version: 0.2.8`、`sha256: 6e16a4ef4e978af3f0fc4a786e4971b161b2d64271927ec0b9b7d8d61c022bca`）。
+5. **`DMG-06` 验收**：`accept-dmg.mjs` `passed: true`（`firstLaunch` fresh root 首启、`restart` 同根冷重启、`knowledge` 知识中心与窄视口、`gatekeeper` LaunchServices `open` 启动均通过；12 张视口截图与清理断言全部达标，证据目录 `packaging-sage/staging/dmg-06-acceptance-0-2-8-20261215-1606-v2`）。
+6. **证据晋级**：`promote-evidence.mjs --replace` 晋级至 [current-release-manifest.json](evidence/current-release-manifest.json) 与目录 `docs/notes/implemented/packaging/evidence/9653f89154318b3ceb18b2e4ce662fb163c46608cf28ec3e201c07ac6d49e324-c8d3425f34112e18/`；`0.2.7` 历史产物未改动。
+7. **未变更项**：未替换 `/Applications/Sage.app`，亦未触发或修改 `~/Library/Application Support/Sage` 日常数据根；变更仅限 `packaging-sage/release/`、`packaging-sage/staging/` 与被晋级证据目录。
+
