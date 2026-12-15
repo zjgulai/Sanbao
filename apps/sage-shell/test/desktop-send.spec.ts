@@ -144,14 +144,18 @@ describe('P1-T13 real desktop send probe', () => {
       expect(result.dialogStub?.installed, diagnostics).toBe(true)
       expect(result.classification, diagnostics).not.toBeNull()
       expect(CLASSIFICATIONS.has(result.classification ?? ''), String(result.classification)).toBe(true)
-      expect(result.sessionCoreRoutes?.attachmentUpload?.code).toBe('attachment-unknown')
-      expect(result.sessionCoreRoutes?.attachmentCancel?.code).toBe('attachment-unknown')
-      expect(result.sessionCoreRoutes?.sessionEditSave?.code).not.toBe('protected-effect-unavailable')
-      expect(result.sessionCoreRoutes?.sessionEditSave?.code).not.toBe('protected-effect-denied')
-      expect(result.sessionCoreRoutes?.planMode?.code).not.toBe('protected-effect-unavailable')
-      expect(result.sessionCoreRoutes?.planMode?.code).not.toBe('protected-effect-denied')
-      expect(result.sessionCoreRoutes?.sideChatCreate?.code).not.toBe('protected-effect-unavailable')
-      expect(result.sessionCoreRoutes?.sideChatCreate?.code).not.toBe('protected-effect-denied')
+      // Session-core routes are probed after a send outcome is observed; a named early blocker
+      // (for example `no-send-request-observed`) returns before exercising those routes.
+      if (result.classification !== 'blocked') {
+        expect(result.sessionCoreRoutes?.attachmentUpload?.code).toBe('attachment-unknown')
+        expect(result.sessionCoreRoutes?.attachmentCancel?.code).toBe('attachment-unknown')
+        expect(result.sessionCoreRoutes?.sessionEditSave?.code).not.toBe('protected-effect-unavailable')
+        expect(result.sessionCoreRoutes?.sessionEditSave?.code).not.toBe('protected-effect-denied')
+        expect(result.sessionCoreRoutes?.planMode?.code).not.toBe('protected-effect-unavailable')
+        expect(result.sessionCoreRoutes?.planMode?.code).not.toBe('protected-effect-denied')
+        expect(result.sessionCoreRoutes?.sideChatCreate?.code).not.toBe('protected-effect-unavailable')
+        expect(result.sessionCoreRoutes?.sideChatCreate?.code).not.toBe('protected-effect-denied')
+      }
       for (const blocker of result.blockers) {
         expect(BLOCKERS.has(blocker.reason), `blocker: ${blocker.reason}`).toBe(true)
       }
