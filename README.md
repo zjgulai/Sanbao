@@ -7,7 +7,7 @@
 | 项目 | 当前事实 |
 | --- | --- |
 | 产品形态 | Electron 桌面应用 + 内嵌 Host 子进程 |
-| 当前版本 | `0.2.9` / build `1` |
+| 当前版本 | `0.2.10` / build `1` |
 | 运行平台 | macOS `arm64` |
 | 数据根 | `$SAGE_ROOT`，默认 `~/Library/Application Support/Sage` |
 | 源码许可 | [MIT](LICENSE) |
@@ -130,7 +130,7 @@ pnpm dev
 
 ### 使用打包版
 
-仓库内已有 `0.2.9` 的 Developer ID 签名与 Apple 公证批次证据。公开下载入口、自动更新分发渠道和商店上架尚未由本仓库确认，因此不要把历史 Releases 中的 DSH/LUTE 附件当作 Sage 安装包。
+仓库内已有 `0.2.10` 的 Developer ID 签名与 Apple 公证批次证据。公开下载入口、自动更新分发渠道和商店上架尚未由本仓库确认，因此不要把历史 Releases 中的 DSH/LUTE 附件当作 Sage 安装包。
 
 维护者的构建与验收入口见 [packaging-sage README](packaging-sage/README.md)。
 
@@ -168,17 +168,17 @@ pnpm dev
 
 | 层面 | 当前事实 |
 | --- | --- |
-| 产品版本 | `0.2.9` / build `1` |
+| 产品版本 | `0.2.10` / build `1` |
 | 唯一版本源 | [`packaging-sage/product.json`](packaging-sage/product.json) |
 | 签名 | Developer ID + hardened runtime |
 | 公证 | `signing.notarized: true` |
-| 安装包 | `Sage-0.2.9-arm64.dmg` |
-| 更新包 | `Sage-0.2.9-mac.zip` + `latest-mac.json` |
+| 安装包 | `Sage-0.2.10-arm64.dmg` |
+| 更新包 | `Sage-0.2.10-mac.zip` + `latest-mac.json` |
 | 公开发布 | 仓库源码公开；产品分发渠道与公开下载入口尚未确认 |
 
 根包的 `2.0.0` 是仓库工程版本。`apps/sage-shell/package.json` 的 `0.1.11` 是壳包版本。二者都不是 Sage 出货版本。
 
-发布证据见 [0.2.9 发布记录](docs/notes/implemented/packaging/2026-12-15-sage-0-2-9-root-lock-recovery-packaging.md)。
+发布证据见 [0.2.10 发布记录](docs/notes/implemented/packaging/2026-12-15-sage-0-2-10-root-gate-o-criteria-packaging.md)。
 
 ## 路线图、贡献方式与 License
 

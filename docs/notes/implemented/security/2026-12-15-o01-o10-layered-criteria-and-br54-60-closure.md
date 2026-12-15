@@ -54,4 +54,4 @@ source: human+ai
 
 - `node scripts/test.mjs run test/source-admission.spec.ts test/source-token-store.spec.ts test/skill-install.spec.ts test/knowledge-bases-routes.spec.ts test/appservice-composition.spec.ts test/product-app/desktop-extensions.spec.tsx`（于 `apps/sage-shell`）：BR-65/BR-57 定向 6 files / 105 tests 全部通过。
 - `node --test scripts/gates/billing-desktop-reuse-admission.test.mjs`：102/102 通过（含 BR-55/57/58/60 收口后的合同/依赖/漏前置反向用例）。
-- 0.2.10 签名 App 矩阵与 O01/O10 实测结果将在 [0.2.10 发布记录](../../../notes/implemented/packaging/2026-12-15-sage-0-2-10-root-gate-o-criteria-packaging.md) 与 0.2.10 矩阵证据中回填。
+- 0.2.10 签名 App 矩阵与 O01/O10 实测结果：`docs/evidence/2026-12-15-signed-0-2-10-root-ownership-matrix.json` 记录 `summary={verified:6, partial:16, gap:0}`；`O01`、`O02`、`O04`、`O07`、`O09`、`O15` 为 `verified`；`signedOutBusinessGate.businessDenied=true`（bootstrap 200 `signed-out`，state/send 返回 `identity-refresh-unavailable`，无 `session-vault` 或业务配置落盘）；`preLockZeroWriteGap.observed=false`（陈旧/畸形锁 0 delta；篡改 owner/旧未绑定根在弹窗期间仅持有 `root-lock.json`，无目录/会话写入）。详见 [0.2.10 发布记录](../packaging/2026-12-15-sage-0-2-10-root-gate-o-criteria-packaging.md)。
