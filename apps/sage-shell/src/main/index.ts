@@ -1627,8 +1627,7 @@ async function bootstrap(): Promise<void> {
   // BUG-1.6e: acquire exclusive root lock BEFORE any disk-mutating boot step (boot attempts,
   // profile reconcile, trial provisioning, generation pairing).
   prepareSageRootForLockSync(paths)
-  const rootLock = acquireStartupLock(paths.root)
-  if (rootLock.state === 'refused') return refuseDuplicateRootLaunch(rootLock, paths)
+  const rootLock = acquireStartupLock(paths.root); if (rootLock.state === 'refused') return refuseDuplicateRootLaunch(rootLock, paths)
   ensureSageDirectoriesSync(paths); configureElectronPaths(paths)
   const startup = installElectronStartupQuitGuard(() => activeHostForShutdown); startupQuitGuard = startup
   const schemaMigration = runStartupSchemaMigration(paths); if (schemaMigration.state === 'refused-invalid-seal' || schemaMigration.state === 'rolled-back' || schemaMigration.state === 'migrated') writeMainBootLog(`schema migration: ${schemaMigration.state}`); const rootAdmitted = await enforceElectronStartupRootGate(paths, trialScope.mode === 'active'); if (startup.isQuitRequested()) return

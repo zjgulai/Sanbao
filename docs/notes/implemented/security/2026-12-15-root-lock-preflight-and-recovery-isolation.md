@@ -55,6 +55,6 @@ source: human+ai
 - `cd apps/sage-shell && ./node_modules/.bin/tsc --noEmit`：退出码 0。
 - 定向 6 套件 49 项通过（`node scripts/test.mjs run test/profile-paths.spec.ts test/main-boot-resilience.spec.ts test/root-lock.spec.ts test/root-lock-recovery.spec.ts test/root-startup-gate.spec.ts test/root-lock-cross-process.spec.ts`）：`6 passed (6)` / `49 passed (49)`；含既有根零修改、仅新根创建根目录、符号链接拒绝、pre-lock Electron 路径隔离与 `sage-data-isolation` 顺序检查。
 - `node --test scripts/gates/sage-data-isolation.test.mjs`：10/10 passed，含新增「directory writes before root lock」反例。
-- `wc -l apps/sage-shell/src/main/index.ts`：`1679`（低于 1680 行预算）。
+- `wc -l apps/sage-shell/src/main/index.ts`：`1678`（`split('\n').length=1679 < 1680` 行预算契约）。
 - 修复后本地 Electron 陈旧锁拒绝冒烟（dev build，隔离临时根，陈旧死 PID 锁 + 哨兵）：观察到 `startup root lock refused (holder-stale: stale（pid 999999，进程已不存在）)`，原根 `created=[] / changed=[] / removed=[]`，`unchanged=true`。
 - 0.2.9 签名 App 复测证据：[2026-12-15-signed-0-2-9-root-ownership-matrix.json](../../../evidence/2026-12-15-signed-0-2-9-root-ownership-matrix.json) 记录修复前拒绝路径 `preLockZeroWriteGap.observed=true`（stale/malformed/tampered/legacy 各创建 11–15 个条目、changedEntries=0），该证据是本次修复的直接输入。
