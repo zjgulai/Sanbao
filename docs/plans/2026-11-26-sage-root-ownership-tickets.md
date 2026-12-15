@@ -279,6 +279,7 @@ source: human+ai
 - **实施切片（2026-12-03，用户授权后）**：新增`main/shell/root-lock.ts`与`test/root-lock.spec.ts`——`<canonicalRoot>/root-lock.json`、`O_EXCL`+`0600`、无超时接管；既有记录须`isProcessAlive=false`且`oldWritersStopped=true`才精确token替换，畸形记录转`recovery-required`原地保留；`release`仅删匹配token。`root-lock.json`是运行期协调状态（`O_EXCL`），不入数据文件枚举；`root-owner.json`已登记。定向`5/5`。记录见`Note`（已归档）。票仍blocked：启动接线与跨进程/崩溃集成归BR-73–75。
 - **跨进程切片（2026-12-03，用户授权后）**：新增`test/root-lock-cross-process.spec.ts`——两真实子进程抢同一根恰一持有；崩溃残留无证明保持`busy`。修`readHolderSoon`读取竞态。定向`2/2`。票保持blocked：drain证明与签名App未做。
 - **路径与残骸切片（2026-12-03，用户授权后）**：`root-lock.spec.ts` 增 symlink 拼写同锁、冷重启残骸需停止证明两例；定向 `9/9`。票保持 blocked。
+- **2026-12-15复核（用户授权按推荐路径执行）**：在最终发布提交 `736d8227b` 复跑 16 个根归属/生命周期定向 spec（含 `root-lock.spec.ts`、`root-lock-cross-process.spec.ts` 等）103/103 通过；0.2.8 签名 App `DMG-06` 验收隔离根退出后 `root-lock.json` 已清理。整根独占与签名 App 崩溃/重开证据仍待同版本 O01–O22 全矩阵补齐，票保持 blocked。见 [复核记录](../notes/implemented/security/2026-12-15-br69-70-73-75-review-and-o-matrix-status.md)。
 
 ### BR-70 · owner分类、OS密文原子事务、失败残留及trial混合状态拒绝
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-58、BR-59、BR-67；无，S＝O02–O09、O14–O16。
@@ -288,6 +289,7 @@ source: human+ai
 - **Red → Green**：明文或basic_text降级、半写成功、混合状态被激活为Red；故障注入与冷重启读回用例通过才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
 - **实施切片（2026-12-03，用户授权后）**：新增`main/authority/root-owner.ts`与`test/root-owner.spec.ts`——`root-owner.json`（`sage.root-owner.v1`）只存`mode`/`sealedIdentity`/`createdAt`；seal端口注入，失败或原子写失败不落半成品；mixed、模式冲突、trial marker非法、formal落入trial根均具名拒绝；损坏记录经`quarantineInvalidRootOwner`移位不重写。`rootOwner`已登记数据文件枚举。定向`5/5`。记录同上注。票仍blocked：真实Keychain/签名验收与激活全链归BR-58/BR-78。
+- **2026-12-15复核（用户授权按推荐路径执行）**：在 `736d8227b` 复跑 `root-owner.spec.ts`、`root-owner-bootstrap.spec.ts`、`root-startup-gate.spec.ts` 等定向 spec 全绿；0.2.8 签名 App `DMG-06` 验收隔离根 `root-owner.json` 为 `0600`、`schemaVersion=sage.root-owner.v1`、`mode=formal`、`sealedIdentity` 无明文主体；退出后锁已清理。票保持 blocked（真实 Keychain/签名 O01–O22 全矩阵待补）。见 [复核记录](../notes/implemented/security/2026-12-15-br69-70-73-75-review-and-o-matrix-status.md)。
 
 ### BR-71 · 设备认证门面与业务路径/初始化分离
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-59；无，S＝O01、O05、O10。
@@ -317,6 +319,7 @@ source: human+ai
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
 - **实施切片（2026-12-03，用户授权后）**：新增`main/shell/root-drain.ts`与`test/root-drain.spec.ts`——每个owner以`Promise<OwnerStop>`回答`stopped`或`failed|unknown`；`drainRoot`按给定顺序等待，任一非`stopped`即`{state:'locked',failures}`且不释放锁；超时答`unknown`。定向`3/3`。记录见`Note`（已归档）。票保持blocked：真实owner接线、退出分支与Host停止结果归BR-74/75。
 - **接线切片（2026-12-07）**：`main-inbox-wiring.ts` 新增异步 `stopAsync`（同时关闭 poller、Feishu WS 与 WeCom Webhook）；`quit-drain.ts` 与 `main-boot-resilience.ts` `bindMainQuitLifecycle` 按派发优先顺序接入 `inbox`、`automation`、`mobile-bridge`、`oidc-loopback`、`session-streams`、`companion-browser` 可等待排空；`main/shell/root-lifecycle.ts` 将上述源纳入登出/身份失效排空并在 `main/index.ts` 接线。定向 `bc18-root-ownership-wiring.spec.ts` 与 `quit-drain.spec.ts` 通过；票保持 blocked：尚缺真实启动/签名 App 跨进程验证。
+- **2026-12-15复核（用户授权按推荐路径执行）**：在 `736d8227b` 复跑 `root-drain.spec.ts`、`quit-drain.spec.ts`、`bc18-root-ownership-wiring.spec.ts`、`host-stop.spec.ts` 等 16 spec 共 103 项全绿；`gate:strict` 74/74 零跳过通过。真实签名 App 跨进程全矩阵仍待补齐，票保持 blocked。见 [复核记录](../notes/implemented/security/2026-12-15-br69-70-73-75-review-and-o-matrix-status.md)。
 
 ### BR-74 · Host及受管理子任务的停止结果与失败/未知保锁
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-55、BR-56、BR-59、BR-62、BR-73；无，S＝O10、O11、O13。
@@ -340,6 +343,7 @@ source: human+ai
 - **会话结束端口切片（2026-12-03，用户授权后）**：`SageAppServiceOptions.onSessionEnded`成为登出/身份失效唯一出口，`main`用它驱动`device-auth-facade.endSession`。定向`bootstrap-routes` `11/11`。票BR-71/BR-75保持blocked：drain与登出后重开根未接。
 - **重新登录切片（2026-12-03，用户授权后）**：`DeviceAuthFacade.beginSession()` 清空结束闩锁；`onSessionStarted` 在登录成功后调用。定向 `device-auth-facade` `4/4`、`bootstrap-routes` `12/12`。票保持 blocked：drain 与重开根未接。
 - **接线切片（2026-12-07）**：新增 `main/shell/root-lifecycle.ts`（`createRootLifecycleController`、`handleBootFailureShutdown`）统一收敛 `quit`、`logout`、`identity-lost` 与 `boot-failure` 四分支：`logout` / `identity-lost` 同步失效资格并中止 SSE 与 Companion 视图后异步排空，重登录递增代次并重启派发源；`bootstrap().catch` 通过 `handleBootFailureShutdown` 依据 `Host.stopWithFacts()` 决定保锁或放锁。定向 `bc18-root-ownership-wiring.spec.ts` 通过；票保持 blocked：真实签名 App 全四分支崩溃/重开未验。
+- **2026-12-15复核（用户授权按推荐路径执行）**：在 `736d8227b` 复跑 `bc18-root-ownership-wiring.spec.ts`、`quit-drain.spec.ts`、`device-auth-facade.spec.ts`、`bootstrap-routes.spec.ts`、`quit-guard.spec.ts` 等 16 spec 共 103 项全绿；`gate:strict` 74/74 零跳过通过。真实签名 App 四分支崩溃/重开全矩阵未验，票保持 blocked。见 [复核记录](../notes/implemented/security/2026-12-15-br69-70-73-75-review-and-o-matrix-status.md)。
 
 ### BR-76 · 映射删除、受控恢复与旧根迁移维护机制
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-60、BR-70；无，S＝O07、O08、O16、O17。

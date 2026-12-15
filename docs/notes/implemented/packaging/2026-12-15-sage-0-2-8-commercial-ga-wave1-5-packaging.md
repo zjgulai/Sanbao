@@ -47,4 +47,5 @@ source: human+ai
 5. **`DMG-06` 验收**：`accept-dmg.mjs` `passed: true`（`firstLaunch` fresh root 首启、`restart` 同根冷重启、`knowledge` 知识中心与窄视口、`gatekeeper` LaunchServices `open` 启动均通过；12 张视口截图与清理断言全部达标，证据目录 `packaging-sage/staging/dmg-06-acceptance-0-2-8-20261215-1606-v2`）。
 6. **证据晋级**：`promote-evidence.mjs --replace` 晋级至 [current-release-manifest.json](evidence/current-release-manifest.json) 与目录 `docs/notes/implemented/packaging/evidence/9653f89154318b3ceb18b2e4ce662fb163c46608cf28ec3e201c07ac6d49e324-c8d3425f34112e18/`；`0.2.7` 历史产物未改动。
 7. **未变更项**：未替换 `/Applications/Sage.app`，亦未触发或修改 `~/Library/Application Support/Sage` 日常数据根；变更仅限 `packaging-sage/release/`、`packaging-sage/staging/` 与被晋级证据目录。
+8. **最终严格门禁**：在最终发布提交 `736d8227b3e84916a29f481ea17737ce762d14d8` 执行 `CI=1 node scripts/gate.mjs --scope sage --mode full --require-no-skip` 通过 **74/74**（`skipped=0`、`failed=0`、objects `1195/1195`；`sage-shell-quality`、`sage-idle-render` `productFrames=0`、`sage-release-evidence`、`bundle-footprint`、`zero-telemetry` 与 `sage-release-worktree-clean` 全绿）。
 
