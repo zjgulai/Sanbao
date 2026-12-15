@@ -12,7 +12,7 @@ source: human+ai
 
 # Stitch SageOS 2.7 视觉基线入库与完整性门禁
 
-- 上游：[T-01 线上权威转移 Note](surface/2026-12-16-stitch-online-visual-authority.md)（本票是它的执行面）
+- 上游：[T-01 线上权威转移 Note](../surface/2026-12-16-stitch-online-visual-authority.md)（本票是它的执行面）
 - 关联：[ADR-0653](../../../adr/ADR-0653.md)（Stitch SageOS 2.7 为唯一视觉权威；其 D1 已由 T-01 取代）
 - 同族前科：[复发故障总账](../../../pitfalls-playbook.md) P-02（仪器假绿）、P-01（未验证的事实被钉进出货面）、P-07（一条事实多个家）
 - 门禁：`gate:stitch-baseline-integrity` + `gate:stitch-baseline-integrity-selftest`
