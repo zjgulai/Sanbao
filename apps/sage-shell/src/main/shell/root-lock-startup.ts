@@ -5,11 +5,26 @@
  *  Owner-record gating stays with the migration UX slice; existing data roots carry no owner
  *  record yet, so enforcing it here would refuse every current install.
  */
-import { acquireRootLock, rootLockPath } from './root-lock.js'
+import { acquireRootLock, isRootLockHolderAlive, rootLockPath, type RootLockHolder } from './root-lock.js'
+
+export type StartupLockRefusalCode = 'holder-alive' | 'holder-stale' | 'record-invalid'
+
+export type StartupLockRefusal = {
+  readonly state: 'refused'
+  readonly code: StartupLockRefusalCode
+  readonly problem: string
+  readonly lockPath: string
+  readonly holder: RootLockHolder | null
+  readonly holderAlive: boolean | null
+}
 
 export type StartupLock =
   | { readonly state: 'held', readonly release: () => boolean }
-  | { readonly state: 'refused', readonly problem: string, readonly lockPath: string }
+  | StartupLockRefusal
+
+export interface AcquireStartupLockOptions {
+  readonly probeHolderAlive?: (holder: RootLockHolder) => boolean
+}
 
 let currentRelease: (() => boolean) | null = null
 
@@ -19,12 +34,34 @@ export function releaseStartupLock(): void {
   currentRelease = null
 }
 
-export function acquireStartupLock(canonicalRoot: string): StartupLock {
+export function acquireStartupLock(canonicalRoot: string, options: AcquireStartupLockOptions = {}): StartupLock {
   const acquired = acquireRootLock({ canonicalRoot })
   if (acquired.state === 'held') {
     currentRelease = acquired.release
     return { state: 'held', release: acquired.release }
   }
-  const holder = acquired.state === 'busy' && acquired.holder !== null ? `pid ${String(acquired.holder.pid)}` : '记录不可读'
-  return { state: 'refused', problem: `${acquired.state}（${holder}）`, lockPath: rootLockPath(canonicalRoot) }
+  const lockPath = rootLockPath(canonicalRoot)
+  if (acquired.state === 'busy' && acquired.holder !== null) {
+    const probe = options.probeHolderAlive ?? isRootLockHolderAlive
+    const alive = probe(acquired.holder)
+    const problem = alive
+      ? `busy（pid ${String(acquired.holder.pid)}）`
+      : `stale（pid ${String(acquired.holder.pid)}，进程已不存在）`
+    return {
+      state: 'refused',
+      code: alive ? 'holder-alive' : 'holder-stale',
+      problem,
+      lockPath,
+      holder: acquired.holder,
+      holderAlive: alive,
+    }
+  }
+  return {
+    state: 'refused',
+    code: 'record-invalid',
+    problem: `${acquired.state}（记录不可读）`,
+    lockPath,
+    holder: null,
+    holderAlive: null,
+  }
 }

@@ -1,9 +1,10 @@
+import { spawn } from 'node:child_process'
 import { closeSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { acquireRootLock, ROOT_LOCK_FILE, rootLockPath } from '../src/main/shell/root-lock.js'
+import { acquireRootLock, isRootLockHolderAlive, ROOT_LOCK_FILE, rootLockPath } from '../src/main/shell/root-lock.js'
 import { acquireStartupLock, releaseStartupLock } from '../src/main/shell/root-lock-startup.js'
 
 const roots: string[] = []
@@ -96,7 +97,51 @@ describe('startup lock slice', () => {
     const refused = acquireStartupLock(canonical)
     expect(refused.state).toBe('refused')
     expect(refused.state === 'refused' ? refused.lockPath : '').toBe(rootLockPath(canonical))
+    expect(refused.state === 'refused' ? refused.code : '').toBe('record-invalid')
     releaseStartupLock()
+  })
+
+  it('distinguishes a live holder from dead-PID stale residue without deleting the lock', () => {
+    const canonical = root()
+    const first = acquireStartupLock(canonical)
+    expect(first.state).toBe('held')
+    const live = acquireStartupLock(canonical)
+    expect(live).toMatchObject({
+      state: 'refused',
+      code: 'holder-alive',
+      holderAlive: true,
+      problem: `busy（pid ${String(process.pid)}）`,
+      lockPath: rootLockPath(canonical),
+    })
+    releaseStartupLock()
+
+    const staleRoot = root()
+    const lockPath = rootLockPath(staleRoot)
+    const holder = { token: 'stale-token', pid: 999999, acquiredAt: '2026-12-15T00:00:00.000Z' }
+    writeFileSync(lockPath, `${JSON.stringify(holder)}\n`)
+    const stale = acquireStartupLock(staleRoot)
+    expect(stale).toMatchObject({
+      state: 'refused',
+      code: 'holder-stale',
+      holderAlive: false,
+      holder,
+      problem: 'stale（pid 999999，进程已不存在）',
+      lockPath,
+    })
+    expect(JSON.parse(readFileSync(lockPath, 'utf8'))).toEqual(holder)
+  })
+
+  it('treats a reused PID that started after the lock timestamp as stale', async () => {
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+    try {
+      await new Promise<void>((resolve) => setTimeout(resolve, 50))
+      expect(child.pid).toBeDefined()
+      expect(isRootLockHolderAlive({ pid: child.pid!, acquiredAt: new Date().toISOString() })).toBe(true)
+      const beforeChildStarted = new Date(Date.now() - 10_000).toISOString()
+      expect(isRootLockHolderAlive({ pid: child.pid!, acquiredAt: beforeChildStarted })).toBe(false)
+    } finally {
+      child.kill('SIGKILL')
+    }
   })
 
   it('treats a symlinked spelling of one root as the same lock, so no second holder appears', () => {

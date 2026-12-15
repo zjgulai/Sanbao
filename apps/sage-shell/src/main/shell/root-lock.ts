@@ -8,6 +8,7 @@
  *  unknown keeps the record and answers `recovery-required` — "could not prove" is never
  *  "free". A malformed or unreadable record is residue: kept, never silently deleted.
  */
+import { execFileSync } from 'node:child_process'
 import { closeSync, openSync, readFileSync, unlinkSync, writeSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -34,6 +35,43 @@ export interface AcquireRootLockInput {
 
 export function rootLockPath(canonicalRoot: string): string {
   return join(canonicalRoot, ROOT_LOCK_FILE)
+}
+
+function readProcessStartTimeMs(pid: number): number | null {
+  if (process.platform === 'win32') return null
+  try {
+    const output = execFileSync('ps', ['-p', String(pid), '-o', 'lstart='], {
+      encoding: 'utf8',
+      env: { ...process.env, LC_ALL: 'C', LANG: 'C' },
+      timeout: 1_500,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+    if (output === '') return null
+    const parsed = Date.parse(output)
+    return Number.isFinite(parsed) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+/** Probe whether a recorded root-lock holder process is still alive.
+ *  A dead PID is never takeover proof (BR-59), so this only separates a live contender from
+ *  stale residue for truthful refusal reporting. */
+export function isRootLockHolderAlive(holder: Pick<RootLockHolder, 'pid' | 'acquiredAt'>): boolean {
+  if (!Number.isSafeInteger(holder.pid) || holder.pid <= 0) return false
+  if (holder.pid === process.pid) return true
+  try {
+    process.kill(holder.pid, 0)
+  } catch {
+    return false
+  }
+  const startedAtMs = readProcessStartTimeMs(holder.pid)
+  const acquiredAtMs = Date.parse(holder.acquiredAt)
+  if (startedAtMs !== null && Number.isFinite(acquiredAtMs) && startedAtMs > acquiredAtMs + 2_000) {
+    // The PID now belongs to a process that started after the lock was written (PID reuse).
+    return false
+  }
+  return true
 }
 
 function readHolder(lockPath: string): RootLockHolder | null {

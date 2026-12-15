@@ -1928,3 +1928,10 @@
 - **已落地机制**：`gate:sage-gate-scope-selftest`、`gate:stitch-surface-alignment-selftest`、`gate:sage-idle-render`（`detached: true` + `process.kill(-pid)` 整组回收）与 `script:scripts/lib/repo-snapshot.mjs`（原 `sage-sanbao-state-matrix` 已随 ADR-0631 彻底解耦退役）。
 - **下一版默认动作**：新增或修改门禁与探针时，批量化 git/文件查询（单次 `git status`/`git ls-files -z`），任何派生 Electron/子进程树的探针必须使用独立进程组并在 `finally` 中整组回收。
 
+## P-90 · 根锁死 PID 误报 busy 与 lock-kept 未排空重启自砖
+
+- **症状**：用户安装新版后弹出 `Sage 无法启动 busy（pid X）锁文件 …/root-lock.json`，而该 PID 实际已不存在；或窗口恢复耗尽、重启 Host、自动更新在 `lock-kept` 后仍 `app.relaunch()`，新进程立刻被前驱残留锁拒启。
+- **根因类**：P-02/P-04/P-88 同族。`acquireStartupLock` 漏传 `isProcessAlive` 使死 PID 残骸默认按活体处理；`before-quit` 仅在 `main()` 末尾注册，启动期退出与 `app.exit` 绕过排空；`lock-kept` 后无条件重启叠加出永久自砖。
+- **已落地机制**：`gate:sage-shell-quality`（test 段跑 `root-lock.spec.ts`、`root-lock-recovery.spec.ts`、`main-boot-resilience.spec.ts` 覆盖活体/死 PID/PID 复用分类、只读恢复弹窗、启动期退出守卫与 `lock-kept` 禁启）与 `script:apps/sage-shell/test/root-lock-recovery.spec.ts`。
+- **下一版默认动作**：取锁成功后立即安装启动期退出守卫；任何 `app.relaunch` 前必须确认 `stopCoordinator.stop()` 返回 `released`；拒绝提示必须区分活体 `busy` 与死 PID 残留，且不得凭 PID 消失自动删锁或抢锁。
+

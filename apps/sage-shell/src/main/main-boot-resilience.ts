@@ -11,8 +11,11 @@ import type { FramePolicy } from './shell/frame-policy.js'
 import { resolveLoginShellPath } from './shell/login-shell-env.js'
 import { resolveHostRuntime, type HostRuntime } from './runtime/runtime.js'
 import { createSafeStorageOwnerCipher } from './shell/root-boot-controller.js'
-import { releaseStartupLock } from './shell/root-lock-startup.js'
+import { releaseStartupLock, type StartupLockRefusal } from './shell/root-lock-startup.js'
+import { surfaceRootLockRefusal } from './shell/root-lock-recovery.js'
+import { handleBootFailureShutdown } from './shell/root-lifecycle.js'
 import { runStartupRootGate } from './shell/root-startup-gate.js'
+import { installStartupQuitGuard, type StartupQuitGuardHost } from './shell/startup-quit-guard.js'
 import { activateSafeModeFallback, canOfferSafeMode, recordBootAttempt, recordBootHealthy } from './shell/safe-mode.js'
 import { buildCleanRootRelaunchArgs, revealSageDataRoot } from './shell/startup-data-root.js'
 import { resolveSystemProxyEnv } from './shell/system-proxy.js'
@@ -122,6 +125,8 @@ export function bindMainWindowResilience(input: {
   readonly framePolicy: FramePolicy
   readonly url: string
   readonly paths: SagePaths
+  readonly requestRestart: () => void
+  readonly requestQuit: () => void
 }): void {
   recordBootHealthy(input.paths)
   attachMainWindowRecovery({
@@ -139,9 +144,12 @@ export function bindMainWindowResilience(input: {
         cancelId: 1,
         noLink: true,
       }).then(({ response }) => {
-        if (response === 0) app.relaunch()
-        app.exit(1)
-      })
+        if (response === 0) {
+          input.requestRestart()
+          return
+        }
+        input.requestQuit()
+      }, () => { input.requestQuit() })
     },
   })
 }
@@ -158,10 +166,40 @@ export function schedulePostBootV8Compaction(delayMs = 5_000): void {
   setTimeout(compact, delayMs).unref()
 }
 
-export async function refuseDuplicateRootLaunch(problem: string, lockPath: string): Promise<void> {
-  await app.whenReady()
-  dialog.showErrorBox('Sage 无法启动', `${problem}\n锁文件：${lockPath}`)
-  app.exit(2)
+export async function refuseDuplicateRootLaunch(refusal: StartupLockRefusal, paths: SagePaths): Promise<void> {
+  await surfaceRootLockRefusal({
+    refusal,
+    root: paths.root,
+    whenReady: () => app.whenReady(),
+    showMessageBox: (options) => dialog.showMessageBox(options),
+    showOpenDialog: (options) => dialog.showOpenDialog(options),
+    revealDataRoot: () => revealSageDataRoot(paths.root),
+    relaunch: (targetRoot) => {
+      app.relaunch({ args: buildCleanRootRelaunchArgs(process.argv.slice(1), targetRoot) })
+    },
+    exit: (code) => { app.exit(code) },
+    writeLog: writeMainBootLog,
+  })
+}
+
+export function installElectronStartupQuitGuard(getActiveHost: () => StartupQuitGuardHost | null): () => void {
+  return installStartupQuitGuard({
+    onBeforeQuit: (listener) => { app.on('before-quit', listener) },
+    offBeforeQuit: (listener) => { app.off('before-quit', listener) },
+    onProcessExit: (listener) => { process.once('exit', listener) },
+    offProcessExit: (listener) => { process.off('exit', listener) },
+    getActiveHost,
+    shutdown: (input) => handleBootFailureShutdown(input),
+    releaseLock: releaseStartupLock,
+    exit: (code) => { app.exit(code) },
+  })
+}
+
+export async function requireUpdateDrainReleased(drain: (() => Promise<unknown>) | null): Promise<void> {
+  const result = await drain?.()
+  if (result !== null && typeof result === 'object' && 'state' in result && (result as { readonly state?: unknown }).state === 'lock-kept') {
+    throw new Error('sage shell: data-root lock was kept; update install aborted')
+  }
 }
 
 export async function enforceElectronStartupRootGate(paths: SagePaths, trialMode: boolean): Promise<boolean> {
@@ -196,7 +234,12 @@ export function bindMainQuitLifecycle(input: {
   readonly closePersistenceStores: () => void
   readonly releaseStartupLock: () => void
   readonly readQuitActivity: () => Promise<QuitActivity>
-}): { readonly scheduleHostRestart: () => void; readonly drainForUpdate: () => Promise<unknown> } {
+}): {
+  readonly scheduleHostRestart: () => void
+  readonly requestRecoveryRestart: () => void
+  readonly requestRecoveryQuit: () => void
+  readonly drainForUpdate: () => Promise<unknown>
+} {
   let quitGuard: QuitGuardState = INITIAL_QUIT_GUARD
   const stopCoordinator = createQuitDrain({
     stopInbox: input.stopInbox,
@@ -210,12 +253,38 @@ export function bindMainQuitLifecycle(input: {
     releaseLock: () => { input.closePersistenceStores(); input.releaseStartupLock() },
     hostStopBudgetMs: 12_000,
   })
-  const finishQuit = (relaunch: boolean): void => {
-    void Promise.allSettled([stopCoordinator.stop('quit')]).finally(() => {
+  const finishQuit = (relaunch: boolean, exitCode = 0): void => {
+    void stopCoordinator.stop('quit').then((result) => {
       input.closePersistenceStores()
-      if (relaunch) app.relaunch()
-      app.exit(0)
+      if (relaunch) {
+        if (result.state !== 'released') {
+          const reason = result.failures.join('；') || 'unknown'
+          writeMainBootLog(`sage shell: refusing relaunch while root lock is kept (${reason})\n`)
+          const win = BrowserWindow.getAllWindows()[0]
+          const opts = {
+            type: 'error' as const,
+            title: 'Sage 无法安全重启',
+            message: '后台 Host 未能在限制时间内正常停止，已保留数据目录锁。',
+            detail: `为避免两个 Sage 实例同时写入本地数据，本次不会重启。\n原因：${reason}\n请稍后重试，或退出 Sage 后按残留锁提示处理。`,
+            buttons: ['知道了'],
+            defaultId: 0,
+            cancelId: 0,
+            noLink: true,
+          }
+          void (win === undefined ? dialog.showMessageBox(opts) : dialog.showMessageBox(win, opts)).catch(() => undefined)
+          return
+        }
+        app.relaunch()
+      }
+      app.exit(exitCode)
+    }, () => {
+      input.closePersistenceStores()
+      app.exit(exitCode)
     })
+  }
+  const restart = (exitCode: number): void => {
+    quitGuard = { asked: true, decided: 'proceed' }
+    finishQuit(true, exitCode)
   }
   app.on('before-quit', (event) => {
     const gate = decideQuit(quitGuard, undefined)
@@ -255,9 +324,11 @@ export function bindMainQuitLifecycle(input: {
     })()
   })
   return {
-    scheduleHostRestart: () => {
+    scheduleHostRestart: () => { restart(0) },
+    requestRecoveryRestart: () => { restart(1) },
+    requestRecoveryQuit: () => {
       quitGuard = { asked: true, decided: 'proceed' }
-      finishQuit(true)
+      finishQuit(false, 1)
     },
     drainForUpdate: () => stopCoordinator.stop('quit'),
   }

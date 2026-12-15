@@ -85,7 +85,7 @@ import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
 import { readWorkspaceList, verifyWorkspacePathRealpath } from './workspace/workspace-list.js'
 import { resolveSageElectronPaths } from './runtime/runtime.js'
-import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog } from './main-boot-resilience.js'
+import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, installElectronStartupQuitGuard, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, requireUpdateDrainReleased, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog } from './main-boot-resilience.js'
 import { routeSchemeRequest } from './route.js'
 import { FramePolicy } from './shell/frame-policy.js'
 import { verifySageServiceCaller } from './appservice-binding.js'
@@ -783,7 +783,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
   const companionBrowser = createCompanionBrowserController({ isEnabled: () => readRuntimeCapabilities(paths.root).companionBrowserEnabled, getParentWindow: () => sageWindow })
   let drainForUpdateImpl: (() => Promise<unknown>) | null = null
-  const appUpdater = createMainAutoUpdater({ isPackaged: app.isPackaged, currentVersion: app.getVersion(), resourcesPath: process.resourcesPath, beforeQuitAndInstall: async () => { await drainForUpdateImpl?.() } })
+  const appUpdater = createMainAutoUpdater({ isPackaged: app.isPackaged, currentVersion: app.getVersion(), resourcesPath: process.resourcesPath, beforeQuitAndInstall: async () => { await requireUpdateDrainReleased(drainForUpdateImpl) } })
   const externalLinkWiring = {
     externalLinkOpen: (raw: string) => externalLinks.open(raw),
     companionBrowserAction: companionBrowser.handle,
@@ -1538,13 +1538,29 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     return (await applyDesktopDocumentTextScale(serveDesktopDocument(request), request, bootSettings.accessibility.textScale, bootSettings.uiSession)) ?? new Response(null, { status: 404 })
   })
 
+  const readQuitActivity = createReadQuitActivity({ selectedMatterRef, readMatter: (m) => sessionPromptAttempts.readMatter(m), readSessionChannel: (m) => sessionChannel.read({ matterRef: m }) })
+
+  const quitLifecycle = bindMainQuitLifecycle({
+    stopInbox: () => inboxPoller.stopAsync(),
+    stopAutomation: () => automationWiring.stop(),
+    revokeMobileBridge,
+    closeOidcLoopback: () => loopback.closeListen(),
+    abortSessionStreams: () => sessionUxWiring.abortAllStreams(),
+    disposeCompanionBrowser: () => { companionBrowser.dispose(); w4Main.dispose() },
+    stopHost: () => host.stop(),
+    stopHostManaged: () => host.stopWithFacts(12_000),
+    closePersistenceStores,
+    releaseStartupLock,
+    readQuitActivity,
+  })
+  scheduleHostRestartImpl = quitLifecycle.scheduleHostRestart; drainForUpdateImpl = quitLifecycle.drainForUpdate; startupQuitGuardDispose?.(); startupQuitGuardDispose = null
   const window = createSageWindow(framePolicy)
   bindMainWindowGeometry(window, paths)
   sageWindow = window
   sagePrimaryWindow = window
   await loadTrustedUrl(window, framePolicy, `${SCHEME}://app/index.html`)
   schedulePostBootV8Compaction(5_000); w4Main.activateShortcut()
-  bindMainWindowResilience({ window, framePolicy, url: `${SCHEME}://app/index.html`, paths })
+  bindMainWindowResilience({ window, framePolicy, url: `${SCHEME}://app/index.html`, paths, requestRestart: quitLifecycle.requestRecoveryRestart, requestQuit: quitLifecycle.requestRecoveryQuit })
   if (trialScope.mode === 'active') {
     const injectBanner = (): void => {
       void window.webContents.executeJavaScript(TRIAL_BANNER_SCRIPT).then(
@@ -1565,29 +1581,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     if (process.platform !== 'darwin') app.quit()
   })
 
-  const readQuitActivity = createReadQuitActivity({ selectedMatterRef, readMatter: (m) => sessionPromptAttempts.readMatter(m), readSessionChannel: (m) => sessionChannel.read({ matterRef: m }) })
-
-  const quitLifecycle = bindMainQuitLifecycle({
-    stopInbox: () => inboxPoller.stopAsync(),
-    stopAutomation: () => automationWiring.stop(),
-    revokeMobileBridge,
-    closeOidcLoopback: () => loopback.closeListen(),
-    abortSessionStreams: () => sessionUxWiring.abortAllStreams(),
-    disposeCompanionBrowser: () => { companionBrowser.dispose(); w4Main.dispose() },
-    stopHost: () => host.stop(),
-    stopHostManaged: () => host.stopWithFacts(12_000),
-    closePersistenceStores,
-    releaseStartupLock,
-    readQuitActivity,
-  })
-  scheduleHostRestartImpl = quitLifecycle.scheduleHostRestart
-  drainForUpdateImpl = quitLifecycle.drainForUpdate
   dispatchAutomationWakeImpl = (argv) => { automationWiring.dispatchWakeArgv(argv) }
   automationWiring.dispatchWakeArgv(process.argv)
 }
 
 let sageBootPaths: SagePaths | null = null
-let activeHostForShutdown: ShellHostProcess | null = null
+let activeHostForShutdown: ShellHostProcess | null = null; let startupQuitGuardDispose: (() => void) | null = null
 let dispatchAutomationWakeImpl: ((argv: readonly string[]) => void) | null = null
 async function bootstrap(): Promise<void> {
   const buildMetadataPath = join(process.resourcesPath, 'sage-build.json')
@@ -1628,10 +1627,7 @@ async function bootstrap(): Promise<void> {
   }
   // BUG-1.6e: acquire exclusive root lock BEFORE any disk-mutating boot step (boot attempts,
   // profile reconcile, trial provisioning, generation pairing).
-  const rootLock = acquireStartupLock(paths.root)
-  if (rootLock.state === 'refused') {
-    return refuseDuplicateRootLaunch(rootLock.problem, rootLock.lockPath)
-  }
+  const rootLock = acquireStartupLock(paths.root); if (rootLock.state === 'refused') return refuseDuplicateRootLaunch(rootLock, paths); startupQuitGuardDispose = installElectronStartupQuitGuard(() => activeHostForShutdown)
   const schemaMigration = runStartupSchemaMigration(paths); if (schemaMigration.state === 'refused-invalid-seal' || schemaMigration.state === 'rolled-back' || schemaMigration.state === 'migrated') writeMainBootLog(`schema migration: ${schemaMigration.state}`); const rootAdmitted = await enforceElectronStartupRootGate(paths, trialScope.mode === 'active')
   if (!rootAdmitted) return
   sageBootPaths = paths; recordBootAttempt(paths)
@@ -1666,14 +1662,14 @@ async function bootstrap(): Promise<void> {
 }
 
 void bootstrap().catch(async (error: unknown) => {
-  await handleBootFailureShutdown({ host: activeHostForShutdown, releaseLock: releaseStartupLock })
+  const bootStop = await handleBootFailureShutdown({ host: activeHostForShutdown, releaseLock: releaseStartupLock })
   await surfaceStartupFailure(error, {
     writeLog: writeMainBootLog,
     whenReady: () => app.whenReady(),
     showMessageBox: (options) => dialog.showMessageBox(options),
     revealDataRoot: revealSageDataRoot,
-    canOfferSafeMode: () => sageBootPaths !== null && canOfferSafeMode(sageBootPaths),
-    enterSafeMode: async () => { if (sageBootPaths !== null) await activateSafeModeFallback(sageBootPaths); app.relaunch(); app.exit(0) },
+    canOfferSafeMode: () => bootStop.state === 'released' && sageBootPaths !== null && canOfferSafeMode(sageBootPaths),
+    enterSafeMode: async () => { if (bootStop.state !== 'released') { app.exit(1); return } if (sageBootPaths !== null) await activateSafeModeFallback(sageBootPaths); app.relaunch(); app.exit(0) },
     exit: (code) => { app.exit(code) },
   })
 })

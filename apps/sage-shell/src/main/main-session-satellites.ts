@@ -966,10 +966,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       if (deps.scheduleHostRestart !== undefined) {
         deps.scheduleHostRestart()
       } else {
-        setTimeout(() => {
-          app.relaunch()
-          app.exit(0)
-        }, 120)
+        return { state: 'refused' as const, code: 'host-restart-unavailable' }
       }
       return { state: 'restarting' as const }
     },

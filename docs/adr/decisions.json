@@ -26711,6 +26711,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0673",
+      "title": "ADR-0673 · 根锁残留分类、启动期退出守卫与 `lock-kept` 禁止自砖重启",
+      "status": "accepted（2026-12-15）",
+      "date": "2026-12-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "acquireStartupLock 通过进程存活与启动时间核验把拒绝细分为 holder-alive、holder-stale 与 record-invalid，保持残留锁不自动删除、不自动接管的 fail-closed 语义及三字段锁格式。",
+          "constraints": [
+            "keep root-lock.json exact 3-key format (token, pid, acquiredAt) per ADR-0643 D5",
+            "never auto-delete or auto-takeover stale root-lock.json records"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "根锁拒绝入口改用 message box 区分活体与残留：活体仅提供打开数据目录/退出；残留提供打开数据目录、选择独立新空目录启动（--sage-root）与退出，原目录零改动。",
+          "constraints": [
+            "reuse prepareCleanRootRestart and --sage-root for clean-root relaunch",
+            "keep original root and lock file unchanged"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "acquireStartupLock 成功后立即安装启动期 before-quit/exit 守卫，在无 Host 时释放锁、有 Host 时走 handleBootFailureShutdown，并在 main() 的 bindMainQuitLifecycle 接管后解除。",
+          "constraints": [
+            "guard must be disposed when bindMainQuitLifecycle takes over",
+            "never release the lock while a host stop result is failed or unknown"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "所有 relaunch 路径仅在 stopCoordinator.stop() 返回 released 后执行；lock-kept 时禁止重启并提示；窗口恢复、自动更新、安全模式与 mcpRestartHost 兜底均接入该约束。",
+          "constraints": [
+            "never call app.relaunch() while root lock is kept",
+            "auto-updater install aborts when drain reports lock-kept"
+          ]
+        }
+      ]
     }
   ]
 }
