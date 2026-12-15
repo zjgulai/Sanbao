@@ -26980,6 +26980,59 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0680",
+      "title": "ADR-0680 · Sage 0.2.11 Store 可选权限与桌面发布批次",
+      "status": "accepted（2026-12-16）",
+      "date": "2026-12-16",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "packaging-sage 由 0.2.10/1 单调递增至 0.2.11/1，同步 product.json、scripts/lib.mjs、README.md 与根归属矩阵默认 DMG 名；冻结源只包含 main、ADR-0679 与 W1-1，不包含主工作树其他未提交改动。",
+          "constraints": [
+            "version/build fixed to 0.2.11/1",
+            "frozen release source excludes unrelated working-tree changes",
+            "preserve 0.2.10 and earlier release artifacts"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "发布包 OIDC 配置同时申请 desktop.commerce.read 与 desktop.store；Commerce 保持登录与 refresh 必需，Store 缺失时仅拒绝 Store 调用；打包校验对缺少任一 scope 的配置 fail closed。",
+          "constraints": [
+            "desktop.commerce.read remains required for login and refresh",
+            "desktop.store remains optional for commerce-only users",
+            "packaging rejects a config missing either resource scope"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在干净冻结源上完成 produce-inputs、assemble、Developer ID 签名、app 与 dmg 双公证、Squirrel 更新源、DMG-06 四阶段验收、签名 App 根归属矩阵复验与证据晋级。",
+          "constraints": [
+            "source.relevantTrackedWorktreeClean must be true",
+            "app and dmg notarization receipts must be Accepted",
+            "DMG-06 acceptance and root-ownership matrix must pass before promotion"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "只写入 packaging-sage/staging 与 packaging-sage/release，不覆盖 /Applications/Sage.app，不读写用户日常数据根，不修改或删除 Keychain item，保留 0.2.10 及更早产物。",
+          "constraints": [
+            "leave /Applications/Sage.app and the user data root untouched",
+            "do not modify or delete Keychain items",
+            "write release outputs only under packaging-sage/staging and packaging-sage/release"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "本批次不修改 StoreWorkflow.status、StoreBetaAccess、正式价格或销售开关；scope 与安装包发布不代表 Store 已开放销售。",
+          "constraints": [
+            "do not list workflows or grant beta access in this release",
+            "do not change prices or enable billing sales",
+            "keep directory and sales state unchanged"
+          ]
+        }
+      ]
     }
   ]
 }

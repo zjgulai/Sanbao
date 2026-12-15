@@ -30,7 +30,7 @@ import { Cdp } from './cdp.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const DEFAULT_APP = 'packaging-sage/staging/Sage.app'
-const DEFAULT_DMG = 'packaging-sage/release/Sage-0.2.10-arm64.dmg'
+const DEFAULT_DMG = 'packaging-sage/release/Sage-0.2.11-arm64.dmg'
 
 function parseArgs(argv) {
   let app = DEFAULT_APP
