@@ -18,6 +18,7 @@ source: human+ai
 - 拆票时仅获计划授权；其后用户明确要求“推送这个分支，然后继续执行未完成的票据”，并于2026-11-27要求恢复断点。本轮按既有边界执行BR-54单候选合成根反例，结果见本票；不自动扩大候选、修改产品或恢复loop。签名/Keychain、真实迁移、付费、生产、发布及后续提交/推送仍须独立授权。
 - 完成这些前置不等于完成守卫。BR-03在必需实施票尚未展开时保持blocked，不能以研究完成解锁下游。
 - 2026-12-15 下一批执行：0.2.9 同版本 `O01–O22` 签名 App 矩阵、`BR-54–60` 前置复核与裁决清单、旧根取锁前零写入修复见 [Note](../notes/implemented/security/2026-12-15-br03-o-matrix-0-2-9-and-br54-60-review.md) 与 [ADR-0675](../adr/ADR-0675.md)；票面状态保持 blocked。
+- 2026-12-15 用户裁决（O01/O10 选 A；BR-54–60 逐票收口与指定探针；0.2.10 签名构建）：O01/O10 两层判据与 BR-55/57/58/60 收口见 [ADR-0676](../adr/ADR-0676.md) 与 [收口记录](../notes/implemented/security/2026-12-15-o01-o10-layered-criteria-and-br54-60-closure.md)；根门禁前 Electron 隔离补强见 [ADR-0677](../adr/ADR-0677.md) 与 [实施记录](../notes/implemented/security/2026-12-15-root-gate-electron-isolation-before-binding.md)；BR-54/56/59 保持 blocked 并登记剩余阻塞。
 
 ## 0. 子票通用合同
 
@@ -50,8 +51,10 @@ source: human+ai
 - **现行守卫与根锁族复核（2026-12-15，用户授权顺序执行，仓内定向测试）**：`sage-fs` 读守卫 5/5、`sage-subprocess` ripgrep 腿 4/4、`sage-seatbelt` 共享 SBPL 生成器 9/9、`root-owner` 5/5、`root-lock` 9/9（含跨进程恰一持有与崩溃残留）、`root-migration` 6/6，共 38 项全绿（`d594d1e25` 之上 `gate:strict` 74/74）。本票（BR-54）票面缺口不变：真实根识别/真实 owner 解密/Host/App 接缝未验，状态保持 blocked。
 - **进程内文件工具类别归属建议（2026-11-28，按产品实际架构，待用户裁决）**：pin代码核对确认缺口精确收敛为**读**——组合内fs服务实现`SandboxedFileSystem`（`dsh-fs-sandbox`，替代`dsh-fs-local`挂载）只对写系方法（`writeText`/`editText`/`patchText`/`deleteFile`/`moveFile`）经`checkedTarget`按`writableRoots(policy)`做containment拒绝，读方法全部继承本地fs无策略检查；写侧对SAGE_ROOT已被upstream fence覆盖（非writable root→`FS_SANDBOX_DENIED`）。**信任类别判定**：agent内置`read`/`write`/`edit`/`patch`/`search`/`str-replace-editor`工具作用于**模型输出**（prompt-injection可达的产品主攻击面），与BR-62裁决的「插件同进程I/O＝宿主信任域」（用户安装代码）不同类——BR-62裁决不当然覆盖本类别；若裁决不入O22边界，须作显式风险接受另行登记，不得由BR-62隐含导出。**机制建议（BR-63同构）**：Sage-owned `ctx.fs`读守卫——组合期提供包装fs服务（与`provideSageSandbox`同provider模式），在`resolve`/`stat`/`readText`/`streamText`/`list`等读族方法上canonicalize后拒绝受保护根；写侧沿用upstream `checkedTarget`仅需等价性核对；pin零改动、单接缝覆盖全部进程内fs消费者、`danger-full-access`按显式逃逸语义不设防（与子进程腿一致）。**备选否决**：逐工具补丁（多接缝易漏）、改pin加读fence（ADR-0008 pin只读）、援引BR-62裁决不设防（信任类别错配）。**2026-11-28用户确认立项**：按本建议落地为BR-66（RG04具名实施票，见下方票据正文）；本票维持blocked待BR-66实施闭环与其余消费者实证。
 
+- **2026-12-15 用户裁决后状态**：保持 blocked；收口条件为签名 App 上补 O22 消费者实测（真实根识别、真实 owner 解密、Host/App 接缝）后再复核，见 [ADR-0676](../adr/ADR-0676.md)。
+
 ### BR-55 · shell与PTY进程读隔离可行性
-- **仓／状态／依赖／P**：Sage；blocked；BR-02；无，S＝O22及O21的进程约束。
+- **仓／状态／依赖／P**：Sage；completed；BR-02；无，S＝O22及O21的进程约束。
 - **类型／规模**：experiment；executionFit: fits-one-run。当前阻塞为E1候选已被反驳（嵌套sandbox_apply被内核拒绝）；E6单profile候选已运行两次未被反驳，但provider旁路接缝选择等前提仍未验证。
 - **允许／复用**：只读Sage Host启动和同pinshell/PTY/sandbox/subprocess接口；隔离进程探针。只验证一类共同进程边界，不实现每个工具专用解析器。
 - **复用进程沙箱缺口实验（2026-11-27）**：用户授权后，同pin`dsh-sandbox-local`的Seatbelt provider＋bash/rg/PTY合成根实验退出20：`read-only`与`workspace-write`下直接读A、动态变量路径、父目录遍历与rg均返回A哨兵；A写被拒；`danger-full-access`按文档绕过；PTY未观察到输出，不能记拒绝。证据：`BR-55缺口证据`（已归档）。结论：现有provider只治理写，不能作为读边界；BR-55保持blocked，下一候选必须新增独立读拒绝载体，不得以禁用shell/工具求绿。
@@ -76,6 +79,8 @@ source: human+ai
 - **停止／回退**：候选需修改pin、未知OS权限或不可控常驻进程即停。不测试真实用户目录，不联网、不调用模型。恢复实验入口，不杀其他会话进程。
 - **danger-full-access逃逸腿组合应用E2E结果（2026-11-28，真实GUI dev-debug运行，trial模式）**：经composer真实`/permission`命令路径切换`danger-full-access`（preset＝sandbox `danger-full-access`＋approval `never`，durable `permission/preset`/`sandbox/mode`/`approval/policy`事件，`sessionChannel.lastCommand`确认）后，agent真实`bash`工具对受保护根**读写双通**——`cat sentinel-e2e.txt`返回哨兵内容exit 0、`echo DFA-WRITE-OK > dfa-write-probe.txt`落盘13字节（宿主侧复核属实）；对照workspace-write下同路径EPERM。**显式逃逸语义在真实会话链上实证成立**，与pin契约「danger-full-access never reaches confine」一致；BR-66读守卫须同样不设防。已切回`workspace-write`。**同日附带发现（Sanbao#1第二表现）**：`/permission`经composer→session/send路径提交会开启一个永不关闭的attempt（命令执行无模型turn、无turn-end证据，`awaiting-evidence`滞留），其后所有protected-effect持久化追加被`active-attempt`拒→`protected-effect-unavailable`；每次preset切换还入队一条context位queue notice使`isIdleFirstSend`拒send；`session/stop`+`resume`不清，**重启后reconcile将孤儿attempt标`failed`、queue排空、preset保持**——两轮确定性复现（`attempt:sage.cf86a207`、`attempt:sage.497191f9`）。BR-55剩余缺口收窄为**非darwin**。证据：`danger-full-access逃逸腿证据`（已归档）。
 
+- **2026-12-15 收口（用户裁决）**：按 2026-11-30 已同意的 macOS 范围收口，非 darwin 已登记为范围外；E6 单 profile、真实 bash/PTY（含扁平 host-plane 终端）与 danger-full-access 显式逃逸腿的组合应用 E2E 证据齐备，见 [0.2.9 矩阵与 BR-54–60 复核](../notes/implemented/security/2026-12-15-br03-o-matrix-0-2-9-and-br54-60-review.md)、[收口 Note](../notes/implemented/security/2026-12-15-o01-o10-layered-criteria-and-br54-60-closure.md) 与 [ADR-0676](../adr/ADR-0676.md)。状态 completed。
+
 ### BR-56 · MCP与hooks进程边界可行性
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-55；无，S＝O22及受管理执行范围。
 - **类型／规模**：experiment；executionFit: fits-one-run。清点已完成并按停止规则拆票（2026-11-27用户确认）：本票收窄为进程边界子集（MCP stdio＋command hook），插件同进程I/O移交BR-62（已裁决completed：信任边界不可证、插件按宿主信任）。两轮实验均未被反驳：spawn边界轮＋生产接缝轮（真实pin模块）；剩余阻塞为Sage侧实现代码不存在、组合应用E2E未跑（2026-11-27实现已落地，见本票结果段末更新）；hooks腿与BR-55同接缝、共用载体结论，故依赖BR-55。
@@ -99,8 +104,10 @@ source: human+ai
 - **Red → Green**：只拦tools.execute却可从SDK spawn或hook读盘为Red；两个真实消费者均受同一进程边界约束且正常能力保留才Green。若必须使用多个独立实现，停止并先拆本票，不以流程阶段掩盖多个工程项目。
 - **停止／回退**：信任边界或平台机制无法证明时blocked，不把Sage管理的进程豁免成“用户自行读盘”。不得以E1已反驳的嵌套`sandbox-exec`组合求绿；hooks腿载体未定前不运行。不连接真实账号、远程MCP或凭据。
 
+- **2026-12-15 用户裁决后状态**：保持 blocked；收口条件为在已鉴权环境重跑一次真实 `mcp__*` 逐次审批腿并记录证据；不自行读取用户日常根或产生付费调用，见 [ADR-0676](../adr/ADR-0676.md)。
+
 ### BR-57 · main-owned文件来源准入可行性
-- **仓／状态／依赖／P**：Sage；blocked；BR-02；无，S＝O22。
+- **仓／状态／依赖／P**：Sage；completed；BR-02；无，S＝O22。
 - **类型／规模**：experiment；executionFit: fits-one-run。来源准入候选必要条件实验已通过（合成根、限界矩阵）；真实renderer IPC、File.path属性、真实受保护根集合与生产机制未验证，状态保持blocked。
 - **允许／复用**：只读`M/attachments.ts`、`P/attachments.ts`、`P/observed-pages.tsx`、`P/local-skill-import.ts`、现有IPC/FramePolicy；隔离导入探针。不更换产品preload或新建第二文件服务。
 - **来源准入候选实验登记与结果（2026-11-27）**：用户授权后运行两次，均退出0。冻结Sage `f01c1a2400c139592077ffb87711a7238245d27d`；`ELECTRON_RUN_AS_NODE=1`、Electron `43.3.0`、Node `24.18.1`、darwin；环境沿用BR-55（独立HOME/TMPDIR、清洗环境）。探针`tmp/scratch/tmp-br57-source-admission-20261127.mjs`，报告`tmp/outputs/br57-source-admission-20261127.json`与`-r2-`第二次运行。唯一候选为「main-owned来源准入token」：main对来源做canonical解析→受保护根拒绝→有界walk/读字节→签发`{v,nonce,expiresAt,kind,root,entries[{rel,sha256,size,mtimeNs}]}`；提交时main重解析canonical源、重算digest并比对token与payload。消费者驱动真实编译产物：`lib/appservice/contracts.js`（SKILL_INSTALL_PATH/MAX_SKILL_INSTALL_*）、`lib/product/app/desktop/local-skill-import.js`（`readPickedSkillBundle`）、`lib/main/attachments.js`；合成A受保护根（0700）与B普通根，含文件/目录symlink改向、混合子树、授权后源变更、伪造内容、无token byte-only、篡改token、过期token、不可读边界、取消共14例。结果：2例阳性通过（普通文件、经真实`readPickedSkillBundle`的技能bundle）；7例拒绝全部按预期拒绝；受保护根字节读取0次、哨兵无泄漏；独立只读校验接受。证据：`BR-57来源准入证据`（已归档）。只读核对现状：picker（`M/index.ts:516`附件、`:918`工作区目录）与附件adoptTempDir（`:513-528`）已是main侧路径准入；`document-import`（`appservice/contracts.ts:660-668`）与技能`install-extension`的`files[]`均为byte-only、无路径/来源证明（Red基线确认）；拖放`File`对象在Electron下带`path`属性可作准入输入。未跑：真实Electron renderer IPC、File.path实测、真实受保护根集合、Host/App、RG03实施。
@@ -108,8 +115,10 @@ source: human+ai
 - **Red → Green**：renderer已执行File.text/arrayBuffer才判断来源、只传fileName即放行为Red；合成受保护文件的字节读取未发生，普通目录阳性对照成功才Green。无路径clipboard文本不扩为任意内容溯源。
 - **停止／回退**：同pin没有可信来源接缝或需扩大preload权限即停并裁决。不关闭既有技能导入、附件或粘贴能力换取通过。
 
+- **2026-12-15 收口（用户裁决）**：Electron 43 `File.path` 不可用后，按 BR-65 落地的 main-owned dialog + source token 方案与两条真实组合应用 E2E 腿（document-import、skill-source-pick）接受，定向 6 个 spec 105/105 通过；真实 renderer/File.path 探针不再单独运行，边界见 [ADR-0676](../adr/ADR-0676.md) 与 [收口 Note](../notes/implemented/security/2026-12-15-o01-o10-layered-criteria-and-br54-60-closure.md)。状态 completed。
+
 ### BR-58 · 同pin签名身份下的OS存储实证
-- **仓／状态／依赖／P**：Sage；blocked；BR-02；无，S＝O05、O15及升级连续性。
+- **仓／状态／依赖／P**：Sage；completed；BR-02；无，S＝O05、O15及升级连续性。
 - **类型／规模**：experiment；executionFit: fits-one-run。同签名身份safeStorage必要条件实验已通过（合成payload、限界矩阵）；2026-11-28收口批补齐异步API、密文截断/部分写、生产`com.lute.sage`包身份三项（证据见下）。剩余：Keychain残留项（2026-11-30核对：`security find-generic-password`对两项均返回44，项不存在，未执行删除）删除（`com.lute.sage.br58-probe`项与探针新建`sage-shell-runtime`项均待逐项确认）、O05/O15整体验收，状态保持blocked。
 - **允许／复用**：Electron实际pin的safeStorage、既有`packaging-sage/`签名及验收支撑；只含合成payload的最小测试入口。不启动业务Host，不修改生产包、用户数据根或日常Keychain项。
 - **实验设计登记（2026-11-27）**：冻结Sage `f01c1a2400c139592077ffb87711a7238245d27d`。精确pin：Electron `43.3.0`（`apps/sage-shell` devDependency实测`process.versions.electron=43.3.0`）、Node `24.18.1`、darwin arm64。测试包身份：`productName=SageBR58Probe`、`bundleId=com.lute.sage.br58-probe`（与生产`com.lute.sage`分离，避免Keychain service name碰撞）、`version=0.0.1`/`0.0.2`两受控版本；签名者沿用`packaging-sage/product.json`的`Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)`，hardenedRuntime=true、appSandbox=false、不公证，与内测链一致。载体：`tmp/scratch/br58-safestorage-probe/`最小Electron .app（改名Electron.app骨架＋`Resources/app`合成payload入口），codesign --execute同pin签名链；探针脚本`tmp/scratch/tmp-br58-safestorage-identity-20261127.mjs`，报告`tmp/outputs/br58-safestorage-identity-20261127.json`。环境：独立HOME/TMPDIR、清洗环境变量；每操作10秒、总180秒；阳性对照为未签名dev运行（只证API可用，不计Green）。用例：①同身份加解密合成payload并冷重启回读；②0.0.1→0.0.2同signer升级回读；③密文损坏/篡改拒绝；④`isEncryptionAvailable`与`encryptionScheme`实测差异（basic_text不得放行）；⑤availability=true但实际解密失败的语义区分。退出码：0=必要条件未被反驳、20=候选反驳、2=仪器/环境失败。隔离OS账户方案（新建macOS测试账户需管理员，或同账户＋独立bundleId是否满足隔离判据）、codesign调用Developer ID私钥的授权、Keychain新service item创建范围。
@@ -121,6 +130,8 @@ source: human+ai
 - **停止／回退**：不更换pin或新增加密库求绿。Keychain命名可能共享app name，环境不能隔离即停；任何测试项删除/恢复均须精确清单与另行确认。
 
 ## 2. 契约、实施展开与追加前置实证
+
+- **2026-12-15 收口（用户裁决）**：以 0.2.9 签名 App 矩阵 `O15`（篡改密文被真实 Keychain 解封拒绝、字节/权限保持）与 `O05`（同根冷重启 owner 精确匹配并复用 profile）、TokenVault 15 项单测（`token-vault-persistence.spec.ts` 3 + `token-vault.spec.ts` 12）以及 2026-12-15 只读清点确认三探针 Keychain 残留不存在收口；真实登录 TokenVault 冷重启轮换未实跑，边界见 [ADR-0676](../adr/ADR-0676.md) 与 [收口 Note](../notes/implemented/security/2026-12-15-o01-o10-layered-criteria-and-br54-60-closure.md)。状态 completed。
 
 ### BR-59 · 根独占与统一停止结果合同
 - **仓／状态／依赖／P**：Sage；blocked；BR-54–57、BR-62；无，S＝O03、O10–14、O21。
@@ -145,8 +156,10 @@ source: human+ai
 - **任务④统一停止结果条文（2026-11-27起草，已签认）**：固定六段顺序，对齐规格§5.1、输入为任务②清单——①**同步失效段**（不等待网络）：捕获refresh token引用→关根访问门→提升访问代次→invalidate活动上下文与投影读资格→清空vault会话，整段同步完成；②**禁止新派发**：状态转`draining`，拒绝新业务请求及timer触发的派发；③**drain段**（逐owner可等待）：先停派发源（inboxPoller、automationWiring四源、mobileBridge listener、OIDC closeListen），再取消在途（sessionChannel abort、per-request SSE），再停Host及受管理子任务（host.stop），收口写入者最后（store close）；④**attempt收口**：旧代次回包丢弃，已送达副作用不承诺撤销，无法确认收口保留unknown且禁止自动重试（规格§5.1.4）；⑤**store关闭**：任务②登记close面＋实施票逐模块核对的其余wiring store；⑥**聚合结果三态**：全部owner返回stopped→释放根独占权；任一failed/unknown/超时→保持锁定并提示受控恢复/重启（规格§5.1.5-6）。远端撤销独立于drain、不阻塞第③段（§5.1.3）。**可等待结果合同**：每owner须返回Promise化停止结果或具名停止证据来源；timer停止冒充drain、直接child退出冒充整根静止、finally无条件释放均为Red（票内判据）。
 - **任务⑤总协调责任条文（2026-11-27起草，已签认）**：①唯一协调者为main进程单一drain编排点——renderer与各wiring不自行决定根释放；②四分支汇入同一合同：正常退出（before-quit）、logout、身份失效、启动失败——启动失败发生在业务装配前时只回收已发生的设备级初始化写入（ensureSageDirectories/recordBootAttempt归设备安全初始化、不属根drain），未达根激活则无锁可释放；③**不依赖will-quit**：所有stop/close迁移至before-quit可等待面或等价显式drain调用，will-quit注册仅作兜底不得作为唯一执行面（对应RG13「不依赖will-quit漏跑」）；④RG展开输入登记：RG07→任务③锁语义；RG09→规格§3.3启动顺序分离（本票输入，实施票另展）；RG10→任务④第①段同步失效与代次提升；RG11→任务②清单逐类drain；RG12→host.stop停止结果与失败/未知保锁；RG13→本任务⑤四分支协调；RG16→停止后选择独立新空根的重启流程（与BR-60衔接）。
 
+- **2026-12-15 用户裁决后状态**：保持 blocked；收口条件为下一签名 App 上补齐 logout/identity-lost/boot-failure 三分支崩溃重开完整矩阵（并复验含 ADR-0675/0677 的锁与零写入边界），见 [ADR-0676](../adr/ADR-0676.md)。
+
 ### BR-60 · 归属维护与官方降级入口合同
-- **仓／状态／依赖／P**：Sage；blocked；BR-58；无，S＝O08、O16–18。
+- **仓／状态／依赖／P**：Sage；completed；BR-58；无，S＝O08、O16–18。
 - **类型／规模**：contract；executionFit: fits-one-run。合同条文已签认（2026-11-27）；当前阻塞为依赖票BR-58未闭环、候选入口批准与BR-61展开。
 - **允许／复用**：已签认retention与恢复边界、既有备份/维护/打包入口的只读核对；只登记实际消费者和需新增的窄入口。不造自动更新系统。
 - **任务**：①明确旧根归属迁移的批准载体、目录/主体/备份核对与取消；②定义先锁定后删除映射的幂等事务及失败残留；③定义受控恢复不信备份owner的独立核验及拒绝流程；④具名官方回退的消费者和目标版本/根守卫兼容判据；⑤交付RG14–15的精确责任、fixture批准方式与回退方案。
@@ -158,6 +171,8 @@ source: human+ai
 - **任务③受控恢复独立核验条文（2026-11-27起草，已签认）**：①前置：进入锁定维护态＋持有目标根独占权（BR-59③锁语义）。②独立核验：备份中的owner/revision/「已绑定」状态仅历史输入；恢复绑定须取得独立于备份的获准归属证明＋删除/恢复核对结果（核对根实况与批准记录一致）。③拒绝流程：任一核验缺失或不一致→拒绝绑定恢复、保持锁定维护态、提示具名恢复入口；不得把「owner复原后普通登录解锁」当恢复程序（规格§6.3原文）。④最小入口候选：`root-migration.ts`恢复子命令；fixture批准方式＝隔离fixture根＋合成owner记录验证机制语义，不代签真实保管权。
 - **任务④官方回退兼容判据条文（2026-11-27起草，已签认）**：①具名消费者现状：`safe-mode.ts`（S04 profile代际回退——备份`cordis.local.patch.yml`/`plugin-installs.json`、`profile-current.json`回baseGeneration）是唯一现成降级入口，但不感知根守卫；若回退目标含根守卫版本，须新增兼容检查。②兼容判据：目标版本必须「理解归属记录和同等守卫」——判据＝目标版本包含`root-owner.v1`读取与根独占守卫实现（规格§6.4）；版本marker/提示字段不构成约束（旧二进制不读marker）。③执行：官方回退流程在切换前检查目标版本守卫兼容，不兼容→拒绝该目标；无法建立检查→BR-03不能交付（规格原文）。④边界：回退不撤销已发生副作用、不改写业务事件；用户主动运行旧二进制或直接访问文件不在保护承诺内。⑤最小入口候选：safe-mode扩展点或打包层版本门，未批准不记已接通。
 - **任务⑤RG14–15责任交付条文（2026-11-27起草，已签认）**：①RG14精确责任＝任务①②③三流程合同条文＋具名签认载体（真实操作批准独立）；fixture批准方式＝隔离fixture根＋合成owner记录，不代签真实用户根；回退方案＝各流程失败残留转待恢复（BR-59③），不自动清理。②RG15精确责任＝任务④兼容判据＋检查执行点；fixture＝版本矩阵（含/不含守卫两构建）。③四条流程现状均「已提最小候选、未批准不记已接通」；BR-60保持blocked，待用户裁决候选入口与批准载体形式。
+
+- **2026-12-15 收口（用户裁决）**：依赖 `BR-58` 已 completed；合同条文已签认，2026-11-30 用户已选定 `root-migration.ts` 维护入口与逐次具名操作签认载体，BR-76/77/78 已有实施切片与 0.2.5/0.2.8 签名证据。本票仅表示合同与入口责任通过，不代替 BR-76–78 实施验收或 `BR-03` Green，见 [ADR-0676](../adr/ADR-0676.md) 与 [收口 Note](../notes/implemented/security/2026-12-15-o01-o10-layered-criteria-and-br54-60-closure.md)。状态 completed。
 
 ### BR-61 · 具名实施票展开与准入复核
 - **仓／状态／依赖／P**：Sage；awaiting-signoff；BR-54–60、BR-62；无，S＝O01–O22。

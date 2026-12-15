@@ -185,6 +185,7 @@ describe('default desktop document', () => {
     const bootstrap = entry.slice(entry.indexOf('async function bootstrap()'))
     const guard = bootstrap.indexOf('assertDesktopBundleAvailable()')
     const preLockConfigure = bootstrap.indexOf('configurePreLockElectronPaths(paths)')
+    const rootGate = bootstrap.indexOf('await enforceElectronStartupRootGate(')
     const configure = bootstrap.indexOf('configureElectronPaths(paths)')
     // ADR-0518: the bundled-profile install moved inside reconcileGenerationPairingAtBoot
     // (main/runtime/generation-remint.ts); the call site is the ordering marker now.
@@ -192,11 +193,12 @@ describe('default desktop document', () => {
     const ready = bootstrap.indexOf('await app.whenReady()')
     expect(guard).toBeGreaterThan(-1)
     // TRT-3: the bundle guard runs after Electron storage is isolated from the target root.
-    // ADR-0675 keeps pre-lock Chromium storage in an OS temp directory, so a missing-bundle
-    // launch never reaches the failure surface with Chromium pointed at a default Sage root.
+    // ADR-0675/0677 keep pre-lock Chromium storage in an OS temp directory through the root gate;
+    // the real root binding happens only after the root gate admits the root.
     expect(guard).toBeGreaterThan(preLockConfigure)
     expect(guard).toBeLessThan(ready)
-    expect(configure).toBeGreaterThan(preLockConfigure)
+    expect(preLockConfigure).toBeLessThan(rootGate)
+    expect(rootGate).toBeLessThan(configure)
     // `configurePreLockElectronPaths` already sits before bootstrap's first await (pinned by the
     // sage-data-isolation gate), so the guard inherits that ordering. Asserting it again here by
     // searching for the literal `await ` would match the prose in this file's own comments.

@@ -186,9 +186,9 @@ export async function refuseDuplicateRootLaunch(refusal: StartupLockRefusal, pat
 
 /** Point Electron's pre-lock storage at an isolated temp directory before single-instance
  *  locking. Requesting the singleton lock writes `Singleton*` into `userData`; keeping that
- *  outside the Sage root makes stale-lock refusal and recovery dialogs leave the old root
- *  untouched. The real root paths are installed by `configureElectronPaths` only after the
- *  exclusive root lock is won. */
+ *  outside the Sage root makes stale-lock refusal, recovery dialogs, and startup root-gate
+ *  refusal/migration dialogs leave the old root untouched. The real root paths are installed
+ *  by `configureElectronPaths` only after the startup root gate admits the root (ADR-0675/0677). */
 export function configurePreLockElectronPaths(paths: SagePaths): void {
   const key = createHash('sha256').update(paths.root).digest('hex').slice(0, 24)
   const base = join(tmpdir(), 'sage-pre-lock', key)

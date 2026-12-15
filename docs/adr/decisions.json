@@ -26815,6 +26815,104 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0676",
+      "title": "ADR-0676 · 数据根归属两层判据修订与 BR-54–60 前置票收口",
+      "status": "accepted（2026-12-15）",
+      "date": "2026-12-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "按设备根归属 vs 账号登录两层修订 O01/O10 判据与规范 §4 新空根行：未登录允许本地设备 owner/profile/设备级 Host，但拒绝账号会话、凭据、业务配置与已认证业务；其余 O 判据不变。",
+          "constraints": [
+            "O01/O10 remain bound to their existing RG obligation mappings",
+            "no other O criterion or retention boundary is relaxed"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "BR-55/57/58/60 按现有实证、合同与 macOS 范围改为 completed；BR-54/56/59 保持 blocked 并登记真实签名 App O22、真实 mcp__* 逐次审批腿与四分支崩溃重开矩阵条件；BR-61/BR-03 状态不变。",
+          "constraints": [
+            "experiment and contract completion must not mark implementation tickets BR-63–78 or BR-03 verified",
+            "BR-54/56/59 keep named remaining evidence gaps",
+            "BR-47/48/49 remain decision-blocked"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在下一签名版本 0.2.10 上新增未登录业务拒绝 CDP 探针并复验旧根零写入，O01/O10 状态由同版本签名实测证据决定。",
+          "constraints": [
+            "do not claim O01/O10 verified from pre-0.2.10 or unsigned evidence",
+            "preserve 0.2.9 artifacts and A2 isolation boundaries"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0677",
+      "title": "ADR-0677 · 启动根门禁前保持 Electron 隔离并延后真实数据根绑定",
+      "status": "accepted（2026-12-15）",
+      "date": "2026-12-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "取锁、根预检、启动退出守卫与 enforceElectronStartupRootGate（含 whenReady 与拒绝/迁移弹窗）期间保持 configurePreLockElectronPaths 的 OS 临时隔离路径，门禁通过前不得创建 Sage 目录或绑定真实 Electron 路径。",
+          "constraints": [
+            "no ensureSageDirectoriesSync or configureElectronPaths before the startup root gate proceeds",
+            "refusal dialogs and legacy-root confirmation dialogs run on isolated Electron storage"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "启动根门禁返回 proceed 后才调用 ensureSageDirectoriesSync 与 configureElectronPaths 绑定真实根，再执行启动 schema 迁移、boot 记录、profile 协调与 Host 启动。",
+          "constraints": [
+            "root-lock.json may exist while a post-lock refusal dialog is open and must be released on cancel/exit",
+            "post-ready real Electron path binding must route subsequent Chromium storage writes to the real root"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "sage-data-isolation 门禁与 desktop-entry 测试固定 configurePreLock < lock < rootGate < ensure < configureElectronPaths < final app.whenReady 顺序并拒绝漂移。",
+          "constraints": [
+            "reject real Electron binding before the root gate or after final whenReady",
+            "keep apps/sage-shell/src/main/index.ts under the split-line census budget"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0678",
+      "title": "ADR-0678 · Sage 0.2.10 发布批次升版、根门禁隔离与 O01/O10 判据修订双公证打包及矩阵复验",
+      "status": "accepted（2026-12-15）",
+      "date": "2026-12-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "packaging-sage 产品版本由 0.2.9 单调递增至 0.2.10（build 1，arm64，distribution=release，developer-id，notarized=true），携带 ADR-0675/0676/0677 并保留 0.2.9 历史产物。",
+          "constraints": [
+            "product.json, lib.mjs, and README.md version synchronized to 0.2.10/1",
+            "preserve existing 0.2.9 artifacts in packaging-sage/release/"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在含 ADR-0675/0676/0677 的干净冻结源提交上完成 0.2.10 双公证构建、Squirrel 更新源、DMG-06 四阶段验收与证据晋级，并在签名 App 上复跑根归属矩阵验证零写入与 O01/O10 修订证据。",
+          "constraints": [
+            "relevantTrackedWorktreeClean must be true",
+            "assemble injects non-secret production OIDC config and cloud commerce/store URL build stamps",
+            "signed-app root-ownership matrix records signed-out business refusal and held-lock-only zero-write evidence"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "仅产出并验收 Sage-0.2.10-arm64.dmg、Sage-0.2.10-mac.zip 与 latest-mac.json，不覆盖 /Applications/Sage.app，不触碰用户日常数据根或 Keychain item。",
+          "constraints": [
+            "leave /Applications/Sage.app and ~/Library/Application Support/Sage untouched",
+            "do not modify or delete Keychain items"
+          ]
+        }
+      ]
     }
   ]
 }

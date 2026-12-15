@@ -143,7 +143,7 @@ for (const [name, path, from, to] of [
   ['未展开却解锁BR-03', MAIN_TICKETS, 'Sage；blocked；BR-02、BR-54–78；无', 'Sage；pending；BR-02、BR-54–78；无'],
   ['BR-03漏前置', MAIN_TICKETS, 'BR-02、BR-54–78；无', 'BR-02、BR-54–61；无'],
   ['生命周期合同漏实验', ROOT_TICKETS, 'blocked；BR-54–57、BR-62；无', 'blocked；BR-54–56、BR-62；无'],
-  ['维护合同漏存储', ROOT_TICKETS, 'blocked；BR-58；无', 'blocked；BR-02；无'],
+  ['维护合同漏存储', ROOT_TICKETS, 'completed；BR-58；无', 'completed；BR-02；无'],
   ['实施展开漏前置', ROOT_TICKETS, 'awaiting-signoff；BR-54–60、BR-62；无', 'awaiting-signoff；BR-54–59、BR-62；无'],
   ['未签认却完成计划', ROOT_TICKETS, 'awaiting-signoff；BR-54–60、BR-62；无', 'completed；BR-54–60、BR-62；无'],
   ['RG漏项', ROOT_TICKETS, '| RG16 |', '| removed-RG16 |'],
@@ -209,8 +209,6 @@ for (const [id, dependencies, primary] of [
 
 for (const [id, from, to] of [
   ['BR-59', 'blocked；BR-54–57、BR-62；无', 'completed；BR-54–57、BR-62；无'],
-  ['BR-60', 'blocked；BR-58；无', 'completed；BR-58；无'],
-  ['BR-56', 'blocked；BR-02、BR-55；无', 'completed；BR-02、BR-55；无'],
 ]) {
   test(`${id} 不得早于实验依赖完成`, () => {
     const extra = replaceTicketText(ROOT_TICKETS, from, to)

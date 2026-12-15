@@ -26,21 +26,21 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Cdp } from './cdp.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const DEFAULT_APP = 'packaging-sage/staging/Sage.app'
-const DEFAULT_EXPECT_COMMIT = '56b36d2df1048cae625a65adbe503000ab6761ed'
-const DEFAULT_DMG = 'packaging-sage/release/Sage-0.2.9-arm64.dmg'
+const DEFAULT_DMG = 'packaging-sage/release/Sage-0.2.10-arm64.dmg'
 
 function parseArgs(argv) {
   let app = DEFAULT_APP
   let out
-  let expectCommit = DEFAULT_EXPECT_COMMIT
+  let expectCommit = null
   let keepTemp = false
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
     if (arg === '--keep-temp') { keepTemp = true; continue }
-    if (arg === '-h' || arg === '--help') { console.log('usage: node scripts/acceptance/root-ownership-matrix.mjs [--app <Sage.app>] [--out <json>] [--expect-source-commit <sha>] [--keep-temp]'); process.exit(0) }
+    if (arg === '-h' || arg === '--help') { console.log('usage: node scripts/acceptance/root-ownership-matrix.mjs [--app <Sage.app>] [--out <json>] --expect-source-commit <sha> [--keep-temp]'); process.exit(0) }
     if (arg === '--app' || arg === '--out' || arg === '--expect-source-commit') {
       const value = argv[index + 1]
       if (value === undefined || value.startsWith('--')) throw new Error(`${arg} requires a value`)
@@ -52,6 +52,7 @@ function parseArgs(argv) {
     }
     throw new Error(`unknown argument: ${arg}`)
   }
+  if (expectCommit === null) throw new Error('--expect-source-commit is required')
   if (!/^[a-f0-9]{40}$/u.test(expectCommit)) throw new Error('--expect-source-commit must be 40 lowercase hex characters')
   return { app: resolve(repoRoot, app), out: out === undefined ? undefined : resolve(repoRoot, out), expectCommit, keepTemp }
 }
@@ -89,6 +90,11 @@ function diffTrees(before, after) {
   }
   for (const path of Object.keys(before)) if (!(path in after)) removed.push(path)
   return { created: created.sort().slice(0, 40), changed: changed.sort().slice(0, 40), removed: removed.sort().slice(0, 40), totalCreated: created.length, totalChanged: changed.length, totalRemoved: removed.length }
+}
+
+/** Post-lock startup-gate refusal paths hold only root-lock.json while the dialog is open. */
+function heldLockOnly(delta) {
+  return delta.totalChanged === 0 && delta.totalRemoved === 0 && delta.created.every((entry) => entry === 'root-lock.json')
 }
 
 /** Small deterministic tree digest for isolated synthetic roots (excludes nothing). */
@@ -356,6 +362,85 @@ async function verifyArtifact(app, expectCommit) {
   }
 }
 
+async function probeSignedOutBusinessGate(port, root, hostProcessCount) {
+  try {
+    const response = await fetch(`http://127.0.0.1:${String(port)}/json/list`, { signal: AbortSignal.timeout(1_000) })
+    const pages = await response.json()
+    const page = pages.find((candidate) => candidate.type === 'page' && candidate.url === 'dsh-app://app/index.html')
+      ?? pages.find((candidate) => candidate.type === 'page' && !candidate.url.startsWith('devtools:'))
+      ?? null
+    if (page === null) return { probed: false, error: 'product page target missing' }
+    const cdp = new Cdp(page.webSocketDebuggerUrl)
+    try {
+      await cdp.open()
+      const raw = await cdp.evaluate(`
+        const grab = async (path, init) => {
+          const res = await fetch(path, init)
+          let body = null
+          try { body = await res.json() } catch { body = await res.text().catch(() => null) }
+          return { status: res.status, body }
+        }
+        const bootstrap = await grab('/.sage/bootstrap')
+        const state = await grab('/.sage/state')
+        const send = await grab('/.sage/session/send', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ matterRef: 'matter:probe', workspaceRoot: '/nonexistent/sage-matrix-probe', text: 'probe' }),
+        })
+        const settings = await grab('/.sage/settings')
+        return { bootstrap, state, send, settings }
+      `)
+      const shape = (result) => ({
+        status: result?.status ?? null,
+        code: typeof result?.body?.code === 'string' ? result.body.code : null,
+        stage: typeof result?.body?.stage === 'string' ? result.body.stage : null,
+        retryable: typeof result?.body?.retryable === 'boolean' ? result.body.retryable : null,
+      })
+      const bootstrapBody = raw?.bootstrap?.body ?? null
+      const isIdentityRefusal = (result) => result?.status === 200
+        && typeof result?.body?.code === 'string' && /^identity-/u.test(result.body.code)
+        && result.body.stage === 'identity'
+      const signedOutConfirmed = raw?.bootstrap?.status === 200 && bootstrapBody?.auth?.status === 'signed-out'
+      const businessRouteDenied = isIdentityRefusal(raw?.state) && isIdentityRefusal(raw?.send)
+      const credentialVaultAbsent = !existsSync(join(root, 'authority', 'session-vault.sealed.v1'))
+      const businessConfigPaths = [
+        'inbox/channels.json',
+        'automation/definitions.v1',
+        'automations/schedules.json',
+        'domain/schedule-bindings.json',
+        'domain/watch-sources.json',
+        'domain/webhook-sources.json',
+      ]
+      const businessConfigPathsAbsent = businessConfigPaths.every((rel) => !existsSync(join(root, rel)))
+      return {
+        probed: true,
+        bootstrap: {
+          status: raw?.bootstrap?.status ?? null,
+          runtimeStatus: typeof bootstrapBody?.runtime?.status === 'string' ? bootstrapBody.runtime.status : null,
+          authStatus: typeof bootstrapBody?.auth?.status === 'string' ? bootstrapBody.auth.status : null,
+          identityFailure: typeof bootstrapBody?.identityFailure === 'string' ? bootstrapBody.identityFailure : null,
+        },
+        state: shape(raw?.state),
+        sessionSend: shape(raw?.send),
+        settings: {
+          status: raw?.settings?.status ?? null,
+          state: typeof raw?.settings?.body?.state === 'string' ? raw.settings.body.state : null,
+        },
+        deviceHostProcessCount: hostProcessCount,
+        credentialVaultAbsent,
+        businessConfigPathsAbsent,
+        signedOutConfirmed,
+        businessRouteDenied,
+        businessDenied: signedOutConfirmed && businessRouteDenied && credentialVaultAbsent && businessConfigPathsAbsent,
+      }
+    } finally {
+      cdp.close()
+    }
+  } catch (error) {
+    return { probed: false, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 async function runFreshAndRestart(app, base, artifact) {
   const root = join(base, 'fresh-root')
   const phase1 = join(base, 'fresh-first-run')
@@ -376,6 +461,7 @@ async function runFreshAndRestart(app, base, artifact) {
     const lockOwnerMatchesLeader = lockPid === launch1.child.pid
     const ownerRawBeforeRestart = owner.sha256
     const primaryLockToken = readJson(lockPath)?.token ?? null
+    const signedOutBusinessGate = await probeSignedOutBusinessGate(port1, root, hostRows.length)
 
     // Second instance on the same root while the primary is alive.
     const dupPhase = join(base, 'duplicate-instance')
@@ -420,6 +506,7 @@ async function runFreshAndRestart(app, base, artifact) {
         hostProcessCount: hostRows.length,
         processCountWhileRunning: processRows.length,
       },
+      signedOutBusinessGate,
       duplicateInstance: {
         closed: dupClosed,
         refusedMarker: dupExit.refusedMarker,
@@ -468,6 +555,7 @@ async function runTamperedOwnerScenario({ app, base, owner }) {
     ownerMode: existsSync(join(root, 'root-owner.json')) ? fileMode(join(root, 'root-owner.json')) : null,
     sentinelPreserved: existsSync(join(root, 'sentinel.txt')) && readFileSync(join(root, 'sentinel.txt'), 'utf8') === 'tamper-sentinel\n',
     oldRootUnchanged: result.oldRootUnchanged,
+    heldLockOnly: heldLockOnly(result.delta),
     delta: result.delta,
     stop: result.stop,
   }
@@ -481,20 +569,31 @@ function matrix(legs) {
   const mixed = legs.mixedState
   const tampered = legs.tamperedOwner
   const legacy = legs.legacyUnbound
+  const signedOut = legs.signedOutBusinessGate ?? {}
   const row = (id, status, evidenceLevels, summary) => ({ id, status, evidenceLevels, summary })
+  const o01Verified = fresh.owner.exists && fresh.owner.mode === '0600' && !fresh.owner.hasPlaintextIdentity
+    && typeof fresh.profileGeneration === 'string' && fresh.ready?.hostReady === true
+    && signedOut.businessDenied === true
+    && legacy.autoClaimPrevented && legacy.sentinelPreserved && !legacy.hostReady && legacy.heldLockOnly === true
+  const stateCode = signedOut.state?.code ?? 'not-probed'
+  const sendCode = signedOut.sessionSend?.code ?? 'not-probed'
   return [
-    row('O01', 'gap', ['signed-app-runtime', 'unit'], 'fresh signed-app launch auto-creates device owner/profile and starts Host while signed out; literal O01 no-owner/no-profile/no-Host expectation is not met; legacy migration cancel preserves pre-existing files (unit)'),
+    row('O01', o01Verified ? 'verified' : 'partial', ['signed-app-runtime', 'unit'], o01Verified
+      ? 'revised layered O01: signed-out fresh device root binds 0600 device owner, materializes profile and starts device-level Host without account session/credentials/authenticated business state (bootstrap signed-out; state/send identity-* refusal; no session vault/channel/scheduler configs); non-empty legacy unbound root does not auto-claim owner/profile/Host and creates only the held root-lock.json while the refusal dialog is open'
+      : `revised layered O01 not fully met: signedOutBusinessDenied=${String(signedOut.businessDenied === true)}, legacyHeldLockOnly=${String(legacy.heldLockOnly === true)}, legacyDeltaCreated=${String(legacy.delta?.totalCreated ?? 'unknown')}`),
     row('O02', fresh.owner.exists && fresh.owner.mode === '0600' && fresh.owner.schemaVersion === 'sage.root-owner.v1' && fresh.owner.modeField === 'formal' && !fresh.owner.hasPlaintextIdentity ? 'verified' : 'partial', ['signed-app-runtime'], 'fresh signed-app launch writes one 0600 sealed root-owner.json with no plaintext device identity; restart preserves the same record'),
     row('O03', 'partial', ['signed-app-runtime', 'unit'], 'signed-app duplicate instance on the live root is refused and root-lock holder/0600 mode verified; simultaneous first-binding race and symlink alias replacement covered by same-commit unit tests only'),
-    row('O04', stale.matched && stale.lockPreserved && stale.sentinelPreserved && tampered.matched && tampered.ownerBytesPreserved && stale.oldRootUnchanged ? 'verified' : 'partial', ['signed-app-runtime', 'unit'], stale.oldRootUnchanged
-      ? 'stale dead-PID lock refused with token/data preserved; seal/write failure leaves no owner record (unit)'
-      : 'stale dead-PID lock refused with token/data bytes preserved, but the 0.2.9 signed artifact created Sage-owned dirs before refusal; zero-write gap recorded'),
+    row('O04', stale.matched && stale.lockPreserved && stale.sentinelPreserved && tampered.matched && tampered.ownerBytesPreserved && stale.oldRootUnchanged && malformed.oldRootUnchanged ? 'verified' : 'partial', ['signed-app-runtime', 'unit'], stale.oldRootUnchanged && malformed.oldRootUnchanged
+      ? 'stale/malformed lock refusal preserves lock/data bytes and leaves the old root unchanged; remaining directory writes occur only after the startup root gate admits the root; seal/write failure leaves no owner record (unit)'
+      : `stale/malformed lock refusal did not leave zero delta: staleCreated=${String(stale.delta?.totalCreated)}, malformedCreated=${String(malformed.delta?.totalCreated)}`),
     row('O05', 'partial', ['signed-app-runtime', 'unit'], 'signed-app cold restart on same root re-verifies OS-sealed owner and reuses profile without data migration; TokenVault rotated identityHandle hydration covered by same-commit unit tests only (no production login performed)'),
     row('O06', 'partial', ['unit'], 'closed-root business refusal and B-login denial covered by same-commit unit/integration tests; no real second-account OIDC login run'),
-    row('O07', legacy.ownerAbsentAfterRun && legacy.sentinelPreserved && !legacy.hostReady && legacy.oldRootUnchanged ? 'verified' : 'partial', ['signed-app-runtime', 'unit'], 'non-empty unbound root does not auto-claim owner and does not start Host; malformed-owner refusal observed; 0.2.9 signed artifact still created Sage-owned dirs in the old root during refusal (zero-write gap recorded)'),
+    row('O07', legacy.ownerAbsentAfterRun && legacy.sentinelPreserved && !legacy.hostReady && legacy.heldLockOnly ? 'verified' : 'partial', ['signed-app-runtime', 'unit'], legacy.heldLockOnly
+      ? 'non-empty unbound root does not auto-claim owner or start Host; only held root-lock.json exists while the refusal dialog is open and no Sage-owned/Electron directories or files are created (unit cancel leaves zero delta)'
+      : `non-empty unbound root legacy refusal left non-lock writes: deltaCreated=${String(legacy.delta?.totalCreated)}`),
     row('O08', 'partial', ['unit'], 'legacy migration cancel/complete/failure and backup receipt covered by same-commit unit tests; signed-app dialog actions not automated'),
     row('O09', mixed.matched && mixed.refusalCode !== null && mixed.originalFilesPreserved && mixed.oldRootUnchanged ? 'verified' : 'partial', ['signed-app-runtime', 'unit'], `formal launch on trial-marked root refused (${mixed.refusalCode ?? 'no refusal code captured'}); owner/marker files preserved; mixed owner/marker unit matrix green`),
-    row('O10', 'gap', ['signed-app-runtime', 'unit'], 'business projection/read gate is unit verified, but signed-app fresh signed-out launch still starts the bundled Host; literal O10 "Host/poller/scheduler not activated" is not met at startup'),
+    row('O10', 'partial', ['signed-app-runtime', 'unit'], `revised layered O10: signed-out launch returns bootstrap signed-out (runtime ${signedOut.bootstrap?.runtimeStatus ?? 'unknown'}) with identity-gate refusals (state=${stateCode}, send=${sendCode}) and leaves session vault/channel/scheduler configs absent; device-level Host may run without authenticated business; owner-mismatch branch covered by same-commit unit tests only (no live second-account login)`),
     row('O11', 'partial', ['unit'], 'logout local invalidation and non-blocking remote revoke covered by unit/integration tests; no live signed-in session performed'),
     row('O12', 'partial', ['unit'], 'generation-drop of late read/refresh covered by unit tests; no live account refresh run'),
     row('O13', 'partial', ['unit'], 'logout drain/drop of old generation effects covered by unit tests; no live multi-account session run'),
@@ -503,7 +602,7 @@ function matrix(legs) {
     row('O16', 'partial', ['unit'], 'diagnostics/log/renderer redaction covered by unit tests; signed-app diagnostic bundle export not driven'),
     row('O17', 'partial', ['unit'], 'controlled recovery lock+proof requirement covered by unit tests; signed-app restore workflow not driven'),
     row('O18', 'partial', ['unit'], 'safe-mode/rollback guard covered by unit/integration tests; signed-app rollback binary not driven'),
-    row('O19', 'partial', ['unit'], 'clean empty-root relaunch validation/empty target logic covered by unit tests and 0.2.9 DMG-06 acceptance; no new live dialog relaunch run'),
+    row('O19', 'partial', ['unit'], 'clean empty-root relaunch validation/empty target logic covered by unit tests and signed DMG-06 acceptance; no new live dialog relaunch run'),
     row('O20', 'partial', ['unit'], 'owner match does not bypass missing/expired organization policy in unit/integration tests; no live policy-free signed-in session run'),
     row('O21', 'partial', ['signed-app-runtime', 'unit'], 'live 0600 lock, duplicate refusal, stale dead-PID refusal with token preserved and clean-quit lock removal observed on signed app; login-drain exclusivity covered by same-commit unit tests only'),
     row('O22', 'partial', ['unit'], 'protected-root workspace/fs/subprocess/MCP guards covered by same-commit unit/integration tests; signed-app GUI route walk not rerun'),
@@ -587,6 +686,7 @@ async function main() {
       hostReady: legacy.hostReadyObserved,
       sentinelPreserved: existsSync(join(legacyRoot, 'sentinel.txt')) && readFileSync(join(legacyRoot, 'sentinel.txt'), 'utf8') === 'legacy-sentinel\n',
       oldRootUnchanged: legacy.oldRootUnchanged,
+      heldLockOnly: heldLockOnly(legacy.delta),
       delta: legacy.delta,
       aliveBeforeStop: legacy.aliveBeforeStop,
       stop: legacy.stop,
@@ -603,8 +703,8 @@ async function main() {
     const zeroWriteGaps = [
       staleRun.oldRootUnchanged ? null : { leg: 'staleLockRefusal', createdEntries: staleRun.delta.totalCreated, changedEntries: staleRun.delta.totalChanged },
       malformedRun.oldRootUnchanged ? null : { leg: 'malformedLockRefusal', createdEntries: malformedRun.delta.totalCreated, changedEntries: malformedRun.delta.totalChanged },
-      tampered.oldRootUnchanged ? null : { leg: 'tamperedOwnerRefusal', createdEntries: tampered.delta.totalCreated, changedEntries: tampered.delta.totalChanged },
-      legacyRun.oldRootUnchanged ? null : { leg: 'legacyUnboundRefusal', createdEntries: legacyRun.delta.totalCreated, changedEntries: legacyRun.delta.totalChanged },
+      tampered.heldLockOnly ? null : { leg: 'tamperedOwnerRefusal', createdEntries: tampered.delta.totalCreated, changedEntries: tampered.delta.totalChanged, removedEntries: tampered.delta.totalRemoved },
+      legacyRun.heldLockOnly ? null : { leg: 'legacyUnboundRefusal', createdEntries: legacyRun.delta.totalCreated, changedEntries: legacyRun.delta.totalChanged, removedEntries: legacyRun.delta.totalRemoved },
     ].filter((item) => item !== null)
     const artifactValid = artifact.sourceCommitMatches && artifact.codesignStrictVerified && artifact.staplerValidated
     const result = {
@@ -624,7 +724,13 @@ async function main() {
         preLockZeroWriteGap: {
           observed: zeroWriteGaps.length > 0,
           legs: zeroWriteGaps,
-          note: '0.2.9 signed artifact creates Sage-owned directories / Electron session files in the target root during lock-refusal and legacy-root paths; does not alter pre-existing business file bytes (changedEntries=0)',
+          heldLockOnly: {
+            staleLock: staleRun.oldRootUnchanged,
+            malformedLock: malformedRun.oldRootUnchanged,
+            tamperedOwner: tampered.heldLockOnly,
+            legacyUnbound: legacyRun.heldLockOnly,
+          },
+          note: 'stale/malformed lock refusal must leave zero delta; startup-gate refusal paths hold only root-lock.json (0600) while the dialog is open and create no Sage-owned/Electron directories or files; pre-existing bytes are unchanged and releaseLock/cancel removes the lock',
         },
       },
       artifactValid,
@@ -652,8 +758,13 @@ async function main() {
       mixedOldRootUnchanged: mixedRun.oldRootUnchanged,
       tamperedRefused: tampered.matched,
       tamperedOldRootUnchanged: tampered.oldRootUnchanged,
+      tamperedHeldLockOnly: tampered.heldLockOnly,
       legacyAutoClaimPrevented: legacyRun.autoClaimPrevented,
       legacyOldRootUnchanged: legacyRun.oldRootUnchanged,
+      legacyHeldLockOnly: legacyRun.heldLockOnly,
+      signedOutBusinessDenied: legs.signedOutBusinessGate?.businessDenied === true,
+      signedOutBusinessGate: legs.signedOutBusinessGate,
+      preLockZeroWriteGapObserved: zeroWriteGaps.length > 0,
     } }, null, 2)}\n`)
   } finally {
     if (options.keepTemp) {

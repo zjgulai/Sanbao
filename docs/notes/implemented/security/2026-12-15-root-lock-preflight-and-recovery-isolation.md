@@ -58,3 +58,4 @@ source: human+ai
 - `wc -l apps/sage-shell/src/main/index.ts`：`1678`（`split('\n').length=1679 < 1680` 行预算契约）。
 - 修复后本地 Electron 陈旧锁拒绝冒烟（dev build，隔离临时根，陈旧死 PID 锁 + 哨兵）：观察到 `startup root lock refused (holder-stale: stale（pid 999999，进程已不存在）)`，原根 `created=[] / changed=[] / removed=[]`，`unchanged=true`。
 - 0.2.9 签名 App 复测证据：[2026-12-15-signed-0-2-9-root-ownership-matrix.json](../../../evidence/2026-12-15-signed-0-2-9-root-ownership-matrix.json) 记录修复前拒绝路径 `preLockZeroWriteGap.observed=true`（stale/malformed/tampered/legacy 各创建 11–15 个条目、changedEntries=0），该证据是本次修复的直接输入。
+- 后续补强：[ADR-0677](../../../adr/ADR-0677.md) 将真实 Electron 根绑定延后到启动根门禁通过之后，覆盖篡改 owner 与旧未绑定根在弹窗前的目录/会话写入，见 [根门禁隔离记录](2026-12-15-root-gate-electron-isolation-before-binding.md)。

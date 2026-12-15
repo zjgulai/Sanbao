@@ -214,17 +214,18 @@ function checkElectronBootstrap(main, violations) {
   const preLockConfigurePosition = bootstrap.search(/configurePreLockElectronPaths\(\s*paths\s*\)/u)
   const preparePosition = bootstrap.search(/prepareSageRootForLockSync\(\s*paths\s*\)/u)
   const lockPosition = bootstrap.search(/acquireStartupLock\(\s*paths\.root\s*\)/u)
+  const rootGatePosition = bootstrap.search(/await\s+enforceElectronStartupRootGate\s*\(\s*paths\s*,/u)
   const configurePosition = bootstrap.search(/configureElectronPaths\(\s*paths\s*\)/u)
   const ensurePosition = bootstrap.search(/ensureSageDirectoriesSync\(\s*paths\s*\)/u)
   const readyPosition = bootstrap.search(/await\s+app\.whenReady\s*\(\s*\)/u)
   const firstAwait = bootstrap.search(/\bawait\b/u)
   if (pathsPosition === -1 || preLockConfigurePosition === -1 || preparePosition === -1 || lockPosition === -1
-    || configurePosition === -1 || ensurePosition === -1 || readyPosition === -1
+    || rootGatePosition === -1 || configurePosition === -1 || ensurePosition === -1 || readyPosition === -1
     || firstAwait === -1 || !(pathsPosition < preLockConfigurePosition && preLockConfigurePosition < firstAwait
       && pathsPosition < preparePosition && preparePosition < lockPosition
-      && lockPosition < ensurePosition && ensurePosition < configurePosition
-      && configurePosition < readyPosition && ensurePosition < firstAwait && configurePosition < firstAwait)) {
-    violations.push(MAIN_FILE + ' must isolate pre-lock Electron paths and preflight the root, acquire the lock before directory writes, and bind real Electron paths before its first await and app.whenReady()')
+      && lockPosition < rootGatePosition && rootGatePosition < ensurePosition && ensurePosition < configurePosition
+      && configurePosition < readyPosition)) {
+    violations.push(MAIN_FILE + ' must isolate pre-lock Electron paths, preflight the root, acquire the lock and finish the startup root gate before directory writes or real Electron path binding, and bind real Electron paths before final app.whenReady()')
   }
 }
 

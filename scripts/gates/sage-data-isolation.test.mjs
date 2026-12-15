@@ -76,6 +76,8 @@ async function bootstrap() {
   prepareSageRootForLockSync(paths)
   const rootLock = acquireStartupLock(paths.root)
   if (rootLock.state === 'refused') return
+  const rootAdmitted = await enforceElectronStartupRootGate(paths, false)
+  if (!rootAdmitted) return
   ensureSageDirectoriesSync(paths)
   configureElectronPaths(paths)
   await app.whenReady()
@@ -277,11 +279,19 @@ test('rejects every pre-ready Electron storage configuration regression', () => 
 
   const afterReady = checkSageDataIsolation({
     files: withSource(MAIN_FILE, (text) => text.replace(
-      '  ensureSageDirectoriesSync(paths)\n  configureElectronPaths(paths)\n  await app.whenReady()',
-      '  await app.whenReady()\n  ensureSageDirectoriesSync(paths)\n  configureElectronPaths(paths)',
+      '  if (!rootAdmitted) return\n  ensureSageDirectoriesSync(paths)\n  configureElectronPaths(paths)\n  await app.whenReady()',
+      '  if (!rootAdmitted) return\n  await app.whenReady()\n  ensureSageDirectoriesSync(paths)\n  configureElectronPaths(paths)',
     )),
   })
   assertRejected(afterReady, 'configuration after Electron ready')
+
+  const realBindingBeforeRootGate = checkSageDataIsolation({
+    files: withSource(MAIN_FILE, (text) => text.replace(
+      '  const rootAdmitted = await enforceElectronStartupRootGate(paths, false)\n  if (!rootAdmitted) return\n  ensureSageDirectoriesSync(paths)\n  configureElectronPaths(paths)',
+      '  ensureSageDirectoriesSync(paths)\n  configureElectronPaths(paths)\n  const rootAdmitted = await enforceElectronStartupRootGate(paths, false)\n  if (!rootAdmitted) return',
+    )),
+  })
+  assertRejected(realBindingBeforeRootGate, 'real Electron binding before startup root gate')
 
   const noSyncDirectoryPreparation = checkSageDataIsolation({
     files: withSource(MAIN_FILE, (text) => text.replace('ensureSageDirectoriesSync(paths)', 'ensureSageDirectories(paths)')),
@@ -290,8 +300,8 @@ test('rejects every pre-ready Electron storage configuration regression', () => 
 
   const directoriesBeforeLock = checkSageDataIsolation({
     files: withSource(MAIN_FILE, (text) => text.replace(
-      '  prepareSageRootForLockSync(paths)\n  const rootLock = acquireStartupLock(paths.root)\n  if (rootLock.state === \'refused\') return\n  ensureSageDirectoriesSync(paths)',
-      '  ensureSageDirectoriesSync(paths)\n  prepareSageRootForLockSync(paths)\n  const rootLock = acquireStartupLock(paths.root)\n  if (rootLock.state === \'refused\') return',
+      '  prepareSageRootForLockSync(paths)\n  const rootLock = acquireStartupLock(paths.root)\n  if (rootLock.state === \'refused\') return\n  const rootAdmitted = await enforceElectronStartupRootGate(paths, false)\n  if (!rootAdmitted) return\n  ensureSageDirectoriesSync(paths)',
+      '  ensureSageDirectoriesSync(paths)\n  prepareSageRootForLockSync(paths)\n  const rootLock = acquireStartupLock(paths.root)\n  if (rootLock.state === \'refused\') return\n  const rootAdmitted = await enforceElectronStartupRootGate(paths, false)\n  if (!rootAdmitted) return',
     )),
   })
   assertRejected(directoriesBeforeLock, 'directory writes before root lock')

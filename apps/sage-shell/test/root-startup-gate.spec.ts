@@ -160,6 +160,42 @@ describe('BR-76 + BR-78 startup root seal & interactive legacy-root migration ga
     })
   })
 
+  it('admits a pristine packaged root holding only root-lock.json before owned directories or real Electron paths exist', async () => {
+    const base = makeTempDir('br78-pre-dir-pristine-')
+    const paths = resolveSagePaths({ home: join(base, 'home'), platform: 'darwin', root: join(base, 'sage-root') })
+    mkdirSync(paths.root, { mode: 0o700 })
+    writeFileSync(join(paths.root, 'root-lock.json'), `${JSON.stringify({
+      token: '00000000-0000-4000-8000-000000000098',
+      pid: process.pid,
+      acquiredAt: '2026-12-15T00:00:00.000Z',
+    })}\n`)
+
+    const cipher = createSafeStorageOwnerCipher(makeAesSafeStorage())
+    const showMessageBox = vi.fn()
+    const outcome = await runStartupRootGate({
+      paths,
+      trialMode: false,
+      isPackaged: true,
+      activeLockPid: process.pid,
+      cipher,
+      whenReady: async () => undefined,
+      showMessageBox,
+      showOpenDialog: async () => ({ canceled: true, filePaths: [] }),
+      revealDataRoot: () => undefined,
+      releaseLock: vi.fn(),
+      relaunch: () => undefined,
+      exit: vi.fn(),
+      writeLog: () => undefined,
+    })
+
+    expect(outcome).toMatchObject({ state: 'proceed', migrated: false })
+    expect(showMessageBox).not.toHaveBeenCalled()
+    expect(existsSync(rootOwnerPath(paths.root))).toBe(true)
+    expect(existsSync(paths.electronDir)).toBe(false)
+    expect(existsSync(paths.harnessHome)).toBe(false)
+    expect(readdirSync(paths.root).sort()).toEqual(['root-lock.json', 'root-owner.json'])
+  })
+
   it('refuses silent auto-claim on non-empty legacy unbound roots and leaves zero bytes touched when operator cancels (BR-76, O07, O08)', async () => {
     const base = makeTempDir('br76-cancel-')
     const paths = resolveSagePaths({ home: join(base, 'home'), platform: 'darwin', root: join(base, 'legacy-root') })

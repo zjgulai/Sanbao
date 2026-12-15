@@ -1628,10 +1628,10 @@ async function bootstrap(): Promise<void> {
   // profile reconcile, trial provisioning, generation pairing).
   prepareSageRootForLockSync(paths)
   const rootLock = acquireStartupLock(paths.root); if (rootLock.state === 'refused') return refuseDuplicateRootLaunch(rootLock, paths)
-  ensureSageDirectoriesSync(paths); configureElectronPaths(paths)
   const startup = installElectronStartupQuitGuard(() => activeHostForShutdown); startupQuitGuard = startup
-  const schemaMigration = runStartupSchemaMigration(paths); if (schemaMigration.state === 'refused-invalid-seal' || schemaMigration.state === 'rolled-back' || schemaMigration.state === 'migrated') writeMainBootLog(`schema migration: ${schemaMigration.state}`); const rootAdmitted = await enforceElectronStartupRootGate(paths, trialScope.mode === 'active'); if (startup.isQuitRequested()) return
-  if (!rootAdmitted) return
+  const rootAdmitted = await enforceElectronStartupRootGate(paths, trialScope.mode === 'active'); if (startup.isQuitRequested()) return
+  if (!rootAdmitted) return; ensureSageDirectoriesSync(paths); configureElectronPaths(paths)
+  const schemaMigration = runStartupSchemaMigration(paths); if (schemaMigration.state === 'refused-invalid-seal' || schemaMigration.state === 'rolled-back' || schemaMigration.state === 'migrated') writeMainBootLog(`schema migration: ${schemaMigration.state}`)
   sageBootPaths = paths; recordBootAttempt(paths)
   initMainObservability(paths)
   app.on('second-instance', (_event, commandLine) => {
