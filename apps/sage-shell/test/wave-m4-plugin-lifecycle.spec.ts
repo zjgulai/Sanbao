@@ -156,8 +156,12 @@ describe('PM10 packaged generation install', () => {
     expect(status.state === 'read' && status.job).toMatchObject({ phase: 'failed', code: 'plugin-resolve-failed' })
     expect(status.state === 'read' && status.installs).toEqual([])
     expect(JSON.parse(readFileSync(join(root, 'cordis.local.patch.yml'), 'utf8'))).toEqual([])
-    // PM12: the bounded diagnostic log recorded the failure.
+    // PM12: the bounded diagnostic log recorded the failure (best-effort write is async).
     const log = join(root, 'logs', 'plugin-install.log')
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      if (existsSync(log) && readFileSync(log, 'utf8').includes('plugin-resolve-failed')) break
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
     expect(existsSync(log)).toBe(true)
     expect(readFileSync(log, 'utf8')).toContain('plugin-resolve-failed')
   })
