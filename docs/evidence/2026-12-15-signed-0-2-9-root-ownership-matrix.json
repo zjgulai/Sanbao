@@ -1,0 +1,558 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.root-ownership-matrix.v1",
+  "generatedAt": "2026-12-15T13:34:59.678Z",
+  "artifact": {
+    "app": "packaging-sage/staging/Sage.app",
+    "version": "0.2.9",
+    "build": "1",
+    "architecture": "arm64",
+    "sourceCommit": "56b36d2df1048cae625a65adbe503000ab6761ed",
+    "expectedSourceCommit": "56b36d2df1048cae625a65adbe503000ab6761ed",
+    "sourceCommitMatches": true,
+    "worktreeClean": true,
+    "trialBuild": false,
+    "profileGeneration": "sage-0-2-9-build-1-arm64",
+    "codesignStrictVerified": true,
+    "staplerValidated": true,
+    "spctl": "accepted / Notarized Developer ID",
+    "mainIndexSha256": "b41eea27780e778427b5550d938540bf8e92273393a214d9c2194e6ab76338a7",
+    "buildMetadataSha256": "8a0d9458f6cc5693719ce88ac7feb90bdf356a5cc4c64c8cbefcf13e11a8429b",
+    "dmgPath": "packaging-sage/release/Sage-0.2.9-arm64.dmg",
+    "dmgSha256": "5fc278b3eff2684b3fb65b0b8290ed52e91d48e29cd466709d0d52c9787e2652",
+    "cleanup": "no user data root or Keychain item written/deleted; every scenario uses a fresh OS temp root"
+  },
+  "isolation": {
+    "dailyUserRootTouched": false,
+    "productionLoginKeychainModified": false,
+    "allFixturesUnderIsolatedTmpdir": true
+  },
+  "legs": {
+    "rootCleanup": {
+      "groupGone": true,
+      "afterRows": 0,
+      "portsClosed": true
+    },
+    "freshLaunch": {
+      "ready": {
+        "profileMarker": "installed",
+        "hostReady": true,
+        "productUrl": "dsh-app://app/index.html"
+      },
+      "rootMode": "0700",
+      "lock": {
+        "exists": true,
+        "mode": "0600",
+        "schemaKeys": [
+          "acquiredAt",
+          "pid",
+          "token"
+        ],
+        "pidPositive": true,
+        "tokenPresent": true,
+        "acquiredAtValid": true,
+        "holderMatchesMainPid": true
+      },
+      "owner": {
+        "exists": true,
+        "mode": "0600",
+        "sha256": "b1b1fb46325e85740951b2f90d01743d27e008eac6dd1da02ea2e5d68266dce5",
+        "schemaVersion": "sage.root-owner.v1",
+        "modeField": "formal",
+        "sealedIdentityLength": 68,
+        "hasPlaintextIdentity": false,
+        "hasForbiddenFields": false,
+        "createdAt": "2026-12-15T13:33:55.025Z"
+      },
+      "profileGeneration": "remint-2ea9b571c068de5c435a32dab3f12fbe4d94528e",
+      "profileMatchesArtifact": false,
+      "hostProcessCount": 1,
+      "processCountWhileRunning": 6
+    },
+    "duplicateInstance": {
+      "closed": {
+        "code": 0,
+        "signal": null
+      },
+      "refusedMarker": true,
+      "primaryStillAlive": false,
+      "lockTokenPreserved": true,
+      "stop": {
+        "pgidAlive": "gone",
+        "termSent": false,
+        "closed": null,
+        "beforeProcessCount": 0,
+        "afterRows": 0
+      }
+    },
+    "shutdown": {
+      "firstStop": {
+        "pgidAlive": "gone",
+        "termSent": true,
+        "closed": {
+          "code": 0,
+          "signal": null
+        },
+        "beforeProcessCount": 6,
+        "afterRows": 0
+      },
+      "rootLockRemovedAfterCleanQuit": true,
+      "ownerPreservedAfterQuit": true
+    },
+    "restart": {
+      "ready": {
+        "profileMarker": "existing",
+        "hostReady": true,
+        "productUrl": "dsh-app://app/index.html"
+      },
+      "ownerUnchanged": true,
+      "ownerCreatedAtUnchanged": true,
+      "lock": {
+        "exists": true,
+        "mode": "0600",
+        "schemaKeys": [
+          "acquiredAt",
+          "pid",
+          "token"
+        ],
+        "pidPositive": true,
+        "tokenPresent": true,
+        "acquiredAtValid": true
+      },
+      "secondLock": {
+        "exists": true,
+        "mode": "0600",
+        "schemaKeys": [
+          "acquiredAt",
+          "pid",
+          "token"
+        ],
+        "pidPositive": true,
+        "tokenPresent": true,
+        "acquiredAtValid": true
+      },
+      "secondStop": {
+        "pgidAlive": "gone",
+        "termSent": true,
+        "closed": {
+          "code": 0,
+          "signal": null
+        },
+        "beforeProcessCount": 6,
+        "afterRows": 0
+      },
+      "rootLockRemovedAfterSecondQuit": true
+    },
+    "staleLock": {
+      "matched": true,
+      "aliveBeforeStop": "alive",
+      "stop": {
+        "pgidAlive": "gone",
+        "termSent": true,
+        "closed": {
+          "code": null,
+          "signal": "SIGKILL"
+        },
+        "beforeProcessCount": 2,
+        "afterRows": 0
+      },
+      "lockPreserved": true,
+      "sentinelPreserved": true,
+      "oldRootUnchanged": false,
+      "delta": {
+        "created": [
+          "drafts",
+          "electron",
+          "electron/crash-dumps",
+          "electron/logs",
+          "electron/session-data",
+          "electron/session-data/DevToolsActivePort",
+          "electron/user-data",
+          "harness",
+          "harness/profiles",
+          "harness/profiles/.sage-generations",
+          "harness/profiles/.sage-staging"
+        ],
+        "changed": [],
+        "removed": [],
+        "totalCreated": 11,
+        "totalChanged": 0,
+        "totalRemoved": 0
+      },
+      "treeBeforeSha256": "f7aefe556ce13f749b5a94a32e6555734f206c60f982e3e87d8127162f2c3044",
+      "treeAfterSha256": "56e56ddb80d68346263dbd4a068964ac314debb45575587da962a2221b73e4ef"
+    },
+    "malformedLock": {
+      "matched": true,
+      "aliveBeforeStop": "alive",
+      "stop": {
+        "pgidAlive": "gone",
+        "termSent": true,
+        "closed": {
+          "code": null,
+          "signal": "SIGKILL"
+        },
+        "beforeProcessCount": 2,
+        "afterRows": 0
+      },
+      "lockPreserved": true,
+      "sentinelPreserved": true,
+      "oldRootUnchanged": false,
+      "delta": {
+        "created": [
+          "drafts",
+          "electron",
+          "electron/crash-dumps",
+          "electron/logs",
+          "electron/session-data",
+          "electron/session-data/DevToolsActivePort",
+          "electron/user-data",
+          "harness",
+          "harness/profiles",
+          "harness/profiles/.sage-generations",
+          "harness/profiles/.sage-staging"
+        ],
+        "changed": [],
+        "removed": [],
+        "totalCreated": 11,
+        "totalChanged": 0,
+        "totalRemoved": 0
+      }
+    },
+    "mixedState": {
+      "matched": true,
+      "refusalSummary": "sage shell: refusing to start — trial-root-marker-present",
+      "refusalCode": "trial-root-marker-present",
+      "aliveBeforeStop": "gone",
+      "stop": {
+        "pgidAlive": "gone",
+        "termSent": false,
+        "closed": {
+          "code": 2,
+          "signal": null
+        },
+        "beforeProcessCount": 0,
+        "afterRows": 0
+      },
+      "markerPreserved": true,
+      "ownerPreserved": true,
+      "originalFilesPreserved": true,
+      "oldRootUnchanged": true,
+      "delta": {
+        "created": [],
+        "changed": [],
+        "removed": [],
+        "totalCreated": 0,
+        "totalChanged": 0,
+        "totalRemoved": 0
+      }
+    },
+    "tamperedOwner": {
+      "matched": true,
+      "aliveBeforeStop": "alive",
+      "ownerBytesPreserved": true,
+      "ownerMode": "0600",
+      "sentinelPreserved": true,
+      "oldRootUnchanged": false,
+      "delta": {
+        "created": [
+          "drafts",
+          "electron",
+          "electron/crash-dumps",
+          "electron/logs",
+          "electron/session-data",
+          "electron/session-data/DevToolsActivePort",
+          "electron/user-data",
+          "electron/user-data/SingletonCookie",
+          "electron/user-data/SingletonLock",
+          "electron/user-data/SingletonSocket",
+          "harness",
+          "harness/profiles",
+          "harness/profiles/.sage-generations",
+          "harness/profiles/.sage-staging",
+          "root-lock.json"
+        ],
+        "changed": [],
+        "removed": [],
+        "totalCreated": 15,
+        "totalChanged": 0,
+        "totalRemoved": 0
+      },
+      "stop": {
+        "pgidAlive": "gone",
+        "termSent": true,
+        "closed": {
+          "code": null,
+          "signal": "SIGKILL"
+        },
+        "beforeProcessCount": 2,
+        "afterRows": 0
+      }
+    },
+    "legacyUnbound": {
+      "autoClaimPrevented": true,
+      "ownerAbsentAfterRun": true,
+      "hostReady": false,
+      "sentinelPreserved": true,
+      "oldRootUnchanged": false,
+      "delta": {
+        "created": [
+          "drafts",
+          "electron",
+          "electron/crash-dumps",
+          "electron/logs",
+          "electron/session-data",
+          "electron/session-data/DevToolsActivePort",
+          "electron/user-data",
+          "electron/user-data/SingletonCookie",
+          "electron/user-data/SingletonLock",
+          "electron/user-data/SingletonSocket",
+          "harness",
+          "harness/profiles",
+          "harness/profiles/.sage-generations",
+          "harness/profiles/.sage-staging",
+          "root-lock.json"
+        ],
+        "changed": [],
+        "removed": [],
+        "totalCreated": 15,
+        "totalChanged": 0,
+        "totalRemoved": 0
+      },
+      "aliveBeforeStop": "alive",
+      "stop": {
+        "pgidAlive": "gone",
+        "termSent": true,
+        "closed": {
+          "code": null,
+          "signal": "SIGKILL"
+        },
+        "beforeProcessCount": 2,
+        "afterRows": 0
+      }
+    }
+  },
+  "oMatrix": [
+    {
+      "id": "O01",
+      "status": "gap",
+      "evidenceLevels": [
+        "signed-app-runtime",
+        "unit"
+      ],
+      "summary": "fresh signed-app launch auto-creates device owner/profile and starts Host while signed out; literal O01 no-owner/no-profile/no-Host expectation is not met; legacy migration cancel preserves pre-existing files (unit)"
+    },
+    {
+      "id": "O02",
+      "status": "verified",
+      "evidenceLevels": [
+        "signed-app-runtime"
+      ],
+      "summary": "fresh signed-app launch writes one 0600 sealed root-owner.json with no plaintext device identity; restart preserves the same record"
+    },
+    {
+      "id": "O03",
+      "status": "partial",
+      "evidenceLevels": [
+        "signed-app-runtime",
+        "unit"
+      ],
+      "summary": "signed-app duplicate instance on the live root is refused and root-lock holder/0600 mode verified; simultaneous first-binding race and symlink alias replacement covered by same-commit unit tests only"
+    },
+    {
+      "id": "O04",
+      "status": "partial",
+      "evidenceLevels": [
+        "signed-app-runtime",
+        "unit"
+      ],
+      "summary": "stale dead-PID lock refused with token/data bytes preserved, but the 0.2.9 signed artifact created Sage-owned dirs before refusal; zero-write gap recorded"
+    },
+    {
+      "id": "O05",
+      "status": "partial",
+      "evidenceLevels": [
+        "signed-app-runtime",
+        "unit"
+      ],
+      "summary": "signed-app cold restart on same root re-verifies OS-sealed owner and reuses profile without data migration; TokenVault rotated identityHandle hydration covered by same-commit unit tests only (no production login performed)"
+    },
+    {
+      "id": "O06",
+      "status": "partial",
+      "evidenceLevels": [
+        "unit"
+      ],
+      "summary": "closed-root business refusal and B-login denial covered by same-commit unit/integration tests; no real second-account OIDC login run"
+    },
+    {
+      "id": "O07",
+      "status": "partial",
+      "evidenceLevels": [
+        "signed-app-runtime",
+        "unit"
+      ],
+      "summary": "non-empty unbound root does not auto-claim owner and does not start Host; malformed-owner refusal observed; 0.2.9 signed artifact still created Sage-owned dirs in the old root during refusal (zero-write gap recorded)"
+    },
+    {
+      "id": "O08",
+      "status": "partial",
+      "evidenceLevels": [
+        "unit"
+      ],
+      "summary": "legacy migration cancel/complete/failure and backup receipt covered by same-commit unit tests; signed-app dialog actions not automated"
+    },
+    {
+      "id": "O09",
+      "status": "verified",
+      "evidenceLevels": [
+        "signed-app-runtime",
+        "unit"
+      ],
+      "summary": "formal launch on trial-marked root refused (trial-root-marker-present); owner/marker files preserved; mixed owner/marker unit matrix green"
+    },
+    {
+      "id": "O10",
+      "status": "gap",
+      "evidenceLevels": [
+        "signed-app-runtime",
+        "unit"
+      ],
+      "summary": "business projection/read gate is unit verified, but signed-app fresh signed-out launch still starts the bundled Host; literal O10 \"Host/poller/scheduler not activated\" is not met at startup"
+    },
+    {
+      "id": "O11",
+      "status": "partial",
+      "evidenceLevels": [
+        "unit"
+      ],
+      "summary": "logout local invalidation and non-blocking remote revoke covered by unit/integration tests; no live signed-in session performed"
+    },
+    {
+      "id": "O12",
+      "status": "partial",
+      "evidenceLevels": [
+        "unit"
+      ],
+      "summary": "generation-drop of late read/refresh covered by unit tests; no live account refresh run"
+    },
+    {
+      "id": "O13",
+      "status": "partial",
+      "evidenceLevels": [
+        "unit"
+      ],
+      "summary": "logout drain/drop of old generation effects covered by unit tests; no live multi-account session run"
+    },
+    {
+      "id": "O14",
+      "status": "partial",
+      "evidenceLevels": [
+        "unit"
+      ],
+      "summary": "same-subject refresh vs different-subject refusal covered by unit tests; no live OIDC refresh exchange performed"
+    },
+    {
+      "id": "O15",
+      "status": "verified",
+      "evidenceLevels": [
+        "signed-app-runtime",
+        "unit"
+      ],
+      "summary": "tampered sealedIdentity refused by real signed-app Keychain unseal with bytes/mode preserved; truncated/empty ciphertext covered by unit tests"
+    },
+    {
+      "id": "O16",
+      "status": "partial",
+      "evidenceLevels": [
+        "unit"
+      ],
+      "summary": "diagnostics/log/renderer redaction covered by unit tests; signed-app diagnostic bundle export not driven"
+    },
+    {
+      "id": "O17",
+      "status": "partial",
+      "evidenceLevels": [
+        "unit"
+      ],
+      "summary": "controlled recovery lock+proof requirement covered by unit tests; signed-app restore workflow not driven"
+    },
+    {
+      "id": "O18",
+      "status": "partial",
+      "evidenceLevels": [
+        "unit"
+      ],
+      "summary": "safe-mode/rollback guard covered by unit/integration tests; signed-app rollback binary not driven"
+    },
+    {
+      "id": "O19",
+      "status": "partial",
+      "evidenceLevels": [
+        "unit"
+      ],
+      "summary": "clean empty-root relaunch validation/empty target logic covered by unit tests and 0.2.9 DMG-06 acceptance; no new live dialog relaunch run"
+    },
+    {
+      "id": "O20",
+      "status": "partial",
+      "evidenceLevels": [
+        "unit"
+      ],
+      "summary": "owner match does not bypass missing/expired organization policy in unit/integration tests; no live policy-free signed-in session run"
+    },
+    {
+      "id": "O21",
+      "status": "partial",
+      "evidenceLevels": [
+        "signed-app-runtime",
+        "unit"
+      ],
+      "summary": "live 0600 lock, duplicate refusal, stale dead-PID refusal with token preserved and clean-quit lock removal observed on signed app; login-drain exclusivity covered by same-commit unit tests only"
+    },
+    {
+      "id": "O22",
+      "status": "partial",
+      "evidenceLevels": [
+        "unit"
+      ],
+      "summary": "protected-root workspace/fs/subprocess/MCP guards covered by same-commit unit/integration tests; signed-app GUI route walk not rerun"
+    }
+  ],
+  "summary": {
+    "verified": 3,
+    "partial": 17,
+    "gap": 2
+  },
+  "findings": {
+    "preLockZeroWriteGap": {
+      "observed": true,
+      "legs": [
+        {
+          "leg": "staleLockRefusal",
+          "createdEntries": 11,
+          "changedEntries": 0
+        },
+        {
+          "leg": "malformedLockRefusal",
+          "createdEntries": 11,
+          "changedEntries": 0
+        },
+        {
+          "leg": "tamperedOwnerRefusal",
+          "createdEntries": 15,
+          "changedEntries": 0
+        },
+        {
+          "leg": "legacyUnboundRefusal",
+          "createdEntries": 15,
+          "changedEntries": 0
+        }
+      ],
+      "note": "0.2.9 signed artifact creates Sage-owned directories / Electron session files in the target root during lock-refusal and legacy-root paths; does not alter pre-existing business file bytes (changedEntries=0)"
+    }
+  },
+  "artifactValid": true,
+  "allCriteriaVerified": false,
+  "passed": true
+}

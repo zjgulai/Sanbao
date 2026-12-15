@@ -5,7 +5,7 @@ module: security
 topic: root-ownership-execution-tickets
 status: stable
 created: 2026-11-26
-updated: 2026-12-04
+updated: 2026-12-15
 owner: self
 source: human+ai
 ---
@@ -17,6 +17,7 @@ source: human+ai
 - 核对基线：Sage `8bf9134820843c786d43cf9c511e781c0b6decb3`。开工时重新核对源码、pin、分支、status及文件owner。
 - 拆票时仅获计划授权；其后用户明确要求“推送这个分支，然后继续执行未完成的票据”，并于2026-11-27要求恢复断点。本轮按既有边界执行BR-54单候选合成根反例，结果见本票；不自动扩大候选、修改产品或恢复loop。签名/Keychain、真实迁移、付费、生产、发布及后续提交/推送仍须独立授权。
 - 完成这些前置不等于完成守卫。BR-03在必需实施票尚未展开时保持blocked，不能以研究完成解锁下游。
+- 2026-12-15 下一批执行：0.2.9 同版本 `O01–O22` 签名 App 矩阵、`BR-54–60` 前置复核与裁决清单、旧根取锁前零写入修复见 [Note](../notes/implemented/security/2026-12-15-br03-o-matrix-0-2-9-and-br54-60-review.md) 与 [ADR-0675](../adr/ADR-0675.md)；票面状态保持 blocked。
 
 ## 0. 子票通用合同
 
