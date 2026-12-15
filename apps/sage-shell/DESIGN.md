@@ -43,6 +43,19 @@ colors:
   dark-success-soft: "#17261f"
   dark-warning-soft: "#282015"
   dark-danger-soft: "#2a1919"
+  # ADR-0653 follow-up (2026-12-16): disabled pair promoted from prose rule
+  # (see Craft & De-Noising Addendum §2 and Quick Audit Gate) to first-class tokens.
+  # Values are aliases of `raised` / `faint` per surface, verified AA >= 4.5:1.
+  disabled: "#f4f0e8"
+  disabled-text: "#656058"
+  divider-hairline: "#f0ebe2"
+  action-pressed: "#d2cbbe"
+  tag-text: "#6b3f2e"
+  dark-disabled: "#221f1b"
+  dark-disabled-text: "#9c9589"
+  dark-divider-hairline: "#25221d"
+  dark-action-pressed: "#c8c0b4"
+  dark-tag-text: "#e8b4bc"
 typography:
   display-lg:
     fontFamily: "Manrope"
@@ -445,6 +458,39 @@ Theme-identity resting card corners consume `var(--sage-radius)` (`10px` `fashio
 - **User-First Framing**: Answer what happened, what it means for the user, and what single action follows. Keep copy direct, restrained, and concrete.
 - **Zero Internal Jargon**: NEVER expose `DSH`, `Harness`, `Host`, `Matter`, `Session`, `Playbook`, `Trigger`, `Issue`, `Token`, `Qoder`, `matterRef`, `draftId`, `sessionId`, `requestId`, `playbookRef`, `回读`, or `投影` in visible user-facing text. Machine reason codes stay inside `data-reason` or collapsed `[data-tech-detail="true"]` blocks; write refusals route through `explainRefusal`.
 - **Honest State Containers**: Every async, empty, or error surface renders via `StatePanel` or visible `.desktop-read` / `.shell-status` with explicit retry controls — never impersonate failures as empty lists or hide blocked banners.
+
+## Implementation Role Aliases (Electron CSS Variables)
+
+The shipped desktop shell consumes semantic CSS variables named `--sage-<role>`.
+The roles below are **not additional colours**; each resolves to an existing token in this
+document, so a theme change in the palette propagates automatically. `raised` and `faint`
+are restated as `disabled` / `disabled-text` because disabled surfaces must stay solid
+(never `opacity`) and must clear WCAG AA text contrast on their own background.
+
+| Shell role | Resolves to | Note |
+| --- | --- | --- |
+| `primary-text` | `on-primary` | naming difference only |
+| `unread-text` | `on-brand` | naming difference only |
+| `focus` | `ink` | already defined in the prototype root block |
+| `bubble` | `sidebar` | row hover surface |
+| `highlight` | `ink` | inverted text surface |
+| `divider` | `border` | 1px separator |
+| `divider-hairline` | own token | weaker than `border`; see colors |
+| `brand-border` | `brand` | brand-tinted outline |
+| `action` | `overlay` | secondary control fill |
+| `action-hover` | `border` | secondary control hover |
+| `action-pressed` | own token | secondary control press |
+| `action-text` | `ink` | secondary control label |
+| `brand-action` | `ink` | solid primary CTA fill |
+| `brand-action-hover` | `primary-hover` | solid primary CTA hover |
+| `tag-text` | own token | editorial tag ink |
+| `disabled` | `raised` | solid disabled fill (never opacity) |
+| `disabled-text` | `faint` | AA >= 4.5:1 against `disabled` |
+| `accent` | `brand` | second signal colour for the editorial theme |
+| `attachment` | `overlay` | attachment chip fill |
+| `link` | `ink` | inline link ink |
+| `field-border` | `ink` | focused field border |
+| `canvas-tertiary` | `faint` | tertiary ink on canvas |
 
 ## Extracted Patterns & Surface Contracts (2.7)
 
