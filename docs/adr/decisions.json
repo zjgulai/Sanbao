@@ -25780,7 +25780,7 @@
     {
       "id": "ADR-0653",
       "title": "ADR-0653 · 桌面视觉权威由 Figma 转移为 Stitch SageOS 2.7 并替换出货壳层契约",
-      "status": "accepted（2026-12-12，用户裁定后签认）",
+      "status": "superseded（2026-12-16，D1 视觉真源由本地仓外原型转移为线上 Stitch SageOS 项目；D2/D3/D4/D6/D7 仍然有效；新 ADR 号位待并行分支释放后补记，详见 [线上权威 Note](../notes/implemented/surface/2026-12-16-stitch-online-visual-authority.md)）",
       "date": "2026-12-12",
       "decisions": [
         {

@@ -4,17 +4,29 @@
   "frozenAt": "2026-12-12",
   "supersedes": "docs/specs/2026-11-09-figma-final-surface-contract.json",
   "stitch": {
-    "sourceRoot": "sage_evo_v5/stitch_sageos",
-    "sourceRootRelativeTo": "Sage_hub workspace root",
-    "designDoc": "sage_desktop_2.7_design.md",
-    "engineeringSpec": "sage_desktop_2.7_engineering_alignment_spec.md",
+    "history": {
+      "localSnapshotRoot": "sage_evo_v5/stitch_sageos",
+      "snapshotNote": "2026-12-13 本地快照，曾被 ADR-0653 定为视觉真源；2026-12-16 起仅供 provenance，不是权威；被 .gitignore:18 整目录忽略，异机不可取。",
+      "designDoc": "sage_desktop_2.7_design.md",
+      "engineeringSpec": "sage_desktop_2.7_engineering_alignment_spec.md"
+    },
+    "online": {
+      "mcpEndpoint": "https://stitch.googleapis.com/mcp",
+      "projectId": "9802098687329149060",
+      "projectTitle": "SageOS",
+      "designMdNodeId": "node_7051428679362049440",
+      "designMdRepoPath": "apps/sage-shell/DESIGN.md",
+      "designMdSha256": "f8ed3554e19f3e00",
+      "designMdBytes": 60243
+    },
     "canvasName": "SageOS 2.7",
     "prototypeDirs": 133,
     "soleReferenceAuthority": true,
-    "evidence": "本地原型真源目录逐画板读数（2026-12-13 补齐 133 画板实测读数）；本契约的期望值只来自该目录，不从当前实现生成。"
+    "evidence": "期望值来自线上 Stitch SageOS 项目（projects/9802098687329149060）的 design system 与 screens；sidebar/forbidden/requiredHomeTokens 的 stitchHits 仍是 2026-12-13 本地快照实测读数，线上复测未完成，不得解释为线上现值。本契约的期望值不从当前实现生成。"
   },
   "authority": [
     "用户裁定（2026-12-12）：桌面壳层契约真源由 Figma `Sage App 设计` 转移为本地 Stitch SageOS 2.7 原型 `sage_evo_v5/stitch_sageos/`。",
+    "用户裁定（2026-12-16）：桌面视觉真源由本地仓外原型转移为线上 Stitch SageOS 项目（`projects/9802098687329149060`）；本地原型降级为 provenance 快照。ADR 编号待并行分支占用释放后单独补记，详见 [线上权威 Note](../notes/implemented/surface/2026-12-16-stitch-online-visual-authority.md)。",
     "ADR-0653（2026-12-12）：Stitch SageOS 2.7 成为唯一桌面视觉权威；承接 ADR-0631 的 sanbao_ui 彻底解耦成果与 runtimeDecoupling 守卫，只替换视觉真源这一条。",
     "ADR-0652 D2（2026-12-12）：SageOS 2.7 导航拓扑与三对象扩展生态；C1 裁定「工作流」置顶于「工作」组首位。",
     "docs/adr/ADR-0438.md（D3/D4 移除 运行模式 入口与 mode-tabs）",

@@ -12,7 +12,7 @@
 | 二开插件 | （无） | `packages/` 已整体删除（2026-11-14 装配裁决：唯一装配包 `dsh-task-board-local` host 半 pending、client 半未加载，退出 `COMPOSED_PACKAGES`）；组装机制保留在 `apps/sage-shell/src/profile/layout.ts`，重新准入需同时满足产物契约与数据根归属双判据（ADR-0372） |
 | 自有产品壳 | `apps/sage-shell/` | Sage 自有 Electron 壳，通过 Capability Adapter 消费 harness runtime；产品 renderer 不直接复用上游网页、Composer 或 Cordis 私有 DOM。版本、产品边界和数据隔离由独立门禁守，详见 [ADR-0159](adr/ADR-0159.md) |
 | Sage 内测打包 | `packaging-sage/` | 只消费显式 production runtime 与 first-run profile template，固定 `com.lute.sage` / arm64；本机自签、未公证、仅内测，见 [ADR-0271](adr/ADR-0271.md)；legacy `packaging/` 已删除 |
-| 桌面端设计基准 | Stitch SageOS 2.7 | 本地原型 `sage_evo_v5/stitch_sageos/`（125 画板）与 `docs/specs/2026-12-12-stitch-27-surface-contract.json` 为唯一桌面端参考基准（ADR-0653 由 Figma 转移）；原 `sanbao_ui` 与 `vendor/sanbao-prototype` 承载面、pin 及活动矩阵门禁已于 ADR-0631 彻底解耦退役 |
+| 桌面端设计基准 | Stitch SageOS 2.7 | 线上 Stitch SageOS 项目 `projects/9802098687329149060` 的 design system 与 `docs/specs/2026-12-12-stitch-27-surface-contract.json` 为唯一桌面端参考基准（2026-12-16 由本地仓外原型转移至线上，见 [线上权威 Note](notes/implemented/surface/2026-12-16-stitch-online-visual-authority.md)；画板数以契约现值为准）；原 `sanbao_ui` 与 `vendor/sanbao-prototype` 承载面、pin 及活动矩阵门禁已于 ADR-0631 彻底解耦退役 |
 | 出海技能创作源 | 已退役 | `dsh-overseas-skills` 与 `~/project/81-Skills/` 转换链已随 Tier E 删除；仓内不再有技能 importer |
 | 门禁 | `scripts/gate.mjs` | 单一 Sage scope：注册表只含 `SAGE_CHECK_NAMES` allowlist，legacy scope 已随 Tier E 退役（`--scope legacy` 判未知 scope）。退出码即契约（[ADR-0014](adr/ADR-0014.md)、[ADR-0160](adr/ADR-0160.md)） |
 

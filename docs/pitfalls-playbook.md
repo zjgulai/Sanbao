@@ -1968,3 +1968,10 @@
 - **复现性（实测，如实记录）**：① 全量 13 spec 并行 → 4 个失败，全部 `materialize failed (status=null)`，其余 9 个通过；② `excel-diff-real` 单跑 → **1 passed / 46.7s / EXIT=0**；③ 同样 4 个 spec 再并行一次 → `excel-diff-real`、`desktop-first-run`、`zero-telemetry-cold-start` **这次通过**（105.5s / 111.7s / 202.5s），`session-control-real` 失败但错误签名**不同**：`the Sage window did not appear`（`booted:false`，materialize 已成功，真实应用启动后窗口没起来，157s）；④ `session-control-real` **单跑 → 1 passed / 80.3s / EXIT=0**（`booted:true`）。**结论：两类失败都不是稳定复现，是并发/负载相关的偶发。** 全量那一轮 4 个同时失败，说明当时并发与负载把它推到了临界。**不得**把它写成「确定性缺陷」，也**不得**因为「重跑就绿」就当它不存在——`status=null` 的那 4 个在失败时是真实的红。
 - **两类失败必须分开（读数纪律）**：同一次并行里至少有两种形态——(a) `materialize failed (status=null)`（被信号杀，发生在 install/缓存阶段）；(b) `the Sage window did not appear`（materialize 成功，真实应用启动后窗口未出现）。**两者根因不同**，但错误文本都长成「这个 spec 红了」，所以排查时极易被归成一类。分类依据必须是**失败发生在哪一阶段**，不是错误码的大小。
 - **下一版默认动作**：共享缓存目录的**删除**操作必须先确认没有其他读者（原子 rename 到墓碑路径，而不是直接 `rm`）；或者给缓存填充加**进程级互斥锁**（同 cacheKey 串行化）。另外：**「`status=null`」必须被读数层显式区分于「非零退出码」**——前者是被信号杀（多半是并发或超时），后者是进程自己报错；两者混在一起会让排查方向完全跑偏（本轮就差点判成超时）。并且报红时必须带上**当时的机器读数**（并发度、机器负载，见 P-31 同一纪律）。
+
+## P-95 · 门禁自测把自己跑成红：`--mode full` 的 attest 子进程退出码 2
+
+- **症状**：`node --test scripts/gate-scope.test.mjs` 报 `not ok 3 - strict 见证把 require-no-skip 传入真实子进程`，`expected: 0, actual: 2`。该用例用 `withMutationFixture` 造一个只检查 `--require-no-skip` 的桩脚本，再以 `--scope sage --mode full --require-no-skip --attest <桩> --json` 启动门禁，断言 `result.status === 0`、`report.exitCode === 0`、`report.identical === true`。实际子进程以 2 退出。
+- **根因类**：P-02（仪器假绿）的镜像——**仪器假红**。这条自测要证明的是「`--require-no-skip` 被原样传进子进程」，但 `--mode full` 会连带加载 `scripts/eval/run.mjs` 等 full-only 依赖；一旦这些依赖在当前环境不可用（或该桩未覆盖 full 模式的完整前置），子进程就以 2 退出，而用例把「环境不可用」与「参数没传对」读成了同一个红。**修这条之前必须先确认：红的是参数传递，还是 full 模式的前置。** 两种红的修法完全不同。
+- **已落地机制**：暂无。`gate:sage-gate-scope-selftest` 自己就是这条失败的载体，它现在在 `pnpm run gate --mode quick` 里判红（70/72 项通过，失败 2 项之一）。**实测确认与本文编写时的改动无关**：`git stash push -u` 清空工作树后重跑，仍是 `7 pass / 1 fail`（同一用例）。因此它是**既存失败**，不是新引入。
+- **下一版默认动作**：仪器判据里凡出现「子进程退出码」的断言，必须同时打印**子进程 stderr 原文**与**该模式的依赖清单**；否则「参数没传对」与「依赖不可用」两种因会长成同一个红。另：自测用的桩脚本应声明它覆盖哪种模式，只声明 `--require-no-skip` 却跑 `--mode full`，是让用例的射程大于桩的射程。
