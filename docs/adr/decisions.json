@@ -26913,6 +26913,73 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0679",
+      "title": "ADR-0679 · Store 跨仓产品权威分工、账户上下文与分波次对齐路线",
+      "status": "accepted（2026-12-16）",
+      "date": "2026-12-16",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Sage 负责产品入口、会话卡片、进行中、成果与额度体验；Sage-2.0 负责身份、账户、Credits 账本、工作流目录、报价、运行、交付与申诉事实。Sage 不得自报价格、余额、运行状态、交付字节或验收结论。",
+          "constraints": [
+            "cloud business facts are read-only in the desktop renderer",
+            "no desktop-owned second Store backend or second cloud-commerce route",
+            "local matters, sessions, knowledge, artifacts and execution authority stay device-local"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "首批显式个人账户：账户选择是用户可见且会话稳定的产品事实，禁止静默选中 owner 或首个企业账户；企业入口等账单与 Store 使用同一账户查询能力后再开放；切换账户时清除旧账户缓存与投影。",
+          "constraints": [
+            "account selection lives in main only and is never chosen by the renderer",
+            "personal account is the only admitted scope in the first wave",
+            "billing and Store reads must resolve the same account"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "旧 feat/store-workflows 分支仅作能力参考，不直接合并；取得可复核 commit 后按能力清单逐项核对，缺失能力按 W5 路线补齐。",
+          "constraints": [
+            "no direct merge of a second /.sage/store route and src/main/store client",
+            "unverified conflict counts and file differences are not treated as facts"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "以 user-sentiment-analysis 完成第一条端到端闭环（报价确认、开始、进度恢复、取消、验收、申诉、交付下载、Credits 扣费与释放），再做 content-review 上传链；上传链作为独立切片扩展二进制传输边界。",
+          "constraints": [
+            "no new product surface before W1 contract, scope and account alignment",
+            "multipart support changes content-type, size limits, parser, authority matrix and gates together"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "网站 canonical slug 与价格是目录唯一权威；桌面本地静态目录降级为带版本的 fallback，只能在远端不可达时使用，不得覆盖远端事实，并由同一份机器可读契约生成。",
+          "constraints": [
+            "desktop fallback never overrides remote workflow facts",
+            "slug and price reconciliation is a cross-repo gate, not a manual comparison"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "两端各设一名接口 owner，跨仓契约由双方共同维护一份机器可读文件，并由两端共同运行 consumer contract 测试；验收按联合验收，不按单端自证。",
+          "constraints": [
+            "one machine-readable contract file is the single source for both repos",
+            "each capability states implemented, wired, staging-verified and production-verified separately"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "只保留一条云商务通路，不新增 /.sage/store 路由与 src/main/store 主进程客户端；令牌与账户选择权只在 main；本地事项、会话、知识、成果与执行授权仍归本机，云端不得反写。",
+          "constraints": [
+            "no second personal-cloud authority path outside the route authority matrix",
+            "no renderer access to bearer tokens or account selection",
+            "no cloud write-back into local business facts"
+          ]
+        }
+      ]
     }
   ]
 }
