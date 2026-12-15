@@ -20,7 +20,7 @@
 
 门禁射程只有 Sage 一个 scope（legacy 全量注册表已随 Tier E 退役删除）：
 
-- `pnpm run gate` / `pnpm run gate:full`：Sage BASE。固定 allowlist 覆盖 runner 自检、Node 解释器、pin、Sage Shell `typecheck → build → test`、三类 Sage 边界、99-route authority、动态仓根与 packaging 路径卫生、候选资产一致性、gitignore、ADR、文档链接、服务消费对账、expert registry/bundles 与 Figma `dnmr3E1NLP19pX3X3ZSRxo` 唯一权威壳层对齐及反 `sanbao_ui` 回归守卫。它不运行 live profile、旧插件、JEV、历史 UI、真实签名/DMG、object store 或 `repo-attest`。
+- `pnpm run gate` / `pnpm run gate:full`：Sage BASE。固定 allowlist 覆盖 runner 自检、Node 解释器、pin、Sage Shell `typecheck → build → test`、三类 Sage 边界、99-route authority、动态仓根与 packaging 路径卫生、候选资产一致性、gitignore、ADR、文档链接、服务消费对账、expert registry/bundles 与线上 Stitch SageOS 唯一权威壳层对齐及反 `sanbao_ui` 回归守卫。它不运行 live profile、旧插件、JEV、历史 UI、真实签名/DMG、object store 或 `repo-attest`。
 - `pnpm run gate:list` 列出真实射程；JSON 报告携带 `scope`（恒为 `sage`）。
 
 下表按契约面归并说明；逐项明细与分母以 `pnpm run gate:list` 为准，`-selftest` 配对项不重复列表：
@@ -49,7 +49,7 @@
 | `sage-assets-generated` | 是 | 生成资产与源一致性 |
 | `sage-manual-storage-claims` | 是 | 用户手册 `[可用]` 的 `$SAGE_ROOT` 存储路径必须有 sage-shell 源码实现证据 |
 | `expert-registry-bundles` | 是 | 53 席专家注册表与核心技能包纯函数派生一致性校验及反向自测（[ADR-0431](adr/ADR-0431.md)） |
-| `figma-surface-alignment` | 是 | 壳层文件对照 Figma 契约：导航定序、禁止词、Page 联合与首页必备词 |
+| `stitch-surface-alignment` | 是 | 壳层文件对照 Stitch SageOS 契约：导航定序、禁止词、Page 联合与首页必备词 |
 | `node-interpreter` | 是 | 子进程一律走 `scripts/lib/real-node.mjs`，339 个开发脚本已扫 |
 | `gitignore-whitelist` | 是 | 白名单条目必须指向真实路径，禁止幽灵条目（ADR-0013） |
 | `adr-index` / `adr-note-links` / `adr-agent-records` | 是 | ADR 编号连续、索引一致、决策块可机读（ADR-0015） |

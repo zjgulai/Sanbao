@@ -973,9 +973,9 @@
   ],
   "source": {
     "kind": "stitch-sageos-2.7",
-    "root": "sage_evo_v5/stitch_sageos",
+    "root": "projects/9802098687329149060（线上 Stitch SageOS；本地快照 sage_evo_v5/stitch_sageos 已非权威）",
     "designDoc": "sage_desktop_2.7_design.md",
     "migratedAt": "2026-12-12",
-    "note": "ADR-0653：视觉真源由 Figma 矩阵 731:2 转移为 Stitch SageOS 2.7。node 字段已置空——Figma 节点 ID 与 Stitch 画板不对应。"
+    "note": "ADR-0653：视觉真源由 Figma 矩阵 731:2 转移为 Stitch SageOS 2.7。node 字段已置空——Figma 节点 ID 与 Stitch 画板不对应。 2026-12-16：真源由本地原型转线上，见 docs/notes/implemented/surface/2026-12-16-stitch-online-visual-authority.md"
   }
 }

@@ -16,8 +16,11 @@
       "projectTitle": "SageOS",
       "designMdNodeId": "node_7051428679362049440",
       "designMdRepoPath": "apps/sage-shell/DESIGN.md",
-      "designMdSha256": "f8ed3554e19f3e00",
-      "designMdBytes": 60243
+      "designMdRepoSha256": "f8ed3554e19f3e00",
+      "designMdRepoBytes": 60243,
+      "designMdOnlineSha256": "c0423d2d83c46bdb",
+      "designMdOnlineBytes": 59844,
+      "designMdOnlineNote": "线上最后一次实测读数（2026-12-16 直连 /mcp 取 list_design_systems）。仓内 DESIGN.md 已领先 399 B（59485fa0a 补的 6 个暗面键），两者不相等是已知事实，非漂移异常。字段名显式区分 repo 与 online，避免拿仓内值冒充线上值（P-01）。"
     },
     "canvasName": "SageOS 2.7",
     "prototypeDirs": 133,

@@ -20,6 +20,10 @@
  * 2026-12-12（ADR-0653）：期望值真源由 Figma `Sage App 设计` 转移为本地 Stitch 原型
  * `sage_evo_v5/stitch_sageos/`，本门禁随之更名并改读新契约。判据机制不变。
  *
+ * 2026-12-16：视觉真源由本地原型转移为线上 Stitch SageOS 项目（见
+ * `docs/notes/implemented/surface/2026-12-16-stitch-online-visual-authority.md`）。
+ * 本门禁只读契约里的 sidebar/forbidden/sweepPages，**不读** sourceRoot，故判据机制不变。
+ *
  * ## 判据
  *
  * 1. **侧栏集合与定序**（required）：`desktop-sidebar-shell.tsx` 的 `navigation` 常量按顺序
