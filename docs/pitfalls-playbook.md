@@ -1935,3 +1935,11 @@
 - **已落地机制**：`gate:sage-shell-quality`（test 段跑 `root-lock.spec.ts`、`root-lock-recovery.spec.ts`、`main-boot-resilience.spec.ts` 覆盖活体/死 PID/PID 复用分类、EPERM fail-closed、只读恢复弹窗、启动 owner 排空与持久化关闭先于释锁、启动期退出守卫 handoff 与 `lock-kept` 禁启）与 `script:apps/sage-shell/test/root-lock-recovery.spec.ts`；`gate:sage-data-isolation` 顺序判据拦住取锁前 `ensureSageDirectoriesSync`/`configureElectronPaths` 与单实例锁写入旧根（ADR-0675）。
 - **下一版默认动作**：取锁成功后立即安装启动期退出守卫；释放根锁前必须排空启动 owner 并关闭持久化 store；启动期 quit 请求必须中止 `main()` 继续启动新 owner；任何 `app.relaunch` 前必须确认 `stopCoordinator.stop()` 返回 `released`；拒绝提示必须区分活体 `busy` 与死 PID 残留，且不得凭 PID 消失自动删锁或抢锁。
 
+## P-91 · 启动门禁未通过前过早建目录与绑定 Chromium 路径：拒绝路径污染旧根
+
+- **症状**：陈旧/畸形锁取锁前零写入已修，但篡改 owner（`root-owner-invalid`）或未绑定旧根（`root-migration-required`）在弹出拒绝/迁移确认弹窗前，数据根被静默创建 `drafts/`、`electron/`、`harness/` 等 11–15 个条目，破坏了旧根零改动承诺。
+- **根因类**：P-02 与 P-08 同族。启动时序把 `ensureSageDirectoriesSync` 与真实 `configureElectronPaths` 放在了取锁成功后、根门禁通过前执行；当根门禁弹窗阻塞并等待用户操作或直接报错退出时，Chromium 与目录创建已不可逆地污染了目标根。
+- **已落地机制**：`gate:sage-data-isolation`（强制约束 `configurePreLockElectronPaths` 在首个 await 前、`prepareSageRootForLockSync` < `acquireStartupLock` < `enforceElectronStartupRootGate` < `ensureSageDirectoriesSync` < `configureElectronPaths` < 最终 `app.whenReady()`，严禁在根门禁通过前执行目录创建与真实路径绑定，ADR-0677）与 `gate:sage-data-isolation-selftest`。
+- **下一版默认动作**：任何涉及数据目录归属判定与交互确认的门禁，必须在隔离的临时存储（如 OS 临时目录）下完成所有弹窗与核验；仅在门禁显式 `proceed` 且完全获准后，才可将真实物理路径绑定给宿主框架并建立目录树。
+
+
