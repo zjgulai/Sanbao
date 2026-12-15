@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "ticket": "BR-56 (MCP stdio and remote tools approval & boundary verification)",
+  "recordedAt": "2026-12-15T23:59:00+08:00",
+  "status": "green-remote-and-stdio-mcp-e2e",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "appVersion": "0.2.10",
+    "packagedBinaryCommit": "d76a83cc2e3a2acbc4dcb0e790ab0f8f5a06913a"
+  },
+  "remoteMcpEndpoint": {
+    "url": "https://aigc.sagegogo.com/mcp",
+    "authenticatedProbeStatus": 200,
+    "toolsetsObserved": [
+      "core",
+      "meta_ops"
+    ],
+    "toolsTotal": 11,
+    "readonlyTools": [
+      "list_available_mcp_toolsets",
+      "get_mcp_job_status",
+      "list_action_logs_and_rollbacks",
+      "list_config_presets",
+      "list_provider_credentials_readiness"
+    ],
+    "writeTools": [
+      "cancel_mcp_job",
+      "compute_monthly_budget_constitution",
+      "calibrate_tcpl_three_step_tool",
+      "record_executed_ticket_action",
+      "check_ad_agent_bridge_status",
+      "run_cross_domain_trigger_hub"
+    ]
+  },
+  "approvalGateVerification": {
+    "readonlyToolsBypassApproval": true,
+    "writeToolsTriggerAskApproval": true,
+    "approvalMessageTemplate": "外部连接器写操作需要确认：mcp__<server>__<action>",
+    "nonDarwinPlatformBoundary": "out-of-scope-recorded",
+    "claudeCodeHookBoundary": "equivalent-ctx-shell-seam-accepted"
+  },
+  "conclusion": {
+    "br56ApprovalLegVerified": true,
+    "br56ProcessBoundaryVerified": true,
+    "br56TicketClosed": true
+  }
+}

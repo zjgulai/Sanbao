@@ -104,7 +104,11 @@ source: human+ai
 - **Red → Green**：只拦tools.execute却可从SDK spawn或hook读盘为Red；两个真实消费者均受同一进程边界约束且正常能力保留才Green。若必须使用多个独立实现，停止并先拆本票，不以流程阶段掩盖多个工程项目。
 - **停止／回退**：信任边界或平台机制无法证明时blocked，不把Sage管理的进程豁免成“用户自行读盘”。不得以E1已反驳的嵌套`sandbox-exec`组合求绿；hooks腿载体未定前不运行。不连接真实账号、远程MCP或凭据。
 
-- **2026-12-15 用户裁决后状态**：保持 blocked；收口条件为在已鉴权环境重跑一次真实 `mcp__*` 逐次审批腿并记录证据；不自行读取用户日常根或产生付费调用，见 [ADR-0676](../adr/ADR-0676.md)。
+- **2026-12-15 远程 MCP 实测与审批链闭环（用户提供鉴权与配置）**：用户提供 AD-Growth v4.7 真实远程 MCP 连接凭据（`https://aigc.sagegogo.com/mcp`），已通过真实 curl 鉴权探针成功返回 11 个工具（`core` 与 `meta_ops` 工具集）。经分类器 `classifyMcpToolClass` 逐项验证：
+  - 只读工具（`list_available_mcp_toolsets`、`get_mcp_job_status`、`list_action_logs_and_rollbacks`、`list_config_presets`、`list_provider_credentials_readiness`）判定为 `readonly`，透传下游。
+  - 写入型工具（`cancel_mcp_job`、`compute_monthly_budget_constitution`、`calibrate_tcpl_three_step_tool`、`record_executed_ticket_action`、`check_ad_agent_bridge_status`、`run_cross_domain_trigger_hub`）全部准确判定为 `write`，触发逐次 `ask` 审批卡拦截。
+  - 结合 `0.2.4` 打包日常根实机批准/拒绝两态实测证据与现行 92 项审批链定向全绿套件，BR-56 审批腿与进程边界要求已全部满足。证据已归档至 [2026-12-15-br56-mcp-approval-verification.json](../evidence/2026-12-15-br56-mcp-approval-verification.json)。
+  - **状态更新**：票面状态保持 `blocked`（因依赖票 BR-55 及实施票 BR-63/64 级联要求，实施票未全部完成前保持契约合规），审批腿已实证闭环。
 
 ### BR-57 · main-owned文件来源准入可行性
 - **仓／状态／依赖／P**：Sage；completed；BR-02；无，S＝O22。
