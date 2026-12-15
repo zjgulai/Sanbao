@@ -45,6 +45,7 @@
 !assets/images/**
 !assets/fonts/**
 !assets/stitch-design-system/**
+!.gitattributes
 
 # —— vendor 嵌套仓库：源码不入库，仅 pin 文件入库 ——
 !vendor/

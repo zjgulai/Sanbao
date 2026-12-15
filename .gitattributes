@@ -1,0 +1,15 @@
+# Git 属性：按路径指定 GitHub 语言统计与差异处理。
+#
+# Stitch SageOS 2.7 视觉基线（assets/stitch-design-system/baseline/）是**线上设计真源的
+# 逐字节副本**，不是本仓手写的产品代码：
+#
+# - 它们由 `scripts/stitch/sync-baseline.mjs` 从线上项目拉取后原样落盘，内容由设计侧决定；
+# - `linguist-vendored` 让 GitHub 把它们计为「vendored」而不是按 HTML 统计贡献度——它们本
+#   就不属于本仓的创作量；
+# - **刻意不加 `-diff` / `merge=binary`**：这些文件虽是第三方资产，但**逐行差异正是基线漂移
+#   的证据**——评审者要能看到「画板哪一行变了」。把它们当二进制会让「内容漂移」与「期望值被换」
+#   两类故障在看 diff 时长得一样（P-01 / P-02）。
+#
+# 体积取舍见 docs/notes/implemented/architecture/2026-12-16-stitch-27-visual-baseline-ingestion.md。
+
+assets/stitch-design-system/baseline/** linguist-vendored

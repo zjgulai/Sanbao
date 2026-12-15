@@ -59,6 +59,7 @@ import { checkSageIdleRender } from './gates/sage-idle-render.mjs'
 import { checkNodeInterpreter } from './gates/node-interpreter.mjs'
 
 import { checkStitchSurfaceAlignment } from './gates/stitch-surface-alignment.mjs'
+import { runStitchBaselineIntegrity } from './gates/stitch-baseline-integrity.mjs'
 import { checkBillingDesktopReuseAdmission } from './gates/billing-desktop-reuse-admission.mjs'
 import {
   checkPitfallsPlaybook,
@@ -927,6 +928,32 @@ const CHECKS = [
     },
   },
   {
+    name: 'stitch-baseline-integrity',
+    remediation:
+      'Stitch SageOS 2.7 视觉基线完整性：索引 docs/specs/stitch-27-baseline-index.json 必须可达且形状正确；'
+      + 'PIN（项目 id / 端点 / designMd sha / 归一化口径版本 / 屏数 133）必须与门禁常量一致；'
+      + '每屏落盘的 raw HTML 必须存在且字节与 sha256 与索引相符；门禁现场重算归一化，其 sha256 必须与索引相符且幂等；'
+      + '基线目录与索引登记必须双向相等（多一个或少一个都判红）；索引与资产里不得出现 API key / 本机绝对路径 / file:// / ~/。'
+      + '红了先分清两类：① 内容漂移（重新拉基线并复核差异）；② 期望值被换（索引或 PIN 被动过）。'
+      + '不得通过改 PIN、删屏或放宽断言来取得绿灯（P-01 / P-02）',
+    run() {
+      return runStitchBaselineIntegrity({ repoRoot })
+    },
+  },
+  {
+    name: 'stitch-baseline-integrity-selftest',
+    remediation:
+      '跑 node --test scripts/gates/stitch-baseline-integrity.test.mjs 看红在哪条：本项必须能说「不」——'
+      + '索引读不到 / JSON 坏掉 / screens 为空必须判红（空射程不得像全绿）；'
+      + '屏数偏离 PIN、归一化口径版本被改、designMd 指纹被改必须判红；'
+      + '单个资产被改 1 字节只能红那一个屏（不得牵连其余）；资产缺失与目录多出未登记 HTML 都必须判红；'
+      + 'counts 状态桶与屏数不守恒必须判红；索引或资产里出现 API key 形状 / 本机绝对路径必须判红；'
+      + 'normalizedSha256 被改成 raw 的哈希必须判红（证明归一化真的做了事）',
+    run() {
+      return runNodeTestFile('scripts/gates/stitch-baseline-integrity.test.mjs', 'Stitch 基线完整性判据的反向自测失败')
+    },
+  },
+  {
     name: 'skill-and-mcp-security',
     remediation:
       '扫描 assets/experts 下全部 SKILL.md 与技能脚本的四层静态安全红线（零宽/Bidi 控制字符与 HTML 注释提示注入、'
@@ -1052,6 +1079,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'billing-desktop-reuse-admission-selftest',
   'stitch-surface-alignment',
   'stitch-surface-alignment-selftest',
+  'stitch-baseline-integrity',
+  'stitch-baseline-integrity-selftest',
   'ui-terminology',
   'craft-27',
   'ipc-security',

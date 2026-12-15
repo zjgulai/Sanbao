@@ -77,6 +77,8 @@ const REQUIRED_SAGE_CHECKS = [
   'billing-desktop-reuse-admission-selftest',
   'stitch-surface-alignment',
   'stitch-surface-alignment-selftest',
+  'stitch-baseline-integrity',
+  'stitch-baseline-integrity-selftest',
   'ui-terminology',
   'craft-27',
   'ipc-security',

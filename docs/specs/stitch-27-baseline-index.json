@@ -1,0 +1,2835 @@
+{
+  "schema": "sage.stitch-baseline.v1",
+  "title": "Stitch SageOS 2.7 视觉基线索引（机器可读）",
+  "status": "active",
+  "authority": {
+    "project": "projects/9802098687329149060",
+    "projectName": "SageOS",
+    "designSystemAsset": "assets/canvas_node_node_7051428679362049440",
+    "designMdSha256": "c0423d2d83c46bdb88a6c644ac5a2cfa21f9f8f1f0782e2f84ac617e57fb40d3",
+    "layer": "designSystems[].designSystem + screens[].htmlCode",
+    "projectId": "9802098687329149060",
+    "mcpEndpoint": "https://stitch.googleapis.com/mcp",
+    "designMdBytes": 59844
+  },
+  "normalizationVersion": 1,
+  "normalization": [
+    "strip data-stitch-original-{src,href}",
+    "apply data-stitch-vh A===B then strip"
+  ],
+  "sharedAssets": {
+    "tailwindConfig": {
+      "sha256": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+      "bytes": 3331
+    },
+    "craftCss": {
+      "sha256": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540",
+      "bytes": 17173
+    }
+  },
+  "fetchedAt": "2026-12-15T21:06:29.011Z",
+  "counts": {
+    "expected": 133,
+    "synced": 133,
+    "pending": 133,
+    "implementing": 0,
+    "verified": 0,
+    "waived": 0,
+    "blocked": 0
+  },
+  "screens": [
+    {
+      "screenId": "node_4377864920773457872",
+      "title": "Sage 2.7 圆角模态对话框体系",
+      "viewport": {
+        "width": 1440,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "8536cf481484e1f3674323ab397cd76c749efa4d4fcf48ebad18f86194c588b6",
+      "normalizedSha256": "c940b6968836a5e42b7a0a1990d36af58e285926be8a1b3c1ee5fadeac3cfc34",
+      "screenOnlySha256": "405dcdf9c49128b35b54ac59713e12af4cfd763a06b2a969b9b4ff6dca9cb044",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_4377864920773457872.html"
+    },
+    {
+      "screenId": "node_15036800567861827009",
+      "title": "Sage 2.7 圆角会话画布与输入区",
+      "viewport": {
+        "width": 1440,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "bb6cf27222db6da5a3180c357f408316491008c5a5ad413506b5ee29786a167b",
+      "normalizedSha256": "966b2563371826e33e63185885c105569623a4c921ae9a33c826c8a408182190",
+      "screenOnlySha256": "520ff4065a47ee12114042f22a085f79d00aee177b23048e438411eb0f67aa01",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_15036800567861827009.html"
+    },
+    {
+      "screenId": "node_8551278938256812716",
+      "title": "App端 · A01 工作流",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "65a08356210f5742bb7676ab6883f39aadc66ab30c8b080fd336dd14458f1afd",
+      "normalizedSha256": "5594500074d0fc1b5cec19be7e206f5f37329a9d0d4eba1551459bfcd9e23cba",
+      "screenOnlySha256": "510f707d19c5c21e2489a1b54e194f38e6e7022c2b9b7179e7e2642555a93cc8",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_8551278938256812716.html"
+    },
+    {
+      "screenId": "node_18115711018931527600",
+      "title": "App端 · A02 详情抽屉（工业级内容审核）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "1a1af79037f8df1ca46b50a8ba31069c1db182935c21e4dea849a7660a207e5d",
+      "normalizedSha256": "896ee9505ca355e7212057fc6678984a080598005dc1f9f4937b190338a6c487",
+      "screenOnlySha256": "af4cad147ae26f51eac3dfdfaf043c98c6a3ff0bf49ab3fc6ef8347713b5dd8f",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_18115711018931527600.html"
+    },
+    {
+      "screenId": "node_11189239974852120845",
+      "title": "App端 · A05 会话报价卡（待确认）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "a8eaebe20599d187a816e8d771b349de764c58d7eb8163a0245bcccc39843867",
+      "normalizedSha256": "7df818e0ba57db98af7c7495943a3d036d418b96cbb108f46a7ad27a9a1c7368",
+      "screenOnlySha256": "2b25cd0513b2fc28e936099282ac1b909396e539c8a7f1a7bdca1f98b92406b1",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_11189239974852120845.html"
+    },
+    {
+      "screenId": "node_12541961277612317876",
+      "title": "App端 · A08 会话审核报告与交付",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "1084eea62b825a5490f1d97c3a023878d5104d1b3fd5d5223ae9a1d5a4c8deb6",
+      "normalizedSha256": "4de4263725289200e276f43e42a510fb8b15c1083c530cbea3fa6e39a6db8656",
+      "screenOnlySha256": "25dbbcfce661701fe01ee9f32db6ec704cadf05dfadfe408e5f57fd43efed699",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_12541961277612317876.html"
+    },
+    {
+      "screenId": "node_10628344987167959900",
+      "title": "App端 · A09 会话申诉弹窗",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "8e1821c0899a1a91aa24d0bd447896ea8c1b4964ebf77ef4e52172c0518416c0",
+      "normalizedSha256": "674761de02f2fcb4338c9be854feb54fece679b4620a19dfe8e7c6e295a2c6d8",
+      "screenOnlySha256": "382847f46fe0a284d899c20257e2d20b21a4cbbd62051babe9a99a786ca1742c",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_10628344987167959900.html"
+    },
+    {
+      "screenId": "node_12161114485164670418",
+      "title": "App端 · A01b 工作流 › 市场",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "ea844b8e7426313ed7ee0c8de4ef5cf7c7ebf9a7380ac8c3c89c896646416e80",
+      "normalizedSha256": "9de9abd77e707c289edcf13a6962a839556ac3a25232ab7296af3a0e08489ab8",
+      "screenOnlySha256": "c1a36a38df32e28738a7f2bbaaa3add959752a88e3d79e07d35a16aa548c7ee6",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_12161114485164670418.html"
+    },
+    {
+      "screenId": "node_13479630322728804461",
+      "title": "App端 · A13 账号与设置 › 用量与账单",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "1de539516fe550741ccd468b412be6273b2026df52fc582791403850ad587ddd",
+      "normalizedSha256": "c11c112ad4a6ef9924cb5636bd1602a8e26947d6e838daffd35dfa5b24cef902",
+      "screenOnlySha256": "7086366ac4e53fe7a3dffa7827d5eac0b918e35abc173ba92bad6a81cd875b3f",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_13479630322728804461.html"
+    },
+    {
+      "screenId": "node_9285299055372859526",
+      "title": "App端 · A07 会话运行中",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "d7592630525606d33b92e99488cfce548947cc5c64a0d268fdb19b7e739c47f6",
+      "normalizedSha256": "d9fbfbaf33f85fc74cd3ab1605b3889ccdb210443f1cde7b088daedc0be0f427",
+      "screenOnlySha256": "0c82bcfc432eabb7d3785f8b54ab3480e1c60725f4285f60b406ea9fd846e75e",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_9285299055372859526.html"
+    },
+    {
+      "screenId": "node_10803004661731719531",
+      "title": "App端 · A14 扩展管理 › 扩展包",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "fb2098516e48a30db92ec76eee23cb119c5796c436a90769f9835fd5882ca0d9",
+      "normalizedSha256": "6133e8ad9b4cc3b1607d41213c634b378a233a7de5021c1dd6bbd455c08812bf",
+      "screenOnlySha256": "5493112c1c997a5b0914f8b610ed28553937e67247da0a54df35cfaa7c1b376c",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_10803004661731719531.html"
+    },
+    {
+      "screenId": "node_12416808920130513237",
+      "title": "App端 · A17 扩展管理 › 连接器",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "9dd1e985bc2d6ca69545c4eca98577fd4fd3a1e9afc907ded83e7dc602c7bb4f",
+      "normalizedSha256": "0524efbbc80318625eb154c9c7740ab746329dea3717cdd0f9f2601a359c8120",
+      "screenOnlySha256": "3b9eb44aee5f25d4c9e703b6fcde6eece51832acd57630f140c2de0fcc489586",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_12416808920130513237.html"
+    },
+    {
+      "screenId": "node_14448760317705818188",
+      "title": "App端 · A07b 会话运行中取消后",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "1059e49fadc0fa48f3f7a6f02ddc667f59190d1b2965255f68bf587fd29f17cc",
+      "normalizedSha256": "48cdc3fbdf9afaaee2c7e97569afd93035da0b61b443f7995ebbf0c2149b6627",
+      "screenOnlySha256": "391b5772cd4c915fb5a12d1474cdddcaa703ed91c9552c226109eca88a0e63fb",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_14448760317705818188.html"
+    },
+    {
+      "screenId": "node_612012597851293144",
+      "title": "App端 · A15 扩展管理 › 技能",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "70673c652958f0b06cedf9d20919840b96e2da2e1443a284adaf67a832df0156",
+      "normalizedSha256": "28d5862fc90ee57c0a9236a69b5f627ffba424ee449942e43f76b9921fcde934",
+      "screenOnlySha256": "6d4c9b36cd23fc669bd5979bab9f9c02f3136b2a8d51632f306a0b2d91f6e60c",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_612012597851293144.html"
+    },
+    {
+      "screenId": "node_3160054960252460928",
+      "title": "App端 · A18 连接器详情抽屉",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "263d1aed45e153f2b6ede0dcc4425984defa3d0a43f350adf34dc323712eece3",
+      "normalizedSha256": "46e7d7c3ad240c05c2f8021dc2f0ef4b8f08446a3119cb87585e64cbeebc7250",
+      "screenOnlySha256": "bdf08e20ba4fb5fd66e1b2ad5dc1fcd7d4cf9ee9ceaa76524c51a90cb02a0b11",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_3160054960252460928.html"
+    },
+    {
+      "screenId": "node_7122358522196340610",
+      "title": "App端 · 03 新建任务",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "eddc961dffa3d3a5e42e1eba0c5d51ede193b61c524994e0425edb2fd197f9fc",
+      "normalizedSha256": "9c6620a453962628a4dde1daf3aeb7ebe50acb469b9c951c0bd7b6c1d40b9e66",
+      "screenOnlySha256": "dcabe30dc94856093c2acfb263690847a6a8675eb79dbe91d9cd427afa7941e3",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_7122358522196340610.html"
+    },
+    {
+      "screenId": "node_8555411049583612665",
+      "title": "App端 · 15 进行中总览",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "cdad874a0f0e8e89e840f29bc994651123664661e2f304cfa905ca0fe588a92c",
+      "normalizedSha256": "c95650237af134203fc018a5361b769cded0df8cd85035bbc9230ce384a857cb",
+      "screenOnlySha256": "751cc96549c2c443ab5ef177a167d7ab7bf317e3c89fba7bc3763071f22abe0c",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_8555411049583612665.html"
+    },
+    {
+      "screenId": "node_10240129445266952018",
+      "title": "App端 · 48 收件（待我决定）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "22f0f895b2abe47a7234fa090be7ad01780d9468c90039a5daa057b6d8616d58",
+      "normalizedSha256": "09baef59cc648d0c60201939e843f64967e31c56c4980db292ea4a5360d266fc",
+      "screenOnlySha256": "c58c5eb884363c1cdd87fa0ce7e71d17045bcd7ad78134ca8ba69a74ce8a299e",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_10240129445266952018.html"
+    },
+    {
+      "screenId": "node_5737321475447876505",
+      "title": "App端 · 25 侧栏账号浮层与菜单",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "19d94afb7ae8a3a3ce372e0d4fec16318efde58ad0ae3e5f2633b61af9e721f5",
+      "normalizedSha256": "b04740fb7d5a92b13054b8b2ce7611b9ca023b9171facea5733a03cd80fd62f5",
+      "screenOnlySha256": "7a50da3844191c0d65fe68868443593bfa1c46fb689a4139b19cd8367a265e8f",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_5737321475447876505.html"
+    },
+    {
+      "screenId": "node_16841272954448933559",
+      "title": "App端 · 27 专家目录",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "8702df387c0cf41d7a84543e99b92520b8630020c9522ffbbae5091676ee5b21",
+      "normalizedSha256": "56eece5d7cf5762daaaca1fe05d02060230b00974db5de43e874e3a5f568af72",
+      "screenOnlySha256": "e4287bf4a4b848ff6d51ceb1fa873cc04996a7c0e2b2447913c00809d1d922f2",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_16841272954448933559.html"
+    },
+    {
+      "screenId": "node_11378458243446537301",
+      "title": "App端 · 39 知识中心",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "f4522365b50cccb2f8a2f1d6f60ab309e9ee8df0cf0f22fe006ec2429496ecbd",
+      "normalizedSha256": "360c83f7b270bac6b1072b0286764462df0818ce82d8b3dff8700deaa5cf7495",
+      "screenOnlySha256": "fe6958cf3123ddb1d05d58bf35735345ae6e9f8e559fd800195ae3b0927288ce",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_11378458243446537301.html"
+    },
+    {
+      "screenId": "node_9455389801435077729",
+      "title": "App端 · 54 成果",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "30beab628d8010f712458c6c2e5f1ec0f75081114eebbcf6cfa6d5ba2f1e70ab",
+      "normalizedSha256": "9909a1ceac3b2a20b74b4a211d663b0c7174c78f86ece30ce903b51103e7d59e",
+      "screenOnlySha256": "b1b47699ea2810c5c5752d4ebd5a7668ed6c22db68e06c6ab6089cad3bf3276b",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_9455389801435077729.html"
+    },
+    {
+      "screenId": "node_15732003075981349621",
+      "title": "App端 · 57 自动化",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "e1a7ead6bd76d1f815092082bf791fdff73e08b96eda42b1abcb5ae5c61ac603",
+      "normalizedSha256": "421ea546211cd5f54e1cb11456156c31e18d1bf6ac3b6258ef2dafefdb48e138",
+      "screenOnlySha256": "98472647cbba687efba7310e01047647776d2a350750f1e28e3e4e491d7d72cf",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_15732003075981349621.html"
+    },
+    {
+      "screenId": "node_14737326481006823184",
+      "title": "App端 · 26 全局搜索",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "fc9a624966239042a24ad9e3857fa5f32abc2f47191cac38dfdccca720b45364",
+      "normalizedSha256": "33d737ebb701a2750dc817980253f9aa5b68d64c2a564b1bb8d080f1b47c6561",
+      "screenOnlySha256": "3f2254895c437a1b780c164066e88a6791f9a22bfb8013808261fa0b6d92083b",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_14737326481006823184.html"
+    },
+    {
+      "screenId": "node_18230488464774649683",
+      "title": "App端 · 16 工作区总览",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "79b08fddbcade86f09a239a56e127238190741fe6f7716119dcd170c898f51d6",
+      "normalizedSha256": "387f3e0009366b647d4a8f5e46ec536c3b966cac69afcab20bd3b105ce1dc67a",
+      "screenOnlySha256": "b89fffbbd368c99fe8595e529aad4cbd0bfdcba48b8f8f32dbba32e3cc8941a8",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_18230488464774649683.html"
+    },
+    {
+      "screenId": "node_10885075140697103321",
+      "title": "App端 · 21 多专家编排视图",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "2647b42b2e44a732cb2510ae874006f293be47e073cbdb11faa61d49a241b898",
+      "normalizedSha256": "7e85a3de370b545dd7311b09a350d2012d6d8520fae1753df46ebf1850436c56",
+      "screenOnlySha256": "1494bede256007339d2fc28c5d8dd798c5b43e680dc4a226b495705c9b9dd2c4",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_10885075140697103321.html"
+    },
+    {
+      "screenId": "node_5121386754694372002",
+      "title": "App端 · 68 设置与外观",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "5173d43a2815a628b16a829bd5ac2b9d9376df4116599f1b5802201ffc69b756",
+      "normalizedSha256": "1ea4a48162ab7a2eb3ce12a109156b8edd8d6592c4a78b674a4ef50297e90904",
+      "screenOnlySha256": "68c59318fde621d56b1b8ed7cb5d9b69dfe1fcf4b6819639c1961ef67d8c775a",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_5121386754694372002.html"
+    },
+    {
+      "screenId": "node_16589590378450483408",
+      "title": "App端 · 101 窄窗口 1024 任务详情",
+      "viewport": {
+        "width": 1024,
+        "height": 1024
+      },
+      "deviceType": "TABLET",
+      "rawSha256": "0c0b3dbb007e5d2aea45edc667757a0c04320eb67cd5da02813463085bdf73ce",
+      "normalizedSha256": "9145e3f93b5a139e40a7bfd0f391bf901cfaac74b4a0b7f2cf6c4d508a93c7e0",
+      "screenOnlySha256": "13c113a853194de297fa94f8656401a43c53d7b4401f42aef737cb88edddf787",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_16589590378450483408.html"
+    },
+    {
+      "screenId": "node_6413448376676810961",
+      "title": "App端 · 01 登录",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "1264eb31758b91778ac095477840617eb88ed9d853deb9b5a4bd65f09e4af715",
+      "normalizedSha256": "48a57dad105e51f81a4399d0a5b0168562bb953fcc65e6313ccfef6921f13878",
+      "screenOnlySha256": "c2a2410b1c5c36b05c59f999845d562ec0b0b132faeff85fd81c81ca4b656a07",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_6413448376676810961.html"
+    },
+    {
+      "screenId": "node_11936957703899832161",
+      "title": "App端 · 02 首次引导",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "0c40ef21a119e314772cdf3081f7053813d25268dd74bb7d0f7d570936b848bb",
+      "normalizedSha256": "32dc5828561eff81fb1ac73f9e2554e2086da3b30fb5fc77f10c4c7c4a2aa5aa",
+      "screenOnlySha256": "3ddb65bf12ebc24be6761f6edc14428cf4e627111e522afa7f854bae0df89e37",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_11936957703899832161.html"
+    },
+    {
+      "screenId": "node_1053840821837595999",
+      "title": "App端 · 61 通知中心",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "e841d81a463482edf879b5a73dac60f098b97db408df58bc1176b4bb3f4c5700",
+      "normalizedSha256": "f2a0e5f07f33d1a56a7490b16904b7d0044eb8bcb8c17f7861920f8622e64283",
+      "screenOnlySha256": "6691c6539087c7b6315dae6acd305241953ad830c58c93c2836447637d618c83",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_1053840821837595999.html"
+    },
+    {
+      "screenId": "node_802778235240470220",
+      "title": "App端 · 77 企业策略与审计",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "2b7449638782de0efae7b33f7c24964c1a5faa610e9593d2437ed08584cc13e9",
+      "normalizedSha256": "20b8da622db3540dd1ca65bef8b325603135473be3fd0716363f673e601c1436",
+      "screenOnlySha256": "0b5fcc13c88e8baa57a8a2a336ba5f196da56f5c188bb80ad00aadad60d97717",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_802778235240470220.html"
+    },
+    {
+      "screenId": "node_17137084656745539887",
+      "title": "App端 · 83 四类通用异常态",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "533b356e56d6a118ff8e8bdca5e0b0bee456ca4ad7f61297f565eb0e2520e677",
+      "normalizedSha256": "20d34b36257d5c8f7e7ec7be1d07ca806922d2ee3c76f9fb0529fa4f705c0e51",
+      "screenOnlySha256": "f42a90f5f845f1411521a7c15b9e3676168030b96b4d5746895dfabed3fec9e5",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_17137084656745539887.html"
+    },
+    {
+      "screenId": "node_2837468642973585779",
+      "title": "App端 · 98 深色模式任务详情",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "a71c2153ace3714cee7b27bf337dc6822024217b0a0c3051ee52a326ebe32b7a",
+      "normalizedSha256": "50b8ecd050790e402ba4cc3a9704f161f481f02aab2841f5589061ed6dfaa7c3",
+      "screenOnlySha256": "907ecedea1167c4567f84d9b2ae8d6d37ac9c3b30c35073d997298f084e9ad39",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_2837468642973585779.html"
+    },
+    {
+      "screenId": "node_1768052018873767049",
+      "title": "App端 · 104 极窄窗口 800 任务详情",
+      "viewport": {
+        "width": 800,
+        "height": 1024
+      },
+      "deviceType": "TABLET",
+      "rawSha256": "f77241a0afa3d55c52f105b9067c89b04d207089aed4403e1cbc26fb6e781984",
+      "normalizedSha256": "904454c5c3e7a01799a607b9ec338d75b3c0f78e2baef0e778770c3e9852a14b",
+      "screenOnlySha256": "b9f82e0c5fa9a8afc4bbc11ed3cfb372de3ff5da3d138a21abaf70e6b8781238",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_1768052018873767049.html"
+    },
+    {
+      "screenId": "node_12379651102515818588",
+      "title": "App端 · 32 新建专家向导",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "f28f801166a288fc2b61461f615ab7d5ac5b4dceeba4f850fc709bb990dca3d0",
+      "normalizedSha256": "c53705c5ad6c19b9fd93f0b82709da46e6ac63fc03f2d7427b617a89c99a6ade",
+      "screenOnlySha256": "f89f364bca1c98738c0371cf85c7c99a5b6e0242f061f571581f82d6f21d8795",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_12379651102515818588.html"
+    },
+    {
+      "screenId": "node_13802144846580385331",
+      "title": "App端 · 55 成果预览",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "27a73531dd098390fbbab2433793c0515ef396b52c1289b21a7be92b43a1c285",
+      "normalizedSha256": "c4bd7699e99a7cd4826d2dfbbf6601957e5e779c7c367571df115d90de18cd83",
+      "screenOnlySha256": "50fde3d1c64736c2c33a7b345ce43fadd0a932c4626dcd5a65c332d6114c566a",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_13802144846580385331.html"
+    },
+    {
+      "screenId": "node_5472343927034845842",
+      "title": "App端 · 33 专家资料与协作网络",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "d7a25e2cd311a5333416fafee2eae1a89cae909473a814818108a8845ceceb75",
+      "normalizedSha256": "bb00504b3ac519789309427a10ec91246bd227f61a39d987677043df5a2bcf1e",
+      "screenOnlySha256": "62fdf956ab4126a6478e7a8830625cda91f8c4bdbf6b933f5ffc4f603d6b960d",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_5472343927034845842.html"
+    },
+    {
+      "screenId": "node_10397490781725912280",
+      "title": "App端 · 41 知识图谱",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "584a7bde0c364f5010addca7512e55cccdea1f1dd13c2e68c027f4ef3b506f54",
+      "normalizedSha256": "f8be227ac4bc31eff343042210307e76e280b1402c5f5a9d64629ad192305d48",
+      "screenOnlySha256": "3d52c2d738727a2f4efb2ddfe1e79668b1f6eb82dfab90fec8c7a19d66f81c17",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_10397490781725912280.html"
+    },
+    {
+      "screenId": "node_1862025252193715826",
+      "title": "App端 · 56 成果沉淀为自动化规则",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "5dae06717fa56c2802076d72219042393a6b94e1205914a906acae0b8ae5accb",
+      "normalizedSha256": "a07622b4978e83ee2b350c91f9fcaa5a1e2dd6edce7a2d3aa2fa0cf81b9ba656",
+      "screenOnlySha256": "7113df5143a2472963f8ec5de073a1f8000e3840e276cb3ba3e1e40abe18b143",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_1862025252193715826.html"
+    },
+    {
+      "screenId": "node_5733342841184248789",
+      "title": "App端 · 42 知识中心 › 授权范围",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "e19eacb3f790ae0975d3b2d6525aabcb31d41c518e9307d2842ca129a7f66ad4",
+      "normalizedSha256": "7950d89ea30655b73dbe89151aff87ffb29ad7637b34bcdb4c8a3d170a73c014",
+      "screenOnlySha256": "e9335d31c6003f5b622f8a40dd98f66659e16322f9d7dbad28d334ab4774640c",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_5733342841184248789.html"
+    },
+    {
+      "screenId": "node_13323467976136845628",
+      "title": "App端 · 58 自动化运行历史与规则详情",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "e5abc81c6908765ee117981467585246f2c87b268fc40899231773e9b788a0b4",
+      "normalizedSha256": "03d6051499f29f3d7f56580beb792b5168e3a7f89d016768107156ee963ecbfb",
+      "screenOnlySha256": "094592a2e3bb190b28d93855a16bba5bd3155bd16850ae51a744b6cbad04bbb0",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_13323467976136845628.html"
+    },
+    {
+      "screenId": "node_17303802672359014592",
+      "title": "App端 · 04 新任务模板库",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "3cc5a4a71c7ce76d2fee800eb05c58190cc62a9a457d4e55b4d53a581454bd0c",
+      "normalizedSha256": "d00026edeaf423405cd0e653ac14a03c904dd1860182fa41e57d421fa213d8f2",
+      "screenOnlySha256": "c5e3d9cbd0540c84f7bb6625a4470df68516a29c7e210d3b408f7f044ab2bdcc",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_17303802672359014592.html"
+    },
+    {
+      "screenId": "node_4616004870074594912",
+      "title": "App端 · 69 多端登录与权限安全设置",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "caa1daa8bf957a7c43d060c27e900ab437c39ebce9150549c151995a343edfd6",
+      "normalizedSha256": "0f1218e3fc379c4fa208824ba40aafe9a1aecea6b1c9ca80fa0332b5fd05aeb5",
+      "screenOnlySha256": "688888d54840df43360442adbe594f72a8f38d6d1e19b5025b8afb3d655782c7",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_4616004870074594912.html"
+    },
+    {
+      "screenId": "node_2668846073739404604",
+      "title": "App端 · 70 设置 › 模型与推理偏好",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "798355950bba344b7edf9899ed44305eb9b95576901dce63ad6d3875cb7c1c77",
+      "normalizedSha256": "f9daea9d4fa6a441b454fae2d4e20812f50aae583b94ab6a7f7214fc5f9bdba8",
+      "screenOnlySha256": "4b176825c7eeb209c743f610dfad1621e9b71b0aff6f0016790b281c6f963a6b",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_2668846073739404604.html"
+    },
+    {
+      "screenId": "node_5199859330930773204",
+      "title": "App端 · 71 设置 › 长期记忆管理",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "9c660f79d559b27afa4c844315acaf47c9987591cff17d887057f86f06e2f0d2",
+      "normalizedSha256": "f51fd3646521c0529616051b9a22109796d7fed6facbc40c4dc498d6ca357791",
+      "screenOnlySha256": "786cb095e618e79f2f46ba23db1298e164c1156e9678b9a2179f40bba70e585c",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_5199859330930773204.html"
+    },
+    {
+      "screenId": "node_8414691721539336194",
+      "title": "App端 · 72 设置 › 快捷键配置",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "e27634935c068da305bfde76b1a4d5294554b51342e554689e978a799369ed59",
+      "normalizedSha256": "bca020b39979ce4f106428ecbd05f7c88ea944781570b4e480dcfb8383c43b51",
+      "screenOnlySha256": "662a80d1ffdb2b52c30d635f88adaa2eef7a98feb66370829adaebe52f1055a4",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_8414691721539336194.html"
+    },
+    {
+      "screenId": "node_10260211817254257464",
+      "title": "App端 · 73 设置 › 帮助与诊断",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "7a5850066aea75ab0b1bf7790c390ccdeece81f3ae6fa8d009fad46cccda40ab",
+      "normalizedSha256": "f94769fad232ec077a42c9f2361868106e45c5b4ce180aab9d53a7ab70fd83a8",
+      "screenOnlySha256": "d35809676cd10683a12ea91606cacbc4871bba2d3e9b33cedb01d055f59339fe",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_10260211817254257464.html"
+    },
+    {
+      "screenId": "node_3186578091939262897",
+      "title": "App端 · 74 设置 › 个人资料（左下角账号直达）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "25023774f49e7322f7527a4a13cdc6b4f4190fb383327484bb7e297187169561",
+      "normalizedSha256": "00d6243f4b49c9e3e70dfbb6394a30e9a98670a0b60cd7e811900e84cecff7c6",
+      "screenOnlySha256": "a1bb3b270dbc5bc5016564a84fbad8954c77074e5022485f62232684a5341165",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_3186578091939262897.html"
+    },
+    {
+      "screenId": "node_3419772837765231388",
+      "title": "App端 · 25b 侧栏左下角实时用量浮层",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "af59a34b1b8e239a1e03bf47657df87ca2aa39af332c32b040744ba25a16cf67",
+      "normalizedSha256": "1845e8dee659fc569b3d62c3809fcaca06c66dea092a825d55d38397db930e73",
+      "screenOnlySha256": "e63f985a8d8ebace3e07919be3ee4160f59e1da45c00d745c54afd18fe6d3e01",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_3419772837765231388.html"
+    },
+    {
+      "screenId": "node_11915207201387140855",
+      "title": "App端 · 75 设置 › 通知与勿扰",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "2bd69d4d726e49c6573657859904ca32030ba952eff1c2d334767aef6deeceb5",
+      "normalizedSha256": "6316c457341bf434948f540e636494d419bb10f0a755000ae2d79bddda0b65a3",
+      "screenOnlySha256": "8c193b0de3333b2bb4c9a81a300b87a5892dc231488f3518cec2f33d0d9b1733",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_11915207201387140855.html"
+    },
+    {
+      "screenId": "node_6800565759867136839",
+      "title": "App端 · A07c 会话 ActionDock 高危审批与澄清提问态",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "e0e9f59eb53a4c1af6855fbbfa936c7fef4bc8a542afea71014ff7670e0a9e83",
+      "normalizedSha256": "59e9189ed5cf3d8913449eabec695fa8f6dbd00548bbd9268adc7cd31cc738d9",
+      "screenOnlySha256": "624e7d5610a94b671e2c95d05bfab6f9f5262595852a80729f1ce83c16ca7ab5",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_6800565759867136839.html"
+    },
+    {
+      "screenId": "node_9112274483468860209",
+      "title": "App端 · A06 会话 Plan Card 计划与步骤编辑态",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "efdf88d9d224d743e1e3ec34f588ffc1456e9e378f4321410fb05693b9e73f59",
+      "normalizedSha256": "992de08aa070164dcf9268c5db9abdbe1d82da27b9a7691d64507916806b613c",
+      "screenOnlySha256": "931ce0e85a76c6338cc8e4523cf857937d452fddd87f9f3b477024b30875dbc0",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_9112274483468860209.html"
+    },
+    {
+      "screenId": "node_12944188790444619555",
+      "title": "App端 · A10a 会话 Side-Chat 侧边追问抽屉",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "25ebf9d51dc5dd113cac3cd5c6168025f4e9aea75bc8b4e54715af932e2bad71",
+      "normalizedSha256": "12e9ae058baae22e09f24711919db9e622d7296edd96007e963ac1aaa76ed11d",
+      "screenOnlySha256": "90dad527a750dd9690d5cbab43e8b00da857af104b1463b12845530040fa2605",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_12944188790444619555.html"
+    },
+    {
+      "screenId": "node_10912564925155996054",
+      "title": "App端 · 76 设置 › 工具目录",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "0db648483cc1c31bedf6e7a23c5bbcd3ce3993bb7e95c1ef1578cc7925f600c4",
+      "normalizedSha256": "5b0c0c2b7ec08ebdadcb40f17047057947685e8c934eb4da637c041ff51cf90a",
+      "screenOnlySha256": "d132b1d9001b2b10685d2b29ca25dab7c361b8cab1f4969a5c92bd77d21b86ed",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_10912564925155996054.html"
+    },
+    {
+      "screenId": "node_16760468328976603022",
+      "title": "App端 · 78 设置 › 关于 Sage 与更新",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "b4af4a65892d9ff4fabec48ec28c7a9c1aa244c0dfe9d9baab8065df8f57302f",
+      "normalizedSha256": "1f1d7e4ed10270b4af6ed0b723368adf78693d36bce1580125bdff880dc29bb3",
+      "screenOnlySha256": "cf0e48a533cd34704658fb4be183be1c5098f559f2f0aae50a3b32bcc37f51e3",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_16760468328976603022.html"
+    },
+    {
+      "screenId": "node_2113004259566864398",
+      "title": "App端 · 79 设置 › 企业成员与角色",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "ec6ec80fd455e56ccaa0b1a226af42463520d14bebd384e9ce6da13722c3c0a4",
+      "normalizedSha256": "78f9a3b9dab4d32fcb89b50aed070fde799391b5325750c2f132aeaf5980c7b0",
+      "screenOnlySha256": "d81a7ebb52f6a13d877ea731ea3409c3c9e78675ecaf1a591d5fc78fa3332417",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_2113004259566864398.html"
+    },
+    {
+      "screenId": "node_17750512257068555225",
+      "title": "App端 · 80 设置 › 企业额度分配",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "e71da0ad87dbc8b2f3fe33a5452e7a732e93b265e189fa032e93c829f4e8558e",
+      "normalizedSha256": "8d5d9054a357d931b8122dda17b4a4db83affb63fdda0eca10fb01d830e990c8",
+      "screenOnlySha256": "440a9a7cd48a168c76fcb9bb1afdebca2878123755f06becd7fe813e9407117f",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_17750512257068555225.html"
+    },
+    {
+      "screenId": "node_877352763481513301",
+      "title": "App端 · 81 设置 › 成员离职与资产交接",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "3d2d8b77d1e1311de06b0e83d27d94442d490011dd4221fdc2d25acd7e9f6676",
+      "normalizedSha256": "762da2b55a88eb518bafe94f15771e424003d79790d3dfb81ef5cdb0e46625fa",
+      "screenOnlySha256": "6b1ecc5d7812f32b21b59664ec0e008d750dc2434d40b688927d26af636da467",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_877352763481513301.html"
+    },
+    {
+      "screenId": "node_9479045001780835633",
+      "title": "App端 · A07d 会话多专家并行子运行态",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "af6db1aefe4f33556887401e2eee49d76af5d40e94470cbd78d3ad1d0e23545c",
+      "normalizedSha256": "dc7267dca00df88e19f8f9751850811e1edcb087e7f365d702aae23ac022b1bf",
+      "screenOnlySha256": "6c96e1597fd2a8efde702f76351b41339920f9267ab83f6f4e8f14714e579935",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_9479045001780835633.html"
+    },
+    {
+      "screenId": "node_17636792941153448861",
+      "title": "App端 · A04b Composer 斜杠命令与高阶参数浮层",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "2889ec1b120f23e0935248919ea8113540bef5b50be1708130348897536f06ba",
+      "normalizedSha256": "2ced17297fc52545d91564e882f685ef6f2d954898cecaff6cf2afb4a45bab6f",
+      "screenOnlySha256": "91bfe9bea0d20b9cd20f953473ddbd3149d68cd5bd61950ae5f33033f7e888ba",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_17636792941153448861.html"
+    },
+    {
+      "screenId": "node_5420138608378656218",
+      "title": "App端 · A11 会话伴生浏览器实时预览面板",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "1a8cd8576b39f59e77161889489296a7daae13586b5b79a9027b5eab8b2163b6",
+      "normalizedSha256": "b92a9b3805fe118753fdd5bd0174436c6636358601527ab87913f2b93a0b9db3",
+      "screenOnlySha256": "5f47aee8948855aae5e79d0eeaaa2ee709c056befcf1850f78bc4f65502d1d44",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_5420138608378656218.html"
+    },
+    {
+      "screenId": "node_7307877746428915611",
+      "title": "App端 · 15b 全部任务列表",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "8b6ce35b98254074b9e78eb0a10773865658233ca287baa6baef897f199caadd",
+      "normalizedSha256": "d592d049564217e04807dee66fc84fff8b1b97192ab1f72cb9e0d29caad3c9eb",
+      "screenOnlySha256": "aa458efdf0d5034c9472377902e365cf0b9902cb3c7b0dc0295d487051af3361",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_7307877746428915611.html"
+    },
+    {
+      "screenId": "node_6069285534699723176",
+      "title": "App端 · 28 专家团队",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "065fe9cab79bfff3c4fbee27bf91198912bd69de4431c9c540ad69c9f9d2f4ac",
+      "normalizedSha256": "d3b8b203f63785f750974389570d9823ac5f93601ddab0d5007951bf519fee91",
+      "screenOnlySha256": "913dd3072751c6e7838997c79e2c9ebc46670e24475a27fa86c96370c2a99011",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_6069285534699723176.html"
+    },
+    {
+      "screenId": "node_3554431737365149357",
+      "title": "App端 · 16b 工作区详情与规则编辑",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "8894528772c5e07bad55c484b1d00ba43d1e35e79df16b0155bb10ad68a4dc99",
+      "normalizedSha256": "3249144db23e826e13ecf97f9f660b9d17971dfee2a2477573db56566542e434",
+      "screenOnlySha256": "d17db98925423b018a5acdc0e1fd50215f4ec4240ac6efdacfa2a8f8c6adfdb8",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_3554431737365149357.html"
+    },
+    {
+      "screenId": "node_17557154370774274712",
+      "title": "App端 · 48b 收件渠道配置抽屉（飞书/企微/文件通道）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "07218fce9452b4c9b9b30f7e06fde9fea1cdd3d6927e68e32eff7828d9c69c0b",
+      "normalizedSha256": "d62daebb00cb778e99688e9cd7dd6ffb77b33992de5cbe197a5a11e2239bec89",
+      "screenOnlySha256": "ec2242b33b22993f00389c91667d9634ddb253619dd6bb0661222230fe0a22db",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_17557154370774274712.html"
+    },
+    {
+      "screenId": "node_233162567945495784",
+      "title": "App端 · 98b 深色模式 ActionDock 高危审批",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "5f49b035291b0f5b26e7871ac99f268905c35b879f9c7ba1d1ae1085a0bd1f01",
+      "normalizedSha256": "d78a934c1106e27712378d239de19cc0d9d0a84e3015c5f5b80e3290e35ab1c4",
+      "screenOnlySha256": "38c6afea9f7cef45475f3aa73173121bca4c7a477b3ee821a2c4b47ec08b673b",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_233162567945495784.html"
+    },
+    {
+      "screenId": "node_5934828520312074784",
+      "title": "App端 · 99 深色模式设置 › 个人资料与用量",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "fac2bc1f329bb2034e282337b3a5a01b425a1c2ebca2841718b399d7f1cfe459",
+      "normalizedSha256": "cf2526b2e4657ae47b83ee06cb100e4330cf5e9908bd07b7ad6d7e0c6c4ede02",
+      "screenOnlySha256": "73ab2fa63d5669b1396b1c8560a0af74ce70398901e9437577b454187c218e3d",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_5934828520312074784.html"
+    },
+    {
+      "screenId": "node_2344273444635562040",
+      "title": "App端 · 105 极窄窗口 800 ActionDock 与并行子运行",
+      "viewport": {
+        "width": 800,
+        "height": 1024
+      },
+      "deviceType": "TABLET",
+      "rawSha256": "48b18085950ea4b8a9ba6ee2709b7fc91933fe6806180317f93b96203d80d9d8",
+      "normalizedSha256": "31ee214134051a9882d2a5c17eee60a3ed700c98d87ae8e27ae18639092cbaae",
+      "screenOnlySha256": "fe35d3706fda020eab396997562bf9dc5587e0086132d1d605b9979980abb49b",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_2344273444635562040.html"
+    },
+    {
+      "screenId": "node_1116639642667508246",
+      "title": "App端 · 106 极窄窗口 800 设置与企业管理",
+      "viewport": {
+        "width": 800,
+        "height": 1024
+      },
+      "deviceType": "TABLET",
+      "rawSha256": "a0ba2ed7e64d1f2904785b9a74ebcd0c8dec6f94bdf58907317ed804c18ca709",
+      "normalizedSha256": "1e6025d41746c4de0d17c1ca8da9d814843a92452b2cae2ad3186e894d4fbbb1",
+      "screenOnlySha256": "c84389aa6692349abab48c93daf6542c5be8ccfce66558b471127ade457363fd",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_1116639642667508246.html"
+    },
+    {
+      "screenId": "node_17258961242807656587",
+      "title": "App端 · T01 主题对照 › 标准 · 稳重 (sage)",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "6af381eed433517f0e022143d2ff703ecff7370a47d784e0b52a038b99139251",
+      "normalizedSha256": "558b04534bd4a21db4ac15b34bf511558c3e881d0a23e65010d09a850cbc5a70",
+      "screenOnlySha256": "18117bc26e737408f83bb29f45cb58ae189aebd2c01d89256b18c6fe0b8c6aac",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_17258961242807656587.html"
+    },
+    {
+      "screenId": "node_16753618787873932216",
+      "title": "App端 · T02 主题对照 › 新锐 · 电光 (sharp-electric)",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "595b148d647ff51c6ca8713ac1baf68e9522bfa2f07108431126e6a7daf3baa3",
+      "normalizedSha256": "bad9e9647d8b91649d773490c81da5ec309c27bcea0edfd28cda9aa084e36c72",
+      "screenOnlySha256": "1ef3d585f15de081aa4a595b2c194a77f41b4de28c208a0c4096c322fce425cf",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_16753618787873932216.html"
+    },
+    {
+      "screenId": "node_4095843250991807627",
+      "title": "App端 · T03 主题对照 › 舒适 · 易读 (comfortable-legible)",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "022948a6927b2ead23280e4fd6adcabcecc210f1c8c8ed12bbc9c8da194a2fd3",
+      "normalizedSha256": "8dc36e1a37e6a73f21f587d3a9e8bbdf17726734fce5e5ca89c15cbdd101cf1f",
+      "screenOnlySha256": "2b376d83f5906ef1f640a2d537aba29b31a4ff3c2388a43f3d65145ca848953c",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_4095843250991807627.html"
+    },
+    {
+      "screenId": "node_5952037108854074072",
+      "title": "App端 · T04 主题对照 › 极简 · 专注 (minimal-focus)",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "5b9cd7846857105033a174de1953ebd23c9a9e7da8c96b316656f646f201844f",
+      "normalizedSha256": "96e55c7c3b0a00955895e928276b6848538c59c9ba231b78a6934fe9574e4ab1",
+      "screenOnlySha256": "95784f03e8b6dea2ab74913fad31c92cd5155e86adf1635735614009953c3acb",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_5952037108854074072.html"
+    },
+    {
+      "screenId": "node_7236367263549140873",
+      "title": "App端 · T05 动态字号 › 超大号 (x-large 13–34px)",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "86ac7e75684ade35ff39fa1a62de844f31990ae18e4f81c6ab0f6782564a200d",
+      "normalizedSha256": "c1dcb05f48cdfdbde0c01a50d9855b1b6062b7f48cb131a99ab56b46216cafd6",
+      "screenOnlySha256": "7daee0cf5eae9dd0dc4387d44294e35b98a7d819f76e504cf9483c3c6e5709e1",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_7236367263549140873.html"
+    },
+    {
+      "screenId": "node_17037796009839463434",
+      "title": "App端 · T06 深色对照 › 标准 · 稳重 (sage dark)",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "f4968514503dc1b92d07876aa5a01ff6db6cffe4689153afdaaf3f03f50abd9a",
+      "normalizedSha256": "c3b3e9b68d59954d752626da7ea16dbfac1a35b9945d91e3c6b1a1421f669a59",
+      "screenOnlySha256": "4b2954bf95fbec506b298c77d6453656f2b46c3bc73cc7a0eef36962fdb63a80",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_17037796009839463434.html"
+    },
+    {
+      "screenId": "node_1366577412977359955",
+      "title": "App端 · T07 深色对照 › 新锐 · 电光 (sharp-electric dark)",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "fd3a67a5bd51e985572462fa5d628ca59de52845309a9541ecc4b8f93683063f",
+      "normalizedSha256": "6b8fd14ea03521b2516bb90c61ec09fb85747f87e162bd206d3bad1bcd29c048",
+      "screenOnlySha256": "2f5ae2b8f26a09e55e9cf8f01fef1ac5099f1105431083b2f64d3f0877d6b78d",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_1366577412977359955.html"
+    },
+    {
+      "screenId": "node_12793020925077369010",
+      "title": "App端 · T08 深色对照 › 舒适 · 易读 (comfortable-legible dark)",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "d8eb8daa31a215be4f807b4602a2d81c83cb89ec7ba47bf08bcdc5b44b825bd9",
+      "normalizedSha256": "e0bdfe0cebc0a731fff921d67103d5c0ecef9674e46edf1f895b4848ecf5ebce",
+      "screenOnlySha256": "5b42c7173ff1e5dd906a8bb2aa8d66956ada3333875294a9e83851899c8ed4fe",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_12793020925077369010.html"
+    },
+    {
+      "screenId": "node_12583455702560583680",
+      "title": "App端 · T09 深色对照 › 极简 · 专注 (minimal-focus dark)",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "7784328435d2ec17de44b6c0c0b9dc96e905931a6685aa433cffc5a62c4cb506",
+      "normalizedSha256": "a33017d8f420bebfcb5507ae95e2174a61f439920668c605e5c05ea194190477",
+      "screenOnlySha256": "917245a4c6009d7e57d3893b4403e8fa760483c1be63abdfa611d30bb054075c",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_12583455702560583680.html"
+    },
+    {
+      "screenId": "node_6023778055279502451",
+      "title": "App端 · A12 会话断网只读、未落盘保底与重试态",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "1567f03d5624b05ab1dc78cbfc88f246e6f8078d85c3dade069dff7253ca46c0",
+      "normalizedSha256": "cb04443ae49b380fc5dc7f6a2ba0b998f4091639c6d5ec4234d91b8d418a54f3",
+      "screenOnlySha256": "db9389c74fe27e3ed4a4b3b7142c1a0734d317c3a355e51ab793e00934bd93a2",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_6023778055279502451.html"
+    },
+    {
+      "screenId": "node_6358413986448849587",
+      "title": "Sage 2.7 导航栏、交互控件与主题矩阵规范",
+      "viewport": {
+        "width": 1440,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "a8b11432bcdd9395d27648f4b19e2a42d9f749a418d78de9e91fefab2a65fa04",
+      "normalizedSha256": "2dcf527adeb79f566f5935afd52c8bc4bd8584faeb15f727038451714920afa1",
+      "screenOnlySha256": "a7b9d9c88e5619fb3a0d9e5255ae2d6f0803743ac9be610a266f6f71a1064a98",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_6358413986448849587.html"
+    },
+    {
+      "screenId": "node_1181037901457448563",
+      "title": "App端 · A20 扩展管理 › 市场 › 扩展包",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "cb64fc33aa9e405478506b8e7cc26d5aa17521538373bd75cf008b6ed74f6178",
+      "normalizedSha256": "12b47b2d2f6aee7d37ed1ae2145f39e5f541f8cae1c63dc252fc7de8eac4747e",
+      "screenOnlySha256": "fb5320cd25796e4243edf37a79206e698b8ae31513a24939190a6c9dbe868864",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_1181037901457448563.html"
+    },
+    {
+      "screenId": "node_1503490415457888794",
+      "title": "App端 · A21 市场扩展包详情抽屉（未安装）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "e040953b9eb8b44414d26c60ce85acae229fd48f213a1372f7649081755ad325",
+      "normalizedSha256": "8b3e736ea3ccaa6060dba7d3b4a0ade3b5623087398f2ea010d777cc532d133d",
+      "screenOnlySha256": "e81eb9ce9e8993e8e69f11369536435c2ee79d5789e5e77c0ff8aaf7fd6be3fd",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_1503490415457888794.html"
+    },
+    {
+      "screenId": "node_17415680257413329568",
+      "title": "App端 · 14 本月额度已用完",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "fab2dbf4935ed806a6237ebd404c63c51f1e83dc64ed2279f43466274691f8b5",
+      "normalizedSha256": "be58850cec6ebb1d4ee56d476a5c29a70a60d233f78c174cb7c03e113e779600",
+      "screenOnlySha256": "c4dc77dad1e80ee4749d484a04ec507bc74b05161907bfa75ba3f09e76620ccd",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_17415680257413329568.html"
+    },
+    {
+      "screenId": "node_14225144782582659285",
+      "title": "App端 · 23 内容审核结果卡",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "376cccd5108dd3020da413d8aa16dac0be02d94d5b7b063eb97e1f44dcab36e7",
+      "normalizedSha256": "3885b43b773eb3de6a36111cfdf203f787141dd4e010286f548a4ee6f2a1ef13",
+      "screenOnlySha256": "6fa22341cd5d65d6c9e5c74624cae29616a64bada2fcddef7df06dc24f30c4d5",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_14225144782582659285.html"
+    },
+    {
+      "screenId": "node_18357848653277011433",
+      "title": "App端 · 45 技能详情抽屉",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "4bbb622795c984de6aaa5a82d6f8aa87e1c0425a7bcec4b565d4776978af8dee",
+      "normalizedSha256": "2a4afb9e78358374bcc3c6a067ef480b5c73c292e636c1d1291642d2944c792a",
+      "screenOnlySha256": "62a3d9d73b77b15f8e55e397b1b1477946995bd67e58dace40643a1dee81d83d",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_18357848653277011433.html"
+    },
+    {
+      "screenId": "node_3577048563965316957",
+      "title": "App端 · 65 加购（跳转官网）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "a410e71391658295502ff1706ca71faecfa9bed50a68a38301a26fc4d512132c",
+      "normalizedSha256": "ce484ee74659573180b2bd84244746cc8930c98ff7c259846313bee77676cdad",
+      "screenOnlySha256": "00f7ea3fea6f3f8d9207ac0f5f410cfca33590c65789ed48bc9cb937e8449a1c",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_3577048563965316957.html"
+    },
+    {
+      "screenId": "node_9733762849727246509",
+      "title": "App端 · 82 确认弹窗与撤销提示条",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "b1d55f6fc061b11b87909d171fc430825b234ddb2b461749190ddacaa0d84767",
+      "normalizedSha256": "c6a7c26a7b4802675c3bd85b849cbd66b3544b9f7ce256ed135627a6727bb8a1",
+      "screenOnlySha256": "affcfda0feccd7ef1eaf4d1885becf07cddff1ce59712bbb28c37ec80ae2cd1e",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_9733762849727246509.html"
+    },
+    {
+      "screenId": "node_2883908842700134618",
+      "title": "App端 · A03 详情抽屉（筹备中 · 商品分镜）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "4b17e32c5080fb90702a8134f29059893ebc16b5570c1ac3961bf5cdedbe5a64",
+      "normalizedSha256": "692183fe0a7bcf32a47370e325b695edc9023431f11ff36bf31cd66e327e44cf",
+      "screenOnlySha256": "edf49fe3a7709857b2331bf89375c284106025758f2a013ecead986eea108e77",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_2883908842700134618.html"
+    },
+    {
+      "screenId": "node_14742076851742436615",
+      "title": "App端 · A04 详情抽屉浮层（1024 窄窗口）",
+      "viewport": {
+        "width": 1024,
+        "height": 1120
+      },
+      "deviceType": "TABLET",
+      "rawSha256": "262a3446455b83d7c597cb2775314fee494be8fb229c65b02dee26489acfd9b6",
+      "normalizedSha256": "09d479d1da1ab022f235c69ba3a88f9279a1f3c5cd6acfdc5938335a6f393d3b",
+      "screenOnlySha256": "7dc62f1918009645c832186f43b6af9b1dd27ed11434ff7b8fa8b19bd9743947",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_14742076851742436615.html"
+    },
+    {
+      "screenId": "node_17493992275912914426",
+      "title": "App端 · A01c 市场工作流详情抽屉（多语言 Listing 本地化）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "1d8c61622e942fd29d9cf82fa8f2e165e9188f7f9b4e540eb6e3b1e0b64431f8",
+      "normalizedSha256": "d30932cd99c63f1904208bee6bfa5e9262c1a40ea20121c682ab796f2c48572a",
+      "screenOnlySha256": "cc6d58f2f63892cae09efd68b18029102332ccd24536ae8ad36f4b65b23b33f9",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_17493992275912914426.html"
+    },
+    {
+      "screenId": "node_14072270191307377621",
+      "title": "App端 · A10b 会话 · 申诉中",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "967a65a064029850ffefe28310fc391775a5f0f99bd1aa717fdd8b4c5f246bb0",
+      "normalizedSha256": "38fb220378f4de912a0f99edbfc00d3f7fe4d53463b494ad9d16e8fe0d13c645",
+      "screenOnlySha256": "079696d02cfa132eb6bbafb5c150d0f30c3bb0be90722f56e57449292af067fd",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_14072270191307377621.html"
+    },
+    {
+      "screenId": "node_14072270191307376573",
+      "title": "App端 · A22/A22b 进行中 · 工作流任务与交付状态",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "c655396531b8acc0920094785835e8ea0f2a6016af8783e6c736c2acf3978ff4",
+      "normalizedSha256": "93c6f44608dbb073fbfddabdce7ab90183b5b5a2cf4edc7519ca8ecdffd8fc8c",
+      "screenOnlySha256": "e1a2072eab033529fa5ab44487a418c950583ecddb5cb4902fa47b9e85742eab",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_14072270191307376573.html"
+    },
+    {
+      "screenId": "node_17725462980120498460",
+      "title": "网站端 · W08 申诉弹窗",
+      "viewport": {
+        "width": 1440,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "7a0ab55af5cb591b63bf1f2aba930cf5667079851912116f5011a28eedb7d4a3",
+      "normalizedSha256": "77439e16c642e3b16f0e70c9bda7e0f2d6444e1767e64ec7b946e977d71633e1",
+      "screenOnlySha256": "5fd8a29bd098f93791552e6b4181b9c84aeeb953033f7b7b003dfa60fe78171a",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_17725462980120498460.html"
+    },
+    {
+      "screenId": "node_13542800844105260424",
+      "title": "网站端 · W09/W49 申诉中与判定结果",
+      "viewport": {
+        "width": 1440,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "c12800ec4c294ab4491ec3c9ed9c240f3707c65a4e07a85baddd7ebc5bcf7349",
+      "normalizedSha256": "8e52cf07c77daa8fefc8b743d15b2fc7716e8fc78454444991c43476a05ea611",
+      "screenOnlySha256": "4e9bd591caf723cfab8be0b577722e3e258e2a26366c1a6cd6c856044116cb11",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_13542800844105260424.html"
+    },
+    {
+      "screenId": "node_9733174585120973167",
+      "title": "网站端 · W39 报价余额不足拦截",
+      "viewport": {
+        "width": 1440,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "4dba738e58b60f150f05a4c96308f735648dda65f111918e6d658f5c36afefc3",
+      "normalizedSha256": "6f32f878e9d8f1791ffed2c9c48bc4539ee54c39d51183d995f6724e16932501",
+      "screenOnlySha256": "f4887f28af1550f793c5f6c0779ca52afb972bc8e1b4e0dc475322c1a37d8013",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_9733174585120973167.html"
+    },
+    {
+      "screenId": "node_6063321457949449389",
+      "title": "App端 · A05b 会话报价卡（余额不足）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "ebec26df3e3fd81b33b2d0578517f246974f573db9f639a34884e4a9db71b5b2",
+      "normalizedSha256": "c2414c8db5f15669078e3d91b7927510cb43a47c7622633d6cc677e607a73738",
+      "screenOnlySha256": "2a994f80ca17ae9271aafb3c57ff9f7737ee1bde70e71c01ed56cc18d425ce58",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_6063321457949449389.html"
+    },
+    {
+      "screenId": "node_9468326815157927846",
+      "title": "网站端 · W06b/W40/W48 取消、失败重试与部分交付",
+      "viewport": {
+        "width": 1440,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "5c1348af0e61fb27c0011b53c08d2b5dabb97f38b0b8ee774e345e42614a72b1",
+      "normalizedSha256": "aec47c3e7970d8b55b3408ff66f1f76a56d3d122b3af522fc6dfcde5b94a6573",
+      "screenOnlySha256": "ae677089db4684b59e6c247b4927ca9bcc9cf352674d30484996470dd4e0618d",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_9468326815157927846.html"
+    },
+    {
+      "screenId": "node_11721504647448446700",
+      "title": "网站端 · W03b 接入其他 AI 工具（一键复制）",
+      "viewport": {
+        "width": 1440,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "3ab0ed9d3124598c4647f8582d260a60ce9e5c4ed6b5b3c6c31f855e5dfd1f74",
+      "normalizedSha256": "fca12f75493c2abdb9623f2e2193da9f98f98cb4413a4043aaaaa7dfa483c53f",
+      "screenOnlySha256": "5c237a39931888c3211d1bb0e4cf849acd9c25b2f2bcf75ecf6bc9020ad18d5c",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_11721504647448446700.html"
+    },
+    {
+      "screenId": "node_15864233562769844432",
+      "title": "App端 · A02c 详情抽屉 › 接入其他 AI 工具（已复制）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "06dcedeb95be20c29ebd2f1399aa5ce3f38199cc4b0c095fe0866e1753acbd52",
+      "normalizedSha256": "504d2dfde42af4538e84c1ec9fb2eaf0fba8d98a7f5264520bd808be48ef1bab",
+      "screenOnlySha256": "c666cb18b871a799368bf9ba5fd0d40f603eeb83f1cfb374d51a822fa98e98cc",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_15864233562769844432.html"
+    },
+    {
+      "screenId": "node_1256867964204695381",
+      "title": "App端 · A01p 扩展管理 › 市场空态占位（四期前）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "c32ddeae1978723f91d2037a9ec17dd5648b0dce90ded66bfc782b7b43484e67",
+      "normalizedSha256": "c8831b7648eda69c0fd81708229eb9d0d464369c50e548092035bbf8dc1cede5",
+      "screenOnlySha256": "4afb8d880a73d99c837706fff3438ebcf6856975d0c5ed3a784ac1635e0b9989",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_1256867964204695381.html"
+    },
+    {
+      "screenId": "node_2747812994944858937",
+      "title": "App端 · A02b 详情抽屉（展开全部区块）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "26d95ad869acffdacbe8b0caf1bd87394a83932bd75083e8253b1ab8786cc6f0",
+      "normalizedSha256": "ca3dcfb1976bb52d6bc19beab429b68e0ae2f66d33e2fafa8d029732706e6fa9",
+      "screenOnlySha256": "1641939efde3b684d4cca2393fb1df511400264f35a0c7bbf62b3304c4876549",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_2747812994944858937.html"
+    },
+    {
+      "screenId": "node_7596196978219764986",
+      "title": "App端 · A16 扩展包详情抽屉（已安装）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "60ca73c5da0a24fd272ae82c393511400d4ece297cd9db7696587d75730e6710",
+      "normalizedSha256": "7ebbffbb743a7f7b71b0b313d95b3702a19e743c12d4f0899810a4b1622facb2",
+      "screenOnlySha256": "a26976428e155489349f4b9270e95a84a7994c8aa0d94930b93c0205ba885024",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_7596196978219764986.html"
+    },
+    {
+      "screenId": "node_12399757663484004788",
+      "title": "App端 · A06b 会话内工作流上传与补充输入",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "97ebe79d9437d1cba84a2427791e7b3b2f8263bc650fd1dca5311c2bfe0fa81b",
+      "normalizedSha256": "a1b2c44b911da162e095126e9189a8da66d6a6cfd81b5835768ae43ca811fd78",
+      "screenOnlySha256": "afb30093c812d9dde80f7d16ee858660602bc3640788792ff7f3510791d8196d",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_12399757663484004788.html"
+    },
+    {
+      "screenId": "node_16024185483537330122",
+      "title": "App端 · 98-E1 深色 · 工作流详情抽屉（展开全部）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "a33e8bd4571ae21a792c4a54e177b371bc7deef3e04c4bb9b154c3a732427b3e",
+      "normalizedSha256": "e1b864bca1b7798c612f0b9b2492928a93f0eee4042ca0aab8c517b1288ecebf",
+      "screenOnlySha256": "84865dd116e90291bf62d42e6e65390ee1a0561ef84a133abab4700ee730da47",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_16024185483537330122.html"
+    },
+    {
+      "screenId": "node_14698885985268984499",
+      "title": "App端 · 98-S5 深色 · 会话内上传与补充输入（1024 窄屏）",
+      "viewport": {
+        "width": 1024,
+        "height": 1024
+      },
+      "deviceType": "TABLET",
+      "rawSha256": "8683ad6c00dc838353b2afdbf6b76b95dcbe16a9571f4dbec2040b6b34c86e8f",
+      "normalizedSha256": "6d8dc7e3b9b9af4e1bcb3ffb872178c6c209b50197c77af8e79dc23be76324e1",
+      "screenOnlySha256": "40b0958d7c661317adef9d0c6b8051206d19ca2680f66d7ec09bbc71010a54a1",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_14698885985268984499.html"
+    },
+    {
+      "screenId": "node_18254295588583364292",
+      "title": "App端 · A18b 连接配置、授权与分步反馈",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "13057cc510643e3d9f824fe00eed65903c06200cf9d1b1dd620da32940d765f1",
+      "normalizedSha256": "82b83661585f3bb7f284c4f0d71dfca8df9bef20215ba77fcaa96a2b1a416dc7",
+      "screenOnlySha256": "8ffa53ca259bda4afffefad9aaa721e6d237bdde6985f58301266c7e17968dee",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_18254295588583364292.html"
+    },
+    {
+      "screenId": "node_4083787565358078263",
+      "title": "App端 · A08b 会话输出契约与行动接缝",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "16c2cedd2a50ab77b9dba48033c624738548e001859f0277af1ad61a822be964",
+      "normalizedSha256": "678453bc8016d962557888e4b24c3b774f1a238e456529466cd1c80f5bcf519e",
+      "screenOnlySha256": "77abd39e1262a510bd8a04a8cafc5e361ce3afee15f7d1400c762e790b65da4e",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_4083787565358078263.html"
+    },
+    {
+      "screenId": "node_15704219337797919791",
+      "title": "App端 · A08c 独立站经营诊断卡（查算分离）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "5147afec9c832f59b0b7fdd43ec25d20e26d4a5e09e521625929fca3ee483f41",
+      "normalizedSha256": "7ecace34324ce13b92d973e9a5f610d24eb467446c75404f34e504ae5d325721",
+      "screenOnlySha256": "fad5b035f72f6d91fb1cc54ab924d7c113d9dce10e3d52efdbb72238c884b34a",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_15704219337797919791.html"
+    },
+    {
+      "screenId": "node_5540989374736749866",
+      "title": "App端 · A08d 市场洞察证据分级与来源高亮",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "d409a20538df0e13405ba9978c8c197a53703df345a0091d9be85fe3e558a8bf",
+      "normalizedSha256": "5aeb54a50c6ebe87dfb7639b25f17b3e2d7ed2f92789c0f64e364ede6e392ae9",
+      "screenOnlySha256": "a6f78291d46473c63442d3bea3322fa84d87eebaebcdefb30f470620b352d791",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_5540989374736749866.html"
+    },
+    {
+      "screenId": "node_10599607239555614605",
+      "title": "App端 · 98-S1 深色 · 会话输出契约与行动接缝",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "887c226b2cfd07ac1ed784107cb5e4ddbf65905cedf1c2e9b57dc58758dc467a",
+      "normalizedSha256": "b014c93b40ed20c1a063b589596b0b09f8f19e9ef07930109433bbfd10a8f8cc",
+      "screenOnlySha256": "8ed7e25e9520de5899ce0ef5c5c2cfedfd8b1659f8ddba058dff4a5c29b04039",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_10599607239555614605.html"
+    },
+    {
+      "screenId": "node_9300534118453260936",
+      "title": "App端 · 98-S2 深色 · 独立站经营诊断卡（查算分离）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "16de7596686f6d66ffff9f36b85a096472f8ff7a79087d76d77abaadfe702f16",
+      "normalizedSha256": "a695a7128c85ffebc335a7a976a2fc16320bb547a98dffb44ab80a71a6fd276a",
+      "screenOnlySha256": "7374fb9b05bd9740d602aba72055289999713d6facc704054fd5d2e34e18f6f3",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_9300534118453260936.html"
+    },
+    {
+      "screenId": "node_7755926201400737356",
+      "title": "App端 · 98-S3 深色 · 市场洞察证据分级与来源高亮",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "3ca9e67ba722919b2f0d00ea0ed9a66f2845dcc42343d10513f363f50fba17cb",
+      "normalizedSha256": "89ae052b8f90707cd397360d84445ae9bef7f928cc62779097d874bd66eacff4",
+      "screenOnlySha256": "b98059795a29f38e2cd8b8fdad042b1d0da9f4558a47f6ee99a7313a023043e3",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_7755926201400737356.html"
+    },
+    {
+      "screenId": "node_8011847072697750284",
+      "title": "App端 · 107 极窄窗口 800 会话输出契约与行动接缝",
+      "viewport": {
+        "width": 800,
+        "height": 1120
+      },
+      "deviceType": "TABLET",
+      "rawSha256": "c0ce456c8737ca15991e63c8503eadb08a0a22e5729e8bbcb4f34604c2738952",
+      "normalizedSha256": "f672010334361c3cb6d51f2885315035470d367b2cd9f409c0d5a92ab9bd52e7",
+      "screenOnlySha256": "5d03e15f77b4f95cdd8be32f5dddf19f3ee2945efcbefec55b08ef6ad7763d81",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_8011847072697750284.html"
+    },
+    {
+      "screenId": "node_2323708994817056889",
+      "title": "App端 · 108 极窄窗口 800 独立站经营诊断卡",
+      "viewport": {
+        "width": 800,
+        "height": 1120
+      },
+      "deviceType": "TABLET",
+      "rawSha256": "a71d915e219b58a28ffe5a2e8e94f7c5da9b1bfc9b85f2477f7d7ac681ed2bcb",
+      "normalizedSha256": "9b051eba8bb380b9a5fea8d3bdc995248ed0ab832bf8790672b69946ffb334d2",
+      "screenOnlySha256": "f3c4db92fe8e4920587c82c992f0b1fb062ae6576f813ae6264f03202ef75a59",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_2323708994817056889.html"
+    },
+    {
+      "screenId": "node_4683685695633947521",
+      "title": "App端 · 109 极窄窗口 800 市场洞察证据分级与来源高亮",
+      "viewport": {
+        "width": 800,
+        "height": 1120
+      },
+      "deviceType": "TABLET",
+      "rawSha256": "716e261d06959f9fdb941a00d86b6a2029df02495d48ea988d295defc4bbde64",
+      "normalizedSha256": "9bab366f7a093a2bf6a5cfb8fa52be565880eff788ec31e61d3201da93331566",
+      "screenOnlySha256": "e9a4cf7cd64e2367a0ebcb9dac9c027aec14a3aec4750d31894e7c627f5d4f10",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_4683685695633947521.html"
+    },
+    {
+      "screenId": "node_17596985140878073932",
+      "title": "App端 · 98-S4 深色 · 内容审核结果卡",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "8be9201b1f9c4cca50bd26f4e19deebc39d81dce92d71896effc457038ad150a",
+      "normalizedSha256": "a2118e1ae1b59a054678f4a754d405d12cc422b80e6e9b0b56104c2fb5a9f88f",
+      "screenOnlySha256": "db77520fe3ae65ed8423e2775303364bf68499ed2517112033b0a161f7a4ea2e",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_17596985140878073932.html"
+    },
+    {
+      "screenId": "node_12190861969561896338",
+      "title": "App端 · 110 极窄窗口 800 内容审核结果卡",
+      "viewport": {
+        "width": 800,
+        "height": 1120
+      },
+      "deviceType": "TABLET",
+      "rawSha256": "7a748c69e2076ecb83835d1a8a1f937015b9441f579934d1f464858f59e6b0fa",
+      "normalizedSha256": "eb8aaa9499b2b4df2f0e515ded129c6f9376759b8cd8a5bf21427bde85d9f4c6",
+      "screenOnlySha256": "68554429d150d86be11c8eb4a3d2eb32e3c19cd922a297a867574730e32dc89e",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_12190861969561896338.html"
+    },
+    {
+      "screenId": "node_11512468671362175200",
+      "title": "App端 · 98-E2 深色 · 扩展包详情抽屉（已安装）",
+      "viewport": {
+        "width": 1280,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "76b59726d7aec1a85294c623aa3f63002a54cee8c299d446703b6f8134c361e3",
+      "normalizedSha256": "33f7dd0b889cf4d8d0dac7755b0509191bb47536d39106ea9de7c9f9696f836d",
+      "screenOnlySha256": "034b5fd71fa17b0c849e24cb382a80dbc49fa1807845835beec7aff99c65d722",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_11512468671362175200.html"
+    },
+    {
+      "screenId": "node_7741730816714966489",
+      "title": "App端 · 98-E3 深色 · 连接器详情抽屉",
+      "viewport": {
+        "width": 1280,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "251a719fce48ba18638bdcc5c0c3177f58e3665b31364435d66b61715ff85fa5",
+      "normalizedSha256": "3275b89f1eaf7924f6f71c05cfd6c832fd43eeae8b2d9c92e2a7195dd58bc12e",
+      "screenOnlySha256": "c250061c9821ccbb308f4081e57fc1a18d48d77817b77c751b2bc412ceee465c",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_7741730816714966489.html"
+    },
+    {
+      "screenId": "node_10181055249037503041",
+      "title": "App端 · 98-E4 深色 · 技能详情抽屉",
+      "viewport": {
+        "width": 1280,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "6297e0b64d88af7d56251dd76156e7df74b84adc9712465d05dfb5c070e2257c",
+      "normalizedSha256": "f123315988708d0cf05fb8ef1a34ffa37617445fb413bee9cbc6b11b9166473a",
+      "screenOnlySha256": "b167b432f41e16a26bb7b0b61037f3f2f76162edca7e29b0ddf267da69792e5c",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_10181055249037503041.html"
+    },
+    {
+      "screenId": "node_3123305812205811806",
+      "title": "App端 · 01b 启动安全门控（数据根归属维护与校验失败）",
+      "viewport": {
+        "width": 1280,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "b65ec48c6c7e961abf09b9c4a1ccf4792c6a3bc156a076ede2131578ce0b0f95",
+      "normalizedSha256": "a5477b1d9b3b97f3654a05f9f6bd1f716c3069ddd01b41e3bd54d4a683b3778b",
+      "screenOnlySha256": "8fc3f98b2f03c3733ac8d0bc9ca620f59d3370edce5687866142035d384d633e",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_3123305812205811806.html"
+    },
+    {
+      "screenId": "node_15460628564811041309",
+      "title": "App端 · 03b 首页未配置模型凭证引导态（CredentialGuideCard）",
+      "viewport": {
+        "width": 1280,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "c02067f066abd71b33c8759dd69820b9284f3427336add3eb1e189eb1ec093ec",
+      "normalizedSha256": "369e0880930adb4302c34a90572dd884a9874448235a4d2139cb8be3c0af22fc",
+      "screenOnlySha256": "bc8606ccfc585e537acff3f8ff51949df308c958e1971608147fad0c4c91df3d",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_15460628564811041309.html"
+    },
+    {
+      "screenId": "node_12852286949908843546",
+      "title": "App端 · 39b 外部知识库创建与资料范围编辑弹窗（UI-05 完整态）",
+      "viewport": {
+        "width": 1280,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "9808313ca2509c7f041b3d69d70814775675dede94c60f8be2731d1a59fa394b",
+      "normalizedSha256": "d8a2376a55705906ff06051ec4a79ddad598d4213a96c929a103836d86c6d596",
+      "screenOnlySha256": "43a1c2c3783c1fbebde82b6740665aca3376ac9465763851299d6d667645f2b8",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_12852286949908843546.html"
+    },
+    {
+      "screenId": "node_15820989902671042435",
+      "title": "App端 · A16b 扩展包卸载影响确认与对象内单步操作恢复（UI-11）",
+      "viewport": {
+        "width": 1280,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "7b8bdc6dc7ce5733bb7c5b5e29744f74c00ae5da809f5d829fb34942a46445bd",
+      "normalizedSha256": "2af7251d69cc49cde8a40c1bc94be1697e1cf41f03ac54d2594b39f24bde1714",
+      "screenOnlySha256": "5db132b209701abe1945620ae8eb11e94ed9c9539481d5735b5921e6bff7edb9",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_15820989902671042435.html"
+    },
+    {
+      "screenId": "node_10394297870910960979",
+      "title": "Prototype · SageOS 核心全景交互原型（桌面端 1280×840）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "89fc02b8822fcd43be18763940dace89460c2f0df638bee26ce70e8628aeeab3",
+      "normalizedSha256": "8d2d42d4a2c8cf2f01ec8c8d32439a3d55d78ca24d9b11445f72aa108cafd99f",
+      "screenOnlySha256": "3e6578fb40c4cd8a861ee68315f218b78319e261e15a4068787fdef370d5c3c9",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_10394297870910960979.html"
+    },
+    {
+      "screenId": "node_7974395619070671668",
+      "title": "App端 · 16c 工作区文件下钻与撤销写回堆栈",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "c8be66898e1f9cdb88a18178091859b01a99964be6067ec775a4492ac3aa7649",
+      "normalizedSha256": "7dcf13e65b0b150b5ab0d6b16c0372e74ec713e0a85c77c84519408015731c0b",
+      "screenOnlySha256": "dd9d50d547f6e21265d1fc18d6569461390a30febf5c1e82a439fb3c95577c5a",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_7974395619070671668.html"
+    },
+    {
+      "screenId": "node_18010786260163985697",
+      "title": "App端 · 32b 新建专家向导（能力组装与第 6 步测试验证）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "1c4aa0eed5fd59c0bae61a0d8cfc1a64f477ed593c2fe0a3cdabb7949ec251f2",
+      "normalizedSha256": "7432a5820d4ed65d99d3ce87702c94db2b2c35afe4858f1ec9ec47883ca05524",
+      "screenOnlySha256": "d8c87892c0c1c4ec53e218eeabedc068c01f67ebe9a42e728181c37e7f28f883",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_18010786260163985697.html"
+    },
+    {
+      "screenId": "node_209455617696326538",
+      "title": "Prototype · SageOS 启动门控与扩展知识库联调原型",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "1369cecffc7b9bbef04fa4a52d6f283205744ace4489fdc24d2c11dec5ee4a01",
+      "normalizedSha256": "a842524bae09a4a8e9d0b6f11ac8a2d09e72162f33626a936eec491c10ee1016",
+      "screenOnlySha256": "ce0c18fac481532530952edbeafdc60bc4f6ea9b152bd18653c25a3275681ef9",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_209455617696326538.html"
+    },
+    {
+      "screenId": "node_17938895866999323449",
+      "title": "App端 · A07e 会话首次连接店铺跳转引导态（WP8.2）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "4ba0914e492404ebb09378f6aa4cd7d6384af5d268c3d345ac62a65571852997",
+      "normalizedSha256": "b84870dd857cbc4c1224a06b9c37419b47106f72994f1baafb8f9edb6903991e",
+      "screenOnlySha256": "8f2f52316fb3744e19710fcb57919b7308f9b1a9f572af364259faf2689a5213",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_17938895866999323449.html"
+    },
+    {
+      "screenId": "node_18093455824781416589",
+      "title": "App端 · A05c 工作流三步商品确认报价卡（用户情绪分析样板）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "031bababc220fccb992b0b9b6867ff9c7fa54b1e1563d9eeaed64acdcb9fbc37",
+      "normalizedSha256": "914fdce76345df2c6c496261025571cec0e4d36b1eb9f7b4e23fbb8f09108bb4",
+      "screenOnlySha256": "05df3c294fa8be90c227036b094f914994a1b39baa5c3b80daad330503d22be6",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_18093455824781416589.html"
+    },
+    {
+      "screenId": "node_596384768125251580",
+      "title": "App端 · A08e 工作流三件交付、样本三档与律衡复核门禁页（用户情绪分析）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "8d7513d4ae15a9eab649328689ccbfb12e545d54b8b1e53a203dc23e61c18a26",
+      "normalizedSha256": "2b2175e695e796472a1543ab0ce077a16d64f780665e32e7daea8c79027c2af4",
+      "screenOnlySha256": "f7b520f69ce3dc9de2df27d76600a0a4988063028f82a5d0a03ac8a65c5f189c",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_596384768125251580.html"
+    },
+    {
+      "screenId": "node_9176546572798071954",
+      "title": "App端 · 55b 内置表格交付隔离审查窗（单元格级 Diff 与红线核验）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "30d6e9966ff31939b3e553228b90fd5ee8c672189536e117c4cbe1845065a8ec",
+      "normalizedSha256": "fab0e2883762b3057228d1fd7ee902ef0f6e1bb56d5f03f143bde0f40ad2b93c",
+      "screenOnlySha256": "b4a56ceb41d35bd6cfea3b1f423565fc60fca691078e0590bcdb09cf0d32695f",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_9176546572798071954.html"
+    }
+  ]
+}

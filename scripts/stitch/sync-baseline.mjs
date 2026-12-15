@@ -45,6 +45,8 @@ const REPO_ROOT = resolve(SCRIPT_DIR, '..', '..')
 const PROJECT_ID = '9802098687329149060'
 const PROJECT_RESOURCE = `projects/${PROJECT_ID}`
 const DEFAULT_INDEX = 'docs/specs/stitch-27-baseline-index.json'
+/** 网络瞬时故障的重试次数上限（含首次）。 */
+const MAX_ATTEMPTS = 4
 
 /** 归一化口径的版本号。规则变更必须递增，否则索引里的旧口径无法被察觉。 */
 export const NORMALIZATION_VERSION = 1
@@ -54,7 +56,7 @@ function sha256(value) {
 }
 
 function parseArgs(argv) {
-  const args = { out: DEFAULT_INDEX, source: null, check: false, endpoint: null, apiKey: null }
+  const args = { out: DEFAULT_INDEX, source: null, check: false, endpoint: null, apiKey: null, emitDir: null }
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i]
     if (token === '--out') args.out = argv[++i]
@@ -62,6 +64,7 @@ function parseArgs(argv) {
     else if (token === '--check') args.check = true
     else if (token === '--endpoint') args.endpoint = argv[++i]
     else if (token === '--api-key') args.apiKey = argv[++i]
+    else if (token === '--emit-dir') args.emitDir = argv[++i]
     else throw new Error(`未知参数：${token}`)
   }
   if (args.apiKey === null) args.apiKey = process.env.STITCH_API_KEY ?? null
@@ -163,13 +166,44 @@ function readProxyFromEnv() {
   }
 }
 
+/**
+ * 调一次 Stitch MCP 工具（带重试）。
+ *
+ * ## 重试口径
+ *
+ * 只重试**瞬时故障**：网络错误与 HTTP 5xx（实测拉 133 屏时偶发 `502`）。4xx 不重试——
+ * 它代表请求本身错了（参数、凭据、权限），重试只会把同一个错重复 N 次。
+ * 退避为指数（500ms → 1s → 2s），最多 4 次尝试；仍失败则抛出，**不静默产出半份索引**。
+ */
 async function callTool(endpoint, apiKey, tool, toolArgs, id) {
-  const raw = await postJson(endpoint, apiKey, {
-    jsonrpc: '2.0',
-    id,
-    method: 'tools/call',
-    params: { name: tool, arguments: toolArgs },
-  })
+  let lastError = null
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    try {
+      const raw = await postJson(endpoint, apiKey, {
+        jsonrpc: '2.0',
+        id,
+        method: 'tools/call',
+        params: { name: tool, arguments: toolArgs },
+      })
+      return parseToolResult(raw, tool)
+    } catch (error) {
+      lastError = error
+      if (!isTransient(error)) break
+      if (attempt === MAX_ATTEMPTS) break
+      await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** (attempt - 1)))
+    }
+  }
+  throw lastError
+}
+
+/** 判断一个错误是否值得重试。 */
+function isTransient(error) {
+  const message = error instanceof Error ? error.message : String(error)
+  return /HTTP 5\d\d/u.test(message) || /ECONNRESET|ETIMEDOUT|EPIPE|EAI_AGAIN/u.test(message)
+}
+
+/** 从 MCP 响应里取出工具的文本结果。 */
+function parseToolResult(raw, tool) {
   let payload = null
   if (raw.trimStart().startsWith('{')) payload = JSON.parse(raw)
   else {
@@ -182,8 +216,7 @@ async function callTool(endpoint, apiKey, tool, toolArgs, id) {
   }
   if (payload === null) throw new Error(`Stitch MCP 返回无法解析的响应（工具 ${tool}）`)
   if (payload.error) throw new Error(`Stitch MCP 报错：${JSON.stringify(payload.error).slice(0, 300)}`)
-  const text = (payload.result?.content ?? []).map((entry) => entry.text ?? '').join('')
-  return text
+  return (payload.result?.content ?? []).map((entry) => entry.text ?? '').join('')
 }
 
 async function fetchDesignSystem(endpoint, apiKey) {
@@ -259,6 +292,7 @@ export function indexLocalSource(sourceDir, readFile, readDir = readdirSync) {
 
 export function buildIndex({ screens, entries, shared, fetchedAt, authority }) {
   return {
+    schema: 'sage.stitch-baseline.v1',
     title: 'Stitch SageOS 2.7 视觉基线索引（机器可读）',
     status: 'active',
     authority,
@@ -377,7 +411,16 @@ async function main() {
         craftCssBytes: Buffer.byteLength(blocks.craftCss),
       }
     }
-    entries.push(buildScreenEntry(screen, html, shared))
+    const entry = buildScreenEntry(screen, html, shared)
+    if (args.emitDir !== null) {
+      // 落盘的是**线上原始字节**，不做任何归一化：归一化后的形态由门禁现场重算，
+      // 避免「一份内容两个家」。文件名用 screenId，可直接回溯到线上资源。
+      const target = join(resolve(REPO_ROOT, args.emitDir), `${entry.screenId}.html`)
+      mkdirSync(dirname(target), { recursive: true })
+      writeFileSync(target, html, 'utf8')
+      entry.sourcePath = `${args.emitDir}/${entry.screenId}.html`
+    }
+    entries.push(entry)
   }
 
   const index = buildIndex({
@@ -387,9 +430,12 @@ async function main() {
     fetchedAt: new Date().toISOString(),
     authority: {
       project: PROJECT_RESOURCE,
+      projectId: PROJECT_ID,
       projectName: 'SageOS',
+      mcpEndpoint: endpoint,
       designSystemAsset: designSystem.name,
       designMdSha256: sha256(designSystem.designSystem.theme.designMd),
+      designMdBytes: Buffer.byteLength(designSystem.designSystem.theme.designMd),
       layer: 'designSystems[].designSystem + screens[].htmlCode',
     },
   })

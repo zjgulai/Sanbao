@@ -1,0 +1,816 @@
+<!DOCTYPE html><html lang="zh-CN" data-sage-style="fashion-editorial" data-sage-text-scale="x-large"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App端 · T05 动态字号 › 超大号 (x-large 13–34px)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="fd72b62dfe3399ca===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#111111',
+        'on-primary': '#ffffff',
+        'primary-hover': '#2b2b2b',
+        'brand': '#c81e34',
+        'unread': '#c8102e',
+        'on-brand': '#ffffff',
+        'canvas': '#fbfaf7',
+        'sidebar': '#f3f0ea',
+        'surface': '#ffffff',
+        'raised': '#f4f0e8',
+        'overlay': '#ece8e0',
+        'ink': '#111111',
+        'muted': '#4f4a43',
+        'faint': '#656058',
+        'quaternary': '#9a948b',
+        'border': '#dfd9ce',
+        'border-tertiary': '#ebe6dd',
+        'success': '#246e4f',
+        'warning': '#8d520e',
+        'danger': '#a83e3e',
+        'success-soft': '#edf6f1',
+        'warning-soft': '#fbf4e9',
+        'danger-soft': '#faeded',
+        'dark-canvas': '#0e0d0c',
+        'dark-sidebar': '#161412',
+        'dark-surface': '#1a1815',
+        'dark-raised': '#221f1b',
+        'dark-overlay': '#2b2722',
+        'dark-ink': '#f3f0ea',
+        'dark-muted': '#bdb6aa',
+        'dark-quaternary': '#6e685f',
+        'dark-primary': '#f3f0ea',
+        'dark-on-primary': '#111111',
+        'dark-brand': '#f25f71',
+        'dark-success': '#5bb98c',
+        'dark-warning': '#e0a458',
+        'dark-danger': '#f28b8b',
+        'dark-success-soft': '#17261f',
+        'dark-warning-soft': '#282015',
+        'dark-danger-soft': '#2a1919',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
+      },
+      borderRadius: {
+        'control': '6px',
+        'block': '10px',
+        'card': '14px',
+        'pill': '999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'caption': ['"Manrope"', 'sans-serif'],
+        'badge': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Cousine"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.025em', fontWeight: '600' }],
+        'headline-page': ['20px', { lineHeight: '28px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-section': ['16px', { lineHeight: '24px', letterSpacing: '-0.012em', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', fontWeight: '500' }],
+        'caption-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '400' }],
+        'badge-xs': ['11px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '600' }],
+        'mono-code': ['12px', { lineHeight: '19px', fontWeight: '400' }],
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style data-stitch-original-href="46eee8959dfb1147===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+:root {
+  /* Default theme: fashion-editorial (light) */
+  --sage-primary-rgb: 17 17 17;
+  --sage-on-primary-rgb: 255 255 255;
+  --sage-primary-hover-rgb: 43 43 43;
+  --sage-brand-rgb: 200 30 52;
+  --sage-unread-rgb: 200 16 46;
+  --sage-on-brand-rgb: 255 255 255;
+  --sage-accent-lime-rgb: 198 244 50;
+  --sage-canvas-rgb: 251 250 247;
+  --sage-sidebar-rgb: 243 240 234;
+  --sage-surface-rgb: 255 255 255;
+  --sage-raised-rgb: 244 240 232;
+  --sage-overlay-rgb: 236 232 224;
+  --sage-ink-rgb: 17 17 17;
+  --sage-muted-rgb: 79 74 67;
+  --sage-faint-rgb: 101 96 88;
+  --sage-quaternary-rgb: 154 148 139;
+  --sage-border-rgb: 223 217 206;
+  --sage-border-tertiary-rgb: 235 230 221;
+  --sage-success-rgb: 36 110 79;
+  --sage-warning-rgb: 141 82 14;
+  --sage-danger-rgb: 168 62 62;
+  --sage-success-soft-rgb: 237 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-disabled-rgb: var(--sage-raised-rgb);
+  --sage-disabled-text-rgb: var(--sage-faint-rgb);
+  --sage-divider-hairline-rgb: 240 235 226;
+  --sage-action-pressed-rgb: 210 203 190;
+  --sage-tag-text-rgb: 107 63 46;
+
+  --sage-radius-control: 6px;
+  --sage-radius-block: 10px;
+  --sage-radius-card: 14px;
+  --sage-radius-pill: 999px;
+
+  --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-mono: "Cousine", monospace;
+
+  --sage-avatar-pack: "collage";
+  --sage-shadow-floating: 0 12px 32px rgba(17, 17, 17, 0.08), 0 2px 6px rgba(17, 17, 17, 0.04);
+  --sage-focus: rgb(var(--sage-ink-rgb));
+  --sage-focus-dark: #f3f0ea;
+  --sage-motion-duration: 160ms;
+  --sage-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sage-spring-ease: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 18.2%, 1.017 22%, 1.031 25.3%, 1.007 34.4%, 0.998 44.3%, 1);
+}
+
+/* Theme 0: fashion-editorial (dark when explicitly opted in via data-sage-style) */
+[data-sage-style="fashion-editorial"].dark,
+[data-sage-style="fashion-editorial"][data-theme="dark"] {
+  --sage-primary-rgb: 243 240 234;
+  --sage-on-primary-rgb: 17 17 17;
+  --sage-primary-hover-rgb: 220 215 206;
+  --sage-brand-rgb: 242 95 113;
+  --sage-unread-rgb: 242 95 113;
+  --sage-on-brand-rgb: 17 17 17;
+  --sage-canvas-rgb: 14 13 12;
+  --sage-sidebar-rgb: 22 20 18;
+  --sage-surface-rgb: 26 24 21;
+  --sage-raised-rgb: 34 31 27;
+  --sage-overlay-rgb: 43 39 34;
+  --sage-ink-rgb: 243 240 234;
+  --sage-muted-rgb: 189 182 170;
+  --sage-faint-rgb: 156 149 137;
+  --sage-quaternary-rgb: 110 104 95;
+  --sage-border-rgb: 52 47 41;
+  --sage-border-tertiary-rgb: 37 34 29;
+  --sage-success-rgb: 91 185 140;
+  --sage-warning-rgb: 224 164 88;
+  --sage-danger-rgb: 242 139 139;
+  --sage-success-soft-rgb: 23 38 31;
+  --sage-warning-soft-rgb: 40 32 21;
+  --sage-danger-soft-rgb: 42 25 25;
+  --sage-disabled-rgb: var(--sage-raised-rgb);
+  --sage-disabled-text-rgb: var(--sage-faint-rgb);
+  --sage-divider-hairline-rgb: 37 34 29;
+  --sage-action-pressed-rgb: 200 192 180;
+  --sage-tag-text-rgb: 232 180 188;
+  --sage-shadow-floating: 0 14px 36px rgba(6, 5, 4, 0.5), 0 2px 8px rgba(6, 5, 4, 0.35);
+}
+
+/* Theme 1: sage (标准 · 稳重) */
+[data-sage-style="sage"] {
+  --sage-primary-rgb: 57 99 151;
+  --sage-on-primary-rgb: 255 255 255;
+  --sage-primary-hover-rgb: 45 81 125;
+  --sage-brand-rgb: 57 99 151;
+  --sage-unread-rgb: 200 16 46;
+  --sage-on-brand-rgb: 255 255 255;
+  --sage-canvas-rgb: 255 255 255;
+  --sage-sidebar-rgb: 244 246 249;
+  --sage-surface-rgb: 255 255 255;
+  --sage-raised-rgb: 238 242 247;
+  --sage-overlay-rgb: 229 235 243;
+  --sage-ink-rgb: 15 21 28;
+  --sage-muted-rgb: 66 78 92;
+  --sage-faint-rgb: 90 102 117;
+  --sage-border-rgb: 213 221 231;
+  --sage-border-tertiary-rgb: 230 235 242;
+  --sage-success-rgb: 31 111 80;
+  --sage-warning-rgb: 141 82 14;
+  --sage-danger-rgb: 168 62 62;
+  --sage-radius-control: 6px;
+  --sage-radius-block: 10px;
+  --sage-radius-card: 14px;
+  --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Manrope", "Noto Sans SC", sans-serif;
+  --sage-shadow-floating: 0 12px 32px rgba(15, 21, 28, 0.08), 0 2px 6px rgba(15, 21, 28, 0.04);
+}
+[data-sage-style="sage"].dark,
+[data-sage-style="sage"][data-theme="dark"] {
+  --sage-primary-rgb: 122 163 217;
+  --sage-on-primary-rgb: 15 21 28;
+  --sage-primary-hover-rgb: 146 182 230;
+  --sage-brand-rgb: 122 163 217;
+  --sage-unread-rgb: 242 95 113;
+  --sage-on-brand-rgb: 15 21 28;
+  --sage-canvas-rgb: 15 21 28;
+  --sage-sidebar-rgb: 21 29 38;
+  --sage-surface-rgb: 26 35 46;
+  --sage-raised-rgb: 34 45 59;
+  --sage-overlay-rgb: 43 56 73;
+  --sage-ink-rgb: 240 244 248;
+  --sage-muted-rgb: 180 192 206;
+  --sage-faint-rgb: 152 166 184;
+  --sage-border-rgb: 46 60 78;
+  --sage-border-tertiary-rgb: 36 47 62;
+  --sage-success-rgb: 91 185 140;
+  --sage-warning-rgb: 224 164 88;
+  --sage-danger-rgb: 242 139 139;
+  --sage-success-soft-rgb: 20 38 32;
+  --sage-warning-soft-rgb: 39 32 21;
+  --sage-danger-soft-rgb: 41 26 30;
+  --sage-shadow-floating: 0 14px 36px rgba(5, 10, 16, 0.45), 0 2px 8px rgba(5, 10, 16, 0.3);
+}
+
+/* Theme 2: sharp-electric (新锐 · 电光) */
+[data-sage-style="sharp-electric"] {
+  --sage-primary-rgb: 91 61 245;
+  --sage-on-primary-rgb: 255 255 255;
+  --sage-primary-hover-rgb: 72 44 214;
+  --sage-brand-rgb: 91 61 245;
+  --sage-accent-lime-rgb: 198 244 50;
+  --sage-unread-rgb: 200 16 46;
+  --sage-on-brand-rgb: 255 255 255;
+  --sage-canvas-rgb: 255 255 255;
+  --sage-sidebar-rgb: 244 243 250;
+  --sage-surface-rgb: 255 255 255;
+  --sage-raised-rgb: 236 234 247;
+  --sage-overlay-rgb: 226 223 243;
+  --sage-ink-rgb: 11 10 20;
+  --sage-muted-rgb: 66 63 84;
+  --sage-faint-rgb: 92 88 112;
+  --sage-border-rgb: 213 209 234;
+  --sage-border-tertiary-rgb: 231 228 244;
+  --sage-success-rgb: 31 111 80;
+  --sage-warning-rgb: 141 82 14;
+  --sage-danger-rgb: 168 62 62;
+  --sage-radius-control: 8px;
+  --sage-radius-block: 12px;
+  --sage-radius-card: 18px;
+  --sage-font-display: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --sage-shadow-floating: 0 12px 32px rgba(11, 10, 20, 0.08), 0 2px 6px rgba(11, 10, 20, 0.04);
+}
+[data-sage-style="sharp-electric"].dark,
+[data-sage-style="sharp-electric"][data-theme="dark"] {
+  --sage-primary-rgb: 161 144 255;
+  --sage-on-primary-rgb: 11 10 20;
+  --sage-primary-hover-rgb: 183 169 255;
+  --sage-brand-rgb: 161 144 255;
+  --sage-accent-lime-rgb: 198 244 50;
+  --sage-unread-rgb: 242 95 113;
+  --sage-on-brand-rgb: 11 10 20;
+  --sage-canvas-rgb: 11 10 20;
+  --sage-sidebar-rgb: 18 16 33;
+  --sage-surface-rgb: 23 20 41;
+  --sage-raised-rgb: 32 28 56;
+  --sage-overlay-rgb: 42 37 72;
+  --sage-ink-rgb: 242 240 255;
+  --sage-muted-rgb: 189 184 219;
+  --sage-faint-rgb: 156 150 190;
+  --sage-border-rgb: 50 44 82;
+  --sage-border-tertiary-rgb: 37 32 64;
+  --sage-success-rgb: 91 185 140;
+  --sage-warning-rgb: 224 164 88;
+  --sage-danger-rgb: 242 139 139;
+  --sage-success-soft-rgb: 20 38 32;
+  --sage-warning-soft-rgb: 39 32 21;
+  --sage-danger-soft-rgb: 41 26 30;
+  --sage-shadow-floating: 0 14px 36px rgba(4, 3, 12, 0.5), 0 2px 8px rgba(4, 3, 12, 0.35);
+}
+
+/* Theme 3: comfortable-legible (舒适 · 易读) */
+[data-sage-style="comfortable-legible"] {
+  --sage-primary-rgb: 15 94 107;
+  --sage-on-primary-rgb: 255 255 255;
+  --sage-primary-hover-rgb: 11 74 84;
+  --sage-brand-rgb: 15 94 107;
+  --sage-unread-rgb: 200 16 46;
+  --sage-on-brand-rgb: 255 255 255;
+  --sage-canvas-rgb: 255 255 255;
+  --sage-sidebar-rgb: 242 246 246;
+  --sage-surface-rgb: 255 255 255;
+  --sage-raised-rgb: 233 240 241;
+  --sage-overlay-rgb: 223 234 236;
+  --sage-ink-rgb: 12 20 22;
+  --sage-muted-rgb: 58 74 78;
+  --sage-faint-rgb: 81 99 103;
+  --sage-border-rgb: 205 224 226;
+  --sage-border-tertiary-rgb: 225 236 238;
+  --sage-success-rgb: 31 111 80;
+  --sage-warning-rgb: 141 82 14;
+  --sage-danger-rgb: 168 62 62;
+  --sage-radius-control: 6px;
+  --sage-radius-block: 10px;
+  --sage-radius-card: 12px;
+  --sage-font-display: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
+  --sage-shadow-floating: 0 12px 32px rgba(12, 20, 22, 0.08), 0 2px 6px rgba(12, 20, 22, 0.04);
+}
+[data-sage-style="comfortable-legible"].dark,
+[data-sage-style="comfortable-legible"][data-theme="dark"] {
+  --sage-primary-rgb: 88 180 196;
+  --sage-on-primary-rgb: 12 20 22;
+  --sage-primary-hover-rgb: 114 197 211;
+  --sage-brand-rgb: 88 180 196;
+  --sage-unread-rgb: 242 95 113;
+  --sage-on-brand-rgb: 12 20 22;
+  --sage-canvas-rgb: 12 20 22;
+  --sage-sidebar-rgb: 18 28 31;
+  --sage-surface-rgb: 23 36 40;
+  --sage-raised-rgb: 31 48 53;
+  --sage-overlay-rgb: 40 61 67;
+  --sage-ink-rgb: 238 244 245;
+  --sage-muted-rgb: 181 198 201;
+  --sage-faint-rgb: 154 176 180;
+  --sage-border-rgb: 46 68 74;
+  --sage-border-tertiary-rgb: 34 51 56;
+  --sage-success-rgb: 91 185 140;
+  --sage-warning-rgb: 224 164 88;
+  --sage-danger-rgb: 242 139 139;
+  --sage-success-soft-rgb: 20 38 32;
+  --sage-warning-soft-rgb: 39 32 21;
+  --sage-danger-soft-rgb: 41 26 30;
+  --sage-shadow-floating: 0 14px 36px rgba(4, 10, 12, 0.48), 0 2px 8px rgba(4, 10, 12, 0.32);
+}
+
+/* Theme 4: minimal-focus (极简 · 专注) */
+[data-sage-style="minimal-focus"] {
+  --sage-primary-rgb: 17 17 17;
+  --sage-on-primary-rgb: 255 255 255;
+  --sage-primary-hover-rgb: 43 43 43;
+  --sage-brand-rgb: 181 53 8;
+  --sage-unread-rgb: 181 53 8;
+  --sage-on-brand-rgb: 255 255 255;
+  --sage-canvas-rgb: 255 255 255;
+  --sage-sidebar-rgb: 246 246 246;
+  --sage-surface-rgb: 255 255 255;
+  --sage-raised-rgb: 239 239 239;
+  --sage-overlay-rgb: 229 229 229;
+  --sage-ink-rgb: 10 10 10;
+  --sage-muted-rgb: 71 71 71;
+  --sage-faint-rgb: 97 97 97;
+  --sage-border-rgb: 216 216 216;
+  --sage-border-tertiary-rgb: 234 234 234;
+  --sage-success-rgb: 36 110 79;
+  --sage-warning-rgb: 141 82 14;
+  --sage-danger-rgb: 168 62 62;
+  --sage-radius-control: 5px;
+  --sage-radius-block: 7px;
+  --sage-radius-card: 7px;
+  --sage-font-display: "Geist", "Noto Sans SC", sans-serif;
+  --sage-font-headline: "Geist", "Noto Sans SC", sans-serif;
+  --sage-font-body: "Geist", "Noto Sans SC", sans-serif;
+  --sage-font-caption: "Geist", "Noto Sans SC", sans-serif;
+  --sage-font-badge: "Cousine", monospace;
+  --sage-shadow-floating: 0 10px 28px rgba(10, 10, 10, 0.08), 0 1px 4px rgba(10, 10, 10, 0.04);
+}
+[data-sage-style="minimal-focus"].dark,
+[data-sage-style="minimal-focus"][data-theme="dark"] {
+  --sage-primary-rgb: 245 245 245;
+  --sage-on-primary-rgb: 10 10 10;
+  --sage-primary-hover-rgb: 220 220 220;
+  --sage-brand-rgb: 255 138 92;
+  --sage-unread-rgb: 255 138 92;
+  --sage-on-brand-rgb: 10 10 10;
+  --sage-canvas-rgb: 10 10 10;
+  --sage-sidebar-rgb: 18 18 18;
+  --sage-surface-rgb: 23 23 23;
+  --sage-raised-rgb: 33 33 33;
+  --sage-overlay-rgb: 44 44 44;
+  --sage-ink-rgb: 245 245 245;
+  --sage-muted-rgb: 184 184 184;
+  --sage-faint-rgb: 155 155 155;
+  --sage-border-rgb: 48 48 48;
+  --sage-border-tertiary-rgb: 34 34 34;
+  --sage-success-rgb: 91 185 140;
+  --sage-warning-rgb: 224 164 88;
+  --sage-danger-rgb: 242 139 139;
+  --sage-success-soft-rgb: 20 38 32;
+  --sage-warning-soft-rgb: 39 32 21;
+  --sage-danger-soft-rgb: 41 26 30;
+  --sage-shadow-floating: 0 14px 36px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* 1. Scroll discipline & rubber-banding containment */
+html, body {
+  overscroll-behavior: none;
+  font-kerning: normal;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+[data-sage-style] body {
+  font-family: var(--sage-font-body);
+}
+
+[data-sage-style] .font-display { font-family: var(--sage-font-display); }
+[data-sage-style] .font-headline { font-family: var(--sage-font-headline); }
+[data-sage-style] .font-body { font-family: var(--sage-font-body); }
+[data-sage-style] .font-caption { font-family: var(--sage-font-caption); }
+[data-sage-style] .font-badge { font-family: var(--sage-font-badge); }
+[data-sage-style] .font-mono { font-family: var(--sage-font-mono); }
+
+.sage-shadow-floating {
+  box-shadow: var(--sage-shadow-floating);
+}
+
+/* Theme-linked expert avatar framing (5-pack visual parity) */
+.sage-expert-avatar {
+  border-radius: var(--sage-radius-pill);
+  border: 1px solid rgb(var(--sage-border-rgb));
+  background-color: rgb(var(--sage-overlay-rgb));
+  color: rgb(var(--sage-ink-rgb));
+  overflow: hidden;
+}
+[data-sage-style="sharp-electric"] .sage-expert-avatar {
+  border-radius: var(--sage-radius-block);
+  border-color: rgb(var(--sage-primary-rgb) / 0.45);
+}
+[data-sage-style="minimal-focus"] .sage-expert-avatar {
+  border-radius: var(--sage-radius-control);
+  border-color: rgb(var(--sage-ink-rgb) / 0.25);
+}
+
+main, aside, [role="dialog"], .overflow-y-auto, .overflow-auto {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* 2. Optical typography & tabular numerals */
+h1, h2, h3, p {
+  hanging-punctuation: first allow-end last;
+}
+
+button, [role="tab"], [role="menuitem"], .rounded-pill {
+  text-box: trim-both cap alphabetic;
+}
+
+time, code, pre, kbd, table td, .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3. Touch tolerance, hit-slop & WCAG 2.2 SC 2.5.8 Target Size */
+:is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]) {
+  touch-action: manipulation;
+  transition-property: color, background-color, border-color, opacity, transform;
+  transition-duration: var(--sage-motion-duration);
+  transition-timing-function: var(--sage-motion-ease);
+}
+
+button:is(.w-6, .h-6, .w-7, .h-7),
+[role="button"]:is(.w-6, .h-6, .w-7, .h-7) {
+  position: relative;
+}
+
+button:is(.w-6, .h-6, .w-7, .h-7)::before,
+[role="button"]:is(.w-6, .h-6, .w-7, .h-7)::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+@media (pointer: coarse) {
+  :is(button, [role="button"], [role="tab"], [role="menuitem"]) {
+    min-height: 44px;
+  }
+}
+
+/* 4. WCAG 2.2 Focus Visible & High-Contrast / Forced-Colors */
+:is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px var(--sage-focus);
+}
+
+.dark[data-sage-style] :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  box-shadow: 0 0 0 2px var(--sage-focus);
+}
+
+.dark:not([data-sage-style]) :is(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]):focus-visible {
+  box-shadow: 0 0 0 2px var(--sage-focus-dark);
+}
+
+@media (prefers-contrast: more) {
+  .border-border, .border-border-tertiary {
+    border-color: #8e8679 !important;
+  }
+  .dark .border-dark-raised, .dark .border-dark-overlay {
+    border-color: #6b6459 !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    box-shadow: none !important;
+  }
+  [role="switch"], [role="checkbox"], [role="radio"] {
+    forced-color-adjust: none;
+  }
+}
+
+/* 5. Zero-idle-frame invariant & Reduced Motion (WCAG 2.3.3) */
+.animate-pulse, .animate-spin, .animate-bounce, .animate-ping {
+  animation-play-state: paused;
+}
+[data-executing="true"] .animate-pulse,
+[data-executing="true"] .animate-spin,
+[data-executing="true"].animate-pulse,
+[data-executing="true"].animate-spin {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 6. Perceptual OKLAB hover discipline on primary CTA */
+.bg-primary:hover, .bg-primary-hover:hover {
+  background-color: rgb(var(--sage-primary-hover-rgb));
+}
+@supports (background-color: color-mix(in oklab, #111111, white 12%)) {
+  .bg-primary:hover {
+    background-color: color-mix(in oklab, rgb(var(--sage-primary-rgb)), rgb(var(--sage-on-primary-rgb)) 12%);
+  }
+  .dark .bg-dark-primary:hover {
+    background-color: color-mix(in oklab, #f3f0ea, #111111 10%);
+  }
+}
+</style>
+  <style>
+    :root[data-sage-text-scale="x-large"] {
+      --sage-fs-xs: 13px;
+      --sage-fs-sm: 15px;
+      --sage-fs-body-sm: 16px;
+      --sage-fs-body: 18px;
+      --sage-fs-section: 20px;
+      --sage-fs-page: 25px;
+      --sage-fs-display: 34px;
+    }
+    body { font-family: "Manrope", "Noto Sans SC", sans-serif; }
+    .fs-xs { font-size: var(--sage-fs-xs); line-height: 1.4; }
+    .fs-sm { font-size: var(--sage-fs-sm); line-height: 1.4; }
+    .fs-body-sm { font-size: var(--sage-fs-body-sm); line-height: 1.45; }
+    .fs-body { font-size: var(--sage-fs-body); line-height: 1.5; }
+    .fs-section { font-size: var(--sage-fs-section); line-height: 1.35; }
+    .fs-page { font-size: var(--sage-fs-page); line-height: 1.3; }
+    .fs-display { font-size: var(--sage-fs-display); line-height: 1.25; }
+    .ctrl-xlarge { height: auto; min-height: 36px; }
+  </style>
+</head>
+<body class="bg-canvas text-ink min-h-screen antialiased">
+  <div class="min-h-screen w-full flex bg-canvas">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-screen flex flex-col justify-between p-md select-none sticky top-0">
+      <div class="flex flex-col gap-md">
+        <div class="flex items-center justify-between px-sm py-xs">
+          <div class="flex items-center gap-sm">
+            <svg viewBox="0 0 32 32" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><path d="M22.2 8.2c.6 1.3-.3 2.8-1.9 3.4-3.2 1.2-6.4 2.1-7.3 3.7-.4.7-.1 1.4.8 2.1l-3.7 2.2c-1.8-1.2-2.6-3-1.8-5.1 1.2-3.1 6-5.2 10.8-6.8 1.4-.5 2.6-.3 3.1.5z" fill="#3C6396"></path><path d="M10.4 14.3c-.7 1.1-.1 2.4 1.3 3.2 2.4 1.4 5.9 2.6 8.2 4.1 1.1.7 2.4.1 2.6-1.1.2-1.1-.6-2.1-1.9-2.8-2.5-1.3-5.8-2.4-7.9-3.7-.9-.6-1.9-.4-2.3.3z" fill="#6F96C3"></path><path d="M9.6 25.1c-.6-1.3.3-2.9 1.9-3.5 3.4-1.3 6.6-2.2 7.5-3.8.4-.7.1-1.4-.9-2.1l3.7-2.2c1.9 1.2 2.7 3.1 1.8 5.2-1.2 3.2-6.2 5.4-11 7-1.4.4-2.5.2-3-.6z" fill="#3C6396"></path><path d="M25.5 2.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" fill="#5C85B8"></path></svg>
+            <span class="font-headline fs-section font-semibold text-ink">Sage</span>
+          </div>
+          <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
+        </div>
+        <nav aria-label="主导航" class="flex flex-col gap-xs">
+          <a href="#" class="ctrl-xlarge flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay fs-body-sm">
+            <span class="flex items-center gap-sm">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
+              <span data-design-text-token="body-sm">新任务</span>
+            </span>
+            <span class="fs-xs text-faint" data-design-text-token="mono-code">⌘N</span>
+          </a>
+          <a href="#" class="ctrl-xlarge flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay fs-body-sm">
+            <span class="flex items-center gap-sm">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+              <span data-design-text-token="body-sm">搜索</span>
+            </span>
+            <span class="fs-xs text-faint" data-design-text-token="mono-code">⌘K</span>
+          </a>
+          <div class="pt-sm px-md fs-xs text-faint" data-design-text-token="badge-xs">工作</div>
+          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"></path><path d="M12 13v2"></path></svg>
+            <span data-design-text-token="body-sm">工作流</span>
+          </a>
+          <a href="#" class="ctrl-xlarge flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay fs-body-sm">
+            <span class="flex items-center gap-sm">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+              <span data-design-text-token="body-sm">进行中</span>
+            </span>
+            <span class="px-sm py-xs rounded-pill bg-unread text-on-brand fs-xs tabular-nums" data-design-text-token="badge-xs">6</span>
+          </a>
+          <a href="#" class="ctrl-xlarge flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay fs-body-sm">
+            <span class="flex items-center gap-sm">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
+              <span data-design-text-token="body-sm">收件</span>
+            </span>
+            <span class="px-sm py-xs rounded-pill bg-unread text-on-brand fs-xs tabular-nums" data-design-text-token="badge-xs">9</span>
+          </a>
+          <a href="#" class="ctrl-xlarge flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay fs-body-sm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
+            <span data-design-text-token="body-sm">成果</span>
+          </a>
+          <div class="pt-sm px-md fs-xs text-faint" data-design-text-token="badge-xs">资源</div>
+          <a href="#" class="ctrl-xlarge flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay fs-body-sm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+            <span data-design-text-token="body-sm">专家</span>
+          </a>
+          <a href="#" class="ctrl-xlarge flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay fs-body-sm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
+            <span data-design-text-token="body-sm">知识中心</span>
+          </a>
+          <a href="#" class="ctrl-xlarge flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay fs-body-sm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"></rect><path d="M7 11v4a2 2 0 0 0 2 2h4"></path><rect width="8" height="8" x="13" y="13" rx="2"></rect></svg>
+            <span data-design-text-token="body-sm">扩展</span>
+          </a>
+          <a href="#" class="ctrl-xlarge flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay fs-body-sm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+            <span data-design-text-token="body-sm">自动化</span>
+          </a>
+          <div class="pt-sm px-md fs-xs text-faint" data-design-text-token="badge-xs">工作区</div>
+          <a href="#" class="ctrl-xlarge flex items-center px-md py-xs rounded-control text-muted hover:bg-overlay fs-xs" data-design-text-token="caption-sm">全部任务</a>
+          <a href="#" class="ctrl-xlarge flex items-center px-md py-xs rounded-control text-muted hover:bg-overlay fs-xs" data-design-text-token="caption-sm"><span class="truncate">德国站 Listing 批量发布与同步</span></a>
+          <a href="#" class="ctrl-xlarge flex items-center px-md py-xs rounded-control text-muted hover:bg-overlay fs-xs" data-design-text-token="caption-sm"><span class="truncate">吸奶器主图合规审核</span></a>
+        </nav>
+      </div>
+      <div class="pt-md border-t border-border-tertiary flex items-center gap-sm px-sm">
+        <div class="w-8 h-8 rounded-pill bg-primary text-on-primary flex items-center justify-center fs-xs shrink-0">李</div>
+        <div class="flex flex-col min-w-0">
+          <span class="fs-body-sm font-medium text-ink">账号与设置</span>
+          <span class="fs-xs text-faint tabular-nums">本期已用 1,180 credits</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="flex-1 min-h-screen flex flex-col bg-canvas">
+      <header class="sticky top-0 z-10 px-xl py-md border-b border-border-tertiary bg-canvas flex flex-wrap items-center justify-between gap-md">
+        <div class="flex items-baseline gap-md flex-wrap">
+          <h1 id="scale-title" class="font-headline fs-page font-semibold text-ink">动态字号 · 超大号 (x-large)</h1>
+          <span id="scale-ladder" class="fs-sm text-faint tabular-nums">13 / 15 / 16 / 18 / 20 / 25 / 34 px</span>
+        </div>
+        <div class="flex items-center gap-sm">
+          <button id="btn-reset-scale" type="button" class="ctrl-xlarge px-md py-xs rounded-control bg-surface border border-border text-ink fs-body-sm hover:bg-raised">恢复标准</button>
+          <button id="btn-save-scale" type="button" class="ctrl-xlarge px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary fs-body-sm">保存缩放</button>
+        </div>
+      </header>
+
+      <main class="flex-1 px-xl py-xl">
+        <div class="max-w-[820px] mx-auto flex flex-col gap-xl">
+          <!-- Display Greeting + Baseline Alignment -->
+          <section class="flex flex-col gap-sm">
+            <div class="flex items-center justify-between flex-wrap gap-sm">
+              <h2 class="font-headline fs-display font-semibold text-ink">早安，Lillian</h2>
+              <span id="display-meta" class="fs-sm text-faint tabular-nums">今日待审批 2 项 · 34px Display</span>
+            </div>
+            <p class="fs-body text-muted">
+              在 <span id="inline-scale-name" class="font-mono fs-sm text-ink">x-large</span> 档位下，正文行高自动切换为无单位 <span class="tabular-nums text-ink">1.5</span>，所有单行按钮与胶囊标签解锁 <span class="font-mono fs-sm text-ink">min-height: 36px</span> 自适应高度，放大字号绝不裁切文字。
+            </p>
+          </section>
+
+          <!-- Segmented Scale Switcher -->
+          <section class="rounded-card bg-surface border border-border p-lg flex flex-col gap-md">
+            <div class="flex items-center justify-between flex-wrap gap-sm">
+              <span class="fs-section font-semibold text-ink">字号阶梯切换</span>
+              <span class="px-md py-xs rounded-pill bg-raised text-success fs-xs font-semibold">WCAG 2.2 AA · 零裁切</span>
+            </div>
+            <div id="scale-tablist" role="tablist" aria-label="动态字号档位" class="grid grid-cols-4 gap-sm bg-raised p-xs rounded-block">
+              <button type="button" role="tab" data-scale="compact" aria-selected="false" class="ctrl-xlarge px-md py-sm rounded-control text-muted fs-body-sm hover:text-ink">紧凑 10–25px</button>
+              <button type="button" role="tab" data-scale="standard" aria-selected="false" class="ctrl-xlarge px-md py-sm rounded-control text-muted fs-body-sm hover:text-ink">标准 11–28px</button>
+              <button type="button" role="tab" data-scale="large" aria-selected="false" class="ctrl-xlarge px-md py-sm rounded-control text-muted fs-body-sm hover:text-ink">大号 12–30px</button>
+              <button type="button" role="tab" data-scale="x-large" aria-selected="true" class="ctrl-xlarge px-md py-sm rounded-control bg-surface border border-border text-ink font-semibold fs-body-sm">超大 13–34px</button>
+            </div>
+          </section>
+
+          <!-- Real Task Card at x-large -->
+          <section class="rounded-card bg-surface border border-border p-lg flex flex-col gap-md">
+            <div class="flex items-baseline justify-between flex-wrap gap-sm">
+              <h3 class="fs-section font-semibold text-ink">德国站 48 条 SKU 合规与含税调价</h3>
+              <span id="task-status-label" class="fs-sm text-warning font-semibold tabular-nums">待确认 · 第 1 / 2 项</span>
+            </div>
+            <p class="fs-body text-ink">
+              已核验 DE 站点 19% MwSt 含税毛利与 EPR 包装法标识，点击右侧按钮可直接完成高危写入审批。
+            </p>
+            <div class="flex flex-wrap items-center justify-between gap-md pt-md border-t border-border-tertiary">
+              <span class="fs-sm text-faint tabular-nums">预计耗时 18s · 毛利率 ≥ 24.5%</span>
+              <div class="flex flex-wrap items-center gap-sm">
+                <button id="btn-defer" type="button" class="ctrl-xlarge px-md py-xs rounded-control bg-surface border border-danger/50 text-danger fs-body-sm hover:bg-raised">暂缓执行</button>
+                <button id="btn-approve" type="button" class="ctrl-xlarge px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary fs-body-sm">批准写入</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const SCALES = {
+        compact: {
+          title: '动态字号 · 紧凑 (compact)',
+          ladder: '10 / 11 / 12 / 14 / 16 / 20 / 25 px',
+          display: '今日待审批 2 项 · 25px Display',
+          vars: [10, 11, 12, 14, 16, 20, 25]
+        },
+        standard: {
+          title: '动态字号 · 标准 (standard)',
+          ladder: '11 / 12 / 13 / 15 / 17 / 22 / 28 px',
+          display: '今日待审批 2 项 · 28px Display',
+          vars: [11, 12, 13, 15, 17, 22, 28]
+        },
+        large: {
+          title: '动态字号 · 大号 (large)',
+          ladder: '12 / 13 / 14 / 16 / 18 / 23 / 30 px',
+          display: '今日待审批 2 项 · 30px Display',
+          vars: [12, 13, 14, 16, 18, 23, 30]
+        },
+        'x-large': {
+          title: '动态字号 · 超大号 (x-large)',
+          ladder: '13 / 15 / 16 / 18 / 20 / 25 / 34 px',
+          display: '今日待审批 2 项 · 34px Display',
+          vars: [13, 15, 16, 18, 20, 25, 34]
+        }
+      };
+      const VAR_KEYS = ['--sage-fs-xs', '--sage-fs-sm', '--sage-fs-body-sm', '--sage-fs-body', '--sage-fs-section', '--sage-fs-page', '--sage-fs-display'];
+      const root = document.documentElement;
+      const titleEl = document.getElementById('scale-title');
+      const ladderEl = document.getElementById('scale-ladder');
+      const displayEl = document.getElementById('display-meta');
+      const inlineEl = document.getElementById('inline-scale-name');
+      const tabs = document.querySelectorAll('#scale-tablist [role="tab"]');
+
+      function applyScale(key) {
+        const cfg = SCALES[key];
+        if (!cfg) return;
+        root.setAttribute('data-sage-text-scale', key);
+        VAR_KEYS.forEach((k, i) => root.style.setProperty(k, cfg.vars[i] + 'px'));
+        if (titleEl) titleEl.textContent = cfg.title;
+        if (ladderEl) ladderEl.textContent = cfg.ladder;
+        if (displayEl) displayEl.textContent = cfg.display;
+        if (inlineEl) inlineEl.textContent = key;
+        tabs.forEach((tab) => {
+          const active = tab.getAttribute('data-scale') === key;
+          tab.setAttribute('aria-selected', String(active));
+          tab.className = active
+            ? 'ctrl-xlarge px-md py-sm rounded-control bg-surface border border-border text-ink font-semibold fs-body-sm'
+            : 'ctrl-xlarge px-md py-sm rounded-control text-muted fs-body-sm hover:text-ink';
+        });
+      }
+
+      tabs.forEach((tab) => tab.addEventListener('click', () => applyScale(tab.getAttribute('data-scale'))));
+      document.getElementById('btn-reset-scale')?.addEventListener('click', () => applyScale('standard'));
+      const saveBtn = document.getElementById('btn-save-scale');
+      saveBtn?.addEventListener('click', () => {
+        saveBtn.textContent = '已保存缩放';
+        setTimeout(() => { saveBtn.textContent = '保存缩放'; }, 1600);
+      });
+
+      const taskStatus = document.getElementById('task-status-label');
+      document.getElementById('btn-defer')?.addEventListener('click', () => {
+        if (!taskStatus) return;
+        taskStatus.textContent = '已暂缓执行 · 保留草稿';
+        taskStatus.className = 'fs-sm text-muted font-semibold tabular-nums';
+      });
+      document.getElementById('btn-approve')?.addEventListener('click', () => {
+        if (!taskStatus) return;
+        taskStatus.textContent = '已批准写入 · 执行中';
+        taskStatus.className = 'fs-sm text-success font-semibold tabular-nums';
+      });
+    })();
+  </script>
+
+
+</body></html>
