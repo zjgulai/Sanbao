@@ -79,6 +79,7 @@ const REQUIRED_SAGE_CHECKS = [
   'stitch-surface-alignment-selftest',
   'stitch-baseline-integrity',
   'stitch-baseline-integrity-selftest',
+  'visual-fidelity-selftest',
   'ui-terminology',
   'craft-27',
   'ipc-security',

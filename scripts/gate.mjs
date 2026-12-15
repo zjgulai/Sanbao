@@ -954,6 +954,18 @@ const CHECKS = [
     },
   },
   {
+    name: 'visual-fidelity-selftest',
+    remediation:
+      '跑 node --test scripts/visual-fidelity/compare.test.mjs：视觉对比器必须有区分力。'
+      + '同图自比必须绿、1 LSB 差必须绿、整屏纯色必须标 flat 且不给 1.000；'
+      + '换主导色 / 水平位移（grid=4）/ alpha 变化必须红；尺寸不符、非 PNG、截断 IDAT、'
+      + '缺阳性对照、阳性对照无区分力必须 invalid（退 2 而不是绿）。'
+      + '红了先分清是仪器坏了还是图真的不同——不要靠放宽阈值换绿（P-02）',
+    run() {
+      return runNodeTestFile('scripts/visual-fidelity/compare.test.mjs', '视觉对比器判据的反向自测失败')
+    },
+  },
+  {
     name: 'skill-and-mcp-security',
     remediation:
       '扫描 assets/experts 下全部 SKILL.md 与技能脚本的四层静态安全红线（零宽/Bidi 控制字符与 HTML 注释提示注入、'
@@ -1081,6 +1093,7 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'stitch-surface-alignment-selftest',
   'stitch-baseline-integrity',
   'stitch-baseline-integrity-selftest',
+  'visual-fidelity-selftest',
   'ui-terminology',
   'craft-27',
   'ipc-security',
