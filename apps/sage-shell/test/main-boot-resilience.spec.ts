@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
+import { dirname, join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { rmSync } from 'node:fs'
 
 const electronMock = vi.hoisted(() => {
   const listeners = new Map<string, Set<(...args: unknown[]) => void>>()
   const app = {
     relaunch: vi.fn(),
     exit: vi.fn(),
+    setPath: vi.fn(),
+    setAppLogsPath: vi.fn(),
     whenReady: vi.fn(async () => undefined),
     on(event: string, listener: (...args: unknown[]) => void) {
       const bucket = listeners.get(event) ?? new Set<(...args: unknown[]) => void>()
@@ -48,7 +53,7 @@ vi.mock('electron', () => ({
   shell: { showItemInFolder: () => undefined },
 }))
 
-import { bindMainQuitLifecycle, installElectronStartupQuitGuard, requireUpdateDrainReleased } from '../src/main/main-boot-resilience.js'
+import { bindMainQuitLifecycle, configurePreLockElectronPaths, installElectronStartupQuitGuard, requireUpdateDrainReleased } from '../src/main/main-boot-resilience.js'
 import { handleBootFailureShutdown } from '../src/main/shell/root-lifecycle.js'
 import { createStartupOwnerRegistry } from '../src/main/shell/startup-quit-guard.js'
 
@@ -119,6 +124,21 @@ describe('main quit lifecycle relaunch discipline', () => {
     await vi.waitFor(() => expect(electronMock.app.exit).toHaveBeenCalledWith(1))
     expect(electronMock.app.relaunch).not.toHaveBeenCalled()
     expect(quitHarness.events).not.toContain('release')
+  })
+
+  it('isolates pre-lock Electron storage paths outside the Sage root', () => {
+    electronMock.app.setPath.mockClear()
+    electronMock.app.setAppLogsPath.mockClear()
+    const root = join(tmpdir(), 'sage-pre-lock-test-root')
+    configurePreLockElectronPaths({ root } as Parameters<typeof configurePreLockElectronPaths>[0])
+    const calls = electronMock.app.setPath.mock.calls as unknown as Array<[string, string]>
+    const userData = calls.find(([name]) => name === 'userData')?.[1]
+    expect(userData).toBeDefined()
+    expect(userData!.startsWith(root)).toBe(false)
+    expect(userData).toContain('sage-pre-lock')
+    expect(calls.map(([name]) => name).sort()).toEqual(['crashDumps', 'sessionData', 'userData'])
+    expect(electronMock.app.setAppLogsPath).toHaveBeenCalledTimes(1)
+    rmSync(dirname(userData!), { recursive: true, force: true })
   })
 
   it('requireUpdateDrainReleased requires an explicit released result', async () => {

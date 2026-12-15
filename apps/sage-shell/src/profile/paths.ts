@@ -265,6 +265,31 @@ export function assertSageRootIsolatedFromLegacyDsh(
 }
 
 /**
+ * Read-only root preflight plus the minimum fresh-root creation needed before the exclusive
+ * startup lock can be attempted. An existing root is never chmodded, populated, or otherwise
+ * mutated here: stale-lock refusal and recovery dialogs must observe the old root unchanged.
+ * Call `ensureSageDirectoriesSync` only after `acquireStartupLock` wins.
+ */
+export function prepareSageRootForLockSync(paths: SagePaths): void {
+  const rootExists = existsSync(paths.root)
+  if (rootExists) assertDirectorySync(paths.root)
+  assertSafeRoot(canonicalPathBeforeCreation(paths.root), legacyDshRootOf(paths))
+  assertSageRootIsolatedFromLegacyDsh(paths)
+  if (!rootExists) {
+    mkdirSync(paths.root, { recursive: true, mode: 0o700 })
+    assertDirectorySync(paths.root)
+  }
+  const physicalRoot = realpathSync(paths.root)
+  for (const directory of ownedDirectories(paths).slice(1)) {
+    if (!existsSync(directory)) continue
+    assertDirectorySync(directory)
+    if (!isInside(physicalRoot, realpathSync(directory))) {
+      throw new Error(`sage shell: Sage directory escapes its root: ${directory}`)
+    }
+  }
+}
+
+/**
  * Synchronously establish the full Sage-owned directory tree before Electron
  * is ready. It is the only safe pre-ready directory primitive: it rejects a
  * root or child redirected through a symlink before callers configure paths.

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -10,6 +10,7 @@ import {
   ensureSageDirectories,
   ensureSageDirectoriesSync,
   generationProfileDir,
+  prepareSageRootForLockSync,
   readActiveProfile,
   resolveSagePaths,
 } from '../src/profile/paths.js'
@@ -106,6 +107,55 @@ describe('Sage profile paths', () => {
 
     expect(() => ensureSageDirectoriesSync(paths)).toThrow(/legacy/u)
     expect(existsSync(sageRoot)).toBe(false)
+  })
+
+  it('prepares an existing root for locking without creating directories or changing bytes and modes', () => {
+    const root = temporary('prepare-existing')
+    mkdirSync(root, { recursive: true })
+    chmodSync(root, 0o755)
+    writeFileSync(join(root, 'legacy.txt'), 'legacy bytes\n')
+    const paths = resolveSagePaths({ home: temporary('prepare-home'), root })
+    const before = {
+      mode: statSync(root).mode & 0o777,
+      entries: readdirSync(root).sort(),
+      bytes: readFileSync(join(root, 'legacy.txt'), 'utf8'),
+    }
+
+    prepareSageRootForLockSync(paths)
+
+    expect(statSync(root).mode & 0o777).toBe(before.mode)
+    expect(readdirSync(root).sort()).toEqual(before.entries)
+    expect(readFileSync(join(root, 'legacy.txt'), 'utf8')).toBe(before.bytes)
+    expect(existsSync(paths.electronUserDataDir)).toBe(false)
+  })
+
+  it('creates only the root directory needed for lock acquisition on a fresh path', () => {
+    const root = temporary('prepare-fresh')
+    const paths = resolveSagePaths({ home: temporary('prepare-fresh-home'), root })
+
+    prepareSageRootForLockSync(paths)
+
+    expect(statSync(root).mode & 0o777).toBe(0o700)
+    expect(readdirSync(root)).toEqual([])
+    expect(existsSync(paths.electronUserDataDir)).toBe(false)
+    expect(existsSync(paths.harnessHome)).toBe(false)
+  })
+
+  it('rejects symlinked roots and parents before lock preparation creates anything', () => {
+    const target = temporary('prepare-symlink-target')
+    const rootLink = temporary('prepare-root-link')
+    mkdirSync(target, { recursive: true })
+    symlinkSync(target, rootLink)
+    expect(() => prepareSageRootForLockSync(resolveSagePaths({ home: temporary('prepare-home-1'), root: rootLink })))
+      .toThrow(/symlink/u)
+    expect(readdirSync(target)).toEqual([])
+
+    const alias = temporary('prepare-parent-link')
+    symlinkSync(target, alias)
+    const childRoot = join(alias, 'Sage')
+    expect(() => prepareSageRootForLockSync(resolveSagePaths({ home: temporary('prepare-home-2'), root: childRoot })))
+      .toThrow(/symlink/u)
+    expect(existsSync(join(target, 'Sage'))).toBe(false)
   })
 
   it('treats a missing active pointer as not materialized and malformed pointers as failures', async () => {

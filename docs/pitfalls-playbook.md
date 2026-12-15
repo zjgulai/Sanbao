@@ -1932,6 +1932,6 @@
 
 - **症状**：用户安装新版后弹出 `Sage 无法启动 busy（pid X）锁文件 …/root-lock.json`，而该 PID 实际已不存在；或窗口恢复耗尽、重启 Host、自动更新在 `lock-kept` 后仍 `app.relaunch()`，新进程立刻被前驱残留锁拒启。
 - **根因类**：P-02/P-04/P-88 同族。`acquireStartupLock` 漏传 `isProcessAlive` 使死 PID 残骸默认按活体处理；`before-quit` 仅在 `main()` 末尾注册，启动期退出与 `app.exit` 绕过排空；`lock-kept` 后无条件重启叠加出永久自砖。
-- **已落地机制**：`gate:sage-shell-quality`（test 段跑 `root-lock.spec.ts`、`root-lock-recovery.spec.ts`、`main-boot-resilience.spec.ts` 覆盖活体/死 PID/PID 复用分类、EPERM fail-closed、只读恢复弹窗、启动 owner 排空与持久化关闭先于释锁、启动期退出守卫 handoff 与 `lock-kept` 禁启）与 `script:apps/sage-shell/test/root-lock-recovery.spec.ts`。
+- **已落地机制**：`gate:sage-shell-quality`（test 段跑 `root-lock.spec.ts`、`root-lock-recovery.spec.ts`、`main-boot-resilience.spec.ts` 覆盖活体/死 PID/PID 复用分类、EPERM fail-closed、只读恢复弹窗、启动 owner 排空与持久化关闭先于释锁、启动期退出守卫 handoff 与 `lock-kept` 禁启）与 `script:apps/sage-shell/test/root-lock-recovery.spec.ts`；`gate:sage-data-isolation` 顺序判据拦住取锁前 `ensureSageDirectoriesSync`/`configureElectronPaths` 与单实例锁写入旧根（ADR-0675）。
 - **下一版默认动作**：取锁成功后立即安装启动期退出守卫；释放根锁前必须排空启动 owner 并关闭持久化 store；启动期 quit 请求必须中止 `main()` 继续启动新 owner；任何 `app.relaunch` 前必须确认 `stopCoordinator.stop()` 返回 `released`；拒绝提示必须区分活体 `busy` 与死 PID 残留，且不得凭 PID 消失自动删锁或抢锁。
 

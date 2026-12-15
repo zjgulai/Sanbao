@@ -97,6 +97,12 @@ function checkPaths(paths, violations) {
   requirePattern(
     violations,
     paths,
+    /export function prepareSageRootForLockSync\s*\(/u,
+    PATHS_FILE + ' must provide the read-only pre-lock root preparation primitive',
+  )
+  requirePattern(
+    violations,
+    paths,
     /export async function ensureSageDirectories\s*\(/u,
     PATHS_FILE + ' must own explicit Sage directory creation',
   )
@@ -205,14 +211,20 @@ function checkElectronBootstrap(main, violations) {
   }
 
   const pathsPosition = bootstrap.search(/const paths\s*=\s*resolveSagePaths\s*\(/u)
+  const preLockConfigurePosition = bootstrap.search(/configurePreLockElectronPaths\(\s*paths\s*\)/u)
+  const preparePosition = bootstrap.search(/prepareSageRootForLockSync\(\s*paths\s*\)/u)
+  const lockPosition = bootstrap.search(/acquireStartupLock\(\s*paths\.root\s*\)/u)
   const configurePosition = bootstrap.search(/configureElectronPaths\(\s*paths\s*\)/u)
   const ensurePosition = bootstrap.search(/ensureSageDirectoriesSync\(\s*paths\s*\)/u)
   const readyPosition = bootstrap.search(/await\s+app\.whenReady\s*\(\s*\)/u)
   const firstAwait = bootstrap.search(/\bawait\b/u)
-  if (pathsPosition === -1 || configurePosition === -1 || ensurePosition === -1 || readyPosition === -1
-    || firstAwait === -1 || !(pathsPosition < ensurePosition && ensurePosition < configurePosition
+  if (pathsPosition === -1 || preLockConfigurePosition === -1 || preparePosition === -1 || lockPosition === -1
+    || configurePosition === -1 || ensurePosition === -1 || readyPosition === -1
+    || firstAwait === -1 || !(pathsPosition < preLockConfigurePosition && preLockConfigurePosition < firstAwait
+      && pathsPosition < preparePosition && preparePosition < lockPosition
+      && lockPosition < ensurePosition && ensurePosition < configurePosition
       && configurePosition < readyPosition && ensurePosition < firstAwait && configurePosition < firstAwait)) {
-    violations.push(MAIN_FILE + ' must synchronously create and configure Sage Electron paths before its first await and before app.whenReady()')
+    violations.push(MAIN_FILE + ' must isolate pre-lock Electron paths and preflight the root, acquire the lock before directory writes, and bind real Electron paths before its first await and app.whenReady()')
   }
 }
 

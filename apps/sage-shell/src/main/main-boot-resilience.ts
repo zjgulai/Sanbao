@@ -3,6 +3,7 @@
  */
 import { createHash } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
@@ -181,6 +182,27 @@ export async function refuseDuplicateRootLaunch(refusal: StartupLockRefusal, pat
     exit: (code) => { app.exit(code) },
     writeLog: writeMainBootLog,
   })
+}
+
+/** Point Electron's pre-lock storage at an isolated temp directory before single-instance
+ *  locking. Requesting the singleton lock writes `Singleton*` into `userData`; keeping that
+ *  outside the Sage root makes stale-lock refusal and recovery dialogs leave the old root
+ *  untouched. The real root paths are installed by `configureElectronPaths` only after the
+ *  exclusive root lock is won. */
+export function configurePreLockElectronPaths(paths: SagePaths): void {
+  const key = createHash('sha256').update(paths.root).digest('hex').slice(0, 24)
+  const base = join(tmpdir(), 'sage-pre-lock', key)
+  const userData = join(base, 'user-data')
+  const sessionData = join(base, 'session-data')
+  const crashDumps = join(base, 'crash-dumps')
+  const logs = join(base, 'logs')
+  for (const directory of [base, userData, sessionData, crashDumps, logs]) {
+    mkdirSync(directory, { recursive: true, mode: 0o700 })
+  }
+  app.setPath('userData', userData)
+  app.setPath('sessionData', sessionData)
+  app.setPath('crashDumps', crashDumps)
+  app.setAppLogsPath(logs)
 }
 
 export interface ElectronStartupQuitGuard {

@@ -17,7 +17,7 @@ import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startu
 import { createMainAutoUpdater } from './shell/auto-updater.js'
 import { createRootLifecycleController, handleBootFailureShutdown } from './shell/root-lifecycle.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
 import { enterOfflineSovereignSession } from './authority/offline-sovereignty.js'
-import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
+import { ensureSageDirectoriesSync, prepareSageRootForLockSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
 import { reconcileGenerationPairingAtBoot } from './runtime/generation-remint.js'; import { createWave2StorageRuntime } from './runtime/wave2-storage-runtime.js'; import { runStartupSchemaMigration } from './migration/startup-schema-migration.js'
 import { assertBundledProfileAdmissibleSync } from '../profile/bundled-profile.js'
 import { collectProtectedRoots } from '../profile/root-identity.js'
@@ -85,7 +85,7 @@ import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
 import { readWorkspaceList, verifyWorkspacePathRealpath } from './workspace/workspace-list.js'
 import { resolveSageElectronPaths } from './runtime/runtime.js'
-import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, installElectronStartupQuitGuard, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, requireUpdateDrainReleased, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type ElectronStartupQuitGuard } from './main-boot-resilience.js'
+import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, configurePreLockElectronPaths, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, installElectronStartupQuitGuard, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, requireUpdateDrainReleased, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type ElectronStartupQuitGuard } from './main-boot-resilience.js'
 import { routeSchemeRequest } from './route.js'
 import { FramePolicy } from './shell/frame-policy.js'
 import { verifySageServiceCaller } from './appservice-binding.js'
@@ -1614,8 +1614,7 @@ async function bootstrap(): Promise<void> {
     app.exit(2)
     return
   }
-  ensureSageDirectoriesSync(paths)
-  configureElectronPaths(paths)
+  configurePreLockElectronPaths(paths)
   // Keep Chromium renderer V8 semi-space compact and disable idle ~45 MB spare renderer.
   app.commandLine.appendSwitch('js-flags', '--max-semi-space-size=4')
   app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess')
@@ -1627,7 +1626,11 @@ async function bootstrap(): Promise<void> {
   }
   // BUG-1.6e: acquire exclusive root lock BEFORE any disk-mutating boot step (boot attempts,
   // profile reconcile, trial provisioning, generation pairing).
-  const rootLock = acquireStartupLock(paths.root); if (rootLock.state === 'refused') return refuseDuplicateRootLaunch(rootLock, paths); const startup = installElectronStartupQuitGuard(() => activeHostForShutdown); startupQuitGuard = startup
+  prepareSageRootForLockSync(paths)
+  const rootLock = acquireStartupLock(paths.root)
+  if (rootLock.state === 'refused') return refuseDuplicateRootLaunch(rootLock, paths)
+  ensureSageDirectoriesSync(paths); configureElectronPaths(paths)
+  const startup = installElectronStartupQuitGuard(() => activeHostForShutdown); startupQuitGuard = startup
   const schemaMigration = runStartupSchemaMigration(paths); if (schemaMigration.state === 'refused-invalid-seal' || schemaMigration.state === 'rolled-back' || schemaMigration.state === 'migrated') writeMainBootLog(`schema migration: ${schemaMigration.state}`); const rootAdmitted = await enforceElectronStartupRootGate(paths, trialScope.mode === 'active'); if (startup.isQuitRequested()) return
   if (!rootAdmitted) return
   sageBootPaths = paths; recordBootAttempt(paths)

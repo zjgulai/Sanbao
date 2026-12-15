@@ -31,7 +31,7 @@ export async function ensureSageDirectories(paths) {
   const legacyDshRoot = legacyDshRootOf(paths)
   assertSafeRoot(realRoot, legacyDshRoot)
 }
-export function ensureSageDirectoriesSync(paths) { return paths }
+export function ensureSageDirectoriesSync(paths) { return paths }\nexport function prepareSageRootForLockSync(paths) { return paths }
 function legacyDshRootOf(paths) {
   const physicalHome = paths.home
   return join(physicalHome, '.dsh')
@@ -72,6 +72,10 @@ function configureElectronPaths(paths) {
 }
 async function bootstrap() {
   const paths = resolveSagePaths({ home: homedir() })
+  configurePreLockElectronPaths(paths)
+  prepareSageRootForLockSync(paths)
+  const rootLock = acquireStartupLock(paths.root)
+  if (rootLock.state === 'refused') return
   ensureSageDirectoriesSync(paths)
   configureElectronPaths(paths)
   await app.whenReady()
@@ -283,6 +287,14 @@ test('rejects every pre-ready Electron storage configuration regression', () => 
     files: withSource(MAIN_FILE, (text) => text.replace('ensureSageDirectoriesSync(paths)', 'ensureSageDirectories(paths)')),
   })
   assertRejected(noSyncDirectoryPreparation, 'synchronous directory preparation')
+
+  const directoriesBeforeLock = checkSageDataIsolation({
+    files: withSource(MAIN_FILE, (text) => text.replace(
+      '  prepareSageRootForLockSync(paths)\n  const rootLock = acquireStartupLock(paths.root)\n  if (rootLock.state === \'refused\') return\n  ensureSageDirectoriesSync(paths)',
+      '  ensureSageDirectoriesSync(paths)\n  prepareSageRootForLockSync(paths)\n  const rootLock = acquireStartupLock(paths.root)\n  if (rootLock.state === \'refused\') return',
+    )),
+  })
+  assertRejected(directoriesBeforeLock, 'directory writes before root lock')
 })
 
 test('rejects a weakened Sage-root legacy guard', () => {

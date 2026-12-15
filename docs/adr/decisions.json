@@ -26784,6 +26784,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0675",
+      "title": "ADR-0675 · 取锁前只读根预检与恢复隔离 Electron 路径",
+      "status": "accepted（2026-12-15）",
+      "date": "2026-12-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "paths.ts 新增 prepareSageRootForLockSync(paths)，取锁前只做只读根预检并仅在根不存在时创建根目录，不对既有根或子目录执行 mkdir/chmod；ensureSageDirectoriesSync 仅在 acquireStartupLock 成功后调用。",
+          "constraints": [
+            "existing root and child directories must not be mkdir/chmod before the exclusive root lock is held",
+            "fresh root creation is limited to the root directory needed for root-lock.json"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "configurePreLockElectronPaths(paths) 在 requestSingleInstanceLock 前把 Electron userData/sessionData/crashDumps/logs 指向按 roots 哈希隔离的 OS 临时目录，取锁成功后再调用 ensureSageDirectoriesSync 与 configureElectronPaths 绑定真实根。",
+          "constraints": [
+            "requestSingleInstanceLock and refusal dialogs must not write under the old Sage root",
+            "bind real root Electron paths after lock success and before the first bootstrap await / app.whenReady"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "sage-data-isolation 门禁校验 pre-lock 路径配置、只读准备、取锁、目录创建与真实 Electron 路径绑定的顺序，并在自测中对 ensure 早于 lock 的漂移判红。",
+          "constraints": [
+            "main/index.ts bootstrap order drift must fail the sage-data-isolation gate"
+          ]
+        }
+      ]
     }
   ]
 }
