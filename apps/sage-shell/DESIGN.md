@@ -43,6 +43,15 @@ colors:
   dark-success-soft: "#17261f"
   dark-warning-soft: "#282015"
   dark-danger-soft: "#2a1919"
+  # ADR-0653 follow-up (2026-12-16): the dark surface was missing 6 keys that the
+  # prototype dark block already defines. Values are measured from the prototype
+  # [data-sage-style="fashion-editorial"].dark block — not chosen.
+  dark-border: "#342f29"
+  dark-border-tertiary: "#25221d"
+  dark-faint: "#9c9589"
+  dark-on-brand: "#111111"
+  dark-primary-hover: "#dcd7ce"
+  dark-unread: "#f25f71"
   # ADR-0653 follow-up (2026-12-16): disabled pair promoted from prose rule
   # (see Craft & De-Noising Addendum §2 and Quick Audit Gate) to first-class tokens.
   # Values are aliases of `raised` / `faint` per surface, verified AA >= 4.5:1.

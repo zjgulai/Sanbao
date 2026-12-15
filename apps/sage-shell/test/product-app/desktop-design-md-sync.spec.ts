@@ -28,52 +28,38 @@ function parseFrontmatterColors(md: string): Record<string, string> {
 const NON_COLOR_ROLES: ReadonlySet<string> = new Set(['radius', 'shadow', 'spacing', 'motion'])
 
 /**
- * 暗面待对齐清单（2026-12-16 实测）。
+ * 暗面待对齐清单（2026-12-16）。
  *
- * 默认主题的**明面** 42 个颜色角色已全部可追溯（缺口 0）。**暗面**有 8 个角色的实现值与
- * 权威值不等，分两类：
+ * 默认主题的**明面** 42 个颜色角色已全部可追溯（缺口 0）。**暗面**原有 8 个角色的实现值与
+ * 权威值不等，已于 2026-12-16 经用户签认全部对齐：
  *
  * - 5 个是「同义键不同值」：`bubble` / `action-hover` / `brand-action-hover` / `attachment` /
- *   `canvas-tertiary`。它们在明面是某权威键的别名，暗面理应沿用同义权威键，但当前实现用的是
- *   另一套值（例如 `action-hover` 明面 = `border`，暗面实现 `#ded8ce` 而权威 `dark-border`
- *   是 `#342f29`）。对齐它们是**可见的视觉变更**（`bubble` 26 处、`action-hover` 9 处），
- *   需经设计侧确认后另票执行。
- * - 3 个是「暗面品牌色语义分歧」：`brand-border` / `brand-action` / `accent` 用未读红系
- *   （`#c8102e` / `#c81e34`），而权威 `dark-brand` 是粉红 `#f25f71`。
+ *   `canvas-tertiary`。它们在明面是某权威键的别名，暗面沿用同义权威键。
+ * - 3 个是「暗面品牌色语义分歧」：`brand-border` / `brand-action` / `accent` 原用未读红系
+ *   （`#c8102e` / `#c81e34`），权威 `dark-brand` 是粉红 `#f25f71`；用户裁定改实现对齐
+ *   `dark-brand`。
+ *
+ * `action-hover` 的权威目标是 `dark-primary-hover`（**不是** `dark-border`）：画板暗面块的实心
+ * 按钮三元组是 `primary` #f3f0ea / `primary-hover` #dcd7ce / `on-primary` #111111，实现的
+ * `action` #f3f0ea 已等于 `primary`，故其 hover 档对应 `primary-hover`。若取 `dark-border`
+ * #342f29，`action-text` #111111 对它只有 1.42:1（FAIL），且会把实心按钮的 hover 变成深底深字。
  *
  * 另有 6 个暗面键（`dark-border` / `dark-border-tertiary` / `dark-faint` / `dark-on-brand` /
- * `dark-primary-hover` / `dark-unread`）在 DESIGN.md 尚未收录——值取自画板暗色块，非自造；
- * 已随 `sage_desktop_2.7_design.md.v3` 提交到设计侧，尚未回写仓内。
+ * `dark-primary-hover` / `dark-unread`）在 DESIGN.md 尚未收录——值取自画板暗色块，非自造。
  *
- * 本清单**不是**放行名单：每条目都写死了当前实现值与目标权威键/值，任一边被改都判红。
- * 清空本清单时，上面的用例自动升级为暗面全量严格断言。
+ * **本清单现为空**：暗面已与 DESIGN.md 逐角色对齐，上面的用例对暗面执行**全量严格断言**。
+ * 若日后有角色再次偏离，它会当场判红——不再有「待对齐」这个兜底口。
  */
-const DARK_ALIGNMENT_PENDING: Readonly<Record<string, { current: string; targetKey: string; targetValue: string }>> = Object.freeze({
-  bubble: { current: '#25211d', targetKey: 'dark-sidebar', targetValue: '#161412' },
-  'action-hover': { current: '#ded8ce', targetKey: 'dark-border', targetValue: '#342f29' },
-  'brand-action-hover': { current: '#a80d26', targetKey: 'dark-primary-hover', targetValue: '#dcd7ce' },
-  attachment: { current: '#211e1b', targetKey: 'dark-overlay', targetValue: '#2b2722' },
-  'canvas-tertiary': { current: '#8f8a82', targetKey: 'dark-faint', targetValue: '#9c9589' },
-  'brand-border': { current: '#c8102e', targetKey: 'dark-brand', targetValue: '#f25f71' },
-  'brand-action': { current: '#c8102e', targetKey: 'dark-brand', targetValue: '#f25f71' },
-  accent: { current: '#c81e34', targetKey: 'dark-brand', targetValue: '#f25f71' },
-})
+const DARK_ALIGNMENT_PENDING: Readonly<Record<string, { current: string; targetKey: string; targetValue: string }>> = Object.freeze({})
 
 /**
  * 尚未收录进 DESIGN.md 的暗面键（2026-12-16 实测）。
  *
  * 画板暗色块 `[data-sage-style="fashion-editorial"].dark` **已有**这些值，但文档未收录，
  * 于是暗面实现回落到明面键。值全部取自画板，非自造；已随 `sage_desktop_2.7_design.md.v3`
- * 提交到设计侧，待回写后本清单自动清空。
+ * 提交到设计侧，**现已回写进仓内 DESIGN.md**，本清单随之清空。
  */
-const DARK_KEY_PENDING: ReadonlyMap<string, string> = new Map([
-  ['dark-border', '#342f29'],
-  ['dark-border-tertiary', '#25221d'],
-  ['dark-faint', '#9c9589'],
-  ['dark-on-brand', '#111111'],
-  ['dark-primary-hover', '#dcd7ce'],
-  ['dark-unread', '#f25f71'],
-])
+const DARK_KEY_PENDING: ReadonlyMap<string, string> = new Map([])
 
 /**
  * 角色 → 权威键的映射（2026-12-16，ADR-0653 后续）。
@@ -117,7 +103,7 @@ const DARK_ROLE_TO_DESIGN_KEY: Readonly<Record<string, string>> = Object.freeze(
   'brand-border': 'dark-brand',
   focus: 'dark-ink',
   action: 'dark-primary',
-  'action-hover': 'dark-border',
+  'action-hover': 'dark-primary-hover',
   'action-text': 'dark-on-primary',
   'brand-action': 'dark-brand',
   'brand-action-hover': 'dark-primary-hover',

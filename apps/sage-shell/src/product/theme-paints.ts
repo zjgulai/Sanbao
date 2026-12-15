@@ -22,7 +22,7 @@ export const SAGE_APPROVED_PAINTS: Readonly<Record<MatrixStyle, Readonly<Record<
   },
   'fashion-editorial': {
     light: { canvas: '#fbfaf7', sidebar: '#f3f0ea', ink: '#111111', muted: '#4f4a43', 'canvas-tertiary': '#656058', success: '#246e4f', warning: '#8d520e', primary: '#111111', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#ece8e0', link: '#111111', 'field-border': '#111111' },
-    dark: { canvas: '#0e0d0c', sidebar: '#161412', ink: '#f3f0ea', muted: '#bdb6aa', 'canvas-tertiary': '#8f8a82', success: '#5bb98c', warning: '#e0a458', primary: '#f3f0ea', 'primary-text': '#111111', unread: '#f25f71', 'unread-text': '#111111', attachment: '#211e1b', link: '#f3f0ea', 'field-border': '#f3f0ea' },
+    dark: { canvas: '#0e0d0c', sidebar: '#161412', ink: '#f3f0ea', muted: '#bdb6aa', 'canvas-tertiary': '#9c9589', success: '#5bb98c', warning: '#e0a458', primary: '#f3f0ea', 'primary-text': '#111111', unread: '#f25f71', 'unread-text': '#111111', attachment: '#2b2722', link: '#f3f0ea', 'field-border': '#f3f0ea' },
   },
   'comfortable-legible': {
     light: { canvas: '#ffffff', sidebar: '#f2f6f6', ink: '#0c1416', muted: '#3e4a48', 'canvas-tertiary': '#4e5f5c', success: '#2e7d5b', warning: '#9a5b13', primary: '#0f5e6b', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#efeee8', link: '#0f5e6b', 'field-border': '#0f5e6b' },

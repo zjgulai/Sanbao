@@ -709,12 +709,12 @@
           "opacity": 1
         },
         "tertiary": {
-          "value": "#8f8a82",
+          "value": "#9c9589",
           "property": "fills",
           "opacity": 1
         },
         "raised": {
-          "value": "#211e1b",
+          "value": "#2b2722",
           "property": "fills",
           "opacity": 1
         },
