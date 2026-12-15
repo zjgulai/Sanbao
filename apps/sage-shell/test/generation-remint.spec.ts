@@ -36,6 +36,7 @@ import {
   localPatchDigest,
   prepareGenerationRemint,
   readRemintContext,
+  reconcileGenerationPairingAtBoot,
   remintGenerationName,
 } from '../src/main/runtime/generation-remint.js'
 
@@ -317,5 +318,33 @@ describe('generation-remint', () => {
       expect(context.context.localPatchSha256).toBe(localPatchDigest(PATCH_BYTES))
       expect(context.context.baseGeneration).toBe('sage-test-gen-1')
     }
+  })
+
+  it('boot reconcile logs bundled profile existing when an active remint base still matches the template', async () => {
+    const { root, paths } = fixture()
+    await seedGeneration(paths, 'sage-test-gen-1', { 'alpha.txt': 'alpha' })
+    await applyLocalPatchRemint(
+      { paths, patchBytes: PATCH_BYTES, writePatch: writePatch(paths, PATCH_BYTES) },
+      { now: () => NOW, minter: mintOverlay() },
+    )
+    const templateRoot = join(root, 'template')
+    await mkdir(templateRoot, { recursive: true })
+    await writeFile(join(templateRoot, 'template-manifest.json'), `${JSON.stringify({
+      schemaVersion: 'sage.bundled-profile-template.v1',
+      generation: 'sage-test-gen-1',
+      profileManifestSha256: 'a'.repeat(64),
+      runtimeArtifactAttestationSha256: 'b'.repeat(64),
+      ownedProfileDigest: `sha256:${'c'.repeat(64)}`,
+      artifactAttestationDigest: `sha256:${'d'.repeat(64)}`,
+    }, null, 2)}\n`)
+    const lines: string[] = []
+    await reconcileGenerationPairingAtBoot({
+      paths,
+      templateRoot,
+      packaged: true,
+      write: (line) => { lines.push(line) },
+    })
+    expect(lines.join('')).toContain('sage shell: bundled profile existing\n')
+    expect(lines.join('')).not.toContain('sage shell: bundled profile installed\n')
   })
 })

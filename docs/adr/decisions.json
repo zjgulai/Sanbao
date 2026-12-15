@@ -26695,6 +26695,22 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0672",
+      "title": "ADR-0672 · 打包态 remint lineage 重启保留 `bundled profile existing` 就绪标记",
+      "status": "accepted（2026-12-15）",
+      "date": "2026-12-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "打包态 remint lineage 的 base generation 仍等于出厂模板时跳过 installBundledProfileTemplate 并输出 sage shell: bundled profile existing 就绪标记，保持 accept-dmg 启动判据且不回退 remint 指针。",
+          "constraints": [
+            "keep skipping installBundledProfileTemplate when templateMoved is false",
+            "do not relax accept-dmg classifyLaunchLog existing-marker contract"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -551,6 +551,12 @@ export async function reconcileGenerationPairingAtBoot(input: {
         templateRoot: input.templateRoot,
       })
       write(`sage shell: bundled profile ${profile.state}\n`)
+    } else {
+      // A reminted generation whose base still matches the shipped template is already
+      // installed and must not be upgraded back to it (ADR-0518 D3). Keep the existing
+      // launch-readiness marker so packaging acceptance observes the same contract as a
+      // plain installed profile.
+      write('sage shell: bundled profile existing\n')
     }
   }
   const ensured = await ensureGenerationPairing({ paths: input.paths })
