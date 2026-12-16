@@ -31,6 +31,8 @@ import {
  *    `raised` / `faint` 规则；`dark` 取 `desktop-design-md-sync.spec.ts` 的
  *    `DARK_ROLE_TO_DESIGN_KEY` + 同样的 disabled 规则。与 2026-12-16 审计表 A（同名
  *    78 漂移）+ 表 B（别名 136 漂移）的 per-mode 口径一致。
+ * 5. 主题特例（2026-12-16 用户裁定）：`sharp-electric` 的 `accent` 是 acid-lime，映射到
+ *    权威 `accent-lime`，不是 `brand`。
  * 5. 分母写死：每个表面实际核对的格数必须等于 `EXPECTED_CHECKED_BY_SURFACE`，缩分母
  *    （漏角色、少表面、改别名表）必须判红（P-02）。
  *
@@ -163,7 +165,9 @@ function auditSurface(surface: string): { checked: number; drifts: DriftRow[] } 
   const drifts: DriftRow[] = []
   for (const role of Object.keys(resolved)) {
     if (NON_COLOR_ROLES.has(role)) continue
-    const authorityKey = alias[role] ?? role
+    const authorityKey = role === 'accent' && style === 'sharp-electric'
+      ? 'accent-lime'
+      : (alias[role] ?? role)
     // A2：主题块没有声明的键（从 :root 继承来的）不在本表面的射程内。
     if (!declared.has(authorityKey)) continue
 

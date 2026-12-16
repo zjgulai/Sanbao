@@ -29,7 +29,7 @@ export const SAGE_APPROVED_PAINTS: Readonly<Record<MatrixStyle, Readonly<Record<
     dark: { canvas: '#0c1416', sidebar: '#111c1e', ink: '#eaf1f0', muted: '#b7c6c4', 'canvas-tertiary': '#97a9a7', success: '#5bb98c', warning: '#e0a458', primary: '#58b4c4', 'primary-text': '#0c1416', unread: '#f25f71', 'unread-text': '#111111', attachment: '#19272a', link: '#8fd3dd', 'field-border': '#2a7f8d' },
   },
   'minimal-focus': {
-    light: { canvas: '#ffffff', sidebar: '#fafafa', ink: '#0a0a0a', muted: '#525252', 'canvas-tertiary': '#6b6b6b', success: '#2e7d5b', warning: '#9a5b13', primary: '#111111', 'primary-text': '#ffffff', unread: '#b53508', 'unread-text': '#ffffff', attachment: '#f2f2f2', link: '#111111', 'field-border': '#111111' },
-    dark: { canvas: '#0a0a0a', sidebar: '#111111', ink: '#f5f5f5', muted: '#a3a3a3', 'canvas-tertiary': '#8a8a8a', success: '#5bb98c', warning: '#e0a458', primary: '#ededed', 'primary-text': '#0a0a0a', unread: '#ff8a5c', 'unread-text': '#0a0a0a', attachment: '#1a1a1a', link: '#ededed', 'field-border': '#ededed' },
+    light: { canvas: '#ffffff', sidebar: '#f6f6f6', ink: '#0a0a0a', muted: '#474747', 'canvas-tertiary': '#616161', success: '#246e4f', warning: '#8d520e', primary: '#111111', 'primary-text': '#ffffff', unread: '#b53508', 'unread-text': '#ffffff', attachment: '#e5e5e5', link: '#0a0a0a', 'field-border': '#0a0a0a' },
+    dark: { canvas: '#0a0a0a', sidebar: '#121212', ink: '#f5f5f5', muted: '#b8b8b8', 'canvas-tertiary': '#9b9b9b', success: '#5bb98c', warning: '#e0a458', primary: '#f5f5f5', 'primary-text': '#0a0a0a', unread: '#ff8a5c', 'unread-text': '#0a0a0a', attachment: '#2c2c2c', link: '#f5f5f5', 'field-border': '#f5f5f5' },
   },
 }
