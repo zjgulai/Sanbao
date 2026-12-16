@@ -107,7 +107,7 @@
           "opacity": 1
         },
         "sidebar": {
-          "value": "#f6f5ff",
+          "value": "#f4f3fa",
           "property": "fills",
           "opacity": 1
         },
@@ -122,17 +122,17 @@
           "opacity": 1
         },
         "muted": {
-          "value": "#4a4766",
+          "value": "#423f54",
           "property": "fills",
           "opacity": 1
         },
         "tertiary": {
-          "value": "#625e7a",
+          "value": "#5c5870",
           "property": "fills",
           "opacity": 1
         },
         "raised": {
-          "value": "#eeecfb",
+          "value": "#e2dff3",
           "property": "fills",
           "opacity": 1
         },
@@ -162,17 +162,17 @@
           "opacity": 1
         },
         "link": {
-          "value": "#5b3df5",
+          "value": "#0b0a14",
           "property": "fills",
           "opacity": 1
         },
         "success": {
-          "value": "#2e7d5b",
+          "value": "#1f6f50",
           "property": "fills",
           "opacity": 1
         },
         "warning": {
-          "value": "#9a5b13",
+          "value": "#8d520e",
           "property": "fills",
           "opacity": 1
         },
@@ -182,7 +182,7 @@
           "opacity": 1
         },
         "focusBorder": {
-          "value": "#5b3df5",
+          "value": "#0b0a14",
           "property": "strokes",
           "opacity": 1
         }
@@ -592,7 +592,7 @@
           "opacity": 1
         },
         "sidebar": {
-          "value": "#121022",
+          "value": "#121021",
           "property": "fills",
           "opacity": 1
         },
@@ -602,22 +602,22 @@
           "opacity": 1
         },
         "ink": {
-          "value": "#eeedfa",
+          "value": "#f2f0ff",
           "property": "fills",
           "opacity": 1
         },
         "muted": {
-          "value": "#b4b0d0",
+          "value": "#bdb8db",
           "property": "fills",
           "opacity": 1
         },
         "tertiary": {
-          "value": "#8e8aa8",
+          "value": "#9c96be",
           "property": "fills",
           "opacity": 1
         },
         "raised": {
-          "value": "#1c1931",
+          "value": "#2a2548",
           "property": "fills",
           "opacity": 1
         },
@@ -637,7 +637,7 @@
           "opacity": 1
         },
         "accentText": {
-          "value": "#111111",
+          "value": "#0b0a14",
           "property": "fills",
           "opacity": 1
         },
@@ -647,7 +647,7 @@
           "opacity": 1
         },
         "link": {
-          "value": "#b3a6ff",
+          "value": "#f2f0ff",
           "property": "fills",
           "opacity": 1
         },
@@ -667,7 +667,7 @@
           "opacity": 1
         },
         "focusBorder": {
-          "value": "#6a4df7",
+          "value": "#f2f0ff",
           "property": "strokes",
           "opacity": 1
         }

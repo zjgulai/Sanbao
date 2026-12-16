@@ -17,8 +17,8 @@ export const SAGE_APPROVED_PAINTS: Readonly<Record<MatrixStyle, Readonly<Record<
     dark: { canvas: '#0f151c', sidebar: '#141b24', ink: '#f0f4f8', muted: '#a7b4c2', 'canvas-tertiary': '#8593a3', success: '#5bb98c', warning: '#e0a458', primary: '#7aa3d9', 'primary-text': '#0f151c', unread: '#f25f71', 'unread-text': '#111111', attachment: '#1d2631', link: '#8fb0d6', 'field-border': '#4a76ad' },
   },
   'sharp-electric': {
-    light: { canvas: '#ffffff', sidebar: '#f6f5ff', ink: '#0b0a14', muted: '#4a4766', 'canvas-tertiary': '#625e7a', success: '#2e7d5b', warning: '#9a5b13', primary: '#5b3df5', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#eeecfb', link: '#5b3df5', 'field-border': '#5b3df5' },
-    dark: { canvas: '#0b0a14', sidebar: '#121022', ink: '#eeedfa', muted: '#b4b0d0', 'canvas-tertiary': '#8e8aa8', success: '#5bb98c', warning: '#e0a458', primary: '#a190ff', 'primary-text': '#0b0a14', unread: '#f25f71', 'unread-text': '#111111', attachment: '#1c1931', link: '#b3a6ff', 'field-border': '#6a4df7' },
+    light: { canvas: '#ffffff', sidebar: '#f4f3fa', ink: '#0b0a14', muted: '#423f54', 'canvas-tertiary': '#5c5870', success: '#1f6f50', warning: '#8d520e', primary: '#5b3df5', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#e2dff3', link: '#0b0a14', 'field-border': '#0b0a14' },
+    dark: { canvas: '#0b0a14', sidebar: '#121021', ink: '#f2f0ff', muted: '#bdb8db', 'canvas-tertiary': '#9c96be', success: '#5bb98c', warning: '#e0a458', primary: '#a190ff', 'primary-text': '#0b0a14', unread: '#f25f71', 'unread-text': '#0b0a14', attachment: '#2a2548', link: '#f2f0ff', 'field-border': '#f2f0ff' },
   },
   'fashion-editorial': {
     light: { canvas: '#fbfaf7', sidebar: '#f3f0ea', ink: '#111111', muted: '#4f4a43', 'canvas-tertiary': '#656058', success: '#246e4f', warning: '#8d520e', primary: '#111111', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#ece8e0', link: '#111111', 'field-border': '#111111' },

@@ -114,7 +114,7 @@ describe('the Sage style matrix', () => {
     // ADR-0653 (2026-12-12): fashion-editorial brand follows Stitch SageOS 2.7 DESIGN.md (#c81e34);
     // 2026-12-16: minimal-focus rows aligned to the online Stitch 2.7 authority (T-08 batch 1);
     // the other two rows still come from the Figma frames.
-    expect(SAGE_STYLE_OVERLAYS['sharp-electric']).toMatchObject({ canvas: '#ffffff', sidebar: '#f8f7ff', brand: '#6f5bf7', accent: '#cff240' })
+    expect(SAGE_STYLE_OVERLAYS['sharp-electric']).toMatchObject({ canvas: '#ffffff', sidebar: '#f8f7ff', brand: '#5b3df5', accent: '#c6f432' })
     expect(SAGE_STYLE_OVERLAYS['fashion-editorial']).toMatchObject({ canvas: '#fcfbf9', sidebar: '#f6f3ee', brand: '#c81e34' })
     expect(SAGE_STYLE_OVERLAYS['comfortable-legible']).toMatchObject({ canvas: '#ffffff', sidebar: '#f9f8f5', brand: '#0f5e6b' })
     expect(SAGE_STYLE_OVERLAYS['minimal-focus']).toMatchObject({ canvas: '#ffffff', sidebar: '#fbfbfb', accent: '#b53508' })
