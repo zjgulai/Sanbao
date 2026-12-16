@@ -47,4 +47,22 @@ describe('用户情绪分析 section availability', () => {
       expect(container.querySelector('[aria-label="Amazon 商品链接或 ASIN"]')).toBeNull()
     }
   })
+
+  it('treats Sage-2.0 sign-in and account refusals as connection problems', async () => {
+    for (const code of ['desktop-token-expired', 'desktop-token-unknown-key', 'desktop-account-not-linked',
+      'desktop-jwks-unavailable', 'ACCOUNT_UNAVAILABLE', 'ACCOUNT_REQUIRED']) {
+      const container = await render({ state: 'refused', code })
+      expect(container.querySelector(`[data-reason="${code}"]`), code).not.toBeNull()
+      expect(container.querySelector('[aria-label="Amazon 商品链接或 ASIN"]'), code).toBeNull()
+      expect(container.textContent, code).not.toContain('这次操作没成功')
+    }
+    for (const code of ['desktop-request-invalid', 'desktop-order-not-found', 'desktop-method-not-allowed']) {
+      const container = await render({ state: 'refused', code })
+      expect(container.querySelector('[data-reason]'), code).toBeNull()
+      expect(container.querySelector('[aria-label="Amazon 商品链接或 ASIN"]'), code).not.toBeNull()
+    }
+    const expired = await render({ state: 'refused', code: 'desktop-token-expired' })
+    expect(expired.textContent).toContain('登录状态已失效，请重新登录 Sage 账号')
+    expect(expired.textContent).toContain('登录已失效，请重新登录 Sage 账号')
+  })
 })

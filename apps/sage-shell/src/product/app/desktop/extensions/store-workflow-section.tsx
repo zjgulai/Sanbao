@@ -37,13 +37,26 @@ const REFUSAL_TITLE: Readonly<Record<string, string>> = {
 }
 
 /** Only these refusals mean the Store cannot be used at all. A run-history read that fails for
- *  another reason must not hide the quote form; each action reports its own refusal. */
+ *  another reason must not hide the quote form; each action reports its own refusal.
+ *  Sage-2.0 desktop-auth codes (`desktop-token-*`, `desktop-account-*`, …) pass through main
+ *  unchanged, so they are matched by prefix. */
 const CONNECTION_REFUSALS: ReadonlySet<string> = new Set([
-  ...Object.keys(REFUSAL_TITLE), 'cloud-root-closed', 'desktop-bearer-required',
+  ...Object.keys(REFUSAL_TITLE), 'cloud-root-closed', 'ACCOUNT_REQUIRED', 'ACCOUNT_UNAVAILABLE',
+  'desktop-bearer-required', 'desktop-auth-unconfigured', 'desktop-jwks-unavailable',
 ])
 
+function isConnectionRefusal(code: string): boolean {
+  return CONNECTION_REFUSALS.has(code) || code.startsWith('desktop-token-') || code.startsWith('desktop-account-')
+}
+
 function refusalTitle(code: string): string {
-  return REFUSAL_TITLE[code] ?? '用户情绪分析暂时不可用'
+  if (REFUSAL_TITLE[code] !== undefined) return REFUSAL_TITLE[code]
+  if (code === 'desktop-token-scope-denied') return '这个 Sage 账号没有使用云端 Store 的权限'
+  if (code.startsWith('desktop-token-') || code === 'desktop-bearer-required') return '登录状态已失效，请重新登录 Sage 账号'
+  if (code.startsWith('desktop-account-')) return '这个 Sage 账号还不能使用云端 Store'
+  if (code === 'ACCOUNT_REQUIRED' || code === 'ACCOUNT_UNAVAILABLE') return '计费账户状态已变化，请重新打开本页'
+  if (code === 'desktop-auth-unconfigured' || code === 'desktop-jwks-unavailable') return '云端登录服务暂时不可用'
+  return '用户情绪分析暂时不可用'
 }
 
 export interface StoreWorkflowSectionProps {
@@ -69,7 +82,7 @@ export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: Store
   const loadLibrary = useCallback(async () => {
     setProbe('loading')
     const result = await readStoreDeliverables()
-    setProbe(result.state === 'read' || !CONNECTION_REFUSALS.has(result.code) ? 'ready' : { code: result.code })
+    setProbe(result.state === 'read' || !isConnectionRefusal(result.code) ? 'ready' : { code: result.code })
   }, [])
 
   useEffect(() => { void loadLibrary() }, [loadLibrary])
