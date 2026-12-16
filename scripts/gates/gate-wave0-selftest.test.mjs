@@ -245,12 +245,37 @@ test('Craft v2.7：@layer 判红', () => {
 })
 
 test('Craft v2.7：#c6f432 作文字/细线色判红，作底色不判', () => {
-  for (const declaration of ['color: #c6f432', 'border-color: #c6f432', 'outline-color: #c6f432']) {
+  for (const declaration of ['color: #c6f432', 'border-color: #c6f432', 'outline-color: #c6f432', 'border: 1px solid #c6f432', "color: '#c6f432'"]) {
     const result = checkCraft27({ files: [{ path: 'apps/sage-shell/src/x.ts', text: `.a { ${declaration}; }` }] })
     assert.equal(result.passed, false, declaration)
   }
   const asGround = checkCraft27({ files: [{ path: 'apps/sage-shell/src/x.ts', text: ".a { background: '#c6f432'; }" }] })
   assert.equal(asGround.passed, true, asGround.violations.join(' | '))
+  // 同一 TS 对象里的前置 border 属性不得跨行匹配到后面的 accent: '#c6f432'
+  const multiEntry = checkCraft27({
+    files: [{
+      path: 'apps/sage-shell/src/theme-tokens.ts',
+      text: "const X = {\n  border: '#d5d1ea',\n  'border-tertiary': '#e7e4f4',\n  accent: '#c6f432',\n}",
+    }],
+  })
+  assert.equal(multiEntry.passed, true, multiEntry.violations.join(' | '))
+})
+
+test('Craft v2.7：函数逗号与多行值仍受红线约束，background-color 不误报', () => {
+  for (const text of [
+    '.a { color: var(--ink, #c6f432); }',
+    '.a { color: color-mix(in oklab, white 50%, #c6f432); }',
+    '.a { border: 1px\n solid #c6f432; }',
+    `const X = { 'border-color': '#c6f432' }`,
+  ]) {
+    assert.equal(checkCraft27({ files: [{ path: 'sample.ts', text }] }).passed, false, text)
+  }
+  for (const text of [
+    '.a { background-color: #c6f432; }',
+    `const X = { border: '#d5d1ea', accent: '#c6f432' }`,
+  ]) {
+    assert.equal(checkCraft27({ files: [{ path: 'sample.ts', text }] }).passed, true, text)
+  }
 })
 
 test('Craft v2.7：color-mix(in oklch) 判红，oklab 不判', () => {

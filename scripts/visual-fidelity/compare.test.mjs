@@ -29,6 +29,7 @@ import {
   sampleRegions,
 } from './compare-core.mjs'
 import { runComparison } from './compare.mjs'
+import { nodeCommand } from '../lib/real-node.mjs'
 
 /** 直接造 RGBA 图像对象（不经 PNG）。 */
 function makeImage(width, height, pixelAt) {
@@ -199,7 +200,8 @@ test('CLI --json 输出在管道下不被截断（曾因 process.stdout.write + 
   const realPath = 'assets/qoder-reference/screenshots/base-20261013-sh2/composer-drafted-mint-light-1270x919.png'
   if (!existsSync(realPath)) return // 资产缺失时跳过，不制造假绿
   const script = fileURLToPath(new URL('./compare.mjs', import.meta.url))
-  const result = spawnSync(process.execPath, [script, realPath, realPath, '--control', realPath, '--grid', '40', '--json'], { encoding: 'utf8' })
+  const { command, env } = nodeCommand()
+  const result = spawnSync(command, [script, realPath, realPath, '--control', realPath, '--grid', '40', '--json'], { encoding: 'utf8', env })
   assert.ok(result.stdout.length > 65_536, `预期输出大于 64KB 管道缓冲（实际 ${result.stdout.length} 字节）`)
   const parsed = JSON.parse(result.stdout) // 截断时这里会抛
   assert.equal(parsed.schema, 'sage.visual-fidelity.compare.v2')

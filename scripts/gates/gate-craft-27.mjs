@@ -44,9 +44,13 @@ const FORBIDDEN_OPACITY_VALUE = /opacity\s*:\s*(?:0?\.[45]0*|[45]0\s*%)\s*(?=[;}
 /** CSS `@layer`。 */
 const CSS_LAYER = /@layer\b/gu
 
-/** `#c6f432` 作文字/细线色。出现在 color / border / outline / text-* 声明里即违规。 */
+/**
+ * `#c6f432` 作文字/细线色。只匹配完整属性名，不把 background-color 当作 color。
+ * 值段可含换行与函数逗号，但不得跨到下一属性的冒号。
+ * 这既保留 var()/color-mix() 的检查，也不把 border 后的 accent 当作边框色。
+ */
 const SHARP_ELECTRIC_AS_INK =
-  /(?:color|border(?:-(?:top|right|bottom|left))?(?:-color)?|outline(?:-color)?|text-(?:color|decoration)|stroke|fill)\s*:\s*[^;{}]*#c6f432/giu
+  /(?<![\w-])(?:color|border(?:-(?:top|right|bottom|left))?(?:-color)?|outline(?:-color)?|text-(?:color|decoration)|stroke|fill)['"]?\s*:\s*[^;{}:]*#c6f432/giu
 
 /** 中性灰 `color-mix(in oklch, …)`。 */
 const OKLCH_COLOR_MIX = /color-mix\(\s*in\s+oklch/giu
