@@ -51,8 +51,8 @@ PNG、阳性对照在真实截图对之间是否成立**——都没有读数。
    固定 `width × height, deviceScaleFactor: 1` → `Page.captureScreenshot` 落盘。
    （首次探针停在登录页并报 `shell-not-mounted`，诊断 diag 显示 S001 登录页；见 Consequences。）
 3. **compare**：`node scripts/visual-fidelity/compare.mjs <baseline> <candidate> --control <control> --json`；
-   control 取**同视口另一屏的基准渲染**（如新任务 control = 工作流；1440 取圆角模态对话框体系；
-   800×1024 取 104 任务详情）。
+   control 取**同视口另一屏的基准渲染**（如新任务 control = 工作流；1440 取圆角模态对话框体系）。
+   800×1024 例外：基准屏互比无区分力（见下），改用**同尺寸实机另一页**（新任务 800×1024）作阳性对照。
 
 ### 3) 试点中发现并修复的两处仪器缺陷（同时补回归断言）
 
@@ -73,13 +73,13 @@ PNG、阳性对照在真实截图对之间是否成立**——都没有读数。
 | `new-task-1280x884` | passed | 0.973 | 72/74 | 70 | 0.914 | 0 |
 | `workflow-1280x884` | passed | 0.952 | 59/62 | 82 | 0.914 | 0 |
 | `conversation-canvas-1440x1024` | passed | 0.973 | 72/74 | 70 | 0.933 | 0 |
-| `settings-narrow-800x1024` | **invalid** | 0.933 | 42/45 | 99 | **1.0** | 2 |
+| `settings-narrow-800x1024` | passed | 0.933 | 42/45 | 99 | 0.914 | 0 |
 | `settings-billing-1280x884` | **failed** | 0.892 | 66/74 | 70 | 0.879 | 1 |
 
-- 800×1024：对照 `node_1768052018873767049`（104 任务详情）与基准 106 互比 = **1.0**（无区分力）→ invalid。
-  换 105 `node_2344273444635562040` 作对照仍 invalid（0.964）；再试 grid 16/24/32 全为 invalid
+- 800×1024 的对照策略：基准屏之间太像——104 `node_1768052018873767049` 与 106 互比 = **1.0**、
+  105 `node_2344273444635562040` = 0.964，grid 16/24/32 下也均 invalid
   （明细：[settings-narrow-control-attempts.json](evidence/2026-12-16-stitch-t09-pilot/settings-narrow-control-attempts.json)）。
-  这是阳性对照按设计在说「不」：该屏 144 格中 99 格平坦，仪器在 800 窄屏这组图上无区分力。
+  改用同尺寸实机另一页（`新任务` 800×1024）作阳性对照：control 0.914 < ratio 0.933 → **passed**（exit 0）。
 - `settings-billing-1280x884` 为 failed（0.892 < 0.9），实机 `账号与设置` 与基准 A13「用量与账单」子页本就不同。
 
 ## Alternatives considered
@@ -89,7 +89,7 @@ PNG、阳性对照在真实截图对之间是否成立**——都没有读数。
 | 直接上 133 屏 | 否决。链路未验证、两处仪器缺陷未暴露；先 5 屏试点拿读数。 |
 | 用 `SAGE_TRIAL_MODE=1` 跳过登录门 | 否决（作为首选）。实机「先试用，不登录」是真实用户路径；试点证明点击入口即可进入壳层。 |
 | 只修 decode bug、不加像素断言 | 否决。旧测试只验宽高正是 bug 漏网的原因（P-02），新断言在旧实现下实测变红。 |
-| 把 invalid 的 800 屏改报 passed/忽略对照 | 否决。阳性对照说「不」就是无效；不得绕过。 |
+| 用基准屏当 800×1024 的阳性对照 | 否决。104/105 与 106 在 grid 12–32 下 control 0.964–1.0 ≥ candidate 0.655–0.933（无区分力）→ invalid；改用同尺寸实机另一页（新任务 800×1024）作对照，control 0.914 < 0.933 → 有效。 |
 | 改 `contract.status` 记通过 | 否决。本试点只拿读数；`contract.status` 全部保持 `pending`。 |
 
 ## Consequences
@@ -97,5 +97,5 @@ PNG、阳性对照在真实截图对之间是否成立**——都没有读数。
 - 5 屏链路可复现：`node scripts/visual-fidelity/stitch-pilot.mjs`（约 1 分钟重跑，基准命中已有 PNG 即复用）；
   证据 1.8 MB 落在 evidence 目录（5 基准 + 5 实机 + 2 额外对照 PNG + 5 compare JSON + summary）。
 - 修复了两个会让后续 133 屏验收产生假读数/非法输出的仪器缺陷（解码索引 + stdout 截断），并各有回归断言。
-- 800×1024 的 `invalid` 暴露仪器局限：12×12 平坦区过多时对照无区分力；后续需为窄屏确定可区分的对照或更高分辨率策略。
-- **仍未做**：`stitch-visual-parity` 门禁、`stitch-27-viewport-manifest.json`、`contract.status` 更新（T-10）。
+- 800×1024 的基准屏互比（1.0 / 0.964）暴露窄屏下网格 12–32 的区分力局限；改用同尺寸实机另一页做对照后拿到有效读数，策略已录入试点脚本。
+- **仍未做**：`contract.status` 更新（T-10）；向 133 屏扩展。

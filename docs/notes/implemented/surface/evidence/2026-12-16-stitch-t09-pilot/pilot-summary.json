@@ -1,6 +1,6 @@
 {
   "schema": "sage.stitch-t09-pilot.v1",
-  "createdAt": "2026-12-16T04:13:42.263Z",
+  "createdAt": "2026-12-16T04:55:17.594Z",
   "description": "T-09 5屏试点：baseline（Chrome headless 渲染 baseline/2.7 HTML）+ candidate（Sage 实机 Electron 截图）+ compare v2（含同尺寸阳性对照）",
   "instrument": {
     "compare": "scripts/visual-fidelity/compare.mjs",
@@ -27,10 +27,11 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-new-task-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 131807
+        "bytes": 131784
       },
       "control": {
         "screenId": "node_8551278938256812716",
+        "candidateId": null,
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-workflow-1280x884.png"
       },
       "compareExitCode": 0,
@@ -64,10 +65,11 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-workflow-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 212683
+        "bytes": 212682
       },
       "control": {
         "screenId": "node_7122358522196340610",
+        "candidateId": null,
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-new-task-1280x884.png"
       },
       "compareExitCode": 0,
@@ -101,10 +103,11 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-conversation-canvas-1440x1024.png",
         "width": 1440,
         "height": 1024,
-        "bytes": 147966
+        "bytes": 147973
       },
       "control": {
         "screenId": "node_4377864920773457872",
+        "candidateId": null,
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/control-node_4377864920773457872.png"
       },
       "compareExitCode": 0,
@@ -138,20 +141,21 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-settings-narrow-800x1024.png",
         "width": 800,
         "height": 1024,
-        "bytes": 121269
+        "bytes": 121339
       },
       "control": {
-        "screenId": "node_1768052018873767049",
-        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/control-node_1768052018873767049.png"
+        "screenId": null,
+        "candidateId": "control-app-newtask-800x1024",
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-control-app-newtask-800x1024.png"
       },
-      "compareExitCode": 2,
-      "verdict": "invalid",
+      "compareExitCode": 0,
+      "verdict": "passed",
       "alignmentRatio": 0.933,
       "regionsTotal": 144,
       "regionsScored": 45,
       "regionsMatched": 42,
       "regionsFlat": 99,
-      "controlAlignmentRatio": 1,
+      "controlAlignmentRatio": 0.914,
       "controlRegionsScored": 58,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/compare-settings-narrow-800x1024.json"
     },
@@ -175,10 +179,11 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-settings-billing-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 173535
+        "bytes": 173525
       },
       "control": {
         "screenId": "node_7122358522196340610",
+        "candidateId": null,
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-new-task-1280x884.png"
       },
       "compareExitCode": 1,

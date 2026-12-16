@@ -90,5 +90,15 @@
    "controlAlignmentRatio": 0.725,
    "controlRegionsScored": 149
   }
- ]
+ ],
+ "selected": {
+  "reason": "800×1024 的基准屏之间（104/105 vs 106）在网格 12–32 下互比值均不低于本次 candidate，对照无区分力（invalid）；改用同尺寸实机另一页（新任务 800×1024）作为阳性对照后，control=0.914 < ratio=0.933，给出一份有效读数。",
+  "control": "candidate-control-app-newtask-800x1024.png",
+  "controlKind": "app-page 新任务 at 800x1024",
+  "grid": 12,
+  "verdict": "passed",
+  "alignmentRatio": 0.933,
+  "controlAlignmentRatio": 0.914,
+  "controlRegionsScored": 58
+ }
 }

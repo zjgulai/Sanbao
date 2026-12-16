@@ -60,6 +60,7 @@ import { checkNodeInterpreter } from './gates/node-interpreter.mjs'
 
 import { checkStitchSurfaceAlignment } from './gates/stitch-surface-alignment.mjs'
 import { runStitchBaselineIntegrity } from './gates/stitch-baseline-integrity.mjs'
+import { runStitchVisualParity } from './gates/stitch-visual-parity.mjs'
 import { checkBillingDesktopReuseAdmission } from './gates/billing-desktop-reuse-admission.mjs'
 import {
   checkPitfallsPlaybook,
@@ -954,6 +955,30 @@ const CHECKS = [
     },
   },
   {
+    name: 'stitch-visual-parity',
+    remediation:
+      'T-09 视觉对比契约：docs/specs/stitch-27-viewport-manifest.json 必须与基线索引 133 屏双向一致（缺/多都红）；'
+      + '每屏 viewport 必须等于索引 viewport；viewports 汇总桶必须与现场一致且合计 133；'
+      + 'contract.status 必须在允许集合内且 counts 各桶与现场一致；'
+      + '5 屏试点证据 summary 必须存在、尺寸与 viewport 一致、verdict↔退出码一致、阳性对照 control<ratio、'
+      + '且引用的 compare-*.json 与 summary 完全一致。'
+      + '红了先查证据漂移还是索引/台账被改，不得改 summary 或删屏换绿（P-01 / P-02）',
+    run() {
+      return runStitchVisualParity({ repoRoot })
+    },
+  },
+  {
+    name: 'stitch-visual-parity-selftest',
+    remediation:
+      '跑 node --test scripts/gates/stitch-visual-parity.test.mjs 看红在哪条：本项必须能说「不」——'
+      + 'manifest 缺失 / 少屏 / 多屏 / 视口不符 / 汇总桶不守恒、contract.status 非法或桶不符、'
+      + '试点尺寸不符 / 退出码与 verdict 错配 / 阳性对照无区分力 / compare 输出缺失或与 summary 不一致'
+      + '都必须判红',
+    run() {
+      return runNodeTestFile('scripts/gates/stitch-visual-parity.test.mjs', 'Stitch 视觉对比契约判据的反向自测失败')
+    },
+  },
+  {
     name: 'visual-fidelity-selftest',
     remediation:
       '跑 node --test scripts/visual-fidelity/compare.test.mjs：视觉对比器必须有区分力。'
@@ -1093,6 +1118,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'stitch-surface-alignment-selftest',
   'stitch-baseline-integrity',
   'stitch-baseline-integrity-selftest',
+  'stitch-visual-parity',
+  'stitch-visual-parity-selftest',
   'visual-fidelity-selftest',
   'ui-terminology',
   'craft-27',

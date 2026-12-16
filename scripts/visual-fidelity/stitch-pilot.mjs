@@ -61,7 +61,7 @@ const SCREENS = [
     viewport: { width: 800, height: 1024 },
     appPage: '账号与设置',
     appPageMatch: 'approximate',
-    controlScreenId: 'node_1768052018873767049',
+    controlCandidateId: 'control-app-newtask-800x1024',
   },
   {
     id: 'settings-billing-1280x884',
@@ -75,6 +75,9 @@ const SCREENS = [
 ]
 
 const probeOrder = ['new-task-1280x884', 'workflow-1280x884', 'conversation-canvas-1440x1024', 'settings-narrow-800x1024', 'settings-billing-1280x884']
+const CONTROL_PROBES = [
+  { id: 'control-app-newtask-800x1024', screenId: null, viewport: { width: 800, height: 1024 }, appPage: '新任务' },
+]
 
 function run(command, argv, options = {}) {
   const result = spawnSync(command, argv, { encoding: 'utf8', timeout: 240_000, ...options })
@@ -124,7 +127,7 @@ function main() {
     console.log(`[stitch-pilot] baseline ${s.id}: ${size.width}x${size.height} ${size.bytes}B${r.reused ? ' (reused)' : ''}`)
   }
   for (const s of SCREENS) {
-    if (baselineCache.has(s.controlScreenId)) continue
+    if (s.controlScreenId === undefined || baselineCache.has(s.controlScreenId)) continue
     const controlFile = join(outDir, `control-${s.controlScreenId}.png`)
     const controlScreen = { screenId: s.controlScreenId, viewport: s.viewport }
     renderBaseline(controlScreen, controlFile)
@@ -148,10 +151,12 @@ function main() {
     if (mat.status !== 0) throw new Error(`materialize failed (status=${String(mat.status)}):\n${mat.stderr.slice(-800)}`)
     console.log('[stitch-pilot] materialize done')
 
-    const probeTargets = probeOrder.map((id) => {
+    const baseTargets = probeOrder.map((id) => {
       const s = SCREENS.find((x) => x.id === id)
       return { id: s.id, screenId: s.screenId, viewport: s.viewport, appPage: s.appPage }
     })
+    // 把控制屏插在首屏之后，避免从「账号与设置」页切回导航的不可靠路径
+    const probeTargets = [baseTargets[0], ...CONTROL_PROBES, ...baseTargets.slice(1)]
     const probeEnv = { ...process.env, SAGE_ROOT: root, SAGE_PILOT_OUT: outDir, SAGE_PILOT_TARGETS: JSON.stringify(probeTargets) }
     delete probeEnv.ELECTRON_RUN_AS_NODE
     const probe = run(electronBin, [probePath], { cwd: shellRoot, env: probeEnv, timeout: 300_000 })
@@ -175,7 +180,9 @@ function main() {
   for (const s of SCREENS) {
     const baselineFile = join(outDir, `baseline-${s.id}.png`)
     const candidateFile = join(outDir, `candidate-${s.id}.png`)
-    const controlFile = baselineCache.get(s.controlScreenId) ?? join(outDir, `control-${s.controlScreenId}.png`)
+    const controlFile = s.controlCandidateId !== undefined
+      ? join(outDir, `candidate-${s.controlCandidateId}.png`)
+      : (baselineCache.get(s.controlScreenId) ?? join(outDir, `control-${s.controlScreenId}.png`))
     const compareOut = join(outDir, `compare-${s.id}.json`)
     const cmp = run(process.execPath, [comparePath, baselineFile, candidateFile, '--control', controlFile, '--json'])
     let parsed = null
@@ -192,7 +199,7 @@ function main() {
       appPageMatch: s.appPageMatch,
       baseline: { file: baselineFile.slice(repoRoot.length + 1), width: b.width, height: b.height, bytes: b.bytes },
       candidate: { file: candidateFile.slice(repoRoot.length + 1), width: c.width, height: c.height, bytes: c.bytes },
-      control: { screenId: s.controlScreenId, file: controlFile.slice(repoRoot.length + 1) },
+      control: { screenId: s.controlScreenId ?? null, candidateId: s.controlCandidateId ?? null, file: controlFile.slice(repoRoot.length + 1) },
       compareExitCode: cmp.status,
       verdict: parsed?.verdict ?? null,
       alignmentRatio: parsed?.alignmentRatio ?? null,

@@ -403,8 +403,8 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.931,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.0174,
-      "edgeDeltaVertical": 0.0464,
+      "edgeDeltaHorizontal": 0.0173,
+      "edgeDeltaVertical": 0.0462,
       "flatRegion": true,
       "match": true
     },
@@ -691,8 +691,8 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.804,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.1473,
-      "edgeDeltaVertical": 0.0799,
+      "edgeDeltaHorizontal": 0.147,
+      "edgeDeltaVertical": 0.0798,
       "flatRegion": true,
       "match": true
     },

@@ -4,9 +4,19 @@
     "screenId": "node_7122358522196340610",
     "appPage": "新任务",
     "file": "candidate-new-task-1280x884.png",
-    "pngBytes": 131807,
+    "pngBytes": 131784,
     "innerWidth": 1280,
     "innerHeight": 884,
+    "dpr": 1
+  },
+  {
+    "id": "control-app-newtask-800x1024",
+    "screenId": null,
+    "appPage": "新任务",
+    "file": "candidate-control-app-newtask-800x1024.png",
+    "pngBytes": 123024,
+    "innerWidth": 800,
+    "innerHeight": 1024,
     "dpr": 1
   },
   {
@@ -14,7 +24,7 @@
     "screenId": "node_8551278938256812716",
     "appPage": "工作流",
     "file": "candidate-workflow-1280x884.png",
-    "pngBytes": 212683,
+    "pngBytes": 212682,
     "innerWidth": 1280,
     "innerHeight": 884,
     "dpr": 1
@@ -24,7 +34,7 @@
     "screenId": "node_15036800567861827009",
     "appPage": "新任务",
     "file": "candidate-conversation-canvas-1440x1024.png",
-    "pngBytes": 147966,
+    "pngBytes": 147973,
     "innerWidth": 1440,
     "innerHeight": 1024,
     "dpr": 1
@@ -34,7 +44,7 @@
     "screenId": "node_1116639642667508246",
     "appPage": "账号与设置",
     "file": "candidate-settings-narrow-800x1024.png",
-    "pngBytes": 121269,
+    "pngBytes": 121339,
     "innerWidth": 800,
     "innerHeight": 1024,
     "dpr": 1
@@ -44,7 +54,7 @@
     "screenId": "node_13479630322728804461",
     "appPage": "账号与设置",
     "file": "candidate-settings-billing-1280x884.png",
-    "pngBytes": 173535,
+    "pngBytes": 173525,
     "innerWidth": 1280,
     "innerHeight": 884,
     "dpr": 1
