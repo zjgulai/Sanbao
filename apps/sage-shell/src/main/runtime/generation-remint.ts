@@ -529,6 +529,72 @@ export async function applyLocalPatchRemint(input: {
 /*  Boot reconcile: template-install guard + pairing ensure                    */
 /* -------------------------------------------------------------------------- */
 
+/* -------------------------------------------------------------------------- */
+/*  In-stage template remint seal: one copy on packaged first launch          */
+/* -------------------------------------------------------------------------- */
+
+/** Seal an already staged, template-verified generation as the remint generation for the
+ *  current local patch bytes. The caller (installBundledProfileTemplate) copies the signed
+ *  template once, this function mints the overlay and reseals attestation/context/receipt in
+ *  place, and activation publishes the final deterministic remint generation name — avoiding
+ *  the second full-tree clone and re-verification that a post-install pairing pass would pay. */
+export async function finalizeBundledTemplateStage(input: {
+  readonly paths: SagePaths
+  readonly stageDir: string
+  readonly templateGeneration: string
+  readonly templateManifestSha256: string
+  readonly patchBytes: Buffer | undefined
+}, deps: GenerationRemintDeps = {}): Promise<{ readonly generation: string; readonly manifestSha256: string }> {
+  if (input.patchBytes === undefined) {
+    return { generation: input.templateGeneration, manifestSha256: input.templateManifestSha256 }
+  }
+  const patchDigest = localPatchDigest(input.patchBytes)
+  const generation = remintGenerationName(input.templateGeneration, patchDigest)
+  if (!isProfileGenerationName(generation)) {
+    throw new Error('sage shell: remint generation name is invalid')
+  }
+  const sourceAttestation = readSourceAttestation(input.stageDir)
+  if (sourceAttestation === undefined) {
+    throw new Error('sage shell: bundled profile attestation is unavailable for remint')
+  }
+  const now = deps.now ?? (() => new Date().toISOString())
+  const patchPath = localPatchPath(input.paths)
+  const injectedRead = (absolutePath: string): Buffer => {
+    if (absolutePath === patchPath) {
+      if (input.patchBytes === undefined) throw new Error('sage shell: local patch absent')
+      return input.patchBytes
+    }
+    return readFileSync(absolutePath)
+  }
+  const minter = deps.minter
+    ?? ((request: GenerationMatrixOverlayMintRequest) =>
+      createGenerationMatrixOverlayMinter({ now, readFileBytes: injectedRead })(request))
+  const mint = await minter({
+    profileDir: input.stageDir,
+    generation,
+    artifactSetDigest: sourceAttestation.artifactSetDigest,
+    paths: input.paths,
+  })
+  if (mint.kind === 'skipped') {
+    // No overlay is minted (covered-by-shipped or unprovable): keep the verified plain template
+    // activation and let ensureGenerationPairing answer covered/refused with the normal rules.
+    return { generation: input.templateGeneration, manifestSha256: input.templateManifestSha256 }
+  }
+  await rm(join(input.stageDir, RUNTIME_ARTIFACT_ATTESTATION_FILE))
+  await writeRuntimeArtifactAttestation({
+    profileDir: input.stageDir,
+    generation,
+    ownedProfileDigest: sourceAttestation.ownedProfileDigest,
+    artifactSetDigest: sourceAttestation.artifactSetDigest,
+    installerMetadataDigest: sourceAttestation.installerMetadataDigest,
+  })
+  const context: RemintContext = { schemaVersion: 1, localPatchSha256: patchDigest, baseGeneration: input.templateGeneration }
+  await writeFile(join(input.stageDir, REMINT_CONTEXT_FILE), `${JSON.stringify(context, null, 2)}\n`, { mode: 0o600 })
+  const rows = await resealedRows({ stageDir: input.stageDir, sourceRows: readSourceReceiptRows(input.stageDir) })
+  const manifestSha256 = await writeResealedManifest(input.stageDir, generation, rows)
+  return { generation, manifestSha256 }
+}
+
 /** The boot sequence's generation-facing half, kept out of `main/index.ts` for the
  *  line budget: in packaged lineage a remint generation whose base still matches the
  *  shipped template must NOT be "upgraded" back to it (D3); every lineage then gets
@@ -539,6 +605,7 @@ export async function reconcileGenerationPairingAtBoot(input: {
   readonly templateRoot: string
   readonly packaged: boolean
   readonly write?: (line: string) => void
+  readonly deps?: GenerationRemintDeps
 }): Promise<void> {
   const write = input.write ?? (() => undefined)
   if (input.packaged) {
@@ -546,9 +613,17 @@ export async function reconcileGenerationPairingAtBoot(input: {
     const templateMoved = pairing.kind === 'remint'
       && pairing.context.baseGeneration !== (await readTemplateManifest(input.templateRoot)).generation
     if (pairing.kind !== 'remint' || templateMoved) {
+      const patchBytes = readLocalPatchBytes(input.paths)
       const profile = await installBundledProfileTemplate({
         paths: input.paths,
         templateRoot: input.templateRoot,
+        finalizeStage: (stage) => finalizeBundledTemplateStage({
+          paths: input.paths,
+          stageDir: stage.stageDir,
+          templateGeneration: stage.templateGeneration,
+          templateManifestSha256: stage.templateManifestSha256,
+          patchBytes,
+        }, input.deps),
       })
       write(`sage shell: bundled profile ${profile.state}\n`)
     } else {
@@ -559,7 +634,10 @@ export async function reconcileGenerationPairingAtBoot(input: {
       write('sage shell: bundled profile existing\n')
     }
   }
-  const ensured = await ensureGenerationPairing({ paths: input.paths })
+  const ensured = await ensureGenerationPairing({
+    paths: input.paths,
+    ...(input.deps === undefined ? {} : { deps: input.deps }),
+  })
   if (ensured.kind === 'reminted') {
     write(`sage shell: generation reminted for local patch (${ensured.generation})\n`)
   } else if (ensured.kind === 'repaired') {

@@ -7,11 +7,11 @@
  *  and the write-port ordering (patch bytes land only after the plan is sealed).
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   GENERATION_MATRIX_OVERLAY_FILE,
@@ -22,6 +22,7 @@ import {
   LOCAL_PATCH_FILE,
   PROFILE_MANIFEST_FILE,
   generationProfileDir,
+  readActiveProfile,
   readActiveProfilePointer,
   resolveSagePaths,
   type SagePaths,
@@ -39,6 +40,11 @@ import {
   reconcileGenerationPairingAtBoot,
   remintGenerationName,
 } from '../src/main/runtime/generation-remint.js'
+import { cleanupTemporaryRoots, createTemplate, testPaths } from './support/profile-fixtures.js'
+
+afterEach(() => {
+  cleanupTemporaryRoots()
+})
 
 const NOW = '2026-11-21T00:00:00.000Z'
 const DIGEST_A = `sha256:${'a'.repeat(64)}`
@@ -347,4 +353,93 @@ describe('generation-remint', () => {
     expect(lines.join('')).toContain('sage shell: bundled profile existing\n')
     expect(lines.join('')).not.toContain('sage shell: bundled profile installed\n')
   })
+
+  it('packaged first boot with a local patch installs one in-sync remint generation without a second copy', async () => {
+    const template = await createTemplate('packaged-remint-fresh')
+    const paths = testPaths('packaged-remint-fresh-target')
+    mkdirSync(paths.root, { recursive: true })
+    writeFileSync(join(paths.root, LOCAL_PATCH_FILE), PATCH_BYTES)
+    const expectedGeneration = remintGenerationName(template.generation, localPatchDigest(PATCH_BYTES))
+    const lines: string[] = []
+    await reconcileGenerationPairingAtBoot({
+      paths,
+      templateRoot: template.templateRoot,
+      packaged: true,
+      write: (line) => { lines.push(line) },
+      deps: { now: () => NOW, minter: mintOverlay() },
+    })
+    expect(lines.join('')).toContain('sage shell: bundled profile installed\n')
+    expect(lines.join('')).not.toContain('reminted for local patch')
+    const active = await readActiveProfile(paths)
+    expect(active?.generation).toBe(expectedGeneration)
+    // The plain template generation is never materialized beside the active remint generation.
+    expect(readdirSync(paths.generationsDir)).toEqual([expectedGeneration])
+    expect(active).not.toBeNull()
+    const context = readRemintContext({ paths, profile: active! })
+    expect(context.state).toBe('read')
+    if (context.state === 'read') {
+      expect(context.context.baseGeneration).toBe(template.generation)
+      expect(context.context.localPatchSha256).toBe(localPatchDigest(PATCH_BYTES))
+    }
+    const attestation = JSON.parse(readFileSync(join(active!.profileDir, RUNTIME_ARTIFACT_ATTESTATION_FILE), 'utf8')) as { generation?: string }
+    expect(attestation.generation).toBe(expectedGeneration)
+    expect(existsSync(join(active!.profileDir, GENERATION_MATRIX_OVERLAY_FILE))).toBe(true)
+    const manifest = JSON.parse(readFileSync(join(active!.profileDir, PROFILE_MANIFEST_FILE), 'utf8')) as { files: Array<{ path: string }> }
+    expect(manifest.files.some((row) => row.path === GENERATION_MATRIX_OVERLAY_FILE)).toBe(true)
+
+    let mintCalls = 0
+    const linesSecond: string[] = []
+    await reconcileGenerationPairingAtBoot({
+      paths,
+      templateRoot: template.templateRoot,
+      packaged: true,
+      write: (line) => { linesSecond.push(line) },
+      deps: {
+        now: () => NOW,
+        minter: async (request) => {
+          mintCalls += 1
+          return mintOverlay()(request)
+        },
+      },
+    })
+    expect(linesSecond.join('')).toContain('sage shell: bundled profile existing\n')
+    expect(mintCalls).toBe(0)
+    expect(readdirSync(paths.generationsDir)).toEqual([expectedGeneration])
+  }, 30_000)
+
+  it('packaged template upgrade installs the moved template directly as the new remint generation', async () => {
+    const first = await createTemplate('packaged-remint-upgrade-a')
+    const second = await createTemplate('packaged-remint-upgrade-b')
+    const paths = testPaths('packaged-remint-upgrade-target')
+    mkdirSync(paths.root, { recursive: true })
+    writeFileSync(join(paths.root, LOCAL_PATCH_FILE), PATCH_BYTES)
+    await reconcileGenerationPairingAtBoot({
+      paths,
+      templateRoot: first.templateRoot,
+      packaged: true,
+      deps: { now: () => NOW, minter: mintOverlay() },
+    })
+    const oldGeneration = remintGenerationName(first.generation, localPatchDigest(PATCH_BYTES))
+    expect((await readActiveProfile(paths))?.generation).toBe(oldGeneration)
+
+    const lines: string[] = []
+    await reconcileGenerationPairingAtBoot({
+      paths,
+      templateRoot: second.templateRoot,
+      packaged: true,
+      write: (line) => { lines.push(line) },
+      deps: { now: () => NOW, minter: mintOverlay() },
+    })
+    expect(lines.join('')).toContain('sage shell: bundled profile upgraded\n')
+    expect(lines.join('')).not.toContain('reminted for local patch')
+    const newGeneration = remintGenerationName(second.generation, localPatchDigest(PATCH_BYTES))
+    const active = await readActiveProfile(paths)
+    expect(active?.generation).toBe(newGeneration)
+    const context = readRemintContext({ paths, profile: active! })
+    expect(context.state).toBe('read')
+    if (context.state === 'read') expect(context.context.baseGeneration).toBe(second.generation)
+    const generations = readdirSync(paths.generationsDir).sort()
+    expect(generations).toEqual([oldGeneration, newGeneration].sort())
+    expect(existsSync(generationProfileDir(paths, second.generation))).toBe(false)
+  }, 30_000)
 })

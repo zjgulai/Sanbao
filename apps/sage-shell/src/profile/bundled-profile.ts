@@ -82,6 +82,22 @@ export interface BundledProfileTemplateManifest {
   readonly artifactAttestationDigest: string
 }
 
+export interface BundledProfileStageFinalizeInput {
+  readonly stageDir: string
+  readonly templateGeneration: string
+  readonly templateManifestSha256: string
+  readonly activatedAt: string
+}
+
+export interface BundledProfileStageFinalizeResult {
+  readonly generation: string
+  readonly manifestSha256: string
+}
+
+export type BundledProfileStageFinalizer = (
+  input: BundledProfileStageFinalizeInput,
+) => Promise<BundledProfileStageFinalizeResult>
+
 export type BundledProfileInstallResult =
   | { readonly state: 'existing'; readonly profile: ActiveProfile }
   | { readonly state: 'installed'; readonly profile: ActiveProfile }
@@ -329,6 +345,9 @@ export async function installBundledProfileTemplate(input: {
   readonly paths: SagePaths
   readonly templateRoot: string
   readonly now?: () => string
+  /** Optional in-transaction stage seal (used by packaged local-patch pairing so the first
+   *  install activates an in-sync remint generation without a second full-tree copy). */
+  readonly finalizeStage?: BundledProfileStageFinalizer
 }): Promise<BundledProfileInstallResult> {
   await ensureSageDirectories(input.paths)
   const manifest = await readTemplateManifest(input.templateRoot)
@@ -346,8 +365,8 @@ export async function installBundledProfileTemplate(input: {
 
   const source = join(input.templateRoot, BUNDLED_PROFILE_TEMPLATE_PROFILE_DIR)
   await assertDirectory(source, 'bundled profile template profile')
-  const destination = generationProfileDir(input.paths, manifest.generation)
-  if (existsSync(destination)) {
+  const templateDestination = generationProfileDir(input.paths, manifest.generation)
+  if (existsSync(templateDestination)) {
     throw new Error('sage shell: refusing bundled profile install because its generation already exists')
   }
 
@@ -355,13 +374,27 @@ export async function installBundledProfileTemplate(input: {
   const stage = join(transaction, manifest.generation)
   const verificationPointer = join(transaction, 'verify-profile-current.json')
   let moved = false
+  let destination: string | null = null
   try {
     const activatedAt = await stageTemplateGeneration(input, manifest, transaction, stage, verificationPointer)
+    const finalized = input.finalizeStage === undefined
+      ? { generation: manifest.generation, manifestSha256: manifest.profileManifestSha256 }
+      : await input.finalizeStage({
+        stageDir: stage,
+        templateGeneration: manifest.generation,
+        templateManifestSha256: manifest.profileManifestSha256,
+        activatedAt,
+      })
+    const finalDestination = generationProfileDir(input.paths, finalized.generation)
+    if (finalDestination !== templateDestination && existsSync(finalDestination)) {
+      throw new Error('sage shell: refusing bundled profile install because its generation already exists')
+    }
+    destination = finalDestination
     await rename(stage, destination)
     moved = true
     await writeActivePointer(input.paths, {
-      generation: manifest.generation,
-      manifestSha256: manifest.profileManifestSha256,
+      generation: finalized.generation,
+      manifestSha256: finalized.manifestSha256,
       activatedAt,
     })
     const installed = await readActiveProfile(input.paths)
@@ -371,7 +404,7 @@ export async function installBundledProfileTemplate(input: {
     // Before the immutable generation moves, the transaction is disposable. After the move,
     // activation failures retain it for diagnosis exactly like materializeProfile does.
     await removeDisposableTree(transaction)
-    if (!moved) await removeDisposableTree(destination)
+    if (!moved && destination !== null) await removeDisposableTree(destination)
   }
 }
 
@@ -444,31 +477,46 @@ async function stageTemplateGeneration(
  *  boot fails closed (old pointer, missing tree) and the retained copy is the recovery source
  *  the activation note documents. */
 async function upgradeBundledProfile(
-  input: { readonly paths: SagePaths, readonly templateRoot: string, readonly now?: () => string },
+  input: {
+    readonly paths: SagePaths
+    readonly templateRoot: string
+    readonly now?: () => string
+    readonly finalizeStage?: BundledProfileStageFinalizer
+  },
   manifest: BundledProfileTemplateManifest,
   existing: ActiveProfile,
 ): Promise<BundledProfileInstallResult> {
   const source = join(input.templateRoot, BUNDLED_PROFILE_TEMPLATE_PROFILE_DIR)
   await assertDirectory(source, 'bundled profile template profile')
-  const destination = generationProfileDir(input.paths, manifest.generation)
-  const sameId = existing.generation === manifest.generation
-  if (!sameId && existsSync(destination)) {
-    throw new Error('sage shell: refusing bundled profile upgrade because its generation already exists')
-  }
 
   const transaction = join(input.paths.stagingDir, `bundled-${randomUUID()}`)
   const stage = join(transaction, manifest.generation)
   const verificationPointer = join(transaction, 'verify-profile-current.json')
   const displaced = join(input.paths.stagingDir, `displaced-${randomUUID()}`)
   let swapped = false
+  let destination: string | null = null
+  let sameId = false
   try {
     const activatedAt = await stageTemplateGeneration(input, manifest, transaction, stage, verificationPointer)
+    const finalized = input.finalizeStage === undefined
+      ? { generation: manifest.generation, manifestSha256: manifest.profileManifestSha256 }
+      : await input.finalizeStage({
+        stageDir: stage,
+        templateGeneration: manifest.generation,
+        templateManifestSha256: manifest.profileManifestSha256,
+        activatedAt,
+      })
+    destination = generationProfileDir(input.paths, finalized.generation)
+    sameId = existing.generation === finalized.generation
+    if (!sameId && existsSync(destination)) {
+      throw new Error('sage shell: refusing bundled profile upgrade because its generation already exists')
+    }
     if (sameId) await rename(destination, displaced)
     await rename(stage, destination)
     swapped = true
     await writeActivePointer(input.paths, {
-      generation: manifest.generation,
-      manifestSha256: manifest.profileManifestSha256,
+      generation: finalized.generation,
+      manifestSha256: finalized.manifestSha256,
       activatedAt,
     })
     const activated = await readActiveProfile(input.paths)
@@ -477,7 +525,7 @@ async function upgradeBundledProfile(
     return { state: 'upgraded', profile: activated }
   } catch (error) {
     // The pointer still names the previous activation; put its tree back exactly.
-    if (swapped) {
+    if (swapped && destination !== null) {
       try {
         await removeDisposableTree(destination)
         if (sameId) await rename(displaced, destination)
