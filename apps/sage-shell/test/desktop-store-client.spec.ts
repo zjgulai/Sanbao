@@ -56,6 +56,25 @@ describe('desktop store main transport', () => {
     expect(requests[0]?.url).toContain('/api/desktop/store/accounts')
   })
 
+  it('bills the personal account even when a business account the user owns is listed first', async () => {
+    const PERSONAL = '87654321-4321-4321-4321-cba987654321'
+    const { client, requests } = clientWith(async (url) => url.endsWith('/api/desktop/store/accounts')
+      ? Response.json({ accounts: [
+        { id: ACCOUNT, name: '公司', kind: 'business', role: 'owner' },
+        { id: PERSONAL, name: '我', kind: 'personal', role: 'owner' },
+      ] })
+      : Response.json({ items: [] }))
+    expect(await client.runs()).toEqual({ state: 'read', data: [] })
+    expect((requests[1]?.init.headers as Record<string, string>)['x-billing-account']).toBe(PERSONAL)
+  })
+
+  it('refuses locally when the user has only business accounts', async () => {
+    const { client, requests } = clientWith(async () => Response.json({ accounts: [
+      { id: ACCOUNT, name: '公司', kind: 'business', role: 'owner' },
+    ] }))
+    expect(await client.runs()).toEqual({ state: 'refused', code: 'store-account-unavailable' })
+    expect(requests).toHaveLength(1)
+  })
   it('reads a delivered run with three signed deliverables', async () => {
     const run = {
       run_id: RUN, workflow: 'user-sentiment-analysis', workflow_name_zh: '用户情绪分析',

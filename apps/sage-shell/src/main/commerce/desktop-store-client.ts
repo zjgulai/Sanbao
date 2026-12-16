@@ -92,7 +92,7 @@ export interface DesktopStoreDrafts {
 }
 
 export interface DesktopStoreAccounts {
-  readonly accounts: readonly { readonly id: string; readonly name: string; readonly role: string }[]
+  readonly accounts: readonly { readonly id: string; readonly name: string; readonly kind: string; readonly role: string }[]
 }
 
 export interface DesktopStoreDraftExport {
@@ -248,7 +248,8 @@ function parseAccounts(value: unknown): DesktopStoreAccounts | null {
   for (const raw of value.accounts) {
     if (!isRecord(raw) || !text(raw.id) || !UUID.test(raw.id)) return null
     if (typeof raw.name !== 'string' || typeof raw.role !== 'string') return null
-    accounts.push({ id: raw.id, name: raw.name, role: raw.role })
+    if (raw.kind !== undefined && typeof raw.kind !== 'string') return null
+    accounts.push({ id: raw.id, name: raw.name, kind: raw.kind ?? '', role: raw.role })
   }
   return { accounts }
 }
@@ -339,8 +340,8 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
     if (accountId !== undefined) return { id: accountId }
     const result = await call('/api/desktop/store/accounts', { method: 'GET' }, parseAccounts, false)
     if (result.state !== 'read') return { code: result.code }
-    if (result.data.accounts.length === 0) return { code: 'store-account-unavailable' }
-    const preferred = result.data.accounts.find((account) => account.role === 'owner') ?? result.data.accounts[0]
+    // Store runs are billed to the personal wallet only; a business account is never a fallback.
+    const preferred = result.data.accounts.find((account) => account.kind === 'personal')
     if (preferred === undefined) return { code: 'store-account-unavailable' }
     accountId = preferred.id
     return { id: accountId }
