@@ -1,0 +1,196 @@
+{
+  "schema": "sage.stitch-t09-pilot.v1",
+  "createdAt": "2026-12-16T04:13:42.263Z",
+  "description": "T-09 5屏试点：baseline（Chrome headless 渲染 baseline/2.7 HTML）+ candidate（Sage 实机 Electron 截图）+ compare v2（含同尺寸阳性对照）",
+  "instrument": {
+    "compare": "scripts/visual-fidelity/compare.mjs",
+    "schema": "sage.visual-fidelity.compare.v2"
+  },
+  "screens": [
+    {
+      "id": "new-task-1280x884",
+      "screenId": "node_7122358522196340610",
+      "title": "App端 · 03 新建任务",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "新任务",
+      "appPageMatch": "exact",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122775
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 131807
+      },
+      "control": {
+        "screenId": "node_8551278938256812716",
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-workflow-1280x884.png"
+      },
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 0.973,
+      "regionsTotal": 144,
+      "regionsScored": 74,
+      "regionsMatched": 72,
+      "regionsFlat": 70,
+      "controlAlignmentRatio": 0.914,
+      "controlRegionsScored": 58,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/compare-new-task-1280x884.json"
+    },
+    {
+      "id": "workflow-1280x884",
+      "screenId": "node_8551278938256812716",
+      "title": "App端 · A01 工作流",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "工作流",
+      "appPageMatch": "exact",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-workflow-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 143231
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-workflow-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 212683
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-new-task-1280x884.png"
+      },
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 0.952,
+      "regionsTotal": 144,
+      "regionsScored": 62,
+      "regionsMatched": 59,
+      "regionsFlat": 82,
+      "controlAlignmentRatio": 0.914,
+      "controlRegionsScored": 58,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/compare-workflow-1280x884.json"
+    },
+    {
+      "id": "conversation-canvas-1440x1024",
+      "screenId": "node_15036800567861827009",
+      "title": "Sage 2.7 圆角会话画布与输入区",
+      "viewport": {
+        "width": 1440,
+        "height": 1024
+      },
+      "appPage": "新任务",
+      "appPageMatch": "approximate",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-conversation-canvas-1440x1024.png",
+        "width": 1440,
+        "height": 1024,
+        "bytes": 167399
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-conversation-canvas-1440x1024.png",
+        "width": 1440,
+        "height": 1024,
+        "bytes": 147966
+      },
+      "control": {
+        "screenId": "node_4377864920773457872",
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/control-node_4377864920773457872.png"
+      },
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 0.973,
+      "regionsTotal": 144,
+      "regionsScored": 74,
+      "regionsMatched": 72,
+      "regionsFlat": 70,
+      "controlAlignmentRatio": 0.933,
+      "controlRegionsScored": 45,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/compare-conversation-canvas-1440x1024.json"
+    },
+    {
+      "id": "settings-narrow-800x1024",
+      "screenId": "node_1116639642667508246",
+      "title": "App端 · 106 极窄窗口 800 设置与企业管理",
+      "viewport": {
+        "width": 800,
+        "height": 1024
+      },
+      "appPage": "账号与设置",
+      "appPageMatch": "approximate",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-settings-narrow-800x1024.png",
+        "width": 800,
+        "height": 1024,
+        "bytes": 75744
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-settings-narrow-800x1024.png",
+        "width": 800,
+        "height": 1024,
+        "bytes": 121269
+      },
+      "control": {
+        "screenId": "node_1768052018873767049",
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/control-node_1768052018873767049.png"
+      },
+      "compareExitCode": 2,
+      "verdict": "invalid",
+      "alignmentRatio": 0.933,
+      "regionsTotal": 144,
+      "regionsScored": 45,
+      "regionsMatched": 42,
+      "regionsFlat": 99,
+      "controlAlignmentRatio": 1,
+      "controlRegionsScored": 58,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/compare-settings-narrow-800x1024.json"
+    },
+    {
+      "id": "settings-billing-1280x884",
+      "screenId": "node_13479630322728804461",
+      "title": "App端 · A13 账号与设置 › 用量与账单",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "账号与设置",
+      "appPageMatch": "exact",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-settings-billing-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 123757
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-settings-billing-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 173535
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-new-task-1280x884.png"
+      },
+      "compareExitCode": 1,
+      "verdict": "failed",
+      "alignmentRatio": 0.892,
+      "regionsTotal": 144,
+      "regionsScored": 74,
+      "regionsMatched": 66,
+      "regionsFlat": 70,
+      "controlAlignmentRatio": 0.879,
+      "controlRegionsScored": 58,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/compare-settings-billing-1280x884.json"
+    }
+  ]
+}

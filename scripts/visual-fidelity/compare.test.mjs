@@ -16,8 +16,10 @@
  * 误当成「判据缺陷」。`decodePngStrict` 另用仓内真实 PNG 验证。
  */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import {
   compareRegions,
@@ -181,8 +183,26 @@ test('decodePngStrict 能解仓内真实 PNG，并拒绝非 PNG/截断', () => {
   assert.ok(decoded !== null, '真实 PNG 必须能解')
   assert.equal(decoded.width, 2540)
   assert.equal(decoded.height, 1838)
+  // 像素级断言：decodePngStrict 曾把 y>0 的行按行内 buffer 越界读成了 0（全黑），
+  // 而当时测试只校验了宽高，没校验像素 → 仪器假绿。这里必须能看见多色且非平坦。
+  const sampled = new Set()
+  for (let i = 0; i < decoded.pixels.length; i += 4 * 97) {
+    sampled.add(`${decoded.pixels[i]},${decoded.pixels[i + 1]},${decoded.pixels[i + 2]},${decoded.pixels[i + 3]}`)
+  }
+  assert.ok(sampled.size > 5, `真实 PNG 解码后应有多色（实际只采到 ${sampled.size} 种，疑似像素索引回归）`)
+  assert.ok(dominantColor(decoded).share < 0.98, '真实 PNG 解码后不能退化成单色平坦图')
   assert.equal(decodePngStrict(Buffer.from('not a png')), null)
   assert.equal(decodePngStrict(real.subarray(0, 30)), null)
+})
+
+test('CLI --json 输出在管道下不被截断（曾因 process.stdout.write + process.exit 丢尾部）', () => {
+  const realPath = 'assets/qoder-reference/screenshots/base-20261013-sh2/composer-drafted-mint-light-1270x919.png'
+  if (!existsSync(realPath)) return // 资产缺失时跳过，不制造假绿
+  const script = fileURLToPath(new URL('./compare.mjs', import.meta.url))
+  const result = spawnSync(process.execPath, [script, realPath, realPath, '--control', realPath, '--grid', '40', '--json'], { encoding: 'utf8' })
+  assert.ok(result.stdout.length > 65_536, `预期输出大于 64KB 管道缓冲（实际 ${result.stdout.length} 字节）`)
+  const parsed = JSON.parse(result.stdout) // 截断时这里会抛
+  assert.equal(parsed.schema, 'sage.visual-fidelity.compare.v2')
 })
 
 // ——— 纯函数 ———

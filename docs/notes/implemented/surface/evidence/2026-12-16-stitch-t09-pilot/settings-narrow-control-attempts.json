@@ -1,0 +1,94 @@
+{
+ "screenId": "node_1116639642667508246",
+ "id": "settings-narrow-800x1024",
+ "attempts": [
+  {
+   "controlScreenId": "node_1768052018873767049",
+   "grid": 12,
+   "exitCode": 2,
+   "verdict": "invalid",
+   "alignmentRatio": 0.933,
+   "regionsScored": 45,
+   "flat": 99,
+   "controlAlignmentRatio": 1,
+   "controlRegionsScored": 58
+  },
+  {
+   "controlScreenId": "node_1768052018873767049",
+   "grid": 16,
+   "exitCode": 2,
+   "verdict": "invalid",
+   "alignmentRatio": 0.861,
+   "regionsScored": 79,
+   "flat": 177,
+   "controlAlignmentRatio": 0.947,
+   "controlRegionsScored": 95
+  },
+  {
+   "controlScreenId": "node_1768052018873767049",
+   "grid": 24,
+   "exitCode": 2,
+   "verdict": "invalid",
+   "alignmentRatio": 0.678,
+   "regionsScored": 199,
+   "flat": 377,
+   "controlAlignmentRatio": 0.81,
+   "controlRegionsScored": 242
+  },
+  {
+   "controlScreenId": "node_1768052018873767049",
+   "grid": 32,
+   "exitCode": 2,
+   "verdict": "invalid",
+   "alignmentRatio": 0.655,
+   "regionsScored": 307,
+   "flat": 717,
+   "controlAlignmentRatio": 0.782,
+   "controlRegionsScored": 358
+  },
+  {
+   "controlScreenId": "node_2344273444635562040",
+   "grid": 12,
+   "exitCode": 2,
+   "verdict": "invalid",
+   "alignmentRatio": 0.933,
+   "regionsScored": 45,
+   "flat": 99,
+   "controlAlignmentRatio": 0.964,
+   "controlRegionsScored": 28
+  },
+  {
+   "controlScreenId": "node_2344273444635562040",
+   "grid": 16,
+   "exitCode": 2,
+   "verdict": "invalid",
+   "alignmentRatio": 0.861,
+   "regionsScored": 79,
+   "flat": 177,
+   "controlAlignmentRatio": 0.976,
+   "controlRegionsScored": 41
+  },
+  {
+   "controlScreenId": "node_2344273444635562040",
+   "grid": 24,
+   "exitCode": 2,
+   "verdict": "invalid",
+   "alignmentRatio": 0.678,
+   "regionsScored": 199,
+   "flat": 377,
+   "controlAlignmentRatio": 0.876,
+   "controlRegionsScored": 97
+  },
+  {
+   "controlScreenId": "node_2344273444635562040",
+   "grid": 32,
+   "exitCode": 2,
+   "verdict": "invalid",
+   "alignmentRatio": 0.655,
+   "regionsScored": 307,
+   "flat": 717,
+   "controlAlignmentRatio": 0.725,
+   "controlRegionsScored": 149
+  }
+ ]
+}

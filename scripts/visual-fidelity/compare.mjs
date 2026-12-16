@@ -27,7 +27,7 @@
  *   --json              输出机器可读 JSON
  * ```
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeSync } from 'node:fs'
 
 import {
   compareRegions,
@@ -176,10 +176,12 @@ function main() {
     threshold: args.threshold,
     load: loadImage,
   })
+  // 同步写 fd 1：`process.stdout.write` + `process.exit` 在管道下会丢掉未刷写的尾部，
+  // 网格 ≥16 的 JSON 曾被截断成非法输出（T-09 试点实测）。
   if (args.json) {
-    process.stdout.write(`${JSON.stringify(result.evidence ?? { verdict: result.status, reason: result.reason }, null, 1)}\n`)
+    writeSync(1, `${JSON.stringify(result.evidence ?? { verdict: result.status, reason: result.reason }, null, 1)}\n`)
   } else {
-    process.stdout.write(`${result.status}: ${result.reason}\n`)
+    writeSync(1, `${result.status}: ${result.reason}\n`)
   }
   process.exit(result.status === 'pass' ? 0 : result.status === 'fail' ? 1 : 2)
 }

@@ -1,0 +1,52 @@
+[
+  {
+    "id": "new-task-1280x884",
+    "screenId": "node_7122358522196340610",
+    "appPage": "新任务",
+    "file": "candidate-new-task-1280x884.png",
+    "pngBytes": 131807,
+    "innerWidth": 1280,
+    "innerHeight": 884,
+    "dpr": 1
+  },
+  {
+    "id": "workflow-1280x884",
+    "screenId": "node_8551278938256812716",
+    "appPage": "工作流",
+    "file": "candidate-workflow-1280x884.png",
+    "pngBytes": 212683,
+    "innerWidth": 1280,
+    "innerHeight": 884,
+    "dpr": 1
+  },
+  {
+    "id": "conversation-canvas-1440x1024",
+    "screenId": "node_15036800567861827009",
+    "appPage": "新任务",
+    "file": "candidate-conversation-canvas-1440x1024.png",
+    "pngBytes": 147966,
+    "innerWidth": 1440,
+    "innerHeight": 1024,
+    "dpr": 1
+  },
+  {
+    "id": "settings-narrow-800x1024",
+    "screenId": "node_1116639642667508246",
+    "appPage": "账号与设置",
+    "file": "candidate-settings-narrow-800x1024.png",
+    "pngBytes": 121269,
+    "innerWidth": 800,
+    "innerHeight": 1024,
+    "dpr": 1
+  },
+  {
+    "id": "settings-billing-1280x884",
+    "screenId": "node_13479630322728804461",
+    "appPage": "账号与设置",
+    "file": "candidate-settings-billing-1280x884.png",
+    "pngBytes": 173535,
+    "innerWidth": 1280,
+    "innerHeight": 884,
+    "dpr": 1
+  }
+]

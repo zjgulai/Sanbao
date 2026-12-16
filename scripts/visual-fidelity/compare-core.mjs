@@ -126,7 +126,7 @@ export function decodePngStrict(bytes) {
   const pixels = Buffer.alloc(width * height * 4)
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      const src = y * stride + x * channels
+      const src = x * channels
       const dst = (y * width + x) * 4
       pixels[dst] = rows[y][src]
       pixels[dst + 1] = rows[y][src + 1]
