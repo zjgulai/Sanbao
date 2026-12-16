@@ -29,16 +29,18 @@ PNG、阳性对照在真实截图对之间是否成立**——都没有读数。
 
 | id | screenId | 基准屏 | 视口 | 实机页 | 配对性质 |
 | --- | --- | --- | --- | --- | --- |
-| `new-task-1280x884` | `node_7122358522196340610` | App端 · 03 新建任务 | 1280×884 | 新任务 | exact |
-| `workflow-1280x884` | `node_8551278938256812716` | App端 · A01 工作流 | 1280×884 | 工作流 | exact |
+| `new-task-1280x884` | `node_7122358522196340610` | App端 · 03 新建任务 | 1280×884 | 新任务 | page |
+| `workflow-1280x884` | `node_8551278938256812716` | App端 · A01 工作流 | 1280×884 | 工作流 | page |
 | `conversation-canvas-1440x1024` | `node_15036800567861827009` | Sage 2.7 圆角会话画布与输入区 | 1440×1024 | 新任务 | approximate |
 | `settings-narrow-800x1024` | `node_1116639642667508246` | App端 · 106 极窄窗口 800 设置与企业管理 | 800×1024 | 账号与设置 | approximate |
-| `settings-billing-1280x884` | `node_13479630322728804461` | App端 · A13 账号与设置 › 用量与账单 | 1280×884 | 账号与设置 | exact |
+| `settings-billing-1280x884` | `node_13479630322728804461` | App端 · A13 账号与设置 › 用量与账单 | 1280×884 | 账号与设置 | page |
 
 - 视口来源 = `docs/specs/stitch-27-baseline-index.json` 的 `viewport`；800 宽取 800×1024（106 设置与管理，
   与实机 `账号与设置` 对应），不取内容专属的 107–110（800×1120 的会话/卡片屏在空 root 不可达）。
 - `conversation-canvas-1440x1024` 与 `settings-narrow-800x1024` 的实机页只是最接近的可达页
   （`appPageMatch: approximate`），只用于验证链路，不构成验收结论。
+- 2026-12-16 复核更正：`new-task` / `workflow` / `settings-billing` 原标 `exact` 只证明同名导航页配对，
+  不证明画板内容状态与实机空态一致；统一改为 `appPageMatch: page`，五屏均不构成状态级验收证据。
 
 ### 2) 链路（两段脚本）
 
@@ -66,21 +68,23 @@ PNG、阳性对照在真实截图对之间是否成立**——都没有读数。
    改为 `writeSync(1, ...)` 同步写 fd；`compare.test.mjs` 新增 `--grid 40 --json` 输出 >64KB 的可解析断言。
    `compare.test.mjs` 由 13 项增至 **14 项**，全部通过。
 
-## 试点读数（compare v2，默认 grid 12 / threshold 0.9）
+## 试点读数（compare v2，grid 12 / threshold 0.9；2026-12-16 复核重跑）
+
+> 复核对齐：canonical 基准缓存 + 固定 `--grid 12 --threshold 0.9`；summary 增加 `baseline.sourceSha256` 与 PNG `sha256/bytes`；五屏 `appPageMatch` 为 3 page + 2 approximate。
 
 | id | verdict | alignmentRatio | matched/scored | flat | control ratio | exit |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `new-task-1280x884` | passed | 0.973 | 72/74 | 70 | 0.914 | 0 |
-| `workflow-1280x884` | passed | 0.952 | 59/62 | 82 | 0.914 | 0 |
-| `conversation-canvas-1440x1024` | passed | 0.973 | 72/74 | 70 | 0.933 | 0 |
-| `settings-narrow-800x1024` | passed | 0.933 | 42/45 | 99 | 0.914 | 0 |
-| `settings-billing-1280x884` | **failed** | 0.892 | 66/74 | 70 | 0.879 | 1 |
+| `new-task-1280x884` | passed | 1.000 | 70/70 | 74 | 0.914 | 0 |
+| `workflow-1280x884` | passed | 0.951 | 58/61 | 83 | 0.914 | 0 |
+| `conversation-canvas-1440x1024` | passed | 0.972 | 70/72 | 72 | 0.933 | 0 |
+| `settings-narrow-800x1024` | passed | 0.933 | 42/45 | 99 | 0.907 | 0 |
+| `settings-billing-1280x884` | **failed** | 0.896 | 60/67 | 77 | 0.879 | 1 |
 
 - 800×1024 的对照策略：基准屏之间太像——104 `node_1768052018873767049` 与 106 互比 = **1.0**、
   105 `node_2344273444635562040` = 0.964，grid 16/24/32 下也均 invalid
   （明细：[settings-narrow-control-attempts.json](evidence/2026-12-16-stitch-t09-pilot/settings-narrow-control-attempts.json)）。
-  改用同尺寸实机另一页（`新任务` 800×1024）作阳性对照：control 0.914 < ratio 0.933 → **passed**（exit 0）。
-- `settings-billing-1280x884` 为 failed（0.892 < 0.9），实机 `账号与设置` 与基准 A13「用量与账单」子页本就不同。
+  改用同尺寸实机另一页（`新任务` 800×1024）作阳性对照：control 0.907 < ratio 0.933 → **passed**（exit 0）。
+- `settings-billing-1280x884` 为 failed（0.896 < 0.9），实机 `账号与设置` 与基准 A13「用量与账单」子页本就不同。
 
 ## Alternatives considered
 
@@ -98,4 +102,4 @@ PNG、阳性对照在真实截图对之间是否成立**——都没有读数。
   证据 1.8 MB 落在 evidence 目录（5 基准 + 5 实机 + 2 额外对照 PNG + 5 compare JSON + summary）。
 - 修复了两个会让后续 133 屏验收产生假读数/非法输出的仪器缺陷（解码索引 + stdout 截断），并各有回归断言。
 - 800×1024 的基准屏互比（1.0 / 0.964）暴露窄屏下网格 12–32 的区分力局限；改用同尺寸实机另一页做对照后拿到有效读数，策略已录入试点脚本。
-- **仍未做**：`contract.status` 更新（T-10）；向 133 屏扩展。
+- 后续：[T-09 全量基准渲染与 13 页实机对比](2026-12-16-stitch-t09-full-baseline-and-13-page-comparison.md) 把基准渲染扩到 133 屏、对比扩到 13 个实机导航页；[T-10 验收口径](2026-12-16-stitch-t10-contract-status-acceptance.md) 按门禁读数更新 `contract.status`。

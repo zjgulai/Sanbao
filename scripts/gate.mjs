@@ -957,11 +957,13 @@ const CHECKS = [
   {
     name: 'stitch-visual-parity',
     remediation:
-      'T-09 视觉对比契约：docs/specs/stitch-27-viewport-manifest.json 必须与基线索引 133 屏双向一致（缺/多都红）；'
+      'T-09/T-10 离线证据与验收契约：docs/specs/stitch-27-viewport-manifest.json 必须与基线索引 133 屏双向一致（缺/多都红），13 页 suite 与出货壳层 sweepPages 一致；'
       + '每屏 viewport 必须等于索引 viewport；viewports 汇总桶必须与现场一致且合计 133；'
       + 'contract.status 必须在允许集合内且 counts 各桶与现场一致；'
-      + '5 屏试点证据 summary 必须存在、尺寸与 viewport 一致、verdict↔退出码一致、阳性对照 control<ratio、'
-      + '且引用的 compare-*.json 与 summary 完全一致。'
+      + '全量基准渲染读数必须覆盖 133 屏、源摘要等于 rawSha256、尺寸/sha256/bytes 合法且 counts.failed=0；'
+      + '5 屏试点与 13 页实机证据 summary 必须覆盖固定 suite 全量、每张 PNG 真实存在且 sha256/bytes/尺寸一致、compare grid=12 threshold=0.9 冻结、verdict↔退出码一致、'
+      + 'compare 区域计数/路径与 summary 完全一致、createdAt 合法；'
+      + 'T-10：仅 appPageMatch=exact 的读数构成状态验收；verified 必须有最近有效 passed 读数（page/approximate 不构成验收），waived 必须有 waiver.owner/reason 与已有 decisionRef，contract.verdict 必须等于最近有效读数 verdict。'
       + '红了先查证据漂移还是索引/台账被改，不得改 summary 或删屏换绿（P-01 / P-02）',
     run() {
       return runStitchVisualParity({ repoRoot })
@@ -972,7 +974,8 @@ const CHECKS = [
     remediation:
       '跑 node --test scripts/gates/stitch-visual-parity.test.mjs 看红在哪条：本项必须能说「不」——'
       + 'manifest 缺失 / 少屏 / 多屏 / 视口不符 / 汇总桶不守恒、contract.status 非法或桶不符、'
-      + '试点尺寸不符 / 退出码与 verdict 错配 / 阳性对照无区分力 / compare 输出缺失或与 summary 不一致'
+      + '全量基准渲染缺屏/源摘要失效/尺寸或 sha 非法、固定 suite 分母删页/改页、PNG 缺失/篡改、compare grid/threshold 漂移/区域计数不符/退出码与 verdict 错配、createdAt 缺失或未来、'
+      + 'T-10 verified 缺 exact passed 读数 / page 与 approximate 不构成验收 / pending 不强制晋级 / waived 缺 owner 签字或决定记录 / contract.verdict 不一致'
       + '都必须判红',
     run() {
       return runNodeTestFile('scripts/gates/stitch-visual-parity.test.mjs', 'Stitch 视觉对比契约判据的反向自测失败')

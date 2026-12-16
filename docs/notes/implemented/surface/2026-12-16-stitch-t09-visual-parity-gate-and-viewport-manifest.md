@@ -81,4 +81,4 @@ owner: self
 - 反向自测 14/14 通过；`gate-scope.test.mjs` 7/8（唯一失败是既存 P-95：untracked `worktrees/` 折叠，与本门禁无关）。
 - 试点证据更新（`pilot-summary.json` 4 passed / 1 failed / 0 invalid；`settings-narrow-control-attempts.json`
   记录 8 次基准对照失败与最终选择）。
-- **仍未做**：T-10（`contract.status` 验收口径）、133 屏全量渲染/对比扩展。
+- 后续：[T-09 全量基准渲染与 13 页实机对比](2026-12-16-stitch-t09-full-baseline-and-13-page-comparison.md) 完成 133 屏全量渲染与 13 页实机对比；[T-10 验收口径](2026-12-16-stitch-t10-contract-status-acceptance.md) 落地 `contract.status` 验收规则并回填读数。

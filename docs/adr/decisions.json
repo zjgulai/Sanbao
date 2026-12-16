@@ -13398,7 +13398,7 @@
     {
       "id": "ADR-0379",
       "title": "ADR-0379 · 交付维度的适用范围裁决——叶行 required、无 Host 状态记 N/A、视觉由 owner 签字",
-      "status": "accepted（2026-10-21，owner 三项裁定）",
+      "status": "superseded（2026-12-16，D3 由「门禁读数 + owner 只对 waived 签字」修订，详见 [T-10 Note](../notes/implemented/surface/2026-12-16-stitch-t10-contract-status-acceptance.md)；D1/D2/D4/D5 仍然有效；新 ADR 号位待并行分支释放后补记）",
       "date": "2026-10-21",
       "decisions": [
         {

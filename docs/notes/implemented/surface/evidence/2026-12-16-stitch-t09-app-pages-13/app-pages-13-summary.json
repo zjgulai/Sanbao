@@ -1,0 +1,596 @@
+{
+  "schema": "sage.stitch-t09-app-pages.v1",
+  "createdAt": "2026-12-16T07:15:57.774Z",
+  "description": "T-09 对比扩展：13 个实机导航页 × 1280×884，baseline 校验并复用 tmp/stitch-baseline-27 全量基准缓存（缺失时现渲）+ candidate（Sage 实机 Electron 截图）+ compare v2（阳性对照 = 同尺寸另一页基准）；appPageMatch=page 仅表示导航页匹配，不构成状态验收",
+  "instrument": {
+    "compare": "scripts/visual-fidelity/compare.mjs",
+    "schema": "sage.visual-fidelity.compare.v2"
+  },
+  "screens": [
+    {
+      "id": "app13-new-task-1280x884",
+      "screenId": "node_7122358522196340610",
+      "title": "App端 · 03 新建任务",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "新任务",
+      "appPageMatch": "page",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be",
+        "sourceSha256": "eddc961dffa3d3a5e42e1eba0c5d51ede193b61c524994e0425edb2fd197f9fc"
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 132187,
+        "sha256": "c7f1daaf0f43e11305c2afea069f1a3a876f097c9ccc4fb7fcbea3bb112253f2"
+      },
+      "control": {
+        "screenId": "node_8551278938256812716",
+        "candidateId": null,
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-workflow-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 143231,
+        "sha256": "1f4a00c52812ce235ee17bfd4c87c530c33adbd192f9d5ff604069b153354050"
+      },
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 1,
+      "regionsTotal": 144,
+      "regionsScored": 70,
+      "regionsMatched": 70,
+      "regionsFlat": 74,
+      "controlAlignmentRatio": 0.914,
+      "controlRegionsScored": 58,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-new-task-1280x884.json"
+    },
+    {
+      "id": "app13-search-1280x884",
+      "screenId": "node_14737326481006823184",
+      "title": "App端 · 26 全局搜索",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "搜索",
+      "appPageMatch": "page",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-search-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 119673,
+        "sha256": "768efafeafa23cb9ee68ff549f6e2ad2edc0df83f09b40ad61fc4f31ec531dc6",
+        "sourceSha256": "fc9a624966239042a24ad9e3857fa5f32abc2f47191cac38dfdccca720b45364"
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-search-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 111259,
+        "sha256": "67a7463b81b5504eaa780885ae57b9065a4e3ce9f28e7ac0e530debdab0fd731"
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "candidateId": null,
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
+      },
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 0.982,
+      "regionsTotal": 144,
+      "regionsScored": 56,
+      "regionsMatched": 55,
+      "regionsFlat": 88,
+      "controlAlignmentRatio": 0.954,
+      "controlRegionsScored": 65,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-search-1280x884.json"
+    },
+    {
+      "id": "app13-workflow-1280x884",
+      "screenId": "node_8551278938256812716",
+      "title": "App端 · A01 工作流",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "工作流",
+      "appPageMatch": "page",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-workflow-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 143231,
+        "sha256": "1f4a00c52812ce235ee17bfd4c87c530c33adbd192f9d5ff604069b153354050",
+        "sourceSha256": "65a08356210f5742bb7676ab6883f39aadc66ab30c8b080fd336dd14458f1afd"
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-workflow-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 210794,
+        "sha256": "37386e87145277d6efba1274e34e68d219205d29901f72da42e1934655cb1d21"
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "candidateId": null,
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
+      },
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 0.951,
+      "regionsTotal": 144,
+      "regionsScored": 61,
+      "regionsMatched": 58,
+      "regionsFlat": 83,
+      "controlAlignmentRatio": 0.914,
+      "controlRegionsScored": 58,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-workflow-1280x884.json"
+    },
+    {
+      "id": "app13-experts-1280x884",
+      "screenId": "node_16841272954448933559",
+      "title": "App端 · 27 专家目录",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "专家",
+      "appPageMatch": "page",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-experts-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 198900,
+        "sha256": "63aeed731835decce2c6a75e2412a4a66e30e8de9d588bc618947969a229824a",
+        "sourceSha256": "8702df387c0cf41d7a84543e99b92520b8630020c9522ffbbae5091676ee5b21"
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-experts-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 209068,
+        "sha256": "f93d42d26cfe3b9a4cc8aa7344bc9c15f316bfd53c4f3a4acf1cc6fd60938deb"
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "candidateId": null,
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
+      },
+      "compareExitCode": 1,
+      "verdict": "failed",
+      "alignmentRatio": 0.889,
+      "regionsTotal": 144,
+      "regionsScored": 72,
+      "regionsMatched": 64,
+      "regionsFlat": 72,
+      "controlAlignmentRatio": 0.864,
+      "controlRegionsScored": 66,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-experts-1280x884.json"
+    },
+    {
+      "id": "app13-knowledge-1280x884",
+      "screenId": "node_11378458243446537301",
+      "title": "App端 · 39 知识中心",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "知识中心",
+      "appPageMatch": "page",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-knowledge-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 243185,
+        "sha256": "a46d1f3bd6647cf6fb03aeb46e682688c4ccb188207aaf3c8e1bbeb5e82263f4",
+        "sourceSha256": "f4522365b50cccb2f8a2f1d6f60ab309e9ee8df0cf0f22fe006ec2429496ecbd"
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-knowledge-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 72318,
+        "sha256": "9bf64e14981a2416b0d459c15a74697832371d8b78fe3bbbcc452ccc29f93d33"
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "candidateId": null,
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
+      },
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 0.932,
+      "regionsTotal": 144,
+      "regionsScored": 44,
+      "regionsMatched": 41,
+      "regionsFlat": 100,
+      "controlAlignmentRatio": 0.845,
+      "controlRegionsScored": 71,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-knowledge-1280x884.json"
+    },
+    {
+      "id": "app13-extensions-1280x884",
+      "screenId": "node_10803004661731719531",
+      "title": "App端 · A14 扩展管理 › 扩展包",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "扩展",
+      "appPageMatch": "page",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-extensions-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 127174,
+        "sha256": "2e3f527418e6069ee32562d534a9d35dcbc724bf9f4860b8ea403083739f877d",
+        "sourceSha256": "fb2098516e48a30db92ec76eee23cb119c5796c436a90769f9835fd5882ca0d9"
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-extensions-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 150067,
+        "sha256": "7eaf75c7f9b9cb78714da48d47ee241a1b185ac53ec28ccfb1883295e881b9ef"
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "candidateId": null,
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
+      },
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 0.961,
+      "regionsTotal": 144,
+      "regionsScored": 51,
+      "regionsMatched": 49,
+      "regionsFlat": 93,
+      "controlAlignmentRatio": 0.956,
+      "controlRegionsScored": 45,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-extensions-1280x884.json"
+    },
+    {
+      "id": "app13-inbox-1280x884",
+      "screenId": "node_10240129445266952018",
+      "title": "App端 · 48 收件（待我决定）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "收件",
+      "appPageMatch": "page",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-inbox-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 185360,
+        "sha256": "e45d702450cd0e37e38df89fbe6be97fa1d323dbfbd64c69c83fc7ac75bcee32",
+        "sourceSha256": "22f0f895b2abe47a7234fa090be7ad01780d9468c90039a5daa057b6d8616d58"
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-inbox-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 56906,
+        "sha256": "85ce9228efa49d377e2de8307c9ab61e395b1b15c8530ddb97e5edb161007ded"
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "candidateId": null,
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
+      },
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 1,
+      "regionsTotal": 144,
+      "regionsScored": 34,
+      "regionsMatched": 34,
+      "regionsFlat": 110,
+      "controlAlignmentRatio": 0.915,
+      "controlRegionsScored": 59,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-inbox-1280x884.json"
+    },
+    {
+      "id": "app13-artifacts-1280x884",
+      "screenId": "node_9455389801435077729",
+      "title": "App端 · 54 成果",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "成果",
+      "appPageMatch": "page",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-artifacts-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 140591,
+        "sha256": "22b83ee42ed17504492c83a71f09c6aa5bbf58f5202e3f6ec9e8b291ccd3928e",
+        "sourceSha256": "30beab628d8010f712458c6c2e5f1ec0f75081114eebbcf6cfa6d5ba2f1e70ab"
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-artifacts-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 48360,
+        "sha256": "48c78d1c8f22eabbb996167815922bef0181eb7c557f6afbc04f69317f9edca5"
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "candidateId": null,
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
+      },
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 1,
+      "regionsTotal": 144,
+      "regionsScored": 28,
+      "regionsMatched": 28,
+      "regionsFlat": 116,
+      "controlAlignmentRatio": 0.959,
+      "controlRegionsScored": 49,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-artifacts-1280x884.json"
+    },
+    {
+      "id": "app13-automations-1280x884",
+      "screenId": "node_15732003075981349621",
+      "title": "App端 · 57 自动化",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "自动化",
+      "appPageMatch": "page",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-automations-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 144202,
+        "sha256": "09a87c656d2c0cee87a73050baacad839c2fc28ea67fb117eff0595d9b1eaf15",
+        "sourceSha256": "e1a7ead6bd76d1f815092082bf791fdff73e08b96eda42b1abcb5ae5c61ac603"
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-automations-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 60295,
+        "sha256": "789521de36c37ec8ab6c8354196f864b479b1a5db1f9942f41380e92138f8cc2"
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "candidateId": null,
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
+      },
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 1,
+      "regionsTotal": 144,
+      "regionsScored": 44,
+      "regionsMatched": 44,
+      "regionsFlat": 100,
+      "controlAlignmentRatio": 0.921,
+      "controlRegionsScored": 63,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-automations-1280x884.json"
+    },
+    {
+      "id": "app13-in-progress-1280x884",
+      "screenId": "node_8555411049583612665",
+      "title": "App端 · 15 进行中总览",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "进行中",
+      "appPageMatch": "page",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-in-progress-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 123009,
+        "sha256": "99a3621ea7892ba855c0896d6bc5c2b36f6212b77a07963919ec27952c6bdde7",
+        "sourceSha256": "cdad874a0f0e8e89e840f29bc994651123664661e2f304cfa905ca0fe588a92c"
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-in-progress-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 49971,
+        "sha256": "60f79855e3ebee32728a1a15d0aa95bf402e099f7316def83aab16b64a69c904"
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "candidateId": null,
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
+      },
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 1,
+      "regionsTotal": 144,
+      "regionsScored": 31,
+      "regionsMatched": 31,
+      "regionsFlat": 113,
+      "controlAlignmentRatio": 0.98,
+      "controlRegionsScored": 51,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-in-progress-1280x884.json"
+    },
+    {
+      "id": "app13-workspace-1280x884",
+      "screenId": "node_18230488464774649683",
+      "title": "App端 · 16 工作区总览",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "工作区",
+      "appPageMatch": "page",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-workspace-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 158489,
+        "sha256": "764d7559fbe1015de8c8f64e7e872b7563b9ab4fdfd1aa20ce0013d15ce2ea55",
+        "sourceSha256": "79b08fddbcade86f09a239a56e127238190741fe6f7716119dcd170c898f51d6"
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-workspace-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 50825,
+        "sha256": "04a5de3a43bec4c3fd57c2a4b969f05b1d18f4dca98e15b980e6e5323372cee4"
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "candidateId": null,
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
+      },
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 1,
+      "regionsTotal": 144,
+      "regionsScored": 30,
+      "regionsMatched": 30,
+      "regionsFlat": 114,
+      "controlAlignmentRatio": 0.906,
+      "controlRegionsScored": 53,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-workspace-1280x884.json"
+    },
+    {
+      "id": "app13-all-tasks-1280x884",
+      "screenId": "node_7307877746428915611",
+      "title": "App端 · 15b 全部任务列表",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "全部任务",
+      "appPageMatch": "page",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-all-tasks-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 113465,
+        "sha256": "a152c96b3bd59ba2711849e91844547b569802f0fbddc59f0e0826b4b32a33a5",
+        "sourceSha256": "8b6ce35b98254074b9e78eb0a10773865658233ca287baa6baef897f199caadd"
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-all-tasks-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 48830,
+        "sha256": "9e0d981ecbdf52c584689557b63270988990d6cea090c2fe6849fcf00759fb6e"
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "candidateId": null,
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
+      },
+      "compareExitCode": 2,
+      "verdict": "invalid",
+      "alignmentRatio": 0.967,
+      "regionsTotal": 144,
+      "regionsScored": 30,
+      "regionsMatched": 29,
+      "regionsFlat": 114,
+      "controlAlignmentRatio": 0.977,
+      "controlRegionsScored": 44,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-all-tasks-1280x884.json"
+    },
+    {
+      "id": "app13-settings-billing-1280x884",
+      "screenId": "node_13479630322728804461",
+      "title": "App端 · A13 账号与设置 › 用量与账单",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "appPage": "账号与设置",
+      "appPageMatch": "page",
+      "baseline": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-settings-billing-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 123757,
+        "sha256": "7b624a667ff1730f3ac9ebcf1c09d14bfd567c576a254a5b5cf5c841f3fe46f5",
+        "sourceSha256": "1de539516fe550741ccd468b412be6273b2026df52fc582791403850ad587ddd"
+      },
+      "candidate": {
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-settings-billing-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 171916,
+        "sha256": "131937d1e27258776bcd91529678d3e503d2e8cff2c1acfcf8a3454a7beac441"
+      },
+      "control": {
+        "screenId": "node_7122358522196340610",
+        "candidateId": null,
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
+      },
+      "compareExitCode": 1,
+      "verdict": "failed",
+      "alignmentRatio": 0.896,
+      "regionsTotal": 144,
+      "regionsScored": 67,
+      "regionsMatched": 60,
+      "regionsFlat": 77,
+      "controlAlignmentRatio": 0.879,
+      "controlRegionsScored": 58,
+      "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-settings-billing-1280x884.json"
+    }
+  ]
+}

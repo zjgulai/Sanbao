@@ -1,7 +1,7 @@
 {
   "schema": "sage.stitch-t09-pilot.v1",
-  "createdAt": "2026-12-16T04:55:17.594Z",
-  "description": "T-09 5屏试点：baseline（Chrome headless 渲染 baseline/2.7 HTML）+ candidate（Sage 实机 Electron 截图）+ compare v2（含同尺寸阳性对照）",
+  "createdAt": "2026-12-16T07:17:43.246Z",
+  "description": "T-09 5屏试点：baseline（Chrome headless 渲染 baseline/2.7 HTML，优先校验并复用 canonical 全量基准缓存）+ candidate（Sage 实机 Electron 截图）+ compare v2（含同尺寸阳性对照）；appPageMatch=page 仅表示导航页匹配，不构成状态验收",
   "instrument": {
     "compare": "scripts/visual-fidelity/compare.mjs",
     "schema": "sage.visual-fidelity.compare.v2"
@@ -16,31 +16,38 @@
         "height": 884
       },
       "appPage": "新任务",
-      "appPageMatch": "exact",
+      "appPageMatch": "page",
       "baseline": {
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-new-task-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 122775
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be",
+        "sourceSha256": "eddc961dffa3d3a5e42e1eba0c5d51ede193b61c524994e0425edb2fd197f9fc"
       },
       "candidate": {
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-new-task-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 131784
+        "bytes": 132187,
+        "sha256": "c7f1daaf0f43e11305c2afea069f1a3a876f097c9ccc4fb7fcbea3bb112253f2"
       },
       "control": {
         "screenId": "node_8551278938256812716",
         "candidateId": null,
-        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-workflow-1280x884.png"
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-workflow-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 143231,
+        "sha256": "1f4a00c52812ce235ee17bfd4c87c530c33adbd192f9d5ff604069b153354050"
       },
       "compareExitCode": 0,
       "verdict": "passed",
-      "alignmentRatio": 0.973,
+      "alignmentRatio": 1,
       "regionsTotal": 144,
-      "regionsScored": 74,
-      "regionsMatched": 72,
-      "regionsFlat": 70,
+      "regionsScored": 70,
+      "regionsMatched": 70,
+      "regionsFlat": 74,
       "controlAlignmentRatio": 0.914,
       "controlRegionsScored": 58,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/compare-new-task-1280x884.json"
@@ -54,31 +61,38 @@
         "height": 884
       },
       "appPage": "工作流",
-      "appPageMatch": "exact",
+      "appPageMatch": "page",
       "baseline": {
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-workflow-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 143231
+        "bytes": 143231,
+        "sha256": "1f4a00c52812ce235ee17bfd4c87c530c33adbd192f9d5ff604069b153354050",
+        "sourceSha256": "65a08356210f5742bb7676ab6883f39aadc66ab30c8b080fd336dd14458f1afd"
       },
       "candidate": {
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-workflow-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 212682
+        "bytes": 210794,
+        "sha256": "37386e87145277d6efba1274e34e68d219205d29901f72da42e1934655cb1d21"
       },
       "control": {
         "screenId": "node_7122358522196340610",
         "candidateId": null,
-        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-new-task-1280x884.png"
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
       },
       "compareExitCode": 0,
       "verdict": "passed",
-      "alignmentRatio": 0.952,
+      "alignmentRatio": 0.951,
       "regionsTotal": 144,
-      "regionsScored": 62,
-      "regionsMatched": 59,
-      "regionsFlat": 82,
+      "regionsScored": 61,
+      "regionsMatched": 58,
+      "regionsFlat": 83,
       "controlAlignmentRatio": 0.914,
       "controlRegionsScored": 58,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/compare-workflow-1280x884.json"
@@ -97,26 +111,33 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-conversation-canvas-1440x1024.png",
         "width": 1440,
         "height": 1024,
-        "bytes": 167399
+        "bytes": 167407,
+        "sha256": "eee14f50516df48133522b5b66afcba182676dccbcb46cfd58fe2c72c1d6d6d4",
+        "sourceSha256": "bb6cf27222db6da5a3180c357f408316491008c5a5ad413506b5ee29786a167b"
       },
       "candidate": {
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-conversation-canvas-1440x1024.png",
         "width": 1440,
         "height": 1024,
-        "bytes": 147973
+        "bytes": 148026,
+        "sha256": "23edb88f7c71ef75ee8203d46e28b2afea7a7d1fd09f3a660d8af8612381fc17"
       },
       "control": {
         "screenId": "node_4377864920773457872",
         "candidateId": null,
-        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/control-node_4377864920773457872.png"
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/control-node_4377864920773457872.png",
+        "width": 1440,
+        "height": 1024,
+        "bytes": 130980,
+        "sha256": "cd37ce36f5904af8e6dc0b0bdaf834d2d6fd4ac0c0e151cc2c33e6df45c27ed8"
       },
       "compareExitCode": 0,
       "verdict": "passed",
-      "alignmentRatio": 0.973,
+      "alignmentRatio": 0.972,
       "regionsTotal": 144,
-      "regionsScored": 74,
-      "regionsMatched": 72,
-      "regionsFlat": 70,
+      "regionsScored": 72,
+      "regionsMatched": 70,
+      "regionsFlat": 72,
       "controlAlignmentRatio": 0.933,
       "controlRegionsScored": 45,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/compare-conversation-canvas-1440x1024.json"
@@ -135,18 +156,25 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-settings-narrow-800x1024.png",
         "width": 800,
         "height": 1024,
-        "bytes": 75744
+        "bytes": 75492,
+        "sha256": "ee982f5dadd588cd223535b185cd6a5bd3da6336de65d4e61518f4ff288cb0b4",
+        "sourceSha256": "a0ba2ed7e64d1f2904785b9a74ebcd0c8dec6f94bdf58907317ed804c18ca709"
       },
       "candidate": {
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-settings-narrow-800x1024.png",
         "width": 800,
         "height": 1024,
-        "bytes": 121339
+        "bytes": 120131,
+        "sha256": "00032bc61a7074499348d7dfe8c00f2b64b30572568bf4a9db5b05b5fd6bc9e3"
       },
       "control": {
         "screenId": null,
         "candidateId": "control-app-newtask-800x1024",
-        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-control-app-newtask-800x1024.png"
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-control-app-newtask-800x1024.png",
+        "width": 800,
+        "height": 1024,
+        "bytes": 122254,
+        "sha256": "1c1a2781e91f053faef96864793c0ca70b52e540b550dca70776b01e3a97b080"
       },
       "compareExitCode": 0,
       "verdict": "passed",
@@ -155,8 +183,8 @@
       "regionsScored": 45,
       "regionsMatched": 42,
       "regionsFlat": 99,
-      "controlAlignmentRatio": 0.914,
-      "controlRegionsScored": 58,
+      "controlAlignmentRatio": 0.907,
+      "controlRegionsScored": 54,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/compare-settings-narrow-800x1024.json"
     },
     {
@@ -168,31 +196,38 @@
         "height": 884
       },
       "appPage": "账号与设置",
-      "appPageMatch": "exact",
+      "appPageMatch": "page",
       "baseline": {
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-settings-billing-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 123757
+        "bytes": 123757,
+        "sha256": "7b624a667ff1730f3ac9ebcf1c09d14bfd567c576a254a5b5cf5c841f3fe46f5",
+        "sourceSha256": "1de539516fe550741ccd468b412be6273b2026df52fc582791403850ad587ddd"
       },
       "candidate": {
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-settings-billing-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 173525
+        "bytes": 171950,
+        "sha256": "77a8eca04d62b0983a5698c2175a41fc191f6ba15251c3f2dea7045173e60fc6"
       },
       "control": {
         "screenId": "node_7122358522196340610",
         "candidateId": null,
-        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-new-task-1280x884.png"
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/baseline-new-task-1280x884.png",
+        "width": 1280,
+        "height": 884,
+        "bytes": 122769,
+        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
       },
       "compareExitCode": 1,
       "verdict": "failed",
-      "alignmentRatio": 0.892,
+      "alignmentRatio": 0.896,
       "regionsTotal": 144,
-      "regionsScored": 74,
-      "regionsMatched": 66,
-      "regionsFlat": 70,
+      "regionsScored": 67,
+      "regionsMatched": 60,
+      "regionsFlat": 77,
       "controlAlignmentRatio": 0.879,
       "controlRegionsScored": 58,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/compare-settings-billing-1280x884.json"
