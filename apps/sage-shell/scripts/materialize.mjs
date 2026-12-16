@@ -58,6 +58,10 @@ const profile = await materializeProfile({
 process.stdout.write(`sage shell: profile ${profile.generation} ready at ${profile.profileDir}\n`)
 process.stdout.write(`sage shell: host entry ${profile.hostEntry}\n`)
 
+// The materializer builds the baseline active generation. Runtime capabilities patch
+// initialization and pairing reconcile stay on their normal boot-time lifecycle (index.ts)
+// where they run with the live main process configuration.
+
 // The digest this root will report at boot must still be the one the shipped compatibility matrix
 // was published against. Without this, a drifting install only shows up later as
 // `matrix-pair-not-found` on a send — which is how the same failure was found four times.

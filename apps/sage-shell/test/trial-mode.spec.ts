@@ -740,6 +740,10 @@ describe('a legacy trial policy migrates out of the production path', () => {
     const remintEntry = readFileSync(new URL('../src/main/runtime/generation-remint.ts', import.meta.url), 'utf8')
     const reconcileFn = remintEntry.slice(remintEntry.indexOf('export async function reconcileGenerationPairingAtBoot'))
     expect(reconcileFn.indexOf('await installBundledProfileTemplate({')).toBeGreaterThan(-1)
+    // Packaged first-launch pairing: the install seals the staged template as the remint
+    // generation in-transaction (one full-tree copy), not a second clone after activation.
+    expect(reconcileFn).toContain('finalizeStage:')
+    expect(reconcileFn).toContain('finalizeBundledTemplateStage')
 
     const mainFn = entry.slice(entry.indexOf('async function main('), entry.indexOf('async function bootstrap()'))
     const claimInMain = mainFn.indexOf('claimAndProvisionTrialRootSync(paths,')

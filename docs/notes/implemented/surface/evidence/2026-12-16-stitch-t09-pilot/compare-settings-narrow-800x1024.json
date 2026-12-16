@@ -1,6 +1,6 @@
 {
   "schema": "sage.visual-fidelity.compare.v2",
-  "verdict": "passed",
+  "verdict": "invalid",
   "grid": 12,
   "threshold": 0.9,
   "baseline": {
@@ -20,8 +20,8 @@
   "alignmentRatio": 0.933,
   "control": {
     "path": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-pilot/candidate-control-app-newtask-800x1024.png",
-    "alignmentRatio": 0.907,
-    "regionsScored": 54
+    "alignmentRatio": 0.979,
+    "regionsScored": 48
   },
   "perRegion": [
     {
@@ -137,10 +137,10 @@
       "dominant": "15.15.15.15",
       "dominantShare": 0.988,
       "referenceDominant": "15.15.15.15",
-      "referenceDominantShare": 0.97,
+      "referenceDominantShare": 0.976,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.0078,
-      "edgeDeltaVertical": 0.0282,
+      "edgeDeltaHorizontal": 0,
+      "edgeDeltaVertical": 0.0235,
       "flatRegion": true,
       "match": true
     },
@@ -149,10 +149,10 @@
       "dominant": "15.15.15.15",
       "dominantShare": 0.921,
       "referenceDominant": "15.15.15.15",
-      "referenceDominantShare": 0.894,
+      "referenceDominantShare": 0.905,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.039,
-      "edgeDeltaVertical": 0.1078,
+      "edgeDeltaHorizontal": 0.0293,
+      "edgeDeltaVertical": 0.0848,
       "flatRegion": false,
       "match": true
     },
@@ -485,10 +485,10 @@
       "dominant": "15.15.15.15",
       "dominantShare": 0.83,
       "referenceDominant": "15.15.15.15",
-      "referenceDominantShare": 0.766,
+      "referenceDominantShare": 0.764,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.1187,
-      "edgeDeltaVertical": 0.0023,
+      "edgeDeltaHorizontal": 0.1194,
+      "edgeDeltaVertical": 0.0021,
       "flatRegion": false,
       "match": true
     },
@@ -535,8 +535,8 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.889,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.1246,
-      "edgeDeltaVertical": 0.0497,
+      "edgeDeltaHorizontal": 0.1205,
+      "edgeDeltaVertical": 0.0462,
       "flatRegion": true,
       "match": true
     },
@@ -547,8 +547,8 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.728,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.0743,
-      "edgeDeltaVertical": 0.1953,
+      "edgeDeltaHorizontal": 0.0592,
+      "edgeDeltaVertical": 0.1821,
       "flatRegion": true,
       "match": false
     },
@@ -763,8 +763,8 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.702,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.0434,
-      "edgeDeltaVertical": 0.0979,
+      "edgeDeltaHorizontal": 0.0462,
+      "edgeDeltaVertical": 0.1027,
       "flatRegion": false,
       "match": true
     },
@@ -775,8 +775,8 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.748,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.064,
-      "edgeDeltaVertical": 0.0187,
+      "edgeDeltaHorizontal": 0.0776,
+      "edgeDeltaVertical": 0.0309,
       "flatRegion": false,
       "match": true
     },
@@ -821,10 +821,10 @@
       "dominant": "15.15.15.15",
       "dominantShare": 0.922,
       "referenceDominant": "15.15.15.15",
-      "referenceDominantShare": 0.865,
+      "referenceDominantShare": 0.864,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.0872,
-      "edgeDeltaVertical": 0.0374,
+      "edgeDeltaHorizontal": 0.0867,
+      "edgeDeltaVertical": 0.0375,
       "flatRegion": false,
       "match": true
     },
@@ -833,10 +833,10 @@
       "dominant": "15.15.15.15",
       "dominantShare": 0.925,
       "referenceDominant": "15.15.15.15",
-      "referenceDominantShare": 0.742,
+      "referenceDominantShare": 0.728,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.0095,
-      "edgeDeltaVertical": 0.0887,
+      "edgeDeltaHorizontal": 0.0149,
+      "edgeDeltaVertical": 0.0967,
       "flatRegion": false,
       "match": true
     },
@@ -1051,8 +1051,8 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.872,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.1477,
-      "edgeDeltaVertical": 0.095,
+      "edgeDeltaHorizontal": 0.1486,
+      "edgeDeltaVertical": 0.0952,
       "flatRegion": true,
       "match": true
     },
@@ -1063,8 +1063,8 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.76,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.0867,
-      "edgeDeltaVertical": 0.1963,
+      "edgeDeltaHorizontal": 0.089,
+      "edgeDeltaVertical": 0.1988,
       "flatRegion": true,
       "match": false
     },
@@ -1483,10 +1483,10 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.465,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.1568,
-      "edgeDeltaVertical": 0.1368,
+      "edgeDeltaHorizontal": 0.1442,
+      "edgeDeltaVertical": 0.1145,
       "flatRegion": true,
-      "match": false
+      "match": true
     },
     {
       "region": "2,10",
@@ -1495,8 +1495,8 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.641,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.1868,
-      "edgeDeltaVertical": 0.2202,
+      "edgeDeltaHorizontal": 0.1691,
+      "edgeDeltaVertical": 0.2023,
       "flatRegion": true,
       "match": false
     },
@@ -1519,7 +1519,7 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.646,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.0957,
+      "edgeDeltaHorizontal": 0.0969,
       "edgeDeltaVertical": 0.1022,
       "flatRegion": true,
       "match": true
@@ -1531,8 +1531,8 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.639,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.1484,
-      "edgeDeltaVertical": 0.1898,
+      "edgeDeltaHorizontal": 0.1433,
+      "edgeDeltaVertical": 0.1854,
       "flatRegion": true,
       "match": false
     },
@@ -1555,8 +1555,8 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.737,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.0409,
-      "edgeDeltaVertical": 0.0478,
+      "edgeDeltaHorizontal": 0.0406,
+      "edgeDeltaVertical": 0.0467,
       "flatRegion": true,
       "match": true
     },
@@ -1567,8 +1567,8 @@
       "referenceDominant": "15.15.15.15",
       "referenceDominantShare": 0.591,
       "channelDistance": 0,
-      "edgeDeltaHorizontal": 0.1336,
-      "edgeDeltaVertical": 0.1996,
+      "edgeDeltaHorizontal": 0.1324,
+      "edgeDeltaVertical": 0.1953,
       "flatRegion": true,
       "match": false
     },

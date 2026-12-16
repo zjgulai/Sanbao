@@ -12,6 +12,8 @@ export const BASELINE_RENDER_SUMMARY_REL_PATH =
 
 const NEW_TASK_SCREEN_ID = 'node_7122358522196340610'
 const WORKFLOW_SCREEN_ID = 'node_8551278938256812716'
+const EXPERTS_SCREEN_ID = 'node_16841272954448933559'
+const SETTINGS_APPEARANCE_SCREEN_ID = 'node_5121386754694372002'
 
 export const PILOT_SCREENS = [
   {
@@ -52,8 +54,8 @@ export const PILOT_SCREENS = [
   },
   {
     id: 'settings-billing-1280x884',
-    screenId: 'node_13479630322728804461',
-    title: 'App端 · A13 账号与设置 › 用量与账单',
+    screenId: SETTINGS_APPEARANCE_SCREEN_ID,
+    title: 'App端 · 68 设置与外观',
     viewport: { width: 1280, height: 884 },
     appPage: '账号与设置',
     appPageMatch: 'page',
@@ -71,7 +73,7 @@ export const APP13_SCREENS = [
   { id: 'app13-new-task-1280x884', screenId: NEW_TASK_SCREEN_ID, title: 'App端 · 03 新建任务', viewport: { width: 1280, height: 884 }, appPage: '新任务', appPageMatch: 'page', controlScreenId: WORKFLOW_SCREEN_ID },
   { id: 'app13-search-1280x884', screenId: 'node_14737326481006823184', title: 'App端 · 26 全局搜索', viewport: { width: 1280, height: 884 }, appPage: '搜索', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
   { id: 'app13-workflow-1280x884', screenId: WORKFLOW_SCREEN_ID, title: 'App端 · A01 工作流', viewport: { width: 1280, height: 884 }, appPage: '工作流', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
-  { id: 'app13-experts-1280x884', screenId: 'node_16841272954448933559', title: 'App端 · 27 专家目录', viewport: { width: 1280, height: 884 }, appPage: '专家', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
+  { id: 'app13-experts-1280x884', screenId: EXPERTS_SCREEN_ID, title: 'App端 · 27 专家目录', viewport: { width: 1280, height: 884 }, appPage: '专家', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
   { id: 'app13-knowledge-1280x884', screenId: 'node_11378458243446537301', title: 'App端 · 39 知识中心', viewport: { width: 1280, height: 884 }, appPage: '知识中心', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
   { id: 'app13-extensions-1280x884', screenId: 'node_10803004661731719531', title: 'App端 · A14 扩展管理 › 扩展包', viewport: { width: 1280, height: 884 }, appPage: '扩展', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
   { id: 'app13-inbox-1280x884', screenId: 'node_10240129445266952018', title: 'App端 · 48 收件（待我决定）', viewport: { width: 1280, height: 884 }, appPage: '收件', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
@@ -79,8 +81,8 @@ export const APP13_SCREENS = [
   { id: 'app13-automations-1280x884', screenId: 'node_15732003075981349621', title: 'App端 · 57 自动化', viewport: { width: 1280, height: 884 }, appPage: '自动化', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
   { id: 'app13-in-progress-1280x884', screenId: 'node_8555411049583612665', title: 'App端 · 15 进行中总览', viewport: { width: 1280, height: 884 }, appPage: '进行中', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
   { id: 'app13-workspace-1280x884', screenId: 'node_18230488464774649683', title: 'App端 · 16 工作区总览', viewport: { width: 1280, height: 884 }, appPage: '工作区', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
-  { id: 'app13-all-tasks-1280x884', screenId: 'node_7307877746428915611', title: 'App端 · 15b 全部任务列表', viewport: { width: 1280, height: 884 }, appPage: '全部任务', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
-  { id: 'app13-settings-billing-1280x884', screenId: 'node_13479630322728804461', title: 'App端 · A13 账号与设置 › 用量与账单', viewport: { width: 1280, height: 884 }, appPage: '账号与设置', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
+  { id: 'app13-all-tasks-1280x884', screenId: 'node_7307877746428915611', title: 'App端 · 15b 全部任务列表', viewport: { width: 1280, height: 884 }, appPage: '全部任务', appPageMatch: 'page', controlScreenId: EXPERTS_SCREEN_ID },
+  { id: 'app13-settings-billing-1280x884', screenId: SETTINGS_APPEARANCE_SCREEN_ID, title: 'App端 · 68 设置与外观', viewport: { width: 1280, height: 884 }, appPage: '账号与设置', appPageMatch: 'page', controlScreenId: NEW_TASK_SCREEN_ID },
 ]
 
 const CANONICAL_BASELINE_REUSE_DIR = 'tmp/stitch-baseline-27'

@@ -211,6 +211,9 @@ describe('default desktop document', () => {
     const reconcileFn = remintEntry.slice(remintEntry.indexOf('export async function reconcileGenerationPairingAtBoot'))
     expect(reconcileFn).toContain('if (input.packaged)')
     expect(reconcileFn.indexOf('await installBundledProfileTemplate({')).toBeGreaterThan(-1)
+    // Packaged first-launch pairing seals the staged template in-transaction.
+    expect(reconcileFn).toContain('finalizeStage:')
+    expect(reconcileFn).toContain('finalizeBundledTemplateStage')
     // Match the call, not its argument list: `await main(paths)` became
     // `await main(paths, trialScope)` in ADR-0371 and would break a literal again.
     expect(guard).toBeLessThan(bootstrap.indexOf('await main('))

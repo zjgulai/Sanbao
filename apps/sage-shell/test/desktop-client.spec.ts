@@ -435,33 +435,34 @@ describe('T03 workspace projection slot parsing', () => {
 describe('T02 local-system bootstrap classification', () => {
   it('classifies the assembled bootstrap DTO into the closed desktop shape', async () => {
     const providers = createUnavailableFirstService(null, {
-      bootstrapRead: async () => Response.json({ runtime: { status: 'ready' }, auth: { status: 'signed-out' }, display: { theme: 'system', density: 'comfortable' }, identityFailure: null }),
+      bootstrapRead: async () => Response.json({ runtime: { status: 'ready' }, auth: { status: 'signed-out' }, display: { theme: 'system', density: 'comfortable' }, identityFailure: null, trialActive: false }),
     })
     const payload = await providers.bootstrapRead().then(response => response.json())
     expect(classifyBootstrapState(payload)).toEqual({
       kind: 'read',
-      state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable', identityFailure: null },
+      state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable', identityFailure: null, trialActive: false },
     })
   })
 
   it('fails to unavailable for the stable denial, unknown keys and malformed enums', () => {
     expect(classifyBootstrapState({ code: 'bootstrap-unavailable', stage: 'local-system', retryable: true, correlation: 'x' }))
       .toEqual({ kind: 'unavailable', code: 'bootstrap-unavailable' })
-    const valid = { runtime: { status: 'ready' }, auth: { status: 'signed-in' }, display: { theme: 'light', density: 'compact' }, identityFailure: null }
+    const valid = { runtime: { status: 'ready' }, auth: { status: 'signed-in' }, display: { theme: 'light', density: 'compact' }, identityFailure: null, trialActive: false }
     expect(classifyBootstrapState(valid)).toMatchObject({ kind: 'read' })
     expect(classifyBootstrapState({ ...valid, extra: 1 })).toEqual({ kind: 'unavailable', code: null })
     expect(classifyBootstrapState({ ...valid, auth: { status: 'signed-in', displayName: 'canary-name' } })).toEqual({ kind: 'unavailable', code: null })
     expect(classifyBootstrapState({ ...valid, display: { theme: 'neon', density: 'compact' } })).toEqual({ kind: 'unavailable', code: null })
     expect(classifyBootstrapState({ ...valid, identityFailure: 'nope' })).toEqual({ kind: 'unavailable', code: null })
+    expect(classifyBootstrapState({ ...valid, trialActive: 'yes' })).toEqual({ kind: 'unavailable', code: null })
     expect(classifyBootstrapState(null)).toEqual({ kind: 'unavailable', code: null })
   })
 
   it('reads the bootstrap path with GET and stays unavailable on transport failure', async () => {
-    const fetcher = vi.fn(async () => Response.json({ runtime: { status: 'recovering' }, auth: { status: 'pending' }, display: { theme: 'dark', density: 'comfortable' }, identityFailure: null }))
+    const fetcher = vi.fn(async () => Response.json({ runtime: { status: 'recovering' }, auth: { status: 'pending' }, display: { theme: 'dark', density: 'comfortable' }, identityFailure: null, trialActive: true }))
     vi.stubGlobal('fetch', fetcher)
     expect(await readDesktopBootstrapState()).toEqual({
       kind: 'read',
-      state: { runtime: 'recovering', auth: 'pending', theme: 'dark', density: 'comfortable', identityFailure: null },
+      state: { runtime: 'recovering', auth: 'pending', theme: 'dark', density: 'comfortable', identityFailure: null, trialActive: true },
     })
     expect(fetcher.mock.calls[0]?.[0]).toBe('/.sage/bootstrap')
     expect((fetcher.mock.calls[0]?.[1] as RequestInit).method).toBe('GET')

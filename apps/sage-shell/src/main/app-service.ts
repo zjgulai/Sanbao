@@ -407,6 +407,7 @@ function createLocalSystemBootstrapRunner(options: SageAppServiceOptions): () =>
               auth: { status: beforeStatus },
               display: { theme: preferences.requested.theme, density: resolveEffectiveDensity(preferences.requested.density, preferences.requested.style) },
               identityFailure: options.identityFailure?.() ?? null,
+              trialActive: options.trialActive === true,
             },
           }
         },

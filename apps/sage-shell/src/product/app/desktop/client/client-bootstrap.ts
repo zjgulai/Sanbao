@@ -19,6 +19,8 @@ export type DesktopBootstrapRead =
         readonly density: 'comfortable' | 'compact'
         /** A3: a failed auto-refresh the account surface must explain before re-login. */
         readonly identityFailure: 'identity-refresh-unavailable' | 'identity-refresh-rejected' | null
+        /** ADR-0371: true only when this build runs with the local trial identity active. */
+        readonly trialActive: boolean
       }
     }
   | { readonly kind: 'unavailable'; readonly code: string | null }
@@ -26,7 +28,7 @@ export type DesktopBootstrapRead =
 export function classifyBootstrapState(input: unknown): DesktopBootstrapRead {
   if (!isRecord(input)) return { kind: 'unavailable', code: null }
   if (typeof input.code === 'string') return { kind: 'unavailable', code: input.code }
-  if (!exactKeys(input, ['auth', 'display', 'identityFailure', 'runtime'])) return { kind: 'unavailable', code: null }
+  if (!exactKeys(input, ['auth', 'display', 'identityFailure', 'runtime', 'trialActive'])) return { kind: 'unavailable', code: null }
   const { runtime, auth, display } = input
   if (!isRecord(runtime) || !exactKeys(runtime, ['status'])) return { kind: 'unavailable', code: null }
   if (!isRecord(auth) || !exactKeys(auth, ['status'])) return { kind: 'unavailable', code: null }
@@ -38,11 +40,12 @@ export function classifyBootstrapState(input: unknown): DesktopBootstrapRead {
   if (input.identityFailure !== null
     && input.identityFailure !== 'identity-refresh-unavailable'
     && input.identityFailure !== 'identity-refresh-rejected') return { kind: 'unavailable', code: null }
+  if (typeof input.trialActive !== 'boolean') return { kind: 'unavailable', code: null }
   return {
     kind: 'read',
     state: {
       runtime: runtime.status, auth: auth.status, theme: display.theme, density: display.density,
-      identityFailure: input.identityFailure,
+      identityFailure: input.identityFailure, trialActive: input.trialActive,
     },
   }
 }

@@ -1,0 +1,2162 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-13",
+  "description": "Sage digital employee avatars, five styles bound one-to-one to the five theme styles (D56). ID-photo framing standard D72.",
+  "styles": {
+    "photo": {
+      "label": "商务 · 稳重（写实）",
+      "framing": "head 60% of height, headroom 8% (crown y=0.08, chin y=0.68), centered",
+      "count": 53,
+      "items": [
+        {
+          "id": "MGMT-CEO",
+          "name": "天时",
+          "path": "assets/avatars/photo/MGMT-CEO.webp",
+          "sha256": "09f0fa137b413466621dfcb6348c06a8e6f907801b09c6a2a2f5cacf69684e29",
+          "bytes": 18592,
+          "sourceSha256": "57e5f28adb5670865e74d4ccb2bd9e994249ec650329e351c015516feb211c93"
+        },
+        {
+          "id": "MGMT-CGO",
+          "name": "地利",
+          "path": "assets/avatars/photo/MGMT-CGO.webp",
+          "sha256": "56eec49ebd818512a6601d4a3c8df099468f9053c4e3bff6a7638df842b21b4c",
+          "bytes": 23524,
+          "sourceSha256": "cc8b5a4ce1b3c12c10ccf1971f9100ce09ed4c3f6b259f04da5b615bf02d38c0"
+        },
+        {
+          "id": "MGMT-CGOV",
+          "name": "人和",
+          "path": "assets/avatars/photo/MGMT-CGOV.webp",
+          "sha256": "5df5592a62fd2fc742d3932699a0ba44ef5cabc109d56179e2f28ce0c33d6721",
+          "bytes": 13670,
+          "sourceSha256": "4ba0bce01fc7385e32b551fb6b2d7cb16f09574f008a2b19e89680a4940b1514"
+        },
+        {
+          "id": "AGT-001",
+          "name": "衡远",
+          "path": "assets/avatars/photo/AGT-001.webp",
+          "sha256": "007284a076c58c929be3bfc4664853774b6f973539b57cd10001406f39e2efb2",
+          "bytes": 21082,
+          "sourceSha256": "5d7765b6a40508dead1d3b50986b624f6218ec25f00e00b35208eee59bd00208"
+        },
+        {
+          "id": "AGT-002",
+          "name": "枢衡",
+          "path": "assets/avatars/photo/AGT-002.webp",
+          "sha256": "1539518087a41b2cc13ab58d20236820f185e5cbbb61a425ff198367a181d885",
+          "bytes": 18790,
+          "sourceSha256": "c72f48268d63ed0427a56802deb67ecdf73f8211d07c1f0d8b983d2d2871966f"
+        },
+        {
+          "id": "AGT-003",
+          "name": "明镜",
+          "path": "assets/avatars/photo/AGT-003.webp",
+          "sha256": "d16663f3af8d115a2b0b0ca2615fcb2ee3f332bb761a73f844433ae4bf256ce8",
+          "bytes": 19582,
+          "sourceSha256": "ae85c3a5af5e3967ff2d813b8c988bc6d273fb8eb8a6d51205a82a7dfad1572b"
+        },
+        {
+          "id": "AGT-004",
+          "name": "知人",
+          "path": "assets/avatars/photo/AGT-004.webp",
+          "sha256": "3c2ef6084a8c5e56568184140a11287b71776fdf3945bd26dc0105c69fc3ffba",
+          "bytes": 26150,
+          "sourceSha256": "e668ac86cd127379377896462cdfdb3788034b0af51f2bf9aede18ca7dc84d38"
+        },
+        {
+          "id": "AGT-005",
+          "name": "守衡",
+          "path": "assets/avatars/photo/AGT-005.webp",
+          "sha256": "3695e9b9d700515fc24915810bf451b76c27ebc6048b0df09b18c6954170620f",
+          "bytes": 21510,
+          "sourceSha256": "c82a43c0a939656907c37a31332c0a6f58ac9559c2c3f6071a5809071f7f07b5"
+        },
+        {
+          "id": "AGT-006",
+          "name": "听澜",
+          "path": "assets/avatars/photo/AGT-006.webp",
+          "sha256": "15bdc9eafc088d83a26fdea0333b39aac1712a92bde5944628b430f89eb85d0b",
+          "bytes": 25556,
+          "sourceSha256": "f6725fb6f516debee68a642e308be6638387710ea695ce78076b4603e2f0a1dc"
+        },
+        {
+          "id": "AGT-007",
+          "name": "望野",
+          "path": "assets/avatars/photo/AGT-007.webp",
+          "sha256": "12dc9ce7536636a980a7873abe17c1229cc35f038fd2db4eac96bd6e9b444ba6",
+          "bytes": 22580,
+          "sourceSha256": "dc9bc615b6a9d98a237ddc31c2c4f1711d88b9a9e4e93ad5e12325a4c9942f4b"
+        },
+        {
+          "id": "AGT-008",
+          "name": "拓新",
+          "path": "assets/avatars/photo/AGT-008.webp",
+          "sha256": "c47e7586e38b4cbb2a63394c793bd72d652278e30f9ce323919eeee1397ff268",
+          "bytes": 29962,
+          "sourceSha256": "68e98fe5593242e02e58181469b94e1572cdb5ac8a4ad52edcf342a9ba0eb9d4"
+        },
+        {
+          "id": "AGT-009",
+          "name": "定形",
+          "path": "assets/avatars/photo/AGT-009.webp",
+          "sha256": "1c1b83e4950c405450d9b2fedbdcd89372b79af1491fe8d552d8cb166555ad35",
+          "bytes": 12792,
+          "sourceSha256": "0478136fd88e77cda72827d718f0aa02ffb648ce8abefae15436f1f504bb7938"
+        },
+        {
+          "id": "AGT-010",
+          "name": "映物",
+          "path": "assets/avatars/photo/AGT-010.webp",
+          "sha256": "e7b15c7f1901cf851e18203551f1199e2bf52c6bb4260784f2fd7f046820cb92",
+          "bytes": 22926,
+          "sourceSha256": "31a8056b0560e64a4b32bf92124544cc059738ce2c717358dcef49528354f105"
+        },
+        {
+          "id": "AGT-011",
+          "name": "砺器",
+          "path": "assets/avatars/photo/AGT-011.webp",
+          "sha256": "c31b37e3ca80b006bbceae3d8e6feeef182a8ca1643ee866dfd2de4c02529e7d",
+          "bytes": 20662,
+          "sourceSha256": "90dabea5a06149d55ac9b7d87899feb83a7a104fb51378beea0c28a5bbab3b5d"
+        },
+        {
+          "id": "AGT-012",
+          "name": "灵枢",
+          "path": "assets/avatars/photo/AGT-012.webp",
+          "sha256": "6f83706246df1da5f3e073761f28fa8b5cf257814bdc72d960df228ed55a6e89",
+          "bytes": 25892,
+          "sourceSha256": "7736bf691d57a58a7182d571d5cd11fa8b4e9b6c09dc9771c621952a546fdfe7"
+        },
+        {
+          "id": "AGT-013",
+          "name": "求证",
+          "path": "assets/avatars/photo/AGT-013.webp",
+          "sha256": "4ce9af665c9ee045f1a14b9f2d825d9bb214bf2a23e305d6bc5df96a67add06b",
+          "bytes": 20320,
+          "sourceSha256": "ca6656b428b2714a9baf877ebac697da22c6673dba9a0794a4e1e8a8b9e2fbcd"
+        },
+        {
+          "id": "AGT-014",
+          "name": "择源",
+          "path": "assets/avatars/photo/AGT-014.webp",
+          "sha256": "73a23cff0666ae65d47b5b87375ed1592e171b0f7300240f11a25b447bf8b8d8",
+          "bytes": 24086,
+          "sourceSha256": "5a16af0ed6b2d097980e910f1ced417a9086a2fd6ad7135edab2eb20e1bfadeb"
+        },
+        {
+          "id": "AGT-015",
+          "name": "契约",
+          "path": "assets/avatars/photo/AGT-015.webp",
+          "sha256": "991a347c6a7e03093b87de376350068f091c55b44923dc433b700645fecc5064",
+          "bytes": 16588,
+          "sourceSha256": "e8d09c389af4e7a5586fefb25715b931ba819543527bd8d61f2c5a80926bebcd"
+        },
+        {
+          "id": "AGT-016",
+          "name": "知量",
+          "path": "assets/avatars/photo/AGT-016.webp",
+          "sha256": "d43d4bb95c8fe3c9c035c8ad266b4774907955643767be445bc0a4f9169f5a14",
+          "bytes": 18016,
+          "sourceSha256": "e2fb335d39cad16234844225fd6dacdb6b57e0a9988c2ac9354aa5edb9fa8153"
+        },
+        {
+          "id": "AGT-017",
+          "name": "衡仓",
+          "path": "assets/avatars/photo/AGT-017.webp",
+          "sha256": "f68393b5fef504da00954afae5d1d4832a002cd16d9c3f5ad610e61522e12918",
+          "bytes": 25196,
+          "sourceSha256": "07d0ba4fadb26bbaa898f71782d78b94866cc483a7af9d1c95e2af15448c56e6"
+        },
+        {
+          "id": "AGT-018",
+          "name": "质守",
+          "path": "assets/avatars/photo/AGT-018.webp",
+          "sha256": "9b8011e994c60a882f05d705950a6dccb987c7480c167777d29be8c759176307",
+          "bytes": 23728,
+          "sourceSha256": "81c03afd997490befca27662204b1364fac185127f6307fca05e259d7228914b"
+        },
+        {
+          "id": "AGT-019",
+          "name": "通途",
+          "path": "assets/avatars/photo/AGT-019.webp",
+          "sha256": "1b36d719f79971741f74cf5378e1670dbf647a43f43f16138067a5774d2e1af1",
+          "bytes": 30186,
+          "sourceSha256": "fad3659abe79e183f96f647b234632c12e3b04e92323b908e67a9f6b62864a3a"
+        },
+        {
+          "id": "AGT-020",
+          "name": "行舟",
+          "path": "assets/avatars/photo/AGT-020.webp",
+          "sha256": "49e7d24df9711db8ad0fa4ffae60185b93e2dcf0cbbccfd07de67e5f80fa3242",
+          "bytes": 24090,
+          "sourceSha256": "59650817bfe60037f1126e0d5a3b95d8d2994df86585cd06a66485da842634bf"
+        },
+        {
+          "id": "AGT-021",
+          "name": "北辰",
+          "path": "assets/avatars/photo/AGT-021.webp",
+          "sha256": "b94cf2474f2e1b7b141e2ea43a4242369ca80338f29717eb5e8cdd03eea5a64f",
+          "bytes": 22758,
+          "sourceSha256": "61a24aa79c0196d65b86d94d6edc3b74d7dc4ecfe79ebbe817da9041f8e94995"
+        },
+        {
+          "id": "AGT-022",
+          "name": "觅位",
+          "path": "assets/avatars/photo/AGT-022.webp",
+          "sha256": "1126d4f5ebae3fada3ffa619d6c7c13cf9caf07da5682505ecabf9f4efc845a2",
+          "bytes": 20284,
+          "sourceSha256": "b6bb6c5036bd2d6f3451826f462f8010baabd0d35497f7942808c13f64e9cac1"
+        },
+        {
+          "id": "AGT-023",
+          "name": "自航",
+          "path": "assets/avatars/photo/AGT-023.webp",
+          "sha256": "31b05e06c063bd4c0df1d669d483154608e3f3fd0e6e7c8065870b7b445ba02a",
+          "bytes": 16398,
+          "sourceSha256": "ad69292bb32581026ce0ef28f79b736e381460e2472b17b4f4148a2e8b1e6456"
+        },
+        {
+          "id": "AGT-024",
+          "name": "拓域",
+          "path": "assets/avatars/photo/AGT-024.webp",
+          "sha256": "a51b22341034a1822b7cdd918523bc1ded6c66ed608dca3e2c6b6805d7e29905",
+          "bytes": 32014,
+          "sourceSha256": "75df6b777a928e4955a665b4e33da73dafdb777d71c8a4c5eba486dcdbd06fd7"
+        },
+        {
+          "id": "AGT-025",
+          "name": "联商",
+          "path": "assets/avatars/photo/AGT-025.webp",
+          "sha256": "66e27190e03b6f02c25b23716584af2d535a95dc05ffaee1115ef0cffbf789ac",
+          "bytes": 20810,
+          "sourceSha256": "73bc99fa3aefab3992fc6451ce9886ad44d7c085d376f4c99dbd6f6e28fe4f01"
+        },
+        {
+          "id": "AGT-026",
+          "name": "衡价",
+          "path": "assets/avatars/photo/AGT-026.webp",
+          "sha256": "ab459b3b50e6a81fc4d1a76447063bb42a6f75445b3caa3a33592d4f41e2f219",
+          "bytes": 24150,
+          "sourceSha256": "102f69d9b1002fc46a373663e1b8f71a0316444f4d444d02d6796fb87a9b6167"
+        },
+        {
+          "id": "AGT-027",
+          "name": "守店",
+          "path": "assets/avatars/photo/AGT-027.webp",
+          "sha256": "a832c2de87aa5f9b13bf6796fb1251c92cc9b393cc5861f1a32bbc6f1976f6c5",
+          "bytes": 23914,
+          "sourceSha256": "4b66929edf0bc0a91d5d7237a2601b0e2986ea8aada40470ff093f4213134667"
+        },
+        {
+          "id": "AGT-028",
+          "name": "译境",
+          "path": "assets/avatars/photo/AGT-028.webp",
+          "sha256": "eebf7c7eb70941d48e998b55acfd11ce2bbe14ac5b6d714d19c8ac35eb6c6307",
+          "bytes": 21034,
+          "sourceSha256": "761821f9d5977cb47cfb3dd9b690267de8acdb5247607bb15982b853b3913927"
+        },
+        {
+          "id": "AGT-029",
+          "name": "立言",
+          "path": "assets/avatars/photo/AGT-029.webp",
+          "sha256": "83666e466dc98bae0e7efa7545f1dab50823f1cbb094f89ee95ea4316ee1f563",
+          "bytes": 19692,
+          "sourceSha256": "7e6a6c49f2c950dc58ffeaf93cd0d1d8b98347f51130bf0ee30ee071b18235a9"
+        },
+        {
+          "id": "AGT-030",
+          "name": "叙事",
+          "path": "assets/avatars/photo/AGT-030.webp",
+          "sha256": "c11d184785d8ec397fd2fe2e23cb1ba30dc2d4fb49839a014753760e2b664446",
+          "bytes": 20702,
+          "sourceSha256": "d78cca1bccd1da1660cd162f5d466a110ef9038f5aac5a69b14e8de0733e3c2e"
+        },
+        {
+          "id": "AGT-031",
+          "name": "绘影",
+          "path": "assets/avatars/photo/AGT-031.webp",
+          "sha256": "45cb394d59cf1a409403fcb24400daf97edbdeae7031a3fe7dee157d496607e4",
+          "bytes": 27102,
+          "sourceSha256": "8311b2f27de784e3be482e6c4c98b589a8ce743947db75a5be202fe6f4ade20d"
+        },
+        {
+          "id": "AGT-032",
+          "name": "点火",
+          "path": "assets/avatars/photo/AGT-032.webp",
+          "sha256": "8b75ebb9da2b6965a01a5a6c6e18df90e9f281548c05d935c6ab174f215f6fa9",
+          "bytes": 21608,
+          "sourceSha256": "e6dd7c4a937228940ef5c0a434dd2cda2db339ee92494d19be4964293ae824d6"
+        },
+        {
+          "id": "AGT-033",
+          "name": "结伴",
+          "path": "assets/avatars/photo/AGT-033.webp",
+          "sha256": "d36bddc1b93f7e27e0380835e198351694dbc10875cf198e7f79f5134837f171",
+          "bytes": 26074,
+          "sourceSha256": "d10ea937ca71337af54f8d34bf36a1edbc45b3e1cdf3819691fa639958a7d198"
+        },
+        {
+          "id": "AGT-034",
+          "name": "续缘",
+          "path": "assets/avatars/photo/AGT-034.webp",
+          "sha256": "decc38c93e716abc174c309b1071601232cf8b0bb3c0da2c3a5df9794a6aa527",
+          "bytes": 20876,
+          "sourceSha256": "290afbedab7386e5c6fcea20a1340748b1f8bd22f39913d5019a7da157c14ec6"
+        },
+        {
+          "id": "AGT-035",
+          "name": "试真",
+          "path": "assets/avatars/photo/AGT-035.webp",
+          "sha256": "c2a4517904bee1ce02547a685c426834138d32daa1ec7507fa06af7f50b75fc3",
+          "bytes": 23604,
+          "sourceSha256": "b343f0940cd5407f2a73d1d318ea30e75714c7b2232bbf6b21e90eed2fcaa433"
+        },
+        {
+          "id": "AGT-036",
+          "name": "安心",
+          "path": "assets/avatars/photo/AGT-036.webp",
+          "sha256": "75da091a64d6ec392be36d0944f732362c7ac3286638e2ce058d5fb538fbd580",
+          "bytes": 23664,
+          "sourceSha256": "7d4da4e7619dd0f112444613dcbe502b21a6856f767113a98692f2726275c50e"
+        },
+        {
+          "id": "AGT-037",
+          "name": "解忧",
+          "path": "assets/avatars/photo/AGT-037.webp",
+          "sha256": "efc34aeff9c6061ec73b268ffbbc3dc3fb8a31aa8fbf6e6b9c2d99da3c0eb780",
+          "bytes": 22840,
+          "sourceSha256": "a691fa480ccb28fe6691606eb0202a343a1e388e831fb3d0aa6822a522ed570e"
+        },
+        {
+          "id": "AGT-038",
+          "name": "回声",
+          "path": "assets/avatars/photo/AGT-038.webp",
+          "sha256": "b68ca748280cffc4ca6b16a099c86104db069584a6dc09caed9f9120a7527bf2",
+          "bytes": 22404,
+          "sourceSha256": "56b312f9bcf21584fb7a3bbc25843172b088602b88d0a0d261e4ca762e3a23da"
+        },
+        {
+          "id": "AGT-039",
+          "name": "同行",
+          "path": "assets/avatars/photo/AGT-039.webp",
+          "sha256": "bc6a09d7da13149718d4dcfbd2f15f9e92d4367eb30616081125508cd28f8b0e",
+          "bytes": 19250,
+          "sourceSha256": "0169843d8cfc96ba770747cccb02555c2a9c146bac389e2617a2ea7544926a0d"
+        },
+        {
+          "id": "AGT-040",
+          "name": "清账",
+          "path": "assets/avatars/photo/AGT-040.webp",
+          "sha256": "e3ad3f8014e40e44ebb160a1469ffec5acfb999864e760e1dfc0717f5c73b272",
+          "bytes": 21758,
+          "sourceSha256": "fd2187e678a08950136a6a9a76450e0865993f73944d77f46fa0f932d430151d"
+        },
+        {
+          "id": "AGT-041",
+          "name": "守金",
+          "path": "assets/avatars/photo/AGT-041.webp",
+          "sha256": "c25dc279e3073daaaaf6c5c41fd6516810941bf4f13203d5ca384225161c5849",
+          "bytes": 16706,
+          "sourceSha256": "38bafe565e38a7e9fbd838a80897af864ca9a585f11b82198d478b7a1a9990f0"
+        },
+        {
+          "id": "AGT-042",
+          "name": "合账",
+          "path": "assets/avatars/photo/AGT-042.webp",
+          "sha256": "e346ae653e3696b1d4cb7289fac1c39e06c91ef78868fec612688ea2088772b0",
+          "bytes": 25494,
+          "sourceSha256": "6f9b3d1b1111ecd3dd92eeb9549d385d863991090a7a061477329c91b6bc2f95"
+        },
+        {
+          "id": "AGT-043",
+          "name": "律衡",
+          "path": "assets/avatars/photo/AGT-043.webp",
+          "sha256": "c7091baf4e27c1c64630cc47aabb9c83230ab84c4155be3d317e2e4819814d25",
+          "bytes": 17008,
+          "sourceSha256": "3d574fc4a7bd1400ca9cec4058893036f7ba2788fb81a2a5e0344648b961dd22"
+        },
+        {
+          "id": "AGT-044",
+          "name": "安界",
+          "path": "assets/avatars/photo/AGT-044.webp",
+          "sha256": "55a479a82e9cb06cbc6d0f2b3136401be121d5325aa66eb95f31617754312c96",
+          "bytes": 17168,
+          "sourceSha256": "73f305c537fcb7f15f2fe197b3fd2b0f4415ea241afd4a3cc9bb2cce74c0d098"
+        },
+        {
+          "id": "AGT-045",
+          "name": "同尺",
+          "path": "assets/avatars/photo/AGT-045.webp",
+          "sha256": "fae3d431db41b30eca063472a9569d44a84f755e05d58f982b931f2c529a21a8",
+          "bytes": 25008,
+          "sourceSha256": "b69f54627cd5119420e00b7d2f8ba5890fabe0b6272ae7e3b0371965804d4066"
+        },
+        {
+          "id": "AGT-046",
+          "name": "清源",
+          "path": "assets/avatars/photo/AGT-046.webp",
+          "sha256": "9b1ce02a661bef68f91858d874162d7f32618498223b5b725988530fe72a5c59",
+          "bytes": 18600,
+          "sourceSha256": "0633e5eb2a4925862e85e28c9f0c3945bf94ded148897d2d49aadd3c967c3849"
+        },
+        {
+          "id": "AGT-047",
+          "name": "接桥",
+          "path": "assets/avatars/photo/AGT-047.webp",
+          "sha256": "860546c18eb6c49d40bdf94ff891759e572c99bd1f71627c45ecc79d0c5983bf",
+          "bytes": 27458,
+          "sourceSha256": "b5822cfa4c8a7b332484d6152adf14a44a1af54e531f7bc3fa1468d3eb13443c"
+        },
+        {
+          "id": "AGT-048",
+          "name": "积知",
+          "path": "assets/avatars/photo/AGT-048.webp",
+          "sha256": "6214129ddb54b6923dc2be0400ecb16a2c2c5d1db241eca1d4adcdf1e9400911",
+          "bytes": 22982,
+          "sourceSha256": "03c31f9cf00eaf775634e45808d6487bf7c84c8ab902deec9cc010985c482ec9"
+        },
+        {
+          "id": "AGT-049",
+          "name": "稳行",
+          "path": "assets/avatars/photo/AGT-049.webp",
+          "sha256": "c0012b5531b45933f393d0c7ea84506834e201cf24b3992842e2133abd5ab6d3",
+          "bytes": 17572,
+          "sourceSha256": "749367ef0f021d05523f90aa4af072b8b130b3d46ec02688901748a0a4a93c74"
+        },
+        {
+          "id": "AGT-050",
+          "name": "门卫",
+          "path": "assets/avatars/photo/AGT-050.webp",
+          "sha256": "e31c7b4807796ed91105c1f3d6b485964d11875626c04f854bb470d9bbf9350b",
+          "bytes": 18410,
+          "sourceSha256": "e8bb53e1c10abb1f5a95aba5a8f18a25f3ef44f5f5491309618d995bbfa0b50d"
+        }
+      ]
+    },
+    "iso": {
+      "label": "新锐 · 电光（等距体块）",
+      "framing": "head 50% of height, headroom 10% (crown y=0.10, chin y=0.60), centered",
+      "count": 53,
+      "items": [
+        {
+          "id": "MGMT-CEO",
+          "name": "天时",
+          "path": "assets/avatars/iso/MGMT-CEO.webp",
+          "sha256": "e4f5a23f16a35389dfe49fb88e1c7e81d7c336d5255663fbaaddabe859578748",
+          "bytes": 19250,
+          "sourceSha256": "6efaf4d2a1b72b8c0cc063aa404c6915fa2a6fbf66762f1c4e1d5b182d205d5a"
+        },
+        {
+          "id": "MGMT-CGO",
+          "name": "地利",
+          "path": "assets/avatars/iso/MGMT-CGO.webp",
+          "sha256": "c8323daaedc8b81e5e232da1e36a41d1f7f207aa511ba8bddb455e1f6d474bbd",
+          "bytes": 25706,
+          "sourceSha256": "ccbabce3d9cdcaed77cf9119f29d043a84eedd7794252ecce7156b071ad6cce1"
+        },
+        {
+          "id": "MGMT-CGOV",
+          "name": "人和",
+          "path": "assets/avatars/iso/MGMT-CGOV.webp",
+          "sha256": "7444ac94f5f09c59f0b93944d3f201dc0126899e88225d589a7a7a7e86d6fa5f",
+          "bytes": 20210,
+          "sourceSha256": "0bd3d56e7250699edb72a48af9e6c5bf11d0ccbbaca75ff394fb92082c51617c"
+        },
+        {
+          "id": "AGT-001",
+          "name": "衡远",
+          "path": "assets/avatars/iso/AGT-001.webp",
+          "sha256": "dfd373c7860aa4db206ba7984ac1464497e8e57d1efc8abfbf35f3c5ea0cce07",
+          "bytes": 21346,
+          "sourceSha256": "7c5f5e1687f6b858327118aaec2e17f1760a6304ba38e6df5bdf21be6723d752"
+        },
+        {
+          "id": "AGT-002",
+          "name": "枢衡",
+          "path": "assets/avatars/iso/AGT-002.webp",
+          "sha256": "f9da890401106325770703a5f43bcdfb9735511073a340f3876bbb7d51a05c04",
+          "bytes": 20670,
+          "sourceSha256": "0a914e931382101467f4282d58b41c3271e8bdacf72e5dfe5fb0f96671b8841f"
+        },
+        {
+          "id": "AGT-003",
+          "name": "明镜",
+          "path": "assets/avatars/iso/AGT-003.webp",
+          "sha256": "ecd3356eaab49f0eb815ecad34f1fbed4d1fd30aad2c321ee825bd24ba17c3c4",
+          "bytes": 23992,
+          "sourceSha256": "b15b4f94e348d2961df407c57a83f58f5d97b5d042487845e8bd59bbe4616a52"
+        },
+        {
+          "id": "AGT-004",
+          "name": "知人",
+          "path": "assets/avatars/iso/AGT-004.webp",
+          "sha256": "cbd6df70a4b301dcca732ed2c9bf9f5edba6153a3f8801467244cc29009085c8",
+          "bytes": 27726,
+          "sourceSha256": "8c7908232bef44c1ee05acce65dc36d385ea46c7ef5b93c90c602f4387e445e3"
+        },
+        {
+          "id": "AGT-005",
+          "name": "守衡",
+          "path": "assets/avatars/iso/AGT-005.webp",
+          "sha256": "8c03043242db288759611e02b6902b3a76ef3e574cb3510c70a4b2c996d82799",
+          "bytes": 20786,
+          "sourceSha256": "ce997725b06ce9e4c94b3a3ef72ae43eac8d0ef5fd36b1d1e26f3d9f8a4e6005"
+        },
+        {
+          "id": "AGT-006",
+          "name": "听澜",
+          "path": "assets/avatars/iso/AGT-006.webp",
+          "sha256": "0d9109d7f9e2de7693534c368379508e97416b48b6c9b5cab21bbf7e28b6cc25",
+          "bytes": 27162,
+          "sourceSha256": "a49c0d2770de7d91acdde1d40923ac2073996472d86dbff22285cc49dc7d2f6a"
+        },
+        {
+          "id": "AGT-007",
+          "name": "望野",
+          "path": "assets/avatars/iso/AGT-007.webp",
+          "sha256": "a73533b918e41844a0dbf5556b6c6a219538d49e5d034bd321153da5b699f26e",
+          "bytes": 25626,
+          "sourceSha256": "6ff89dcfe8b6ce5d80007f25be71fcf061e86a0206771341d9e7544dc410f54f"
+        },
+        {
+          "id": "AGT-008",
+          "name": "拓新",
+          "path": "assets/avatars/iso/AGT-008.webp",
+          "sha256": "83e6f31c58bc4c1c67df3e518681e60f0abddd8dc4ef357ebe9cc5fd184a7a6d",
+          "bytes": 28126,
+          "sourceSha256": "42302ffb79e7fecb0e8e15c2d07901901abb9a465f5f49d9015932de2b3948c4"
+        },
+        {
+          "id": "AGT-009",
+          "name": "定形",
+          "path": "assets/avatars/iso/AGT-009.webp",
+          "sha256": "2a525c05cf0f2c8722b4bde23b799d806fbfdc758fffc98d6fd0c998d7c37d95",
+          "bytes": 20496,
+          "sourceSha256": "612603030b4f35f60d8798de32b8bb1cb6c1d96309959329f150ae58af1c740f"
+        },
+        {
+          "id": "AGT-010",
+          "name": "映物",
+          "path": "assets/avatars/iso/AGT-010.webp",
+          "sha256": "4bf63840a571c3ea7be1f69f63b0c9e001e21eb7c4064acb8bef280f3cab5276",
+          "bytes": 25770,
+          "sourceSha256": "0a5b1b74abb923a69b263a96762c5ddbd5dda68161cf63a9e840d4f0fe62e2cd"
+        },
+        {
+          "id": "AGT-011",
+          "name": "砺器",
+          "path": "assets/avatars/iso/AGT-011.webp",
+          "sha256": "1ea13c570a6b19a8503ea471e0ac7e6baeb6aa2c4c1fa0dce075144b7d7dca97",
+          "bytes": 20944,
+          "sourceSha256": "6a6f795c6185b548d0fa5653b79d86bcd6ffa5b1a4658cfed9069de24321e0af"
+        },
+        {
+          "id": "AGT-012",
+          "name": "灵枢",
+          "path": "assets/avatars/iso/AGT-012.webp",
+          "sha256": "22359d032aafc1d9d17a59bc63f19e618570dda4b1349f53e148eb072bba479e",
+          "bytes": 24320,
+          "sourceSha256": "553e0c16b6efac578e82f233cc36a137b48386b922d9843a6725ccc216ab86e5"
+        },
+        {
+          "id": "AGT-013",
+          "name": "求证",
+          "path": "assets/avatars/iso/AGT-013.webp",
+          "sha256": "04f49ed8841d1805b93d00127a0fb7834607d1c37ae3b5639efe5002494a68df",
+          "bytes": 25736,
+          "sourceSha256": "3af18306882e67db72fc00b851615c4e9eb241125c4b9519587a65258fa0a234"
+        },
+        {
+          "id": "AGT-014",
+          "name": "择源",
+          "path": "assets/avatars/iso/AGT-014.webp",
+          "sha256": "af26df6e57831b0875d587bd77b6b2621e61d1c33e5819990e59c8f4c7c46e9b",
+          "bytes": 25964,
+          "sourceSha256": "113f434dc419f440b31c5ae13c742172b2afb64966ac8e989cb97f0e572e9515"
+        },
+        {
+          "id": "AGT-015",
+          "name": "契约",
+          "path": "assets/avatars/iso/AGT-015.webp",
+          "sha256": "d132162ffdc5458952a413413f23cd2d0175c20f01534c9c2a407704bf8d0c5b",
+          "bytes": 18710,
+          "sourceSha256": "c87510eb9fc2fb686b4cd6f1d6cc86fd920969666a6e246b4d2a7c023e182f3b"
+        },
+        {
+          "id": "AGT-016",
+          "name": "知量",
+          "path": "assets/avatars/iso/AGT-016.webp",
+          "sha256": "deaa6c94380d68b54cc622d05609cbe3c468e6dd91e4071afc7dc9065f1fc0df",
+          "bytes": 24868,
+          "sourceSha256": "d33345bcdd3717b3c5e9392f2c984517ba4131c26d983ab77e492902977d68de"
+        },
+        {
+          "id": "AGT-017",
+          "name": "衡仓",
+          "path": "assets/avatars/iso/AGT-017.webp",
+          "sha256": "c828e9467479716b5c6a71b86a57376fe403d57ef691ade6b0344fdb384db2ae",
+          "bytes": 23134,
+          "sourceSha256": "86882e96110ad9f926db9406c0365ee030ad481ece23ef855aef27136839780f"
+        },
+        {
+          "id": "AGT-018",
+          "name": "质守",
+          "path": "assets/avatars/iso/AGT-018.webp",
+          "sha256": "033e202b46b9a774f11fe6b4e8f0e1ea65354a81a1d9394ca5d03fbf80d1563c",
+          "bytes": 22814,
+          "sourceSha256": "494c8cea900ed487937e3fba3309d59bf5b857308c94f5dafb5b4c4c3c00cc6e"
+        },
+        {
+          "id": "AGT-019",
+          "name": "通途",
+          "path": "assets/avatars/iso/AGT-019.webp",
+          "sha256": "0b81902fc7bf75a389ba31be7c4e42efe699ca06dd993157f38ef8d633163c06",
+          "bytes": 29166,
+          "sourceSha256": "5c9f44ccebdd4082927d4442e3b1025bb46376729a03031c10969c7dfccbb0e5"
+        },
+        {
+          "id": "AGT-020",
+          "name": "行舟",
+          "path": "assets/avatars/iso/AGT-020.webp",
+          "sha256": "276fcfcb8fc4f5a795ef6d839514f6889d77f4d15721a5d3ba9ca0d0271eba2c",
+          "bytes": 20154,
+          "sourceSha256": "ebdd4820d7481e6464daef04230e9fb3a10fb56a6e7b3676b51341972d28690e"
+        },
+        {
+          "id": "AGT-021",
+          "name": "北辰",
+          "path": "assets/avatars/iso/AGT-021.webp",
+          "sha256": "61cbbd33e59d83e645651b44264bbd5c93f6cff08ece63c1ef71bb6e2b289d23",
+          "bytes": 22820,
+          "sourceSha256": "d2fd493008e8934932ff692a9697403495f94c00c811ae7511e19165462c5f21"
+        },
+        {
+          "id": "AGT-022",
+          "name": "觅位",
+          "path": "assets/avatars/iso/AGT-022.webp",
+          "sha256": "3f86207ee9d821df2fdc2f9882c1a60cce158d7d8e778c84431b1daaaec9246a",
+          "bytes": 20472,
+          "sourceSha256": "38c3be4c5198772d452116ba6ad469a09923db9505636b99f5abf6dead362332"
+        },
+        {
+          "id": "AGT-023",
+          "name": "自航",
+          "path": "assets/avatars/iso/AGT-023.webp",
+          "sha256": "a7202cdf5bf87ff69ee3f31c95acc057c6df8f865a3e8907a091c35251d3e7f3",
+          "bytes": 21000,
+          "sourceSha256": "ae4e034f44ef8bb8affe832b578f10cd884d567450f549577baa7d955c9283f5"
+        },
+        {
+          "id": "AGT-024",
+          "name": "拓域",
+          "path": "assets/avatars/iso/AGT-024.webp",
+          "sha256": "0be3541d146c95a97c3f58268a0e97293abeb4ec9e0fbada3142ed9cb5db5785",
+          "bytes": 29570,
+          "sourceSha256": "fa61eb169df6ac9ec2781d8c8ba1589f4f53820ddd8bbf683b9ce4bdcdc08f87"
+        },
+        {
+          "id": "AGT-025",
+          "name": "联商",
+          "path": "assets/avatars/iso/AGT-025.webp",
+          "sha256": "6ae90e7756eee5b9482270cf31e9e89579db79317151e71ae05cb6ec1318eb42",
+          "bytes": 23848,
+          "sourceSha256": "b394af3526d72b7390ba5f8394f3dbd2c29642094ce80ce7cd70d4d68f9eb608"
+        },
+        {
+          "id": "AGT-026",
+          "name": "衡价",
+          "path": "assets/avatars/iso/AGT-026.webp",
+          "sha256": "8d1484d8a72cc80fe358b360e0cee6140773bdd35a8d96764a447b62386b6b0a",
+          "bytes": 28796,
+          "sourceSha256": "698c3d86ae74fedf461ecba8221e64acc6e1e67710bf622a723dc354e122fc6f"
+        },
+        {
+          "id": "AGT-027",
+          "name": "守店",
+          "path": "assets/avatars/iso/AGT-027.webp",
+          "sha256": "f039bee95b47e3c78c9e613e5d29990190b2d6cb0aaa3103eb63a773be7f655d",
+          "bytes": 27492,
+          "sourceSha256": "166d634c1d0b89c8a174ffe5496942612a336ad0b0033f7272c67af1fc670608"
+        },
+        {
+          "id": "AGT-028",
+          "name": "译境",
+          "path": "assets/avatars/iso/AGT-028.webp",
+          "sha256": "fc3cc3baa32b7600f16783f881d5c70cec975ed4c5de99cf75ccd4fa06887a1b",
+          "bytes": 22844,
+          "sourceSha256": "6d3793cf2443e76dcc8d27438fbb2f605c5c4e37d8ac755434750d7528a74505"
+        },
+        {
+          "id": "AGT-029",
+          "name": "立言",
+          "path": "assets/avatars/iso/AGT-029.webp",
+          "sha256": "a773798d8de1c136b299aee50e083bb116d636334accdcf15afd7baf97cbc035",
+          "bytes": 20980,
+          "sourceSha256": "2627b98e7d3cad5d76c6bc81b238a8dc7c1a5f81659fd85e1909d4fa5944f703"
+        },
+        {
+          "id": "AGT-030",
+          "name": "叙事",
+          "path": "assets/avatars/iso/AGT-030.webp",
+          "sha256": "85a924efde05f4a5550015ed66804105801b0c7752ad200f81af826f1db7107a",
+          "bytes": 24350,
+          "sourceSha256": "69025f79eacf107812418556b9af000949f9c86330fc50ad4ed7622035260de3"
+        },
+        {
+          "id": "AGT-031",
+          "name": "绘影",
+          "path": "assets/avatars/iso/AGT-031.webp",
+          "sha256": "716f5d8c2e2bfd835b72146db41233b05ac6d690f2b8b56a7f27741f82b22e2f",
+          "bytes": 25870,
+          "sourceSha256": "7aa5ccc246c34bb62c84948922841e5d4ed6cd9e600198945dcbbce58b5d1dd4"
+        },
+        {
+          "id": "AGT-032",
+          "name": "点火",
+          "path": "assets/avatars/iso/AGT-032.webp",
+          "sha256": "a2f858b16a71672023ee4bb406794a47634f3b18dadfedbc6dbb5a8d46fbf8f9",
+          "bytes": 32292,
+          "sourceSha256": "9ea4fc75e9b7263bb083ff2a8c7063a9768780d866cb1640fbfb372bfd14b903"
+        },
+        {
+          "id": "AGT-033",
+          "name": "结伴",
+          "path": "assets/avatars/iso/AGT-033.webp",
+          "sha256": "2161cab3ece44006146440dd622fa17c20c1bfe55decbacd9170b3dca1db9f24",
+          "bytes": 24654,
+          "sourceSha256": "0a6e7bf46b30191c63c012252b1451f907b0c07e768663f34e3b243862922043"
+        },
+        {
+          "id": "AGT-034",
+          "name": "续缘",
+          "path": "assets/avatars/iso/AGT-034.webp",
+          "sha256": "6ec2a8375f80fe5c4be2048ef2d7f0bc089cd84a2f9f8f33e97175851ed1eccf",
+          "bytes": 22814,
+          "sourceSha256": "d7d8fe1881203eed8a547a9c71215f3caccd597345be68a02a8ef1f3c922e29d"
+        },
+        {
+          "id": "AGT-035",
+          "name": "试真",
+          "path": "assets/avatars/iso/AGT-035.webp",
+          "sha256": "eab2713d1f50a9fe6f45516f72c4f788ef56b6260e401c13de7b504029327274",
+          "bytes": 26180,
+          "sourceSha256": "447cd405ad19ffbd2162edfcaca0c6b980b6e29369d75948ba9a6d39222522b4"
+        },
+        {
+          "id": "AGT-036",
+          "name": "安心",
+          "path": "assets/avatars/iso/AGT-036.webp",
+          "sha256": "c0ad2a5313a5745e90184f047c42c7ef3510db9b9b097a8b1ec1f23d88bf4ebb",
+          "bytes": 25116,
+          "sourceSha256": "c8f43c73345df14399a8d53e79ee50bafb4901fa1432034f19f03da61e3a4bf1"
+        },
+        {
+          "id": "AGT-037",
+          "name": "解忧",
+          "path": "assets/avatars/iso/AGT-037.webp",
+          "sha256": "7c477fb9eb9aa5cb8b6051a949839372e3faf7f8d3f3212c5ed871071c98541c",
+          "bytes": 23012,
+          "sourceSha256": "96caca1973d885800945c1c15a3323a1c3fdae89d82c7598b4d4fef320879dff"
+        },
+        {
+          "id": "AGT-038",
+          "name": "回声",
+          "path": "assets/avatars/iso/AGT-038.webp",
+          "sha256": "e0e691bfd708cf43943178a08d4a894e03a16007d61b00111f5e2a3f051ea8b0",
+          "bytes": 21120,
+          "sourceSha256": "6343bb8bb36eeb8f04a869fdb080782a24919f0b6843cc23d64c6f0d97147154"
+        },
+        {
+          "id": "AGT-039",
+          "name": "同行",
+          "path": "assets/avatars/iso/AGT-039.webp",
+          "sha256": "3da98fc114003a9326d0f7367d1642468d7e4319b2f9e6f7693369ed056cc7b5",
+          "bytes": 23300,
+          "sourceSha256": "dd412a672aab5c48b6e2b21760f892270a5066d2b73a8e5bd562b59e07cd1bb4"
+        },
+        {
+          "id": "AGT-040",
+          "name": "清账",
+          "path": "assets/avatars/iso/AGT-040.webp",
+          "sha256": "e9d8ebef61140e9a93aa484fd32a8a40911eaa0701f1d061196d020b324c314b",
+          "bytes": 26196,
+          "sourceSha256": "d402f2c066501e6c2b9f780aaecf839ae10c49e39a4f526facd5198c61e322a5"
+        },
+        {
+          "id": "AGT-041",
+          "name": "守金",
+          "path": "assets/avatars/iso/AGT-041.webp",
+          "sha256": "1bdf2683f87020b256b187cd1fd908eb1786e173fe1aeed15d6aab6b4a1dc52b",
+          "bytes": 21092,
+          "sourceSha256": "2207e48dd7b118b1730e7a4553639435d00d44db47595d52981fac67e6228762"
+        },
+        {
+          "id": "AGT-042",
+          "name": "合账",
+          "path": "assets/avatars/iso/AGT-042.webp",
+          "sha256": "bd05614ccaa2f522c81f12132703f85f8212642d0ddff5eab631c3eed8f5c0eb",
+          "bytes": 25328,
+          "sourceSha256": "c93b08dd0b675d4ced89993d7b83f3b857e8375d1c8409295f0c0d8e7e179b11"
+        },
+        {
+          "id": "AGT-043",
+          "name": "律衡",
+          "path": "assets/avatars/iso/AGT-043.webp",
+          "sha256": "20a6c8a69c751c7e7fb41ce0515dc199dc0aa2a1e59a18e56618a01ee1db779d",
+          "bytes": 20644,
+          "sourceSha256": "0af1e6c84484c464f2a88affe6ae4edf86061f4739326e3c26822e48551f672f"
+        },
+        {
+          "id": "AGT-044",
+          "name": "安界",
+          "path": "assets/avatars/iso/AGT-044.webp",
+          "sha256": "97e1464e6a6ab9cfb8602172a845993e0611812e059188a8d7e0d1be39f40a3d",
+          "bytes": 21020,
+          "sourceSha256": "05c315962939e19d2b40aba491fa06fd4ac39d646a91197799a6a78893ac0adc"
+        },
+        {
+          "id": "AGT-045",
+          "name": "同尺",
+          "path": "assets/avatars/iso/AGT-045.webp",
+          "sha256": "bce6585fa8415251084aa81de85b8ef61b23c6ce2a01a98c71cb49fd0d47281b",
+          "bytes": 22402,
+          "sourceSha256": "fbc8f1670284c41412899d53393f6cbcb7f752dbc6f7a77d73c573006300a227"
+        },
+        {
+          "id": "AGT-046",
+          "name": "清源",
+          "path": "assets/avatars/iso/AGT-046.webp",
+          "sha256": "6de5134fe9b163fef6861e856191d18d876d8e5433544542832d24990f76a65d",
+          "bytes": 25024,
+          "sourceSha256": "18886eed85ee67d416f26fabea68738ceb9458457af8179a2036f2e17eab5b33"
+        },
+        {
+          "id": "AGT-047",
+          "name": "接桥",
+          "path": "assets/avatars/iso/AGT-047.webp",
+          "sha256": "ec6cf32061e6df9c88bd8983eb2ce730efc4756086fc5f76f3645d87433ab935",
+          "bytes": 25452,
+          "sourceSha256": "c84745d337ee25651c04dd19ed742bd7ae067aee6419848e1846624f71d947f3"
+        },
+        {
+          "id": "AGT-048",
+          "name": "积知",
+          "path": "assets/avatars/iso/AGT-048.webp",
+          "sha256": "0f4bde1104210976a3f0c85e67d3e1a4343c2a91268dbbb5f9160bf7a55d0730",
+          "bytes": 23424,
+          "sourceSha256": "ab294f6b28d703f9763a24c658157b1784271b075c3ce7a09ffd78e4e941c124"
+        },
+        {
+          "id": "AGT-049",
+          "name": "稳行",
+          "path": "assets/avatars/iso/AGT-049.webp",
+          "sha256": "321e7b6ef430e514e35bd8413a71338778a2952237230522480149dd092f6e22",
+          "bytes": 22512,
+          "sourceSha256": "403b882ac6c58daea7a9fa9ed5888e44ae0484139a880d87d7699b6ec7a0ca5a"
+        },
+        {
+          "id": "AGT-050",
+          "name": "门卫",
+          "path": "assets/avatars/iso/AGT-050.webp",
+          "sha256": "46fb557b9326642cf6fbc30bb70cc0cf97885c4b5352e40874c723d37c36617e",
+          "bytes": 21510,
+          "sourceSha256": "a035eb53bca1a8b965142bfcd87399dd44d83e4544a7a5409978b8bf63f2fa0e"
+        }
+      ]
+    },
+    "collage": {
+      "label": "时尚 · 编辑（编辑拼贴）",
+      "framing": "head 50% of height, headroom 10% (crown y=0.10, chin y=0.60), centered",
+      "count": 53,
+      "items": [
+        {
+          "id": "MGMT-CEO",
+          "name": "天时",
+          "path": "assets/avatars/collage/MGMT-CEO.webp",
+          "sha256": "7205538eb837506f96b9f37ad1f5c1626d7dff9b5da3dcd052dc338e70512a18",
+          "bytes": 25920,
+          "sourceSha256": "ea0e694bf8a95f85589a134a79b7cf96a90c1a8e023bfac0b4b21c9539814cc4"
+        },
+        {
+          "id": "MGMT-CGO",
+          "name": "地利",
+          "path": "assets/avatars/collage/MGMT-CGO.webp",
+          "sha256": "773330e41f1c44f73b7f229c70b14b0be22167dad048b04374475aeba07a4f3a",
+          "bytes": 38020,
+          "sourceSha256": "2731520a5f402ba6154b5450446129451463cf58b05123b38cd02de653c7416d"
+        },
+        {
+          "id": "MGMT-CGOV",
+          "name": "人和",
+          "path": "assets/avatars/collage/MGMT-CGOV.webp",
+          "sha256": "36a960085bb5ff4cffae6d87586de1fbf9b1786a2585a997fb75e3de9d515fd8",
+          "bytes": 26582,
+          "sourceSha256": "a29f1fffeeccd9d5005a2b8f48ed8dba8353d25ef54e7422c77dac8069e676d2"
+        },
+        {
+          "id": "AGT-001",
+          "name": "衡远",
+          "path": "assets/avatars/collage/AGT-001.webp",
+          "sha256": "cc99fe58043a99bc74aeaba7a2ae7885b4cf2ea3ea8bfbd1cee5e813b07d02a4",
+          "bytes": 59504,
+          "sourceSha256": "1d714f797c7287005bb2422e47848e395a681b4273dc760c43c15659f91ddea0"
+        },
+        {
+          "id": "AGT-002",
+          "name": "枢衡",
+          "path": "assets/avatars/collage/AGT-002.webp",
+          "sha256": "43362688da0293effa3ccb83dc7fdbdb4390fd0d65182523e065049929effaa3",
+          "bytes": 49942,
+          "sourceSha256": "5aebd8c3205b8682501bef37640ede019d48085dd214e8f9984da80606600f84"
+        },
+        {
+          "id": "AGT-003",
+          "name": "明镜",
+          "path": "assets/avatars/collage/AGT-003.webp",
+          "sha256": "5adb34a5facaf3c24664880472eac914f7f13f4e3cd2e3a9412db35c8375730a",
+          "bytes": 49716,
+          "sourceSha256": "7952e25b5538919541a25c178da5f7be77253f4e4320fd7787ddd2ee60ca19a1"
+        },
+        {
+          "id": "AGT-004",
+          "name": "知人",
+          "path": "assets/avatars/collage/AGT-004.webp",
+          "sha256": "d0b850b7624bb145ef1489d17299e1356135de2fa676d3041f91df156e5ac691",
+          "bytes": 58622,
+          "sourceSha256": "793fc5860d543806e0a86716ccdf412adbbd2b7594930614da7f0927ca3ce0f1"
+        },
+        {
+          "id": "AGT-005",
+          "name": "守衡",
+          "path": "assets/avatars/collage/AGT-005.webp",
+          "sha256": "f48e1b3af24c753f52d53ba9dca679b6004704db39b88d86819ad5b2dd7cf82f",
+          "bytes": 39514,
+          "sourceSha256": "1b9b7f778be44d22bce7a0a6cf1c7d874f450b3fe0cb4c5394588a61103597aa"
+        },
+        {
+          "id": "AGT-006",
+          "name": "听澜",
+          "path": "assets/avatars/collage/AGT-006.webp",
+          "sha256": "3856f6b1912530aeef4e5989b982cef2d3e84e10836e0d3673fd3b863c95f236",
+          "bytes": 48412,
+          "sourceSha256": "68a5ed4dd7c31b02972d3499a235688a0714d4616f43118435db92ea64977667"
+        },
+        {
+          "id": "AGT-007",
+          "name": "望野",
+          "path": "assets/avatars/collage/AGT-007.webp",
+          "sha256": "9917adcb48edb6c97980ee2ae0c87e943f0dcb4e3d764c29b50ad19f99c9b5ba",
+          "bytes": 60634,
+          "sourceSha256": "9df78943e7c2dcca93756b6cba2cc99091d231c4d021d5e781b622af453e8291"
+        },
+        {
+          "id": "AGT-008",
+          "name": "拓新",
+          "path": "assets/avatars/collage/AGT-008.webp",
+          "sha256": "aac81579428c79985e1741c00e8152fa54344629905104e87db15a3b96c2329e",
+          "bytes": 58666,
+          "sourceSha256": "3d362bd6a9fde48f4ddc75af3b3250a09292625bf7c25e7e584328e98f646c8f"
+        },
+        {
+          "id": "AGT-009",
+          "name": "定形",
+          "path": "assets/avatars/collage/AGT-009.webp",
+          "sha256": "4297ea166bbcbca540f740b9f5a2fbaaabdad3fa587afbd56b8737c4318a15ea",
+          "bytes": 23212,
+          "sourceSha256": "a69f1c0b21825d070e1b08b2e85c6455bfce627ce9c22d82c789b9f8dc620d6f"
+        },
+        {
+          "id": "AGT-010",
+          "name": "映物",
+          "path": "assets/avatars/collage/AGT-010.webp",
+          "sha256": "4f2548bc05b0c829a6a59fb1c6dce8796113b7e79b7a0411d01f1f29a5129c07",
+          "bytes": 54104,
+          "sourceSha256": "e103f2002cd225dc631c411742ad8e6976edb6b7ce18d46fd922c03936c848b3"
+        },
+        {
+          "id": "AGT-011",
+          "name": "砺器",
+          "path": "assets/avatars/collage/AGT-011.webp",
+          "sha256": "98bb9ea7c4f047fe828c1804749b9d8bb9021962c616e833053be18af3d1b036",
+          "bytes": 30624,
+          "sourceSha256": "cd9e40e17fba59a58a5e82c5585eed1ceea4f8895cdfb71433b0919b20360f12"
+        },
+        {
+          "id": "AGT-012",
+          "name": "灵枢",
+          "path": "assets/avatars/collage/AGT-012.webp",
+          "sha256": "7366984b40037e894d55b9194ca9d6ada8a182afd71d4e4d2be78ad3ba6492df",
+          "bytes": 30324,
+          "sourceSha256": "a929525c1e1d862eadfed2c8b6b740a10d5aaca98a367c58f729ce4ddda1eaab"
+        },
+        {
+          "id": "AGT-013",
+          "name": "求证",
+          "path": "assets/avatars/collage/AGT-013.webp",
+          "sha256": "33cd1354b31c2b3dfcaa11afaa95024665b094252f76275f38a34928b9f32880",
+          "bytes": 48514,
+          "sourceSha256": "43201a577a95fa6acbdde1096bbeae09e47149ea16631f5fd61a2e914501d70c"
+        },
+        {
+          "id": "AGT-014",
+          "name": "择源",
+          "path": "assets/avatars/collage/AGT-014.webp",
+          "sha256": "fbeae2ef5e59f832fb2d53c8338dfefa3e174cebdaefeb5589551cfdfedc5d25",
+          "bytes": 60080,
+          "sourceSha256": "8cc971c60a07c050b56b9ddde3d52346d71c6be657a30ed17a14e4727ca72096"
+        },
+        {
+          "id": "AGT-015",
+          "name": "契约",
+          "path": "assets/avatars/collage/AGT-015.webp",
+          "sha256": "5647843f57805b5995a5af64612a67d9d4737c61e8cf21f13d2e5841f2a32fe7",
+          "bytes": 24558,
+          "sourceSha256": "3edce663c087856f6b95f0279e6127ee1c7dd15d7d84a36a91ca9f029d6b6638"
+        },
+        {
+          "id": "AGT-016",
+          "name": "知量",
+          "path": "assets/avatars/collage/AGT-016.webp",
+          "sha256": "3a1e5b772fac13d4de5c25255839a0b3503a5b9860439000da942aa998a94e70",
+          "bytes": 53992,
+          "sourceSha256": "521129d6730c5359b1b0a6ff094096dae5fddd703878cebc640fbb742280877d"
+        },
+        {
+          "id": "AGT-017",
+          "name": "衡仓",
+          "path": "assets/avatars/collage/AGT-017.webp",
+          "sha256": "cff8d82cf7c05310a6f6d3320c6f75799a157742f63c55da6f8bfb983a7c633b",
+          "bytes": 43788,
+          "sourceSha256": "f1dfc5cec2cb373cf6d3b944f450d9513eb7ace4ea53b10b1efb44cea8cff204"
+        },
+        {
+          "id": "AGT-018",
+          "name": "质守",
+          "path": "assets/avatars/collage/AGT-018.webp",
+          "sha256": "71509f47c65bae9a6ad0f6e95cc62f9542fd24b5c8c58d6586084dafb5e773fe",
+          "bytes": 32900,
+          "sourceSha256": "d1303fc6ec90deb6c5906aa456e53cee8b020bf66f2cd1258b981935e94505d5"
+        },
+        {
+          "id": "AGT-019",
+          "name": "通途",
+          "path": "assets/avatars/collage/AGT-019.webp",
+          "sha256": "e4ce35d462b166ea13ce736b52515409b78768e547b5902626f56997e2ad8f02",
+          "bytes": 41046,
+          "sourceSha256": "0420596b9c7b289ba1432b2f75f79590429d193156be9252bd2c2ecebe180889"
+        },
+        {
+          "id": "AGT-020",
+          "name": "行舟",
+          "path": "assets/avatars/collage/AGT-020.webp",
+          "sha256": "320fcfcbb3ef21e4145f1ade6d5bee1d9a120f71e3d1a82819083e00110bcb40",
+          "bytes": 59238,
+          "sourceSha256": "d7b37fd552f3875e40be051185bb98073b13473e677a2ef05cd30ce633ad7218"
+        },
+        {
+          "id": "AGT-021",
+          "name": "北辰",
+          "path": "assets/avatars/collage/AGT-021.webp",
+          "sha256": "9ed0365f10a0c2dfe324e915beccffee7a5cbca309a3cfba3f3bd78defd596ca",
+          "bytes": 37534,
+          "sourceSha256": "4f508fdff40e5b35e19175ce17c422fb3625a45fe64220b80fef0f8243190937"
+        },
+        {
+          "id": "AGT-022",
+          "name": "觅位",
+          "path": "assets/avatars/collage/AGT-022.webp",
+          "sha256": "8216099e5ca6521f9cc83a52d1e0c560a1bb4cea992b170a17c700d268cb2509",
+          "bytes": 55336,
+          "sourceSha256": "1703b957b0400f119e11bd818eb6ee33c53d097b2b5f8867a89a29b430f00725"
+        },
+        {
+          "id": "AGT-023",
+          "name": "自航",
+          "path": "assets/avatars/collage/AGT-023.webp",
+          "sha256": "b1bc4ef1678317b474fb3d50793432bfe1b7b866930c276e3a771100704b3426",
+          "bytes": 26440,
+          "sourceSha256": "3e793e1441e866319777c2e4558064abcea6adb978e0af3de8c1d9d923da8b72"
+        },
+        {
+          "id": "AGT-024",
+          "name": "拓域",
+          "path": "assets/avatars/collage/AGT-024.webp",
+          "sha256": "e0f3c33993fe7f7eef90309f333e0e2e6190f3863cff141b7287927994ead9c6",
+          "bytes": 77010,
+          "sourceSha256": "ac73a3791a42ec09710d2361bf8103853c5dff2379a94417713240f580959164"
+        },
+        {
+          "id": "AGT-025",
+          "name": "联商",
+          "path": "assets/avatars/collage/AGT-025.webp",
+          "sha256": "23c29cfbd167f81ee4f6c24427904e636c8422eba4735496bce77c6d77bc381d",
+          "bytes": 29874,
+          "sourceSha256": "45a1349ccbe941177c33216b0695443e0367e8d043c469c4adeecae501bf6d99"
+        },
+        {
+          "id": "AGT-026",
+          "name": "衡价",
+          "path": "assets/avatars/collage/AGT-026.webp",
+          "sha256": "352b5c7bbd770065a62000d468a9e6942224f469114f75151489092ecb35c4bf",
+          "bytes": 39006,
+          "sourceSha256": "ac3b04f3f91fe45fa8cbbf7c169c7c8606cd2cb310e5dac301b5b7dbaa83ff52"
+        },
+        {
+          "id": "AGT-027",
+          "name": "守店",
+          "path": "assets/avatars/collage/AGT-027.webp",
+          "sha256": "382cb2e589ff797e128eaeea5c34b1280debdd1ec3a8f28b986edfe7237809b3",
+          "bytes": 55422,
+          "sourceSha256": "1ecb0fa203f7c81afbb5c8048abbf8791a7f4ff76c64ad4d47f0b865376d5d17"
+        },
+        {
+          "id": "AGT-028",
+          "name": "译境",
+          "path": "assets/avatars/collage/AGT-028.webp",
+          "sha256": "f43f70d67d001ba61b125fe4a28cf8be7c98ed84c03c25538797c4f69ecb8bbb",
+          "bytes": 67452,
+          "sourceSha256": "819e40097da2e4af2061f9fbc0dbf480b3467542585f692f2c14b077a5518d31"
+        },
+        {
+          "id": "AGT-029",
+          "name": "立言",
+          "path": "assets/avatars/collage/AGT-029.webp",
+          "sha256": "f7d8f1a3ad50a0873115b2c9deeb82a400ea9af67c383a33e7ff0f9f1e122d83",
+          "bytes": 65132,
+          "sourceSha256": "985a81d9e8371a109fbab980407e3ac5854806ec549e0e73d292dc9a2a3f91eb"
+        },
+        {
+          "id": "AGT-030",
+          "name": "叙事",
+          "path": "assets/avatars/collage/AGT-030.webp",
+          "sha256": "a7d7aac7e21a299603df0acf3c3ef628ba26b32a12ef9c3e928d30dcacb13f67",
+          "bytes": 66318,
+          "sourceSha256": "e01a9ec37b5132d40faadfb482647678ccf5f4d0fdbbebb8519881df144ed944"
+        },
+        {
+          "id": "AGT-031",
+          "name": "绘影",
+          "path": "assets/avatars/collage/AGT-031.webp",
+          "sha256": "58b7802e275241dfe5e0a7a9f5efa13559951b812240e62ead4f9a75dd113891",
+          "bytes": 53530,
+          "sourceSha256": "70715f97fa3223c76ffdf5eaa27f9e6f52f207a32a72c5439fff275d8831d401"
+        },
+        {
+          "id": "AGT-032",
+          "name": "点火",
+          "path": "assets/avatars/collage/AGT-032.webp",
+          "sha256": "86c9252b2c8c36e43ab3a0c69f36e5b8d09dc61884b600785ced0a4deb25bf44",
+          "bytes": 43504,
+          "sourceSha256": "e73ebfd320ef1fbb2a0dbe4c30fcb9ed2232022c604eaf0c4a30c2b2c4f3bf98"
+        },
+        {
+          "id": "AGT-033",
+          "name": "结伴",
+          "path": "assets/avatars/collage/AGT-033.webp",
+          "sha256": "57f2b8591f3e3cc28fd7902c054f1607bf1bb834b6c58321e4042f045e3a7e9a",
+          "bytes": 31216,
+          "sourceSha256": "a635d227e637b36c5d65f1155d24f76790e8cc7a5df59fbe4531bd83db8fcda8"
+        },
+        {
+          "id": "AGT-034",
+          "name": "续缘",
+          "path": "assets/avatars/collage/AGT-034.webp",
+          "sha256": "d4de8022d9581790e2504defd91173e80e191039ca31a8f8ad46111b56355950",
+          "bytes": 63372,
+          "sourceSha256": "ed39b0b020861d9929eda972e492b7453aa0033502124b14e1cf07cc8453ce53"
+        },
+        {
+          "id": "AGT-035",
+          "name": "试真",
+          "path": "assets/avatars/collage/AGT-035.webp",
+          "sha256": "fa5511fa3cab49c999f94c7caefa30c6e263bb05d1325cd6768cea72afad7070",
+          "bytes": 62454,
+          "sourceSha256": "b6111469fa96278930929251bfc65f76f32f7450c6516715c1e637e0a7ce8e21"
+        },
+        {
+          "id": "AGT-036",
+          "name": "安心",
+          "path": "assets/avatars/collage/AGT-036.webp",
+          "sha256": "c3d19efb0ae7b22811037ba093174eab235a504b10cf106cb460f02ac096dea0",
+          "bytes": 66700,
+          "sourceSha256": "24a61625cf22406830af407872d082cd0af18ab02e56473a6b19689d2c99ef52"
+        },
+        {
+          "id": "AGT-037",
+          "name": "解忧",
+          "path": "assets/avatars/collage/AGT-037.webp",
+          "sha256": "a171614cf7b0a5fbd42ac53fc7f992fd02ceae397cc7ead2be9279e73478ebe8",
+          "bytes": 67308,
+          "sourceSha256": "8c948b14543ed1fbe0b63c1509c8d000462052b0e289be7431b54dfd27d8741b"
+        },
+        {
+          "id": "AGT-038",
+          "name": "回声",
+          "path": "assets/avatars/collage/AGT-038.webp",
+          "sha256": "08dff6f038f8fdb24812bcc58c2dd59d62845d9d02f0c383cfb9e0e3e1c6a370",
+          "bytes": 53620,
+          "sourceSha256": "b24bd5cec502d34ea5d6e5e1124a29c67c7137049be801926f64d68cad5fc85d"
+        },
+        {
+          "id": "AGT-039",
+          "name": "同行",
+          "path": "assets/avatars/collage/AGT-039.webp",
+          "sha256": "ffdd33b0e3c93f1cbac06c5dd4aac9a8033a9f510c60548eb915e21455a92ea9",
+          "bytes": 30770,
+          "sourceSha256": "b496108638f3191a43bea1d86facf76f890f83b7f4aef97b9883a0a4c3bb4713"
+        },
+        {
+          "id": "AGT-040",
+          "name": "清账",
+          "path": "assets/avatars/collage/AGT-040.webp",
+          "sha256": "2476cc23c0353ec80c5eb0ecde0f5ca466c65ce8a64d8179e52fce8de0f205c6",
+          "bytes": 71220,
+          "sourceSha256": "a533b45e18cab2e4cd6f16bb50d08feb3c300222a9fdb2dbbd287e99b8c606ff"
+        },
+        {
+          "id": "AGT-041",
+          "name": "守金",
+          "path": "assets/avatars/collage/AGT-041.webp",
+          "sha256": "89987e6e302c50dd24077e22a153eae38aeae68266fe02cac87706cb7c1075e1",
+          "bytes": 25966,
+          "sourceSha256": "41a445ec54312199a42dec19d2f619b5e0da3f1dea02d382837cc39d35b97c27"
+        },
+        {
+          "id": "AGT-042",
+          "name": "合账",
+          "path": "assets/avatars/collage/AGT-042.webp",
+          "sha256": "0fc60bc41f3cad91c615d8e456300b18e4119feaa800fc1b4558a5c0d42469be",
+          "bytes": 35008,
+          "sourceSha256": "dde875cd29e0fe4ff22c319bcf30801a614a15db423b2201f54c4f846468b422"
+        },
+        {
+          "id": "AGT-043",
+          "name": "律衡",
+          "path": "assets/avatars/collage/AGT-043.webp",
+          "sha256": "38c1a7a97b9776bee57d4c1b3820b9c20ac673dd1640138730d661e746185b47",
+          "bytes": 52856,
+          "sourceSha256": "f7454aae6f1c8b1ad4ecdc51a4dc951c3a4c1ad77dd13d7675f0050fec269ab0"
+        },
+        {
+          "id": "AGT-044",
+          "name": "安界",
+          "path": "assets/avatars/collage/AGT-044.webp",
+          "sha256": "f7fdc2277566ffeb5d0358fdee87123eb4b355642428e7dd33695d88ed92d936",
+          "bytes": 26974,
+          "sourceSha256": "690bc37c1946942e8bbb86e1e49931546a88e7ff27081c8278db926028a9d4d1"
+        },
+        {
+          "id": "AGT-045",
+          "name": "同尺",
+          "path": "assets/avatars/collage/AGT-045.webp",
+          "sha256": "bad2ed3ff1f8329938abcc536d49589f790f7ccf9b96c75816b4f6a43d9e4bc8",
+          "bytes": 32278,
+          "sourceSha256": "a0d52f6158fa0e49f86f76446b1189c55b22bb2de7abad651a7349f20cfd8fed"
+        },
+        {
+          "id": "AGT-046",
+          "name": "清源",
+          "path": "assets/avatars/collage/AGT-046.webp",
+          "sha256": "fb999e597ae1517ba0416bf6922977f126f5a9667c7b327927ade9ebe33c0e6d",
+          "bytes": 44950,
+          "sourceSha256": "a42dbfade1f9b85b88de25253cd194ec3448e2fb210d8becb4ee087f0545aaed"
+        },
+        {
+          "id": "AGT-047",
+          "name": "接桥",
+          "path": "assets/avatars/collage/AGT-047.webp",
+          "sha256": "f11896abe9ea9300d6f5e7447e36a6a8cf041770ef8b5937f30f6866136755a2",
+          "bytes": 31188,
+          "sourceSha256": "02bf54391fc5061ea481b255dee90b78b8e919867bf9923b1f4f86722c7ea79b"
+        },
+        {
+          "id": "AGT-048",
+          "name": "积知",
+          "path": "assets/avatars/collage/AGT-048.webp",
+          "sha256": "3f1f5d33adc593a0a1e41ba68d26ab66b50da1448ec8584974218bdbfa962088",
+          "bytes": 37484,
+          "sourceSha256": "6b6a09c13ab27f617782109a4f767024470eb8ba436c0ce33b4c7948fc0e9ef5"
+        },
+        {
+          "id": "AGT-049",
+          "name": "稳行",
+          "path": "assets/avatars/collage/AGT-049.webp",
+          "sha256": "c25bb3d24b0a17c030f9e1d68ff5cc9968d00b77b4db9a5f1337e3c3f8e1f873",
+          "bytes": 30084,
+          "sourceSha256": "e0d1e167c7dbefa8f8b5aab12a6a6a1bd24adf26ff04f80dc19eba0224757374"
+        },
+        {
+          "id": "AGT-050",
+          "name": "门卫",
+          "path": "assets/avatars/collage/AGT-050.webp",
+          "sha256": "9fe9536a6242bf3780c2a7fac9fc8e1c614138740d0c8639a0c5249e9283fb42",
+          "bytes": 33606,
+          "sourceSha256": "518abdbaadf5cda62f3e556453d744b8617e211021aafe3449bfc1804f7bf95d"
+        }
+      ]
+    },
+    "flat": {
+      "label": "舒适 · 易读（平涂插画）",
+      "framing": "head 50% of height, headroom 10% (crown y=0.10, chin y=0.60), centered",
+      "count": 53,
+      "items": [
+        {
+          "id": "MGMT-CEO",
+          "name": "天时",
+          "path": "assets/avatars/flat/MGMT-CEO.webp",
+          "sha256": "7543acf221b53604986c4b968128fa59b5b8d7d2c1f6ca0d3e3015cbd9e1966c",
+          "bytes": 21456,
+          "sourceSha256": "2c8648eb9d416d476d73385a7acfb5993c93be3cc392dcebec22751b9ad204be"
+        },
+        {
+          "id": "MGMT-CGO",
+          "name": "地利",
+          "path": "assets/avatars/flat/MGMT-CGO.webp",
+          "sha256": "a8429d15a295cfd275d2c6468d1b4277287e3c3066869410969415c5cd97e2da",
+          "bytes": 35056,
+          "sourceSha256": "32ebb8db8e4c41cdde6954d7e34ced9d5e2ccaf15f54aabfd3f8b2df2fb47c37"
+        },
+        {
+          "id": "MGMT-CGOV",
+          "name": "人和",
+          "path": "assets/avatars/flat/MGMT-CGOV.webp",
+          "sha256": "4ba0082b3904e0451a31ebc9f2324181e290706e1ffedb9744e304422d804019",
+          "bytes": 24618,
+          "sourceSha256": "1676d6b267c216ad4680073af36f8a51e45ea11bb70f6d4d33cdfff76e7aa5fd"
+        },
+        {
+          "id": "AGT-001",
+          "name": "衡远",
+          "path": "assets/avatars/flat/AGT-001.webp",
+          "sha256": "bb013c176a56d6a70c081482fb277e29175f8cf95a260610c3f7061c5cf8a93a",
+          "bytes": 30024,
+          "sourceSha256": "bf52e4c924d8f3332120bf1920a4af44fbd206683f96e60c9751aa4b5d5c5643"
+        },
+        {
+          "id": "AGT-002",
+          "name": "枢衡",
+          "path": "assets/avatars/flat/AGT-002.webp",
+          "sha256": "95ca4fb244869e7b2c32e0943c38ed09409239d3d65cdc77a38124be528f10bd",
+          "bytes": 28632,
+          "sourceSha256": "3083fd9e5ec609cf1aa296ab9b139cde83fd7a12ade2d69869d7d9f5b128eb87"
+        },
+        {
+          "id": "AGT-003",
+          "name": "明镜",
+          "path": "assets/avatars/flat/AGT-003.webp",
+          "sha256": "fe385720b1444da496ec494635fa52c62679cf4fee1b30ebe0e6b4e7164ebd00",
+          "bytes": 34522,
+          "sourceSha256": "976f32a3b48d4d9475745597536121d7f00e0540e80fcf9e049ca70998c5f102"
+        },
+        {
+          "id": "AGT-004",
+          "name": "知人",
+          "path": "assets/avatars/flat/AGT-004.webp",
+          "sha256": "b0b6a86ef54152e24cc3bfd661c1122569b79035fa69ef78f2fa57343f5a0be9",
+          "bytes": 37268,
+          "sourceSha256": "8ff812cd8b34f59a6c0d12774ced04063025f922e7624c9a425fc47483a468a6"
+        },
+        {
+          "id": "AGT-005",
+          "name": "守衡",
+          "path": "assets/avatars/flat/AGT-005.webp",
+          "sha256": "d6b79dbac620c9eb0499842366b65dcf6ec6d32338b13049d589fdc5b6bbebea",
+          "bytes": 25334,
+          "sourceSha256": "a209f0adff74cc99ad73d872d2ebdd9f408384bc1d9a65bf991e12faa1abd171"
+        },
+        {
+          "id": "AGT-006",
+          "name": "听澜",
+          "path": "assets/avatars/flat/AGT-006.webp",
+          "sha256": "72cf699acca156b1eaad0084698c52bd840bdf81c484ffda33c19186f6504c26",
+          "bytes": 30218,
+          "sourceSha256": "14d9a7f89d2731fdb08bc38700a5e472e7eec6718897bb415fc8edb45de27caf"
+        },
+        {
+          "id": "AGT-007",
+          "name": "望野",
+          "path": "assets/avatars/flat/AGT-007.webp",
+          "sha256": "ae32121856e203b2583ca374f9198685e1be1528a6b4294e1cc3623dcac36e54",
+          "bytes": 29062,
+          "sourceSha256": "581fad446716925460df6fe6101eb6b07e203ffe9b7bcb91fd544037e1e8dadf"
+        },
+        {
+          "id": "AGT-008",
+          "name": "拓新",
+          "path": "assets/avatars/flat/AGT-008.webp",
+          "sha256": "a651b9ba57b0d50a6c1f7f6e3197688ecf0564e98189b2f22b09af8169700490",
+          "bytes": 38954,
+          "sourceSha256": "90f7ee01fdbc19bf18eda6aa4e698770daa7f7e81960cfeb48bc13e6b423ebe0"
+        },
+        {
+          "id": "AGT-009",
+          "name": "定形",
+          "path": "assets/avatars/flat/AGT-009.webp",
+          "sha256": "36f43db4a8b1825d0119a78e31e1275d8a00819a706a3377e83522edf9f800c5",
+          "bytes": 24772,
+          "sourceSha256": "5d4106122d460a166269de282dca08d1f5ec8a9dd3485d2e24fbd9f44fdbef35"
+        },
+        {
+          "id": "AGT-010",
+          "name": "映物",
+          "path": "assets/avatars/flat/AGT-010.webp",
+          "sha256": "75b2784b239a0452089a67269f036ca61b81712bfaf99445983e0dfec7f50a20",
+          "bytes": 32428,
+          "sourceSha256": "f62bef124cbda3f4a1b4cc23ea20b5ce66fb6036e7ba4855248ef97148f870e0"
+        },
+        {
+          "id": "AGT-011",
+          "name": "砺器",
+          "path": "assets/avatars/flat/AGT-011.webp",
+          "sha256": "f8823b3b43a58d74521cc29d1ee42db956b4c99e015bcc452a8bd9e33758a407",
+          "bytes": 25462,
+          "sourceSha256": "ef541b9e5a5039b81de4b855a552c4a60396c978c7094ddd12c511d1b46ea306"
+        },
+        {
+          "id": "AGT-012",
+          "name": "灵枢",
+          "path": "assets/avatars/flat/AGT-012.webp",
+          "sha256": "3c97c5a3047e3a7931749dab710844e2b2e9d5abffed4b77b7f96630f850aa7b",
+          "bytes": 29148,
+          "sourceSha256": "399752d1d794be2da24712d6ae632ef4d51aba30663965b1e594b33a520e2994"
+        },
+        {
+          "id": "AGT-013",
+          "name": "求证",
+          "path": "assets/avatars/flat/AGT-013.webp",
+          "sha256": "bb123d76127928e5860d052fb1c95737865f559b242c651f45fdb5940d3e0edd",
+          "bytes": 26500,
+          "sourceSha256": "7b33f7dd197ff391d908e612f94e84975f4511be10570b9c7ba3dbc3e0b4b342"
+        },
+        {
+          "id": "AGT-014",
+          "name": "择源",
+          "path": "assets/avatars/flat/AGT-014.webp",
+          "sha256": "2fb4c1651cbcb806d0052dadb68dab5d56aaae06a44c36076d90c688e4e6eeed",
+          "bytes": 35950,
+          "sourceSha256": "517f8540e8893b48df71e9dd6cf7f9b99e9883ba2dc4f49ff9b8eb9ff14902fb"
+        },
+        {
+          "id": "AGT-015",
+          "name": "契约",
+          "path": "assets/avatars/flat/AGT-015.webp",
+          "sha256": "a58201b140f707f3978a5fca3e09b2fe0af17120e68e78cca79f30c64e62c791",
+          "bytes": 26986,
+          "sourceSha256": "08edef628f583881f37ee3a2591e8079e756e198f30110c6c8e314e8d47f3ad7"
+        },
+        {
+          "id": "AGT-016",
+          "name": "知量",
+          "path": "assets/avatars/flat/AGT-016.webp",
+          "sha256": "775d81861dae7fd60e1fef8952d7644f8b83a3ece791b18d228ec77d1d454766",
+          "bytes": 30140,
+          "sourceSha256": "5e406e1b4baafad2277fb66be3b168ebe5877b11917a70fa548687103099ee74"
+        },
+        {
+          "id": "AGT-017",
+          "name": "衡仓",
+          "path": "assets/avatars/flat/AGT-017.webp",
+          "sha256": "f15bf2153068ca4206f9cd17e4a9db0458ec40c48717b19dd0ee5b09967fb37e",
+          "bytes": 26924,
+          "sourceSha256": "d673e9bae48f892e48b0c7bed24116a9bc4d952be9b0819005295cc95ff03b23"
+        },
+        {
+          "id": "AGT-018",
+          "name": "质守",
+          "path": "assets/avatars/flat/AGT-018.webp",
+          "sha256": "3203c33e4b3dd1aef89824292b589f63088e900a8ebe520a5735c80faaf706be",
+          "bytes": 26920,
+          "sourceSha256": "d2d5bed423f691ea14bb151c9612e33641b6685f4078508b9fbd88dc2d869ea0"
+        },
+        {
+          "id": "AGT-019",
+          "name": "通途",
+          "path": "assets/avatars/flat/AGT-019.webp",
+          "sha256": "d1c9251a12b8f99a24621050aa1fab8a208d85e36e7088fd0127efbf7441e9d2",
+          "bytes": 25948,
+          "sourceSha256": "dbf0cee1e64593117b6de093f70efd10b37d38ca1b52afda099ebd9aa7550a32"
+        },
+        {
+          "id": "AGT-020",
+          "name": "行舟",
+          "path": "assets/avatars/flat/AGT-020.webp",
+          "sha256": "d7c12f24a9f5d4a4cb230d4054f889809ed019c033f07191439d03f0abbe43ee",
+          "bytes": 35848,
+          "sourceSha256": "3ec7304be46282d3983ede61349da500d9dbfcec78cbf3308c3c2ac233b1952a"
+        },
+        {
+          "id": "AGT-021",
+          "name": "北辰",
+          "path": "assets/avatars/flat/AGT-021.webp",
+          "sha256": "17d1ee659f7629bd7401d66c19dea27a817aef3b8315e52390776c0d7112fb91",
+          "bytes": 27234,
+          "sourceSha256": "4b576731736f41eb77c947efb9f6e16a6560f850d59038d1d704e880efd7d176"
+        },
+        {
+          "id": "AGT-022",
+          "name": "觅位",
+          "path": "assets/avatars/flat/AGT-022.webp",
+          "sha256": "fec22f03be6fbb6a983289e90ab0981cd894a9b4f3b51f25530429190f0c8505",
+          "bytes": 23858,
+          "sourceSha256": "b37637897a7779da60cbafd5a4bbf0ca95e13131a2c73884e56c941626d8f66c"
+        },
+        {
+          "id": "AGT-023",
+          "name": "自航",
+          "path": "assets/avatars/flat/AGT-023.webp",
+          "sha256": "16c66f33a8e1b71e1e79fcaacf659539ae21b4770f793986f687ea4d61ce50f7",
+          "bytes": 28060,
+          "sourceSha256": "9e969fc67e886075ae11b2aa3889e2f921e0ffc8ed6290e8fe2b9e503ef2e7eb"
+        },
+        {
+          "id": "AGT-024",
+          "name": "拓域",
+          "path": "assets/avatars/flat/AGT-024.webp",
+          "sha256": "b01cd6ffffd76dc6b85d2260619ba627d7db1a0dc998c3e92c99b088c8ea2a2e",
+          "bytes": 33456,
+          "sourceSha256": "b178782540a497e5a3152407f414c47cb93e3a6508b5b5b92b8467301953a43b"
+        },
+        {
+          "id": "AGT-025",
+          "name": "联商",
+          "path": "assets/avatars/flat/AGT-025.webp",
+          "sha256": "114ec796f1b36a76e5b3b6fb218b9fba6fd4ccfe111a1491a7c403ad984b54b7",
+          "bytes": 26954,
+          "sourceSha256": "6e1afe19c09c2f4c611098abf3b7c9684f170983d9c39520aa17311f6a7afb76"
+        },
+        {
+          "id": "AGT-026",
+          "name": "衡价",
+          "path": "assets/avatars/flat/AGT-026.webp",
+          "sha256": "72a4490c81dcedceb0658c830edd51bed5ce5e3204949b73863c20519f71c0f1",
+          "bytes": 35690,
+          "sourceSha256": "78b0b6ffd735b3c07e106c09007cd47bae23158b260e841af61875b13ce97248"
+        },
+        {
+          "id": "AGT-027",
+          "name": "守店",
+          "path": "assets/avatars/flat/AGT-027.webp",
+          "sha256": "8fa35102322a8afc9a6e7eb9761d78f85b65644ad3eb372057c645fa895e616c",
+          "bytes": 34234,
+          "sourceSha256": "ad72d9eb55b28146f2c39adf7876c6ae911361455b9391a6bb441fdb7207a768"
+        },
+        {
+          "id": "AGT-028",
+          "name": "译境",
+          "path": "assets/avatars/flat/AGT-028.webp",
+          "sha256": "9640568d2c6796dc2a9072684121df3173d65885d9fd8fbedb9605c9a8e31bb9",
+          "bytes": 31346,
+          "sourceSha256": "3ca3e0eb49f6afa9ff6be60b05096521491768930bf6f558375f825e82faed48"
+        },
+        {
+          "id": "AGT-029",
+          "name": "立言",
+          "path": "assets/avatars/flat/AGT-029.webp",
+          "sha256": "213cea1fb07677c0cb14166049fab023a45e3db287830f304421f63d91594c1e",
+          "bytes": 30236,
+          "sourceSha256": "918d5cdd25952fd73bc39956fb1d8ff94f923312c6d400929b2a1ec4cb69e392"
+        },
+        {
+          "id": "AGT-030",
+          "name": "叙事",
+          "path": "assets/avatars/flat/AGT-030.webp",
+          "sha256": "e80418f46718c5ce92bc136591deea6f48effd9c065666a4055e26438191a5a9",
+          "bytes": 33684,
+          "sourceSha256": "c29c6f611be67237a2c69e19d221b3c695e807178f9a71ed66c14d71460939c0"
+        },
+        {
+          "id": "AGT-031",
+          "name": "绘影",
+          "path": "assets/avatars/flat/AGT-031.webp",
+          "sha256": "39de9855959c1f4fc9bb4ab2881786eda9a0356b1faf84a4781cfce8257dbeb8",
+          "bytes": 34098,
+          "sourceSha256": "e72bd7250d8772c6fd395323f4dc65dee84c099cdf30d9eb2d79d2271f0aa75f"
+        },
+        {
+          "id": "AGT-032",
+          "name": "点火",
+          "path": "assets/avatars/flat/AGT-032.webp",
+          "sha256": "0fe914ada673ac5ca44055aaaf53b3fdf4bed2bc2a24d4b9a5198ebda445cabb",
+          "bytes": 41000,
+          "sourceSha256": "de4286b4405362350cb4dea31ab2023b596c2560e26ff085ce6b7846acb995c3"
+        },
+        {
+          "id": "AGT-033",
+          "name": "结伴",
+          "path": "assets/avatars/flat/AGT-033.webp",
+          "sha256": "f5d50824a47ace59693c48cb43c1341e718b6bdd24b60d74d489566c888102e4",
+          "bytes": 30196,
+          "sourceSha256": "caa408f27ff37639b0771b3d223daea7bc2e0682b47559de5cb207be53f518ee"
+        },
+        {
+          "id": "AGT-034",
+          "name": "续缘",
+          "path": "assets/avatars/flat/AGT-034.webp",
+          "sha256": "239a96ae3356b17dfcb802358fec0605a6575510da5db5a7e069bcdf5ce5043e",
+          "bytes": 26010,
+          "sourceSha256": "5379ebb54c35bc759f6aa2aa1e08a8e8b3cce1e924522fcbdb21fe93a7541d32"
+        },
+        {
+          "id": "AGT-035",
+          "name": "试真",
+          "path": "assets/avatars/flat/AGT-035.webp",
+          "sha256": "59b6c34a886d8b59fa7b5b98ca8c99ac8b241f24e10ee66523e08aba195d4b9c",
+          "bytes": 33970,
+          "sourceSha256": "730d05d8fd1f7f44d609eede3937a47dff1a96cc17d3791f4603e611c7eb1bc6"
+        },
+        {
+          "id": "AGT-036",
+          "name": "安心",
+          "path": "assets/avatars/flat/AGT-036.webp",
+          "sha256": "613ccaed225784235b8fb092062f725a214a503e4354092cc0a1c3a6a3d3a6ec",
+          "bytes": 35616,
+          "sourceSha256": "49234f8d9674f60d884f849731b5aadcbdc747be63826d50a619066180088a69"
+        },
+        {
+          "id": "AGT-037",
+          "name": "解忧",
+          "path": "assets/avatars/flat/AGT-037.webp",
+          "sha256": "9767585a1b87666c863e46a3eb5ea9d27b19fa349edf64a1cc6b3787a8f38346",
+          "bytes": 38062,
+          "sourceSha256": "4a93fc3efaa8070047d75b2d81d8c91852da3b5ee27a6679c25a1522d15ad12b"
+        },
+        {
+          "id": "AGT-038",
+          "name": "回声",
+          "path": "assets/avatars/flat/AGT-038.webp",
+          "sha256": "c3991638fe9bcefc6abe6aeda267ef0e8e3d488028c32bea951ff0402778b348",
+          "bytes": 34582,
+          "sourceSha256": "b07a6abcd98a0fb55c2290ea2b473281ffa3e8bb87ad3777633c668bf52606cf"
+        },
+        {
+          "id": "AGT-039",
+          "name": "同行",
+          "path": "assets/avatars/flat/AGT-039.webp",
+          "sha256": "50ac8424fc6d378c070f635e370cd4c4808a25d0bb9334b92b0c9e3111ceb790",
+          "bytes": 29564,
+          "sourceSha256": "b647322d1f863885decb764a70db4fb60263da3571983f9087e300453379054b"
+        },
+        {
+          "id": "AGT-040",
+          "name": "清账",
+          "path": "assets/avatars/flat/AGT-040.webp",
+          "sha256": "d301afd1b58973ba0c9d9fbc981b4b44f1fb1cebe9b506153a853bf9c6bfb9b5",
+          "bytes": 27192,
+          "sourceSha256": "5eb8f2742c072571420dd52243539e28e7c76c3362126c92618d8d52c375664b"
+        },
+        {
+          "id": "AGT-041",
+          "name": "守金",
+          "path": "assets/avatars/flat/AGT-041.webp",
+          "sha256": "73c463fe44f18a89b8f21f417ee6c3a2d2ee10828287d65c372ca419f1c162a3",
+          "bytes": 28676,
+          "sourceSha256": "ca0cf6de885b0c1395103eb064c64781678e51aaa4df424ae10f56583e26a1b9"
+        },
+        {
+          "id": "AGT-042",
+          "name": "合账",
+          "path": "assets/avatars/flat/AGT-042.webp",
+          "sha256": "a885304e8c88696343018da68403231c2006b3b4bc953adc4ce759e19d61615a",
+          "bytes": 31812,
+          "sourceSha256": "2d96147bd337f494f3d244d16db2d0884a35692dc6648f2631a0faa1fc7c74fd"
+        },
+        {
+          "id": "AGT-043",
+          "name": "律衡",
+          "path": "assets/avatars/flat/AGT-043.webp",
+          "sha256": "50dcdfc4343ecb5fe7c27311949e4ef97648e300f5dd96699ec7bf0594e57f77",
+          "bytes": 26024,
+          "sourceSha256": "e4939faa021eef6637c2f305b3b64ba37762d60ca8167546e72bb15c4be1aefb"
+        },
+        {
+          "id": "AGT-044",
+          "name": "安界",
+          "path": "assets/avatars/flat/AGT-044.webp",
+          "sha256": "171d900b6d89f16116c0d3c7f6496ab0695b5657da4cb88358a2493cbca193df",
+          "bytes": 24696,
+          "sourceSha256": "1727d6785c4fe2d7fcab0f7a45342bf25d275eea1e4b3e36f3b709d31dc9e7e7"
+        },
+        {
+          "id": "AGT-045",
+          "name": "同尺",
+          "path": "assets/avatars/flat/AGT-045.webp",
+          "sha256": "98a5f3384708a64f8b199373e7f4e3814e36a492304846336e1c4b6789790bb1",
+          "bytes": 31086,
+          "sourceSha256": "8db7a67eff9c3e2c269c36a3ca189e2fecd4d3fbccd1fbb1dd17fd95a05b98ab"
+        },
+        {
+          "id": "AGT-046",
+          "name": "清源",
+          "path": "assets/avatars/flat/AGT-046.webp",
+          "sha256": "a129c8ccdc9a929b848b17f8ea87d431b4f502a241eb42c2907da617ba74524d",
+          "bytes": 23160,
+          "sourceSha256": "29c15ea806e7a7a54cff98dcb8f16a4a20398e7dc23a29cfaea8a01bcb7e5e19"
+        },
+        {
+          "id": "AGT-047",
+          "name": "接桥",
+          "path": "assets/avatars/flat/AGT-047.webp",
+          "sha256": "1e08d828c043e4e341540d2408fb7d47ba2980d3ede0f76c02427747fa6acd08",
+          "bytes": 27586,
+          "sourceSha256": "e28f18925737ce728a8e7c4bd9f1471f8593a4ab97ed5b820a89ed833b503a4d"
+        },
+        {
+          "id": "AGT-048",
+          "name": "积知",
+          "path": "assets/avatars/flat/AGT-048.webp",
+          "sha256": "e9addc479739f059d3277371046d47391e41597e258ad4002914cd41dad94462",
+          "bytes": 30120,
+          "sourceSha256": "de6cfcfa6e3144d553c33e57ade277a7ed641754edd933528b955e3392304804"
+        },
+        {
+          "id": "AGT-049",
+          "name": "稳行",
+          "path": "assets/avatars/flat/AGT-049.webp",
+          "sha256": "d246ed247f30cc552c0ff94ffa684328b41b16608f50733125c4ed5ae47b99a5",
+          "bytes": 34502,
+          "sourceSha256": "be347b550dc590d5bf3c85f4490f3100e597f84ff987e986dd7b34468686a35f"
+        },
+        {
+          "id": "AGT-050",
+          "name": "门卫",
+          "path": "assets/avatars/flat/AGT-050.webp",
+          "sha256": "849a42db582ae0129c73728e76b885015c069e7d7b72cd2428eeec799fd8a541",
+          "bytes": 24550,
+          "sourceSha256": "c9a2c5b8dd7875d62a0e81d61c46d5db46e3dffac5ab8f1b7774ce5af9ce1a76"
+        }
+      ]
+    },
+    "line": {
+      "label": "极简 · 专注（线性符号）",
+      "framing": "head 50% of height, headroom 10% (crown y=0.10, chin y=0.60), centered",
+      "count": 53,
+      "items": [
+        {
+          "id": "MGMT-CEO",
+          "name": "天时",
+          "path": "assets/avatars/line/MGMT-CEO.webp",
+          "sha256": "7f97e252e3b101dcf992b639096b1c781f1ba59fe5ab68777b09d02c8893f062",
+          "bytes": 21898,
+          "sourceSha256": "1e43397cbb4cbc7c3d8f2eced3f0152514233f58671996e4acf2b5b5b144f005"
+        },
+        {
+          "id": "MGMT-CGO",
+          "name": "地利",
+          "path": "assets/avatars/line/MGMT-CGO.webp",
+          "sha256": "17189f8a70e9fd16be8fa945e8780e0a5c66a04ad2c0d6c28b2702ffabf84db3",
+          "bytes": 28888,
+          "sourceSha256": "14ae9c1e27ff8d6b2f2c4008ceb8cf9d7bc816d32870c962af43006032e750c7"
+        },
+        {
+          "id": "MGMT-CGOV",
+          "name": "人和",
+          "path": "assets/avatars/line/MGMT-CGOV.webp",
+          "sha256": "89366ef2a0c2757ce46069104505320ac22c8731df50eb20a097a3d5e3491c2c",
+          "bytes": 22242,
+          "sourceSha256": "5244424e90a277454025c401b63c14c1d5d13a0fe0d5d8f604b188e94bffdf9d"
+        },
+        {
+          "id": "AGT-001",
+          "name": "衡远",
+          "path": "assets/avatars/line/AGT-001.webp",
+          "sha256": "29b43c09c47f0e6775563c1e0fb3d4ed37ba18f4e3080240151f3e2d3e783764",
+          "bytes": 26774,
+          "sourceSha256": "d0c49bec4a3346b25348707847d9fb2f198fa047af7ea111f77c4c76148e8e2c"
+        },
+        {
+          "id": "AGT-002",
+          "name": "枢衡",
+          "path": "assets/avatars/line/AGT-002.webp",
+          "sha256": "1c4e83fc1a9b5611f1bd7035b8ba200dd9d4b72a1626e5181d0e3d743131a231",
+          "bytes": 31582,
+          "sourceSha256": "ba3b3cf8f8088ace115159c8f7d6ef67b5380f4ce8c1f728906fe2178d97b04d"
+        },
+        {
+          "id": "AGT-003",
+          "name": "明镜",
+          "path": "assets/avatars/line/AGT-003.webp",
+          "sha256": "6856b7416f1a9402623ee10831cc617e1fe1138616df00f97de473ba2e26159b",
+          "bytes": 31970,
+          "sourceSha256": "b1a08d6701b1df4e601db94e24b93b83d7f4f8859dbd55c3a0a34dc0de37552f"
+        },
+        {
+          "id": "AGT-004",
+          "name": "知人",
+          "path": "assets/avatars/line/AGT-004.webp",
+          "sha256": "81a733f3dbb7ae2eae7fdb19efd0c602c3f653144d2275a664734e0d03e27c8d",
+          "bytes": 33620,
+          "sourceSha256": "81907f34963aac4621074757d4eed7b28bcbd762994942f2d7533c3084fe5014"
+        },
+        {
+          "id": "AGT-005",
+          "name": "守衡",
+          "path": "assets/avatars/line/AGT-005.webp",
+          "sha256": "878eadd1e554a349f1907f56dda5e9fa9362f049995befefe96e48d7eeee7682",
+          "bytes": 22566,
+          "sourceSha256": "f73cdff6c58fddd87932443bce6d6e974413dfb9f32ca00457235c485a5fa24c"
+        },
+        {
+          "id": "AGT-006",
+          "name": "听澜",
+          "path": "assets/avatars/line/AGT-006.webp",
+          "sha256": "d38c1a1fbfaf1d6ad094a4dc4b422e338d717a2c79aa3ecfa8f5953bc41981c1",
+          "bytes": 31082,
+          "sourceSha256": "f4d805889d1d21daf283e790401b2f6f5cd0d7ca08d8545fd003b74cb7516605"
+        },
+        {
+          "id": "AGT-007",
+          "name": "望野",
+          "path": "assets/avatars/line/AGT-007.webp",
+          "sha256": "759a1748843f57f02d2c47cc207ee80fafbe5e29475e7c8c12b4c0755c91aa96",
+          "bytes": 29178,
+          "sourceSha256": "fbb61fd4bc56695110146d0c6c756cf2da333fb3e1545f091830173ebfd381d9"
+        },
+        {
+          "id": "AGT-008",
+          "name": "拓新",
+          "path": "assets/avatars/line/AGT-008.webp",
+          "sha256": "b62f0709aaaef2f875d7f9e90356e4e0b58dc8170cf4603bbd934e737755cf62",
+          "bytes": 32112,
+          "sourceSha256": "020e0cc428ed44ea4cce160152fd168969a2308ee3090a0bcfd3e00746bf2cea"
+        },
+        {
+          "id": "AGT-009",
+          "name": "定形",
+          "path": "assets/avatars/line/AGT-009.webp",
+          "sha256": "8c3b612bd2bfea67c3c45ec186bec5bdae1deaa495255d5edc235244936c3c63",
+          "bytes": 20440,
+          "sourceSha256": "56d84d1cabfa3d69a695fe2ce7288362c91ef70663e71aecc840e5c803427776"
+        },
+        {
+          "id": "AGT-010",
+          "name": "映物",
+          "path": "assets/avatars/line/AGT-010.webp",
+          "sha256": "2c09267eaac0646b0f35088317c2175d2a31a22680c56cbf7400df6b0ab4ec8c",
+          "bytes": 31926,
+          "sourceSha256": "376602dc1e0e5a80369a056950d125914003b8420a14abe2a3035e3ed3903fe6"
+        },
+        {
+          "id": "AGT-011",
+          "name": "砺器",
+          "path": "assets/avatars/line/AGT-011.webp",
+          "sha256": "597a8c0484cadb78e52616e601b9d2b69f440479d0138a96317ce9e6f64dc23d",
+          "bytes": 23512,
+          "sourceSha256": "db3cc7b5682349150023738f88fb03b5b77911911a638b5273ba6496597a8d31"
+        },
+        {
+          "id": "AGT-012",
+          "name": "灵枢",
+          "path": "assets/avatars/line/AGT-012.webp",
+          "sha256": "58647acd91c1e8c3f7e91ea90566776f5ebe92e3cb00a145489f001c3d6cdccb",
+          "bytes": 27226,
+          "sourceSha256": "adefa69d9d8b84ea935a373dd1e01987caa0d5e6d1c040c60e30552561a21207"
+        },
+        {
+          "id": "AGT-013",
+          "name": "求证",
+          "path": "assets/avatars/line/AGT-013.webp",
+          "sha256": "c1b8faa20f9c1fb6e39920dd1265a1c73deab4f2c4b3977cbcf88ec5acff1ece",
+          "bytes": 21430,
+          "sourceSha256": "b7d39fc8ed94a7068455974f61856e8616096415378bf26b35724d921a2c9c5c"
+        },
+        {
+          "id": "AGT-014",
+          "name": "择源",
+          "path": "assets/avatars/line/AGT-014.webp",
+          "sha256": "f5d9976a527c8d800241e8f74aece3a088e581f3bdbe6a6a028b5c5b324e8af3",
+          "bytes": 29454,
+          "sourceSha256": "e90b8aa7862f9611588b72221eb6677929e450ccd2cf1f65a84dc3e737b07d33"
+        },
+        {
+          "id": "AGT-015",
+          "name": "契约",
+          "path": "assets/avatars/line/AGT-015.webp",
+          "sha256": "2c14ec64ccc2a2de835edc7a7489a27f67c7ed72021cb52b926d624e70704609",
+          "bytes": 25564,
+          "sourceSha256": "5a37b3f858228b51cb0ce2537037e461d09186c7a9d14e09a09450511352bd60"
+        },
+        {
+          "id": "AGT-016",
+          "name": "知量",
+          "path": "assets/avatars/line/AGT-016.webp",
+          "sha256": "8fe256236394b1477dac3f14e95bcbdfc57b1823d545bf5d5bdb1fcc5fa7f65b",
+          "bytes": 31128,
+          "sourceSha256": "ee06293863d045a554ed0b835b1759bc20f02aa3ff1cb5e852a6f7138aaf731b"
+        },
+        {
+          "id": "AGT-017",
+          "name": "衡仓",
+          "path": "assets/avatars/line/AGT-017.webp",
+          "sha256": "ce5215792ac5bebf9bd899a06da78226b082ec19ed395e5cc2f746cfe07032ac",
+          "bytes": 26468,
+          "sourceSha256": "766902e4b2862d07b981877ac725a5b0ee6da71b45191a52dd5025003ec54bce"
+        },
+        {
+          "id": "AGT-018",
+          "name": "质守",
+          "path": "assets/avatars/line/AGT-018.webp",
+          "sha256": "24eda572fbaad45695d76bd9b862197ec53ccce867b683b336d139cbb6059a93",
+          "bytes": 24752,
+          "sourceSha256": "a304e9a21ff0cd1efc32ea499962511ba55758ab5b4dcb34825cf8f7ddbc3daf"
+        },
+        {
+          "id": "AGT-019",
+          "name": "通途",
+          "path": "assets/avatars/line/AGT-019.webp",
+          "sha256": "0911d0464557f6cf6f973c5a8cebaeec5cd9f904b9d7f981123f82984fb74cdf",
+          "bytes": 23818,
+          "sourceSha256": "e1ee6eb5c69052afbe014e0e6076e0cbb00d4cd8a65cd948a1da0501fb9a2178"
+        },
+        {
+          "id": "AGT-020",
+          "name": "行舟",
+          "path": "assets/avatars/line/AGT-020.webp",
+          "sha256": "7e3ab4a51d50f3562bcba9cbef98387d3153c2f6c73d592bb676998284683d2d",
+          "bytes": 26582,
+          "sourceSha256": "690bbffdf035f7802676e57e470a5e940f559b5a7fa56244afcaaf1412e54322"
+        },
+        {
+          "id": "AGT-021",
+          "name": "北辰",
+          "path": "assets/avatars/line/AGT-021.webp",
+          "sha256": "75f5fca8caae977cba4298b57116386079f781c78e45d088443e525779a05e8f",
+          "bytes": 30318,
+          "sourceSha256": "bd65a691766baaa5a0dbfbb34d0a0651e04ac1f6e298b5be3105d84d39227455"
+        },
+        {
+          "id": "AGT-022",
+          "name": "觅位",
+          "path": "assets/avatars/line/AGT-022.webp",
+          "sha256": "9d00cce88b361d18c9d66e8f7f9bdde2a09d29514db256657c85ec1b70eab08b",
+          "bytes": 18442,
+          "sourceSha256": "b3d0c99a237e2106a6bbb6feb10c5e39261b8317e39be5bbb8f2796d470effb6"
+        },
+        {
+          "id": "AGT-023",
+          "name": "自航",
+          "path": "assets/avatars/line/AGT-023.webp",
+          "sha256": "fdfdea3eb5b181ec738191b232f7b7f0ddd66321fa5a63d7fb5c31de6a8f10f8",
+          "bytes": 23916,
+          "sourceSha256": "0450996aab3043c9675b529b54b701344aa6d2ddea43d29b9ba59f1e648b4b70"
+        },
+        {
+          "id": "AGT-024",
+          "name": "拓域",
+          "path": "assets/avatars/line/AGT-024.webp",
+          "sha256": "b6f8ff12233629b79e12f5a75d9ecd1cbf77722e0fe5e75403bafc6ee38424cc",
+          "bytes": 26628,
+          "sourceSha256": "741593daa4621ad431f3e042d31ba1ebe6d9ea609a8c64670cc5b29ce1cce518"
+        },
+        {
+          "id": "AGT-025",
+          "name": "联商",
+          "path": "assets/avatars/line/AGT-025.webp",
+          "sha256": "8e2507cd51b4eb47e7e8f03f7be65763d96a848a66be8323ea9b390630b7def3",
+          "bytes": 19766,
+          "sourceSha256": "ccd87e9fe81089da6e74e6494cb806daf59b17402f6de8d6d84f55392b60a076"
+        },
+        {
+          "id": "AGT-026",
+          "name": "衡价",
+          "path": "assets/avatars/line/AGT-026.webp",
+          "sha256": "8377267c1f93cb4bc98f5d45d619dd61ddfbc44929b2e5d4f93b1f7d0270cc9e",
+          "bytes": 35702,
+          "sourceSha256": "af8b131739c167dc417fa401bd6f7a52caa127008052fffe62df63c1d194ef69"
+        },
+        {
+          "id": "AGT-027",
+          "name": "守店",
+          "path": "assets/avatars/line/AGT-027.webp",
+          "sha256": "7c93a9ebf1fa9920c86e62021b228c5f8ff39951fb3021661d83da331c08be0e",
+          "bytes": 31872,
+          "sourceSha256": "ace8903c8c59b8c8793d0420c2c070c495dee5a974ff608c0677eae52bbdc2cc"
+        },
+        {
+          "id": "AGT-028",
+          "name": "译境",
+          "path": "assets/avatars/line/AGT-028.webp",
+          "sha256": "6fbe3f5902355e108d547be7bee095ec8acfe0ae841b00154df5aece50bbc46f",
+          "bytes": 26138,
+          "sourceSha256": "ff36abaf2432d49c19009a751dd74c6b6f60391953c75778f8d6fe1a5f574da9"
+        },
+        {
+          "id": "AGT-029",
+          "name": "立言",
+          "path": "assets/avatars/line/AGT-029.webp",
+          "sha256": "74166c6296b354c4c7358f77e9b0a79f68ed5c2b03911457dfccfd2ddaede68b",
+          "bytes": 31504,
+          "sourceSha256": "5b362743c564285e919ffa2cbad6c5282298b1d89cff9f51d423c89e67cec576"
+        },
+        {
+          "id": "AGT-030",
+          "name": "叙事",
+          "path": "assets/avatars/line/AGT-030.webp",
+          "sha256": "7ab09f9175cacc07c39a69a92b49e41a26af575563762bff1bd61ddd5f6443b6",
+          "bytes": 26392,
+          "sourceSha256": "adb9ce0de05cff8cff9651722363723c9bef47a668466a5cc0cfb6f12adf548e"
+        },
+        {
+          "id": "AGT-031",
+          "name": "绘影",
+          "path": "assets/avatars/line/AGT-031.webp",
+          "sha256": "333b1cd82d4f32c87ac346a5d76bd2e1762c38b473928e0235053536dc85d369",
+          "bytes": 29212,
+          "sourceSha256": "0bb0b081db7323ab87014ebaa6dd54d2f39966676a00baf729787288eb747e33"
+        },
+        {
+          "id": "AGT-032",
+          "name": "点火",
+          "path": "assets/avatars/line/AGT-032.webp",
+          "sha256": "120ee23b2503a3f31613ec76bfbf5d42e9964e3f387fedd270f5ec82f9c02081",
+          "bytes": 29396,
+          "sourceSha256": "77eba0ade0f2583ba8dce598499e6cfbe6ac5267a584b64d7e9c86b5a43bf921"
+        },
+        {
+          "id": "AGT-033",
+          "name": "结伴",
+          "path": "assets/avatars/line/AGT-033.webp",
+          "sha256": "c0bbabccbacd99f01132464b31e036095c610ac6a6e742a86a3c06f939e4d1b3",
+          "bytes": 24608,
+          "sourceSha256": "86b0d85e9a7ca2319163b578ee14efd36da79796e052d098e5cbfe023773abe5"
+        },
+        {
+          "id": "AGT-034",
+          "name": "续缘",
+          "path": "assets/avatars/line/AGT-034.webp",
+          "sha256": "d3175ec6db25ab547274f6d7d73a762f1194bbaee544a064457dfb63e88a5bbb",
+          "bytes": 23810,
+          "sourceSha256": "b319703817025cfb36cfdcadc043c30bf1aa6e42e68dfef0465b4f5ef6047533"
+        },
+        {
+          "id": "AGT-035",
+          "name": "试真",
+          "path": "assets/avatars/line/AGT-035.webp",
+          "sha256": "0efde0aa2e51409723c83089360c061604c9d789138f182c9542a353df2357d4",
+          "bytes": 27942,
+          "sourceSha256": "360db1c294b31d6f968c80b6aa64ed36d88cbdc1eeb84980729bab6460e87a83"
+        },
+        {
+          "id": "AGT-036",
+          "name": "安心",
+          "path": "assets/avatars/line/AGT-036.webp",
+          "sha256": "675168f811ecf61de870e583019b5c1eda2c4092d18f6620297db1564f67e3a0",
+          "bytes": 30264,
+          "sourceSha256": "3358dd72f86ac0a1c619cad0cfb7aa2de20663dc44db7e65c676b5b07310b288"
+        },
+        {
+          "id": "AGT-037",
+          "name": "解忧",
+          "path": "assets/avatars/line/AGT-037.webp",
+          "sha256": "0f9e35eee334f432e71ac79f2b9de2f573fb2a2bd4af1f2722a3ba5ec8b1c789",
+          "bytes": 29264,
+          "sourceSha256": "69bdbfbb390f48fb31549b39bf571b71cdc4985a2922b04125b9b427da343703"
+        },
+        {
+          "id": "AGT-038",
+          "name": "回声",
+          "path": "assets/avatars/line/AGT-038.webp",
+          "sha256": "bbae6371c3d643789698f3fb09ab08cd20a11293fb4aba8fce48a7944e243473",
+          "bytes": 27436,
+          "sourceSha256": "32fc22881f33bb277803a6ea1c0001d9096e1f19336c00fc44e48b3cc831abe0"
+        },
+        {
+          "id": "AGT-039",
+          "name": "同行",
+          "path": "assets/avatars/line/AGT-039.webp",
+          "sha256": "0d55599c25a1fb6ccf9e453b88d62d871e51a8d7b28785811d51361eaff31064",
+          "bytes": 24040,
+          "sourceSha256": "885c77641aab7fd3248045856e3ead821c0546ed61843fa48e43dfcb5ee4f8df"
+        },
+        {
+          "id": "AGT-040",
+          "name": "清账",
+          "path": "assets/avatars/line/AGT-040.webp",
+          "sha256": "cc210613ce6cb134468ad5eec9dd7bfb58ce75c912dbe261da09f3ab8e77e09a",
+          "bytes": 22220,
+          "sourceSha256": "a27c145b0a58a15c2bdd5ad73c31de01364bd9487b4e7f3a9ab23acbb311d17b"
+        },
+        {
+          "id": "AGT-041",
+          "name": "守金",
+          "path": "assets/avatars/line/AGT-041.webp",
+          "sha256": "9255082fa3e6a7fac92933c4bd32063cc54d21196bb34f2c3718d9c81c16dd37",
+          "bytes": 25150,
+          "sourceSha256": "b37b6961e42ffc6310246e997790020ffba92d1c84d2f5f928e88fb2bc2ef241"
+        },
+        {
+          "id": "AGT-042",
+          "name": "合账",
+          "path": "assets/avatars/line/AGT-042.webp",
+          "sha256": "6890c63b48ba2384fd3924412a70ee9cc5e77d4c4897145135198ecd277d9049",
+          "bytes": 22724,
+          "sourceSha256": "3dfe17ac5a8515c83c7b1a17ad85e48f667c6ecdcfa64f600faa725a34b17907"
+        },
+        {
+          "id": "AGT-043",
+          "name": "律衡",
+          "path": "assets/avatars/line/AGT-043.webp",
+          "sha256": "3d9a6e333489262cc354dca3aed249323877eec101d86f22aa8e5fcb01c3f953",
+          "bytes": 24314,
+          "sourceSha256": "3f542b3d2d3b048b59dfcf5f5690734e2a30cd3e4c577501e7d43521915ce0ae"
+        },
+        {
+          "id": "AGT-044",
+          "name": "安界",
+          "path": "assets/avatars/line/AGT-044.webp",
+          "sha256": "e04d1efd21a400c796e2fc4c6d10ae01af0e2443110b783af2e46478f6255232",
+          "bytes": 23080,
+          "sourceSha256": "6ab8c6c048572c723e5bf4a4662bdcd8dd54f6e18031d3f775c8b251ebf10c1b"
+        },
+        {
+          "id": "AGT-045",
+          "name": "同尺",
+          "path": "assets/avatars/line/AGT-045.webp",
+          "sha256": "4cb812a1048c1659e270081d539013494d282ce81f7f6b8d01f1dc1bb7ec500f",
+          "bytes": 29600,
+          "sourceSha256": "a5645ec7a4a4b7c3ec87e638e445689d493a4fbd1f2c44f8cd86f9c8d3a15ee7"
+        },
+        {
+          "id": "AGT-046",
+          "name": "清源",
+          "path": "assets/avatars/line/AGT-046.webp",
+          "sha256": "14c02cf2e87e42b3e839bb16d36bcac31e055598ae0ef50390a9e94401aa10e5",
+          "bytes": 21558,
+          "sourceSha256": "1060c7e42c4ea562bc9af358f73cfe66f61b416a85fca545933f6cb27b422951"
+        },
+        {
+          "id": "AGT-047",
+          "name": "接桥",
+          "path": "assets/avatars/line/AGT-047.webp",
+          "sha256": "e5090044cace962ab823168b53d58a774a0d315d6dc42c27c311260401e2b8e9",
+          "bytes": 22412,
+          "sourceSha256": "0260067b759c561b84a991d4b8f345ff679c5d8a10d732be76e4770d24082bf5"
+        },
+        {
+          "id": "AGT-048",
+          "name": "积知",
+          "path": "assets/avatars/line/AGT-048.webp",
+          "sha256": "1f49d6b1ba13cdc2c85e1ab225bce8620b56d45fed0b135aa269ef19ec741ab8",
+          "bytes": 24114,
+          "sourceSha256": "46672f65585258c73d29848b745712d375f07ded16f74a181550dd8d045513a2"
+        },
+        {
+          "id": "AGT-049",
+          "name": "稳行",
+          "path": "assets/avatars/line/AGT-049.webp",
+          "sha256": "1ef47b7ed32b0735f578cdd9e564f089f1e3ac39b0f053dd8f006f0640c83711",
+          "bytes": 25076,
+          "sourceSha256": "dc04f6914d24834484bffc5b65ee609155a761e1f8cd0d5444ecd07daaa75b40"
+        },
+        {
+          "id": "AGT-050",
+          "name": "门卫",
+          "path": "assets/avatars/line/AGT-050.webp",
+          "sha256": "7acce31c479b2a9e8d596328de1cbb8499f6c58817980f76f5440526932343c3",
+          "bytes": 20026,
+          "sourceSha256": "7000bda2577dd4c65b5d35e0cfeeb2331183267686670700541180ff67dd4533"
+        }
+      ]
+    }
+  }
+}

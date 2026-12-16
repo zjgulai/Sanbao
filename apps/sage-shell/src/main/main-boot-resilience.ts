@@ -88,30 +88,51 @@ export function createDiagnosticsWiring(input: {
   }
 }
 
+export async function prepareResilientHostEnvironment(input: {
+  readonly env: Readonly<Record<string, string | undefined>>
+  readonly resolveProxy?: (url: string) => Promise<string>
+}): Promise<{
+  readonly loginPath: Awaited<ReturnType<typeof resolveLoginShellPath>>
+  readonly proxyEnv: Awaited<ReturnType<typeof resolveSystemProxyEnv>>
+}> {
+  const [loginPath, proxyEnv] = await Promise.all([
+    resolveLoginShellPath({ env: input.env }),
+    resolveSystemProxyEnv({
+      env: input.env,
+      resolveProxy: input.resolveProxy ?? ((url) => session.defaultSession.resolveProxy(url)),
+    }),
+  ])
+  if (loginPath.source === 'inherited') {
+    process.stdout.write('sage shell: login-shell PATH inherited\n')
+  }
+  return { loginPath, proxyEnv }
+}
+
+export function resolveResilientHostRuntime(input: {
+  readonly execPath: string
+  readonly paths: SagePaths
+  readonly activeProfile: ActiveProfile
+  readonly env: Readonly<Record<string, string | undefined>>
+  readonly environment: Awaited<ReturnType<typeof prepareResilientHostEnvironment>>
+}): HostRuntime {
+  return resolveHostRuntime({
+    execPath: input.execPath,
+    paths: input.paths,
+    activeProfile: input.activeProfile,
+    env: input.env,
+    loginShellPath: input.environment.loginPath.path,
+    proxyEnv: input.environment.proxyEnv,
+  })
+}
+
 export async function prepareResilientHostRuntime(input: {
   readonly execPath: string
   readonly paths: SagePaths
   readonly activeProfile: ActiveProfile
   readonly env: Readonly<Record<string, string | undefined>>
 }): Promise<HostRuntime> {
-  const [loginPath, proxyEnv] = await Promise.all([
-    resolveLoginShellPath({ env: input.env }),
-    resolveSystemProxyEnv({
-      env: input.env,
-      resolveProxy: (url) => session.defaultSession.resolveProxy(url),
-    }),
-  ])
-  if (loginPath.source === 'inherited') {
-    process.stdout.write('sage shell: login-shell PATH inherited\n')
-  }
-  return resolveHostRuntime({
-    execPath: input.execPath,
-    paths: input.paths,
-    activeProfile: input.activeProfile,
-    env: input.env,
-    loginShellPath: loginPath.path,
-    proxyEnv,
-  })
+  const environment = await prepareResilientHostEnvironment({ env: input.env })
+  return resolveResilientHostRuntime({ ...input, environment })
 }
 
 export function bindMainWindowGeometry(window: BrowserWindow, paths: SagePaths): void {

@@ -92,7 +92,7 @@ describe('Wave S5C-1 Steps 1-2: FirstRunFrame single-card & StartupSecurityGateM
       busy: false,
       notice: null,
       onLogin: () => undefined,
-      onTrial: () => undefined,
+      onTrial: () => undefined, trialAvailable: true,
     }))
     expect(loginContainer.querySelector('aside')).toBeNull()
     expect(loginContainer.textContent).toContain('跨境卖家的 AI 经营助手多岗位专家协同工作台')

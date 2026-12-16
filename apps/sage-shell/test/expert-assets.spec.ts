@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { loadExpertRendererAssets, loadThemedExpertAvatarAssets, assertExpertProjectionCurrent } from '../../../scripts/experts/renderer-assets.mjs'
+import { loadExpertRendererAssets, loadThemedExpertAvatarAssets, assertExpertProjectionCurrent, validateExpertAvatarSourceManifest } from '../../../scripts/experts/renderer-assets.mjs'
 
 const assetsRoot = fileURLToPath(new URL('../../../assets/experts/', import.meta.url))
 const cleanups: string[] = []
@@ -148,5 +148,25 @@ describe('EP-1 bundled expert assets', () => {
     const bytes = readFileSync(target)
     writeFileSync(target, bytes.subarray(0, 18))
     expect(() => loadThemedExpertAvatarAssets(assets)).toThrow(/WebP/)
+  })
+
+  it('pins the upstream avatar manifest sha and all 265+53 derived avatar files', () => {
+    const info = validateExpertAvatarSourceManifest(assetsRoot)
+    expect(info).toEqual({
+      upstreamManifestSha256: 'ec176980fabc155e4724bb6a5da16990e5fcc12a2a3eab8bdbfd90a0efd8def5',
+      themedCount: 265,
+      fallbackCount: 53,
+    })
+    const { assets } = fixture()
+    const manifestPath = join(assets, 'avatar-source-manifest.json')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    manifest.styles.collage[0].sourceSha256 = '0'.repeat(64)
+    writeFileSync(manifestPath, JSON.stringify(manifest))
+    expect(() => validateExpertAvatarSourceManifest(assets)).toThrow(/upstream item/)
+    const upstreamPath = join(assets, 'avatars-upstream-manifest.json')
+    const upstream = JSON.parse(readFileSync(upstreamPath, 'utf8'))
+    upstream.updatedAt = '2026-12-14'
+    writeFileSync(upstreamPath, JSON.stringify(upstream))
+    expect(() => validateExpertAvatarSourceManifest(assets)).toThrow(/sha256/)
   })
 })

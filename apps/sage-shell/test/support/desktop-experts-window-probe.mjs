@@ -100,6 +100,30 @@ async function run() {
   assert.ok(avatars.every(img => img.width === 256 && img.height === 256 && img.src.startsWith(`${SAGE_APP_ORIGIN}/assets/experts/`)))
   evidence.avatars = avatars.length
 
+  const avatarAssets = await evaluate(`(async () => {
+    const ids = [...document.querySelectorAll('.expert-card[data-expert-id]')].map(card => card.dataset.expertId.toLowerCase());
+    const packs = ['photo', 'iso', 'collage', 'flat', 'line'];
+    const urls = [];
+    for (const pack of packs) for (const id of ids) urls.push('/assets/experts/themed/' + pack + '/' + id + '.webp');
+    for (const id of ids) urls.push('/assets/experts/avatars/' + id + '/light/list-64.webp');
+    const results = await Promise.all(urls.map(async url => {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) return { url, ok: false, status: response.status };
+        const bitmap = await createImageBitmap(await response.blob());
+        const dims = { width: bitmap.width, height: bitmap.height };
+        bitmap.close();
+        return { url, ok: dims.width === 256 && dims.height === 256, ...dims };
+      } catch (error) {
+        return { url, ok: false, error: String(error) };
+      }
+    }));
+    return { total: results.length, decoded: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok) };
+  })()`)
+  assert.equal(avatarAssets.total, 318)
+  assert.equal(avatarAssets.decoded, 318, JSON.stringify(avatarAssets.failed.slice(0, 5)))
+  evidence.avatarAssets = avatarAssets
+
   const filter = index => `.experts-filters button:nth-child(${index})`
   await click(filter(2))
   await waitFor('document.querySelectorAll(".expert-card").length === 3', 'management filter')
@@ -113,27 +137,28 @@ async function run() {
 
   await click(filter(1))
   await key('Tab')
-  assert.equal(await evaluate('document.activeElement.textContent'), '管理身份 3')
+  assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '管理身份 3')
   await key('Tab')
-  assert.equal(await evaluate('document.activeElement.textContent'), '岗位专家 50')
-  // G7/A05: 「我创建的」filter sits between 岗位专家 and the search input in tab order.
+  assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '岗位专家 50')
+  // G7/A05: tabs keep the kind order and 「协作团队」 follows 「我创建的」 before the tool row.
   await key('Tab')
-  assert.equal(await evaluate('document.activeElement.textContent'), '我创建的 0')
+  assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '我创建的 0')
   await key('Tab')
+  assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '专家团队')
+  for (let index = 0; index < 7; index += 1) await key('Tab', 8)
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '搜索专家')
   const focusRing = await evaluate('getComputedStyle(document.activeElement).boxShadow')
   assert.ok(focusRing && focusRing !== 'none' && focusRing.includes('2px'), `expected box-shadow focus ring, got: ${focusRing}`)
-  await key('Tab', 8)
-  assert.equal(await evaluate('document.activeElement.textContent'), '我创建的 0')
-  await key('Tab')
   await command('Input.insertText', { text: '衡远' })
   await waitFor('document.querySelectorAll(".expert-card").length === 1', 'Chinese search')
   assert.equal(await evaluate('document.querySelector(".expert-card").dataset.expertId'), 'AGT-001')
   await command('Input.insertText', { text: '-missing' })
   await waitFor('document.querySelectorAll(".expert-card").length === 0', 'search miss')
-  await key('Tab')
-  // E2: the 经营域 filter sits between the search input and the empty-state action in tab order.
+  for (let index = 0; index < 9; index += 1) await key('Tab')
+  // E2: the 经营域 filter sits before the assistant action and empty-state action in tab order.
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '按经营域筛选')
+  await key('Tab')
+  assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '去问 Sage 助手')
   await key('Tab')
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '清空搜索')
   await key('Enter')
@@ -151,9 +176,9 @@ async function run() {
     const avatar = card.querySelector('.sg-avatar').getBoundingClientRect();
     return { avatar: { width: avatar.width, height: avatar.height }, minHeight: getComputedStyle(card).minHeight, traits: card.querySelector('.sg-traits') !== null };
   })()`)
-  assert.deepEqual(compact.avatar, { width: 48, height: 48 })
+  assert.deepEqual(compact.avatar, { width: 32, height: 32 })
   assert.equal(compact.minHeight, '0px')
-  assert.equal(compact.traits, false)
+  assert.equal(compact.traits, true)
   evidence.compact = compact
 
   for (const theme of ['light', 'dark']) {
@@ -172,8 +197,8 @@ async function run() {
       })()`)
       assert.ok(Math.abs(geometry.width - width) <= 1, `viewport ${width}`)
       assert.ok(geometry.rootScroll <= geometry.width + 1, `root overflow at ${theme}/${width}: ${geometry.rootScroll}`)
-      for (const rect of [geometry.page, geometry.search, ...geometry.cards]) {
-        assert.ok(rect.width > 0 && rect.left >= -1 && rect.right <= geometry.width + 1, `expert reflow at ${theme}/${width}: ${JSON.stringify(rect)}`)
+      for (const [name, rect] of [['page', geometry.page], ['search', geometry.search], ...geometry.cards.map((item, index) => [`card-${index}`, item])]) {
+        assert.ok(rect.width > 0 && rect.left >= -1 && rect.right <= geometry.width + 1, `expert reflow at ${theme}/${width} ${name}: ${JSON.stringify(rect)}`)
       }
       evidence.geometry.push({ theme, ...geometry })
       await screenshot(`experts-${theme}-${width}.png`)
@@ -202,16 +227,16 @@ async function run() {
       const rect = node => { const r = node.getBoundingClientRect(); return { left:r.left, right:r.right, width:r.width, height:r.height }; };
       const boxes = cards.map(rect);
       const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
-      const content = grid.clientWidth - 8;
-      const expectedColumns = Math.min(6, Math.max(1, Math.floor((content + 12) / 208)));
+      const expectedColumns = innerWidth >= 1280 ? 3 : innerWidth >= 768 ? 2 : 1;
       return { viewport:innerWidth, contentWidth:document.querySelector('.sage-desktop').dataset.contentWidth,
         style:document.documentElement.dataset.sageStyle, theme:document.documentElement.dataset.sageThemeEffective,
         density:document.documentElement.dataset.sageDensity, columns, expectedColumns, count:cards.length,
         first:boxes[0], maxHeight:Math.max(...boxes.map(b => b.height)),
         overflow:document.documentElement.scrollWidth > innerWidth + 1 || boxes.some(b => b.left < -1 || b.right > innerWidth + 1),
         clippedTitles:cards.filter(c => { const h=c.querySelector('.expert-role-heading'); return h.scrollHeight > h.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1; }).length,
-        avatars:cards.every(c => c.querySelector('.sg-avatar').getBoundingClientRect().width === 48),
-        actions:cards.every(c => c.querySelector('.expert-actions button').getBoundingClientRect().height >= 32),
+        avatars:cards.every(c => c.querySelector('.sg-avatar').getBoundingClientRect().width === 32),
+        actions:cards.every(c => c.querySelector('.expert-actions button').getBoundingClientRect().height >= 30),
+        traits:cards.every(c => c.querySelectorAll('.sg-trait').length > 0),
         statusVisible:cards.every(c => { const tag=c.querySelector('.expert-runtime-tag'); const t=tag.getBoundingClientRect(); const b=c.getBoundingClientRect(); return tag.scrollWidth <= tag.clientWidth + 1 && tag.scrollHeight <= tag.clientHeight + 1 && t.left >= b.left && t.right <= b.right && t.top >= b.top && t.bottom <= b.bottom; }),
         twoLineMissions:cards.every(c => c.querySelector('.expert-mission').getBoundingClientRect().height <= 41)
       };
@@ -220,14 +245,14 @@ async function run() {
     assert.equal(row.columns, row.expectedColumns, JSON.stringify(row))
     assert.equal(row.overflow, false, JSON.stringify(row))
     assert.equal(row.clippedTitles, 0, JSON.stringify(row))
-    assert.equal(row.avatars && row.actions && row.statusVisible && row.twoLineMissions, true, JSON.stringify(row))
+    assert.equal(row.avatars && row.actions && row.traits && row.statusVisible && row.twoLineMissions, true, JSON.stringify(row))
     evidence.compactMatrix.push({ windowWidth: width, zoom, ...row })
     return row
   }
   for (const width of [700, 701, 800, 1279, 1280, 1440, 1920]) {
     for (const contentWidth of ['standard', 'wide']) await measureCompact(width, contentWidth)
   }
-  assert.equal(evidence.compactMatrix.at(-1).columns, 6)
+  assert.equal(evidence.compactMatrix.at(-1).columns, 3)
   for (const style of ['sage', 'sharp-electric', 'fashion-editorial', 'comfortable-legible', 'minimal-focus']) {
     for (const theme of ['light', 'dark']) {
       for (const density of ['comfortable', 'compact']) {
@@ -240,15 +265,15 @@ async function run() {
   await screenshot('experts-compact-200-percent.png')
   await evaluate(`document.documentElement.setAttribute('data-sage-style', 'sage'); document.documentElement.setAttribute('data-sage-theme-effective', 'light'); document.documentElement.setAttribute('data-sage-density', 'comfortable')`)
   await measureCompact(1920, 'wide')
-  await screenshot('experts-compact-wide-six-columns.png')
+  await screenshot('experts-compact-wide-three-columns.png')
   // Synthetic text stresses wrapping without editing the expert registry or user data.
   await evaluate(`document.querySelector('.expert-role-heading').textContent = '跨境多语言供应与组织运营 GovernanceWithoutWordBreaksAndLongRoleName'; document.querySelector('.expert-card .expert-runtime-tag').textContent = '运行状态说明很长但必须完整可读'`)
   await measureCompact(1920, 'wide')
   await evaluate('document.querySelector(".expert-card").scrollIntoView({ block: "center" })')
-  await screenshot('experts-compact-long-content-six-columns.png')
+  await screenshot('experts-compact-long-content-three-columns.png')
   await measureCompact(1280, 'standard', 2)
   await evaluate('document.querySelector(".expert-card .sg-avatar").focus(); document.querySelector(".expert-card").scrollIntoView({ block: "center" })')
-  assert.ok(await evaluate('document.activeElement.getBoundingClientRect().width === 48'))
+  assert.ok(await evaluate('document.activeElement.getBoundingClientRect().width === 32'))
   await screenshot('experts-compact-long-content.png')
   await click('button[aria-label="新任务"]')
   await waitFor('document.querySelector(".experts-page") === null', 'back to home')

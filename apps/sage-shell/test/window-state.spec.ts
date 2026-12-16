@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   attachWindowStatePersistence,
   clampWindowBounds,
+  DEFAULT_WINDOW_HEIGHT,
+  DEFAULT_WINDOW_WIDTH,
   MIN_WINDOW_HEIGHT,
   MIN_WINDOW_WIDTH,
   readWindowState,
@@ -87,6 +89,8 @@ describe('UX-W3-1 window-state persistence & multi-display clamping (ADR-0638)',
 
   it('keeps reachable bounds inside the matched display workArea and enforces min size', () => {
     expect(MIN_WINDOW_WIDTH).toBe(800)
+    expect(DEFAULT_WINDOW_WIDTH).toBe(1440)
+    expect(DEFAULT_WINDOW_HEIGHT).toBe(900)
     const clamped = clampWindowBounds(
       { x: 1500, y: 40, width: 640, height: 420 },
       [primary, secondary],
@@ -107,6 +111,29 @@ describe('UX-W3-1 window-state persistence & multi-display clamping (ADR-0638)',
     expect(clamped.height).toBe(820)
     expect(clamped.x).toBe(80)
     expect(clamped.y).toBe(53)
+  })
+
+  it('clamps the 1440x900 default window onto smaller first-launch workAreas', () => {
+    const file = makeTempFile()
+    const laptop: WindowDisplayLike = { workArea: { x: 0, y: 25, width: 1440, height: 875 } }
+    const fake = makeFakeWindow({ x: 0, y: 38, width: DEFAULT_WINDOW_WIDTH, height: DEFAULT_WINDOW_HEIGHT })
+    const handle = attachWindowStatePersistence({
+      window: fake.win,
+      file,
+      screen: { getAllDisplays: () => [laptop], getDisplayMatching: () => laptop },
+    })
+    expect(fake.setBounds).toHaveBeenCalledWith({ x: 0, y: 25, width: 1440, height: 875 })
+    handle.dispose()
+
+    const desktop: WindowDisplayLike = { workArea: { x: 0, y: 25, width: 1920, height: 1055 } }
+    const desktopWindow = makeFakeWindow({ x: 240, y: 102, width: DEFAULT_WINDOW_WIDTH, height: DEFAULT_WINDOW_HEIGHT })
+    const desktopHandle = attachWindowStatePersistence({
+      window: desktopWindow.win,
+      file: makeTempFile(),
+      screen: { getAllDisplays: () => [desktop], getDisplayMatching: () => desktop },
+    })
+    expect(desktopWindow.setBounds).not.toHaveBeenCalled()
+    desktopHandle.dispose()
   })
 
   it('writes atomically with 0600 permissions and fails safe on corrupt or oversize files', () => {

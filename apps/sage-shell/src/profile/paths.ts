@@ -1,6 +1,7 @@
 /** Sage-owned filesystem layout and active-profile pointer validation. */
 
-import { chmodSync, existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs'
+import { chmodSync, createReadStream, existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { lstat, readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { sha256Hex } from './digest.js'
@@ -398,6 +399,7 @@ export async function readGenerationProfile(
   }
   const seen = new Set<string>()
   let runtimeArtifactAttestationSha256: string | undefined
+  const checks: Array<{ readonly path: string; readonly expected: string; readonly relativePath: string }> = []
   for (const item of record.files) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
       throw new Error(`sage shell: active profile receipt has an invalid file row for ${generation}`)
@@ -412,14 +414,36 @@ export async function readGenerationProfile(
     if (!isInside(profileDir, path)) {
       throw new Error(`sage shell: active profile receipt path escapes its generation: ${file.path}`)
     }
-    await assertRegularFile(path)
-    if (sha256Hex(await readFile(path)) !== file.sha256) {
-      throw new Error(`sage shell: active profile file checksum does not match receipt: ${file.path}`)
-    }
-    if (file.path === RECEIPT_RUNTIME_ARTIFACT_ATTESTATION_FILE) {
-      runtimeArtifactAttestationSha256 = file.sha256
+    checks.push({ path, expected: file.sha256, relativePath: file.path })
+  }
+  // Hash independent files with bounded concurrency: the 43k-file generation is immutable;
+  // large binaries stream so peak memory stays bounded (same digest, fewer serial round-trips).
+  let next = 0
+  const verifyNext = async (): Promise<void> => {
+    while (next < checks.length) {
+      const check = checks[next++]!
+      const entry = await lstat(check.path)
+      if (entry.isSymbolicLink() || !entry.isFile()) {
+        throw new Error(`sage shell: expected regular file, not a symlink or directory: ${check.path}`)
+      }
+      const digest = entry.size > 2 * 1024 * 1024
+        ? await new Promise<string>((resolveDigest, reject) => {
+          const hash = createHash('sha256')
+          const stream = createReadStream(check.path)
+          stream.once('error', reject)
+          stream.on('data', (chunk) => { hash.update(chunk) })
+          stream.once('end', () => { resolveDigest(hash.digest('hex')) })
+        })
+        : sha256Hex(await readFile(check.path))
+      if (digest !== check.expected) {
+        throw new Error(`sage shell: active profile file checksum does not match receipt: ${check.relativePath}`)
+      }
+      if (check.relativePath === RECEIPT_RUNTIME_ARTIFACT_ATTESTATION_FILE) {
+        runtimeArtifactAttestationSha256 = check.expected
+      }
     }
   }
+  await Promise.all(Array.from({ length: Math.min(16, Math.max(1, checks.length)) }, () => verifyNext()))
   return {
     profileDir,
     ...(runtimeArtifactAttestationSha256 === undefined ? {} : { runtimeArtifactAttestationSha256 }),

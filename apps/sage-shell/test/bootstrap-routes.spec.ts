@@ -88,7 +88,7 @@ describe('the local-system bootstrap route', () => {
 
   it('stays a device entry: signed-out facts remain readable while state and search keep refusing', async () => {
     const providers = createUnavailableFirstService(null, {
-      bootstrapRead: async () => Response.json({ runtime: { status: 'ready' }, auth: { status: 'signed-out' }, display: { theme: 'system', density: 'comfortable' }, identityFailure: null }),
+      bootstrapRead: async () => Response.json({ runtime: { status: 'ready' }, auth: { status: 'signed-out' }, display: { theme: 'system', density: 'comfortable' }, identityFailure: null, trialActive: false }),
     })
     const bootstrap = await call('/.sage/bootstrap', providers)
     expect(bootstrap.status).toBe(200)
@@ -97,6 +97,7 @@ describe('the local-system bootstrap route', () => {
       auth: { status: 'signed-out' },
       display: { theme: 'system', density: 'comfortable' },
       identityFailure: null,
+      trialActive: false,
     })
     const state = await call('/.sage/state', providers)
     expect((await state.json()).code).toBe('projection-read-unavailable')
@@ -116,6 +117,7 @@ describe('the local-system bootstrap runner over the production assembly', () =>
       auth: { status: 'signed-out' },
       display: { theme: 'dark', density: 'comfortable' },
       identityFailure: null,
+      trialActive: false,
     })
     expect(Object.keys(body.runtime)).toEqual(['status'])
     expect(JSON.stringify(body)).not.toContain('private-runtime-message')

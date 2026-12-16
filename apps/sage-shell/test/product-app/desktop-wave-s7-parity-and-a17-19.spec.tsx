@@ -169,7 +169,7 @@ describe('Wave S7E (A17–A19 + Bilingual Smoke): 10×52×117 parity, admission 
       DesktopLocaleProvider,
       { locale: 'en' },
       createElement('div', null,
-        createElement(LoginPage, { busy: false, notice: null, onLogin: () => undefined, onTrial: () => undefined }),
+        createElement(LoginPage, { busy: false, notice: null, onLogin: () => undefined, onTrial: () => undefined, trialAvailable: true }),
         createElement(WorkflowsPane, {}),
         createElement(ExpertsPage, {}),
         createElement(UnifiedMarketBoard, { assetKind: 'plugin', query: '' }),

@@ -51,14 +51,14 @@ function typeInto(input: HTMLInputElement, value: string): void {
 }
 
 describe('EP-1 compact expert catalogue', () => {
-  it('renders all 53 experts with 48px same-origin avatars and no duplicate directory metadata', () => {
+  it('renders all 53 experts with 32px same-origin avatars and Stitch 2.7 baseline directory chrome', () => {
     const container = mount()
     expect(container.querySelector('[aria-label="专家"]')).not.toBeNull()
     expect(container.querySelectorAll('.expert-card')).toHaveLength(53)
     expect(container.querySelectorAll('.expert-card[data-role-kind="MGT"]')).toHaveLength(3)
     expect(container.querySelectorAll('.expert-card[data-role-kind="AGT"]')).toHaveLength(50)
     expect(container.textContent).toContain('内置专家 53')
-    expect(container.textContent).toContain('按经营岗位挑选专家')
+    expect(container.textContent).toContain('统一承接 53 位跨境主题专家与自建/团队专家，按职责找到合适的同事交办')
     expect(container.textContent).toContain('天時')
     expect(container.textContent).toContain('管理身份 · 首席执行官 CEO')
     expect(container.textContent).toContain('衡远')
@@ -66,13 +66,18 @@ describe('EP-1 compact expert catalogue', () => {
     for (const img of container.querySelectorAll<HTMLImageElement>('.expert-avatar')) {
       expect(img.getAttribute('src')).toMatch(/^\/assets\/experts\/themed\/collage\/(mgt|agt)-\d{3}\.webp$/)
       expect(img.getAttribute('alt')).toBe('')
-      expect(img.getAttribute('width')).toBe('48')
-      expect(img.getAttribute('height')).toBe('48')
+      expect(img.getAttribute('width')).toBe('32')
+      expect(img.getAttribute('height')).toBe('32')
     }
     expect(container.querySelectorAll('.expert-card .expert-runtime-tag')).toHaveLength(53)
     expect(container.querySelector('.expert-card .expert-personality')).toBeNull()
     expect(container.querySelector('.expert-card .sg-tag:not(.expert-runtime-tag)')).toBeNull()
     expect(container.querySelector('.experts-grid.sg-employee-grid')).toBeNull()
+    const firstCard = container.querySelector('.expert-card[data-expert-id="MGT-001"]')
+    expect([...firstCard!.querySelectorAll('.sg-trait')].map(node => node.textContent)).toEqual(['目标拆解', '资源取舍', '决策方案'])
+    const assistant = container.querySelector('section.sg-assistant-card[aria-label="Sage 助手"]')
+    expect(assistant).not.toBeNull()
+    expect(assistant?.textContent).toContain('兜底主责')
   })
 
   it('resolves a legacy expert deep link by stable entity id and consumes it once (A19)', async () => {
@@ -120,7 +125,7 @@ describe('EP-1 compact expert catalogue', () => {
   it('combines case-insensitive search with the active filter and supports empty-state recovery', () => {
     const container = mount()
     const search = container.querySelector<HTMLInputElement>('input[aria-label="搜索专家"]')!
-    expect(search.getAttribute('placeholder')).toBe('搜索名称、岗位或使命')
+    expect(search.getAttribute('placeholder')).toBe('搜索名称、职责或技能')
     typeInto(search, '衡远')
     expect(container.querySelectorAll('.expert-card')).toHaveLength(1)
     expect(container.querySelector('.expert-card')?.textContent).toContain('衡远')
@@ -185,13 +190,13 @@ describe('EP-1 compact expert catalogue', () => {
     expect(conversations).toHaveLength(53)
     expect(conversations.every(item => item.disabled)).toBe(true)
     const reason = container.querySelector('#expert-catalogue-note')
-    expect(reason?.textContent).toContain('按经营岗位挑选专家')
+    expect(reason?.textContent).toContain('按职责找到合适的同事交办')
     for (const control of conversations) {
       expect(control.getAttribute('aria-describedby')).toBe('expert-catalogue-note')
       click(control)
     }
-    // 目录挂载会读一次 /.sage/experts（自建专家合并）；交互控件本身不得发起任何请求。
-    expect(fetch.mock.calls.every(call => call[0] === '/.sage/experts')).toBe(true)
+    // 目录挂载会读 /.sage/experts 与 /.sage/teams（自建专家与团队计数）；交互控件本身不得发起任何请求。
+    expect(fetch.mock.calls.every(call => call[0] === '/.sage/experts' || call[0] === '/.sage/teams')).toBe(true)
     expect(storage).not.toHaveBeenCalled()
 
     // Option B: wired onStartChat callback
@@ -228,7 +233,7 @@ describe('EP-1 compact expert catalogue', () => {
     const container = await mountFlushed()
     expect(container.querySelectorAll('.expert-card')).toHaveLength(54)
     expect(container.textContent).toContain('内置专家 53 · 自建 1')
-    expect(container.textContent).toContain('岗位专家 51')
+    expect(container.querySelector('button[aria-label="岗位专家 51"]')).not.toBeNull()
 
     const card = container.querySelector<HTMLElement>('.expert-card[data-expert-id="USR-12345678"]')
     expect(card).not.toBeNull()
@@ -356,6 +361,7 @@ describe('EP-1 compact expert catalogue', () => {
     const container = mount({ onCreateExpert, onAskAssistant })
     expect(container.querySelector('.sg-page-header')).not.toBeNull()
     expect(container.querySelector('section.usage-card[aria-label="Sage 助手"]')).toBeNull()
+    expect(container.querySelector('section.sg-assistant-card[aria-label="Sage 助手"]')).not.toBeNull()
     expect(container.querySelector('.experts-result-count')?.classList.contains('sg-sr-only')).toBe(true)
 
     click(button(container, '去问 Sage 助手'))

@@ -577,8 +577,8 @@ describe('T01 desktop entry and token-only geometry', () => {
 describe('T02 account entry reads the local-system bootstrap', () => {
   it('refreshes the blocked desktop state after a successful login receipt', async () => {
     const bootstrapReader = vi.fn<() => Promise<DesktopBootstrapRead>>()
-      .mockResolvedValueOnce({ kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' } })
-      .mockResolvedValue({ kind: 'read', state: { runtime: 'ready', auth: 'signed-in', theme: 'system', density: 'comfortable' } })
+      .mockResolvedValueOnce({ kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable', trialActive: true } })
+      .mockResolvedValue({ kind: 'read', state: { runtime: 'ready', auth: 'signed-in', theme: 'system', density: 'comfortable', trialActive: true } })
     const readState = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(blocked).mockResolvedValue(ready)
     const { container } = mount(readState, bootstrapReader)
     await settle()
@@ -594,7 +594,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
   it('shows the read identity status and only triggers login from an explicit click', async () => {
     const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
       kind: 'read',
-      state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' },
+      state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable', trialActive: true },
     }))
     const { container } = mount(async () => blocked, bootstrapReader)
     await settle()
@@ -615,6 +615,19 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     expect(container.textContent).toContain('登录成功')
   })
 
+  it('hides the trial entry when the build bootstrap reports no active trial identity', async () => {
+    const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
+      kind: 'read',
+      state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable', trialActive: false },
+    }))
+    const { container } = mount(async () => blocked, bootstrapReader)
+    await settle()
+    expect(container.querySelector('[data-sage-screen="S001"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="先试用，不登录"]')).toBeNull()
+    expect(container.textContent).toContain('本机版本不提供免登录试用')
+    expect(button(container, '使用账号登录')).toBeDefined()
+  })
+
   // --- P7-O1: login convergence (4 cases) ------------------------------------------------
   it('shows no false "not delivered" notice when the login request is still in flight', async () => {
     // The login route blocks on the OIDC consent flow; a client deadline must not fire mid-flight.
@@ -622,7 +635,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     vi.useFakeTimers()
     try {
       const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
-        kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' },
+        kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable', trialActive: true },
       }))
       const { container } = mount(async () => blocked, bootstrapReader)
       await act(async () => { await Promise.resolve() })
@@ -646,7 +659,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
       let phase: 'signed-out' | 'pending' | 'signed-in' = 'signed-out'
       const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
         kind: 'read',
-        state: { runtime: 'ready', auth: phase, theme: 'system', density: 'comfortable' },
+        state: { runtime: 'ready', auth: phase, theme: 'system', density: 'comfortable', trialActive: true },
       }))
       const readState = vi.fn(async () => ready)
       const { container } = mount(readState, bootstrapReader)
@@ -670,7 +683,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
 
   it('surfaces a named refusal code when login returns HTTP 200 with a code', async () => {
     const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
-      kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' },
+      kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable', trialActive: true },
     }))
     const { container } = mount(async () => blocked, bootstrapReader)
     await settle()
@@ -687,7 +700,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     // W6 (ADR-0507): a rejected login fetch means the request never reached main — the notice
     // must say that and offer the trial entry, not claim the request was sent.
     const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
-      kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' },
+      kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable', trialActive: true },
     }))
     const { container } = mount(async () => blocked, bootstrapReader)
     await settle()
@@ -705,7 +718,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
 
   it('offers a re-read entry while the account is pending', async () => {
     const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
-      kind: 'read', state: { runtime: 'ready', auth: 'pending', theme: 'system', density: 'comfortable' },
+      kind: 'read', state: { runtime: 'ready', auth: 'pending', theme: 'system', density: 'comfortable', trialActive: true },
     }))
     const { container } = mount(async () => blocked, bootstrapReader)
     await settle()
@@ -739,7 +752,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     })
     const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
       kind: 'read',
-      state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' },
+      state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable', trialActive: true },
     }))
     const { container } = mount(async () => blocked, bootstrapReader, preferencesController)
     await act(async () => {
@@ -771,7 +784,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     const read = vi.fn(async () => blocked)
     const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
       kind: 'read',
-      state: { runtime: 'ready', auth: 'signed-in', theme: 'dark', density: 'compact' },
+      state: { runtime: 'ready', auth: 'signed-in', theme: 'dark', density: 'compact', trialActive: true },
     }))
     const { container } = mount(read, bootstrapReader)
     await settle()
@@ -805,7 +818,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     const read = vi.fn<() => Promise<DesktopRead>>().mockReturnValueOnce(pending.promise).mockResolvedValue(blocked)
     const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
       kind: 'read',
-      state: { runtime: 'ready', auth: 'signed-in', theme: 'dark', density: 'compact' },
+      state: { runtime: 'ready', auth: 'signed-in', theme: 'dark', density: 'compact', trialActive: true },
     }))
     const { container } = mount(read, bootstrapReader)
     await settle()
@@ -843,6 +856,7 @@ describe('OBS04/P06: the account surface is driven by its compliant local-system
           auth: { status: auth },
           display: { theme: 'dark', density: 'comfortable' },
           identityFailure: null,
+          trialActive: true,
         })
       }
       if (url === '/.sage/device-preferences') return Response.json(preferences)
@@ -1661,11 +1675,11 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
   })
   const signedInBootstrap = async (): Promise<DesktopBootstrapRead> => ({
     kind: 'read',
-    state: { runtime: 'ready', auth: 'signed-in', theme: 'system', density: 'comfortable' },
+    state: { runtime: 'ready', auth: 'signed-in', theme: 'system', density: 'comfortable', trialActive: true },
   })
   const signedOutBootstrap = async (): Promise<DesktopBootstrapRead> => ({
     kind: 'read',
-    state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' },
+    state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable', trialActive: true },
   })
   const workspaceRow = (workspaceId: string, index: number) => ({
     workspaceId, path: `/controlled/${workspaceId}`, title: `工作区${String(index + 1)}`,
@@ -2462,8 +2476,8 @@ describe('R1 Playbook run enablement follows the workspace read', () => {
 
   it('activates Local BYOK standalone mode via GET /.sage/login?mode=local-byok when clicked on LoginPage', async () => {
     const bootstrapReader = vi.fn<() => Promise<DesktopBootstrapRead>>()
-      .mockResolvedValueOnce({ kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' } })
-      .mockResolvedValue({ kind: 'read', state: { runtime: 'ready', auth: 'signed-in', displayName: '本机密钥模式', theme: 'system', density: 'comfortable' } })
+      .mockResolvedValueOnce({ kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable', trialActive: true } })
+      .mockResolvedValue({ kind: 'read', state: { runtime: 'ready', auth: 'signed-in', displayName: '本机密钥模式', theme: 'system', density: 'comfortable', trialActive: true } })
     const readState = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(blocked).mockResolvedValue(ready)
     const { container } = mount(readState, bootstrapReader)
     await settle()

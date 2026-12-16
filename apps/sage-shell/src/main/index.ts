@@ -80,19 +80,12 @@ import { createSettings } from './settings/settings.js'
 import { readExtensionsUserLayer } from './extensions/extensions.js'
 import type { PreferenceValues } from './settings/preferences.js'
 import { createDisplayThemeAdapter } from './shell/display-theme.js'
-import { createMatterLinkStore } from './matter/matter-workspace-links.js'
-import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js'
+import { createMatterLinkStore } from './matter/matter-workspace-links.js'; import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js'
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
-import { readWorkspaceList, verifyWorkspacePathRealpath } from './workspace/workspace-list.js'
-import { resolveSageElectronPaths } from './runtime/runtime.js'
-import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, configurePreLockElectronPaths, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, installElectronStartupQuitGuard, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, requireUpdateDrainReleased, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type ElectronStartupQuitGuard } from './main-boot-resilience.js'
-import { routeSchemeRequest } from './route.js'
-import { FramePolicy } from './shell/frame-policy.js'
-import { verifySageServiceCaller } from './appservice-binding.js'
-import { installSageCallerGate } from './shell/caller-gate.js'
-import { createSageWindow, loadTrustedUrl } from './shell/window.js'
-import { randomBytes, randomUUID } from 'node:crypto'
-import { resolveOidcConfigForLaunch } from './authority/oidc-config.js'
+import { readWorkspaceList, verifyWorkspacePathRealpath } from './workspace/workspace-list.js'; import { resolveSageElectronPaths } from './runtime/runtime.js'
+import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, configurePreLockElectronPaths, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, installElectronStartupQuitGuard, prepareResilientHostEnvironment, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, requireUpdateDrainReleased, resolveResilientHostRuntime, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type ElectronStartupQuitGuard } from './main-boot-resilience.js'
+import { routeSchemeRequest } from './route.js'; import { FramePolicy } from './shell/frame-policy.js'; import { verifySageServiceCaller } from './appservice-binding.js'; import { installSageCallerGate } from './shell/caller-gate.js'
+import { createSageWindow, loadTrustedUrl } from './shell/window.js'; import { randomBytes, randomUUID } from 'node:crypto'; import { resolveOidcConfigForLaunch } from './authority/oidc-config.js'
 import { createProductionAdapter } from './authority/oidc-runtime.js'
 import { createMainAuthorityVault } from './authority/token-vault-persistence.js'
 import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, readTrialRootFacts, readArtifactTrialBuild, decideTrialWorkspace, resolveTrialScope, type TrialScope } from './authority/trial-mode.js'
@@ -151,11 +144,14 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
       : 'reason' in policyReconcile ? policyReconcile.reason : ''
     process.stdout.write(`sage shell: organization policy reconcile ${policyReconcile.state}${reconcileDetail === '' ? '' : ` (${reconcileDetail})`}\n`)
   }
+  // Start the bounded login-shell/proxy probe alongside whole-tree verification:
+  const hostEnvironmentPromise = prepareResilientHostEnvironment({ env: process.env }).catch(() => null)
   const activeProfile = await readActiveProfile(paths); if (startup.isQuitRequested()) return
-  if (activeProfile === null) {
-    throw new Error('sage shell: no active Sage profile — run pnpm run materialize before launching')
-  }
-  const runtime = await prepareResilientHostRuntime({ execPath: process.execPath, paths, activeProfile, env: process.env }); if (startup.isQuitRequested()) return
+  if (activeProfile === null) throw new Error('sage shell: no active Sage profile — run pnpm run materialize before launching')
+  const hostEnv = await hostEnvironmentPromise; if (startup.isQuitRequested()) return
+  const runtime = hostEnv === null
+    ? await prepareResilientHostRuntime({ execPath: process.execPath, paths, activeProfile, env: process.env })
+    : resolveResilientHostRuntime({ execPath: process.execPath, paths, activeProfile, env: process.env, environment: hostEnv }); if (startup.isQuitRequested()) return
   const host = new ShellHostProcess(runtime)
   activeHostForShutdown = host
   const modelRoutesPort = createModelConfig(
@@ -1249,6 +1245,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
   const invariantProviderOptions: Omit<SageAppServiceOptions, 'viewState' | 'callerBinding'> = {
     vault,
     adapter,
+    trialActive: trialScope.mode === 'active',
     cloudCommerceRead: cloudCommerce.read,
     cloudCommerceAction: cloudCommerce.action,
     identityFreshness: () => identitySessions.ensureFresh(),

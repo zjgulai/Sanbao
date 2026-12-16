@@ -118,13 +118,18 @@ async function run() {
   if (win.webContents.isLoading()) {
     await new Promise((resolve) => win.webContents.once('did-finish-load', resolve))
   }
-  // 登录门：未登录首次启动会停在 S001 登录页。先等渲染出登录按钮或壳层，
-  // 再点击「先试用，不登录」并 POST onboarding completed。
+  // 登录门：非试用构建停在 S001 登录页（不再提供免登录试用入口）；SAGE_TRIAL_MODE=1 时
+  // 直接进入 S002 首次引导；已完成引导时直接挂载壳层。三种信号任一出现即继续。
   let seenLogin = false
   const readyDeadline = Date.now() + 20000
   while (Date.now() < readyDeadline) {
-    const loginVisible = await win.webContents.executeJavaScript(`document.querySelector('[aria-label="先试用，不登录"]') !== null`).catch(() => false)
-    if (loginVisible === true) { seenLogin = true; break }
+    const state = await win.webContents.executeJavaScript(`({
+      login: document.querySelector('[aria-label="先试用，不登录"]') !== null,
+      onboarding: document.querySelector('[data-sage-screen="S002"], .onboarding-page') !== null,
+      shell: document.querySelector('[aria-label="新任务"]') !== null,
+    })`).catch(() => null)
+    if (state?.login === true) { seenLogin = true; break }
+    if (state?.onboarding === true || state?.shell === true) break
     await sleep(100)
   }
   // 完成 onboarding（与 all-pages-sweep 探针同一路径）

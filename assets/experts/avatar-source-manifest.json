@@ -1,0 +1,3165 @@
+{
+  "schemaVersion": "sage.expert-avatar-source.v1",
+  "sourceRepo": "zjgulai/Sage-2.0",
+  "sourcePath": "assets/avatars",
+  "sourceUrl": "https://github.com/zjgulai/Sage-2.0/tree/main/assets/avatars",
+  "upstreamManifest": "avatars-upstream-manifest.json",
+  "upstreamManifestSha256": "ec176980fabc155e4724bb6a5da16990e5fcc12a2a3eab8bdbfd90a0efd8def5",
+  "upstreamUpdatedAt": "2026-12-13",
+  "conversion": {
+    "tool": "cwebp",
+    "resize": "256x256",
+    "quality": 82,
+    "format": "webp"
+  },
+  "idMap": {
+    "MGMT-CEO": "MGT-001",
+    "MGMT-CGO": "MGT-002",
+    "MGMT-CGOV": "MGT-003"
+  },
+  "styles": {
+    "photo": [
+      {
+        "id": "AGT-001",
+        "sourceId": "AGT-001",
+        "sourceSha256": "007284a076c58c929be3bfc4664853774b6f973539b57cd10001406f39e2efb2",
+        "sha256": "734bf92edc63637cd5675f674e838bf269d6a4aac7cd813b1f35a0194343c2a9",
+        "bytes": 5662,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-001.webp"
+      },
+      {
+        "id": "AGT-002",
+        "sourceId": "AGT-002",
+        "sourceSha256": "1539518087a41b2cc13ab58d20236820f185e5cbbb61a425ff198367a181d885",
+        "sha256": "91e14316a9ab05d97e9751b768f2f339d6674ec04d15786700e41735579fd4dd",
+        "bytes": 5548,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-002.webp"
+      },
+      {
+        "id": "AGT-003",
+        "sourceId": "AGT-003",
+        "sourceSha256": "d16663f3af8d115a2b0b0ca2615fcb2ee3f332bb761a73f844433ae4bf256ce8",
+        "sha256": "d47f676c5718f844f1c6e55aab8e84bd9044681159710748dd55399e2af1ca0f",
+        "bytes": 5306,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-003.webp"
+      },
+      {
+        "id": "AGT-004",
+        "sourceId": "AGT-004",
+        "sourceSha256": "3c2ef6084a8c5e56568184140a11287b71776fdf3945bd26dc0105c69fc3ffba",
+        "sha256": "37b2acae4cbdea70cf683ecaf79f3a9879c18e94fd27ea878b09dc57efce45b6",
+        "bytes": 6004,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-004.webp"
+      },
+      {
+        "id": "AGT-005",
+        "sourceId": "AGT-005",
+        "sourceSha256": "3695e9b9d700515fc24915810bf451b76c27ebc6048b0df09b18c6954170620f",
+        "sha256": "a52df642fd5a5aa523c926a2acf33b6cf696295a8688c4ff4a399bdcf4f30179",
+        "bytes": 5238,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-005.webp"
+      },
+      {
+        "id": "AGT-006",
+        "sourceId": "AGT-006",
+        "sourceSha256": "15bdc9eafc088d83a26fdea0333b39aac1712a92bde5944628b430f89eb85d0b",
+        "sha256": "b12c08404403349015853c9f369c1970237fca8ab171811a94308f089ed3de17",
+        "bytes": 5810,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-006.webp"
+      },
+      {
+        "id": "AGT-007",
+        "sourceId": "AGT-007",
+        "sourceSha256": "12dc9ce7536636a980a7873abe17c1229cc35f038fd2db4eac96bd6e9b444ba6",
+        "sha256": "39d47187b2c242b0e672df45e012183695a88e2ea5db3ecf6416d798195accbe",
+        "bytes": 6022,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-007.webp"
+      },
+      {
+        "id": "AGT-008",
+        "sourceId": "AGT-008",
+        "sourceSha256": "c47e7586e38b4cbb2a63394c793bd72d652278e30f9ce323919eeee1397ff268",
+        "sha256": "a911469cb797130b3aa257f9ec0e025de370d600e1a896f281ddc5cc0bbe2883",
+        "bytes": 7038,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-008.webp"
+      },
+      {
+        "id": "AGT-009",
+        "sourceId": "AGT-009",
+        "sourceSha256": "1c1b83e4950c405450d9b2fedbdcd89372b79af1491fe8d552d8cb166555ad35",
+        "sha256": "5e92b7e27aa977ac78b56aaca41ae7776124e251f573c2d5dc0669fa584f2174",
+        "bytes": 3542,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-009.webp"
+      },
+      {
+        "id": "AGT-010",
+        "sourceId": "AGT-010",
+        "sourceSha256": "e7b15c7f1901cf851e18203551f1199e2bf52c6bb4260784f2fd7f046820cb92",
+        "sha256": "8fc27bea1eb37eb1cd4a0d7af49955d3ba01b3df757d9ec297c05f95cf6102a2",
+        "bytes": 6194,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-010.webp"
+      },
+      {
+        "id": "AGT-011",
+        "sourceId": "AGT-011",
+        "sourceSha256": "c31b37e3ca80b006bbceae3d8e6feeef182a8ca1643ee866dfd2de4c02529e7d",
+        "sha256": "50aae591548201e357f03fc78e8b57336f2a1c15e869732ac638a91f62a1f4b6",
+        "bytes": 5588,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-011.webp"
+      },
+      {
+        "id": "AGT-012",
+        "sourceId": "AGT-012",
+        "sourceSha256": "6f83706246df1da5f3e073761f28fa8b5cf257814bdc72d960df228ed55a6e89",
+        "sha256": "e372f3cf473b1c0bb6d76de63b8510ae56170d54d898408546778470c0066084",
+        "bytes": 6322,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-012.webp"
+      },
+      {
+        "id": "AGT-013",
+        "sourceId": "AGT-013",
+        "sourceSha256": "4ce9af665c9ee045f1a14b9f2d825d9bb214bf2a23e305d6bc5df96a67add06b",
+        "sha256": "1df87f34350a7ee9b46cb07fcbef9e3264905258e67d2fe9732cf52b5618ddd2",
+        "bytes": 5080,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-013.webp"
+      },
+      {
+        "id": "AGT-014",
+        "sourceId": "AGT-014",
+        "sourceSha256": "73a23cff0666ae65d47b5b87375ed1592e171b0f7300240f11a25b447bf8b8d8",
+        "sha256": "6364c4384656ab373cf790ea3d14da1ea676a87dd1591e8522397c4eddaff488",
+        "bytes": 6828,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-014.webp"
+      },
+      {
+        "id": "AGT-015",
+        "sourceId": "AGT-015",
+        "sourceSha256": "991a347c6a7e03093b87de376350068f091c55b44923dc433b700645fecc5064",
+        "sha256": "2d69e991efc24d4c694fe697ba4a10fc55a28411151db1dee81a3ee3a8e59f52",
+        "bytes": 4738,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-015.webp"
+      },
+      {
+        "id": "AGT-016",
+        "sourceId": "AGT-016",
+        "sourceSha256": "d43d4bb95c8fe3c9c035c8ad266b4774907955643767be445bc0a4f9169f5a14",
+        "sha256": "c2eb004793288ce53e407d65cba9f45acd9e41245ac37435cf6e21dc5e97e3b4",
+        "bytes": 5316,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-016.webp"
+      },
+      {
+        "id": "AGT-017",
+        "sourceId": "AGT-017",
+        "sourceSha256": "f68393b5fef504da00954afae5d1d4832a002cd16d9c3f5ad610e61522e12918",
+        "sha256": "b0c12aee7f2dbd164891ad69faa0e5ea40f9e5711d3e6cb3346f2fd8fbb5fc22",
+        "bytes": 5868,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-017.webp"
+      },
+      {
+        "id": "AGT-018",
+        "sourceId": "AGT-018",
+        "sourceSha256": "9b8011e994c60a882f05d705950a6dccb987c7480c167777d29be8c759176307",
+        "sha256": "ef242df5a63a55fae5cf35ed787880e4fddbe2e61c75807fb5b11d0f2d155fbb",
+        "bytes": 5612,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-018.webp"
+      },
+      {
+        "id": "AGT-019",
+        "sourceId": "AGT-019",
+        "sourceSha256": "1b36d719f79971741f74cf5378e1670dbf647a43f43f16138067a5774d2e1af1",
+        "sha256": "6e51f6232e96e65d80df5e0af87a2e458bb138b349e4277bf6e7546f68a42e55",
+        "bytes": 7490,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-019.webp"
+      },
+      {
+        "id": "AGT-020",
+        "sourceId": "AGT-020",
+        "sourceSha256": "49e7d24df9711db8ad0fa4ffae60185b93e2dcf0cbbccfd07de67e5f80fa3242",
+        "sha256": "f18909ab20cf5926e607e8323e158564b4203ecde50becc09cd82e4dcd4ba425",
+        "bytes": 6564,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-020.webp"
+      },
+      {
+        "id": "AGT-021",
+        "sourceId": "AGT-021",
+        "sourceSha256": "b94cf2474f2e1b7b141e2ea43a4242369ca80338f29717eb5e8cdd03eea5a64f",
+        "sha256": "7eeda4f695dc75ee2500f714c7d983f15bd23aa4898e2576abfe987f38b464ad",
+        "bytes": 5738,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-021.webp"
+      },
+      {
+        "id": "AGT-022",
+        "sourceId": "AGT-022",
+        "sourceSha256": "1126d4f5ebae3fada3ffa619d6c7c13cf9caf07da5682505ecabf9f4efc845a2",
+        "sha256": "16a8eb9fc47c4449d06d6e7e277098a6dc0d0a8002ca276cdbe6acdf7cf59b23",
+        "bytes": 5520,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-022.webp"
+      },
+      {
+        "id": "AGT-023",
+        "sourceId": "AGT-023",
+        "sourceSha256": "31b05e06c063bd4c0df1d669d483154608e3f3fd0e6e7c8065870b7b445ba02a",
+        "sha256": "fb069bf71553cc45b848cbab42e8e744f3de4d9fe1a3fdbf5cfa4d40593514f8",
+        "bytes": 4520,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-023.webp"
+      },
+      {
+        "id": "AGT-024",
+        "sourceId": "AGT-024",
+        "sourceSha256": "a51b22341034a1822b7cdd918523bc1ded6c66ed608dca3e2c6b6805d7e29905",
+        "sha256": "b6460f69fc1c5cd83625c98fc77923423e6693f0f8f72ade0ca59bb93b28ea38",
+        "bytes": 7840,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-024.webp"
+      },
+      {
+        "id": "AGT-025",
+        "sourceId": "AGT-025",
+        "sourceSha256": "66e27190e03b6f02c25b23716584af2d535a95dc05ffaee1115ef0cffbf789ac",
+        "sha256": "6857e50157970c51331336347cb5f760454f625531f21f9d6e1ffa3bee3ba5cb",
+        "bytes": 5362,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-025.webp"
+      },
+      {
+        "id": "AGT-026",
+        "sourceId": "AGT-026",
+        "sourceSha256": "ab459b3b50e6a81fc4d1a76447063bb42a6f75445b3caa3a33592d4f41e2f219",
+        "sha256": "25ff15e0ce1314c3199a34534fb4791d0f3101575bb7830b4d09d89efc99753a",
+        "bytes": 5958,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-026.webp"
+      },
+      {
+        "id": "AGT-027",
+        "sourceId": "AGT-027",
+        "sourceSha256": "a832c2de87aa5f9b13bf6796fb1251c92cc9b393cc5861f1a32bbc6f1976f6c5",
+        "sha256": "022889736d7cca86ba81259191b3a3b30ada9fce473d8a1e078419d13576f013",
+        "bytes": 5736,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-027.webp"
+      },
+      {
+        "id": "AGT-028",
+        "sourceId": "AGT-028",
+        "sourceSha256": "eebf7c7eb70941d48e998b55acfd11ce2bbe14ac5b6d714d19c8ac35eb6c6307",
+        "sha256": "e7c23cf8c20608a559c21f57018cb2c7c68e23cb1db507ecba909e1d99dd27b2",
+        "bytes": 5372,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-028.webp"
+      },
+      {
+        "id": "AGT-029",
+        "sourceId": "AGT-029",
+        "sourceSha256": "83666e466dc98bae0e7efa7545f1dab50823f1cbb094f89ee95ea4316ee1f563",
+        "sha256": "44a66dea70bed009f4a2e9d098cfed01af16db5a94fba4877a81586d74129f62",
+        "bytes": 5378,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-029.webp"
+      },
+      {
+        "id": "AGT-030",
+        "sourceId": "AGT-030",
+        "sourceSha256": "c11d184785d8ec397fd2fe2e23cb1ba30dc2d4fb49839a014753760e2b664446",
+        "sha256": "71eaed2dc7fc3ea2fb9e6d8833c6db9a439dca585a4e36794269e33abe122e62",
+        "bytes": 5904,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-030.webp"
+      },
+      {
+        "id": "AGT-031",
+        "sourceId": "AGT-031",
+        "sourceSha256": "45cb394d59cf1a409403fcb24400daf97edbdeae7031a3fe7dee157d496607e4",
+        "sha256": "bf677ddd00c065a238a9968b886093a0e67ff9c86c2eecbb6fd4c7445f9c16de",
+        "bytes": 7004,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-031.webp"
+      },
+      {
+        "id": "AGT-032",
+        "sourceId": "AGT-032",
+        "sourceSha256": "8b75ebb9da2b6965a01a5a6c6e18df90e9f281548c05d935c6ab174f215f6fa9",
+        "sha256": "85185fab1388b8ee0415c820f343afa74cc4776fa195f85ea61ff94568fbae54",
+        "bytes": 5784,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-032.webp"
+      },
+      {
+        "id": "AGT-033",
+        "sourceId": "AGT-033",
+        "sourceSha256": "d36bddc1b93f7e27e0380835e198351694dbc10875cf198e7f79f5134837f171",
+        "sha256": "088a766995f0b02ebf68e2a0da1e706c6c64ee839a17c2645dd01d05340b6c37",
+        "bytes": 7068,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-033.webp"
+      },
+      {
+        "id": "AGT-034",
+        "sourceId": "AGT-034",
+        "sourceSha256": "decc38c93e716abc174c309b1071601232cf8b0bb3c0da2c3a5df9794a6aa527",
+        "sha256": "a510d0ca510a9246fcb63dc1f85f6b92dc648fa8e6dad44ce02ed17ea3b54433",
+        "bytes": 4784,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-034.webp"
+      },
+      {
+        "id": "AGT-035",
+        "sourceId": "AGT-035",
+        "sourceSha256": "c2a4517904bee1ce02547a685c426834138d32daa1ec7507fa06af7f50b75fc3",
+        "sha256": "8964361ef297faa154db4b9fe644086c731033e0dc26f7a1f95a1de617f2a832",
+        "bytes": 5966,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-035.webp"
+      },
+      {
+        "id": "AGT-036",
+        "sourceId": "AGT-036",
+        "sourceSha256": "75da091a64d6ec392be36d0944f732362c7ac3286638e2ce058d5fb538fbd580",
+        "sha256": "f2c299823ee2fd778746f8d48fbcb0f60745563e61cca6997bcafbfb81cced8c",
+        "bytes": 6400,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-036.webp"
+      },
+      {
+        "id": "AGT-037",
+        "sourceId": "AGT-037",
+        "sourceSha256": "efc34aeff9c6061ec73b268ffbbc3dc3fb8a31aa8fbf6e6b9c2d99da3c0eb780",
+        "sha256": "b53f4b97c12e21be71ed632ca2e48530ba5df2f2a63c58b969d20f8daf3b63f2",
+        "bytes": 5950,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-037.webp"
+      },
+      {
+        "id": "AGT-038",
+        "sourceId": "AGT-038",
+        "sourceSha256": "b68ca748280cffc4ca6b16a099c86104db069584a6dc09caed9f9120a7527bf2",
+        "sha256": "692004952a3ba36ffcbf517a22d4ae22fb13643352663f2a8a3cc36c67a02353",
+        "bytes": 5214,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-038.webp"
+      },
+      {
+        "id": "AGT-039",
+        "sourceId": "AGT-039",
+        "sourceSha256": "bc6a09d7da13149718d4dcfbd2f15f9e92d4367eb30616081125508cd28f8b0e",
+        "sha256": "2523db938cc0306e4f79b9a6def538af5ea9aaa0c195b61db1b59603796dc9a2",
+        "bytes": 5116,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-039.webp"
+      },
+      {
+        "id": "AGT-040",
+        "sourceId": "AGT-040",
+        "sourceSha256": "e3ad3f8014e40e44ebb160a1469ffec5acfb999864e760e1dfc0717f5c73b272",
+        "sha256": "2960f3fa91e825c5193ffc5e1e08edee5bcbdebfa1cce81b0ba946447f2c7113",
+        "bytes": 5222,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-040.webp"
+      },
+      {
+        "id": "AGT-041",
+        "sourceId": "AGT-041",
+        "sourceSha256": "c25dc279e3073daaaaf6c5c41fd6516810941bf4f13203d5ca384225161c5849",
+        "sha256": "3c776b7269af5f1bfb15406c23e0559935fabc342a04e2508a96a99c476bb213",
+        "bytes": 4558,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-041.webp"
+      },
+      {
+        "id": "AGT-042",
+        "sourceId": "AGT-042",
+        "sourceSha256": "e346ae653e3696b1d4cb7289fac1c39e06c91ef78868fec612688ea2088772b0",
+        "sha256": "d4465a5b592aa906994c44843e17353afe88a1b1deaae999dddfed9380b27306",
+        "bytes": 5974,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-042.webp"
+      },
+      {
+        "id": "AGT-043",
+        "sourceId": "AGT-043",
+        "sourceSha256": "c7091baf4e27c1c64630cc47aabb9c83230ab84c4155be3d317e2e4819814d25",
+        "sha256": "6c9ac96664e31a992aa1003ba5a5ee4af14a75e85aca5693a1b56b26f32d61db",
+        "bytes": 4804,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-043.webp"
+      },
+      {
+        "id": "AGT-044",
+        "sourceId": "AGT-044",
+        "sourceSha256": "55a479a82e9cb06cbc6d0f2b3136401be121d5325aa66eb95f31617754312c96",
+        "sha256": "7c006f3fb3fd2ac0dd5e09ec1e6d67afb442b47cee18a173c6f07d52f0e5aeb3",
+        "bytes": 5030,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-044.webp"
+      },
+      {
+        "id": "AGT-045",
+        "sourceId": "AGT-045",
+        "sourceSha256": "fae3d431db41b30eca063472a9569d44a84f755e05d58f982b931f2c529a21a8",
+        "sha256": "4337b69b725c0b57d178c712188cfc290606c10bba4438d9a3a4ccc0999442fe",
+        "bytes": 5756,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-045.webp"
+      },
+      {
+        "id": "AGT-046",
+        "sourceId": "AGT-046",
+        "sourceSha256": "9b1ce02a661bef68f91858d874162d7f32618498223b5b725988530fe72a5c59",
+        "sha256": "d9315681220aceabd988932bb8a7214d2607045b48435bdecd936d9ac63261d7",
+        "bytes": 5256,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-046.webp"
+      },
+      {
+        "id": "AGT-047",
+        "sourceId": "AGT-047",
+        "sourceSha256": "860546c18eb6c49d40bdf94ff891759e572c99bd1f71627c45ecc79d0c5983bf",
+        "sha256": "26eb5e0fdbaeab2f815f7cc1672d152938d4f6583c939f337baf2fa3c82eab84",
+        "bytes": 6634,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-047.webp"
+      },
+      {
+        "id": "AGT-048",
+        "sourceId": "AGT-048",
+        "sourceSha256": "6214129ddb54b6923dc2be0400ecb16a2c2c5d1db241eca1d4adcdf1e9400911",
+        "sha256": "164a058967eb5da66fa260bdc88a78aaab556b3b4bea63b2c1a8c4a471279d17",
+        "bytes": 5226,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-048.webp"
+      },
+      {
+        "id": "AGT-049",
+        "sourceId": "AGT-049",
+        "sourceSha256": "c0012b5531b45933f393d0c7ea84506834e201cf24b3992842e2133abd5ab6d3",
+        "sha256": "1adbc8f40f56dda9cd6c79f541d8d88fce5399d7f7e2c51fb0a6d6e7bd8d91a2",
+        "bytes": 5044,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-049.webp"
+      },
+      {
+        "id": "AGT-050",
+        "sourceId": "AGT-050",
+        "sourceSha256": "e31c7b4807796ed91105c1f3d6b485964d11875626c04f854bb470d9bbf9350b",
+        "sha256": "4f7ea2ab900899ceac6988cb07274278acb5f22147831862b2ebb00157d623cb",
+        "bytes": 4224,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/agt-050.webp"
+      },
+      {
+        "id": "MGT-001",
+        "sourceId": "MGMT-CEO",
+        "sourceSha256": "09f0fa137b413466621dfcb6348c06a8e6f907801b09c6a2a2f5cacf69684e29",
+        "sha256": "c83ef075b984e784765d8279a0b15618e205662f79354d46a7a56777cc9dea5f",
+        "bytes": 4730,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/mgt-001.webp"
+      },
+      {
+        "id": "MGT-002",
+        "sourceId": "MGMT-CGO",
+        "sourceSha256": "56eec49ebd818512a6601d4a3c8df099468f9053c4e3bff6a7638df842b21b4c",
+        "sha256": "277635725997278e0c87a9cb548a37032efc1818f41ef3499f43ea71c7f71eed",
+        "bytes": 6112,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/mgt-002.webp"
+      },
+      {
+        "id": "MGT-003",
+        "sourceId": "MGMT-CGOV",
+        "sourceSha256": "5df5592a62fd2fc742d3932699a0ba44ef5cabc109d56179e2f28ce0c33d6721",
+        "sha256": "d73066136d8c1dec5ff3a8657d1a1ca781ae93d62a13960a8645ea98984450c2",
+        "bytes": 3926,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/photo/mgt-003.webp"
+      }
+    ],
+    "iso": [
+      {
+        "id": "AGT-001",
+        "sourceId": "AGT-001",
+        "sourceSha256": "dfd373c7860aa4db206ba7984ac1464497e8e57d1efc8abfbf35f3c5ea0cce07",
+        "sha256": "953078a634428bb572e35a5d6cc6b7724ee7cec43885176805e0c23510eacc5d",
+        "bytes": 4966,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-001.webp"
+      },
+      {
+        "id": "AGT-002",
+        "sourceId": "AGT-002",
+        "sourceSha256": "f9da890401106325770703a5f43bcdfb9735511073a340f3876bbb7d51a05c04",
+        "sha256": "d6454b96d4b5541d6362ef8ade5d738043f0160e36cf85b908ee0ba02968b4fa",
+        "bytes": 4878,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-002.webp"
+      },
+      {
+        "id": "AGT-003",
+        "sourceId": "AGT-003",
+        "sourceSha256": "ecd3356eaab49f0eb815ecad34f1fbed4d1fd30aad2c321ee825bd24ba17c3c4",
+        "sha256": "f1e3ad05801dd029ac459db06a3086b25e934e18deed770cf96a6c975f532db6",
+        "bytes": 5088,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-003.webp"
+      },
+      {
+        "id": "AGT-004",
+        "sourceId": "AGT-004",
+        "sourceSha256": "cbd6df70a4b301dcca732ed2c9bf9f5edba6153a3f8801467244cc29009085c8",
+        "sha256": "70943d9ebabcfd9fd36e02fcfed4e4586edbc000602b4686f53def8eab710f5f",
+        "bytes": 5758,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-004.webp"
+      },
+      {
+        "id": "AGT-005",
+        "sourceId": "AGT-005",
+        "sourceSha256": "8c03043242db288759611e02b6902b3a76ef3e574cb3510c70a4b2c996d82799",
+        "sha256": "84b8b1c5076142dae945ce1d48d362bf2e63b1783fa0f8c97076a68d5b2db5f1",
+        "bytes": 4412,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-005.webp"
+      },
+      {
+        "id": "AGT-006",
+        "sourceId": "AGT-006",
+        "sourceSha256": "0d9109d7f9e2de7693534c368379508e97416b48b6c9b5cab21bbf7e28b6cc25",
+        "sha256": "5dff43f7bb4246fc8e399318c99cf05fcb01b6dfe981a172e523f26a70f9afcd",
+        "bytes": 5360,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-006.webp"
+      },
+      {
+        "id": "AGT-007",
+        "sourceId": "AGT-007",
+        "sourceSha256": "a73533b918e41844a0dbf5556b6c6a219538d49e5d034bd321153da5b699f26e",
+        "sha256": "33a4fc54c8e3f4fc7937513aafb98bdd3c137cd200faae1ffb3d1f9aebec5ee0",
+        "bytes": 5732,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-007.webp"
+      },
+      {
+        "id": "AGT-008",
+        "sourceId": "AGT-008",
+        "sourceSha256": "83e6f31c58bc4c1c67df3e518681e60f0abddd8dc4ef357ebe9cc5fd184a7a6d",
+        "sha256": "be2538f7b65a074bbd5d5c4c12da16281a86477267eae0dd903305001f3eefa0",
+        "bytes": 6228,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-008.webp"
+      },
+      {
+        "id": "AGT-009",
+        "sourceId": "AGT-009",
+        "sourceSha256": "2a525c05cf0f2c8722b4bde23b799d806fbfdc758fffc98d6fd0c998d7c37d95",
+        "sha256": "4417e1d974ce023bc591ba1bc5235e4b390f61963788060d36b234a648fd15cd",
+        "bytes": 4194,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-009.webp"
+      },
+      {
+        "id": "AGT-010",
+        "sourceId": "AGT-010",
+        "sourceSha256": "4bf63840a571c3ea7be1f69f63b0c9e001e21eb7c4064acb8bef280f3cab5276",
+        "sha256": "b37f4b609b950c59117542fd3fc7c882c85e87fe155c2e7f44b597a53e69c3a0",
+        "bytes": 5468,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-010.webp"
+      },
+      {
+        "id": "AGT-011",
+        "sourceId": "AGT-011",
+        "sourceSha256": "1ea13c570a6b19a8503ea471e0ac7e6baeb6aa2c4c1fa0dce075144b7d7dca97",
+        "sha256": "7e09fc5880e6c9b51e379ebac42f7997a2793d038940340a68cbc6327f4d66c3",
+        "bytes": 4878,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-011.webp"
+      },
+      {
+        "id": "AGT-012",
+        "sourceId": "AGT-012",
+        "sourceSha256": "22359d032aafc1d9d17a59bc63f19e618570dda4b1349f53e148eb072bba479e",
+        "sha256": "837da24875a51ce737e4ad6f31b824937e0a5dbbdca6e35552b75dbef6bd7608",
+        "bytes": 5542,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-012.webp"
+      },
+      {
+        "id": "AGT-013",
+        "sourceId": "AGT-013",
+        "sourceSha256": "04f49ed8841d1805b93d00127a0fb7834607d1c37ae3b5639efe5002494a68df",
+        "sha256": "35800328245ab0eee45e55ebf7f10bd4c9c40295f50741f905b78baabe3128ff",
+        "bytes": 5098,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-013.webp"
+      },
+      {
+        "id": "AGT-014",
+        "sourceId": "AGT-014",
+        "sourceSha256": "af26df6e57831b0875d587bd77b6b2621e61d1c33e5819990e59c8f4c7c46e9b",
+        "sha256": "f5f32e5139852dc202b6b579a6f058760870b1d641837c3d627703c17d0a9699",
+        "bytes": 5556,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-014.webp"
+      },
+      {
+        "id": "AGT-015",
+        "sourceId": "AGT-015",
+        "sourceSha256": "d132162ffdc5458952a413413f23cd2d0175c20f01534c9c2a407704bf8d0c5b",
+        "sha256": "15948cceeb6eb79540a9725086bf390879ff800a03a3801f32366d0cc7343468",
+        "bytes": 4522,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-015.webp"
+      },
+      {
+        "id": "AGT-016",
+        "sourceId": "AGT-016",
+        "sourceSha256": "deaa6c94380d68b54cc622d05609cbe3c468e6dd91e4071afc7dc9065f1fc0df",
+        "sha256": "48b7f2767b08e92e38c00920a214b670910521f5aea2d00a740c9b0ded60cc8d",
+        "bytes": 5396,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-016.webp"
+      },
+      {
+        "id": "AGT-017",
+        "sourceId": "AGT-017",
+        "sourceSha256": "c828e9467479716b5c6a71b86a57376fe403d57ef691ade6b0344fdb384db2ae",
+        "sha256": "5737d1758a6a35c8641be4c069820b96293df97f4b33dbbbbde60028ee8c9b0a",
+        "bytes": 5166,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-017.webp"
+      },
+      {
+        "id": "AGT-018",
+        "sourceId": "AGT-018",
+        "sourceSha256": "033e202b46b9a774f11fe6b4e8f0e1ea65354a81a1d9394ca5d03fbf80d1563c",
+        "sha256": "81bb3c1d0f099ef39df3e318e28d585e0dd886305de77aa8707b7c67cb473370",
+        "bytes": 4618,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-018.webp"
+      },
+      {
+        "id": "AGT-019",
+        "sourceId": "AGT-019",
+        "sourceSha256": "0b81902fc7bf75a389ba31be7c4e42efe699ca06dd993157f38ef8d633163c06",
+        "sha256": "bf38f43dc9f1f778eb70d1d70a66e2b55a2937cc7c469209f1d3c93197e575cc",
+        "bytes": 5586,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-019.webp"
+      },
+      {
+        "id": "AGT-020",
+        "sourceId": "AGT-020",
+        "sourceSha256": "276fcfcb8fc4f5a795ef6d839514f6889d77f4d15721a5d3ba9ca0d0271eba2c",
+        "sha256": "9bd922506039c289bf9b45a2cb1bfcaa154925d4ffe7246e5470e744ee4a3e01",
+        "bytes": 4986,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-020.webp"
+      },
+      {
+        "id": "AGT-021",
+        "sourceId": "AGT-021",
+        "sourceSha256": "61cbbd33e59d83e645651b44264bbd5c93f6cff08ece63c1ef71bb6e2b289d23",
+        "sha256": "8c54294f836842dc193b3e4c15c668d7632c321aae6dd735ff846cbb9fe11380",
+        "bytes": 4872,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-021.webp"
+      },
+      {
+        "id": "AGT-022",
+        "sourceId": "AGT-022",
+        "sourceSha256": "3f86207ee9d821df2fdc2f9882c1a60cce158d7d8e778c84431b1daaaec9246a",
+        "sha256": "06bab85fc610cd902489220bca16185f41ba68ec5a09977ed90f7ea6a2f1c173",
+        "bytes": 4216,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-022.webp"
+      },
+      {
+        "id": "AGT-023",
+        "sourceId": "AGT-023",
+        "sourceSha256": "a7202cdf5bf87ff69ee3f31c95acc057c6df8f865a3e8907a091c35251d3e7f3",
+        "sha256": "3a2a4e71b34e7e6de9af5f971b834e65d7a397caaa944a5bc653acd3a23d0095",
+        "bytes": 4580,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-023.webp"
+      },
+      {
+        "id": "AGT-024",
+        "sourceId": "AGT-024",
+        "sourceSha256": "0be3541d146c95a97c3f58268a0e97293abeb4ec9e0fbada3142ed9cb5db5785",
+        "sha256": "072f9cafa0d5edb40cabe6f9c8cbdad38f383a2287b2187f1726d5ab6596557b",
+        "bytes": 6206,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-024.webp"
+      },
+      {
+        "id": "AGT-025",
+        "sourceId": "AGT-025",
+        "sourceSha256": "6ae90e7756eee5b9482270cf31e9e89579db79317151e71ae05cb6ec1318eb42",
+        "sha256": "f8b23c7e48b2fb4bacfa287d50fb794fc7b3b7e771b5c0d4132f961fe4ec7004",
+        "bytes": 4772,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-025.webp"
+      },
+      {
+        "id": "AGT-026",
+        "sourceId": "AGT-026",
+        "sourceSha256": "8d1484d8a72cc80fe358b360e0cee6140773bdd35a8d96764a447b62386b6b0a",
+        "sha256": "fadd8f2691963e2c9b76b8cc8dea167221822061eb04600a038bf22592d7f93b",
+        "bytes": 6050,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-026.webp"
+      },
+      {
+        "id": "AGT-027",
+        "sourceId": "AGT-027",
+        "sourceSha256": "f039bee95b47e3c78c9e613e5d29990190b2d6cb0aaa3103eb63a773be7f655d",
+        "sha256": "f4753051c48dbceec5df8b55a38393482f69bfc8f3a81245d7f018cf7e428d29",
+        "bytes": 5606,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-027.webp"
+      },
+      {
+        "id": "AGT-028",
+        "sourceId": "AGT-028",
+        "sourceSha256": "fc3cc3baa32b7600f16783f881d5c70cec975ed4c5de99cf75ccd4fa06887a1b",
+        "sha256": "eefc7dc8357c9593c8498b3b16f181aec6e3f408580ab0f390574f674ce20516",
+        "bytes": 4902,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-028.webp"
+      },
+      {
+        "id": "AGT-029",
+        "sourceId": "AGT-029",
+        "sourceSha256": "a773798d8de1c136b299aee50e083bb116d636334accdcf15afd7baf97cbc035",
+        "sha256": "e6b7bc2b2f4d42dc6e62b9626e4633cacf3b180e5fcfd58bdb98c9c70a336e23",
+        "bytes": 4990,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-029.webp"
+      },
+      {
+        "id": "AGT-030",
+        "sourceId": "AGT-030",
+        "sourceSha256": "85a924efde05f4a5550015ed66804105801b0c7752ad200f81af826f1db7107a",
+        "sha256": "7cb88ebf2849ec0391a127ea17ca48fc81b7ce55c9bcf750ef4a8a1a72ab4a77",
+        "bytes": 6108,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-030.webp"
+      },
+      {
+        "id": "AGT-031",
+        "sourceId": "AGT-031",
+        "sourceSha256": "716f5d8c2e2bfd835b72146db41233b05ac6d690f2b8b56a7f27741f82b22e2f",
+        "sha256": "d6dca67aa88de1273a9fcc4622cb26dfde6a9c755dfdee2ff992df93ba79cc4d",
+        "bytes": 5380,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-031.webp"
+      },
+      {
+        "id": "AGT-032",
+        "sourceId": "AGT-032",
+        "sourceSha256": "a2f858b16a71672023ee4bb406794a47634f3b18dadfedbc6dbb5a8d46fbf8f9",
+        "sha256": "d2fb8f1c3db878fe0a52bd314fa8343b4a2715ab71ff61f5bb38a74cccb0fc0d",
+        "bytes": 7016,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-032.webp"
+      },
+      {
+        "id": "AGT-033",
+        "sourceId": "AGT-033",
+        "sourceSha256": "2161cab3ece44006146440dd622fa17c20c1bfe55decbacd9170b3dca1db9f24",
+        "sha256": "5ebeb19b656368d14fbb6c935c9747bc31e23821a92c0574c7fb4195a87ae0ab",
+        "bytes": 4720,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-033.webp"
+      },
+      {
+        "id": "AGT-034",
+        "sourceId": "AGT-034",
+        "sourceSha256": "6ec2a8375f80fe5c4be2048ef2d7f0bc089cd84a2f9f8f33e97175851ed1eccf",
+        "sha256": "3461f9038b381ddf4490cf479a01a60d368861ea5c3f70129558526856b2c0ae",
+        "bytes": 4894,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-034.webp"
+      },
+      {
+        "id": "AGT-035",
+        "sourceId": "AGT-035",
+        "sourceSha256": "eab2713d1f50a9fe6f45516f72c4f788ef56b6260e401c13de7b504029327274",
+        "sha256": "70a6e6293d9c296cafac26d31f735ff8474eab12aa59f33ba8b796dd300116ef",
+        "bytes": 5170,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-035.webp"
+      },
+      {
+        "id": "AGT-036",
+        "sourceId": "AGT-036",
+        "sourceSha256": "c0ad2a5313a5745e90184f047c42c7ef3510db9b9b097a8b1ec1f23d88bf4ebb",
+        "sha256": "4a368b0d9c79b3a9255d8919858f63568a16f7eec4040ab3a172c43ed6f8ef6e",
+        "bytes": 5234,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-036.webp"
+      },
+      {
+        "id": "AGT-037",
+        "sourceId": "AGT-037",
+        "sourceSha256": "7c477fb9eb9aa5cb8b6051a949839372e3faf7f8d3f3212c5ed871071c98541c",
+        "sha256": "ac6d8a67d72b85629e06da329c490b178c35576e8ae677793060355ab53c39b4",
+        "bytes": 5118,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-037.webp"
+      },
+      {
+        "id": "AGT-038",
+        "sourceId": "AGT-038",
+        "sourceSha256": "e0e691bfd708cf43943178a08d4a894e03a16007d61b00111f5e2a3f051ea8b0",
+        "sha256": "223e6a9d6ecf492373637447541b7e1ffe88f4a6e0a1b9d298af95376374c73f",
+        "bytes": 4986,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-038.webp"
+      },
+      {
+        "id": "AGT-039",
+        "sourceId": "AGT-039",
+        "sourceSha256": "3da98fc114003a9326d0f7367d1642468d7e4319b2f9e6f7693369ed056cc7b5",
+        "sha256": "e19ecc93eed01b29664ba5b1e3ef9765e9d2bae6d79f3d03eae1c728bc0c2047",
+        "bytes": 5218,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-039.webp"
+      },
+      {
+        "id": "AGT-040",
+        "sourceId": "AGT-040",
+        "sourceSha256": "e9d8ebef61140e9a93aa484fd32a8a40911eaa0701f1d061196d020b324c314b",
+        "sha256": "53e2317b6e942043999bf9b8aa51ed9264fc59c5a60d781f18f04b6e72ccdffa",
+        "bytes": 5434,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-040.webp"
+      },
+      {
+        "id": "AGT-041",
+        "sourceId": "AGT-041",
+        "sourceSha256": "1bdf2683f87020b256b187cd1fd908eb1786e173fe1aeed15d6aab6b4a1dc52b",
+        "sha256": "6afa7c1bef84471d034c7cb233e66476562c643cfa6878f69b75de5838574817",
+        "bytes": 4844,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-041.webp"
+      },
+      {
+        "id": "AGT-042",
+        "sourceId": "AGT-042",
+        "sourceSha256": "bd05614ccaa2f522c81f12132703f85f8212642d0ddff5eab631c3eed8f5c0eb",
+        "sha256": "c7dba06c37453f5cddf054f5781368bbdda1e4f5db033eef1f7eb510546b3546",
+        "bytes": 5020,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-042.webp"
+      },
+      {
+        "id": "AGT-043",
+        "sourceId": "AGT-043",
+        "sourceSha256": "20a6c8a69c751c7e7fb41ce0515dc199dc0aa2a1e59a18e56618a01ee1db779d",
+        "sha256": "6284db2ccf87d1255a80a5341dd499048f4a8712fba8395079fad2be9790a723",
+        "bytes": 5002,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-043.webp"
+      },
+      {
+        "id": "AGT-044",
+        "sourceId": "AGT-044",
+        "sourceSha256": "97e1464e6a6ab9cfb8602172a845993e0611812e059188a8d7e0d1be39f40a3d",
+        "sha256": "794ab55411b82a3e19978823c9c615ca3d6357fe74554ba907e22b8739a89185",
+        "bytes": 4530,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-044.webp"
+      },
+      {
+        "id": "AGT-045",
+        "sourceId": "AGT-045",
+        "sourceSha256": "bce6585fa8415251084aa81de85b8ef61b23c6ce2a01a98c71cb49fd0d47281b",
+        "sha256": "4414f5c14a0bac8cdfac688f0c6cbd9510ae45a8ac7e25b98da38b8d080e58e4",
+        "bytes": 5048,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-045.webp"
+      },
+      {
+        "id": "AGT-046",
+        "sourceId": "AGT-046",
+        "sourceSha256": "6de5134fe9b163fef6861e856191d18d876d8e5433544542832d24990f76a65d",
+        "sha256": "e25f766f050c170b29934be649b7a4f9e47b3d28f1ce7e8a532e0dbbc9c5afe4",
+        "bytes": 5298,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-046.webp"
+      },
+      {
+        "id": "AGT-047",
+        "sourceId": "AGT-047",
+        "sourceSha256": "ec6cf32061e6df9c88bd8983eb2ce730efc4756086fc5f76f3645d87433ab935",
+        "sha256": "82c0a2a2d350bc41e4955f1d89387dfcbcedba29d4d3519261867970af287d6a",
+        "bytes": 4912,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-047.webp"
+      },
+      {
+        "id": "AGT-048",
+        "sourceId": "AGT-048",
+        "sourceSha256": "0f4bde1104210976a3f0c85e67d3e1a4343c2a91268dbbb5f9160bf7a55d0730",
+        "sha256": "d1de96fc7cbe5209cad4159890a063e58e1a848e474033145b695dfeb48f2c10",
+        "bytes": 5074,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-048.webp"
+      },
+      {
+        "id": "AGT-049",
+        "sourceId": "AGT-049",
+        "sourceSha256": "321e7b6ef430e514e35bd8413a71338778a2952237230522480149dd092f6e22",
+        "sha256": "de3e4bd442491545eddcd5540bba80e04e39dfedb7031cc463f89df0c116d23c",
+        "bytes": 5342,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-049.webp"
+      },
+      {
+        "id": "AGT-050",
+        "sourceId": "AGT-050",
+        "sourceSha256": "46fb557b9326642cf6fbc30bb70cc0cf97885c4b5352e40874c723d37c36617e",
+        "sha256": "deb8a95346e451f3b1f97495d0eddedeb7f97a2cc3450ec48b99edf3b85acfd9",
+        "bytes": 4432,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/agt-050.webp"
+      },
+      {
+        "id": "MGT-001",
+        "sourceId": "MGMT-CEO",
+        "sourceSha256": "e4f5a23f16a35389dfe49fb88e1c7e81d7c336d5255663fbaaddabe859578748",
+        "sha256": "670cc58af3e239ba049fda0f4e4bf759bd9492676e350ebfb854273a66dfd2f5",
+        "bytes": 4240,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/mgt-001.webp"
+      },
+      {
+        "id": "MGT-002",
+        "sourceId": "MGMT-CGO",
+        "sourceSha256": "c8323daaedc8b81e5e232da1e36a41d1f7f207aa511ba8bddb455e1f6d474bbd",
+        "sha256": "c7befcaeff0dba9f6a5d60a1e22b1884754c7c6684dd068d84d44229197b846e",
+        "bytes": 5428,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/mgt-002.webp"
+      },
+      {
+        "id": "MGT-003",
+        "sourceId": "MGMT-CGOV",
+        "sourceSha256": "7444ac94f5f09c59f0b93944d3f201dc0126899e88225d589a7a7a7e86d6fa5f",
+        "sha256": "dbf7b2cd29bcce7e8ad2b7da30bcf272904a45023b53d554a070ae424e2df5a1",
+        "bytes": 4216,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/iso/mgt-003.webp"
+      }
+    ],
+    "collage": [
+      {
+        "id": "AGT-001",
+        "sourceId": "AGT-001",
+        "sourceSha256": "cc99fe58043a99bc74aeaba7a2ae7885b4cf2ea3ea8bfbd1cee5e813b07d02a4",
+        "sha256": "8992473c23c343f91315ed73f814d8fa1c313f71d9da2fdb2afc0d692ba9a713",
+        "bytes": 9268,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-001.webp"
+      },
+      {
+        "id": "AGT-002",
+        "sourceId": "AGT-002",
+        "sourceSha256": "43362688da0293effa3ccb83dc7fdbdb4390fd0d65182523e065049929effaa3",
+        "sha256": "b0e99006eeab2ad83a43185519c2522e23d558bcb6bd31a3bb18c7d317c8e076",
+        "bytes": 7920,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-002.webp"
+      },
+      {
+        "id": "AGT-003",
+        "sourceId": "AGT-003",
+        "sourceSha256": "5adb34a5facaf3c24664880472eac914f7f13f4e3cd2e3a9412db35c8375730a",
+        "sha256": "c7613c1050c09dbb28cf2e5a41f0880b9a45c25ee394cdb5e0df7c95de28cb3a",
+        "bytes": 8274,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-003.webp"
+      },
+      {
+        "id": "AGT-004",
+        "sourceId": "AGT-004",
+        "sourceSha256": "d0b850b7624bb145ef1489d17299e1356135de2fa676d3041f91df156e5ac691",
+        "sha256": "b120585e5888c2cc39ca70b3efc2e4b5576e4f88164ff21521d586e1232e4d0f",
+        "bytes": 9352,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-004.webp"
+      },
+      {
+        "id": "AGT-005",
+        "sourceId": "AGT-005",
+        "sourceSha256": "f48e1b3af24c753f52d53ba9dca679b6004704db39b88d86819ad5b2dd7cf82f",
+        "sha256": "52df3948013af8d1e656ccc31acf0ade71f019157894dd497ac501bad0b59083",
+        "bytes": 6640,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-005.webp"
+      },
+      {
+        "id": "AGT-006",
+        "sourceId": "AGT-006",
+        "sourceSha256": "3856f6b1912530aeef4e5989b982cef2d3e84e10836e0d3673fd3b863c95f236",
+        "sha256": "ff9547ea03b73e864c4470a3b370ccfd9f225e71e37726c64a14bb87670c49c0",
+        "bytes": 8270,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-006.webp"
+      },
+      {
+        "id": "AGT-007",
+        "sourceId": "AGT-007",
+        "sourceSha256": "9917adcb48edb6c97980ee2ae0c87e943f0dcb4e3d764c29b50ad19f99c9b5ba",
+        "sha256": "668fa57f8e831a56e9545a79ae070791cdf18f407c5659f75a884f579dedf5eb",
+        "bytes": 9090,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-007.webp"
+      },
+      {
+        "id": "AGT-008",
+        "sourceId": "AGT-008",
+        "sourceSha256": "aac81579428c79985e1741c00e8152fa54344629905104e87db15a3b96c2329e",
+        "sha256": "c4539117146a9902a5213a5a0922056a4b1ce9e292f23a15f30baba4006e51f1",
+        "bytes": 10482,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-008.webp"
+      },
+      {
+        "id": "AGT-009",
+        "sourceId": "AGT-009",
+        "sourceSha256": "4297ea166bbcbca540f740b9f5a2fbaaabdad3fa587afbd56b8737c4318a15ea",
+        "sha256": "af0d49f40aa6fed037b795be8c723c665c502efac6c0cbce3e9680dee53e4825",
+        "bytes": 5218,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-009.webp"
+      },
+      {
+        "id": "AGT-010",
+        "sourceId": "AGT-010",
+        "sourceSha256": "4f2548bc05b0c829a6a59fb1c6dce8796113b7e79b7a0411d01f1f29a5129c07",
+        "sha256": "1607be47f5347ca4bc2ab68f3fdd7cd9e9f67392bf7f58bdf973515a48c05fe6",
+        "bytes": 9462,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-010.webp"
+      },
+      {
+        "id": "AGT-011",
+        "sourceId": "AGT-011",
+        "sourceSha256": "98bb9ea7c4f047fe828c1804749b9d8bb9021962c616e833053be18af3d1b036",
+        "sha256": "a4769059cccdc66a6644b558e6bd3cd512e7dd4394fe305f6cad6ae9dd82f520",
+        "bytes": 6658,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-011.webp"
+      },
+      {
+        "id": "AGT-012",
+        "sourceId": "AGT-012",
+        "sourceSha256": "7366984b40037e894d55b9194ca9d6ada8a182afd71d4e4d2be78ad3ba6492df",
+        "sha256": "7cd2e1fd633fa252cdec423d4d517375ac79a717332f15006e24bf1aa5ad2305",
+        "bytes": 6780,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-012.webp"
+      },
+      {
+        "id": "AGT-013",
+        "sourceId": "AGT-013",
+        "sourceSha256": "33cd1354b31c2b3dfcaa11afaa95024665b094252f76275f38a34928b9f32880",
+        "sha256": "175c9268e6e262640bb1f7bcca2d95d144fe9aac3048d638a7f917fe63a14ac9",
+        "bytes": 7250,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-013.webp"
+      },
+      {
+        "id": "AGT-014",
+        "sourceId": "AGT-014",
+        "sourceSha256": "fbeae2ef5e59f832fb2d53c8338dfefa3e174cebdaefeb5589551cfdfedc5d25",
+        "sha256": "e24e49208d91b83eefba1b167ac62f555c65c495de40f3e5a1d06b5557ad375f",
+        "bytes": 11046,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-014.webp"
+      },
+      {
+        "id": "AGT-015",
+        "sourceId": "AGT-015",
+        "sourceSha256": "5647843f57805b5995a5af64612a67d9d4737c61e8cf21f13d2e5841f2a32fe7",
+        "sha256": "63b2d93aebcbcf2410a46c75d6c01cae692e95d2b42b681dc281ea223c4b3335",
+        "bytes": 5914,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-015.webp"
+      },
+      {
+        "id": "AGT-016",
+        "sourceId": "AGT-016",
+        "sourceSha256": "3a1e5b772fac13d4de5c25255839a0b3503a5b9860439000da942aa998a94e70",
+        "sha256": "49070e88818efb8b610d02e39593a10b899e52e064c9c6b4112a5ac6f0041d00",
+        "bytes": 9460,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-016.webp"
+      },
+      {
+        "id": "AGT-017",
+        "sourceId": "AGT-017",
+        "sourceSha256": "cff8d82cf7c05310a6f6d3320c6f75799a157742f63c55da6f8bfb983a7c633b",
+        "sha256": "50a8e32317d22d3b9cd72c50d4e3774773dde90b06deda3d27794f2bfc27e2f4",
+        "bytes": 7620,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-017.webp"
+      },
+      {
+        "id": "AGT-018",
+        "sourceId": "AGT-018",
+        "sourceSha256": "71509f47c65bae9a6ad0f6e95cc62f9542fd24b5c8c58d6586084dafb5e773fe",
+        "sha256": "b4d39dde7775307459d7b64f3120d3868b8c27570ee495bf7b43fcc066a25564",
+        "bytes": 6426,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-018.webp"
+      },
+      {
+        "id": "AGT-019",
+        "sourceId": "AGT-019",
+        "sourceSha256": "e4ce35d462b166ea13ce736b52515409b78768e547b5902626f56997e2ad8f02",
+        "sha256": "21d604585901caf2e092a52cc528ce53186251ccf70947af6da9c84eb00ef824",
+        "bytes": 7774,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-019.webp"
+      },
+      {
+        "id": "AGT-020",
+        "sourceId": "AGT-020",
+        "sourceSha256": "320fcfcbb3ef21e4145f1ade6d5bee1d9a120f71e3d1a82819083e00110bcb40",
+        "sha256": "574591fbb3d07d2c3427650c36355221a621ce51d2e9a77a75b379fcfaa02934",
+        "bytes": 9792,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-020.webp"
+      },
+      {
+        "id": "AGT-021",
+        "sourceId": "AGT-021",
+        "sourceSha256": "9ed0365f10a0c2dfe324e915beccffee7a5cbca309a3cfba3f3bd78defd596ca",
+        "sha256": "a80e812ea9a7cd8427e92a76b66a43f6018bc722ef4e7cedb9e64a222cb8dfb5",
+        "bytes": 7860,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-021.webp"
+      },
+      {
+        "id": "AGT-022",
+        "sourceId": "AGT-022",
+        "sourceSha256": "8216099e5ca6521f9cc83a52d1e0c560a1bb4cea992b170a17c700d268cb2509",
+        "sha256": "df4690710c66fc931a7db1c22ee368a6d0fb720bcee8eebf64fd605907db2100",
+        "bytes": 8610,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-022.webp"
+      },
+      {
+        "id": "AGT-023",
+        "sourceId": "AGT-023",
+        "sourceSha256": "b1bc4ef1678317b474fb3d50793432bfe1b7b866930c276e3a771100704b3426",
+        "sha256": "e09119ab4f9d6fb6b2d5079c28605f8830d9e6351d86396415c760ef3a8a595c",
+        "bytes": 5634,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-023.webp"
+      },
+      {
+        "id": "AGT-024",
+        "sourceId": "AGT-024",
+        "sourceSha256": "e0f3c33993fe7f7eef90309f333e0e2e6190f3863cff141b7287927994ead9c6",
+        "sha256": "cec08a2b3974779ada6c14019dd83743afc16bb76922da3b144e883435c08b66",
+        "bytes": 13168,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-024.webp"
+      },
+      {
+        "id": "AGT-025",
+        "sourceId": "AGT-025",
+        "sourceSha256": "23c29cfbd167f81ee4f6c24427904e636c8422eba4735496bce77c6d77bc381d",
+        "sha256": "ab3a9cffcb7e59a25c1d1a36d0ae4d5a1aa5d7b2e50416d66c870373ebbe5f50",
+        "bytes": 6054,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-025.webp"
+      },
+      {
+        "id": "AGT-026",
+        "sourceId": "AGT-026",
+        "sourceSha256": "352b5c7bbd770065a62000d468a9e6942224f469114f75151489092ecb35c4bf",
+        "sha256": "5898ba7d1b8e547053f07453fb34e5a1445b2f5e233c3d0973f7f33c9f51dcf4",
+        "bytes": 8068,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-026.webp"
+      },
+      {
+        "id": "AGT-027",
+        "sourceId": "AGT-027",
+        "sourceSha256": "382cb2e589ff797e128eaeea5c34b1280debdd1ec3a8f28b986edfe7237809b3",
+        "sha256": "312f95d41cbb80bd1532d4f0c887f94b46a777fc0f160b914c0ef17dd88823e9",
+        "bytes": 10064,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-027.webp"
+      },
+      {
+        "id": "AGT-028",
+        "sourceId": "AGT-028",
+        "sourceSha256": "f43f70d67d001ba61b125fe4a28cf8be7c98ed84c03c25538797c4f69ecb8bbb",
+        "sha256": "067bc93a405093108da4233ebce4b3c4739b1e4b7a06b8f8fb805e0e45a45685",
+        "bytes": 10428,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-028.webp"
+      },
+      {
+        "id": "AGT-029",
+        "sourceId": "AGT-029",
+        "sourceSha256": "f7d8f1a3ad50a0873115b2c9deeb82a400ea9af67c383a33e7ff0f9f1e122d83",
+        "sha256": "9842aa9a2062bef1179cccc20c77cfc335b295af2cdc6aa233b501f01ccd2f88",
+        "bytes": 11114,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-029.webp"
+      },
+      {
+        "id": "AGT-030",
+        "sourceId": "AGT-030",
+        "sourceSha256": "a7d7aac7e21a299603df0acf3c3ef628ba26b32a12ef9c3e928d30dcacb13f67",
+        "sha256": "70bb7ad22f1fdd957aa5afb6494182fd4016678387f61e4924569e960f8a9945",
+        "bytes": 11032,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-030.webp"
+      },
+      {
+        "id": "AGT-031",
+        "sourceId": "AGT-031",
+        "sourceSha256": "58b7802e275241dfe5e0a7a9f5efa13559951b812240e62ead4f9a75dd113891",
+        "sha256": "831ca7fb5dfd598b8802db8c11fba4ad5c2ea2da136b20e34df1c925b81e80b0",
+        "bytes": 9338,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-031.webp"
+      },
+      {
+        "id": "AGT-032",
+        "sourceId": "AGT-032",
+        "sourceSha256": "86c9252b2c8c36e43ab3a0c69f36e5b8d09dc61884b600785ced0a4deb25bf44",
+        "sha256": "954c78876b87bc4fcc4c8b0fac5cc6c9db77639d9645df73fe8ce9e9a576e93e",
+        "bytes": 8738,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-032.webp"
+      },
+      {
+        "id": "AGT-033",
+        "sourceId": "AGT-033",
+        "sourceSha256": "57f2b8591f3e3cc28fd7902c054f1607bf1bb834b6c58321e4042f045e3a7e9a",
+        "sha256": "d8b70f51cb8770b613f4e0e9f94065cc97cf3d1eaa31bb171843d41eb9a42858",
+        "bytes": 5754,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-033.webp"
+      },
+      {
+        "id": "AGT-034",
+        "sourceId": "AGT-034",
+        "sourceSha256": "d4de8022d9581790e2504defd91173e80e191039ca31a8f8ad46111b56355950",
+        "sha256": "a37e312d6a812410e174f99f06f5f80c59790a39153193147ffa5b77e0eb49af",
+        "bytes": 10996,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-034.webp"
+      },
+      {
+        "id": "AGT-035",
+        "sourceId": "AGT-035",
+        "sourceSha256": "fa5511fa3cab49c999f94c7caefa30c6e263bb05d1325cd6768cea72afad7070",
+        "sha256": "c8b8ad9300166c59c8a45fec25099cc826d9b079ee73b3de2facd2485b92bb71",
+        "bytes": 9574,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-035.webp"
+      },
+      {
+        "id": "AGT-036",
+        "sourceId": "AGT-036",
+        "sourceSha256": "c3d19efb0ae7b22811037ba093174eab235a504b10cf106cb460f02ac096dea0",
+        "sha256": "00f95e3ce5f6e8378c4ad3c648029ce6af89839df993709af9b3cc6d849776ae",
+        "bytes": 11436,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-036.webp"
+      },
+      {
+        "id": "AGT-037",
+        "sourceId": "AGT-037",
+        "sourceSha256": "a171614cf7b0a5fbd42ac53fc7f992fd02ceae397cc7ead2be9279e73478ebe8",
+        "sha256": "fc8842a190593bc1c5da95c45af33ed20ad3e5497823010dfc13b7d39febfa60",
+        "bytes": 11834,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-037.webp"
+      },
+      {
+        "id": "AGT-038",
+        "sourceId": "AGT-038",
+        "sourceSha256": "08dff6f038f8fdb24812bcc58c2dd59d62845d9d02f0c383cfb9e0e3e1c6a370",
+        "sha256": "d55f73a88ec91fd3eda3aa6591cb8383e13fdbc3f6fe325e03f30c6dac66b224",
+        "bytes": 8952,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-038.webp"
+      },
+      {
+        "id": "AGT-039",
+        "sourceId": "AGT-039",
+        "sourceSha256": "ffdd33b0e3c93f1cbac06c5dd4aac9a8033a9f510c60548eb915e21455a92ea9",
+        "sha256": "e811b251d52ee3e106cddb3a1be8f4d5a2b16151909fad0bad7ffcb33854c991",
+        "bytes": 6392,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-039.webp"
+      },
+      {
+        "id": "AGT-040",
+        "sourceId": "AGT-040",
+        "sourceSha256": "2476cc23c0353ec80c5eb0ecde0f5ca466c65ce8a64d8179e52fce8de0f205c6",
+        "sha256": "9e4443f2dd341ff1a58f2186423a7c6e98f59383e5baf92e7c4677a24cee2c43",
+        "bytes": 11486,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-040.webp"
+      },
+      {
+        "id": "AGT-041",
+        "sourceId": "AGT-041",
+        "sourceSha256": "89987e6e302c50dd24077e22a153eae38aeae68266fe02cac87706cb7c1075e1",
+        "sha256": "8ac046649fccd630293aec9f69be5c375eb3132e4fbcffcbcc3de0785dffece1",
+        "bytes": 5650,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-041.webp"
+      },
+      {
+        "id": "AGT-042",
+        "sourceId": "AGT-042",
+        "sourceSha256": "0fc60bc41f3cad91c615d8e456300b18e4119feaa800fc1b4558a5c0d42469be",
+        "sha256": "7f87f7daeb146a9ddbb30238dd41b539a9d7aa6a603bbdc78d9cde50962cab71",
+        "bytes": 7408,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-042.webp"
+      },
+      {
+        "id": "AGT-043",
+        "sourceId": "AGT-043",
+        "sourceSha256": "38c1a7a97b9776bee57d4c1b3820b9c20ac673dd1640138730d661e746185b47",
+        "sha256": "f328b583d5fdfe530b84bf6f237fa1b1b37f897a35174c6ab03b9d0221d0b5d3",
+        "bytes": 8568,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-043.webp"
+      },
+      {
+        "id": "AGT-044",
+        "sourceId": "AGT-044",
+        "sourceSha256": "f7fdc2277566ffeb5d0358fdee87123eb4b355642428e7dd33695d88ed92d936",
+        "sha256": "b8d40591e9d21e7657f00fa5326dbe46f9d72dc9065babbb88991981afe2bc77",
+        "bytes": 6032,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-044.webp"
+      },
+      {
+        "id": "AGT-045",
+        "sourceId": "AGT-045",
+        "sourceSha256": "bad2ed3ff1f8329938abcc536d49589f790f7ccf9b96c75816b4f6a43d9e4bc8",
+        "sha256": "eef138ca57f9c1cba8b58b602e9a227247a5eec9b328c5d2b1576b7ae366ccda",
+        "bytes": 6852,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-045.webp"
+      },
+      {
+        "id": "AGT-046",
+        "sourceId": "AGT-046",
+        "sourceSha256": "fb999e597ae1517ba0416bf6922977f126f5a9667c7b327927ade9ebe33c0e6d",
+        "sha256": "73b5ad8ca878b89ef94117705ead9d03172e2c4c3e2de65521ac168eebe809fb",
+        "bytes": 7792,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-046.webp"
+      },
+      {
+        "id": "AGT-047",
+        "sourceId": "AGT-047",
+        "sourceSha256": "f11896abe9ea9300d6f5e7447e36a6a8cf041770ef8b5937f30f6866136755a2",
+        "sha256": "eccbd73ceef9d5b70a71fb4fcc74deae1576309e18b6532acfa9f21f25aeeb17",
+        "bytes": 6380,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-047.webp"
+      },
+      {
+        "id": "AGT-048",
+        "sourceId": "AGT-048",
+        "sourceSha256": "3f1f5d33adc593a0a1e41ba68d26ab66b50da1448ec8584974218bdbfa962088",
+        "sha256": "ee1a40b2eb2aef298135c383e7318a001c6ed17f0fc9c77e4acbeb176b4e67aa",
+        "bytes": 7160,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-048.webp"
+      },
+      {
+        "id": "AGT-049",
+        "sourceId": "AGT-049",
+        "sourceSha256": "c25bb3d24b0a17c030f9e1d68ff5cc9968d00b77b4db9a5f1337e3c3f8e1f873",
+        "sha256": "6c803cba279441b3637b20b7de0df47c961bb4c163bb4831c4d4d745f59cb988",
+        "bytes": 6368,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-049.webp"
+      },
+      {
+        "id": "AGT-050",
+        "sourceId": "AGT-050",
+        "sourceSha256": "9fe9536a6242bf3780c2a7fac9fc8e1c614138740d0c8639a0c5249e9283fb42",
+        "sha256": "e919256b9651a7a483d3e9b1e381c316826bd85be0da082d82fbc99c3ba2e9e0",
+        "bytes": 5664,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/agt-050.webp"
+      },
+      {
+        "id": "MGT-001",
+        "sourceId": "MGMT-CEO",
+        "sourceSha256": "7205538eb837506f96b9f37ad1f5c1626d7dff9b5da3dcd052dc338e70512a18",
+        "sha256": "9a19fc56e9657938080b4a59ebdf4637a37eefeba8bea4f49469d473397f2c3d",
+        "bytes": 5854,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/mgt-001.webp"
+      },
+      {
+        "id": "MGT-002",
+        "sourceId": "MGMT-CGO",
+        "sourceSha256": "773330e41f1c44f73b7f229c70b14b0be22167dad048b04374475aeba07a4f3a",
+        "sha256": "4ce1a5839977505213d99a4c618d7b7ad597ab34a0e71982d4dc9a316c634567",
+        "bytes": 7856,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/mgt-002.webp"
+      },
+      {
+        "id": "MGT-003",
+        "sourceId": "MGMT-CGOV",
+        "sourceSha256": "36a960085bb5ff4cffae6d87586de1fbf9b1786a2585a997fb75e3de9d515fd8",
+        "sha256": "18b104340654fe901c5280baeeebe387fa4a8ea2cf3abb368d64bc488468fd72",
+        "bytes": 5806,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/collage/mgt-003.webp"
+      }
+    ],
+    "flat": [
+      {
+        "id": "AGT-001",
+        "sourceId": "AGT-001",
+        "sourceSha256": "bb013c176a56d6a70c081482fb277e29175f8cf95a260610c3f7061c5cf8a93a",
+        "sha256": "ae56d48f3b1ab0f28ec20b9ec3e3a4c7dc857d8a39bf65723e331352ab87452c",
+        "bytes": 8022,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-001.webp"
+      },
+      {
+        "id": "AGT-002",
+        "sourceId": "AGT-002",
+        "sourceSha256": "95ca4fb244869e7b2c32e0943c38ed09409239d3d65cdc77a38124be528f10bd",
+        "sha256": "207151159b074c14d787b11c7de33a67c00219767ed9b1eac4bf48a8d296d6f3",
+        "bytes": 7346,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-002.webp"
+      },
+      {
+        "id": "AGT-003",
+        "sourceId": "AGT-003",
+        "sourceSha256": "fe385720b1444da496ec494635fa52c62679cf4fee1b30ebe0e6b4e7164ebd00",
+        "sha256": "3fcff2dd68f063b14226c6cb32d35dbc3f040b346a061dd0cbfdf37efe74c27f",
+        "bytes": 8908,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-003.webp"
+      },
+      {
+        "id": "AGT-004",
+        "sourceId": "AGT-004",
+        "sourceSha256": "b0b6a86ef54152e24cc3bfd661c1122569b79035fa69ef78f2fa57343f5a0be9",
+        "sha256": "d3a0a6938314d7dbdb787e59f8e636480aff1b16b2989b73b322fbec241d85b5",
+        "bytes": 9290,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-004.webp"
+      },
+      {
+        "id": "AGT-005",
+        "sourceId": "AGT-005",
+        "sourceSha256": "d6b79dbac620c9eb0499842366b65dcf6ec6d32338b13049d589fdc5b6bbebea",
+        "sha256": "2644d9b6c4029f98a8e2067cd30335d78f8908904d5a6ec9857aca47d0d05e06",
+        "bytes": 6812,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-005.webp"
+      },
+      {
+        "id": "AGT-006",
+        "sourceId": "AGT-006",
+        "sourceSha256": "72cf699acca156b1eaad0084698c52bd840bdf81c484ffda33c19186f6504c26",
+        "sha256": "1a633f96c2f189072084518cb00544abe3da81488eddb60754511aa4c952de9f",
+        "bytes": 7612,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-006.webp"
+      },
+      {
+        "id": "AGT-007",
+        "sourceId": "AGT-007",
+        "sourceSha256": "ae32121856e203b2583ca374f9198685e1be1528a6b4294e1cc3623dcac36e54",
+        "sha256": "d6a9840cbd8e06cf0ced2f764b8ffa3cf418292ee74537b09bc3b5ceafbdc050",
+        "bytes": 7638,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-007.webp"
+      },
+      {
+        "id": "AGT-008",
+        "sourceId": "AGT-008",
+        "sourceSha256": "a651b9ba57b0d50a6c1f7f6e3197688ecf0564e98189b2f22b09af8169700490",
+        "sha256": "e3b900e35ae44d62a3d7e0365bad5ba8e59ed8d452d3a75d3f87fb301dcaf5fb",
+        "bytes": 9962,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-008.webp"
+      },
+      {
+        "id": "AGT-009",
+        "sourceId": "AGT-009",
+        "sourceSha256": "36f43db4a8b1825d0119a78e31e1275d8a00819a706a3377e83522edf9f800c5",
+        "sha256": "808899178da6396fccbc726410d77ac1f813dcfb7b0ac1582f86306b3748a09f",
+        "bytes": 6540,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-009.webp"
+      },
+      {
+        "id": "AGT-010",
+        "sourceId": "AGT-010",
+        "sourceSha256": "75b2784b239a0452089a67269f036ca61b81712bfaf99445983e0dfec7f50a20",
+        "sha256": "bb7d2e8d933548ac1a797457b94fb3ed685cd6a5aca75459acd108f02697eb2f",
+        "bytes": 8600,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-010.webp"
+      },
+      {
+        "id": "AGT-011",
+        "sourceId": "AGT-011",
+        "sourceSha256": "f8823b3b43a58d74521cc29d1ee42db956b4c99e015bcc452a8bd9e33758a407",
+        "sha256": "b3d7cd3fc730c513a0cf5845486e571eda9d033eb2baa1f14037196a087bf138",
+        "bytes": 6778,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-011.webp"
+      },
+      {
+        "id": "AGT-012",
+        "sourceId": "AGT-012",
+        "sourceSha256": "3c97c5a3047e3a7931749dab710844e2b2e9d5abffed4b77b7f96630f850aa7b",
+        "sha256": "888c617de98a3f8ccf283b8f7a9de7bd3ac7d8d2bb85c1d75893df6701fe5113",
+        "bytes": 7962,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-012.webp"
+      },
+      {
+        "id": "AGT-013",
+        "sourceId": "AGT-013",
+        "sourceSha256": "bb123d76127928e5860d052fb1c95737865f559b242c651f45fdb5940d3e0edd",
+        "sha256": "080ff5c89881dfa1a889d8f177063d6faa47be166e5e8e4386b1ba48fdcabdec",
+        "bytes": 7150,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-013.webp"
+      },
+      {
+        "id": "AGT-014",
+        "sourceId": "AGT-014",
+        "sourceSha256": "2fb4c1651cbcb806d0052dadb68dab5d56aaae06a44c36076d90c688e4e6eeed",
+        "sha256": "3eab291956c9977ae63489be8e470aae15d478fca1e55bda72b56ec3de5e05b6",
+        "bytes": 9214,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-014.webp"
+      },
+      {
+        "id": "AGT-015",
+        "sourceId": "AGT-015",
+        "sourceSha256": "a58201b140f707f3978a5fca3e09b2fe0af17120e68e78cca79f30c64e62c791",
+        "sha256": "aa623b6a3feefdc235612e61c193199d7e5382eea950d6e9270121e05989736e",
+        "bytes": 7360,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-015.webp"
+      },
+      {
+        "id": "AGT-016",
+        "sourceId": "AGT-016",
+        "sourceSha256": "775d81861dae7fd60e1fef8952d7644f8b83a3ece791b18d228ec77d1d454766",
+        "sha256": "f443a03bc009a427f0a3fadb7a8d05066919890c6414f57a596f23e5f4158e67",
+        "bytes": 7876,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-016.webp"
+      },
+      {
+        "id": "AGT-017",
+        "sourceId": "AGT-017",
+        "sourceSha256": "f15bf2153068ca4206f9cd17e4a9db0458ec40c48717b19dd0ee5b09967fb37e",
+        "sha256": "46f8b09f71b05123829b6812837f17c1ec3444cf94543a363a123ccd8b46f652",
+        "bytes": 7290,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-017.webp"
+      },
+      {
+        "id": "AGT-018",
+        "sourceId": "AGT-018",
+        "sourceSha256": "3203c33e4b3dd1aef89824292b589f63088e900a8ebe520a5735c80faaf706be",
+        "sha256": "9a26bc765b2b178d1f6bfa48a0332a9a632085b7f126c369a8d0d3275f1e148d",
+        "bytes": 6810,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-018.webp"
+      },
+      {
+        "id": "AGT-019",
+        "sourceId": "AGT-019",
+        "sourceSha256": "d1c9251a12b8f99a24621050aa1fab8a208d85e36e7088fd0127efbf7441e9d2",
+        "sha256": "aac6dd70231056f9c895e2d6fc5399b361bf30f3ce3d9a8006d11671deda2679",
+        "bytes": 6960,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-019.webp"
+      },
+      {
+        "id": "AGT-020",
+        "sourceId": "AGT-020",
+        "sourceSha256": "d7c12f24a9f5d4a4cb230d4054f889809ed019c033f07191439d03f0abbe43ee",
+        "sha256": "baff190f9d27a545209a0085fc934f990383cbd40eb2271db6e91e1f1051192d",
+        "bytes": 9086,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-020.webp"
+      },
+      {
+        "id": "AGT-021",
+        "sourceId": "AGT-021",
+        "sourceSha256": "17d1ee659f7629bd7401d66c19dea27a817aef3b8315e52390776c0d7112fb91",
+        "sha256": "e0b2b11a806e84f4f6db1204ccee5f6df58aa0460036646df44de1fc2e6c7733",
+        "bytes": 6992,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-021.webp"
+      },
+      {
+        "id": "AGT-022",
+        "sourceId": "AGT-022",
+        "sourceSha256": "fec22f03be6fbb6a983289e90ab0981cd894a9b4f3b51f25530429190f0c8505",
+        "sha256": "8a81ecb2cb4b80c28312ad465b2badb08776e219ef51ac1b1c1c85c4176ac84d",
+        "bytes": 6380,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-022.webp"
+      },
+      {
+        "id": "AGT-023",
+        "sourceId": "AGT-023",
+        "sourceSha256": "16c66f33a8e1b71e1e79fcaacf659539ae21b4770f793986f687ea4d61ce50f7",
+        "sha256": "2a52f0c7637240ea47fc054319afb69a7d95aa950838da9217c1543c1d9c579f",
+        "bytes": 7242,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-023.webp"
+      },
+      {
+        "id": "AGT-024",
+        "sourceId": "AGT-024",
+        "sourceSha256": "b01cd6ffffd76dc6b85d2260619ba627d7db1a0dc998c3e92c99b088c8ea2a2e",
+        "sha256": "bb083f5e44e553ef5b99a6ac97e9ce8234af403b423060c1b68de67426b38f96",
+        "bytes": 8852,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-024.webp"
+      },
+      {
+        "id": "AGT-025",
+        "sourceId": "AGT-025",
+        "sourceSha256": "114ec796f1b36a76e5b3b6fb218b9fba6fd4ccfe111a1491a7c403ad984b54b7",
+        "sha256": "103b00df0618655e394ce68b99303bcbda5472a03f89d7e61014cc4a33cf4533",
+        "bytes": 7034,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-025.webp"
+      },
+      {
+        "id": "AGT-026",
+        "sourceId": "AGT-026",
+        "sourceSha256": "72a4490c81dcedceb0658c830edd51bed5ce5e3204949b73863c20519f71c0f1",
+        "sha256": "25290ebb8bb6f58cae361fc79fe09a96c85fc7034dc573c0df2d58e38efd00a8",
+        "bytes": 9148,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-026.webp"
+      },
+      {
+        "id": "AGT-027",
+        "sourceId": "AGT-027",
+        "sourceSha256": "8fa35102322a8afc9a6e7eb9761d78f85b65644ad3eb372057c645fa895e616c",
+        "sha256": "9004afe85727f1ce4d03feecd4495766e8a7445a37070de77b0b77a48464c070",
+        "bytes": 8486,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-027.webp"
+      },
+      {
+        "id": "AGT-028",
+        "sourceId": "AGT-028",
+        "sourceSha256": "9640568d2c6796dc2a9072684121df3173d65885d9fd8fbedb9605c9a8e31bb9",
+        "sha256": "a74c9fafdc994ed6b4a4c6667064afc6e80e78fc680528a8aa51441e1e3ec9a2",
+        "bytes": 8120,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-028.webp"
+      },
+      {
+        "id": "AGT-029",
+        "sourceId": "AGT-029",
+        "sourceSha256": "213cea1fb07677c0cb14166049fab023a45e3db287830f304421f63d91594c1e",
+        "sha256": "0d0df76bf1e775ede311d61da41f6ad8bf8344417e6f861ed2b31cab35f27b9f",
+        "bytes": 7478,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-029.webp"
+      },
+      {
+        "id": "AGT-030",
+        "sourceId": "AGT-030",
+        "sourceSha256": "e80418f46718c5ce92bc136591deea6f48effd9c065666a4055e26438191a5a9",
+        "sha256": "b0dd1c61616e243baa43fa7d7617eaffb37648069e83beeaaaaeb50d4e3929a4",
+        "bytes": 8986,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-030.webp"
+      },
+      {
+        "id": "AGT-031",
+        "sourceId": "AGT-031",
+        "sourceSha256": "39de9855959c1f4fc9bb4ab2881786eda9a0356b1faf84a4781cfce8257dbeb8",
+        "sha256": "90f04be03ffc47e734c542a594be0bb064d728995a7a19d5f1acc2a8b2ed2790",
+        "bytes": 9020,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-031.webp"
+      },
+      {
+        "id": "AGT-032",
+        "sourceId": "AGT-032",
+        "sourceSha256": "0fe914ada673ac5ca44055aaaf53b3fdf4bed2bc2a24d4b9a5198ebda445cabb",
+        "sha256": "c4b1f8ad38490fc9769b3ed6221047d876a8f0ffa084bfe04d9a16911653eaf0",
+        "bytes": 10898,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-032.webp"
+      },
+      {
+        "id": "AGT-033",
+        "sourceId": "AGT-033",
+        "sourceSha256": "f5d50824a47ace59693c48cb43c1341e718b6bdd24b60d74d489566c888102e4",
+        "sha256": "3c94a9f3ac5d77adacc15f4892e956765614e8804379a72d4162ceeddf38fd56",
+        "bytes": 7740,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-033.webp"
+      },
+      {
+        "id": "AGT-034",
+        "sourceId": "AGT-034",
+        "sourceSha256": "239a96ae3356b17dfcb802358fec0605a6575510da5db5a7e069bcdf5ce5043e",
+        "sha256": "4d0470c92f855d338414af2ddf49fb2ba4197485be47fe1e7c7e74250679154b",
+        "bytes": 6986,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-034.webp"
+      },
+      {
+        "id": "AGT-035",
+        "sourceId": "AGT-035",
+        "sourceSha256": "59b6c34a886d8b59fa7b5b98ca8c99ac8b241f24e10ee66523e08aba195d4b9c",
+        "sha256": "5e4a52d84792b7a8f6072d33132eea72d8631659ab75977f7655fb0dd40bee7c",
+        "bytes": 8568,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-035.webp"
+      },
+      {
+        "id": "AGT-036",
+        "sourceId": "AGT-036",
+        "sourceSha256": "613ccaed225784235b8fb092062f725a214a503e4354092cc0a1c3a6a3d3a6ec",
+        "sha256": "c12f8267fcfbeb8cb2db5d4413fd42c9a1a6c7f24036b0164a25fc561838c120",
+        "bytes": 9640,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-036.webp"
+      },
+      {
+        "id": "AGT-037",
+        "sourceId": "AGT-037",
+        "sourceSha256": "9767585a1b87666c863e46a3eb5ea9d27b19fa349edf64a1cc6b3787a8f38346",
+        "sha256": "bcdb28b042ca3cdaeef3b331ba944cd984e5ba6a3705296ca42f569bf9af3008",
+        "bytes": 9708,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-037.webp"
+      },
+      {
+        "id": "AGT-038",
+        "sourceId": "AGT-038",
+        "sourceSha256": "c3991638fe9bcefc6abe6aeda267ef0e8e3d488028c32bea951ff0402778b348",
+        "sha256": "41223e27f7c3360e685a2756e6dd50b9619f80ae5a312b374531156c1bffec6b",
+        "bytes": 8860,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-038.webp"
+      },
+      {
+        "id": "AGT-039",
+        "sourceId": "AGT-039",
+        "sourceSha256": "50ac8424fc6d378c070f635e370cd4c4808a25d0bb9334b92b0c9e3111ceb790",
+        "sha256": "dc2f9f2ef07ab688863b02223cce402977262ee3bd281b498cd967fb937f23ff",
+        "bytes": 7420,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-039.webp"
+      },
+      {
+        "id": "AGT-040",
+        "sourceId": "AGT-040",
+        "sourceSha256": "d301afd1b58973ba0c9d9fbc981b4b44f1fb1cebe9b506153a853bf9c6bfb9b5",
+        "sha256": "fcfce521725d89f24b33f60a1f5b18de63cb065d3b3bed34d9ec26936cf7f868",
+        "bytes": 7312,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-040.webp"
+      },
+      {
+        "id": "AGT-041",
+        "sourceId": "AGT-041",
+        "sourceSha256": "73c463fe44f18a89b8f21f417ee6c3a2d2ee10828287d65c372ca419f1c162a3",
+        "sha256": "30ec8cca1c2f823116c6048978fd5d3edc3d5e7a0794f3e010bed06c9922f267",
+        "bytes": 7398,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-041.webp"
+      },
+      {
+        "id": "AGT-042",
+        "sourceId": "AGT-042",
+        "sourceSha256": "a885304e8c88696343018da68403231c2006b3b4bc953adc4ce759e19d61615a",
+        "sha256": "31626e756a83efe6cf6132ae2bf17444fab86c02baf6a0ae9e998dca4524ec3d",
+        "bytes": 8164,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-042.webp"
+      },
+      {
+        "id": "AGT-043",
+        "sourceId": "AGT-043",
+        "sourceSha256": "50dcdfc4343ecb5fe7c27311949e4ef97648e300f5dd96699ec7bf0594e57f77",
+        "sha256": "ba2e5d9e382a73230b11cc7ef8ca1a2a2cd199bf97b1c2dab001e25966a25d4c",
+        "bytes": 6570,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-043.webp"
+      },
+      {
+        "id": "AGT-044",
+        "sourceId": "AGT-044",
+        "sourceSha256": "171d900b6d89f16116c0d3c7f6496ab0695b5657da4cb88358a2493cbca193df",
+        "sha256": "36cb46891f0866eaab0d992d1a10d0f661ed2b515a1a020c543308712a10d40d",
+        "bytes": 6728,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-044.webp"
+      },
+      {
+        "id": "AGT-045",
+        "sourceId": "AGT-045",
+        "sourceSha256": "98a5f3384708a64f8b199373e7f4e3814e36a492304846336e1c4b6789790bb1",
+        "sha256": "1a07d655aca4c52e29a79dbd394bbc4dd8c70fe5184567497177a30a867fc2fc",
+        "bytes": 8100,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-045.webp"
+      },
+      {
+        "id": "AGT-046",
+        "sourceId": "AGT-046",
+        "sourceSha256": "a129c8ccdc9a929b848b17f8ea87d431b4f502a241eb42c2907da617ba74524d",
+        "sha256": "9534a253694d97b74bedf8b1047464ef8ef026877a66cc5781729019fafe6df2",
+        "bytes": 6246,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-046.webp"
+      },
+      {
+        "id": "AGT-047",
+        "sourceId": "AGT-047",
+        "sourceSha256": "1e08d828c043e4e341540d2408fb7d47ba2980d3ede0f76c02427747fa6acd08",
+        "sha256": "0aa339162d7986f60c9a34963f3cd37a201600b5870e6cef07888e2d104d9b32",
+        "bytes": 7314,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-047.webp"
+      },
+      {
+        "id": "AGT-048",
+        "sourceId": "AGT-048",
+        "sourceSha256": "e9addc479739f059d3277371046d47391e41597e258ad4002914cd41dad94462",
+        "sha256": "91b902c6a3254f86b3b00738b3dcb270c3db61987d8bd73bb5a8fce91bed1794",
+        "bytes": 7884,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-048.webp"
+      },
+      {
+        "id": "AGT-049",
+        "sourceId": "AGT-049",
+        "sourceSha256": "d246ed247f30cc552c0ff94ffa684328b41b16608f50733125c4ed5ae47b99a5",
+        "sha256": "3148ad3ab48128f0db148858762ce33c4930088c51ac92db744667425357b6ec",
+        "bytes": 8496,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-049.webp"
+      },
+      {
+        "id": "AGT-050",
+        "sourceId": "AGT-050",
+        "sourceSha256": "849a42db582ae0129c73728e76b885015c069e7d7b72cd2428eeec799fd8a541",
+        "sha256": "4e6757b7e36d2da523abba0054263a01ea026d29c334d5ecda84bfa0b9b2ce47",
+        "bytes": 6484,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/agt-050.webp"
+      },
+      {
+        "id": "MGT-001",
+        "sourceId": "MGMT-CEO",
+        "sourceSha256": "7543acf221b53604986c4b968128fa59b5b8d7d2c1f6ca0d3e3015cbd9e1966c",
+        "sha256": "cfb232942b789d456d542285dcb454567882802339dd565b9fc8eee0b932c908",
+        "bytes": 5926,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/mgt-001.webp"
+      },
+      {
+        "id": "MGT-002",
+        "sourceId": "MGMT-CGO",
+        "sourceSha256": "a8429d15a295cfd275d2c6468d1b4277287e3c3066869410969415c5cd97e2da",
+        "sha256": "71cd6d4d07eb63fde39a2947237ad1dd13db6a8bea2cab183b5d2277f892ac54",
+        "bytes": 9146,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/mgt-002.webp"
+      },
+      {
+        "id": "MGT-003",
+        "sourceId": "MGMT-CGOV",
+        "sourceSha256": "4ba0082b3904e0451a31ebc9f2324181e290706e1ffedb9744e304422d804019",
+        "sha256": "2ba3e2c84b58888f7d045bb905da1264cd519a98ca3495b0faad1a979d4f63ea",
+        "bytes": 6372,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/flat/mgt-003.webp"
+      }
+    ],
+    "line": [
+      {
+        "id": "AGT-001",
+        "sourceId": "AGT-001",
+        "sourceSha256": "29b43c09c47f0e6775563c1e0fb3d4ed37ba18f4e3080240151f3e2d3e783764",
+        "sha256": "5ab876d91cfe71cfc7c4a33e55758b01e00017532529abc27d2ceb95fa98cb40",
+        "bytes": 8676,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-001.webp"
+      },
+      {
+        "id": "AGT-002",
+        "sourceId": "AGT-002",
+        "sourceSha256": "1c4e83fc1a9b5611f1bd7035b8ba200dd9d4b72a1626e5181d0e3d743131a231",
+        "sha256": "1f7bcb6039cac501a07d523129c0cf22a3a581a32ea6e839a1d26adf8197b628",
+        "bytes": 9876,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-002.webp"
+      },
+      {
+        "id": "AGT-003",
+        "sourceId": "AGT-003",
+        "sourceSha256": "6856b7416f1a9402623ee10831cc617e1fe1138616df00f97de473ba2e26159b",
+        "sha256": "986f80e8d7f861ced618a28f9ade4b658846659ad012eaad98df61876adca04d",
+        "bytes": 10074,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-003.webp"
+      },
+      {
+        "id": "AGT-004",
+        "sourceId": "AGT-004",
+        "sourceSha256": "81a733f3dbb7ae2eae7fdb19efd0c602c3f653144d2275a664734e0d03e27c8d",
+        "sha256": "e15e4d9d3b79500eb54a39016da6b5ba48b5fbc4e548321932bd388fb774766a",
+        "bytes": 10666,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-004.webp"
+      },
+      {
+        "id": "AGT-005",
+        "sourceId": "AGT-005",
+        "sourceSha256": "878eadd1e554a349f1907f56dda5e9fa9362f049995befefe96e48d7eeee7682",
+        "sha256": "4413d30c7d7db06838829c5eccc56d5e997a65288ae1da9fdbe402975ec770c3",
+        "bytes": 7432,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-005.webp"
+      },
+      {
+        "id": "AGT-006",
+        "sourceId": "AGT-006",
+        "sourceSha256": "d38c1a1fbfaf1d6ad094a4dc4b422e338d717a2c79aa3ecfa8f5953bc41981c1",
+        "sha256": "790a4018609d65c1947255d504ebb9d41ff44ad1308980af70d6bf3d3067b24a",
+        "bytes": 9800,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-006.webp"
+      },
+      {
+        "id": "AGT-007",
+        "sourceId": "AGT-007",
+        "sourceSha256": "759a1748843f57f02d2c47cc207ee80fafbe5e29475e7c8c12b4c0755c91aa96",
+        "sha256": "fdbebfd26d3259852c18f8658a15aed8d644e87e4106bde566770e383679a837",
+        "bytes": 9292,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-007.webp"
+      },
+      {
+        "id": "AGT-008",
+        "sourceId": "AGT-008",
+        "sourceSha256": "b62f0709aaaef2f875d7f9e90356e4e0b58dc8170cf4603bbd934e737755cf62",
+        "sha256": "8d80689dbfd40d6d6051e598a68d3ddacd1361b9b24ba6b5697d1343e815d2a7",
+        "bytes": 10380,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-008.webp"
+      },
+      {
+        "id": "AGT-009",
+        "sourceId": "AGT-009",
+        "sourceSha256": "8c3b612bd2bfea67c3c45ec186bec5bdae1deaa495255d5edc235244936c3c63",
+        "sha256": "b27a68756fe4723fbe220f3884f5400e3834577840dae4561ba632d22d3b2310",
+        "bytes": 6658,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-009.webp"
+      },
+      {
+        "id": "AGT-010",
+        "sourceId": "AGT-010",
+        "sourceSha256": "2c09267eaac0646b0f35088317c2175d2a31a22680c56cbf7400df6b0ab4ec8c",
+        "sha256": "2ba339a810b80c19ad73f60803aaa4e8d2bcda2aff12f23c319ad6a8b581c1c3",
+        "bytes": 10176,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-010.webp"
+      },
+      {
+        "id": "AGT-011",
+        "sourceId": "AGT-011",
+        "sourceSha256": "597a8c0484cadb78e52616e601b9d2b69f440479d0138a96317ce9e6f64dc23d",
+        "sha256": "8f316f4ab98dc28f5e08c819ff259a6e044a26a0a6cd932be6de3a7fb46482a2",
+        "bytes": 7818,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-011.webp"
+      },
+      {
+        "id": "AGT-012",
+        "sourceId": "AGT-012",
+        "sourceSha256": "58647acd91c1e8c3f7e91ea90566776f5ebe92e3cb00a145489f001c3d6cdccb",
+        "sha256": "4ea1d9b82c3850691341bceb433f6a657515242961bb16fd2cf5164a8ca21ef3",
+        "bytes": 8772,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-012.webp"
+      },
+      {
+        "id": "AGT-013",
+        "sourceId": "AGT-013",
+        "sourceSha256": "c1b8faa20f9c1fb6e39920dd1265a1c73deab4f2c4b3977cbcf88ec5acff1ece",
+        "sha256": "432bec91201c7efed4108c1be768eb3e993d60ea7f703404ca5b86ee7acbed80",
+        "bytes": 6914,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-013.webp"
+      },
+      {
+        "id": "AGT-014",
+        "sourceId": "AGT-014",
+        "sourceSha256": "f5d9976a527c8d800241e8f74aece3a088e581f3bdbe6a6a028b5c5b324e8af3",
+        "sha256": "071014153782b233e82a3a4dc4947d65087d40316a196c2a06f65556e62ae3a2",
+        "bytes": 9338,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-014.webp"
+      },
+      {
+        "id": "AGT-015",
+        "sourceId": "AGT-015",
+        "sourceSha256": "2c14ec64ccc2a2de835edc7a7489a27f67c7ed72021cb52b926d624e70704609",
+        "sha256": "de8bdefb3b965559b8ea364a36ad5638991021e932f000224e9ac8b5937e81eb",
+        "bytes": 8172,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-015.webp"
+      },
+      {
+        "id": "AGT-016",
+        "sourceId": "AGT-016",
+        "sourceSha256": "8fe256236394b1477dac3f14e95bcbdfc57b1823d545bf5d5bdb1fcc5fa7f65b",
+        "sha256": "ce2a04edb28f9ebca82a8ead65236e0173170e9fbe476d79cb64e050932c67d0",
+        "bytes": 9688,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-016.webp"
+      },
+      {
+        "id": "AGT-017",
+        "sourceId": "AGT-017",
+        "sourceSha256": "ce5215792ac5bebf9bd899a06da78226b082ec19ed395e5cc2f746cfe07032ac",
+        "sha256": "364c1502a9105ba15215eff71327422d89bbe03d20545ccb28d5d81e4e328271",
+        "bytes": 8768,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-017.webp"
+      },
+      {
+        "id": "AGT-018",
+        "sourceId": "AGT-018",
+        "sourceSha256": "24eda572fbaad45695d76bd9b862197ec53ccce867b683b336d139cbb6059a93",
+        "sha256": "1cd5b52188586f809a9850fc2457724d7591575088523ae2cc64cae54e3b547a",
+        "bytes": 8016,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-018.webp"
+      },
+      {
+        "id": "AGT-019",
+        "sourceId": "AGT-019",
+        "sourceSha256": "0911d0464557f6cf6f973c5a8cebaeec5cd9f904b9d7f981123f82984fb74cdf",
+        "sha256": "0667ca69f8be27a8b78023179823dd5bc0f7a86e07c60a739fcfed115e914eb9",
+        "bytes": 7812,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-019.webp"
+      },
+      {
+        "id": "AGT-020",
+        "sourceId": "AGT-020",
+        "sourceSha256": "7e3ab4a51d50f3562bcba9cbef98387d3153c2f6c73d592bb676998284683d2d",
+        "sha256": "ddb263482d1e34c0121d16ec5964bc9685254af8f6a6452a643d2872d7761eaf",
+        "bytes": 8678,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-020.webp"
+      },
+      {
+        "id": "AGT-021",
+        "sourceId": "AGT-021",
+        "sourceSha256": "75f5fca8caae977cba4298b57116386079f781c78e45d088443e525779a05e8f",
+        "sha256": "14214641b17965cc77d898a751aca985715419806473a13b15b810a794463a5e",
+        "bytes": 9830,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-021.webp"
+      },
+      {
+        "id": "AGT-022",
+        "sourceId": "AGT-022",
+        "sourceSha256": "9d00cce88b361d18c9d66e8f7f9bdde2a09d29514db256657c85ec1b70eab08b",
+        "sha256": "9416e906dde4a5543127c40c5941ab5dd596880c5cc502f39d77c56ad238faf4",
+        "bytes": 6140,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-022.webp"
+      },
+      {
+        "id": "AGT-023",
+        "sourceId": "AGT-023",
+        "sourceSha256": "fdfdea3eb5b181ec738191b232f7b7f0ddd66321fa5a63d7fb5c31de6a8f10f8",
+        "sha256": "1562dc32b1f16e45cfc4743d9f4702113b7b9cf83e107d63b96644585503e631",
+        "bytes": 7696,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-023.webp"
+      },
+      {
+        "id": "AGT-024",
+        "sourceId": "AGT-024",
+        "sourceSha256": "b6f8ff12233629b79e12f5a75d9ecd1cbf77722e0fe5e75403bafc6ee38424cc",
+        "sha256": "388e8b13fb561a47233c80851ec5257e4db5853ebccaed103530132d08413cd3",
+        "bytes": 8890,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-024.webp"
+      },
+      {
+        "id": "AGT-025",
+        "sourceId": "AGT-025",
+        "sourceSha256": "8e2507cd51b4eb47e7e8f03f7be65763d96a848a66be8323ea9b390630b7def3",
+        "sha256": "8b63f99c1fd812ed1fca5636140b150f3c4a1ef4ee1c021ac9770876d1da853e",
+        "bytes": 6650,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-025.webp"
+      },
+      {
+        "id": "AGT-026",
+        "sourceId": "AGT-026",
+        "sourceSha256": "8377267c1f93cb4bc98f5d45d619dd61ddfbc44929b2e5d4f93b1f7d0270cc9e",
+        "sha256": "6ca8dfc781ac3efd49675a8c33383263c666f84d48e4e8ace50fccf386d965ba",
+        "bytes": 11124,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-026.webp"
+      },
+      {
+        "id": "AGT-027",
+        "sourceId": "AGT-027",
+        "sourceSha256": "7c93a9ebf1fa9920c86e62021b228c5f8ff39951fb3021661d83da331c08be0e",
+        "sha256": "cbe8512fca2258cd0a8c0f7f45ea14d58ef65c5b797873a47b466405ca3145c1",
+        "bytes": 10454,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-027.webp"
+      },
+      {
+        "id": "AGT-028",
+        "sourceId": "AGT-028",
+        "sourceSha256": "6fbe3f5902355e108d547be7bee095ec8acfe0ae841b00154df5aece50bbc46f",
+        "sha256": "931eea2b816803d83db5e73a479c0b78fd1213d0a0eebe0c520c241fb02cdb65",
+        "bytes": 8472,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-028.webp"
+      },
+      {
+        "id": "AGT-029",
+        "sourceId": "AGT-029",
+        "sourceSha256": "74166c6296b354c4c7358f77e9b0a79f68ed5c2b03911457dfccfd2ddaede68b",
+        "sha256": "193aaa959044862a87fb2a6cd584cd5a0187e92c274d306dddc34001a6dabfa9",
+        "bytes": 10060,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-029.webp"
+      },
+      {
+        "id": "AGT-030",
+        "sourceId": "AGT-030",
+        "sourceSha256": "7ab09f9175cacc07c39a69a92b49e41a26af575563762bff1bd61ddd5f6443b6",
+        "sha256": "37b387e812a1cfc1aad34a50df3ad599e34e8f13735ea057846682c1da367668",
+        "bytes": 8834,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-030.webp"
+      },
+      {
+        "id": "AGT-031",
+        "sourceId": "AGT-031",
+        "sourceSha256": "333b1cd82d4f32c87ac346a5d76bd2e1762c38b473928e0235053536dc85d369",
+        "sha256": "9b07f80a07654d16e092769a51a17b131e89c4fd448fd120a182eaab673b4cce",
+        "bytes": 9278,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-031.webp"
+      },
+      {
+        "id": "AGT-032",
+        "sourceId": "AGT-032",
+        "sourceSha256": "120ee23b2503a3f31613ec76bfbf5d42e9964e3f387fedd270f5ec82f9c02081",
+        "sha256": "87310631b8607654bcd1e0b81e5866dc0e8e1a91cca9502368d887bd36d22e95",
+        "bytes": 9300,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-032.webp"
+      },
+      {
+        "id": "AGT-033",
+        "sourceId": "AGT-033",
+        "sourceSha256": "c0bbabccbacd99f01132464b31e036095c610ac6a6e742a86a3c06f939e4d1b3",
+        "sha256": "4f1be660b02396b9e2adebe339c962b85206fe68fd382c8e11b93d33b9ed6065",
+        "bytes": 7816,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-033.webp"
+      },
+      {
+        "id": "AGT-034",
+        "sourceId": "AGT-034",
+        "sourceSha256": "d3175ec6db25ab547274f6d7d73a762f1194bbaee544a064457dfb63e88a5bbb",
+        "sha256": "17f98e2d711765fd68ba43e48426362adfa30bc7abf0a4c6634243fe7e26293f",
+        "bytes": 7800,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-034.webp"
+      },
+      {
+        "id": "AGT-035",
+        "sourceId": "AGT-035",
+        "sourceSha256": "0efde0aa2e51409723c83089360c061604c9d789138f182c9542a353df2357d4",
+        "sha256": "a5e8ee966d0c68f4d980cf150923ad1bde3321127690542f98912d89cff85306",
+        "bytes": 8734,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-035.webp"
+      },
+      {
+        "id": "AGT-036",
+        "sourceId": "AGT-036",
+        "sourceSha256": "675168f811ecf61de870e583019b5c1eda2c4092d18f6620297db1564f67e3a0",
+        "sha256": "03a29c5e809a1017c716fa2c9a620f601c56104573022ad6272a6b21800cf294",
+        "bytes": 10114,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-036.webp"
+      },
+      {
+        "id": "AGT-037",
+        "sourceId": "AGT-037",
+        "sourceSha256": "0f9e35eee334f432e71ac79f2b9de2f573fb2a2bd4af1f2722a3ba5ec8b1c789",
+        "sha256": "308878554e3145bc3747d710a90f0dc813be926a1032b022daa9163758f5bce9",
+        "bytes": 9832,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-037.webp"
+      },
+      {
+        "id": "AGT-038",
+        "sourceId": "AGT-038",
+        "sourceSha256": "bbae6371c3d643789698f3fb09ab08cd20a11293fb4aba8fce48a7944e243473",
+        "sha256": "a1afb68b00bbb770214dc8b29b8b0ccf864c902b232ee447b3299e5d631b2a85",
+        "bytes": 8604,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-038.webp"
+      },
+      {
+        "id": "AGT-039",
+        "sourceId": "AGT-039",
+        "sourceSha256": "0d55599c25a1fb6ccf9e453b88d62d871e51a8d7b28785811d51361eaff31064",
+        "sha256": "9e5a06db0cd21516a230c246d71c81be945fbc9a6e512cef29aecffc98997973",
+        "bytes": 7896,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-039.webp"
+      },
+      {
+        "id": "AGT-040",
+        "sourceId": "AGT-040",
+        "sourceSha256": "cc210613ce6cb134468ad5eec9dd7bfb58ce75c912dbe261da09f3ab8e77e09a",
+        "sha256": "6a152c95088457ffe21a4e03e1cb39dddd1bd241be694f9b3ab144bf4e8a0fc0",
+        "bytes": 7334,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-040.webp"
+      },
+      {
+        "id": "AGT-041",
+        "sourceId": "AGT-041",
+        "sourceSha256": "9255082fa3e6a7fac92933c4bd32063cc54d21196bb34f2c3718d9c81c16dd37",
+        "sha256": "5a4565b1ece60b3b5d39d3e826137d7343bb9cfc323be607e97296929599a305",
+        "bytes": 8198,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-041.webp"
+      },
+      {
+        "id": "AGT-042",
+        "sourceId": "AGT-042",
+        "sourceSha256": "6890c63b48ba2384fd3924412a70ee9cc5e77d4c4897145135198ecd277d9049",
+        "sha256": "70567b1b1b28727baf3e23ce0b2f0a32cba330989af674ce547ccc845f90b563",
+        "bytes": 7424,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-042.webp"
+      },
+      {
+        "id": "AGT-043",
+        "sourceId": "AGT-043",
+        "sourceSha256": "3d9a6e333489262cc354dca3aed249323877eec101d86f22aa8e5fcb01c3f953",
+        "sha256": "86943c48a9270265a510611a2182a47843a37e3c8f1cf371317a4522f37b611d",
+        "bytes": 7788,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-043.webp"
+      },
+      {
+        "id": "AGT-044",
+        "sourceId": "AGT-044",
+        "sourceSha256": "e04d1efd21a400c796e2fc4c6d10ae01af0e2443110b783af2e46478f6255232",
+        "sha256": "5f4326fc339a97030aa8296af237f6737334925ae7d259b4d83d672c52035e9b",
+        "bytes": 7490,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-044.webp"
+      },
+      {
+        "id": "AGT-045",
+        "sourceId": "AGT-045",
+        "sourceSha256": "4cb812a1048c1659e270081d539013494d282ce81f7f6b8d01f1dc1bb7ec500f",
+        "sha256": "8f88f0d50042ffa962238578348cdffeb251389d1678753a07e778049f691277",
+        "bytes": 9398,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-045.webp"
+      },
+      {
+        "id": "AGT-046",
+        "sourceId": "AGT-046",
+        "sourceSha256": "14c02cf2e87e42b3e839bb16d36bcac31e055598ae0ef50390a9e94401aa10e5",
+        "sha256": "082537245ccfc0833298aab115178b1419e9528ebd6574b795a06d901494a66e",
+        "bytes": 7042,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-046.webp"
+      },
+      {
+        "id": "AGT-047",
+        "sourceId": "AGT-047",
+        "sourceSha256": "e5090044cace962ab823168b53d58a774a0d315d6dc42c27c311260401e2b8e9",
+        "sha256": "45a18c318340fe513323f7ce409ac2b897ddb1588645725e0eb4044c070fab2f",
+        "bytes": 7154,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-047.webp"
+      },
+      {
+        "id": "AGT-048",
+        "sourceId": "AGT-048",
+        "sourceSha256": "1f49d6b1ba13cdc2c85e1ab225bce8620b56d45fed0b135aa269ef19ec741ab8",
+        "sha256": "2699f6a3723e980b9889932970bb017a80f738e8bfe78fd713583e2dc9464922",
+        "bytes": 8012,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-048.webp"
+      },
+      {
+        "id": "AGT-049",
+        "sourceId": "AGT-049",
+        "sourceSha256": "1ef47b7ed32b0735f578cdd9e564f089f1e3ac39b0f053dd8f006f0640c83711",
+        "sha256": "197d5b1302f2399ba3c2b63f22ffba99b53952a0ce99fdcbca76edde240a7557",
+        "bytes": 8164,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-049.webp"
+      },
+      {
+        "id": "AGT-050",
+        "sourceId": "AGT-050",
+        "sourceSha256": "7acce31c479b2a9e8d596328de1cbb8499f6c58817980f76f5440526932343c3",
+        "sha256": "e7640a7badd677ae5a91c346227c8684aa3192cfacf1bc579e9d7c8ee84be1e9",
+        "bytes": 6688,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/agt-050.webp"
+      },
+      {
+        "id": "MGT-001",
+        "sourceId": "MGMT-CEO",
+        "sourceSha256": "7f97e252e3b101dcf992b639096b1c781f1ba59fe5ab68777b09d02c8893f062",
+        "sha256": "44b244e4f4c67d9c2eccd81e734a6388d0a8beb3d97b0049d017b2d0f57decde",
+        "bytes": 7184,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/mgt-001.webp"
+      },
+      {
+        "id": "MGT-002",
+        "sourceId": "MGMT-CGO",
+        "sourceSha256": "17189f8a70e9fd16be8fa945e8780e0a5c66a04ad2c0d6c28b2702ffabf84db3",
+        "sha256": "bcf9c39cf3b7d7b3769ea548f43e7143eb21509caca5e192f3fa0c2005e530ff",
+        "bytes": 9398,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/mgt-002.webp"
+      },
+      {
+        "id": "MGT-003",
+        "sourceId": "MGMT-CGOV",
+        "sourceSha256": "89366ef2a0c2757ce46069104505320ac22c8731df50eb20a097a3d5e3491c2c",
+        "sha256": "12705c9b07d8ad952ac2fd255ae9d4bdeb774617db3e952fa359098b21fa67ae",
+        "bytes": 7248,
+        "width": 256,
+        "height": 256,
+        "path": "themed-avatars/line/mgt-003.webp"
+      }
+    ]
+  },
+  "fallback": {
+    "style": "photo",
+    "pattern": "avatars/{id}/light/list-64.webp",
+    "items": [
+      {
+        "id": "AGT-001",
+        "sourceId": "AGT-001",
+        "sha256": "734bf92edc63637cd5675f674e838bf269d6a4aac7cd813b1f35a0194343c2a9",
+        "bytes": 5662,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-001/light/list-64.webp"
+      },
+      {
+        "id": "AGT-002",
+        "sourceId": "AGT-002",
+        "sha256": "91e14316a9ab05d97e9751b768f2f339d6674ec04d15786700e41735579fd4dd",
+        "bytes": 5548,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-002/light/list-64.webp"
+      },
+      {
+        "id": "AGT-003",
+        "sourceId": "AGT-003",
+        "sha256": "d47f676c5718f844f1c6e55aab8e84bd9044681159710748dd55399e2af1ca0f",
+        "bytes": 5306,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-003/light/list-64.webp"
+      },
+      {
+        "id": "AGT-004",
+        "sourceId": "AGT-004",
+        "sha256": "37b2acae4cbdea70cf683ecaf79f3a9879c18e94fd27ea878b09dc57efce45b6",
+        "bytes": 6004,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-004/light/list-64.webp"
+      },
+      {
+        "id": "AGT-005",
+        "sourceId": "AGT-005",
+        "sha256": "a52df642fd5a5aa523c926a2acf33b6cf696295a8688c4ff4a399bdcf4f30179",
+        "bytes": 5238,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-005/light/list-64.webp"
+      },
+      {
+        "id": "AGT-006",
+        "sourceId": "AGT-006",
+        "sha256": "b12c08404403349015853c9f369c1970237fca8ab171811a94308f089ed3de17",
+        "bytes": 5810,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-006/light/list-64.webp"
+      },
+      {
+        "id": "AGT-007",
+        "sourceId": "AGT-007",
+        "sha256": "39d47187b2c242b0e672df45e012183695a88e2ea5db3ecf6416d798195accbe",
+        "bytes": 6022,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-007/light/list-64.webp"
+      },
+      {
+        "id": "AGT-008",
+        "sourceId": "AGT-008",
+        "sha256": "a911469cb797130b3aa257f9ec0e025de370d600e1a896f281ddc5cc0bbe2883",
+        "bytes": 7038,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-008/light/list-64.webp"
+      },
+      {
+        "id": "AGT-009",
+        "sourceId": "AGT-009",
+        "sha256": "5e92b7e27aa977ac78b56aaca41ae7776124e251f573c2d5dc0669fa584f2174",
+        "bytes": 3542,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-009/light/list-64.webp"
+      },
+      {
+        "id": "AGT-010",
+        "sourceId": "AGT-010",
+        "sha256": "8fc27bea1eb37eb1cd4a0d7af49955d3ba01b3df757d9ec297c05f95cf6102a2",
+        "bytes": 6194,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-010/light/list-64.webp"
+      },
+      {
+        "id": "AGT-011",
+        "sourceId": "AGT-011",
+        "sha256": "50aae591548201e357f03fc78e8b57336f2a1c15e869732ac638a91f62a1f4b6",
+        "bytes": 5588,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-011/light/list-64.webp"
+      },
+      {
+        "id": "AGT-012",
+        "sourceId": "AGT-012",
+        "sha256": "e372f3cf473b1c0bb6d76de63b8510ae56170d54d898408546778470c0066084",
+        "bytes": 6322,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-012/light/list-64.webp"
+      },
+      {
+        "id": "AGT-013",
+        "sourceId": "AGT-013",
+        "sha256": "1df87f34350a7ee9b46cb07fcbef9e3264905258e67d2fe9732cf52b5618ddd2",
+        "bytes": 5080,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-013/light/list-64.webp"
+      },
+      {
+        "id": "AGT-014",
+        "sourceId": "AGT-014",
+        "sha256": "6364c4384656ab373cf790ea3d14da1ea676a87dd1591e8522397c4eddaff488",
+        "bytes": 6828,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-014/light/list-64.webp"
+      },
+      {
+        "id": "AGT-015",
+        "sourceId": "AGT-015",
+        "sha256": "2d69e991efc24d4c694fe697ba4a10fc55a28411151db1dee81a3ee3a8e59f52",
+        "bytes": 4738,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-015/light/list-64.webp"
+      },
+      {
+        "id": "AGT-016",
+        "sourceId": "AGT-016",
+        "sha256": "c2eb004793288ce53e407d65cba9f45acd9e41245ac37435cf6e21dc5e97e3b4",
+        "bytes": 5316,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-016/light/list-64.webp"
+      },
+      {
+        "id": "AGT-017",
+        "sourceId": "AGT-017",
+        "sha256": "b0c12aee7f2dbd164891ad69faa0e5ea40f9e5711d3e6cb3346f2fd8fbb5fc22",
+        "bytes": 5868,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-017/light/list-64.webp"
+      },
+      {
+        "id": "AGT-018",
+        "sourceId": "AGT-018",
+        "sha256": "ef242df5a63a55fae5cf35ed787880e4fddbe2e61c75807fb5b11d0f2d155fbb",
+        "bytes": 5612,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-018/light/list-64.webp"
+      },
+      {
+        "id": "AGT-019",
+        "sourceId": "AGT-019",
+        "sha256": "6e51f6232e96e65d80df5e0af87a2e458bb138b349e4277bf6e7546f68a42e55",
+        "bytes": 7490,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-019/light/list-64.webp"
+      },
+      {
+        "id": "AGT-020",
+        "sourceId": "AGT-020",
+        "sha256": "f18909ab20cf5926e607e8323e158564b4203ecde50becc09cd82e4dcd4ba425",
+        "bytes": 6564,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-020/light/list-64.webp"
+      },
+      {
+        "id": "AGT-021",
+        "sourceId": "AGT-021",
+        "sha256": "7eeda4f695dc75ee2500f714c7d983f15bd23aa4898e2576abfe987f38b464ad",
+        "bytes": 5738,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-021/light/list-64.webp"
+      },
+      {
+        "id": "AGT-022",
+        "sourceId": "AGT-022",
+        "sha256": "16a8eb9fc47c4449d06d6e7e277098a6dc0d0a8002ca276cdbe6acdf7cf59b23",
+        "bytes": 5520,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-022/light/list-64.webp"
+      },
+      {
+        "id": "AGT-023",
+        "sourceId": "AGT-023",
+        "sha256": "fb069bf71553cc45b848cbab42e8e744f3de4d9fe1a3fdbf5cfa4d40593514f8",
+        "bytes": 4520,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-023/light/list-64.webp"
+      },
+      {
+        "id": "AGT-024",
+        "sourceId": "AGT-024",
+        "sha256": "b6460f69fc1c5cd83625c98fc77923423e6693f0f8f72ade0ca59bb93b28ea38",
+        "bytes": 7840,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-024/light/list-64.webp"
+      },
+      {
+        "id": "AGT-025",
+        "sourceId": "AGT-025",
+        "sha256": "6857e50157970c51331336347cb5f760454f625531f21f9d6e1ffa3bee3ba5cb",
+        "bytes": 5362,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-025/light/list-64.webp"
+      },
+      {
+        "id": "AGT-026",
+        "sourceId": "AGT-026",
+        "sha256": "25ff15e0ce1314c3199a34534fb4791d0f3101575bb7830b4d09d89efc99753a",
+        "bytes": 5958,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-026/light/list-64.webp"
+      },
+      {
+        "id": "AGT-027",
+        "sourceId": "AGT-027",
+        "sha256": "022889736d7cca86ba81259191b3a3b30ada9fce473d8a1e078419d13576f013",
+        "bytes": 5736,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-027/light/list-64.webp"
+      },
+      {
+        "id": "AGT-028",
+        "sourceId": "AGT-028",
+        "sha256": "e7c23cf8c20608a559c21f57018cb2c7c68e23cb1db507ecba909e1d99dd27b2",
+        "bytes": 5372,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-028/light/list-64.webp"
+      },
+      {
+        "id": "AGT-029",
+        "sourceId": "AGT-029",
+        "sha256": "44a66dea70bed009f4a2e9d098cfed01af16db5a94fba4877a81586d74129f62",
+        "bytes": 5378,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-029/light/list-64.webp"
+      },
+      {
+        "id": "AGT-030",
+        "sourceId": "AGT-030",
+        "sha256": "71eaed2dc7fc3ea2fb9e6d8833c6db9a439dca585a4e36794269e33abe122e62",
+        "bytes": 5904,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-030/light/list-64.webp"
+      },
+      {
+        "id": "AGT-031",
+        "sourceId": "AGT-031",
+        "sha256": "bf677ddd00c065a238a9968b886093a0e67ff9c86c2eecbb6fd4c7445f9c16de",
+        "bytes": 7004,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-031/light/list-64.webp"
+      },
+      {
+        "id": "AGT-032",
+        "sourceId": "AGT-032",
+        "sha256": "85185fab1388b8ee0415c820f343afa74cc4776fa195f85ea61ff94568fbae54",
+        "bytes": 5784,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-032/light/list-64.webp"
+      },
+      {
+        "id": "AGT-033",
+        "sourceId": "AGT-033",
+        "sha256": "088a766995f0b02ebf68e2a0da1e706c6c64ee839a17c2645dd01d05340b6c37",
+        "bytes": 7068,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-033/light/list-64.webp"
+      },
+      {
+        "id": "AGT-034",
+        "sourceId": "AGT-034",
+        "sha256": "a510d0ca510a9246fcb63dc1f85f6b92dc648fa8e6dad44ce02ed17ea3b54433",
+        "bytes": 4784,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-034/light/list-64.webp"
+      },
+      {
+        "id": "AGT-035",
+        "sourceId": "AGT-035",
+        "sha256": "8964361ef297faa154db4b9fe644086c731033e0dc26f7a1f95a1de617f2a832",
+        "bytes": 5966,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-035/light/list-64.webp"
+      },
+      {
+        "id": "AGT-036",
+        "sourceId": "AGT-036",
+        "sha256": "f2c299823ee2fd778746f8d48fbcb0f60745563e61cca6997bcafbfb81cced8c",
+        "bytes": 6400,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-036/light/list-64.webp"
+      },
+      {
+        "id": "AGT-037",
+        "sourceId": "AGT-037",
+        "sha256": "b53f4b97c12e21be71ed632ca2e48530ba5df2f2a63c58b969d20f8daf3b63f2",
+        "bytes": 5950,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-037/light/list-64.webp"
+      },
+      {
+        "id": "AGT-038",
+        "sourceId": "AGT-038",
+        "sha256": "692004952a3ba36ffcbf517a22d4ae22fb13643352663f2a8a3cc36c67a02353",
+        "bytes": 5214,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-038/light/list-64.webp"
+      },
+      {
+        "id": "AGT-039",
+        "sourceId": "AGT-039",
+        "sha256": "2523db938cc0306e4f79b9a6def538af5ea9aaa0c195b61db1b59603796dc9a2",
+        "bytes": 5116,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-039/light/list-64.webp"
+      },
+      {
+        "id": "AGT-040",
+        "sourceId": "AGT-040",
+        "sha256": "2960f3fa91e825c5193ffc5e1e08edee5bcbdebfa1cce81b0ba946447f2c7113",
+        "bytes": 5222,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-040/light/list-64.webp"
+      },
+      {
+        "id": "AGT-041",
+        "sourceId": "AGT-041",
+        "sha256": "3c776b7269af5f1bfb15406c23e0559935fabc342a04e2508a96a99c476bb213",
+        "bytes": 4558,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-041/light/list-64.webp"
+      },
+      {
+        "id": "AGT-042",
+        "sourceId": "AGT-042",
+        "sha256": "d4465a5b592aa906994c44843e17353afe88a1b1deaae999dddfed9380b27306",
+        "bytes": 5974,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-042/light/list-64.webp"
+      },
+      {
+        "id": "AGT-043",
+        "sourceId": "AGT-043",
+        "sha256": "6c9ac96664e31a992aa1003ba5a5ee4af14a75e85aca5693a1b56b26f32d61db",
+        "bytes": 4804,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-043/light/list-64.webp"
+      },
+      {
+        "id": "AGT-044",
+        "sourceId": "AGT-044",
+        "sha256": "7c006f3fb3fd2ac0dd5e09ec1e6d67afb442b47cee18a173c6f07d52f0e5aeb3",
+        "bytes": 5030,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-044/light/list-64.webp"
+      },
+      {
+        "id": "AGT-045",
+        "sourceId": "AGT-045",
+        "sha256": "4337b69b725c0b57d178c712188cfc290606c10bba4438d9a3a4ccc0999442fe",
+        "bytes": 5756,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-045/light/list-64.webp"
+      },
+      {
+        "id": "AGT-046",
+        "sourceId": "AGT-046",
+        "sha256": "d9315681220aceabd988932bb8a7214d2607045b48435bdecd936d9ac63261d7",
+        "bytes": 5256,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-046/light/list-64.webp"
+      },
+      {
+        "id": "AGT-047",
+        "sourceId": "AGT-047",
+        "sha256": "26eb5e0fdbaeab2f815f7cc1672d152938d4f6583c939f337baf2fa3c82eab84",
+        "bytes": 6634,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-047/light/list-64.webp"
+      },
+      {
+        "id": "AGT-048",
+        "sourceId": "AGT-048",
+        "sha256": "164a058967eb5da66fa260bdc88a78aaab556b3b4bea63b2c1a8c4a471279d17",
+        "bytes": 5226,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-048/light/list-64.webp"
+      },
+      {
+        "id": "AGT-049",
+        "sourceId": "AGT-049",
+        "sha256": "1adbc8f40f56dda9cd6c79f541d8d88fce5399d7f7e2c51fb0a6d6e7bd8d91a2",
+        "bytes": 5044,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-049/light/list-64.webp"
+      },
+      {
+        "id": "AGT-050",
+        "sourceId": "AGT-050",
+        "sha256": "4f7ea2ab900899ceac6988cb07274278acb5f22147831862b2ebb00157d623cb",
+        "bytes": 4224,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/agt-050/light/list-64.webp"
+      },
+      {
+        "id": "MGT-001",
+        "sourceId": "MGMT-CEO",
+        "sha256": "c83ef075b984e784765d8279a0b15618e205662f79354d46a7a56777cc9dea5f",
+        "bytes": 4730,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/mgt-001/light/list-64.webp"
+      },
+      {
+        "id": "MGT-002",
+        "sourceId": "MGMT-CGO",
+        "sha256": "277635725997278e0c87a9cb548a37032efc1818f41ef3499f43ea71c7f71eed",
+        "bytes": 6112,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/mgt-002/light/list-64.webp"
+      },
+      {
+        "id": "MGT-003",
+        "sourceId": "MGMT-CGOV",
+        "sha256": "d73066136d8c1dec5ff3a8657d1a1ca781ae93d62a13960a8645ea98984450c2",
+        "bytes": 3926,
+        "width": 256,
+        "height": 256,
+        "path": "avatars/mgt-003/light/list-64.webp"
+      }
+    ]
+  }
+}

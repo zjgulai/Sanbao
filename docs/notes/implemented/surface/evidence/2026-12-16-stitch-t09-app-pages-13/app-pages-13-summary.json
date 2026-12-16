@@ -1,6 +1,6 @@
 {
   "schema": "sage.stitch-t09-app-pages.v1",
-  "createdAt": "2026-12-16T07:15:57.774Z",
+  "createdAt": "2026-12-16T08:41:13.990Z",
   "description": "T-09 对比扩展：13 个实机导航页 × 1280×884，baseline 校验并复用 tmp/stitch-baseline-27 全量基准缓存（缺失时现渲）+ candidate（Sage 实机 Electron 截图）+ compare v2（阳性对照 = 同尺寸另一页基准）；appPageMatch=page 仅表示导航页匹配，不构成状态验收",
   "instrument": {
     "compare": "scripts/visual-fidelity/compare.mjs",
@@ -29,8 +29,8 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-new-task-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 132187,
-        "sha256": "c7f1daaf0f43e11305c2afea069f1a3a876f097c9ccc4fb7fcbea3bb112253f2"
+        "bytes": 130552,
+        "sha256": "0e5827656c16cc54cec34a5d764399cbbcfc5efef02b557f675ea56b99ff1798"
       },
       "control": {
         "screenId": "node_8551278938256812716",
@@ -43,11 +43,11 @@
       },
       "compareExitCode": 0,
       "verdict": "passed",
-      "alignmentRatio": 1,
+      "alignmentRatio": 0.946,
       "regionsTotal": 144,
-      "regionsScored": 70,
+      "regionsScored": 74,
       "regionsMatched": 70,
-      "regionsFlat": 74,
+      "regionsFlat": 70,
       "controlAlignmentRatio": 0.914,
       "controlRegionsScored": 58,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-new-task-1280x884.json"
@@ -74,8 +74,8 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-search-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 111259,
-        "sha256": "67a7463b81b5504eaa780885ae57b9065a4e3ce9f28e7ac0e530debdab0fd731"
+        "bytes": 115813,
+        "sha256": "aa76fcc9d76bfb02e3238c4a5a944231999a898ed4494d43c2609d8f236930d7"
       },
       "control": {
         "screenId": "node_7122358522196340610",
@@ -88,11 +88,11 @@
       },
       "compareExitCode": 0,
       "verdict": "passed",
-      "alignmentRatio": 0.982,
+      "alignmentRatio": 0.965,
       "regionsTotal": 144,
-      "regionsScored": 56,
+      "regionsScored": 57,
       "regionsMatched": 55,
-      "regionsFlat": 88,
+      "regionsFlat": 87,
       "controlAlignmentRatio": 0.954,
       "controlRegionsScored": 65,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-search-1280x884.json"
@@ -119,8 +119,8 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-workflow-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 210794,
-        "sha256": "37386e87145277d6efba1274e34e68d219205d29901f72da42e1934655cb1d21"
+        "bytes": 210263,
+        "sha256": "68892229118d8707c53af943345141ab0223d72c4c76ad8a7ba017f0c19d9707"
       },
       "control": {
         "screenId": "node_7122358522196340610",
@@ -164,8 +164,8 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-experts-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 209068,
-        "sha256": "f93d42d26cfe3b9a4cc8aa7344bc9c15f316bfd53c4f3a4acf1cc6fd60938deb"
+        "bytes": 208153,
+        "sha256": "fe31201122623d4399af5c9b61843e6cc93a91f0fa583bd397347912767066ae"
       },
       "control": {
         "screenId": "node_7122358522196340610",
@@ -176,13 +176,13 @@
         "bytes": 122769,
         "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
       },
-      "compareExitCode": 1,
-      "verdict": "failed",
-      "alignmentRatio": 0.889,
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 0.909,
       "regionsTotal": 144,
-      "regionsScored": 72,
-      "regionsMatched": 64,
-      "regionsFlat": 72,
+      "regionsScored": 77,
+      "regionsMatched": 70,
+      "regionsFlat": 67,
       "controlAlignmentRatio": 0.864,
       "controlRegionsScored": 66,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-experts-1280x884.json"
@@ -209,8 +209,8 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-knowledge-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 72318,
-        "sha256": "9bf64e14981a2416b0d459c15a74697832371d8b78fe3bbbcc452ccc29f93d33"
+        "bytes": 84911,
+        "sha256": "78fb4b7e9aa2c10e493466d57802c82586cb61b3cca9ecb67b3c653130e4ccdd"
       },
       "control": {
         "screenId": "node_7122358522196340610",
@@ -223,11 +223,11 @@
       },
       "compareExitCode": 0,
       "verdict": "passed",
-      "alignmentRatio": 0.932,
+      "alignmentRatio": 0.979,
       "regionsTotal": 144,
-      "regionsScored": 44,
-      "regionsMatched": 41,
-      "regionsFlat": 100,
+      "regionsScored": 48,
+      "regionsMatched": 47,
+      "regionsFlat": 96,
       "controlAlignmentRatio": 0.845,
       "controlRegionsScored": 71,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-knowledge-1280x884.json"
@@ -254,8 +254,8 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-extensions-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 150067,
-        "sha256": "7eaf75c7f9b9cb78714da48d47ee241a1b185ac53ec28ccfb1883295e881b9ef"
+        "bytes": 150176,
+        "sha256": "549ddc5cac12f5e2fe062cdfc7a71ebdfd718986edf1e5d330784841912107dc"
       },
       "control": {
         "screenId": "node_7122358522196340610",
@@ -299,8 +299,8 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-inbox-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 56906,
-        "sha256": "85ce9228efa49d377e2de8307c9ab61e395b1b15c8530ddb97e5edb161007ded"
+        "bytes": 68697,
+        "sha256": "5c6e8d6fc854e2df4c0399122ad6a28aaf1e97af1c7d3a79c1d70aa7997eeb8c"
       },
       "control": {
         "screenId": "node_7122358522196340610",
@@ -313,11 +313,11 @@
       },
       "compareExitCode": 0,
       "verdict": "passed",
-      "alignmentRatio": 1,
+      "alignmentRatio": 0.975,
       "regionsTotal": 144,
-      "regionsScored": 34,
-      "regionsMatched": 34,
-      "regionsFlat": 110,
+      "regionsScored": 40,
+      "regionsMatched": 39,
+      "regionsFlat": 104,
       "controlAlignmentRatio": 0.915,
       "controlRegionsScored": 59,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-inbox-1280x884.json"
@@ -344,8 +344,8 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-artifacts-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 48360,
-        "sha256": "48c78d1c8f22eabbb996167815922bef0181eb7c557f6afbc04f69317f9edca5"
+        "bytes": 59175,
+        "sha256": "85c057ab0090247fb037a17cb2d433b40378addb3bcfdf4ec354366df08558ed"
       },
       "control": {
         "screenId": "node_7122358522196340610",
@@ -356,13 +356,13 @@
         "bytes": 122769,
         "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
       },
-      "compareExitCode": 0,
-      "verdict": "passed",
-      "alignmentRatio": 1,
+      "compareExitCode": 2,
+      "verdict": "invalid",
+      "alignmentRatio": 0.941,
       "regionsTotal": 144,
-      "regionsScored": 28,
-      "regionsMatched": 28,
-      "regionsFlat": 116,
+      "regionsScored": 34,
+      "regionsMatched": 32,
+      "regionsFlat": 110,
       "controlAlignmentRatio": 0.959,
       "controlRegionsScored": 49,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-artifacts-1280x884.json"
@@ -389,8 +389,8 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-automations-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 60295,
-        "sha256": "789521de36c37ec8ab6c8354196f864b479b1a5db1f9942f41380e92138f8cc2"
+        "bytes": 116045,
+        "sha256": "25ffb1b7cc988ff193aa0aed3b883b54871c5b83e21d20e76c9d3c5a59ca1cff"
       },
       "control": {
         "screenId": "node_7122358522196340610",
@@ -403,11 +403,11 @@
       },
       "compareExitCode": 0,
       "verdict": "passed",
-      "alignmentRatio": 1,
+      "alignmentRatio": 0.967,
       "regionsTotal": 144,
-      "regionsScored": 44,
-      "regionsMatched": 44,
-      "regionsFlat": 100,
+      "regionsScored": 60,
+      "regionsMatched": 58,
+      "regionsFlat": 84,
       "controlAlignmentRatio": 0.921,
       "controlRegionsScored": 63,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-automations-1280x884.json"
@@ -434,8 +434,8 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-in-progress-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 49971,
-        "sha256": "60f79855e3ebee32728a1a15d0aa95bf402e099f7316def83aab16b64a69c904"
+        "bytes": 60200,
+        "sha256": "a79a8ba56d82401d0615ad469fb6b648e9ae89b53242f60970e7284236fcfebc"
       },
       "control": {
         "screenId": "node_7122358522196340610",
@@ -450,9 +450,9 @@
       "verdict": "passed",
       "alignmentRatio": 1,
       "regionsTotal": 144,
-      "regionsScored": 31,
-      "regionsMatched": 31,
-      "regionsFlat": 113,
+      "regionsScored": 32,
+      "regionsMatched": 32,
+      "regionsFlat": 112,
       "controlAlignmentRatio": 0.98,
       "controlRegionsScored": 51,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-in-progress-1280x884.json"
@@ -479,8 +479,8 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-workspace-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 50825,
-        "sha256": "04a5de3a43bec4c3fd57c2a4b969f05b1d18f4dca98e15b980e6e5323372cee4"
+        "bytes": 58193,
+        "sha256": "0a46ce860e9e9c13f2eaf6669714b57b3348aaa0a06e67cbd3787a7c28b93801"
       },
       "control": {
         "screenId": "node_7122358522196340610",
@@ -495,9 +495,9 @@
       "verdict": "passed",
       "alignmentRatio": 1,
       "regionsTotal": 144,
-      "regionsScored": 30,
-      "regionsMatched": 30,
-      "regionsFlat": 114,
+      "regionsScored": 33,
+      "regionsMatched": 33,
+      "regionsFlat": 111,
       "controlAlignmentRatio": 0.906,
       "controlRegionsScored": 53,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-workspace-1280x884.json"
@@ -524,33 +524,33 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-all-tasks-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 48830,
-        "sha256": "9e0d981ecbdf52c584689557b63270988990d6cea090c2fe6849fcf00759fb6e"
+        "bytes": 71632,
+        "sha256": "fb02034cd38828bb594cab1bc3c23387d9496ff594ce5d806f6b8a9d11953c14"
       },
       "control": {
-        "screenId": "node_7122358522196340610",
+        "screenId": "node_16841272954448933559",
         "candidateId": null,
-        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-new-task-1280x884.png",
+        "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-experts-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 122769,
-        "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
+        "bytes": 198900,
+        "sha256": "63aeed731835decce2c6a75e2412a4a66e30e8de9d588bc618947969a229824a"
       },
-      "compareExitCode": 2,
-      "verdict": "invalid",
-      "alignmentRatio": 0.967,
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 1,
       "regionsTotal": 144,
-      "regionsScored": 30,
-      "regionsMatched": 29,
-      "regionsFlat": 114,
-      "controlAlignmentRatio": 0.977,
-      "controlRegionsScored": 44,
+      "regionsScored": 42,
+      "regionsMatched": 42,
+      "regionsFlat": 102,
+      "controlAlignmentRatio": 0.9,
+      "controlRegionsScored": 60,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-all-tasks-1280x884.json"
     },
     {
       "id": "app13-settings-billing-1280x884",
-      "screenId": "node_13479630322728804461",
-      "title": "App端 · A13 账号与设置 › 用量与账单",
+      "screenId": "node_5121386754694372002",
+      "title": "App端 · 68 设置与外观",
       "viewport": {
         "width": 1280,
         "height": 884
@@ -561,16 +561,16 @@
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/baseline-app13-settings-billing-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 123757,
-        "sha256": "7b624a667ff1730f3ac9ebcf1c09d14bfd567c576a254a5b5cf5c841f3fe46f5",
-        "sourceSha256": "1de539516fe550741ccd468b412be6273b2026df52fc582791403850ad587ddd"
+        "bytes": 147878,
+        "sha256": "be9ccae38506667fa209d77c3cb59cf6131262bee93b27b0d565ed8fb9c16859",
+        "sourceSha256": "5173d43a2815a628b16a829bd5ac2b9d9376df4116599f1b5802201ffc69b756"
       },
       "candidate": {
         "file": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/candidate-app13-settings-billing-1280x884.png",
         "width": 1280,
         "height": 884,
-        "bytes": 171916,
-        "sha256": "131937d1e27258776bcd91529678d3e503d2e8cff2c1acfcf8a3454a7beac441"
+        "bytes": 171760,
+        "sha256": "baa5daa16a9b88b291a204dd00f59f1b730a092b44e6fdebdf045b5daa29fc51"
       },
       "control": {
         "screenId": "node_7122358522196340610",
@@ -581,15 +581,15 @@
         "bytes": 122769,
         "sha256": "b1e7460081571df119cfbe5c068a03a4e0c77cc8ea06d5fc1b36481e6ee1d6be"
       },
-      "compareExitCode": 1,
-      "verdict": "failed",
-      "alignmentRatio": 0.896,
+      "compareExitCode": 0,
+      "verdict": "passed",
+      "alignmentRatio": 0.979,
       "regionsTotal": 144,
-      "regionsScored": 67,
-      "regionsMatched": 60,
-      "regionsFlat": 77,
-      "controlAlignmentRatio": 0.879,
-      "controlRegionsScored": 58,
+      "regionsScored": 97,
+      "regionsMatched": 95,
+      "regionsFlat": 47,
+      "controlAlignmentRatio": 0.942,
+      "controlRegionsScored": 69,
       "compareFile": "docs/notes/implemented/surface/evidence/2026-12-16-stitch-t09-app-pages-13/compare-app13-settings-billing-1280x884.json"
     }
   ]

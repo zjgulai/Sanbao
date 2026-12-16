@@ -537,6 +537,7 @@ export function DesktopPage({
     return <DesktopLocaleProvider locale={locale}><LoginPage busy={accountBusy || loginConverging} notice={notice}
       onLogin={() => { void actOnAccount('login') }}
       onLocalByok={() => { void actOnAccount('local-byok') }}
+      trialAvailable={accountRead.kind === 'read' && accountRead.state.trialActive}
       onTrial={() => setTrialEntry(true)} /></DesktopLocaleProvider>
   }
   if (shellGate === 'onboarding') {

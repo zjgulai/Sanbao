@@ -37,7 +37,7 @@ const cleanups: Array<() => void> = []
 const unavailableBootstrap = async (): Promise<DesktopBootstrapRead> => ({ kind: 'unavailable', code: null })
 const signedOutBootstrap = async (): Promise<DesktopBootstrapRead> => ({
   kind: 'read',
-  state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' },
+  state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable', trialActive: true },
 })
 const unavailablePreferences = { kind: 'unavailable' as const, code: null }
 const inertPreferencesController: DevicePreferencesController = {
@@ -133,7 +133,7 @@ describe('S001 登录页', () => {
   it('renders the locked copy and fires login/trial through explicit clicks only', async () => {
     const onLogin = vi.fn()
     const onTrial = vi.fn()
-    const container = mountElement(createElement(LoginPage, { busy: false, notice: null, onLogin, onTrial }))
+    const container = mountElement(createElement(LoginPage, { busy: false, notice: null, onLogin, onTrial, trialAvailable: true }))
     expect(container.querySelector('[data-sage-screen="S001"]')).not.toBeNull()
     expect(container.textContent).toContain('登录 Sage')
     expect(container.textContent).toContain('跨境卖家的 AI 经营助手多岗位专家协同工作台')
@@ -154,11 +154,25 @@ describe('S001 登录页', () => {
 
   it('disables the login CTA while the OIDC act is in flight and surfaces the notice', async () => {
     const container = mountElement(createElement(LoginPage, {
-      busy: true, notice: '登录未受理（idp-unreachable）；本地状态未改变。', onLogin: vi.fn(), onTrial: vi.fn(),
+      busy: true, notice: '登录未受理（idp-unreachable）；本地状态未改变。', onLogin: vi.fn(), onTrial: vi.fn(), trialAvailable: true,
     }))
     const cta = button(container, '等待浏览器授权…')
     expect(cta.disabled).toBe(true)
     expect(container.querySelector('[role="status"]')?.textContent).toContain('idp-unreachable')
+  })
+
+  it('hides trial entry and guides login when the build has no active trial identity', () => {
+    const onTrial = vi.fn()
+    const container = mountElement(createElement(LoginPage, {
+      busy: false, notice: null, onLogin: vi.fn(), onTrial, trialAvailable: false,
+    }))
+    expect(container.textContent).not.toContain('先试用，不登录')
+    expect(container.textContent).not.toContain('或先在这台电脑上试用')
+    expect(container.textContent).toContain('登录你的 Sage 账号，或使用本机密钥直连。')
+    expect(container.textContent).toContain('本机版本不提供免登录试用')
+    expect(container.textContent).toContain('使用本机密钥直连')
+    expect(container.querySelector('[aria-label="先试用，不登录"]')).toBeNull()
+    expect(onTrial).not.toHaveBeenCalled()
   })
 })
 

@@ -123,7 +123,7 @@ describe('Wave D UI: SettingsUpdaterSection, AccountEntry updater, and DesktopLo
     })
     const root = await mount(createElement(AccountEntry, {
       account: {
-        read: { kind: 'read', state: { runtime: 'ready', auth: 'signed-in', theme: 'light', density: 'comfortable' } },
+        read: { kind: 'read', state: { runtime: 'ready', auth: 'signed-in', theme: 'light', density: 'comfortable', trialActive: false } },
         busy: false,
         onAction: async () => {},
         onRefresh: async () => {},

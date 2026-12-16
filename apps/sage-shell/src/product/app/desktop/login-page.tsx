@@ -74,18 +74,20 @@ export async function runDesktopAccountAction(input: {
   }
 }
 
-export function LoginPage({ busy, notice, onLogin, onLocalByok, onTrial }: {
+export function LoginPage({ busy, notice, onLogin, onLocalByok, onTrial, trialAvailable = false }: {
   readonly busy: boolean
   readonly notice: string | null
   readonly onLogin: () => void
   readonly onLocalByok?: () => void
-  readonly onTrial: () => void
+  readonly onTrial?: () => void
+  /** ADR-0371: only a build with the local trial identity active may offer trial entry. */
+  readonly trialAvailable?: boolean
 }): ReactNode {
   const copy = useDesktopCopy()
   return <FirstRunFrame screen="S001" className="login-page">
     <div className="first-run-panel">
       <h1>{copy.firstRun.loginTitle}</h1>
-      <p className="first-run-lede">{copy.firstRun.loginSubtitle}</p>
+      <p className="first-run-lede">{trialAvailable ? copy.firstRun.loginSubtitle : copy.firstRun.loginSubtitleSignInOnly}</p>
       <button type="button" className="login-primary" aria-label={copy.firstRun.loginAction} disabled={busy} onClick={onLogin}>
         <Icon name="user" size={18} />
         {busy ? copy.firstRun.loginWaiting : copy.firstRun.loginAction}
@@ -98,10 +100,16 @@ export function LoginPage({ busy, notice, onLogin, onLocalByok, onTrial }: {
           {copy.firstRun.localByokAction}
         </button>
       ) : null}
-      <button type="button" className="login-trial" aria-label="先试用，不登录" onClick={onTrial}>
-        {copy.firstRun.trialAction}
-      </button>
-      <p className="login-hint">{`试用身份的任务和${PRODUCT_CLAIMS.dataLocality}`}</p>
+      {trialAvailable && onTrial !== undefined ? (
+        <>
+          <button type="button" className="login-trial" aria-label="先试用，不登录" onClick={onTrial}>
+            {copy.firstRun.trialAction}
+          </button>
+          <p className="login-hint">{`试用身份的任务和${PRODUCT_CLAIMS.dataLocality}`}</p>
+        </>
+      ) : (
+        <p className="login-hint">{copy.firstRun.trialUnavailableHint}</p>
+      )}
       <p className="login-terms">继续即表示同意《服务条款》与《隐私政策》。</p>
     </div>
   </FirstRunFrame>

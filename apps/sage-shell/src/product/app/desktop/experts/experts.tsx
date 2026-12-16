@@ -6,7 +6,7 @@ import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.gen
 import type { DesktopMatterList, DesktopReadoutKnowledge } from '../client/client.js'
 import type { DesktopAgentPresetMetrics } from '../settings/route-metrics-parsers.js'
 import { readDesktopMcpServers, type DesktopMcpServer } from '../extensions/mcp-actions.js'
-import { fetchCustomExperts, type CustomExpertEntry } from './expert-directory.js'
+import { fetchCustomExperts, fetchExpertTeams, type CustomExpertEntry } from './expert-directory.js'
 import { resolveActiveExpertKnowledgeBaseIds } from './expert-kb-bridge.js'
 import { ExpertProfileView, KIND_LABEL, type ProfileTab } from './expert-profile-view.js'
 import { EXPERT_RUNTIME_LABEL, expertRuntimeState, resolveExpertPresetMetric, type DesktopExpertRoster } from './expert-runtime-state.js'
@@ -61,6 +61,8 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind'] | 'custom'>('all')
   const [domain, setDomain] = useState('all')
   const [scenarioFilter, setScenarioFilter] = useState<'all' | BusinessScenarioId>('all')
+  const [scenarioOpen, setScenarioOpen] = useState(false)
+  const [teamCount, setTeamCount] = useState(0)
   const [selectedExpertId, setSelectedExpertId] = useState<string | null>(initialExpertId ?? null)
   const [profileTab, setProfileTab] = useState<ProfileTab>('overview')
   const [createNoticeOpen, setCreateNoticeOpen] = useState(false)
@@ -95,6 +97,9 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
       setCustomExperts((current) => current.length === rows.length
         && current.every((entry, index) => entry.expertId === rows[index]?.expertId) ? current : rows)
     })
+    if (onOpenTeams !== undefined) {
+      void fetchExpertTeams().then((rows) => { if (live) setTeamCount(rows.length) })
+    }
     return () => { live = false }
   }, [])
 
@@ -133,6 +138,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
     title: entry.role,
     mission: entry.duty,
     personality: entry.style,
+    traits: entry.skills.slice(0, 2),
     avatar: '',
     designStatus: 'design_only',
   }))
@@ -158,7 +164,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
     if (scenarioFilter !== 'all' && !listScenariosForExpert(expert.id).some((entry) => entry.category.id === scenarioFilter)) {
       return false
     }
-    return [expert.id, expert.alias, expert.title, expert.mission, expert.group, expert.personality]
+    return [expert.id, expert.alias, expert.title, expert.mission, expert.group, expert.personality, ...(expert.traits ?? [])]
       .some(value => value?.toLocaleLowerCase().includes(q))
   })
   const managers = directoryExperts.filter((expert) => expert.roleKind === 'MGT').length
@@ -173,12 +179,21 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
       ? [...acc, { label, members: [expert] }]
       : acc.map((section) => section.label === label ? { ...section, members: [...section.members, expert] } : section)
   }, [])
+  const filterNames = locale === 'en'
+    ? { all: 'All', mgt: 'Management', agt: 'Specialists', custom: 'Created', teams: 'Teams' }
+    : { all: '全部', mgt: '管理身份', agt: '岗位专家', custom: '我创建的', teams: '协作团队' }
   const filters = [
-    { kind: 'all', label: `全部 ${total}` },
-    { kind: 'MGT', label: `管理身份 ${managers}` },
-    { kind: 'AGT', label: `岗位专家 ${agents}` },
-    { kind: 'custom', label: `我创建的 ${customExperts.length}` },
+    { kind: 'all', name: filterNames.all, count: total, label: `${filterNames.all} ${total}` },
+    { kind: 'MGT', name: filterNames.mgt, count: managers, label: `${filterNames.mgt} ${managers}` },
+    { kind: 'AGT', name: filterNames.agt, count: agents, label: `${filterNames.agt} ${agents}` },
+    { kind: 'custom', name: filterNames.custom, count: customExperts.length, label: `${filterNames.custom} ${customExperts.length}` },
   ] as const
+  const activeScenario = scenarioFilter === 'all'
+    ? undefined
+    : BUSINESS_SCENARIO_CATEGORIES.find((category) => category.id === scenarioFilter)
+  const scenarioPillLabel = activeScenario === undefined
+    ? copy.scenarios.allScenarios
+    : (locale === 'en' ? activeScenario.shortNameEn : activeScenario.nameZh)
 
   const selectedExpert = selectedExpertId === null
     ? undefined
@@ -212,140 +227,181 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
   const filtering = query.trim() !== '' || kind !== 'all' || domain !== 'all' || scenarioFilter !== 'all'
 
   return <section className="experts-page" aria-label="专家">
-    <PageHeader
-      title="专家"
-      count={`内置专家 ${builtinTotal}${customExperts.length === 0 ? '' : ` · 自建 ${customExperts.length}`}`}
-      subtitle={copy.experts.directorySubtitle}
-      subtitleId="expert-catalogue-note"
-      secondaryActions={<div className="experts-header-actions" ref={createRootRef}>
-        {onAskAssistant === undefined ? null
-          : <button type="button" className="text-button" aria-label="去问 Sage 助手" onClick={onAskAssistant}>去问 Sage 助手</button>}
-        {onOpenTeams === undefined ? null
-          : <button type="button" className="text-button" aria-label="专家团队" onClick={onOpenTeams}>团队</button>}
-        {onOpenNetwork === undefined ? null
-          : <button type="button" className="text-button" aria-label="专家协作网络" onClick={onOpenNetwork}>协作网络</button>}
-        {onCreateExpert !== undefined
-          ? <button ref={createTriggerRef} type="button" className="sg-create"
-            aria-label="新建专家" aria-describedby="expert-catalogue-note" onClick={onCreateExpert}>
-            <Icon name="plus" size={18} />新建专家
-          </button>
-          : <>
-            <button ref={createTriggerRef} type="button" className="sg-create"
-              aria-label="新建专家" aria-expanded={createNoticeOpen} aria-controls="expert-create-notice"
-              aria-describedby="expert-catalogue-note"
-              onClick={() => setCreateNoticeOpen((open) => !open)}
-              onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
-                if (event.key === 'Escape' && createNoticeOpen) {
-                  event.preventDefault()
-                  setCreateNoticeOpen(false)
-                }
-              }}>
+    <div className="experts-header-block">
+      <PageHeader
+        title="专家"
+        count={`内置专家 ${builtinTotal}${customExperts.length === 0 ? '' : ` · 自建 ${customExperts.length}`}`}
+        subtitle={copy.experts.directorySubtitle}
+        subtitleId="expert-catalogue-note"
+        className="experts-header"
+        secondaryActions={<div className="experts-header-actions" ref={createRootRef}>
+          <label className="experts-search sg-input-wrap">
+            <span className="sg-sr-only">搜索专家</span>
+            <Icon name="search" size={16} />
+            <input ref={searchInputRef} type="search" aria-label="搜索专家" placeholder="搜索名称、职责或技能"
+              value={query} onChange={event => setQuery(event.currentTarget.value)} />
+          </label>
+          {onOpenNetwork === undefined ? null
+            : <button type="button" className="text-button" aria-label="专家协作网络" onClick={onOpenNetwork}>协作网络</button>}
+          {onCreateExpert !== undefined
+            ? <button ref={createTriggerRef} type="button" className="sg-create"
+              aria-label="新建专家" aria-describedby="expert-catalogue-note" onClick={onCreateExpert}>
               <Icon name="plus" size={18} />新建专家
             </button>
-            {createNoticeOpen
-              ? <section className="sg-popover" id="expert-create-notice" role="status" aria-label="新建专家说明">
-                <strong>暂未开放</strong>
-                <p>可先与内置专家对话。</p>
-              </section>
-              : null}
-          </>}
-      </div>}
-    />
-    <div className="sg-facet-row" role="group" aria-label={locale === 'en' ? 'Filter experts by business scenario' : '按经营场景筛选专家'}>
-      <button
-        type="button"
-        className="sg-facet-chip"
-        aria-pressed={scenarioFilter === 'all'}
-        onClick={() => setScenarioFilter('all')}>
-        {copy.scenarios.allScenarios}
-      </button>
-      {BUSINESS_SCENARIO_CATEGORIES.map((category) => (
-        <button
-          key={category.id}
-          type="button"
-          className="sg-facet-chip"
-          aria-pressed={scenarioFilter === category.id}
-          onClick={() => setScenarioFilter(category.id)}>
-          {locale === 'en' ? category.shortNameEn : category.nameZh}
-        </button>
-      ))}
-    </div>
-    <div className="experts-tools sg-toolbar">
-      <div className="experts-filters sg-tabs" role="group" aria-label="专家类别">
-        {filters.map(filter => <button key={filter.kind} type="button" className="text-button"
-          aria-pressed={kind === filter.kind}
-          onClick={() => { setKind(filter.kind); if (filter.kind === 'MGT' || filter.kind === 'custom') setDomain('all') }}>{filter.label}</button>)}
-      </div>
-      <div className="experts-tools-side">
-        <label className="experts-search sg-input-wrap">
-        <span className="sg-sr-only">搜索专家</span>
-        <Icon name="search" size={18} />
-        <input ref={searchInputRef} type="search" aria-label="搜索专家" placeholder="搜索名称、岗位或使命"
-          value={query} onChange={event => setQuery(event.currentTarget.value)} />
-        </label>
-        {/* 域筛选排在搜索之后进 tab 序（视觉上仍在左侧，靠 CSS order），保持既有键盘契约。 */}
-        {domainOptions.length === 0 ? null
-          : <select className="experts-domain-filter" aria-label="按经营域筛选" value={domain}
-            onChange={(event) => setDomain(event.target.value)}>
-            <option value="all">全部经营域</option>
-            {domainOptions.map((item) => <option key={item.group} value={item.group}>{item.group}（{item.count}）</option>)}
-          </select>}
-      </div>
-    </div>
-    <p className={filtering ? 'experts-result-count' : 'experts-result-count sg-sr-only'} role="status" aria-live="polite">显示 {experts.length} 位专家</p>
-    {experts.length === 0
-      ? <div className="experts-empty sg-empty">
-        <Icon name="search" size={32} />
-        <h3>没有匹配的专家</h3>
-        <p>试试其他名称、岗位或使命。</p>
-        <button type="button" className="text-button sg-button-secondary"
-          aria-label="清空搜索" onClick={() => { setQuery(''); setKind('all'); setDomain('all'); setScenarioFilter('all') }}>清空搜索</button>
-      </div>
-      : <div className="experts-sections" aria-label="专家目录">
-        {expertSections.map((section) => <section key={section.label} className="experts-group" aria-label={section.label}>
-          <h2 className="experts-group-title">{section.label}<span className="extensions-count">{section.members.length}</span></h2>
-          <ul className="experts-grid" aria-label={`${section.label}专家`}>
-        {section.members.map(expert => {
-          const presetMetric = resolveExpertPresetMetric(expert.id, agentPresetMetrics)
-          return <li className="expert-card sg-employee-card" key={expert.id} data-expert-id={expert.id} data-role-kind={expert.roleKind}
-            onClick={(event) => {
-              // 卡片主体进入资料页；卡内按钮（对话、头像）各有自己的动作，不重复触发。
-              if ((event.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"], [role="link"]') !== null) return
-              setProfileTab('overview'); setSelectedExpertId(expert.id)
-            }}>
-            <div className="sg-identity">
-              <button type="button" className="sg-avatar expert-directory-avatar"
-                aria-label={`查看${expert.alias}资料`}
-                onClick={() => { setProfileTab('overview'); setSelectedExpertId(expert.id) }}>
-                {customIds.has(expert.id)
-                  ? <span className="expert-avatar-initial" aria-hidden="true">{expert.alias.slice(0, 1)}</span>
-                  : <img className="expert-avatar" src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt="" width={48} height={48} decoding="async" />}
+            : <>
+              <button ref={createTriggerRef} type="button" className="sg-create"
+                aria-label="新建专家" aria-expanded={createNoticeOpen} aria-controls="expert-create-notice"
+                aria-describedby="expert-catalogue-note"
+                onClick={() => setCreateNoticeOpen((open) => !open)}
+                onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
+                  if (event.key === 'Escape' && createNoticeOpen) {
+                    event.preventDefault()
+                    setCreateNoticeOpen(false)
+                  }
+                }}>
+                <Icon name="plus" size={18} />新建专家
               </button>
-              <div className="sg-identity-text">
-                <h2 className="expert-role-heading">{expert.title}</h2>
-                <div className="expert-alias sg-employee-name">{expert.alias}</div>
-                <span className="expert-title sg-sr-only">{customIds.has(expert.id) ? '自建专家' : KIND_LABEL[expert.roleKind]} · {expert.title}</span>
+              {createNoticeOpen
+                ? <section className="sg-popover" id="expert-create-notice" role="status" aria-label="新建专家说明">
+                  <strong>暂未开放</strong>
+                  <p>可先与内置专家对话。</p>
+                </section>
+                : null}
+            </>}
+        </div>}
+      />
+      <div className="experts-tabs-row">
+        <div className="experts-filters sg-tabs" role="group" aria-label="专家类别">
+          {filters.map(filter => <button key={filter.kind} type="button" className="experts-filter-tab"
+            aria-label={filter.label}
+            aria-pressed={kind === filter.kind}
+            onClick={() => { setKind(filter.kind); if (filter.kind === 'MGT' || filter.kind === 'custom') setDomain('all') }}>
+            <span>{filter.name}</span>
+            <span className="experts-filter-count">{filter.count}</span>
+          </button>)}
+          {onOpenTeams === undefined ? null
+            : <button type="button" className="experts-filter-tab" aria-label="专家团队" onClick={onOpenTeams}>
+              <span>{filterNames.teams}</span>
+              <span className="experts-filter-count">{teamCount}</span>
+            </button>}
+        </div>
+        <div className="experts-tools-side">
+          <div className="experts-scenario-filter">
+            <button type="button" className="experts-filter-pill" aria-expanded={scenarioOpen}
+              aria-haspopup="true" onClick={() => setScenarioOpen((open) => !open)}>
+              {locale === 'en' ? `Scenario: ${scenarioPillLabel}` : `场景：${scenarioPillLabel}`}
+            </button>
+            <div className="experts-scenario-popover" hidden={!scenarioOpen}>
+              <div className="sg-facet-row" role="group"
+                aria-label={locale === 'en' ? 'Filter experts by business scenario' : '按经营场景筛选专家'}>
+                <button type="button" className="sg-facet-chip" aria-pressed={scenarioFilter === 'all'}
+                  onClick={() => { setScenarioFilter('all'); setScenarioOpen(false) }}>
+                  {copy.scenarios.allScenarios}
+                </button>
+                {BUSINESS_SCENARIO_CATEGORIES.map((category) => (
+                  <button key={category.id} type="button" className="sg-facet-chip"
+                    aria-pressed={scenarioFilter === category.id}
+                    onClick={() => { setScenarioFilter(category.id); setScenarioOpen(false) }}>
+                    {locale === 'en' ? category.shortNameEn : category.nameZh}
+                  </button>
+                ))}
               </div>
             </div>
-            <p className="expert-mission sg-mission">{expert.mission}</p>
-            <div className="expert-actions">
-              <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(expert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(expert.id, expertRoster)]}</span>
-              {presetMetric !== null && presetMetric.turns > 0 ? <span className="sg-tag">{`${String(presetMetric.turns)} 轮`}</span> : null}
-              <button type="button" className="sg-button"
-                disabled={onStartChat === undefined}
-                aria-label={`与 ${expert.alias} 对话`}
-                aria-describedby="expert-catalogue-note"
-                onClick={() => {
-                  const ids = resolveActiveExpertKnowledgeBaseIds(expert.id, readoutKnowledge)
-                  onStartChat?.(expert, buildExpertAssignmentPrompt(expert), EXPERT_PRESET_BUNDLES[expert.id]?.presetId, ...(ids.length === 0 ? [] : [ids]))
-                }}>
-                <Icon name="chat" size={18} />对话
-              </button>
+          </div>
+          {domainOptions.length === 0 ? null
+            : <label className="experts-domain-pill">
+              <span>{locale === 'en' ? 'Domain:' : '领域：'}</span>
+              <select className="experts-domain-filter" aria-label="按经营域筛选" value={domain}
+                onChange={(event) => setDomain(event.target.value)}>
+                <option value="all">全部经营域</option>
+                {domainOptions.map((item) => <option key={item.group} value={item.group}>{item.group}（{item.count}）</option>)}
+              </select>
+            </label>}
+        </div>
+      </div>
+    </div>
+    <div className="experts-body">
+      <section className="sg-assistant-card" aria-label={locale === 'en' ? 'Sage Assistant' : 'Sage 助手'}>
+        <div className="sg-assistant-main">
+          <div className="sg-assistant-avatar" aria-hidden="true">S</div>
+          <div className="sg-assistant-copy">
+            <div className="sg-assistant-title-row">
+              <h2>{locale === 'en' ? 'Sage Assistant' : 'Sage 助手'}</h2>
+              <span className="sg-assistant-badge">{locale === 'en' ? 'Fallback lead' : '兜底主责'}</span>
             </div>
-          </li>
-        })}
-          </ul>
-        </section>)}
-      </div>}
+            <p>{locale === 'en'
+              ? "Not sure who to ask? Hand it to me: I clarify the goal, split the task, and invite the right specialists."
+              : '不确定找谁时交给我：理解需求、拆解任务，再邀请合适的专家。'}</p>
+          </div>
+        </div>
+        <button type="button" className="sg-button sg-assistant-chat"
+          aria-label={locale === 'en' ? 'Ask Sage Assistant' : '去问 Sage 助手'}
+          disabled={onAskAssistant === undefined}
+          onClick={onAskAssistant}>
+          {locale === 'en' ? 'Chat' : '对话'}
+        </button>
+      </section>
+      <p className={filtering ? 'experts-result-count' : 'experts-result-count sg-sr-only'} role="status" aria-live="polite">显示 {experts.length} 位专家</p>
+      {experts.length === 0
+        ? <div className="experts-empty sg-empty">
+          <Icon name="search" size={32} />
+          <h3>没有匹配的专家</h3>
+          <p>试试其他名称、岗位或使命。</p>
+          <button type="button" className="text-button sg-button-secondary"
+            aria-label="清空搜索" onClick={() => { setQuery(''); setKind('all'); setDomain('all'); setScenarioFilter('all') }}>清空搜索</button>
+        </div>
+        : <div className="experts-sections" aria-label="专家目录">
+          {expertSections.map((section) => <section key={section.label} className="experts-group" aria-label={section.label}>
+            <h2 className="experts-group-title">{section.label}<span className="experts-group-count">{section.members.length} 位</span></h2>
+            <ul className="experts-grid" aria-label={`${section.label}专家`}>
+              {section.members.map(expert => {
+                const presetMetric = resolveExpertPresetMetric(expert.id, agentPresetMetrics)
+                const traits = expert.traits ?? []
+                return <li className="expert-card sg-employee-card" key={expert.id} data-expert-id={expert.id} data-role-kind={expert.roleKind}
+                  onClick={(event) => {
+                    if ((event.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"], [role="link"]') !== null) return
+                    setProfileTab('overview'); setSelectedExpertId(expert.id)
+                  }}>
+                  <div className="expert-card-main">
+                    <div className="sg-identity">
+                      <button type="button" className="sg-avatar expert-directory-avatar"
+                        aria-label={`查看${expert.alias}资料`}
+                        onClick={() => { setProfileTab('overview'); setSelectedExpertId(expert.id) }}>
+                        {customIds.has(expert.id)
+                          ? <span className="expert-avatar-initial" aria-hidden="true">{expert.alias.slice(0, 1)}</span>
+                          : <img className="expert-avatar" src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt="" width={32} height={32} decoding="async" />}
+                      </button>
+                      <div className="sg-identity-text">
+                        <h3 className="expert-role-heading">{expert.alias}</h3>
+                        <span className="expert-role-caption expert-alias sg-employee-name">{expert.title}</span>
+                        <span className="expert-title sg-sr-only">{customIds.has(expert.id) ? '自建专家' : KIND_LABEL[expert.roleKind]} · {expert.title}</span>
+                      </div>
+                    </div>
+                    <p className="expert-mission sg-mission">{expert.mission}</p>
+                    {traits.length === 0 ? null
+                      : <div className="sg-traits expert-traits" role="group" aria-label={`${expert.alias}能力标签`}>
+                        {traits.map(trait => <span key={trait} className="sg-trait">{trait}</span>)}
+                      </div>}
+                  </div>
+                  <div className="expert-actions">
+                    <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(expert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(expert.id, expertRoster)]}</span>
+                    {presetMetric !== null && presetMetric.turns > 0 ? <span className="sg-tag expert-turn-tag">{`${String(presetMetric.turns)} 轮`}</span> : null}
+                    <button type="button" className="sg-button expert-chat-button"
+                      disabled={onStartChat === undefined}
+                      aria-label={`与 ${expert.alias} 对话`}
+                      aria-describedby="expert-catalogue-note"
+                      onClick={() => {
+                        const ids = resolveActiveExpertKnowledgeBaseIds(expert.id, readoutKnowledge)
+                        onStartChat?.(expert, buildExpertAssignmentPrompt(expert), EXPERT_PRESET_BUNDLES[expert.id]?.presetId, ...(ids.length === 0 ? [] : [ids]))
+                      }}>
+                      <Icon name="chat" size={16} />对话
+                    </button>
+                  </div>
+                </li>
+              })}
+            </ul>
+          </section>)}
+        </div>}
+    </div>
   </section>
 }

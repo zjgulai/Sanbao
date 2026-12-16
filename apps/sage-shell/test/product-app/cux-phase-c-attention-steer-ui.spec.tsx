@@ -20,7 +20,7 @@ const cleanups: Array<() => void> = []
 
 const signedInBootstrap = async (): Promise<DesktopBootstrapRead> => ({
   kind: 'read',
-  state: { runtime: 'ready', auth: 'signed-in', theme: 'system', density: 'comfortable' },
+  state: { runtime: 'ready', auth: 'signed-in', theme: 'system', density: 'comfortable', trialActive: false },
 })
 
 const unavailableBootstrap = async (): Promise<DesktopBootstrapRead> => ({

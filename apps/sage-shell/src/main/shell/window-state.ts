@@ -10,8 +10,8 @@ import { dirname } from 'node:path'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 export const WINDOW_STATE_SCHEMA_VERSION = 'sage.window-state.v1'
-export const DEFAULT_WINDOW_WIDTH = 1280
-export const DEFAULT_WINDOW_HEIGHT = 840
+export const DEFAULT_WINDOW_WIDTH = 1440
+export const DEFAULT_WINDOW_HEIGHT = 900
 export const MIN_WINDOW_WIDTH = 800
 export const MIN_WINDOW_HEIGHT = 600
 const MAX_WINDOW_STATE_BYTES = 4_096
@@ -202,16 +202,28 @@ export function attachWindowStatePersistence(deps: {
   let disposed = false
 
   const saved = readWindowState(deps.file)
-  if (saved !== null && !deps.window.isDestroyed()) {
+  if (!deps.window.isDestroyed()) {
     try {
       const displays = deps.screen.getAllDisplays()
-      const matched = displays.length > 0 ? deps.screen.getDisplayMatching(saved.bounds) : null
-      const clamped = clampWindowBounds(saved.bounds, displays, matched)
-      deps.window.setBounds(clamped)
-      if (saved.maximized) {
-        deps.window.once('ready-to-show', () => {
-          if (!deps.window.isDestroyed()) deps.window.maximize()
-        })
+      if (saved !== null) {
+        const matched = displays.length > 0 ? deps.screen.getDisplayMatching(saved.bounds) : null
+        const clamped = clampWindowBounds(saved.bounds, displays, matched)
+        deps.window.setBounds(clamped)
+        if (saved.maximized) {
+          deps.window.once('ready-to-show', () => {
+            if (!deps.window.isDestroyed()) deps.window.maximize()
+          })
+        }
+      } else if (displays.length > 0) {
+        // First launch has no saved bounds: clamp the 1440x900 default onto the live display
+        // workArea (a 1440x900 MacBook workArea is shorter than the window) before showing.
+        const current = deps.window.getBounds()
+        const matched = deps.screen.getDisplayMatching(current)
+        const clamped = clampWindowBounds(current, displays, matched)
+        if (clamped.x !== current.x || clamped.y !== current.y
+          || clamped.width !== current.width || clamped.height !== current.height) {
+          deps.window.setBounds(clamped)
+        }
       }
     } catch {
       // Best-effort restore: fall back to default window creation bounds.

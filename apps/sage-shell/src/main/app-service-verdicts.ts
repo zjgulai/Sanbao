@@ -32,7 +32,7 @@ export function collaborationRejectionBody(
 export function isLocalSystemBootstrapState(value: unknown): value is LocalSystemBootstrapState {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  if (!hasExactKeys(record, ['auth', 'display', 'identityFailure', 'runtime'])) return false
+  if (!hasExactKeys(record, ['auth', 'display', 'identityFailure', 'runtime', 'trialActive'])) return false
   const runtime = record.runtime as { readonly status?: unknown } | null | undefined
   const auth = record.auth as { readonly status?: unknown } | null | undefined
   const display = record.display as { readonly theme?: unknown, readonly density?: unknown } | null | undefined
@@ -49,6 +49,7 @@ export function isLocalSystemBootstrapState(value: unknown): value is LocalSyste
     && (record.identityFailure === null
       || record.identityFailure === 'identity-refresh-unavailable'
       || record.identityFailure === 'identity-refresh-rejected')
+    && typeof record.trialActive === 'boolean'
 }
 /** QDR.P07: the collaboration write receipt. Exact keys, a store-stamped time, and a status from
  *  the closed set — nothing the store did not itself produce. */

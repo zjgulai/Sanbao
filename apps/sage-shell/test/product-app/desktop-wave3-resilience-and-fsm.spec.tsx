@@ -376,17 +376,17 @@ describe('UX-W3-4: optimistic local toggles with rollback & sidebar/page overlay
 
     // Verify shell gate priority: login > onboarding > shell.
     expect(deriveDesktopShellGate({
-      accountRead: { kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' } },
+      accountRead: { kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable', trialActive: true } },
       trialEntry: false,
       onboardingGate: 'show',
     })).toBe('login')
     expect(deriveDesktopShellGate({
-      accountRead: { kind: 'read', state: { runtime: 'ready', auth: 'signed-in', theme: 'system', density: 'comfortable' } },
+      accountRead: { kind: 'read', state: { runtime: 'ready', auth: 'signed-in', theme: 'system', density: 'comfortable', trialActive: true } },
       trialEntry: false,
       onboardingGate: 'show',
     })).toBe('onboarding')
     expect(deriveDesktopShellGate({
-      accountRead: { kind: 'read', state: { runtime: 'ready', auth: 'signed-in', theme: 'system', density: 'comfortable' } },
+      accountRead: { kind: 'read', state: { runtime: 'ready', auth: 'signed-in', theme: 'system', density: 'comfortable', trialActive: true } },
       trialEntry: false,
       onboardingGate: 'hide',
     })).toBe('shell')

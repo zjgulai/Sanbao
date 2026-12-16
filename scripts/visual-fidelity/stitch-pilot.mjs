@@ -266,7 +266,7 @@ function main() {
     const probeTargets = suite.controlProbes.length === 0
       ? baseTargets
       : [baseTargets[0], ...suite.controlProbes, ...baseTargets.slice(1)]
-    const probeEnv = { ...process.env, SAGE_ROOT: root, SAGE_PILOT_OUT: outDir, SAGE_PILOT_TARGETS: JSON.stringify(probeTargets) }
+    const probeEnv = { ...process.env, SAGE_ROOT: root, SAGE_PILOT_OUT: outDir, SAGE_PILOT_TARGETS: JSON.stringify(probeTargets), SAGE_TRIAL_MODE: '1' }
     delete probeEnv.ELECTRON_RUN_AS_NODE
     const probe = run(electronBin, [probePath], { cwd: shellRoot, env: probeEnv, timeout: 300_000 })
     if (probe.status !== 0) {

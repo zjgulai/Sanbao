@@ -3171,6 +3171,8 @@ export interface LocalSystemBootstrapState {
   readonly display: { readonly theme: 'light' | 'dark' | 'system', readonly density: 'comfortable' | 'compact' }
   /** A3: the last failed auto-refresh, non-secret. Signed-out plus this notice asks for a re-login. */
   readonly identityFailure: 'identity-refresh-unavailable' | 'identity-refresh-rejected' | null
+  /** ADR-0371: true only when this build runs with the local trial identity active. */
+  readonly trialActive: boolean
 }
 
 /** Ticket 005 (US-012/013): one transcript entry. `echo` rows are this device's own accepted

@@ -58,6 +58,8 @@ export interface SageAppServiceOptions {
   readonly cloudCommerceAction?: (action: import('../appservice/cloud-commerce-contracts.js').CloudCommerceAction) => Promise<Response>
   readonly vault: TokenVault
   readonly adapter: OidcAdapter
+  /** ADR-0371: build-scoped trial identity fact exposed through the device bootstrap DTO. */
+  readonly trialActive?: boolean
   /** AUTH-02A: request-local caller and main-owned active context. Neither may be reconstructed
    * from renderer fields, draft recency, Host state, or an earlier request. */
   readonly callerBinding?: CallerBinding | null
