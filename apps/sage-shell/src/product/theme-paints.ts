@@ -25,8 +25,8 @@ export const SAGE_APPROVED_PAINTS: Readonly<Record<MatrixStyle, Readonly<Record<
     dark: { canvas: '#0e0d0c', sidebar: '#161412', ink: '#f3f0ea', muted: '#bdb6aa', 'canvas-tertiary': '#9c9589', success: '#5bb98c', warning: '#e0a458', primary: '#f3f0ea', 'primary-text': '#111111', unread: '#f25f71', 'unread-text': '#111111', attachment: '#2b2722', link: '#f3f0ea', 'field-border': '#f3f0ea' },
   },
   'comfortable-legible': {
-    light: { canvas: '#ffffff', sidebar: '#f2f6f6', ink: '#0c1416', muted: '#3e4a48', 'canvas-tertiary': '#4e5f5c', success: '#2e7d5b', warning: '#9a5b13', primary: '#0f5e6b', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#efeee8', link: '#0f5e6b', 'field-border': '#0f5e6b' },
-    dark: { canvas: '#0c1416', sidebar: '#111c1e', ink: '#eaf1f0', muted: '#b7c6c4', 'canvas-tertiary': '#97a9a7', success: '#5bb98c', warning: '#e0a458', primary: '#58b4c4', 'primary-text': '#0c1416', unread: '#f25f71', 'unread-text': '#111111', attachment: '#19272a', link: '#8fd3dd', 'field-border': '#2a7f8d' },
+    light: { canvas: '#ffffff', sidebar: '#f2f6f6', ink: '#0c1416', muted: '#3a4a4e', 'canvas-tertiary': '#516367', success: '#1f6f50', warning: '#8d520e', primary: '#0f5e6b', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#dfeaec', link: '#0c1416', 'field-border': '#0c1416' },
+    dark: { canvas: '#0c1416', sidebar: '#121c1f', ink: '#eef4f5', muted: '#b5c6c9', 'canvas-tertiary': '#9ab0b4', success: '#5bb98c', warning: '#e0a458', primary: '#58b4c4', 'primary-text': '#0c1416', unread: '#f25f71', 'unread-text': '#0c1416', attachment: '#283d43', link: '#eef4f5', 'field-border': '#eef4f5' },
   },
   'minimal-focus': {
     light: { canvas: '#ffffff', sidebar: '#f6f6f6', ink: '#0a0a0a', muted: '#474747', 'canvas-tertiary': '#616161', success: '#246e4f', warning: '#8d520e', primary: '#111111', 'primary-text': '#ffffff', unread: '#b53508', 'unread-text': '#ffffff', attachment: '#e5e5e5', link: '#0a0a0a', 'field-border': '#0a0a0a' },
