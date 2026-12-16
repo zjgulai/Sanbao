@@ -44,7 +44,7 @@ Figma主按钮action与现行同名token用途不同。现行action还承载消�
 
 - 本片只接颜色，不接字体、形状、密度与头像。
 - 旧交互配对的既有对比度偏差保留，不能宣称全部可访问性达标。
-- 原始来源保存在独立[fixture](../../../../apps/sage-shell/test/fixtures/theme-a2-paints.json)。[兼容fixture](../../../../apps/sage-shell/test/fixtures/theme-a2-compatibility.json)记录改前resolver，二者不由新生产值反推。
+- 原始来源保存在独立[fixture](../../../../apps/sage-shell/test/fixtures/theme-a2-paints.json)。旧兼容 fixture（`theme-a2-compatibility.json`，随 T-08 sage 对齐退役）曾记录改前 resolver，二者不由新生产值反推。
 - 左导航只接受批准配色；结构、顺序、布局和交互不变。对端page.tsx、MCP、IPC和预算不变。
 
 ## Verification

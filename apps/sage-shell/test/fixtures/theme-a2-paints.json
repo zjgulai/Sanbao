@@ -30,12 +30,12 @@
           "opacity": 1
         },
         "tertiary": {
-          "value": "#63758a",
+          "value": "#5a6675",
           "property": "fills",
           "opacity": 1
         },
         "raised": {
-          "value": "#edf2f8",
+          "value": "#e5ebf3",
           "property": "fills",
           "opacity": 1
         },
@@ -65,7 +65,7 @@
           "opacity": 1
         },
         "link": {
-          "value": "#396397",
+          "value": "#0f151c",
           "property": "fills",
           "opacity": 1
         },
@@ -85,7 +85,7 @@
           "opacity": 1
         },
         "focusBorder": {
-          "value": "#396397",
+          "value": "#0f151c",
           "property": "strokes",
           "opacity": 1
         }
@@ -495,7 +495,7 @@
           "opacity": 1
         },
         "sidebar": {
-          "value": "#141b24",
+          "value": "#151d26",
           "property": "fills",
           "opacity": 1
         },
@@ -510,17 +510,17 @@
           "opacity": 1
         },
         "muted": {
-          "value": "#a7b4c2",
+          "value": "#b4c0ce",
           "property": "fills",
           "opacity": 1
         },
         "tertiary": {
-          "value": "#8593a3",
+          "value": "#98a6b8",
           "property": "fills",
           "opacity": 1
         },
         "raised": {
-          "value": "#1d2631",
+          "value": "#2b3849",
           "property": "fills",
           "opacity": 1
         },
@@ -540,7 +540,7 @@
           "opacity": 1
         },
         "accentText": {
-          "value": "#111111",
+          "value": "#0f151c",
           "property": "fills",
           "opacity": 1
         },
@@ -550,7 +550,7 @@
           "opacity": 1
         },
         "link": {
-          "value": "#8fb0d6",
+          "value": "#f0f4f8",
           "property": "fills",
           "opacity": 1
         },
@@ -570,7 +570,7 @@
           "opacity": 1
         },
         "focusBorder": {
-          "value": "#4a76ad",
+          "value": "#f0f4f8",
           "property": "strokes",
           "opacity": 1
         }

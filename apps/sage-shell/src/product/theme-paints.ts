@@ -13,8 +13,8 @@ type MatrixStyle = Exclude<SageStyleName, 'dark'>
 
 export const SAGE_APPROVED_PAINTS: Readonly<Record<MatrixStyle, Readonly<Record<SageResolvedTheme, SageApprovedPaints>>>> = {
   sage: {
-    light: { canvas: '#ffffff', sidebar: '#f4f6f9', ink: '#0f151c', muted: '#424e5c', 'canvas-tertiary': '#63758a', success: '#1f6f50', warning: '#8d520e', primary: '#396397', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#edf2f8', link: '#396397', 'field-border': '#396397' },
-    dark: { canvas: '#0f151c', sidebar: '#141b24', ink: '#f0f4f8', muted: '#a7b4c2', 'canvas-tertiary': '#8593a3', success: '#5bb98c', warning: '#e0a458', primary: '#7aa3d9', 'primary-text': '#0f151c', unread: '#f25f71', 'unread-text': '#111111', attachment: '#1d2631', link: '#8fb0d6', 'field-border': '#4a76ad' },
+    light: { canvas: '#ffffff', sidebar: '#f4f6f9', ink: '#0f151c', muted: '#424e5c', 'canvas-tertiary': '#5a6675', success: '#1f6f50', warning: '#8d520e', primary: '#396397', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#e5ebf3', link: '#0f151c', 'field-border': '#0f151c' },
+    dark: { canvas: '#0f151c', sidebar: '#151d26', ink: '#f0f4f8', muted: '#b4c0ce', 'canvas-tertiary': '#98a6b8', success: '#5bb98c', warning: '#e0a458', primary: '#7aa3d9', 'primary-text': '#0f151c', unread: '#f25f71', 'unread-text': '#0f151c', attachment: '#2b3849', link: '#f0f4f8', 'field-border': '#f0f4f8' },
   },
   'sharp-electric': {
     light: { canvas: '#ffffff', sidebar: '#f4f3fa', ink: '#0b0a14', muted: '#423f54', 'canvas-tertiary': '#5c5870', success: '#1f6f50', warning: '#8d520e', primary: '#5b3df5', 'primary-text': '#ffffff', unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#e2dff3', link: '#0b0a14', 'field-border': '#0b0a14' },

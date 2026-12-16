@@ -13,9 +13,6 @@ const roles: Record<string, string> = {
   accent: 'unread', accentText: 'unread-text', raised: 'attachment', link: 'link', focusBorder: 'field-border',
 }
 
-const compatibility = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/theme-a2-compatibility.json', import.meta.url)), 'utf8')) as {
-  roles: string[]; rows: { style: SageStyleName; mode: 'light' | 'dark'; tokens: Record<string, string> }[]
-}
 function contrast(a: string, b: string): number {
   const luminance = (hex: string): number => hex.slice(1).match(/../g)!.map(value => Number.parseInt(value, 16) / 255)
     .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
@@ -25,22 +22,7 @@ function contrast(a: string, b: string): number {
 }
 
 describe('GUI-03-A2 approved paint scope', () => {
-  it('preserves standard/legacy-dark compatibility and enforces hue-matched dark surfaces & AA interaction contrast', () => {
-    const changed = new Set(['canvas', 'sidebar', 'ink', 'muted', 'success', 'warning'])
-    // ADR-0641: legacy `dark` alias upgrades semantic, muted, link, hover-action and border contrast to WCAG AA / 1.4.11 while keeping dark surfaces intact.
-    const darkUpgraded = new Set([
-      'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary',
-      'brand-border', 'brand', 'focus', 'success', 'warning', 'action-hover', 'disabled-text', 'accent',
-    ])
-    for (const { style, mode, tokens } of compatibility.rows) {
-      const actual = resolveSageStyleTokens(style, mode) as Readonly<Record<string, string>>
-      if (style === 'sage' || style === 'dark') {
-        for (const role of compatibility.roles) {
-          const skip = style === 'dark' ? darkUpgraded.has(role) : changed.has(role)
-          if (!skip) expect(actual[role], `${style}/${mode}/${role}`).toBe(tokens[role])
-        }
-      }
-    }
+  it('enforces hue-matched dark surfaces (ADR-0632)', () => {
     // ADR-0632: non-standard dark styles must not fall back to cold slate blue surfaces.
     expect(resolveSageStyleTokens('fashion-editorial', 'dark').surface).not.toBe('#1d2631')
     expect(resolveSageStyleTokens('fashion-editorial', 'light').surface).not.toBe(

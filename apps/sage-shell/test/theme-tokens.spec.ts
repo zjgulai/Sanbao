@@ -124,24 +124,26 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
     expect(serialized).not.toContain('Sanbao')
   })
 
-  it('anchors the Figma final palette (locked 2026-11-06) — every token equals the pinned design value', () => {
+  it('anchors the Stitch SageOS 2.7 standard palette (sage) — every token equals the pinned authority value', () => {
+    // Stitch SageOS 2.7 视觉权威：期望值来自 fixtures/stitch-27-theme-authority.json 的
+    // sage/light 与 sage/dark；旧 Figma 调色板锚（locked 2026-11-06）随 T-08 退役。
     const expectedLight: Record<string, string> = {
-      canvas: '#ffffff', sidebar: '#f6f8fc', surface: '#ffffff', raised: '#edf2f8', overlay: '#edf2f8', bubble: '#ebf1f8', highlight: '#14243a',
-      ink: '#16283c', muted: '#526578', faint: '#63758a', quaternary: '#b9c5d1', divider: '#dce5ee', 'divider-hairline': '#eaf0f5', border: '#dce5ee', 'border-tertiary': '#eaf0f5', 'brand-border': '#7396bc',
-      brand: '#396397', focus: '#396397', success: '#2e7d5b', warning: '#9a5b13', danger: '#b44949', 'success-soft': '#edf6f1', 'warning-soft': '#fbf4e9', 'danger-soft': '#faeded',
-      action: '#396397', 'action-hover': '#2e5384', 'action-pressed': '#274670', 'action-text': '#ffffff',
-      'brand-action': '#396397', 'brand-action-hover': '#4a76ad', 'tag-text': '#396397',
-      disabled: '#edf2f8', 'disabled-text': '#b9c5d1', accent: '#9a5b13',
-      primary: '#396397', 'primary-text': '#ffffff', unread: '#ebf1f8', 'unread-text': '#396397', attachment: '#edf2f8', link: '#396397', 'field-border': '#396397', 'canvas-tertiary': '#63758a',
+      canvas: '#ffffff', sidebar: '#f4f6f9', surface: '#ffffff', raised: '#eef2f7', overlay: '#e5ebf3', bubble: '#f4f6f9',
+      highlight: '#0f151c', ink: '#0f151c', muted: '#424e5c', faint: '#5a6675', quaternary: '#b9c5d1', divider: '#d5dde7',
+      'divider-hairline': '#eaf0f5', border: '#d5dde7', 'border-tertiary': '#e6ebf2', 'brand-border': '#396397', brand: '#396397', focus: '#0f151c',
+      success: '#1f6f50', warning: '#8d520e', danger: '#a83e3e', 'success-soft': '#edf6f1', 'warning-soft': '#fbf4e9', 'danger-soft': '#faeded',
+      action: '#e5ebf3', 'action-hover': '#d5dde7', 'action-pressed': '#274670', 'action-text': '#0f151c', 'brand-action': '#0f151c', 'brand-action-hover': '#2d517d',
+      'tag-text': '#396397', disabled: '#eef2f7', 'disabled-text': '#5a6675', accent: '#396397', primary: '#396397', 'primary-text': '#ffffff',
+      unread: '#c8102e', 'unread-text': '#ffffff', attachment: '#e5ebf3', link: '#0f151c', 'field-border': '#0f151c', 'canvas-tertiary': '#5a6675',
     }
     const expectedDark: Record<string, string> = {
-      canvas: '#0f151c', sidebar: '#141b24', surface: '#1d2631', raised: '#1c2a3b', overlay: '#2a3644', bubble: '#2a3644', highlight: '#e6edf5',
-      ink: '#e6edf5', muted: '#a7b4c2', faint: '#8593a3', quaternary: '#3a4757', divider: '#2a3644', 'divider-hairline': '#1f2933', border: '#2a3644', 'border-tertiary': '#1f2933', 'brand-border': '#4a76ad',
-      brand: '#4a76ad', focus: '#4a76ad', success: '#2e7d5b', warning: '#9a5b13', danger: '#f19b9b', 'success-soft': '#142620', 'warning-soft': '#272015', 'danger-soft': '#291a1e',
-      action: '#4a76ad', 'action-hover': '#5b90c4', 'action-pressed': '#396397', 'action-text': '#ffffff',
-      'brand-action': '#396397', 'brand-action-hover': '#4a76ad', 'tag-text': '#e6edf5',
-      disabled: '#2a3644', 'disabled-text': '#3a4757', accent: '#9a5b13',
-      primary: '#4a76ad', 'primary-text': '#ffffff', unread: '#2a3644', 'unread-text': '#4a76ad', attachment: '#1c2a3b', link: '#4a76ad', 'field-border': '#4a76ad', 'canvas-tertiary': '#8593a3',
+      canvas: '#0f151c', sidebar: '#151d26', surface: '#1a232e', raised: '#222d3b', overlay: '#2b3849', bubble: '#151d26',
+      highlight: '#f0f4f8', ink: '#f0f4f8', muted: '#b4c0ce', faint: '#98a6b8', quaternary: '#3a4757', divider: '#2e3c4e',
+      'divider-hairline': '#1f2933', border: '#2e3c4e', 'border-tertiary': '#242f3e', 'brand-border': '#7aa3d9', brand: '#7aa3d9', focus: '#f0f4f8',
+      success: '#5bb98c', warning: '#e0a458', danger: '#f28b8b', 'success-soft': '#142620', 'warning-soft': '#272015', 'danger-soft': '#291a1e',
+      action: '#7aa3d9', 'action-hover': '#92b6e6', 'action-pressed': '#6283af', 'action-text': '#0f151c', 'brand-action': '#7aa3d9', 'brand-action-hover': '#92b6e6',
+      'tag-text': '#e6edf5', disabled: '#222d3b', 'disabled-text': '#98a6b8', accent: '#7aa3d9', primary: '#7aa3d9', 'primary-text': '#0f151c',
+      unread: '#f25f71', 'unread-text': '#0f151c', attachment: '#2b3849', link: '#f0f4f8', 'field-border': '#f0f4f8', 'canvas-tertiary': '#98a6b8',
     }
     for (const [theme, expected] of [['light', expectedLight], ['dark', expectedDark]] as const) {
       const tokens = SAGE_THEME_TOKENS[theme]
@@ -152,19 +154,17 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
     for (const theme of ['light', 'dark'] as const) {
       const tokens = SAGE_THEME_TOKENS[theme]
       expect(new Set([tokens.brand, tokens.success, tokens.warning, tokens.danger]).size).toBe(4)
-      expect(tokens['action-text']).toBe('#ffffff')
+      expect(tokens['action-text']).toBe('#0f151c')
     }
   })
 
   it('keeps the contrast instrument and verifies primary/secondary text roles pass WCAG AA across all surfaces', () => {
     const lightDeviations = contrastFailures(SAGE_THEME_TOKENS.light)
     const darkDeviations = contrastFailures(SAGE_THEME_TOKENS.dark)
-    expect(lightDeviations.length).toBe(26)
-    expect(darkDeviations.length).toBe(29)
-    for (const entry of lightDeviations) expect(entry).toMatch(/^(faint|quaternary|divider-hairline|divider|border-tertiary|border|brand-border) on /)
-    // Figma 深色稿把 success/warning 等语义色固定为浅底深字徽标色（底为 #fbf3e6/#e6f2ec 浅色 chip），
-    // brand/focus/brand-border 只用于链接与描边，不作为正文压在最亮表面上。
-    for (const entry of darkDeviations) expect(entry).toMatch(/^(quaternary|faint|divider-hairline|divider|border-tertiary|border|brand-border|brand|focus|success|warning) on /)
+    expect(lightDeviations.length).toBe(20)
+    expect(darkDeviations.length).toBe(20)
+    for (const entry of lightDeviations) expect(entry).toMatch(/^(quaternary|divider|border-tertiary|border) on /)
+    for (const entry of darkDeviations) expect(entry).toMatch(/^(quaternary|divider|border-tertiary|border) on /)
     const light = SAGE_THEME_TOKENS.light
     const mutated: SageThemeTokens = Object.freeze({ ...light, faint: light.surface })
     expect(contrastFailures(mutated)).toContain('faint on surface')
