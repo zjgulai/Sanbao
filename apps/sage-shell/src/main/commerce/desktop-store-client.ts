@@ -155,9 +155,12 @@ function parseRun(value: unknown): DesktopStoreRunSummary | null {
   if (!isRecord(value) || !text(value.run_id) || !RUN_ID.test(value.run_id)) return null
   if (!text(value.workflow) || typeof value.workflow_name_zh !== 'string' || !oneOf(value.state, RUN_STATES)) return null
   if (value.sample_size !== null && !nonNegInt(value.sample_size)) return null
-  // Sage-2.0 stores "not computed yet" as the CharField default ''. The desktop contract
-  // carries that state as null; a different non-empty value is still a contract failure.
-  const sampleTier = value.sample_tier === '' ? null : value.sample_tier
+  // Sage-2.0 stores "not computed yet" as the CharField default ''. Count-based workflows
+  // (ad diagnosis, data collection) record a delivery as '<n>_items'; the count is already in
+  // sample_size, so it has no review tier. Both map to null; any other value is a contract failure.
+  const sampleTier = value.sample_tier === '' || (typeof value.sample_tier === 'string' && /^[0-9]+_items$/u.test(value.sample_tier))
+    ? null
+    : value.sample_tier
   if (sampleTier !== null && !oneOf(sampleTier, TIERS)) return null
   if (typeof value.failure_code !== 'string' || typeof value.beta !== 'boolean') return null
   if (!nonNegInt(value.charged) || !textOrNull(value.appeal_deadline) || !textOrNull(value.finished_at)) return null

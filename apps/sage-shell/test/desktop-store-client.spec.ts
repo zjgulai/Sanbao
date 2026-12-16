@@ -98,6 +98,26 @@ describe('desktop store main transport', () => {
     expect(await client.run(RUN)).toEqual({ state: 'refused', code: 'cloud-response-invalid' })
   })
 
+  it('reads a mixed run list: in-flight, failed and count-based deliveries do not refuse the page', async () => {
+    const base = { workflow_name_zh: '运行', sample_size: null, failure_code: '', charged: 0, beta: false,
+      appeal_deadline: null, finished_at: null, deliverables: [] }
+    const items = [
+      { ...base, run_id: 'R000000001', workflow: 'user-sentiment-analysis', state: 'queued', sample_tier: '' },
+      { ...base, run_id: 'R000000002', workflow: 'voc-nps-estimation', state: 'failed', sample_tier: 'insufficient',
+        failure_code: 'SAMPLE_INSUFFICIENT', sample_size: 3 },
+      { ...base, run_id: 'R000000003', workflow: 'ad-diagnosis', state: 'delivered', sample_tier: '3_items',
+        sample_size: 3, charged: 200, finished_at: '2026-12-12T00:00:00Z' },
+      { ...base, run_id: 'R000000004', workflow: 'data-collect', state: 'delivered', sample_tier: '12_items',
+        sample_size: 12, charged: 12, finished_at: '2026-12-12T00:00:00Z' },
+    ]
+    const { client } = clientWith(accountsThen(Response.json({ items })))
+    const result = await client.runs()
+    expect(result.state).toBe('read')
+    if (result.state !== 'read') return
+    expect(result.data.map((run) => [run.run_id, run.state, run.sample_tier]))
+      .toEqual([['R000000001', 'queued', null], ['R000000002', 'failed', 'insufficient'],
+        ['R000000003', 'delivered', null], ['R000000004', 'delivered', null]])
+  })
   it('rejects a malformed action before any network call', async () => {
     const { client, requests } = clientWith(async () => Response.json({}))
     expect(await client.act({ action: 'store-start', quoteId: 'x' })).toEqual({ state: 'refused', code: 'cloud-request-invalid' })

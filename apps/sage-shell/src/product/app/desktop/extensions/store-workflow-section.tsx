@@ -36,6 +36,12 @@ const REFUSAL_TITLE: Readonly<Record<string, string>> = {
   'store-account-unavailable': '这个账号还没有可用的计费账户',
 }
 
+/** Only these refusals mean the Store cannot be used at all. A run-history read that fails for
+ *  another reason must not hide the quote form; each action reports its own refusal. */
+const CONNECTION_REFUSALS: ReadonlySet<string> = new Set([
+  ...Object.keys(REFUSAL_TITLE), 'cloud-root-closed', 'desktop-bearer-required',
+])
+
 function refusalTitle(code: string): string {
   return REFUSAL_TITLE[code] ?? '用户情绪分析暂时不可用'
 }
@@ -63,7 +69,7 @@ export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: Store
   const loadLibrary = useCallback(async () => {
     setProbe('loading')
     const result = await readStoreDeliverables()
-    setProbe(result.state === 'read' ? 'ready' : { code: result.code })
+    setProbe(result.state === 'read' || !CONNECTION_REFUSALS.has(result.code) ? 'ready' : { code: result.code })
   }, [])
 
   useEffect(() => { void loadLibrary() }, [loadLibrary])
