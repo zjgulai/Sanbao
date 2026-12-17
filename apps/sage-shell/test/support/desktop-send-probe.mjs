@@ -45,7 +45,8 @@ app.on('window-all-closed', () => {})
 guardProbeStdio()
 
 const RESULT_PREFIX = 'SAGE_DESKTOP_SEND_RESULT '
-const WATCHDOG_MS = 120_000
+// Must accommodate boot/window wait + onboarding/adopt/wizard + the 60s accepted-turn settle loop (P-97).
+const WATCHDOG_MS = 190_000
 const evidence = {
   booted: false,
   trialModeEnv: process.env.SAGE_TRIAL_MODE ?? null,
@@ -66,7 +67,7 @@ const evidence = {
 let window
 let finished = false
 let forceExit
-const watchdog = setTimeout(() => finish(new Error('desktop send probe exceeded 120 seconds')), WATCHDOG_MS)
+const watchdog = setTimeout(() => finish(new Error('desktop send probe exceeded 190 seconds')), WATCHDOG_MS)
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const evaluate = (source) => window.webContents.executeJavaScript(source)
@@ -297,7 +298,7 @@ async function run() {
   installDialogStub()
   await import('../../lib/main/index.js')
   await app.whenReady()
-  const target = await waitForWindow(60_000)
+  const target = await waitForWindow(120_000)
   if (target === undefined) throw new Error('the Sage window did not appear')
   window = target
   if (!await waitForLoaded(target)) throw new Error('the desktop composer did not mount')

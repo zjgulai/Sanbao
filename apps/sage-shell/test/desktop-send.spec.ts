@@ -95,8 +95,8 @@ async function runProbe(root: string, workspace: string): Promise<{ code: number
     const child = spawn(process.execPath, [probe, `--sage-probe-root=${root}`], { env, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
-    // Layer above the probe's own 120 s watchdog; the vitest timeout is the outermost bound.
-    const killer = setTimeout(() => { child.kill('SIGKILL') }, 150_000)
+    // Layer above the probe's own 190 s watchdog; the vitest timeout is the outermost bound.
+    const killer = setTimeout(() => { child.kill('SIGKILL') }, 215_000)
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk
       if (Buffer.byteLength(stdout) + Buffer.byteLength(stderr) > 512 * 1024) child.kill('SIGKILL')
@@ -170,5 +170,5 @@ describe('P1-T13 real desktop send probe', () => {
       await rm(root, { recursive: true, force: true })
       await rm(workspace, { recursive: true, force: true })
     }
-  }, 240_000)
+  }, 260_000)
 })
