@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path'
 
 export const SAGE_PACKAGING_TEST_LAYERS = Object.freeze(['pure', 'platform', 'input', 'live'])
 export const SAGE_PACKAGING_TEST_RUNNERS = Object.freeze(['node', 'node-test', 'bash'])
-export const SAGE_PACKAGING_EXPECTED_TEST_COUNT = 20
+export const SAGE_PACKAGING_EXPECTED_TEST_COUNT = 21
 
 export const SAGE_PACKAGING_CONTRACT_TESTS = Object.freeze([
   Object.freeze({
@@ -105,6 +105,11 @@ export const SAGE_PACKAGING_CONTRACT_TESTS = Object.freeze([
     path: 'packaging-sage/tests/signing-plan-test.mjs',
     layer: 'pure',
     runner: 'node',
+  }),
+  Object.freeze({
+    path: 'packaging-sage/tests/write-oidc-config-test.mjs',
+    layer: 'pure',
+    runner: 'node-test',
   }),
 ])
 

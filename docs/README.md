@@ -36,6 +36,7 @@
 | [specs/2026-11-26-sage-root-ownership-spec.md](specs/2026-11-26-sage-root-ownership-spec.md) | **BR-02已签认设计**：[ADR-0543](adr/ADR-0543.md)；单数据根归属、跨主体拒绝、独占与恢复边界；BR-03未实施 |
 | [specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md](specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md) | 二期已实施架构基线；本次桌面升级的目标参照与切换边界见 ADR-0542，不把旧缺口说明当当前验收 |
 | [specs/2026-11-25-account-identity-contract.md](specs/2026-11-25-account-identity-contract.md) | **账号与身份跨仓契约**：自建 Logto 单一 IdP、Django 保留账号与计费数据权威、`ExternalIdentity(issuer, subject)` 绑定、G0–G7 迁移与验证门禁（[ADR-0541](adr/ADR-0541.md)） |
+| [adr/ADR-0679.md](adr/ADR-0679.md) | **Store 跨仓产品权威分工与对齐路线**：Sage 掌产品编排、Sage-2.0 掌云商务与 Store 执行事实；首批显式个人账户；旧 Store 分支仅作能力参考；W0–W5 分波次接线，W1 契约为硬前置（[ADR-0679](adr/ADR-0679.md)） |
 | `plans/2026-11-25-account-unification-logto-tickets.md`（已归档） | **账号统一 G1–G7 实施票据（draft）**：自建 Logto staging、`ExternalIdentity` 与旧用户导入、连接器、官网 RP、App issuer/audience、生产切换与旧认证清退；每票带依赖、允许文件、Red/Green 与停止条件 |
 | [plans/2026-11-22-agent-architecture-uiux-execution-tickets.md](plans/2026-11-22-agent-architecture-uiux-execution-tickets.md) | **二期执行计划与票据基线**：7 波次路线图与 26 张票据（`S01`–`S05`、`A18`–`A27`、`F01`–`F08`、`B01`–`B03`） |
 | `plans/2026-10-14-sage-ai-session-and-rea-p0-plan.md`（已归档） | **当前 P0 主线**：首条 AI 会话垂直闭环、REA-informed UI assembly 与新 Sage 内测 DMG；完成度以同版本真实证据为准 |

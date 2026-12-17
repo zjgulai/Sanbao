@@ -85,12 +85,15 @@ export function extractCandidateOrgRefs(claims: Record<string, unknown>): readon
   return refs
 }
 
-/** OIDC protocol scopes are not resource permissions; every other requested scope must appear
- * in the access token, or the token cannot authorize the commerce resource it names. */
+/** OIDC protocol scopes are not resource permissions. `desktop.store` is an optional product
+ *  capability: a commerce-only user may sign in and read billing, while Store calls receive the
+ *  server's named scope refusal. Every other requested resource scope remains required. */
 const OIDC_PROTOCOL_SCOPES = new Set(['openid', 'profile', 'email', 'phone', 'offline_access', 'urn:logto:scope:organizations'])
+const OPTIONAL_RESOURCE_SCOPES = new Set(['desktop.store'])
 
 function requiredResourceScopes(config: OidcConfig): readonly string[] {
-  return config.scopes.split(/\s+/).filter((scope) => scope !== '' && !OIDC_PROTOCOL_SCOPES.has(scope))
+  return config.scopes.split(/\s+/).filter((scope) =>
+    scope !== '' && !OIDC_PROTOCOL_SCOPES.has(scope) && !OPTIONAL_RESOURCE_SCOPES.has(scope))
 }
 
 type AccessTokenCheck = 'ok' | 'invalid' | 'scope-missing'

@@ -154,6 +154,33 @@ describe('oidc-adapter happy path', () => {
     expect(result).toEqual({ ok: true, displayName: 'Alice' })
   })
 
+  it('keeps desktop.store optional so commerce-only users can sign in', async () => {
+    const idp = await fakeIdp()
+    const deps = makeDeps(idp, {
+      config: { ...TEST_OIDC_CONFIG, scopes: 'openid profile offline_access desktop.commerce.read desktop.store' },
+    })
+    deps.setTokenResponse({
+      access_token: idp.accessToken({ sub: 'user-1', scope: 'openid profile offline_access desktop.commerce.read' }),
+      id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }),
+    })
+    const { result, vault } = await driveLogin(deps)
+    expect(result).toEqual({ ok: true, displayName: 'Alice' })
+    expect(vault.snapshot()).toEqual({ status: 'signed-in', displayName: 'Alice' })
+  })
+
+  it('accepts a token that carries both commerce and store resource scopes', async () => {
+    const idp = await fakeIdp()
+    const deps = makeDeps(idp, {
+      config: { ...TEST_OIDC_CONFIG, scopes: 'openid profile offline_access desktop.commerce.read desktop.store' },
+    })
+    deps.setTokenResponse({
+      access_token: idp.accessToken({ sub: 'user-1', scope: 'openid profile offline_access desktop.commerce.read desktop.store' }),
+      id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }),
+    })
+    const { result } = await driveLogin(deps)
+    expect(result).toEqual({ ok: true, displayName: 'Alice' })
+  })
+
   it('falls back to username when name claim is absent', async () => {
     const idp = await fakeIdp()
     const deps = makeDeps(idp)

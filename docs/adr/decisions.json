@@ -26913,6 +26913,126 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0679",
+      "title": "ADR-0679 · Store 跨仓产品权威分工、账户上下文与分波次对齐路线",
+      "status": "accepted（2026-12-16）",
+      "date": "2026-12-16",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Sage 负责产品入口、会话卡片、进行中、成果与额度体验；Sage-2.0 负责身份、账户、Credits 账本、工作流目录、报价、运行、交付与申诉事实。Sage 不得自报价格、余额、运行状态、交付字节或验收结论。",
+          "constraints": [
+            "cloud business facts are read-only in the desktop renderer",
+            "no desktop-owned second Store backend or second cloud-commerce route",
+            "local matters, sessions, knowledge, artifacts and execution authority stay device-local"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "首批显式个人账户：账户选择是用户可见且会话稳定的产品事实，禁止静默选中 owner 或首个企业账户；企业入口等账单与 Store 使用同一账户查询能力后再开放；切换账户时清除旧账户缓存与投影。",
+          "constraints": [
+            "account selection lives in main only and is never chosen by the renderer",
+            "personal account is the only admitted scope in the first wave",
+            "billing and Store reads must resolve the same account"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "旧 feat/store-workflows 分支仅作能力参考，不直接合并；取得可复核 commit 后按能力清单逐项核对，缺失能力按 W5 路线补齐。",
+          "constraints": [
+            "no direct merge of a second /.sage/store route and src/main/store client",
+            "unverified conflict counts and file differences are not treated as facts"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "以 user-sentiment-analysis 完成第一条端到端闭环（报价确认、开始、进度恢复、取消、验收、申诉、交付下载、Credits 扣费与释放），再做 content-review 上传链；上传链作为独立切片扩展二进制传输边界。",
+          "constraints": [
+            "no new product surface before W1 contract, scope and account alignment",
+            "multipart support changes content-type, size limits, parser, authority matrix and gates together"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "网站 canonical slug 与价格是目录唯一权威；桌面本地静态目录降级为带版本的 fallback，只能在远端不可达时使用，不得覆盖远端事实，并由同一份机器可读契约生成。",
+          "constraints": [
+            "desktop fallback never overrides remote workflow facts",
+            "slug and price reconciliation is a cross-repo gate, not a manual comparison"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "两端各设一名接口 owner，跨仓契约由双方共同维护一份机器可读文件，并由两端共同运行 consumer contract 测试；验收按联合验收，不按单端自证。",
+          "constraints": [
+            "one machine-readable contract file is the single source for both repos",
+            "each capability states implemented, wired, staging-verified and production-verified separately"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "只保留一条云商务通路，不新增 /.sage/store 路由与 src/main/store 主进程客户端；令牌与账户选择权只在 main；本地事项、会话、知识、成果与执行授权仍归本机，云端不得反写。",
+          "constraints": [
+            "no second personal-cloud authority path outside the route authority matrix",
+            "no renderer access to bearer tokens or account selection",
+            "no cloud write-back into local business facts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0680",
+      "title": "ADR-0680 · Sage 0.2.11 Store 可选权限与桌面发布批次",
+      "status": "accepted（2026-12-16）",
+      "date": "2026-12-16",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "packaging-sage 由 0.2.10/1 单调递增至 0.2.11/1，同步 product.json、scripts/lib.mjs、README.md 与根归属矩阵默认 DMG 名；冻结源只包含 main、ADR-0679 与 W1-1，不包含主工作树其他未提交改动。",
+          "constraints": [
+            "version/build fixed to 0.2.11/1",
+            "frozen release source excludes unrelated working-tree changes",
+            "preserve 0.2.10 and earlier release artifacts"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "发布包 OIDC 配置同时申请 desktop.commerce.read 与 desktop.store；Commerce 保持登录与 refresh 必需，Store 缺失时仅拒绝 Store 调用；打包校验对缺少任一 scope 的配置 fail closed。",
+          "constraints": [
+            "desktop.commerce.read remains required for login and refresh",
+            "desktop.store remains optional for commerce-only users",
+            "packaging rejects a config missing either resource scope"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在干净冻结源上完成 produce-inputs、assemble、Developer ID 签名、app 与 dmg 双公证、Squirrel 更新源、DMG-06 四阶段验收、签名 App 根归属矩阵复验与证据晋级。",
+          "constraints": [
+            "source.relevantTrackedWorktreeClean must be true",
+            "app and dmg notarization receipts must be Accepted",
+            "DMG-06 acceptance and root-ownership matrix must pass before promotion"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "只写入 packaging-sage/staging 与 packaging-sage/release，不覆盖 /Applications/Sage.app，不读写用户日常数据根，不修改或删除 Keychain item，保留 0.2.10 及更早产物。",
+          "constraints": [
+            "leave /Applications/Sage.app and the user data root untouched",
+            "do not modify or delete Keychain items",
+            "write release outputs only under packaging-sage/staging and packaging-sage/release"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "本批次不修改 StoreWorkflow.status、StoreBetaAccess、正式价格或销售开关；scope 与安装包发布不代表 Store 已开放销售。",
+          "constraints": [
+            "do not list workflows or grant beta access in this release",
+            "do not change prices or enable billing sales",
+            "keep directory and sales state unchanged"
+          ]
+        }
+      ]
     }
   ]
 }
