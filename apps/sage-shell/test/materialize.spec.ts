@@ -25,7 +25,7 @@ import {
   composeProfileManifest,
 } from '../src/profile/layout.js'
 import { normalizeInstalledProfile, projectKnownPlatformNativePayloads } from '../src/profile/installed-profile-normalization.js'
-import { materializeProfile } from '../src/profile/materialize.js'
+import { evictDefaultInstallCacheEntry, materializeProfile } from '../src/profile/materialize.js'
 import { PROFILE_MANIFEST_FILE, assertActiveProfile, generationProfileDir, readActiveProfile, resolveSagePaths } from '../src/profile/paths.js'
 import { RUNTIME_ARTIFACT_ATTESTATION_FILE, inspectInstalledArtifactSet } from '../src/profile/runtime-artifact-attestation.js'
 
@@ -671,5 +671,56 @@ describe('materializeProfile', () => {
       seedDir, shellRoot, repoRoot: shellRoot, paths, generation: 'missing-host', install: async () => {},
     })).rejects.toThrow(/^sage shell: built host runtime is missing /u)
     expect(existsSync(generationProfileDir(paths, 'missing-host'))).toBe(false)
+  })
+})
+
+describe('defaultInstall cache eviction (P-94)', () => {
+  const ENTRY_FILES = ['.ready', 'node_modules/@deepseek-ai/cordis/package.json', 'node_modules/left-pad/index.js']
+
+  function cacheFixture(label: string): { cacheRoot: string, cacheEntry: string } {
+    const cacheRoot = temporary(label)
+    const cacheEntry = join(cacheRoot, 'cache-key')
+    for (const rel of ENTRY_FILES) {
+      mkdirSync(dirname(join(cacheEntry, rel)), { recursive: true })
+      writeFileSync(join(cacheEntry, rel), rel)
+    }
+    return { cacheRoot, cacheEntry }
+  }
+
+  it('never exposes a half-deleted entry under the shared name to a concurrent reader', async () => {
+    const { cacheRoot, cacheEntry } = cacheFixture('evict-race')
+    let resume!: () => void
+    const paused = new Promise<void>((resolve) => { resume = resolve })
+    let removalStarted!: () => void
+    const started = new Promise<void>((resolve) => { removalStarted = resolve })
+    // A slow recursive delete: part of the tree is gone, then the deleter is preempted.
+    const slowRemove = async (path: string) => {
+      rmSync(join(path, 'node_modules/left-pad'), { recursive: true, force: true })
+      removalStarted()
+      await paused
+      rmSync(path, { recursive: true, force: true })
+    }
+    const eviction = evictDefaultInstallCacheEntry(cacheRoot, cacheEntry, slowRemove)
+    await started
+    // The reader's view mid-eviction: the shared name is either absent or still complete. A
+    // partial tree here still carries `.ready` and cordis, so it would pass the health check.
+    const missing = ENTRY_FILES.filter(rel => !existsSync(join(cacheEntry, rel)))
+    expect(existsSync(cacheEntry) ? missing : []).toEqual([])
+    resume()
+    await eviction
+    expect(existsSync(cacheEntry)).toBe(false)
+    expect(readdirSync(cacheRoot)).toEqual([])
+  })
+
+  it('keeps install correct when the cache root is not writable: eviction is a no-op, never a throw', async () => {
+    if (process.getuid?.() === 0) return
+    const { cacheRoot, cacheEntry } = cacheFixture('evict-readonly')
+    chmodSync(cacheRoot, 0o500)
+    try {
+      await expect(evictDefaultInstallCacheEntry(cacheRoot, cacheEntry)).resolves.toBeUndefined()
+      for (const rel of ENTRY_FILES) expect(existsSync(join(cacheEntry, rel)), rel).toBe(true)
+    } finally {
+      chmodSync(cacheRoot, 0o700)
+    }
   })
 })

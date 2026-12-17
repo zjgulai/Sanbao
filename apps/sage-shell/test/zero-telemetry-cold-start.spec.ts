@@ -121,7 +121,7 @@ async function runProbe(
 }
 
 describe('SAGE-W5-04a real Electron cold-start zero-telemetry observation', () => {
-  it('records a complete 30s cold-start observation and rejects an injected analytics URL', async () => {
+  it('records a complete 30s cold-start observation', async () => {
     buildProductionLibrary()
     const gate = await gateModule()
     const root = freshRoot()
@@ -154,7 +154,11 @@ describe('SAGE-W5-04a real Electron cold-start zero-telemetry observation', () =
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  }, 240_000)
 
+  it('rejects an injected analytics URL in the negative control probe', async () => {
+    buildProductionLibrary()
+    const gate = await gateModule()
     const negativeRoot = freshRoot()
     const negativeFile = join(tmpdir(), `sage-zero-telemetry-negative-${String(Date.now())}.json`)
     try {

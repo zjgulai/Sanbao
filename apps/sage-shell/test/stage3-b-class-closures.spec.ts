@@ -309,7 +309,7 @@ describe('Stage 3 B-class local GA closures (ADR-0664)', () => {
     const goodZip = zipSync({
       'my-calc-skill/SKILL.md': strToU8('---\nname: my-calc-skill\nversion: 1.2.0\n---\nRun calc\n'),
       'my-calc-skill/scripts/calc.py': strToU8('print("ok")\n'),
-    })
+    }, { mtime: new Date('2026-01-01T00:00:00Z') })
     const scanned = scanSkillBundleZip(goodZip, 'bundle.zip')
     expect(scanned.ok).toBe(true)
     if (scanned.ok) {
@@ -343,7 +343,7 @@ describe('Stage 3 B-class local GA closures (ADR-0664)', () => {
     const evilZip = zipSync({
       '../escape.py': strToU8('evil'),
       'SKILL.md': strToU8('---\nname: evil\n---\n'),
-    })
+    }, { mtime: new Date('2026-01-01T00:00:00Z') })
     const evilScan = scanSkillBundleZip(evilZip, 'evil.zip')
     expect(evilScan).toEqual({ ok: false, code: 'skill-archive-invalid' })
   })

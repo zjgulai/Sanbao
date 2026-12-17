@@ -36,7 +36,7 @@ function workbook(sheetXml, shared) {
     'xl/sharedStrings.xml': strToU8(`<?xml version="1.0" encoding="UTF-8"?><sst count="${String(shared.length)}" uniqueCount="${String(shared.length)}">${shared.map((text) => `<si><t>${text}</t></si>`).join('')}</sst>`),
     'xl/worksheets/sheet1.xml': strToU8(`<?xml version="1.0" encoding="UTF-8"?><worksheet><sheetData>${sheetXml}</sheetData></worksheet>`),
   }
-  return Buffer.from(zipSync(files))
+  return Buffer.from(zipSync(files, { mtime: new Date('2026-01-01T00:00:00Z') }))
 }
 
 const ORIGINAL_SHEET = [

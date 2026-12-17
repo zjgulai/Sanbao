@@ -39,7 +39,7 @@ app.on('window-all-closed', () => {})
 guardProbeStdio()
 
 const RESULT_PREFIX = 'SAGE_ZERO_TELEMETRY_RESULT '
-const WATCHDOG_MS = 120_000
+const WATCHDOG_MS = 160_000
 const delay = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
 
 const evidence = {
@@ -127,7 +127,7 @@ async function run() {
   })
   await import('../../lib/main/index.js')
   await readyGate
-  mainWindow = await waitForWindow(60_000)
+  mainWindow = await waitForWindow(120_000)
   if (mainWindow === undefined) throw new Error('Sage cold start did not create a window')
   await Promise.race([
     mainWindow.webContents.isLoading() ? new Promise((resolve) => { mainWindow.webContents.once('did-finish-load', resolve) }) : Promise.resolve(),
@@ -198,7 +198,7 @@ function finish(error) {
   }
 }
 
-const watchdog = setTimeout(() => { finish(new Error('zero-telemetry cold-start probe exceeded 120 seconds')) }, WATCHDOG_MS)
+const watchdog = setTimeout(() => { finish(new Error('zero-telemetry cold-start probe exceeded 160 seconds')) }, WATCHDOG_MS)
 watchdog.unref?.()
 
 run()

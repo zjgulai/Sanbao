@@ -86,7 +86,7 @@ function buildMinimalDocx(paragraphs: readonly string[]): Buffer {
     '_rels/.rels': strToU8('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),
     'word/document.xml': strToU8(`<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${docBody}</w:body></w:document>`),
   }
-  return Buffer.from(zipSync(files))
+  return Buffer.from(zipSync(files, { mtime: new Date('2026-01-01T00:00:00Z') }))
 }
 
 function buildMinimalXlsx(): Buffer {
@@ -97,7 +97,7 @@ function buildMinimalXlsx(): Buffer {
     'xl/sharedStrings.xml': strToU8('<?xml version="1.0" encoding="UTF-8"?><sst><si><t>SKU</t></si><si><t>FBM|费率</t></si><si><t>DE-101</t></si></sst>'),
     'xl/worksheets/sheet1.xml': strToU8('<?xml version="1.0" encoding="UTF-8"?><worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="inlineStr"><is><t>EUR</t></is></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>4.85</v></c><c r="C2" t="inlineStr"><is><t>OK</t></is></c></row></sheetData></worksheet>'),
   }
-  return Buffer.from(zipSync(files))
+  return Buffer.from(zipSync(files, { mtime: new Date('2026-01-01T00:00:00Z') }))
 }
 
 describe('Wave B Knowledge Multi-Format Import, Chunking, Hybrid RAG v4 & Federated Search (BC-07..BC-10)', () => {

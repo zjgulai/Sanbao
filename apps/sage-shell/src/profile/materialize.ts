@@ -502,6 +502,26 @@ function isDefaultInstallCacheHealthy(cacheEntry: string): boolean {
   }
 }
 
+/**
+ * P-94: evict a stale cache entry without exposing a half-deleted tree under its shared name.
+ * Best-effort: an unwritable cache root leaves the entry in place; the caller installs fresh.
+ */
+export async function evictDefaultInstallCacheEntry(
+  cacheRoot: string,
+  cacheEntry: string,
+  removeTree: (path: string) => Promise<void> = (path) => rm(path, { recursive: true, force: true }),
+): Promise<void> {
+  // rename is atomic: other workers see the whole old entry or none, never a partial tree that
+  // still passes the health check. Only the private tombstone is deleted recursively.
+  const tombstone = join(cacheRoot, `.tombstone-${randomUUID()}`)
+  try {
+    await rename(cacheEntry, tombstone)
+  } catch {
+    return
+  }
+  await removeTree(tombstone).catch(() => {})
+}
+
 export async function defaultInstall(profileDir: string): Promise<void> {
   const canApfsClone = process.platform === 'darwin' && !('mock' in spawn)
   const cacheKey = canApfsClone ? await computeDefaultInstallCacheKey(profileDir) : null
@@ -509,7 +529,7 @@ export async function defaultInstall(profileDir: string): Promise<void> {
   const cacheEntry = cacheRoot === null || cacheKey === null ? null : join(cacheRoot, cacheKey)
   const targetNodeModules = join(profileDir, 'node_modules')
 
-  if (cacheEntry !== null && existsSync(cacheEntry)) {
+  if (cacheRoot !== null && cacheEntry !== null && existsSync(cacheEntry)) {
     if (isDefaultInstallCacheHealthy(cacheEntry)) {
       await rm(targetNodeModules, { recursive: true, force: true })
       if (await runCpClone(join(cacheEntry, 'node_modules'), targetNodeModules)) {
@@ -517,7 +537,7 @@ export async function defaultInstall(profileDir: string): Promise<void> {
       }
       await rm(targetNodeModules, { recursive: true, force: true })
     } else {
-      await rm(cacheEntry, { recursive: true, force: true }).catch(() => {})
+      await evictDefaultInstallCacheEntry(cacheRoot, cacheEntry)
     }
   }
 

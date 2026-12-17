@@ -78,7 +78,7 @@ function buildFinancialFixtureXlsx(): Buffer {
     'xl/workbook.xml': strToU8(workbookXml),
     'xl/_rels/workbook.xml.rels': strToU8(relsXml),
     'xl/worksheets/sheet1.xml': strToU8(sheet1Xml),
-  }))
+  }, { mtime: new Date('2026-01-01T00:00:00Z') }))
 }
 
 function makeCompliantEuBrief(overrides: Partial<StorefrontTrustBrief> = {}): StorefrontTrustBrief {

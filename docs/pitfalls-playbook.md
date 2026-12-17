@@ -1964,7 +1964,7 @@
   1. 健康检查不通过时 `rm(cacheEntry, { recursive: true, force: true })`——**删掉了另一个并发进程正在 `cp -cRpP` 读取的目录**。
   2. 填充路径 `rename(stageEntry, cacheEntry)` 与 `existsSync(join(cacheEntry, '.ready'))` 的检查非原子；`stageEntry` 带 `randomUUID` 后缀所以自身不冲突，但与上面那条删除组合后会读到半成品。
   （[ADR-0631](adr/ADR-0631.md) 与 [2026-12-07 加固记录](notes/implemented/architecture/2026-12-07-decouple-sanbao-ui-figma-authority-uiux-100x.md) 已处理「macOS `dirhelper` 清理缓存导致复用损坏」与「12 小时 TTL + `.ready` 校验」，但**没有覆盖并发互相删除**。）
-- **已落地机制**：暂无仓内判据拦截——这 4 个 spec 的失败目前只在全量并行跑时出现，串行与单跑均绿，所以现有门禁形态看不见它。（`gate:sage-shell-quality` 跑 `pnpm run test:electron` 时会撞上，但它是「4 个失败」的形态，与真实产品缺陷同形。）**本条记录的是「读数」而不是「已拦住」**：在给出稳定复现与判据之前，不得声称该问题已被拦住。
+- **已落地机制**：`gate:sage-shell-quality`（test 段跑 `test/materialize.spec.ts` 的 `defaultInstall cache eviction (P-94)` 用例：断言驱逐途中并发读者只观测到完整目录或不存在、绝不观测到仍带 `.ready` 的半删树，且 `cacheRoot` 不可写时静默降级不抛错）与 `script:apps/sage-shell/src/profile/materialize.ts`（`evictDefaultInstallCacheEntry` 先原子 `rename` 到 `.tombstone-<uuid>` 再递归删除）。该机制封闭共享缓存删除侧竞态；真实窗口启动超时仍按阶段独立观测。
 - **复现性（实测，如实记录）**：① 全量 13 spec 并行 → 4 个失败，全部 `materialize failed (status=null)`，其余 9 个通过；② `excel-diff-real` 单跑 → **1 passed / 46.7s / EXIT=0**；③ 同样 4 个 spec 再并行一次 → `excel-diff-real`、`desktop-first-run`、`zero-telemetry-cold-start` **这次通过**（105.5s / 111.7s / 202.5s），`session-control-real` 失败但错误签名**不同**：`the Sage window did not appear`（`booted:false`，materialize 已成功，真实应用启动后窗口没起来，157s）；④ `session-control-real` **单跑 → 1 passed / 80.3s / EXIT=0**（`booted:true`）。**结论：两类失败都不是稳定复现，是并发/负载相关的偶发。** 全量那一轮 4 个同时失败，说明当时并发与负载把它推到了临界。**不得**把它写成「确定性缺陷」，也**不得**因为「重跑就绿」就当它不存在——`status=null` 的那 4 个在失败时是真实的红。
 - **两类失败必须分开（读数纪律）**：同一次并行里至少有两种形态——(a) `materialize failed (status=null)`（被信号杀，发生在 install/缓存阶段）；(b) `the Sage window did not appear`（materialize 成功，真实应用启动后窗口未出现）。**两者根因不同**，但错误文本都长成「这个 spec 红了」，所以排查时极易被归成一类。分类依据必须是**失败发生在哪一阶段**，不是错误码的大小。
 - **下一版默认动作**：共享缓存目录的**删除**操作必须先确认没有其他读者（原子 rename 到墓碑路径，而不是直接 `rm`）；或者给缓存填充加**进程级互斥锁**（同 cacheKey 串行化）。另外：**「`status=null`」必须被读数层显式区分于「非零退出码」**——前者是被信号杀（多半是并发或超时），后者是进程自己报错；两者混在一起会让排查方向完全跑偏（本轮就差点判成超时）。并且报红时必须带上**当时的机器读数**（并发度、机器负载，见 P-31 同一纪律）。
@@ -1975,3 +1975,17 @@
 - **根因类**：P-02（仪器假绿）的镜像——**仪器假红**。这条自测要证明的是「`--require-no-skip` 被原样传进子进程」，但 `--mode full` 会连带加载 `scripts/eval/run.mjs` 等 full-only 依赖；一旦这些依赖在当前环境不可用（或该桩未覆盖 full 模式的完整前置），子进程就以 2 退出，而用例把「环境不可用」与「参数没传对」读成了同一个红。**修这条之前必须先确认：红的是参数传递，还是 full 模式的前置。** 两种红的修法完全不同。
 - **已落地机制**：暂无。`gate:sage-gate-scope-selftest` 自己就是这条失败的载体，它现在在 `pnpm run gate --mode quick` 里判红（70/72 项通过，失败 2 项之一）。**实测确认与本文编写时的改动无关**：`git stash push -u` 清空工作树后重跑，仍是 `7 pass / 1 fail`（同一用例）。因此它是**既存失败**，不是新引入。
 - **下一版默认动作**：仪器判据里凡出现「子进程退出码」的断言，必须同时打印**子进程 stderr 原文**与**该模式的依赖清单**；否则「参数没传对」与「依赖不可用」两种因会长成同一个红。另：自测用的桩脚本应声明它覆盖哪种模式，只声明 `--require-no-skip` 却跑 `--mode full`，是让用例的射程大于桩的射程。
+
+## P-96 · 测试 fixture 隐含墙钟：高负载跨过时间戳粒度导致确定性字节对比偶发翻红
+
+- **症状**：全量门禁高负载下 `excel-diff-engine.spec.ts` 偶发断言失败，同一份合成工作簿先后生成的字节数组或摘要不相等；单独重跑则稳定全绿。
+- **根因类**：P-06（把平台与环境行为当常量）在测试夹具层的变体。`fflate.zipSync` 默认把当前墙钟写入 ZIP 条目的 DOS `mtime`（2 秒粒度）。低负载下两次生成落在同一 2 秒窗内看似纯函数；高负载拉长调度间隔跨过 2 秒边界后，归档头部字节改变，任何依赖字节相等或哈希相等的断言立刻翻红。
+- **已落地机制**：`gate:sage-shell-quality`（test 段跑 `script:apps/sage-shell/test/excel-diff-engine.spec.ts` 的 `workbook fixture determinism (D-10)` 用例：以 `vi.setSystemTime` 推进 3 秒断言两次 `draftBytes()` 字节严格相等；全仓测试夹具的 `zipSync` 统一显式固定 `mtime`）。详见 [第 51 周方案](plans/2026-12-17-sage-week-51-first-batch-and-defect-closure-plan.md)。
+- **下一版默认动作**：凡在测试夹具中构造归档、证书、快照、数据库或构建产物（如 `zipSync`、`tar`、PDF 元数据），必须显式注入固定时间戳、固定随机种子与固定排序；对任何声称「确定性字节输出」的辅助函数，配一条推进虚拟时钟越过格式时间粒度后字节仍相等的回归测试。
+
+## P-97 · 并发套件与内层探针预算倒挂：单跑留 1.5x 余量在 4 路并发与双启复合用例下越界
+
+- **症状**：`pnpm run test:electron` 在 8 核机器以 `maxWorkers=4` 并行跑 13 个真实 Electron 探针（峰值 load `36.85`–`37.54`）时，`session-control-real.spec.ts` 以 `code=1`、`signal=null` 稳定报 `Error: the Sage window did not appear`（单跑 `58.9s` 通过）；`zero-telemetry-cold-start.spec.ts` 在冷缓存或额外负载下逼近 `240s` 超时（热缓存 `175.5s`、冷缓存 `195.6s`）。
+- **根因类**：P-06（把环境耗时当常量）在多层超时链路上的叠加。① 外层 `vitest.electron.config.ts` 按 4 路重型进程并发给每个用例分配 `240s` 预算，但 `session-control-real-probe.mjs` 走完整 formal 启动链（单跑 `materialize` `19.8s` + 窗口就绪 `39.1s`），内层 `waitForWindow(60_000)` 仅留 `1.5x` 余量，4 路 CPU/磁盘竞争下拉长到 `65`–`85s` 即被内层提前截断；② `zero-telemetry-cold-start.spec.ts` 在同一个 `240s` `it` 内串行执行正例（含 `30s` 静默观测）与反例两次完整 `materialize` + Electron 冷启，把单次预算吃掉两遍。
+- **已落地机制**：`gate:sage-shell-quality`（`test:electron` 段在保持 `fileParallelism: true`、`maxWorkers=4` 下执行 `script:apps/sage-shell/test/support/session-control-real-probe.mjs` 与 `script:apps/sage-shell/test/zero-telemetry-cold-start.spec.ts`：内层 `waitForWindow` / `WATCHDOG_MS` / `killer` 分层阶梯对齐外层 `240s` 预算并记录 `windowAppearMs` 读数；零遥测正例与反例拆为独立 `it` 用例各自享有单次冷启预算）。
+- **下一版默认动作**：编写启动真实 Electron + Host 的探针时，超时预算必须按 `vitest testTimeout > parent killer > probe WATCHDOG_MS > waitForWindow + 业务步骤` 严格单调递减，且 `waitForWindow` 至少留出单跑实测耗时的 `3x` 余量以容纳 `maxWorkers=4` 并发；禁止在单个 `it` 内串行做两次完整 `materialize` + 应用冷启，不得以关闭 `fileParallelism` 掩盖预算倒挂。

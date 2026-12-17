@@ -83,7 +83,7 @@ describe('Group B2: Embedding settings store, Office parsers (.pptx/.doc/.xls), 
     const pptxBuf = Buffer.from(zipSync({
       'ppt/slides/slide2.xml': strToU8('<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:p><a:r><a:t>Second Slide KPI</a:t></a:r></a:p></p:sld>'),
       'ppt/slides/slide1.xml': strToU8('<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:p><a:r><a:t>First Slide &amp; Overview</a:t></a:r></a:p></p:sld>'),
-    }))
+    }, { mtime: new Date('2026-01-01T00:00:00Z') }))
     const pptx = await parseDocumentBuffer('deck.pptx', pptxBuf)
     expect(pptx.ok).toBe(true)
     if (pptx.ok) {
