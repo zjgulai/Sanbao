@@ -185,3 +185,20 @@ source: human+ai
 4. GAP-01 修复完成红→绿→变异三步；附件回放门禁 1 的合成 fixture 通过。
 5. 缺陷 D-1～D-11 每项有关闭证据或明确的阻塞说明。
 6. 下周计划落盘。
+
+---
+
+## 附录 A · 需回写 PRD 源仓的更正（W51-T11）
+
+> 本附录只列事实与证据，不修改 `Sage-Native-soul` 仓。是否转交由用户决定。PRD 基线：`Sage-Native-soul` @ `3b25af8`。
+
+| # | PRD / 附件位置 | PRD 现表述 | Sage 仓实测（2026-12-17） | 证据 |
+| --- | --- | --- | --- | --- |
+| A1 | 10.01 CON-05；10.01/10.03 GAP-08 | 路由 105 条 | 唯一路径 106 条（`routes` 记录 119 条，同一路径按方法可有多条记录） | `scripts/gates/sage-route-authority.mjs` 的 `EXPECTED_ROUTES`；`apps/sage-shell/src/appservice/route-authority-matrix.json` 的 `denominator.expected` |
+| A2 | 02.02 §五「跨主体数据根保护（BR-02）」相关表述；附件引用 AGENTS「守卫未实现」 | 守卫未实现 | 守卫已有实施切片：启动期属主封印校验 `apps/sage-shell/src/main/shell/root-boot-controller.ts:169-178`、`main/authority/root-owner.ts`；签名 App 全矩阵验收未闭合，BR-03 / BR-54 / BR-56 / BR-59 仍 blocked | `docs/notes/implemented/security/2026-12-15-o01-o10-layered-criteria-and-br54-60-closure.md` |
+| A3 | 10.01 CON-06；10.03 GAP-01 | `business-matter.ts:1002-1019` accepted 即 completed | 缺陷位置属实（`:1011-1013`）。本仓已裁决修复方案 ADR-0682；修复合入后 PRD 应改为「已修复，见 Sage ADR-0682」 | `docs/adr/ADR-0682.md` |
+| A4 | 14 S-08 / S-12 | Sage `main` 领先 origin 2 个提交、有未提交改动、与 `release/0.2.11` 分叉 | 已处置：`release/0.2.11` 与 `origin/fix/store-p0` 已合入 `main` 并推送（`86d6776a4`） | `git log origin/main` |
+| A5 | 14 S-12 引用「ADR-0679（分支 8d86ba1ec）」 | ADR-0679 只在分支 | ADR-0679/0680 已在 `main`；本周新增 ADR-0681～0685 | `docs/adr/README.md` |
+| A6 | 14 S-07 / ADR-0679 D3 | `feat/store-workflows` 分支不可复核 | 远端 `origin/feat/store-workflows`（`e9f9e6865`，3 个提交）现已可见 | `git log main..origin/feat/store-workflows` |
+| A7 | 11.02 EX-12（WP-D03-01） | 只追加账本待建 | 账本已基本实现（SQLite 哈希链、幂等重放、篡改阻断均有测试），采用裁定为「保留已有实现」 | `docs/evidence/dev-00/WP-D03-01.md` |
+| A8 | 11.02 EX-21（WP-D04-05） | 命名隔离待建 | 静态禁用词门禁已存在（`scripts/gates/gate-ui-terminology.mjs` 含 `SCN-`）；本周补渲染级测试 | `docs/evidence/dev-00/WP-D04-05.md` |
