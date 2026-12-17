@@ -106,11 +106,60 @@ export function checkBundleFootprint(input) {
     notes.push(`staged lib source maps: ${input.stagedLibMapFiles.length}`)
   }
   notes.push(input.latestMac === null || input.latestMac === undefined
-    ? 'latest-mac.json not present (DA-10 feed check had no input)'
+    ? typeof input.priorArchivedFeedVersion === 'string' && input.priorArchivedFeedVersion !== ''
+      ? `latest-mac.json on disk verified against prior local archive ${input.priorArchivedFeedVersion} (no local ${String(productVersion)} build in this worktree)`
+      : 'latest-mac.json not present (DA-10 feed check had no input)'
     : input.zip === null || input.zip === undefined
       ? 'release zip not present locally (bytes/hash check had no zip input)'
       : 'release zip bytes/hash verified against latest-mac.json')
   return { passed: violations.length === 0, violations, note: notes.join('; ') }
+}
+
+/**
+ * Resolve gitignored `packaging-sage/release/latest-mac.json` against the current worktree state.
+ *
+ * When a newer release is packaged in a separate worktree or machine and merged back into `main`
+ * (P-98), `product.json` advances while this worktree's gitignored `packaging-sage/release/` still
+ * holds the prior version's `latest-mac.json` + `Sage-<prior>-mac.zip` (and no local zip or
+ * staging app for `productVersion` exists yet). Only when all four hold — (1) no local zip for
+ * `productVersion`, (2) no staged app for `productVersion`, (3) `rawLatestMac` is valid https +
+ * 64-hex sha256 for its own version stem, and (4) `Sage-<prior>-mac.zip` exists locally with matching
+ * non-empty bytes and sha256 — is it classified as a verified prior local archive rather than a
+ * current-release feed input. Any half-built current release or corrupt prior feed still passes
+ * `rawLatestMac` straight through so `checkBundleFootprint` fails closed.
+ */
+export function resolveLocalUpdateFeedFacts({
+  productVersion,
+  stagedBuildVersion,
+  rawLatestMac,
+  currentVersionZip,
+  feedVersionZip,
+}) {
+  if (rawLatestMac === null || rawLatestMac === undefined) {
+    return { latestMac: null, zip: null, priorArchivedFeedVersion: null }
+  }
+  const feedVersion = typeof rawLatestMac.version === 'string' ? rawLatestMac.version : ''
+  if (feedVersion === productVersion) {
+    return { latestMac: rawLatestMac, zip: currentVersionZip ?? feedVersionZip ?? null, priorArchivedFeedVersion: null }
+  }
+  const hasCurrentLocalBuild = currentVersionZip !== null && currentVersionZip !== undefined
+    || (typeof productVersion === 'string' && productVersion !== '' && stagedBuildVersion === productVersion)
+  const validPriorFeed = feedVersion !== ''
+    && typeof rawLatestMac.url === 'string'
+    && rawLatestMac.url.startsWith('https://')
+    && rawLatestMac.url.endsWith(`/Sage-${feedVersion}-mac.zip`)
+    && typeof rawLatestMac.sha256 === 'string'
+    && SHA256_RE.test(rawLatestMac.sha256)
+    && feedVersionZip !== null
+    && feedVersionZip !== undefined
+    && typeof feedVersionZip.bytes === 'number'
+    && feedVersionZip.bytes > 0
+    && typeof feedVersionZip.sha256 === 'string'
+    && feedVersionZip.sha256.toLowerCase() === rawLatestMac.sha256.toLowerCase()
+  if (!hasCurrentLocalBuild && validPriorFeed) {
+    return { latestMac: null, zip: null, priorArchivedFeedVersion: feedVersion }
+  }
+  return { latestMac: rawLatestMac, zip: feedVersionZip ?? null, priorArchivedFeedVersion: null }
 }
 
 function collectMaps(repoRoot, dir, out) {
@@ -171,15 +220,27 @@ export function collectBundleFootprintFacts(repoRoot) {
   }
 
   const product = readJson('packaging-sage/product.json')
+  const productVersion = typeof product?.version === 'string' ? product.version : null
+  const stagedBuildMeta = readJson('packaging-sage/staging/Sage.app/Contents/Resources/sage-build.json')
+  const stagedBuildVersion = typeof stagedBuildMeta?.product?.version === 'string' ? stagedBuildMeta.product.version : null
   const feedPath = join(repoRoot, 'packaging-sage', 'release', 'latest-mac.json')
-  const latestMac = existsSync(feedPath) ? readJson('packaging-sage/release/latest-mac.json') : null
-  let zip = null
-  if (latestMac !== null && typeof latestMac.version === 'string') {
-    const zipPath = join(repoRoot, 'packaging-sage', 'release', `Sage-${latestMac.version}-mac.zip`)
-    if (existsSync(zipPath)) {
-      zip = { bytes: statSync(zipPath).size, sha256: sha256File(zipPath) }
-    }
+  const rawLatestMac = existsSync(feedPath) ? readJson('packaging-sage/release/latest-mac.json') : null
+  const readZipForVersion = (version) => {
+    if (typeof version !== 'string' || version === '') return null
+    const zipPath = join(repoRoot, 'packaging-sage', 'release', `Sage-${version}-mac.zip`)
+    return existsSync(zipPath) ? { bytes: statSync(zipPath).size, sha256: sha256File(zipPath) } : null
   }
+  const currentVersionZip = readZipForVersion(productVersion)
+  const feedVersionZip = rawLatestMac !== null && typeof rawLatestMac.version === 'string'
+    ? (rawLatestMac.version === productVersion ? currentVersionZip : readZipForVersion(rawLatestMac.version))
+    : null
+  const { latestMac, zip, priorArchivedFeedVersion } = resolveLocalUpdateFeedFacts({
+    productVersion,
+    stagedBuildVersion,
+    rawLatestMac,
+    currentVersionZip,
+    feedVersionZip,
+  })
   return {
     appsDependencies: appsPkg.dependencies ?? {},
     appsDevDependencies: appsPkg.devDependencies ?? {},
@@ -187,9 +248,10 @@ export function collectBundleFootprintFacts(repoRoot) {
     trackedMapFiles,
     stagedLibMapFiles,
     danglingBinLinks,
-    productVersion: typeof product?.version === 'string' ? product.version : null,
+    productVersion,
     latestMac,
     zip,
+    priorArchivedFeedVersion,
   }
 }
 

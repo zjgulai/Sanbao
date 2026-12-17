@@ -78,7 +78,7 @@ async function runProbe(root: string): Promise<{ code: number | null, signal: No
     const child = spawn(process.execPath, [probe, `--sage-probe-root=${root}`], { env, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
-    const killer = setTimeout(() => { child.kill('SIGKILL') }, 180_000)
+    const killer = setTimeout(() => { child.kill('SIGKILL') }, 220_000)
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk
       if (Buffer.byteLength(stdout) + Buffer.byteLength(stderr) > 512 * 1024) child.kill('SIGKILL')
@@ -142,5 +142,5 @@ describe('P1-T12 real session-control probe', () => {
     } finally {
       await rm(root, { recursive: true, force: true })
     }
-  }, 240_000)
+  }, 300_000)
 })

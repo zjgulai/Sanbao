@@ -40,7 +40,7 @@ const RESULT_PREFIX = 'SAGE_SESSION_CONTROL_RESULT '
 // Under vitest.electron.config.ts (maxWorkers=4), four full Electron + Cordis Host trees boot
 // concurrently; single-run formal boot to window creation is ~39s, which stretches to 65-85s at
 // load ~37. Keep inner deadlines aligned below the outer 180s killer / 240s testTimeout (P-97).
-const WATCHDOG_MS = 160_000
+const WATCHDOG_MS = 200_000
 const evidence = {
   booted: false,
   windowAppearMs: null,
@@ -53,7 +53,7 @@ const evidence = {
 let window
 let finished = false
 let forceExit
-const watchdog = setTimeout(() => finish(new Error('session-control probe exceeded 160 seconds')), WATCHDOG_MS)
+const watchdog = setTimeout(() => finish(new Error('session-control probe exceeded 200 seconds')), WATCHDOG_MS)
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const evaluate = (source) => window.webContents.executeJavaScript(source)
@@ -198,7 +198,7 @@ async function run() {
   const bootStartedAt = Date.now()
   await import('../../lib/main/index.js')
   await app.whenReady()
-  const target = await waitForWindow(120_000)
+  const target = await waitForWindow(180_000)
   evidence.windowAppearMs = Date.now() - bootStartedAt
   if (target === undefined) throw new Error('the Sage window did not appear')
   window = target

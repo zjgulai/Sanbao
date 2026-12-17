@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { checkBundleFootprint, collectBundleFootprintFacts } from './gate-bundle-footprint.mjs'
+import { checkBundleFootprint, collectBundleFootprintFacts, resolveLocalUpdateFeedFacts } from './gate-bundle-footprint.mjs'
 
 const repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: join(dirname(fileURLToPath(import.meta.url)), '..', '..'), encoding: 'utf8' }).trim()
 const baseline = collectBundleFootprintFacts(repoRoot)
@@ -71,4 +71,53 @@ test('缺 product.json version 必判红', () => {
   const result = checkBundleFootprint(withOverrides({ productVersion: null, latestMac: null, zip: null }))
   assert.equal(result.passed, false)
   assert.ok(result.violations.some((line) => line.includes('missing version')))
+})
+
+test('P-98：异机/独立 worktree 升版合入后，仅当无当期本地构建且前序归档字节哈希自洽时识别为历史归档；一旦当期 staging/zip 存在或前序归档失配必判红', () => {
+  const sha = '2'.repeat(64)
+  const priorFeed = { version: '0.2.10', url: 'https://sagegogo.com/releases/Sage-0.2.10-mac.zip', sha256: sha }
+  const priorZip = { bytes: 1024, sha256: sha }
+
+  const archived = resolveLocalUpdateFeedFacts({
+    productVersion: '0.2.11',
+    stagedBuildVersion: '0.2.10',
+    rawLatestMac: priorFeed,
+    currentVersionZip: null,
+    feedVersionZip: priorZip,
+  })
+  assert.equal(archived.latestMac, null)
+  assert.equal(archived.priorArchivedFeedVersion, '0.2.10')
+  const ok = checkBundleFootprint(withOverrides({ productVersion: '0.2.11', ...archived }))
+  assert.equal(ok.passed, true)
+  assert.match(ok.note, /prior local archive 0\.2\.10/u)
+
+  // 一旦本工作树 staging 已经是 0.2.11 却漏更 latest-mac.json -> 必须判红
+  const forgotFeedOnStaged = resolveLocalUpdateFeedFacts({
+    productVersion: '0.2.11',
+    stagedBuildVersion: '0.2.11',
+    rawLatestMac: priorFeed,
+    currentVersionZip: null,
+    feedVersionZip: priorZip,
+  })
+  assert.equal(checkBundleFootprint(withOverrides({ productVersion: '0.2.11', ...forgotFeedOnStaged })).passed, false)
+
+  // 一旦本工作树已生成 Sage-0.2.11-mac.zip 却漏更 latest-mac.json -> 必须判红
+  const forgotFeedOnZip = resolveLocalUpdateFeedFacts({
+    productVersion: '0.2.11',
+    stagedBuildVersion: null,
+    rawLatestMac: priorFeed,
+    currentVersionZip: { bytes: 2048, sha256: '3'.repeat(64) },
+    feedVersionZip: priorZip,
+  })
+  assert.equal(checkBundleFootprint(withOverrides({ productVersion: '0.2.11', ...forgotFeedOnZip })).passed, false)
+
+  // 前序归档自身 sha256 失配或 zip 缺失 -> 必须判红
+  const corruptPrior = resolveLocalUpdateFeedFacts({
+    productVersion: '0.2.11',
+    stagedBuildVersion: '0.2.10',
+    rawLatestMac: priorFeed,
+    currentVersionZip: null,
+    feedVersionZip: { bytes: 1024, sha256: 'f'.repeat(64) },
+  })
+  assert.equal(checkBundleFootprint(withOverrides({ productVersion: '0.2.11', ...corruptPrior })).passed, false)
 })
