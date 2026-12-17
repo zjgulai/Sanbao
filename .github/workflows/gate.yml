@@ -8,7 +8,7 @@
 #   `test:electron` 与 `full` 的 `sage-idle-render` 启动真实 Electron 窗口并探测 CDP；
 # - `pin-consistency` 与 `expert-registry-bundles*` 读取只读基座 `vendor/dsh-desktop/deepseek-harness`。
 # 当前仓库 `zjgulai/Sanbao` 为公开仓库，使用 GitHub 托管 `macos-15` runner 可完整跑通
-# `quick`（66 项）与 `full`（67 项），无需放宽门禁或新增 secret。
+# `quick`（79 项）与 `full`（80 项），无需放宽门禁或新增 secret。
 #
 # ## 为什么 PR 跑 quick、main 跑 full
 #
@@ -81,16 +81,11 @@ jobs:
             exit 1
           }
 
-      - name: 安装依赖（有锁文件则锁文件安装）
+      - name: 安装依赖（锁文件安装）
         run: |
           # `--frozen-lockfile`：锁文件与 package.json 不一致时**判红**，而不是默默改锁文件。
-          # 这个仓库的 `pnpm-lock.yaml` 被白名单式 .gitignore 忽略（ADR-0102 已记录），
-          # 所以 CI 上可能没有锁文件——那时必须如实说出来，不能假装做了锁文件安装。
-          if [ -f pnpm-lock.yaml ]; then
-            pnpm install --frozen-lockfile
-          else
-            echo "::notice title=无锁文件::pnpm-lock.yaml 不在版本控制内（白名单式 .gitignore），本次为无锁安装；依赖可复现性由 deps-reproducible 门禁单独判定"
-          fi
+          # 根 pnpm-lock.yaml 已入库（D-80 / ADR-0055），缺锁文件直接判红，不做无锁安装。
+          pnpm install --frozen-lockfile
           pnpm --dir apps/sage-shell install --frozen-lockfile
           pnpm --dir apps/sage-shell/seed install --frozen-lockfile
 
@@ -156,13 +151,11 @@ jobs:
             exit 1
           }
 
-      - name: 安装依赖（有锁文件则锁文件安装）
+      - name: 安装依赖（锁文件安装）
         run: |
-          if [ -f pnpm-lock.yaml ]; then
-            pnpm install --frozen-lockfile
-          else
-            echo "::notice title=无锁文件::pnpm-lock.yaml 不在版本控制内（白名单式 .gitignore），本次为无锁安装"
-          fi
+          # `--frozen-lockfile`：锁文件与 package.json 不一致时**判红**，而不是默默改锁文件。
+          # 根 pnpm-lock.yaml 已入库（D-80 / ADR-0055），缺锁文件直接判红，不做无锁安装。
+          pnpm install --frozen-lockfile
           pnpm --dir apps/sage-shell install --frozen-lockfile
           pnpm --dir apps/sage-shell/seed install --frozen-lockfile
 

@@ -287,10 +287,10 @@ test('变异 21：PR 触发器被删掉 → 判红', () => {
 
 test('解析器自证：块标量里的正文必须原样读到（否则判据看的是改写过的命令）', () => {
   const doc = parseWorkflowYaml(baseline)
-  const install = doc.jobs.quick.steps.find((step) => step.name === '安装依赖（有锁文件则锁文件安装）')
+  const install = doc.jobs.quick.steps.find((step) => step.name === '安装依赖（锁文件安装）')
   assert.ok(install, '安装步骤必须被解析到')
   assert.match(install.run, /pnpm install --frozen-lockfile/, '锁文件安装的命令必须原样可读')
-  assert.match(install.run, /if \[ -f pnpm-lock\.yaml \]/, '壳语法必须原样保留')
+  assert.doesNotMatch(install.run, /if \[ -f pnpm-lock\.yaml \]/, '锁文件已入库，不得再退回无锁安装')
   const gateStep = doc.jobs.quick.steps.find((step) => step.name === '门禁 quick')
   assert.match(gateStep.run, /node scripts\/gate\.mjs --mode quick --scope sage --json/, '门禁命令必须原样可读')
 })

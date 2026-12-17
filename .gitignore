@@ -24,6 +24,7 @@
 !AGENTS.md
 !/CONTEXT.md
 !/package.json
+!/pnpm-lock.yaml
 !.github/**
 !docs/**
 !reports/

@@ -92,6 +92,8 @@ const REQUIRED_SAGE_CHECKS = [
   'bundle-footprint-selftest',
   'zero-telemetry',
   'zero-telemetry-selftest',
+  'deps-reproducible',
+  'deps-reproducible-selftest',
 ]
 
 const FORBIDDEN_IN_SAGE = [

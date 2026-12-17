@@ -82,6 +82,7 @@ import { checkIpcSecurity, collectIpcSecurityFiles } from './gates/gate-ipc-secu
 import { checkSkillAndMcpSecurity, collectSkillSecurityFiles } from './gates/gate-skill-and-mcp-security.mjs'
 import { checkBundleFootprint, collectBundleFootprintFacts } from './gates/gate-bundle-footprint.mjs'
 import { checkZeroTelemetry, collectTelemetryScanFiles, zeroTelemetryObservationPath } from './gates/gate-zero-telemetry.mjs'
+import { checkDepsReproducible, collectDepsReproducibleFacts } from './gates/deps-reproducible.mjs'
 
 import { describeTestRunFailure, runNodeArgsAsync, runScript } from './lib/run-script.mjs'
 import { nodeCommand } from './lib/real-node.mjs'
@@ -1050,6 +1051,25 @@ const CHECKS = [
       return runNodeTestFile('scripts/gates/gate-zero-telemetry.test.mjs', '零遥测门禁自测失败')
     },
   },
+  {
+    name: 'deps-reproducible',
+    remediation:
+      '把根 pnpm-lock.yaml 纳入版本控制（.gitignore 加 !/pnpm-lock.yaml 并 git add），'
+      + '且保持与根 package.json 一致：改依赖后重生成锁文件，不得含机器绝对路径、'
+      + '逃出仓库根的 file:/link: 目标或跨字段重复声明（ADR-0055 / D-80）。',
+    run() {
+      return checkDepsReproducible(collectDepsReproducibleFacts(repoRoot))
+    },
+  },
+  {
+    name: 'deps-reproducible-selftest',
+    remediation:
+      '跑 node --test scripts/gates/deps-reproducible.test.mjs；基线通过，未跟踪/缺失锁文件、'
+      + 'specifier 漂移、机器绝对路径、逃出仓库根与重复声明任一反例都必须判红（ADR-0055 / D-80）。',
+    run() {
+      return runNodeTestFile('scripts/gates/deps-reproducible.test.mjs', '根依赖可复现门禁自测失败')
+    },
+  },
 ]
 
 // Sage BASE 的射程是显式 allowlist：注册表已只剩 Sage 检查，legacy scope 退役。
@@ -1134,6 +1154,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'bundle-footprint-selftest',
   'zero-telemetry',
   'zero-telemetry-selftest',
+  'deps-reproducible',
+  'deps-reproducible-selftest',
 ])
 
 export function checksForScope(scope) {
