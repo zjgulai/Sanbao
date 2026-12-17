@@ -34,6 +34,7 @@ const REFUSAL_TITLE: Readonly<Record<string, string>> = {
   'cloud-session-stale': '登录状态已更新，请重新打开本页',
   'cloud-generation-stale': '数据根状态已变更，请重新打开本页',
   'store-account-unavailable': '这个账号还没有可用的计费账户',
+  'store-account-selection-required': '这个账号有多个个人计费账户，当前版本暂不支持选择',
 }
 
 /** Only these refusals mean the Store cannot be used at all. A run-history read that fails for
@@ -50,7 +51,7 @@ function isConnectionRefusal(code: string): boolean {
 }
 
 function refusalTitle(code: string): string {
-  if (REFUSAL_TITLE[code] !== undefined) return REFUSAL_TITLE[code]
+  if (Object.hasOwn(REFUSAL_TITLE, code)) return REFUSAL_TITLE[code]!
   if (code === 'desktop-token-scope-denied') return '这个 Sage 账号没有使用云端 Store 的权限'
   if (code.startsWith('desktop-token-') || code === 'desktop-bearer-required') return '登录状态已失效，请重新登录 Sage 账号'
   if (code.startsWith('desktop-account-')) return '这个 Sage 账号还不能使用云端 Store'

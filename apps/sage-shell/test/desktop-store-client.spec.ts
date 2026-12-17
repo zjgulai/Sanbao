@@ -68,6 +68,19 @@ describe('desktop store main transport', () => {
     expect((requests[1]?.init.headers as Record<string, string>)['x-billing-account']).toBe(PERSONAL)
   })
 
+  it('refuses with store-account-selection-required when two personal accounts exist and none is selected', async () => {
+    const OTHER = '87654321-4321-4321-4321-cba987654321'
+    const { client, requests } = clientWith(async (url) => url.endsWith('/api/desktop/store/accounts')
+      ? Response.json({ accounts: [
+        { id: ACCOUNT, name: '我 A', kind: 'personal', role: 'owner' },
+        { id: OTHER, name: '我 B', kind: 'personal', role: 'owner' },
+      ] })
+      : Response.json({ items: [] }))
+    expect(await client.runs()).toEqual({ state: 'refused', code: 'store-account-selection-required' })
+    expect(requests).toHaveLength(1)
+    expect(requests[0]?.url).toContain('/api/desktop/store/accounts')
+  })
+
   it('refuses locally when the user has only business accounts', async () => {
     const { client, requests } = clientWith(async () => Response.json({ accounts: [
       { id: ACCOUNT, name: '公司', kind: 'business', role: 'owner' },

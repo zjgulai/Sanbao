@@ -83,6 +83,7 @@ const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string
   { match: /limit|exceed|quota|too-many/u, cause: '已经达到数量上限，请精简后再试' },
   { match: /cloud-not-configured|cloud-website-not-configured/u, cause: '云端 Store 地址尚未配置；请在已配置的环境中重试' },
   { match: /store-account-unavailable/u, cause: '这个账号还没有可用的计费账户；请先在网站上建立或选择账户' },
+  { match: /store-account-selection-required/u, cause: '这个账号有多个个人计费账户，当前版本暂不支持选择账户；请联系管理员处理' },
   { match: /desktop-token-scope-denied/u, cause: '当前账号没有 Store 权限，请使用已授权账号或联系管理员' },
   { match: /ACCOUNT_REQUIRED|ACCOUNT_UNAVAILABLE|ACCOUNT_CHANGED/u, cause: '计费账户状态已变化；请刷新后重新选择账户' },
   { match: /REVIEW_REQUIRED/u, cause: '对外文案还没通过复核，暂不能复制或导出' },

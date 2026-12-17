@@ -341,7 +341,10 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
     const result = await call('/api/desktop/store/accounts', { method: 'GET' }, parseAccounts, false)
     if (result.state !== 'read') return { code: result.code }
     // Store runs are billed to the personal wallet only; a business account is never a fallback.
-    const preferred = result.data.accounts.find((account) => account.kind === 'personal')
+    // ADR-0679 D2: with more than one personal account and no explicit selection, refuse instead of picking one.
+    const personal = result.data.accounts.filter((account) => account.kind === 'personal')
+    if (personal.length > 1) return { code: 'store-account-selection-required' }
+    const preferred = personal[0]
     if (preferred === undefined) return { code: 'store-account-unavailable' }
     accountId = preferred.id
     return { id: accountId }

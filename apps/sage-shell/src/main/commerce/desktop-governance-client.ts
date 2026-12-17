@@ -197,8 +197,11 @@ export function createDesktopGovernanceClient(deps: DesktopGovernanceClientDeps)
     if (accountId !== undefined) return { id: accountId }
     const result = await call('/api/desktop/store/accounts', { method: 'GET' }, parseAccounts, false)
     if (result.state !== 'read') return { code: result.code }
-    // Same rule as the Store client: only the personal account is ever sent as X-Billing-Account.
-    const preferred = result.data.find((account) => account.kind === 'personal')
+    // Same rule as the Store client: only the personal account is ever sent as X-Billing-Account,
+    // and more than one personal account without an explicit selection is refused (ADR-0679 D2).
+    const personal = result.data.filter((account) => account.kind === 'personal')
+    if (personal.length > 1) return { code: 'store-account-selection-required' }
+    const preferred = personal[0]
     if (preferred === undefined) return { code: 'store-account-unavailable' }
     accountId = preferred.id
     return { id: accountId }

@@ -30,6 +30,15 @@ describe('desktop governance billing account', () => {
     expect((requests[1]?.init.headers as Record<string, string>)['x-billing-account']).toBe(PERSONAL)
   })
 
+  it('refuses with store-account-selection-required when two personal accounts exist and none is selected', async () => {
+    const { client, requests } = clientWith([
+      { id: PERSONAL, name: '我 A', kind: 'personal', role: 'owner' },
+      { id: BUSINESS, name: '我 B', kind: 'personal', role: 'owner' },
+    ])
+    expect(await client.reconcile('op-1')).toEqual({ state: 'refused', code: 'store-account-selection-required' })
+    expect(requests).toHaveLength(1)
+  })
+
   it('refuses locally when the user has only business accounts', async () => {
     const { client, requests } = clientWith([{ id: BUSINESS, name: '公司', kind: 'business', role: 'owner' }])
     expect(await client.reconcile('op-1')).toEqual({ state: 'refused', code: 'store-account-unavailable' })

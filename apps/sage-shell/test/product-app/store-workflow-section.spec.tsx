@@ -41,7 +41,8 @@ describe('用户情绪分析 section availability', () => {
   })
 
   it('shows the reconnect state for real connection and sign-in refusals', async () => {
-    for (const code of ['cloud-not-configured', 'cloud-signed-out', 'cloud-unreachable', 'store-account-unavailable']) {
+    for (const code of ['cloud-not-configured', 'cloud-signed-out', 'cloud-unreachable', 'store-account-unavailable',
+      'store-account-selection-required']) {
       const container = await render({ state: 'refused', code })
       expect(container.querySelector(`[data-reason="${code}"]`)).not.toBeNull()
       expect(container.querySelector('[aria-label="Amazon 商品链接或 ASIN"]')).toBeNull()
