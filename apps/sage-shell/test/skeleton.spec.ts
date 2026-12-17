@@ -18,7 +18,8 @@ describe('shell package skeleton', () => {
 
   it('exposes the local lifecycle scripts in the repo order', () => {
     expect(Object.keys(manifest.scripts)).toEqual([
-      'typecheck', 'build', 'test', 'test:electron', 'materialize', 'preview', 'smoke', 'dev', 'dev:debug',
+      'typecheck', 'build', 'test', 'test:electron', 'materialize', 'reobserve:probe', 'reobserve:matrix',
+      'preview', 'smoke', 'dev', 'dev:debug',
     ])
   })
 

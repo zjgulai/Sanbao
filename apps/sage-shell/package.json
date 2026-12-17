@@ -19,6 +19,8 @@
     "test": "node scripts/test.mjs run",
     "test:electron": "node scripts/test.mjs run --config vitest.electron.config.ts",
     "materialize": "node scripts/materialize.mjs",
+    "reobserve:probe": "node scripts/inventory-probe.mjs",
+    "reobserve:matrix": "ELECTRON_RUN_AS_NODE=1 electron scripts/refresh-session-matrix.mjs",
     "preview": "node scripts/preview.mjs",
     "smoke": "node scripts/smoke.mjs",
     "dev": "tsc && node scripts/build-renderer.mjs && electron .",

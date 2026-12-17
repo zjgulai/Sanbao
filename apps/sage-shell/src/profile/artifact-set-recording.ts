@@ -77,7 +77,10 @@ export function compareArtifactSetDigest(
     'Sending a message from this root would answer matrix-pair-not-found.',
     'The install paths now share one normalization, so a mismatch here means the recording is stale',
     'or the install inputs moved (dependencies, lockfile, pnpm version, projection policy).',
-    'Re-record and re-publish per ADR-0326 before treating this build as shippable.',
+    'Re-record and re-publish per ADR-0326 before treating this build as shippable:',
+    '  SAGE_ROOT=<fresh-root> pnpm run materialize',
+    '  SAGE_ROOT=<fresh-root> pnpm run reobserve:probe <observation.json>',
+    '  pnpm run reobserve:matrix --fixture <observation.json> [--write]',
   ].join('\n')
 }
 

@@ -10,6 +10,10 @@ allowBuilds:
   node-pty: false
   "@google/genai": false
   protobufjs: false
+# darwin-arm64 ships the native LibreOfficeKit engine; libreoffice-kit@0.2.3 only falls back to
+# WASM when no native package is installed, so the WASM engine is unreachable on this build.
+ignoredOptionalDependencies:
+  - "@deepseek-ai/libreoffice-kit-wasm"
 overrides:
   "@deepseek-ai/dsh-type-meta": "npm:empty-npm-package@1.0.0"
   "@deepseek-ai/dsh-user-interaction": "npm:empty-npm-package@1.0.0"
