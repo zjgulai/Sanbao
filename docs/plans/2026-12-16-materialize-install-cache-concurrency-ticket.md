@@ -3,9 +3,9 @@ title: P-94 并行测试共用安装缓存导致 materialize 被信号杀：单�
 doc_type: workflow
 module: sage-shell
 topic: materialize-install-cache-concurrency
-status: proposed
+status: implemented
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-18
 owner: self
 source: human+ai
 ---
@@ -34,14 +34,14 @@ source: human+ai
 
 `isDefaultInstallCacheHealthy()`（394 行起）检查 `.ready` 与 `node_modules`，TTL 12 小时（393 行 `DEFAULT_INSTALL_CACHE_MAX_AGE_MS`）。
 
-## 2. 验收判据
+## 2. 验收判据（2026-12-18 已随 W51-T03 收口，证据见 [第 51 周执行回顾](../notes/implemented/process/2026-12-18-week-51-retrospective.md)）
 
-- [ ] **Red**：新增并发回归用例，**同一 `cacheKey` 的两个 `defaultInstall()` 并发**时必红。当前无此用例，**必须先造出红**再修。
-- [ ] **Green**：修复后该用例转绿；且**同一用例的阳性对照**（单进程复用缓存）仍绿。
-- [ ] **变异自测**：把修复点改回旧行为（恢复 433 行的直接 `rm`），该用例必须**判红**；红不了就是没测。
-- [ ] **不回归**：官方入口 `pnpm run test` 仍 **600/600 文件通过、0 失败**；`pnpm run test:electron` 至少复跑两次并记录结果（该段含 13 个启真实进程的 spec，最长 240s/个，总时长可达 10–20 分钟）。
-- [ ] **缓存仍是优化而非前提**：构造「缓存不可用」场景（如 `cacheRoot` 不可写）时安装仍成功、产物仍正确。
-- [ ] **行预算**：`materialize.js` 现 564 行；本票不得显著增长（仓库对 `apps/sage-shell/src/` 各文件有行预算，见 [DESIGN.md](../../apps/sage-shell/DESIGN.md)「Do's and Don'ts」）。
+- [x] **Red**：新增并发回归用例，**同一 `cacheKey` 的两个 `defaultInstall()` 并发**时必红。当前无此用例，**必须先造出红**再修。
+- [x] **Green**：修复后该用例转绿；且**同一用例的阳性对照**（单进程复用缓存）仍绿（采用候选修法 1 `evictDefaultInstallCacheEntry` 原子 `rename` 至 `.tombstone-<uuid>`，提交 `a3b915bb3`）。
+- [x] **变异自测**：把修复点改回旧行为（恢复直接递归删除），该用例实测**判红**（`exit=1`），还原后转绿。
+- [x] **不回归**：官方入口 `pnpm run gate` 与 `CI=1 pnpm run gate:full` 全量通过（EXIT=0）；`pnpm run test:electron` 在 `maxWorkers=4` 下连续复跑两次均 13/13 EXIT=0。
+- [x] **缓存仍是优化而非前提**：构造「缓存不可用」场景（`cacheRoot` `0o500` 不可写）时驱逐静默降级不抛错、安装仍正确。
+- [x] **行预算**：编译后 `lib/profile/materialize.js` 为 580 行（较 564 行仅增 16 行）。
 
 ## 3. 候选修法（实施时择一，并记录理由）
 
