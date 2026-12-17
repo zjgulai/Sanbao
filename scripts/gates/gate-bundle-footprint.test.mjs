@@ -141,11 +141,21 @@ test('P-98：异机/独立 worktree 升版合入后，仅当无当期本地构�
   assert.equal(futureResult.passed, false)
   assert.ok(futureResult.violations.some((line) => line.includes('0.2.12') && line.includes('0.2.11')))
 
-  // SemVer 严格序：多位数数值比较、预发布优先级与非法版本 fail-closed
+  // SemVer 严格序：多位数数值比较、预发布优先级、canonical 拒绝前缀/空白/越界安全整数与相等/未来版本 fail-closed
   assert.equal(isStrictlyOlderSemver('0.2.9', '0.2.10'), true)
   assert.equal(isStrictlyOlderSemver('0.2.10', '0.2.9'), false)
   assert.equal(isStrictlyOlderSemver('0.2.11-rc.1', '0.2.11'), true)
+  assert.equal(isStrictlyOlderSemver('0.2.11-rc.2', '0.2.11-rc.10'), true)
   assert.equal(isStrictlyOlderSemver('0.2.11', '0.2.11-rc.1'), false)
+  assert.equal(isStrictlyOlderSemver('0.2.11', '0.2.11'), false)
+  assert.equal(isStrictlyOlderSemver('0.2.12', '0.2.11'), false)
+  assert.equal(isStrictlyOlderSemver('v0.2.10', '0.2.11'), false)
+  assert.equal(isStrictlyOlderSemver('V0.2.10', '0.2.11'), false)
+  assert.equal(isStrictlyOlderSemver(' 0.2.10 ', '0.2.11'), false)
+  assert.equal(isStrictlyOlderSemver('0.2.10-01', '0.2.11'), false)
+  assert.equal(isStrictlyOlderSemver('9007199254740993.0.0', '0.2.11'), false)
+  assert.equal(isStrictlyOlderSemver('0.2.10', '9007199254740993.0.0'), false)
   assert.equal(isStrictlyOlderSemver('0.02.10', '0.2.11'), false)
   assert.equal(isStrictlyOlderSemver('not-a-semver', '0.2.11'), false)
+  assert.equal(isStrictlyOlderSemver(null, '0.2.11'), false)
 })

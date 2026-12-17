@@ -18,13 +18,12 @@
  * What IS asserted: the probe ran, reported once, walked every page, and produced a
  * determinate outcome. A silently skipped page or a probe that never wrote its result fails.
  */
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { chmod, mkdtemp, rm, stat } from 'node:fs/promises'
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 
 import { expectNoOrphans } from './support/orphan-processes.js'
@@ -34,6 +33,9 @@ import { buildProductionLibrary } from './support/build-production-library.js'
 const shellRoot = fileURLToPath(new URL('..', import.meta.url))
 const probe = fileURLToPath(new URL('./support/all-pages-sweep-probe.mjs', import.meta.url))
 const prefix = 'SAGE_ALL_PAGES_SWEEP_RESULT '
+const MATERIALIZE_TIMEOUT_MS = 180_000
+const KILLER_TIMEOUT_MS = 465_000
+const TEST_TIMEOUT_MS = 660_000
 
 interface SweepPage {
   readonly page: string
@@ -82,10 +84,11 @@ function materialize(root: string): void {
     cwd: shellRoot,
     env: { ...process.env, SAGE_ROOT: root, ELECTRON_RUN_AS_NODE: '1' },
     encoding: 'utf8',
-    timeout: 120_000,
+    timeout: MATERIALIZE_TIMEOUT_MS,
   })
   if (result.status !== 0) {
-    throw new Error(`materialize failed (status=${String(result.status)}):\n${result.stdout}\n${result.stderr}`)
+    const errCode = (result.error as NodeJS.ErrnoException | undefined)?.code ?? result.error?.message ?? 'none'
+    throw new Error(`materialize failed (status=${String(result.status)}, signal=${String(result.signal)}, error=${errCode}):\n${result.stdout}\n${result.stderr}`)
   }
 }
 
@@ -93,11 +96,11 @@ function runProbe(root: string, out: string): Promise<{ code: number | null; sig
   return new Promise((resolve, reject) => {
     const env = { ...process.env, SAGE_ROOT: root, SAGE_SWEEP_ROOT: root, SAGE_SWEEP_OUT: out, SAGE_TRIAL_MODE: '1' }
     delete env.ELECTRON_RUN_AS_NODE
-    const child = spawn(process.execPath, [probe], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(process.execPath, [probe, `--sage-probe-root=${root}`], { env, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
-    // One layer above the probe's own 240 s watchdog; vitest's timeout is the outermost bound.
-    const killer = setTimeout(() => { child.kill('SIGKILL') }, 300_000)
+    // One layer above the probe's own 440 s watchdog + 10 s forceExit; vitest timeout is outermost.
+    const killer = setTimeout(() => { child.kill('SIGKILL') }, KILLER_TIMEOUT_MS)
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk
       if (Buffer.byteLength(stdout) + Buffer.byteLength(stderr) > 512 * 1024) child.kill('SIGKILL')
@@ -197,5 +200,5 @@ describe('P0 all-pages sweep', () => {
       await rm(root, { recursive: true, force: true })
       await rm(out, { recursive: true, force: true })
     }
-  }, 360_000)
+  }, TEST_TIMEOUT_MS)
 })

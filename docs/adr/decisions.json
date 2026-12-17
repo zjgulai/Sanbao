@@ -27274,6 +27274,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0686",
+      "title": "ADR-0686 · SemVer 2.0.0 单一事实源收敛与 Electron materialize 探针 6/6 预算阶梯完备守卫",
+      "status": "accepted（2026-12-18）",
+      "date": "2026-12-18",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "以 apps/sage-shell/src/base/semver.ts 为全仓唯一 SemVer 2.0.0 事实源，新增 ParseSemVerOptions.canonical 与 fail-closed 的 isStrictlyOlderCanonicalSemVer，并由 gate-bundle-footprint.mjs 原生导入复用。",
+          "constraints": [
+            "keep base/semver.ts zero-dependency and restricted to Node >=22.19.0 erasable TypeScript syntax",
+            "preserve backward compatibility of default parseSemVer and compareSemVer for trim and v/V prefixes"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "收口 desktop-first-run、all-pages-sweep、excel-diff-real 三套真实 Electron 探针的顶层步骤预算常量、有界 did-finish-load、顶层 guardProbeStdio 与 --sage-probe-root 标签。",
+          "constraints": [
+            "never disable or lower fileParallelism in vitest.electron.config.ts",
+            "enforce stepSumMs < BASE_WATCHDOG_MS and outer killer/testTimeout monotonic inequalities"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "将 probe-exit.spec.ts 的 P-97 AST 预算守卫扩展至全部 6/6 套 materialize 探针，并对 ELECTRON_SPECS 建立 function materialize( 完备性闭锁。",
+          "constraints": [
+            "every ELECTRON_SPECS file defining function materialize( must be registered in P-97 budget hierarchy checks",
+            "forbid inline numeric literals > 1024 inside probe function bodies"
+          ]
+        }
+      ]
     }
   ]
 }

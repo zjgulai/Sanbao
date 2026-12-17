@@ -19,6 +19,10 @@ import { createHash } from 'node:crypto'
 import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
+import { isStrictlyOlderCanonicalSemVer as isStrictlyOlderSemver } from '../../apps/sage-shell/src/base/semver.ts'
+
+export { isStrictlyOlderSemver }
+
 export const RUNTIME_DEPENDENCY_ALLOWLIST = Object.freeze({
   '@deepseek-ai/cordis-plugin-group': 'Host composition: plugin group loading',
   '@deepseek-ai/cordis-plugin-loader': 'Host composition: profile patch/plugin loading',
@@ -35,52 +39,6 @@ export const ROOT_DEPENDENCY_ALLOWLIST = Object.freeze({
 })
 
 export const SHA256_RE = /^[a-f0-9]{64}$/u
-const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/u
-const NUMERIC_ID_RE = /^(?:0|[1-9]\d*)$/u
-const PRERELEASE_ID_RE = /^(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)$/u
-
-function parseSemver(version) {
-  if (typeof version !== 'string') return null
-  const match = SEMVER_RE.exec(version)
-  if (match === null) return null
-  const prerelease = match[4] === undefined ? null : match[4].split('.')
-  if (prerelease !== null && prerelease.some((id) => !PRERELEASE_ID_RE.test(id))) return null
-  return {
-    major: Number(match[1]),
-    minor: Number(match[2]),
-    patch: Number(match[3]),
-    prerelease,
-  }
-}
-
-/**
- * Strict SemVer 2.0.0 `<` comparison (`older < newer`).
- * Malformed or equal versions fail closed (`false`) so future or invalid feeds are never treated
- * as prior local archives.
- */
-export function isStrictlyOlderSemver(older, newer) {
-  const a = parseSemver(older)
-  const b = parseSemver(newer)
-  if (a === null || b === null) return false
-  if (a.major !== b.major) return a.major < b.major
-  if (a.minor !== b.minor) return a.minor < b.minor
-  if (a.patch !== b.patch) return a.patch < b.patch
-  if (a.prerelease === null && b.prerelease === null) return false
-  if (a.prerelease === null) return false
-  if (b.prerelease === null) return true
-  const len = Math.min(a.prerelease.length, b.prerelease.length)
-  for (let i = 0; i < len; i += 1) {
-    const left = a.prerelease[i]
-    const right = b.prerelease[i]
-    if (left === right) continue
-    const leftNum = NUMERIC_ID_RE.test(left)
-    const rightNum = NUMERIC_ID_RE.test(right)
-    if (leftNum && rightNum) return Number(left) < Number(right)
-    if (leftNum !== rightNum) return leftNum
-    return left < right
-  }
-  return a.prerelease.length < b.prerelease.length
-}
 
 export function dependencyViolations(label, dependencies, allowlist) {
   const violations = []

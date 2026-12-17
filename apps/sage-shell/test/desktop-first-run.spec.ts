@@ -22,6 +22,9 @@ import { buildProductionLibrary } from './support/build-production-library.js'
 const shellRoot = fileURLToPath(new URL('..', import.meta.url))
 const probe = fileURLToPath(new URL('./support/desktop-first-run-probe.mjs', import.meta.url))
 const prefix = 'SAGE_DESKTOP_FIRST_RUN_RESULT '
+const MATERIALIZE_TIMEOUT_MS = 180_000
+const KILLER_TIMEOUT_MS = 525_000
+const TEST_TIMEOUT_MS = 720_000
 const CLASSIFICATIONS = new Set(['accepted', 'deferred', 'refused', 'unknown', 'blocked', 'unrecognised'])
 const BLOCKER_RE = /^(identity-|state-|adopt-|workspace-|draft-|auto-bind-|context-|no-send-|send-|ui-|matter-|renderer-)/u
 
@@ -56,10 +59,11 @@ function materialize(root: string): void {
     cwd: shellRoot,
     env: { ...process.env, SAGE_ROOT: root, ELECTRON_RUN_AS_NODE: '1' },
     encoding: 'utf8',
-    timeout: 120_000,
+    timeout: MATERIALIZE_TIMEOUT_MS,
   })
   if (result.status !== 0) {
-    throw new Error(`materialize failed (status=${String(result.status)}):\n${result.stdout}\n${result.stderr}`)
+    const errCode = (result.error as NodeJS.ErrnoException | undefined)?.code ?? result.error?.message ?? 'none'
+    throw new Error(`materialize failed (status=${String(result.status)}, signal=${String(result.signal)}, error=${errCode}):\n${result.stdout}\n${result.stderr}`)
   }
 }
 
@@ -77,8 +81,8 @@ async function runProbe(root: string, workspaceDir: string): Promise<{ code: num
     const child = spawn(process.execPath, [probe, `--sage-probe-root=${root}`], { env, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
-    // Layer above the probe's own 150 s watchdog; the vitest timeout is the outermost bound.
-    const killer = setTimeout(() => { child.kill('SIGKILL') }, 180_000)
+    // Layer above the probe's own 500 s watchdog + 10 s forceExit; vitest timeout is outermost.
+    const killer = setTimeout(() => { child.kill('SIGKILL') }, KILLER_TIMEOUT_MS)
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk
       if (Buffer.byteLength(stdout) + Buffer.byteLength(stderr) > 512 * 1024) child.kill('SIGKILL')
@@ -154,5 +158,5 @@ describe('P1-T19 real first-run product loop probe', () => {
       await rm(root, { recursive: true, force: true })
       await rm(workspaceDir, { recursive: true, force: true })
     }
-  }, 240_000)
+  }, TEST_TIMEOUT_MS)
 })

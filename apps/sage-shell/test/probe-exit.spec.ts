@@ -8,12 +8,15 @@ import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
 
 import { exitProbe, guardProbeStdio } from './support/probe-exit.mjs'
+import { ELECTRON_SPECS } from '../vitest.electron.config.js'
 
 const PROBES = [
   'test/support/desktop-send-probe.mjs',
   'test/support/desktop-first-run-probe.mjs',
   'test/support/desktop-experts-window-probe.mjs',
   'test/support/session-control-real-probe.mjs',
+  'test/support/all-pages-sweep-probe.mjs',
+  'test/support/excel-diff-real-probe.mjs',
 ]
 
 /**
@@ -27,6 +30,8 @@ const GUARDED_PROBES = [
   'test/support/desktop-send-probe.mjs',
   'test/support/desktop-first-run-probe.mjs',
   'test/support/session-control-real-probe.mjs',
+  'test/support/all-pages-sweep-probe.mjs',
+  'test/support/excel-diff-real-probe.mjs',
 ]
 
 /**
@@ -520,7 +525,13 @@ describe('every probe that owns a host stdout pipe actually calls guardProbeStdi
   })
 
   it('every window probe runner tags the root Electron argv with --sage-probe-root so orphanLines sees the root process', () => {
-    for (const spec of ['test/desktop-send.spec.ts', 'test/desktop-first-run.spec.ts', 'test/session-control-real.spec.ts']) {
+    for (const spec of [
+      'test/desktop-send.spec.ts',
+      'test/desktop-first-run.spec.ts',
+      'test/session-control-real.spec.ts',
+      'test/all-pages-sweep.spec.ts',
+      'test/excel-diff-real.spec.ts',
+    ]) {
       const text = readFileSync(fileURLToPath(new URL(`../${spec}`, import.meta.url)), 'utf8')
       expect(text, `${spec} must tag the spawned probe argv with --sage-probe-root`).toContain('`--sage-probe-root=${root}`')
     }
@@ -599,75 +610,148 @@ describe('electron probe timeout hierarchy (P-97)', () => {
   const readRel = (relPath: string): string =>
     readFileSync(fileURLToPath(new URL(`../${relPath}`, import.meta.url)), 'utf8')
 
-  it('zero-telemetry, session-control-real and desktop-send satisfy strict monotonic timeout budgets over all sequential steps', () => {
-    const zeroProbeSrc = readRel('test/support/zero-telemetry-cold-start-probe.mjs')
-    const zeroSpecSrc = readRel('test/zero-telemetry-cold-start.spec.ts')
-    const zeroProbe = parseTopLevelNumericConsts(zeroProbeSrc)
-    const zeroSpec = parseTopLevelNumericConsts(zeroSpecSrc)
-    expect(findInlineLargeNumericLiteralsInFunctions(zeroProbeSrc)).toEqual([])
-    expect(checkProbeTimeoutHierarchy({
+  const surfaceContract = JSON.parse(
+    readFileSync(new URL('../../../docs/specs/2026-12-12-stitch-27-surface-contract.json', import.meta.url), 'utf8'),
+  ) as { readonly sweepPages: readonly string[] }
+
+  interface MaterializeProbeGuardEntry {
+    readonly label: string
+    readonly specPath: string
+    readonly probePath: string
+    readonly stepSumOf: (probeConsts: Map<string, number>, probeFileLabel: string) => number
+    readonly extraCheck?: (probeConsts: Map<string, number>, probeFileLabel: string) => void
+  }
+
+  const P97_MATERIALIZE_PROBES: readonly MaterializeProbeGuardEntry[] = [
+    {
       label: 'zero-telemetry-cold-start',
-      stepSumMs:
-        mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'WAIT_WINDOW_MS')
-        + mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'WAIT_LOAD_MS')
-        + 2 * mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'HIDDEN_LOAD_MS')
-        + mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'DEFAULT_IDLE_MS')
-        + mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'PROBE_OVERHEAD_MS'),
-      watchdogMs: mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'BASE_WATCHDOG_MS'),
-      forceExitMs: mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'FORCE_EXIT_MS'),
-      materializeMs: mustConst(zeroSpec, 'zero-telemetry-cold-start.spec.ts', 'MATERIALIZE_TIMEOUT_MS'),
-      killerMs: mustConst(zeroSpec, 'zero-telemetry-cold-start.spec.ts', 'KILLER_TIMEOUT_MS'),
-      testTimeoutMs: mustConst(zeroSpec, 'zero-telemetry-cold-start.spec.ts', 'TEST_TIMEOUT_MS'),
-    })).toEqual([])
-
-    const sessionProbeSrc = readRel('test/support/session-control-real-probe.mjs')
-    const sessionSpecSrc = readRel('test/session-control-real.spec.ts')
-    const sessionProbe = parseTopLevelNumericConsts(sessionProbeSrc)
-    const sessionSpec = parseTopLevelNumericConsts(sessionSpecSrc)
-    expect(findInlineLargeNumericLiteralsInFunctions(sessionProbeSrc)).toEqual([])
-    expect(checkProbeTimeoutHierarchy({
+      specPath: 'test/zero-telemetry-cold-start.spec.ts',
+      probePath: 'test/support/zero-telemetry-cold-start-probe.mjs',
+      stepSumOf: (probe, file) =>
+        mustConst(probe, file, 'WAIT_WINDOW_MS')
+        + mustConst(probe, file, 'WAIT_LOAD_MS')
+        + 2 * mustConst(probe, file, 'HIDDEN_LOAD_MS')
+        + mustConst(probe, file, 'DEFAULT_IDLE_MS')
+        + mustConst(probe, file, 'PROBE_OVERHEAD_MS'),
+    },
+    {
       label: 'session-control-real',
-      stepSumMs:
-        mustConst(sessionProbe, 'session-control-real-probe.mjs', 'WAIT_WINDOW_MS')
-        + mustConst(sessionProbe, 'session-control-real-probe.mjs', 'WAIT_LOAD_MS')
-        + mustConst(sessionProbe, 'session-control-real-probe.mjs', 'POLL_PAUSED_MS')
-        + mustConst(sessionProbe, 'session-control-real-probe.mjs', 'ROUTE_STEPS_BUDGET_MS'),
-      watchdogMs: mustConst(sessionProbe, 'session-control-real-probe.mjs', 'BASE_WATCHDOG_MS'),
-      forceExitMs: mustConst(sessionProbe, 'session-control-real-probe.mjs', 'FORCE_EXIT_MS'),
-      materializeMs: mustConst(sessionSpec, 'session-control-real.spec.ts', 'MATERIALIZE_TIMEOUT_MS'),
-      killerMs: mustConst(sessionSpec, 'session-control-real.spec.ts', 'KILLER_TIMEOUT_MS'),
-      testTimeoutMs: mustConst(sessionSpec, 'session-control-real.spec.ts', 'TEST_TIMEOUT_MS'),
-    })).toEqual([])
-
-    const sendProbeSrc = readRel('test/support/desktop-send-probe.mjs')
-    const sendSpecSrc = readRel('test/desktop-send.spec.ts')
-    const sendProbe = parseTopLevelNumericConsts(sendProbeSrc)
-    const sendSpec = parseTopLevelNumericConsts(sendSpecSrc)
-    expect(findInlineLargeNumericLiteralsInFunctions(sendProbeSrc)).toEqual([])
-    expect(checkProbeTimeoutHierarchy({
+      specPath: 'test/session-control-real.spec.ts',
+      probePath: 'test/support/session-control-real-probe.mjs',
+      stepSumOf: (probe, file) =>
+        mustConst(probe, file, 'WAIT_WINDOW_MS')
+        + mustConst(probe, file, 'WAIT_LOAD_MS')
+        + mustConst(probe, file, 'POLL_PAUSED_MS')
+        + mustConst(probe, file, 'ROUTE_STEPS_BUDGET_MS'),
+    },
+    {
       label: 'desktop-send',
-      stepSumMs:
-        mustConst(sendProbe, 'desktop-send-probe.mjs', 'WAIT_WINDOW_MS')
-        + 2 * mustConst(sendProbe, 'desktop-send-probe.mjs', 'COMPOSER_MOUNT_MS')
-        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'ONBOARDING_SETTLE_MS')
-        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'ADOPT_PICK_WAIT_MS')
-        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'ADOPT_CONFIRM_WAIT_MS')
-        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'ADOPT_SETTLE_MS')
-        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'ROSTER_WAIT_MS')
-        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'SELECT_MATTER_WAIT_MS')
-        + 3 * mustConst(sendProbe, 'desktop-send-probe.mjs', 'WIZARD_STEP_WAIT_MS')
-        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'CONFIRM_CARD_WAIT_MS')
-        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'CREATE_ACTIVE_WAIT_MS')
-        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'RETURN_COMPOSER_WAIT_MS')
-        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'SEND_CAPTURE_WAIT_MS')
-        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'TURN_SETTLE_MS')
-        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'MICRO_DELAYS_AND_ROUTES_BUDGET_MS'),
-      watchdogMs: mustConst(sendProbe, 'desktop-send-probe.mjs', 'BASE_WATCHDOG_MS'),
-      forceExitMs: mustConst(sendProbe, 'desktop-send-probe.mjs', 'FORCE_EXIT_MS'),
-      materializeMs: mustConst(sendSpec, 'desktop-send.spec.ts', 'MATERIALIZE_TIMEOUT_MS'),
-      killerMs: mustConst(sendSpec, 'desktop-send.spec.ts', 'KILLER_TIMEOUT_MS'),
-      testTimeoutMs: mustConst(sendSpec, 'desktop-send.spec.ts', 'TEST_TIMEOUT_MS'),
-    })).toEqual([])
+      specPath: 'test/desktop-send.spec.ts',
+      probePath: 'test/support/desktop-send-probe.mjs',
+      stepSumOf: (probe, file) =>
+        mustConst(probe, file, 'WAIT_WINDOW_MS')
+        + 2 * mustConst(probe, file, 'COMPOSER_MOUNT_MS')
+        + mustConst(probe, file, 'ONBOARDING_SETTLE_MS')
+        + mustConst(probe, file, 'ADOPT_PICK_WAIT_MS')
+        + mustConst(probe, file, 'ADOPT_CONFIRM_WAIT_MS')
+        + mustConst(probe, file, 'ADOPT_SETTLE_MS')
+        + mustConst(probe, file, 'ROSTER_WAIT_MS')
+        + mustConst(probe, file, 'SELECT_MATTER_WAIT_MS')
+        + 3 * mustConst(probe, file, 'WIZARD_STEP_WAIT_MS')
+        + mustConst(probe, file, 'CONFIRM_CARD_WAIT_MS')
+        + mustConst(probe, file, 'CREATE_ACTIVE_WAIT_MS')
+        + mustConst(probe, file, 'RETURN_COMPOSER_WAIT_MS')
+        + mustConst(probe, file, 'SEND_CAPTURE_WAIT_MS')
+        + mustConst(probe, file, 'TURN_SETTLE_MS')
+        + mustConst(probe, file, 'MICRO_DELAYS_AND_ROUTES_BUDGET_MS'),
+    },
+    {
+      label: 'desktop-first-run',
+      specPath: 'test/desktop-first-run.spec.ts',
+      probePath: 'test/support/desktop-first-run-probe.mjs',
+      stepSumOf: (probe, file) =>
+        mustConst(probe, file, 'WAIT_WINDOW_MS')
+        + 2 * mustConst(probe, file, 'COMPOSER_MOUNT_MS')
+        + mustConst(probe, file, 'ONBOARDING_SETTLE_MS')
+        + 3 * mustConst(probe, file, 'ADOPT_UI_WAIT_MS')
+        + 3 * mustConst(probe, file, 'ADOPT_ROUTE_WAIT_MS')
+        + mustConst(probe, file, 'SHELL_READY_WAIT_MS')
+        + mustConst(probe, file, 'ROSTER_ENTRY_WAIT_MS')
+        + 8 * mustConst(probe, file, 'WIZARD_STEP_WAIT_MS')
+        + mustConst(probe, file, 'CONFIRM_CARD_WAIT_MS')
+        + mustConst(probe, file, 'DRAFT_CONVERT_WAIT_MS')
+        + 3 * mustConst(probe, file, 'AUTOBIND_STEP_WAIT_MS')
+        + mustConst(probe, file, 'MAX_SEND_DELAY_MS')
+        + mustConst(probe, file, 'ENTER_SESSION_WAIT_MS')
+        + mustConst(probe, file, 'TASK_INPUT_WAIT_MS')
+        + mustConst(probe, file, 'SEND_REQUEST_WAIT_MS')
+        + mustConst(probe, file, 'MICRO_DELAYS_AND_ROUTES_BUDGET_MS'),
+    },
+    {
+      label: 'all-pages-sweep',
+      specPath: 'test/all-pages-sweep.spec.ts',
+      probePath: 'test/support/all-pages-sweep-probe.mjs',
+      stepSumOf: (probe, file) => {
+        const pageCount = mustConst(probe, file, 'SWEEP_PAGE_COUNT')
+        return mustConst(probe, file, 'WAIT_WINDOW_MS')
+          + mustConst(probe, file, 'WAIT_LOAD_MS')
+          + mustConst(probe, file, 'SHELL_MOUNT_WAIT_MS')
+          + mustConst(probe, file, 'BOOT_ROUTES_WAIT_MS')
+          + mustConst(probe, file, 'OPEN_ACCOUNT_MENU_MS')
+          + mustConst(probe, file, 'ACCOUNT_MENU_POLL_MS')
+          + pageCount * (mustConst(probe, file, 'PAGE_CLICK_TIMEOUT_MS') + mustConst(probe, file, 'PAGE_SETTLE_MS'))
+          + mustConst(probe, file, 'PROBE_OVERHEAD_MS')
+      },
+      extraCheck: (probe, file) => {
+        expect(mustConst(probe, file, 'SWEEP_PAGE_COUNT')).toBe(surfaceContract.sweepPages.length)
+      },
+    },
+    {
+      label: 'excel-diff-real',
+      specPath: 'test/excel-diff-real.spec.ts',
+      probePath: 'test/support/excel-diff-real-probe.mjs',
+      stepSumOf: (probe, file) =>
+        mustConst(probe, file, 'MAIN_LOAD_MS')
+        + mustConst(probe, file, 'ROUTE_TIMEOUT_MS')
+        + mustConst(probe, file, 'WAIT_ISOLATED_MS')
+        + mustConst(probe, file, 'ISOLATED_DOC_LOAD_MS')
+        + mustConst(probe, file, 'WAIT_READY_MS')
+        + mustConst(probe, file, 'WAIT_WRITTEN_MS')
+        + mustConst(probe, file, 'CAPTURE_AND_EVAL_OVERHEAD_MS'),
+      extraCheck: (probe, file) => {
+        expect(mustConst(probe, file, 'ISOLATED_CANDIDATE_LOAD_MS')).toBeLessThan(mustConst(probe, file, 'WAIT_ISOLATED_MS'))
+        expect(mustConst(probe, file, 'PANEL_QUERY_TIMEOUT_MS')).toBeLessThan(mustConst(probe, file, 'WAIT_WRITTEN_MS'))
+      },
+    },
+  ]
+
+  it('all 6/6 materialize Electron probes satisfy strict monotonic timeout budgets over all sequential steps', () => {
+    for (const entry of P97_MATERIALIZE_PROBES) {
+      const probeFileLabel = entry.probePath.split('/').pop()!
+      const specFileLabel = entry.specPath.split('/').pop()!
+      const probeSrc = readRel(entry.probePath)
+      const specSrc = readRel(entry.specPath)
+      const probeConsts = parseTopLevelNumericConsts(probeSrc)
+      const specConsts = parseTopLevelNumericConsts(specSrc)
+      expect(findInlineLargeNumericLiteralsInFunctions(probeSrc), `${probeFileLabel} inline numeric literals > 1024`).toEqual([])
+      entry.extraCheck?.(probeConsts, probeFileLabel)
+      expect(checkProbeTimeoutHierarchy({
+        label: entry.label,
+        stepSumMs: entry.stepSumOf(probeConsts, probeFileLabel),
+        watchdogMs: mustConst(probeConsts, probeFileLabel, 'BASE_WATCHDOG_MS'),
+        forceExitMs: mustConst(probeConsts, probeFileLabel, 'FORCE_EXIT_MS'),
+        materializeMs: mustConst(specConsts, specFileLabel, 'MATERIALIZE_TIMEOUT_MS'),
+        killerMs: mustConst(specConsts, specFileLabel, 'KILLER_TIMEOUT_MS'),
+        testTimeoutMs: mustConst(specConsts, specFileLabel, 'TEST_TIMEOUT_MS'),
+      }), `${entry.label} budget hierarchy`).toEqual([])
+    }
+  })
+
+  it('covers every ELECTRON_SPECS entry that defines function materialize( (6/6 completeness lock)', () => {
+    const materializeSpecs = ELECTRON_SPECS.filter((specPath) => readRel(specPath).includes('function materialize('))
+    expect(materializeSpecs.length).toBeGreaterThanOrEqual(6)
+    const guardedSpecs = P97_MATERIALIZE_PROBES.map((entry) => entry.specPath)
+    expect([...guardedSpecs].sort()).toEqual([...materializeSpecs].sort())
   })
 
   it('rejects inverted step-sum/watchdog, killer, testTimeout or inline untracked multi-second waits', () => {

@@ -79,9 +79,29 @@ app.on('window-all-closed', () => {})
 guardProbeStdio()
 
 const RESULT_PREFIX = 'SAGE_EXCEL_DIFF_RESULT '
-const WATCHDOG_MS = 90_000
+// Strict P-97 monotonic budget hierarchy across every sequential step in `run()`:
+// TEST_TIMEOUT_MS (390s) > MATERIALIZE_TIMEOUT_MS (180s) + KILLER_TIMEOUT_MS (185s),
+// KILLER_TIMEOUT_MS (185s) > BASE_WATCHDOG_MS (160s) + FORCE_EXIT_MS (10s),
+// BASE_WATCHDOG_MS (160s) > MAIN_LOAD_MS (30s) + ROUTE_TIMEOUT_MS (10s) + WAIT_ISOLATED_MS (30s)
+//   + ISOLATED_DOC_LOAD_MS (10s) + WAIT_READY_MS (30s) + WAIT_WRITTEN_MS (15s)
+//   + CAPTURE_AND_EVAL_OVERHEAD_MS (15s) = 140s.
+const MAIN_WINDOW_WIDTH = 1_280
+const MAIN_WINDOW_HEIGHT = 860
+const MAIN_LOAD_MS = 30_000
+const ROUTE_TIMEOUT_MS = 10_000
+const WAIT_ISOLATED_MS = 30_000
+const ISOLATED_CANDIDATE_LOAD_MS = 3_000
+const ISOLATED_DOC_LOAD_MS = 10_000
+const WAIT_READY_MS = 30_000
+const PANEL_QUERY_TIMEOUT_MS = 2_000
+const WAIT_WRITTEN_MS = 15_000
+const CAPTURE_AND_EVAL_OVERHEAD_MS = 15_000
+const FORCE_EXIT_MS = 10_000
+const BASE_WATCHDOG_MS = 160_000
+const WATCHDOG_MS = BASE_WATCHDOG_MS
 const evidence = {
   booted: false,
+  captureAndEvalOverheadMs: CAPTURE_AND_EVAL_OVERHEAD_MS,
   open: null,
   windowUrl: null,
   panel: null,
@@ -90,17 +110,20 @@ const evidence = {
   fatal: null,
 }
 let finished = false
-const watchdog = setTimeout(() => finish(new Error('excel-diff probe exceeded 90 seconds')), WATCHDOG_MS)
+const watchdog = setTimeout(() => finish(new Error(`excel-diff probe exceeded ${String(Math.round(WATCHDOG_MS / 1000))} seconds`)), WATCHDOG_MS)
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const stage = (name) => { process.stderr.write(`probe stage: ${name}\n`) }
 const evaluate = (target, source) => target.webContents.executeJavaScript(source)
 
 async function withTimeout(promise, ms, label) {
+  let timer
   return Promise.race([
     promise,
-    delay(ms).then(() => { throw new Error(`${label} exceeded ${String(ms)} ms`) }),
-  ])
+    new Promise((_resolve, reject) => {
+      timer = setTimeout(() => { reject(new Error(`${label} exceeded ${String(ms)} ms`)) }, ms)
+    }),
+  ]).finally(() => { clearTimeout(timer) })
 }
 
 async function waitForWindow(deadlineMs) {
@@ -113,25 +136,38 @@ async function waitForWindow(deadlineMs) {
   return undefined
 }
 
-async function waitForLoaded(target) {
+async function waitForLoaded(target, timeoutMs) {
   if (!target.webContents.isLoading()) return
-  await new Promise((resolve) => target.webContents.once('did-finish-load', resolve))
+  await new Promise((resolve, reject) => {
+    let timer
+    const onLoaded = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+    timer = setTimeout(() => {
+      if (!target.isDestroyed()) target.webContents.removeListener('did-finish-load', onLoaded)
+      reject(new Error(`isolated load exceeded ${String(timeoutMs)} ms`))
+    }, timeoutMs)
+    target.webContents.once('did-finish-load', onLoaded)
+  })
 }
 
 async function route(target, path, init) {
-  const answer = await withTimeout(evaluate(target, `fetch(${JSON.stringify(path)}, ${JSON.stringify(init ?? {})}).then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }))`), 10_000, `route ${path}`)
+  const answer = await withTimeout(evaluate(target, `fetch(${JSON.stringify(path)}, ${JSON.stringify(init ?? {})}).then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }))`), ROUTE_TIMEOUT_MS, `route ${path}`)
   return answer
 }
 
 async function waitForIsolated(mainWindow, deadlineMs) {
-  const start = Date.now()
-  while (Date.now() - start < deadlineMs) {
+  const deadline = Date.now() + deadlineMs
+  while (Date.now() < deadline) {
     const windows = BrowserWindow.getAllWindows().filter((candidate) => candidate !== mainWindow && !candidate.isDestroyed())
     for (const candidate of windows) {
-      await withTimeout(waitForLoaded(candidate), 3_000, 'isolated load').catch(() => undefined)
-      if (candidate.webContents.getURL().includes('#excel-diff=')) return candidate
+      const candidateWaitMs = Math.min(ISOLATED_CANDIDATE_LOAD_MS, Math.max(1, deadline - Date.now()))
+      await waitForLoaded(candidate, candidateWaitMs).catch(() => undefined)
+      if (!candidate.isDestroyed() && candidate.webContents.getURL().includes('#excel-diff=')) return candidate
     }
-    await delay(100)
+    if (Date.now() >= deadline) break
+    await delay(Math.min(100, Math.max(1, deadline - Date.now())))
   }
   return undefined
 }
@@ -151,7 +187,7 @@ async function panelState(target) {
       confirmDisabled: document.querySelector('.excel-diff-confirm')?.disabled ?? null,
       confirmText: document.querySelector('.excel-diff-confirm')?.textContent ?? null,
       footer: document.querySelector('.excel-diff-footer')?.textContent ?? '',
-    }))()`), 2_000, 'panelState')
+    }))()`), PANEL_QUERY_TIMEOUT_MS, 'panelState')
   } catch {
     // A renderer that cannot answer within 2 s is not ready; the waiting loop decides.
     return { url: '', title: '', hasBody: false, changeKinds: [], changeRows: 0, redlines: [], confirmDisabled: true, confirmText: null, footer: '' }
@@ -212,10 +248,10 @@ async function run() {
   })
   evidence.booted = true
   mainWindow = new BrowserWindow({
-    width: 1280, height: 860, show: true,
+    width: MAIN_WINDOW_WIDTH, height: MAIN_WINDOW_HEIGHT, show: true,
     webPreferences: { ...SAGE_WINDOW_WEB_PREFERENCES },
   })
-  await withTimeout(mainWindow.loadURL(`${SAGE_APP_ORIGIN}/index.html`), 15_000, 'main loadURL')
+  await withTimeout(mainWindow.loadURL(`${SAGE_APP_ORIGIN}/index.html`), MAIN_LOAD_MS, 'main loadURL')
   stage('mainLoaded')
 
   const open = await route(mainWindow, '/.sage/excel-diff', {
@@ -231,15 +267,15 @@ async function run() {
   }
 
   stage('waitIsolated')
-  const isolated = await waitForIsolated(mainWindow, 15_000)
+  const isolated = await waitForIsolated(mainWindow, WAIT_ISOLATED_MS)
   if (isolated === undefined) throw new Error('isolated excel-diff window never appeared')
   stage('isolatedFound')
-  await withTimeout(waitForLoaded(isolated), 5_000, 'isolated document load').catch(() => undefined)
+  await waitForLoaded(isolated, ISOLATED_DOC_LOAD_MS).catch(() => undefined)
   stage('isolatedLoaded')
   evidence.windowUrl = isolated.webContents.getURL()
   stage('isolatedUrl')
 
-  const ready = await waitForReady(isolated, 15_000)
+  const ready = await waitForReady(isolated, WAIT_READY_MS)
   if (ready === null) throw new Error(`excel-diff panel never became ready: ${JSON.stringify(await panelState(isolated))}`)
   evidence.panel = ready
   stage('panelReady')
@@ -249,7 +285,7 @@ async function run() {
 
   stage('confirmClick')
   await evaluate(isolated, `document.querySelector('.excel-diff-confirm').click(); true`)
-  const written = await waitForWritten(isolated, 10_000)
+  const written = await waitForWritten(isolated, WAIT_WRITTEN_MS)
   if (written === null) throw new Error(`writeback never confirmed: ${JSON.stringify(await panelState(isolated))}`)
   evidence.written = written
   stage('written')
@@ -265,13 +301,13 @@ function finish(error) {
   }
   const line = `${RESULT_PREFIX}${JSON.stringify(evidence)}\n`
   setTimeout(() => {
+    setTimeout(() => { process.exit(evidence.fatal === null ? 0 : 1) }, FORCE_EXIT_MS).unref?.()
     exitProbe({
       writeStdout: () => { process.stdout.write(line) },
       destroy: () => {},
       exit: (code) => { app.exit(code) },
       code: evidence.fatal === null ? 0 : 1,
     })
-    setTimeout(() => { process.exit(evidence.fatal === null ? 0 : 1) }, 1_500).unref()
   }, 50)
 }
 

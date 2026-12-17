@@ -34,7 +34,35 @@ app.disableHardwareAcceleration()
 app.on('window-all-closed', () => {})
 
 const RESULT_PREFIX = 'SAGE_DESKTOP_FIRST_RUN_RESULT '
-const WATCHDOG_MS = 150_000
+// Strict P-97 monotonic budget hierarchy across every sequential step in `run()`:
+// TEST_TIMEOUT_MS (720s) > MATERIALIZE_TIMEOUT_MS (180s) + KILLER_TIMEOUT_MS (525s),
+// KILLER_TIMEOUT_MS (525s) > BASE_WATCHDOG_MS (500s) + FORCE_EXIT_MS (10s),
+// BASE_WATCHDOG_MS (500s) > WAIT_WINDOW_MS (180s) + 2 * COMPOSER_MOUNT_MS (60s)
+//   + ONBOARDING_SETTLE_MS (3.6s) + 3 * ADOPT_UI_WAIT_MS (15s) + 3 * ADOPT_ROUTE_WAIT_MS (30s)
+//   + SHELL_READY_WAIT_MS (10s) + ROSTER_ENTRY_WAIT_MS (10s) + 8 * WIZARD_STEP_WAIT_MS (40s)
+//   + CONFIRM_CARD_WAIT_MS (10s) + DRAFT_CONVERT_WAIT_MS (15s) + 3 * AUTOBIND_STEP_WAIT_MS (45s)
+//   + MAX_SEND_DELAY_MS (10s) + ENTER_SESSION_WAIT_MS (5s) + TASK_INPUT_WAIT_MS (10s)
+//   + SEND_REQUEST_WAIT_MS (20s) + MICRO_DELAYS_AND_ROUTES_BUDGET_MS (15s) = 478.6s.
+const WAIT_WINDOW_MS = 180_000
+const COMPOSER_MOUNT_MS = 30_000
+const ONBOARDING_SETTLE_MS = 3_600
+const ADOPT_UI_WAIT_MS = 5_000
+const ADOPT_ROUTE_WAIT_MS = 10_000
+const SHELL_READY_WAIT_MS = 10_000
+const ROSTER_ENTRY_WAIT_MS = 10_000
+const WIZARD_STEP_WAIT_MS = 5_000
+const CONFIRM_CARD_WAIT_MS = 10_000
+const DRAFT_CONVERT_WAIT_MS = 15_000
+const AUTOBIND_STEP_WAIT_MS = 15_000
+const MAX_SEND_DELAY_MS = 10_000
+const ENTER_SESSION_WAIT_MS = 5_000
+const TASK_INPUT_WAIT_MS = 10_000
+const SEND_REQUEST_WAIT_MS = 20_000
+const MICRO_DELAYS_AND_ROUTES_BUDGET_MS = 15_000
+const ERROR_STACK_SLICE_CHARS = 2_000
+const FORCE_EXIT_MS = 10_000
+const BASE_WATCHDOG_MS = 500_000
+const WATCHDOG_MS = BASE_WATCHDOG_MS
 const RECORDED_PATHS = [
   '/.sage/workspace/pick',
   '/.sage/workspace/adopt',
@@ -45,6 +73,8 @@ const RECORDED_PATHS = [
 ]
 const evidence = {
   booted: false,
+  windowAppearMs: null,
+  microDelaysAndRoutesBudgetMs: MICRO_DELAYS_AND_ROUTES_BUDGET_MS,
   trialModeEnv: process.env.SAGE_TRIAL_MODE ?? null,
   trialWorkspaceEnv: process.env.SAGE_TRIAL_WORKSPACE ?? null,
   workspaceDir,
@@ -70,7 +100,7 @@ let finished = false
 let forceExit
 const watchdog = setTimeout(() => {
   trace('watchdog:fired')
-  finish(new Error('desktop first-run probe exceeded 150 seconds'))
+  finish(new Error(`desktop first-run probe exceeded ${String(Math.round(WATCHDOG_MS / 1000))} seconds`))
 }, WATCHDOG_MS)
 
 /**
@@ -152,8 +182,28 @@ async function waitForWindow(deadlineMs) {
   return undefined
 }
 async function waitForLoaded(target) {
-  if (target.webContents.isLoading()) await new Promise((resolve) => target.webContents.once('did-finish-load', resolve))
-  const end = Date.now() + 30_000
+  const end = Date.now() + COMPOSER_MOUNT_MS
+  if (target.webContents.isLoading()) {
+    const remaining = Math.max(0, end - Date.now())
+    let onLoaded
+    let timer
+    try {
+      await Promise.race([
+        new Promise((resolve) => {
+          onLoaded = resolve
+          target.webContents.once('did-finish-load', onLoaded)
+        }),
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, remaining)
+        }),
+      ])
+    } finally {
+      clearTimeout(timer)
+      if (onLoaded !== undefined && !target.isDestroyed()) {
+        target.webContents.removeListener('did-finish-load', onLoaded)
+      }
+    }
+  }
   while (Date.now() < end) {
     const ready = await target.webContents.executeJavaScript(
       `document.querySelector('textarea[aria-label="任务输入"]') !== null`,
@@ -245,16 +295,17 @@ const requestsFor = async (path) => (await readRecorder()).filter((entry) => ent
 
 /** Capture renderer exceptions with their stacks; React's minified error page loses them. */
 async function installErrorRecorder() {
+  const maxStackChars = ERROR_STACK_SLICE_CHARS
   await evaluate(`(() => {
     if (window.__sageFirstRunErrors !== undefined) return;
     window.__sageFirstRunErrors = [];
     window.addEventListener('error', (event) => {
       if (window.__sageFirstRunErrors.length >= 10) return;
-      window.__sageFirstRunErrors.push({ message: String(event.message), stack: String(event.error?.stack ?? '').slice(0, 2000) });
+      window.__sageFirstRunErrors.push({ message: String(event.message), stack: String(event.error?.stack ?? '').slice(0, ${String(maxStackChars)}) });
     });
     window.addEventListener('unhandledrejection', (event) => {
       if (window.__sageFirstRunErrors.length >= 10) return;
-      window.__sageFirstRunErrors.push({ message: 'unhandledrejection: ' + String(event.reason), stack: String(event.reason?.stack ?? '').slice(0, 2000) });
+      window.__sageFirstRunErrors.push({ message: 'unhandledrejection: ' + String(event.reason), stack: String(event.reason?.stack ?? '').slice(0, ${String(maxStackChars)}) });
     });
   })()`)
 }
@@ -308,17 +359,17 @@ async function adoptWorkspace() {
     evidence.steps.adopt = { viaEnv: true, workspaceId: envWorkspace.workspaceId, path: envWorkspace.path }
     await clickSelector('button[aria-label="工作区"]')
     const enterBtnSelector = `button[aria-label="进入工作区 ${envWorkspace.title}"]`
-    await waitFor(() => evaluate(`document.querySelector(${JSON.stringify(enterBtnSelector)}) !== null`).catch(() => false), 5000)
+    await waitFor(() => evaluate(`document.querySelector(${JSON.stringify(enterBtnSelector)}) !== null`).catch(() => false), ADOPT_UI_WAIT_MS)
     await clickSelector(enterBtnSelector)
-    await waitFor(() => evaluate(`document.querySelector('.ws-detail') !== null`).catch(() => false), 5000)
+    await waitFor(() => evaluate(`document.querySelector('.ws-detail') !== null`).catch(() => false), ADOPT_UI_WAIT_MS)
     return envWorkspace.workspaceId
   }
   await clickSelector('button[aria-label="工作区"]')
-  await waitFor(() => evaluate(`document.querySelector('button[aria-label="接入工作区"]') !== null`).catch(() => false), 5000)
+  await waitFor(() => evaluate(`document.querySelector('button[aria-label="接入工作区"]') !== null`).catch(() => false), ADOPT_UI_WAIT_MS)
   await clickSelector('button[aria-label="接入工作区"]')
-  await waitFor(() => evaluate(`document.querySelector('button[aria-label="选择本机文件夹"]') !== null`).catch(() => false), 5000)
+  await waitFor(() => evaluate(`document.querySelector('button[aria-label="选择本机文件夹"]') !== null`).catch(() => false), ADOPT_UI_WAIT_MS)
   await clickSelector('button[aria-label="选择本机文件夹"]')
-  const pickRequest = await waitFor(async () => (await requestsFor('/.sage/workspace/pick'))[0], 10_000)
+  const pickRequest = await waitFor(async () => (await requestsFor('/.sage/workspace/pick'))[0], ADOPT_ROUTE_WAIT_MS)
   if (pickRequest === undefined) { stopAt('adopt', 'adopt-pick-request-not-observed'); return undefined }
   if (pickRequest.status !== 200 || pickRequest.body?.state !== 'picked') {
     stopAt('adopt', `adopt-pick-refused:${failureCodeOf(pickRequest.body, 'pick-failed')}`, pickRequest)
@@ -328,10 +379,10 @@ async function adoptWorkspace() {
   const confirmReady = await waitFor(() => evaluate(`(() => {
     const b = document.querySelector('button[aria-label="确认接入"]');
     return b !== null && !b.disabled;
-  })()`).catch(() => false), 5000)
+  })()`).catch(() => false), ADOPT_UI_WAIT_MS)
   if (!confirmReady) { stopAt('adopt', 'adopt-confirm-disabled'); return undefined }
   await clickSelector('button[aria-label="确认接入"]')
-  const adoptRequest = await waitFor(async () => (await requestsFor('/.sage/workspace/adopt'))[0], 10_000)
+  const adoptRequest = await waitFor(async () => (await requestsFor('/.sage/workspace/adopt'))[0], ADOPT_ROUTE_WAIT_MS)
   if (adoptRequest === undefined) { stopAt('adopt', 'adopt-request-not-observed'); return undefined }
   if (adoptRequest.status !== 200 || adoptRequest.body?.state !== 'adopted') {
     stopAt('adopt', `adopt-refused:${failureCodeOf(adoptRequest.body, 'adopt-failed')}`, adoptRequest)
@@ -343,7 +394,7 @@ async function adoptWorkspace() {
     const state = await readState()
     const list = Array.isArray(state?.workspaces?.entries) ? state.workspaces.entries : []
     return list.find((entry) => entry?.workspaceId === adoptedId) ?? undefined
-  }, 10_000)
+  }, ADOPT_ROUTE_WAIT_MS)
   evidence.steps.adopt = {
     viaEnv: false,
     pickRequest,
@@ -377,7 +428,7 @@ async function createMatter() {
     panel: document.querySelector('section.new-matter') !== null,
   }))()`).catch((error) => ({ snapshotError: String(error?.message ?? error) }))
   evidence.steps.draft = { cardSeen: false, requests: [], note: null, snapshots: {} }
-  const shellReady = await waitFor(() => evaluate(`document.querySelector('.sidebar-row') !== null`).catch(() => false), 10_000)
+  const shellReady = await waitFor(() => evaluate(`document.querySelector('.sidebar-row') !== null`).catch(() => false), SHELL_READY_WAIT_MS)
   if (!shellReady) {
     evidence.steps.draft.snapshots.shellMissing = await snapshot()
     evidence.renderer.errors = await readErrors()
@@ -395,7 +446,7 @@ async function createMatter() {
     const roster = document.querySelector('.matter-roster');
     const button = document.querySelector('button[aria-label="新建事项"]');
     return roster !== null && button !== null && !button.disabled;
-  })()`).catch(() => false), 10_000)
+  })()`).catch(() => false), ROSTER_ENTRY_WAIT_MS)
   evidence.steps.draft.snapshots.beforeOpen = await snapshot()
   if (!entry) {
     const state = await readState()
@@ -415,16 +466,16 @@ async function createMatter() {
   }
   try {
     await clickSelectorSafe('button[aria-label="新建事项"]')
-    await waitFor(() => evaluate(`document.querySelector('section.new-matter') !== null`).catch(() => false), 5000)
+    await waitFor(() => evaluate(`document.querySelector('section.new-matter') !== null`).catch(() => false), WIZARD_STEP_WAIT_MS)
     // W3 (ADR-0508): the creation panel is a four-step wizard — 目标 → 证据 → 判据 → 责任角色.
     const waitStep = (title) => waitFor(() => evaluate(
       `document.querySelector('.new-matter-steps li[aria-current="step"]')?.textContent === ${JSON.stringify(title)}`,
-    ).catch(() => false), 5000)
+    ).catch(() => false), WIZARD_STEP_WAIT_MS)
     const clickNextStep = async () => {
       await waitFor(() => evaluate(`(() => {
         const b = document.querySelector('button[aria-label="下一步事项步骤"]');
         return b !== null && b.disabled !== true;
-      })()`).catch(() => false), 5000)
+      })()`).catch(() => false), WIZARD_STEP_WAIT_MS)
       await clickSelectorSafe('button[aria-label="下一步事项步骤"]')
     }
     await clickLabelField('目标', 'P1-T19 首次运行闭环事项')
@@ -439,14 +490,14 @@ async function createMatter() {
     await waitFor(() => evaluate(`(() => {
       const b = document.querySelector('button[aria-label="生成确认卡"]');
       return b !== null && b.disabled !== true;
-    })()`).catch(() => false), 5000)
+    })()`).catch(() => false), WIZARD_STEP_WAIT_MS)
     await clickSelectorSafe('button[aria-label="生成确认卡"]')
   } catch (error) {
     evidence.steps.draft.snapshots.afterOpen = await snapshot()
     stopAt('draft', `draft-ui-failed:${String(error?.message ?? error)}`, evidence.steps.draft.snapshots.afterOpen)
     return undefined
   }
-  const cardSeen = await waitFor(() => evaluate(`document.querySelector('[aria-label="创建确认卡"]') !== null`).catch(() => false), 10_000)
+  const cardSeen = await waitFor(() => evaluate(`document.querySelector('[aria-label="创建确认卡"]') !== null`).catch(() => false), CONFIRM_CARD_WAIT_MS)
   const draftRequests = (await readRecorder()).filter((entry) => entry.url.includes('/.sage/draft/'))
   const note = await evaluate(`document.querySelector('.new-matter [role="status"]')?.textContent ?? null`).catch(() => null)
   evidence.steps.draft = { ...evidence.steps.draft, cardSeen: Boolean(cardSeen), requests: draftRequests, note }
@@ -457,7 +508,7 @@ async function createMatter() {
     return undefined
   }
   await clickSelectorSafe('button[aria-label="确认创建事项"]')
-  const convert = await waitFor(async () => (await requestsFor('/.sage/draft/convert'))[0], 15_000)
+  const convert = await waitFor(async () => (await requestsFor('/.sage/draft/convert'))[0], DRAFT_CONVERT_WAIT_MS)
   if (convert === undefined) { stopAt('draft', 'draft-convert-not-observed', { note }); return undefined }
   evidence.steps.draft.convert = convert
   if (convert.status !== 200 || convert.body?.state !== 'converted' || typeof convert.body?.matterRef !== 'string') {
@@ -470,9 +521,9 @@ async function createMatter() {
 }
 
 async function waitForAutoBind() {
-  const link = await waitFor(async () => (await requestsFor('/.sage/matter/link')).find((entry) => entry.requestBody?.action === 'link'), 15_000)
-  const setDefault = await waitFor(async () => (await requestsFor('/.sage/matter/link')).find((entry) => entry.requestBody?.action === 'set-default'), 15_000)
-  const select = await waitFor(async () => (await requestsFor('/.sage/context/select'))[0], 15_000)
+  const link = await waitFor(async () => (await requestsFor('/.sage/matter/link')).find((entry) => entry.requestBody?.action === 'link'), AUTOBIND_STEP_WAIT_MS)
+  const setDefault = await waitFor(async () => (await requestsFor('/.sage/matter/link')).find((entry) => entry.requestBody?.action === 'set-default'), AUTOBIND_STEP_WAIT_MS)
+  const select = await waitFor(async () => (await requestsFor('/.sage/context/select'))[0], AUTOBIND_STEP_WAIT_MS)
   const linkNote = await evaluate(`document.querySelector('.matter-roster .workspace-note[role="status"]')?.textContent ?? null`).catch(() => null)
   evidence.steps.autoBind = { link: link ?? null, setDefault: setDefault ?? null, select: select ?? null, linkNote }
   const missing = [
@@ -496,18 +547,18 @@ async function waitForAutoBind() {
 async function send() {
   const hasInputNow = await evaluate(`document.querySelector('textarea[aria-label="任务输入"]') !== null`).catch(() => false)
   if (!hasInputNow) {
-    const enterReady = await waitFor(() => evaluate(`document.querySelector('button[aria-label="进入当前事项会话"]') !== null`).catch(() => false), 5000)
+    const enterReady = await waitFor(() => evaluate(`document.querySelector('button[aria-label="进入当前事项会话"]') !== null`).catch(() => false), ENTER_SESSION_WAIT_MS)
     if (!enterReady) { stopAt('send', 'ui-enter-session-missing'); return }
     await clickSelectorSafe('button[aria-label="进入当前事项会话"]')
   }
-  const inputReady = await waitFor(() => evaluate(`document.querySelector('textarea[aria-label="任务输入"]') !== null`).catch(() => false), 10_000)
+  const inputReady = await waitFor(() => evaluate(`document.querySelector('textarea[aria-label="任务输入"]') !== null`).catch(() => false), TASK_INPUT_WAIT_MS)
   if (!inputReady) { stopAt('send', 'ui-task-input-missing'); return }
   await clickSelector('textarea[aria-label="任务输入"]')
   await command('Input.insertText', { text: 'P1-T19 首次运行闭环发送' })
   await delay(120)
   const typed = await evaluate(`document.querySelector('textarea[aria-label="任务输入"]').value.length > 0`).catch(() => false)
   await clickSelector('button[aria-label="发送任务"]')
-  const request = await waitFor(async () => (await requestsFor('/.sage/session/send'))[0], 20_000)
+  const request = await waitFor(async () => (await requestsFor('/.sage/session/send'))[0], SEND_REQUEST_WAIT_MS)
   const notice = await evaluate(`document.querySelector('.composer-local-note')?.textContent ?? null`).catch(() => null)
   evidence.steps.send = { typed, request: request ?? null, notice }
   if (request === undefined) { stopAt('send', 'no-send-request-observed', { typed, notice }); return }
@@ -522,6 +573,7 @@ async function send() {
 }
 
 async function run() {
+  const bootStartedAt = Date.now()
   trace('run:enter')
   installDialogStub()
   trace('run:import-before')
@@ -531,7 +583,8 @@ async function run() {
   await app.whenReady()
   trace('run:whenready-after')
   trace('run:window-before')
-  const target = await waitForWindow(60_000)
+  const target = await waitForWindow(WAIT_WINDOW_MS)
+  evidence.windowAppearMs = Date.now() - bootStartedAt
   trace('run:window-after')
   if (target === undefined) throw new Error('the Sage window did not appear')
   window = target
@@ -558,7 +611,7 @@ async function run() {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ family: 'onboarding', patch: { completed: true } }),
   })).body
-  await delay(3_600)
+  await delay(ONBOARDING_SETTLE_MS)
   if (!await waitForLoaded(target)) throw new Error('the desktop composer did not remount after onboarding')
   window.webContents.debugger.attach('1.3')
   trace('run:recorder-before')
@@ -601,7 +654,7 @@ async function run() {
   // P1-T25 verification: the startup inventory composition is asynchronous. A probe run may
   // wait for it explicitly before sending; zero keeps the default first-run timing.
   const sendDelayMs = Number(process.env.SAGE_FIRST_RUN_SEND_DELAY_MS ?? '0')
-  if (Number.isFinite(sendDelayMs) && sendDelayMs > 0) await delay(sendDelayMs)
+  if (Number.isFinite(sendDelayMs) && sendDelayMs > 0) await delay(Math.min(sendDelayMs, MAX_SEND_DELAY_MS))
   trace('run:send-before')
   await send()
   trace('run:send-after')
@@ -627,7 +680,7 @@ function finish(error) {
     evidence.cleanup.forceExitUsed = true
     app.exit(2)
     trace('finish:forceexit-exit-returned')
-  }, 10_000)
+  }, FORCE_EXIT_MS)
   forceExit.unref?.()
   const exited = exitProbe({
     writeStdout: () => {

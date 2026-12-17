@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { scrubCsvBuyerPii } from '../src/base/csv-pii-scrubber.js'
 import { createRedactingRingLogger } from '../src/base/redacting-ring-logger.js'
 import { safeJsonParse } from '../src/base/safe-json.js'
-import { compareSemVer, parseSemVer } from '../src/base/semver.js'
+import { compareSemVer, isStrictlyOlderCanonicalSemVer, parseSemVer } from '../src/base/semver.js'
 import { createMcpGovernanceBridge, type McpClientPort } from '../src/host/mcp-governance-bridge.js'
 import { SAGE_READ_MCP_RESOURCE_NAME, SAGE_SEARCH_MCP_TOOLS_NAME } from '../src/host/mcp-schema-normalizer.js'
 import { buildCleanStdioEnvironment, createStdioMcpSandbox } from '../src/host/stdio-mcp-sandbox.js'
@@ -81,9 +81,24 @@ describe('Wave 1 (ADR-0666): Zero-Trust Security Primitives, Control Plane, Host
     expect(safeJsonParse('{bad').ok).toBe(false)
 
     expect(parseSemVer('v1.10.0-rc.2+b1')?.minor).toBe(10)
+    expect(parseSemVer('v0.2.10')).toEqual({ major: 0, minor: 2, patch: 10, prerelease: [], build: [] })
+    expect(parseSemVer(' 0.2.10 ')).toEqual({ major: 0, minor: 2, patch: 10, prerelease: [], build: [] })
+    expect(parseSemVer('v0.2.10', { canonical: true })).toBeNull()
+    expect(parseSemVer('V0.2.10', { canonical: true })).toBeNull()
+    expect(parseSemVer(' 0.2.10 ', { canonical: true })).toBeNull()
+    expect(parseSemVer('0.2.10', { canonical: true })?.patch).toBe(10)
     expect(compareSemVer('1.10.0', '1.9.0')).toBe(1)
     expect(compareSemVer('1.0.0', '1.0.0-rc.10')).toBe(1)
     expect(compareSemVer('1.0.0-rc.10', '1.0.0-rc.2')).toBe(1)
+    expect(isStrictlyOlderCanonicalSemVer('0.2.9', '0.2.10')).toBe(true)
+    expect(isStrictlyOlderCanonicalSemVer('0.2.11-rc.1', '0.2.11')).toBe(true)
+    expect(isStrictlyOlderCanonicalSemVer('0.2.11-rc.2', '0.2.11-rc.10')).toBe(true)
+    for (const nonOlder of ['v0.2.10', 'V0.2.10', ' 0.2.10 ', '0.2.10-01', '9007199254740993.0.0', '0.2.11', '0.2.12']) {
+      expect(isStrictlyOlderCanonicalSemVer(nonOlder, '0.2.11')).toBe(false)
+    }
+    expect(isStrictlyOlderCanonicalSemVer('0.2.10', '9007199254740993.0.0')).toBe(false)
+    expect(isStrictlyOlderCanonicalSemVer(null, '0.2.11')).toBe(false)
+    expect(isStrictlyOlderCanonicalSemVer('0.2.10', undefined)).toBe(false)
 
     const ring = createRedactingRingLogger({ capacity: 3, knownSecrets: ['my_raw_secret_val!'] })
     ring.append('a Bearer tok_12345678 and sk-abcdef123456 and sge_998877 and mn_live_112233')

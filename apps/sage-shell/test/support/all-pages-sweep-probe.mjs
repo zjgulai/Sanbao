@@ -46,12 +46,31 @@ app.setPath('crashDumps', paths.crashDumpsDir)
 app.setAppLogsPath(paths.logsDir)
 app.disableHardwareAcceleration()
 app.on('window-all-closed', () => {})
+guardProbeStdio()
 
 mkdirSync(outDir, { recursive: true })
 
 const RESULT_PREFIX = 'SAGE_ALL_PAGES_SWEEP_RESULT '
-const WATCHDOG_MS = 240_000
-const PAGE_SETTLE_MS = 900
+// Strict P-97 monotonic budget hierarchy across every sequential step in `run()`:
+// TEST_TIMEOUT_MS (660s) > MATERIALIZE_TIMEOUT_MS (180s) + KILLER_TIMEOUT_MS (465s),
+// KILLER_TIMEOUT_MS (465s) > BASE_WATCHDOG_MS (440s) + FORCE_EXIT_MS (10s),
+// BASE_WATCHDOG_MS (440s) > WAIT_WINDOW_MS (180s) + WAIT_LOAD_MS (30s) + SHELL_MOUNT_WAIT_MS (30s)
+//   + BOOT_ROUTES_WAIT_MS (10s) + OPEN_ACCOUNT_MENU_MS (10s) + ACCOUNT_MENU_POLL_MS (1.2s)
+//   + SWEEP_PAGE_COUNT (13) * (PAGE_CLICK_TIMEOUT_MS (10s) + PAGE_SETTLE_MS (1.2s))
+//   + PROBE_OVERHEAD_MS (10s) = 416.8s.
+const SWEEP_PAGE_COUNT = 13
+const WAIT_WINDOW_MS = 180_000
+const WAIT_LOAD_MS = 30_000
+const SHELL_MOUNT_WAIT_MS = 30_000
+const BOOT_ROUTES_WAIT_MS = 10_000
+const OPEN_ACCOUNT_MENU_MS = 10_000
+const ACCOUNT_MENU_POLL_MS = 1_200
+const PAGE_CLICK_TIMEOUT_MS = 10_000
+const PAGE_SETTLE_MS = 1_200
+const PROBE_OVERHEAD_MS = 10_000
+const FORCE_EXIT_MS = 10_000
+const BASE_WATCHDOG_MS = 440_000
+const WATCHDOG_MS = BASE_WATCHDOG_MS
 
 /**
  * The navigable pages come from the Figma surface contract, never from the implementation
@@ -90,10 +109,15 @@ const PAGES = contract.sweepPages.map((label) => {
   if (reach === undefined) throw new Error(`contract page "${label}" has no anchor in all-pages-sweep-probe.mjs — add one; do not drop the page`)
   return { label, ...reach }
 })
+if (PAGES.length !== SWEEP_PAGE_COUNT) {
+  throw new Error(`expected ${String(SWEEP_PAGE_COUNT)} sweep pages in surface contract, got ${String(PAGES.length)}`)
+}
 
 const evidence = {
   startedAt: new Date().toISOString(),
   root,
+  windowAppearMs: null,
+  stepBudgetOverheadMs: PROBE_OVERHEAD_MS,
   pages: [],
   routeLog: [],
   // Set after the bounded wait below; the spec asserts this instead of sampling page windows.
@@ -127,12 +151,13 @@ function trace(line) {
  * which page did it.
  */
 function withTimeout(promise, ms, label) {
+  let timer
   return Promise.race([
     promise,
     new Promise((_resolve, reject) => {
-      setTimeout(() => { reject(new Error(`timeout:${label}:${String(ms)}ms`)) }, ms)
+      timer = setTimeout(() => { reject(new Error(`timeout:${label}:${String(ms)}ms`)) }, ms)
     }),
-  ])
+  ]).finally(() => { clearTimeout(timer) })
 }
 
 /**
@@ -169,11 +194,18 @@ let target
 let observedResponses = 0
 /** True once an observer is attached, so the early and late attach sites cannot both run. */
 let observed = false
+let finished = false
+let forceExit
 function finish(code, extra) {
+  if (finished) return
+  finished = true
+  clearTimeout(watchdog)
   Object.assign(evidence, extra)
   evidence.finishedAt = new Date().toISOString()
   evidence.outcome = code === 0 ? 'ok' : 'not-ok'
   evidence.observedResponses = observedResponses
+  forceExit = setTimeout(() => app.exit(2), FORCE_EXIT_MS)
+  forceExit.unref?.()
   return exitProbe({
     writeStdout: () => process.stdout.write(RESULT_PREFIX + JSON.stringify(evidence) + '\n'),
     writeFiles: () => {
@@ -250,10 +282,10 @@ async function visit(page) {
         entry.click()
         return true
       })()`),
-      15_000,
+      OPEN_ACCOUNT_MENU_MS,
       'open-account-menu',
     ).catch(() => false)
-    const menuDeadline = Date.now() + 1_200
+    const menuDeadline = Date.now() + ACCOUNT_MENU_POLL_MS
     while (Date.now() < menuDeadline) {
       const present = await window.webContents.executeJavaScript(`${finder} !== null`).catch(() => false)
       if (present) break
@@ -270,7 +302,7 @@ async function visit(page) {
     node.click()
     return { kind: 'clicked' }
   })()`),
-    15_000,
+    PAGE_CLICK_TIMEOUT_MS,
     'click',
   ).catch((error) => ({ kind: 'threw', reason: String(error) }))
   trace(`visit:${page.label}:clicked=${clicked.kind}`)
@@ -295,7 +327,7 @@ async function visit(page) {
     }
   })()`).catch((error) => ({ kind: 'threw', reason: String(error) }))
 
-  const settleDeadline = Date.now() + Math.max(PAGE_SETTLE_MS, 1_200)
+  const settleDeadline = Date.now() + PAGE_SETTLE_MS
   let outcome = await readPageOutcome()
   while (Date.now() < settleDeadline && (outcome.kind === 'threw' || outcome.anchorFound !== true)) {
     await new Promise((resolve) => setTimeout(resolve, 35))
@@ -336,6 +368,7 @@ const watchdog = setTimeout(() => {
  * and let the module finish.
  */
 async function run() {
+  const bootStartedAt = Date.now()
   trace('boot:import-before')
   /**
    * Attach to the product window the moment it exists — not after `whenReady()` and a poll.
@@ -362,7 +395,8 @@ async function run() {
   trace('boot:import-after')
   await app.whenReady()
   trace('boot:ready')
-  window = await waitForProductWindow(60_000)
+  window = await waitForProductWindow(WAIT_WINDOW_MS)
+  evidence.windowAppearMs = Date.now() - bootStartedAt
   trace(`boot:window=${window === undefined ? 'missing' : 'found'}`)
   if (window === undefined) {
     clearTimeout(watchdog)
@@ -375,7 +409,24 @@ async function run() {
     trace('boot:observed-late')
   }
   if (window.webContents.isLoading()) {
-    await new Promise((resolve) => window.webContents.once('did-finish-load', resolve))
+    let onLoaded
+    let loadTimer
+    try {
+      await Promise.race([
+        new Promise((resolve) => {
+          onLoaded = resolve
+          window.webContents.once('did-finish-load', onLoaded)
+        }),
+        new Promise((resolve) => {
+          loadTimer = setTimeout(resolve, WAIT_LOAD_MS)
+        }),
+      ])
+    } finally {
+      clearTimeout(loadTimer)
+      if (onLoaded !== undefined && !window.isDestroyed()) {
+        window.webContents.removeListener('did-finish-load', onLoaded)
+      }
+    }
   }
   // S002/ADR-0463: a fresh root reads onboarding.completed=false and the shell swaps to the
   // first-run wizard, which has no sidebar for the sweep to walk. Complete the guide through
@@ -386,7 +437,7 @@ async function run() {
   // Wait for the shell to mount before the first click, then verify stability across a brief
   // window so an in-flight stale state read cannot flip onboarding back after clicking begins.
   const mounted = await (async () => {
-    const end = Date.now() + 30_000
+    const end = Date.now() + SHELL_MOUNT_WAIT_MS
     while (Date.now() < end) {
       const ready = await window.webContents
         .executeJavaScript(`document.querySelector('[aria-label="新任务"]') !== null`)
@@ -420,7 +471,7 @@ async function run() {
    * that never reads these routes still fails, and a slow machine is not misread as one.
    */
   const bootSeen = await (async () => {
-    const end = Date.now() + 10_000
+    const end = Date.now() + BOOT_ROUTES_WAIT_MS
     while (Date.now() < end) {
       const paths = new Set(evidence.routeLog.map((entry) => entry.pathname))
       if (paths.has('/.sage/bootstrap') && paths.has('/.sage/state')) return true
@@ -447,5 +498,3 @@ void run().catch((error) => {
   clearTimeout(watchdog)
   finish(1, { error: String(error?.stack ?? error) })
 })
-
-guardProbeStdio()

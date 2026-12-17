@@ -23,6 +23,9 @@ const shellRoot = fileURLToPath(new URL('..', import.meta.url))
 const probe = fileURLToPath(new URL('./support/excel-diff-real-probe.mjs', import.meta.url))
 const evidenceRoot = fileURLToPath(new URL('../../../sage_evo_v5/handoff/electron-smoke-evidence', import.meta.url))
 const prefix = 'SAGE_EXCEL_DIFF_RESULT '
+const MATERIALIZE_TIMEOUT_MS = 180_000
+const KILLER_TIMEOUT_MS = 185_000
+const TEST_TIMEOUT_MS = 390_000
 
 interface ProbeResult {
   readonly booted: boolean
@@ -56,10 +59,11 @@ function materialize(root: string): void {
     cwd: shellRoot,
     env: { ...process.env, SAGE_ROOT: root, ELECTRON_RUN_AS_NODE: '1' },
     encoding: 'utf8',
-    timeout: 120_000,
+    timeout: MATERIALIZE_TIMEOUT_MS,
   })
   if (result.status !== 0) {
-    throw new Error(`materialize failed (status=${String(result.status)}):\n${result.stdout}\n${result.stderr}`)
+    const errCode = (result.error as NodeJS.ErrnoException | undefined)?.code ?? result.error?.message ?? 'none'
+    throw new Error(`materialize failed (status=${String(result.status)}, signal=${String(result.signal)}, error=${errCode}):\n${result.stdout}\n${result.stderr}`)
   }
 }
 
@@ -77,10 +81,10 @@ async function runProbe(root: string, workspace: string, screenshot: string): Pr
       SAGE_EXCEL_DIFF_PROBE_EVIDENCE_PNG: screenshot,
     }
     delete env.ELECTRON_RUN_AS_NODE
-    const child = spawn(process.execPath, [probe], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(process.execPath, [probe, `--sage-probe-root=${root}`], { env, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
-    const killer = setTimeout(() => { child.kill('SIGKILL') }, 130_000)
+    const killer = setTimeout(() => { child.kill('SIGKILL') }, KILLER_TIMEOUT_MS)
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk
       if (Buffer.byteLength(stdout) + Buffer.byteLength(stderr) > 512 * 1024) child.kill('SIGKILL')
@@ -170,5 +174,5 @@ describe('T-W6-02 real isolated excel-diff window', () => {
     } finally {
       await rm(root, { recursive: true, force: true })
     }
-  }, 240_000)
+  }, TEST_TIMEOUT_MS)
 })

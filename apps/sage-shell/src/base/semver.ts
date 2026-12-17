@@ -20,9 +20,18 @@ export interface ParsedSemVer {
   readonly build: readonly string[]
 }
 
-export function parseSemVer(raw: string): ParsedSemVer | null {
+export interface ParseSemVerOptions {
+  readonly canonical?: boolean
+}
+
+export function parseSemVer(raw: string, options?: ParseSemVerOptions): ParsedSemVer | null {
   if (typeof raw !== 'string') return null
-  const match = SEMVER_RE.exec(raw.trim())
+  const canonical = options?.canonical === true
+  const trimmed = raw.trim()
+  if (canonical && (raw !== trimmed || raw.startsWith('v') || raw.startsWith('V'))) {
+    return null
+  }
+  const match = SEMVER_RE.exec(canonical ? raw : trimmed)
   if (match === null) return null
 
   const major = Number(match[1])
@@ -73,18 +82,29 @@ function comparePrereleaseLists(
 
   const len = Math.min(a.length, b.length)
   for (let i = 0; i < len; i += 1) {
-    const idA = a[i]!
-    const idB = b[i]!
-    if (idA === idB) continue
+    const idA = a[i]
+    const idB = b[i]
+    if (idA === undefined || idB === undefined || idA === idB) continue
     const aNum = typeof idA === 'number'
     const bNum = typeof idB === 'number'
     if (aNum && bNum) return compareInts(idA, idB)
     // Numeric identifiers always have lower precedence than non-numeric identifiers.
     if (aNum !== bNum) return aNum ? -1 : 1
-    return (idA as string) < (idB as string) ? -1 : 1
+    return idA < idB ? -1 : 1
   }
 
   return compareInts(a.length, b.length)
+}
+
+function compareParsedSemVer(parsedA: ParsedSemVer, parsedB: ParsedSemVer): -1 | 0 | 1 {
+  const majorCmp = compareInts(parsedA.major, parsedB.major)
+  if (majorCmp !== 0) return majorCmp
+  const minorCmp = compareInts(parsedA.minor, parsedB.minor)
+  if (minorCmp !== 0) return minorCmp
+  const patchCmp = compareInts(parsedA.patch, parsedB.patch)
+  if (patchCmp !== 0) return patchCmp
+
+  return comparePrereleaseLists(parsedA.prerelease, parsedB.prerelease)
 }
 
 export function compareSemVer(a: string, b: string): -1 | 0 | 1 {
@@ -97,12 +117,14 @@ export function compareSemVer(a: string, b: string): -1 | 0 | 1 {
     throw new TypeError(`semver: invalid version string ${JSON.stringify(b)}`)
   }
 
-  const majorCmp = compareInts(parsedA.major, parsedB.major)
-  if (majorCmp !== 0) return majorCmp
-  const minorCmp = compareInts(parsedA.minor, parsedB.minor)
-  if (minorCmp !== 0) return minorCmp
-  const patchCmp = compareInts(parsedA.patch, parsedB.patch)
-  if (patchCmp !== 0) return patchCmp
+  return compareParsedSemVer(parsedA, parsedB)
+}
 
-  return comparePrereleaseLists(parsedA.prerelease, parsedB.prerelease)
+export function isStrictlyOlderCanonicalSemVer(older: unknown, newer: unknown): boolean {
+  if (typeof older !== 'string' || typeof newer !== 'string') return false
+  const parsedOlder = parseSemVer(older, { canonical: true })
+  if (parsedOlder === null) return false
+  const parsedNewer = parseSemVer(newer, { canonical: true })
+  if (parsedNewer === null) return false
+  return compareParsedSemVer(parsedOlder, parsedNewer) === -1
 }

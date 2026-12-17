@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0686 | SemVer 2.0.0 单一事实源收敛与 Electron `materialize` 探针 6/6 预算阶梯完备守卫：`base/semver.ts` 保持原生可擦除 TS 语法并新增 `canonical` 选项与 `isStrictlyOlderCanonicalSemVer` 供 `gate-bundle-footprint.mjs` 单点复用（D1）；加固 `desktop-first-run`、`all-pages-sweep`、`excel-diff-real` 顺序步骤单调预算、有界加载、顶层 `guardProbeStdio` 与 `--sage-probe-root` 标签（D2）；`probe-exit.spec.ts` 覆盖全部 6/6 套探针并对 `ELECTRON_SPECS` 建立 `function materialize(` 完备性闭锁（D3）。 | accepted（2026-12-18） | [Note](../notes/implemented/architecture/2026-12-18-canonical-semver-single-home-and-probe-budget-completeness.md) |
 | ADR-0685 | T-10 逐屏 `contract.status` 验收口径（补记，取代 ADR-0379 D3）：只有 exact 最近有效读数构成验收证据（D1）；`verified` 须最近读数 passed（D2）；`waived` 须 owner/reason/decisionRef 齐全（D3）；失败读数不自动通过（D4）；ADR-0379 只转状态（D5）。 | accepted（2026-12-17） | [Note](../notes/implemented/surface/2026-12-16-stitch-t10-contract-status-acceptance.md) |
 | ADR-0684 | Seed profile 裁掉不可达的 LibreOfficeKit WASM 引擎（`ignoredOptionalDependencies`，D1）与未使用的 `libreoffice-kit@0.1.5`（D2）；恢复重录 owner 流程脚本与 `reobserve:*` 入口（D3）；按 ADR-0326 重录 digest 与兼容矩阵（D4）。 | accepted（2026-12-17） | [Note](../notes/implemented/packaging/2026-12-17-seed-profile-libreoffice-slimming.md) |
 | ADR-0683 | 桌面视觉权威由本地仓外原型转移为线上 Stitch SageOS 项目（补记，取代 ADR-0653 D1）：线上 design system 与 133 屏为真源（D1）；原地改契约 `stitch` 块（D2）；ADR-0653 只转状态（D3）；本地快照仅作 provenance（D4）；名称与端点以实测为准（D5）；DESIGN.md 逐字节一致尚无门禁（D6）。 | accepted（2026-12-17） | [Note](../notes/implemented/surface/2026-12-16-stitch-online-visual-authority.md) |
