@@ -105,7 +105,10 @@ function parseLibrary(input: unknown): readonly StoreLibraryRun[] | null {
   if (!Array.isArray(input)) return null
   const runs: StoreLibraryRun[] = []
   for (const entry of input) {
-    if (!record(entry) || typeof entry.run_id !== 'string' || entry.state !== 'delivered') return null
+    if (!record(entry)) return null
+    // Main returns every recent run; only delivered ones belong in the library.
+    if (entry.state !== 'delivered') continue
+    if (typeof entry.run_id !== 'string') return null
     if (typeof entry.workflow_name_zh !== 'string') return null
     if (entry.finished_at !== null && typeof entry.finished_at !== 'string') return null
     if (!Array.isArray(entry.deliverables)) return null

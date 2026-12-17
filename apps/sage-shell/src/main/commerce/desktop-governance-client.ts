@@ -80,13 +80,14 @@ const text = (value: unknown): value is string => typeof value === 'string' && v
 const stringArray = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.length <= 64 && value.every((item) => typeof item === 'string' && item.length <= 512)
 
-function parseAccounts(value: unknown): readonly { readonly id: string; readonly role: string }[] | null {
+function parseAccounts(value: unknown): readonly { readonly id: string; readonly kind: string; readonly role: string }[] | null {
   if (!isRecord(value) || !Array.isArray(value.accounts) || value.accounts.length > 64) return null
-  const accounts: { id: string; role: string }[] = []
+  const accounts: { id: string; kind: string; role: string }[] = []
   for (const raw of value.accounts) {
     if (!isRecord(raw) || typeof raw.id !== 'string' || !UUID.test(raw.id)) return null
     if (typeof raw.role !== 'string' || raw.role.length > 40) return null
-    accounts.push({ id: raw.id, role: raw.role })
+    if (raw.kind !== undefined && (typeof raw.kind !== 'string' || raw.kind.length > 40)) return null
+    accounts.push({ id: raw.id, kind: raw.kind ?? '', role: raw.role })
   }
   return accounts
 }
@@ -196,7 +197,8 @@ export function createDesktopGovernanceClient(deps: DesktopGovernanceClientDeps)
     if (accountId !== undefined) return { id: accountId }
     const result = await call('/api/desktop/store/accounts', { method: 'GET' }, parseAccounts, false)
     if (result.state !== 'read') return { code: result.code }
-    const preferred = result.data.find((account) => account.role === 'owner') ?? result.data[0]
+    // Same rule as the Store client: only the personal account is ever sent as X-Billing-Account.
+    const preferred = result.data.find((account) => account.kind === 'personal')
     if (preferred === undefined) return { code: 'store-account-unavailable' }
     accountId = preferred.id
     return { id: accountId }

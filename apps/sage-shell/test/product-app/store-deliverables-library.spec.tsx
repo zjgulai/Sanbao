@@ -45,6 +45,18 @@ describe('T-W4-02-WIRE 55 成果 cloud deliverables', () => {
     expect(container.textContent).not.toContain('台账')
   })
 
+  it('lists only delivered runs when the account also has queued, failed or cancelled ones', async () => {
+    const other = (run_id: string, state: string) => ({ ...RUNS[0], run_id, state, finished_at: null, deliverables: [] })
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      state: 'read',
+      data: [other('R000000001', 'queued'), other('R000000002', 'running'), RUNS[0],
+        other('R000000003', 'failed'), other('R000000004', 'cancelled')],
+    })))
+    const container = await render()
+    expect(container.querySelector('[data-reason]')).toBeNull()
+    expect(Array.from(container.querySelectorAll('[data-store-run]')).map((node) => node.getAttribute('data-store-run')))
+      .toEqual(['R123456789'])
+  })
   it('shows the link-pending fact instead of hiding a file without a URL', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({
       state: 'read',

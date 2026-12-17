@@ -65,6 +65,10 @@ export function subscribeRefusals(listener: () => void): () => void {
  *  (identity, credential, timeout) sit above the broad `unavailable` bucket. */
 const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string }[] = [
   { match: /identity|signed-out|login|session-expired/u, cause: '需要先登录' },
+  // Sage-2.0 desktop-auth refusals; scope-denied is a permission problem and falls through to `denied`.
+  { match: /desktop-token-(?!scope-denied)|desktop-bearer-required/u, cause: '登录已失效，请重新登录 Sage 账号' },
+  { match: /desktop-account-not-linked/u, cause: '这个 Sage 账号还没和网站关联；请先在浏览器用同一个账号登录一次网站，再回来重试' },
+  { match: /desktop-account-/u, cause: '这个 Sage 账号暂时不能使用云端服务；请联系管理员处理' },
   { match: /credential|api-key|missing-key/u, cause: '模型密钥不可用，请在模型设置中检查' },
   { match: /timeout|timed-out/u, cause: '请求超时，请重试' },
   { match: /stale|generation|conflict|changed|outdated/u, cause: '页面内容已过期，请刷新后再试' },
