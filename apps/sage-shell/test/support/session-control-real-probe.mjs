@@ -39,11 +39,22 @@ guardProbeStdio()
 const RESULT_PREFIX = 'SAGE_SESSION_CONTROL_RESULT '
 // Under vitest.electron.config.ts (maxWorkers=4), four full Electron + Cordis Host trees boot
 // concurrently; single-run formal boot to window creation is ~39s, which stretches to 65-85s at
-// load ~37. Keep inner deadlines aligned below the outer 180s killer / 240s testTimeout (P-97).
-const WATCHDOG_MS = 200_000
+// load ~37. Keep strict P-97 monotonic ordering:
+// TEST_TIMEOUT_MS (480s) > MATERIALIZE_TIMEOUT_MS (180s) + KILLER_TIMEOUT_MS (275s),
+// KILLER_TIMEOUT_MS (275s) > BASE_WATCHDOG_MS (250s) + FORCE_EXIT_MS (10s),
+// BASE_WATCHDOG_MS (250s) > WAIT_WINDOW_MS (180s) + WAIT_LOAD_MS (30s) + POLL_PAUSED_MS (2s)
+//   + ROUTE_STEPS_BUDGET_MS (18s) = 230s.
+const WAIT_WINDOW_MS = 180_000
+const WAIT_LOAD_MS = 30_000
+const POLL_PAUSED_MS = 2_000
+const ROUTE_STEPS_BUDGET_MS = 18_000
+const FORCE_EXIT_MS = 10_000
+const BASE_WATCHDOG_MS = 250_000
+const WATCHDOG_MS = BASE_WATCHDOG_MS
 const evidence = {
   booted: false,
   windowAppearMs: null,
+  routeStepsBudgetMs: ROUTE_STEPS_BUDGET_MS,
   bootstrap: null,
   state: null,
   cases: [],
@@ -53,7 +64,7 @@ const evidence = {
 let window
 let finished = false
 let forceExit
-const watchdog = setTimeout(() => finish(new Error('session-control probe exceeded 200 seconds')), WATCHDOG_MS)
+const watchdog = setTimeout(() => finish(new Error(`session-control probe exceeded ${String(Math.round(WATCHDOG_MS / 1000))} seconds`)), WATCHDOG_MS)
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const evaluate = (source) => window.webContents.executeJavaScript(source)
@@ -80,7 +91,15 @@ async function waitForWindow(deadlineMs) {
 
 async function waitForLoaded(target) {
   if (!target.webContents.isLoading()) return
-  await new Promise((resolve) => target.webContents.once('did-finish-load', resolve))
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`the Sage window did not finish loading within ${String(WAIT_LOAD_MS)}ms`))
+    }, WAIT_LOAD_MS)
+    target.webContents.once('did-finish-load', () => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
 }
 
 function blocked(id, reason, detail) {
@@ -136,7 +155,7 @@ async function runCases(state) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ matterRef }),
     })
-    const elapsed = await pollPaused(2_000)
+    const elapsed = await pollPaused(POLL_PAUSED_MS)
     if (elapsed === null) {
       evidence.cases.push({ id: 'stop-paused', status: 'failed', reason: 'paused-not-observed', readings: { elapsedMs: Date.now() - startedAt, stop: stop.body } })
     } else {
@@ -198,7 +217,7 @@ async function run() {
   const bootStartedAt = Date.now()
   await import('../../lib/main/index.js')
   await app.whenReady()
-  const target = await waitForWindow(180_000)
+  const target = await waitForWindow(WAIT_WINDOW_MS)
   evidence.windowAppearMs = Date.now() - bootStartedAt
   if (target === undefined) throw new Error('the Sage window did not appear')
   window = target
@@ -235,7 +254,7 @@ function finish(error) {
   // forceExit 在 exitProbe **之前**装上：退出链可能挂住（app.exit 在真实 Electron 下
   // 未必立即生效），保险必须在风险点之前就位，而不是之后（2026-10-20 泄漏票：
   // 76678 在修复后仍存活 20 分钟，就是因为保险装在退出一条之后）。
-  forceExit = setTimeout(() => { evidence.cleanup.forceExitUsed = true; app.exit(2) }, 10_000)
+  forceExit = setTimeout(() => { evidence.cleanup.forceExitUsed = true; app.exit(2) }, FORCE_EXIT_MS)
   forceExit.unref?.()
   const exited = exitProbe({
     writeStdout: () => { writeFileSync(1, `${RESULT_PREFIX}${JSON.stringify(evidence)}\n`) },

@@ -23,8 +23,9 @@ const injectUrl = typeof process.env.SAGE_ZERO_TELEMETRY_PROBE_INJECT_URL === 's
   && process.env.SAGE_ZERO_TELEMETRY_PROBE_INJECT_URL.trim() !== ''
   ? process.env.SAGE_ZERO_TELEMETRY_PROBE_INJECT_URL.trim()
   : null
-const requestedIdleMs = Number(process.env.SAGE_ZERO_TELEMETRY_IDLE_MS ?? '30000')
-const idleMs = Number.isFinite(requestedIdleMs) && requestedIdleMs > 0 ? Math.trunc(requestedIdleMs) : 30_000
+const DEFAULT_IDLE_MS = 30_000
+const requestedIdleMs = Number(process.env.SAGE_ZERO_TELEMETRY_IDLE_MS ?? String(DEFAULT_IDLE_MS))
+const idleMs = Number.isFinite(requestedIdleMs) && requestedIdleMs > 0 ? Math.trunc(requestedIdleMs) : DEFAULT_IDLE_MS
 process.env.SAGE_ROOT = root
 
 const { ensureSageDirectoriesSync, resolveSagePaths } = await import('../../lib/profile/paths.js')
@@ -39,7 +40,18 @@ app.on('window-all-closed', () => {})
 guardProbeStdio()
 
 const RESULT_PREFIX = 'SAGE_ZERO_TELEMETRY_RESULT '
-const WATCHDOG_MS = 160_000
+// P-97 monotonic budget hierarchy:
+// TEST_TIMEOUT_MS (420s) > MATERIALIZE_TIMEOUT_MS (180s) + KILLER_TIMEOUT_MS (225s),
+// KILLER_TIMEOUT_MS (225s) > BASE_WATCHDOG_MS (200s) + FORCE_EXIT_MS (10s),
+// BASE_WATCHDOG_MS (200s) > WAIT_WINDOW_MS (120s) + WAIT_LOAD_MS (15s) + 2 * HIDDEN_LOAD_MS (10s)
+//   + DEFAULT_IDLE_MS (30s) + PROBE_OVERHEAD_MS (10s) = 185s.
+const WAIT_WINDOW_MS = 120_000
+const WAIT_LOAD_MS = 15_000
+const HIDDEN_LOAD_MS = 5_000
+const PROBE_OVERHEAD_MS = 10_000
+const FORCE_EXIT_MS = 10_000
+const BASE_WATCHDOG_MS = 200_000
+const WATCHDOG_MS = BASE_WATCHDOG_MS + Math.max(0, idleMs - DEFAULT_IDLE_MS)
 const delay = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
 
 const evidence = {
@@ -81,7 +93,7 @@ async function loadHidden(url) {
   try {
     await Promise.race([
       hidden.loadURL(url).catch(() => undefined),
-      delay(5_000),
+      delay(HIDDEN_LOAD_MS),
     ])
   } finally {
     if (!hidden.isDestroyed()) hidden.destroy()
@@ -127,11 +139,11 @@ async function run() {
   })
   await import('../../lib/main/index.js')
   await readyGate
-  mainWindow = await waitForWindow(120_000)
+  mainWindow = await waitForWindow(WAIT_WINDOW_MS)
   if (mainWindow === undefined) throw new Error('Sage cold start did not create a window')
   await Promise.race([
     mainWindow.webContents.isLoading() ? new Promise((resolve) => { mainWindow.webContents.once('did-finish-load', resolve) }) : Promise.resolve(),
-    delay(15_000),
+    delay(WAIT_LOAD_MS),
   ])
 
   // Local loopback marker proves the observer callback is reachable without external network.
@@ -156,6 +168,7 @@ async function run() {
   evidence.observerReachable = true
   evidence.completed = true
   evidence.bootMs = Date.now() - bootStartedAt - measuredIdleMs
+  evidence.stepBudgetOverheadMs = PROBE_OVERHEAD_MS
 }
 
 function finish(error) {
@@ -168,7 +181,7 @@ function finish(error) {
   if (markerServer !== null) {
     try { markerServer.close() } catch { /* best-effort */ }
   }
-  forceExit = setTimeout(() => { app.exit(2) }, 10_000)
+  forceExit = setTimeout(() => { app.exit(2) }, FORCE_EXIT_MS)
   forceExit.unref?.()
   const exitCode = error === undefined || error === null ? 0 : 1
   const exited = exitProbe({
@@ -198,7 +211,9 @@ function finish(error) {
   }
 }
 
-const watchdog = setTimeout(() => { finish(new Error('zero-telemetry cold-start probe exceeded 160 seconds')) }, WATCHDOG_MS)
+const watchdog = setTimeout(() => {
+  finish(new Error(`zero-telemetry cold-start probe exceeded ${String(Math.round(WATCHDOG_MS / 1000))} seconds`))
+}, WATCHDOG_MS)
 watchdog.unref?.()
 
 run()

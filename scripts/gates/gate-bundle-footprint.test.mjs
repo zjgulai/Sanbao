@@ -8,7 +8,12 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { checkBundleFootprint, collectBundleFootprintFacts, resolveLocalUpdateFeedFacts } from './gate-bundle-footprint.mjs'
+import {
+  checkBundleFootprint,
+  collectBundleFootprintFacts,
+  isStrictlyOlderSemver,
+  resolveLocalUpdateFeedFacts,
+} from './gate-bundle-footprint.mjs'
 
 const repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: join(dirname(fileURLToPath(import.meta.url)), '..', '..'), encoding: 'utf8' }).trim()
 const baseline = collectBundleFootprintFacts(repoRoot)
@@ -120,4 +125,27 @@ test('P-98：异机/独立 worktree 升版合入后，仅当无当期本地构�
     feedVersionZip: { bytes: 1024, sha256: 'f'.repeat(64) },
   })
   assert.equal(checkBundleFootprint(withOverrides({ productVersion: '0.2.11', ...corruptPrior })).passed, false)
+
+  // 未来版本 feed（如 product.json 回退至 0.2.11 而磁盘残留自洽的 0.2.12）绝不能误判为前序归档 -> 必须判红
+  const futureFeed = { version: '0.2.12', url: 'https://sagegogo.com/releases/Sage-0.2.12-mac.zip', sha256: sha }
+  const futureResolved = resolveLocalUpdateFeedFacts({
+    productVersion: '0.2.11',
+    stagedBuildVersion: null,
+    rawLatestMac: futureFeed,
+    currentVersionZip: null,
+    feedVersionZip: priorZip,
+  })
+  assert.equal(futureResolved.priorArchivedFeedVersion, null)
+  assert.deepEqual(futureResolved.latestMac, futureFeed)
+  const futureResult = checkBundleFootprint(withOverrides({ productVersion: '0.2.11', ...futureResolved }))
+  assert.equal(futureResult.passed, false)
+  assert.ok(futureResult.violations.some((line) => line.includes('0.2.12') && line.includes('0.2.11')))
+
+  // SemVer 严格序：多位数数值比较、预发布优先级与非法版本 fail-closed
+  assert.equal(isStrictlyOlderSemver('0.2.9', '0.2.10'), true)
+  assert.equal(isStrictlyOlderSemver('0.2.10', '0.2.9'), false)
+  assert.equal(isStrictlyOlderSemver('0.2.11-rc.1', '0.2.11'), true)
+  assert.equal(isStrictlyOlderSemver('0.2.11', '0.2.11-rc.1'), false)
+  assert.equal(isStrictlyOlderSemver('0.02.10', '0.2.11'), false)
+  assert.equal(isStrictlyOlderSemver('not-a-semver', '0.2.11'), false)
 })

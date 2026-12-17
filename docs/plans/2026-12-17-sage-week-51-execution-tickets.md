@@ -49,13 +49,13 @@ source: human+ai
 | --- | --- | --- |
 | T01 | 完成（已推送 `origin/main`） | 合并提交 `00ddd1da6`；`main..release/0.2.11` 为空；`test:packaging-sage` 纯契约 16/21 PASS；`tsc` EXIT=0 |
 | T02 | 完成（已推送 `origin/main`） | WIP 提交 `9e28943e1`；ADR-0681～0685 登记于 `6fee29f13`；4 项文档门禁通过；定向测试 19/19 |
-| T03 | 完成（本地已提交，待批准推送） | `a3b915bb3`、`3bbf6d9f0`、`652b7b8b5`；`P-94` 墓碑驱逐、`D-10` 全仓测试 `zipSync` 固定 `mtime`（`P-96`）、探针预算阶梯对齐（`P-97`）、前序本地更新源归档核验（`P-98`）；`test:electron` 连续 2 轮 `13/13` EXIT=0；`pnpm run gate` `77/77` EXIT=0 |
+| T03 | 完成（本地已提交，待批准推送） | `a3b915bb3`、`3bbf6d9f0`、`652b7b8b5` 及 `PMQA` 复审加固提交；`P-94` 墓碑驱逐、`D-10` 全仓测试 `zipSync` 固定 `mtime`（`P-96`）、探针全步骤预算阶梯与 `probe-exit.spec.ts` AST 守卫（`P-97`）、SemVer 2.0.0 严格前序本地更新源归档核验（`P-98`）；`test:electron` 连续多轮 `13/13` EXIT=0；`pnpm run gate` `77/77` EXIT=0 |
 | T04 | 完成（已推送 `origin/main`） | `a6e0f83dc`；初稿「BR 台账过期」经核对不成立，已更正 |
 | T05 | 完成（准入签认已提交，待批准推送） | 模板与首 3 份档案 `189835b30`；李梁准入编码 PASS 登记于 `1ca3d993c` |
 | T06 | 完成（本地已提交，待批准推送） | `f754a1145` 补齐其余 11 份 Wave-1 `DEV-00` 档案（索引共 14 份）；11 份新草案为 `待签` |
 | T07 | 完成（本地已提交，待批准推送） | `c07a115af` 新增 `test/business-matter-ledger-prd-contract.spec.ts`（6/6 通过，codec `duplicate-event-id` 变异自测判红通过） |
 | T08、T09 | 完成（本地已提交，待批准推送） | `1fc258967` 实现 [ADR-0682](../adr/ADR-0682.md) D1–D5（`GAP01-R1`～`R7` 8/8 红→绿→变异通过；7 套关联测试 158/158 通过；零 `conclusion = 'completed'` 残留） |
-| T10 | 完成（本地已提交，待批准推送） | `a4a6d8cf0` 新增 `test/product-app/seller-internal-id-isolation.spec.tsx`（4/4 含阳性对照通过） |
+| T10 | 完成（本地已提交，待批准推送） | `a4a6d8cf0` 及 `PMQA` 复审加固提交新增 `test/product-app/seller-internal-id-isolation.spec.tsx`（编号边界匹配 + `BUSINESS_FOCUS_AREAS` 目录校验，4/4 含独立与嵌入文案/属性阳性对照通过） |
 | T11 | 完成（本地已提交，待批准推送） | `b7bd78cc6` 写入周方案附录 A（6 项回写 `Sage-Native-soul` 更正清单） |
 | T12 | 完成（合并已推送，余项待批准推送） | `1fddbb4bd` 合入 `origin/fix/store-p0`（独立审 diff 验收通过）；`1a5f40d89` 多个人账户返回 `store-account-selection-required`、静态目录去数值价格并通过变异自测与 `ui-terminology` 门禁 |
 | T13 | 完成（本地已提交，待批准推送） | `CI=1 pnpm run gate:full` 在 `652b7b8b5` 上 `78/78` EXIT=0（`tmp/outputs/w51-t13-gate-full-final.log`）；[第 51 周执行回顾](../notes/implemented/process/2026-12-18-week-51-retrospective.md) 与 [第 52 周执行计划](2026-12-25-sage-week-52-execution-plan.md) 已落盘；本仓新编码交付待李梁做交付后独立复核 |

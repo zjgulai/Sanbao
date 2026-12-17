@@ -526,3 +526,160 @@ describe('every probe that owns a host stdout pipe actually calls guardProbeStdi
     }
   })
 })
+
+const GATE_ELECTRON_SEGMENT_CAP_MS = 1_200_000
+
+interface ProbeTimeoutBudgetInput {
+  readonly label: string
+  readonly stepSumMs: number
+  readonly watchdogMs: number
+  readonly forceExitMs: number
+  readonly materializeMs: number
+  readonly killerMs: number
+  readonly testTimeoutMs: number
+}
+
+function checkProbeTimeoutHierarchy(input: ProbeTimeoutBudgetInput): string[] {
+  const violations: string[] = []
+  if (!(input.stepSumMs < input.watchdogMs)) {
+    violations.push(`${input.label}: stepSumMs (${String(input.stepSumMs)}) must be < watchdogMs (${String(input.watchdogMs)})`)
+  }
+  if (!(input.watchdogMs + input.forceExitMs < input.killerMs)) {
+    violations.push(`${input.label}: watchdogMs + forceExitMs (${String(input.watchdogMs + input.forceExitMs)}) must be < killerMs (${String(input.killerMs)})`)
+  }
+  if (!(input.materializeMs + input.killerMs < input.testTimeoutMs)) {
+    violations.push(`${input.label}: materializeMs + killerMs (${String(input.materializeMs + input.killerMs)}) must be < testTimeoutMs (${String(input.testTimeoutMs)})`)
+  }
+  if (!(input.testTimeoutMs < GATE_ELECTRON_SEGMENT_CAP_MS)) {
+    violations.push(`${input.label}: testTimeoutMs (${String(input.testTimeoutMs)}) must be < gate segment cap (${String(GATE_ELECTRON_SEGMENT_CAP_MS)})`)
+  }
+  return violations
+}
+
+function parseTopLevelNumericConsts(source: string): Map<string, number> {
+  const kind = ts.ScriptKind.TS
+  const file = ts.createSourceFile('probe-budget.ts', source, ts.ScriptTarget.ESNext, true, kind)
+  const out = new Map<string, number>()
+  for (const statement of file.statements) {
+    if (!ts.isVariableStatement(statement)) continue
+    const isConst = (statement.declarationList.flags & ts.NodeFlags.Const) !== 0
+    if (!isConst) continue
+    for (const decl of statement.declarationList.declarations) {
+      if (ts.isIdentifier(decl.name) && decl.initializer !== undefined && ts.isNumericLiteral(decl.initializer)) {
+        out.set(decl.name.text, Number(decl.initializer.text.replaceAll('_', '')))
+      }
+    }
+  }
+  return out
+}
+
+function findInlineLargeNumericLiteralsInFunctions(source: string): number[] {
+  const file = ts.createSourceFile('probe.mjs', source, ts.ScriptTarget.ESNext, true, ts.ScriptKind.JS)
+  const hits: number[] = []
+  const walk = (node: ts.Node, depth: number): void => {
+    const nextDepth = ts.isFunctionLike(node) && !ts.isSourceFile(node) ? depth + 1 : depth
+    if (nextDepth > 0 && ts.isNumericLiteral(node)) {
+      const value = Number(node.text.replaceAll('_', ''))
+      if (value > 1_024) hits.push(value)
+    }
+    ts.forEachChild(node, (child) => { walk(child, nextDepth) })
+  }
+  walk(file, 0)
+  return hits
+}
+
+function mustConst(map: Map<string, number>, fileLabel: string, key: string): number {
+  const value = map.get(key)
+  expect(value, `${fileLabel} missing top-level numeric const ${key}`).toBeDefined()
+  expect(Number.isFinite(value) && (value ?? 0) > 0, `${fileLabel} const ${key} must be positive`).toBe(true)
+  return value!
+}
+
+describe('electron probe timeout hierarchy (P-97)', () => {
+  const readRel = (relPath: string): string =>
+    readFileSync(fileURLToPath(new URL(`../${relPath}`, import.meta.url)), 'utf8')
+
+  it('zero-telemetry, session-control-real and desktop-send satisfy strict monotonic timeout budgets over all sequential steps', () => {
+    const zeroProbeSrc = readRel('test/support/zero-telemetry-cold-start-probe.mjs')
+    const zeroSpecSrc = readRel('test/zero-telemetry-cold-start.spec.ts')
+    const zeroProbe = parseTopLevelNumericConsts(zeroProbeSrc)
+    const zeroSpec = parseTopLevelNumericConsts(zeroSpecSrc)
+    expect(findInlineLargeNumericLiteralsInFunctions(zeroProbeSrc)).toEqual([])
+    expect(checkProbeTimeoutHierarchy({
+      label: 'zero-telemetry-cold-start',
+      stepSumMs:
+        mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'WAIT_WINDOW_MS')
+        + mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'WAIT_LOAD_MS')
+        + 2 * mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'HIDDEN_LOAD_MS')
+        + mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'DEFAULT_IDLE_MS')
+        + mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'PROBE_OVERHEAD_MS'),
+      watchdogMs: mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'BASE_WATCHDOG_MS'),
+      forceExitMs: mustConst(zeroProbe, 'zero-telemetry-cold-start-probe.mjs', 'FORCE_EXIT_MS'),
+      materializeMs: mustConst(zeroSpec, 'zero-telemetry-cold-start.spec.ts', 'MATERIALIZE_TIMEOUT_MS'),
+      killerMs: mustConst(zeroSpec, 'zero-telemetry-cold-start.spec.ts', 'KILLER_TIMEOUT_MS'),
+      testTimeoutMs: mustConst(zeroSpec, 'zero-telemetry-cold-start.spec.ts', 'TEST_TIMEOUT_MS'),
+    })).toEqual([])
+
+    const sessionProbeSrc = readRel('test/support/session-control-real-probe.mjs')
+    const sessionSpecSrc = readRel('test/session-control-real.spec.ts')
+    const sessionProbe = parseTopLevelNumericConsts(sessionProbeSrc)
+    const sessionSpec = parseTopLevelNumericConsts(sessionSpecSrc)
+    expect(findInlineLargeNumericLiteralsInFunctions(sessionProbeSrc)).toEqual([])
+    expect(checkProbeTimeoutHierarchy({
+      label: 'session-control-real',
+      stepSumMs:
+        mustConst(sessionProbe, 'session-control-real-probe.mjs', 'WAIT_WINDOW_MS')
+        + mustConst(sessionProbe, 'session-control-real-probe.mjs', 'WAIT_LOAD_MS')
+        + mustConst(sessionProbe, 'session-control-real-probe.mjs', 'POLL_PAUSED_MS')
+        + mustConst(sessionProbe, 'session-control-real-probe.mjs', 'ROUTE_STEPS_BUDGET_MS'),
+      watchdogMs: mustConst(sessionProbe, 'session-control-real-probe.mjs', 'BASE_WATCHDOG_MS'),
+      forceExitMs: mustConst(sessionProbe, 'session-control-real-probe.mjs', 'FORCE_EXIT_MS'),
+      materializeMs: mustConst(sessionSpec, 'session-control-real.spec.ts', 'MATERIALIZE_TIMEOUT_MS'),
+      killerMs: mustConst(sessionSpec, 'session-control-real.spec.ts', 'KILLER_TIMEOUT_MS'),
+      testTimeoutMs: mustConst(sessionSpec, 'session-control-real.spec.ts', 'TEST_TIMEOUT_MS'),
+    })).toEqual([])
+
+    const sendProbeSrc = readRel('test/support/desktop-send-probe.mjs')
+    const sendSpecSrc = readRel('test/desktop-send.spec.ts')
+    const sendProbe = parseTopLevelNumericConsts(sendProbeSrc)
+    const sendSpec = parseTopLevelNumericConsts(sendSpecSrc)
+    expect(findInlineLargeNumericLiteralsInFunctions(sendProbeSrc)).toEqual([])
+    expect(checkProbeTimeoutHierarchy({
+      label: 'desktop-send',
+      stepSumMs:
+        mustConst(sendProbe, 'desktop-send-probe.mjs', 'WAIT_WINDOW_MS')
+        + 2 * mustConst(sendProbe, 'desktop-send-probe.mjs', 'COMPOSER_MOUNT_MS')
+        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'ONBOARDING_SETTLE_MS')
+        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'ADOPT_PICK_WAIT_MS')
+        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'ADOPT_CONFIRM_WAIT_MS')
+        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'ADOPT_SETTLE_MS')
+        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'ROSTER_WAIT_MS')
+        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'SELECT_MATTER_WAIT_MS')
+        + 3 * mustConst(sendProbe, 'desktop-send-probe.mjs', 'WIZARD_STEP_WAIT_MS')
+        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'CONFIRM_CARD_WAIT_MS')
+        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'CREATE_ACTIVE_WAIT_MS')
+        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'RETURN_COMPOSER_WAIT_MS')
+        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'SEND_CAPTURE_WAIT_MS')
+        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'TURN_SETTLE_MS')
+        + mustConst(sendProbe, 'desktop-send-probe.mjs', 'MICRO_DELAYS_AND_ROUTES_BUDGET_MS'),
+      watchdogMs: mustConst(sendProbe, 'desktop-send-probe.mjs', 'BASE_WATCHDOG_MS'),
+      forceExitMs: mustConst(sendProbe, 'desktop-send-probe.mjs', 'FORCE_EXIT_MS'),
+      materializeMs: mustConst(sendSpec, 'desktop-send.spec.ts', 'MATERIALIZE_TIMEOUT_MS'),
+      killerMs: mustConst(sendSpec, 'desktop-send.spec.ts', 'KILLER_TIMEOUT_MS'),
+      testTimeoutMs: mustConst(sendSpec, 'desktop-send.spec.ts', 'TEST_TIMEOUT_MS'),
+    })).toEqual([])
+  })
+
+  it('rejects inverted step-sum/watchdog, killer, testTimeout or inline untracked multi-second waits', () => {
+    expect(checkProbeTimeoutHierarchy({
+      label: 'inverted-watchdog',
+      stepSumMs: 312_000,
+      watchdogMs: 190_000,
+      forceExitMs: 10_000,
+      materializeMs: 120_000,
+      killerMs: 215_000,
+      testTimeoutMs: 260_000,
+    })).toHaveLength(2)
+    expect(findInlineLargeNumericLiteralsInFunctions('async function run() { await delay(5_000) }')).toEqual([5000])
+  })
+})

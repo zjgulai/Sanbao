@@ -40,7 +40,7 @@ source: human+ai
 
 ## Consequences
 
-- `pnpm run gate`（`77/77`）与 `CI=1 pnpm run gate:full`（`78/78`）在最终代码提交 `652b7b8b5` 上全部 `EXIT=0` 通过。
+- `pnpm run gate`（`77/77`）与 `CI=1 pnpm run gate:full`（`78/78`）在本周交付代码树上全部 `EXIT=0` 通过。
 - 领域投影中 `conclusion === 'completed'` 已彻底移除；旧 `v1` 验收事项只读投影为 `legacy-delivery-accepted`，新 `v2` 事件对 `<= 0.2.11` 旧版本 fail-closed（`unsupported-schema`）。
 - 11 份未签认的 Wave-1 `DEV-00` 档案停留在规格草案态，编码排入第 52 周及后续波次。
 
@@ -72,7 +72,8 @@ git log --since="2026-12-16" --pretty=format:'%h|%ad|%an|%s' --date=short
   - `1fc258967`：`W51-T08` + `W51-T09` 实现 `WP-D03-02` 交付验收与事项经营结果复核分离（`ADR-0682`）。
   - `f754a1145`：`W51-T06` 补齐其余 11 份 Wave-1 `DEV-00` 准入档案。
   - `a3b915bb3`、`3bbf6d9f0`、`652b7b8b5`：`W51-T03` 墓碑式缓存驱逐、全仓测试夹具固定 `mtime`、Electron 探针预算阶梯对齐与跨工作树前序更新源归档判定。
-  - 本提交：`W51-T13` 落盘本回顾、第 52 周计划与票据收口状态。
+  - `2909cd733`：`W51-T13` 落盘本回顾、第 52 周计划与票据收口状态。
+  - 本提交：按 Kander `PMQA` 审查加固三项守卫（`PMQA-001` SemVer 2.0.0 严格前序归档序、`PMQA-002` 三套 Electron 探针全顺序步骤预算阶梯与 `probe-exit.spec.ts` AST 守卫、`PMQA-003` 卖家内部编号边界匹配与嵌入文案阳性对照）并重跑 `pnpm run gate` `77/77` 全绿。
 
 ## 2. 实测运行态读数（Verified Live State）
 
@@ -102,10 +103,10 @@ git log --since="2026-12-16" --pretty=format:'%h|%ad|%an|%s' --date=short
    - 机械守卫：[apps/sage-shell/test/excel-diff-engine.spec.ts](../../../../apps/sage-shell/test/excel-diff-engine.spec.ts) 新增 `vi.setSystemTime` 跨 3 秒字节相等断言，全仓 7 处测试夹具 `zipSync` 统一固定 `mtime: new Date('2026-01-01T00:00:00Z')`，登记 `P-96`。
 4. **并发套件与内层探针 / 双启复合用例超时预算倒挂（`P-97`）**
    - 原始记录（本轮 `test:electron` 与 `gate:full` 取证）：`expected 'Error: the Sage window did not appear' to be null`（`maxWorkers=4` 下 `windowAppearMs` 实测达 `82847ms`，越过旧 `60000ms` 上限）；以及 `CI=1` 串行低负载下 `desktop-send` 进入 `accepted` 后 `60s` 回合结算轮询叠加前置启动越过 `120000ms` watchdog。
-   - 机械守卫：对齐 [session-control-real-probe.mjs](../../../../apps/sage-shell/test/support/session-control-real-probe.mjs)、[desktop-send-probe.mjs](../../../../apps/sage-shell/test/support/desktop-send-probe.mjs) 与 [zero-telemetry-cold-start.spec.ts](../../../../apps/sage-shell/test/zero-telemetry-cold-start.spec.ts)（正反例拆为独立 `it`）的 `testTimeout > killer > WATCHDOG_MS > waitForWindow + 业务步骤` 单调阶梯并输出 `windowAppearMs`，登记 `P-97`。
+   - 机械守卫：对齐 [session-control-real-probe.mjs](../../../../apps/sage-shell/test/support/session-control-real-probe.mjs)、[desktop-send-probe.mjs](../../../../apps/sage-shell/test/support/desktop-send-probe.mjs) 与 [zero-telemetry-cold-start.spec.ts](../../../../apps/sage-shell/test/zero-telemetry-cold-start.spec.ts)（正反例拆为独立 `it`）的 `TEST_TIMEOUT_MS > MATERIALIZE_TIMEOUT_MS + KILLER_TIMEOUT_MS`、`KILLER_TIMEOUT_MS > BASE_WATCHDOG_MS + FORCE_EXIT_MS`、`BASE_WATCHDOG_MS > 全部顺序步骤预算总和` 严格单调阶梯，并在 [probe-exit.spec.ts](../../../../apps/sage-shell/test/probe-exit.spec.ts) 增加 AST 常量阶梯守卫，登记 `P-97`。
 5. **跨工作树升版合入后 gitignored 上一代本地 `latest-mac.json` 假红（`P-98`）**
    - 原始记录（本轮首跑 `pnpm run gate`）：`latest-mac.json version "0.2.10" != product.json "0.2.11"`。
-   - 机械守卫：[scripts/gates/gate-bundle-footprint.mjs](../../../../scripts/gates/gate-bundle-footprint.mjs) 新增 `resolveLocalUpdateFeedFacts`（仅在无当期本地 `.zip`/`staging` 且前序 `.zip` 字节 SHA-256 自洽时识别为前序本地归档并写入 `note`）+ [scripts/gates/gate-bundle-footprint.test.mjs](../../../../scripts/gates/gate-bundle-footprint.test.mjs) 正反自测，登记 `P-98`。
+   - 机械守卫：[scripts/gates/gate-bundle-footprint.mjs](../../../../scripts/gates/gate-bundle-footprint.mjs) 新增 `resolveLocalUpdateFeedFacts` 与 `isStrictlyOlderSemver`（仅在磁盘 `latest-mac.json` 版本在 SemVer 2.0.0 下严格早于 `product.json`、无当期本地 `.zip`/`staging` 且前序 `.zip` 字节 SHA-256 自洽时识别为前序本地归档并写入 `note`，未来版本或失配一律 fail-closed 判红）+ [scripts/gates/gate-bundle-footprint.test.mjs](../../../../scripts/gates/gate-bundle-footprint.test.mjs) 正反自测，登记 `P-98`。
 
 ## 4. 未完成与待决事项盘点（Unfinished Inventory）
 

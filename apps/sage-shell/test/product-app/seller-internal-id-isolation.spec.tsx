@@ -11,13 +11,26 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { VISIBLE_ATTRIBUTES } from '../../../../scripts/gates/gate-ui-terminology.mjs'
+import { BUSINESS_FOCUS_AREAS } from '../../src/domain/business-scenarios-catalog.js'
 import type { DesktopKnowledgeBase } from '../../src/product/app/desktop/client/client.js'
 import { ScenarioQuickEntry } from '../../src/product/app/desktop/composer/scenario-quick-entry.js'
 import { WorkflowsPane } from '../../src/product/app/desktop/extensions/workflows-pane.js'
 import { KnowledgeOwnershipGroups } from '../../src/product/app/desktop/knowledge/knowledge-ownership-view.js'
 import { DesktopLocaleProvider, type DesktopLocale } from '../../src/product/app/desktop/ui/i18n.js'
 
-const INTERNAL_ID = /SCN-\d|^\d{1,2}\.\d{1,2}$|^SH\d+$|subId/u
+function escapeRegExp(literal: string): string {
+  return literal.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+}
+
+const CATALOG_SUB_ID_PATTERN = new RegExp(
+  `(?<![A-Za-z0-9.$¥€])(?:${BUSINESS_FOCUS_AREAS.map((area) => escapeRegExp(area.subId)).join('|')})(?![A-Za-z0-9.%])`,
+  'u',
+)
+// 编号边界匹配（不依赖整串 ^...$ 锚定）：既覆盖嵌入中文/空格的 "场景 1.1"、"场景1.1"、"专家 SH1"、
+// "字段subId"，也不误伤合法规则版本（如 "v1.0"、"v0.9"）、多段语义版本（"0.2.11"）或百分比（"15.5%"）。
+const INTERNAL_ID_MORPHOLOGY = /(?<![A-Za-z0-9])SCN-\d+|(?<![A-Za-z0-9.$¥€])(?:[1-9]\d?\.[1-9]\d?)(?![A-Za-z0-9.%])|(?<![A-Za-z0-9])(?:SH|AM|TT|MP)\d+(?![A-Za-z0-9])|(?<![A-Za-z])subId(?![A-Za-z0-9])/u
+const hasInternalId = (text: string): boolean =>
+  INTERNAL_ID_MORPHOLOGY.test(text) || CATALOG_SUB_ID_PATTERN.test(text)
 const TECH_DETAIL_SELECTOR = '[data-tech-detail="true"], .sage-tech-detail-flat'
 const LOCALES: readonly DesktopLocale[] = ['zh', 'en']
 
@@ -46,7 +59,7 @@ function findInternalIdLeaks(root: Element, state: string): string[] {
   const leaks: string[] = []
   const check = (where: string, value: string) => {
     const text = value.trim()
-    if (text !== '' && INTERNAL_ID.test(text)) leaks.push(`[${state}] ${where}: ${JSON.stringify(text)}`)
+    if (text !== '' && hasInternalId(text)) leaks.push(`[${state}] ${where}: ${JSON.stringify(text)}`)
   }
   const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
@@ -81,14 +94,31 @@ function clickEach(
 }
 
 describe('WP-D04-05 seller-visible internal ID isolation (render level)', () => {
-  it('INV-12/positive-control: the collector reports an injected SCN-001, 1.1 and SH1 as leaks', () => {
+  it('INV-12/positive-control: detects standalone and embedded SCN-001, 1.1, SH1/AM2/TT4/MP3 and subId while sparing legitimate v1.0 / percentages', () => {
+    expect(BUSINESS_FOCUS_AREAS.length).toBeGreaterThanOrEqual(52)
     const fixture = document.createElement('section')
-    fixture.innerHTML = '<p>SCN-001 新品上架</p><span>1.1</span><button aria-label="SH1"></button>'
-      + '<div data-tech-detail="true">SCN-999 诊断区</div>'
+    fixture.innerHTML = [
+      '<p>SCN-001 新品上架</p>',
+      '<span>1.1</span>',
+      '<span>场景 1.1 进入判断</span>',
+      '<span>场景10.2复盘</span>',
+      '<button aria-label="SH1"></button>',
+      '<button aria-label="专家 SH1 诊断" title="平台 AM2 与 TT4 / MP3"></button>',
+      '<p>字段 subId 泄漏</p>',
+      '<p>v1.0 · Amazon 有效评论规则 · 转化率 15.5% · 版本 0.2.11</p>',
+      '<div data-tech-detail="true">SCN-999 诊断区 1.1 SH1</div>',
+    ].join('')
     const leaks = findInternalIdLeaks(fixture, 'fixture')
-    expect(leaks).toHaveLength(3)
-    expect(leaks.join('\n')).toContain('SCN-001')
-    expect(leaks.join('\n')).not.toContain('SCN-999')
+    expect(leaks).toHaveLength(8)
+    const joined = leaks.join('\n')
+    expect(joined).toContain('SCN-001')
+    expect(joined).toContain('场景 1.1 进入判断')
+    expect(joined).toContain('场景10.2复盘')
+    expect(joined).toContain('专家 SH1 诊断')
+    expect(joined).toContain('平台 AM2 与 TT4 / MP3')
+    expect(joined).toContain('字段 subId 泄漏')
+    expect(joined).not.toContain('v1.0')
+    expect(joined).not.toContain('SCN-999')
   })
 
   it('INV-12/workflows-pane: no internal ID across tab, scenario, focus and platform filter states', async () => {

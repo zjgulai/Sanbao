@@ -35,6 +35,52 @@ export const ROOT_DEPENDENCY_ALLOWLIST = Object.freeze({
 })
 
 export const SHA256_RE = /^[a-f0-9]{64}$/u
+const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/u
+const NUMERIC_ID_RE = /^(?:0|[1-9]\d*)$/u
+const PRERELEASE_ID_RE = /^(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)$/u
+
+function parseSemver(version) {
+  if (typeof version !== 'string') return null
+  const match = SEMVER_RE.exec(version)
+  if (match === null) return null
+  const prerelease = match[4] === undefined ? null : match[4].split('.')
+  if (prerelease !== null && prerelease.some((id) => !PRERELEASE_ID_RE.test(id))) return null
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    prerelease,
+  }
+}
+
+/**
+ * Strict SemVer 2.0.0 `<` comparison (`older < newer`).
+ * Malformed or equal versions fail closed (`false`) so future or invalid feeds are never treated
+ * as prior local archives.
+ */
+export function isStrictlyOlderSemver(older, newer) {
+  const a = parseSemver(older)
+  const b = parseSemver(newer)
+  if (a === null || b === null) return false
+  if (a.major !== b.major) return a.major < b.major
+  if (a.minor !== b.minor) return a.minor < b.minor
+  if (a.patch !== b.patch) return a.patch < b.patch
+  if (a.prerelease === null && b.prerelease === null) return false
+  if (a.prerelease === null) return false
+  if (b.prerelease === null) return true
+  const len = Math.min(a.prerelease.length, b.prerelease.length)
+  for (let i = 0; i < len; i += 1) {
+    const left = a.prerelease[i]
+    const right = b.prerelease[i]
+    if (left === right) continue
+    const leftNum = NUMERIC_ID_RE.test(left)
+    const rightNum = NUMERIC_ID_RE.test(right)
+    if (leftNum && rightNum) return Number(left) < Number(right)
+    if (leftNum !== rightNum) return leftNum
+    return left < right
+  }
+  return a.prerelease.length < b.prerelease.length
+}
 
 export function dependencyViolations(label, dependencies, allowlist) {
   const violations = []
@@ -121,12 +167,13 @@ export function checkBundleFootprint(input) {
  * When a newer release is packaged in a separate worktree or machine and merged back into `main`
  * (P-98), `product.json` advances while this worktree's gitignored `packaging-sage/release/` still
  * holds the prior version's `latest-mac.json` + `Sage-<prior>-mac.zip` (and no local zip or
- * staging app for `productVersion` exists yet). Only when all four hold — (1) no local zip for
- * `productVersion`, (2) no staged app for `productVersion`, (3) `rawLatestMac` is valid https +
- * 64-hex sha256 for its own version stem, and (4) `Sage-<prior>-mac.zip` exists locally with matching
- * non-empty bytes and sha256 — is it classified as a verified prior local archive rather than a
- * current-release feed input. Any half-built current release or corrupt prior feed still passes
- * `rawLatestMac` straight through so `checkBundleFootprint` fails closed.
+ * staging app for `productVersion` exists yet). Only when all five hold — (1) `feedVersion` is
+ * strictly older than `productVersion` under SemVer 2.0.0, (2) no local zip for `productVersion`,
+ * (3) no staged app for `productVersion`, (4) `rawLatestMac` is valid https + 64-hex sha256 for
+ * its own version stem, and (5) `Sage-<prior>-mac.zip` exists locally with matching non-empty
+ * bytes and sha256 — is it classified as a verified prior local archive rather than a
+ * current-release feed input. Any future feed version, half-built current release, or corrupt
+ * prior feed passes `rawLatestMac` straight through so `checkBundleFootprint` fails closed.
  */
 export function resolveLocalUpdateFeedFacts({
   productVersion,
@@ -144,7 +191,7 @@ export function resolveLocalUpdateFeedFacts({
   }
   const hasCurrentLocalBuild = currentVersionZip !== null && currentVersionZip !== undefined
     || (typeof productVersion === 'string' && productVersion !== '' && stagedBuildVersion === productVersion)
-  const validPriorFeed = feedVersion !== ''
+  const validPriorFeed = isStrictlyOlderSemver(feedVersion, productVersion)
     && typeof rawLatestMac.url === 'string'
     && rawLatestMac.url.startsWith('https://')
     && rawLatestMac.url.endsWith(`/Sage-${feedVersion}-mac.zip`)

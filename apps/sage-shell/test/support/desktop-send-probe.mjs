@@ -45,11 +45,39 @@ app.on('window-all-closed', () => {})
 guardProbeStdio()
 
 const RESULT_PREFIX = 'SAGE_DESKTOP_SEND_RESULT '
-// Must accommodate boot/window wait + onboarding/adopt/wizard + the 60s accepted-turn settle loop (P-97).
-const WATCHDOG_MS = 190_000
+// Strict P-97 monotonic budget hierarchy across every sequential step in `run()`:
+// TEST_TIMEOUT_MS (600s) > MATERIALIZE_TIMEOUT_MS (180s) + KILLER_TIMEOUT_MS (400s),
+// KILLER_TIMEOUT_MS (400s) > BASE_WATCHDOG_MS (375s) + FORCE_EXIT_MS (10s),
+// BASE_WATCHDOG_MS (375s) > WAIT_WINDOW_MS (120s) + 2 * COMPOSER_MOUNT_MS (60s)
+//   + ONBOARDING_SETTLE_MS (3.6s) + ADOPT_PICK_WAIT_MS (5s) + ADOPT_CONFIRM_WAIT_MS (5s)
+//   + ADOPT_SETTLE_MS (20s) + ROSTER_WAIT_MS (5s) + SELECT_MATTER_WAIT_MS (5s)
+//   + 3 * WIZARD_STEP_WAIT_MS (15s) + CONFIRM_CARD_WAIT_MS (8s) + CREATE_ACTIVE_WAIT_MS (10s)
+//   + RETURN_COMPOSER_WAIT_MS (5s) + SEND_CAPTURE_WAIT_MS (20s) + TURN_SETTLE_MS (60s)
+//   + MICRO_DELAYS_AND_ROUTES_BUDGET_MS (13.4s) = 355s.
+const WAIT_WINDOW_MS = 120_000
+const COMPOSER_MOUNT_MS = 30_000
+const ONBOARDING_SETTLE_MS = 3_600
+const ADOPT_PICK_WAIT_MS = 5_000
+const ADOPT_CONFIRM_WAIT_MS = 5_000
+const ADOPT_SETTLE_MS = 20_000
+const ROSTER_WAIT_MS = 5_000
+const SELECT_MATTER_WAIT_MS = 5_000
+const WIZARD_STEP_WAIT_MS = 5_000
+const CONFIRM_CARD_WAIT_MS = 8_000
+const CREATE_ACTIVE_WAIT_MS = 10_000
+const RETURN_COMPOSER_WAIT_MS = 5_000
+const SEND_CAPTURE_WAIT_MS = 20_000
+const TURN_SETTLE_MS = 60_000
+const MICRO_DELAYS_AND_ROUTES_BUDGET_MS = 13_400
+const FORCE_EXIT_MS = 10_000
+const BASE_WATCHDOG_MS = 375_000
+const requestedPrewaitMs = Number(process.env.SAGE_SEND_PROBE_PREWAIT_MS ?? '0')
+const prewaitMs = Number.isFinite(requestedPrewaitMs) && requestedPrewaitMs > 0 ? Math.trunc(requestedPrewaitMs) : 0
+const WATCHDOG_MS = BASE_WATCHDOG_MS + prewaitMs
 const evidence = {
   booted: false,
   trialModeEnv: process.env.SAGE_TRIAL_MODE ?? null,
+  microDelaysAndRoutesBudgetMs: MICRO_DELAYS_AND_ROUTES_BUDGET_MS,
   bootstrap: null,
   state: null,
   canSubmit: null,
@@ -67,7 +95,7 @@ const evidence = {
 let window
 let finished = false
 let forceExit
-const watchdog = setTimeout(() => finish(new Error('desktop send probe exceeded 190 seconds')), WATCHDOG_MS)
+const watchdog = setTimeout(() => finish(new Error(`desktop send probe exceeded ${String(Math.round(WATCHDOG_MS / 1000))} seconds`)), WATCHDOG_MS)
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const evaluate = (source) => window.webContents.executeJavaScript(source)
@@ -89,9 +117,15 @@ async function waitForWindow(deadlineMs) {
   return undefined
 }
 async function waitForLoaded(target) {
-  if (target.webContents.isLoading()) await new Promise((resolve) => target.webContents.once('did-finish-load', resolve))
+  const end = Date.now() + COMPOSER_MOUNT_MS
+  if (target.webContents.isLoading()) {
+    const remaining = Math.max(0, end - Date.now())
+    await Promise.race([
+      new Promise((resolve) => target.webContents.once('did-finish-load', resolve)),
+      delay(remaining),
+    ])
+  }
   // The React root mounts after the document; wait for the composer to exist.
-  const end = Date.now() + 30_000
   while (Date.now() < end) {
     const ready = await target.webContents.executeJavaScript(
       `document.querySelector('textarea[aria-label="任务输入"]') !== null`,
@@ -194,7 +228,7 @@ async function adoptViaProduct() {
     return new Promise((resolve) => {
       const check = () => {
         if (document.querySelector('button[aria-label="选择本机文件夹"]') !== null) { resolve(true); return }
-        if (Date.now() - start > 5000) { resolve(false); return }
+        if (Date.now() - start > ${String(ADOPT_PICK_WAIT_MS)}) { resolve(false); return }
         setTimeout(check, 50)
       }
       check()
@@ -208,7 +242,7 @@ async function adoptViaProduct() {
       const check = () => {
         const b = document.querySelector('button[aria-label="确认接入"]')
         if (b !== null && !b.disabled) { resolve(true); return }
-        if (Date.now() - start > 5000) { resolve(false); return }
+        if (Date.now() - start > ${String(ADOPT_CONFIRM_WAIT_MS)}) { resolve(false); return }
         setTimeout(check, 50)
       }
       check()
@@ -216,7 +250,7 @@ async function adoptViaProduct() {
   })()`).catch(() => false)
   if (!confirmReady) { evidence.adopt = { attempted: false, reason: 'adopt-confirm-disabled', known }; return false }
   await clickSelector('button[aria-label="确认接入"]')
-  const end = Date.now() + 20_000
+  const end = Date.now() + ADOPT_SETTLE_MS
   while (Date.now() < end) {
     const current = await readState()
     const count = Array.isArray(current?.workspaces?.entries) ? current.workspaces.entries.length : 0
@@ -298,7 +332,7 @@ async function run() {
   installDialogStub()
   await import('../../lib/main/index.js')
   await app.whenReady()
-  const target = await waitForWindow(120_000)
+  const target = await waitForWindow(WAIT_WINDOW_MS)
   if (target === undefined) throw new Error('the Sage window did not appear')
   window = target
   if (!await waitForLoaded(target)) throw new Error('the desktop composer did not mount')
@@ -315,7 +349,7 @@ async function run() {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ family: 'onboarding', patch: { completed: true } }),
   })).body
-  await delay(3_600)
+  await delay(ONBOARDING_SETTLE_MS)
   if (!await waitForLoaded(target)) throw new Error('the desktop composer did not remount after onboarding')
   window.webContents.debugger.attach('1.3')
   await installRecorder()
@@ -347,7 +381,7 @@ async function run() {
         await clickSelector('article.ws-card button[aria-label^="进入工作区"]').catch(() => {})
       }
     }
-    const rosterWaitEnd = Date.now() + 5000
+    const rosterWaitEnd = Date.now() + ROSTER_WAIT_MS
     while (Date.now() < rosterWaitEnd) {
       const ready = await evaluate(`document.querySelector('.matter-roster') !== null`).catch(() => false)
       if (ready) break
@@ -368,7 +402,7 @@ async function run() {
     const readable = evidence.dom
     if (readable !== null && readable.selectEnabled > 0) {
       await clickSelector('button[aria-label^="选择事项"]').catch(() => {})
-      const end = Date.now() + 5000
+      const end = Date.now() + SELECT_MATTER_WAIT_MS
       while (Date.now() < end) {
         const current = await readState()
         if (current?.activeContext?.state === 'active') {
@@ -392,7 +426,7 @@ async function run() {
         await delay(120)
         // W3 (ADR-0508): the creation panel is a four-step wizard — 目标 → 证据 → 判据 → 责任角色.
         const clickNextStep = async () => {
-          const end = Date.now() + 5000
+          const end = Date.now() + WIZARD_STEP_WAIT_MS
           while (Date.now() < end) {
             const ready = await evaluate(`(() => {
               const b = document.querySelector('button[aria-label="下一步事项步骤"]');
@@ -411,7 +445,7 @@ async function run() {
         await clickNextStep()
         await clickLabelField('责任角色', '探针操作员')
         await clickSelector('button[aria-label="生成确认卡"]')
-        const cardEnd = Date.now() + 8000
+        const cardEnd = Date.now() + CONFIRM_CARD_WAIT_MS
         let cardSeen = false
         while (Date.now() < cardEnd) {
           cardSeen = await evaluate(`document.querySelector('[aria-label="创建确认卡"]') !== null`).catch(() => false)
@@ -421,7 +455,7 @@ async function run() {
         evidence.matterCreation.cardSeen = cardSeen
         if (cardSeen) {
           await clickSelector('button[aria-label="确认创建事项"]')
-          const activeEnd = Date.now() + 10_000
+          const activeEnd = Date.now() + CREATE_ACTIVE_WAIT_MS
           while (Date.now() < activeEnd) {
             after = await readState()
             if (after?.activeContext?.state === 'active') break
@@ -461,10 +495,9 @@ async function run() {
 
   // The boot `runtime inventory` read is fire-and-forget; the compatibility step reads whatever
   // variable it has left behind. A settable pre-wait makes the race observable instead of hidden.
-  const prewait = Number(process.env.SAGE_SEND_PROBE_PREWAIT_MS ?? '0')
-  if (Number.isFinite(prewait) && prewait > 0) {
-    evidence.prewaitMs = prewait
-    await delay(prewait)
+  if (prewaitMs > 0) {
+    evidence.prewaitMs = prewaitMs
+    await delay(prewaitMs)
   }
 
   // Real input: leave workspace detail into the session surface if needed, focus textarea, insert text, send.
@@ -473,7 +506,7 @@ async function run() {
     const hasEnterSession = await evaluate(`document.querySelector('button[aria-label="进入当前事项会话"]') !== null`).catch(() => false)
     if (hasEnterSession) await clickSelector('button[aria-label="进入当前事项会话"]').catch(() => {})
     else await clickSelector('button[aria-label="新任务"]').catch(() => {})
-    const inputEnd = Date.now() + 5000
+    const inputEnd = Date.now() + RETURN_COMPOSER_WAIT_MS
     while (Date.now() < inputEnd) {
       if (await evaluate(`document.querySelector('textarea[aria-label="任务输入"]') !== null`).catch(() => false)) break
       await delay(100)
@@ -485,7 +518,7 @@ async function run() {
   evidence.typed = await evaluate(`document.querySelector('textarea[aria-label="任务输入"]').value.length > 0`)
   await clickSelector('button[aria-label="发送任务"]')
 
-  const end = Date.now() + 20_000
+  const end = Date.now() + SEND_CAPTURE_WAIT_MS
   let captured = []
   while (Date.now() < end) {
     captured = await readRecorder()
@@ -571,7 +604,7 @@ async function run() {
         }
 
     // The turn settles asynchronously: poll the same state route the product polls.
-    const settleEnd = Date.now() + 60_000
+    const settleEnd = Date.now() + TURN_SETTLE_MS
     let last = null
     while (Date.now() < settleEnd) {
       last = await readState()
@@ -611,7 +644,7 @@ function finish(error) {
   // forceExit 在 exitProbe **之前**装上：退出链可能挂住（app.exit 在真实 Electron 下
   // 未必立即生效），保险必须在风险点之前就位，而不是之后（2026-10-20 泄漏票：
   // 76678 在修复后仍存活 20 分钟，就是因为保险装在退出一条之后）。
-  forceExit = setTimeout(() => { evidence.cleanup.forceExitUsed = true; app.exit(2) }, 10_000)
+  forceExit = setTimeout(() => { evidence.cleanup.forceExitUsed = true; app.exit(2) }, FORCE_EXIT_MS)
   forceExit.unref?.()
   const exited = exitProbe({
     writeStdout: () => { writeFileSync(1, `${RESULT_PREFIX}${JSON.stringify(evidence)}\n`) },

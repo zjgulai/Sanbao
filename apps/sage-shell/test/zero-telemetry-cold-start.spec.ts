@@ -20,6 +20,9 @@ const shellRoot = fileURLToPath(new URL('..', import.meta.url))
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url))
 const PROBE_PATH = fileURLToPath(new URL('./support/zero-telemetry-cold-start-probe.mjs', import.meta.url))
 const RESULT_PREFIX = 'SAGE_ZERO_TELEMETRY_RESULT '
+const MATERIALIZE_TIMEOUT_MS = 180_000
+const KILLER_TIMEOUT_MS = 225_000
+const TEST_TIMEOUT_MS = 420_000
 
 interface ProbeResult {
   readonly outcome: string
@@ -56,10 +59,11 @@ function materialize(root: string): void {
     cwd: shellRoot,
     env: { ...process.env, SAGE_ROOT: root, ELECTRON_RUN_AS_NODE: '1' },
     encoding: 'utf8',
-    timeout: 120_000,
+    timeout: MATERIALIZE_TIMEOUT_MS,
   })
   if (result.status !== 0) {
-    throw new Error(`materialize failed (status=${String(result.status)}):\n${result.stdout}\n${result.stderr}`)
+    const errCode = (result.error as NodeJS.ErrnoException | undefined)?.code ?? result.error?.message ?? 'none'
+    throw new Error(`materialize failed (status=${String(result.status)}, signal=${String(result.signal)}, error=${errCode}):\n${result.stdout}\n${result.stderr}`)
   }
 }
 
@@ -102,8 +106,8 @@ async function runProbe(
       action()
     }
     const killer = setTimeout(() => {
-      finish(() => { reject(new Error(`zero-telemetry probe exceeded 180s\nstderr:\n${stderr}\nstdout:\n${stdout}`)) })
-    }, 180_000)
+      finish(() => { reject(new Error(`zero-telemetry probe exceeded ${String(Math.round(KILLER_TIMEOUT_MS / 1000))}s\nstderr:\n${stderr}\nstdout:\n${stdout}`)) })
+    }, KILLER_TIMEOUT_MS)
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => { stdout += chunk })
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => { stderr += chunk })
     child.once('error', (error) => { finish(() => { reject(error) }) })
@@ -154,7 +158,7 @@ describe('SAGE-W5-04a real Electron cold-start zero-telemetry observation', () =
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
-  }, 240_000)
+  }, TEST_TIMEOUT_MS)
 
   it('rejects an injected analytics URL in the negative control probe', async () => {
     buildProductionLibrary()
@@ -184,5 +188,5 @@ describe('SAGE-W5-04a real Electron cold-start zero-telemetry observation', () =
       rmSync(negativeRoot, { recursive: true, force: true })
       rmSync(negativeFile, { force: true })
     }
-  }, 240_000)
+  }, TEST_TIMEOUT_MS)
 })
