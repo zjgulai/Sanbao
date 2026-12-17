@@ -9,6 +9,7 @@ import {
   reconfirmRevision,
   recordArtifact,
   recordDecision,
+  recordOutcomeReview,
   recordReceipt,
   recordSessionDecision,
   SESSION_OP_OUTCOMES,
@@ -88,8 +89,24 @@ const EVENT_TYPES = new Set<BusinessMatterEvent['type']>([
   'revision-reconfirmed',
   'artifact-recorded',
   'receipt-recorded',
+  'matter-outcome-reviewed',
   'matter-stopped',
 ])
+
+function isSupportedEventSchema(
+  eventType: BusinessMatterEvent['type'],
+  version: number,
+): boolean {
+  if (eventType === 'receipt-recorded') return version === 1 || version === 2
+  if (eventType === 'matter-outcome-reviewed') return version === 2
+  return version === 1
+}
+
+function eventSchemaVersionOf(event: BusinessMatterEvent): number {
+  if (event.type === 'receipt-recorded') return event.legacy ? 1 : 2
+  if (event.type === 'matter-outcome-reviewed') return 2
+  return 1
+}
 
 function codecError(
   code: BusinessMatterCodecErrorCode,
@@ -112,6 +129,16 @@ function equalEvents(left: BusinessMatterEvent, right: BusinessMatterEvent): boo
 }
 
 function encodePayload(event: BusinessMatterEvent): Uint8Array {
+  if (event.type === 'receipt-recorded') {
+    const wire = {
+      type: event.type,
+      eventId: event.eventId,
+      matterId: event.matterId,
+      occurredAt: event.occurredAt,
+      receipt: event.receipt,
+    }
+    return new TextEncoder().encode(JSON.stringify(wire))
+  }
   return new TextEncoder().encode(JSON.stringify(event))
 }
 
@@ -549,6 +576,42 @@ function assertReceipt(
   assertStringArray(receipt.evidenceRefs, `${field}.evidenceRefs`, context)
 }
 
+function assertOutcomeReview(
+  value: unknown,
+  field: string,
+  context: BusinessMatterCodecErrorContext,
+): void {
+  const review = exactPayloadRecord(
+    value,
+    field,
+    [
+      'verdict',
+      'reviewer',
+      'goalStatement',
+      'targetValue',
+      'observedValue',
+      'attribution',
+      'evidence',
+    ],
+    [],
+    context,
+  )
+  payloadEnum(review.verdict, `${field}.verdict`, ['met', 'missed'] as const, context)
+  assertHumanRole(review.reviewer, `${field}.reviewer`, context)
+  payloadString(review.goalStatement, `${field}.goalStatement`, context)
+  payloadString(review.targetValue, `${field}.targetValue`, context)
+  payloadString(review.observedValue, `${field}.observedValue`, context)
+  payloadEnum(
+    review.attribution,
+    `${field}.attribution`,
+    ['controlled-comparison', 'unattributable'] as const,
+    context,
+  )
+  payloadArray(review.evidence, `${field}.evidence`, context).forEach((item, index) => {
+    assertEvidence(item, `${field}.evidence[${index}]`, context)
+  })
+}
+
 const COMMON_EVENT_KEYS = ['type', 'eventId', 'matterId', 'occurredAt'] as const
 
 function assertEventRuntimeShape(
@@ -600,6 +663,9 @@ function assertEventRuntimeShape(
       break
     case 'receipt-recorded':
       required.push('receipt')
+      break
+    case 'matter-outcome-reviewed':
+      required.push('review')
       break
     case 'matter-stopped':
       required.push('revisionId', 'reason')
@@ -671,6 +737,9 @@ function assertEventRuntimeShape(
     case 'receipt-recorded':
       assertReceipt(value.receipt, 'payload.receipt', context)
       break
+    case 'matter-outcome-reviewed':
+      assertOutcomeReview(value.review, 'payload.review', context)
+      break
     case 'matter-stopped':
       payloadString(value.revisionId, 'payload.revisionId', context)
       payloadString(value.reason, 'payload.reason', context)
@@ -687,7 +756,7 @@ export function encodeBusinessMatterEvents(
     streamVersion: index + 1,
     eventId: event.eventId,
     eventType: event.type,
-    eventSchemaVersion: 1,
+    eventSchemaVersion: eventSchemaVersionOf(event),
     occurredAt: event.occurredAt,
     payloadBytes: encodePayload(event),
   }))
@@ -763,6 +832,12 @@ function decodePayload(
     envelope.eventType as BusinessMatterEvent['type'],
     context,
   )
+  if (envelope.eventType === 'receipt-recorded') {
+    return {
+      ...(value as unknown as Omit<Extract<BusinessMatterEvent, { type: 'receipt-recorded' }>, 'legacy'>),
+      legacy: envelope.eventSchemaVersion === 1,
+    }
+  }
   return value as unknown as BusinessMatterEvent
 }
 
@@ -867,7 +942,7 @@ function assertEnvelope(
       { ...context, field: 'eventSchemaVersion' },
     )
   }
-  if (envelope.eventSchemaVersion !== 1) {
+  if (envelope.eventSchemaVersion !== 1 && envelope.eventSchemaVersion !== 2) {
     codecError(
       'unsupported-schema',
       `Event ${eventId} uses unsupported schema ${envelope.eventSchemaVersion}.`,
@@ -879,6 +954,18 @@ function assertEnvelope(
       'unsupported-event-type',
       `Event ${eventId} has unknown type ${envelope.eventType}.`,
       { ...context, field: 'eventType' },
+    )
+  }
+  if (
+    !isSupportedEventSchema(
+      envelope.eventType as BusinessMatterEvent['type'],
+      envelope.eventSchemaVersion,
+    )
+  ) {
+    codecError(
+      'unsupported-schema',
+      `Event ${eventId} uses unsupported schema ${envelope.eventSchemaVersion} for ${envelope.eventType}.`,
+      { ...context, field: 'eventSchemaVersion' },
     )
   }
   if (!isValidIsoUtcTimestamp(envelope.occurredAt as string)) {
@@ -1091,15 +1178,31 @@ function replayEvent(
         digest: event.artifact.digest,
       })
     case 'receipt-recorded':
-      return recordReceipt(matter, {
+      return recordReceipt(
+        matter,
+        {
+          eventId: event.eventId,
+          occurredAt: event.occurredAt,
+          receiptId: event.receipt.receiptId,
+          artifactId: event.receipt.artifactId,
+          verdict: event.receipt.verdict,
+          actor: event.receipt.actor,
+          reason: event.receipt.reason,
+          evidenceRefs: event.receipt.evidenceRefs,
+        },
+        { legacy: event.legacy },
+      )
+    case 'matter-outcome-reviewed':
+      return recordOutcomeReview(matter, {
         eventId: event.eventId,
         occurredAt: event.occurredAt,
-        receiptId: event.receipt.receiptId,
-        artifactId: event.receipt.artifactId,
-        verdict: event.receipt.verdict,
-        actor: event.receipt.actor,
-        reason: event.receipt.reason,
-        evidenceRefs: event.receipt.evidenceRefs,
+        verdict: event.review.verdict,
+        reviewer: event.review.reviewer,
+        goalStatement: event.review.goalStatement,
+        targetValue: event.review.targetValue,
+        observedValue: event.review.observedValue,
+        attribution: event.review.attribution,
+        evidence: event.review.evidence,
       })
     case 'matter-stopped':
       return stopMatter(matter, {

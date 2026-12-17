@@ -606,7 +606,7 @@ describe('production projection-read assembly', () => {
         projectionSource: 'fixture',
         matter: {
           matterId: 'matter:fixture', goal: 'Fixture', responsiblePartyRoleRef: 'role:fixture',
-          stage: 'clarifying', conclusion: undefined, currentRevisionId: 'revision:fixture.1',
+          stage: 'clarifying', conclusion: undefined, outcome: 'none', currentRevisionId: 'revision:fixture.1',
           revisionCount: 1, evidenceCount: 0, unknownCount: 0, dependencyCount: 0,
           pendingClarification: undefined,
         },
@@ -771,7 +771,7 @@ describe('CTX-01C device aggregation read while the context is inactive (ADR-032
         projectionSource: 'fixture',
         matter: {
           matterId: 'matter:fixture', goal: 'Fixture', responsiblePartyRoleRef: 'role:fixture',
-          stage: 'clarifying', conclusion: undefined, currentRevisionId: 'revision:fixture.1',
+          stage: 'clarifying', conclusion: undefined, outcome: 'none', currentRevisionId: 'revision:fixture.1',
           revisionCount: 1, evidenceCount: 0, unknownCount: 0, dependencyCount: 0,
           pendingClarification: undefined,
         },

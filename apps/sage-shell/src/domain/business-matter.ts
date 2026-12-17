@@ -31,19 +31,16 @@ export type BusinessMatterStage =
   | 'artifact-receipt'
   | 'failed-retry'
 
-export type BusinessMatterConclusion = 'completed' | 'stopped'
+/** Revision-level delivery lock. Never a matter-level outcome (ADR-0682 D1). */
+export type BusinessMatterConclusion = 'delivery-accepted' | 'stopped'
 
-/**
- * T-W7-02 bridge: the matter list stores `cancelled`; this domain stores `stopped`.
- * One function owns the translation so the two surfaces cannot drift into different words.
- */
-export function conclusionOfMatterTerminal(
-  terminal: 'completed' | 'cancelled' | null,
-): BusinessMatterConclusion | null {
-  if (terminal === 'completed') return 'completed'
-  if (terminal === 'cancelled') return 'stopped'
-  return null
-}
+/** Matter-level outcome. Only an outcome review by the responsible human can produce *-met / *-missed (ADR-0682 D2). */
+export type BusinessMatterOutcome =
+  | 'none'
+  | 'delivered-observing'
+  | 'outcome-reviewed-met'
+  | 'outcome-reviewed-missed'
+  | 'legacy-delivery-accepted'
 
 export type EffectClass =
   | 'local-read'
@@ -201,6 +198,19 @@ export interface ReceiptProjection {
   readonly recordedAt: string
 }
 
+export interface OutcomeReviewRecord {
+  readonly eventId: string
+  readonly revisionId: string
+  readonly verdict: 'met' | 'missed'
+  readonly reviewer: HumanRoleRef
+  readonly goalStatement: string
+  readonly targetValue: string
+  readonly observedValue: string
+  readonly attribution: 'controlled-comparison' | 'unattributable'
+  readonly evidence: readonly EvidenceRef[]
+  readonly reviewedAt: string
+}
+
 export interface ClarificationProjection {
   readonly eventId: string
   readonly revisionId: string
@@ -354,6 +364,15 @@ interface ReceiptRecordedEvent {
   readonly matterId: string
   readonly occurredAt: string
   readonly receipt: Omit<ReceiptProjection, 'revisionId' | 'recordedAt'>
+  readonly legacy: boolean
+}
+
+interface MatterOutcomeReviewedEvent {
+  readonly type: 'matter-outcome-reviewed'
+  readonly eventId: string
+  readonly matterId: string
+  readonly occurredAt: string
+  readonly review: Omit<OutcomeReviewRecord, 'eventId' | 'revisionId' | 'reviewedAt'>
 }
 
 interface MatterStoppedEvent {
@@ -379,6 +398,7 @@ export type BusinessMatterEvent =
   | RevisionReconfirmedEvent
   | ArtifactRecordedEvent
   | ReceiptRecordedEvent
+  | MatterOutcomeReviewedEvent
   | MatterStoppedEvent
 
 const BUSINESS_MATTER_BRAND: unique symbol = Symbol('BusinessMatter')
@@ -396,6 +416,7 @@ export interface BusinessMatterProjection {
   readonly responsibleParty: HumanRoleRef
   readonly stage: BusinessMatterStage
   readonly conclusion: BusinessMatterConclusion | undefined
+  readonly outcome: BusinessMatterOutcome
   readonly currentRevisionId: string | undefined
   readonly activeAttemptId: string | undefined
   readonly pendingClarification: ClarificationProjection | undefined
@@ -405,6 +426,7 @@ export interface BusinessMatterProjection {
   readonly attempts: readonly AttemptProjection[]
   readonly artifacts: readonly ArtifactProjection[]
   readonly receipts: readonly ReceiptProjection[]
+  readonly outcomeReviews: readonly OutcomeReviewRecord[]
 }
 
 export interface CreateBusinessMatterInput {
@@ -526,6 +548,18 @@ export interface RecordReceiptInput {
   readonly actor: HumanRoleRef
   readonly reason: string
   readonly evidenceRefs: readonly string[]
+}
+
+export interface RecordOutcomeReviewInput {
+  readonly eventId: string
+  readonly occurredAt: string
+  readonly verdict: 'met' | 'missed'
+  readonly reviewer: HumanRoleRef
+  readonly goalStatement: string
+  readonly targetValue: string
+  readonly observedValue: string
+  readonly attribution: 'controlled-comparison' | 'unattributable'
+  readonly evidence: readonly EvidenceRef[]
 }
 
 export interface StopMatterInput {
@@ -844,6 +878,7 @@ export function projectBusinessMatter(
 
   let stage: BusinessMatterStage = 'created'
   let conclusion: BusinessMatterConclusion | undefined
+  let outcome: BusinessMatterOutcome = 'none'
   let currentRevisionId: string | undefined
   let activeAttemptId: string | undefined
   let pendingClarification: ClarificationProjection | undefined
@@ -853,6 +888,7 @@ export function projectBusinessMatter(
   const attempts: AttemptProjection[] = []
   const artifacts: ArtifactProjection[] = []
   const receipts: ReceiptProjection[] = []
+  const outcomeReviews: OutcomeReviewRecord[] = []
   const eventIds = new Set<string>()
 
   for (const [index, event] of matter.events.entries()) {
@@ -1009,13 +1045,28 @@ export function projectBusinessMatter(
           recordedAt: event.occurredAt,
         })
         if (event.receipt.verdict === 'accepted') {
-          conclusion = 'completed'
+          conclusion = 'delivery-accepted'
+          outcome = event.legacy ? 'legacy-delivery-accepted' : 'delivered-observing'
           stage = 'artifact-receipt'
         } else {
           conclusion = undefined
           stage = 'failed-retry'
         }
         pendingClarification = undefined
+        break
+      case 'matter-outcome-reviewed':
+        if (currentRevisionId === undefined) {
+          error('invalid-event-stream', 'An outcome review requires a current revision.')
+        }
+        outcomeReviews.push({
+          eventId: event.eventId,
+          revisionId: currentRevisionId,
+          ...event.review,
+          reviewedAt: event.occurredAt,
+        })
+        outcome = event.review.verdict === 'met'
+          ? 'outcome-reviewed-met'
+          : 'outcome-reviewed-missed'
         break
       case 'matter-stopped':
         conclusion = 'stopped'
@@ -1032,6 +1083,7 @@ export function projectBusinessMatter(
     responsibleParty: first.responsibleParty,
     stage,
     conclusion,
+    outcome,
     currentRevisionId,
     activeAttemptId,
     pendingClarification,
@@ -1041,6 +1093,7 @@ export function projectBusinessMatter(
     attempts,
     artifacts,
     receipts,
+    outcomeReviews,
   })
 }
 
@@ -1657,6 +1710,7 @@ export function recordArtifact(
 export function recordReceipt(
   matter: BusinessMatter,
   input: RecordReceiptInput,
+  options?: { readonly legacy?: boolean },
 ): BusinessMatter {
   const state = projectBusinessMatter(matter)
   assertNoConclusion(state)
@@ -1717,6 +1771,84 @@ export function recordReceipt(
       actor: cloneHumanRole(input.actor),
       reason: input.reason,
       evidenceRefs: [...input.evidenceRefs],
+    },
+    legacy: options?.legacy === true,
+  })
+}
+
+export function recordOutcomeReview(
+  matter: BusinessMatter,
+  input: RecordOutcomeReviewInput,
+): BusinessMatter {
+  const state = projectBusinessMatter(matter)
+  if (state.outcome !== 'delivered-observing') {
+    error(
+      'invalid-transition',
+      'Outcome review requires a delivered matter awaiting observation.',
+    )
+  }
+  assertNonBlank(input.eventId, 'eventId')
+  assertIsoTimestamp(input.occurredAt, 'occurredAt')
+  if (input.verdict !== 'met' && input.verdict !== 'missed') {
+    error('invalid-input', 'Outcome review verdict must be met or missed.')
+  }
+  assertHumanRole(input.reviewer, 'reviewer')
+  assertNonBlank(input.goalStatement, 'goalStatement')
+  assertNonBlank(input.targetValue, 'targetValue')
+  assertNonBlank(input.observedValue, 'observedValue')
+  if (
+    input.attribution !== 'controlled-comparison' &&
+    input.attribution !== 'unattributable'
+  ) {
+    error(
+      'invalid-input',
+      'Outcome review attribution must be controlled-comparison or unattributable.',
+    )
+  }
+  assertArray(input.evidence, 'evidence')
+  input.evidence.forEach((item, index) => {
+    assertNonBlank(item.evidenceId, `evidence[${index}].evidenceId`)
+    assertNonBlank(item.source, `evidence[${index}].source`)
+    assertIsoTimestamp(item.observedAt, `evidence[${index}].observedAt`)
+    if (!EVIDENCE_STATUSES.includes(item.status)) {
+      error('invalid-input', `evidence[${index}].status is unknown.`)
+    }
+    if (Date.parse(item.observedAt) > Date.parse(input.occurredAt)) {
+      error(
+        'invalid-input',
+        `evidence[${index}].observedAt cannot be later than the outcome review event.`,
+      )
+    }
+  })
+  assertUnique(
+    input.evidence.map((item) => item.evidenceId),
+    'evidenceId',
+  )
+  if (input.reviewer.roleRef !== state.responsibleParty.roleRef) {
+    error(
+      'receipt-authority',
+      'The outcome reviewer must structurally match the matter responsible human role; delegated review is not enabled.',
+    )
+  }
+
+  return appendEvents(matter, {
+    type: 'matter-outcome-reviewed',
+    eventId: input.eventId,
+    matterId: state.matterId,
+    occurredAt: input.occurredAt,
+    review: {
+      verdict: input.verdict,
+      reviewer: cloneHumanRole(input.reviewer),
+      goalStatement: input.goalStatement,
+      targetValue: input.targetValue,
+      observedValue: input.observedValue,
+      attribution: input.attribution,
+      evidence: input.evidence.map((item) => ({
+        evidenceId: item.evidenceId,
+        source: item.source,
+        observedAt: item.observedAt,
+        status: item.status,
+      })),
     },
   })
 }

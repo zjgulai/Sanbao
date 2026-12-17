@@ -669,7 +669,7 @@ describe('BusinessMatter WT-01 domain kernel', () => {
     })
 
     const state = projectBusinessMatter(completed)
-    expect(state.conclusion).toBe('completed')
+    expect(state.conclusion).toBe('delivery-accepted')
     expect(state.receipts[0]?.actor).toEqual(RESPONSIBLE)
     expect(completed.events.map((event) => event.type)).toEqual([
       'matter-created',

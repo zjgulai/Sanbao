@@ -22,6 +22,7 @@ function projection(): BusinessMatterProjection {
     responsibleParty: { kind: 'human', roleRef: 'role:operator' },
     stage: 'artifact-receipt',
     conclusion: undefined,
+    outcome: 'none',
     currentRevisionId: 'revision:test.2',
     activeAttemptId: undefined,
     pendingClarification: undefined,
@@ -96,6 +97,7 @@ function projection(): BusinessMatterProjection {
       evidenceRefs: ['evidence:test'],
       recordedAt: '2026-09-30T00:02:00.000Z',
     }],
+    outcomeReviews: [],
   }
 }
 
@@ -133,6 +135,7 @@ describe('Sage ViewState adapter seam', () => {
     expect(view.matter).toMatchObject({
       matterId: 'matter:test',
       stage: 'artifact-receipt',
+      outcome: 'none',
       revisionCount: 1,
       evidenceCount: 1,
       unknownCount: 1,
@@ -260,6 +263,7 @@ describe('UI-FIXTURE-01 deterministic matter stages', () => {
       matterId: 'matter:sage.shopify-abi.fixture',
       stage: item.stage,
       conclusion: undefined,
+      outcome: 'none',
       revisionCount: item.revisionCount,
       evidenceCount: item.evidenceCount,
       unknownCount: item.unknownCount,

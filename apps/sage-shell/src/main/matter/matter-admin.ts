@@ -259,9 +259,8 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
  *
  * `stopped` is the existing storage word for a cancelled matter; keeping the mapping in one
  * function means the counts and the row badge can never disagree about which word means what.
- * The domain's `BusinessMatterConclusion` (`completed | stopped`) shares this vocabulary;
- * `conclusionOfMatterTerminal()` in `domain/business-matter.ts` is the one bridge between the
- * list word `cancelled` and the domain word `stopped`. */
+ * Per ADR-0682 D5, archive `ground` is a user-declared archive label, not a domain
+ * `BusinessMatterConclusion` or `BusinessMatterOutcome`. */
 export function matterTerminalOf(
   admin: Pick<MatterAdminStore, 'groundOf'>,
   matterRef: string,

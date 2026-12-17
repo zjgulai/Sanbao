@@ -1,4 +1,6 @@
 import type {
+  BusinessMatterConclusion,
+  BusinessMatterOutcome,
   BusinessMatterProjection,
   BusinessMatterStage,
   CompatibilityOutcome,
@@ -67,7 +69,8 @@ export interface SageMatterViewState {
     readonly goal: string
     readonly responsiblePartyRoleRef: string
     readonly stage: BusinessMatterStage
-    readonly conclusion: 'completed' | 'stopped' | undefined
+    readonly conclusion: BusinessMatterConclusion | undefined
+    readonly outcome: BusinessMatterOutcome
     readonly currentRevisionId: string | undefined
     readonly revisionCount: number
     readonly evidenceCount: number
@@ -130,6 +133,14 @@ export interface SageViewStateContext {
 
 const ACTION_TYPES = new Set<string>(SAGE_ACTION_TYPES)
 const STAGES = new Set<BusinessMatterStage>(SAGE_FIXTURE_STAGES)
+const CONCLUSIONS = new Set<BusinessMatterConclusion>(['delivery-accepted', 'stopped'])
+const OUTCOMES = new Set<BusinessMatterOutcome>([
+  'none',
+  'delivered-observing',
+  'outcome-reviewed-met',
+  'outcome-reviewed-missed',
+  'legacy-delivery-accepted',
+])
 const FIXTURE_STAGES = new Set<unknown>(SAGE_FIXTURE_STAGES)
 const COMPATIBILITY_OUTCOMES = new Set<CompatibilityOutcome>([
   'equivalent',
@@ -224,6 +235,10 @@ export function projectSageMatterViewState(
   assertString(projection.goal, 'goal')
   assertString(projection.responsibleParty.roleRef, 'responsibleParty.roleRef')
   if (!STAGES.has(projection.stage)) throw new Error('Sage ViewState matter stage is invalid.')
+  if (projection.conclusion !== undefined && !CONCLUSIONS.has(projection.conclusion)) {
+    throw new Error('Sage ViewState matter conclusion is invalid.')
+  }
+  if (!OUTCOMES.has(projection.outcome)) throw new Error('Sage ViewState matter outcome is invalid.')
   assertContext(context)
 
   const currentRevision = projection.currentRevisionId === undefined
@@ -239,6 +254,7 @@ export function projectSageMatterViewState(
       responsiblePartyRoleRef: projection.responsibleParty.roleRef,
       stage: projection.stage,
       conclusion: projection.conclusion,
+      outcome: projection.outcome,
       currentRevisionId: projection.currentRevisionId,
       revisionCount: projection.revisions.length,
       evidenceCount: currentRevision?.evidence.length ?? 0,
@@ -428,6 +444,7 @@ function fixtureProjection(stage: SageFixtureStage): BusinessMatterProjection {
     responsibleParty: { kind: 'human', roleRef: 'fixture:operator' },
     stage,
     conclusion: undefined,
+    outcome: 'none',
     currentRevisionId: hasRevision ? FIXTURE_REVISION_ID : undefined,
     activeAttemptId: stage === 'running' ? 'attempt:sage.shopify-abi.fixture.running' : undefined,
     pendingClarification: stage === 'clarification'
@@ -456,6 +473,7 @@ function fixtureProjection(stage: SageFixtureStage): BusinessMatterProjection {
         }]
       : [],
     receipts: [],
+    outcomeReviews: [],
   }
 }
 

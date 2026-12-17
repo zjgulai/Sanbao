@@ -10,7 +10,7 @@ export function desktopSessionPayload() {
     schemaVersion: 'sage.matter-view.v1', projectionSource: 'live',
     matter: {
       matterId: 'matter:one', goal: '核对清单', responsiblePartyRoleRef: 'role:one',
-      stage: 'running', conclusion: undefined, currentRevisionId: 'revision:one',
+      stage: 'running', conclusion: undefined, outcome: 'none', currentRevisionId: 'revision:one',
       revisionCount: 1, evidenceCount: 0, unknownCount: 0, dependencyCount: 0, pendingClarification: undefined,
     },
     compatibilityOutcome: 'equivalent', authorizationState: 'authorized', availabilityState: 'available',
