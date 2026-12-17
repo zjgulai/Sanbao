@@ -11,11 +11,8 @@ owner: self
 
 # Seed profile 裁掉不可达的 LibreOfficeKit WASM 引擎与未使用的 libreoffice-kit@0.1.5
 
-> [!IMPORTANT]
-> **ADR 号位待定**：仓库 ADR 时间线当前止于 `ADR-0678`；`ADR-0679` 由未合入的
-> `origin/feat/store-cross-repo-alignment` 占用。本 Note 先承载完整决策，待该分支合入 `main`
-> 后与 [线上视觉权威 Note](../surface/2026-12-16-stitch-online-visual-authority.md) 等欠账一起
-> 连续补号（0680 起）。
+> [!NOTE]
+> **ADR 编号已补记**：本决策登记为 [ADR-0684](../../../adr/ADR-0684.md)（2026-12-17，随 `release/0.2.11` 回流 `main` 后补号，见 [ADR-0681](../../../adr/ADR-0681.md) 所属周计划票据 W51-T02）。
 
 - 依据：[ADR-0527](../../../adr/ADR-0527.md)（精确平台投影与纯 arm64 矩阵重封）、
   [ADR-0391](../../../adr/ADR-0391.md)（开发与打包共享单一 post-install 归一化）、

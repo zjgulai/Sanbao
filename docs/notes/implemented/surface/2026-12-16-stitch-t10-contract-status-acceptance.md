@@ -90,8 +90,7 @@ T-09 之后，基线索引里的 `contract.status` 仍全部为 `pending`、`con
 - 沿用 ADR-0653 局部 superseded 先例：ADR-0379 头部状态改为 `superseded`（D3 由本 Note 修订，
   D1/D2/D4/D5 仍有效）；正文与机器可读决策块不改；`docs/adr/decisions.json` 用
   `node scripts/gates/adr-agent-records.mjs --write` 重生成；`docs/adr/README.md` 对应行状态同步。
-- ADR 号位欠账：main 最大 ADR-0678，`origin/feat/store-cross-repo-alignment` 已签认 ADR-0679 且未合入；
-  本修订暂由 Note 承载，状态行指向本 Note，待并行分支合入后补 ADR 编号。
+- ADR 编号：2026-12-17 补记为 [ADR-0685](../../../adr/ADR-0685.md)。
 
 ## Alternatives considered
 

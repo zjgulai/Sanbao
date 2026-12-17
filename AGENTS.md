@@ -35,7 +35,7 @@
 ## 活动仓与续作边界
 
 - **先读本机活动仓基线**：开工前阅读 [本机活动仓基线](docs/notes/implemented/process/2026-09-27-local-active-repository-baseline.md)、[ADR-0160](docs/adr/ADR-0160.md) 与任务相关 ADR。恢复集不是活动依赖；不得整包回灌旧施工内容。
-- **异机交接边界**：桌面端唯一设计参考基准为线上 Stitch SageOS 项目（`projects/9802098687329149060`，designMd 节点 `node_7051428679362049440`）的 design system 对象与仓内契约（`docs/specs/2026-12-12-stitch-27-surface-contract.json`、`apps/sage-shell/DESIGN.md`、`docs/design-loop/`、`scripts/design-loop/verify_ticket.mjs`）；原仓外本地原型 `sage_evo_v5/stitch_sageos/` 自 2026-12-16 起不再是权威（见 [线上权威 Note](docs/notes/implemented/surface/2026-12-16-stitch-online-visual-authority.md)；ADR 号位待并行分支释放后补记），其历史读数仅作 provenance。线上取数需 Stitch 凭据；离线复核只使用仓内契约、DESIGN.md 与已入库基线，不依赖同级 Sanbao / 设计仓目录、旧 worktree、仓外恢复集或本机用户配置；未在新机重跑的验证一律标注「待新机验证」。`zjgulai.github.io/sanbao_ui` 与 `vendor/sanbao-prototype` 已彻底解耦退役（ADR-0631）。
+- **异机交接边界**：桌面端唯一设计参考基准为线上 Stitch SageOS 项目（`projects/9802098687329149060`，designMd 节点 `node_7051428679362049440`）的 design system 对象与仓内契约（`docs/specs/2026-12-12-stitch-27-surface-contract.json`、`apps/sage-shell/DESIGN.md`、`docs/design-loop/`、`scripts/design-loop/verify_ticket.mjs`）；原仓外本地原型 `sage_evo_v5/stitch_sageos/` 自 2026-12-16 起不再是权威（见 [线上权威 Note](docs/notes/implemented/surface/2026-12-16-stitch-online-visual-authority.md)；[ADR-0683](docs/adr/ADR-0683.md)），其历史读数仅作 provenance。线上取数需 Stitch 凭据；离线复核只使用仓内契约、DESIGN.md 与已入库基线，不依赖同级 Sanbao / 设计仓目录、旧 worktree、仓外恢复集或本机用户配置；未在新机重跑的验证一律标注「待新机验证」。`zjgulai.github.io/sanbao_ui` 与 `vendor/sanbao-prototype` 已彻底解耦退役（ADR-0631）。
 ## 权威记录索引（按主题查表）
 
 > 下面每行指向**唯一权威记录**。开工前按主题定位，**不要在本文件里找细节**——

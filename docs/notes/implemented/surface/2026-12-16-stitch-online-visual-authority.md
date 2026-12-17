@@ -12,13 +12,8 @@ source: human+ai
 
 # 桌面视觉权威由本地仓外原型转移为线上 Stitch SageOS 项目
 
-> [!IMPORTANT]
-> **ADR 号位待定**：仓库 ADR 时间线当前止于 `ADR-0678`。`ADR-0679` 已由并行分支
-> `origin/feat/store-cross-repo-alignment` 签认占用（Store 跨仓产品权威分工），尚未合入
-> `main`。本决策按 ADR-0015 应在 ADR 时间线登记，但 ADR-0015 同时要求编号连续；强行在
-> `main` 再建一个不同内容的 `ADR-0679` 会与已签认分支冲突，跳号又会让 `adr-index` 判红。
-> 因此本 Note 先承载完整决策，**待 Store 分支合入 main 后另开一篇 ADR（0680 或按当时编号）**
-> 并在 ADR-0653 状态行补上链接。此缺口如实登记，不以「纪律」冒充机制。
+> [!NOTE]
+> **ADR 编号已补记**：本决策登记为 [ADR-0683](../../../adr/ADR-0683.md)（2026-12-17，随 `release/0.2.11` 回流 `main` 后补号，见 [ADR-0681](../../../adr/ADR-0681.md) 所属周计划票据 W51-T02）。
 
 ## Problem
 
