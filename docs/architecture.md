@@ -20,7 +20,7 @@
 
 门禁射程只有 Sage 一个 scope（legacy 全量注册表已随 Tier E 退役删除）：
 
-- `pnpm run gate` / `pnpm run gate:full`：Sage BASE。固定 allowlist 覆盖 runner 自检、Node 解释器、pin、Sage Shell `typecheck → build → test`、三类 Sage 边界、99-route authority、动态仓根与 packaging 路径卫生、候选资产一致性、gitignore、ADR、文档链接、服务消费对账、expert registry/bundles 与线上 Stitch SageOS 唯一权威壳层对齐及反 `sanbao_ui` 回归守卫。它不运行 live profile、旧插件、JEV、历史 UI、真实签名/DMG、object store 或 `repo-attest`。
+- `pnpm run gate` / `pnpm run gate:full`：Sage BASE。固定 allowlist 覆盖 runner 自检、Node 解释器、pin、Sage Shell `typecheck → build → test`、三类 Sage 边界、route authority（分母见 `sage-route-authority.mjs`）、动态仓根与 packaging 路径卫生、候选资产一致性、gitignore、ADR、文档链接、服务消费对账、expert registry/bundles 与线上 Stitch SageOS 唯一权威壳层对齐及反 `sanbao_ui` 回归守卫。它不运行 live profile、旧插件、JEV、历史 UI、真实签名/DMG、object store 或 `repo-attest`。
 - `pnpm run gate:list` 列出真实射程；JSON 报告携带 `scope`（恒为 `sage`）。
 
 下表按契约面归并说明；逐项明细与分母以 `pnpm run gate:list` 为准，`-selftest` 配对项不重复列表：
@@ -34,7 +34,7 @@
 | `sage-data-isolation` | 是 | Sage 资料根、Electron 数据目录、host `DSH_HOME` 与 active profile generation 必须与旧 DSH 数据隔离（[ADR-0159](adr/ADR-0159.md)） |
 | `sage-appservice-import-firewall` | 是 | Application Service 编排面的导入防火墙 |
 | `sage-architecture-rules` | 是 | `apps/sage-shell/src` 的层归属、依赖方向（含 type-only 与指名接缝）、文件级值导入环、规范原语唯一定义、Host 运行时闭包与 `HOST_LIB_FILES` 对账；既有违规为只减不增的豁免（[ADR-0549](adr/ADR-0549.md)、[ADR-0550](adr/ADR-0550.md)） |
-| `sage-route-authority` | 是 | 91 条 `/.sage/*` route 与 checked-in authority matrix 对钉；method/classification/provider/准入 source fact 和 mutation 负控防止 read/effect 或 local-system route 协调漂移（[ADR-0270](adr/ADR-0270.md)） |
+| `sage-route-authority` | 是 | 全部 `/.sage/*` route（唯一路径分母以 `scripts/gates/sage-route-authority.mjs` 的 `EXPECTED_ROUTES` 现值为准，不在本表复述）与 checked-in authority matrix 对钉；method/classification/provider/准入 source fact 和 mutation 负控防止 read/effect 或 local-system route 协调漂移（[ADR-0270](adr/ADR-0270.md)） |
 | `sage-sanbao-state-matrix` | 是 | Sanbao pin 下 59 组/237 状态逐行校验 UI、Application Service、Host、Electron、视觉五维；Pages、prototype observation、fixture、ignored candidate 与 DMG 都不能把行伪升为 integrated（[ADR-0269](adr/ADR-0269.md)） |
 | `sage-progress-taxonomy` | 是 | 产品进度分类台账 `docs/specs/sage-product-progress-taxonomy.json` 逐行对钉 |
 | `sage-packaging-contracts` + `sage-packaging-contract-manifest` | 是 | `packaging-sage/` pure 层契约套件与 manifest 分层清单（platform/input/live 不进 quick gate） |

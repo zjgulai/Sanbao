@@ -75,7 +75,7 @@ source: human+ai
 | 工作包 | Sage 现有实现（证据） | 差距 | 采用建议 |
 | --- | --- | --- | --- |
 | WP-D01-01 租户与主体映射 | `main/authority/organization-policy.ts` 有 `organizationId`、`membership`、`grants` | 无多品牌/法人/经营主体映射；无「已证组织≠请求组织」统一拒因 | 保留 + 扩展，本周只出规格 |
-| WP-D01-02 数据根归属与隔离 | `main/authority/root-owner.ts`（BR-70）；`main/shell/root-boot-controller.ts:169-178` 启动期属主封印校验 | 跨主体切换时缓存失效与搜索隔离未成体系；BR 票据台账状态过期 | 保留 + 差异补齐，本周出 DEV-00 档案 |
+| WP-D01-02 数据根归属与隔离 | `main/authority/root-owner.ts`（BR-70）；`main/shell/root-boot-controller.ts:169-178` 启动期属主封印校验 | 跨主体切换时缓存失效与搜索隔离未成体系；BR-54/56/59 与 BR-03 缺签名 App 实证，保持 blocked | 保留 + 差异补齐，本周出 DEV-00 档案 |
 | WP-D01-03 最小共享 + Claim-Check | 全仓 0 处 `claim-check` / `residency` | 全新 | 本周只出规格；跨租户按 D-65 |
 | WP-D01-06 多维经营范围 | 无六维范围模型；BOS `SRC-015` 禁抽 | 全新，须 clean-room | 本周只出规格（clean-room 声明） |
 | WP-D08-01 双轨授权与即时撤权 | `security/identity-policy.ts`、`main/authority/scoped-capability-lease.ts`（30 分钟四元组租约） | 无个人委托 / 企业委托分轨；撤权后在途意图转 HOLD 未定义 | 保留 + 扩展，本周只出规格 |
@@ -103,7 +103,7 @@ source: human+ai
 | D-2 | P0 | `release/0.2.11` 未回流 `main`：`main` 仍是 `0.2.10`，缺 `desktop.store` 可选权限与 ADR-0679/0680 | `packaging-sage/product.json:5`；`git log main..release/0.2.11` 6 个提交 | W51-T01 |
 | D-3 | P0 | GAP-01：交付物 accepted 即把事项结论置为 `completed` | `domain/business-matter.ts:1011-1013` | W51-T08、W51-T09 |
 | D-4 | P1 | 路由计数漂移：`docs/architecture.md:37` 写 91 条，源码权威 106 条；附件 CON-05 写 105 条 | `scripts/gates/sage-route-authority.mjs:25` | W51-T04 |
-| D-5 | P1 | 数据根守卫文档漂移：`AGENTS.md:51` 写「守卫未实现」；BR 票据台账把 BR-66/69/70 记为 `blocked`，但已有实现与 implemented Note | `root-boot-controller.ts:169-178`；`docs/notes/implemented/architecture/2026-12-03-br66-ctx-fs-read-guard.md`；`docs/notes/implemented/security/2026-12-15-br69-70-73-75-review-and-o-matrix-status.md` | W51-T04 |
+| D-5 | P2 | 数据根守卫文档表述不准：`AGENTS.md:51` 写「守卫未实现」，但代码已有实施切片（启动期属主封印校验等）。**更正（2026-12-17 执行中）**：初稿称「BR 台账状态过期」不成立——台账与 12-15 收口 Note 逐条一致，BR-54/56/59/66/69/70 因缺签名 App 实证按 Note 明确保持 `blocked`，台账不改 | `root-boot-controller.ts:169-178`；`docs/notes/implemented/architecture/2026-12-03-br66-ctx-fs-read-guard.md`；`docs/notes/implemented/security/2026-12-15-br69-70-73-75-review-and-o-matrix-status.md` | W51-T04 |
 | D-6 | P1 | ADR 号位冲突：未提交 Note 计划「0680 起补号」，但 ADR-0680 已被 `release/0.2.11` 占用；线上视觉权威 Note 也欠 ADR 号 | `docs/notes/implemented/packaging/2026-12-17-seed-profile-libreoffice-slimming.md` 顶部提示 | W51-T02 |
 | D-7 | P1 | `main` 的桌面 Store 客户端仍静默选中 owner 或首个账户，违反 ADR-0679 D2。远端 `origin/fix/store-p0`（`10ac43f5f`，只用 `kind === 'personal'`）已修但**未合入 `main`**；与 `main`、`release/0.2.11` 合并均无冲突 | `main/commerce/desktop-store-client.ts:339`；`git log main..origin/fix/store-p0` 3 个提交 | W51-T12 |
 | D-8 | P1 | 桌面静态目录硬编码价格「200 credits（占位价）」，违反 ADR-0679 D1/D5（桌面不得自报价格） | `product/app/desktop/extensions/store-workflow-catalog.ts:192` | W51-T12 |

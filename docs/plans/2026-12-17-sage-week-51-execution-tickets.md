@@ -88,11 +88,10 @@ source: human+ai
 - **问题**：
   1. `docs/architecture.md:37` 写 91 条路由；`scripts/gates/sage-route-authority.mjs:25` 为 106。
   2. `AGENTS.md:51` 写数据根「守卫未实现」；实测 `root-boot-controller.ts:169-178` 已有启动期属主封印校验。
-  3. `docs/plans/2026-11-26-sage-root-ownership-tickets.md` 把 BR-66、BR-69、BR-70 等记为 `blocked`，但已有 `docs/notes/implemented/architecture/2026-12-03-br66-ctx-fs-read-guard.md` 与 `docs/notes/implemented/security/2026-12-15-br69-70-73-75-review-and-o-matrix-status.md`。
+  3. ~~BR 台账状态过期~~：**执行中核对不成立**。台账与 `docs/notes/implemented/security/2026-12-15-o01-o10-layered-criteria-and-br54-60-closure.md` 逐条一致；BR-66/69/70 等按 Note 明确保持 `blocked`。不改台账。
 - **步骤**：
   1. `architecture.md` 改为引用源码常量，不写死数字（P-07：一条事实一个家）。
-  2. `AGENTS.md` 表述改为「启动期属主封印校验已实现；跨主体缓存与搜索隔离待补」，并链接上述 Note。
-  3. BR 台账逐条对照 implemented Note 更新状态；无 Note 支撑的保持原状态。
+  2. `AGENTS.md` 表述改为「守卫已有实施切片，签名 App 全矩阵验收未闭合（BR-03 blocked）」，并链接 BR-54–60 收口 Note。
 - **验收**：`docs-link-integrity` 通过；`rg -n "91 条" docs/architecture.md` 无结果。
 
 ## W51-T05 · DEV-00 档案模板与目录
