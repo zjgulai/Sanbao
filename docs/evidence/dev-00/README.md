@@ -5,7 +5,7 @@ module: architecture
 topic: dev-00-admission-records
 status: stable
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 owner: self
 source: human+ai
 ---
@@ -24,11 +24,11 @@ source: human+ai
 | WP-D01-02 | [WP-D01-02.md](WP-D01-02.md) | 周健（AI 起草） | 李梁 | 待签 |
 | WP-D01-03 | [WP-D01-03.md](WP-D01-03.md) | 周健（AI 起草） | 李梁 | 待签 |
 | WP-D01-06 | [WP-D01-06.md](WP-D01-06.md) | 周健（AI 起草） | 李梁 | 待签 |
-| WP-D03-01 | [WP-D03-01.md](WP-D03-01.md) | 周健（AI 起草） | 李梁 | PASS（2026-12-17，经用户转达口头同意） |
-| WP-D03-02 | [WP-D03-02.md](WP-D03-02.md) | 周健（AI 起草） | 李梁 | PASS（2026-12-17，经用户转达口头同意） |
+| WP-D03-01 | [WP-D03-01.md](WP-D03-01.md) | 周健（AI 起草） | 李梁 | PASS·临时授权（2026-12-17，oral-relayed；D-67 待补签） |
+| WP-D03-02 | [WP-D03-02.md](WP-D03-02.md) | 周健（AI 起草） | 李梁 | PASS·临时授权（2026-12-17，oral-relayed；D-67 待补签） |
 | WP-D03-05 | [WP-D03-05.md](WP-D03-05.md) | 周健（AI 起草） | 李梁 | 待签 |
 | WP-D04-04 | [WP-D04-04.md](WP-D04-04.md) | 周健（AI 起草） | 李梁 | 待签 |
-| WP-D04-05 | [WP-D04-05.md](WP-D04-05.md) | 周健（AI 起草） | 李梁 | PASS（2026-12-17，经用户转达口头同意） |
+| WP-D04-05 | [WP-D04-05.md](WP-D04-05.md) | 周健（AI 起草） | 李梁 | PASS·临时授权（2026-12-17，oral-relayed；D-67 待补签） |
 | WP-D06-01 | [WP-D06-01.md](WP-D06-01.md) | 周健（AI 起草） | 李梁 | 待签 |
 | WP-D06-02 | [WP-D06-02.md](WP-D06-02.md) | 周健（AI 起草） | 李梁 | 待签 |
 | WP-D08-01 | [WP-D08-01.md](WP-D08-01.md) | 周健（AI 起草） | 李梁 | 待签 |
@@ -36,6 +36,8 @@ source: human+ai
 | WP-D10-01 | [WP-D10-01.md](WP-D10-01.md) | 周健（AI 起草） | 李梁 | 待签 |
 
 全部 13 份 Wave-1 档案（另含 Wave-2 的 WP-D03-02，合计 14 份）已按票据 W51-T06 入库：其中 WP-D03-01、WP-D03-02、WP-D04-05 三份已获签认 PASS，其余 11 份为待签草案（本周只做 DEV-00 准入与对象权威草案，不编码）。
+
+**2026-12-18 D-67**：WP-D03-01、WP-D03-02、WP-D04-05 三份口头 PASS 记为 `signoff_mode: oral-relayed` 临时授权，保留实现、不再扩大范围；由 D-64 具名独立验收人限期补可核验签认记录；DEV-00 门禁对未签或仅口头签的包出现代码改动判红。
 
 ## 模板
 
