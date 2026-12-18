@@ -48,7 +48,6 @@ import { LoginPage } from './login-page.js'
 import { OnboardingPage } from './settings/onboarding-page.js'
 import { DesktopSessionView } from './session/session-view.js'
 import { stripInjectedUserContext } from './session/session-message-items.js'
-import { handleShortcutKey } from './settings/settings-observed.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './session/artifacts.js'
 import { readDesktopJobOutput } from './session/jobs.js'
 import { readDesktopTerminal } from './session/terminal.js'
@@ -91,18 +90,24 @@ export function deriveDesktopShellGate(input: {
 
 // Sanbao b861d04: ProductPages.tsx:31–36,73–75 and Controls.tsx:199–234.
 // Keep the research desktop's structure, not its routes, fixtures or optimistic send/clear behavior.
+import { StartupSecurityGateModal, type StartupSecurityGateState } from './ui/startup-security-gate-modal.js'
+import { useDesktopGlobalShortcuts } from './ui/use-desktop-global-shortcuts.js'
 import type { Page } from './desktop-home-content.js'
 export function DesktopPage({
   readState = readDesktopState,
   readBootstrap = readDesktopBootstrapState,
   preferencesController: suppliedPreferencesController,
   initialPage = '新任务',
+  initialSettingsPane: suppliedInitialSettingsPane,
+  startupSecurityGate: suppliedStartupGate,
   onPageChange,
 }: {
   readonly readState?: () => Promise<DesktopRead>
   readonly readBootstrap?: () => Promise<DesktopBootstrapRead>
   readonly preferencesController?: DevicePreferencesController
   readonly initialPage?: Page
+  readonly initialSettingsPane?: SettingsPane
+  readonly startupSecurityGate?: StartupSecurityGateState | null
   readonly onPageChange?: (page: Page) => void
 }): ReactNode {
   const [page, setPage] = useState<Page>(initialPage); const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null); const [searchOpen, setSearchOpen] = useState(false); const [focusTaskInput, setFocusTaskInput] = useState(0); const [openRailOrchestrationTick, setOpenRailOrchestrationTick] = useState(0)
@@ -296,7 +301,11 @@ export function DesktopPage({
   // the desktop holds a real read AND the account is signed-in.
   // Settings deep link: 前往模型设置 opens Settings directly on the 模型 pane; ordinary
   // navigation resets the landing pane to 外观与显示.
-  const [settingsInitialPane, setSettingsInitialPane] = useState<SettingsPane>('appearance')
+  const [settingsInitialPane, setSettingsInitialPane] = useState<SettingsPane>(suppliedInitialSettingsPane ?? 'appearance')
+  useEffect(() => { if (suppliedInitialSettingsPane !== undefined) setSettingsInitialPane(suppliedInitialSettingsPane) }, [suppliedInitialSettingsPane])
+  const injectedStartupGate = suppliedStartupGate !== undefined
+    ? suppliedStartupGate
+    : (globalThis as { readonly __SAGE_STARTUP_SECURITY_GATE__?: StartupSecurityGateState | null }).__SAGE_STARTUP_SECURITY_GATE__ ?? null
   // BUG-6.3a: monotonic sequence prevents a stale signed-out bootstrap read from overwriting a newer signed-in read.
   const accountReadSeqRef = useRef(0)
   const refreshAccount = async () => {
@@ -307,76 +316,16 @@ export function DesktopPage({
     setAccountRead(next)
   }
   useEffect(() => { void refreshAccount() }, [readBootstrap])
-  useEffect(() => {
-    // D10 (frames 20/21/99): global shortcuts. G-then-I is modeless, so it must not fire while
-    // the user is typing; 500 ms is the window the settings page documents for the sequence.
-    const isEditable = (target: EventTarget | null): boolean => target instanceof HTMLElement
-      && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
-    let gPressedAt = 0
-    const onGlobalKey = (ev: globalThis.KeyboardEvent) => {
-      if (ev.isComposing || ev.repeat) return
-      const snap = settingsController.snapshot()
-      const customBindings = snap.read.kind === 'read' ? snap.read.value.shortcuts.bindings : []
-      if (customBindings.length > 0 && handleShortcutKey(ev, customBindings, {
-        openSettings: () => { setSettingsInitialPane('appearance'); setPage('账号与设置') },
-        openShortcuts: () => { setSettingsInitialPane('shortcuts'); setPage('账号与设置') },
-        newTask: () => { setComposeNew(true); setPage('新任务') },
-        search: () => setSearchOpen(true),
-        toggleLeftRail: () => document.querySelector<HTMLButtonElement>('[aria-label="展开侧栏"], [aria-label="收起侧栏"]')?.click(),
-        toggleOrchestration: () => { if (sessionRailShortcutRef.current) setOpenRailOrchestrationTick((n) => n + 1); else setPage('编排视图') },
-      })) return
-      const meta = ev.metaKey || ev.ctrlKey
-      if (!meta && !ev.altKey) {
-        if (isEditable(ev.target)) { gPressedAt = 0; return }
-        const key = ev.key.toLowerCase()
-        if (key === 'i' && gPressedAt !== 0 && Date.now() - gPressedAt <= 500) {
-          ev.preventDefault()
-          gPressedAt = 0
-          setPage('收件')
-          return
-        }
-        gPressedAt = key === 'g' ? Date.now() : 0
-        return
-      }
-      if (!meta) return
-      if (ev.shiftKey && ev.key.toLowerCase() === 't') {
-        ev.preventDefault()
-        setPage('全部任务')
-      } else if (ev.shiftKey && ev.key.toLowerCase() === 'g') {
-        ev.preventDefault()
-        if (sessionRailShortcutRef.current) setOpenRailOrchestrationTick((n) => n + 1); else setPage('编排视图')
-      } else if (ev.shiftKey && (ev.key === '?' || ev.key === '/')) {
-        // 帮助菜单「Sage 帮助与诊断」通过 ⌘⇧/ 进入（ADR-0451）；必须排在 ⌘/ 之前。
-        ev.preventDefault()
-        setSettingsInitialPane('diagnostics')
-        setPage('账号与设置')
-      } else if (ev.key === '/') {
-        ev.preventDefault()
-        setSettingsInitialPane('shortcuts')
-        setPage('账号与设置')
-      } else if (ev.key.toLowerCase() === 'k') {
-        if (shellGateRef.current !== 'shell') return
-        ev.preventDefault()
-        setSearchOpen(true)
-      } else if (ev.key === ',') {
-        ev.preventDefault()
-        setSettingsInitialPane('appearance')
-        setPage('账号与设置')
-      } else if (ev.key.toLowerCase() === 'n') {
-        ev.preventDefault()
-        setComposeNew(true); setPage('新任务')
-      } else if (ev.key === '\\') {
-        ev.preventDefault()
-        // ADR-0438 D9 / frame 102: at >=860 this toggles the sidebar's own collapsed state. Below
-        // 860 the Sidebar component owns ⌘\ and widens the icon rail back to 256px instead.
-        if (window.innerWidth >= 860) {
-          document.querySelector<HTMLButtonElement>('[aria-label="展开侧栏"], [aria-label="收起侧栏"]')?.click()
-        }
-      }
-    }
-    window.addEventListener('keydown', onGlobalKey)
-    return () => window.removeEventListener('keydown', onGlobalKey)
-  }, [])
+  useDesktopGlobalShortcuts({
+    settingsController,
+    shellGateRef,
+    sessionRailShortcutRef,
+    setPage,
+    setComposeNew,
+    setSearchOpen,
+    setSettingsInitialPane,
+    setOpenRailOrchestrationTick,
+  })
   // P7-O1: main's login route blocks on the whole browser consent flow, so the renderer's login
   // fetch is still in flight while the user is in the system browser — the account projection never
   // reaches `pending` in that window. The convergence poll therefore keys on INTENT (a login was
@@ -545,6 +494,19 @@ export function DesktopPage({
     settings: settingsController,
     onConfigureModels: () => navigate('账号与设置', 'models'),
   })
+  if (injectedStartupGate !== null) {
+    return <DesktopLocaleProvider locale={locale}><div className="sage-desktop product-window" data-desktop-read="blocked">
+      <StartupSecurityGateModal
+        code={injectedStartupGate.code}
+        {...(injectedStartupGate.rootPath === undefined ? {} : { rootPath: injectedStartupGate.rootPath })}
+        {...(injectedStartupGate.onConfirmBind === undefined ? {} : { onConfirmBind: injectedStartupGate.onConfirmBind })}
+        {...(injectedStartupGate.onPickEmptyDir === undefined ? {} : { onPickEmptyDir: injectedStartupGate.onPickEmptyDir })}
+        {...(injectedStartupGate.onSwitchDataDir === undefined ? {} : { onSwitchDataDir: injectedStartupGate.onSwitchDataDir })}
+        {...(injectedStartupGate.onRevealDataRoot === undefined ? {} : { onRevealDataRoot: injectedStartupGate.onRevealDataRoot })}
+        onExit={injectedStartupGate.onExit ?? (() => { if (typeof window !== 'undefined') window.close() })}
+      />
+    </div></DesktopLocaleProvider>
+  }
   if (shellGate === 'login') {
     return <DesktopLocaleProvider locale={locale}><LoginPage busy={accountBusy || loginConverging} notice={notice}
       onLogin={() => { void actOnAccount('login') }}
@@ -565,7 +527,7 @@ export function DesktopPage({
     <main className="product-surface" aria-label="Sage 桌面">
       <div className="home-page">
         {/* Frame 61: top-right global status & notification bell across every page. */}
-        <div className="shell-topline">
+        <div className="shell-topline" data-zone0-status="true">
           <ToplineUpdaterPill {...(state.kind === 'read' && state.readoutDiagnostics?.updater !== undefined ? { updater: state.readoutDiagnostics.updater } : {})} onOpenAbout={() => { setSettingsInitialPane('about'); setPage('账号与设置') }} />
           {readOnlyOffline
             ? <button type="button" className="shell-status" data-runtime="unavailable" data-stale-offline="true"

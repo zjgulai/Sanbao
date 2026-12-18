@@ -19,7 +19,8 @@ import {
 import type { DesktopKnowledgeBase } from '../client/client.js'
 import { useDesktopLocale } from '../ui/i18n.js'
 import type { KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
-import { KNOWLEDGE_OWNERSHIP_LAYERS, OWNERSHIP_LAYER_LABELS, effectiveAccessTiers } from '../../../../domain/knowledge-access.js'
+import { KNOWLEDGE_OWNERSHIP_LAYERS, effectiveAccessTiers } from '../../../../domain/knowledge-access.js'
+import { OWNERSHIP_LABELS } from './knowledge-scope-copy.js'
 import type { KnowledgeAccessTier } from '../../../../domain/evo-registry.js'
 
 const TIER_LABELS: Readonly<Record<KnowledgeAccessTier, string>> = {
@@ -89,9 +90,9 @@ export function KnowledgeOwnershipGroups({ bases, renderBase }: {
         const count = bases.filter((base) => ownershipOf(base) === layer).length
         return <button key={layer} type="button" className="kb-layer-pill"
           aria-pressed={activeLayer === layer}
-          aria-label={`筛选归属层级 ${OWNERSHIP_LAYER_LABELS[layer]}`}
+          aria-label={`筛选归属层级 ${OWNERSHIP_LABELS[layer]}`}
           onClick={() => selectLayer(layer)}>
-          {`${OWNERSHIP_LAYER_LABELS[layer]} · ${String(count)}`}
+          {`${OWNERSHIP_LABELS[layer]} · ${String(count)}`}
         </button>
       })}
     </div>
@@ -122,9 +123,9 @@ export function KnowledgeOwnershipGroups({ bases, renderBase }: {
           || base.path.includes(activeScenarioCategory.id)
           || base.name.toLowerCase().includes(activeScenarioCategory.nameEn.toLowerCase()))
       return <section key={layer} className="partition-group" data-ownership-layer={layer}
-        aria-label={`${OWNERSHIP_LAYER_LABELS[layer]}知识库`}>
+        aria-label={`${OWNERSHIP_LABELS[layer]}知识库`}>
         <h2 className="partition-group-title">
-          {OWNERSHIP_LAYER_LABELS[layer]}
+          {OWNERSHIP_LABELS[layer]}
           <span className="partition-group-count">{String(group.length)}</span>
           <small className="kb-layer-hint">{LAYER_HINTS[layer]}</small>
         </h2>

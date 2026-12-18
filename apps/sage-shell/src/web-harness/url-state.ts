@@ -1,5 +1,6 @@
 import { resolveEffectiveDensity, SAGE_TEXT_SCALES, type SageTextScale } from '../appservice/contracts.js'
 import type { Page } from '../product/app/desktop/desktop-home-content.js'
+import { H1_SCENARIO_IDS, type H1ScenarioId } from './harness-scenario-presets-h1.js'
 
 export type HarnessMode = 'fixture' | 'live'
 
@@ -26,6 +27,7 @@ export type HarnessScenarioId =
   | 's23-content-review-partial'
   | 'a20c-store-access-plan'
   | 's83-honest-errors'
+  | H1ScenarioId
 
 export interface HarnessUrlState {
   readonly mode: HarnessMode
@@ -95,7 +97,16 @@ export const HARNESS_SCENARIO_IDS: readonly HarnessScenarioId[] = [
   's23-content-review-partial',
   'a20c-store-access-plan',
   's83-honest-errors',
+  ...H1_SCENARIO_IDS,
 ]
+
+const SCENARIO_DEFAULT_PAGE: Readonly<Partial<Record<HarnessScenarioId, Page>>> = {
+  'a20c-store-access-plan': '扩展',
+  'a17-a18-connectors-4states': '扩展',
+  '39b-external-kb-6layer': '知识中心',
+  '56-58-automation-3way': '自动化',
+  '81-enterprise-offboarding': '账号与设置',
+}
 
 export const DEFAULT_HARNESS_URL_STATE: HarnessUrlState = {
   mode: 'fixture',
@@ -142,6 +153,10 @@ export function readHarnessUrlState(search: string): HarnessUrlState {
   const hudRaw = params.get('hud')
   const embeddedRaw = params.get('embedded')
 
+  const scenario: HarnessScenarioId = scenarioRaw !== null && SCENARIO_SET.has(scenarioRaw)
+    ? (scenarioRaw as HarnessScenarioId)
+    : DEFAULT_HARNESS_URL_STATE.scenario
+
   return {
     mode: modeRaw === 'live' ? 'live' : 'fixture',
     apiOrigin: sanitizeApiOrigin(params.get('apiOrigin')),
@@ -157,10 +172,8 @@ export function readHarnessUrlState(search: string): HarnessUrlState {
       : DEFAULT_HARNESS_URL_STATE.viewport,
     page: pageRaw !== null && PAGE_SET.has(pageRaw)
       ? (pageRaw as Page)
-      : DEFAULT_HARNESS_URL_STATE.page,
-    scenario: scenarioRaw !== null && SCENARIO_SET.has(scenarioRaw)
-      ? (scenarioRaw as HarnessScenarioId)
-      : DEFAULT_HARNESS_URL_STATE.scenario,
+      : (SCENARIO_DEFAULT_PAGE[scenario] ?? DEFAULT_HARNESS_URL_STATE.page),
+    scenario,
     hud: hudRaw === 'hidden' ? 'hidden' : 'open',
     embedded: embeddedRaw === '1' || embeddedRaw === 'true',
   }

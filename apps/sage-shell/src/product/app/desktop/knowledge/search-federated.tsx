@@ -110,7 +110,7 @@ export function computeFederatedHits(
           .map((b) => ({
             id: b.baseId,
             title: b.name,
-            subtitle: `${String(b.documentCount)} 条资料${b.citationEnabled === false ? ' · 引用关闭态' : ''}`,
+            subtitle: `${b.kind === 'mcp' && b.documentCount <= 0 ? '未知' : `${String(b.documentCount)} 条资料`}${b.citationEnabled === false ? ' · 引用关闭态' : ''}`,
             category: 'knowledge' as const,
           }))
 

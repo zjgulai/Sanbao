@@ -4,9 +4,13 @@
  */
 import { useEffect, useState, type ReactNode } from 'react'
 
+import type { OperationStepReceipt } from '../../../../domain/evo-contracts.js'
 import type { InstalledPluginView, PluginInventoryProjection } from '../../../plugin-inventory-projection.js'
+import type { DesktopReadoutKnowledge } from '../client/client.js'
+import { reconcileDesktopOperation, retryDesktopOperation } from '../client/external-governance.js'
 import type { ExtensionEntryView } from './extensions-controller.js'
 import { InstalledPluginDetail, InstalledPluginsSection, type PluginLifecycleAction } from './installed-plugins-section.js'
+import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { TabPanel } from '../ui/tab-panel.js'
@@ -40,12 +44,14 @@ export function UnifiedMarketBoard({
   query,
   pluginProjection,
   installedSkills,
+  readoutKnowledge,
   onInstalled,
 }: {
   readonly assetKind: MarketV2AssetKind
   readonly query: string
   readonly pluginProjection?: PluginInventoryProjection | null | undefined
   readonly installedSkills?: readonly ExtensionEntryView[] | undefined
+  readonly readoutKnowledge?: DesktopReadoutKnowledge | undefined
   readonly onInstalled?: (() => void) | undefined
 }): ReactNode {
   const [view, setView] = useState<Exclude<MarketV2View, 'sources'>>('discover')
@@ -54,6 +60,8 @@ export function UnifiedMarketBoard({
   const [pageRead, setPageRead] = useState<MarketV2PageRead | null>(null)
   const [loading, setLoading] = useState(false)
   const [busyAction, setBusyAction] = useState(false)
+  const [pluginReceipts, setPluginReceipts] = useState<readonly OperationStepReceipt[] | null>(null)
+  const [receiptNotice, setReceiptNotice] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [noticeError, setNoticeError] = useState(false)
   const [openedPlugin, setOpenedPlugin] = useState<InstalledPluginView | null>(null)
@@ -150,7 +158,7 @@ export function UnifiedMarketBoard({
     setBusyAction(true)
     setNotice('')
     setNoticeError(false)
-    const res = await postMarketV2Action<{ state?: string; code?: string; message?: string; updatable?: boolean; enabled?: boolean }>({
+    const res = await postMarketV2Action<{ state?: string; code?: string; message?: string; updatable?: boolean; enabled?: boolean; operationSteps?: unknown }>({
       action,
       name: plugin.packageName,
     })
@@ -166,10 +174,14 @@ export function UnifiedMarketBoard({
         : explainRefusal('检查更新未通过', res.code ?? 'plugin-install-unavailable'))
       return
     }
-    if (res.state === 'saved' || res.state === 'accepted') {
-      setNotice(action === 'toggle'
-        ? `已${res.enabled === false ? '停用' : '启用'} ${plugin.displayName}，重启后生效。`
-        : `已受理${action === 'update' ? '更新' : '卸载'} ${plugin.displayName}，重启后生效。`)
+    if (res.state === 'saved' || res.state === 'accepted' || res.state === 'partial_success') {
+      setPluginReceipts(Array.isArray(res.operationSteps) ? parseOperationStepReceipts(res.operationSteps) : null)
+      setReceiptNotice(res.state === 'partial_success' ? '部分步骤未完成，可在下方单独重试失败步骤。' : null)
+      setNotice(res.state === 'partial_success'
+        ? `${plugin.displayName} 部分步骤未完成，可在详情内单独重试失败步骤。`
+        : action === 'toggle'
+          ? `已${res.enabled === false ? '停用' : '启用'} ${plugin.displayName}，重启后生效。`
+          : `已受理${action === 'update' ? '更新' : '卸载'} ${plugin.displayName}，重启后生效。`)
       onInstalled?.()
       return
     }
@@ -177,12 +189,54 @@ export function UnifiedMarketBoard({
     setNotice(res.message ?? explainRefusal('插件操作未生效', res.code ?? 'plugin-install-unavailable'))
   }
 
+  const retryMarketStep = (receipt: OperationStepReceipt): void => {
+    setBusyAction(true)
+    void retryDesktopOperation(receipt.operationId, receipt.stepKey).then((outcome) => {
+      setBusyAction(false)
+      if (outcome.state === 'read') {
+        const parsed = parseOperationStepReceipts(outcome.operationSteps)
+        if (parsed !== null) setPluginReceipts(parsed)
+        setReceiptNotice('已执行单步重试；结果以回执为准。')
+        onInstalled?.()
+        return
+      }
+      setReceiptNotice(explainRefusal('单步重试未生效', outcome.reason))
+    })
+  }
+
+  const reconcileMarketStep = (receipt: OperationStepReceipt): void => {
+    setBusyAction(true)
+    void reconcileDesktopOperation(receipt.operationId).then((outcome) => {
+      setBusyAction(false)
+      if (outcome.state === 'read') {
+        const parsed = parseOperationStepReceipts(outcome.operationSteps)
+        if (parsed !== null) setPluginReceipts(parsed)
+        setReceiptNotice('已核对结果；未重建任何对象。')
+        onInstalled?.()
+        return
+      }
+      setReceiptNotice(explainRefusal('结果核对未完成', outcome.reason))
+    })
+  }
+
   if (openedPlugin !== null) {
     return <InstalledPluginDetail
       plugin={openedPlugin}
-      onBack={() => setOpenedPlugin(null)}
+      onBack={() => { setOpenedPlugin(null); setPluginReceipts(null); setReceiptNotice(null) }}
       onAction={(action, plugin) => { void runLifecycle(action, plugin) }}
-      actionBusy={busyAction} />
+      actionBusy={busyAction}
+      receipts={pluginReceipts}
+      onRetryStep={retryMarketStep}
+      onReconcile={reconcileMarketStep}
+      receiptNotice={receiptNotice}
+      {...(readoutKnowledge?.state === 'read'
+        ? {
+            affectedKnowledgeBases: readoutKnowledge.bases
+              .filter((base) => base.kind === 'mcp' && base.mcpBinding !== undefined
+                && openedPlugin.declaredConnectors.includes(base.mcpBinding.mcpServerName))
+              .map((base) => base.name),
+          }
+        : {})} />
   }
 
   const installedIds = new Set<string>([

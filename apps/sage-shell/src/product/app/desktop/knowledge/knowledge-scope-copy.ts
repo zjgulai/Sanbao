@@ -13,7 +13,7 @@ export const OWNERSHIP_LABELS: Readonly<Record<KnowledgeOwnershipScope, string>>
   business_domain: '业务域',
   business_scenario: '经营场景',
   company: '公司',
-  sage_pack: 'Sage 知识包',
+  sage_pack: 'Sage 知识包（官方只读）',
 })
 
 export const OWNERSHIP_OPTIONS: readonly { readonly value: KnowledgeOwnershipScope, readonly label: string }[] =

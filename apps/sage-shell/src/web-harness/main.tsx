@@ -120,6 +120,21 @@ function HarnessShell(): ReactNode {
 
   const desktopKey = `${urlState.scenario}:${String(navResetNonce)}:${String(replayNonce)}`
 
+  const h1PageProps = {
+    ...(urlState.scenario === '81-enterprise-offboarding' ? { initialSettingsPane: 'enterprise-offboarding' as const } : {}),
+    ...(urlState.scenario === '01b-startup-gate'
+      ? {
+          startupSecurityGate: {
+            code: 'non-empty-unbound-dir' as const,
+            rootPath: '/Users/demo/Library/Application Support/Sage',
+            onConfirmBind: () => undefined,
+            onPickEmptyDir: () => undefined,
+            onExit: () => undefined,
+          },
+        }
+      : {}),
+  }
+
   if (urlState.embedded) {
     return (
       <div className="sage-wh-canvas">
@@ -128,6 +143,7 @@ function HarnessShell(): ReactNode {
             key={desktopKey}
             initialPage={urlState.page}
             onPageChange={handleDesktopPageChange}
+            {...h1PageProps}
           />
         </DesktopErrorBoundary>
       </div>
@@ -165,6 +181,7 @@ function HarnessShell(): ReactNode {
                     key={desktopKey}
                     initialPage={urlState.page}
                     onPageChange={handleDesktopPageChange}
+                    {...h1PageProps}
                   />
                 </DesktopErrorBoundary>
               </div>

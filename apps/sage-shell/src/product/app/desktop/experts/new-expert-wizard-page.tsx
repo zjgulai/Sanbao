@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { presetSkillHasBody } from '../../../experts/preset-skill-bodies.js'
 import type { DesktopReadoutKnowledge } from '../client/client.js'
-import type { DesktopMcpServer } from '../extensions/mcp-actions.js'
+import { readDesktopMcpServers, type DesktopMcpServer } from '../lifecycle-actions.js'
 import { FormField } from '../ui/form-field.js'
 import { Button } from '../ui/button.js'
 import { PageHeader } from '../ui/page-header.js'
@@ -261,6 +261,14 @@ export function NewExpertWizardPage({ onBack, onCreated, readoutKnowledge, mcpSe
   const [sandboxReport, setSandboxReport] = useState<ExpertDraftSandboxReport | null>(null)
   const [sampleQuestion, setSampleQuestion] = useState('')
   const [assemblyPreview, setAssemblyPreview] = useState<string | null>(null)
+  const [loadedMcpServers, setLoadedMcpServers] = useState<readonly DesktopMcpServer[] | undefined>(undefined)
+  useEffect(() => {
+    if (mcpServers !== undefined) return
+    let active = true
+    void readDesktopMcpServers().then((cat) => { if (active && cat.state === 'read') setLoadedMcpServers(cat.servers) })
+    return () => { active = false }
+  }, [mcpServers])
+  const effectiveMcpServers = mcpServers ?? loadedMcpServers
   const step = STEPS[index] ?? STEPS[0]!
   const last = index === STEPS.length - 1
   const patch = (next: Partial<Draft>) => { setSandboxReport(null); setAssemblyPreview(null); setDraft(current => ({ ...current, ...next })) }
@@ -358,7 +366,7 @@ export function NewExpertWizardPage({ onBack, onCreated, readoutKnowledge, mcpSe
           <button type="button" className="text-button" aria-label="执行配置试检"
             onClick={() => setSandboxReport(evaluateExpertDraftSandbox(draft, {
               ...(readoutKnowledge === undefined ? {} : { readoutKnowledge }),
-              ...(mcpServers === undefined ? {} : { mcpServers }),
+              ...(effectiveMcpServers === undefined ? {} : { mcpServers: effectiveMcpServers }),
             }))}>执行配置试检</button>
           {createdId !== null
             ? <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>

@@ -24,6 +24,7 @@ export interface HomeCredentialGuide {
    *  re-reads the credential, so the card retires through the same confirmed read that showed it. */
   readonly onSave: (value: string) => Promise<InstanceCredentialSaveOutcome>
   readonly onTest?: () => Promise<ModelRouteTestOutcome>
+  readonly onVerified?: () => Promise<void> | void
 }
 
 export interface HomeGuideFacts {

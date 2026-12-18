@@ -482,6 +482,34 @@ describe('Zero-Fork Web Harness (ADR-0689)', () => {
       await chrome.navigate(`${harness.url}?scenario=s83-honest-errors`)
       await chrome.waitFor('document.querySelector(\'[data-offline-mode="read-only"]\') !== null && document.body.innerText.includes("连接中断 · 本地只读") && document.body.innerText.includes("已完成欧洲 3 仓前序检查")')
 
+      await chrome.navigate(`${harness.url}?scenario=01b-startup-gate`)
+      await chrome.waitFor('document.querySelector(\'[data-startup-gate="01b"]\') !== null && document.body.innerText.includes("确认认领此目录")')
+
+      await chrome.navigate(`${harness.url}?scenario=03b-credential-guide`)
+      await chrome.waitFor('document.querySelector(\'[aria-label="API Key 配置引导"]\') !== null && document.body.innerText.includes("未配置可用模型")')
+
+      await chrome.navigate(`${harness.url}?scenario=a08f-calculators-pass-and-abstain`)
+      await chrome.waitFor('document.querySelector(".det-calc-card") !== null && document.querySelector(".det-calc-abstain") !== null && document.body.innerText.includes("calc-margin-roas-v1.0.0")')
+
+      await chrome.navigate(`${harness.url}?scenario=a08e-compliance-gate`)
+      await chrome.waitFor('document.querySelector(".content-review-card") !== null && document.body.innerText.includes("德国 UWG 不正当竞争法")')
+
+      await chrome.navigate(`${harness.url}?scenario=a17-a18-connectors-4states`)
+      await chrome.waitFor('document.querySelector(\'[role="tab"][aria-label="连接器"]\') !== null')
+      await chrome.evaluate<void>('document.querySelector(\'[role="tab"][aria-label="连接器"]\').click()')
+      await chrome.waitFor('document.body.innerText.includes("Amazon 德国店铺授权连接器") && document.body.innerText.includes("社媒与消息")')
+
+      await chrome.navigate(`${harness.url}?scenario=39b-external-kb-6layer`)
+      await chrome.waitFor('document.body.innerText.includes("Sage 知识包（官方只读）")')
+
+      await chrome.navigate(`${harness.url}?scenario=56-58-automation-3way`)
+      await chrome.waitFor('document.body.innerText.includes("德站月度评论与退货巡检")')
+
+      await chrome.navigate(`${harness.url}?scenario=81-enterprise-offboarding`)
+      await chrome.waitFor('document.querySelector(\'[aria-label="离职资产交接清单"]\') !== null && document.body.innerText.includes("确认离职交接")')
+      const overflowCheck = await chrome.evaluate<boolean>('document.documentElement.scrollWidth <= window.innerWidth + 1')
+      expect(overflowCheck).toBe(true)
+
       expect(chrome.externalAttempts).toEqual([])
       expect(chrome.httpErrors).toEqual([])
       expect(chrome.networkFailures).toEqual([])

@@ -232,6 +232,8 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         onOpenDeliverables={() => navigate('成果')}
         onOpenExpert={(expertId) => { setInitialExpertId(expertId); setPage('专家') }}
         {...(state.kind === 'read' && state.automation !== undefined ? { automation: state.automation } : {})}
+        initialWorkflowSlug={automationSeed?.workflowSlug ?? null}
+        onConsumedWorkflowSlug={() => setAutomationSeed(null)}
         onOpenAutomationForWorkflow={(workflowSlug) => { setAutomationSeed({ workflowSlug }); setPage('自动化') }}
         onOpenAutomation={() => { setAutomationSeed(null); setPage('自动化') }}
       />
@@ -468,6 +470,9 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         {...(state.kind === 'read' && state.modelConfig?.routing !== undefined ? { routing: state.modelConfig.routing } : {})}
         initialPane={settingsInitialPane}
         {...(state.kind === 'read' && state.toolsCatalog !== undefined ? { toolsCatalog: state.toolsCatalog } : {})}
+        {...(state.kind === 'read' && state.automation !== undefined ? { automation: state.automation } : {})}
+        {...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {})}
+        {...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {})}
         {...(state.kind === 'read' && state.settingsLeaves !== undefined ? { leaves: state.settingsLeaves } : {})}
         {...(state.kind === 'read' && state.runtimeCapabilities !== undefined ? { runtimeCapabilities: state.runtimeCapabilities } : {})}
         {...(session?.approvals?.state === 'read' ? { activeApprovalGrants: session.approvals.activeGrants ?? [] } : {})}

@@ -1,9 +1,11 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 
-import type { DesktopReadoutDiagnostics, DesktopRuntimeCapabilities } from '../client/client.js'
+import type { DesktopMatterList, DesktopReadoutDiagnostics, DesktopReadoutKnowledge, DesktopRuntimeCapabilities } from '../client/client.js'
+import type { DesktopAutomation } from '../lifecycle-actions.js'
 import type { DesktopApprovalGrant } from '../session/session.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 import { recentRefusals, subscribeRefusals } from '../ui/reason-copy.js'
+import { EnterpriseGovernanceView } from './enterprise-governance-views.js'
 import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
 
 const ENTERPRISE_PANES = [
@@ -41,12 +43,18 @@ export function EnterprisePane({
   runtimeCapabilities,
   activeApprovalGrants,
   toolsCatalog,
+  automation,
+  readoutKnowledge,
+  matterList,
 }: {
   readonly id: (typeof ENTERPRISE_PANES)[number]['id']
   readonly diagnostics?: DesktopReadoutDiagnostics
   readonly runtimeCapabilities?: DesktopRuntimeCapabilities
   readonly activeApprovalGrants?: readonly DesktopApprovalGrant[]
   readonly toolsCatalog?: DesktopToolsCatalog | null
+  readonly automation?: DesktopAutomation
+  readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly matterList?: DesktopMatterList
 }): ReactNode {
   const pane = ENTERPRISE_PANES.find((entry) => entry.id === id) ?? ENTERPRISE_PANES[0]
   const [auditFilter, setAuditFilter] = useState<AuditFilter>('all')
@@ -112,6 +120,15 @@ export function EnterprisePane({
         <p className="page-note">{pane.needs}</p>
         <p className="page-note">{pane.boundary}</p>
       </section>
+      {pane.id === 'members' || pane.id === 'quota' || pane.id === 'offboarding'
+        ? <EnterpriseGovernanceView
+            id={pane.id}
+            {...(automation === undefined ? {} : { automation })}
+            {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+            {...(matterList === undefined ? {} : { matterList })}
+            {...(diagnostics === undefined ? {} : { diagnostics })}
+          />
+        : null}
       {pane.id === 'policy'
         ? <>
           <section className="usage-card" aria-label="本机安全合规基线">

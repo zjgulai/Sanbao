@@ -207,7 +207,7 @@ export function KnowledgeAuthScopeView({
         <h3>全局脱敏与隔离规则</h3>
         <ul className="kb-auth-rules-list">
           <li>六层单选归属不向上冒：个人、组织、业务域、经营场景、公司与 Sage 知识包各自独立判权。</li>
-          <li>Sage 知识包恒定只读（可检索 · 可引用），企业补充制度与话术须落在「组织」层。</li>
+          <li>Sage 知识包（官方只读）恒定只读（可检索 · 可引用），企业补充制度与话术须落在「组织」层。</li>
           <li>跨层检索命中未授权文档时，仅统计拒绝条数，绝不在上下文或日志中透出原文摘录。</li>
         </ul>
       </section>
@@ -221,10 +221,10 @@ export function KnowledgeAuthScopeView({
         </p>
         {sessionRedactedCount !== null && sessionRedactedCount > 0
           ? <p className="page-note" data-redacted-count={String(sessionRedactedCount)}>
-            {`当前会话命中 ${String(sessionRedactedCount)} 条无权查看的依据（已自动拦截，仅报计数，绝不透出正文）。`}
+            {`已拦截，有 ${String(sessionRedactedCount)} 条你无权查看的依据（当前会话命中 ${String(sessionRedactedCount)} 条无权查看的依据，仅报计数，绝不透出正文）。`}
           </p>
           : sessionRedactedCount === 0
-            ? <p className="page-note" data-redacted-count="0">当前会话未命中无权查看的依据（0 条拦截）。</p>
+            ? <p className="page-note" data-redacted-count="0">当前会话未命中你无权查看的依据（0 条拦截）。</p>
             : <p className="page-note" data-redacted-count="inactive">当前未在活动会话中，暂无本次会话拦截计数。</p>}
         {attentionBases.length === 0
           ? <p className="page-note">当前未发现连接断开或待重新校验的外部知识库。</p>

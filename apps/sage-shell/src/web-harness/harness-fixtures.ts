@@ -113,7 +113,7 @@ export function createHarnessFixtureStore(options: {
             families: {
               general: { promptSuggestions: true },
               accessibility: { textScale: urlState.scale },
-              onboarding: { completed: true, step: 3, markets: ['德国'], channels: ['Amazon'], categories: ['家用小家电'], credentialPromptDismissed: true },
+              onboarding: { completed: true, step: 3, markets: ['德国'], channels: ['Amazon'], categories: ['家用小家电'], credentialPromptDismissed: urlState.scenario !== '03b-credential-guide' },
               shortcuts: { bindings: [] },
               usage: {},
               notifications: {},
@@ -179,7 +179,7 @@ export function createHarnessFixtureStore(options: {
       if (path === '/.sage/credentials') {
         return jsonResponse({
           state: 'read',
-          entries: [{ name: 'DEEPSEEK_API_KEY', configured: true, source: 'file', writable: true }],
+          entries: [{ name: 'DEEPSEEK_API_KEY', configured: urlState.scenario !== '03b-credential-guide', source: urlState.scenario === '03b-credential-guide' ? null : 'file', writable: true }],
         })
       }
 
@@ -220,6 +220,57 @@ export function createHarnessFixtureStore(options: {
           })
         }
         if (action === 'providers') return jsonResponse({ state: 'read', providers: [] })
+        return jsonResponse({ state: 'saved' })
+      }
+
+      if (path === '/.sage/extensions/mcp') {
+        if (init.method === 'GET') {
+          return jsonResponse({
+            state: 'read',
+            mountNote: '已读取 2 项外部连接配置',
+            servers: [
+              {
+                id: 'mcp-de-store',
+                serverName: 'amz-de-store',
+                displayName: 'Amazon 德国店铺授权连接器',
+                connectionId: '11111111-1111-4111-8111-111111111111',
+                connectorType: 'amazon-sp-api',
+                accountId: 'de-3021',
+                verifiedAccountSummary: 'DE-Storefront #3021',
+                systemCategory: '电商平台',
+                configState: 'pending_restart',
+                runtimeState: 'running_legacy_config',
+                authState: 'authorized',
+                permissionTier: 'draft_write',
+                boundKnowledgeBaseIds: ['kb-ext-de'],
+                affectedExpertIds: ['amazon-ops'],
+                affectedWorkflowSlugs: ['user-sentiment-analysis'],
+                transport: 'streamable-http',
+                state: 'mounted',
+                tools: ['list_orders', 'read_reviews', 'create_listing_draft'],
+              },
+              {
+                id: 'mcp-feishu-alerts',
+                serverName: 'feishu-alerts',
+                displayName: '飞书告警通道',
+                connectionId: '22222222-2222-4222-8222-222222222222',
+                connectorType: 'feishu',
+                verifiedAccountSummary: null,
+                systemCategory: '社媒与消息',
+                configState: 'saved',
+                runtimeState: 'unavailable',
+                authState: 'reauth_required',
+                permissionTier: 'read_only',
+                boundKnowledgeBaseIds: [],
+                affectedExpertIds: [],
+                affectedWorkflowSlugs: [],
+                transport: 'streamable-http',
+                state: 'saved',
+                tools: ['send_group_notice'],
+              },
+            ],
+          })
+        }
         return jsonResponse({ state: 'saved' })
       }
 

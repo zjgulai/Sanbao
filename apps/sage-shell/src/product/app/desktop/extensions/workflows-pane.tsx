@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import {
   BUSINESS_SCENARIO_CATEGORIES,
@@ -41,6 +41,8 @@ export interface WorkflowsPaneProps {
   readonly onOpenMarket?: () => void
   readonly onOpenExternal?: (url: string) => void
   readonly onOpenDeliverables?: () => void
+  readonly initialWorkflowSlug?: string | null
+  readonly onConsumedWorkflowSlug?: () => void
 }
 
 const UNAVAILABLE_COPY: Readonly<Record<WorkflowsPaneUnavailableReason, string>> = {
@@ -64,6 +66,8 @@ export function WorkflowsPane({
   onOpenMarket,
   onOpenExternal,
   onOpenDeliverables,
+  initialWorkflowSlug,
+  onConsumedWorkflowSlug,
 }: WorkflowsPaneProps): ReactNode {
   const locale = useDesktopLocale()
   const [query, setQuery] = useState('')
@@ -71,8 +75,17 @@ export function WorkflowsPane({
   const [focusFilter, setFocusFilter] = useState<string>('all')
   const [platformFilter, setPlatformFilter] = useState<'all' | PlatformTag>('all')
   const [viewFilter, setViewFilter] = useState<WorkflowViewFilter>('all')
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null)
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(() => (
+    initialWorkflowSlug !== undefined && initialWorkflowSlug !== null && initialWorkflowSlug !== ''
+      ? initialWorkflowSlug
+      : null
+  ))
   const storeSectionRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (initialWorkflowSlug === undefined || initialWorkflowSlug === null || initialWorkflowSlug === '') return
+    setSelectedSlug(initialWorkflowSlug)
+    onConsumedWorkflowSlug?.()
+  }, [initialWorkflowSlug, onConsumedWorkflowSlug])
 
   const scheduledSlugs = useMemo(() => {
     if (automation?.state !== 'read') return new Set<string>()

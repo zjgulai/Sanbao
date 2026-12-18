@@ -274,8 +274,8 @@ export function InstalledPluginsSection({ projection, query, onOpen, onOpenMarke
         </div>
         : <p className="page-note">
           {query.trim() !== ''
-            ? '当前筛选条件下没有匹配的社区已安装插件。'
-            : '尚未从社区市场安装第三方插件；在「市场」中完成安装后会立即显示在这里。'}
+            ? '当前筛选条件下没有匹配的已安装扩展。'
+            : '尚未安装第三方扩展包；在「市场」官方目录完成安装后会立即显示在这里。'}
         </p>}
     </section>
   </>

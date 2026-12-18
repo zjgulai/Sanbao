@@ -351,6 +351,7 @@ export function buildPresetScenarioWireState(
       }
 
     case 's83-honest-errors':
+    default:
       return {
         execution: 'idle',
         lastTurnEnd: 'error',

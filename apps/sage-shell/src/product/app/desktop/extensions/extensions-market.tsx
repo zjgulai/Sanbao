@@ -8,6 +8,7 @@ import { UnifiedMarketBoard } from './unified-market-board.js'
 import { fetchMarketV2Sources } from '../market/market-v2-client.js'
 import type { PluginInventoryProjection } from '../../../plugin-inventory-projection.js'
 import type { ExtensionEntryView, ExtensionsRuntimeRead } from './extensions-controller.js'
+import type { DesktopReadoutKnowledge } from '../client/client.js'
 import { writeDesktopMcp } from '../lifecycle-actions.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
@@ -226,7 +227,7 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
   </section>
 }
 
-export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, installedConnectorsCount, onInstallExtension, pluginRuntime, pluginProjection, installedSkills, onMarketInstalled, accessPlanTrigger, onRequestDesktopLogin }: {
+export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, installedConnectorsCount, onInstallExtension, pluginRuntime, pluginProjection, installedSkills, readoutKnowledge, onMarketInstalled, accessPlanTrigger, onRequestDesktopLogin }: {
   readonly kind: MarketKind
   readonly onKind: (next: MarketKind) => void
   readonly onBack: () => void
@@ -241,6 +242,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   /** Wave M3 (ADR-0533): unified 4-view market projection shared with 扩展 › 插件. */
   readonly pluginProjection?: PluginInventoryProjection | null | undefined
   readonly installedSkills?: readonly ExtensionEntryView[] | undefined
+  readonly readoutKnowledge?: DesktopReadoutKnowledge | undefined
   readonly onMarketInstalled?: (() => void) | undefined
   readonly accessPlanTrigger?: AccessPlanDeepLinkTrigger | null | undefined
   readonly onRequestDesktopLogin?: (() => void) | undefined
@@ -373,6 +375,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           query={q}
           pluginProjection={pluginProjection}
           installedSkills={installedSkills}
+          {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
           onInstalled={onMarketInstalled} />
       : kind === '扩展包'
       ? <PluginMarketBoard query={q} category={category} pluginRuntime={pluginRuntime} />

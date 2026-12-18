@@ -11,7 +11,8 @@ import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
 import { ChoiceChip } from '../ui/field-controls.js'
 import { SegmentedControl } from '../ui/choice-controls.js'
-import type { DesktopReadoutDiagnostics, DesktopSettingsLeaf } from '../client/client.js'
+import type { DesktopMatterList, DesktopReadoutDiagnostics, DesktopReadoutKnowledge, DesktopSettingsLeaf } from '../client/client.js'
+import type { DesktopAutomation } from '../lifecycle-actions.js'
 import { EnterprisePane } from './enterprise-pane.js'
 import {
   DEVICE_PREFERENCE_KEYS,
@@ -93,6 +94,9 @@ export interface DesktopSettingsViewProps {
   /** Wave 1 P0: active approval grants and real revoke handler surfaced in Settings -> 安全. */
   readonly activeApprovalGrants?: readonly import('../session/session.js').DesktopApprovalGrant[]
   readonly onRevokeApprovalGrant?: (grantId: string) => Promise<import('../session/session-controls.js').SessionControlResult>
+  readonly automation?: DesktopAutomation
+  readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly matterList?: DesktopMatterList
 }
 
 const FIELD_LABELS: Readonly<Record<DevicePreferenceKey, string>> = {
@@ -511,6 +515,9 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, r
   readonly diagnostics?: DesktopReadoutDiagnostics
   readonly activeApprovalGrants?: readonly import('../session/session.js').DesktopApprovalGrant[]
   readonly onRevokeApprovalGrant?: (grantId: string) => Promise<import('../session/session-controls.js').SessionControlResult>
+  readonly automation?: DesktopAutomation
+  readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly matterList?: DesktopMatterList
 }): ReactNode {
   const i18n = useDesktopCopy()
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
@@ -579,7 +586,7 @@ export type { SettingsPane }
 /** R17-A (wave 1, QDR.P06) + SUI-09 (ADR-0589): the settings surface — 3+1 seller-semantic
  *  navigation schema covering all 15 SettingsPane keys, deep-link initialPane, and bilingual
  *  keyword filtering; default pane remains 外观与显示. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, onOpenUsage, initialPane, diagnostics, activeSession, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, onOpenUsage, initialPane, diagnostics, activeSession, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant, automation, readoutKnowledge, matterList }: DesktopSettingsViewProps): ReactNode {
   const copy = useDesktopCopy()
   const [pane, setPane] = useState<SettingsPane>('appearance')
   const [enterpriseOpen, setEnterpriseOpen] = useState(false)
@@ -655,9 +662,9 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                   : pane === 'tools'
                     ? <ToolsCatalogPane {...(toolsCatalog === undefined ? {} : { toolsCatalog })} />
               : pane === 'enterprise-members'
-                ? <EnterprisePane id="members" />
+                ? <EnterprisePane id="members" {...(automation === undefined ? {} : { automation })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} {...(matterList === undefined ? {} : { matterList })} {...(diagnostics === undefined ? {} : { diagnostics })} />
                 : pane === 'enterprise-quota'
-                  ? <EnterprisePane id="quota" />
+                  ? <EnterprisePane id="quota" {...(automation === undefined ? {} : { automation })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} {...(matterList === undefined ? {} : { matterList })} {...(diagnostics === undefined ? {} : { diagnostics })} />
                   : pane === 'enterprise-policy'
                     ? <EnterprisePane
                         id="policy"
@@ -667,7 +674,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                         {...(toolsCatalog === undefined ? {} : { toolsCatalog })}
                       />
                     : pane === 'enterprise-offboarding'
-                      ? <EnterprisePane id="offboarding" />
+                      ? <EnterprisePane id="offboarding" {...(automation === undefined ? {} : { automation })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} {...(matterList === undefined ? {} : { matterList })} {...(diagnostics === undefined ? {} : { diagnostics })} />
                       : pane === 'about'
                         ? <AboutPane {...(diagnostics === undefined ? {} : { diagnostics })} {...(settings === undefined ? {} : { settings })} />
                         : pane === 'diagnostics'

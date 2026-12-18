@@ -150,11 +150,11 @@ export function AutomationRuleDetail({
       <div className="automation-routing-preview" aria-label="结果三路分流规则">
         <span className="composer-advanced-label">结果三路分流</span>
         <span className="control-note">
-          {`正常完成（deliverable=${deliveredRoute.deliverable ?? '无'}）→ 存入成果，仅记运行历史；`}
+          {`正常存成果（产出：${deliveredRoute.deliverable ?? '分析报告'}，仅记运行历史）；`}
           {threshold !== undefined && deliveredRoute.inbox
-            ? `命中阈值（≥ ${String(threshold.atLeast)}%）→ 存入成果并推送收件；`
-            : '未配置阈值 → 不推送收件；'}
-          {`样本不足或失败（charge=${String(insufficientRoute.charge)}）→ 仅记历史与通知，不扣费`}
+            ? `触发阈值推收件（≥ ${String(threshold.atLeast)}% → 存入成果并推送收件）；`
+            : '未设阈值 → 不推收件；'}
+          {insufficientRoute.charge ? '触发失败计费规则 · 记历史与通知' : '样本不足免扣费仅记历史与通知'}
         </span>
       </div>
 
@@ -190,7 +190,7 @@ export function AutomationRuleDetail({
                 <div className="sage-chat-card-head">
                   <strong>{`运行详情 · ${runRoutingBadge(selectedRun).label}`}</strong>
                   <span className="sage-tone-badge" data-tone={selectedRun.outcome === 'failed' ? 'danger' : selectedRun.outcome === 'succeeded' ? 'success' : 'brand'}>
-                    {selectedRun.outcome}
+                    {selectedRun.outcome === 'succeeded' ? '已完成' : selectedRun.outcome === 'failed' ? '已失败' : selectedRun.outcome === 'skipped' ? '已跳过' : '进行中'}
                   </span>
                 </div>
                 <p className="control-note">{`开始时间：${formatMoment(selectedRun.startedAt)}`}</p>

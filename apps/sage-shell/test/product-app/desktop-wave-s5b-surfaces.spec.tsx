@@ -273,7 +273,7 @@ describe('Wave S5B Pillar 1: Extensions parity & C9 jargon removal', () => {
     const categoryGroup = container.querySelector('[aria-label="连接器系统类型筛选"]')!
     expect(categoryGroup.querySelectorAll('button')).toHaveLength(7)
 
-    const imChip = [...categoryGroup.querySelectorAll('button')].find((b) => b.textContent === '社媒IM')!
+    const imChip = [...categoryGroup.querySelectorAll('button')].find((b) => b.textContent === '社媒与消息')!
     await click(imChip)
     expect(container.querySelector('section[aria-label="已保存的连接"]')?.textContent).toContain('飞书告警群')
     expect(container.querySelector('section[aria-label="已保存的连接"]')?.textContent).not.toContain('Amazon 美区店铺')
@@ -544,7 +544,7 @@ describe('Wave S5B Pillar 4: Knowledge auth-scope filtering & cloud-not-configur
     expect(container.querySelectorAll('tbody tr[data-auth-base-id]')).toHaveLength(3)
 
     const packChip = container.querySelector('[data-layer-summary="sage_pack"]')!
-    expect(packChip.textContent).toContain('Sage 知识包 · 1')
+    expect(packChip.textContent).toContain('Sage 知识包（官方只读） · 1')
     await click(packChip)
     const rows = container.querySelectorAll('tbody tr[data-auth-base-id]')
     expect(rows).toHaveLength(1)

@@ -37,22 +37,10 @@ export type ExternalResourceTreeRead =
   | { readonly state: 'read'; readonly nodes: readonly ExternalResourceNode[] }
   | { readonly state: 'unavailable'; readonly reason: string }
 
-const OWNERSHIP_OPTIONS: readonly { readonly value: KnowledgeOwnershipScope; readonly label: string }[] = [
-  { value: 'personal', label: '我的' },
-  { value: 'org', label: '组织' },
-  { value: 'business_domain', label: '业务域' },
-  { value: 'business_scenario', label: '经营场景' },
-  { value: 'company', label: '公司' },
-  { value: 'sage_pack', label: 'Sage 知识包（只读）' },
-]
-
-const VALIDATION_LABELS: Readonly<Record<ExternalSourceRange['validationState'], string>> = {
-  pending: '待验证',
-  verified: '已验证',
-  inaccessible: '无法访问',
-  unsupported: '不支持',
-  stale: '失效',
-}
+import {
+  OWNERSHIP_OPTIONS,
+  RANGE_VALIDATION_LABELS as VALIDATION_LABELS,
+} from './knowledge-scope-copy.js'
 
 export function CreateMcpKnowledgeDialog({
   workspaces,

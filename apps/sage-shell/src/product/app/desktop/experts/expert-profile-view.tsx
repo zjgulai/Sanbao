@@ -326,7 +326,7 @@ export function ExpertProfileView({
       <div className="sg-profile-layout">
         <div className="sg-mcp-v2">
         <p className="sg-help" data-expert-assembly="three-part">专家三元组装：岗位 SOP 职责 + 岗位默认知识库 + 声明取用的扩展能力。三者是资料与能力声明，不等于权限授予。</p>
-        <section className="sg-card expert-metrics-strip" aria-label="专家能力与实绩概览">
+        <section className="expert-metrics-strip" aria-label="专家能力与实绩概览">
           <h2>能力与实绩概览</h2>
           <dl className="expert-metrics-grid">
             <div><dt>运行轮次</dt><dd>{presetMetric !== null ? String(presetMetric.turns) : '未观测'}</dd></div>
@@ -335,8 +335,9 @@ export function ExpertProfileView({
             <div><dt>关联事项</dt><dd>{matterList?.state === 'read' ? `${String(relatedMatters.length)} 项` : '未读取'}</dd></div>
           </dl>
         </section>
+        <div className="sg-divider" />
         {presetMetric !== null && presetMetric.turns > 0
-          ? <section className="sg-card expert-metrics-strip" aria-label="运行指标">
+          ? <><section className="expert-metrics-strip" aria-label="运行指标">
             <h2>运行指标</h2>
             <dl className="expert-metrics-grid">
               <div><dt>运行轮次</dt><dd>{String(presetMetric.turns)}</dd></div>
@@ -345,9 +346,9 @@ export function ExpertProfileView({
               <div><dt>累计输出</dt><dd>{presetMetric.outputTokens.toLocaleString('zh-CN')}</dd></div>
               <div><dt>缓存命中</dt><dd>{presetMetric.cacheReadTokens.toLocaleString('zh-CN')}</dd></div>
             </dl>
-          </section>
+          </section><div className="sg-divider" /></>
           : null}
-        <section className="sg-card" aria-label="负责事项与工作方式">
+        <section aria-label="负责事项与工作方式">
           <h2>负责事项</h2>
           <p>{expert.mission}</p>
           {EXPERT_PRESET_BUNDLES[expert.id] !== undefined

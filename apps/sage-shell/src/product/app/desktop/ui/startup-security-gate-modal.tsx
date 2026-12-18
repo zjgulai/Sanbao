@@ -3,8 +3,7 @@
  *
  * Presents user-language explanations without leaking raw machine reason codes into main copy;
  * technical identifiers stay strictly inside the collapsed `[data-tech-detail="true"]` disclosure
- * and `data-gate-code` attribute. Offers three explicit recovery paths: switch data directory,
- * reveal data directory, or exit.
+ * and `data-gate-code` attribute.
  */
 import type { ReactNode } from 'react'
 import { Modal } from './dialog.js'
@@ -14,6 +13,18 @@ export type StartupSecurityGateCode =
   | 'root-mixed-state'
   | 'owner-seal-unavailable'
   | 'root-recovery-required'
+  | 'non-empty-unbound-dir'
+  | 'keychain_unseal_failed'
+
+export interface StartupSecurityGateState {
+  readonly code: StartupSecurityGateCode
+  readonly rootPath?: string | null
+  readonly onConfirmBind?: () => void
+  readonly onPickEmptyDir?: () => void
+  readonly onSwitchDataDir?: () => void
+  readonly onRevealDataRoot?: () => void
+  readonly onExit?: () => void
+}
 
 const GATE_COPY: Readonly<Record<StartupSecurityGateCode, { readonly title: string; readonly summary: string }>> = {
   'root-owner-invalid': {
@@ -32,12 +43,22 @@ const GATE_COPY: Readonly<Record<StartupSecurityGateCode, { readonly title: stri
     title: '数据目录需要受控恢复',
     summary: '当前数据目录处于待受控恢复状态，Sage 未自动改写或认领既有文件。可切换独立空目录继续，或打开数据目录核对。',
   },
+  'non-empty-unbound-dir': {
+    title: '检测到未绑定归属的非空目录',
+    summary: '该目录已包含历史文件且尚未建立归属封印。为保护既有资料，Sage 不会自动认领或写入；请手动确认归属、另选空目录，或取消退出。',
+  },
+  keychain_unseal_failed: {
+    title: '系统钥匙串解封失败 · 已拒绝挂载',
+    summary: '系统钥匙串无法解封此数据目录的保护凭证，已启用只读硬件边界保护且不支持跳过验证。请恢复系统钥匙串或改用新的空数据目录。',
+  },
 }
 
 export interface StartupSecurityGateModalProps {
   readonly code: StartupSecurityGateCode
   readonly rootPath?: string | null
   readonly busy?: boolean
+  readonly onConfirmBind?: () => void
+  readonly onPickEmptyDir?: () => void
   readonly onSwitchDataDir?: () => void
   readonly onRevealDataRoot?: () => void
   readonly onExit: () => void
@@ -47,11 +68,14 @@ export function StartupSecurityGateModal({
   code,
   rootPath = null,
   busy = false,
+  onConfirmBind,
+  onPickEmptyDir,
   onSwitchDataDir,
   onRevealDataRoot,
   onExit,
 }: StartupSecurityGateModalProps): ReactNode {
   const copy = GATE_COPY[code]
+  const pickDir = onPickEmptyDir ?? onSwitchDataDir
   return (
     <Modal
       labelledBy="startup-gate-title"
@@ -61,7 +85,7 @@ export function StartupSecurityGateModal({
       closeOnEsc={false}
       onClose={onExit}
     >
-      <div data-gate-code={code}>
+      <div data-gate-code={code} data-startup-gate="01b">
         <header className="knowledge-dialog-header">
           <strong id="startup-gate-title">{copy.title}</strong>
         </header>
@@ -74,27 +98,33 @@ export function StartupSecurityGateModal({
             <div><dt>数据目录</dt><dd><code>{rootPath ?? '未提供'}</code></dd></div>
           </dl>
         </details>
-        <footer className="mcp-form-footer">
-          <button type="button" className="text-button" aria-label="退出" disabled={busy} onClick={onExit}>退出</button>
-          <button
-            type="button"
-            className="text-button"
-            aria-label="打开数据目录"
-            disabled={busy || onRevealDataRoot === undefined}
-            onClick={() => { onRevealDataRoot?.() }}
-          >
-            打开数据目录
-          </button>
-          <button
-            type="button"
-            className="primary-button"
-            aria-label="切换数据目录"
-            disabled={busy || onSwitchDataDir === undefined}
-            onClick={() => { onSwitchDataDir?.() }}
-          >
-            切换数据目录
-          </button>
-        </footer>
+        {code === 'non-empty-unbound-dir'
+          ? <footer className="mcp-form-footer">
+            <button type="button" className="text-button" aria-label="取消并退出" disabled={busy} onClick={onExit}>取消并退出</button>
+            <button type="button" className="text-button" aria-label="选择空目录" disabled={busy || pickDir === undefined} onClick={() => { pickDir?.() }}>选择空目录</button>
+            <button type="button" className="primary-button" aria-label="确认认领此目录" disabled={busy || onConfirmBind === undefined} onClick={() => { onConfirmBind?.() }}>确认认领此目录</button>
+          </footer>
+          : <footer className="mcp-form-footer">
+            <button type="button" className="text-button" aria-label="退出" disabled={busy} onClick={onExit}>退出</button>
+            <button
+              type="button"
+              className="text-button"
+              aria-label="打开数据目录"
+              disabled={busy || onRevealDataRoot === undefined}
+              onClick={() => { onRevealDataRoot?.() }}
+            >
+              打开数据目录
+            </button>
+            <button
+              type="button"
+              className="primary-button"
+              aria-label={code === 'keychain_unseal_failed' ? '切换空目录' : '切换数据目录'}
+              disabled={busy || pickDir === undefined}
+              onClick={() => { pickDir?.() }}
+            >
+              {code === 'keychain_unseal_failed' ? '切换空目录' : '切换数据目录'}
+            </button>
+          </footer>}
       </div>
     </Modal>
   )

@@ -337,13 +337,15 @@ export function ExtensionsPage({ controller, initialTab, accessPlanTrigger, onRe
         : explainRefusal('检查更新未通过', res.code ?? 'plugin-install-unavailable'))
       return
     }
-    if (res.state === 'saved' || res.state === 'accepted') {
+    if (res.state === 'saved' || res.state === 'accepted' || res.state === 'partial_success') {
       setPluginReceipts(Array.isArray(res.operationSteps)
         ? parseOperationStepReceipts(res.operationSteps)
         : null)
-      setAddNote(action === 'toggle'
-        ? `已${res.enabled === false ? '停用' : '启用'} ${plugin.displayName}，重启后生效。`
-        : `已受理${action === 'update' ? '更新' : '卸载'} ${plugin.displayName}，重启后生效。`)
+      setAddNote(res.state === 'partial_success'
+        ? `${plugin.displayName} 部分步骤未完成，可在详情内单独重试失败步骤。`
+        : action === 'toggle'
+          ? `已${res.enabled === false ? '停用' : '启用'} ${plugin.displayName}，重启后生效。`
+          : `已受理${action === 'update' ? '更新' : '卸载'} ${plugin.displayName}，重启后生效。`)
       void controller?.refresh()
       if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus)
       return
@@ -386,6 +388,7 @@ export function ExtensionsPage({ controller, initialTab, accessPlanTrigger, onRe
           pluginRuntime={snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.runtime : undefined}
           pluginProjection={pluginProjection}
           installedSkills={installedSkills}
+          {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
           accessPlanTrigger={accessPlanTrigger}
           {...(onRequestDesktopLogin === undefined ? {} : { onRequestDesktopLogin })}
           onMarketInstalled={() => { void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus); onKnowledgeChanged?.() }}
