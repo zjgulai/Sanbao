@@ -1,0 +1,284 @@
+import {
+  ACCESS_PLAN_CODE_RE,
+  type StoreAccessPlanConfirmRead,
+} from '../domain/access-plan-contracts.js'
+import { isRecord } from '../base/record.js'
+import {
+  createDemoAccessPlanConfirm,
+  createDemoAccessPlanPending,
+  createDemoAccessPlanPreview,
+  createDemoAccessPlanReceipts,
+} from './harness-cloud-fixtures.js'
+import { buildDesktopStateEnvelope, FIXED_HARNESS_ISO } from './harness-snapshot-fixture.js'
+import { buildScenarioWireState, createScenarioSseResponse } from './harness-sse-scenarios.js'
+import type { HarnessColorMode, HarnessThemeStyle, HarnessUrlState } from './url-state.js'
+
+export interface HarnessFixtureStore {
+  readonly syncState: (next: HarnessUrlState) => void
+  readonly resetScenarioStream: () => void
+  readonly handleRequest: (
+    url: URL,
+    init: { readonly method: string; readonly body: Record<string, unknown> | null; readonly signal?: AbortSignal },
+  ) => Promise<Response>
+}
+
+function jsonResponse(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  })
+}
+
+export function createHarnessFixtureStore(options: {
+  readonly initialState: HarnessUrlState
+  readonly onPreferencesUpdated?: (patch: { readonly theme?: HarnessThemeStyle; readonly colorMode?: HarnessColorMode }) => void
+}): HarnessFixtureStore {
+  let urlState = options.initialState
+  let streamingSettled = false
+  let pendingPrompt: string | null = null
+  let customMessages: Array<{ readonly role: 'user' | 'assistant'; readonly text: string }> = []
+  let mountedPlan: StoreAccessPlanConfirmRead | null = null
+
+  const prefState = () => ({
+    effectiveTheme: urlState.colorMode,
+    savedAt: FIXED_HARNESS_ISO,
+    requested: {
+      theme: urlState.colorMode,
+      language: 'zh',
+      density: 'follow',
+      fontStyle: 'sans',
+      contentWidth: 'standard',
+      terminalTheme: 'follow',
+      fileIcons: 'product',
+      iconAppearance: 'system',
+      style: urlState.theme,
+    },
+  })
+
+  return {
+    syncState: (next) => {
+      if (next.scenario !== urlState.scenario) {
+        streamingSettled = false
+        pendingPrompt = null
+        customMessages = []
+      }
+      urlState = next
+    },
+    resetScenarioStream: () => {
+      streamingSettled = false
+      pendingPrompt = null
+      customMessages = []
+    },
+    handleRequest: async (url, init) => {
+      const path = url.pathname
+      const body = init.body
+
+      if (path === '/.sage/bootstrap') {
+        return jsonResponse({
+          runtime: { status: 'ready' },
+          auth: { status: 'signed-in' },
+          display: { theme: urlState.colorMode, density: 'comfortable' },
+          identityFailure: null,
+          trialActive: false,
+        })
+      }
+
+      if (path === '/.sage/device-preferences') return jsonResponse(prefState())
+
+      if (path === '/.sage/preferences') {
+        if (init.method === 'GET') return jsonResponse(prefState())
+        if (body !== null) {
+          const patchStyle = typeof body.style === 'string' && body.style !== 'dark' ? (body.style as HarnessThemeStyle) : undefined
+          const patchTheme = body.theme === 'light' || body.theme === 'dark' ? (body.theme as HarnessColorMode) : undefined
+          if (patchStyle !== undefined || patchTheme !== undefined) {
+            urlState = {
+              ...urlState,
+              ...(patchStyle === undefined ? {} : { theme: patchStyle }),
+              ...(patchTheme === undefined ? {} : { colorMode: patchTheme }),
+            }
+            options.onPreferencesUpdated?.({
+              ...(patchStyle === undefined ? {} : { theme: patchStyle }),
+              ...(patchTheme === undefined ? {} : { colorMode: patchTheme }),
+            })
+          }
+        }
+        return jsonResponse({ state: 'saved' })
+      }
+
+      if (path === '/.sage/settings') {
+        if (init.method === 'GET') {
+          return jsonResponse({
+            state: 'read',
+            savedAt: FIXED_HARNESS_ISO,
+            families: {
+              general: { promptSuggestions: true },
+              accessibility: { textScale: urlState.scale },
+              onboarding: { completed: true, step: 3, markets: ['德国'], channels: ['Amazon'], categories: ['家用小家电'], credentialPromptDismissed: true },
+              shortcuts: { bindings: [] },
+              usage: {},
+              notifications: {},
+              uiSession: { draftsByMatter: {}, commandRecents: [], sidebarCollapsed: false, expandedSidebarGroups: [] },
+            },
+          })
+        }
+        return jsonResponse({ state: 'saved' })
+      }
+
+      if (path === '/.sage/state') {
+        return jsonResponse(buildDesktopStateEnvelope({ urlState, streamingSettled, customMessages }))
+      }
+
+      if (path === '/.sage/session/stream') {
+        const promptCopy = pendingPrompt
+        return createScenarioSseResponse(
+          urlState.scenario,
+          init.signal,
+          promptCopy ?? undefined,
+          () => {
+            streamingSettled = true
+            if (promptCopy !== null) {
+              customMessages = [
+                ...customMessages,
+                {
+                  role: 'assistant',
+                  text: `已收到指令：「${promptCopy.trim().slice(0, 80)}」。\n\n本条为 Web Harness 同构流式回放响应，所有依据仅来自当前已验证上下文。`,
+                },
+              ]
+              pendingPrompt = null
+            }
+          },
+        )
+      }
+
+      if (path === '/.sage/session/send') {
+        const text = typeof body?.text === 'string' ? body.text : '继续'
+        pendingPrompt = text
+        streamingSettled = false
+        customMessages = [...customMessages, { role: 'user', text }]
+        return jsonResponse({
+          state: 'accepted',
+          sessionId: `session:${urlState.scenario}`,
+          requestId: `req-wh-${String(Date.now())}`,
+          mode: body?.mode === 'steer' ? 'steer' : 'queue',
+        })
+      }
+
+      if (path === '/.sage/session/suggestions') {
+        const scenario = buildScenarioWireState(urlState.scenario, true)
+        return jsonResponse({ state: 'read', items: scenario.suggestions })
+      }
+
+      if (path === '/.sage/actions/prepare') {
+        const biz = isRecord(body?.businessAction) ? body.businessAction : {}
+        return jsonResponse({
+          state: 'prepared',
+          card: { requestId: `req-prep-${String(biz.actionId ?? '01')}` },
+        })
+      }
+
+      if (path === '/.sage/credentials') {
+        return jsonResponse({
+          state: 'read',
+          entries: [{ name: 'DEEPSEEK_API_KEY', configured: true, source: 'file', writable: true }],
+        })
+      }
+
+      if (path === '/.sage/model-config') {
+        const action = body?.action
+        if (action === 'list') {
+          return jsonResponse({
+            state: 'read',
+            namespaceRevision: 1,
+            routes: [{
+              route: 'deepseek-official',
+              displayName: 'DeepSeek 官方模型通道',
+              api: 'openai-completions',
+              baseURL: null,
+              catalog: true,
+              modelCount: 2,
+              modelIds: ['deepseek-chat', 'deepseek-reasoner'],
+              credential: { name: 'DEEPSEEK_API_KEY', configured: true },
+              test: { state: 'ok', latencyMs: 120, testedAt: FIXED_HARNESS_ISO, current: true },
+            }],
+          })
+        }
+        if (action === 'catalog') {
+          return jsonResponse({
+            state: 'catalog',
+            catalog: {
+              default: { provider: 'deepseek-official', model: 'deepseek-chat' },
+              groups: [{
+                id: 'deepseek-official',
+                name: 'DeepSeek 官方',
+                models: [
+                  { id: 'deepseek-chat', name: 'DeepSeek Chat' },
+                  { id: 'deepseek-reasoner', name: 'DeepSeek Reasoner' },
+                ],
+              }],
+              failures: [],
+            },
+          })
+        }
+        if (action === 'providers') return jsonResponse({ state: 'read', providers: [] })
+        return jsonResponse({ state: 'saved' })
+      }
+
+      if (path === '/.sage/extensions') {
+        return jsonResponse({
+          state: 'read',
+          capturedAt: FIXED_HARNESS_ISO,
+          entries: {
+            plugins: { state: 'read', items: [{ id: 'browser-skill', displayName: '网页只读巡检套件', version: '1.2.0', origin: 'user' }] },
+            skills: { state: 'read', items: [] },
+            connectors: { state: 'read', items: [] },
+            agents: { state: 'read', items: [] },
+          },
+          runtime: { state: 'read', entries: [] },
+        })
+      }
+
+      if (path === '/.sage/extensions/catalog') {
+        return jsonResponse({
+          state: 'read',
+          capturedAt: FIXED_HARNESS_ISO,
+          query: url.searchParams.get('q') ?? '',
+          total: 0,
+          items: [],
+        })
+      }
+
+      if (path === '/.sage/cloud-commerce') {
+        if (init.method === 'GET') {
+          const resource = url.searchParams.get('resource')
+          const rawCode = (url.searchParams.get('code') ?? 'AP-20261219-DEMO1').trim().toUpperCase()
+          const code = ACCESS_PLAN_CODE_RE.test(rawCode) ? rawCode : 'AP-20261219-DEMO1'
+          if (resource === 'store-access-plan-pending') {
+            return jsonResponse(
+              urlState.scenario === 'a20c-store-access-plan'
+                ? createDemoAccessPlanPending('AP-20261219-DEMO1')
+                : { state: 'read', pending: null },
+            )
+          }
+          if (resource === 'store-access-plan-preview') return jsonResponse(createDemoAccessPlanPreview(code))
+          if (resource === 'store-access-plan-receipts') return jsonResponse(createDemoAccessPlanReceipts(mountedPlan?.planCode ?? code))
+          if (resource === 'account') return jsonResponse({ state: 'read', data: { id: 'acct-demo-01', displayName: '示例卖家账户', email: 'seller@example.invalid' } })
+          if (resource === 'store-runs') return jsonResponse({ state: 'read', data: [] })
+          return jsonResponse({ state: 'read', data: null })
+        }
+        const action = typeof body?.action === 'string' ? body.action : ''
+        if (action === 'store-access-plan-confirm') {
+          const code = typeof body?.code === 'string' && ACCESS_PLAN_CODE_RE.test(body.code) ? body.code : 'AP-20261219-DEMO1'
+          mountedPlan = createDemoAccessPlanConfirm(code, body?.retainSafeComponents !== false)
+          return jsonResponse(mountedPlan)
+        }
+        if (action === 'store-access-plan-receipt-flush') {
+          const code = typeof body?.code === 'string' ? body.code : 'AP-20261219-DEMO1'
+          return jsonResponse(createDemoAccessPlanReceipts(code))
+        }
+        return jsonResponse({ state: 'read', data: {} })
+      }
+
+      return jsonResponse({ state: 'read', ok: true, code: null, items: [], entries: [] })
+    },
+  }
+}

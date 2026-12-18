@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { resolveProductAssetUrl } from '../../../asset-url.js'
 import { SAGE_STYLE_NAMES, type SageStyleName } from '../../../theme-tokens.js'
 
 export type ThemedAvatarPack = 'photo' | 'iso' | 'collage' | 'flat' | 'line'
@@ -42,9 +43,9 @@ export function useActiveSageStyle(): SageStyleName {
 export function resolveExpertAvatarUrl(expertId: string, style: SageStyleName, fallback?: string): string {
   const upper = expertId.trim().toUpperCase()
   if (THEMED_EXPERT_ID.test(upper)) {
-    return `/assets/experts/themed/${SAGE_STYLE_AVATAR_PACK[style]}/${upper.toLowerCase()}.webp`
+    return resolveProductAssetUrl(`/assets/experts/themed/${SAGE_STYLE_AVATAR_PACK[style]}/${upper.toLowerCase()}.webp`)
   }
-  return fallback ?? ''
+  return fallback === undefined ? '' : resolveProductAssetUrl(fallback)
 }
 
 export function ExpertPortrait({

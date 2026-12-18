@@ -96,13 +96,18 @@ export function DesktopPage({
   readState = readDesktopState,
   readBootstrap = readDesktopBootstrapState,
   preferencesController: suppliedPreferencesController,
+  initialPage = '新任务',
+  onPageChange,
 }: {
   readonly readState?: () => Promise<DesktopRead>
   readonly readBootstrap?: () => Promise<DesktopBootstrapRead>
   readonly preferencesController?: DevicePreferencesController
+  readonly initialPage?: Page
+  readonly onPageChange?: (page: Page) => void
 }): ReactNode {
-  const [page, setPage] = useState<Page>('新任务'); const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null); const [searchOpen, setSearchOpen] = useState(false); const [focusTaskInput, setFocusTaskInput] = useState(0); const [openRailOrchestrationTick, setOpenRailOrchestrationTick] = useState(0)
+  const [page, setPage] = useState<Page>(initialPage); const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null); const [searchOpen, setSearchOpen] = useState(false); const [focusTaskInput, setFocusTaskInput] = useState(0); const [openRailOrchestrationTick, setOpenRailOrchestrationTick] = useState(0)
   useEffect(() => { setSearchOpen(false) }, [page])
+  useEffect(() => { onPageChange?.(page) }, [page, onPageChange])
   useEffect(() => { if (focusTaskInput > 0) document.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')?.focus({ preventScroll: true }) }, [focusTaskInput])
   const [activeExpert, setActiveExpert] = useState<ExpertRecord | null>(null)
   const [preferencesController] = useState(() => suppliedPreferencesController ?? createDevicePreferencesController())

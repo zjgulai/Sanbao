@@ -24,7 +24,9 @@
     "preview": "node scripts/preview.mjs",
     "smoke": "node scripts/smoke.mjs",
     "dev": "tsc && node scripts/build-renderer.mjs && electron .",
-    "dev:debug": "node scripts/dev-debug.mjs"
+    "dev:debug": "node scripts/dev-debug.mjs",
+    "build:web-harness": "node scripts/build-web-harness.mjs",
+    "dev:web": "node scripts/dev-web-harness.mjs"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.1.0",

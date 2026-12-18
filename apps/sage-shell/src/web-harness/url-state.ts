@@ -1,0 +1,204 @@
+import { resolveEffectiveDensity, SAGE_TEXT_SCALES, type SageTextScale } from '../appservice/contracts.js'
+import type { Page } from '../product/app/desktop/desktop-home-content.js'
+
+export type HarnessMode = 'fixture' | 'live'
+
+export type HarnessThemeStyle =
+  | 'fashion-editorial'
+  | 'sage'
+  | 'sharp-electric'
+  | 'comfortable-legible'
+  | 'minimal-focus'
+
+export type HarnessColorMode = 'light' | 'dark'
+
+export type HarnessViewportPreset = 'full' | '1280x840' | '1024x840' | '800x840'
+
+export type HarnessHudState = 'open' | 'hidden'
+
+export type HarnessScenarioId =
+  | 'streaming-chat'
+  | 'action-dock-approval'
+  | 'a05-quote-low-balance'
+  | 'a08b-link-fuse-fallback'
+  | 'a08c-missing-spend-roi-fuse'
+  | 'a08d-market-insights-evidence'
+  | 's23-content-review-partial'
+  | 'a20c-store-access-plan'
+  | 's83-honest-errors'
+
+export interface HarnessUrlState {
+  readonly mode: HarnessMode
+  readonly apiOrigin: string
+  readonly theme: HarnessThemeStyle
+  readonly colorMode: HarnessColorMode
+  readonly scale: SageTextScale
+  readonly viewport: HarnessViewportPreset
+  readonly page: Page
+  readonly scenario: HarnessScenarioId
+  readonly hud: HarnessHudState
+  readonly embedded: boolean
+}
+
+export const HARNESS_THEMES: ReadonlyArray<{ readonly id: HarnessThemeStyle; readonly label: string }> = [
+  { id: 'fashion-editorial', label: '时尚 · 编辑' },
+  { id: 'sage', label: '标准 · 稳重' },
+  { id: 'sharp-electric', label: '新锐 · 电光' },
+  { id: 'comfortable-legible', label: '舒适 · 易读' },
+  { id: 'minimal-focus', label: '极简 · 专注' },
+]
+
+export const HARNESS_SCALE_OPTIONS: ReadonlyArray<{ readonly id: SageTextScale; readonly label: string }> = [
+  { id: 'compact', label: '紧凑' },
+  { id: 'standard', label: '标准' },
+  { id: 'large', label: '大号' },
+  { id: 'x-large', label: '超大' },
+]
+
+export const HARNESS_VIEWPORTS: ReadonlyArray<{
+  readonly id: HarnessViewportPreset
+  readonly label: string
+  readonly width: number | null
+  readonly height: number | null
+}> = [
+  { id: 'full', label: '全宽', width: null, height: null },
+  { id: '1280x840', label: '1280×840', width: 1280, height: 840 },
+  { id: '1024x840', label: '1024×840', width: 1024, height: 840 },
+  { id: '800x840', label: '800×840', width: 800, height: 840 },
+]
+
+export const HARNESS_PAGES: readonly Page[] = [
+  '新任务',
+  '收件',
+  '进行中',
+  '成果',
+  '全部任务',
+  '工作流',
+  '工作区',
+  '专家',
+  '知识中心',
+  '自动化',
+  '扩展',
+  '通知中心',
+  '用量与账单',
+  '账号与设置',
+  '编排视图',
+]
+
+export const HARNESS_SCENARIO_IDS: readonly HarnessScenarioId[] = [
+  'streaming-chat',
+  'action-dock-approval',
+  'a05-quote-low-balance',
+  'a08b-link-fuse-fallback',
+  'a08c-missing-spend-roi-fuse',
+  'a08d-market-insights-evidence',
+  's23-content-review-partial',
+  'a20c-store-access-plan',
+  's83-honest-errors',
+]
+
+export const DEFAULT_HARNESS_URL_STATE: HarnessUrlState = {
+  mode: 'fixture',
+  apiOrigin: '',
+  theme: 'fashion-editorial',
+  colorMode: 'light',
+  scale: 'standard',
+  viewport: 'full',
+  page: '新任务',
+  scenario: 'streaming-chat',
+  hud: 'open',
+  embedded: false,
+}
+
+const THEME_SET = new Set<string>(HARNESS_THEMES.map((item) => item.id))
+const SCALE_SET = new Set<string>(SAGE_TEXT_SCALES)
+const VIEWPORT_SET = new Set<string>(HARNESS_VIEWPORTS.map((item) => item.id))
+const PAGE_SET = new Set<string>(HARNESS_PAGES)
+const SCENARIO_SET = new Set<string>(HARNESS_SCENARIO_IDS)
+
+function sanitizeApiOrigin(raw: string | null): string {
+  if (raw === null || raw.trim() === '') return ''
+  try {
+    const parsed = new URL(raw.trim())
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
+      || (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost' && parsed.hostname !== '[::1]')) {
+      return ''
+    }
+    return parsed.origin
+  } catch {
+    return ''
+  }
+}
+
+export function readHarnessUrlState(search: string): HarnessUrlState {
+  const params = new URLSearchParams(search)
+  const modeRaw = params.get('mode')
+  const themeRaw = params.get('theme')
+  const colorRaw = params.get('colorMode')
+  const scaleRaw = params.get('scale')
+  const viewportRaw = params.get('viewport')
+  const pageRaw = params.get('page')
+  const scenarioRaw = params.get('scenario')
+  const hudRaw = params.get('hud')
+  const embeddedRaw = params.get('embedded')
+
+  return {
+    mode: modeRaw === 'live' ? 'live' : 'fixture',
+    apiOrigin: sanitizeApiOrigin(params.get('apiOrigin')),
+    theme: themeRaw !== null && THEME_SET.has(themeRaw)
+      ? (themeRaw as HarnessThemeStyle)
+      : DEFAULT_HARNESS_URL_STATE.theme,
+    colorMode: colorRaw === 'dark' ? 'dark' : 'light',
+    scale: scaleRaw !== null && SCALE_SET.has(scaleRaw)
+      ? (scaleRaw as SageTextScale)
+      : DEFAULT_HARNESS_URL_STATE.scale,
+    viewport: viewportRaw !== null && VIEWPORT_SET.has(viewportRaw)
+      ? (viewportRaw as HarnessViewportPreset)
+      : DEFAULT_HARNESS_URL_STATE.viewport,
+    page: pageRaw !== null && PAGE_SET.has(pageRaw)
+      ? (pageRaw as Page)
+      : DEFAULT_HARNESS_URL_STATE.page,
+    scenario: scenarioRaw !== null && SCENARIO_SET.has(scenarioRaw)
+      ? (scenarioRaw as HarnessScenarioId)
+      : DEFAULT_HARNESS_URL_STATE.scenario,
+    hud: hudRaw === 'hidden' ? 'hidden' : 'open',
+    embedded: embeddedRaw === '1' || embeddedRaw === 'true',
+  }
+}
+
+export function serializeHarnessUrlState(state: HarnessUrlState, baseHref: string): string {
+  const url = new URL(baseHref)
+  const params = new URLSearchParams()
+  if (state.mode !== DEFAULT_HARNESS_URL_STATE.mode) params.set('mode', state.mode)
+  if (state.apiOrigin !== '') params.set('apiOrigin', state.apiOrigin)
+  params.set('theme', state.theme)
+  params.set('colorMode', state.colorMode)
+  params.set('scale', state.scale)
+  if (state.viewport !== DEFAULT_HARNESS_URL_STATE.viewport) params.set('viewport', state.viewport)
+  if (state.page !== DEFAULT_HARNESS_URL_STATE.page) params.set('page', state.page)
+  if (state.scenario !== DEFAULT_HARNESS_URL_STATE.scenario) params.set('scenario', state.scenario)
+  if (state.hud !== DEFAULT_HARNESS_URL_STATE.hud) params.set('hud', state.hud)
+  if (state.embedded) params.set('embedded', '1')
+  url.search = params.toString()
+  return url.toString()
+}
+
+export function syncHarnessUrlState(state: HarnessUrlState): void {
+  if (typeof window === 'undefined' || typeof window.history?.replaceState !== 'function') return
+  const next = serializeHarnessUrlState(state, window.location.href)
+  if (next !== window.location.href) {
+    window.history.replaceState(null, '', next)
+  }
+}
+
+export function applyHarnessDocumentAttrs(
+  root: { setAttribute(name: string, value: string): void } | null,
+  state: HarnessUrlState,
+): void {
+  if (root === null) return
+  root.setAttribute('data-sage-style', state.theme)
+  root.setAttribute('data-sage-theme-requested', state.colorMode)
+  root.setAttribute('data-sage-theme-effective', state.colorMode)
+  root.setAttribute('data-sage-text-scale', state.scale)
+  root.setAttribute('data-sage-density', resolveEffectiveDensity('follow', state.theme))
+}

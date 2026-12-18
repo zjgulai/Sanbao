@@ -33,6 +33,7 @@ export const LAYER_PREFIXES = Object.freeze([
   ['appservice/', 'appservice'],
   ['product/app/', 'renderer'],
   ['product/', 'product'],
+  ['web-harness/', 'web-harness'],
   ['main/', 'main'],
 ])
 
@@ -66,6 +67,7 @@ export const LAYER_RULES = Object.freeze({
     'product',
     'appservice',
   ],
+  'web-harness': ['base', 'domain', 'security', 'product', 'renderer', 'appservice'],
 })
 
 /**

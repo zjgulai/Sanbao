@@ -505,3 +505,34 @@ test('probe/debug 开关直读与裸 console 输出判红，走 base/probe-log.t
   )
   assert.deepEqual(check(viaProbeLog).violations, [])
 })
+
+test('web-harness 层只许单向消费产品与渲染层，禁止任何生产层反向依赖 web-harness（ADR-0689）', () => {
+  const allowed = [
+    ...legalTree(),
+    {
+      path: 'web-harness/main.tsx',
+      text: "import { client } from '../product/app/desktop/client.js'\nimport { PATH } from '../product/contracts.js'\nexport const mount = [client, PATH]\n",
+    },
+  ]
+  assert.deepEqual(check(allowed).violations, [])
+
+  const rendererReverse = withFile(
+    allowed,
+    'product/app/desktop/client.ts',
+    "import { mount } from '../../../web-harness/main.js'\nexport const client = mount\n",
+  )
+  assert.ok(
+    check(rendererReverse).violations.some((v) => v.includes('renderer 层不得依赖 web-harness 层')),
+    'renderer importing web-harness must be rejected',
+  )
+
+  const mainReverse = withFile(
+    allowed,
+    'main/index.ts',
+    "import { mount } from '../web-harness/main.js'\nexport const main = mount\n",
+  )
+  assert.ok(
+    check(mainReverse).violations.some((v) => v.includes('main 层不得依赖 web-harness 层')),
+    'main importing web-harness must be rejected',
+  )
+})

@@ -1,0 +1,190 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+
+import { DesktopPage } from '../product/app/desktop/page.js'
+import type { Page } from '../product/app/desktop/desktop-home-content.js'
+import { SAGE_DESKTOP_CSS } from '../product/app/desktop/styles.js'
+import { DesktopErrorBoundary } from '../product/app/desktop/ui/error-boundary.js'
+import { HarnessInspectorBar } from './HarnessInspectorBar.js'
+import { createHarnessFixtureStore } from './harness-fixtures.js'
+import { HARNESS_STYLES_CSS } from './harness-styles.js'
+import { installHarnessTransport } from './harness-transport.js'
+import {
+  applyHarnessDocumentAttrs,
+  HARNESS_VIEWPORTS,
+  readHarnessUrlState,
+  serializeHarnessUrlState,
+  syncHarnessUrlState,
+  type HarnessUrlState,
+} from './url-state.js'
+
+interface GlobalWithSageWebAssetBase {
+  __SAGE_WEB_ASSET_BASE__?: string
+}
+;(globalThis as unknown as GlobalWithSageWebAssetBase).__SAGE_WEB_ASSET_BASE__ = '.'
+
+const INITIAL_URL_STATE = readHarnessUrlState(typeof window !== 'undefined' ? window.location.search : '')
+
+if (typeof document !== 'undefined') {
+  applyHarnessDocumentAttrs(document.documentElement, INITIAL_URL_STATE)
+}
+
+let notifyExternalPreferenceSync: ((patch: Partial<HarnessUrlState>) => void) | null = null
+
+const fixtureStore = createHarnessFixtureStore({
+  initialState: INITIAL_URL_STATE,
+  onPreferencesUpdated: (patch) => {
+    notifyExternalPreferenceSync?.(patch)
+  },
+})
+
+const transport = installHarnessTransport({
+  store: fixtureStore,
+  initialState: INITIAL_URL_STATE,
+})
+
+function HarnessShell(): ReactNode {
+  const [urlState, setUrlState] = useState<HarnessUrlState>(INITIAL_URL_STATE)
+  const [replayNonce, setReplayNonce] = useState(0)
+  const [navResetNonce, setNavResetNonce] = useState(0)
+  const prevScenarioRef = useRef(INITIAL_URL_STATE.scenario)
+
+  const applyPatch = useCallback((patch: Partial<HarnessUrlState>) => {
+    let pageChangedExternally = false
+    setUrlState((prev) => {
+      pageChangedExternally = patch.page !== undefined && patch.page !== prev.page
+      const next: HarnessUrlState = { ...prev, ...patch }
+      transport.updateState(next)
+      syncHarnessUrlState(next)
+      if (typeof document !== 'undefined') {
+        applyHarnessDocumentAttrs(document.documentElement, next)
+      }
+      return next
+    })
+    if (pageChangedExternally) {
+      setNavResetNonce((n) => n + 1)
+    }
+  }, [])
+
+  useEffect(() => {
+    notifyExternalPreferenceSync = (patch) => {
+      setUrlState((prev) => {
+        if (prev.theme === (patch.theme ?? prev.theme) && prev.colorMode === (patch.colorMode ?? prev.colorMode)) {
+          return prev
+        }
+        const next: HarnessUrlState = { ...prev, ...patch }
+        syncHarnessUrlState(next)
+        if (typeof document !== 'undefined') {
+          applyHarnessDocumentAttrs(document.documentElement, next)
+        }
+        return next
+      })
+    }
+    return () => {
+      notifyExternalPreferenceSync = null
+    }
+  }, [])
+
+  const handleDesktopPageChange = useCallback((page: Page) => {
+    setUrlState((prev) => {
+      if (prev.page === page) return prev
+      const next: HarnessUrlState = { ...prev, page }
+      transport.updateState(next)
+      syncHarnessUrlState(next)
+      return next
+    })
+  }, [])
+
+  const handleReplay = useCallback(() => {
+    transport.replayScenario()
+    setReplayNonce((n) => n + 1)
+  }, [])
+
+  useEffect(() => {
+    if (prevScenarioRef.current !== urlState.scenario) {
+      prevScenarioRef.current = urlState.scenario
+      transport.replayScenario()
+      setReplayNonce((n) => n + 1)
+    }
+  }, [urlState.scenario])
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || urlState.scenario !== 'a20c-store-access-plan') return undefined
+    const timer = setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('sage:store-access-plan-deeplink', {
+        detail: { planCode: 'AP-20261219-DEMO1' },
+      }))
+    }, 60)
+    return () => { clearTimeout(timer) }
+  }, [urlState.scenario, replayNonce])
+
+  const desktopKey = `${urlState.scenario}:${String(navResetNonce)}:${String(replayNonce)}`
+
+  if (urlState.embedded) {
+    return (
+      <div className="sage-wh-canvas">
+        <DesktopErrorBoundary>
+          <DesktopPage
+            key={desktopKey}
+            initialPage={urlState.page}
+            onPageChange={handleDesktopPageChange}
+          />
+        </DesktopErrorBoundary>
+      </div>
+    )
+  }
+
+  const viewportSpec = HARNESS_VIEWPORTS.find((item) => item.id === urlState.viewport)
+  const iframeSrc = viewportSpec !== undefined && viewportSpec.width !== null && typeof window !== 'undefined'
+    ? serializeHarnessUrlState({ ...urlState, embedded: true, hud: 'hidden' }, window.location.href)
+    : null
+
+  return (
+    <div className="sage-wh-shell" data-harness-mode={urlState.mode}>
+      <HarnessInspectorBar
+        state={urlState}
+        onChange={applyPatch}
+        onReplayScenario={handleReplay}
+      />
+      <div className="sage-wh-body">
+        {iframeSrc !== null && viewportSpec?.width != null && viewportSpec?.height != null
+          ? (
+              <div className="sage-wh-stage">
+                <iframe
+                  className="sage-wh-iframe"
+                  src={iframeSrc}
+                  title={`Sage 视口断点模拟 ${viewportSpec.label}`}
+                  style={{ width: `${String(viewportSpec.width)}px`, height: `${String(viewportSpec.height)}px` }}
+                />
+              </div>
+            )
+          : (
+              <div className="sage-wh-canvas">
+                <DesktopErrorBoundary>
+                  <DesktopPage
+                    key={desktopKey}
+                    initialPage={urlState.page}
+                    onPageChange={handleDesktopPageChange}
+                  />
+                </DesktopErrorBoundary>
+              </div>
+            )}
+      </div>
+    </div>
+  )
+}
+
+const container = typeof document !== 'undefined' ? document.getElementById('sage-desktop-root') : null
+if (container !== null) {
+  const desktopStyle = document.createElement('style')
+  desktopStyle.dataset.sageDesktopStyles = 'true'
+  desktopStyle.textContent = SAGE_DESKTOP_CSS
+  document.head.append(desktopStyle)
+
+  const harnessStyle = document.createElement('style')
+  harnessStyle.dataset.webHarnessStyles = 'true'
+  harnessStyle.textContent = HARNESS_STYLES_CSS
+  document.head.append(harnessStyle)
+
+  createRoot(container).render(<HarnessShell />)
+}
