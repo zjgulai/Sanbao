@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { writeAtomicJson0600, type WriteResult } from '../../persistence/atomic-json-store.js'
 import type { PlaybookOutcome, PlaybookRecord, PlaybookRunRecord, PlaybookRunStepRecord, PlaybookRunStepStatus, PlaybookStep } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
+import { ACCESS_PLAN_CODE_RE } from '../../domain/access-plan-contracts.js'
 
 /**
  * ADR-0441 / B6: the Playbook store (frames 22 and 59).
@@ -41,6 +42,10 @@ export interface PlaybookStoreDeps {
   readonly nextId?: () => string
   /** ADR-0493 P2: validates a step's expertRef before execution; failure records a failed step with reason. */
   readonly validateExpertRef?: (expertRef: string) => { readonly ok: true } | { readonly ok: false, readonly reason: string }
+  /** AP-T02 (ADR-0687 D3): blocks playbook dispatch when its owning AccessPlan is `partial_blocked`. */
+  readonly isRunBlocked?: (playbook: PlaybookRecord) =>
+    | { readonly blocked: false }
+    | { readonly blocked: true; readonly code: string }
   /** ADR-0493 P2 + A26: executes one step with upstream handoff envelopes and role metadata. */
   readonly executeStep?: (step: {
     readonly runRef: string
@@ -96,16 +101,34 @@ function parseSteps(value: unknown): readonly PlaybookStep[] | undefined {
   return steps
 }
 
+function parseAccessPlanSource(value: unknown): PlaybookRecord['accessPlanSource'] | null {
+  if (value === undefined) return undefined
+  if (!isRecord(value)) return null
+  if (typeof value.planCode !== 'string' || !ACCESS_PLAN_CODE_RE.test(value.planCode)) return null
+  if (typeof value.slug !== 'string' || value.slug.trim() === '' || value.slug.length > 128) return null
+  if (typeof value.version !== 'string' || value.version.trim() === '' || value.version.length > 64) return null
+  return { planCode: value.planCode, slug: value.slug.trim(), version: value.version.trim() }
+}
+
 function parseStored(value: unknown): PlaybookRecord | undefined {
   if (!isRecord(value)) return undefined
   const { playbookRef, name, savedFrom, createdAt } = value
   if (typeof playbookRef !== 'string' || playbookRef === '') return undefined
   if (typeof name !== 'string' || name === '' || name.length > MAX_NAME) return undefined
-  if (savedFrom !== 'delivery' && savedFrom !== 'orchestration') return undefined
+  if (savedFrom !== 'delivery' && savedFrom !== 'orchestration' && savedFrom !== 'store_access_plan') return undefined
   if (typeof createdAt !== 'string' || createdAt === '') return undefined
+  const accessPlanSource = parseAccessPlanSource(value.accessPlanSource)
+  if (accessPlanSource === null) return undefined
   const steps = parseSteps(value.steps)
   if (steps === undefined) return undefined
-  return { playbookRef, name, steps, savedFrom, createdAt }
+  return {
+    playbookRef,
+    name,
+    steps,
+    savedFrom,
+    ...(accessPlanSource === undefined ? {} : { accessPlanSource }),
+    createdAt,
+  }
 }
 
 type Loaded<T> =
@@ -243,7 +266,25 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
       if (name === '' || name.length > MAX_NAME) return { state: 'refused', code: 'invalid-playbook-name' }
       const steps = parseSteps(request.steps)
       if (steps === undefined) return { state: 'refused', code: 'invalid-playbook-steps' }
-      const savedFrom = request.savedFrom === 'orchestration' ? 'orchestration' as const : 'delivery' as const
+      const savedFrom = request.savedFrom === 'orchestration'
+        ? 'orchestration' as const
+        : request.savedFrom === 'store_access_plan'
+          ? 'store_access_plan' as const
+          : 'delivery' as const
+      const accessPlanSource = parseAccessPlanSource(request.accessPlanSource)
+      if (accessPlanSource === null) return { state: 'refused', code: 'invalid-playbook' }
+      if (savedFrom === 'store_access_plan' && accessPlanSource !== undefined) {
+        const existing = books.find((book) => (
+          book.savedFrom === 'store_access_plan'
+          && book.accessPlanSource !== undefined
+          && book.accessPlanSource.slug === accessPlanSource.slug
+          && book.accessPlanSource.version === accessPlanSource.version
+          && (book.accessPlanSource.planCode === accessPlanSource.planCode || book.name === name)
+        ))
+        if (existing !== undefined) {
+          return { state: 'saved', playbook: { ...existing, steps: existing.steps.map((step) => ({ ...step })) } }
+        }
+      }
       if (books.length >= MAX_PLAYBOOKS) return { state: 'refused', code: 'playbook-limit-reached' }
       const nextId = deps.nextId ?? (() => `playbook-${randomUUID()}`)
       const playbook: PlaybookRecord = {
@@ -251,6 +292,7 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
         name,
         steps,
         savedFrom,
+        ...(accessPlanSource === undefined ? {} : { accessPlanSource }),
         createdAt: deps.now(),
       }
       books.push(playbook)
@@ -313,6 +355,8 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
       const playbook = books.find((book) => book.playbookRef === playbookRef)
       // An unknown ref is refused exactly like a malformed one: "I cannot find it" is not a run.
       if (playbook === undefined) return { state: 'refused', code: 'playbook-not-found' }
+      const blockVerdict = deps.isRunBlocked?.(playbook)
+      if (blockVerdict?.blocked === true) return { state: 'refused', code: blockVerdict.code }
       if (runs.length >= MAX_RUNS) return { state: 'refused', code: 'playbook-run-limit-reached' }
       const nextId = deps.nextId ?? (() => `playbook-run-${randomUUID()}`)
       const mutableSteps: PlaybookRunStepRecord[] = playbook.steps.map((st) => ({

@@ -4,6 +4,7 @@ import type { SessionChannelStatus } from '../appservice/contracts.js'
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../product/experts/mgt-advisory.js'
 import { readExpertDirectory } from './extensions/expert-directory-store.js'
+import { createAccessPlanReceiptQueue } from './commerce/access-plan-receipt-queue.js'
 import { createPlaybookStore } from './knowledge/playbook-store.js'
 import type { SessionChannel } from './session/session-channel.js'
 import { DATA_FILES } from '../persistence/data-files.js'
@@ -142,11 +143,16 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
     return { ok: false, reason: 'expert-not-found' }
   }
 
+  const receiptQueue = createAccessPlanReceiptQueue({
+    sageRoot: paths.root,
+    reportReceipt: async () => ({ state: 'refused', code: 'cloud-unreachable' }),
+  })
   const playbooks = createPlaybookStore({
     filePath: join(paths.root, DATA_FILES.playbooksPlaybooks),
     runsFilePath: join(paths.root, DATA_FILES.playbooksRuns),
     now: () => new Date().toISOString(),
     validateExpertRef,
+    isRunBlocked: (playbook) => receiptQueue.isPlaybookBlocked(playbook),
     ...(runtime?.send === undefined
       ? {}
       : {

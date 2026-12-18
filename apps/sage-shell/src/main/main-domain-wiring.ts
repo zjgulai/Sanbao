@@ -503,6 +503,7 @@ export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>
     /** Test seam: the Source instances' own handles (poll/status) so a spec
      *  drives one poll cycle instead of waiting on the interval. */
     domainSources: { schedule: scheduleSource, watch: watchSource, webhook: webhookSource },
+    automationStore: automationWiring.store,
     dispatchWakeArgv,
     stop: () => {
       stopped = true

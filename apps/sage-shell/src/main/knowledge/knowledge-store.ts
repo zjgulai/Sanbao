@@ -24,6 +24,7 @@ import type {
   McpKnowledgeBinding,
 } from '../../appservice/contracts.js'
 import type { ExternalSourceRange, KnowledgeOwnershipScope } from '../../domain/evo-contracts.js'
+import { ACCESS_PLAN_CODE_RE, normalizeKnowledgeOwnershipScope, type AccessPlanOwnershipScopeInput } from '../../domain/access-plan-contracts.js'
 import { getDefaultKbProtocolTemplate } from '../../product/experts/expert-kb-protocol.js'
 import { chunkCsvKnowledgeText, chunkKnowledgeText } from './knowledge-chunk.js'
 import { isRecord } from '../../base/record.js'
@@ -42,6 +43,12 @@ export interface KnowledgeBaseRecord {
   readonly documentCount: number
   readonly updatedAt: string
   readonly citationEnabled?: boolean
+  readonly ownershipScope?: KnowledgeOwnershipScope
+  readonly accessPlanSource?: {
+    readonly planCode: string
+    readonly slug: string
+    readonly version: string
+  }
   readonly mcpBinding?: McpKnowledgeBinding
 }
 
@@ -56,13 +63,11 @@ export function knowledgeBasesIndexPath(root: string): string {
 const SAFE_BASE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u
 const MCP_SERVER_NAME_RE = /^[A-Za-z0-9_-]{1,32}$/u
 const CONNECTION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu
-const OWNERSHIP_SCOPES: readonly KnowledgeOwnershipScope[] = ['personal', 'org', 'business_domain', 'business_scenario', 'company', 'sage_pack']
 const RANGE_MODES: readonly ExternalSourceRange['rangeMode'][] = ['entire_connection', 'scoped_containers']
 const RANGE_VALIDATION_STATES: readonly ExternalSourceRange['validationState'][] = ['pending', 'verified', 'inaccessible', 'unsupported', 'stale']
 
 function parseOwnershipScope(value: unknown): KnowledgeOwnershipScope | null {
-  return typeof value === 'string' && (OWNERSHIP_SCOPES as readonly string[]).includes(value)
-    ? value as KnowledgeOwnershipScope : null
+  return normalizeKnowledgeOwnershipScope(value)
 }
 
 function parseExternalSourceRange(value: unknown): ExternalSourceRange | null {
@@ -151,6 +156,17 @@ function parseRecord(value: unknown): KnowledgeBaseRecord | null {
   if (value.citationEnabled !== undefined && typeof value.citationEnabled !== 'boolean') return null
   if (value.kind !== undefined && value.kind !== 'local' && value.kind !== 'mcp') return null
   const kind = value.kind as KnowledgeBaseKind | undefined
+  const topOwnership = value.ownershipScope === undefined ? undefined : parseOwnershipScope(value.ownershipScope)
+  if (value.ownershipScope !== undefined && topOwnership === null) return null
+  let accessPlanSource: KnowledgeBaseRecord['accessPlanSource']
+  if (value.accessPlanSource !== undefined) {
+    if (!isRecord(value.accessPlanSource)) return null
+    const { planCode, slug, version } = value.accessPlanSource
+    if (typeof planCode !== 'string' || !ACCESS_PLAN_CODE_RE.test(planCode)) return null
+    if (typeof slug !== 'string' || slug.trim() === '' || slug.length > 128) return null
+    if (typeof version !== 'string' || version.trim() === '' || version.length > 64) return null
+    accessPlanSource = { planCode, slug: slug.trim(), version: version.trim() }
+  }
   let mcpBinding: McpKnowledgeBinding | undefined
   if (kind === 'mcp') {
     const parsedBinding = parseMcpBinding(value.mcpBinding)
@@ -168,6 +184,8 @@ function parseRecord(value: unknown): KnowledgeBaseRecord | null {
     documentCount,
     updatedAt,
     ...(typeof value.citationEnabled === 'boolean' ? { citationEnabled: value.citationEnabled } : {}),
+    ...(topOwnership === undefined || topOwnership === null ? {} : { ownershipScope: topOwnership }),
+    ...(accessPlanSource === undefined ? {} : { accessPlanSource }),
     ...(mcpBinding === undefined ? {} : { mcpBinding }),
   }
 }
@@ -921,5 +939,60 @@ export function deleteKnowledgeBaseBinding(root: string, mcpServerName: string):
     return affectedIds
   } catch {
     return []
+  }
+}
+
+/** AP-T02 (ADR-0687 D3): idempotent 6-layer `ownershipScope` knowledge-base upsert for Store V2 AccessPlan. */
+export function upsertAccessPlanKnowledgeBase(root: string, input: {
+  readonly planCode: string
+  readonly slug: string
+  readonly version: string
+  readonly name: string
+  readonly ownershipScope: AccessPlanOwnershipScopeInput
+  readonly kind?: 'local' | 'mcp'
+  readonly mcpBinding?: McpKnowledgeBinding
+  readonly entries?: readonly { readonly title: string; readonly content: string; readonly sourceRef?: string }[]
+}): { readonly state: 'saved'; readonly baseId: string; readonly ownershipScope: KnowledgeOwnershipScope; readonly reused: boolean; readonly savedAt: string }
+  | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' } {
+  const ownershipScope = normalizeKnowledgeOwnershipScope(input.ownershipScope)
+  const slug = input.slug.trim()
+  const version = input.version.trim()
+  if (ownershipScope === null || !ACCESS_PLAN_CODE_RE.test(input.planCode) || slug === '' || version === '') {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const existing = readKnowledgeBaseRecords(root)
+  if (existing === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const matched = existing.find((b) => (
+    b.accessPlanSource?.slug === slug
+    && b.accessPlanSource.version === version
+    && (b.ownershipScope ?? b.mcpBinding?.ownershipScope) === ownershipScope
+  ))
+  if (matched !== undefined) {
+    return { state: 'saved', baseId: matched.baseId, ownershipScope, reused: true, savedAt: matched.updatedAt }
+  }
+  const baseId = `kb-ap-${slug.replace(/[^A-Za-z0-9._-]/gu, '-').slice(0, 48)}`
+  if (!SAFE_BASE_ID.test(baseId)) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const savedAt = new Date().toISOString()
+  const kind = input.kind ?? 'local'
+  const mcpBinding = kind === 'mcp' && input.mcpBinding !== undefined ? { ...input.mcpBinding, ownershipScope } : undefined
+  if (kind === 'mcp' && mcpBinding === undefined) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const baseDir = join(root, 'knowledge', 'bases', baseId)
+  const record: KnowledgeBaseRecord = {
+    baseId, name: input.name.trim() || slug, kind, scope: 'user', workspaceRefs: [],
+    documentCount: 0, updatedAt: savedAt, ownershipScope,
+    accessPlanSource: { planCode: input.planCode, slug, version },
+    ...(mcpBinding === undefined ? {} : { mcpBinding }),
+  }
+  try {
+    mkdirSync(baseDir, { recursive: true, mode: 0o700 })
+    const filtered = existing.filter((b) => b.baseId !== baseId)
+    writeKnowledgeBases(root, [...filtered, record])
+    if (kind === 'local' && input.entries !== undefined && input.entries.length > 0) {
+      const appended = appendKnowledgeEntries(root, baseId, input.entries)
+      if (appended.state !== 'saved') return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+    }
+    return { state: 'saved', baseId, ownershipScope, reused: false, savedAt }
+  } catch {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   }
 }

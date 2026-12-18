@@ -704,3 +704,133 @@ export function createCapabilityRegistryKernel(): Readonly<{
     transition: transitionCapabilityRegistry,
   })
 }
+
+// ---- WP-D08-10 + AP-T02 (ADR-0687 D3): 7-Dimension Independent Boolean Capability Gate ----
+
+export const CAPABILITY_SEVEN_DIMENSIONS = Object.freeze([
+  'mounted',
+  'observed',
+  'enabled',
+  'approved',
+  'compatible',
+  'authorized',
+  'available',
+] as const)
+
+export type CapabilitySevenDimensionKey = (typeof CAPABILITY_SEVEN_DIMENSIONS)[number]
+
+/**
+ * Orthogonal 7-dimension boolean vector:
+ * `[mounted, observed, enabled, approved, compatible, authorized, available]`.
+ * Never collapsed into a single `isAdmitted` / `isReady` boolean.
+ */
+export interface CapabilitySevenDimVector {
+  readonly mounted: boolean
+  readonly observed: boolean
+  readonly enabled: boolean
+  readonly approved: boolean
+  readonly compatible: boolean
+  readonly authorized: boolean
+  readonly available: boolean
+}
+
+export type CapabilitySevenDimTuple = readonly [
+  boolean,
+  boolean,
+  boolean,
+  boolean,
+  boolean,
+  boolean,
+  boolean,
+]
+
+export type CapabilitySevenDimGateFailureCode =
+  | 'capability-facts-conflation-forbidden'
+  | 'capability-seven-dim-invalid'
+
+export interface CapabilitySevenDimEvaluation {
+  readonly allPassed: boolean
+  readonly vector: CapabilitySevenDimVector
+  readonly tuple: CapabilitySevenDimTuple
+  readonly unmetDimensions: readonly CapabilitySevenDimensionKey[]
+}
+
+export type CapabilitySevenDimGateResult =
+  | Readonly<{ readonly ok: true; readonly value: CapabilitySevenDimEvaluation }>
+  | Readonly<{ readonly ok: false; readonly code: CapabilitySevenDimGateFailureCode; readonly reason: string }>
+
+export interface CapabilitySevenDimEvidenceInput extends CapabilitySevenDimVector {
+  readonly registryState?: CapabilityRegistryStateV1
+}
+
+/**
+ * Deterministically computes the 7-dimension boolean vector from physical/registry evidence.
+ * Registry revocation or disablement can only clear dimensions (`false`), NEVER promote a `false`
+ * dimension to `true`.
+ */
+export function computeCapabilitySevenDimVector(input: CapabilitySevenDimEvidenceInput): CapabilitySevenDimVector {
+  const revokedOrDisabled = input.registryState === 'disabled' || input.registryState === 'revoked'
+  const candidateUnapproved = input.registryState === 'candidate'
+  return freezeDeep({
+    mounted: Boolean(input.mounted),
+    observed: Boolean(input.observed),
+    enabled: revokedOrDisabled ? false : Boolean(input.enabled),
+    approved: candidateUnapproved || input.registryState === 'revoked' ? false : Boolean(input.approved),
+    compatible: Boolean(input.compatible),
+    authorized: input.registryState === 'revoked' ? false : Boolean(input.authorized),
+    available: revokedOrDisabled ? false : Boolean(input.available),
+  })
+}
+
+/**
+ * Evaluates a 7-dimension boolean record fail-closed.
+ * Rejects any collapsed single-boolean shortcut (`isAdmitted`, `isReady`, etc.), missing dimension,
+ * or non-boolean value with `capability-facts-conflation-forbidden`.
+ */
+export function evaluateCapabilitySevenDimGate(rawVector: unknown): CapabilitySevenDimGateResult {
+  const rec = exactRecord(rawVector, CAPABILITY_SEVEN_DIMENSIONS)
+  if (rec === undefined) {
+    return freezeDeep({
+      ok: false as const,
+      code: 'capability-facts-conflation-forbidden' as const,
+      reason: 'All 7 independent boolean dimensions [mounted, observed, enabled, approved, compatible, authorized, available] must be explicitly supplied without conflated keys.',
+    })
+  }
+  for (const key of CAPABILITY_SEVEN_DIMENSIONS) {
+    if (typeof rec[key] !== 'boolean') {
+      return freezeDeep({
+        ok: false as const,
+        code: 'capability-seven-dim-invalid' as const,
+        reason: `Dimension ${key} must be a strict boolean.`,
+      })
+    }
+  }
+  const vector: CapabilitySevenDimVector = {
+    mounted: rec.mounted as boolean,
+    observed: rec.observed as boolean,
+    enabled: rec.enabled as boolean,
+    approved: rec.approved as boolean,
+    compatible: rec.compatible as boolean,
+    authorized: rec.authorized as boolean,
+    available: rec.available as boolean,
+  }
+  const tuple: CapabilitySevenDimTuple = [
+    vector.mounted,
+    vector.observed,
+    vector.enabled,
+    vector.approved,
+    vector.compatible,
+    vector.authorized,
+    vector.available,
+  ]
+  const unmetDimensions = CAPABILITY_SEVEN_DIMENSIONS.filter((dim) => !vector[dim])
+  return freezeDeep({
+    ok: true as const,
+    value: {
+      allPassed: unmetDimensions.length === 0,
+      vector,
+      tuple,
+      unmetDimensions,
+    },
+  })
+}

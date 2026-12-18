@@ -20,6 +20,7 @@ import { join } from 'node:path'
 import type { ExpertDirectoryWriteRequest } from '../../appservice/contracts.js'
 import { mintId, readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
+import { ACCESS_PLAN_CODE_RE } from '../../domain/access-plan-contracts.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 
 export const CUSTOM_EXPERTS_SCHEMA = 'sage.experts.custom.v1'
@@ -35,6 +36,11 @@ export interface CustomExpertRecord {
   readonly tools: readonly string[]
   readonly knowledge: string
   readonly group: string | null
+  readonly accessPlanSource?: {
+    readonly planCode: string
+    readonly slug: string
+    readonly version: string
+  }
   readonly createdAt: string
   readonly updatedAt: string
 }
@@ -84,12 +90,23 @@ function parseExpert(value: unknown): CustomExpertRecord | null {
   if (!boundedList(skills, 20, 60) || !boundedList(tools, 20, 60)) return null
   if (typeof knowledge !== 'string' || knowledge.length > 2000) return null
   if (!(group === null || (typeof group === 'string' && group.length <= 60))) return null
+  let accessPlanSource: CustomExpertRecord['accessPlanSource']
+  if (value.accessPlanSource !== undefined) {
+    if (!isRecord(value.accessPlanSource)) return null
+    const { planCode, slug, version } = value.accessPlanSource
+    if (typeof planCode !== 'string' || !ACCESS_PLAN_CODE_RE.test(planCode)) return null
+    if (typeof slug !== 'string' || slug.trim() === '' || slug.length > 128) return null
+    if (typeof version !== 'string' || version.trim() === '' || version.length > 64) return null
+    accessPlanSource = { planCode, slug: slug.trim(), version: version.trim() }
+  }
   if (typeof createdAt !== 'string' || Number.isNaN(Date.parse(createdAt))) return null
   if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
   return {
     expertId, name, role, duty, style,
     skills: skills as string[], tools: tools as string[], knowledge,
-    group: group as string | null, createdAt, updatedAt,
+    group: group as string | null,
+    ...(accessPlanSource === undefined ? {} : { accessPlanSource }),
+    createdAt, updatedAt,
   }
 }
 
@@ -245,4 +262,71 @@ export function mutateExpertDirectory(
   }
   if (!writeEnvelope(expertTeamsPath(root), EXPERT_TEAMS_SCHEMA, next)) return { state: 'unavailable' }
   return { state: 'saved', entity: 'team', id: request.teamId, savedAt: now }
+}
+
+/** AP-T02 (ADR-0687 D3): idempotent custom-expert template upsert (`experts/custom-experts.json`, `0600`). */
+export function upsertAccessPlanCustomExpert(
+  root: string,
+  input: {
+    readonly planCode: string
+    readonly slug: string
+    readonly version: string
+    readonly name: string
+    readonly role: string
+    readonly duty: string
+    readonly style?: string
+    readonly skills?: readonly string[]
+    readonly tools?: readonly string[]
+    readonly knowledge?: string
+    readonly group?: string | null
+  },
+):
+  | { readonly state: 'saved'; readonly id: string; readonly reused: boolean; readonly savedAt: string }
+  | { readonly state: 'rejected'; readonly code: string; readonly message: string }
+  | { readonly state: 'unavailable' } {
+  const slug = input.slug.trim()
+  const version = input.version.trim()
+  if (!ACCESS_PLAN_CODE_RE.test(input.planCode) || slug === '' || version === '') {
+    return { state: 'rejected', code: 'expert-field-invalid', message: 'AccessPlan 专家标识非法' }
+  }
+  const current = readExpertDirectory(root)
+  if (current.state !== 'read') return { state: 'unavailable' }
+  const sameVersion = current.experts.find((expert) => (
+    expert.accessPlanSource?.slug === slug && expert.accessPlanSource.version === version
+  ))
+  if (sameVersion !== undefined) {
+    return { state: 'saved', id: sameVersion.expertId, reused: true, savedAt: sameVersion.updatedAt }
+  }
+  const name = input.name.trim().slice(0, 60)
+  const role = input.role.trim().slice(0, 120)
+  const duty = input.duty.trim().slice(0, 2000)
+  if (name === '' || role === '' || duty === '') {
+    return { state: 'rejected', code: 'expert-field-invalid', message: '专家名称、岗位名称与职责描述必填' }
+  }
+  const now = new Date().toISOString()
+  const existingBySlugIdx = current.experts.findIndex((expert) => expert.accessPlanSource?.slug === slug)
+  const expertIds = new Set(current.experts.map((expert) => expert.expertId))
+  const expertId = existingBySlugIdx !== -1
+    ? current.experts[existingBySlugIdx]!.expertId
+    : mintId('USR', expertIds)
+  const createdAt = existingBySlugIdx !== -1 ? current.experts[existingBySlugIdx]!.createdAt : now
+  const record: CustomExpertRecord = {
+    expertId,
+    name,
+    role,
+    duty,
+    style: (input.style ?? '').slice(0, 2000),
+    skills: (input.skills ?? []).filter((s) => s.trim() !== '').map((s) => s.slice(0, 60)).slice(0, 20),
+    tools: (input.tools ?? []).filter((t) => t.trim() !== '').map((t) => t.slice(0, 60)).slice(0, 20),
+    knowledge: (input.knowledge ?? '').slice(0, 2000),
+    group: input.group === undefined || input.group === null ? null : input.group.slice(0, 60),
+    accessPlanSource: { planCode: input.planCode, slug, version },
+    createdAt,
+    updatedAt: now,
+  }
+  const next = existingBySlugIdx !== -1
+    ? current.experts.map((entry, idx) => (idx === existingBySlugIdx ? record : entry))
+    : [...current.experts, record]
+  if (!writeEnvelope(customExpertsPath(root), CUSTOM_EXPERTS_SCHEMA, next)) return { state: 'unavailable' }
+  return { state: 'saved', id: expertId, reused: false, savedAt: now }
 }

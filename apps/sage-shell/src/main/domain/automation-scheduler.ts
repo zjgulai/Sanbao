@@ -33,6 +33,7 @@ import type { SagePaths } from '../../profile/paths.js'
 import type { DomainTrigger } from './types.js'
 
 import type { AutomationWorkflowRef } from '../../domain/automation-workflow.js'
+import { createAccessPlanReceiptQueue } from '../commerce/access-plan-receipt-queue.js'
 import { computeNextRunAt, createAutomationStore, type AutomationStore } from './automation-store.js'
 import type { HeadlessWorkflowExecutionOutcome } from './headless-workflow-executor.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
@@ -404,12 +405,17 @@ export function createAutomationWiring(
       tokenLimits.recordAlert({ matterRef: ref, source: 'automation', exceededKinds: check.exceededKinds })
       return true
     }
+  const receiptQueue = createAccessPlanReceiptQueue({
+    sageRoot: paths.root,
+    reportReceipt: async () => ({ state: 'refused', code: 'cloud-unreachable' }),
+  })
   const store = createAutomationStore({
     definitionsFile: join(paths.root, DATA_FILES.automationDefinitions),
     runsFile: join(paths.root, DATA_FILES.automationRuns),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),
+    checkAccessPlanBlock: (definition) => receiptQueue.isAutomationBlocked(definition),
     ...(checkDailyLimit === undefined ? {} : { checkTokenLimit: (definitionId) => checkDailyLimit(`automation:${definitionId}`) }),
     ...(execute === undefined ? {} : { execute }),
     ...(workflowDeps?.canExecuteWorkflow === undefined ? {} : { canExecuteWorkflow: workflowDeps.canExecuteWorkflow }),

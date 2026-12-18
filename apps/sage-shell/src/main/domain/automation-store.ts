@@ -53,6 +53,10 @@ export interface AutomationStoreDeps {
   readonly randomKey: () => Buffer
   /** NA-03: daily token limit check; returns true when run-now must be blocked. */
   readonly checkTokenLimit?: (definitionId: string) => boolean
+  /** AP-T02 (ADR-0687 D3): hard-blocks `enable` and `run-now` when an owning AccessPlan is `partial_blocked`. */
+  readonly checkAccessPlanBlock?: (definition: AutomationDefinition) =>
+    | { readonly blocked: false }
+    | { readonly blocked: true; readonly code: 'access-plan-partial-blocked'; readonly planCode?: string }
   /** E2E-03: optional async executor for `run-now`; absent preserves `executor-not-wired`. */
   readonly execute?: (playbookRef: string) => Promise<
     | { readonly ok: true; readonly runRef: string }
@@ -266,7 +270,7 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     if (incoming.enabled && incoming.playbookRef === null && workflow === undefined) return { state: 'refused', code: 'automation-no-playbook' }
     const definitionId = existing?.definitionId ?? `automation-${deps.nextId()}`
     const now = deps.now()
-    const definition: AutomationDefinition = {
+    const provisional: AutomationDefinition = {
       definitionId,
       name: incoming.name,
       schedule: incoming.schedule,
@@ -281,6 +285,10 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
       // earlier executor rather than keeping a binding the caller removed.
       ...(executor === null ? {} : { executor }),
     }
+    const lockedByPlan = provisional.enabled && deps.checkAccessPlanBlock?.(provisional)?.blocked === true
+    const definition: AutomationDefinition = lockedByPlan
+      ? { ...provisional, enabled: false, nextRunAt: null }
+      : provisional
     const definitions = existing === undefined
       ? [...ledger.definitions, definition]
       : ledger.definitions.map((entry) => entry.definitionId === definitionId ? definition : entry)
@@ -300,6 +308,10 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     }
     if (request.operation === 'enable' && existing.executor != null && isMgtAdvisoryRef(existing.executor.expertRef)) {
       return { state: 'refused', code: MGT_ADVISORY_FORBIDDEN_CODE }
+    }
+    if (request.operation === 'enable') {
+      const planBlock = deps.checkAccessPlanBlock?.(existing)
+      if (planBlock?.blocked === true) return { state: 'refused', code: planBlock.code }
     }
     const now = deps.now()
     const definition: AutomationDefinition = request.operation === 'enable'
@@ -396,6 +408,10 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     }
     const definition = ledger.definitions.find((entry) => entry.definitionId === request.definitionId)
     if (definition === undefined) return { state: 'refused', code: 'automation-not-found' }
+    const planBlock = deps.checkAccessPlanBlock?.(definition)
+    if (planBlock?.blocked === true) {
+      return { state: 'refused', code: planBlock.code }
+    }
     if (definition.executor != null && isMgtAdvisoryRef(definition.executor.expertRef)) {
       return { state: 'refused', code: MGT_ADVISORY_FORBIDDEN_CODE }
     }

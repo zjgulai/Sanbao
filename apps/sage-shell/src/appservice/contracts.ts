@@ -1575,6 +1575,12 @@ export interface KnowledgeBaseSummary {
   /** The base's own directory under $SAGE_ROOT/knowledge/bases; derived by the store, never stored. */
   readonly path: string
   readonly citationEnabled?: boolean
+  readonly ownershipScope?: import('../domain/evo-contracts.js').KnowledgeOwnershipScope
+  readonly accessPlanSource?: {
+    readonly planCode: string
+    readonly slug: string
+    readonly version: string
+  }
   readonly mcpBinding?: McpKnowledgeBinding
 }
 
@@ -1863,6 +1869,7 @@ export type AutomationWriteOutcome =
       | 'mgt-advisory-only-unattended-forbidden'
       | 'launch-agent-schedule-unsupported'
       | 'launch-agent-sync-failed'
+      | 'access-plan-partial-blocked'
   }
   | { readonly state: 'unavailable'; readonly reason: 'automation-store-unavailable' }
 
@@ -4607,8 +4614,13 @@ export interface PlaybookRecord {
   readonly playbookRef: string
   readonly name: string
   readonly steps: readonly PlaybookStep[]
-  /** Where it was saved from — frame 22 saves from an accepted delivery. */
-  readonly savedFrom: 'delivery' | 'orchestration'
+  /** Where it was saved from — frame 22 saves from an accepted delivery; Store V2 saves from an AccessPlan. */
+  readonly savedFrom: 'delivery' | 'orchestration' | 'store_access_plan'
+  readonly accessPlanSource?: {
+    readonly planCode: string
+    readonly slug: string
+    readonly version: string
+  }
   readonly createdAt: string
 }
 
