@@ -27425,6 +27425,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0690",
+      "title": "ADR-0690 · Wave H1：五大 DTO 接线、`A08f` 核算卡、`01b` 门控挂载与静态治理表面对齐",
+      "status": "accepted（2026-12-19）",
+      "date": "2026-12-19",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "闭合五大后端 DTO 缺口并交付 A08f 确定性核算卡：打通 DeterministicCalculatorCardDTO、ConnectorInstanceDTO 四态与撤销影响面、DiagnosticAction 本地 0600 草稿执行器与 pending_verification 隔离、UI-T18 精确行号 patch 及 A08e 律衡门禁、以及 UI-T17 跨文档 lineRange 跳转。",
+          "constraints": [
+            "never mark remote business actions or content reviews green without a genuine non-RPT revisionId",
+            "keep domain/content-review-patch.ts and content-review-apply.ts free of String.prototype.replace"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "抽出 useDesktopGlobalShortcuts 后挂载 01b 启动门控与 11 页 Zone 0 状态舱，并对齐扩展、知识六层、专家、自动化三路分流及企业 79-81 治理视图。",
+          "constraints": [
+            "keep every file under src/product/app/desktop/ below 800 lines and styles-wave-h1.ts below 220 lines",
+            "keep GET /.sage/bootstrap strictly at 5 keys with zero extra startup fetches"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 src/web-harness/ 新增 8 套 Wave H1 离线众测剧本并扩展 Chrome E2E 与 wave-h1-dto-and-surfaces.spec.ts 断言。",
+          "constraints": [
+            "keep zero references to web-harness in production desktop-bundle.js and keep zero localStorage"
+          ]
+        }
+      ]
     }
   ]
 }
