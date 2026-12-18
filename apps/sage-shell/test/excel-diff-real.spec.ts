@@ -148,7 +148,7 @@ describe('T-W6-02 real isolated excel-diff window', () => {
       expect(result.panel?.footer).toContain('确认前原文件不会被修改')
 
       // Confirm was clicked in the real isolated window and the receipt turned written.
-      expect(result.written?.confirmText).toBe('已写回')
+      expect(result.written?.confirmText).toBe('已写回本地文件')
       expect(result.written?.footer).toContain('确认前原文件不会被修改')
 
       const original = join(workspace, 'quote.xlsx')

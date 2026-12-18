@@ -208,7 +208,7 @@ async function waitForWritten(target, deadlineMs) {
   const start = Date.now()
   while (Date.now() - start < deadlineMs) {
     const state = await panelState(target)
-    if (state.confirmText === '已写回') return state
+    if (state.confirmText === '已写回本地文件') return state
     await delay(100)
   }
   return null

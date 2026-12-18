@@ -29,7 +29,7 @@ describe('用户情绪分析 section availability', () => {
   it('stays usable when the run history cannot be read, which is not a connection problem', async () => {
     const container = await render({ state: 'refused', code: 'cloud-response-invalid' })
     expect(container.querySelector('[data-reason]')).toBeNull()
-    expect(container.querySelector('[aria-label="Amazon 商品链接或 ASIN"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Amazon 商品链接或编码"]')).not.toBeNull()
   })
 
   it('stays usable when the account has runs that are not delivered', async () => {
@@ -37,7 +37,7 @@ describe('用户情绪分析 section availability', () => {
       state: 'queued', finished_at: null, deliverables: [] }
     const container = await render({ state: 'read', data: [queued] })
     expect(container.querySelector('[data-reason]')).toBeNull()
-    expect(container.querySelector('[aria-label="Amazon 商品链接或 ASIN"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Amazon 商品链接或编码"]')).not.toBeNull()
   })
 
   it('shows the reconnect state for real connection and sign-in refusals', async () => {
@@ -45,7 +45,7 @@ describe('用户情绪分析 section availability', () => {
       'store-account-selection-required']) {
       const container = await render({ state: 'refused', code })
       expect(container.querySelector(`[data-reason="${code}"]`)).not.toBeNull()
-      expect(container.querySelector('[aria-label="Amazon 商品链接或 ASIN"]')).toBeNull()
+      expect(container.querySelector('[aria-label="Amazon 商品链接或编码"]')).toBeNull()
     }
   })
 
@@ -54,13 +54,13 @@ describe('用户情绪分析 section availability', () => {
       'desktop-jwks-unavailable', 'ACCOUNT_UNAVAILABLE', 'ACCOUNT_REQUIRED']) {
       const container = await render({ state: 'refused', code })
       expect(container.querySelector(`[data-reason="${code}"]`), code).not.toBeNull()
-      expect(container.querySelector('[aria-label="Amazon 商品链接或 ASIN"]'), code).toBeNull()
+      expect(container.querySelector('[aria-label="Amazon 商品链接或编码"]'), code).toBeNull()
       expect(container.textContent, code).not.toContain('这次操作没成功')
     }
     for (const code of ['desktop-request-invalid', 'desktop-order-not-found', 'desktop-method-not-allowed']) {
       const container = await render({ state: 'refused', code })
       expect(container.querySelector('[data-reason]'), code).toBeNull()
-      expect(container.querySelector('[aria-label="Amazon 商品链接或 ASIN"]'), code).not.toBeNull()
+      expect(container.querySelector('[aria-label="Amazon 商品链接或编码"]'), code).not.toBeNull()
     }
     const expired = await render({ state: 'refused', code: 'desktop-token-expired' })
     expect(expired.textContent).toContain('登录状态已失效，请重新登录 Sage 账号')

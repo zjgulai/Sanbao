@@ -286,9 +286,15 @@ describe('mobile-approval-bridge LAN opt-in and QR output', () => {
     const byId: Record<string, MockEl> = { pair: pairEl, code: codeEl, pairBtn: pairBtnEl, list: listEl }
     const createdTags: string[] = []
     let alerted = false
+    let pendingFetches = 0
 
     const context = vm.createContext({
-      fetch: (url: string, init?: RequestInit) => fetch(`${baseUrl}${url}`, init),
+      fetch: (url: string, init?: RequestInit) => {
+        pendingFetches += 1
+        return fetch(`${baseUrl}${url}`, init).finally(() => {
+          pendingFetches -= 1
+        })
+      },
       alert: () => {
         alerted = true
       },
@@ -302,7 +308,9 @@ describe('mobile-approval-bridge LAN opt-in and QR output', () => {
     })
     vm.runInContext(scriptMatch![1]!, context)
     await (context as { pair: () => Promise<void> }).pair()
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    for (let i = 0; i < 60 && (listEl.children.length === 0 || pendingFetches > 0); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
 
     expect(alerted).toBe(false)
     expect(createdTags).toEqual(['div', 'strong', 'p', 'button', 'button'])
@@ -313,7 +321,10 @@ describe('mobile-approval-bridge LAN opt-in and QR output', () => {
 
     const allowBtn = card.children[2]!
     await allowBtn.listeners.click?.[0]?.()
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    for (let i = 0; i < 60 && (answered.length === 0 || pendingFetches > 0); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10))
 
     expect(alerted).toBe(false)
     expect(answered).toEqual([{ requestId: maliciousId, outcome: 'allowed-once' }])
