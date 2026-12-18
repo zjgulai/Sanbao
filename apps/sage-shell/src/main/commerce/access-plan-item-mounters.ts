@@ -6,6 +6,7 @@ import type { AutomationSchedule, PlaybookStep } from '../../appservice/contract
 import { parseSemVer } from '../../base/semver.js'
 import { scanSkillContentSecurity } from '../../base/skill-ast-scanner.js'
 import {
+  EXPLICIT_GAP_ENGINE_INTERFACE_RE,
   normalizeKnowledgeOwnershipScope,
   type AccessPlanItemWire,
   type AccessPlanOwnershipScopeInput,
@@ -167,6 +168,7 @@ export function isAccessPlanItemCompatible(item: AccessPlanItemWire): boolean {
   if (parseSemVer(item.pinned_version) === null) return false
   const capStd = item.capability_standard_version.trim().toLowerCase()
   const engVer = item.engine_interface_version.trim().toLowerCase()
+  if (EXPLICIT_GAP_ENGINE_INTERFACE_RE.test(engVer)) return false
   const capOk = SUPPORTED_CAPABILITY_STANDARDS.has(capStd) || parseSemVer(capStd) !== null
   const engOk =
     SUPPORTED_ENGINE_INTERFACES.has(engVer)

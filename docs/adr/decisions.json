@@ -27310,7 +27310,7 @@
     {
       "id": "ADR-0687",
       "title": "ADR-0687 · Store V2 AccessPlan 桌面配对闭环",
-      "status": "accepted（2026-12-18；Batch 1 落地 `AP-T01` 与 `AP-T02`，Renderer UI 与打包项待后续批次收口）",
+      "status": "accepted（2026-12-19；`AP-T01`～`AP-T04` 全闭环落地，仓根 `contracts-pin.json` 钉死 `Sage-Native-soul @ ce84a87` 18 项跨端契约锁）",
       "date": "2026-12-18",
       "decisions": [
         {
@@ -27346,6 +27346,15 @@
           "constraints": [
             "no preload script, contextBridge, ipcRenderer or second /.sage/store route",
             "comply with LAYER_RULES, MODULE_ROSTERS, DATA_FILE_WRITERS and SAGE_ENV_REGISTRY gates"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "仓根 contracts-pin.json 显式锁定 Sage-Native-soul @ ce84a87 的 18 份跨产品契约 SHA-256；AccessPlan 解析器对齐 5 类归口桶、不可变 SeatId（MGT-001..003 / AGT-001..050）、ArtifactDelivery 与 gap-*-v* 挂载阻断（EXPLICIT_GAP_NOT_MOUNTABLE），并以单测守卫 AccessPlan/Receipt、Desktop Bearer v1.1、RG-01..RG-07 回放及四大确定性核算器/D04-05 脱敏规则锁完整性。",
+          "constraints": [
+            "pin all 18 cross-product contract SHA-256 digests in root contracts-pin.json without floating consumption",
+            "reject gap-*-v* explicit gap interfaces and non-canonical positional seat IDs in AccessPlan items",
+            "enforce compile/test-level pin integrity checks for sage-deterministic-calculators-v1 and sage-d04-05-seller-sanitization-v1"
           ]
         }
       ]

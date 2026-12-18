@@ -10,6 +10,12 @@ import type { KnowledgeOwnershipScope } from './evo-contracts.js'
 /** Exact `Sage-2.0` `_PLAN_CODE_RE` (`^AP-\d{8}-[A-Z0-9]{4,8}$`). */
 export const ACCESS_PLAN_CODE_RE = /^AP-\d{8}-[A-Z0-9]{4,8}$/u
 
+/** Immutable canonical seat ID (`MGT-001..003` / `AGT-001..050`, D-73/D-86). */
+export const ACCESS_PLAN_SEAT_ID_RE = /^(?:MGT-00[1-3]|AGT-0(?:0[1-9]|[1-4][0-9]|50))$/u
+
+/** Explicit supply-gap placeholder interface (`gap-*-v*`) forbidden from mounting (`EXPLICIT_GAP_NOT_MOUNTABLE`). */
+export const EXPLICIT_GAP_ENGINE_INTERFACE_RE = /^gap-[a-z0-9-]+-v[0-9]+(?:\.[0-9]+)*$/iu
+
 export const ACCESS_PLAN_ENVELOPE_FORMAT = 'sage.store.access_plan_envelope.v1' as const
 export const ACCESS_PLAN_SCHEMA_VERSION = 'sage.store.access_plan.v1' as const
 export const ACCESS_PLAN_SIGNATURE_ALG = 'hmac-sha256' as const
@@ -27,6 +33,7 @@ export type AccessPlanWireState =
   | 'partial_blocked'
   | 'failed'
   | 'superseded'
+  | 'expired'
 
 /** Four-state item receipt enum shared with `Sage-2.0` `ALLOWED_ITEM_RECEIPT_STATES`. */
 export type AccessReceiptItemState = 'succeeded' | 'failed' | 'pending' | 'unknown'
@@ -93,6 +100,24 @@ export function normalizeAccessReceiptItemState(
   return rawState === 'unknown_timeout' ? 'unknown' : rawState
 }
 
+export type AccessPlanDeliveryMode =
+  | 'remote_managed_run'
+  | 'claim_check_workbench'
+  | 'atomic_skill_bundle'
+  | 'signed_sagepack_archive'
+  | 'host_extension_bundle'
+  | 'connector_descriptor'
+
+export type AccessPlanArtifactSignatureAlg = 'ed25519' | 'hmac-sha256' | 'none_remote_ref'
+
+export interface AccessPlanArtifactDeliveryWire {
+  readonly delivery_mode: AccessPlanDeliveryMode
+  readonly artifact_sha256?: string
+  readonly signature_alg: AccessPlanArtifactSignatureAlg
+  readonly target_mount_subpath?: string
+  readonly requires_host_restart?: boolean
+}
+
 export interface AccessPlanItemWire {
   readonly slug: string
   readonly asset_kind: AccessPlanAssetKind
@@ -102,8 +127,10 @@ export interface AccessPlanItemWire {
   readonly dependency_tier: 'all' | 'optional'
   readonly required: boolean
   readonly permission_tier: 'read_only'
-  readonly sanbao_bucket: '工作流' | '专家' | '知识中心' | '扩展'
+  readonly sanbao_bucket: AccessPlanSanbaoBucketLabel
   readonly required_connectors: readonly string[]
+  readonly seat_id?: string
+  readonly artifact_delivery?: AccessPlanArtifactDeliveryWire
 }
 
 export interface AccessPlanSanbaoResourceMappingWire {

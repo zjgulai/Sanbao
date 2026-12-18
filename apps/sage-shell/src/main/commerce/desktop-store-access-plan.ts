@@ -19,11 +19,17 @@ import {
   ACCESS_PLAN_CODE_RE,
   ACCESS_PLAN_ENVELOPE_FORMAT,
   ACCESS_PLAN_SCHEMA_VERSION,
+  ACCESS_PLAN_SEAT_ID_RE,
   ACCESS_PLAN_SIGNATURE_ALG,
+  EXPLICIT_GAP_ENGINE_INTERFACE_RE,
+  type AccessPlanArtifactDeliveryWire,
+  type AccessPlanArtifactSignatureAlg,
   type AccessPlanAssetKind,
+  type AccessPlanDeliveryMode,
   type AccessPlanItemWire,
   type AccessPlanKind,
   type AccessPlanPayloadWire,
+  type AccessPlanSanbaoBucketLabel,
   type AccessPlanSanbaoResourceMappingWire,
   type AccessPlanWireState,
   type AccessReceiptItemReportWire,
@@ -51,6 +57,7 @@ const PLAN_STATES: readonly AccessPlanWireState[] = [
   'partial_blocked',
   'failed',
   'superseded',
+  'expired',
 ]
 const RECEIPT_ITEM_STATES: readonly AccessReceiptItemState[] = ['succeeded', 'failed', 'pending', 'unknown']
 const RECEIPT_OVERALL_STATES: readonly AccessReceiptOverallState[] = [
@@ -68,7 +75,42 @@ const ASSET_KINDS: readonly AccessPlanAssetKind[] = [
   'tool_service',
   'skill',
 ]
-const ITEM_BUCKETS = ['工作流', '专家', '知识中心', '扩展'] as const
+const ITEM_BUCKETS: readonly AccessPlanSanbaoBucketLabel[] = ['工作流', '专家', '知识中心', '扩展', '自动化']
+const DELIVERY_MODES: readonly AccessPlanDeliveryMode[] = [
+  'remote_managed_run',
+  'claim_check_workbench',
+  'atomic_skill_bundle',
+  'signed_sagepack_archive',
+  'host_extension_bundle',
+  'connector_descriptor',
+]
+const ARTIFACT_SIGNATURE_ALGS: readonly AccessPlanArtifactSignatureAlg[] = [
+  'ed25519',
+  'hmac-sha256',
+  'none_remote_ref',
+]
+const SAFE_MOUNT_SUBPATH_RE = /^(?!\/)(?!.*\.\.)[A-Za-z0-9._/-]{1,160}$/u
+const ALLOWED_PLAN_ITEM_KEYS = new Set([
+  'slug',
+  'asset_kind',
+  'pinned_version',
+  'capability_standard_version',
+  'engine_interface_version',
+  'dependency_tier',
+  'required',
+  'permission_tier',
+  'sanbao_bucket',
+  'required_connectors',
+  'seat_id',
+  'artifact_delivery',
+])
+const ALLOWED_ARTIFACT_DELIVERY_KEYS = new Set([
+  'delivery_mode',
+  'artifact_sha256',
+  'signature_alg',
+  'target_mount_subpath',
+  'requires_host_restart',
+])
 const ALLOWED_RECEIPT_REQUEST_KEYS = new Set([
   'idempotency_key',
   'host_instance_id',
@@ -249,13 +291,45 @@ function parseSanbaoMapping(value: unknown): AccessPlanSanbaoResourceMappingWire
   }
 }
 
+function parseArtifactDelivery(value: unknown): AccessPlanArtifactDeliveryWire | null {
+  if (!isRecord(value)) return null
+  if (!Object.keys(value).every((key) => ALLOWED_ARTIFACT_DELIVERY_KEYS.has(key))) return null
+  if (!oneOf(value.delivery_mode, DELIVERY_MODES)) return null
+  if (!oneOf(value.signature_alg, ARTIFACT_SIGNATURE_ALGS)) return null
+  if (
+    value.artifact_sha256 !== undefined
+    && (typeof value.artifact_sha256 !== 'string' || !HEX_64_RE.test(value.artifact_sha256))
+  ) {
+    return null
+  }
+  if (
+    value.target_mount_subpath !== undefined
+    && (typeof value.target_mount_subpath !== 'string' || !SAFE_MOUNT_SUBPATH_RE.test(value.target_mount_subpath))
+  ) {
+    return null
+  }
+  if (value.requires_host_restart !== undefined && typeof value.requires_host_restart !== 'boolean') {
+    return null
+  }
+  return {
+    delivery_mode: value.delivery_mode,
+    signature_alg: value.signature_alg,
+    ...(value.artifact_sha256 === undefined ? {} : { artifact_sha256: value.artifact_sha256 }),
+    ...(value.target_mount_subpath === undefined ? {} : { target_mount_subpath: value.target_mount_subpath }),
+    ...(value.requires_host_restart === undefined ? {} : { requires_host_restart: value.requires_host_restart }),
+  }
+}
+
 function parsePlanItem(value: unknown): AccessPlanItemWire | null {
   if (!isRecord(value)) return null
+  if (!Object.keys(value).every((key) => ALLOWED_PLAN_ITEM_KEYS.has(key))) return null
   if (!boundedText(value.slug, 128) || !SLUG_RE.test(value.slug)) return null
   if (!oneOf(value.asset_kind, ASSET_KINDS)) return null
   if (!boundedText(value.pinned_version, 64)) return null
   if (!boundedText(value.capability_standard_version, 64)) return null
-  if (!boundedText(value.engine_interface_version, 64)) return null
+  if (!boundedText(value.engine_interface_version, 64) || EXPLICIT_GAP_ENGINE_INTERFACE_RE.test(value.engine_interface_version)) {
+    return null
+  }
   const dependencyTier = value.dependency_tier === 'optional' ? 'optional' : value.dependency_tier === 'all' ? 'all' : null
   if (dependencyTier === null) return null
   if (typeof value.required !== 'boolean') return null
@@ -263,6 +337,15 @@ function parsePlanItem(value: unknown): AccessPlanItemWire | null {
   if (!oneOf(value.sanbao_bucket, ITEM_BUCKETS)) return null
   const requiredConnectors = parseStringList(value.required_connectors ?? [], 32)
   if (requiredConnectors === null) return null
+  if (value.seat_id !== undefined && (typeof value.seat_id !== 'string' || !ACCESS_PLAN_SEAT_ID_RE.test(value.seat_id))) {
+    return null
+  }
+  let artifactDelivery: AccessPlanArtifactDeliveryWire | undefined
+  if (value.artifact_delivery !== undefined) {
+    const parsedDelivery = parseArtifactDelivery(value.artifact_delivery)
+    if (parsedDelivery === null) return null
+    artifactDelivery = parsedDelivery
+  }
   return {
     slug: value.slug,
     asset_kind: value.asset_kind,
@@ -274,6 +357,8 @@ function parsePlanItem(value: unknown): AccessPlanItemWire | null {
     permission_tier: 'read_only',
     sanbao_bucket: value.sanbao_bucket,
     required_connectors: requiredConnectors,
+    ...(value.seat_id === undefined ? {} : { seat_id: value.seat_id }),
+    ...(artifactDelivery === undefined ? {} : { artifact_delivery: artifactDelivery }),
   }
 }
 
@@ -375,6 +460,18 @@ export function verifyAndParsePulledAccessPlan(
     return { state: 'refused', code: 'PLAN_SNAPSHOT_MISMATCH' }
   }
 
+  if (isRecord(envelope.payload) && Array.isArray(envelope.payload.items)) {
+    for (const rawItem of envelope.payload.items) {
+      if (
+        isRecord(rawItem)
+        && typeof rawItem.engine_interface_version === 'string'
+        && EXPLICIT_GAP_ENGINE_INTERFACE_RE.test(rawItem.engine_interface_version)
+      ) {
+        return { state: 'refused', code: 'EXPLICIT_GAP_NOT_MOUNTABLE' }
+      }
+    }
+  }
+
   const parsedPayload = parsePlanPayload(envelope.payload)
   if (parsedPayload === null) return { state: 'refused', code: 'cloud-response-invalid' }
   if (parsedPayload.plan_code !== context.requestedPlanCode || parsedPayload.plan_id !== body.plan_id) {
@@ -389,7 +486,7 @@ export function verifyAndParsePulledAccessPlan(
     return { state: 'refused', code: 'ACCOUNT_MISMATCH' }
   }
   const now = context.nowMs ?? Date.now()
-  if (Date.parse(parsedPayload.expires_at) <= now || body.plan_state === 'superseded') {
+  if (Date.parse(parsedPayload.expires_at) <= now || body.plan_state === 'superseded' || body.plan_state === 'expired') {
     return { state: 'refused', code: 'ACCESS_PLAN_EXPIRED_OR_SUPERSEDED' }
   }
 
