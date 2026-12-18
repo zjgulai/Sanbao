@@ -18,6 +18,11 @@ import {
   type CommerceOperatorCall,
   type CommerceOperatorName,
 } from './commerce/commerce-operator-service.js'
+import {
+  DETERMINISTIC_CALCULATOR_MCP_TOOL_DEFINITIONS,
+  invokeDeterministicCalculatorTool,
+  isDeterministicCalculatorToolName,
+} from './commerce/deterministic-calculator-service.js'
 import { isRecord } from '../base/record.js'
 
 export const COMMERCE_MCP_SERVER_NAME = 'sage-commerce-operators'
@@ -123,6 +128,7 @@ export const COMMERCE_MCP_TOOL_DEFINITIONS = [
       },
     },
   },
+  ...DETERMINISTIC_CALCULATOR_MCP_TOOL_DEFINITIONS,
 ] as const
 
 const VALID_OPERATORS = new Set<CommerceOperatorName>([
@@ -212,6 +218,24 @@ export function handleCommerceMcpMessage(raw: unknown): JsonRpcResponse | null {
         result: {
           content: [{ type: 'text', text: JSON.stringify(writeRes) }],
           isError: isErr,
+        },
+      }
+    }
+    if (isDeterministicCalculatorToolName(toolName)) {
+      if (args === null) {
+        return {
+          jsonrpc: '2.0',
+          id,
+          error: { code: -32602, message: `Missing arguments object for deterministic calculator: ${toolName}` },
+        }
+      }
+      const calcOutcome = invokeDeterministicCalculatorTool(toolName, args)
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          content: [{ type: 'text', text: JSON.stringify(calcOutcome) }],
+          isError: !calcOutcome.ok,
         },
       }
     }

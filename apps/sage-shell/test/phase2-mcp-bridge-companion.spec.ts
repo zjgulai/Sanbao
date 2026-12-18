@@ -55,6 +55,10 @@ describe('Phase 2 runtime wiring: A22+ Commerce Stdio MCP Server + B03d+ Mobile 
       'companion_web_extract',
       'workspace_memory_read',
       'workspace_memory_write',
+      'gross_margin_breakeven_roas',
+      'first_leg_dimensional_freight',
+      'listing_compliance_threshold',
+      'tiered_1688_procurement_quote',
     ])
     const callResult = responses.find((r) => r.id === 2)?.result as { content: Array<{ text: string }>; isError: boolean }
     expect(callResult.isError).toBe(false)

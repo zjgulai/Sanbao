@@ -25,13 +25,33 @@ export const EXPERT_TOOL_PROFILES: Readonly<Record<ExpertToolProfileId, ExpertTo
   'read-only-advisory': {
     profileId: 'read-only-advisory',
     label: '只读顾问与合规审查',
-    allowedCategories: ['read', 'grep', 'glob', 'web_fetch', 'commerce_compliance_check', 'mcp'],
+    allowedCategories: [
+      'read',
+      'grep',
+      'glob',
+      'web_fetch',
+      'commerce_compliance_check',
+      'listing_compliance_threshold',
+      'mcp',
+    ],
     promptDirective: '工具最小权限约束：仅允许使用只读检索、合规核查与已授权外部知识库检索工具，禁止直接执行写文件或终端破坏性命令',
   },
   'data-and-commerce-calc': {
     profileId: 'data-and-commerce-calc',
     label: '跨境核算与数据分析',
-    allowedCategories: ['read', 'grep', 'glob', 'commerce_margin_calc', 'commerce_freight_calc', 'commerce_compliance_check', 'mcp'],
+    allowedCategories: [
+      'read',
+      'grep',
+      'glob',
+      'commerce_margin_calc',
+      'commerce_freight_calc',
+      'commerce_compliance_check',
+      'gross_margin_breakeven_roas',
+      'first_leg_dimensional_freight',
+      'listing_compliance_threshold',
+      'tiered_1688_procurement_quote',
+      'mcp',
+    ],
     promptDirective: '工具最小权限约束：涉及毛利、头程、汇率与关税计算必须优先调用确定性核算算子，禁止心算金额；允许受控调用已授权外部知识库',
   },
   'workspace-authoring': {
@@ -118,6 +138,10 @@ const TOOL_CATEGORIES: Readonly<Record<string, string>> = Object.freeze({
   commerce_margin_calc: 'commerce_margin_calc',
   commerce_freight_calc: 'commerce_freight_calc',
   commerce_compliance_check: 'commerce_compliance_check',
+  gross_margin_breakeven_roas: 'gross_margin_breakeven_roas',
+  first_leg_dimensional_freight: 'first_leg_dimensional_freight',
+  listing_compliance_threshold: 'listing_compliance_threshold',
+  tiered_1688_procurement_quote: 'tiered_1688_procurement_quote',
 })
 
 export function toolCategoryOf(toolName: string): string | null {
