@@ -10,6 +10,7 @@ import { ReadStatus, Sidebar, sidebarMatterGroups, workspaceSummaryOf, type Desk
 import { useDesktopAttention } from './ui/sidebar-attention.js'
 import { ToplineUpdaterPill } from './ui/topline-updater-pill.js'
 import { useAttentionDeepLink } from './session/use-attention-deeplink.js'
+import { useStoreAccessPlanDeepLink, type AccessPlanDeepLinkTrigger } from './extensions/use-access-plan-deeplink.js'
 export type { DesktopAccountState }
 import { HomeContent } from './desktop-home-content.js'
 import { DesktopLocaleProvider } from './ui/i18n.js'
@@ -239,6 +240,7 @@ export function DesktopPage({
     }
   }
   const [extensionsInitialTab, setExtensionsInitialTab] = useState<ExtensionTab>('扩展包')
+  const [accessPlanTrigger, setAccessPlanTrigger] = useState<AccessPlanDeepLinkTrigger | null>(null)
   const [automationSeed, setAutomationSeed] = useState<DesktopAutomationSeed | null>(null)
   const [initialExpertId, setInitialExpertId] = useState<string | null>(null)
   const [pendingPlaybookDraft, setPendingPlaybookDraft] = useState<PlaybookDraft | null>(null)
@@ -505,6 +507,11 @@ export function DesktopPage({
   const boundWorkspaceTitle = boundWorkspace.bound ? boundWorkspace.title : undefined
   const attention = useDesktopAttention(state, accountRead.kind === 'read' && accountRead.state.auth === 'signed-in' && onboardingGate !== 'show')
   const onSelectAttention = useAttentionDeepLink({ openMatter: openMatterFromRoster, activeMatterRef: activeMatterId, onShowTaskSurface: () => { setComposeNew(false); setPage('新任务') } })
+  useStoreAccessPlanDeepLink({
+    shellReady: shellGate === 'shell',
+    onFocusMarketWithPlan: (trigger) => { setSearchOpen(false); setExtensionsInitialTab('市场'); setAccessPlanTrigger(trigger); setPage('扩展') },
+    onSignedOutPendingPlan: (planCode) => { setNotice(`已接收 Store 接入计划引用码 ${planCode}，请先登录 Sage 账号后继续核验与装配。`) },
+  })
   const availableWorkspaces = state.kind === 'read' && state.workspaces?.state === 'read'
     ? state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title }))
     : []
@@ -691,6 +698,7 @@ export function DesktopPage({
             setComposeNew,
             extensionsInitialTab,
             setExtensionsInitialTab,
+            accessPlanTrigger,
             automationSeed,
             setAutomationSeed,
             initialExpertId,

@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { BUSINESS_SCENARIO_CATEGORIES } from '../../../../domain/business-scenarios-catalog.js'
+import { AccessPlanPairingDrawer } from './access-plan-pairing-drawer.js'
+import type { AccessPlanDeepLinkTrigger } from './use-access-plan-deeplink.js'
 import { PluginMarketBoard } from './plugin-market.js'
 import { UnifiedMarketBoard } from './unified-market-board.js'
 import { fetchMarketV2Sources } from '../market/market-v2-client.js'
@@ -224,7 +226,7 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
   </section>
 }
 
-export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, installedConnectorsCount, onInstallExtension, pluginRuntime, pluginProjection, installedSkills, onMarketInstalled }: {
+export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, installedConnectorsCount, onInstallExtension, pluginRuntime, pluginProjection, installedSkills, onMarketInstalled, accessPlanTrigger, onRequestDesktopLogin }: {
   readonly kind: MarketKind
   readonly onKind: (next: MarketKind) => void
   readonly onBack: () => void
@@ -240,12 +242,17 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   readonly pluginProjection?: PluginInventoryProjection | null | undefined
   readonly installedSkills?: readonly ExtensionEntryView[] | undefined
   readonly onMarketInstalled?: (() => void) | undefined
+  readonly accessPlanTrigger?: AccessPlanDeepLinkTrigger | null | undefined
+  readonly onRequestDesktopLogin?: (() => void) | undefined
 }): ReactNode {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'热门' | '最新'>('热门')
   const [category, setCategory] = useState<string>('全部')
   const [detailEntry, setDetailEntry] = useState<MarketEntry | null>(null)
   const [marketV2Ready, setMarketV2Ready] = useState(false)
+  const [accessPlanDrawerOpen, setAccessPlanDrawerOpen] = useState<boolean>(() => accessPlanTrigger != null)
+  const [activeAccessPlanCode, setActiveAccessPlanCode] = useState<string | null>(() => accessPlanTrigger?.planCode ?? null)
+  const [activeAccessPlanSeq, setActiveAccessPlanSeq] = useState<number>(() => accessPlanTrigger?.seq ?? 0)
   const storeVerified = installedPluginsCount !== null && installedPluginsCount !== undefined
   useEffect(() => {
     setCategory('全部')
@@ -253,6 +260,13 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
     setQuery('')
     setDetailEntry(null)
   }, [kind])
+  useEffect(() => {
+    if (accessPlanTrigger === undefined || accessPlanTrigger === null) return
+    setDetailEntry(null)
+    setActiveAccessPlanCode(accessPlanTrigger.planCode)
+    setActiveAccessPlanSeq(accessPlanTrigger.seq)
+    setAccessPlanDrawerOpen(true)
+  }, [accessPlanTrigger])
   useEffect(() => {
     if (!storeVerified || pluginProjection === undefined || pluginProjection === null) return
     let cancelled = false
@@ -320,6 +334,15 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
             aria-hidden={q === '' ? true : undefined}
             onClick={() => setQuery('')}>清空搜索</button>
         </span>
+        <button
+          type="button"
+          className="market-back"
+          aria-label="导入 Store 接入计划"
+          onClick={() => {
+            setActiveAccessPlanCode(null)
+            setAccessPlanDrawerOpen(true)
+          }}
+        >导入 Store 接入计划</button>
         <button type="button" className="market-back" aria-label="已安装" onClick={onBack}>已安装</button>
         {kind === '连接器' && onAddConnector !== undefined
           ? <button type="button" className="market-add" aria-label="添加连接器"
@@ -404,5 +427,14 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           : null}
       </>}
     </TabPanel>
+    {accessPlanDrawerOpen ? (
+      <AccessPlanPairingDrawer
+        initialPlanCode={activeAccessPlanCode}
+        triggerSeq={activeAccessPlanSeq}
+        onClose={() => setAccessPlanDrawerOpen(false)}
+        {...(onMarketInstalled === undefined ? {} : { onMounted: onMarketInstalled })}
+        {...(onRequestDesktopLogin === undefined ? {} : { onRequestDesktopLogin })}
+      />
+    ) : null}
   </>
 }

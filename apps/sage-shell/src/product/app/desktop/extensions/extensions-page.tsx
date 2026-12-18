@@ -5,6 +5,7 @@ import type { DesktopReadoutKnowledge } from '../client/client.js'
 import { reconcileDesktopOperation, retryDesktopOperation } from '../client/external-governance.js'
 import { readPluginInstallStatus, type ExtensionsController } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
+import type { AccessPlanDeepLinkTrigger } from './use-access-plan-deeplink.js'
 import { buildPluginInventoryProjection } from '../../../plugin-inventory-projection.js'
 import { InstalledPluginDetail, InstalledPluginsSection, type PluginLifecycleAction } from './installed-plugins-section.js'
 import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
@@ -97,8 +98,8 @@ function extensionsUnavailableText(code: string | null): string {
  *  and form are preserved inside the connector tab; the form is a local unsaved draft (see
  *  mcp-form.tsx). The market button switches to the observed market shell (see
  *  extensions-market.tsx); 刷新 is local only — no provider is polled, no text changes. */
-export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onUseSkill, onCreateViaChat, readoutKnowledge, onOpenConnectorSetup, onReturnToSession }: { readonly controller?: ExtensionsController; readonly initialTab?: ExtensionTab; readonly onKnowledgeChanged?: () => void; readonly onUseSkill?: (skill: PresetSkill) => void; readonly onCreateViaChat?: (kind: '扩展包' | '技能') => void; readonly readoutKnowledge?: DesktopReadoutKnowledge; readonly onOpenConnectorSetup?: () => void; readonly onReturnToSession?: () => void } = {}): ReactNode {
-  const [tab, setTab] = useState<ExtensionTab>(initialTab ?? '扩展包')
+export function ExtensionsPage({ controller, initialTab, accessPlanTrigger, onRequestDesktopLogin, onKnowledgeChanged, onUseSkill, onCreateViaChat, readoutKnowledge, onOpenConnectorSetup, onReturnToSession }: { readonly controller?: ExtensionsController; readonly initialTab?: ExtensionTab; readonly accessPlanTrigger?: AccessPlanDeepLinkTrigger | null; readonly onRequestDesktopLogin?: () => void; readonly onKnowledgeChanged?: () => void; readonly onUseSkill?: (skill: PresetSkill) => void; readonly onCreateViaChat?: (kind: '扩展包' | '技能') => void; readonly readoutKnowledge?: DesktopReadoutKnowledge; readonly onOpenConnectorSetup?: () => void; readonly onReturnToSession?: () => void } = {}): ReactNode {
+  const [tab, setTab] = useState<ExtensionTab>(() => accessPlanTrigger != null ? '市场' : (initialTab ?? '扩展包'))
   // `市场` is a browse surface; the installed panels always need a concrete kind, and the
   // market keeps its own browse kind so its category tabs never leave the market shell.
   const market = tab === '市场'
@@ -204,6 +205,11 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   const [pluginReceiptNotice, setPluginReceiptNotice] = useState<string | null>(null)
   const [connectorCategory, setConnectorCategory] = useState<'all' | ConnectorSystemCategory>('all')
   const runtimeAvailable = snapshot !== null && snapshot.read.kind === 'read' && snapshot.read.runtime.state === 'read'
+  useEffect(() => {
+    if (accessPlanTrigger === undefined || accessPlanTrigger === null) return
+    setDetail(null)
+    setTab('市场')
+  }, [accessPlanTrigger])
   useEffect(() => {
     if (controller === undefined) return
     const unsubscribe = controller.subscribe(setSnapshot)
@@ -380,7 +386,9 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
           pluginRuntime={snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.runtime : undefined}
           pluginProjection={pluginProjection}
           installedSkills={installedSkills}
-          onMarketInstalled={() => { void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) }}
+          accessPlanTrigger={accessPlanTrigger}
+          {...(onRequestDesktopLogin === undefined ? {} : { onRequestDesktopLogin })}
+          onMarketInstalled={() => { void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus); onKnowledgeChanged?.() }}
           onAddConnector={() => { setTab('连接器'); setAdding(true) }}
           onInstallExtension={(targetKind, entry, onRecorded) => addLocalItem(targetKind, entry, onRecorded)} />
       </section>

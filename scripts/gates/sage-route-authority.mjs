@@ -3097,8 +3097,8 @@ export function checkSageRouteAuthority(input) {
     if (expectedClassification === 'personal-cloud') {
       const expectedProvider = rawRoute.method === 'GET' ? 'cloudCommerceRead' : 'cloudCommerceAction'
       const operations = rawRoute.method === 'GET'
-        ? ['account', 'billing', 'connector-impact', 'knowledge-resource-tree', 'orders', 'order-detail', 'store-drafts', 'store-run', 'store-runs', 'subscriptions', 'usage']
-        : ['open-website', 'knowledge-query-preview', 'knowledge-validate-range', 'operation-reconcile', 'operation-retry', 'store-appeal', 'store-draft-export', 'store-estimate', 'store-quote', 'store-start']
+        ? ['account', 'billing', 'connector-impact', 'knowledge-resource-tree', 'orders', 'order-detail', 'store-access-plan-pending', 'store-access-plan-preview', 'store-access-plan-receipts', 'store-drafts', 'store-run', 'store-runs', 'subscriptions', 'usage']
+        : ['open-website', 'knowledge-query-preview', 'knowledge-validate-range', 'operation-reconcile', 'operation-retry', 'store-access-plan-confirm', 'store-access-plan-receipt-flush', 'store-appeal', 'store-draft-export', 'store-estimate', 'store-quote', 'store-start']
       const context = rawRoute.method === 'GET' ? 'personal-session; no matter; server bearer scope authorization' : 'personal-session; no matter; main-configured fixed website and cloud store actions'
       if (!sameStrings(rawRoute.providers, [expectedProvider])) failRoute(path, 'personal-cloud provider drift')
       if (!sameStrings(rawRoute.operations, operations)) failRoute(path, 'personal-cloud operations drift')

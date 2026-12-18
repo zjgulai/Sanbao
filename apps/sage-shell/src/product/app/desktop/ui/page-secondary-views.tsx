@@ -19,6 +19,7 @@ import {
   type PlaybookDraft,
 } from '../experts/playbook-actions.js'
 import type { ExtensionsController } from '../extensions/extensions-controller.js'
+import type { AccessPlanDeepLinkTrigger } from '../extensions/use-access-plan-deeplink.js'
 import { NotificationCenterPage } from '../inbox/notification-center-page.js'
 import { ExtensionsPage } from '../knowledge/monitor-and-search-pages.js'
 import type { ExtensionTab } from '../knowledge/monitor-and-search-pages.js'
@@ -63,6 +64,7 @@ export interface SecondaryDesktopPageContext {
   readonly setComposeNew: (next: boolean) => void
   readonly extensionsInitialTab: ExtensionTab
   readonly setExtensionsInitialTab: (tab: ExtensionTab) => void
+  readonly accessPlanTrigger?: AccessPlanDeepLinkTrigger | null
   readonly automationSeed: DesktopAutomationSeed | null
   readonly setAutomationSeed: (seed: DesktopAutomationSeed | null) => void
   readonly initialExpertId: string | null
@@ -135,6 +137,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
     setComposeNew,
     extensionsInitialTab,
     setExtensionsInitialTab,
+    accessPlanTrigger,
     automationSeed,
     setAutomationSeed,
     initialExpertId,
@@ -236,6 +239,8 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
       return <ExtensionsPage
         controller={extensionsController}
         initialTab={extensionsInitialTab}
+        {...(accessPlanTrigger === undefined ? {} : { accessPlanTrigger })}
+        onRequestDesktopLogin={() => { void actOnAccount('login') }}
         onKnowledgeChanged={refreshNow}
         onCreateViaChat={(extKind) => {
           const prompt = extKind === '技能'

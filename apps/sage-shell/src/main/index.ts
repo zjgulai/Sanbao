@@ -1,4 +1,4 @@
-import { createCloudCommerceSessionService } from './commerce/cloud-commerce-session-service.js'
+import { createCloudCommerceSessionService } from './commerce/cloud-commerce-session-service.js'; import { adaptPlaybookWiringToStore, createAccessPlanSessionHandlers, dispatchStoreAccessPlanDeepLink } from './commerce/access-plan-session-handlers.js'
 import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'; import { ensureRuntimeCapabilitiesPatchInitializedSync, readRuntimeCapabilities } from './runtime/runtime-capabilities-store.js'; import { createStorefrontDraftRuntime } from './commerce/storefront-draft-runtime.js'
 import { createSessionAttemptAdjudication, createSessionSatellitesWiring } from './main-session-satellites.js'
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
@@ -24,7 +24,7 @@ import { collectProtectedRoots } from '../profile/root-identity.js'
 import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './shell/startup-failure.js'
 import { claimAndProvisionTrialRootSync, toSageViewState } from './shell/sage-boot-state.js'
-import { resolveRequestedSageRoot, revealSageDataRoot } from './shell/startup-data-root.js'
+import { resolveRequestedSageRoot, revealSageDataRoot } from './shell/startup-data-root.js'; import { createStoreDeepLinkIntake } from './shell/store-deeplink-intake.js'
 import type { AttachmentAdoptRequest, DraftConversionRequest, ForkSource, InputSelectionKind, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
 import { toDraftStatus } from './matter/draft-view.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
@@ -1213,7 +1213,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     // so local matters/knowledge/calculators stay reachable instead of a login lock-out.
     enterOfflineSovereign: () => (enterOfflineSovereignSession(vault, new Date()) === null ? null : vault.identitySession()?.sessionRef ?? null),
   })
-  const cloudCommerce = createCloudCommerceSessionService({ isPackaged: app.isPackaged, env: process.env, vault, identitySessions, rootEligibility, openExternal: (url) => shell.openExternal(url), localOperationRecovery })
+  const cloudCommerce = createCloudCommerceSessionService({ isPackaged: app.isPackaged, env: process.env, vault, identitySessions, rootEligibility, openExternal: (url) => shell.openExternal(url), localOperationRecovery, accessPlanHandlers: createAccessPlanSessionHandlers({ paths, hostVersion: app.getVersion(), playbookStore: adaptPlaybookWiringToStore(playbookWiring), automationStore: automationWiring.automationStore, deepLinkIntake: storeDeepLinkIntake, ledgerStore: wave2Runtime.ledger, knownSecrets: () => { const m = vault.refreshMaterial(); return m?.accessToken ? [m.accessToken] : [] } }) })
   if (hydratedFromDisk) void identitySessions.ensureFresh().catch(() => undefined)
 
   const w4Main = installW4MainWiring({
@@ -1573,18 +1573,17 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     injectBanner()
   }
   if (process.env.SAGE_DEVTOOLS === '1') window.webContents.openDevTools({ mode: 'detach' })
-
-  app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit()
-  })
-
+  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+  storeDeepLinkIntake.bindRuntime({ ledgerStore: wave2Runtime.ledger, focusPrimaryWindow: () => { if (!window.isDestroyed()) { if (window.isMinimized()) window.restore(); window.focus() } }, onAcceptedTrigger: (trigger) => { dispatchStoreAccessPlanDeepLink(() => sagePrimaryWindow, trigger) } })
   dispatchAutomationWakeImpl = (argv) => { automationWiring.dispatchWakeArgv(argv) }
-  automationWiring.dispatchWakeArgv(process.argv)
+  automationWiring.dispatchWakeArgv(process.argv); storeDeepLinkIntake.acceptArgv(process.argv, 'startup-argv')
 }
 
 let sageBootPaths: SagePaths | null = null
 let activeHostForShutdown: ShellHostProcess | null = null; let startupQuitGuard: ElectronStartupQuitGuard | null = null
 let dispatchAutomationWakeImpl: ((argv: readonly string[]) => void) | null = null
+const storeDeepLinkIntake = createStoreDeepLinkIntake({ isPackaged: app.isPackaged, registerDefaultProtocolClient: (scheme) => app.setAsDefaultProtocolClient(scheme) })
+app.on('open-url', (event, rawUrl) => { event.preventDefault(); storeDeepLinkIntake.acceptUrl(rawUrl, 'open-url') })
 async function bootstrap(): Promise<void> {
   const buildMetadataPath = join(process.resourcesPath, 'sage-build.json')
   const trialScope = resolveTrialScope({
@@ -1630,9 +1629,9 @@ async function bootstrap(): Promise<void> {
   if (!rootAdmitted) return; ensureSageDirectoriesSync(paths); configureElectronPaths(paths)
   const schemaMigration = runStartupSchemaMigration(paths); if (schemaMigration.state === 'refused-invalid-seal' || schemaMigration.state === 'rolled-back' || schemaMigration.state === 'migrated') writeMainBootLog(`schema migration: ${schemaMigration.state}`)
   sageBootPaths = paths; recordBootAttempt(paths)
-  initMainObservability(paths)
+  initMainObservability(paths); storeDeepLinkIntake.registerOsProtocolClient()
   app.on('second-instance', (_event, commandLine) => {
-    dispatchAutomationWakeImpl?.(commandLine)
+    dispatchAutomationWakeImpl?.(commandLine); storeDeepLinkIntake.acceptArgv(commandLine, 'second-instance')
     const primary = sagePrimaryWindow
     if (primary === null || primary.isDestroyed()) return
     if (primary.isMinimized()) primary.restore()

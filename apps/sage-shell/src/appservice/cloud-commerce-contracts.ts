@@ -9,6 +9,8 @@
  *  operation recovery) to the same route. CB1, the personal-cloud policy and the route matrix
  *  are reused; no renderer gains a new authority path.
  */
+import { ACCESS_PLAN_CODE_RE } from '../domain/access-plan-contracts.js'
+
 export type CloudCommerceRequest =
   | { readonly resource: 'account' | 'billing' | 'subscriptions' }
   | { readonly resource: 'orders' | 'usage'; readonly offset: number }
@@ -16,6 +18,8 @@ export type CloudCommerceRequest =
   | { readonly resource: 'store-runs' }
   | { readonly resource: 'store-run' | 'store-drafts'; readonly runId: string }
   | { readonly resource: 'connector-impact' | 'knowledge-resource-tree'; readonly connectionId: string }
+  | { readonly resource: 'store-access-plan-pending' | 'store-access-plan-receipts' }
+  | { readonly resource: 'store-access-plan-preview'; readonly code: string }
 
 export type CloudCommerceContainerRef = {
   readonly externalId: string
@@ -39,6 +43,13 @@ export type CloudCommerceAction =
   | { readonly action: 'knowledge-query-preview'; readonly baseId: string; readonly query: string }
   | { readonly action: 'operation-retry'; readonly operationId: string; readonly stepKey: CloudOperationStepKey }
   | { readonly action: 'operation-reconcile'; readonly operationId: string }
+  | {
+    readonly action: 'store-access-plan-confirm'
+    readonly code: string
+    readonly frozenPlanDigest: string
+    readonly retainSafeComponents: boolean
+  }
+  | { readonly action: 'store-access-plan-receipt-flush'; readonly code?: string }
 
 export type CloudOperationStepKey =
   | 'save_connection'
@@ -55,6 +66,7 @@ const OPERATION_STEP_KEYS: readonly CloudOperationStepKey[] = [
 const RUN_ID = /^R[0-9A-Z]{9}$/u
 const QUOTE_ID = /^[0-9A-Z]{2,8}$/u
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
+const SHA256_HEX = /^[0-9a-f]{64}$/u
 const MAX_QUERY = 400
 const MAX_CONTAINER_REFS = 32
 
@@ -81,12 +93,20 @@ export function parseCloudCommerceRequest(params: URLSearchParams): CloudCommerc
       : resource === 'store-run' || resource === 'store-drafts' ? ['resource', 'runId']
         : resource === 'connector-impact' || resource === 'knowledge-resource-tree'
           ? ['resource', 'connectionId']
-          : ['resource']
+          : resource === 'store-access-plan-preview'
+            ? ['resource', 'code']
+            : ['resource']
   for (const key of params.keys()) {
     if (!allowed.includes(key) || params.getAll(key).length !== 1) return undefined
   }
   if (resource === 'account' || resource === 'billing' || resource === 'subscriptions') return { resource }
   if (resource === 'store-runs') return { resource }
+  if (resource === 'store-access-plan-pending' || resource === 'store-access-plan-receipts') return { resource }
+  if (resource === 'store-access-plan-preview') {
+    const code = params.get('code')
+    if (code === null || !ACCESS_PLAN_CODE_RE.test(code)) return undefined
+    return { resource, code }
+  }
   if (resource === 'orders' || resource === 'usage') {
     const raw = params.get('offset') ?? '0'
     if (!/^(0|[1-9][0-9]{0,8})$/u.test(raw)) return undefined
@@ -172,6 +192,25 @@ export function parseCloudCommerceAction(body: string): CloudCommerceAction | un
   if (record.action === 'operation-reconcile') {
     if (keys.length !== 2 || typeof record.operationId !== 'string' || !UUID.test(record.operationId)) return undefined
     return { action: 'operation-reconcile', operationId: record.operationId }
+  }
+  if (record.action === 'store-access-plan-confirm') {
+    if (keys.length !== 4) return undefined
+    if (typeof record.code !== 'string' || !ACCESS_PLAN_CODE_RE.test(record.code)) return undefined
+    if (typeof record.frozenPlanDigest !== 'string' || !SHA256_HEX.test(record.frozenPlanDigest)) return undefined
+    if (typeof record.retainSafeComponents !== 'boolean') return undefined
+    return {
+      action: 'store-access-plan-confirm',
+      code: record.code,
+      frozenPlanDigest: record.frozenPlanDigest,
+      retainSafeComponents: record.retainSafeComponents,
+    }
+  }
+  if (record.action === 'store-access-plan-receipt-flush') {
+    if (keys.length === 1) return { action: 'store-access-plan-receipt-flush' }
+    if (keys.length === 2 && typeof record.code === 'string' && ACCESS_PLAN_CODE_RE.test(record.code)) {
+      return { action: 'store-access-plan-receipt-flush', code: record.code }
+    }
+    return undefined
   }
   return undefined
 }

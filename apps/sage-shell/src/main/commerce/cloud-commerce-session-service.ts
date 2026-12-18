@@ -6,6 +6,7 @@ import type { IdentitySessionManager } from '../authority/identity-session-manag
 import { createCloudCommerceClient, resolveCloudCommerceBaseUrl, type CloudCommerceClientDeps } from './cloud-commerce-client.js'
 import { createDesktopGovernanceClient } from './desktop-governance-client.js'
 import { createDesktopStoreClient } from './desktop-store-client.js'
+import type { AccessPlanSessionHandlers } from './access-plan-session-handlers.js'
 import type { LocalOperationRecovery } from '../extensions/operation-receipt-store.js'
 import { readArtifactBuildStamp } from '../shell/build-stamp.js'
 
@@ -22,6 +23,7 @@ export interface CloudCommerceSessionDeps {
   readonly openExternal: (url: string) => Promise<unknown>
   readonly fetchImpl?: CloudCommerceClientDeps['fetchImpl']
   readonly localOperationRecovery?: LocalOperationRecovery
+  readonly accessPlanHandlers?: AccessPlanSessionHandlers
 }
 export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps) {
   const pending = new Set<AbortController>()
@@ -65,8 +67,13 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
     rootGeneration: () => deps.rootEligibility.current()?.generation ?? null,
   })
   return {
-    cancelPending() { for (const controller of pending) controller.abort(); pending.clear() },
+    cancelPending() { for (const controller of pending) controller.abort(); pending.clear(); deps.accessPlanHandlers?.clearCachedPlans() },
     async read(request: CloudCommerceRequest): Promise<Response> {
+      if (request.resource === 'store-access-plan-pending') {
+        if (deps.accessPlanHandlers === undefined) return cloudRefusal('cloud-not-configured')
+        if (deps.rootEligibility.current() === null) return cloudRefusal('cloud-root-closed')
+        return Response.json(deps.accessPlanHandlers.consumePending())
+      }
       const config = resolveApiConfig()
       if (!config.ok) return cloudRefusal(config.code)
       const root = deps.rootEligibility.current()
@@ -86,7 +93,14 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         if (!sameLease(lease) || deps.vault.identitySession()?.identityHandle !== identity || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
         const client = createCloudCommerceClient(clientDeps(config.baseUrl, controller.signal, lease))
         let result: unknown
-        if (request.resource === 'connector-impact' || request.resource === 'knowledge-resource-tree') {
+        if (request.resource === 'store-access-plan-receipts') {
+          if (deps.accessPlanHandlers === undefined) return cloudRefusal('cloud-not-configured')
+          result = deps.accessPlanHandlers.readReceipts()
+        } else if (request.resource === 'store-access-plan-preview') {
+          if (deps.accessPlanHandlers === undefined) return cloudRefusal('cloud-not-configured')
+          const store = createDesktopStoreClient(clientDeps(config.baseUrl, controller.signal, lease))
+          result = await deps.accessPlanHandlers.preview(request.code, store)
+        } else if (request.resource === 'connector-impact' || request.resource === 'knowledge-resource-tree') {
           const governance = createDesktopGovernanceClient(clientDeps(config.baseUrl, controller.signal, lease))
           const outcome = request.resource === 'connector-impact'
             ? await governance.impact(request.connectionId)
@@ -141,7 +155,13 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         if (!sameLease(lease) || deps.vault.identitySession()?.identityHandle !== identity || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
         const depsForCloud = clientDeps(config.baseUrl, controller.signal, lease)
         let result: unknown
-        if (action.action === 'knowledge-validate-range' || action.action === 'knowledge-query-preview'
+        if (action.action === 'store-access-plan-confirm' || action.action === 'store-access-plan-receipt-flush') {
+          if (deps.accessPlanHandlers === undefined) return cloudRefusal('cloud-not-configured')
+          const store = createDesktopStoreClient(depsForCloud)
+          result = action.action === 'store-access-plan-confirm'
+            ? await deps.accessPlanHandlers.confirm(action, store)
+            : await deps.accessPlanHandlers.flushReceipts(action.code, store)
+        } else if (action.action === 'knowledge-validate-range' || action.action === 'knowledge-query-preview'
           || action.action === 'operation-retry' || action.action === 'operation-reconcile') {
           const governance = createDesktopGovernanceClient(depsForCloud)
           const outcome = action.action === 'knowledge-validate-range' ? await governance.validateRange(action)
