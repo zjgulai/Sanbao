@@ -63,6 +63,28 @@ export const FORBIDDEN_TERMS = Object.freeze([
   '业务场景',
 ])
 
+/** D04-05 卖家脱敏契约全量 18 条正则规则（对齐 sage-d04-05-seller-sanitization-v1.json）。 */
+export const D04_05_FORBIDDEN_RULES = Object.freeze([
+  { id: 'RULE-STORE-ROUTE-CODE', pattern: /\bST-0[1-6]\b/u },
+  { id: 'RULE-DOMAIN-CODE', pattern: /\bD(?:0[1-9]|10)(?:-\d{2})?\b/u },
+  { id: 'RULE-SCENARIO-CODE', pattern: /\bSCN-[A-Z0-9-]+\b/u },
+  { id: 'RULE-BVS-CODE', pattern: /\bBVS-\d{2}\b/u },
+  { id: 'RULE-CVS-CODE', pattern: /\bCVS-\d{2}\b/u },
+  { id: 'RULE-KNOWLEDGE-TIER', pattern: /\bK[0-8](?:[–-]K[0-8])?\b/u },
+  { id: 'RULE-WORK-PACKAGE', pattern: /\bWP-[A-Z0-9-]+\b/u },
+  { id: 'RULE-OPERATING-SCOPE-IDENT', pattern: /\bOperatingScope\b/u },
+  { id: 'RULE-SPECIALIST-SEAT-ID', pattern: /\b(?:AGT-\d+|specialist-seat-\d+)\b/u },
+  { id: 'RULE-MANAGEMENT-SEAT-ID', pattern: /\bMGT-\d+\b/u },
+  { id: 'RULE-DUTY-SLOT-ID', pattern: /\b(?:DUTY-|SKILL-AGT-\d+-)[A-Z0-9-]*\b/u },
+  { id: 'RULE-PLATFORM-PKG-ID', pattern: /\bP-\d+\b/u },
+  { id: 'RULE-UNIFIED-DECISION-ID', pattern: /\bUD-\d+\b/u },
+  { id: 'RULE-ARCHITECTURE-GAP-ID', pattern: /\bGAP-\d+\b/u },
+  { id: 'RULE-LEGACY-AGENT-BRAND', pattern: /\b(?:SV-Agent|AD\s+Agent|AD-Growth)\b/u },
+  { id: 'RULE-INTERNAL-SOURCE-REPO', pattern: /\b(?:paper_to_skills|paper2skills)\b/iu },
+  { id: 'RULE-CLEANROOM-RED-SOURCE', pattern: /(?:\bBOS\b|\bSRC-015\b|众智之门)/u },
+  { id: 'RULE-REAL-ASIN-LITERAL', pattern: /\bB0[A-Z0-9]{8}\b/u },
+])
+
 /** 文案字典：整份字面量都是卖家可见文案。 */
 export const TERMINOLOGY_DICTIONARIES = Object.freeze([
   'ui/copy-catalog.ts',
@@ -156,6 +178,16 @@ export function extractVisibleCopy(source, options = {}) {
 export function containsTerm(text, term) {
   if (WORD_BOUNDARY_TERMS.has(term)) return new RegExp(`\\b${term}\\b`, 'u').test(text)
   return text.includes(term)
+}
+
+/** 匹配文本命中的所有 D04-05 脱敏规则。 */
+export function matchD0405Rules(text) {
+  const hits = []
+  for (const rule of D04_05_FORBIDDEN_RULES) {
+    const matched = rule.pattern.exec(text)
+    if (matched !== null) hits.push({ id: rule.id, matched: matched[0] })
+  }
+  return hits
 }
 
 /** T-W8-01: the skill-catalog and preset-connector copy surfaces. Wave 7's DOM sweep found
@@ -425,6 +457,12 @@ export function checkUiTerminology({ files, assets = [], assetIssues = [] }) {
           + '——技术标识只许进 data-reason 属性或默认折叠诊断区',
         )
       }
+      for (const hit of matchD0405Rules(fragment.text)) {
+        violations.push(
+          `卖家可见文案命中 D04-05 脱敏规则 [${hit.id}]「${hit.matched}」：${file.path}:${String(fragment.line)}（${fragment.kind}）→ ${fragment.text.slice(0, 70)}`
+          + '——技术标识只许进 data-reason 属性或默认折叠诊断区',
+        )
+      }
     }
   }
   for (const asset of assets) {
@@ -435,13 +473,19 @@ export function checkUiTerminology({ files, assets = [], assetIssues = [] }) {
         + '——技术标识只许进 data-reason 属性或默认折叠诊断区',
       )
     }
+    for (const hit of matchD0405Rules(asset.text)) {
+      violations.push(
+        `卖家可见资产文案命中 D04-05 脱敏规则 [${hit.id}]「${hit.matched}」：${asset.path}#${asset.field} → ${asset.text.slice(0, 70)}`
+        + '——技术标识只许进 data-reason 属性或默认折叠诊断区',
+      )
+    }
   }
   return {
     passed: violations.length === 0,
     violations,
     note: `扫描 ${String(files.length)} 个源文件（含 ${String(dictionaryCount)} 份文案字典）、${String(scannedFragments)} 段卖家可见文案，`
       + `${String(assets.length)} 个资产可见字段；`
-      + `${String(FORBIDDEN_TERMS.length)} 个禁用词；`
+      + `${String(FORBIDDEN_TERMS.length)} 个禁用词 + ${String(D04_05_FORBIDDEN_RULES.length)} 条 D04-05 脱敏规则；`
       + '白名单：data-reason 属性、[data-tech-detail="true"]、.sage-tech-detail-flat、代码标识符、IPC 通道名、路径、测试文件、资产技术字段（ID / skillId / installSpec / 状态枚举）',
   }
 }

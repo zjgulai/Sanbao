@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
+  D04_05_FORBIDDEN_RULES,
   FORBIDDEN_TERMS,
   checkUiTerminology,
   containsTerm,
@@ -206,6 +207,58 @@ test('A3 术语：大写专名按词边界匹配', () => {
   assert.equal(containsTerm('MCPX 连接', 'MCP'), false)
   assert.equal(containsTerm('Provider 不可用', 'Provider'), true)
   assert.equal(containsTerm('Providers 列表', 'Provider'), false)
+})
+
+test('A3 术语：D04-05 全量 18 条脱敏规则精准拦截卖家可见文案与资产，内部代码键不误报', () => {
+  assert.equal(D04_05_FORBIDDEN_RULES.length, 18)
+  const samples = [
+    ['RULE-STORE-ROUTE-CODE', '请前往 ST-03 我的能力页查看状态'],
+    ['RULE-DOMAIN-CODE', '隶属产研能力域 D04-05 目录导购'],
+    ['RULE-SCENARIO-CODE', '绑定场景 SCN-NEW-02 上架核验'],
+    ['RULE-BVS-CODE', '切入主价值流 BVS-02 新品验证'],
+    ['RULE-CVS-CODE', '触发支撑价值流 CVS-04 复核'],
+    ['RULE-KNOWLEDGE-TIER', '知识切片准入分层 K0-K8 校验通过'],
+    ['RULE-WORK-PACKAGE', '首波施工包 WP-D08-10 门禁'],
+    ['RULE-OPERATING-SCOPE-IDENT', '请先配置 OperatingScope 六维元组'],
+    ['RULE-SPECIALIST-SEAT-ID', '由专家席位 AGT-006 听澜与 specialist-seat-06 承接'],
+    ['RULE-MANAGEMENT-SEAT-ID', '上报管理席 MGT-001 汇总审批'],
+    ['RULE-DUTY-SLOT-ID', '职责槽 DUTY-AGT-004-01 与 SKILL-AGT-006-02 待补证'],
+    ['RULE-PLATFORM-PKG-ID', '依赖平台底座 P-10 数据迁移包'],
+    ['RULE-UNIFIED-DECISION-ID', '商业阈值待 UD-29 签署后解封'],
+    ['RULE-ARCHITECTURE-GAP-ID', '当前存在架构缺口 GAP-07 未闭合'],
+    ['RULE-LEGACY-AGENT-BRAND', '调用旧版 SV-Agent 与 AD-Growth 投放引擎'],
+    ['RULE-INTERNAL-SOURCE-REPO', '方法抽取自 paper_to_skills 候选库'],
+    ['RULE-CLEANROOM-RED-SOURCE', '引用 SRC-015 与 BOS 众智之门字段'],
+    ['RULE-REAL-ASIN-LITERAL', `对标竞品 ${'B0' + 'SYNTH009'} 评论转化表现`],
+  ]
+  assert.equal(samples.length, 18)
+  for (const [ruleId, sample] of samples) {
+    const jsxRes = checkUiTerminology({
+      files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: `<p>${sample}</p>` }],
+    })
+    assert.equal(jsxRes.passed, false, `JSX missing failure for ${ruleId}`)
+    assert.ok(jsxRes.violations.some((v) => v.includes(ruleId)), `JSX violation missing ${ruleId}: ${jsxRes.violations.join(' | ')}`)
+
+    const assetRes = checkUiTerminology({
+      files: [{ path: 'apps/sage-shell/src/product/app/desktop/x.tsx', text: '<p>正常文案</p>' }],
+      assets: [{ path: 'assets/experts/expert-registry.json', field: 'test.title', text: sample }],
+    })
+    assert.equal(assetRes.passed, false, `Asset missing failure for ${ruleId}`)
+    assert.ok(assetRes.violations.some((v) => v.includes(ruleId)), `Asset violation missing ${ruleId}`)
+  }
+
+  const cleanResult = checkUiTerminology({
+    files: [{
+      path: 'apps/sage-shell/src/product/app/desktop/x.tsx',
+      text: [
+        "const seatId = 'AGT-006'",
+        "const asins = ['" + 'B0' + "SYNTH009']",
+        '<p data-reason="GAP-07">消费者评论痛点与新品机会诊断（SKU-DEMO-01）</p>',
+        '<p>{seatId}</p>',
+      ].join('\n'),
+    }],
+  })
+  assert.equal(cleanResult.passed, true, cleanResult.violations.join(' | '))
 })
 
 test('A3 术语：字典文件识别', () => {

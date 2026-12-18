@@ -1,7 +1,7 @@
 {
   "schema": "sage.stitch-t09-baseline-render.v1",
   "kind": "stitch-sageos-2.7-baseline-render",
-  "createdAt": "2026-12-16T07:14:39.311Z",
+  "createdAt": "2026-12-18T20:30:27.419Z",
   "manifest": "docs/specs/stitch-27-viewport-manifest.json",
   "htmlRoot": "assets/stitch-design-system/baseline/2.7",
   "outDir": "tmp/stitch-baseline-27",
@@ -10,8 +10,8 @@
     "virtualTimeBudgetMs": 8000
   },
   "counts": {
-    "expected": 133,
-    "rendered": 133,
+    "expected": 135,
+    "rendered": 135,
     "reused": 130,
     "failed": 0
   },
@@ -863,6 +863,15 @@
       "reused": true
     },
     {
+      "screenId": "node_4784693639263714198",
+      "width": 1280,
+      "height": 884,
+      "sourceSha256": "2f8081d39d60ba3dbbb54abd5541322e2d2d8641f09e60b5bf02c2ad06a60d03",
+      "pngBytes": 197024,
+      "sha256": "a6c0c389d1123ad5350b2347bb43cf993bba33f3e5441b3a213ef18ff8f70f83",
+      "reused": false
+    },
+    {
       "screenId": "node_5121386754694372002",
       "width": 1280,
       "height": 884,
@@ -1194,6 +1203,15 @@
       "pngBytes": 164055,
       "sha256": "203ce3476efe25b771d73acc9ee83d6d9f0850893a04e51a73a2160bf2fbf888",
       "reused": true
+    },
+    {
+      "screenId": "node_9717099689750724769",
+      "width": 1280,
+      "height": 1024,
+      "sourceSha256": "e9f902fa7725b1cb626173b7d13a35defbce1e00b29bf49e1dbbb9b77fa175a1",
+      "pngBytes": 203391,
+      "sha256": "43128c868dc4d82ee47fffc46fa7ce50eb8bbe4464fead1ba83028b7eed577ce",
+      "reused": false
     },
     {
       "screenId": "node_9733174585120973167",

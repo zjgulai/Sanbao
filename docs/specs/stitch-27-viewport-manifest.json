@@ -4,14 +4,14 @@
   "createdAt": "2026-12-16",
   "source": "docs/specs/stitch-27-baseline-index.json → screens[].viewport（取自 Stitch list_screens 的 screen.width / screen.height）",
   "counts": {
-    "expected": 133,
+    "expected": 135,
     "distinctViewports": 7
   },
   "viewports": [
     {
       "width": 1280,
       "height": 884,
-      "count": 108
+      "count": 109
     },
     {
       "width": 1440,
@@ -21,7 +21,7 @@
     {
       "width": 1280,
       "height": 1024,
-      "count": 7
+      "count": 8
     },
     {
       "width": 800,
@@ -576,6 +576,14 @@
     "node_9176546572798071954": {
       "width": 1280,
       "height": 884
+    },
+    "node_4784693639263714198": {
+      "width": 1280,
+      "height": 884
+    },
+    "node_9717099689750724769": {
+      "width": 1280,
+      "height": 1024
     }
   }
 }

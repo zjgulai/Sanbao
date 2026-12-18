@@ -27,11 +27,11 @@
       "bytes": 17173
     }
   },
-  "fetchedAt": "2026-12-15T21:06:29.011Z",
+  "fetchedAt": "2026-12-18T20:30:27.419Z",
   "counts": {
-    "expected": 133,
-    "synced": 133,
-    "pending": 133,
+    "expected": 135,
+    "synced": 135,
+    "pending": 135,
     "implementing": 0,
     "verified": 0,
     "waived": 0,
@@ -2830,6 +2830,48 @@
         "verdict": null
       },
       "sourcePath": "assets/stitch-design-system/baseline/2.7/node_9176546572798071954.html"
+    },
+    {
+      "screenId": "node_4784693639263714198",
+      "title": "App端 · A08f 会话确定性业务核算卡（四大跨境核算器契约）",
+      "viewport": {
+        "width": 1280,
+        "height": 884
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "2f8081d39d60ba3dbbb54abd5541322e2d2d8641f09e60b5bf02c2ad06a60d03",
+      "normalizedSha256": "51e574a2cced10e4b2d3405cdba93be520b33ce708ccd490506a2c6c3d218e0d",
+      "screenOnlySha256": "59238185e608e7fde4a0d57cd5cc2a03e0c7b56b51711b857922dcc357154fb9",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_4784693639263714198.html"
+    },
+    {
+      "screenId": "node_9717099689750724769",
+      "title": "App端 · A20c 扩展管理 › Store 接入计划核验与四态回执抽屉（ADR-0687）",
+      "viewport": {
+        "width": 1280,
+        "height": 1024
+      },
+      "deviceType": "DESKTOP",
+      "rawSha256": "e9f902fa7725b1cb626173b7d13a35defbce1e00b29bf49e1dbbb9b77fa175a1",
+      "normalizedSha256": "dcedf6ae3c99562016a3ad0bbf3bc6ddb326224a69ecd3098dae87300ea35b9f",
+      "screenOnlySha256": "02f75658cff3dbf8c8110a4896870fe319b80ee50a77f450a8f0dc2e20a867b9",
+      "shared": {
+        "tailwindConfig": "fcde30ac8ddfc73d312ee02075cc1bdea27ed6a9bf9c00d419620bdd0963b791",
+        "craftCss": "c7bad44367994e8ae9957c9febd7dc3c7eb0b678dcca9327d0f9df5c7504b540"
+      },
+      "contract": {
+        "status": "pending",
+        "verdict": null
+      },
+      "sourcePath": "assets/stitch-design-system/baseline/2.7/node_9717099689750724769.html"
     }
   ]
 }

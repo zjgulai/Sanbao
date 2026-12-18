@@ -933,7 +933,7 @@ const CHECKS = [
     name: 'stitch-baseline-integrity',
     remediation:
       'Stitch SageOS 2.7 视觉基线完整性：索引 docs/specs/stitch-27-baseline-index.json 必须可达且形状正确；'
-      + 'PIN（项目 id / 端点 / designMd sha / 归一化口径版本 / 屏数 133）必须与门禁常量一致；'
+      + 'PIN（项目 id / 端点 / designMd sha / 归一化口径版本 / 屏数 135）必须与门禁常量一致；'
       + '每屏落盘的 raw HTML 必须存在且字节与 sha256 与索引相符；门禁现场重算归一化，其 sha256 必须与索引相符且幂等；'
       + '基线目录与索引登记必须双向相等（多一个或少一个都判红）；索引与资产里不得出现 API key / 本机绝对路径 / file:// / ~/。'
       + '红了先分清两类：① 内容漂移（重新拉基线并复核差异）；② 期望值被换（索引或 PIN 被动过）。'
@@ -958,10 +958,10 @@ const CHECKS = [
   {
     name: 'stitch-visual-parity',
     remediation:
-      'T-09/T-10 离线证据与验收契约：docs/specs/stitch-27-viewport-manifest.json 必须与基线索引 133 屏双向一致（缺/多都红），13 页 suite 与出货壳层 sweepPages 一致；'
-      + '每屏 viewport 必须等于索引 viewport；viewports 汇总桶必须与现场一致且合计 133；'
+      'T-09/T-10 离线证据与验收契约：docs/specs/stitch-27-viewport-manifest.json 必须与基线索引 135 屏双向一致（缺/多都红），13 页 suite 与出货壳层 sweepPages 一致；'
+      + '每屏 viewport 必须等于索引 viewport；viewports 汇总桶必须与现场一致且合计 135；'
       + 'contract.status 必须在允许集合内且 counts 各桶与现场一致；'
-      + '全量基准渲染读数必须覆盖 133 屏、源摘要等于 rawSha256、尺寸/sha256/bytes 合法且 counts.failed=0；'
+      + '全量基准渲染读数必须覆盖 135 屏、源摘要等于 rawSha256、尺寸/sha256/bytes 合法且 counts.failed=0；'
       + '5 屏试点与 13 页实机证据 summary 必须覆盖固定 suite 全量、每张 PNG 真实存在且 sha256/bytes/尺寸一致、compare grid=12 threshold=0.9 冻结、verdict↔退出码一致、'
       + 'compare 区域计数/路径与 summary 完全一致、createdAt 合法；'
       + 'T-10：仅 appPageMatch=exact 的读数构成状态验收；verified 必须有最近有效 passed 读数（page/approximate 不构成验收），waived 必须有 waiver.owner/reason 与已有 decisionRef，contract.verdict 必须等于最近有效读数 verdict。'
