@@ -374,6 +374,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
     case '编排视图':
       return <OrchestrationPage
         navigate={navigate}
+        {...(session !== undefined ? { onReturnToSession: () => { setComposeNew(false); setPage('新任务') } } : {})}
         initialDraft={pendingPlaybookDraft}
         onConsumedDraft={() => setPendingPlaybookDraft(null)}
         {...(state.kind === 'read' && state.playbooks?.state === 'read' ? { playbooks: state.playbooks.playbooks } : {})}

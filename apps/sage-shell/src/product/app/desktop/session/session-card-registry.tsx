@@ -13,6 +13,7 @@ import { SessionArtifactCard, SessionArtifactGroup, type SessionArtifactNode } f
 import { BusinessActionGroup } from './BusinessActionGroup.js'
 import { CommerceDiagnosticsCard } from './CommerceDiagnosticsCard.js'
 import { DeterministicCalculatorCard } from './DeterministicCalculatorCard.js'
+import { SessionSentimentWorkflowCard } from './session-sentiment-workflow-card.js'
 import { MarketInsightsCard } from './MarketInsightsCard.js'
 import { ReviewReportsSection } from './review-reports-section.js'
 import { ModelQueueCard } from './session-control-sections.js'
@@ -192,6 +193,9 @@ export function renderNode(node: ConversationNode, ctx: RenderNodeContext = {}):
         {...(ctx.onApplyContentReview === undefined ? {} : { onApplyContentReview: ctx.onApplyContentReview })} />
     case 'deterministic-calculator':
       return <DeterministicCalculatorCard card={node.card} />
+    case 'store-sentiment':
+      return <SessionSentimentWorkflowCard card={node.card}
+        {...(ctx.onSelectSuggestion === undefined ? {} : { onSuggest: ctx.onSelectSuggestion })} />
     case 'user':
       return ctx.renderUser === undefined ? null : ctx.renderUser(node)
     case 'answer':

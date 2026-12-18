@@ -672,22 +672,36 @@ export * from './matter/domain-actions.js'
 export interface DesktopSubRun {
   readonly sessionId: string
   readonly toolCallId: string
-  readonly state: 'running' | 'completed' | 'failed' | 'unreadable'
+  readonly state: 'queued' | 'running' | 'completed' | 'failed' | 'unreadable'
   readonly excerpt: string | null
+  readonly expertAlias?: string | null
+  readonly stageLabel?: string | null
+  readonly durationMs?: number | null
 }
 
 export type DesktopSubRuns =
   | { readonly state: 'read'; readonly parentSessionId: string; readonly subRuns: readonly DesktopSubRun[] }
   | { readonly state: 'unavailable'; readonly code: string }
 
-const SUB_RUN_STATES = ['running', 'completed', 'failed', 'unreadable'] as const
+const SUB_RUN_STATES = ['queued', 'running', 'completed', 'done', 'failed', 'unreadable'] as const
 
 function parseSubRun(input: unknown): DesktopSubRun | null {
   if (!isRecord(input) || typeof input.sessionId !== 'string' || input.sessionId === '') return null
   if (typeof input.toolCallId !== 'string') return null
   if (typeof input.state !== 'string' || !(SUB_RUN_STATES as readonly string[]).includes(input.state)) return null
   if (input.excerpt !== null && typeof input.excerpt !== 'string') return null
-  return { sessionId: input.sessionId, toolCallId: input.toolCallId, state: input.state as DesktopSubRun['state'], excerpt: input.excerpt }
+  const normalizedState: DesktopSubRun['state'] = input.state === 'done'
+    ? 'completed'
+    : (input.state as DesktopSubRun['state'])
+  return {
+    sessionId: input.sessionId,
+    toolCallId: input.toolCallId,
+    state: normalizedState,
+    excerpt: input.excerpt,
+    ...(typeof input.expertAlias === 'string' && input.expertAlias.trim() !== '' ? { expertAlias: input.expertAlias.trim() } : {}),
+    ...(typeof input.stageLabel === 'string' && input.stageLabel.trim() !== '' ? { stageLabel: input.stageLabel.trim() } : {}),
+    ...(typeof input.durationMs === 'number' && Number.isFinite(input.durationMs) && input.durationMs >= 0 ? { durationMs: input.durationMs } : {}),
+  }
 }
 
 export async function fetchSessionSubRuns(): Promise<DesktopSubRuns> {

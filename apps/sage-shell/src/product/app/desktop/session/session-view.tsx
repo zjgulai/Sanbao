@@ -26,7 +26,7 @@ import { useSessionSuggestions } from './use-session-suggestions.js'
 import { useSideChatLocalState } from './side-chat-local-state.js'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews, DesktopUsage } from '../client/client.js'
+import type { DesktopAcceptance, DesktopArtifacts, DesktopReadoutKnowledge, DesktopReviews, DesktopUsage } from '../client/client.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopJobs, DesktopModelQueue, DesktopPendingItem, DesktopPlans, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import type { DesktopTurnStream } from './session-turns.js'
 import type { ContentReviewReportDTO, DiagnosticAction } from '../../../../domain/evo-contracts.js'
@@ -150,6 +150,9 @@ export interface DesktopSessionViewProps {
   readonly initialWorkflowIntakeTitle?: string | null
   readonly usage?: DesktopUsage
   readonly onOpenBilling?: () => void
+  readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly onOpenConnectors?: () => void
+  readonly companionInitialUrl?: string
 }
 
 export { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection }
@@ -164,6 +167,7 @@ export function DesktopSessionView({
   onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onApplyContentReview, onRetryTurn, onConfigureModels, onOpenOrchestration, onStopExecution, initialWorkflowIntakeTitle = null, usage, onOpenBilling,
+  readoutKnowledge, onOpenConnectors, companionInitialUrl,
   dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft,
 }: DesktopSessionViewProps): ReactNode {
   const [railClosed, setRailClosed] = useState(() => consumeUiChromeRecoveryField('rightRailClosed') ?? true)
@@ -185,6 +189,7 @@ export function DesktopSessionView({
   const sideChatOpener = useRef<{ node: HTMLElement | null; matterRef: string | undefined } | null>(null)
   const openSideChat = (opener?: HTMLElement) => {
     if (!sideChatLocal.isCurrent()) return
+    preserveScrollBeforeLayout()
     const active = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     sideChatOpener.current = { node: active?.closest('.reply-more-wrap')?.querySelector<HTMLElement>('button[aria-label="更多回复操作"]') ?? active, matterRef }
     setRailClosed(false)
@@ -304,17 +309,20 @@ export function DesktopSessionView({
     return () => { cancelled = true }
   }, [sessionId, execution, hasSubagentClue])
 
+  const railVisibleForLock = !railClosed
   const {
     scrollerRef: scroller,
     transcriptEndRef: transcriptEnd,
     showScrollBottom,
     measureDistance,
     markAnchoredBottom,
+    preserveScrollBeforeLayout,
   } = useSessionScrollLock({
     matterRef,
     messages,
     streaming,
     turnsLength: turnStreams.length,
+    layoutDeps: [railVisibleForLock, sideChatDrawerOpen, sideChatOpenTick, artifacts?.preview.state],
   })
 
   const lastAssistantIndex = (() => {
@@ -499,14 +507,23 @@ export function DesktopSessionView({
     <header className="session-header">
       <SessionTitleEdit title={title} {...(matterRef === undefined ? {} : { matterRef })} {...(onTitleCommit === undefined ? {} : { onCommit: onTitleCommit })} {...(onSuggest === undefined ? {} : { onNote: (text: string) => setReplyNote(text) })} />
       <SessionHeaderState state={state} label={label} {...(agentPreset === undefined ? {} : { agentPreset })} />
+      {onOpenOrchestration !== undefined
+        ? <div className="sage-session-mode-switch" role="tablist" aria-label="会话视图切换">
+          <button type="button" role="tab" aria-selected="true" className="sage-session-mode-tab" data-mode="chat">对话</button>
+          <button type="button" role="tab" aria-selected="false" className="sage-session-mode-tab" data-mode="orchestration" aria-label="切换至编排视图" onClick={onOpenOrchestration}>编排</button>
+        </div>
+        : null}
       {workflowSteps !== null ? <span className="sage-rail-progress-pill" data-narrow-progress="true">{`运行进度 ${String(workflowDoneCount)}/4`}</span> : null}
       <button type="button" className="text-button side-panel-toggle" aria-label="侧面板"
         aria-pressed={railVisible} data-attention={railAttention ? 'true' : undefined}
-        onClick={() => setRailClosed((value) => {
-          const next = !value
-          if (next) autopen.markManuallyClosed()
-          return next
-        })}>侧面板{railAttention ? <span className="rail-attention-dot" aria-hidden="true" /> : null}</button>
+        onClick={() => {
+          preserveScrollBeforeLayout()
+          setRailClosed((value) => {
+            const next = !value
+            if (next) autopen.markManuallyClosed()
+            return next
+          })
+        }}>侧面板{railAttention ? <span className="rail-attention-dot" aria-hidden="true" /> : null}</button>
     </header>
     {previewActive ? <div ref={previewToolbar} className="session-preview-toolbar">
       <ArtifactPreviewControls artifacts={artifacts} onArtifactClose={onArtifactClose} onArtifactFullscreen={onArtifactFullscreen} onArtifactWindow={onArtifactWindow} />
@@ -573,8 +590,8 @@ export function DesktopSessionView({
           {...(lastUserPrompt !== null && onRetryTurn !== undefined ? { onRegenerate: () => { onRetryTurn(lastUserPrompt) } } : {})}
           {...(onOpenExternal === undefined ? {} : { onOpenExternal })}
           {...(onArtifactOpen === undefined ? {} : {
-            onArtifactPreview: (id) => { setRailClosed(false); void onArtifactOpen(id) },
-            onArtifactOpen: (id) => { void onArtifactOpen(id) },
+            onArtifactPreview: (id) => { preserveScrollBeforeLayout(); setRailClosed(false); void onArtifactOpen(id) },
+            onArtifactOpen: (id) => { preserveScrollBeforeLayout(); void onArtifactOpen(id) },
           })}
           {...(onVerifyQueue === undefined ? {} : { onVerifyQueue })}
           {...(onApprovalWithdraw === undefined ? {} : { onApprovalWithdraw })}
@@ -594,6 +611,9 @@ export function DesktopSessionView({
           {...(onStopExecution === undefined ? {} : { onStopExecution })}
           {...(usage === undefined ? {} : { usage })}
           {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
+          {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+          {...(onOpenConnectors === undefined ? {} : { onOpenConnectors })}
+          {...(replyError === undefined ? {} : { replyErrorCode: replyError.code })}
           {...(workflowIntakeTitle === null ? {} : { workflowIntakeTitle, onDismissWorkflowIntake: () => setWorkflowIntakeTitle(null) })}
         />
         {fallbackDockVisible
@@ -629,7 +649,7 @@ export function DesktopSessionView({
           materialsContent={<MaterialsSection {...(attachments === undefined ? {} : { attachments })} />}
           {...(attachments !== undefined && attachments.state === 'read' ? { materialsCount: attachments.items.length } : {})}
           {...(effectiveParticipants === undefined ? {} : { participants: effectiveParticipants })}
-          {...(companionBrowserEnabled === true ? { companionBrowser: <SessionCompanionBrowserPanel {...(onSuggest === undefined ? {} : { onInsertExcerpt: (txt) => onSuggest(txt, true) })} /> } : {})}
+          {...(companionBrowserEnabled === true ? { companionBrowser: <SessionCompanionBrowserPanel {...(companionInitialUrl === undefined ? {} : { initialUrl: companionInitialUrl })} {...(onSuggest === undefined ? {} : { onInsertExcerpt: (txt) => onSuggest(txt, true) })} /> } : {})}
           {...(turnStatusNodes.length > 0 ? {
             trajectory: <ul className="workspace-list sage-turn-trajectory" aria-label="执行轨迹">
               {turnStatusNodes.map((item) => <li className="matter-row" key={item.key} data-turn={item.turn === null ? undefined : String(item.turn)}>

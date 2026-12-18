@@ -404,7 +404,7 @@ export function ExtensionsPage({ controller, initialTab, accessPlanTrigger, onRe
     />
     {returnToSession
       ? <div className="sg-global-notice" role="status" data-return-to-session="true">
-        <span>完成连接授权后，可回到原会话继续。</span>
+        <span>已就绪 · 点击返回原会话继续执行</span>
         <button type="button" className="text-button" aria-label="返回原会话"
           onClick={() => { writeSessionWindowBag({ sageReturnToSession: null }); setReturnToSession(false); onReturnToSession?.() }}>返回原会话</button>
       </div>

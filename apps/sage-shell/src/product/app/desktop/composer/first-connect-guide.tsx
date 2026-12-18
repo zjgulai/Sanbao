@@ -30,7 +30,7 @@ export function FirstConnectGuide({ expert, readoutKnowledge, onOpenConnectors }
     <span className="sg-badge">首次需要店铺数据</span>
     <div>
       <strong>先连接：{names}</strong>
-      <p>「{expert.alias}」的岗位默认库推荐了这些连接，但当前尚未接入。连接后回到原会话继续，不需要重新交办。</p>
+      <p>所需只读权限：仅读取商品目录、买家评论与订单指标，不会修改线上店铺配置。「{expert.alias}」推荐先接入后再继续执行，授权完成后可一键返回原会话。</p>
     </div>
     <button type="button" className="primary-button" aria-label="去连接器授权"
       onClick={() => { writeSessionWindowBag({ sageReturnToSession: true }); onOpenConnectors() }}>去连接器</button>

@@ -47,6 +47,14 @@ export function businessCardNodesOf(result: DesktopToolResult, turn: number | nu
       card: card.card,
     }]
   }
+  if (card.kind === 'store-sentiment') {
+    return [{
+      kind: 'store-sentiment',
+      key: `store-sentiment:tool:${result.resultId}`,
+      turn,
+      card: card.card,
+    }]
+  }
   // The knowledge-coverage summary renders as the flat process section
   // (`KnowledgeCoverageSection`), not as a conversation card; `session-view` reads the same slot.
   return []

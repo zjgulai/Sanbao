@@ -15,6 +15,7 @@ import type {
   DiagnosticAction,
   KnowledgeCoverageSummaryDTO,
   MarketInsightItemDTO,
+  StoreSentimentSessionCardDTO,
 } from '../domain/evo-contracts.js'
 import type {
   ProjectionReadAdmissionResult,
@@ -4421,6 +4422,7 @@ export type ToolResultBusinessCard =
   | { readonly kind: 'content-review', readonly report: ContentReviewReportDTO }
   | { readonly kind: 'knowledge-coverage', readonly coverage: KnowledgeCoverageSummaryDTO }
   | { readonly kind: 'deterministic-calculator', readonly card: DeterministicCalculatorCardDTO }
+  | { readonly kind: 'store-sentiment', readonly card: StoreSentimentSessionCardDTO }
 
 /** T-W6-01: a business action prepared for the controlled approval flow. The intent stays the
  *  backend whitelist enum; the payload never crosses to the card surface. */

@@ -7,6 +7,7 @@ export interface UseSessionScrollLockInput {
   readonly messages: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[]
   readonly streaming: string | null
   readonly turnsLength: number
+  readonly layoutDeps?: readonly unknown[]
 }
 
 export interface SessionScrollLockController {
@@ -16,6 +17,7 @@ export interface SessionScrollLockController {
   readonly measureDistance: (node: HTMLDivElement, end: HTMLElement) => number
   readonly markAnchoredBottom: () => void
   readonly scrollRailPreservingFocus: () => void
+  readonly preserveScrollBeforeLayout: () => void
 }
 
 export function useSessionScrollLock({
@@ -23,10 +25,12 @@ export function useSessionScrollLock({
   messages,
   streaming,
   turnsLength,
+  layoutDeps = [],
 }: UseSessionScrollLockInput): SessionScrollLockController {
   const scroller = useRef<HTMLDivElement | null>(null)
   const transcriptEnd = useRef<HTMLDivElement | null>(null)
   const anchored = useRef(true)
+  const lockedScrollTopRef = useRef<number | null>(null)
   const scrollMemoryRef = useRef<Map<string, { readonly scrollTop: number; readonly anchored: boolean }>>(new Map())
   const activeScrollMatterRef = useRef<string | undefined>(matterRef)
   activeScrollMatterRef.current = matterRef
@@ -51,13 +55,28 @@ export function useSessionScrollLock({
     const saved = scrollMemoryRef.current.get(matterRef)
     if (saved !== undefined) {
       anchored.current = saved.anchored
+      lockedScrollTopRef.current = saved.anchored ? null : saved.scrollTop
       node.scrollTop = saved.scrollTop
       setShowScrollBottom(!saved.anchored)
     } else {
       anchored.current = true
+      lockedScrollTopRef.current = null
       setShowScrollBottom(false)
     }
   }, [matterRef])
+
+  useLayoutEffect(() => {
+    const node = scroller.current
+    if (node === null || anchored.current) return
+    const saved = activeScrollMatterRef.current !== undefined
+      ? scrollMemoryRef.current.get(activeScrollMatterRef.current)
+      : undefined
+    const target = lockedScrollTopRef.current ?? saved?.scrollTop
+    if (typeof target === 'number' && Math.abs(node.scrollTop - target) > 1) {
+      node.scrollTop = target
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...layoutDeps])
 
   useEffect(() => {
     const node = scroller.current
@@ -70,6 +89,7 @@ export function useSessionScrollLock({
       const dist = measure(node, end).distancePx
       const isAnchored = nextAnchorState(anchored.current, dist)
       anchored.current = isAnchored
+      lockedScrollTopRef.current = isAnchored ? null : node.scrollTop
       const nextShow = !isAnchored && dist > 80
       setShowScrollBottom((prev) => (prev === nextShow ? prev : nextShow))
       const key = activeScrollMatterRef.current
@@ -119,13 +139,22 @@ export function useSessionScrollLock({
     if (node === null || end === null || !sent) return
     anchored.current = true
     node.scrollTop = followTargetScrollTop({ scrollTop: node.scrollTop, distancePx: measure(node, end).distancePx })
+    lockedScrollTopRef.current = null
   }, [messages])
 
   useEffect(() => {
     const node = scroller.current
     const end = transcriptEnd.current
     if (node === null || end === null || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => followIfAnchored(node, end))
+    const observer = new ResizeObserver(() => {
+      if (anchored.current) {
+        followIfAnchored(node, end)
+        return
+      }
+      if (lockedScrollTopRef.current !== null && Math.abs(node.scrollTop - lockedScrollTopRef.current) > 1) {
+        node.scrollTop = lockedScrollTopRef.current
+      }
+    })
     observer.observe(node)
     const transcript = node.querySelector('.message-scroll')
     if (transcript instanceof HTMLElement) observer.observe(transcript)
@@ -133,13 +162,27 @@ export function useSessionScrollLock({
     return () => observer.disconnect()
   }, [])
 
+  const preserveScrollBeforeLayout = (): void => {
+    const node = scroller.current
+    const end = transcriptEnd.current
+    if (node === null || end === null) return
+    const dist = measure(node, end).distancePx
+    if (dist > 24 || !anchored.current) {
+      anchored.current = false
+      lockedScrollTopRef.current = node.scrollTop
+      if (activeScrollMatterRef.current !== undefined) {
+        scrollMemoryRef.current.set(activeScrollMatterRef.current, { scrollTop: node.scrollTop, anchored: false })
+      }
+    }
+  }
+
   const scrollRailPreservingFocus = (): void => {
     const node = scroller.current
     if (node === null || anchored.current) return
     const saved = activeScrollMatterRef.current !== undefined
       ? scrollMemoryRef.current.get(activeScrollMatterRef.current)
       : undefined
-    const targetTop = saved?.scrollTop ?? node.scrollTop
+    const targetTop = lockedScrollTopRef.current ?? saved?.scrollTop ?? node.scrollTop
     node.scrollTop = targetTop
   }
 
@@ -148,7 +191,8 @@ export function useSessionScrollLock({
     transcriptEndRef: transcriptEnd,
     showScrollBottom,
     measureDistance: (node, end) => measure(node, end).distancePx,
-    markAnchoredBottom: () => { anchored.current = true; setShowScrollBottom(false) },
+    markAnchoredBottom: () => { anchored.current = true; lockedScrollTopRef.current = null; setShowScrollBottom(false) },
     scrollRailPreservingFocus,
+    preserveScrollBeforeLayout,
   }
 }

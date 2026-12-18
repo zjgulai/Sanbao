@@ -27,6 +27,7 @@ export interface StoreRunPanelProps {
   readonly run: StoreRunView | null
   readonly busy: boolean
   readonly message: string | null
+  readonly initialProductRef?: string
   readonly onEstimate: (productRef: string, days: 30 | 90) => void
   readonly onQuote: (productRef: string, days: 30 | 90) => void
   readonly onStart: (quoteId: string) => void
@@ -47,27 +48,27 @@ const ESTIMATE_STATE_TEXT: Record<StoreEstimate['state'], string> = {
   unavailable: '本机尚未接通评论量预估',
 }
 
-/** A05/A05b: product → review window → confirmed quote. The estimate never blocks step 3. */
-function QuoteSteps({ estimate, quote, busy, message, onEstimate, onQuote, onStart }: StoreRunPanelProps): ReactNode {
-  const [productRef, setProductRef] = useState('')
+/** A05/A05b/A05c: product → review window → confirmed quote. The estimate never blocks step 3. */
+function QuoteSteps({ estimate, quote, busy, message, initialProductRef = '', onEstimate, onQuote, onStart }: StoreRunPanelProps): ReactNode {
+  const [productRef, setProductRef] = useState(initialProductRef)
   const [days, setDays] = useState<30 | 90>(90)
   const reminder = estimateReminder(estimate)
   const canQuote = productRef.trim() !== '' && !busy
   return (
     <section className="sage-store-quote" data-testid="store-sentiment-quote">
       <header className="sage-store-quote__head">
-        <h2>用户情绪分析</h2>
-        <p>三步确认：Amazon 商品 → 评论时间窗 → 报价确认。只有 Amazon 有效评论计入样本。</p>
+        <h2>用户情绪分析 · 主责：听澜</h2>
+        <p>三步确认：Amazon 商品（自动变体清洗）→ 评论时间窗 → 报价确认。只有 Amazon 有效评论计入样本。</p>
       </header>
       <ol className="sage-store-quote__steps">
         <li data-step="product" data-complete={productRef.trim() === '' ? 'false' : 'true'}>
           <label>
-            <span>第 1 步 · Amazon 商品链接或 ASIN</span>
+            <span>第 1 步 · Amazon 商品链接或编码（含变体自动清洗）</span>
             <input
               value={productRef}
               onChange={(event) => { setProductRef(event.target.value) }}
-              placeholder="https://www.amazon.com/dp/… 或 10 位 ASIN"
-              aria-label="Amazon 商品链接或 ASIN"
+              placeholder="https://www.amazon.de/dp/SYN0000204 或 10 位编码"
+              aria-label="Amazon 商品链接或编码"
             />
           </label>
         </li>
@@ -100,7 +101,7 @@ function QuoteSteps({ estimate, quote, busy, message, onEstimate, onQuote, onSta
               : ESTIMATE_STATE_TEXT[estimate.state]}
           </p>
           {reminder === null ? null : (
-            <p className="sage-store-quote__reminder" role="status">
+            <p className="sage-store-quote__reminder" data-tone="warning" role="status">
               {reminder}
               {estimate.state === 'ok' && estimate.suggest90Days ? (
                 <button
@@ -127,9 +128,20 @@ function QuoteSteps({ estimate, quote, busy, message, onEstimate, onQuote, onSta
                 {' · '}
                 {quote.unitPrice} credits / 份
               </p>
-              <button type="button" disabled={busy} onClick={() => { onStart(quote.quoteId) }}>
-                确认并开始
-              </button>
+              {quote.blocked && !quote.beta ? (
+                <button
+                  type="button"
+                  className="plugin-uninstall-locked"
+                  disabled
+                  title="当前非内测白名单账号，正式计费通道准备中"
+                >
+                  准备中
+                </button>
+              ) : (
+                <button type="button" className="primary-button" disabled={busy} onClick={() => { onStart(quote.quoteId) }}>
+                  确认并开始
+                </button>
+              )}
             </div>
           )}
         </li>

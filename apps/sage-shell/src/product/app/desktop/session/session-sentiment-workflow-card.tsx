@@ -1,0 +1,348 @@
+import { useState, type ReactNode } from 'react'
+import type { StoreSentimentSessionCardDTO } from '../../../../domain/evo-contracts.js'
+import {
+  DELIVERABLE_LABELS,
+  EXPERT_HANDOFFS,
+  appealOpen,
+  chargeText,
+  copyUnlocked,
+  estimateReminder,
+  sampleNotice,
+  type StoreDraftView,
+  type StoreEstimate,
+  type StoreRunView,
+} from '../extensions/store-run-contract.js'
+import { Icon } from '../ui/icons.js'
+
+const DELIVERABLE_FILES: ReadonlyArray<{ readonly kind: 'report' | 'reviews' | 'topics'; readonly filename: string; readonly summary: string }> = [
+  { kind: 'report', filename: 'SYN0000204-sentiment-report.md', summary: '结构化洞察报告 · 含正负向归因与行动建议' },
+  { kind: 'reviews', filename: 'SYN0000204-clean-reviews.csv', summary: '清洗后有效评论明细（已去重与变体归一）' },
+  { kind: 'topics', filename: 'SYN0000204-topic-coding.csv', summary: '主题编码明细表（带引用行号与原句锚点）' },
+]
+
+export function SessionSentimentWorkflowCard({
+  card,
+  onSuggest,
+}: {
+  readonly card: StoreSentimentSessionCardDTO
+  readonly onSuggest?: ((text: string) => void) | undefined
+}): ReactNode {
+  const [productRef, setProductRef] = useState(card.productRef || 'SYN0000204')
+  const [days, setDays] = useState<30 | 90>(card.days)
+  const [betaEligible, setBetaEligible] = useState(card.betaEligible)
+  const [phase, setPhase] = useState<'quote' | 'result'>(card.mode)
+  const [sampleTierMode, setSampleTierMode] = useState<'ok' | 'low' | 'insufficient'>(
+    card.sampleTier ?? (card.estimatedReviews !== null && card.estimatedReviews < 30 ? 'insufficient' : 'ok'),
+  )
+  const [safeReplaced, setSafeReplaced] = useState(card.initialSafeReplaced === true)
+  const [note, setNote] = useState<string | null>(null)
+
+  const currentEstimated = days === 90 && card.estimatedReviews !== null && card.estimatedReviews < 30
+    ? 68
+    : card.estimatedReviews
+  const estimate: StoreEstimate = currentEstimated === null
+    ? { state: 'unavailable' }
+    : {
+        state: 'ok',
+        estimatedReviews: currentEstimated,
+        tier: currentEstimated <= 29 ? 'insufficient' : currentEstimated <= 49 ? 'low' : 'ok',
+        suggest90Days: currentEstimated < 30 && days === 30,
+      }
+  const reminder = estimateReminder(estimate)
+
+  const effectiveSampleSize = sampleTierMode === 'insufficient' ? 24 : sampleTierMode === 'low' ? 38 : (card.sampleSize ?? 68)
+  const effectiveRun: StoreRunView = {
+    runId: card.runId ?? 'RUN-SYN-0204',
+    state: sampleTierMode === 'insufficient' ? 'failed' : (card.runState ?? 'delivered'),
+    sampleSize: effectiveSampleSize,
+    sampleTier: sampleTierMode,
+    failureCode: sampleTierMode === 'insufficient' ? 'SAMPLE_INSUFFICIENT' : '',
+    charged: sampleTierMode === 'insufficient' || betaEligible ? 0 : (card.charged ?? card.maxCredits),
+    beta: betaEligible,
+    appealDeadline: card.appealDeadline ?? new Date(Date.now() + 3 * 86_400_000).toISOString(),
+    deliverables: sampleTierMode === 'insufficient'
+      ? []
+      : DELIVERABLE_FILES.map((item, idx) => ({
+          kind: item.kind,
+          filename: item.filename,
+          size: 4096 * (idx + 1),
+          url: `data:text/plain;charset=utf-8,${encodeURIComponent(item.filename)}`,
+        })),
+  }
+  const notice = sampleNotice(effectiveRun)
+  const canAppeal = appealOpen(effectiveRun, new Date())
+  const gatedDraft: StoreDraftView = {
+    draftId: 'draft-lvh-01',
+    insightKey: 'listing',
+    expertId: 'AGT-005',
+    state: safeReplaced ? 'reviewed_ready' : 'lvh_reviewing',
+    title: '五点卖点安全改写稿',
+    canCopy: safeReplaced,
+  }
+  const unlocked = copyUnlocked(gatedDraft)
+
+  return (
+    <section
+      className="sage-chat-card-l2 sage-sentiment-session-card"
+      data-node-kind="store-sentiment"
+      data-phase={phase}
+      aria-label={`${card.title} 工作流协同卡`}
+    >
+      <header className="sage-chat-card-head">
+        <div className="sage-sentiment-title-group">
+          <strong><Icon name="chart" size={14} /> {card.title}</strong>
+          <span className="sage-tone-badge" data-tone="brand">{`主责：${card.ownerAlias}`}</span>
+        </div>
+        <div className="sg-segmented" role="tablist" aria-label="情绪分析阶段切换">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={phase === 'quote'}
+            className={`sg-segmented-item${phase === 'quote' ? ' is-selected' : ''}`}
+            onClick={() => setPhase('quote')}
+          >
+            三步确认与报价
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={phase === 'result'}
+            className={`sg-segmented-item${phase === 'result' ? ' is-selected' : ''}`}
+            onClick={() => setPhase('result')}
+          >
+            三件交付与律衡复核
+          </button>
+        </div>
+      </header>
+
+      {phase === 'quote' ? (
+        <div className="sage-sentiment-quote-body" data-testid="session-sentiment-quote">
+          <ol className="sage-store-quote__steps">
+            <li data-step="product">
+              <div className="sage-sentiment-step-head">
+                <strong>第 1 步 · 商品标识与变体清洗</strong>
+                <span className="sage-tone-badge" data-tone="success">已自动合并同父体变体</span>
+              </div>
+              <input
+                aria-label="会话内商品标识"
+                value={productRef}
+                onChange={(e) => setProductRef(e.currentTarget.value)}
+                placeholder="输入商品编码（如 SYN0000204）或商品链接"
+              />
+              <p className="control-note">仅计入目标站点已清洗的有效评论；多颜色/尺码变体已自动归并去重。</p>
+            </li>
+
+            <li data-step="window">
+              <strong>第 2 步 · 评论时间窗与样本预估</strong>
+              <div className="sage-sentiment-controls-row" role="radiogroup" aria-label="会话评论时间窗">
+                {([30, 90] as const).map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    role="radio"
+                    aria-checked={days === val}
+                    className={days === val ? 'sage-store-quote__choice is-active' : 'sage-store-quote__choice'}
+                    onClick={() => setDays(val)}
+                  >
+                    {`近 ${String(val)} 天`}
+                  </button>
+                ))}
+                <span className="sage-sentiment-metric-num">
+                  {currentEstimated === null ? '样本量待估算' : `预估有效评论 ${String(currentEstimated)} 条`}
+                </span>
+              </div>
+              {reminder !== null ? (
+                <div className="sage-store-quote__reminder" data-tone="warning" role="status">
+                  <span>{reminder}</span>
+                  {days === 30 ? (
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => {
+                        setDays(90)
+                        setSampleTierMode('ok')
+                        setNote('已切换至近 90 天窗口，样本量提升至 68 条。')
+                      }}
+                    >
+                      一键切到近 90 天
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </li>
+
+            <li data-step="confirm">
+              <div className="sage-sentiment-step-head">
+                <strong>第 3 步 · 报价确认与启动</strong>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => setBetaEligible((v) => !v)}
+                >
+                  {betaEligible ? '切换非内测视图' : '切回内测白名单视图'}
+                </button>
+              </div>
+              <div className="sage-sentiment-quote-summary">
+                <span className="sage-sentiment-metric-num">
+                  {`${String(card.unitPrice)} credits 占位报价 · ${betaEligible ? '内测白名单：本次免扣额度' : '正式计费：准备中'}`}
+                </span>
+                {betaEligible ? (
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => {
+                      setPhase('result')
+                      setNote('已按内测白名单免扣启动并生成标准三件产物。')
+                    }}
+                  >
+                    确认并开始分析
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="plugin-uninstall-locked"
+                    disabled
+                    title="非内测白名单账号暂不可启动云端付费任务，计费通道准备中"
+                  >
+                    准备中
+                  </button>
+                )}
+              </div>
+            </li>
+          </ol>
+        </div>
+      ) : (
+        <div className="sage-sentiment-result-body" data-testid="session-sentiment-result">
+          <div className="sage-sentiment-controls-row" role="group" aria-label="样本三档结算模拟">
+            <span className="control-note">样本结算档位：</span>
+            {([
+              ['ok', '≥50 正常交付'],
+              ['low', '30–49 样本偏少'],
+              ['insufficient', '≤29 全额解冻'],
+            ] as const).map(([tier, label]) => (
+              <button
+                key={tier}
+                type="button"
+                className={sampleTierMode === tier ? 'sg-facet-chip is-selected' : 'sg-facet-chip'}
+                aria-pressed={sampleTierMode === tier}
+                onClick={() => setSampleTierMode(tier)}
+              >
+                {label}
+              </button>
+            ))}
+            <span className="sage-tone-badge" data-tone={sampleTierMode === 'insufficient' ? 'warning' : 'success'}>
+              {`结算：${chargeText(effectiveRun)}`}
+            </span>
+          </div>
+
+          {notice !== null ? (
+            <div className="sage-store-result__sample" data-tone={notice.tone} role="status">
+              <strong>{notice.title}</strong>
+              <p>{notice.detail}</p>
+            </div>
+          ) : null}
+
+          {sampleTierMode === 'insufficient' ? (
+            <div className="control-actions">
+              <button
+                type="button"
+                className="primary-button"
+                onClick={() => {
+                  setDays(90)
+                  setSampleTierMode('ok')
+                  setNote('已放宽至近 90 天重新拉取，获得 68 条有效评论。')
+                }}
+              >
+                一键切到近 90 天重试
+              </button>
+            </div>
+          ) : (
+            <>
+              <ul className="sage-store-result__deliverables" aria-label="三件标准交付产物">
+                {DELIVERABLE_FILES.map((item) => (
+                  <li key={item.kind} data-kind={item.kind}>
+                    <div className="sage-sentiment-deliverable-copy">
+                      <strong>{DELIVERABLE_LABELS[item.kind]}</strong>
+                      <small>{`${item.filename} · ${item.summary}`}</small>
+                    </div>
+                    <span className="sage-tone-badge" data-tone={unlocked ? 'success' : 'warning'}>
+                      {unlocked ? '可导出' : '待律衡复核'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="sage-sentiment-compliance-bar" role="region" aria-label="律衡合规导出门禁">
+                <span className="control-note">
+                  {unlocked
+                    ? '已替换为食品接触级合规表达 · 律衡复核通过，已解锁复制与导出。'
+                    : '检测到「零细菌」绝对化表达，需合规专家「律衡」复核通过或替换后方可复制/导出。'}
+                </span>
+                <div className="control-actions">
+                  <button
+                    type="button"
+                    className={unlocked ? 'text-button' : 'plugin-uninstall-locked'}
+                    disabled={!unlocked}
+                    title={unlocked ? undefined : '律衡复核通过或替换为安全表达前禁止复制'}
+                    onClick={() => setNote('已复制安全修订稿到剪贴板。')}
+                  >
+                    复制稿件
+                  </button>
+                  <button
+                    type="button"
+                    className={unlocked ? 'text-button' : 'plugin-uninstall-locked'}
+                    disabled={!unlocked}
+                    title={unlocked ? undefined : '律衡复核通过或替换为安全表达前禁止导出'}
+                    onClick={() => setNote('已导出三件标准产物。')}
+                  >
+                    导出交付物
+                  </button>
+                  {!unlocked ? (
+                    <button
+                      type="button"
+                      className="primary-button"
+                      onClick={() => {
+                        setSafeReplaced(true)
+                        setNote('已替换为「316L 食品接触级内胆」，律衡复核解锁。')
+                      }}
+                    >
+                      一键替换为安全表达
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </>
+          )}
+
+          <div className="sage-store-result__handoffs" aria-label="五位专家后续接力">
+            <p className="control-note">5 位标准专家接力卡（仅出草稿，不改线上店铺）：</p>
+            <ul>
+              {EXPERT_HANDOFFS.map((item) => (
+                <li key={item.expertId} className="sage-store-handoff">
+                  <span>{`${item.insight} · ${item.expertName}`}</span>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => {
+                      const prompt = `请「${item.expertName}」基于 ${productRef} 的「${item.insight}」结论起草下一步方案草稿。`
+                      onSuggest?.(prompt)
+                      setNote(`已填入「${item.expertName}」接力指令草稿。`)
+                    }}
+                  >
+                    {`交给 ${item.expertName}`}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {canAppeal ? (
+            <p className="control-note">交付后 3 天内支持结果异议申诉，2 个工作日内人工复核答复。</p>
+          ) : null}
+        </div>
+      )}
+
+      {note !== null ? <p className="control-note" role="status">{note}</p> : null}
+    </section>
+  )
+}

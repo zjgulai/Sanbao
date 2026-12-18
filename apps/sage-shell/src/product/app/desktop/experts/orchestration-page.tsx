@@ -126,8 +126,9 @@ function depsToSelectValue(idx: number, dependsOn?: readonly number[]): string {
   return ''
 }
 
-export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, onUpdated, onDeleted, onRunPlaybook, initialDraft, onConsumedDraft }: {
+export function OrchestrationPage({ navigate, onReturnToSession, playbooks, playbookRuns, onSaved, onUpdated, onDeleted, onRunPlaybook, initialDraft, onConsumedDraft }: {
   readonly navigate?: (page: Page) => void
+  readonly onReturnToSession?: () => void
   readonly playbooks?: readonly DesktopPlaybook[]
   readonly playbookRuns?: readonly DesktopPlaybookRun[]
   /** Present only when the store is writable; absent keeps the honest "not wired" answer. */
@@ -225,8 +226,15 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
     <PageHeader
       title={copy.experts.workflowTitle}
       subtitle={copy.experts.workflowSubtitle}
-      {...(navigate === undefined ? {} : {
-        secondaryActions: <Button variant="ghost" aria-label={copy.common.backHome} onClick={() => navigate('新任务')}>{copy.common.backHome}</Button>,
+      {...(navigate === undefined && onReturnToSession === undefined ? {} : {
+        secondaryActions: <>
+          {onReturnToSession !== undefined
+            ? <Button variant="ghost" aria-label="返回对话" onClick={onReturnToSession}>返回对话</Button>
+            : null}
+          {navigate !== undefined
+            ? <Button variant="ghost" aria-label={copy.common.backHome} onClick={() => navigate('新任务')}>{copy.common.backHome}</Button>
+            : null}
+        </>,
       })}
     />
     <p className="workspace-note" role="status">

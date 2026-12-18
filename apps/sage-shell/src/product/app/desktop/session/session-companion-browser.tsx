@@ -62,12 +62,21 @@ function measureSlotBounds(el: HTMLDivElement | null): CompanionBrowserBounds | 
   }
 }
 
+const SYNTHETIC_COMPANION_SAMPLE_URL = 'https://www.amazon.de/dp/SYN0000101'
+
 export function SessionCompanionBrowserPanel({
   onInsertExcerpt,
+  initialUrl,
 }: {
   readonly onInsertExcerpt?: ((fencedText: string) => void) | undefined
+  readonly initialUrl?: string | undefined
 }): ReactNode {
-  const [address, setAddress] = useState('https://sellercentral.amazon.com/')
+  const [address, setAddress] = useState(initialUrl ?? 'https://sellercentral.amazon.com/')
+  useEffect(() => {
+    if (initialUrl !== undefined && initialUrl.trim() !== '') {
+      setAddress(initialUrl)
+    }
+  }, [initialUrl])
   const [activeUrl, setActiveUrl] = useState<string | null>(null)
   const [pageTitle, setPageTitle] = useState('')
   const [mode, setMode] = useState<'observe' | 'takeover'>('observe')
@@ -221,6 +230,7 @@ export function SessionCompanionBrowserPanel({
           className="text-button"
           aria-label="截取当前画面"
           disabled={activeUrl === null || busy}
+          title={activeUrl === null ? '请先输入网址并前往打开页面后再截图' : busy ? '正在执行浏览器操作，请稍候' : undefined}
           onClick={() => { void captureCurrentPage() }}
         >
           截取当前画面
@@ -241,14 +251,19 @@ export function SessionCompanionBrowserPanel({
           onKeyDown={(e) => { if (e.key === 'Enter') void navigate() }}
         />
         <button type="button" className="text-button" aria-label="在伴随浏览器打开" disabled={busy}
+          title={busy ? '正在加载目标页面，请稍候' : undefined}
           onClick={() => { void navigate() }}>前往</button>
-        {activeUrl !== null ? <>
-          <button type="button" className="text-button" aria-label="刷新伴随浏览器" disabled={busy}
-            onClick={() => { void navigate(activeUrl) }}>刷新</button>
-          <button type="button" className="text-button" aria-label="关闭伴随浏览器视图" disabled={busy}
-            onClick={() => { void closeView() }}>停止浏览器</button>
-        </> : null}
+        <button type="button" className="text-button" aria-label="填入示例商品页" disabled={busy}
+          title="填入合成示例商品链接（SYN0000101）"
+          onClick={() => setAddress(SYNTHETIC_COMPANION_SAMPLE_URL)}>示例 SYN0000101</button>
+        <button type="button" className="text-button" aria-label="刷新伴随浏览器" disabled={activeUrl === null || busy}
+          title={activeUrl === null ? '当前未打开任何伴随浏览页面' : busy ? '正在执行浏览器操作' : undefined}
+          onClick={() => { if (activeUrl !== null) void navigate(activeUrl) }}>刷新</button>
+        <button type="button" className="text-button" aria-label="关闭伴随浏览器视图" disabled={activeUrl === null || busy}
+          title={activeUrl === null ? '当前未打开任何伴随浏览页面' : busy ? '正在关闭伴随浏览器' : undefined}
+          onClick={() => { if (activeUrl !== null) void closeView() }}>停止浏览器</button>
         <button type="button" className="text-button" aria-label="在系统浏览器打开" disabled={busy}
+          title={busy ? '正在执行浏览器操作' : undefined}
           onClick={() => { void openDesktopExternalLink(activeUrl ?? address.trim()) }}>系统浏览器</button>
       </div>
       {urlError !== '' ? <p className="page-note" role="alert">{urlError}</p> : null}

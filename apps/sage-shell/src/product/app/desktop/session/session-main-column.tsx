@@ -11,10 +11,11 @@ import {
   olderTurnKey,
   olderTurnPreview,
 } from './session-main-helpers.js'
-import { SessionOfflineBanner } from './session-offline-banner.js'
+import { deriveIdempotencyLock, SessionOfflineBanner } from './session-offline-banner.js'
+import { FirstConnectGuide } from '../composer/first-connect-guide.js'
 
 export { MAX_VISIBLE_TURNS }
-import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews, DesktopUsage } from '../client/client.js'
+import type { DesktopAcceptance, DesktopArtifacts, DesktopReadoutKnowledge, DesktopReviews, DesktopUsage } from '../client/client.js'
 import type { DesktopAttachmentStatus } from '../composer/attachments.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
@@ -146,6 +147,9 @@ export interface SessionMainColumnProps {
   readonly onDismissWorkflowIntake?: () => void
   readonly usage?: DesktopUsage
   readonly onOpenBilling?: () => void
+  readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly onOpenConnectors?: () => void
+  readonly replyErrorCode?: string
 }
 
 export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
@@ -227,6 +231,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     onDismissWorkflowIntake,
     usage,
     onOpenBilling,
+    readoutKnowledge,
+    onOpenConnectors,
+    replyErrorCode,
   } = props
 
   const copy = useDesktopCopy()
@@ -460,12 +467,19 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
   }
 
   const offlineReadOnly = streamBroken || readOnlyOffline
+  const idempotencyLock = deriveIdempotencyLock(approvals, settlingStale, replyErrorCode)
   return <><div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scrollerRef}>
     <div className="message-scroll">
       <SessionOfflineBanner
         offlineReadOnly={offlineReadOnly}
         {...(currentDraft === undefined ? {} : { currentDraft })}
         {...(onReconnect === undefined ? {} : { onReconnect })}
+        {...(idempotencyLock === null ? {} : { idempotencyLock })}
+      />
+      <FirstConnectGuide
+        expert={activeExpertRecord ?? null}
+        {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+        {...(onOpenConnectors === undefined ? {} : { onOpenConnectors })}
       />
       <SessionHistoryBanner key={matterRef ?? 'none'} matterRef={matterRef} turnsCount={turns.length} scrollerRef={scrollerRef} />
       {olderTurns.length > 0

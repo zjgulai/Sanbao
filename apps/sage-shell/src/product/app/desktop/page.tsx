@@ -651,6 +651,8 @@ export function DesktopPage({
               }}
               onConfigureModels={() => navigate('账号与设置', 'models')} onStopExecution={() => { void actOnSession('stop') }}
               onOpenOrchestration={() => navigate('编排视图')}
+              {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+              onOpenConnectors={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }}
               {...(state.kind === 'read' && state.usage !== undefined ? { usage: state.usage } : {})} onOpenBilling={() => navigate('用量与账单')}
               {...archive} />)
           : renderSecondaryDesktopPage({

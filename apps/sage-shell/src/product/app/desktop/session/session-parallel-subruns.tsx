@@ -8,10 +8,17 @@ import { Icon } from '../ui/icons.js'
 import { fetchSessionSubRuns, stopSessionSubRun, type DesktopSubRun, type DesktopSubRuns } from '../lifecycle-actions.js'
 
 const SUBRUN_STATE_LABEL: Readonly<Record<DesktopSubRun['state'], string>> = {
+  queued: '排队中',
   running: '进行中',
   completed: '已完成',
   failed: '失败',
   unreadable: '未读出',
+}
+
+function formatSubRunDuration(durationMs: number | null | undefined): string | null {
+  if (typeof durationMs !== 'number' || !Number.isFinite(durationMs) || durationMs < 0) return null
+  if (durationMs < 1000) return `${String(Math.round(durationMs))}ms`
+  return `${(durationMs / 1000).toFixed(1)}s`
 }
 
 function isMachineIdentifier(value: string): boolean {
@@ -22,6 +29,11 @@ function isMachineIdentifier(value: string): boolean {
 }
 
 function subRunDisplayTitle(item: DesktopSubRun, index: number): string {
+  const alias = item.expertAlias?.trim() ?? ''
+  const stage = item.stageLabel?.trim() ?? ''
+  if (alias !== '' && stage !== '') return `${alias} · ${stage}`
+  if (alias !== '') return `${alias} · 并行协作`
+  if (stage !== '') return `子任务 · ${stage}`
   if (item.toolCallId !== '' && !isMachineIdentifier(item.toolCallId)) {
     return `子任务 · ${item.toolCallId}`
   }
@@ -55,7 +67,7 @@ export function SessionParallelSubRunsCard({
   }, [initialSubRuns])
 
   const liveRunningCount = subRuns?.state === 'read'
-    ? subRuns.subRuns.filter((item) => item.state === 'running').length
+    ? subRuns.subRuns.filter((item) => item.state === 'running' || item.state === 'queued').length
     : 0
   const shouldPoll = Boolean(sessionId) && (executing || liveRunningCount > 0 || (hasSubagentClue && subRuns === null))
 
@@ -77,13 +89,16 @@ export function SessionParallelSubRunsCard({
 
   if (subRuns === null || subRuns.state !== 'read' || subRuns.subRuns.length === 0) return null
 
+  const queuedCount = subRuns.subRuns.filter((item) => item.state === 'queued').length
   const runningCount = subRuns.subRuns.filter((item) => item.state === 'running').length
   const completedCount = subRuns.subRuns.filter((item) => item.state === 'completed').length
   const failedCount = subRuns.subRuns.filter((item) => item.state === 'failed' || item.state === 'unreadable').length
   const totalCount = subRuns.subRuns.length
   const convergenceSummary = runningCount > 0
-    ? `${String(runningCount)} 项正在并行执行 · 已完成 ${String(completedCount)} / ${String(totalCount)}${failedCount > 0 ? ` · 未成功 ${String(failedCount)}` : ''}`
-    : `全部子任务已收敛完成（完成 ${String(completedCount)} / ${String(totalCount)}${failedCount > 0 ? ` · 未成功 ${String(failedCount)}` : ''}）`
+    ? `${String(runningCount)} 项正在并行执行 · 已完成 ${String(completedCount)} / ${String(totalCount)}${queuedCount > 0 ? ` · 排队 ${String(queuedCount)}` : ''}${failedCount > 0 ? ` · 未成功 ${String(failedCount)}` : ''}`
+    : queuedCount > 0
+      ? `${String(queuedCount)} 项排队等待 · 已完成 ${String(completedCount)} / ${String(totalCount)}${failedCount > 0 ? ` · 未成功 ${String(failedCount)}` : ''}`
+      : `全部子任务已收敛完成（完成 ${String(completedCount)} / ${String(totalCount)}${failedCount > 0 ? ` · 未成功 ${String(failedCount)}` : ''}）`
   const toggle = (id: string) => {
     setExpandedIds((prev) => {
       const next = new Set(prev)
@@ -124,6 +139,7 @@ export function SessionParallelSubRunsCard({
           const open = expandedIds.has(item.sessionId)
           const statusLabel = SUBRUN_STATE_LABEL[item.state]
           const title = subRunDisplayTitle(item, index)
+          const durationText = formatSubRunDuration(item.durationMs)
           return (
             <li key={item.sessionId} className="matter-row" data-subrun-id={item.sessionId} data-subrun-status={item.state}>
               <div className="settings-observed-row">
@@ -131,8 +147,11 @@ export function SessionParallelSubRunsCard({
                   <strong>{title}</strong>
                   {item.excerpt !== null && item.excerpt !== '' && !open ? <small>{item.excerpt}</small> : null}
                 </span>
+                {durationText !== null
+                  ? <span className="sage-subrun-duration" data-tabular="true">{durationText}</span>
+                  : null}
                 <span className="control-item-badge sage-tone-badge"
-                  data-tone={item.state === 'completed' ? 'success' : item.state === 'failed' ? 'danger' : 'brand'}>
+                  data-tone={item.state === 'completed' ? 'success' : item.state === 'failed' ? 'danger' : item.state === 'queued' ? 'neutral' : 'brand'}>
                   {statusLabel}
                 </span>
                 {item.state === 'running' && matterRef !== undefined

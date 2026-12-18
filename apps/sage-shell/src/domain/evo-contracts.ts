@@ -678,3 +678,66 @@ export function parseDeterministicCalculatorCard(input: unknown): DeterministicC
     ...(engineVersion === undefined ? {} : { engineVersion }),
   }
 }
+
+export interface StoreSentimentSessionCardDTO {
+  readonly workflowSlug: 'user-sentiment-analysis'
+  readonly title: string
+  readonly ownerAlias: string
+  readonly mode: 'quote' | 'result'
+  readonly productRef: string
+  readonly days: 30 | 90
+  readonly estimatedReviews: number | null
+  readonly suggest90Days: boolean
+  readonly betaEligible: boolean
+  readonly unitPrice: number
+  readonly maxCredits: number
+  readonly runId?: string | null
+  readonly runState?: 'queued' | 'running' | 'delivered' | 'failed' | 'cancelled'
+  readonly sampleSize?: number | null
+  readonly sampleTier?: 'ok' | 'low' | 'insufficient' | null
+  readonly charged?: number
+  readonly appealDeadline?: string | null
+  readonly initialSafeReplaced?: boolean
+}
+
+export function parseStoreSentimentSessionCard(input: unknown): StoreSentimentSessionCardDTO | null {
+  if (!isRecord(input)) return null
+  const title = optionalCopy(input.title, MAX_CALC_CARD_TEXT)
+  const ownerAlias = optionalCopy(input.ownerAlias, 40)
+  const productRef = optionalCopy(input.productRef, 256)
+  if (title === null || ownerAlias === null || productRef === null) return null
+  const mode = input.mode === 'result' ? 'result' : 'quote'
+  const days = input.days === 30 ? 30 : 90
+  const estimatedReviews = typeof input.estimatedReviews === 'number' && Number.isSafeInteger(input.estimatedReviews) && input.estimatedReviews >= 0
+    ? input.estimatedReviews
+    : null
+  const sampleSize = typeof input.sampleSize === 'number' && Number.isSafeInteger(input.sampleSize) && input.sampleSize >= 0
+    ? input.sampleSize
+    : null
+  const sampleTier = input.sampleTier === 'ok' || input.sampleTier === 'low' || input.sampleTier === 'insufficient'
+    ? input.sampleTier
+    : null
+  const runState = input.runState === 'queued' || input.runState === 'running' || input.runState === 'delivered' || input.runState === 'failed' || input.runState === 'cancelled'
+    ? input.runState
+    : 'delivered'
+  return {
+    workflowSlug: 'user-sentiment-analysis',
+    title: title ?? '用户情绪分析',
+    ownerAlias: ownerAlias ?? '听澜',
+    mode,
+    productRef: productRef ?? 'SYN0000204',
+    days,
+    estimatedReviews,
+    suggest90Days: input.suggest90Days === true,
+    betaEligible: input.betaEligible !== false,
+    unitPrice: typeof input.unitPrice === 'number' && Number.isFinite(input.unitPrice) ? input.unitPrice : 200,
+    maxCredits: typeof input.maxCredits === 'number' && Number.isFinite(input.maxCredits) ? input.maxCredits : 200,
+    ...(typeof input.runId === 'string' && input.runId !== '' ? { runId: input.runId } : {}),
+    runState,
+    sampleSize,
+    sampleTier,
+    charged: typeof input.charged === 'number' && Number.isFinite(input.charged) ? input.charged : 0,
+    ...(typeof input.appealDeadline === 'string' ? { appealDeadline: input.appealDeadline } : {}),
+    ...(input.initialSafeReplaced === true ? { initialSafeReplaced: true } : {}),
+  }
+}

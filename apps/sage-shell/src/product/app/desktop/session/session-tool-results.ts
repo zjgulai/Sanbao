@@ -18,6 +18,7 @@ import {
   parseDeterministicCalculatorCard,
   parseKnowledgeCoverageSummary,
   parseMarketInsightItems,
+  parseStoreSentimentSessionCard,
 } from '../../../../domain/evo-contracts.js'
 
 const MAX_TABLE_COLUMNS = 12
@@ -118,6 +119,10 @@ function parseBusinessCard(input: unknown): ToolResultBusinessCard | null {
   if (input.kind === 'deterministic-calculator') {
     const card = parseDeterministicCalculatorCard(input.card)
     return card === null ? null : { kind: 'deterministic-calculator', card }
+  }
+  if (input.kind === 'store-sentiment') {
+    const card = parseStoreSentimentSessionCard(input.card)
+    return card === null ? null : { kind: 'store-sentiment', card }
   }
   return null
 }
