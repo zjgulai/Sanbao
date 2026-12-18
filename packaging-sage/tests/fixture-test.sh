@@ -257,6 +257,9 @@ expect_plist "$outer" CFBundleIdentifier com.lute.sage
 expect_plist "$outer" CFBundleShortVersionString 0.1.16
 expect_plist "$outer" CFBundleVersion 1
 expect_plist "$outer" CFBundleIconFile Sage.icns
+expect_plist "$outer" CFBundleURLTypes.0.CFBundleTypeRole Viewer
+expect_plist "$outer" CFBundleURLTypes.0.CFBundleURLName com.lute.sage.url
+expect_plist "$outer" CFBundleURLTypes.0.CFBundleURLSchemes.0 sage
 expect_absent_plist "$outer" NSAppTransportSecurity
 expect_absent_plist "$outer" NSCameraUsageDescription
 expect_absent_plist "$outer" NSMicrophoneUsageDescription

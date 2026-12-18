@@ -240,6 +240,7 @@ plist_set_string "$outer_plist" CFBundleIconFile 'Sage.icns'
 plist_set_string "$outer_plist" CFBundleShortVersionString "$VERSION"
 plist_set_string "$outer_plist" CFBundleVersion "$BUILD"
 plist_set_string "$outer_plist" LSApplicationCategoryType 'public.app-category.productivity'
+node "$PACKAGING_SAGE_ROOT/scripts/write-url-types.mjs" "$outer_plist" "$BUNDLE_ID"
 
 for key in \
   NSAppTransportSecurity \

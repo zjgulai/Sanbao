@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assertDirectory, assertRegularFile, loadConfig, sha256File } from './lib.mjs'
 import { signingNormalizedTreeDigest } from './signing-normalized-tree.mjs'
+import { plistHasUrlTypes, verifyPlistUrlTypes } from './write-url-types.mjs'
 
 const app = process.argv[2]
 if (app === undefined) {
@@ -39,6 +40,7 @@ try {
     LSApplicationCategoryType: 'public.app-category.productivity',
   }
   for (const [key, value] of Object.entries(outerExpected)) expect(plistValue(outerPlist, key), value, `outer ${key}`)
+  verifyPlistUrlTypes(outerPlist, config.bundleId)
   for (const key of [
     'NSAppTransportSecurity',
     'NSCameraUsageDescription',
@@ -73,6 +75,7 @@ try {
     expect(plistValue(plist, 'CFBundleName'), name, `${name} CFBundleName`)
     expect(plistValue(plist, 'CFBundleExecutable'), executable, `${name} CFBundleExecutable`)
     expect(plistValue(plist, 'CFBundleIdentifier'), identifier, `${name} CFBundleIdentifier`)
+    if (plistHasUrlTypes(plist)) throw new Error(`${name} Info.plist must not register CFBundleURLTypes`)
   }
   for (const oldName of ['Electron Helper.app', 'Electron Helper (Renderer).app', 'Electron Helper (GPU).app', 'Electron Helper (Plugin).app']) {
     if (existsSync(join(contents, 'Frameworks', oldName))) throw new Error(`legacy helper bundle remains: ${oldName}`)
