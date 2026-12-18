@@ -28,12 +28,14 @@ function isWritebackSnapshot(draft: DesktopEditDraft): draft is WritebackSnapsho
 
 export function UndoWritebackStack({
   slot,
+  defaultOpen = false,
   onChanged,
 }: {
   readonly slot?: DesktopEditDraftSlot
+  readonly defaultOpen?: boolean | undefined
   readonly onChanged?: () => void
 }): ReactNode {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [openDiff, setOpenDiff] = useState<{
@@ -150,8 +152,8 @@ export function UndoWritebackStack({
                           {isWritten ? '可回滚' : '已恢复写前备份'}
                         </span>
                       </div>
-                      <small className="page-note">
-                        {`${draft.path} · 依据版本 ${draft.basedVersion.slice(0, 12)} · 回执 ${draft.writeback.receiptRef} · ${draft.updatedAt}`}
+                      <small className="page-note ws-undo-meta">
+                        {`${draft.path} · 变更摘要 ${String(draft.sourceCharacters)}→${String(draft.proposedCharacters)} 字 · 版本 ${draft.basedVersion.slice(0, 12)} · 回执 ${draft.writeback.receiptRef} · ${draft.updatedAt}`}
                       </small>
                     </div>
                     <div className="ws-undo-row-actions">
@@ -172,7 +174,7 @@ export function UndoWritebackStack({
                           disabled={busyId !== null}
                           onClick={() => { void runRollback(draft) }}
                         >
-                          {busyId === `undo:${draft.draftId}` ? '回滚中…' : '一键回滚此版本'}
+                          {busyId === `undo:${draft.draftId}` ? '回滚中…' : '一键回滚至上一快照'}
                         </button>
                       ) : null}
                     </div>

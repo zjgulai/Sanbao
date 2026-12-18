@@ -410,6 +410,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                   {...(activePendingApproval === null ? {} : { pendingApproval: activePendingApproval })}
                   {...(onAnswerApproval === undefined ? {} : { onAnswerApproval })}
                   {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
+                  onApproveAndNext={ignoreInboxItemAndAdvance}
                   onIgnoreAndNext={ignoreInboxItemAndAdvance}
                   onPrev={() => stepInboxSelection(-1)}
                   onNext={() => stepInboxSelection(1)}

@@ -24,6 +24,7 @@ export interface WorkspaceFilesTabProps {
   readonly editDrafts?: DesktopEditDraftSlot
   readonly matterSelected?: boolean
   readonly matterRef?: string
+  readonly defaultUndoStackOpen?: boolean
   readonly onDraftsChanged?: () => void
 }
 
@@ -67,6 +68,7 @@ export function WorkspaceFilesTab({
   editDrafts,
   matterSelected = false,
   matterRef,
+  defaultUndoStackOpen = false,
   onDraftsChanged,
 }: WorkspaceFilesTabProps): ReactNode {
   const copy = useDesktopCopy()
@@ -245,6 +247,7 @@ export function WorkspaceFilesTab({
   return (
     <div className="ws-files-panel" aria-label="工作区文件与草稿">
       <UndoWritebackStack
+        defaultOpen={defaultUndoStackOpen}
         {...(editDrafts === undefined ? {} : { slot: editDrafts })}
         {...(onDraftsChanged === undefined ? {} : { onChanged: onDraftsChanged })}
       />

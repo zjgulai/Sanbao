@@ -97,6 +97,7 @@ export async function confirmDesktopExcelDiff(reviewId: string): Promise<ExcelDi
     return {
       state: 'written',
       receiptRef: value.receiptRef,
+      ...(value.revisionId === null || typeof value.revisionId === 'string' ? { revisionId: value.revisionId } : {}),
       draftSha256: value.draftSha256,
       writtenAt: value.writtenAt,
       ledger: value.ledger,

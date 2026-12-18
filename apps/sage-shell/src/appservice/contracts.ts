@@ -471,6 +471,7 @@ export interface ExcelCellChange {
   readonly newValue: string | null
   readonly oldFormula: string | null
   readonly newFormula: string | null
+  readonly deltaText?: string
 }
 
 /** The financial red-line bar's rows. `not-evaluated` means no labelled value was found; it is
@@ -485,6 +486,8 @@ export interface ExcelRedlineRow {
   readonly threshold: number | null
   readonly state: ExcelRedlineState
   readonly regression: boolean
+  readonly observedText?: string
+  readonly thresholdText?: string
 }
 
 export interface ExcelDiffReviewView {
@@ -516,6 +519,7 @@ export type ExcelDiffConfirmOutcome =
   | {
     readonly state: 'written'
     readonly receiptRef: string
+    readonly revisionId?: string | null
     readonly draftSha256: string
     readonly writtenAt: string
     readonly ledger: 'recorded' | 'unavailable'

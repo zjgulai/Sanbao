@@ -156,6 +156,42 @@ function findNearbyNumber(sheet: XlsxSheet, labelRef: string): { readonly value:
   return null
 }
 
+function formatDeterministicRedlineStrings(
+  rule: ExcelRedlineRow['rule'],
+  observed: number | null,
+  threshold: number,
+): { readonly observedText: string; readonly thresholdText: string } {
+  const thresholdText = rule === 'gross-margin'
+    ? `审查底线 ≥ ${(threshold * 100).toFixed(1)}%`
+    : `审查上限 ≤ ${threshold.toFixed(2)}`
+  if (observed === null) {
+    return { observedText: '未找到可核对数值', thresholdText }
+  }
+  const observedText = rule === 'gross-margin'
+    ? `毛利率 ${(observed * 100).toFixed(1)}%`
+    : `保本 ROAS ${observed.toFixed(2)}`
+  return { observedText, thresholdText }
+}
+
+function deterministicCellDeltaText(oldValue: string | null, newValue: string | null): string | undefined {
+  if (oldValue === null || newValue === null) return undefined
+  const prevPct = oldValue.trim().endsWith('%')
+  const nextPct = newValue.trim().endsWith('%')
+  if (prevPct !== nextPct) return undefined
+  const prev = numericValue(oldValue)
+  const next = numericValue(newValue)
+  if (prev === null || next === null) return undefined
+  const diff = next - prev
+  if (Math.abs(diff) < 1e-9) return '0'
+  const sign = diff > 0 ? '+' : '−'
+  const magNum = Math.abs(diff)
+  const magStr = Number.isInteger(magNum) ? String(magNum) : magNum.toFixed(2).replace(/\.?0+$/u, '')
+  const mag = prevPct ? `${sign}${magStr}pp` : `${sign}${magStr}`
+  if (prev === 0) return mag
+  const pct = (diff / Math.abs(prev)) * 100
+  return `${mag} (${pct > 0 ? '+' : '−'}${Math.abs(pct).toFixed(1)}%)`
+}
+
 function redlineState(rule: ExcelRedlineRow['rule'], observed: number, regression: boolean): ExcelRedlineState {
   if (rule === 'gross-margin') {
     if (observed <= 0) return 'danger'
@@ -187,7 +223,18 @@ export function evaluateFinancialRedlines(
       const threshold = rule === 'gross-margin' ? GROSS_MARGIN_FLOOR : BREAK_EVEN_ROAS_CEILING
       const found = findNearbyNumber(sheet, ref)
       if (found === null) {
-        rows.push({ rule, label: label.slice(0, 80), cellRef: ref, observed: null, threshold, state: 'not-evaluated', regression: false })
+        const text = formatDeterministicRedlineStrings(rule, null, threshold)
+        rows.push({
+          rule,
+          label: label.slice(0, 80),
+          cellRef: ref,
+          observed: null,
+          threshold,
+          state: 'not-evaluated',
+          regression: false,
+          observedText: text.observedText,
+          thresholdText: text.thresholdText,
+        })
         if (rows.length >= MAX_REDLINE_ROWS) return rows
         continue
       }
@@ -204,6 +251,7 @@ export function evaluateFinancialRedlines(
       const regression = oldObserved !== null && (rule === 'gross-margin'
         ? observed < oldObserved - 0.05
         : observed > oldObserved + 1)
+      const text = formatDeterministicRedlineStrings(rule, observed, threshold)
       rows.push({
         rule,
         label: label.slice(0, 80),
@@ -212,6 +260,8 @@ export function evaluateFinancialRedlines(
         threshold,
         state: redlineState(rule, observed, regression),
         regression,
+        observedText: text.observedText,
+        thresholdText: text.thresholdText,
       })
       if (rows.length >= MAX_REDLINE_ROWS) return rows
     }
@@ -268,7 +318,17 @@ export function diffWorkbooks(oldSheets: readonly XlsxSheet[], newSheets: readon
       if (changeType === null) continue
       changeCounts[changeType] += 1
       if (changes.length < MAX_CHANGES) {
-        changes.push({ sheetName, cellRef: ref, changeType, oldValue, newValue, oldFormula, newFormula })
+        const deltaText = deterministicCellDeltaText(oldValue, newValue)
+        changes.push({
+          sheetName,
+          cellRef: ref,
+          changeType,
+          oldValue,
+          newValue,
+          oldFormula,
+          newFormula,
+          ...(deltaText === undefined ? {} : { deltaText }),
+        })
       } else {
         truncated = true
       }
@@ -510,6 +570,7 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
     return {
       state: 'written',
       receiptRef: `xlsx-${randomUUID()}`,
+      revisionId: ledger === 'recorded' ? `rev-${review.draftSha256.replace(/^sha256:/u, '').slice(0, 12)}` : null,
       draftSha256: review.draftSha256,
       writtenAt,
       ledger,

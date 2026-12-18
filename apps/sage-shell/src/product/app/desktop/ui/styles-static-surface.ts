@@ -174,7 +174,7 @@ export const SAGE_DESKTOP_STATIC_SURFACE_CSS: string = [
   `.sage-desktop .home-attention-list { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0; }`,
   `.sage-desktop .sg-kickoff-plan-fold { margin-top: 12px; padding: 12px 16px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }`,
   `.sage-desktop .sg-kickoff-plan-fold > summary { cursor: pointer; font-size: var(--sage-fs-body-sm); font-weight: 500; color: var(--sage-ink); }`,
-  `.sage-desktop .inbox-channels-drawer { width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); display: flex; flex-direction: column; gap: 16px; padding: 20px; border: 1px solid var(--sage-border-tertiary); border-radius: 14px; background: var(--sage-surface); box-shadow: var(--sage-shadow); overflow-y: auto; }`,
+  `.sage-desktop .inbox-channels-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100vw); height: 100dvh; max-height: 100dvh; display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 0; border-left: 1px solid var(--sage-border); border-radius: 0; background: var(--sage-surface); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; overflow-y: auto; }`,
   `.sage-desktop .inbox-channels-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }`,
   `.sage-desktop .inbox-channels-drawer-head h2 { margin: 0; font-size: var(--sage-fs-section); line-height: 24px; font-weight: 600; color: var(--sage-ink); }`,
   `.sage-desktop .inbox-channels-drawer-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }`,

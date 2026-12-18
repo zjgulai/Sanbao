@@ -28,6 +28,7 @@ export interface InboxDecisionPaneProps {
   readonly onAnswerApproval?: ((matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected') => Promise<SessionControlResult>) | undefined
   readonly onOpenMatter?: (matterRef: string) => void
   readonly onIgnoreAndNext: (itemId: string) => void
+  readonly onApproveAndNext?: ((itemId: string) => void) | undefined
   readonly onPrev: () => void
   readonly onNext: () => void
 }
@@ -40,6 +41,7 @@ export function InboxDecisionPane({
   onAnswerApproval,
   onOpenMatter,
   onIgnoreAndNext,
+  onApproveAndNext,
   onPrev,
   onNext,
 }: InboxDecisionPaneProps): ReactNode {
@@ -55,7 +57,7 @@ export function InboxDecisionPane({
     ? approvalStatus.text
     : null
 
-  const submitInlineApproval = async (outcome: 'allowed-once' | 'rejected'): Promise<void> => {
+  const submitInlineApproval = async (outcome: 'allowed-once' | 'rejected', advanceAfter = false): Promise<void> => {
     if (activeApproval === null || item.matterRef === null || onAnswerApproval === undefined || busyOutcome !== null) return
     setBusyOutcome(outcome)
     try {
@@ -66,6 +68,10 @@ export function InboxDecisionPane({
           requestId: activeApproval.requestId,
           text: outcome === 'allowed-once' ? '已记录批准执行，待后续核对回执。' : '已拒绝该动作，不会执行。',
         })
+        if (advanceAfter && outcome === 'allowed-once') {
+          if (onApproveAndNext !== undefined) onApproveAndNext(item.itemId)
+          else onIgnoreAndNext(item.itemId)
+        }
       } else {
         setApprovalStatus({
           itemId: item.itemId,
@@ -77,6 +83,17 @@ export function InboxDecisionPane({
       setBusyOutcome(null)
     }
   }
+
+  const decisionPointText = activeApproval !== null
+    ? (activeApproval.businessAction?.label ?? activeApproval.reason ?? activeApproval.summary?.action ?? activeApproval.toolName)
+    : item.triggers[0] !== undefined
+      ? (MATTER_TRIGGER_LABEL[item.triggers[0].kind] ?? item.triggers[0].kind)
+      : '审阅当前事项进展并确认后续推进动作'
+  const sageDefaultSuggestion = activeApproval !== null
+    ? `Sage 默认建议：确认「${activeApproval.summary?.target ?? item.title}」影响范围后单次放行，随后切至下一待决项。`
+    : item.acceptanceCandidateCount > 0
+      ? 'Sage 默认建议：当前已生成候选交付物，优先进入会话核对并拍板验收。'
+      : 'Sage 默认建议：若暂无需人工干预，可忽略并推进下一条待决事项。'
 
   return (
     <aside className="inbox-decision-pane" aria-label="收件决策详情" data-selected-item={item.itemId}>
@@ -112,6 +129,18 @@ export function InboxDecisionPane({
         {item.acceptanceCandidateCount > 0
           ? <span className="control-item-badge">{`候选成果 ${String(item.acceptanceCandidateCount)} 项`}</span>
           : null}
+      </div>
+
+      <div className="inbox-triage-summary" aria-label="每日 3 分钟拍板摘要">
+        <div className="inbox-triage-row">
+          <span className="composer-advanced-label">一句话决策点</span>
+          <strong>{decisionPointText}</strong>
+        </div>
+        <p className="control-note inbox-triage-suggestion">{sageDefaultSuggestion}</p>
+        <div className="inbox-triage-impact-bar" aria-label="影响面对比条">
+          <span className="inbox-triage-impact-side" data-impact="positive">收益面 · 解除当前卡点并恢复推进</span>
+          <span className="inbox-triage-impact-side" data-impact="boundary">影响边界 · 仅单次授权或当前待办对象</span>
+        </div>
       </div>
 
       {item.triggers.length > 0
@@ -154,6 +183,15 @@ export function InboxDecisionPane({
               onClick={() => { void submitInlineApproval('allowed-once') }}
             >
               {busyOutcome === 'allowed-once' ? '提交中…' : '批准执行'}
+            </button>
+            <button
+              type="button"
+              className="primary-button"
+              aria-label={`批准并下一条 ${activeApproval.toolName}`}
+              disabled={busyOutcome !== null}
+              onClick={() => { void submitInlineApproval('allowed-once', true) }}
+            >
+              批准并下一条
             </button>
             <button
               type="button"

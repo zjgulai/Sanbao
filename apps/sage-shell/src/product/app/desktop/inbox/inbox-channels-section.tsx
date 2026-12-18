@@ -258,7 +258,7 @@ export function InboxChannelsSection({
 
     <div className="inbox-platform-credential" aria-label="平台授权">
       <div className="inbox-platform-credential-head">
-        <strong>飞书应用授权</strong>
+        <strong>飞书审批机器人回调与授权</strong>
         <span className="matter-partition-links">
           <span className="control-item-badge">{platformCredentialLabel(credential)}</span>
         </span>
@@ -290,8 +290,9 @@ export function InboxChannelsSection({
           {credNotice !== null ? <p className="workspace-note" role="alert">{credNotice}</p> : null}
         </div>
         : null}
+      <hr className="inbox-channel-divider" />
       <div className="inbox-platform-credential-head">
-        <strong>企业微信回调验签</strong>
+        <strong>企业微信通知与回调验签</strong>
         <span className="matter-partition-links">
           <span className="control-item-badge">{platformCredentialLabel(wecomCred)}</span>
         </span>
@@ -328,7 +329,9 @@ export function InboxChannelsSection({
           {wecomCredNotice !== null ? <p className="workspace-note" role="alert">{wecomCredNotice}</p> : null}
         </div>
         : null}
+      <hr className="inbox-channel-divider" />
       <InboxExtraPlatformCredentials formatStatus={platformCredentialLabel} />
+      <p className="page-note">本地文件投递监听目录示例：~/Documents/Sage-Inbox（每条外部消息写入一个 JSON 文件，按轮询间隔自动导入收件箱）。</p>
     </div>
 
     {adding
@@ -412,7 +415,7 @@ export function InboxChannelsSection({
         </div>
         <p id="inbox-channel-required-note" className="page-note">{draftSource === 'platform'
           ? `${isWebhookChannel || isFeishuWs || isTelegram ? '名称必填' : '名称与会话 ID 必填'}。填好后才能保存渠道。授权信息只保存在系统密钥库里，不会出现在渠道列表里。`
-          : '名称必填。填好后才能保存渠道。把消息文件放进这个渠道对应的本地文件夹，Sage 会定时读取。'}</p>
+          : '名称必填。填好后才能保存渠道。请将消息 JSON 放入该渠道监听目录（如 ~/Documents/Sage-Inbox），Sage 会定时导入。'}</p>
       </div>
       : null}
 
