@@ -22,13 +22,13 @@ import type { DesktopMcpServer, DesktopMcpWriteOutcome } from './mcp-actions.js'
 export interface ConnectorStateFacts {
   readonly config: '已保存' | '待重启生效'
   readonly auth: '已授权' | '需重新授权' | '未授权' | '已撤销'
-  readonly runtime: '运行已验证' | '当前不可用' | '未观测'
-  readonly attention: 'none' | 'reauth' | 'unavailable'
+  readonly runtime: '运行已验证' | '旧配置运行中 · 待重启生效' | '当前不可用' | '未观测'
+  readonly attention: 'none' | 'reauth' | 'unavailable' | 'legacy-config'
 }
 
 /** The five states are three axes, never one canned label. */
 export function connectorStateFacts(server: DesktopMcpServer): ConnectorStateFacts {
-  const config = server.state === 'mounted' || server.state === 'saved-no-tools' ? '已保存' : '待重启生效'
+  const config = server.configState === 'pending_restart' || server.state === 'saved' ? '待重启生效' : '已保存'
   const auth = server.authState === 'authorized'
     ? '已授权'
     : server.authState === 'reauth_required'
@@ -36,12 +36,16 @@ export function connectorStateFacts(server: DesktopMcpServer): ConnectorStateFac
       : server.authState === 'revoked'
         ? '已撤销'
         : '未授权'
-  const runtime = server.state === 'mounted'
-    ? '运行已验证'
-    : server.state === 'saved-no-tools' ? '当前不可用' : '未观测'
+  const runtime = server.runtimeState === 'running_legacy_config'
+    ? '旧配置运行中 · 待重启生效'
+    : server.runtimeState === 'verified_active' || server.state === 'mounted'
+      ? '运行已验证'
+      : server.state === 'saved-no-tools' ? '当前不可用' : '未观测'
   const attention = auth === '需重新授权' || auth === '已撤销'
     ? 'reauth'
-    : runtime === '当前不可用' ? 'unavailable' : 'none'
+    : runtime === '旧配置运行中 · 待重启生效'
+      ? 'legacy-config'
+      : runtime === '当前不可用' ? 'unavailable' : 'none'
   return { config, auth, runtime, attention }
 }
 
@@ -167,6 +171,17 @@ export function ConnectorDrawer({
         return
       }
       if (outcome.kind === 'refused' || outcome.kind === 'unavailable') {
+        if (outcome.code === 'mcp-revoke-timeout') {
+          setReceipts([{
+            operationId: `mcp-revoke-timeout:${server.serverName}`,
+            stepKey: 'verify_auth',
+            state: 'unknown_timeout',
+            retainedObjectSummary: '撤销请求超时，请核对本机与远端授权状态，不要盲目重试。',
+            retryableSingleStep: false,
+          }])
+          setNotice({ text: '撤销结果待核对：请点击下方「核对结果」确认状态。', reason: outcome.code })
+          return
+        }
         setNotice({ text: explainRefusal('撤销连接未生效', outcome.code), reason: outcome.code })
         return
       }
@@ -210,8 +225,8 @@ export function ConnectorDrawer({
           <div><dt>已核验账号</dt><dd>{server.verifiedAccountSummary ?? '未知'}</dd></div>
           <div><dt>配置</dt><dd data-connector-config={server.state}>{facts.config}</dd></div>
           <div><dt>授权</dt><dd data-connector-auth={server.authState ?? 'unknown'}>{facts.auth}</dd></div>
-          <div><dt>运行</dt><dd data-connector-runtime={server.state}>{facts.runtime}</dd></div>
-          <div><dt>权限档位</dt><dd>{server.permissionTier === 'draft_write' ? '写草稿' : '只读'}</dd></div>
+          <div><dt>运行</dt><dd data-connector-runtime={server.runtimeState ?? server.state}>{facts.runtime}</dd></div>
+          <div><dt>权限档位</dt><dd>{server.permissionTier === 'execute' ? '已声明高危执行（未开放）' : server.permissionTier === 'draft_write' ? '只读 / 写草稿' : '只读'}</dd></div>
         </dl>
         <div className="page-tools">
           {onEdit !== undefined
@@ -222,7 +237,7 @@ export function ConnectorDrawer({
             ? <button type="button" className="text-button" aria-label={`测试连接 ${server.serverName}`}
               disabled={busy} onClick={runProbe}>测试连接</button>
             : null}
-          {server.state === 'saved' && onRestartHost !== undefined
+          {(server.state === 'saved' || server.configState === 'pending_restart') && onRestartHost !== undefined
             ? <button type="button" className="text-button" aria-label={`重启挂载 ${server.serverName}`}
               onClick={() => onRestartHost()}>重启挂载</button>
             : null}
@@ -299,7 +314,7 @@ export function ConnectorDrawer({
 
     {confirmOpen
       ? <ConfirmDialog title="确认撤销此连接？"
-        message={`撤销前请确认影响面。${impactLine('受影响专家', server.affectedExpertIds)} ${impactLine('受影响工作流', server.affectedWorkflowSlugs)} 确认后立即删除本机授权。`}
+        message={`撤销前请确认影响面。${impactLine('受影响专家', server.affectedExpertIds)} ${impactLine('受影响工作流', server.affectedWorkflowSlugs)} ${impactLine('关联知识库', server.boundKnowledgeBaseIds)} 确认后立即删除本机授权。`}
         confirmLabel="确认撤销" cancelLabel="取消" variant="danger"
         onConfirm={runRevoke} onCancel={() => setConfirmOpen(false)} />
       : null}

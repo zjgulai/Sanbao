@@ -15,6 +15,10 @@
  * `review passed ≠ publish granted`.
  */
 import { isRecord } from '../base/record.js'
+import {
+  type DeterministicCalculatorInvocation,
+  validateDeterministicCalculatorInvocation,
+} from './deterministic-calculators.js'
 
 /** 1. Stable connection identity with five separated states (UI-03 / UI-04). */
 export interface ConnectorInstanceDTO {
@@ -47,6 +51,33 @@ export type ConnectorSystemCategory =
   | 'social_im'
   | 'docs_collab'
   | 'erp_logistics'
+
+const CONNECTOR_SYSTEM_CATEGORY_SET = new Set<string>([
+  'ecommerce',
+  'ads_marketing',
+  'data_search',
+  'social_im',
+  'docs_collab',
+  'erp_logistics',
+])
+
+export function isConnectorSystemCategory(value: unknown): value is ConnectorSystemCategory {
+  return typeof value === 'string' && CONNECTOR_SYSTEM_CATEGORY_SET.has(value)
+}
+
+export function inferConnectorSystemCategory(input: {
+  readonly connectorType?: string
+  readonly serverName?: string
+  readonly id?: string
+}): ConnectorSystemCategory {
+  const token = `${input.connectorType ?? ''} ${input.serverName ?? ''} ${input.id ?? ''}`.toLowerCase()
+  if (/(?:ads|meta|tiktok-ads|google-ads|campaign|\bad-)/u.test(token)) return 'ads_marketing'
+  if (/(?:amazon|shopify|ebay|etsy|walmart|temu|shein|shopee|lazada|ozon|store|seller|commerce)/u.test(token)) return 'ecommerce'
+  if (/(?:feishu|lark|slack|wechat|wecom|dingtalk|whatsapp|telegram|discord|mail|gmail)/u.test(token)) return 'social_im'
+  if (/(?:notion|confluence|github|gitlab|gdrive|docs|wiki|linear|jira)/u.test(token)) return 'docs_collab'
+  if (/(?:erp|wms|1688|ship|logistics|freight|inventory|lingxing|mabangerp)/u.test(token)) return 'erp_logistics'
+  return 'data_search'
+}
 
 /** 2a. Knowledge ownership (WP11): six layers, single-select, permission never bubbles upward. */
 export type KnowledgeOwnershipScope =
@@ -596,4 +627,54 @@ export function parseKnowledgeCoverageSummary(input: unknown): KnowledgeCoverage
     redactedCount = parsed
   }
   return { queries, sources, skills, ...(redactedCount === undefined ? {} : { redactedCount }) }
+}
+
+const MAX_DETERMINISTIC_INVOCATIONS = 8
+const MAX_CALC_CARD_TEXT = 160
+
+/** A08f: backend-issued deterministic cross-border calculator card (no frontend float math). */
+export interface DeterministicCalculatorCardDTO {
+  readonly title?: string
+  readonly skuRef?: string
+  readonly engineVersion?: string
+  readonly invocations: readonly DeterministicCalculatorInvocation[]
+}
+
+export function parseDeterministicCalculatorCard(input: unknown): DeterministicCalculatorCardDTO | null {
+  if (!isRecord(input)) return null
+  let rawInvocations: readonly unknown[] | null = null
+  let title: string | undefined
+  let skuRef: string | undefined
+  let engineVersion: string | undefined
+
+  if (Array.isArray(input.invocations)) {
+    rawInvocations = input.invocations
+    const t = optionalCopy(input.title, MAX_CALC_CARD_TEXT)
+    const s = optionalCopy(input.skuRef, MAX_CALC_CARD_TEXT)
+    const e = optionalCopy(input.engineVersion, MAX_CALC_CARD_TEXT)
+    if (t === null || s === null || e === null) return null
+    title = t === undefined || t.trim() === '' ? undefined : t.trim()
+    skuRef = s === undefined || s.trim() === '' ? undefined : s.trim()
+    engineVersion = e === undefined || e.trim() === '' ? undefined : e.trim()
+  } else if (input.ok === true && isRecord(input.invocation)) {
+    rawInvocations = [input.invocation]
+  } else if (typeof input.calculator_kind === 'string') {
+    rawInvocations = [input]
+  }
+
+  if (rawInvocations === null || rawInvocations.length === 0 || rawInvocations.length > MAX_DETERMINISTIC_INVOCATIONS) {
+    return null
+  }
+  const invocations: DeterministicCalculatorInvocation[] = []
+  for (const item of rawInvocations) {
+    const validated = validateDeterministicCalculatorInvocation(item)
+    if (!validated.ok) return null
+    invocations.push(validated.record)
+  }
+  return {
+    invocations,
+    ...(title === undefined ? {} : { title }),
+    ...(skuRef === undefined ? {} : { skuRef }),
+    ...(engineVersion === undefined ? {} : { engineVersion }),
+  }
 }

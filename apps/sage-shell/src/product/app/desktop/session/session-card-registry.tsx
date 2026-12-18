@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import type { ContentReviewReportDTO, DiagnosticAction } from '../../../../domain/evo-contracts.js'
+import type { ContentReviewReportDTO, DiagnosticAction, EvidenceOccurrenceRef } from '../../../../domain/evo-contracts.js'
 import { Icon } from '../ui/icons.js'
 import type {
   CommandResultNode,
@@ -12,6 +12,7 @@ import type {
 import { SessionArtifactCard, SessionArtifactGroup, type SessionArtifactNode } from './session-artifact-card.js'
 import { BusinessActionGroup } from './BusinessActionGroup.js'
 import { CommerceDiagnosticsCard } from './CommerceDiagnosticsCard.js'
+import { DeterministicCalculatorCard } from './DeterministicCalculatorCard.js'
 import { MarketInsightsCard } from './MarketInsightsCard.js'
 import { ReviewReportsSection } from './review-reports-section.js'
 import { ModelQueueCard } from './session-control-sections.js'
@@ -47,6 +48,7 @@ export interface RenderNodeContext {
   /** UI-T17: documents loaded in the current view; refs outside it degrade to 查看原文档. */
   readonly visibleDocIds?: ReadonlySet<string>
   readonly onOpenDocument?: (docId: string) => void
+  readonly onOpenDocumentRef?: (ref: EvidenceOccurrenceRef) => void
   /** UI-T18: the controlled write path for 采用全部; absence keeps the button disabled. */
   readonly onApplyContentReview?: (report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>
   readonly currentDraft?: string
@@ -97,13 +99,17 @@ function ReviewReportSummaryCard({ node }: { readonly node: ReviewReportNode }):
   const { report, findings } = node.view
   const pendingCount = findings.filter((item) => item.status === 'pending').length
   const appliedCount = findings.filter((item) => item.status === 'applied').length
+  const cleared = pendingCount === 0
+    && /通过|完整覆盖|无风险/u.test(report.verdict)
+    && !/部分|未核实|未发现|待|需修改|风险/u.test(report.verdict)
+  const warn = pendingCount > 0 || /部分|未|待|需修改|风险/u.test(report.verdict)
   return <section className="sage-chat-card-l2 sage-review-card"
     data-node-kind="review-report"
     data-tone="brand"
     aria-label="内容合规审核">
     <div className="sage-chat-card-head">
       <strong><Icon name="eye" size={14} /> {node.view.title ?? '内容合规审核'}</strong>
-      <span className="sage-tone-badge" data-tone={pendingCount > 0 ? 'warning' : 'success'}>
+      <span className="sage-tone-badge" data-tone={cleared ? 'success' : warn ? 'warning' : 'neutral'}>
         {report.verdict}
       </span>
     </div>
@@ -179,10 +185,13 @@ export function renderNode(node: ConversationNode, ctx: RenderNodeContext = {}):
     case 'market-insights':
       return <MarketInsightsCard items={node.items}
         {...(ctx.visibleDocIds === undefined ? {} : { visibleDocIds: ctx.visibleDocIds })}
-        {...(ctx.onOpenDocument === undefined ? {} : { onOpenDocument: ctx.onOpenDocument })} />
+        {...(ctx.onOpenDocument === undefined ? {} : { onOpenDocument: ctx.onOpenDocument })}
+        {...(ctx.onOpenDocumentRef === undefined ? {} : { onOpenDocumentRef: ctx.onOpenDocumentRef })} />
     case 'content-review':
       return <ReviewReportsSection contentReview={node.report}
         {...(ctx.onApplyContentReview === undefined ? {} : { onApplyContentReview: ctx.onApplyContentReview })} />
+    case 'deterministic-calculator':
+      return <DeterministicCalculatorCard card={node.card} />
     case 'user':
       return ctx.renderUser === undefined ? null : ctx.renderUser(node)
     case 'answer':

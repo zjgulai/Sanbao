@@ -894,3 +894,20 @@ export function createConnectorRegistry(options: {
     },
   }
 }
+
+/** Read declared `bindExperts` for a connector id / productSlug from the universal registry. */
+export function readConnectorBoundExperts(sageRoot: string, serverName: string): readonly string[] {
+  const map = readRegistryMap(connectorRegistryPath(sageRoot), Date.now)
+  if (map === null) return []
+  const wanted = serverName.trim().toLowerCase().replace(/-/gu, '_')
+  const out = new Set<string>()
+  for (const [connectorId, record] of Object.entries(map)) {
+    const idNorm = connectorId.trim().toLowerCase().replace(/-/gu, '_')
+    const slugNorm = record.sage.productSlug.trim().toLowerCase().replace(/-/gu, '_')
+    if (idNorm !== wanted && slugNorm !== wanted) continue
+    for (const expertId of record.sage.bindExperts ?? []) {
+      if (expertId.trim() !== '') out.add(expertId.trim())
+    }
+  }
+  return [...out]
+}

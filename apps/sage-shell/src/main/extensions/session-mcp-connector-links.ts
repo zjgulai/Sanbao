@@ -19,6 +19,7 @@ import {
   setExpertKnowledgeBinding,
 } from '../knowledge/expert-kb-bindings.js'
 import { createMcpKnowledgeBase, deleteKnowledgeBaseBinding, readKnowledgeBases } from '../knowledge/knowledge-store.js'
+import { readConnectorBoundExperts } from './connector-registry.js'
 import { readMcpMetadata } from './mcp-metadata-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 import type { SagePaths } from '../../profile/paths.js'
@@ -86,20 +87,21 @@ export function createMcpConnectorLinkPorts({ paths }: { readonly paths: SagePat
     findBoundKnowledgeBaseIds: (serverName: string): readonly string[] | undefined => boundBasesFor(serverName)?.map((b) => b.baseId),
     findConnectorImpact: (serverName: string): { readonly expertIds: readonly string[], readonly workflowSlugs: readonly string[] } | undefined => {
       const read = readKnowledgeBases(paths.root)
-      if (read.state !== 'read') return undefined
-      const wanted = normalizeMcpKey(serverName)
-      const boundBaseIds = new Set(read.bases
-        .filter((b) => (
-          b.kind === 'mcp'
-          && b.mcpBinding !== undefined
-          && b.mcpBinding.connectorRemoved !== true
-          && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
-        ))
-        .map((b) => b.baseId))
-      const expertIds = new Set<string>()
-      for (const binding of resolveAllExpertKnowledgeBindings(paths.root, read.bases)) {
-        if (binding.baseId !== null && boundBaseIds.has(binding.baseId) && binding.enabled) {
-          expertIds.add(binding.expertId)
+      const expertIds = new Set<string>(readConnectorBoundExperts(paths.root, serverName))
+      if (read.state === 'read') {
+        const wanted = normalizeMcpKey(serverName)
+        const boundBaseIds = new Set(read.bases
+          .filter((b) => (
+            b.kind === 'mcp'
+            && b.mcpBinding !== undefined
+            && b.mcpBinding.connectorRemoved !== true
+            && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
+          ))
+          .map((b) => b.baseId))
+        for (const binding of resolveAllExpertKnowledgeBindings(paths.root, read.bases)) {
+          if (binding.baseId !== null && boundBaseIds.has(binding.baseId) && binding.enabled) {
+            expertIds.add(binding.expertId)
+          }
         }
       }
       return { expertIds: [...expertIds].sort((a, b) => a.localeCompare(b, 'en')), workflowSlugs: workflowSlugsForConnector(paths, serverName) }

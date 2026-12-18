@@ -88,11 +88,18 @@ function downloadMarkdownReport(title: string, report: ContentReviewReportDTO): 
  * 已检查范围内未发现. "采用全部" enters an amber 状态待核定 and stays there until the remote
  * returns `newPackageRevisionId` — an HTTP 200 without a revision receipt is not a save.
  */
-export function ContentReviewCard({ report, onApplyAll, baselineDocument, title = '内容审核报告' }: {
+export interface ContentReviewComplianceGate {
+  readonly reviewedByLvheng: boolean
+  readonly safeReplaced?: boolean
+  readonly onReplaceSafe?: () => void
+}
+
+export function ContentReviewCard({ report, onApplyAll, baselineDocument, title = '内容审核报告', complianceGate }: {
   readonly report: ContentReviewReportDTO
   readonly onApplyAll?: (report: ContentReviewReportDTO) => Promise<ContentReviewReportDTO | null>
   readonly baselineDocument?: OccurrenceDocument
   readonly title?: string
+  readonly complianceGate?: ContentReviewComplianceGate
 }): ReactNode {
   const [local, setLocal] = useState<ContentReviewReportDTO | null>(null)
   const [busy, setBusy] = useState(false)
@@ -102,9 +109,13 @@ export function ContentReviewCard({ report, onApplyAll, baselineDocument, title 
   const effective = local ?? report
   const operation = reviewOperationState(effective)
   const fullyClear = isReviewFullyClear(effective)
-  const riskLabel = effective.riskSummary === 'no_known_risk' && !fullyClear
-    ? '已检查范围内未发现'
-    : RISK_LABEL[effective.riskSummary]
+  const riskLabel = fullyClear
+    ? '审核通过 · 未发现已知风险'
+    : effective.riskSummary === 'no_known_risk'
+      ? '已检查范围内未发现'
+      : RISK_LABEL[effective.riskSummary]
+  const partialClear = !fullyClear && effective.riskSummary === 'no_known_risk' && effective.coverageState === 'partial'
+  const exportLocked = complianceGate !== undefined && !complianceGate.reviewedByLvheng && complianceGate.safeReplaced !== true
   const preview = baselineDocument === undefined
     ? null
     : applyProposalsByOccurrence(baselineDocument, effective.proposals)
@@ -185,7 +196,8 @@ export function ContentReviewCard({ report, onApplyAll, baselineDocument, title 
   return <article className="content-review-card" data-review-operation={operation} data-review-clear={fullyClear ? 'true' : 'false'}>
     <div className="content-review-meta" aria-label="审核元数据">
       <span>{`覆盖：${COVERAGE_LABEL[effective.coverageState]}`}</span>
-      <span className={fullyClear ? 'content-review-risk content-review-risk-clear' : 'content-review-risk'}
+      <span className={fullyClear ? 'content-review-risk content-review-risk-clear' : partialClear ? 'content-review-risk content-review-risk-warning' : 'content-review-risk'}
+        data-tone={fullyClear ? 'success' : partialClear ? 'warning' : 'neutral'}
         data-risk-summary={effective.riskSummary} data-risk-clear={fullyClear ? 'true' : 'false'}>{riskLabel}</span>
       <span className="content-review-baseline">{`基线版本 ${effective.baselinePackageRevisionId.slice(0, 12)}`}</span>
     </div>
@@ -194,18 +206,35 @@ export function ContentReviewCard({ report, onApplyAll, baselineDocument, title 
         <strong>{title}</strong>
         <div className="content-review-actions">
           {operation === 'idle' ? null : <span className="sage-tone-badge" data-tone={OPERATION_TONE[operation]}>{OPERATION_LABEL[operation]}</span>}
-          <button type="button" className="text-button" aria-label="导出审核报告"
+          {exportLocked && complianceGate?.onReplaceSafe !== undefined
+            ? <button type="button" className="text-button" disabled={busy}
+              onClick={complianceGate.onReplaceSafe}>一键替换为安全表达</button>
+            : null}
+          <button type="button"
+            className={exportLocked ? 'plugin-uninstall-locked' : 'text-button'}
+            disabled={exportLocked}
+            title={exportLocked ? '需合规专家「律衡」复核通过或替换为安全表达后方可导出' : undefined}
+            aria-label="导出审核报告"
             onClick={() => {
               const exported = downloadMarkdownReport(title, effective)
               setNotice(exported ? '已导出 Markdown 审核报告。' : '当前环境无法触发文件下载。')
             }}>导出报告</button>
         </div>
       </div>
+      {exportLocked
+        ? <p className="content-review-note" role="note" data-compliance-gate="locked">
+          需合规专家「律衡」复核完成或点击「一键替换为安全表达」后，才解锁复制与导出文件。
+        </p>
+        : null}
       {effective.coverageState === 'partial'
         ? <p className="control-note" role="note">
           覆盖率提示：部分维度尚未完成校验，仅展示已核查范围内的发现；未完整覆盖前不展示无风险通过标记。
         </p>
-        : null}
+        : effective.coverageState === 'none'
+          ? <p className="control-note" role="note">
+            覆盖率提示：当前尚未完成任何维度检查，暂不构成无风险结论。
+          </p>
+          : null}
       {operation === 'awaiting_revision_receipt'
         ? <p className="content-review-note" role="status" data-revision-pending="true">已提交，等待远端版本回执；未取得版本号前保持「状态待核定」，不标记为已保存。</p>
         : null}
@@ -277,9 +306,10 @@ export function ContentReviewCard({ report, onApplyAll, baselineDocument, title 
                   </button>
                   <button
                     type="button"
-                    className="text-button"
+                    className={exportLocked ? 'plugin-uninstall-locked' : 'text-button'}
                     aria-label={`复制改写建议 ${proposal.proposalId}`}
-                    disabled={busy}
+                    disabled={busy || exportLocked}
+                    title={exportLocked ? '需合规专家「律衡」复核通过后方可复制' : undefined}
                     onClick={() => copySuggestion(proposal)}
                   >
                     复制

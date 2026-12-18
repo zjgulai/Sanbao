@@ -17,9 +17,15 @@ export function SessionReceiptLine({ node, onWithdraw }: {
   return <p className="session-receipt-line sage-chat-card-l0 sage-receipt-line"
     data-node-kind="receipt"
     data-subject={node.subject}
+    {...(node.receiptState === undefined ? {} : { 'data-receipt-state': node.receiptState })}
     {...(requestId === '' ? {} : { 'data-request-id': requestId })}>
-    <Icon name="check" size={14} />
+    {node.pendingVerification === true
+      ? <span className="session-receipt-pending"><Icon name="clock" size={14} /></span>
+      : <Icon name="check" size={14} />}
     <span className="session-receipt-text">{node.text}</span>
+    {typeof node.revisionId === 'string' && node.revisionId !== ''
+      ? <span className="session-receipt-revision">{node.revisionId}</span>
+      : null}
     {timeText !== null ? <span className="sage-receipt-time">{timeText}</span> : null}
     {node.withdrawable === true && requestId !== '' && onWithdraw !== undefined
       ? <button type="button" className="text-button" aria-label="撤回授权确认"

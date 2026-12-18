@@ -60,7 +60,7 @@ export function BusinessActionGroup({ actions, onInvoke, heading = '受控行动
           <button type="button"
             className={primary ? 'primary-button business-action-primary' : 'text-button business-action-secondary'}
             data-availability="ready" data-action-id={action.actionId}
-            {...(dispatchable ? {} : { disabled: true, 'aria-disabled': 'true' })}
+            {...(dispatchable ? {} : { disabled: true, 'aria-disabled': 'true', title: '受控执行入口尚未接入' })}
             {...(dispatchable ? { onClick: () => { onInvoke(action) } } : {})}>
             {action.label}
           </button>

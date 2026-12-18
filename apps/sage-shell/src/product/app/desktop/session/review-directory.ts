@@ -3,10 +3,12 @@
  *  this module owns only the decision writes the session review card sends. */
 
 import type { ContentReviewReportDTO } from '../../../../domain/evo-contracts.js'
+import type { OccurrenceDocument } from '../../../../domain/content-review-patch.js'
 
 export interface ReviewWriteResult {
   readonly state: string
   readonly id?: string
+  readonly newPackageRevisionId?: string | null
   readonly code?: string
   readonly message?: string
 }
@@ -31,6 +33,7 @@ export async function applyContentReviewReport(
   matterRef: string,
   report: ContentReviewReportDTO,
   artifactIdOverride?: string,
+  baselineDocument?: OccurrenceDocument,
 ): Promise<ContentReviewReportDTO | null> {
   const cleanMatterRef = matterRef.trim()
   if (cleanMatterRef === '') return null
@@ -43,6 +46,7 @@ export async function applyContentReviewReport(
       quote: proposal.occurrenceRef.exactQuote.trim(),
       suggestion: proposal.replacementText.trim(),
       basis: proposal.ruleCitation.trim().slice(0, 500),
+      occurrenceRef: proposal.occurrenceRef,
     }))
     .filter((entry) => entry.quote !== '' && entry.suggestion !== '')
     .slice(0, 200)
@@ -51,6 +55,7 @@ export async function applyContentReviewReport(
       action: 'report-create',
       matterId: cleanMatterRef,
       artifactId,
+      baselinePackageRevisionId: report.baselinePackageRevisionId,
       verdict: reviewVerdictLabel(report.riskSummary),
       expertIds: ['AGT-001'],
       findings,
@@ -59,12 +64,24 @@ export async function applyContentReviewReport(
     const applied = await postReview({
       action: 'report-apply-all',
       reportId: created.id,
+      ...(baselineDocument === undefined ? {} : { baselineDocument }),
     })
-    if (applied.state !== 'saved' || typeof applied.id !== 'string' || applied.id === '') return null
+    if (applied.state !== 'saved') return null
+    const revisionId = typeof applied.newPackageRevisionId === 'string' && applied.newPackageRevisionId !== ''
+      ? applied.newPackageRevisionId
+      : typeof applied.id === 'string' && applied.id !== '' && applied.id !== created.id && !/^RPT-/u.test(applied.id)
+        ? applied.id
+        : undefined
+    if (revisionId === undefined) {
+      return {
+        ...report,
+        operationState: 'awaiting_revision_receipt',
+      }
+    }
     return {
       ...report,
       operationState: 'saved_pending_recheck',
-      newPackageRevisionId: applied.id,
+      newPackageRevisionId: revisionId,
     }
   } catch {
     return null

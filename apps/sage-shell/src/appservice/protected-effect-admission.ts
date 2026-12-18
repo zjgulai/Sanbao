@@ -360,10 +360,11 @@ function isPersistenceFact(value: unknown): value is ProtectedEffectPersistenceF
 function isApprovalReceiptView(value: unknown): value is ApprovalReceiptView {
   if (!isRecord(value)) return false
   if (!isRef(value.requestId)) return false
-  if (value.state !== 'accepted' && value.state !== 'effective' && value.state !== 'lapsed' && value.state !== 'unknown') return false
+  if (value.state !== 'accepted' && value.state !== 'effective' && value.state !== 'lapsed' && value.state !== 'unknown' && value.state !== 'pending_verification') return false
   if (value.outcome !== null && value.outcome !== 'allowed-once' && value.outcome !== 'rejected' && value.outcome !== 'withdrawn') return false
   if (typeof value.submittedAt !== 'string' || value.submittedAt.length === 0) return false
   if (value.code !== null && typeof value.code !== 'string') return false
+  if (value.revisionId !== undefined && value.revisionId !== null && typeof value.revisionId !== 'string') return false
   return typeof value.verifyOnly === 'boolean'
 }
 

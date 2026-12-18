@@ -3,6 +3,7 @@ import { SAGE_DESKTOP_OVERHAUL_CSS } from './styles-overhaul.js'
 import { SAGE_DESKTOP_SIDEBAR_CSS } from './styles-sidebar.js'
 import { SAGE_DESKTOP_SHELL_CSS } from './styles-shell.js'
 import { SAGE_DESKTOP_UI_CSS } from './styles-ui.js'
+import { SAGE_WAVE_H1_CSS } from './styles-wave-h1.js'
 import { SAGE_DESKTOP_WORKSPACE_CSS } from './workspace/styles-workspace.js'
 import { SAGE_EXCEL_DIFF_CSS } from './windows/styles-excel-diff.js'
 import { SAGE_MATTER_CLIPPER_CSS } from './windows/styles-matter-clipper.js'
@@ -765,3 +766,4 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 + `\n` + SAGE_EXCEL_DIFF_CSS
 + `\n` + SAGE_MATTER_CLIPPER_CSS
 + `\n` + SAGE_DOWNLOADS_PILL_CSS
++ `\n` + SAGE_WAVE_H1_CSS

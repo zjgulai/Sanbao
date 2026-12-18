@@ -21,9 +21,12 @@
  * An absent file is an honest empty read. A malformed file is `unavailable`, never an
  * empty list — same contract as the expert directory.
  */
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
-import type { ReviewWriteRequest } from '../../appservice/contracts.js'
+import type { ReviewFindingOccurrenceRef, ReviewWriteRequest } from '../../appservice/contracts.js'
+import { applyProposalsByOccurrence, type OccurrenceDocument } from '../../domain/content-review-patch.js'
+import type { ReviewProposal } from '../../domain/evo-contracts.js'
 import { mintId, readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
@@ -48,6 +51,8 @@ export interface ReviewReportRecord {
   readonly rewrittenText?: string | null
   readonly rewrittenAt?: string | null
   readonly sourceText?: string | null
+  readonly baselinePackageRevisionId?: string | null
+  readonly newPackageRevisionId?: string | null
 }
 
 export interface ReviewFindingRecord {
@@ -58,6 +63,7 @@ export interface ReviewFindingRecord {
   readonly quote: string
   readonly suggestion: string
   readonly basis: string | null
+  readonly occurrenceRef?: ReviewFindingOccurrenceRef | null
   readonly status: ReviewFindingStatus
   readonly appliedAt: string | null
   readonly dismissedAt: string | null
@@ -75,7 +81,7 @@ export type ReviewStoreRead =
   | { readonly state: 'unavailable' }
 
 export type ReviewWriteOutcome =
-  | { readonly state: 'saved'; readonly entity: 'report' | 'finding'; readonly id: string; readonly savedAt: string }
+  | { readonly state: 'saved'; readonly entity: 'report' | 'finding'; readonly id: string; readonly savedAt: string; readonly newPackageRevisionId?: string | null }
   | { readonly state: 'rejected'; readonly code: string; readonly message: string }
   | { readonly state: 'unavailable' }
 
@@ -109,13 +115,27 @@ function parseReport(value: unknown): ReviewReportRecord | null {
   if (value.rewrittenText !== undefined && value.rewrittenText !== null && typeof value.rewrittenText !== 'string') return null
   if (value.rewrittenAt !== undefined && value.rewrittenAt !== null && !isIso(value.rewrittenAt)) return null
   if (value.sourceText !== undefined && value.sourceText !== null && typeof value.sourceText !== 'string') return null
+  if (value.baselinePackageRevisionId !== undefined && value.baselinePackageRevisionId !== null && typeof value.baselinePackageRevisionId !== 'string') return null
+  if (value.newPackageRevisionId !== undefined && value.newPackageRevisionId !== null && typeof value.newPackageRevisionId !== 'string') return null
   return {
     reportId, matterId, artifactId: artifactId as string | null, verdict,
     expertIds: expertIds as string[], createdAt, updatedAt,
     ...(value.rewrittenText === undefined ? {} : { rewrittenText: value.rewrittenText as string | null }),
     ...(value.rewrittenAt === undefined ? {} : { rewrittenAt: value.rewrittenAt as string | null }),
     ...(value.sourceText === undefined ? {} : { sourceText: value.sourceText as string | null }),
+    ...(value.baselinePackageRevisionId === undefined ? {} : { baselinePackageRevisionId: value.baselinePackageRevisionId as string | null }),
+    ...(value.newPackageRevisionId === undefined ? {} : { newPackageRevisionId: value.newPackageRevisionId as string | null }),
   }
+}
+
+function parseStoredOccurrenceRef(value: unknown): ReviewFindingOccurrenceRef | null | undefined {
+  if (value === undefined || value === null) return value
+  if (!isRecord(value)) return undefined
+  if (!boundedText(value.filePath, 260) || !boundedText(value.revisionId, 256) || !boundedText(value.exactQuote, 2000)) return undefined
+  if (typeof value.startLine !== 'number' || typeof value.endLine !== 'number'
+    || !Number.isSafeInteger(value.startLine) || !Number.isSafeInteger(value.endLine)
+    || value.startLine < 1 || value.endLine < value.startLine) return undefined
+  return { filePath: value.filePath, revisionId: value.revisionId, startLine: value.startLine, endLine: value.endLine, exactQuote: value.exactQuote }
 }
 
 function parseFinding(value: unknown): ReviewFindingRecord | null {
@@ -130,12 +150,15 @@ function parseFinding(value: unknown): ReviewFindingRecord | null {
   if (typeof status !== 'string' || !STATUSES.includes(status as ReviewFindingStatus)) return null
   if (!(appliedAt === null || isIso(appliedAt)) || !(dismissedAt === null || isIso(dismissedAt))) return null
   if (!isIso(createdAt) || !isIso(updatedAt)) return null
+  const occurrenceRef = value.occurrenceRef === undefined ? undefined : parseStoredOccurrenceRef(value.occurrenceRef)
+  if (value.occurrenceRef !== undefined && occurrenceRef === undefined) return null
   return {
     findingId, reportId, category, severity: severity as ReviewFindingRecord['severity'],
     quote, suggestion, basis: basis as string | null,
     status: status as ReviewFindingStatus,
     appliedAt: appliedAt as string | null, dismissedAt: dismissedAt as string | null,
     createdAt, updatedAt,
+    ...(occurrenceRef === undefined ? {} : { occurrenceRef }),
   }
 }
 
@@ -153,13 +176,30 @@ export function readReviewStore(root: string): ReviewStoreRead {
 
 const reject = (code: string, message: string): ReviewWriteOutcome => ({ state: 'rejected', code, message })
 
-/** F03 (Figma 帧 23 改写版本生成与核对): synthesize the revised edition from all `applied` findings. */
+/** F03 / UI-T18: synthesize the revised edition via exact occurrenceRefs when present. */
 function synthesizeRewrittenText(
   findings: readonly ReviewFindingRecord[],
   sourceText?: string | null,
+  baselineDocument?: OccurrenceDocument | null,
 ): string | null {
   const applied = findings.filter((f) => f.status === 'applied')
   if (applied.length === 0) return null
+  const located = applied.filter((f): f is ReviewFindingRecord & { readonly occurrenceRef: ReviewFindingOccurrenceRef } => f.occurrenceRef != null)
+  if (located.length > 0) {
+    const doc = baselineDocument ?? (typeof sourceText === 'string' && sourceText.trim() !== ''
+      ? { filePath: located[0]!.occurrenceRef.filePath, revisionId: located[0]!.occurrenceRef.revisionId, content: sourceText }
+      : null)
+    if (doc !== null) {
+      const proposals: ReviewProposal[] = located.map((f) => ({
+        proposalId: f.findingId,
+        occurrenceRef: f.occurrenceRef,
+        replacementText: f.suggestion,
+        ruleCitation: f.basis ?? f.category,
+      }))
+      const patched = applyProposalsByOccurrence(doc, proposals)
+      return patched.appliedProposalIds.length > 0 ? patched.text : null
+    }
+  }
   if (typeof sourceText === 'string' && sourceText.trim() !== '') {
     let working = sourceText
     for (const f of applied) {
@@ -168,6 +208,11 @@ function synthesizeRewrittenText(
     return working
   }
   return applied.map((f, idx) => `${String(idx + 1)}. 【${f.category}】${f.suggestion}`).join('\n')
+}
+
+function mintPackageRevisionId(reportId: string, rewrittenText: string | null): string | null {
+  if (rewrittenText === null || rewrittenText === '') return null
+  return `pkg-rev-${createHash('sha256').update(`${reportId}:${rewrittenText}`).digest('hex').slice(0, 12)}`
 }
 
 export function mutateReviewStore(root: string, request: ReviewWriteRequest): ReviewWriteOutcome {
@@ -221,6 +266,7 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
       reportId,
       matterId: request.matterId,
       artifactId: request.artifactId ?? null,
+      ...(request.baselinePackageRevisionId === undefined ? {} : { baselinePackageRevisionId: request.baselinePackageRevisionId }),
       verdict: request.verdict,
       expertIds,
       createdAt: now,
@@ -238,6 +284,7 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
         quote: draft.quote,
         suggestion: draft.suggestion,
         basis: draft.basis ?? null,
+        ...(draft.occurrenceRef === undefined ? {} : { occurrenceRef: draft.occurrenceRef }),
         status: 'pending' as const,
         appliedAt: null,
         dismissedAt: null,
@@ -267,6 +314,7 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
       quote: request.quote,
       suggestion: request.suggestion,
       basis: request.basis ?? null,
+      ...(request.occurrenceRef === undefined ? {} : { occurrenceRef: request.occurrenceRef }),
       status: 'pending',
       appliedAt: null,
       dismissedAt: null,
@@ -311,20 +359,26 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
   if (request.kind === 'report-apply-all') {
     const report = reportById.get(request.reportId)
     if (report === undefined) return reject('report-not-found', '审核报告不存在')
+    const doc = request.baselineDocument ?? null
+    if (doc !== null && report.baselinePackageRevisionId != null && report.baselinePackageRevisionId !== doc.revisionId) {
+      return reject('review-baseline-mismatch', '当前文档版本已变化，请基于最新版本重新核对后应用。')
+    }
     const nextFindings = current.findings.map((f) =>
       f.reportId === report.reportId && f.status === 'pending'
         ? { ...f, status: 'applied' as const, appliedAt: now, updatedAt: now }
         : f,
     )
     const reportFindings = nextFindings.filter((f) => f.reportId === report.reportId)
-    const sourceText = request.sourceText !== undefined ? request.sourceText : (report.sourceText ?? null)
-    const rewrittenText = synthesizeRewrittenText(reportFindings, sourceText)
+    const sourceText = request.sourceText !== undefined ? request.sourceText : (doc?.content ?? report.sourceText ?? null)
+    const rewrittenText = synthesizeRewrittenText(reportFindings, sourceText, doc)
+    const newPackageRevisionId = mintPackageRevisionId(report.reportId, rewrittenText)
     const nextReports = current.reports.map((r) =>
       r.reportId === report.reportId
         ? {
           ...r,
           rewrittenText,
           rewrittenAt: rewrittenText === null ? null : now,
+          newPackageRevisionId,
           ...(sourceText === null ? {} : { sourceText }),
           updatedAt: now,
         }
@@ -332,7 +386,13 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
     )
     const failed = persist(nextReports, nextFindings)
     if (failed !== null) return failed
-    return { state: 'saved', entity: 'report', id: report.reportId, savedAt: now }
+    return {
+      state: 'saved',
+      entity: 'report',
+      id: report.reportId,
+      savedAt: now,
+      ...(newPackageRevisionId === null ? {} : { newPackageRevisionId }),
+    }
   }
 
   if (request.kind === 'finding-revert') {

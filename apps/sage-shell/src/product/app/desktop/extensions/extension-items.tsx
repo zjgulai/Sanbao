@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react'
 
 import type { McpProbeResultView } from '../../../../appservice/contracts.js'
-import type { ConnectorSystemCategory } from '../../../../domain/evo-contracts.js'
+import { inferConnectorSystemCategory as domainInferConnectorCategory, type ConnectorSystemCategory } from '../../../../domain/evo-contracts.js'
 import type { ExtensionEntryView } from './extensions-controller.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS, type McpConnectorToolSpec } from '../../../commerce/overseas-commerce-engine.js'
 import { connectorStateFacts } from './connector-drawer.js'
@@ -17,25 +17,20 @@ import { useDesktopCopy } from '../ui/i18n.js'
 export const CONNECTOR_SYSTEM_CATEGORIES: readonly { readonly id: 'all' | ConnectorSystemCategory; readonly label: string }[] = [
   { id: 'all', label: '全部类型' },
   { id: 'ecommerce', label: '电商平台' },
-  { id: 'ads_marketing', label: '广告投放' },
-  { id: 'data_search', label: '数据检索' },
-  { id: 'social_im', label: '社媒IM' },
-  { id: 'docs_collab', label: '文档协作' },
-  { id: 'erp_logistics', label: 'ERP物流' },
+  { id: 'ads_marketing', label: '广告营销' },
+  { id: 'data_search', label: '数据与检索' },
+  { id: 'social_im', label: '社媒与消息' },
+  { id: 'docs_collab', label: '文档与协作' },
+  { id: 'erp_logistics', label: 'ERP 与物流' },
 ]
 
 export function inferConnectorSystemCategory(input: {
+  readonly systemCategory?: ConnectorSystemCategory
   readonly connectorType?: string
   readonly serverName?: string
   readonly id?: string
 }): ConnectorSystemCategory {
-  const token = `${input.connectorType ?? ''} ${input.serverName ?? ''} ${input.id ?? ''}`.toLowerCase()
-  if (/(?:ads|meta|tiktok-ads|google-ads|campaign|\bad-)/u.test(token)) return 'ads_marketing'
-  if (/(?:amazon|shopify|ebay|etsy|walmart|temu|shein|shopee|lazada|ozon|store|seller|commerce)/u.test(token)) return 'ecommerce'
-  if (/(?:feishu|lark|slack|wechat|wecom|dingtalk|whatsapp|telegram|discord|mail|gmail)/u.test(token)) return 'social_im'
-  if (/(?:notion|confluence|github|gitlab|gdrive|docs|wiki|linear|jira)/u.test(token)) return 'docs_collab'
-  if (/(?:erp|wms|1688|ship|logistics|freight|inventory|lingxing|mabangerp)/u.test(token)) return 'erp_logistics'
-  return 'data_search'
+  return input.systemCategory ?? domainInferConnectorCategory(input)
 }
 
 export type InstalledExtensionDetail =

@@ -20,8 +20,9 @@ function formatDelayMs(ms: number): string {
  *  the button posts the real action and echoes the service's receipt verbatim — a recorded but
  *  unconfirmed receipt ('unknown') is named as such, never as a confirmed decision. A button
  *  exists only when its own handler is wired (a display-only consumer gets no dead controls). */
-const APPROVAL_RECEIPT_LABEL: Readonly<Record<'accepted' | 'effective' | 'lapsed' | 'unknown', string>> = {
+const APPROVAL_RECEIPT_LABEL: Readonly<Record<'accepted' | 'effective' | 'lapsed' | 'unknown' | 'pending_verification', string>> = {
   accepted: '已提交（等待服务生效证据，不等于已生效）',
+  pending_verification: '状态待核定（未获版本回执前不标记为已生效）',
   effective: '已生效',
   lapsed: '已失效（需重新发起请求）',
   unknown: '结果未知（已记录，待核对，不自动重试）',

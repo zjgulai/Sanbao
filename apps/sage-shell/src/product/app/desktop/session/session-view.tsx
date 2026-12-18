@@ -547,7 +547,7 @@ export function DesktopSessionView({
     ...(approvals?.state === 'read' && (approvals.receipts?.length ?? 0) > 0
       ? {
           approvalReceipts: approvals.receipts!.map((r) => ({
-            requestId: r.requestId, outcome: r.outcome, submittedAt: r.submittedAt, verifyOnly: r.verifyOnly,
+            requestId: r.requestId, state: r.state, outcome: r.outcome, submittedAt: r.submittedAt, verifyOnly: r.verifyOnly, ...(r.revisionId === undefined ? {} : { revisionId: r.revisionId }),
           })),
         }
       : {}),

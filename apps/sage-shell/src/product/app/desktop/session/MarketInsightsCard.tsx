@@ -45,10 +45,11 @@ export interface MarketInsightsCardProps {
   /** Documents whose full text is loaded in the current view; absent = every ref is locatable. */
   readonly visibleDocIds?: ReadonlySet<string>
   readonly onOpenDocument?: (docId: string) => void
+  readonly onOpenDocumentRef?: (ref: EvidenceOccurrenceRef) => void
   readonly title?: string
 }
 
-export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, title = '市场洞察' }: MarketInsightsCardProps): ReactNode {
+export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, onOpenDocumentRef, title = '市场洞察' }: MarketInsightsCardProps): ReactNode {
   const [highlighted, setHighlighted] = useState<string | null>(null)
   const refNodes = useRef(new Map<string, HTMLElement>())
 
@@ -116,13 +117,16 @@ export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, title
                       {refOrdinal(n)} · 定位来源
                     </button>
                   }
+                  const canOpen = onOpenDocumentRef !== undefined || onOpenDocument !== undefined
+                  const lineSuffix = ref.lineRange === undefined ? '' : `（第 ${String(ref.lineRange[0])}–${String(ref.lineRange[1])} 行）`
+                  const shortLineTag = ref.lineRange === undefined ? '' : ` L${String(ref.lineRange[0])}–${String(ref.lineRange[1])}`
                   return <button type="button" className="market-ref-chip market-ref-outside" key={key}
                     data-ref-key={key} data-ref-outside="true"
-                    disabled={onOpenDocument === undefined}
-                    title={onOpenDocument === undefined ? '原文档入口尚未接入' : `打开原文档 ${ref.docTitle}`}
+                    disabled={!canOpen}
+                    title={!canOpen ? '原文档入口尚未接入' : `打开原文档 ${ref.docTitle}${lineSuffix}`}
                     aria-label={`查看原文档 ${ref.docTitle}`}
-                    {...(onOpenDocument === undefined ? {} : { onClick: () => { onOpenDocument(ref.docId) } })}>
-                    {refOrdinal(n)} · 查看原文档
+                    {...(canOpen ? { onClick: () => { if (onOpenDocumentRef !== undefined) onOpenDocumentRef(ref); else onOpenDocument?.(ref.docId) } } : {})}>
+                    {`${refOrdinal(n)} · 查看原文档${shortLineTag}`}
                   </button>
                 })}
               </div>}
@@ -148,8 +152,14 @@ export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, title
           </div>
           {ref.lineRange === undefined ? null : <span className="market-ref-lines">{`第 ${String(ref.lineRange[0])}–${String(ref.lineRange[1])} 行`}</span>}
           <p className="market-ref-excerpt">{ref.excerpt}</p>
-          {isLocatable(ref.docId) ? null : <button type="button" className="text-button" disabled={onOpenDocument === undefined}
-            onClick={onOpenDocument === undefined ? undefined : () => { onOpenDocument(ref.docId) }}>查看原文档</button>}
+          {isLocatable(ref.docId) ? null : <button type="button" className="text-button"
+            disabled={onOpenDocumentRef === undefined && onOpenDocument === undefined}
+            title={ref.lineRange === undefined ? `打开原文档 ${ref.docTitle}` : `打开原文档 ${ref.docTitle}（第 ${String(ref.lineRange[0])}–${String(ref.lineRange[1])} 行）`}
+            onClick={onOpenDocumentRef === undefined && onOpenDocument === undefined
+              ? undefined
+              : () => { if (onOpenDocumentRef !== undefined) onOpenDocumentRef(ref); else onOpenDocument?.(ref.docId) }}>
+            {ref.lineRange === undefined ? '查看原文档' : `查看原文档（第 ${String(ref.lineRange[0])}–${String(ref.lineRange[1])} 行）`}
+          </button>}
         </div>)}
         {references.length === 0 ? <p className="market-ref-empty">本批洞察没有可定位的来源。</p> : null}
       </aside>

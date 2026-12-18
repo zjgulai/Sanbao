@@ -1107,7 +1107,7 @@ function isMcpServerView(value: unknown): boolean {
     record,
     ['id', 'serverName', 'state', 'tools', 'transport'],
     ['displayName', 'expandTemplates', 'credentialRefs', 'boundKnowledgeBaseId', 'editableConfig', 'allowFeedbackWithReadonly', 'updatedAt',
-      'connectionId', 'connectorType', 'accountId', 'verifiedAccountSummary', 'authState', 'permissionTier',
+      'connectionId', 'connectorType', 'accountId', 'verifiedAccountSummary', 'systemCategory', 'configState', 'runtimeState', 'authState', 'permissionTier',
       'boundKnowledgeBaseIds', 'affectedExpertIds', 'affectedWorkflowSlugs'],
   )) {
     return false
@@ -1128,8 +1128,13 @@ function isMcpServerView(value: unknown): boolean {
     && (record.connectorType === undefined || (typeof record.connectorType === 'string' && record.connectorType !== ''))
     && (record.accountId === undefined || (typeof record.accountId === 'string' && record.accountId !== ''))
     && (record.verifiedAccountSummary === undefined || record.verifiedAccountSummary === null || typeof record.verifiedAccountSummary === 'string')
+    && (record.systemCategory === undefined || record.systemCategory === 'ecommerce' || record.systemCategory === 'ads_marketing'
+      || record.systemCategory === 'data_search' || record.systemCategory === 'social_im'
+      || record.systemCategory === 'docs_collab' || record.systemCategory === 'erp_logistics')
+    && (record.configState === undefined || record.configState === 'saved' || record.configState === 'pending_restart')
+    && (record.runtimeState === undefined || record.runtimeState === 'verified_active' || record.runtimeState === 'running_legacy_config' || record.runtimeState === 'unavailable')
     && (record.authState === undefined || record.authState === 'authorized' || record.authState === 'reauth_required' || record.authState === 'unauthorized' || record.authState === 'revoked')
-    && (record.permissionTier === undefined || record.permissionTier === 'read_only' || record.permissionTier === 'draft_write')
+    && (record.permissionTier === undefined || record.permissionTier === 'read_only' || record.permissionTier === 'draft_write' || record.permissionTier === 'execute')
     && (record.boundKnowledgeBaseIds === undefined || (Array.isArray(record.boundKnowledgeBaseIds) && record.boundKnowledgeBaseIds.every((id) => typeof id === 'string')))
     && (record.affectedExpertIds === undefined || (Array.isArray(record.affectedExpertIds) && record.affectedExpertIds.every((id) => typeof id === 'string')))
     && (record.affectedWorkflowSlugs === undefined || (Array.isArray(record.affectedWorkflowSlugs) && record.affectedWorkflowSlugs.every((slug) => typeof slug === 'string')))
@@ -1189,10 +1194,11 @@ function isMcpWriteOutcome(value: unknown): value is McpWriteOutcome {
       && (record.expiresAt === null || typeof record.expiresAt === 'string')
   }
   if (record.state === 'revoked') {
-    return hasOnlyAllowedKeys(record, ['local', 'remote', 'serverName', 'state'], ['code'])
+    return hasOnlyAllowedKeys(record, ['local', 'remote', 'serverName', 'state'], ['code', 'operationSteps'])
       && typeof record.serverName === 'string' && record.serverName !== ''
       && (record.remote === 'revoked' || record.remote === 'unavailable' || record.remote === 'failed')
       && (record.local === 'cleared' || record.local === 'vault-only')
+      && (record.operationSteps === undefined || isOperationStepReceipts(record.operationSteps))
       && (record.code === undefined || (typeof record.code === 'string' && record.code !== ''))
   }
   if (record.state === 'refused' || record.state === 'unavailable') {

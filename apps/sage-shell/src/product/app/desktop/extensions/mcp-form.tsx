@@ -10,6 +10,7 @@ import { explainRefusal } from '../ui/reason-copy.js'
 import {
   mcpFormV2DraftToWriteRequest,
   mcpServerToFormV2Draft,
+  reconcileMcpSaveOutcome,
   restartDesktopMcpHost,
   writeDesktopMcp,
   type DesktopMcpServer,
@@ -128,10 +129,24 @@ export function McpForm({
     </header>
     <McpFormV2
       {...(editingDraft === undefined ? {} : { editingServer: editingDraft })}
+      {...(editingServer === undefined ? {} : {
+        editingImpact: {
+          ...(editingServer.affectedExpertIds === undefined ? {} : { expertIds: editingServer.affectedExpertIds }),
+          ...(editingServer.affectedWorkflowSlugs === undefined ? {} : { workflowSlugs: editingServer.affectedWorkflowSlugs }),
+          ...(editingServer.boundKnowledgeBaseIds === undefined ? {} : { boundKbIds: editingServer.boundKnowledgeBaseIds }),
+        },
+      })}
       {...(editingDraft === undefined && initialName !== undefined ? { initialServerName: initialName } : {})}
       onClose={onClose}
       onProbe={handleProbe}
       onSave={handleSave}
+      onCheckSaved={async (draft) => {
+        const req = mcpFormV2DraftToWriteRequest('save', draft)
+        if (req.action !== 'save') {
+          return { settled: false, message: '请返回连接列表刷新以核对保存状态。' }
+        }
+        return reconcileMcpSaveOutcome(req, editingServer?.updatedAt)
+      }}
       {...(editingServer === undefined ? {} : { onDelete: handleDelete })}
       onRestartHost={handleRestartHost}
     />

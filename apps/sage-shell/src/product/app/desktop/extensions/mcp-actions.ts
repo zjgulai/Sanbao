@@ -8,7 +8,7 @@ import type {
   McpProbeResultView,
   McpRouteWriteRequest,
 } from '../../../../appservice/contracts.js'
-import type { OperationStepReceipt } from '../../../../domain/evo-contracts.js'
+import { isConnectorSystemCategory, type ConnectorSystemCategory, type OperationStepReceipt } from '../../../../domain/evo-contracts.js'
 import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
 import { isRecord } from '../../../../base/record.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
@@ -22,8 +22,11 @@ export interface DesktopMcpServer {
   readonly connectorType?: string
   readonly accountId?: string
   readonly verifiedAccountSummary?: string | null
+  readonly systemCategory?: ConnectorSystemCategory
+  readonly configState?: 'saved' | 'pending_restart'
+  readonly runtimeState?: 'verified_active' | 'running_legacy_config' | 'unavailable'
   readonly authState?: 'authorized' | 'reauth_required' | 'unauthorized' | 'revoked'
-  readonly permissionTier?: 'read_only' | 'draft_write'
+  readonly permissionTier?: 'read_only' | 'draft_write' | 'execute'
   readonly boundKnowledgeBaseIds?: readonly string[]
   readonly affectedExpertIds?: readonly string[]
   readonly affectedWorkflowSlugs?: readonly string[]
@@ -114,9 +117,13 @@ function parseMcpServer(input: unknown): DesktopMcpServer | null {
   const accountId = typeof input.accountId === 'string' && input.accountId !== '' ? input.accountId : undefined
   const verifiedAccountSummary = input.verifiedAccountSummary === null || typeof input.verifiedAccountSummary === 'string'
     ? input.verifiedAccountSummary : undefined
+  const systemCategory = isConnectorSystemCategory(input.systemCategory) ? input.systemCategory : undefined
+  const configState = input.configState === 'saved' || input.configState === 'pending_restart' ? input.configState : undefined
+  const runtimeState = input.runtimeState === 'verified_active' || input.runtimeState === 'running_legacy_config' || input.runtimeState === 'unavailable'
+    ? input.runtimeState : undefined
   const authState = input.authState === 'authorized' || input.authState === 'reauth_required'
     || input.authState === 'unauthorized' || input.authState === 'revoked' ? input.authState : undefined
-  const permissionTier = input.permissionTier === 'read_only' || input.permissionTier === 'draft_write'
+  const permissionTier = input.permissionTier === 'read_only' || input.permissionTier === 'draft_write' || input.permissionTier === 'execute'
     ? input.permissionTier : undefined
   const stringArray = (value: unknown): readonly string[] | undefined =>
     Array.isArray(value) && value.every((item) => typeof item === 'string') ? value as readonly string[] : undefined
@@ -133,6 +140,9 @@ function parseMcpServer(input: unknown): DesktopMcpServer | null {
     ...(connectorType === undefined ? {} : { connectorType }),
     ...(accountId === undefined ? {} : { accountId }),
     ...(verifiedAccountSummary === undefined ? {} : { verifiedAccountSummary }),
+    ...(systemCategory === undefined ? {} : { systemCategory }),
+    ...(configState === undefined ? {} : { configState }),
+    ...(runtimeState === undefined ? {} : { runtimeState }),
     ...(authState === undefined ? {} : { authState }),
     ...(permissionTier === undefined ? {} : { permissionTier }),
     ...(boundKnowledgeBaseIds === undefined ? {} : { boundKnowledgeBaseIds }),
@@ -332,7 +342,34 @@ export async function writeDesktopMcp(
     if (request.action === 'save' && isTimeoutError(error)) {
       return reconcileTimedOutMcpSave(request, startedAtMs, options)
     }
+    if (isTimeoutError(error)) {
+      if (request.action === 'oauth-revoke') return { kind: 'unavailable', code: 'mcp-revoke-timeout' }
+      if (request.action === 'delete') return { kind: 'unavailable', code: 'mcp-delete-timeout' }
+    }
     return { kind: 'unavailable', code: 'mcp-store-unavailable' }
+  }
+}
+
+export async function reconcileMcpSaveOutcome(
+  request: DesktopMcpSaveRequest,
+  previousUpdatedAt?: string,
+): Promise<{ readonly settled: boolean; readonly message: string; readonly restartRequired?: boolean }> {
+  const catalog = await readDesktopMcpServers()
+  if (catalog.state !== 'read') {
+    return { settled: false, message: '暂无法读取连接列表以核对落盘状态，请稍后再试。' }
+  }
+  const matched = catalog.servers.find((candidate) =>
+    matchesSavedMcpServer(candidate, request, Date.now(), previousUpdatedAt))
+  if (matched !== undefined) {
+    return {
+      settled: true,
+      restartRequired: matched.state !== 'mounted',
+      message: `已核对连接列表：${matched.displayName ?? matched.serverName} 已落盘。`,
+    }
+  }
+  return {
+    settled: false,
+    message: '核对连接列表未发现该配置变更；请确认参数后使用「仅重试保存」。',
   }
 }
 
@@ -382,7 +419,9 @@ export function mcpServerToFormV2Draft(server: DesktopMcpServer): McpFormV2Draft
   const identity = {
     ...(server.connectorType === undefined ? {} : { connectorType: server.connectorType }),
     ...(server.accountId === undefined ? {} : { accountId: server.accountId }),
-    ...(server.permissionTier === undefined ? {} : { permissionTier: server.permissionTier }),
+    ...(server.permissionTier === 'read_only' || server.permissionTier === 'draft_write'
+      ? { permissionTier: server.permissionTier }
+      : {}),
   }
   if (cfg?.transport === 'stdio') {
     return {

@@ -37,7 +37,8 @@ import type { McpSmokeCheckReport } from '../../base/mcp-universal-contract.js'
 import { resolveMacArm64Runtimes } from './mac-arm64-runtime-resolver.js'
 import { validateConnectorProcessInput, validateConnectorUrl } from './secret-scrubber.js'
 import { getActiveSealedCredentialStore } from '../authority/sealed-credential-store.js'
-import type { OperationStepReceipt } from '../../domain/evo-contracts.js'
+import type { OperationStepReceipt, ConnectorSystemCategory } from '../../domain/evo-contracts.js'
+import { inferConnectorSystemCategory, isConnectorSystemCategory } from '../../domain/evo-contracts.js'
 import type { OperationReceiptStore } from './operation-receipt-store.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
@@ -61,6 +62,7 @@ import {
   ensureMcpConnectionIdentities,
   LEGACY_CONNECTOR_TYPE,
   removeMcpMetadata,
+  setMcpMetadataAccountSummary,
   upsertMcpMetadata,
   type McpConnectorMetadataEntry,
 } from './mcp-metadata-store.js'
@@ -126,8 +128,11 @@ export interface McpServerView {
   readonly accountId?: string
   /** Null until a real remote identity read succeeds; the UI then says 未知. */
   readonly verifiedAccountSummary?: string | null
+  readonly systemCategory?: ConnectorSystemCategory
+  readonly configState?: 'saved' | 'pending_restart'
+  readonly runtimeState?: 'verified_active' | 'running_legacy_config' | 'unavailable'
   readonly authState?: 'authorized' | 'reauth_required' | 'unauthorized' | 'revoked'
-  readonly permissionTier?: 'read_only' | 'draft_write'
+  readonly permissionTier?: 'read_only' | 'draft_write' | 'execute'
   readonly transport: 'stdio' | 'streamable-http'
   readonly state: McpServerState
   /** Live model-visible tool names under this server's namespace; empty until mounted. */
@@ -159,7 +164,7 @@ export type McpWriteOutcome =
   | { readonly state: 'smoke-checked', readonly report: McpSmokeCheckReport }
   | { readonly state: 'restarting' }
   | { readonly state: 'oauth-authorized', readonly serverName: string, readonly credentialRef: string, readonly resource: string, readonly expiresAt: string | null }
-  | { readonly state: 'revoked', readonly serverName: string, readonly remote: 'revoked' | 'unavailable' | 'failed', readonly local: 'cleared' | 'vault-only', readonly code?: string }
+  | { readonly state: 'revoked', readonly serverName: string, readonly remote: 'revoked' | 'unavailable' | 'failed', readonly local: 'cleared' | 'vault-only', readonly code?: string, readonly operationSteps?: readonly OperationStepReceipt[] }
   | { readonly state: 'refused' | 'unavailable', readonly code: string }
   | {
     readonly state: 'connector-registry'
@@ -213,6 +218,7 @@ export interface McpSaveRequest {
   /** T-W2-02: optional labelled instance identity; main defaults legacy names safely. */
   readonly connectorType?: string
   readonly accountId?: string
+  readonly systemCategory?: ConnectorSystemCategory
   readonly permissionTier?: 'read_only' | 'draft_write'
   /** ADR-0670 T2: non-secret Logto passthrough scope declaration. */
   readonly logtoPassthrough?: {
@@ -236,6 +242,7 @@ export interface McpProbeRequest {
   readonly credentialWrites?: Readonly<Record<string, string>>
   readonly connectorType?: string
   readonly accountId?: string
+  readonly systemCategory?: ConnectorSystemCategory
   readonly permissionTier?: 'read_only' | 'draft_write'
   /** ADR-0670 T2: non-secret Logto passthrough scope declaration. */
   readonly logtoPassthrough?: {
@@ -394,13 +401,28 @@ export function createMcpStore(deps: McpStoreDeps) {
     const tools = live === null || !live.has(serverName) ? [] : (live.get(serverName) ?? [])
     const state: McpServerState = live === null || !live.has(serverName)
       ? 'saved' : tools.length === 0 ? 'saved-no-tools' : 'mounted'
+    const systemCategory = meta?.systemCategory ?? inferConnectorSystemCategory({
+      ...(meta?.connectorType === undefined ? {} : { connectorType: meta.connectorType }),
+      serverName,
+      id,
+    })
+    const runningLegacy = meta?.configPendingRestart === true && live !== null && live.has(serverName)
+    const configState: 'saved' | 'pending_restart' = state === 'saved' || runningLegacy ? 'pending_restart' : 'saved'
+    const runtimeState: 'verified_active' | 'running_legacy_config' | 'unavailable' = runningLegacy
+      ? 'running_legacy_config'
+      : state === 'mounted'
+        ? 'verified_active'
+        : 'unavailable'
     return {
       id,
       serverName,
       ...(meta?.connectionId === undefined ? {} : { connectionId: meta.connectionId }),
       ...(meta?.connectorType === undefined ? {} : { connectorType: meta.connectorType }),
       ...(meta?.accountId === undefined ? {} : { accountId: meta.accountId }),
-      verifiedAccountSummary: null,
+      verifiedAccountSummary: meta?.verifiedAccountSummary ?? null,
+      systemCategory,
+      configState,
+      runtimeState,
       ...(meta?.authState === undefined ? {} : { authState: meta.authState }),
       permissionTier: meta?.permissionTier ?? 'read_only',
       transport,
@@ -464,6 +486,12 @@ export function createMcpStore(deps: McpStoreDeps) {
     if (request.permissionTier !== undefined && request.permissionTier !== 'read_only' && request.permissionTier !== 'draft_write') {
       return { ok: false as const, code: 'mcp-input-invalid' }
     }
+    const systemCategory = request.systemCategory === undefined
+      ? undefined
+      : isConnectorSystemCategory(request.systemCategory) ? request.systemCategory : null
+    if (systemCategory === null) {
+      return { ok: false as const, code: 'mcp-input-invalid' }
+    }
     const serverName = built.serverName as string
     const displayName = bounded(request.displayName, 64) ?? serverName
 
@@ -511,6 +539,7 @@ export function createMcpStore(deps: McpStoreDeps) {
       credentialRefs,
       ...(connectorType === undefined || connectorType === null ? {} : { connectorType }),
       ...(accountId === undefined || accountId === null ? {} : { accountId }),
+      ...(systemCategory === undefined ? {} : { systemCategory }),
       ...(request.permissionTier === undefined ? {} : { permissionTier: request.permissionTier }),
       ...(logtoPassthrough === undefined ? {} : { logtoPassthrough }),
     }
@@ -554,16 +583,27 @@ export function createMcpStore(deps: McpStoreDeps) {
     const connectionId = existingMeta?.connectionId ?? randomUUID()
     const connectorType = prepared.connectorType ?? existingMeta?.connectorType ?? LEGACY_CONNECTOR_TYPE
     const accountId = prepared.accountId ?? existingMeta?.accountId ?? prepared.serverName
+    const systemCategory = prepared.systemCategory ?? existingMeta?.systemCategory ?? inferConnectorSystemCategory({
+      connectorType,
+      serverName: prepared.serverName,
+      id,
+    })
     const permissionTier = prepared.permissionTier ?? existingMeta?.permissionTier ?? 'read_only'
     const authState = prepared.credentialRefs.length > 0
       ? 'authorized' as const
       : (existingMeta?.authState ?? 'unauthorized' as const)
     const logtoPassthrough = prepared.logtoPassthrough ?? existingMeta?.logtoPassthrough
+    const live = await liveTools()
+    const configPendingRestart = (!identicalPatch && live.ok && live.byServer.has(prepared.serverName))
+      || (identicalPatch && existingMeta?.configPendingRestart === true)
     const baseMeta = {
       serverName: prepared.serverName,
       connectionId,
       connectorType,
       accountId,
+      ...(existingMeta?.verifiedAccountSummary === undefined ? {} : { verifiedAccountSummary: existingMeta.verifiedAccountSummary }),
+      systemCategory,
+      configPendingRestart,
       authState,
       permissionTier,
       displayName: prepared.displayName,
@@ -596,7 +636,6 @@ export function createMcpStore(deps: McpStoreDeps) {
     const createdBaseId = request.autoCreateKnowledgeBase !== undefined && deps.onAutoCreateKnowledgeBase !== undefined
       ? deps.onAutoCreateKnowledgeBase(prepared.serverName, request.autoCreateKnowledgeBase)
       : undefined
-    const live = await liveTools()
     const metaMap = readMetadataMap()
     const fallback: McpServerView = {
       id, serverName: prepared.serverName, transport: prepared.wrappedConfig.transport as 'stdio' | 'streamable-http',
@@ -786,6 +825,26 @@ export function createMcpStore(deps: McpStoreDeps) {
     }
     if (!isMcpProbeResultView(answer.result)) {
       return { state: 'unavailable', code: 'mcp-probe-unreadable' }
+    }
+    if (answer.result.ok) {
+      let hostSummary: string | null = null
+      if (typeof prepared.accountId === 'string' && prepared.accountId !== prepared.serverName) {
+        hostSummary = prepared.accountId
+      } else if (prepared.rawBuilt.transport === 'streamable-http' && typeof prepared.rawBuilt.url === 'string') {
+        try {
+          hostSummary = new URL(prepared.rawBuilt.url).host || null
+        } catch {
+          hostSummary = null
+        }
+      }
+      if (hostSummary !== null) {
+        setMcpMetadataAccountSummary(
+          deps.sageRoot,
+          request.serverName,
+          hostSummary,
+          grant !== undefined || prepared.credentialRefs.length > 0 ? 'authorized' : undefined,
+        )
+      }
     }
     return { state: 'probed', result: answer.result }
   }

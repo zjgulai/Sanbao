@@ -15,6 +15,7 @@ import type { ToolResultBusinessCard } from '../../../../appservice/contracts.js
 import {
   parseCommerceDiagnosticsDTO,
   parseContentReviewReport,
+  parseDeterministicCalculatorCard,
   parseKnowledgeCoverageSummary,
   parseMarketInsightItems,
 } from '../../../../domain/evo-contracts.js'
@@ -113,6 +114,10 @@ function parseBusinessCard(input: unknown): ToolResultBusinessCard | null {
   if (input.kind === 'knowledge-coverage') {
     const coverage = parseKnowledgeCoverageSummary(input.coverage)
     return coverage === null ? null : { kind: 'knowledge-coverage', coverage }
+  }
+  if (input.kind === 'deterministic-calculator') {
+    const card = parseDeterministicCalculatorCard(input.card)
+    return card === null ? null : { kind: 'deterministic-calculator', card }
   }
   return null
 }

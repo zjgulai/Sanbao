@@ -40,10 +40,16 @@ export interface McpSaveV2Outcome {
 
 export interface McpFormV2Props {
   readonly editingServer?: McpFormV2Draft
+  readonly editingImpact?: {
+    readonly expertIds?: readonly string[]
+    readonly workflowSlugs?: readonly string[]
+    readonly boundKbIds?: readonly string[]
+  }
   readonly initialServerName?: string
   readonly onClose: () => void
   readonly onProbe: (draft: McpFormV2Draft) => Promise<McpProbeOutcome>
   readonly onSave: (draft: McpFormV2Draft) => Promise<McpSaveV2Outcome>
+  readonly onCheckSaved?: (draft: McpFormV2Draft) => Promise<{ readonly settled: boolean; readonly message: string; readonly restartRequired?: boolean }>
   readonly onDelete?: (serverName: string) => Promise<{ readonly ok: boolean; readonly code?: string }>
   readonly onRestartHost?: () => Promise<{ readonly ok: boolean; readonly code?: string }>
   readonly onOAuthAuthorize?: (input: { readonly serverName: string; readonly url: string; readonly clientId?: string; readonly scope?: string }) => Promise<DesktopMcpWriteOutcome>
@@ -66,10 +72,12 @@ const EMPTY_DRAFT: McpFormV2Draft = {
 
 export function McpFormV2({
   editingServer,
+  editingImpact,
   initialServerName,
   onClose,
   onProbe,
   onSave,
+  onCheckSaved,
   onDelete,
   onRestartHost,
   onOAuthAuthorize,
@@ -283,6 +291,25 @@ export function McpFormV2({
     }
   }
 
+  const handleCheckSaveResult = async (): Promise<void> => {
+    if (onCheckSaved === undefined) {
+      setNotice('请返回连接列表刷新以核对保存状态，勿重复创建连接。')
+      return
+    }
+    setBusy(true)
+    try {
+      const check = await onCheckSaved(buildCurrentDraft())
+      setNoticeReason(null)
+      setNotice(check.message)
+      if (check.settled) {
+        setRestartPending(check.restartRequired !== false)
+        setSaveState({ status: 'saved', restartRequired: check.restartRequired !== false })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return <section className="sg-mcp-v2" aria-label="配置外部连接">
     {restartPending
       ? <div className="sg-mcp-banner" role="status">
@@ -324,14 +351,6 @@ export function McpFormV2({
             aria-describedby={noticeReason === 'mcp-json-invalid' || noticeReason === 'mcp-transport-sse-retired' || noticeReason === 'mcp-json-empty' ? 'mcp-form-v2-notice' : undefined}
             onChange={(e) => setJsonInput(e.target.value)} />
         </FormField>
-        <ConnectorStepFeedback
-      probeResult={probeResult}
-      oauthState={oauthState}
-      saveState={saveState}
-      busy={busy}
-      onCheckList={onClose}
-      onRetrySave={() => { void handleSave() }}
-    />
 
     <div className="sg-mcp-footer">
           <Button variant="primary" onClick={handleApplyJson}>解析并填入表单</Button>
@@ -524,7 +543,7 @@ export function McpFormV2({
       oauthState={oauthState}
       saveState={saveState}
       busy={busy}
-      onCheckList={onClose}
+      onCheckList={() => { void handleCheckSaveResult() }}
       onRetrySave={() => { void handleSave() }}
     />
 
@@ -555,7 +574,8 @@ export function McpFormV2({
       : null}
 
     {confirmKind === 'delete' && editingServer !== undefined && onDelete !== undefined
-      ? <ConfirmDialog title="确认删除此连接？" message="删除后对应连接器配置将被移除，关联外部知识库会标记为已断连。"
+      ? <ConfirmDialog title="确认删除此连接？"
+        message={`删除后对应连接器配置将被移除，关联外部知识库会标记为已断连。受影响专家：${editingImpact?.expertIds?.length ? editingImpact.expertIds.join('、') : '无'}；受影响工作流：${editingImpact?.workflowSlugs?.length ? editingImpact.workflowSlugs.join('、') : '无'}；关联知识库：${editingImpact?.boundKbIds?.length ? editingImpact.boundKbIds.join('、') : '无'}。`}
         confirmLabel="确认删除" cancelLabel="取消" variant="danger"
         onConfirm={() => {
           setConfirmKind(null)

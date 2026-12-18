@@ -29,11 +29,12 @@ export interface DesktopApprovalLapsed extends DesktopApprovalCard {
 }
 export interface DesktopApprovalReceipt {
   readonly requestId: string
-  readonly state: 'accepted' | 'effective' | 'lapsed' | 'unknown'
+  readonly state: 'accepted' | 'effective' | 'lapsed' | 'unknown' | 'pending_verification'
   readonly outcome: 'allowed-once' | 'rejected' | 'withdrawn' | null
   readonly submittedAt: string
   readonly code: string | null
   readonly verifyOnly: boolean
+  readonly revisionId?: string | null
   /** B03: `grant` = a recorded grant auto-answered this wait (audit distinction); `remote-im` =
    *  a verified IM principal spent a single-use remote approval code (S054). */
   readonly via?: 'user' | 'grant' | 'remote-im'
@@ -115,11 +116,11 @@ export function parseApprovals(input: unknown): DesktopApprovals | null {
     if (!Array.isArray(input.receipts)) warnings.push('receipts-malformed')
     else for (const item of input.receipts) {
       if (!isRecord(item) || !reference(item.requestId) || typeof item.submittedAt !== 'string'
-        || (item.state !== 'accepted' && item.state !== 'effective' && item.state !== 'lapsed' && item.state !== 'unknown')
+        || (item.state !== 'accepted' && item.state !== 'effective' && item.state !== 'lapsed' && item.state !== 'unknown' && item.state !== 'pending_verification')
         || (item.outcome !== null && item.outcome !== undefined && item.outcome !== 'allowed-once' && item.outcome !== 'rejected' && item.outcome !== 'withdrawn')
         || (item.code !== null && item.code !== undefined && typeof item.code !== 'string')
         || typeof item.verifyOnly !== 'boolean') warnings.push('receipt-item-malformed')
-      else receipts.push({ requestId: item.requestId, state: item.state, outcome: typeof item.outcome === 'string' ? item.outcome : null, submittedAt: item.submittedAt, code: typeof item.code === 'string' ? item.code : null, verifyOnly: item.verifyOnly, ...(item.via === 'grant' || item.via === 'remote-im' ? { via: item.via as 'grant' | 'remote-im' } : {}) })
+      else receipts.push({ requestId: item.requestId, state: item.state, outcome: typeof item.outcome === 'string' ? item.outcome : null, submittedAt: item.submittedAt, code: typeof item.code === 'string' ? item.code : null, verifyOnly: item.verifyOnly, ...(typeof item.revisionId === 'string' && item.revisionId !== '' ? { revisionId: item.revisionId } : item.revisionId === null ? { revisionId: null } : {}), ...(item.via === 'grant' || item.via === 'remote-im' ? { via: item.via as 'grant' | 'remote-im' } : {}) })
     }
   }
   const grants: DesktopApprovalGrant[] = []

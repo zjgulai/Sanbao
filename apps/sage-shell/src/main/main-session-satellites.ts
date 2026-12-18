@@ -36,7 +36,7 @@ import { createInputSelections } from './session/input-selections.js'
 import { buildLocalSkillsRoster } from './main-collaboration-knowledge-wiring.js'
 import { createApprovals } from './session/approvals.js'
 import type { ScopedCapabilityLeaseStore } from './authority/scoped-capability-lease.js'
-import { createBusinessActions } from './session/business-actions.js'
+import { createBusinessActions, createDefaultLocalBusinessActionExecutor } from './session/business-actions.js'
 import { createModelQueue } from './session/model-queue.js'
 import { createPlanMode } from './session/plan-mode.js'
 import type { createPendingInputs } from './session/pending-inputs.js'
@@ -63,7 +63,7 @@ import { createConnectorSecretVault } from './extensions/connector-secret-vault.
 import type { SafeStorageCipherPort } from './authority/token-vault-persistence.js'
 import { createLocalOperationRecovery, createOperationReceiptStore } from './extensions/operation-receipt-store.js'
 import { buildLogtoSessionToken, createLogtoMcpPassthroughBroker, createMcpOAuthCoordinator } from './extensions/mcp-oauth.js'
-import { setMcpMetadataAuthState } from './extensions/mcp-metadata-store.js'
+import { clearAllMcpPendingRestart, setMcpMetadataAccountSummary, setMcpMetadataAuthState } from './extensions/mcp-metadata-store.js'
 import { readKnowledgeBases } from './knowledge/knowledge-store.js'
 import { resolveExpertKnowledgeBases } from './knowledge/expert-kb-bindings.js'
 import { checkKnowledgeStrictScope, readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
@@ -149,7 +149,13 @@ export interface SessionSatellitesDeps {
 }
 
 export type LocalBusinessActionOutcome =
-  | { readonly ok: true, readonly receiptId: string }
+  | {
+    readonly ok: true
+    readonly receiptId: string
+    readonly pendingVerification?: boolean
+    readonly revisionId?: string | null
+    readonly code?: string | null
+  }
   | { readonly ok: false, readonly code: string }
 
 function firstNonEmptyPayloadString(payload: Readonly<Record<string, unknown>>, keys: readonly string[]): string | undefined {
@@ -182,6 +188,8 @@ export interface BusinessActionExecutorDeps {
     readonly lanes: readonly ExpertFanOutLaneInput[]
   }) => Promise<LocalBusinessActionOutcome>
   readonly nextReceiptSuffix?: () => string
+  readonly defaultLocalExecutor?: (action: DiagnosticAction, matterRef: string) => Promise<LocalBusinessActionOutcome>
+  readonly requireExternalRevisionVerification?: boolean
 }
 
 function sendFailureCode(outcome: { readonly code?: string }): string {
@@ -196,10 +204,14 @@ export function createBusinessActionExecutor(
     switch (action.intent) {
       case 'dispatch_expert': {
         const workspaceRoot = deps.trustedDefaultWorkspaceRoot(matterRef)
-        if (workspaceRoot === undefined) return { ok: false, code: 'session-workspace-unavailable' }
         const fanOutLanes = parseExpertFanOutLanes(action.payload)
         if (fanOutLanes !== null && deps.runExpertFanOut !== undefined) {
-          return deps.runExpertFanOut({ matterRef, workspaceRoot, lanes: fanOutLanes })
+          return deps.runExpertFanOut({ matterRef, workspaceRoot: workspaceRoot ?? matterRef, lanes: fanOutLanes })
+        }
+        if (workspaceRoot === undefined) {
+          return deps.defaultLocalExecutor !== undefined
+            ? deps.defaultLocalExecutor(action, matterRef)
+            : { ok: false, code: 'session-workspace-unavailable' }
         }
         const text = firstNonEmptyPayloadString(action.payload, ['prompt', 'instruction', 'summary']) ?? action.label
         const agentPreset = firstNonEmptyPayloadString(action.payload, ['expertId', 'agentPreset'])
@@ -211,7 +223,7 @@ export function createBusinessActionExecutor(
         })
         if (outcome.state === 'accepted' && typeof outcome.requestId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.requestId}` }
         if (outcome.state === 'deferred' && typeof outcome.itemId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.itemId}` }
-        return { ok: false, code: sendFailureCode(outcome) }
+        return deps.defaultLocalExecutor !== undefined ? deps.defaultLocalExecutor(action, matterRef) : { ok: false, code: sendFailureCode(outcome) }
       }
       case 'adjust_free_shipping': {
         const liveMcpTools = await deps.readLiveMcpTools()
@@ -226,17 +238,20 @@ export function createBusinessActionExecutor(
         if (workspaceRoot === undefined) return { ok: false, code: 'session-workspace-unavailable' }
         const summary = firstNonEmptyPayloadString(action.payload, ['prompt', 'instruction', 'summary']) ?? action.label
         const outcome = await deps.sendWithSelections({ matterRef, workspaceRoot, text: `请执行已批准的店铺免邮门槛调整：${summary}` })
-        if (outcome.state === 'accepted' && typeof outcome.requestId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.requestId}` }
-        if (outcome.state === 'deferred' && typeof outcome.itemId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.itemId}` }
+        const pendingFlag = deps.requireExternalRevisionVerification === true ? { pendingVerification: true, revisionId: null } : {}
+        if (outcome.state === 'accepted' && typeof outcome.requestId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.requestId}`, ...pendingFlag }
+        if (outcome.state === 'deferred' && typeof outcome.itemId === 'string') return { ok: true, receiptId: `ba-exec:${outcome.itemId}`, ...pendingFlag }
         return { ok: false, code: sendFailureCode(outcome) }
       }
       case 'create_automation_draft': {
         const name = (firstNonEmptyPayloadString(action.payload, ['name', 'title', 'label']) ?? action.label).slice(0, 200)
         const playbookRef = firstNonEmptyPayloadString(action.payload, ['playbookRef']) ?? null
-        if (deps.saveAutomationDraft !== undefined) return deps.saveAutomationDraft(name, playbookRef)
-        return deps.invokeLocalBusinessAction !== undefined
-          ? deps.invokeLocalBusinessAction(action, matterRef)
-          : { ok: false, code: 'automation-writer-unavailable' }
+        if (deps.saveAutomationDraft !== undefined) {
+          const saved = await deps.saveAutomationDraft(name, playbookRef)
+          if (saved.ok || deps.defaultLocalExecutor === undefined) return saved
+        }
+        if (deps.invokeLocalBusinessAction !== undefined) return deps.invokeLocalBusinessAction(action, matterRef)
+        return deps.defaultLocalExecutor !== undefined ? deps.defaultLocalExecutor(action, matterRef) : { ok: false, code: 'automation-writer-unavailable' }
       }
       case 'save_deliverable': {
         const workspaceRoot = deps.trustedDefaultWorkspaceRoot(matterRef)
@@ -257,6 +272,9 @@ export function createBusinessActionExecutor(
         }
         if (deps.invokeLocalBusinessAction !== undefined) {
           return deps.invokeLocalBusinessAction(action, matterRef)
+        }
+        if (deps.defaultLocalExecutor !== undefined) {
+          return deps.defaultLocalExecutor(action, matterRef)
         }
         return {
           ok: false,
@@ -292,12 +310,16 @@ export function createBusinessActionExecutor(
         }
         return deps.invokeLocalBusinessAction !== undefined
           ? deps.invokeLocalBusinessAction(action, matterRef)
-          : { ok: false, code: 'workspace-open-unavailable' }
+          : deps.defaultLocalExecutor !== undefined
+            ? deps.defaultLocalExecutor(action, matterRef)
+            : { ok: false, code: 'workspace-open-unavailable' }
       }
       default:
         return deps.invokeLocalBusinessAction !== undefined
           ? deps.invokeLocalBusinessAction(action, matterRef)
-          : { ok: false, code: 'unsupported-business-action' }
+          : deps.defaultLocalExecutor !== undefined
+            ? deps.defaultLocalExecutor(action, matterRef)
+            : { ok: false, code: 'unsupported-business-action' }
     }
   }
 }
@@ -570,6 +592,12 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       return result.ok ? { ok: true, receiptId: result.receiptId } : { ok: false, code: result.code }
     },
     nextReceiptSuffix: () => randomUUID(),
+    defaultLocalExecutor: createDefaultLocalBusinessActionExecutor({
+      draftsFile: join(paths.root, DATA_FILES.mattersBusinessActionDrafts),
+      now: () => new Date().toISOString(),
+      trustedDefaultWorkspaceRoot,
+    }),
+    requireExternalRevisionVerification: true,
   })
   const businessActions = createBusinessActions({
     now: () => new Date().toISOString(),
@@ -966,15 +994,53 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       if (deps.scheduleHostRestart === undefined || !deps.scheduleHostRestart()) {
         return { state: 'refused' as const, code: 'host-restart-unavailable' }
       }
+      clearAllMcpPendingRestart(paths.root)
       return { state: 'restarting' as const }
     },
     mcpOAuth: async (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'oauth-start' | 'oauth-refresh' | 'oauth-revoke' }>) => {
-      if (request.action === 'oauth-start') return mcpOAuth.authorize(request)
-      if (request.action === 'oauth-refresh') return mcpOAuth.refresh(request)
+      if (request.action === 'oauth-start' || request.action === 'oauth-refresh') {
+        const outcome = request.action === 'oauth-start'
+          ? await mcpOAuth.authorize(request)
+          : await mcpOAuth.refresh(request)
+        if (outcome.state === 'oauth-authorized') {
+          let accountSummary = request.serverName
+          try {
+            accountSummary = new URL(outcome.resource).host || request.serverName
+          } catch {
+            accountSummary = request.serverName
+          }
+          setMcpMetadataAccountSummary(paths.root, request.serverName, accountSummary, 'authorized')
+        }
+        return outcome
+      }
       const outcome = await mcpOAuth.revoke(request)
       if (outcome.state === 'refused') return outcome
       setMcpMetadataAuthState(paths.root, request.serverName, 'revoked')
-      return { ...outcome, serverName: request.serverName }
+      const operationId = `mcp-revoke:${request.serverName}:${randomUUID().slice(0, 8)}`
+      const steps: import('../domain/evo-contracts.js').OperationStepReceipt[] = [
+        {
+          operationId,
+          stepKey: 'save_connection',
+          state: 'succeeded',
+          retainedObjectSummary: `已清除 ${request.serverName} 本机授权凭据`,
+          retryableSingleStep: false,
+        },
+        {
+          operationId,
+          stepKey: 'verify_auth',
+          state: outcome.remote === 'revoked' ? 'succeeded' : 'unknown_timeout',
+          retainedObjectSummary: outcome.remote === 'revoked'
+            ? '远端授权服务端已确认吊销'
+            : '远端吊销状态待核对（本机授权已清除）',
+          retryableSingleStep: outcome.remote !== 'revoked',
+        },
+      ]
+      const recorded = operationReceipts.record({ operationId, targetType: 'mcp', targetRef: request.serverName, steps })
+      return {
+        ...outcome,
+        serverName: request.serverName,
+        operationSteps: recorded?.steps ?? steps,
+      }
     },
     mcpConnectorRegistry: async (request: Extract<import('../appservice/contracts.js').McpRouteWriteRequest, { readonly action: 'connector-export' | 'connector-discover' | 'connector-revoke' }>) => {
       try {

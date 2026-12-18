@@ -37,6 +37,7 @@ export interface StoreRunPanelProps {
   readonly onHandoff?: (key: string, expertId: string) => void
   readonly onCopyDraft?: (draftId: string) => void
   readonly onExportDraft?: (draftId: string, title: string) => void
+  readonly onReplaceSafeDraft?: (draftId: string) => void
   readonly onOpenDeliverables?: () => void
 }
 
@@ -139,7 +140,7 @@ function QuoteSteps({ estimate, quote, busy, message, onEstimate, onQuote, onSta
 }
 
 /** A08: three deliverables, sample-band card and the 3-day appeal entry. No ledger entry. */
-function RunResult({ run, busy, onWidenTo90Days, onAppeal, drafts = [], handoffs = [], onHandoff, onCopyDraft, onExportDraft, onOpenDeliverables }: StoreRunPanelProps & { readonly run: StoreRunView }): ReactNode {
+function RunResult({ run, busy, onWidenTo90Days, onAppeal, drafts = [], handoffs = [], onHandoff, onCopyDraft, onExportDraft, onReplaceSafeDraft, onOpenDeliverables }: StoreRunPanelProps & { readonly run: StoreRunView }): ReactNode {
   const notice = sampleNotice(run)
   const open = appealOpen(run, new Date())
   const insufficient = run.state === 'failed' && run.failureCode === 'SAMPLE_INSUFFICIENT'
@@ -207,20 +208,29 @@ function RunResult({ run, busy, onWidenTo90Days, onAppeal, drafts = [], handoffs
                   {draft === undefined ? <span className="sage-store-handoff__state">{handoff.gated ? '尚未生成草稿' : '专家接力 · 免复核'}</span> : (
                     <>
                       <span className="sage-store-handoff__state" data-state={draft.state}>
-                        {draft.title} · {draft.state === 'reviewed_ready' ? '已通过复核' : draft.state === 'lvh_reviewing' ? '复核中' : '待复核'}
+                        {draft.title} · {draft.state === 'reviewed_ready' ? '已通过律衡复核' : draft.state === 'lvh_reviewing' ? '律衡复核中' : '待律衡复核'}
                       </span>
-                      <button type="button" disabled={busy || !copyUnlocked(draft)} onClick={() => { onCopyDraft?.(draft.draftId) }}>
+                      <button type="button"
+                        className={copyUnlocked(draft) ? 'text-button' : 'plugin-uninstall-locked'}
+                        disabled={busy || !copyUnlocked(draft)}
+                        title={copyUnlocked(draft) ? undefined : '需合规专家「律衡」复核通过或替换为安全表达后方可复制'}
+                        onClick={() => { onCopyDraft?.(draft.draftId) }}>
                         复制
                       </button>
                       <button
                         type="button"
                         className={copyUnlocked(draft) ? 'text-button' : 'plugin-uninstall-locked'}
                         disabled={busy || !copyUnlocked(draft)}
+                        title={copyUnlocked(draft) ? undefined : '需合规专家「律衡」复核通过或替换为安全表达后方可导出'}
                         aria-label={`导出文件 ${draft.title}`}
                         onClick={() => { onExportDraft?.(draft.draftId, draft.title) }}
                       >
                         导出文件
                       </button>
+                      {!copyUnlocked(draft) && onReplaceSafeDraft !== undefined
+                        ? <button type="button" className="text-button" disabled={busy}
+                          onClick={() => { onReplaceSafeDraft(draft.draftId) }}>一键替换为安全表达</button>
+                        : null}
                     </>
                   )}
                 </li>

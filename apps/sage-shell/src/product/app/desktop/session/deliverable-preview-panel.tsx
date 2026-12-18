@@ -17,6 +17,8 @@ export interface DeliverablePreviewPanelProps {
   readonly onPromote?: (() => void) | undefined
   readonly onOpenMatter?: ((matterRef: string) => void) | undefined
   readonly onRestored?: (() => void) | undefined
+  readonly complianceLocked?: boolean | undefined
+  readonly complianceLockReason?: string | undefined
 }
 
 /** Inline detail inspector for a deliverable card (`app_54` / `app_55`): preflight breakdown,
@@ -35,6 +37,8 @@ export function DeliverablePreviewPanel({
   onPromote,
   onOpenMatter,
   onRestored,
+  complianceLocked = false,
+  complianceLockReason = '需合规专家「律衡」复核通过后方可导出',
 }: DeliverablePreviewPanelProps): ReactNode {
   const [compareOpen, setCompareOpen] = useState(false)
 
@@ -131,8 +135,9 @@ export function DeliverablePreviewPanel({
         ) : null}
         <button
           type="button"
-          className="text-button"
-          disabled={busy}
+          className={complianceLocked ? 'plugin-uninstall-locked' : 'text-button'}
+          disabled={busy || complianceLocked}
+          title={complianceLocked ? complianceLockReason : undefined}
           onClick={onExport}
         >
           导出下载

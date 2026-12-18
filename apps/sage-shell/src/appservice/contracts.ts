@@ -9,7 +9,9 @@ import type { ActionConfirmationCard, ActionCostEstimate } from './action-confir
 export type { ActionCostEstimate } from './action-confirmations.js'
 import type {
   CommerceDiagnosticsDTO,
+  ConnectorSystemCategory,
   ContentReviewReportDTO,
+  DeterministicCalculatorCardDTO,
   DiagnosticAction,
   KnowledgeCoverageSummaryDTO,
   MarketInsightItemDTO,
@@ -1311,12 +1313,21 @@ export type StorefrontDraftOutcome =
  *  status machine: pending → applied | dismissed (terminal). `finding-apply` records the
  *  user's apply decision only — the rewritten artifact revision belongs to the
  *  orchestration layer's artifact-recorded flow, which a device-local route cannot mint. */
+export interface ReviewFindingOccurrenceRef {
+  readonly filePath: string
+  readonly revisionId: string
+  readonly startLine: number
+  readonly endLine: number
+  readonly exactQuote: string
+}
+
 export interface ReviewFindingDraft {
   readonly category: string
   readonly severity: 'high' | 'medium' | 'low'
   readonly quote: string
   readonly suggestion: string
   readonly basis?: string | null
+  readonly occurrenceRef?: ReviewFindingOccurrenceRef | null
 }
 
 export type ReviewWriteRequest =
@@ -1324,6 +1335,7 @@ export type ReviewWriteRequest =
     readonly kind: 'report-create'
     readonly matterId: string
     readonly artifactId?: string | null
+    readonly baselinePackageRevisionId?: string | null
     readonly verdict: string
     readonly expertIds: readonly string[]
     readonly findings?: readonly ReviewFindingDraft[]
@@ -1341,7 +1353,12 @@ export type ReviewWriteRequest =
   | { readonly kind: 'finding-apply'; readonly findingId: string }
   | { readonly kind: 'finding-dismiss'; readonly findingId: string }
   /** F03 (Figma 帧 23): apply all pending findings into a synthesized revised version, or revert one. */
-  | { readonly kind: 'report-apply-all'; readonly reportId: string; readonly sourceText?: string | null }
+  | {
+    readonly kind: 'report-apply-all'
+    readonly reportId: string
+    readonly sourceText?: string | null
+    readonly baselineDocument?: { readonly filePath: string; readonly revisionId: string; readonly content: string } | null
+  }
   | { readonly kind: 'finding-revert'; readonly findingId: string }
 
 /** Figma knowledge-graph domain (S042/S029, DB-9): writes for the business entity family.
@@ -3841,6 +3858,7 @@ export type McpRouteWriteRequest =
     /** T-W2-02: labelled multi-store identity; omitted keeps the legacy defaults. */
     readonly connectorType?: string
     readonly accountId?: string
+    readonly systemCategory?: ConnectorSystemCategory
     readonly permissionTier?: 'read_only' | 'draft_write'
     /** ADR-0670 T2: non-secret Logto passthrough scope declaration. */
     readonly logtoPassthrough?: {
@@ -4068,7 +4086,7 @@ export interface ApprovalLapsedView extends ApprovalCardView {
   readonly lapse: 'stopped' | 'gone'
 }
 
-export type ApprovalReceiptState = 'accepted' | 'effective' | 'lapsed' | 'unknown'
+export type ApprovalReceiptState = 'accepted' | 'effective' | 'lapsed' | 'unknown' | 'pending_verification'
 
 /** B03 / MKB-07: one live approval grant as the revocation surface sees it. */
 export interface ApprovalGrantView {
@@ -4100,6 +4118,7 @@ export interface ApprovalReceiptView {
   readonly code: string | null
   /** true when the receipt offers verification instead of the decision buttons. */
   readonly verifyOnly: boolean
+  readonly revisionId?: string | null
   /** B03: `grant` means a recorded grant auto-answered this wait — the audit distinction
    *  between the user clicking and a standing authorization covering it. `remote-im` means a
    *  verified IM principal spent a single-use remote approval code (S054). */
@@ -4401,6 +4420,7 @@ export type ToolResultBusinessCard =
   | { readonly kind: 'market-insights', readonly items: readonly MarketInsightItemDTO[] }
   | { readonly kind: 'content-review', readonly report: ContentReviewReportDTO }
   | { readonly kind: 'knowledge-coverage', readonly coverage: KnowledgeCoverageSummaryDTO }
+  | { readonly kind: 'deterministic-calculator', readonly card: DeterministicCalculatorCardDTO }
 
 /** T-W6-01: a business action prepared for the controlled approval flow. The intent stays the
  *  backend whitelist enum; the payload never crosses to the card surface. */

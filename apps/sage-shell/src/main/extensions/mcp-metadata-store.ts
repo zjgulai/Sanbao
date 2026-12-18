@@ -10,6 +10,7 @@ import { closeSync, constants, copyFileSync, lstatSync, openSync, readFileSync }
 import { join } from 'node:path'
 
 import { isRecord } from '../../base/record.js'
+import { isConnectorSystemCategory, type ConnectorSystemCategory } from '../../domain/evo-contracts.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 import { MCP_CREDENTIAL_NAME, isCredentialRefHeaderValue, isSensitiveHeaderName } from './mcp-config-codec.js'
@@ -24,7 +25,7 @@ const SERVER_NAME_RE = /^[A-Za-z0-9_-]{1,32}$/u
 const CONNECTION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu
 const CONNECTOR_TYPE_RE = /^[a-z][a-z0-9-]{1,31}$/u
 const AUTH_STATES = ['authorized', 'reauth_required', 'unauthorized', 'revoked'] as const
-const PERMISSION_TIERS = ['read_only', 'draft_write'] as const
+const PERMISSION_TIERS = ['read_only', 'draft_write', 'execute'] as const
 
 /** Legacy records get this generic connector type until the user names a real one. */
 export const LEGACY_CONNECTOR_TYPE = 'mcp-server'
@@ -35,6 +36,9 @@ export interface McpConnectorMetadataEntry {
   readonly connectionId?: string
   readonly connectorType?: string
   readonly accountId?: string
+  readonly verifiedAccountSummary?: string | null
+  readonly systemCategory?: ConnectorSystemCategory
+  readonly configPendingRestart?: boolean
   readonly authState?: (typeof AUTH_STATES)[number]
   readonly permissionTier?: (typeof PERMISSION_TIERS)[number]
   readonly displayName: string
@@ -88,6 +92,10 @@ function parseEntry(value: unknown): McpConnectorMetadataEntry | null {
   if (value.connectionId !== undefined && (typeof value.connectionId !== 'string' || !CONNECTION_ID_RE.test(value.connectionId))) return null
   if (value.connectorType !== undefined && (typeof value.connectorType !== 'string' || !CONNECTOR_TYPE_RE.test(value.connectorType))) return null
   if (value.accountId !== undefined && (typeof value.accountId !== 'string' || value.accountId.trim() === '' || value.accountId.length > 64)) return null
+  if (value.verifiedAccountSummary !== undefined && value.verifiedAccountSummary !== null
+    && (typeof value.verifiedAccountSummary !== 'string' || value.verifiedAccountSummary.length > 160)) return null
+  if (value.systemCategory !== undefined && !isConnectorSystemCategory(value.systemCategory)) return null
+  if (value.configPendingRestart !== undefined && typeof value.configPendingRestart !== 'boolean') return null
   if (value.authState !== undefined && !(AUTH_STATES as readonly unknown[]).includes(value.authState)) return null
   if (value.permissionTier !== undefined && !(PERMISSION_TIERS as readonly unknown[]).includes(value.permissionTier)) return null
   let logtoPassthrough: LogtoPassthroughDeclaration | undefined
@@ -137,6 +145,9 @@ function parseEntry(value: unknown): McpConnectorMetadataEntry | null {
     ...(typeof value.connectionId === 'string' ? { connectionId: value.connectionId } : {}),
     ...(typeof value.connectorType === 'string' ? { connectorType: value.connectorType } : {}),
     ...(typeof value.accountId === 'string' ? { accountId: value.accountId.trim() } : {}),
+    ...(value.verifiedAccountSummary === undefined ? {} : { verifiedAccountSummary: value.verifiedAccountSummary as string | null }),
+    ...(isConnectorSystemCategory(value.systemCategory) ? { systemCategory: value.systemCategory } : {}),
+    ...(typeof value.configPendingRestart === 'boolean' ? { configPendingRestart: value.configPendingRestart } : {}),
     ...(typeof value.authState === 'string' ? { authState: value.authState as NonNullable<McpConnectorMetadataEntry['authState']> } : {}),
     ...(typeof value.permissionTier === 'string' ? { permissionTier: value.permissionTier as NonNullable<McpConnectorMetadataEntry['permissionTier']> } : {}),
     displayName: displayName.trim(),
@@ -259,6 +270,54 @@ export function setMcpMetadataAuthState(
   return written.ok
     ? { state: 'saved', entry: updated }
     : { state: 'unavailable', reason: 'mcp-metadata-store-unavailable' }
+}
+
+export function setMcpMetadataAccountSummary(
+  root: string,
+  serverName: string,
+  verifiedAccountSummary: string | null,
+  authState?: (typeof AUTH_STATES)[number],
+): McpMetadataWriteOutcome {
+  if (!SERVER_NAME_RE.test(serverName)) return { state: 'refused', code: 'mcp-metadata-invalid' }
+  const file = mcpMetadataPath(root)
+  const loaded = loadEntries(file)
+  if (loaded.state === 'corrupt') return { state: 'unavailable', reason: 'mcp-metadata-store-unavailable' }
+  const found = loaded.entries.find((entry) => entry.serverName === serverName)
+  if (found === undefined) return { state: 'refused', code: 'mcp-metadata-not-found' }
+  const updated: McpConnectorMetadataEntry = {
+    ...found,
+    verifiedAccountSummary: verifiedAccountSummary === null ? null : verifiedAccountSummary.trim().slice(0, 160),
+    ...(authState === undefined ? {} : { authState }),
+  }
+  const nextEntries = loaded.entries.map((entry) => entry.serverName === serverName ? updated : entry)
+  const written = writeAtomicJson0600(file, {
+    schemaVersion: MCP_METADATA_SCHEMA,
+    updatedAt: new Date().toISOString(),
+    entries: nextEntries,
+  })
+  return written.ok
+    ? { state: 'saved', entry: updated }
+    : { state: 'unavailable', reason: 'mcp-metadata-store-unavailable' }
+}
+
+export function clearAllMcpPendingRestart(root: string): McpMetadataRead {
+  const file = mcpMetadataPath(root)
+  const loaded = loadEntries(file)
+  if (loaded.state === 'corrupt') return { state: 'unavailable', reason: 'mcp-metadata-store-unavailable' }
+  if (loaded.state === 'absent') return { state: 'read', entries: [] }
+  let changed = false
+  const entries = loaded.entries.map((entry) => {
+    if (entry.configPendingRestart !== true) return entry
+    changed = true
+    return { ...entry, configPendingRestart: false }
+  })
+  if (!changed) return { state: 'read', entries }
+  const written = writeAtomicJson0600(file, {
+    schemaVersion: MCP_METADATA_SCHEMA,
+    updatedAt: new Date().toISOString(),
+    entries,
+  })
+  return written.ok ? { state: 'read', entries } : { state: 'unavailable', reason: 'mcp-metadata-store-unavailable' }
 }
 
 function hasPlaintextSensitiveHeader(entry: McpConnectorMetadataEntry): boolean {

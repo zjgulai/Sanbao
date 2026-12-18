@@ -15,6 +15,10 @@
  * The store is main-private and memory-bound: a pending wait is not a durable authorization, and a
  * restart honestly forgets it instead of reviving an old consent.
  */
+import { createHash, randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname, isAbsolute, relative, resolve } from 'node:path'
+
 import type {
   ApprovalAnswerOutcome,
   ApprovalCardView,
@@ -33,8 +37,76 @@ const MAX_RECEIPTS_PER_MATTER = 32
 const MAX_MATTER_REF = 256
 
 export type BusinessActionExecutorResult =
-  | { readonly ok: true, readonly receiptId: string }
+  | {
+    readonly ok: true
+    readonly receiptId: string
+    readonly pendingVerification?: boolean
+    readonly revisionId?: string | null
+    readonly code?: string | null
+  }
   | { readonly ok: false, readonly code: string }
+
+export interface LocalBusinessActionDraftRecord {
+  readonly revisionId: string
+  readonly matterRef: string
+  readonly intent: DiagnosticAction['intent']
+  readonly actionId: string
+  readonly label: string
+  readonly payload: DiagnosticAction['payload']
+  readonly recordedAt: string
+}
+
+const LOCAL_SAFE_DRAFT_INTENTS: ReadonlySet<DiagnosticAction['intent']> = new Set([
+  'save_deliverable',
+  'create_automation_draft',
+  'dispatch_expert',
+  'open_workspace_writeback',
+])
+
+export function createDefaultLocalBusinessActionExecutor(deps: {
+  readonly draftsFile: string
+  readonly now: () => string
+  readonly trustedDefaultWorkspaceRoot?: (matterRef: string) => string | undefined
+}): (action: DiagnosticAction, matterRef: string) => Promise<BusinessActionExecutorResult> {
+  return async (action, matterRef) => {
+    if (!LOCAL_SAFE_DRAFT_INTENTS.has(action.intent)) {
+      return { ok: false, code: 'connector-not-connected' }
+    }
+    if (action.intent === 'open_workspace_writeback' && typeof action.payload.path === 'string' && deps.trustedDefaultWorkspaceRoot !== undefined) {
+      const wsRoot = deps.trustedDefaultWorkspaceRoot(matterRef)
+      if (wsRoot !== undefined) {
+        const candidate = resolve(wsRoot, action.payload.path)
+        const rel = relative(wsRoot, candidate)
+        if (rel.startsWith('..') || isAbsolute(rel)) return { ok: false, code: 'workspace-path-outside-root' }
+      }
+    }
+    const revisionId = `rev-${createHash('sha256').update(JSON.stringify({ matterRef, intent: action.intent, actionId: action.actionId, payload: action.payload })).digest('hex').slice(0, 12)}`
+    const record: LocalBusinessActionDraftRecord = {
+      revisionId,
+      matterRef,
+      intent: action.intent,
+      actionId: action.actionId,
+      label: action.label,
+      payload: action.payload,
+      recordedAt: deps.now(),
+    }
+    try {
+      const existing: LocalBusinessActionDraftRecord[] = existsSync(deps.draftsFile)
+        ? (JSON.parse(readFileSync(deps.draftsFile, 'utf8')) as unknown[]).filter(
+            (item): item is LocalBusinessActionDraftRecord => typeof item === 'object' && item !== null && 'revisionId' in item,
+          )
+        : []
+      const next = [...existing.filter((item) => item.revisionId !== revisionId), record].slice(-200)
+      mkdirSync(dirname(deps.draftsFile), { recursive: true, mode: 0o700 })
+      const tmp = `${deps.draftsFile}.tmp-${randomUUID()}`
+      writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 })
+      renameSync(tmp, deps.draftsFile)
+      return { ok: true, receiptId: `ba-exec:${revisionId}`, revisionId }
+    } catch {
+      return { ok: false, code: 'business-action-draft-write-failed' }
+    }
+  }
+}
 
 export interface BusinessActionsDeps {
   readonly now: () => string
@@ -97,6 +169,7 @@ export function createBusinessActions(deps: BusinessActionsDeps): BusinessAction
     outcome: ApprovalReceiptView['outcome'],
     code: string | null,
     verifyOnly: boolean,
+    revisionId?: string | null,
   ): ApprovalReceiptView => ({
     requestId,
     state,
@@ -104,6 +177,7 @@ export function createBusinessActions(deps: BusinessActionsDeps): BusinessAction
     submittedAt: deps.now(),
     code,
     verifyOnly,
+    ...(revisionId === undefined ? {} : { revisionId }),
   })
 
   return {
@@ -182,9 +256,20 @@ export function createBusinessActions(deps: BusinessActionsDeps): BusinessAction
       } else {
         try {
           const result = await deps.invoke(entry.action, matterRef)
-          receipt = result.ok
-            ? receiptOf(entry.card.requestId, 'effective', 'allowed-once', null, false)
-            : receiptOf(entry.card.requestId, 'unknown', null, result.code, true)
+          if (!result.ok) {
+            receipt = receiptOf(entry.card.requestId, 'unknown', null, result.code, true)
+          } else if (result.pendingVerification === true || result.revisionId === null) {
+            receipt = receiptOf(
+              entry.card.requestId,
+              'pending_verification',
+              'allowed-once',
+              result.code ?? 'pending-verification',
+              true,
+              result.revisionId ?? null,
+            )
+          } else {
+            receipt = receiptOf(entry.card.requestId, 'effective', 'allowed-once', null, false, result.revisionId)
+          }
         } catch {
           receipt = receiptOf(entry.card.requestId, 'unknown', null, 'business-action-executor-outcome-unknown', true)
         }

@@ -9,7 +9,7 @@ import type { ReactNode } from 'react'
 import type { McpProbeOutcome } from './mcp-form-v2.js'
 
 export interface ConnectorOAuthStepState {
-  readonly status: 'idle' | 'ok' | 'failed'
+  readonly status: 'idle' | 'ok' | 'timeout' | 'failed'
   readonly ref?: string | undefined
   readonly detail?: string | undefined
 }
@@ -35,7 +35,7 @@ export function ConnectorStepFeedback({
   readonly onRetrySave?: () => void
   readonly onCheckList?: () => void
 }): ReactNode {
-  const overallLabel = saveState.status === 'timeout'
+  const overallLabel = saveState.status === 'timeout' || oauthState.status === 'timeout'
     ? '结果待核对'
     : saveState.status === 'failed' || oauthState.status === 'failed' || (probeResult !== null && !probeResult.ok)
       ? '部分步骤未完成'
@@ -55,7 +55,9 @@ export function ConnectorStepFeedback({
     ? '未发起'
     : oauthState.status === 'ok'
       ? `授权完成（已写入凭据库 ${oauthState.ref ?? ''}）`
-      : `授权未完成${oauthState.detail ? `（${oauthState.detail}）` : ''}`
+      : oauthState.status === 'timeout'
+        ? '授权结果待核对'
+        : `授权未完成${oauthState.detail ? `（${oauthState.detail}）` : ''}`
 
   const saveStatusText = saveState.status === 'idle'
     ? '未保存'

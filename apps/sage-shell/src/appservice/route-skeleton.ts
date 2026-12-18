@@ -3211,7 +3211,7 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
     'url', 'headers', 'displayName', 'additionalWritableRoots', 'credentialWrites',
   ]
   const allowed = record.action === 'save'
-    ? [...baseAllowed, 'allowFeedbackWithReadonly', 'autoCreateKnowledgeBase', 'connectorType', 'accountId', 'permissionTier', 'logtoPassthrough']
+    ? [...baseAllowed, 'allowFeedbackWithReadonly', 'autoCreateKnowledgeBase', 'connectorType', 'accountId', 'systemCategory', 'permissionTier', 'logtoPassthrough']
     : baseAllowed
   const keys = Object.keys(record)
   if (!keys.every((key) => allowed.includes(key))) return undefined
@@ -3236,6 +3236,10 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
   }
   if (record.connectorType !== undefined && !readBoundedTextField(record.connectorType, 32)) return undefined
   if (record.accountId !== undefined && !readBoundedTextField(record.accountId, 64)) return undefined
+  if (record.systemCategory !== undefined
+    && record.systemCategory !== 'ecommerce' && record.systemCategory !== 'ads_marketing'
+    && record.systemCategory !== 'data_search' && record.systemCategory !== 'social_im'
+    && record.systemCategory !== 'docs_collab' && record.systemCategory !== 'erp_logistics') return undefined
   if (record.permissionTier !== undefined && record.permissionTier !== 'read_only' && record.permissionTier !== 'draft_write') return undefined
   if (record.logtoPassthrough !== undefined) {
     if (record.action !== 'save') return undefined
@@ -3261,6 +3265,7 @@ function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
     if (record.allowFeedbackWithReadonly !== undefined) out.allowFeedbackWithReadonly = record.allowFeedbackWithReadonly
     if (record.connectorType !== undefined) out.connectorType = record.connectorType
     if (record.accountId !== undefined) out.accountId = record.accountId
+    if (record.systemCategory !== undefined) out.systemCategory = record.systemCategory
     if (record.permissionTier !== undefined) out.permissionTier = record.permissionTier
     if (record.logtoPassthrough !== undefined) out.logtoPassthrough = record.logtoPassthrough
     if (record.autoCreateKnowledgeBase !== undefined) {
@@ -4275,35 +4280,61 @@ function parseReviewWriteRequest(body: string): ReviewWriteRequest | undefined {
     typeof candidate === 'string' && /^FND-[A-Za-z0-9]{8}$/u.test(candidate)
   const isSeverity = (candidate: unknown): candidate is 'high' | 'medium' | 'low' =>
     candidate === 'high' || candidate === 'medium' || candidate === 'low'
+  const parseOccurrenceRef = (candidate: unknown):
+    | { readonly filePath: string, readonly revisionId: string, readonly startLine: number, readonly endLine: number, readonly exactQuote: string }
+    | null
+    | undefined => {
+    if (candidate === undefined || candidate === null) return candidate
+    if (typeof candidate !== 'object' || Array.isArray(candidate)) return undefined
+    const ref = candidate as Record<string, unknown>
+    if (!Object.keys(ref).every((k) => ['filePath', 'revisionId', 'startLine', 'endLine', 'exactQuote'].includes(k))) return undefined
+    if (!boundedText(ref.filePath, 260) || !boundedText(ref.revisionId, 256) || !boundedText(ref.exactQuote, 2000)) return undefined
+    if (typeof ref.startLine !== 'number' || typeof ref.endLine !== 'number'
+      || !Number.isSafeInteger(ref.startLine) || !Number.isSafeInteger(ref.endLine)
+      || ref.startLine < 1 || ref.endLine < ref.startLine) return undefined
+    return { filePath: ref.filePath, revisionId: ref.revisionId, startLine: ref.startLine, endLine: ref.endLine, exactQuote: ref.exactQuote }
+  }
   const parseFindingFields = (source: Record<string, unknown>, allowed: readonly string[]):
-    | { readonly category: string, readonly severity: 'high' | 'medium' | 'low', readonly quote: string, readonly suggestion: string, readonly basis?: string | null }
+    | {
+      readonly category: string
+      readonly severity: 'high' | 'medium' | 'low'
+      readonly quote: string
+      readonly suggestion: string
+      readonly basis?: string | null
+      readonly occurrenceRef?: { readonly filePath: string, readonly revisionId: string, readonly startLine: number, readonly endLine: number, readonly exactQuote: string } | null
+    }
     | undefined => {
     if (!Object.keys(source).every((key) => allowed.includes(key))) return undefined
     if (!boundedText(source.category, 40) || !isSeverity(source.severity)
       || !boundedText(source.quote, 2000) || !boundedText(source.suggestion, 2000)) return undefined
     if (source.basis !== undefined && source.basis !== null
       && (typeof source.basis !== 'string' || source.basis.length > 500)) return undefined
+    const occurrenceRef = source.occurrenceRef === undefined ? undefined : parseOccurrenceRef(source.occurrenceRef)
+    if (source.occurrenceRef !== undefined && occurrenceRef === undefined) return undefined
     return {
       category: source.category,
       severity: source.severity,
       quote: source.quote,
       suggestion: source.suggestion,
       ...(source.basis === undefined ? {} : { basis: source.basis as string | null }),
+      ...(occurrenceRef === undefined ? {} : { occurrenceRef }),
     }
   }
   if (record.action === 'report-create') {
-    if (!keys.every((key) => ['action', 'matterId', 'artifactId', 'verdict', 'expertIds', 'findings'].includes(key))) return undefined
+    if (!keys.every((key) => ['action', 'matterId', 'artifactId', 'baselinePackageRevisionId', 'verdict', 'expertIds', 'findings'].includes(key))) return undefined
     if (!isRef(record.matterId) || !boundedText(record.verdict, 120)) return undefined
     if (record.artifactId !== undefined && record.artifactId !== null && !isRef(record.artifactId)) return undefined
+    if (record.baselinePackageRevisionId !== undefined && record.baselinePackageRevisionId !== null
+      && !boundedText(record.baselinePackageRevisionId, 256)) return undefined
     if (!Array.isArray(record.expertIds) || record.expertIds.length === 0 || record.expertIds.length > 32
       || !record.expertIds.every((id) => isRef(id))) return undefined
-    let findings: { category: string, severity: 'high' | 'medium' | 'low', quote: string, suggestion: string, basis?: string | null }[] | undefined
+    let findings: NonNullable<ReturnType<typeof parseFindingFields>>[] | undefined
     if (record.findings !== undefined) {
       if (!Array.isArray(record.findings) || record.findings.length > 200) return undefined
       findings = []
       for (const item of record.findings) {
         if (item === null || typeof item !== 'object' || Array.isArray(item)) return undefined
-        const draft = parseFindingFields(item as Record<string, unknown>, ['category', 'severity', 'quote', 'suggestion', 'basis'])
+        const draft = parseFindingFields(item as Record<string, unknown>, ['category', 'severity', 'quote', 'suggestion', 'basis', 'occurrenceRef'])
         if (draft === undefined) return undefined
         findings.push(draft)
       }
@@ -4312,6 +4343,7 @@ function parseReviewWriteRequest(body: string): ReviewWriteRequest | undefined {
       kind: 'report-create',
       matterId: record.matterId,
       ...(record.artifactId === undefined ? {} : { artifactId: record.artifactId as string | null }),
+      ...(record.baselinePackageRevisionId === undefined ? {} : { baselinePackageRevisionId: record.baselinePackageRevisionId as string | null }),
       verdict: record.verdict,
       expertIds: record.expertIds as string[],
       ...(findings === undefined ? {} : { findings }),
@@ -4319,7 +4351,7 @@ function parseReviewWriteRequest(body: string): ReviewWriteRequest | undefined {
   }
   if (record.action === 'finding-create') {
     if (!isReportId(record.reportId)) return undefined
-    const draft = parseFindingFields(record, ['action', 'reportId', 'category', 'severity', 'quote', 'suggestion', 'basis'])
+    const draft = parseFindingFields(record, ['action', 'reportId', 'category', 'severity', 'quote', 'suggestion', 'basis', 'occurrenceRef'])
     if (draft === undefined) return undefined
     return { kind: 'finding-create', reportId: record.reportId, ...draft }
   }
@@ -4348,12 +4380,25 @@ function parseReviewWriteRequest(body: string): ReviewWriteRequest | undefined {
     return { kind: record.action, findingId: record.findingId }
   }
   if (record.action === 'report-apply-all') {
-    if (!keys.every((k) => ['action', 'reportId', 'sourceText'].includes(k)) || !isReportId(record.reportId)) return undefined
+    if (!keys.every((k) => ['action', 'reportId', 'sourceText', 'baselineDocument'].includes(k)) || !isReportId(record.reportId)) return undefined
     if (record.sourceText !== undefined && record.sourceText !== null && (typeof record.sourceText !== 'string' || record.sourceText.length > 32_768)) return undefined
+    let baselineDocument: { readonly filePath: string, readonly revisionId: string, readonly content: string } | null | undefined
+    if (record.baselineDocument !== undefined) {
+      if (record.baselineDocument === null) {
+        baselineDocument = null
+      } else {
+        if (typeof record.baselineDocument !== 'object' || Array.isArray(record.baselineDocument)) return undefined
+        const doc = record.baselineDocument as Record<string, unknown>
+        if (!Object.keys(doc).every((k) => ['filePath', 'revisionId', 'content'].includes(k))) return undefined
+        if (!boundedText(doc.filePath, 260) || !boundedText(doc.revisionId, 256) || typeof doc.content !== 'string' || doc.content.length > 65_536) return undefined
+        baselineDocument = { filePath: doc.filePath, revisionId: doc.revisionId, content: doc.content }
+      }
+    }
     return {
       kind: 'report-apply-all',
       reportId: record.reportId,
       ...(record.sourceText === undefined ? {} : { sourceText: record.sourceText as string | null }),
+      ...(baselineDocument === undefined ? {} : { baselineDocument }),
     }
   }
   return undefined

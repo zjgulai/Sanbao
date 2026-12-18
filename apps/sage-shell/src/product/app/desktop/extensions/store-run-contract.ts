@@ -155,9 +155,17 @@ export function appealOpen(run: StoreRunView, now: Date): boolean {
   return Number.isFinite(deadline) && deadline > now.getTime()
 }
 
-/** Copy/export stays locked until a reviewed_ready verdict exists (ticket 3 fills it). */
-export function deliverableDownloadable(_run: StoreRunView, item: StoreDeliverableView): boolean {
-  return item.url !== null
+/** Copy/export stays locked until a reviewed_ready verdict exists (UI-T18 / A08e). */
+export function deliverableDownloadable(
+  _run: StoreRunView,
+  item: StoreDeliverableView,
+  drafts?: readonly StoreDraftView[],
+): boolean {
+  if (item.url === null) return false
+  if (drafts !== undefined && drafts.some((d) => (d.insightKey === item.kind || d.insightKey === 'listing') && !copyUnlocked(d))) {
+    return false
+  }
+  return true
 }
 
 export function estimateReminder(estimate: StoreEstimate): string | null {

@@ -233,6 +233,8 @@ export function SessionActionDock({
         const result = await onAnswerApproval(card, outcome)
         if (!result.ok) {
           setNotice(describeControlRefusal(result.code) ?? explainRefusal('本次行动确认未生效', result.code))
+        } else if (result.receiptState === 'pending_verification') {
+          setNotice('状态待核定（已记录，未获落盘或远端版本编号前不会标记为已生效）。')
         } else if (result.receiptState === 'unknown') {
           setNotice('结果未知（已记录，待核对，不自动重试）。')
         } else if (outcome === 'rejected') {
@@ -330,6 +332,8 @@ export function SessionActionDock({
           : await onAnswerApproval(card, outcome, resolvedScopes)
         if (!result.ok) {
           setNotice(describeControlRefusal(result.code) ?? explainRefusal('本次授权确认未生效', result.code))
+        } else if (result.receiptState === 'pending_verification') {
+          setNotice('状态待核定（已记录，未获落盘或远端版本编号前不会标记为已生效）。')
         } else if (result.receiptState === 'unknown') {
           setNotice('结果未知（已记录，待核对，不自动重试）。')
         } else if (capabilityLease) {
@@ -594,6 +598,8 @@ export function SessionActionDock({
               ?? describeControlRefusal(result.code)
               ?? explainRefusal('提交答复未成功', result.code),
           )
+        } else if (result.receiptState === 'pending_verification') {
+          setNotice('状态待核定（已记录，未获落盘或远端版本编号前不会标记为已生效）。')
         } else if (result.receiptState === 'unknown') {
           setNotice('结果未知（已记录，待核对，不自动重试）。')
         }

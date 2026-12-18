@@ -39,6 +39,14 @@ export function businessCardNodesOf(result: DesktopToolResult, turn: number | nu
       report: card.report,
     }]
   }
+  if (card.kind === 'deterministic-calculator') {
+    return [{
+      kind: 'deterministic-calculator',
+      key: `deterministic-calculator:tool:${result.resultId}`,
+      turn,
+      card: card.card,
+    }]
+  }
   // The knowledge-coverage summary renders as the flat process section
   // (`KnowledgeCoverageSection`), not as a conversation card; `session-view` reads the same slot.
   return []

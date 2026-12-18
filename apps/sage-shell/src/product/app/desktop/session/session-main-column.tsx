@@ -331,6 +331,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
         if (card.name !== '') ids.add(card.name)
       }
     }
+    if (artifacts?.preview.state === 'opening' || artifacts?.preview.state === 'ready') {
+      ids.add(artifacts.preview.artifactId); if (artifacts.preview.name !== '') ids.add(artifacts.preview.name)
+    }
     if (knowledgeCoverage !== undefined) {
       for (const source of knowledgeCoverage.sources) {
         ids.add(source.refId)
@@ -498,8 +501,8 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     ...(currentDraft === undefined ? {} : { currentDraft }),
     ...(onBusinessAction === undefined ? {} : { onBusinessAction }),
     ...(matterRef === undefined ? {} : { matterRef }),
-    ...(artifacts !== undefined || knowledgeCoverage !== undefined ? { visibleDocIds } : {}),
-    ...(openDocument === undefined ? {} : { onOpenDocument: openDocument }),
+    visibleDocIds,
+    ...(openDocument === undefined ? {} : { onOpenDocument: openDocument, onOpenDocumentRef: (ref: { readonly docId: string }) => { openDocument(ref.docId) } }),
     ...(handleApplyContentReview === undefined ? {} : { onApplyContentReview: handleApplyContentReview }),
   }}
 

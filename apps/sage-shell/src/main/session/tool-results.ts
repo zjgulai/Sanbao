@@ -22,9 +22,11 @@ import { readExternalUrl } from '../shell/external-links.js'
 import type { ArtifactRecord } from '../matter/artifacts.js'
 import { isRecord } from '../../base/record.js'
 import { scrubSensitiveText } from './approval-summary.js'
+import { isDeterministicCalculatorToolName } from '../commerce/deterministic-calculator-service.js'
 import {
   parseCommerceDiagnosticsDTO,
   parseContentReviewReport,
+  parseDeterministicCalculatorCard,
   parseKnowledgeCoverageSummary,
   parseMarketInsightItems,
 } from '../../domain/evo-contracts.js'
@@ -124,6 +126,32 @@ function structuredBusinessOf(raw: Record<string, unknown>): StructuredBusiness 
     return coverage === null
       ? { reason: '知识覆盖摘要缺少可核验字段' }
       : { card: { kind: 'knowledge-coverage', coverage } }
+  }
+  if (raw.type === 'deterministic-calculator') {
+    const card = parseDeterministicCalculatorCard(raw.card ?? raw)
+    return card === null
+      ? { reason: '确定性核算卡片缺少可核验字段' }
+      : { card: { kind: 'deterministic-calculator', card } }
+  }
+  if (
+    raw.type === 'text'
+    && typeof raw.tool === 'string'
+    && isDeterministicCalculatorToolName(raw.tool)
+    && typeof raw.text === 'string'
+    && raw.text.trimStart().startsWith('{')
+  ) {
+    try {
+      const parsed: unknown = JSON.parse(raw.text)
+      if (isRecord(parsed) && parsed.ok === false) {
+        return { reason: typeof parsed.message === 'string' && parsed.message !== '' ? parsed.message : '确定性核算入参校验未通过' }
+      }
+      const card = parseDeterministicCalculatorCard(parsed)
+      return card === null
+        ? { reason: '确定性核算结果未通过真值校验' }
+        : { card: { kind: 'deterministic-calculator', card } }
+    } catch {
+      return { reason: '确定性核算返回结构无法解析' }
+    }
   }
   return null
 }

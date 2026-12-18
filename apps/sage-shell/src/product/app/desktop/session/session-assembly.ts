@@ -4,7 +4,7 @@
  */
 
 import type { DesktopArtifactCard, DesktopReviewFinding, DesktopReviewReport } from '../client/client.js'
-import type { CommerceDiagnosticsDTO, ContentReviewReportDTO, DiagnosticAction, MarketInsightItemDTO } from '../../../../domain/evo-contracts.js'
+import type { CommerceDiagnosticsDTO, ContentReviewReportDTO, DeterministicCalculatorCardDTO, DiagnosticAction, MarketInsightItemDTO } from '../../../../domain/evo-contracts.js'
 import type { DesktopSubRuns } from '../lifecycle-actions.js'
 import { toolTarget, toolVerb } from './session-copy.js'
 import { processToolMeta } from './session-process.js'
@@ -139,6 +139,13 @@ export type ContentReviewNode = {
   readonly report: ContentReviewReportDTO
 }
 
+export type DeterministicCalculatorNode = {
+  readonly kind: 'deterministic-calculator'
+  readonly key: string
+  readonly turn: number | null
+  readonly card: DeterministicCalculatorCardDTO
+}
+
 export type ConversationNode =
   | { readonly kind: 'user'; readonly key: string; readonly requestId: string | null; readonly text: string; readonly attachments: readonly { readonly attachmentId: string; readonly name: string; readonly bytes: number }[]; readonly version: number | null; readonly flatIndex?: number }
   | { readonly kind: 'turn-status'; readonly key: string; readonly turn: number | null; readonly status: NodeStatus; readonly headline: string; readonly stats: TurnStats; readonly steps: readonly StepItem[]; readonly reasoning?: readonly SessionStreamReasoningBlock[] }
@@ -148,7 +155,7 @@ export type ConversationNode =
   | DeliveryAcceptanceNode
   | ReviewReportNode
   | ModelQueueNode
-  | { readonly kind: 'receipt'; readonly key: string; readonly turn: number | null; readonly subject: 'approval' | 'clarification' | 'acceptance'; readonly text: string; readonly at: string | null; readonly withdrawable?: boolean; readonly requestId?: string | null }
+  | { readonly kind: 'receipt'; readonly key: string; readonly turn: number | null; readonly subject: 'approval' | 'clarification' | 'acceptance'; readonly text: string; readonly at: string | null; readonly withdrawable?: boolean; readonly requestId?: string | null; readonly receiptState?: string; readonly pendingVerification?: boolean; readonly revisionId?: string | null }
   | { readonly kind: 'failure'; readonly key: string; readonly turn: number | null; readonly copy: FailureCopyNode; readonly actions: readonly FailureAction[]; readonly techDetail?: string | null }
   | { readonly kind: 'suggestions'; readonly key: string; readonly turn: number; readonly items: readonly string[] }
   | CommandResultNode
@@ -156,6 +163,7 @@ export type ConversationNode =
   | CommerceDiagnosticsNode
   | MarketInsightsNode
   | ContentReviewNode
+  | DeterministicCalculatorNode
   | { readonly kind: 'history-gap'; readonly key: string; readonly beforeSeq: number; readonly hiddenCount?: number }
 
 export interface AssemblyInput {
@@ -176,7 +184,7 @@ export interface AssemblyInput {
   /** Reply action names the wire carried (C4: retry only when the wire said retry). */
   readonly replyActions?: readonly string[]
   /** Approval receipts already settled (subject receipt nodes). */
-  readonly approvalReceipts?: readonly { readonly requestId: string; readonly outcome: string | null; readonly submittedAt: string; readonly verifyOnly: boolean; readonly withdrawable?: boolean }[]
+  readonly approvalReceipts?: readonly { readonly requestId: string; readonly outcome: string | null; readonly submittedAt: string; readonly verifyOnly: boolean; readonly withdrawable?: boolean; readonly state?: string; readonly revisionId?: string | null }[]
   /** Clarification receipts already settled. */
   readonly clarificationReceipts?: readonly { readonly requestId: string; readonly acceptedCount: number; readonly submittedAt: string | null; readonly state?: 'accepted' | 'effective' | 'aborted' | 'unknown' }[]
   /** Pending wait kinds per turn — requires-action statuses (C8 semantics unchanged). */
@@ -199,6 +207,8 @@ export interface AssemblyInput {
   readonly marketInsights?: readonly MarketInsightItemDTO[] | null
   /** UI-T18: content review report DTO; omitted = zero extra nodes. */
   readonly contentReview?: ContentReviewReportDTO | null
+  /** A08f: deterministic cross-border calculator card DTO; omitted = zero extra nodes. */
+  readonly deterministicCalculator?: DeterministicCalculatorCardDTO | null
   /** T-W6-01: the typed tool-results projection. Structured business cards ride their own
    *  `businessCard` slot; malformed payloads were already degraded to a fallback field upstream. */
   readonly toolResults?: DesktopToolResults | null
@@ -500,20 +510,33 @@ export function assembleConversation(input: AssemblyInput): readonly Conversatio
       })
     }
 
+    if (input.deterministicCalculator !== null && input.deterministicCalculator !== undefined) {
+      nodes.push({
+        kind: 'deterministic-calculator',
+        key: `deterministic-calculator:${String(turnNumber ?? 'current')}`,
+        turn: turnNumber,
+        card: input.deterministicCalculator,
+      })
+    }
+
     // T-W6-01: a structured result with an unstamped turn is projected above, on the tail only.
 
     for (const receipt of input.approvalReceipts ?? []) {
+      const pendingVerification = receipt.state === 'pending_verification' || (receipt.state === 'accepted' && receipt.verifyOnly === true)
       nodes.push({
         kind: 'receipt',
         key: `r:${receipt.requestId}`,
         turn: turnNumber,
         subject: 'approval',
-        text: receipt.outcome === 'allowed-once' ? '允许这一次 · 已执行'
+        text: receipt.outcome === 'allowed-once' ? (pendingVerification ? '允许这一次 · 状态待核定' : '允许这一次 · 已执行')
           : receipt.outcome === 'rejected' ? '不允许 · 已记录'
             : receipt.outcome === 'withdrawn' ? '已撤回 · 等待项关闭'
               : receipt.verifyOnly ? '结果还没确认（动作：核对一下）' : '回执状态未知',
         at: receipt.submittedAt,
         requestId: receipt.requestId,
+        ...(receipt.state === undefined ? {} : { receiptState: receipt.state }),
+        ...(pendingVerification ? { pendingVerification: true } : {}),
+        ...(receipt.revisionId === undefined ? {} : { revisionId: receipt.revisionId }),
         ...(receipt.withdrawable === undefined ? {} : { withdrawable: receipt.withdrawable }),
       })
     }
