@@ -19,6 +19,7 @@ const SHEETS = [
   'styles-ui.ts',
   'ui/styles-static-surface.ts',
   'ui/styles-craft.ts',
+  'ui/styles-wave-h1.ts',
   'workspace/styles-workspace.ts',
   'extensions/styles-mcp.ts',
   'session/styles-session.ts',

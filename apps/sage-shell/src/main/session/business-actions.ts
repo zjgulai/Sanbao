@@ -15,10 +15,11 @@
  * The store is main-private and memory-bound: a pending wait is not a durable authorization, and a
  * restart honestly forgets it instead of reviving an old consent.
  */
-import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { isAbsolute, relative, resolve } from 'node:path'
 
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import type {
   ApprovalAnswerOutcome,
   ApprovalCardView,
@@ -97,10 +98,8 @@ export function createDefaultLocalBusinessActionExecutor(deps: {
           )
         : []
       const next = [...existing.filter((item) => item.revisionId !== revisionId), record].slice(-200)
-      mkdirSync(dirname(deps.draftsFile), { recursive: true, mode: 0o700 })
-      const tmp = `${deps.draftsFile}.tmp-${randomUUID()}`
-      writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 })
-      renameSync(tmp, deps.draftsFile)
+      const written = writeAtomicJson0600(deps.draftsFile, next)
+      if (!written.ok) return { ok: false, code: 'business-action-draft-write-failed' }
       return { ok: true, receiptId: `ba-exec:${revisionId}`, revisionId }
     } catch {
       return { ok: false, code: 'business-action-draft-write-failed' }
