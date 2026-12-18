@@ -27456,6 +27456,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0691",
+      "title": "ADR-0691 · Wave H2：热点模块瘦身、Layer 2/3 高阶协同与工作台闭合、Craft 2.7 净化及 `10×4×3` Chrome 全矩阵终审",
+      "status": "accepted（2026-12-19）",
+      "date": "2026-12-19",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "先将 session-view.tsx、session-main-column.tsx 与 session-assembly.ts 拆分子模块压降至 <= 720 行后再接入 Wave H2 协同特性。",
+          "constraints": [
+            "keep session-view.tsx, session-main-column.tsx, and session-assembly.ts at <= 720 lines",
+            "keep all files in src/product/app/desktop/ below 800 lines and place styles-wave-h2.ts inside ui/"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "闭合 Layer 2 会话高阶协同专态：A05c/A08e 双路径、A07d 并行子运行与 21 对话|编排切换、A07e 首次连接引导与回流横幅、A10a Side-Chat 与 .conversation 滚动零跳动锁、A11 伴生浏览器及 A12 断网只读倒计时与幂等保护。",
+          "constraints": [
+            "never render an execution ledger link inside A08e deliverables card",
+            "never persist drafts or sensitive fallback payloads in localStorage"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "闭合 Layer 3 55b 表格单元格 Diff（确定性红线字符串直出 + SHA-256 + revisionId 核定）、16c 撤销写回堆栈与 48/48b 收件拍板台及 400px 贴边直角渠道抽屉。",
+          "constraints": [
+            "keep ExcelDiffPanel in pending_verification until a non-empty revisionId is confirmed",
+            "keep inbox-channels-drawer sharp-cornered (border-radius: 0, box-shadow: none) and free of host usernames"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "净化桌面组件静态内联样式至 styles-wave-h2.ts，通过 stitch-27-app125-coverage-map.json 锁定 125/125 App端屏，升级 Web Harness 27 套剧本并跑通 headless Chrome 10x4x3 全矩阵验证。",
+          "constraints": [
+            "keep desktop-bundle.js below 3.60 MB with zero references to web-harness",
+            "keep left navigation topology and packaging-sage/product.json untouched"
+          ]
+        }
+      ]
     }
   ]
 }
