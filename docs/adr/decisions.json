@@ -27358,6 +27358,41 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0688",
+      "title": "ADR-0688 · Wave 2 四大跨境确定性核算器、`[5, 5, 6]` 净室技能闭环与 `D-78` / 双七维门禁治理对齐",
+      "status": "accepted（2026-12-19）",
+      "date": "2026-12-19",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "基于 base/exact-decimal.ts 10^18 BigInt 十进制精准定点运算在 domain/deterministic-calculators.ts 实装 gross_margin_breakeven_roas、first_leg_dimensional_freight、listing_compliance_threshold、tiered_1688_procurement_quote 四大核算器并挂载至 sage-commerce-operators 只读 MCP 服务；缺必填依据或币种/单位未对齐时强制返回 INDETERMINATE_MISSING_INPUT 与 missing_fields[]，严禁二进制浮点运算与默认估算兜底。",
+          "constraints": [
+            "forbid JS number binary floating-point multiplication or division on currency amounts, rates, weights or compliance thresholds",
+            "return verdict INDETERMINATE_MISSING_INPUT with explicit missing_fields and outputs=null whenever required inputs or unit alignments are missing",
+            "maintain 100% bit-exact parity with Sage-Native-soul deterministic-calculators golden fixtures (6 valid + 7 invalid vectors)"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "为 [5,5,6] 三大首发冷启动包核心席位补齐 71 份净室 SKILL.md（封顶 evidence_ceiling=M2_SYNTHETIC_VERIFIED、permission_ceiling=read_only、llm_freehand_arithmetic_allowed=false），并拆分为 cold-start-skill-bodies-{growth,launch,expansion}.ts 模块化聚合至 preset-skill-bodies.ts，使 14 个必选核心席位技能正文覆盖率达 84/84（100%），非首发仅声明技能保持不可调用。",
+          "constraints": [
+            "every cold-start clean-room SKILL.md must declare input contract, 3-step delivery, negative boundaries, INDETERMINATE_MISSING_INPUT abstention and mandatory deterministic calculator tool bindings",
+            "never claim M3 or M4 enterprise production competency on M2 synthetic-verified preset skills",
+            "keep SKILL.md bodies on disk under assets/experts/pilot-skills/<id>/SKILL.md rather than embedding full markdown bodies in renderer desktop-bundle.js"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在源码与技能语料全量范围（apps/sage-shell/src 与 assets/experts/pilot-skills）建立 BOS、SRC-015 与真实 B0[A-Z0-9]{8} 商品码零命中常驻回归单测并将实跑证据闭环写入 WP-D01-06.md；在 WP-D08-10.md 按 106 项标准术语严格消歧供给准入七维门禁（GATE-ADM-7D）与 capability-registry.ts 运行就绪七维门禁（GATE-RUN-7D），严守 D-77 不对独立验收栏执行 AI 自签。",
+          "constraints": [
+            "enforce zero hits for \\bBOS\\b, SRC-015 and \\bB0[A-Z0-9]{8}\\b across apps/sage-shell/src and assets/experts/pilot-skills",
+            "never conflate static supply admission gate GATE-ADM-7D with runtime readiness 7-boolean vector GATE-RUN-7D",
+            "never self-sign independent verifier conclusions on behalf of human verifiers in docs/evidence/dev-00/"
+          ]
+        }
+      ]
     }
   ]
 }

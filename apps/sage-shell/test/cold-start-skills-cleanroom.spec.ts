@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -109,5 +109,37 @@ describe('W2-2a [5, 5, 6] cold-start core seats M2 clean-room SKILL.md closure',
       expect(content).not.toMatch(/众智之门/)
       expect(content).not.toMatch(/\bB0[A-Z0-9]{8}\b/)
     }
+  })
+
+  it('enforces D-78 zero hits for BOS, SRC-015, and real B0[A-Z0-9]{8} ASIN across all sage-shell sources and shipped pilot-skills', () => {
+    const roots = [join(REPO_ROOT, 'apps/sage-shell/src'), PILOT_SKILLS_DIR]
+    const scannedFiles: string[] = []
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name)
+        if (entry.isDirectory()) {
+          walk(full)
+        } else if (/\.(?:ts|tsx|js|mjs|md|json)$/u.test(entry.name)) {
+          scannedFiles.push(full)
+        }
+      }
+    }
+    for (const root of roots) walk(root)
+
+    expect(scannedFiles.length).toBeGreaterThanOrEqual(900)
+    const bosViolations: string[] = []
+    const src015Violations: string[] = []
+    const asinViolations: string[] = []
+
+    for (const file of scannedFiles) {
+      const text = readFileSync(file, 'utf8')
+      if (/\bBOS\b/u.test(text)) bosViolations.push(file)
+      if (/SRC-015/u.test(text)) src015Violations.push(file)
+      if (/\bB0[A-Z0-9]{8}\b/u.test(text)) asinViolations.push(file)
+    }
+
+    expect(bosViolations).toEqual([])
+    expect(src015Violations).toEqual([])
+    expect(asinViolations).toEqual([])
   })
 })

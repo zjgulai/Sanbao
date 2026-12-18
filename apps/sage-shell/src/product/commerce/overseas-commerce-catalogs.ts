@@ -19,7 +19,7 @@ export const BUILTIN_MCP_TOOL_SCHEMAS: Readonly<Record<string, readonly McpConne
     { name: 'update_inventory_level', description: '同步更新指定 SKU 的海外仓可用库存', sampleArgs: '{"sku":"SKU-001","available":150}' },
   ],
   'mcp:amazon_sp_api': [
-    { name: 'get_competitive_pricing', description: '查询亚马逊 ASIN BuyBox 价格与竞品价格带', sampleArgs: '{"marketplaceId":"ATVPDKIKX0DER","asin":"B08XXXXXXX"}' },
+    { name: 'get_competitive_pricing', description: '查询亚马逊 ASIN BuyBox 价格与竞品价格带', sampleArgs: '{"marketplaceId":"ATVPDKIKX0DER","asin":"SKU-DEMO-01"}' },
     { name: 'list_fba_inventory', description: '查询 FBA 可售库存、在途库存与库龄超期预警', sampleArgs: '{"sellerSku":"AMZ-SKU-01"}' },
   ],
   'mcp:exa_search': [
