@@ -205,7 +205,7 @@ export const SAGE_ENV_REGISTRY = Object.freeze({
   SAGE_OIDC_SCOPES: {
     layer: 'main',
     category: 'injected',
-    defaultValue: 'openid profile offline_access urn:logto:scope:organizations',
+    defaultValue: 'openid profile offline_access urn:logto:scope:organizations desktop.commerce.read desktop.store',
     parser: 'whitespace-delimited scopes containing openid',
     secret: false,
     passedToHost: false,

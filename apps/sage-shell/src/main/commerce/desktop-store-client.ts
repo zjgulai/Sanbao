@@ -1,24 +1,38 @@
 /**
- * T-W4-02-WIRE: main-owned HTTPS client for `Sage-2.0 /api/desktop/store/*`.
+ * T-W4-02-WIRE + AP-T01 (ADR-0687): main-owned HTTPS client for `Sage-2.0 /api/desktop/store/*`.
  *
- * Contract source (read-only cross-check, 2026-12-12):
+ * Contract source (read-only cross-check, 2026-12-12 & 2026-12-18):
  *   `Sage-2.0/backend/desktop_store.py` (bearer + `X-Billing-Account`),
  *   `Sage-2.0/backend/store_web.py` (routes and JSON shapes),
  *   `Sage-2.0/backend/store_runs.py` (`run_dict` / `quote_dict`),
- *   `Sage-2.0/backend/store_drafts.py` (`draft_dict` + the 403 REVIEW_REQUIRED gate).
+ *   `Sage-2.0/backend/store_drafts.py` (`draft_dict` + the 403 REVIEW_REQUIRED gate),
+ *   `Sage-2.0/backend/store_v2_access.py` (`access-plans/<plan_code>` & `.../receipt`).
  *
  * Invariants:
- *  - The base URL and the bearer token are injected; this module never hardcodes a host.
- *  - `X-Billing-Account` is resolved from `/api/desktop/store/accounts` and cached per client.
- *    A store with no active account refuses locally with `store-account-unavailable`.
+ *  - The base URL and the bearer token are injected; this module never hardcodes a host or secret.
+ *  - `X-Billing-Account` is resolved from `/api/desktop/store/accounts` (or explicit override) and
+ *    cached per client. A store with no active account refuses locally with `store-account-unavailable`.
  *  - Responses are bounded (256 KiB) and parsed field by field. An unreadable field refuses the
  *    whole call; it never defaults to zero/empty.
  *  - Server refusal codes pass through unchanged. The 403 `REVIEW_REQUIRED` gate is therefore
  *    visible to the renderer as a refusal, never as a successful copy.
- *  - No retry and no cache: a run read is whatever the server says at call time.
+ *  - No retry and no cache inside the transport client: retry queuing lives in `access-plan-receipt-queue.ts`.
  */
 import { isRecord } from '../../base/record.js'
+import {
+  ACCESS_PLAN_CODE_RE,
+  type AccessReceiptReportRequestWire,
+  type DesktopStoreAccessPlanPullResponse,
+  type DesktopStoreAccessReceiptReportResponse,
+} from '../../domain/access-plan-contracts.js'
 import { readBoundedCloudBody } from './cloud-commerce-client.js'
+import {
+  assertControlledStoreOrigin,
+  bearerTokenAllowsDesktopStoreScope,
+  parseDesktopAccessReceiptReportResponse,
+  validateAccessReceiptReportRequest,
+  verifyAndParsePulledAccessPlan,
+} from './desktop-store-access-plan.js'
 
 export const DESKTOP_STORE_TIMEOUT_MS = 10_000
 export const DESKTOP_STORE_MAX_BODY_BYTES = 256 * 1024
@@ -114,9 +128,17 @@ export interface DesktopStoreClientDeps {
   readonly baseUrl: string
   readonly accessToken: () => string | null
   readonly rootGeneration: () => number | null
+  /** Optional explicit `X-Billing-Account` UUID provider; falls back to `/api/desktop/store/accounts`. */
+  readonly billingAccountId?: () => string | null
   readonly fetchImpl?: (url: string, init: RequestInit) => Promise<Response>
   readonly timeoutMs?: number
   readonly signal?: AbortSignal
+  readonly nowMs?: () => number
+}
+
+export interface DesktopStoreAccessPlanCallOptions {
+  readonly billingAccountId?: string
+  readonly nowMs?: number
 }
 
 export interface DesktopStoreClient {
@@ -124,6 +146,15 @@ export interface DesktopStoreClient {
   readonly run: (runId: string) => Promise<DesktopStoreResult<DesktopStoreRunSummary>>
   readonly drafts: (runId: string) => Promise<DesktopStoreResult<DesktopStoreDrafts>>
   readonly act: (action: DesktopStoreAction) => Promise<DesktopStoreResult<unknown>>
+  readonly getAccessPlan: (
+    planCode: string,
+    options?: DesktopStoreAccessPlanCallOptions,
+  ) => Promise<DesktopStoreResult<DesktopStoreAccessPlanPullResponse>>
+  readonly reportAccessPlanReceipt: (
+    planCode: string,
+    receipt: AccessReceiptReportRequestWire,
+    options?: { readonly billingAccountId?: string },
+  ) => Promise<DesktopStoreResult<DesktopStoreAccessReceiptReportResponse>>
 }
 
 const RUN_ID = /^R[0-9A-Z]{9}$/u
@@ -268,6 +299,7 @@ function refusalCode(status: number, body: unknown): string {
     if (isRecord(body.error) && typeof body.error.code === 'string' && body.error.code !== '') return body.error.code
     if (body.state === 'refused' && typeof body.code === 'string' && body.code !== '') return body.code
   }
+  if (status >= 500 || status === 429) return `store-http-${String(status)}`
   return status === 401 ? 'desktop-bearer-required' : 'cloud-response-invalid'
 }
 
@@ -297,13 +329,17 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
 
   async function send<T>(
     path: string,
-    init: { readonly method: 'GET' | 'POST'; readonly body?: unknown },
+    init: { readonly method: 'GET' | 'POST'; readonly body?: unknown; readonly extraHeaders?: Readonly<Record<string, string>> },
     parse: (body: unknown) => T | null,
     token: string,
     generation: number,
     account: string | null,
   ): Promise<DesktopStoreResult<T>> {
-    const headers: Record<string, string> = { accept: 'application/json', authorization: `Bearer ${token}` }
+    const headers: Record<string, string> = {
+      accept: 'application/json',
+      authorization: `Bearer ${token}`,
+      ...(init.extraHeaders ?? {}),
+    }
     if (account !== null) headers['x-billing-account'] = account
     if (init.body !== undefined) headers['content-type'] = 'application/json'
     let response: Response
@@ -329,6 +365,9 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
     try {
       body = JSON.parse(raw)
     } catch {
+      if (response.status >= 500 || response.status === 429) {
+        return refused(`store-http-${String(response.status)}`)
+      }
       return refused('cloud-response-invalid')
     }
     if (!response.ok) return refused(refusalCode(response.status, body))
@@ -348,6 +387,15 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
     if (preferred === undefined) return { code: 'store-account-unavailable' }
     accountId = preferred.id
     return { id: accountId }
+  }
+
+  async function resolveTargetAccount(overrideAccountId?: string): Promise<{ readonly id: string } | { readonly code: string }> {
+    const candidate = overrideAccountId ?? deps.billingAccountId?.() ?? null
+    if (candidate !== null) {
+      const normalized = candidate.trim().toLowerCase()
+      return UUID.test(normalized) ? { id: normalized } : { code: 'cloud-request-invalid' }
+    }
+    return resolveAccount()
   }
 
   return {
@@ -398,6 +446,63 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
       const target = actionBinding(action)
       if (target === null) return Promise.resolve(refused('cloud-request-invalid'))
       return call(target.path, { method: 'POST', body: target.body }, target.parse, true)
+    },
+    getAccessPlan: async (planCode, options) => {
+      if (!ACCESS_PLAN_CODE_RE.test(planCode)) return refused('cloud-request-invalid')
+      const originCheck = assertControlledStoreOrigin(base)
+      if (!originCheck.ok) return refused(originCheck.code)
+      const token = deps.accessToken()
+      if (token === null || token === '') return refused('cloud-signed-out')
+      if (!bearerTokenAllowsDesktopStoreScope(token)) return refused('desktop-token-scope-denied')
+      const generation = deps.rootGeneration()
+      if (generation === null) return refused('cloud-root-closed')
+      const account = await resolveTargetAccount(options?.billingAccountId)
+      if ('code' in account) return refused(account.code)
+      const rawOutcome = await send(
+        `/api/desktop/store/access-plans/${planCode}`,
+        { method: 'GET' },
+        (body) => (isRecord(body) ? body : null),
+        token,
+        generation,
+        account.id,
+      )
+      if (rawOutcome.state !== 'read') return rawOutcome
+      const now = options?.nowMs ?? deps.nowMs?.()
+      return verifyAndParsePulledAccessPlan(rawOutcome.data, {
+        requestedPlanCode: planCode,
+        expectedAccountId: account.id,
+        ...(now === undefined ? {} : { nowMs: now }),
+      })
+    },
+    reportAccessPlanReceipt: async (planCode, receipt, options) => {
+      if (!ACCESS_PLAN_CODE_RE.test(planCode)) return refused('cloud-request-invalid')
+      const originCheck = assertControlledStoreOrigin(base)
+      if (!originCheck.ok) return refused(originCheck.code)
+      const validated = validateAccessReceiptReportRequest(receipt)
+      if (validated === null) return refused('cloud-request-invalid')
+      const token = deps.accessToken()
+      if (token === null || token === '') return refused('cloud-signed-out')
+      if (!bearerTokenAllowsDesktopStoreScope(token)) return refused('desktop-token-scope-denied')
+      const generation = deps.rootGeneration()
+      if (generation === null) return refused('cloud-root-closed')
+      const account = await resolveTargetAccount(options?.billingAccountId)
+      if ('code' in account) return refused(account.code)
+      const outcome = await send(
+        `/api/desktop/store/access-plans/${planCode}/receipt`,
+        {
+          method: 'POST',
+          body: validated,
+          extraHeaders: { 'idempotency-key': validated.idempotency_key },
+        },
+        parseDesktopAccessReceiptReportResponse,
+        token,
+        generation,
+        account.id,
+      )
+      if (outcome.state === 'read' && outcome.data.plan_code !== planCode) {
+        return refused('cloud-response-invalid')
+      }
+      return outcome
     },
   }
 }

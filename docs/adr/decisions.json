@@ -27306,6 +27306,49 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0687",
+      "title": "ADR-0687 · Store V2 AccessPlan 桌面配对闭环",
+      "status": "accepted（2026-12-18；Batch 1 落地 `AP-T01` 与 `AP-T02`，Renderer UI 与打包项待后续批次收口）",
+      "date": "2026-12-18",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "仅接受零凭据 sage://store/access-plan?code=<plan_code> 唤起；Electron main 前置强校验唯一 code 参数（/^AP-\\d{8}-[A-Z0-9]{4,8}$/u）并拦截一切额外参数，独占携带 Logto Bearer JWT（scope=desktop.store）与 X-Billing-Account 拉取快照，零硬编码 HMAC 密钥，基于 canonical JSON 计算本地 SHA-256 frozenPlanDigest 执行完整性与 TOCTOU 防篡改核验（不一致返 PLAN_SNAPSHOT_MISMATCH）。",
+          "constraints": [
+            "reject any sage:// URL carrying credentials, hash, extra query keys or malformed plan_code before reaching renderer or network",
+            "never expose Bearer tokens, refresh tokens, HMAC keys or raw OIDC subject to renderer, logs or SQLite ledgers",
+            "never hardcode symmetric HMAC secrets in repository source or packaged static assets"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "严禁静默自动装配；拉取验签后仅在既有「扩展 → 市场」视图内展示复用 vs 新增组件、权限变化、预留额度差异与 7 维门禁预检确认单，必须由当前登录有权用户显式点击确认并校验单次 confirmToken 后才执行挂载；离线降级仅开放已验签快照只读预览并禁用确认。",
+          "constraints": [
+            "forbid automatic or chained preview-to-confirm mounting without explicit user click",
+            "preserve fixed left sidebar Work/Resources hierarchy and Stitch 2.7 design tokens without adding top-level pages",
+            "disable confirm action fail-closed in offline or unauthenticated degraded mode"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "按拓扑序归口装配五类本地资源；单组件失败或待重启时保留已就绪安全组件，存在必选 all 依赖未 succeeded 或未全过 7 维独立布尔门禁时整单锁定 partial_blocked 并封锁运行与自动化启用；经 0600 持久化幂等队列上报四态 AccessReceipt 并写入脱敏 SQLite 审计账本。",
+          "constraints": [
+            "retain safe mounted components on partial failure while locking overall plan as partial_blocked when any required all dependency or 7-dimension fact is unmet",
+            "force imported automations to enabled=false and block workflow/session dispatch while partial_blocked",
+            "persist outbound AccessReceipt queue at 0600 with deterministic idempotencyKey and pause flushing across sign-out or account switch"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "保持零 preload/ipcRenderer 沙箱模型，全部渲染层交互复用 dsh-app://app/.sage/cloud-commerce 封闭动作集而不扩张路由分母；跨层 DTO 置于 domain/access-plan-contracts.ts，新数据文件与环境变量分别登记于 DATA_FILES/DATA_FILE_WRITERS 与 SAGE_ENV_REGISTRY。",
+          "constraints": [
+            "no preload script, contextBridge, ipcRenderer or second /.sage/store route",
+            "comply with LAYER_RULES, MODULE_ROSTERS, DATA_FILE_WRITERS and SAGE_ENV_REGISTRY gates"
+          ]
+        }
+      ]
     }
   ]
 }

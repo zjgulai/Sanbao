@@ -89,6 +89,9 @@ export function resolveOidcConfigForLaunch(input: {
     : resolveOidcConfig(input.env)
 }
 
+export const DEFAULT_OIDC_SCOPES =
+  'openid profile offline_access urn:logto:scope:organizations desktop.commerce.read desktop.store'
+
 export function resolveOidcConfig(env: Record<string, string | undefined>): OidcConfigResult {
   const missing: string[] = []
   const issuer = absoluteHttps(env.SAGE_OIDC_ISSUER)
@@ -99,7 +102,7 @@ export function resolveOidcConfig(env: Record<string, string | undefined>): Oidc
   if (redirect === null) missing.push('SAGE_OIDC_REDIRECT_URI')
   const clientId = env.SAGE_OIDC_CLIENT_ID?.trim()
   if (!clientId) missing.push('SAGE_OIDC_CLIENT_ID')
-  const scopes = (env.SAGE_OIDC_SCOPES?.trim() || 'openid profile offline_access urn:logto:scope:organizations')
+  const scopes = (env.SAGE_OIDC_SCOPES?.trim() || DEFAULT_OIDC_SCOPES)
   if (!scopes.split(/\s+/).includes('openid')) missing.push('SAGE_OIDC_SCOPES')
   const timeout = Number(env.SAGE_OIDC_LOGIN_TIMEOUT_MS ?? DEFAULT_LOGIN_TIMEOUT_MS)
   if (!Number.isSafeInteger(timeout) || timeout <= 0) missing.push('SAGE_OIDC_LOGIN_TIMEOUT_MS')
