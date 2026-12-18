@@ -23,6 +23,7 @@
 !/LICENSE
 !AGENTS.md
 !/CONTEXT.md
+!contracts-pin.json
 !/package.json
 !/pnpm-lock.yaml
 !.github/**
