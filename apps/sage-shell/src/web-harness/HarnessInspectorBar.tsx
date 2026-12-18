@@ -159,6 +159,35 @@ export function HarnessInspectorBar({
         </select>
       </label>
 
+      <div className="sage-wh-group" role="group" aria-label="剧本步进切换">
+        <button
+          type="button"
+          className="sage-wh-btn"
+          aria-label="上一个剧本"
+          onClick={() => {
+            const idx = HARNESS_SCENARIOS.findIndex((item) => item.id === state.scenario)
+            const prevIdx = idx <= 0 ? HARNESS_SCENARIOS.length - 1 : idx - 1
+            const prevMeta = HARNESS_SCENARIOS[prevIdx]
+            if (prevMeta !== undefined) onChange({ scenario: prevMeta.id, page: prevMeta.defaultPage })
+          }}
+        >
+          上一个剧本
+        </button>
+        <button
+          type="button"
+          className="sage-wh-btn"
+          aria-label="下一个剧本"
+          onClick={() => {
+            const idx = HARNESS_SCENARIOS.findIndex((item) => item.id === state.scenario)
+            const nextIdx = idx < 0 || idx >= HARNESS_SCENARIOS.length - 1 ? 0 : idx + 1
+            const nextMeta = HARNESS_SCENARIOS[nextIdx]
+            if (nextMeta !== undefined) onChange({ scenario: nextMeta.id, page: nextMeta.defaultPage })
+          }}
+        >
+          下一个剧本
+        </button>
+      </div>
+
       <label className="sage-wh-group">
         <span className="sage-wh-label">通道</span>
         <select

@@ -25,6 +25,7 @@ import {
   createStreamFrameCoalescer,
   stabilizeInFlightMarkdownTable,
 } from '../../src/product/app/desktop/session/stream-frame-coalescer.js'
+import { SAGE_WAVE_H2_CSS } from '../../src/product/app/desktop/ui/styles-wave-h2.js'
 import { BusinessCanvasStorefrontPane } from '../../src/product/app/desktop/workspace/business-canvas-storefront-pane.js'
 
 const cleanups: Array<() => void> = []
@@ -333,8 +334,9 @@ describe('SAGE-W3-03 & SAGE-W3-04 UI: Toolset Inspector, Dirty Esc Guard, 8-Clas
 
     const pubBtn = paneDom.querySelector('button[data-action="publish-storefront-draft"]') as HTMLButtonElement
     expect(pubBtn.disabled).toBe(true)
-    expect(pubBtn.style.background).toBe('var(--sage-raised)')
-    expect(pubBtn.style.color).toBe('var(--sage-faint)')
+    expect(pubBtn.className).toContain('sage-storefront-publish-btn')
+    expect(pubBtn.title).not.toBe('')
+    expect(SAGE_WAVE_H2_CSS).toContain('.sage-storefront-publish-btn:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text);')
     act(() => { pubBtn.click() })
     expect(onPublishDraft).not.toHaveBeenCalled()
   })

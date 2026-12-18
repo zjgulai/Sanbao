@@ -33,29 +33,21 @@ export function StandaloneMatterClipperWindow(): ReactNode {
   }
 
   return (
-    <div style={{ padding: 14 }}>
-      <label style={{ display: 'grid', gap: 6, marginBottom: 12, fontSize: 'var(--sage-fs-sm)', color: 'var(--sage-muted)' }}>
+    <div className="sage-clipper-standalone">
+      <label className="sage-clipper-field">
         粘贴数据行（例如：售价：119 采购价：100 站点：DE）
         <textarea
-          style={{
-            width: '100%', minHeight: 90, padding: 8, borderRadius: 6,
-            border: '1px solid var(--sage-border)', background: 'var(--sage-surface)',
-            color: 'var(--sage-ink)', font: 'inherit', resize: 'vertical',
-          }}
+          className="sage-clipper-textarea"
           value={sourceText}
           placeholder="把卖家后台或报表行粘贴在此处，下方即时测算…"
           onChange={(e) => { setSourceText(e.currentTarget.value); if (archiveState !== 'idle') setArchiveState('idle') }}
         />
       </label>
-      <label style={{ display: 'grid', gap: 6, marginBottom: 12, fontSize: 'var(--sage-fs-sm)', color: 'var(--sage-muted)' }}>
+      <label className="sage-clipper-field">
         快照标题（可选）
         <input
           type="text"
-          style={{
-            width: '100%', padding: '6px 8px', borderRadius: 6,
-            border: '1px solid var(--sage-border)', background: 'var(--sage-surface)',
-            color: 'var(--sage-ink)', font: 'inherit',
-          }}
+          className="sage-clipper-input"
           value={title}
           placeholder="输入商品或测算批次名称"
           onChange={(e) => setTitle(e.currentTarget.value)}

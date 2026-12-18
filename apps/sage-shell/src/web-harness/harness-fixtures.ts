@@ -10,6 +10,14 @@ import {
   createDemoAccessPlanReceipts,
 } from './harness-cloud-fixtures.js'
 import { buildDesktopStateEnvelope, FIXED_HARNESS_ISO } from './harness-snapshot-fixture.js'
+import {
+  H2_EDIT_DRAFT_DIFF_FIXTURE,
+  H2_EXCEL_DIFF_REVIEW_FIXTURE,
+  H2_INBOX_CHANNELS_FIXTURE,
+  H2_INBOX_MESSAGES_FIXTURE,
+  H2_SUBRUNS_FIXTURE,
+  H2_WORKSPACE_FILES_FIXTURE,
+} from './harness-scenario-presets-h2.js'
 import { buildScenarioWireState, createScenarioSseResponse } from './harness-sse-scenarios.js'
 import type { HarnessColorMode, HarnessThemeStyle, HarnessUrlState } from './url-state.js'
 
@@ -141,7 +149,7 @@ export function createHarnessFixtureStore(options: {
                 ...customMessages,
                 {
                   role: 'assistant',
-                  text: `已收到指令：「${promptCopy.trim().slice(0, 80)}」。\n\n本条为 Web Harness 同构流式回放响应，所有依据仅来自当前已验证上下文。`,
+                  text: `已收到指令：「${promptCopy.trim().slice(0, 80)}」。\n\n本条为本地众测工作台同构流式回放响应，所有依据仅来自当前已验证上下文。`,
                 },
               ]
               pendingPrompt = null
@@ -327,6 +335,76 @@ export function createHarnessFixtureStore(options: {
           return jsonResponse(createDemoAccessPlanReceipts(code))
         }
         return jsonResponse({ state: 'read', data: {} })
+      }
+
+      if (path === '/.sage/session/history') {
+        if (body?.action === 'sub-runs') return jsonResponse(H2_SUBRUNS_FIXTURE)
+        return jsonResponse({ state: 'read', runs: [], anchors: [], hasMore: false })
+      }
+
+      if (path === '/.sage/session/stop') {
+        return jsonResponse({ state: 'stopped', code: null, paused: false, drained: [], consumed: [], dispatched: [] })
+      }
+
+      if (path === '/.sage/session/approval-answer') {
+        return jsonResponse({ state: 'recorded', ok: true, code: null, receiptState: 'accepted' })
+      }
+
+      if (path === '/.sage/excel-diff') {
+        const action = typeof body?.action === 'string' ? body.action : 'read'
+        if (action === 'open' || action === 'open-artifact') {
+          return jsonResponse({ state: 'opened', review: H2_EXCEL_DIFF_REVIEW_FIXTURE })
+        }
+        if (action === 'discard') return jsonResponse({ state: 'discarded' })
+        return jsonResponse({ state: 'read', review: H2_EXCEL_DIFF_REVIEW_FIXTURE })
+      }
+
+      if (path === '/.sage/excel-diff/confirm') {
+        return jsonResponse({
+          state: 'written',
+          receiptRef: 'xlsx-h2-rcpt-01',
+          revisionId: 'rev-h2-55b-01',
+          draftSha256: H2_EXCEL_DIFF_REVIEW_FIXTURE.draftSha256,
+          writtenAt: FIXED_HARNESS_ISO,
+          ledger: 'recorded',
+        })
+      }
+
+      if (path === '/.sage/workspace/files/candidates') {
+        return jsonResponse(H2_WORKSPACE_FILES_FIXTURE)
+      }
+
+      if (path === '/.sage/edit-drafts/diff') {
+        return jsonResponse(H2_EDIT_DRAFT_DIFF_FIXTURE)
+      }
+
+      if (path === '/.sage/edit-drafts/writeback') {
+        return jsonResponse({
+          state: 'undone',
+          draftId: typeof body?.draftId === 'string' ? body.draftId : 'draft-h2-16c-1',
+          receiptRef: 'undo-h2-rcpt-01',
+        })
+      }
+
+      if (path === '/.sage/inbox/channels') {
+        return jsonResponse(H2_INBOX_CHANNELS_FIXTURE)
+      }
+
+      if (path === '/.sage/inbox/messages') {
+        return jsonResponse(H2_INBOX_MESSAGES_FIXTURE)
+      }
+
+      if (path === '/.sage/external-link') {
+        return jsonResponse({
+          state: 'ready',
+          url: typeof body?.url === 'string' && body.url.trim() !== '' ? body.url : 'https://www.amazon.de/dp/SYN0000101',
+          title: 'SYN0000101 德国站商品详情页',
+          width: 420,
+          height: 300,
+          byteLength: 18420,
+          capturedAt: FIXED_HARNESS_ISO,
+          excerpt: '<untrusted_reference source="companion-browser" url="https://www.amazon.de/dp/SYN0000101">SYN0000101 德国站现价 €31.90</untrusted_reference>',
+        })
       }
 
       return jsonResponse({ state: 'read', ok: true, code: null, items: [], entries: [] })

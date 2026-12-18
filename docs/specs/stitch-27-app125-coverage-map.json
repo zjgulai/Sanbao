@@ -1,0 +1,1009 @@
+{
+  "schema": "sage.stitch-app125-coverage.v1",
+  "authorityProject": "projects/9802098687329149060",
+  "baselineSha256": "c0423d2d83c46bdb88a6c644ac5a2cfa21f9f8f1f0782e2f84ac617e57fb40d3",
+  "totalAppScreens": 125,
+  "coveredCount": 125,
+  "screens": [
+    {
+      "screenId": "node_8551278938256812716",
+      "title": "App端 · A01 工作流",
+      "appPage": "工作流",
+      "surfaceAnchor": ".workflows-page, .wf-detail-drawer",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_18115711018931527600",
+      "title": "App端 · A02 详情抽屉（工业级内容审核）",
+      "appPage": "工作流",
+      "surfaceAnchor": ".workflows-page, .wf-detail-drawer",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_11189239974852120845",
+      "title": "App端 · A05 会话报价卡（待确认）",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-node-kind=\"action-quote\"]",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_12541961277612317876",
+      "title": "App端 · A08 会话审核报告与交付",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-delivery-acceptance, .sage-sentiment-compliance-bar",
+      "harnessScenario": "a08e-compliance-gate",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_10628344987167959900",
+      "title": "App端 · A09 会话申诉弹窗",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-delivery-acceptance, .sage-sentiment-compliance-bar",
+      "harnessScenario": "a08e-compliance-gate",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_12161114485164670418",
+      "title": "App端 · A01b 工作流 › 市场",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-startup-gate], .startup-security-gate",
+      "harnessScenario": "01b-startup-gate",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_13479630322728804461",
+      "title": "App端 · A13 账号与设置 › 用量与账单",
+      "appPage": "用量与账单",
+      "surfaceAnchor": ".usage-page",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_9285299055372859526",
+      "title": "App端 · A07 会话运行中",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_10803004661731719531",
+      "title": "App端 · A14 扩展管理 › 扩展包",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_12416808920130513237",
+      "title": "App端 · A17 扩展管理 › 连接器",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a17-a18-connectors-4states",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_14448760317705818188",
+      "title": "App端 · A07b 会话运行中取消后",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_612012597851293144",
+      "title": "App端 · A15 扩展管理 › 技能",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_3160054960252460928",
+      "title": "App端 · A18 连接器详情抽屉",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a17-a18-connectors-4states",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_7122358522196340610",
+      "title": "App端 · 03 新建任务",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_8555411049583612665",
+      "title": "App端 · 15 进行中总览",
+      "appPage": "进行中",
+      "surfaceAnchor": ".partition-page",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_10240129445266952018",
+      "title": "App端 · 48 收件（待我决定）",
+      "appPage": "收件",
+      "surfaceAnchor": ".inbox-decision-pane, .inbox-channels-drawer",
+      "harnessScenario": "48-48b-inbox-triage-and-channels",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_5737321475447876505",
+      "title": "App端 · 25 侧栏账号浮层与菜单",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_16841272954448933559",
+      "title": "App端 · 27 专家目录",
+      "appPage": "专家",
+      "surfaceAnchor": ".experts-page",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_11378458243446537301",
+      "title": "App端 · 39 知识中心",
+      "appPage": "知识中心",
+      "surfaceAnchor": ".knowledge-page",
+      "harnessScenario": "39b-external-kb-6layer",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_9455389801435077729",
+      "title": "App端 · 54 成果",
+      "appPage": "成果",
+      "surfaceAnchor": ".partition-page",
+      "harnessScenario": "55b-excel-cell-diff",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_15732003075981349621",
+      "title": "App端 · 57 自动化",
+      "appPage": "自动化",
+      "surfaceAnchor": ".automation-page",
+      "harnessScenario": "56-58-automation-3way",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_14737326481006823184",
+      "title": "App端 · 26 全局搜索",
+      "appPage": "新任务",
+      "surfaceAnchor": ".search-dialog, .product-sidebar",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_18230488464774649683",
+      "title": "App端 · 16 工作区总览",
+      "appPage": "工作区",
+      "surfaceAnchor": ".ws-undo-stack, .ws-files-panel",
+      "harnessScenario": "16c-workspace-undo-stack",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_10885075140697103321",
+      "title": "App端 · 21 多专家编排视图",
+      "appPage": "编排视图",
+      "surfaceAnchor": "[aria-label=\"协作流程图\"]",
+      "harnessScenario": "21-multi-expert-dag",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_5121386754694372002",
+      "title": "App端 · 68 设置与外观",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_16589590378450483408",
+      "title": "App端 · 101 窄窗口 1024 任务详情",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_6413448376676810961",
+      "title": "App端 · 01 登录",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_11936957703899832161",
+      "title": "App端 · 02 首次引导",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_1053840821837595999",
+      "title": "App端 · 61 通知中心",
+      "appPage": "通知中心",
+      "surfaceAnchor": ".notifications-page",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_802778235240470220",
+      "title": "App端 · 77 企业策略与审计",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "81-enterprise-offboarding",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_17137084656745539887",
+      "title": "App端 · 83 四类通用异常态",
+      "appPage": "新任务",
+      "surfaceAnchor": ".state-panel",
+      "harnessScenario": "s83-honest-errors",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_2837468642973585779",
+      "title": "App端 · 98 深色模式任务详情",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_1768052018873767049",
+      "title": "App端 · 104 极窄窗口 800 任务详情",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_12379651102515818588",
+      "title": "App端 · 32 新建专家向导",
+      "appPage": "专家",
+      "surfaceAnchor": ".experts-page",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_13802144846580385331",
+      "title": "App端 · 55 成果预览",
+      "appPage": "成果",
+      "surfaceAnchor": ".partition-page",
+      "harnessScenario": "55b-excel-cell-diff",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_5472343927034845842",
+      "title": "App端 · 33 专家资料与协作网络",
+      "appPage": "专家",
+      "surfaceAnchor": ".experts-page",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_10397490781725912280",
+      "title": "App端 · 41 知识图谱",
+      "appPage": "知识中心",
+      "surfaceAnchor": ".knowledge-page",
+      "harnessScenario": "39b-external-kb-6layer",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_1862025252193715826",
+      "title": "App端 · 56 成果沉淀为自动化规则",
+      "appPage": "自动化",
+      "surfaceAnchor": ".automation-page",
+      "harnessScenario": "56-58-automation-3way",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_5733342841184248789",
+      "title": "App端 · 42 知识中心 › 授权范围",
+      "appPage": "知识中心",
+      "surfaceAnchor": ".knowledge-page",
+      "harnessScenario": "39b-external-kb-6layer",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_13323467976136845628",
+      "title": "App端 · 58 自动化运行历史与规则详情",
+      "appPage": "自动化",
+      "surfaceAnchor": ".automation-page",
+      "harnessScenario": "56-58-automation-3way",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_17303802672359014592",
+      "title": "App端 · 04 新任务模板库",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_4616004870074594912",
+      "title": "App端 · 69 多端登录与权限安全设置",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_2668846073739404604",
+      "title": "App端 · 70 设置 › 模型与推理偏好",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_5199859330930773204",
+      "title": "App端 · 71 设置 › 长期记忆管理",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_8414691721539336194",
+      "title": "App端 · 72 设置 › 快捷键配置",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_10260211817254257464",
+      "title": "App端 · 73 设置 › 帮助与诊断",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_3186578091939262897",
+      "title": "App端 · 74 设置 › 个人资料（左下角账号直达）",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_3419772837765231388",
+      "title": "App端 · 25b 侧栏左下角实时用量浮层",
+      "appPage": "用量与账单",
+      "surfaceAnchor": ".usage-page",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_11915207201387140855",
+      "title": "App端 · 75 设置 › 通知与勿扰",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_6800565759867136839",
+      "title": "App端 · A07c 会话 ActionDock 高危审批与澄清提问态",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-action-dock",
+      "harnessScenario": "action-dock-approval",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_9112274483468860209",
+      "title": "App端 · A06 会话 Plan Card 计划与步骤编辑态",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_12944188790444619555",
+      "title": "App端 · A10a 会话 Side-Chat 侧边追问抽屉",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-side-chat-drawer, .conversation",
+      "harnessScenario": "A10a-side-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_10912564925155996054",
+      "title": "App端 · 76 设置 › 工具目录",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_16760468328976603022",
+      "title": "App端 · 78 设置 › 关于 Sage 与更新",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_2113004259566864398",
+      "title": "App端 · 79 设置 › 企业成员与角色",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "81-enterprise-offboarding",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_17750512257068555225",
+      "title": "App端 · 80 设置 › 企业额度分配",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "81-enterprise-offboarding",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_877352763481513301",
+      "title": "App端 · 81 设置 › 成员离职与资产交接",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "81-enterprise-offboarding",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_9479045001780835633",
+      "title": "App端 · A07d 会话多专家并行子运行态",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-node-kind=\"parallel-subruns\"]",
+      "harnessScenario": "A07d-parallel-subruns",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_17636792941153448861",
+      "title": "App端 · A04b Composer 斜杠命令与高阶参数浮层",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_5420138608378656218",
+      "title": "App端 · A11 会话伴生浏览器实时预览面板",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-companion-slot], .artifact-rail",
+      "harnessScenario": "A11-companion-browser",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_7307877746428915611",
+      "title": "App端 · 15b 全部任务列表",
+      "appPage": "全部任务",
+      "surfaceAnchor": ".partition-page",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_6069285534699723176",
+      "title": "App端 · 28 专家团队",
+      "appPage": "专家",
+      "surfaceAnchor": ".experts-page",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_3554431737365149357",
+      "title": "App端 · 16b 工作区详情与规则编辑",
+      "appPage": "工作区",
+      "surfaceAnchor": ".ws-undo-stack, .ws-files-panel",
+      "harnessScenario": "16c-workspace-undo-stack",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_17557154370774274712",
+      "title": "App端 · 48b 收件渠道配置抽屉（飞书/企微/文件通道）",
+      "appPage": "收件",
+      "surfaceAnchor": ".inbox-decision-pane, .inbox-channels-drawer",
+      "harnessScenario": "48-48b-inbox-triage-and-channels",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_233162567945495784",
+      "title": "App端 · 98b 深色模式 ActionDock 高危审批",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-action-dock",
+      "harnessScenario": "action-dock-approval",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_5934828520312074784",
+      "title": "App端 · 99 深色模式设置 › 个人资料与用量",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_2344273444635562040",
+      "title": "App端 · 105 极窄窗口 800 ActionDock 与并行子运行",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-node-kind=\"parallel-subruns\"]",
+      "harnessScenario": "A07d-parallel-subruns",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_1116639642667508246",
+      "title": "App端 · 106 极窄窗口 800 设置与企业管理",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell",
+      "harnessScenario": "81-enterprise-offboarding",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_17258961242807656587",
+      "title": "App端 · T01 主题对照 › 标准 · 稳重 (sage)",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_16753618787873932216",
+      "title": "App端 · T02 主题对照 › 新锐 · 电光 (sharp-electric)",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_4095843250991807627",
+      "title": "App端 · T03 主题对照 › 舒适 · 易读 (comfortable-legible)",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_5952037108854074072",
+      "title": "App端 · T04 主题对照 › 极简 · 专注 (minimal-focus)",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_7236367263549140873",
+      "title": "App端 · T05 动态字号 › 超大号 (x-large 13–34px)",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_17037796009839463434",
+      "title": "App端 · T06 深色对照 › 标准 · 稳重 (sage dark)",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_1366577412977359955",
+      "title": "App端 · T07 深色对照 › 新锐 · 电光 (sharp-electric dark)",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_12793020925077369010",
+      "title": "App端 · T08 深色对照 › 舒适 · 易读 (comfortable-legible dark)",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_12583455702560583680",
+      "title": "App端 · T09 深色对照 › 极简 · 专注 (minimal-focus dark)",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_6023778055279502451",
+      "title": "App端 · A12 会话断网只读、未落盘保底与重试态",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-offline-mode=\"read-only\"], [data-idempotency-lock=\"true\"]",
+      "harnessScenario": "A12-offline-resilience",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_1181037901457448563",
+      "title": "App端 · A20 扩展管理 › 市场 › 扩展包",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_1503490415457888794",
+      "title": "App端 · A21 市场扩展包详情抽屉（未安装）",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_17415680257413329568",
+      "title": "App端 · 14 本月额度已用完",
+      "appPage": "用量与账单",
+      "surfaceAnchor": ".usage-page",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_14225144782582659285",
+      "title": "App端 · 23 内容审核结果卡",
+      "appPage": "新任务",
+      "surfaceAnchor": ".content-review-card",
+      "harnessScenario": "s23-content-review-partial",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_18357848653277011433",
+      "title": "App端 · 45 技能详情抽屉",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_3577048563965316957",
+      "title": "App端 · 65 加购（跳转官网）",
+      "appPage": "用量与账单",
+      "surfaceAnchor": ".usage-page",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_9733762849727246509",
+      "title": "App端 · 82 确认弹窗与撤销提示条",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_2883908842700134618",
+      "title": "App端 · A03 详情抽屉（筹备中 · 商品分镜）",
+      "appPage": "工作流",
+      "surfaceAnchor": ".workflows-page, .wf-detail-drawer",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_14742076851742436615",
+      "title": "App端 · A04 详情抽屉浮层（1024 窄窗口）",
+      "appPage": "工作流",
+      "surfaceAnchor": ".workflows-page, .wf-detail-drawer",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_17493992275912914426",
+      "title": "App端 · A01c 市场工作流详情抽屉（多语言 Listing 本地化）",
+      "appPage": "工作流",
+      "surfaceAnchor": ".workflows-page, .wf-detail-drawer",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_14072270191307377621",
+      "title": "App端 · A10b 会话 · 申诉中",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-delivery-acceptance, .sage-sentiment-compliance-bar",
+      "harnessScenario": "a08e-compliance-gate",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_14072270191307376573",
+      "title": "App端 · A22/A22b 进行中 · 工作流任务与交付状态",
+      "appPage": "进行中",
+      "surfaceAnchor": ".partition-page",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_6063321457949449389",
+      "title": "App端 · A05b 会话报价卡（余额不足）",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-node-kind=\"action-quote\"]",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_15864233562769844432",
+      "title": "App端 · A02c 详情抽屉 › 接入其他 AI 工具（已复制）",
+      "appPage": "工作流",
+      "surfaceAnchor": ".workflows-page, .wf-detail-drawer",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_1256867964204695381",
+      "title": "App端 · A01p 扩展管理 › 市场空态占位（四期前）",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_2747812994944858937",
+      "title": "App端 · A02b 详情抽屉（展开全部区块）",
+      "appPage": "工作流",
+      "surfaceAnchor": ".workflows-page, .wf-detail-drawer",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_7596196978219764986",
+      "title": "App端 · A16 扩展包详情抽屉（已安装）",
+      "appPage": "工作区",
+      "surfaceAnchor": ".ws-undo-stack, .ws-files-panel",
+      "harnessScenario": "16c-workspace-undo-stack",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_12399757663484004788",
+      "title": "App端 · A06b 会话内工作流上传与补充输入",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_16024185483537330122",
+      "title": "App端 · 98-E1 深色 · 工作流详情抽屉（展开全部）",
+      "appPage": "工作流",
+      "surfaceAnchor": ".workflows-page, .wf-detail-drawer",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_14698885985268984499",
+      "title": "App端 · 98-S5 深色 · 会话内上传与补充输入（1024 窄屏）",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_18254295588583364292",
+      "title": "App端 · A18b 连接配置、授权与分步反馈",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a17-a18-connectors-4states",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_4083787565358078263",
+      "title": "App端 · A08b 会话输出契约与行动接缝",
+      "appPage": "新任务",
+      "surfaceAnchor": ".business-action-row",
+      "harnessScenario": "a08b-link-fuse-fallback",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_15704219337797919791",
+      "title": "App端 · A08c 独立站经营诊断卡（查算分离）",
+      "appPage": "新任务",
+      "surfaceAnchor": ".commerce-diagnostics-card",
+      "harnessScenario": "a08c-missing-spend-roi-fuse",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_5540989374736749866",
+      "title": "App端 · A08d 市场洞察证据分级与来源高亮",
+      "appPage": "新任务",
+      "surfaceAnchor": ".market-insights-card",
+      "harnessScenario": "a08d-market-insights-evidence",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_10599607239555614605",
+      "title": "App端 · 98-S1 深色 · 会话输出契约与行动接缝",
+      "appPage": "新任务",
+      "surfaceAnchor": ".business-action-row",
+      "harnessScenario": "a08b-link-fuse-fallback",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_9300534118453260936",
+      "title": "App端 · 98-S2 深色 · 独立站经营诊断卡（查算分离）",
+      "appPage": "新任务",
+      "surfaceAnchor": ".commerce-diagnostics-card",
+      "harnessScenario": "a08c-missing-spend-roi-fuse",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_7755926201400737356",
+      "title": "App端 · 98-S3 深色 · 市场洞察证据分级与来源高亮",
+      "appPage": "新任务",
+      "surfaceAnchor": ".market-insights-card",
+      "harnessScenario": "a08d-market-insights-evidence",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_8011847072697750284",
+      "title": "App端 · 107 极窄窗口 800 会话输出契约与行动接缝",
+      "appPage": "新任务",
+      "surfaceAnchor": ".business-action-row",
+      "harnessScenario": "a08b-link-fuse-fallback",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_2323708994817056889",
+      "title": "App端 · 108 极窄窗口 800 独立站经营诊断卡",
+      "appPage": "新任务",
+      "surfaceAnchor": ".commerce-diagnostics-card",
+      "harnessScenario": "a08c-missing-spend-roi-fuse",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_4683685695633947521",
+      "title": "App端 · 109 极窄窗口 800 市场洞察证据分级与来源高亮",
+      "appPage": "新任务",
+      "surfaceAnchor": ".market-insights-card",
+      "harnessScenario": "a08d-market-insights-evidence",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_17596985140878073932",
+      "title": "App端 · 98-S4 深色 · 内容审核结果卡",
+      "appPage": "新任务",
+      "surfaceAnchor": ".content-review-card",
+      "harnessScenario": "s23-content-review-partial",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_12190861969561896338",
+      "title": "App端 · 110 极窄窗口 800 内容审核结果卡",
+      "appPage": "新任务",
+      "surfaceAnchor": ".content-review-card",
+      "harnessScenario": "s23-content-review-partial",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_11512468671362175200",
+      "title": "App端 · 98-E2 深色 · 扩展包详情抽屉（已安装）",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_7741730816714966489",
+      "title": "App端 · 98-E3 深色 · 连接器详情抽屉",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a17-a18-connectors-4states",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_10181055249037503041",
+      "title": "App端 · 98-E4 深色 · 技能详情抽屉",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_3123305812205811806",
+      "title": "App端 · 01b 启动安全门控（数据根归属维护与校验失败）",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-startup-gate], .startup-security-gate",
+      "harnessScenario": "01b-startup-gate",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_15460628564811041309",
+      "title": "App端 · 03b 首页未配置模型凭证引导态（CredentialGuideCard）",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sg-credential-guide",
+      "harnessScenario": "03b-credential-guide",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_12852286949908843546",
+      "title": "App端 · 39b 外部知识库创建与资料范围编辑弹窗（UI-05 完整态）",
+      "appPage": "知识中心",
+      "surfaceAnchor": ".knowledge-page",
+      "harnessScenario": "39b-external-kb-6layer",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_15820989902671042435",
+      "title": "App端 · A16b 扩展包卸载影响确认与对象内单步操作恢复（UI-11）",
+      "appPage": "工作区",
+      "surfaceAnchor": ".ws-undo-stack, .ws-files-panel",
+      "harnessScenario": "16c-workspace-undo-stack",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_7974395619070671668",
+      "title": "App端 · 16c 工作区文件下钻与撤销写回堆栈",
+      "appPage": "工作区",
+      "surfaceAnchor": ".ws-undo-stack, .ws-files-panel",
+      "harnessScenario": "16c-workspace-undo-stack",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_18010786260163985697",
+      "title": "App端 · 32b 新建专家向导（能力组装与第 6 步测试验证）",
+      "appPage": "专家",
+      "surfaceAnchor": ".experts-page",
+      "harnessScenario": "streaming-chat",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_17938895866999323449",
+      "title": "App端 · A07e 会话首次连接店铺跳转引导态（WP8.2）",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-first-connect=\"required\"]",
+      "harnessScenario": "A07e-first-connector-guide",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_18093455824781416589",
+      "title": "App端 · A05c 工作流三步商品确认报价卡（用户情绪分析样板）",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-node-kind=\"store-sentiment\"]",
+      "harnessScenario": "A05c-sentiment-3step-quote",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_596384768125251580",
+      "title": "App端 · A08e 工作流三件交付、样本三档与律衡复核门禁页（用户情绪分析）",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-delivery-acceptance, .sage-sentiment-compliance-bar",
+      "harnessScenario": "a08e-compliance-gate",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_9176546572798071954",
+      "title": "App端 · 55b 内置表格交付隔离审查窗（单元格级 Diff 与红线核验）",
+      "appPage": "成果",
+      "surfaceAnchor": "[data-surface=\"55b\"].excel-diff-window",
+      "harnessScenario": "55b-excel-cell-diff",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_4784693639263714198",
+      "title": "App端 · A08f 会话确定性业务核算卡（四大跨境核算器契约）",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-node-kind=\"deterministic-calc\"]",
+      "harnessScenario": "a08f-calculators-pass-and-abstain",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_9717099689750724769",
+      "title": "App端 · A20c 扩展管理 › Store 接入计划核验与四态回执抽屉（ADR-0687）",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    }
+  ]
+}

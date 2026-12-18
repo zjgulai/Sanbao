@@ -20,10 +20,12 @@ const SHEETS = [
   'ui/styles-static-surface.ts',
   'ui/styles-craft.ts',
   'ui/styles-wave-h1.ts',
+  'ui/styles-wave-h2.ts',
   'workspace/styles-workspace.ts',
   'extensions/styles-mcp.ts',
   'session/styles-session.ts',
   'session/styles-session-editorial.ts',
+  'windows/styles-excel-diff.ts',
 ]
 const FONT_SCALE = new Set([11, 12, 13, 14, 16, 20, 28])
 const RADIUS_SCALE = new Set([6, 10, 14, 999])

@@ -1,6 +1,7 @@
 import { resolveEffectiveDensity, SAGE_TEXT_SCALES, type SageTextScale } from '../appservice/contracts.js'
 import type { Page } from '../product/app/desktop/desktop-home-content.js'
 import { H1_SCENARIO_IDS, type H1ScenarioId } from './harness-scenario-presets-h1.js'
+import { H2_SCENARIO_DEFAULT_PAGE, H2_SCENARIO_IDS, type H2ScenarioId } from './harness-scenario-presets-h2.js'
 
 export type HarnessMode = 'fixture' | 'live'
 
@@ -28,6 +29,7 @@ export type HarnessScenarioId =
   | 'a20c-store-access-plan'
   | 's83-honest-errors'
   | H1ScenarioId
+  | H2ScenarioId
 
 export interface HarnessUrlState {
   readonly mode: HarnessMode
@@ -98,6 +100,7 @@ export const HARNESS_SCENARIO_IDS: readonly HarnessScenarioId[] = [
   'a20c-store-access-plan',
   's83-honest-errors',
   ...H1_SCENARIO_IDS,
+  ...H2_SCENARIO_IDS,
 ]
 
 const SCENARIO_DEFAULT_PAGE: Readonly<Partial<Record<HarnessScenarioId, Page>>> = {
@@ -106,6 +109,7 @@ const SCENARIO_DEFAULT_PAGE: Readonly<Partial<Record<HarnessScenarioId, Page>>> 
   '39b-external-kb-6layer': '知识中心',
   '56-58-automation-3way': '自动化',
   '81-enterprise-offboarding': '账号与设置',
+  ...H2_SCENARIO_DEFAULT_PAGE,
 }
 
 export const DEFAULT_HARNESS_URL_STATE: HarnessUrlState = {

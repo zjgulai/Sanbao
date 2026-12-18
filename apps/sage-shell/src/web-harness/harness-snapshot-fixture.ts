@@ -72,6 +72,7 @@ export function buildDesktopStateEnvelope(options: {
         workspaceId,
         path: workspacePath,
         title: '德国站新品项目工作区',
+        pathVerification: 'verified',
         sessionCount: 3,
         createdAt: FIXED_HARNESS_ISO,
         updatedAt: FIXED_HARNESS_ISO,
@@ -92,10 +93,8 @@ export function buildDesktopStateEnvelope(options: {
       }],
       trail: [],
     },
-    matterList: {
-      state: 'read',
-      code: null,
-      items: [{
+    matterList: (() => {
+      const baseItems = [{
         itemId: matterId,
         matterRef: matterId,
         title: '德国站新品毛利与合规复核',
@@ -110,9 +109,17 @@ export function buildDesktopStateEnvelope(options: {
         expertIds: ['amazon-ops'],
         pinned: true,
         unread: false,
-      }],
-      counts: { all: 1, action: 0, inProgress: 1, acceptance: 0, completed: 0, cancelled: 0 },
-    },
+      }]
+      const allItems = [...(scenario.extraMatterListItems ?? []), ...baseItems]
+      const actionCount = allItems.filter((item) => item.partition === 'action').length
+      const inProgressCount = allItems.filter((item) => item.partition === 'in-progress').length
+      return {
+        state: 'read',
+        code: null,
+        items: allItems,
+        counts: { all: allItems.length, action: actionCount, inProgress: inProgressCount, acceptance: 0, completed: 0, cancelled: 0 },
+      }
+    })(),
     sessionChannel: {
       state: 'read',
       sessionId: `session:${urlState.scenario}`,
@@ -131,6 +138,22 @@ export function buildDesktopStateEnvelope(options: {
       paused: false,
       pending: [],
       queue: { state: 'read', occurrences: [], reason: null },
+      ...(scenario.agentPreset === undefined ? {} : { agentPreset: scenario.agentPreset }),
+    },
+    ...(scenario.sideChats === undefined ? {} : { sideChats: scenario.sideChats }),
+    ...(scenario.editDrafts === undefined ? {} : { editDrafts: scenario.editDrafts }),
+    ...(scenario.playbooks === undefined ? {} : { playbooks: scenario.playbooks, playbookRuns: scenario.playbookRuns ?? [] }),
+    runtimeCapabilities: {
+      state: 'read',
+      sandboxMode: 'workspace-write',
+      agentTeamEnabled: true,
+      worktreeIsolationEnabled: false,
+      sessionSearchEnabled: true,
+      commerceOperatorsMcpEnabled: true,
+      knowledgeRecallMcpEnabled: true,
+      companionBrowserEnabled: scenario.companionBrowserEnabled === true,
+      pairingCode: null,
+      pairingExpiresAt: null,
     },
     sessionApprovals: scenario.sessionApprovals,
     sessionClarifications: { state: 'read', pending: [], deferred: [], receipts: [], code: null },
@@ -175,10 +198,11 @@ export function buildDesktopStateEnvelope(options: {
       ],
     },
     reviews: { state: 'read', capturedAt: FIXED_HARNESS_ISO, reports: [], findings: [] },
-    artifacts: { state: 'read', cards: [], preview: { state: 'closed' } },
+    artifacts: scenario.artifacts ?? { state: 'read', cards: [], preview: { state: 'closed' } },
     readout: {
       knowledge: {
         state: 'read',
+        ...(scenario.expertKnowledgeBindings === undefined ? {} : { expertKnowledgeBindings: scenario.expertKnowledgeBindings }),
         bases: [
           { baseId: 'kb-personal-1', name: '我的德站选品草稿库', kind: 'local', scope: 'user', workspaceRefs: [], documentCount: 8, updatedAt: FIXED_HARNESS_ISO, path: '/knowledge/personal-1', ownershipScope: 'personal' },
           { baseId: 'kb-org-1', name: '运营部审核话术库', kind: 'local', scope: 'workspace', workspaceRefs: [workspaceId], documentCount: 22, updatedAt: FIXED_HARNESS_ISO, path: '/knowledge/org-1', ownershipScope: 'org' },

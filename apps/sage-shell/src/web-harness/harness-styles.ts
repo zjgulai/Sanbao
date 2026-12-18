@@ -120,4 +120,12 @@ html, body, #sage-desktop-root {
   font-size: 12px;
   cursor: pointer;
 }
+.sage-wh-55b-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+}
 `

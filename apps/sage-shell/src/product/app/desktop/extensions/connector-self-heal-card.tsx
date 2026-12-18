@@ -4,7 +4,7 @@
  * Maps raw connector errors into 8 seller-friendly Chinese remediation playbooks with 1-click
  * re-check (`onRecheck`), sealing raw technical identifiers inside `data-tech-detail="true"`.
  */
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 export type ConnectorDiagnosticCategoryKey =
   | 'auth_expired'
@@ -151,25 +151,6 @@ export function ConnectorSelfHealCard({
   readonly onRecheck?: () => void
 }): ReactNode {
   const diag = classifyConnectorDiagnostic(errorCode)
-  const btnStyle: CSSProperties = busy
-    ? {
-      background: 'var(--sage-raised)',
-      color: 'var(--sage-faint)',
-      border: '1px solid var(--sage-border)',
-      borderRadius: '10px',
-      padding: '6px 12px',
-      fontSize: 'var(--sage-fs-body-sm)',
-      cursor: 'not-allowed',
-    }
-    : {
-      background: 'var(--sage-action)',
-      color: 'var(--sage-action-text)',
-      border: '1px solid var(--sage-action)',
-      borderRadius: '10px',
-      padding: '6px 12px',
-      fontSize: 'var(--sage-fs-body-sm)',
-      cursor: 'pointer',
-    }
 
   return (
     <section
@@ -177,55 +158,37 @@ export function ConnectorSelfHealCard({
       role="alert"
       aria-label="连接异常自愈诊断"
       data-diagnostic-category={diag.categoryKey}
-      style={{
-        background: 'var(--sage-surface)',
-        border: '1px solid var(--sage-border)',
-        borderRadius: '14px',
-        padding: '12px 14px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
-      }}
     >
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-        <strong style={{ fontSize: 'var(--sage-fs-body)', color: 'var(--sage-ink)' }}>{diag.categoryLabelZh}</strong>
-        <span
-          style={{
-            background: 'var(--sage-warning-soft)',
-            color: 'var(--sage-warning)',
-            borderRadius: '999px',
-            padding: '4px 10px',
-            fontSize: 'var(--sage-fs-sm)',
-          }}
-        >
-          自愈指引
-        </span>
+      <header className="sage-self-heal-head">
+        <strong className="sage-self-heal-title">{diag.categoryLabelZh}</strong>
+        <span className="sage-self-heal-badge">自愈指引</span>
       </header>
 
-      <p style={{ margin: 0, fontSize: 'var(--sage-fs-body-sm)', color: 'var(--sage-muted)' }}>{diag.summaryZh}</p>
+      <p className="sage-self-heal-summary">{diag.summaryZh}</p>
 
-      <ol style={{ margin: '2px 0 4px 18px', padding: 0, fontSize: 'var(--sage-fs-body-sm)', color: 'var(--sage-ink)' }}>
+      <ol className="sage-self-heal-steps">
         {diag.remediationStepsZh.map((step) => (
-          <li key={step} style={{ marginBottom: '4px' }}>{step}</li>
+          <li key={step}>{step}</li>
         ))}
       </ol>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+      <div className="sage-self-heal-actions">
         {onRecheck !== undefined ? (
           <button
             type="button"
+            className="sage-self-heal-recheck-btn"
             aria-label="重新检测连接状态"
             disabled={busy}
+            title={busy ? '正在重新检测连接状态，请稍候' : undefined}
             onClick={onRecheck}
-            style={btnStyle}
           >
             {busy ? '正在重新检测…' : '重新检测连接'}
           </button>
         ) : null}
 
         <details className="sage-tech-detail-flat" data-tech-detail="true">
-          <summary style={{ fontSize: 'var(--sage-fs-sm)', color: 'var(--sage-muted)', cursor: 'pointer' }}>诊断详情</summary>
-          <code style={{ fontSize: 'var(--sage-fs-sm)' }}>{diag.rawCode}</code>
+          <summary className="sage-self-heal-detail-summary">诊断详情</summary>
+          <code className="sage-self-heal-detail-code">{diag.rawCode}</code>
         </details>
       </div>
     </section>

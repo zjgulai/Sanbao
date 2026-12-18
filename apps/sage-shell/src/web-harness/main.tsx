@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { DesktopPage } from '../product/app/desktop/page.js'
+import { ExcelDiffPanel } from '../product/app/desktop/windows/excel-diff-panel.js'
 import type { Page } from '../product/app/desktop/desktop-home-content.js'
 import { SAGE_DESKTOP_CSS } from '../product/app/desktop/styles.js'
 import { DesktopErrorBoundary } from '../product/app/desktop/ui/error-boundary.js'
 import { HarnessInspectorBar } from './HarnessInspectorBar.js'
 import { createHarnessFixtureStore } from './harness-fixtures.js'
+import { H2_EXCEL_DIFF_REVIEW_FIXTURE } from './harness-scenario-presets-h2.js'
 import { HARNESS_STYLES_CSS } from './harness-styles.js'
 import { installHarnessTransport } from './harness-transport.js'
 import {
@@ -109,13 +111,60 @@ function HarnessShell(): ReactNode {
   }, [urlState.scenario])
 
   useEffect(() => {
-    if (typeof window === 'undefined' || urlState.scenario !== 'a20c-store-access-plan') return undefined
-    const timer = setTimeout(() => {
-      window.dispatchEvent(new CustomEvent('sage:store-access-plan-deeplink', {
-        detail: { planCode: 'AP-20261219-DEMO1' },
-      }))
-    }, 60)
-    return () => { clearTimeout(timer) }
+    if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
+    const timers: Array<ReturnType<typeof setTimeout>> = []
+    if (urlState.scenario === 'a20c-store-access-plan') {
+      timers.push(setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('sage:store-access-plan-deeplink', {
+          detail: { planCode: 'AP-20261219-DEMO1' },
+        }))
+      }, 60))
+    } else if (urlState.scenario === 'A11-companion-browser') {
+      timers.push(setTimeout(() => {
+        const closedRail = document.querySelector('[data-rail="closed"] button.side-panel-toggle')
+        if (closedRail instanceof HTMLButtonElement) closedRail.click()
+        timers.push(setTimeout(() => {
+          const tabs = Array.from(document.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]'))
+          const browserTab = tabs.find((el) => el.textContent?.trim() === '浏览器')
+          if (browserTab instanceof HTMLElement) browserTab.click()
+        }, 40))
+      }, 60))
+    } else if (urlState.scenario === '16c-workspace-undo-stack') {
+      let step = 0
+      let attempts = 0
+      const maxAttempts = 15
+      const poll = (): void => {
+        attempts += 1
+        if (step === 0) {
+          const openBtn = document.querySelector<HTMLButtonElement>('[data-workspace-id="workspace:demo"] button[aria-label^="进入工作区 "]')
+          if (openBtn instanceof HTMLElement) {
+            openBtn.click()
+            step = 1
+          }
+        }
+        if (step === 1) {
+          const filesTab = document.getElementById('ws-detail-tab-files')
+          if (filesTab instanceof HTMLElement) {
+            filesTab.click()
+            step = 2
+          }
+        }
+        if (step === 2) {
+          const stackBtn = document.querySelector<HTMLButtonElement>('button[aria-label="切换撤销写回堆栈"]')
+          if (stackBtn !== null) {
+            if (stackBtn.getAttribute('aria-expanded') === 'false') stackBtn.click()
+            return
+          }
+        }
+        if (attempts < maxAttempts) {
+          timers.push(setTimeout(poll, 40))
+        }
+      }
+      timers.push(setTimeout(poll, 40))
+    }
+    return () => {
+      for (const timer of timers) clearTimeout(timer)
+    }
   }, [urlState.scenario, replayNonce])
 
   const desktopKey = `${urlState.scenario}:${String(navResetNonce)}:${String(replayNonce)}`
@@ -135,16 +184,35 @@ function HarnessShell(): ReactNode {
       : {}),
   }
 
+  const renderCanvasSurface = () => {
+    if (urlState.scenario === '55b-excel-cell-diff' && urlState.page === '成果') {
+      return (
+        <div className="sage-wh-55b-wrap">
+          <ExcelDiffPanel
+            key={desktopKey}
+            reviewId={H2_EXCEL_DIFF_REVIEW_FIXTURE.reviewId}
+            initialReview={H2_EXCEL_DIFF_REVIEW_FIXTURE}
+            embedded={true}
+            onClose={() => applyPatch({ scenario: 'streaming-chat', page: '新任务' })}
+          />
+        </div>
+      )
+    }
+    return (
+      <DesktopPage
+        key={desktopKey}
+        initialPage={urlState.page}
+        onPageChange={handleDesktopPageChange}
+        {...h1PageProps}
+      />
+    )
+  }
+
   if (urlState.embedded) {
     return (
       <div className="sage-wh-canvas">
         <DesktopErrorBoundary>
-          <DesktopPage
-            key={desktopKey}
-            initialPage={urlState.page}
-            onPageChange={handleDesktopPageChange}
-            {...h1PageProps}
-          />
+          {renderCanvasSurface()}
         </DesktopErrorBoundary>
       </div>
     )
@@ -177,12 +245,7 @@ function HarnessShell(): ReactNode {
           : (
               <div className="sage-wh-canvas">
                 <DesktopErrorBoundary>
-                  <DesktopPage
-                    key={desktopKey}
-                    initialPage={urlState.page}
-                    onPageChange={handleDesktopPageChange}
-                    {...h1PageProps}
-                  />
+                  {renderCanvasSurface()}
                 </DesktopErrorBoundary>
               </div>
             )}

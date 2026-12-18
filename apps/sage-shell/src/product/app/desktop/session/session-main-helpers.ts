@@ -84,3 +84,14 @@ export function olderTurnPreview(turn: DesktopTurnStream): { readonly label: str
     summary: clipped === '' ? '点击展开该轮完整对话记录' : clipped,
   }
 }
+
+export function scrollNodeToTarget(node: HTMLElement, target: number): void {
+  const reduced = typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (!reduced && typeof node.scrollTo === 'function') {
+    node.scrollTo({ top: target, behavior: 'smooth' })
+  } else {
+    node.scrollTop = target
+  }
+}

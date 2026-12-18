@@ -5,6 +5,11 @@ import {
   H1_SCENARIO_META,
   H1_STREAM_FRAMES,
 } from './harness-scenario-presets-h1.js'
+import {
+  buildH2ScenarioWireState,
+  H2_SCENARIO_META,
+  H2_STREAM_FRAMES,
+} from './harness-scenario-presets-h2.js'
 import type { HarnessScenarioId } from './url-state.js'
 
 export interface HarnessScenarioMeta {
@@ -25,10 +30,12 @@ export const HARNESS_SCENARIOS: readonly HarnessScenarioMeta[] = [
   { id: 'a20c-store-access-plan', label: '08 · A20c Store 接入计划抽屉', defaultPage: '扩展', summary: 'ADR-0687 接入计划预览、四态回执与 partial_blocked' },
   { id: 's83-honest-errors', label: '09 · 83 断连只读与异常诊断', defaultPage: '新任务', summary: 'streamBroken + replyError 诚实异常与可重试恢复' },
   ...H1_SCENARIO_META,
+  ...H2_SCENARIO_META,
 ]
 
 const STREAM_FRAMES_BY_SCENARIO: Readonly<Record<HarnessScenarioId, readonly Record<string, unknown>[]>> = {
   ...H1_STREAM_FRAMES,
+  ...H2_STREAM_FRAMES,
   'streaming-chat': [
     { reasoning: '正在检索德国站点 90 天退货记录与头程材积基准，避免经验值估算。', block: 0 },
     { event: 'tool', callId: 'call-calc-01', name: 'gross_margin_breakeven_roas', state: 'running' },
@@ -63,7 +70,7 @@ export function createScenarioSseResponse(
         { event: 'tool', callId: 'call-reply-01', name: 'workspace_read', state: 'running' },
         { text: `已收到指令：「${customPrompt.trim().slice(0, 80)}」。\n\n` },
         { event: 'tool', callId: 'call-reply-01', name: 'workspace_read', state: 'done' },
-        { text: '本条为 Web Harness 同构流式回放响应，所有依据仅来自当前已验证上下文。' },
+        { text: '本条为本地众测工作台同构流式回放响应，所有依据仅来自当前已验证上下文。' },
       ]
     : STREAM_FRAMES_BY_SCENARIO[scenarioId]
 
@@ -148,6 +155,8 @@ export function buildScenarioWireState(
       suggestions: ['继续核对合规阈值', '导出只读摘要'],
     }
   }
+  const h2 = buildH2ScenarioWireState(scenarioId, streamingSettled)
+  if (h2 !== null) return h2
   const h1 = buildH1ScenarioWireState(scenarioId, streamingSettled)
   if (h1 !== null) return h1
   return buildPresetScenarioWireState(scenarioId, streamingSettled)

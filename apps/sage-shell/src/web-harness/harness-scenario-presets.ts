@@ -19,6 +19,15 @@ export interface HarnessScenarioWireOverrides {
   readonly usage?: Record<string, unknown>
   readonly usageTokens?: Record<string, unknown>
   readonly suggestions: readonly string[]
+  readonly agentPreset?: string
+  readonly companionBrowserEnabled?: boolean
+  readonly sideChats?: Record<string, unknown>
+  readonly artifacts?: Record<string, unknown>
+  readonly editDrafts?: Record<string, unknown>
+  readonly playbooks?: Record<string, unknown>
+  readonly playbookRuns?: readonly Record<string, unknown>[]
+  readonly expertKnowledgeBindings?: readonly Record<string, unknown>[]
+  readonly extraMatterListItems?: readonly Record<string, unknown>[]
 }
 
 const AT_1 = '2026-12-19T00:01:00.000Z'

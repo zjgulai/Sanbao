@@ -10,6 +10,7 @@ import {
   MAX_VISIBLE_TURNS,
   olderTurnKey,
   olderTurnPreview,
+  scrollNodeToTarget,
 } from './session-main-helpers.js'
 import { deriveIdempotencyLock, SessionOfflineBanner } from './session-offline-banner.js'
 import { FirstConnectGuide } from '../composer/first-connect-guide.js'
@@ -705,14 +706,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
               scrollTop: node.scrollTop,
               distancePx: measureDistance(node, end),
             })
-            const reduced = typeof window !== 'undefined'
-              && typeof window.matchMedia === 'function'
-              && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-            if (!reduced && typeof node.scrollTo === 'function') {
-              node.scrollTo({ top: target, behavior: 'smooth' })
-            } else {
-              node.scrollTop = target
-            }
+            scrollNodeToTarget(node, target)
           }}>
           <Icon name="down" size={14} /> 回到底部
         </button>

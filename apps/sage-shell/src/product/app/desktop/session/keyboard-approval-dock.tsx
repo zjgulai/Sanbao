@@ -5,7 +5,7 @@
  * `⌘+Shift+Enter` for `30m` 4-tuple capability lease (physically hidden & disabled when
  * `destructiveHint` or `turnTainted` is true), and `⌘+Backspace` to annotate & submit rejection.
  */
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 
 import { isEditableKeyTarget, isImeComposing } from '../ui/keyboard-guards.js'
 
@@ -36,22 +36,6 @@ export interface KeyboardApprovalDockProps {
   readonly onApproveOnce: () => void
   readonly onApproveWith30mLease?: () => void
   readonly onReject: (reason: string) => void
-}
-
-const TABULAR_NUMS_STYLE: CSSProperties = { fontVariantNumeric: 'tabular-nums' }
-const BASE_BTN: CSSProperties = { borderRadius: '10px', padding: '6px 12px', fontSize: 'var(--sage-fs-body-sm)' }
-
-function solidButtonStyle(disabled: boolean, tone: 'primary' | 'secondary' | 'danger'): CSSProperties {
-  if (disabled) {
-    return { ...BASE_BTN, background: 'var(--sage-raised)', color: 'var(--sage-faint)', border: '1px solid var(--sage-border)', cursor: 'not-allowed' }
-  }
-  if (tone === 'primary') {
-    return { ...BASE_BTN, background: 'var(--sage-action)', color: 'var(--sage-action-text)', border: '1px solid var(--sage-action)', cursor: 'pointer' }
-  }
-  if (tone === 'danger') {
-    return { ...BASE_BTN, background: 'var(--sage-danger-soft)', color: 'var(--sage-danger)', border: '1px solid var(--sage-border)', cursor: 'pointer' }
-  }
-  return { ...BASE_BTN, background: 'var(--sage-surface)', color: 'var(--sage-ink)', border: '1px solid var(--sage-border)', cursor: 'pointer' }
 }
 
 export function KeyboardApprovalDock({
@@ -130,45 +114,23 @@ export function KeyboardApprovalDock({
       data-lease-eligible={String(canIssueLease)}
       data-destructive-hint={String(destructiveHint)}
       data-turn-tainted={String(turnTainted)}
-      style={{
-        background: 'var(--sage-surface)',
-        border: '1px solid var(--sage-border)',
-        borderRadius: '14px',
-        padding: '14px 16px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '10px',
-      }}
     >
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-        <strong style={{ fontSize: 'var(--sage-fs-body)', color: 'var(--sage-ink)' }}>{title}</strong>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+      <header className="sage-kbd-dock-head">
+        <strong className="sage-kbd-dock-title">{title}</strong>
+        <div className="sage-kbd-dock-pills">
           {destructiveHint ? (
-            <span data-pill="destructive-lock" style={{ background: 'var(--sage-warning-soft)', color: 'var(--sage-warning)', borderRadius: '999px', padding: '4px 10px', fontSize: 'var(--sage-fs-sm)' }}>
-              高风险变更 · 仅限单次确认
-            </span>
+            <span className="sage-kbd-dock-pill" data-pill="destructive-lock">高风险变更 · 仅限单次确认</span>
           ) : null}
           {turnTainted ? (
-            <span data-pill="taint-lock" style={{ background: 'var(--sage-danger-soft)', color: 'var(--sage-danger)', borderRadius: '999px', padding: '4px 10px', fontSize: 'var(--sage-fs-sm)' }}>
-              含外部不可信内容 · 已挂起免审期
-            </span>
+            <span className="sage-kbd-dock-pill" data-pill="taint-lock">含外部不可信内容 · 已挂起免审期</span>
           ) : null}
         </div>
       </header>
 
-      <p style={{ margin: 0, fontSize: 'var(--sage-fs-body-sm)', color: 'var(--sage-muted)' }}>{summaryText}</p>
+      <p className="sage-kbd-dock-summary">{summaryText}</p>
 
       {scopeLabels !== undefined ? (
-        <div
-          aria-label="确认作用范围"
-          style={{
-            display: 'flex',
-            gap: '8px',
-            flexWrap: 'wrap',
-            fontSize: 'var(--sage-fs-sm)',
-            color: 'var(--sage-muted)',
-          }}
-        >
+        <div className="sage-kbd-dock-scope" aria-label="确认作用范围">
           <span>事项：{scopeLabels.matterLabel}</span>
           <span>·</span>
           <span>商品：{scopeLabels.productLabel}</span>
@@ -180,39 +142,27 @@ export function KeyboardApprovalDock({
       ) : null}
 
       {dryRunDiffs.length > 0 ? (
-        <div style={{ background: 'var(--sage-raised)', borderRadius: '10px', padding: '10px 12px' }}>
+        <div className="sage-kbd-dock-diffs">
           <button
             type="button"
+            className="sage-kbd-dock-btn"
+            data-tone="secondary"
             aria-expanded={diffExpanded}
             aria-label={diffExpanded ? '收起经营影响预演' : '展开经营影响预演'}
             disabled={disabled}
+            title={disabled ? '当前操作台已锁定' : undefined}
             onClick={() => setDiffExpanded((prev) => !prev)}
-            style={solidButtonStyle(disabled, 'secondary')}
           >
             {diffExpanded ? '收起经营影响预演 (空格)' : `展开经营影响预演 · ${String(dryRunDiffs.length)} 项指标 (空格)`}
           </button>
 
           {diffExpanded ? (
-            <ul
-              aria-label="经营影响预演对比"
-              style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}
-            >
+            <ul className="sage-kbd-dock-diff-list" aria-label="经营影响预演对比">
               {dryRunDiffs.map((item) => (
-                <li
-                  key={item.label}
-                  data-severity={item.severity ?? 'normal'}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '12px',
-                    fontSize: 'var(--sage-fs-body-sm)',
-                    ...TABULAR_NUMS_STYLE,
-                  }}
-                >
-                  <span style={{ color: 'var(--sage-ink)' }}>{item.label}</span>
-                  <span style={{ color: 'var(--sage-muted)', ...TABULAR_NUMS_STYLE }}>
-                    {item.beforeText} → <strong style={{ color: 'var(--sage-ink)' }}>{item.afterText}</strong> ({item.deltaText})
+                <li key={item.label} className="sage-kbd-dock-diff-row" data-severity={item.severity ?? 'normal'}>
+                  <span className="sage-kbd-dock-diff-label">{item.label}</span>
+                  <span className="sage-kbd-dock-diff-val">
+                    {item.beforeText} → <strong>{item.afterText}</strong> ({item.deltaText})
                   </span>
                 </li>
               ))}
@@ -222,10 +172,11 @@ export function KeyboardApprovalDock({
       ) : null}
 
       {rejectMode ? (
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="sage-kbd-dock-reject-row">
           <input
             ref={rejectInputRef}
             type="text"
+            className="sage-kbd-dock-reject-input"
             value={rejectReason}
             disabled={disabled}
             aria-label="驳回批注说明"
@@ -243,45 +194,42 @@ export function KeyboardApprovalDock({
                 setRejectMode(false)
               }
             }}
-            style={{
-              flex: '1 1 200px',
-              padding: '6px 10px',
-              borderRadius: '6px',
-              border: '1px solid var(--sage-field-border)',
-              fontSize: 'var(--sage-fs-body-sm)',
-              background: disabled ? 'var(--sage-raised)' : 'var(--sage-surface)',
-              color: disabled ? 'var(--sage-faint)' : 'var(--sage-ink)',
-            }}
           />
           <button
             type="button"
+            className="sage-kbd-dock-btn"
+            data-tone="danger"
             aria-label="确认提交驳回"
             disabled={disabled}
+            title={disabled ? '当前操作台已锁定' : undefined}
             onClick={submitRejection}
-            style={solidButtonStyle(disabled, 'danger')}
           >
             确认驳回 (⌘⌫)
           </button>
           <button
             type="button"
+            className="sage-kbd-dock-btn"
+            data-tone="secondary"
             aria-label="取消驳回输入"
             disabled={disabled}
+            title={disabled ? '当前操作台已锁定' : undefined}
             onClick={() => setRejectMode(false)}
-            style={solidButtonStyle(disabled, 'secondary')}
           >
             取消
           </button>
         </div>
       ) : null}
 
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="sage-kbd-dock-actions">
         <button
           type="button"
+          className="sage-kbd-dock-btn"
+          data-tone="primary"
           data-action="approve-once"
           aria-label="单次允许本次操作"
           disabled={disabled}
+          title={disabled ? '当前操作台已锁定' : undefined}
           onClick={onApproveOnce}
-          style={solidButtonStyle(disabled, 'primary')}
         >
           单次允许 (⌘Enter)
         </button>
@@ -289,11 +237,13 @@ export function KeyboardApprovalDock({
         {canIssueLease ? (
           <button
             type="button"
+            className="sage-kbd-dock-btn"
+            data-tone="secondary"
             data-action="approve-lease-30m"
             aria-label="允许本次并在 30 分钟内对同事项同商品同类操作免审"
             disabled={disabled}
+            title={disabled ? '当前操作台已锁定' : undefined}
             onClick={onApproveWith30mLease}
-            style={{ ...solidButtonStyle(disabled, 'secondary'), ...TABULAR_NUMS_STYLE }}
           >
             30 分钟内同类免审 (⌘⇧Enter)
           </button>
@@ -301,11 +251,13 @@ export function KeyboardApprovalDock({
 
         <button
           type="button"
+          className="sage-kbd-dock-btn"
+          data-tone="danger"
           data-action="reject-annotate"
           aria-label="驳回操作并填写修改意见"
           disabled={disabled}
+          title={disabled ? '当前操作台已锁定' : undefined}
           onClick={() => (rejectMode ? submitRejection() : setRejectMode(true))}
-          style={solidButtonStyle(disabled, 'danger')}
         >
           驳回并批注 (⌘⌫)
         </button>

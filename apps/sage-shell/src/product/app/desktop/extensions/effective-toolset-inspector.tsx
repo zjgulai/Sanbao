@@ -4,7 +4,7 @@
  * Computes and renders the active pruned tool list, estimated parameter occupation count,
  * and `免审直通` vs `需人工确认` counts (`tabular-nums`) for both ConnectorDrawer and matter footer pills.
  */
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import { classifyMcpToolClass } from '../../../../base/mcp-tool-classifier.js'
 
@@ -38,8 +38,6 @@ export interface EffectiveToolsetMetrics {
   readonly directPassCount: number
   readonly manualConfirmCount: number
 }
-
-const TABULAR: CSSProperties = { fontVariantNumeric: 'tabular-nums' }
 
 function cleanToolDisplayLabel(rawName: string, override?: string): string {
   if (override !== undefined && override.trim() !== '') return override.trim()
@@ -133,97 +131,40 @@ export function EffectiveToolsetInspector({
       className="sage-effective-toolset-inspector"
       data-variant={variant}
       aria-label="当前生效工具集检查器"
-      style={{
-        background: 'var(--sage-surface)',
-        border: '1px solid var(--sage-border)',
-        borderRadius: variant === 'footer-pill' ? '10px' : '14px',
-        padding: '12px 14px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '10px',
-      }}
     >
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-        <strong style={{ fontSize: 'var(--sage-fs-body-sm)', color: 'var(--sage-ink)' }}>
+      <header className="sage-toolset-head">
+        <strong className="sage-toolset-title">
           {connectorTitle !== undefined ? `${connectorTitle} · 生效工具集` : '当前生效工具集'}
         </strong>
         {metrics.prunedOutCount > 0 ? (
-          <span
-            style={{
-              background: 'var(--sage-raised)',
-              color: 'var(--sage-muted)',
-              borderRadius: '999px',
-              padding: '4px 10px',
-              fontSize: 'var(--sage-fs-sm)',
-              ...TABULAR,
-            }}
-          >
+          <span className="sage-toolset-pruned-badge">
             已按席位裁剪 {String(metrics.prunedOutCount)} 项无关工具
           </span>
         ) : null}
       </header>
 
-      <div
-        aria-label="工具集概览统计"
-        style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', fontSize: 'var(--sage-fs-sm)', ...TABULAR }}
-      >
-        <span style={{ background: 'var(--sage-raised)', color: 'var(--sage-ink)', borderRadius: '999px', padding: '4px 10px', ...TABULAR }}>
-          生效工具 {String(metrics.activeCount)}
-        </span>
-        <span style={{ background: 'var(--sage-raised)', color: 'var(--sage-ink)', borderRadius: '999px', padding: '4px 10px', ...TABULAR }}>
-          预估参数占用 {String(metrics.estimatedParamTokens)}
-        </span>
-        <span style={{ background: 'var(--sage-success-soft)', color: 'var(--sage-success)', borderRadius: '999px', padding: '4px 10px', ...TABULAR }}>
-          免审直通 {String(metrics.directPassCount)}
-        </span>
-        <span style={{ background: 'var(--sage-warning-soft)', color: 'var(--sage-warning)', borderRadius: '999px', padding: '4px 10px', ...TABULAR }}>
-          需人工确认 {String(metrics.manualConfirmCount)}
-        </span>
+      <div className="sage-toolset-metrics" aria-label="工具集概览统计">
+        <span className="sage-toolset-pill" data-tone="neutral">生效工具 {String(metrics.activeCount)}</span>
+        <span className="sage-toolset-pill" data-tone="neutral">预估参数占用 {String(metrics.estimatedParamTokens)}</span>
+        <span className="sage-toolset-pill" data-tone="success">免审直通 {String(metrics.directPassCount)}</span>
+        <span className="sage-toolset-pill" data-tone="warning">需人工确认 {String(metrics.manualConfirmCount)}</span>
       </div>
 
       {metrics.activeTools.length === 0 ? (
-        <p style={{ margin: 0, fontSize: 'var(--sage-fs-body-sm)', color: 'var(--sage-muted)' }}>
-          当前阶段未挂载任何生效工具，参数占用为 0。
-        </p>
+        <p className="sage-toolset-empty">当前阶段未挂载任何生效工具，参数占用为 0。</p>
       ) : (
-        <ul
-          aria-label="生效工具明细列表"
-          style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}
-        >
+        <ul className="sage-toolset-list" aria-label="生效工具明细列表">
           {metrics.activeTools.map((tool) => (
-            <li
-              key={tool.name}
-              data-tool-tier={tool.approvalTier}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '10px',
-                padding: '6px 10px',
-                borderRadius: '10px',
-                background: 'var(--sage-raised)',
-                fontSize: 'var(--sage-fs-body-sm)',
-              }}
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                <span style={{ color: 'var(--sage-ink)', fontWeight: 600 }} data-tech-detail="true">{tool.displayLabel}</span>
+            <li key={tool.name} className="sage-toolset-item" data-tool-tier={tool.approvalTier}>
+              <div className="sage-toolset-item-meta">
+                <span className="sage-toolset-item-name" data-tech-detail="true">{tool.displayLabel}</span>
                 {tool.connectorLabel !== null ? (
-                  <span style={{ color: 'var(--sage-muted)', fontSize: 'var(--sage-fs-sm)' }}>{tool.connectorLabel}</span>
+                  <span className="sage-toolset-item-conn">{tool.connectorLabel}</span>
                 ) : null}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', ...TABULAR }}>
-                <span style={{ color: 'var(--sage-muted)', fontSize: 'var(--sage-fs-sm)', ...TABULAR }}>
-                  参数占用 {String(tool.estimatedParamTokens)}
-                </span>
-                <span
-                  style={{
-                    borderRadius: '999px',
-                    padding: '4px 10px',
-                    fontSize: 'var(--sage-fs-sm)',
-                    background: tool.approvalTier === 'direct_pass' ? 'var(--sage-success-soft)' : 'var(--sage-warning-soft)',
-                    color: tool.approvalTier === 'direct_pass' ? 'var(--sage-success)' : 'var(--sage-warning)',
-                  }}
-                >
+              <div className="sage-toolset-item-right">
+                <span className="sage-toolset-item-tokens">参数占用 {String(tool.estimatedParamTokens)}</span>
+                <span className="sage-toolset-pill" data-tone={tool.approvalTier === 'direct_pass' ? 'success' : 'warning'}>
                   {tool.approvalLabelZh}
                 </span>
               </div>
