@@ -3,12 +3,7 @@
  * Every listed skill ships an audited SKILL.md under assets/experts/pilot-skills/<id>/SKILL.md
  * with evidence_ceiling = 'M2_SYNTHETIC_VERIFIED' and permission_ceiling = 'read_only'.
  */
-import type { DeterministicCalculatorKind } from '../../domain/deterministic-calculators.js'
-
-export interface ColdStartCleanRoomSkillDescriptor {
-  readonly seats: readonly string[]
-  readonly requiredCalculators: readonly DeterministicCalculatorKind[]
-}
+import type { ColdStartCleanRoomSkillDescriptor } from './cold-start-skill-bodies-growth.js'
 
 export const COLD_START_EXPANSION_SKILL_BODIES: Readonly<Record<string, ColdStartCleanRoomSkillDescriptor>> = {
   "amazon-brand-protection": { seats: ["AGT-027"], requiredCalculators: ["listing_compliance_threshold"] },

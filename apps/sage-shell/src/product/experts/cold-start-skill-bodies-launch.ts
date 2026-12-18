@@ -3,12 +3,7 @@
  * Every listed skill ships an audited SKILL.md under assets/experts/pilot-skills/<id>/SKILL.md
  * with evidence_ceiling = 'M2_SYNTHETIC_VERIFIED' and permission_ceiling = 'read_only'.
  */
-import type { DeterministicCalculatorKind } from '../../domain/deterministic-calculators.js'
-
-export interface ColdStartCleanRoomSkillDescriptor {
-  readonly seats: readonly string[]
-  readonly requiredCalculators: readonly DeterministicCalculatorKind[]
-}
+import type { ColdStartCleanRoomSkillDescriptor } from './cold-start-skill-bodies-growth.js'
 
 export const COLD_START_LAUNCH_SKILL_BODIES: Readonly<Record<string, ColdStartCleanRoomSkillDescriptor>> = {
   "ai-product-designer": { seats: ["AGT-009"], requiredCalculators: ["first_leg_dimensional_freight","tiered_1688_procurement_quote"] },
