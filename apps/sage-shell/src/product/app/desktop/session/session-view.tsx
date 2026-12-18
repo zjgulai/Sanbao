@@ -1,6 +1,7 @@
 import { ArtifactPreviewControls, ArtifactRail } from './session-artifact-rail.js'
-import { SAGE_PREVIEW_PANEL_WIDTH } from '../../../contracts.js'
-import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isExplicitSend, nextAnchorState } from './session-scroll.js'; import { stabilizeInFlightMarkdownTable } from './stream-frame-coalescer.js'
+import { stabilizeInFlightMarkdownTable } from './stream-frame-coalescer.js'
+import { useSessionScrollLock } from './use-session-scroll-lock.js'
+import { useSessionPreviewLayout } from './use-session-preview-layout.js'
 import { SessionTitleEdit } from './session-title-edit.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
@@ -23,7 +24,7 @@ export { explainDesktopTurnFailure }
 import { useArtifactAutopen } from './use-artifact-autopen.js'
 import { useSessionSuggestions } from './use-session-suggestions.js'
 import { useSideChatLocalState } from './side-chat-local-state.js'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews, DesktopUsage } from '../client/client.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopJobs, DesktopModelQueue, DesktopPendingItem, DesktopPlans, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
@@ -217,52 +218,13 @@ export function DesktopSessionView({
 
   useEffect(() => { setSideChatDrawerOpen(false) }, [matterRef])
 
-  const previewActive = artifacts !== undefined && (artifacts.preview.state === 'opening' || artifacts.preview.state === 'ready')
-  const previewExpanded = artifacts?.preview.state === 'ready' && artifacts.preview.expanded === true
-  const previewLayout = useRef<HTMLDivElement>(null)
-  const previewToolbar = useRef<HTMLDivElement>(null)
-  const previewFocus = useRef<{ node: HTMLElement | null; matterRef: string | undefined } | null>(null)
-  const previewWasSingle = useRef(false)
-  const [previewFits, setPreviewFits] = useState(false)
-  const previewSingle = previewActive && (previewExpanded || !previewFits)
-  useLayoutEffect(() => {
-    const page = previewLayout.current?.closest('.session-page')
-    if (previewActive && previewFocus.current === null) {
-      previewFocus.current = { node: document.activeElement instanceof HTMLElement ? document.activeElement : null, matterRef }
-    }
-    if (previewSingle) {
-      const active = document.activeElement
-      if (active instanceof HTMLElement && page?.contains(active) && !previewToolbar.current?.contains(active) && !active.closest('.session-header')) {
-        previewFocus.current = { node: active, matterRef }
-        previewToolbar.current?.querySelector<HTMLButtonElement>('button')?.focus()
-      }
-    } else if (!previewActive || previewWasSingle.current) {
-      const previous = previewFocus.current
-      const active = document.activeElement
-      if (previous !== null && previous.matterRef === matterRef && (active === document.body || (active instanceof Node && previewToolbar.current?.contains(active)))) {
-        const node = previous.node
-        if (node?.isConnected && node.getClientRects().length > 0 && !node.closest('[inert]')) node.focus()
-        else page?.querySelector<HTMLButtonElement>('.side-panel-toggle')?.focus()
-      }
-      if (!previewActive) previewFocus.current = null
-    }
-    previewWasSingle.current = previewSingle
-  }, [previewActive, previewSingle, matterRef])
-  useEffect(() => {
-    if (!previewActive || previewLayout.current === null || typeof ResizeObserver === 'undefined') return
-    const layout = previewLayout.current
-    const measurePreviewSpace = () => {
-      // The navigation is outside this region; only the actual remaining width selects the mode.
-      const railWidth = railClosed ? 0 : 300
-      setPreviewFits(layout.getBoundingClientRect().width >= SAGE_PREVIEW_PANEL_WIDTH + railWidth + 360)
-    }
-    measurePreviewSpace()
-    const observer = new ResizeObserver(measurePreviewSpace)
-    observer.observe(layout)
-    return () => observer.disconnect()
-  }, [previewActive, railClosed])
-  useEffect(() => { if (previewActive) setRailClosed(false) }, [previewActive])
-  useEffect(() => { if (openRailOrchestrationTick > 0) setRailClosed(false) }, [openRailOrchestrationTick])
+  const { previewActive, previewSingle, previewLayoutRef: previewLayout, previewToolbarRef: previewToolbar } = useSessionPreviewLayout({
+    artifacts,
+    matterRef,
+    railClosed,
+    setRailClosed,
+    openRailOrchestrationTick,
+  })
 
   const autopen = useArtifactAutopen({
     matterRef: matterRef ?? null,
@@ -342,110 +304,18 @@ export function DesktopSessionView({
     return () => { cancelled = true }
   }, [sessionId, execution, hasSubagentClue])
 
-  const scroller = useRef<HTMLDivElement | null>(null)
-  const transcriptEnd = useRef<HTMLDivElement | null>(null)
-  const anchored = useRef(true)
-  const scrollMemoryRef = useRef<Map<string, { readonly scrollTop: number; readonly anchored: boolean }>>(new Map())
-  const activeScrollMatterRef = useRef<string | undefined>(matterRef)
-  activeScrollMatterRef.current = matterRef
-  const [showScrollBottom, setShowScrollBottom] = useState(false)
-  const previousRoles = useRef<string[]>(messages.map((message) => message.role))
-
-  const measure = (node: HTMLDivElement, end: HTMLElement): { readonly distancePx: number } => {
-    const nodeRect = node.getBoundingClientRect()
-    const endRect = end.getBoundingClientRect()
-    return { distancePx: distanceFromTranscriptEnd({ scrollerBottom: nodeRect.bottom, transcriptEndBottom: endRect.bottom }) }
-  }
-  const followIfAnchored = (node: HTMLDivElement, end: HTMLElement): void => {
-    const { distancePx } = measure(node, end)
-    const decision = followDecision({ anchored: anchored.current, distancePx, scrollTop: node.scrollTop })
-    if (decision.follow) node.scrollTop = decision.targetScrollTop
-  }
-
-  useLayoutEffect(() => {
-    const node = scroller.current
-    if (node === null || matterRef === undefined) return
-    const saved = scrollMemoryRef.current.get(matterRef)
-    if (saved !== undefined) {
-      anchored.current = saved.anchored
-      node.scrollTop = saved.scrollTop
-      setShowScrollBottom(!saved.anchored)
-    } else {
-      anchored.current = true
-      setShowScrollBottom(false)
-    }
-  }, [matterRef])
-
-  useEffect(() => {
-    const node = scroller.current
-    if (node === null) return
-    let rafId: number | null = null
-    let pendingTrailing = false
-    const flushScroll = (): void => {
-      const end = transcriptEnd.current
-      if (end === null) return
-      const dist = measure(node, end).distancePx
-      const isAnchored = nextAnchorState(anchored.current, dist)
-      anchored.current = isAnchored
-      const nextShow = !isAnchored && dist > 80
-      setShowScrollBottom((prev) => (prev === nextShow ? prev : nextShow))
-      const key = activeScrollMatterRef.current
-      if (key !== undefined) {
-        scrollMemoryRef.current.set(key, { scrollTop: node.scrollTop, anchored: isAnchored })
-      }
-    }
-    const onScroll = (): void => {
-      if (typeof requestAnimationFrame !== 'function') {
-        flushScroll()
-        return
-      }
-      if (rafId !== null) {
-        pendingTrailing = true
-        return
-      }
-      flushScroll()
-      rafId = requestAnimationFrame(() => {
-        rafId = null
-        if (pendingTrailing) {
-          pendingTrailing = false
-          flushScroll()
-        }
-      })
-    }
-    node.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      node.removeEventListener('scroll', onScroll)
-      if (rafId !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId)
-    }
-  }, [])
-  useEffect(() => {
-    const node = scroller.current
-    const end = transcriptEnd.current
-    if (node === null || end === null) return
-    if (streaming === null && readGeneralToggle('新消息保持在阅读起点', false)) return
-    followIfAnchored(node, end)
-  }, [streaming, messages.length, turnStreams.length])
-  useEffect(() => {
-    const node = scroller.current
-    const end = transcriptEnd.current
-    const roles = messages.map((message) => message.role)
-    const sent = isExplicitSend(previousRoles.current.map((role) => ({ role })), roles.map((role) => ({ role })))
-    previousRoles.current = roles
-    if (node === null || end === null || !sent) return
-    anchored.current = true
-    node.scrollTop = followTargetScrollTop({ scrollTop: node.scrollTop, distancePx: measure(node, end).distancePx })
-  }, [messages])
-  useEffect(() => {
-    const node = scroller.current
-    const end = transcriptEnd.current
-    if (node === null || end === null || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => followIfAnchored(node, end))
-    observer.observe(node)
-    const transcript = node.querySelector('.message-scroll')
-    if (transcript instanceof HTMLElement) observer.observe(transcript)
-    if (end.parentElement !== null) observer.observe(end.parentElement)
-    return () => observer.disconnect()
-  }, [])
+  const {
+    scrollerRef: scroller,
+    transcriptEndRef: transcriptEnd,
+    showScrollBottom,
+    measureDistance,
+    markAnchoredBottom,
+  } = useSessionScrollLock({
+    matterRef,
+    messages,
+    streaming,
+    turnsLength: turnStreams.length,
+  })
 
   const lastAssistantIndex = (() => {
     for (let idx = messages.length - 1; idx >= 0; idx -= 1) {
@@ -646,8 +516,8 @@ export function DesktopSessionView({
         <SessionMainColumn
           scrollerRef={scroller}
           transcriptEndRef={transcriptEnd}
-          measureDistance={(node, end) => measure(node, end).distancePx}
-          onAnchoredScrollBottom={() => { anchored.current = true; setShowScrollBottom(false) }}
+          measureDistance={measureDistance}
+          onAnchoredScrollBottom={markAnchoredBottom}
           showScrollBottom={showScrollBottom}
           turns={turnStreams}
           nodes={nodes}

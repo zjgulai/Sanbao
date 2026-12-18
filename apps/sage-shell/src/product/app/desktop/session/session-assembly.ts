@@ -3,345 +3,51 @@
  * Pure projection fold into ordered ConversationNode items with stable deterministic keys.
  */
 
-import type { DesktopArtifactCard, DesktopReviewFinding, DesktopReviewReport } from '../client/client.js'
-import type { CommerceDiagnosticsDTO, ContentReviewReportDTO, DeterministicCalculatorCardDTO, DiagnosticAction, MarketInsightItemDTO } from '../../../../domain/evo-contracts.js'
-import type { DesktopSubRuns } from '../lifecycle-actions.js'
 import { toolTarget, toolVerb } from './session-copy.js'
-import { processToolMeta } from './session-process.js'
 import { uncoveredUserRowSplit } from './session-transcript-coverage.js'
-import type { DesktopTurnStream } from './session-turns.js'
-import type { SessionStreamReasoningBlock } from './session-transport.js'
-import type { DesktopModelQueue, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import { businessCardNodesOf } from './session-business-cards.js'
+import {
+  artifactSummaryText,
+  FAILURE_FALLBACK,
+  formatMs,
+  headlineOf,
+  reasoningOf,
+  shouldShowModelQueue,
+  statsOf,
+  stepsOf,
+  turnStatusOf,
+} from './session-assembly-helpers.js'
+import type {
+  AssemblyInput,
+  ConversationNode,
+  FailureAction,
+  NodeStatus,
+  StepItem,
+  TurnStats,
+} from './session-assembly-types.js'
 
-// §4.2 status — `running` only from a live execution flag (C1), never inferred.
-export type NodeStatus =
-  | { readonly type: 'running' }
-  | { readonly type: 'requires-action'; readonly reason: 'approval' | 'clarification' }
-  | { readonly type: 'complete' }
-  | { readonly type: 'incomplete'; readonly reason: 'stopped' | 'error' | 'unknown' | 'stream-broken' }
-
-export interface TurnStats {
-  readonly durationMs: number | null
-  readonly sourcesRead: number | null
-  readonly artifactsMade: number | null
-  readonly stepCount: number | null
-}
-
-export interface StepItem {
-  readonly callId: string
-  readonly verb: string
-  readonly target: string | null
-  readonly state: 'running' | 'done' | 'failed'
-  readonly detailRef: string
-  readonly techDetail?: string
-  readonly hunks?: readonly { readonly old: string | null; readonly new: string | null }[]
-}
-
-export type FailureAction = 'retry' | 'verify' | 'open-settings'
-
-export interface FailureCopyNode {
-  readonly title: string
-  readonly body: string
-  readonly action: string
-}
-
-export interface SessionArtifactItem {
-  readonly artifactRef: string
-  readonly title: string
-  readonly artifactType: string
-  readonly state: 'ready' | 'absent' | 'unconfirmed'
-  readonly bytes?: number | null
-  readonly summary?: string | null
-  readonly techDetail?: string | null
-}
-
-export interface DeliveryAcceptanceViewModel {
-  readonly matterRef?: string | null
-  readonly summary: string
-  readonly verdict: 'pending' | 'accepted' | 'returned' | 'locked' | 'unavailable'
-  readonly items: readonly { readonly name: string; readonly state: 'ready' | 'absent' | 'unconfirmed' }[]
-  readonly techDetail?: string | null
-}
-
-export interface ReviewReportViewModel {
-  readonly report: DesktopReviewReport
-  readonly findings: readonly DesktopReviewFinding[]
-  readonly title?: string
-  readonly techDetail?: string | null
-}
-
-export type ParallelSubRunsNode = {
-  readonly kind: 'parallel-subruns'
-  readonly key: string
-  readonly turn: number | null
-  readonly subRuns: Extract<DesktopSubRuns, { readonly state: 'read' }>
-  readonly executing: boolean
-}
-
-export type DeliveryAcceptanceNode = {
-  readonly kind: 'delivery-acceptance'
-  readonly key: string
-  readonly turn: number | null
-  readonly view: DeliveryAcceptanceViewModel
-}
-
-export type ReviewReportNode = {
-  readonly kind: 'review-report'
-  readonly key: string
-  readonly turn: number | null
-  readonly view: ReviewReportViewModel
-}
-
-export type ModelQueueNode = {
-  readonly kind: 'model-queue'
-  readonly key: string
-  readonly turn: number | null
-  readonly queue: DesktopModelQueue
-}
-
-export type CommandResultNode = {
-  readonly kind: 'command-result'
-  readonly key: string
-  readonly turn: number | null
-  readonly command: string
-  readonly title: string
-  readonly body: string
-  readonly status: 'ok' | 'info' | 'warning' | 'error'
-  readonly techDetail?: string | null
-}
-
-export type BusinessActionsNode = {
-  readonly kind: 'business-actions'
-  readonly key: string
-  readonly turn: number | null
-  readonly actions: readonly DiagnosticAction[]
-}
-
-export type CommerceDiagnosticsNode = {
-  readonly kind: 'commerce-diagnostics'
-  readonly key: string
-  readonly turn: number | null
-  readonly diagnostics: CommerceDiagnosticsDTO
-}
-
-export type MarketInsightsNode = {
-  readonly kind: 'market-insights'
-  readonly key: string
-  readonly turn: number | null
-  readonly items: readonly MarketInsightItemDTO[]
-}
-
-export type ContentReviewNode = {
-  readonly kind: 'content-review'
-  readonly key: string
-  readonly turn: number | null
-  readonly report: ContentReviewReportDTO
-}
-
-export type DeterministicCalculatorNode = {
-  readonly kind: 'deterministic-calculator'
-  readonly key: string
-  readonly turn: number | null
-  readonly card: DeterministicCalculatorCardDTO
-}
-
-export type ConversationNode =
-  | { readonly kind: 'user'; readonly key: string; readonly requestId: string | null; readonly text: string; readonly attachments: readonly { readonly attachmentId: string; readonly name: string; readonly bytes: number }[]; readonly version: number | null; readonly flatIndex?: number }
-  | { readonly kind: 'turn-status'; readonly key: string; readonly turn: number | null; readonly status: NodeStatus; readonly headline: string; readonly stats: TurnStats; readonly steps: readonly StepItem[]; readonly reasoning?: readonly SessionStreamReasoningBlock[] }
-  | { readonly kind: 'answer'; readonly key: string; readonly turn: number | null; readonly markdown: string; readonly streaming: boolean; readonly reasoning: string | null; readonly mgtAdvisor?: boolean; readonly localTokenWarning?: string | null; readonly flatIndex?: number }
-  | ({ readonly kind: 'artifact'; readonly key: string; readonly turn: number | null } & SessionArtifactItem)
-  | ParallelSubRunsNode
-  | DeliveryAcceptanceNode
-  | ReviewReportNode
-  | ModelQueueNode
-  | { readonly kind: 'receipt'; readonly key: string; readonly turn: number | null; readonly subject: 'approval' | 'clarification' | 'acceptance'; readonly text: string; readonly at: string | null; readonly withdrawable?: boolean; readonly requestId?: string | null; readonly receiptState?: string; readonly pendingVerification?: boolean; readonly revisionId?: string | null }
-  | { readonly kind: 'failure'; readonly key: string; readonly turn: number | null; readonly copy: FailureCopyNode; readonly actions: readonly FailureAction[]; readonly techDetail?: string | null }
-  | { readonly kind: 'suggestions'; readonly key: string; readonly turn: number; readonly items: readonly string[] }
-  | CommandResultNode
-  | BusinessActionsNode
-  | CommerceDiagnosticsNode
-  | MarketInsightsNode
-  | ContentReviewNode
-  | DeterministicCalculatorNode
-  | { readonly kind: 'history-gap'; readonly key: string; readonly beforeSeq: number; readonly hiddenCount?: number }
-
-export interface AssemblyInput {
-  /** Live execution flag — the only `running` source (C1). Absent = not executing. */
-  readonly executing?: boolean
-  readonly turns?: readonly DesktopTurnStream[]
-  /** Optional full turn list used for uncovered flat-message deduplication when `turns` is sliced (CUX-10). */
-  readonly coverageTurns?: readonly DesktopTurnStream[]
-  /** Flat transcript fallback: streamBroken degrades to user/answer nodes only (C10). */
-  readonly messages?: readonly { readonly role: 'user' | 'assistant'; readonly text: string; readonly at?: string | null }[]
-  readonly messageEditableRefs?: readonly (string | null)[]
-  readonly turnProcess?: DesktopTurnProcess
-  readonly lastTurnEnd?: string | null
-  readonly replyError?: { readonly code: string; readonly message: string }
-  readonly failureCopy?: FailureCopyNode
-  readonly failureActions?: readonly FailureAction[]
-  readonly streamBroken?: boolean
-  /** Reply action names the wire carried (C4: retry only when the wire said retry). */
-  readonly replyActions?: readonly string[]
-  /** Approval receipts already settled (subject receipt nodes). */
-  readonly approvalReceipts?: readonly { readonly requestId: string; readonly outcome: string | null; readonly submittedAt: string; readonly verifyOnly: boolean; readonly withdrawable?: boolean; readonly state?: string; readonly revisionId?: string | null }[]
-  /** Clarification receipts already settled. */
-  readonly clarificationReceipts?: readonly { readonly requestId: string; readonly acceptedCount: number; readonly submittedAt: string | null; readonly state?: 'accepted' | 'effective' | 'aborted' | 'unknown' }[]
-  /** Pending wait kinds per turn — requires-action statuses (C8 semantics unchanged). */
-  readonly pendingApprovals?: readonly { readonly requestId: string; readonly callId: string | null }[]
-  readonly pendingClarifications?: readonly { readonly requestId: string }[]
-  /** Suggestion chips the model produced for the last turn (D8; empty/absent = none). */
-  readonly suggestions?: readonly string[]
-  /** CUX-04: optional business card inputs and reserved slots (omitted = zero extra nodes). */
-  readonly artifacts?: readonly DesktopArtifactCard[]
-  readonly parallelSubRuns?: DesktopSubRuns | null
-  readonly deliveryAcceptance?: DeliveryAcceptanceViewModel | null
-  readonly reviewReport?: ReviewReportViewModel | null
-  readonly modelQueue?: DesktopModelQueue | null
-  readonly commandResult?: { readonly command: string; readonly title: string; readonly body: string; readonly status?: 'ok' | 'info' | 'warning' | 'error'; readonly techDetail?: string | null } | null
-  /** UI-T14: backend-issued controlled actions; omitted = zero extra nodes. */
-  readonly diagnosticActions?: readonly DiagnosticAction[] | null
-  /** UI-T16: storefront diagnostics DTO; omitted = zero extra nodes. */
-  readonly commerceDiagnostics?: CommerceDiagnosticsDTO | null
-  /** UI-T17: market insight items; omitted or empty = zero extra nodes. */
-  readonly marketInsights?: readonly MarketInsightItemDTO[] | null
-  /** UI-T18: content review report DTO; omitted = zero extra nodes. */
-  readonly contentReview?: ContentReviewReportDTO | null
-  /** A08f: deterministic cross-border calculator card DTO; omitted = zero extra nodes. */
-  readonly deterministicCalculator?: DeterministicCalculatorCardDTO | null
-  /** T-W6-01: the typed tool-results projection. Structured business cards ride their own
-   *  `businessCard` slot; malformed payloads were already degraded to a fallback field upstream. */
-  readonly toolResults?: DesktopToolResults | null
-  readonly historyGap?: { readonly beforeSeq: number; readonly hiddenCount?: number } | null
-  readonly mgtAdvisor?: boolean
-  readonly localTokenWarning?: string | null
-  readonly failureTechDetail?: string | null
-}
-
-// §6.2 copy comes from session-copy.ts; failure phrasing reuses its fallback shape.
-const FAILURE_FALLBACK = { title: '这一步没有完成', body: '可以稍后重试，或查看技术详情', action: '重试' } as const
-
-function turnStatusOf(
-  turn: DesktopTurnStream,
-  executing: boolean,
-  hasPendingApproval: boolean,
-  hasPendingClarification: boolean,
-  isLastTurn: boolean,
-): NodeStatus {
-  if (turn.endKind === 'error') return { type: 'incomplete', reason: 'error' }
-  if (
-    turn.endKind === 'stopped'
-    || turn.endKind === 'cancelled'
-    || turn.endKind === 'skipped'
-    || turn.endKind === 'aborted'
-    || turn.endKind === 'blocked'
-  ) {
-    return { type: 'incomplete', reason: 'stopped' }
-  }
-  if (isLastTurn && hasPendingApproval) return { type: 'requires-action', reason: 'approval' }
-  if (isLastTurn && hasPendingClarification) return { type: 'requires-action', reason: 'clarification' }
-  if (turn.endKind === null) return executing ? { type: 'running' } : { type: 'incomplete', reason: 'unknown' }
-  return { type: 'complete' }
-}
-
-function stepsOf(turn: DesktopTurnStream): readonly StepItem[] {
-  const steps: StepItem[] = []
-  for (const part of turn.parts) {
-    if (part.kind !== 'tool') continue
-    const diff = part.added !== null || part.removed !== null
-      ? ` (+${String(part.added ?? 0)} -${String(part.removed ?? 0)})`
-      : ''
-    steps.push({
-      callId: part.callId,
-      verb: toolVerb(part.name),
-      target: part.file !== null ? toolTarget(part.name, part.file) : null,
-      state: part.state,
-      detailRef: part.callId,
-      techDetail: `${part.name}${part.file !== null ? ` · ${part.file}` : ''}${diff}`,
-    })
-  }
-  return steps
-}
-
-function reasoningOf(turn: DesktopTurnStream): readonly SessionStreamReasoningBlock[] {
-  const blocks: SessionStreamReasoningBlock[] = []
-  for (const part of turn.parts) {
-    if (part.kind !== 'reasoning' || part.text.trim() === '') continue
-    blocks.push({ index: part.step ?? part.seq, text: part.text })
-  }
-  return blocks
-}
-
-function statsOf(turn: DesktopTurnStream, steps: readonly StepItem[], toolByCallId: ReadonlyMap<string, string>, artifactsCount: number | null): TurnStats {
-  const durationMs = turn.startedAt !== null && turn.endedAt !== null && turn.endedAt >= turn.startedAt
-    ? turn.endedAt - turn.startedAt
-    : null
-  const sourcesRead = steps.filter((step) => {
-    const cls = processToolMeta(toolByCallId.get(step.callId) ?? '').cls
-    return cls === 'file' || cls === 'search'
-  }).length
-  return {
-    durationMs,
-    sourcesRead: sourcesRead > 0 ? sourcesRead : null,
-    artifactsMade: artifactsCount !== null && artifactsCount > 0 ? artifactsCount : null,
-    stepCount: steps.length > 0 ? steps.length : null,
-  }
-}
-
-function headlineOf(status: NodeStatus, steps: readonly StepItem[], stats: TurnStats, endKind?: string | null): string {
-  if (status.type === 'running') {
-    const running = steps.find((step) => step.state === 'running')
-    if (running !== undefined) {
-      return running.target === null ? `正在${running.verb}` : `正在${running.verb}：${running.target}`
-    }
-    return '正在思考'
-  }
-  if (status.type === 'requires-action') {
-    return status.reason === 'approval' ? '需要你确认一个操作' : '需要你回答几个问题'
-  }
-  if (status.type === 'incomplete') {
-    if (status.reason === 'stopped') {
-      if (endKind === 'blocked') return '被阻断结束'
-      if (endKind === 'skipped') return '已跳过'
-      return stats.durationMs === null ? '已停止' : `已停止 · 用时 ${formatMs(stats.durationMs)}`
-    }
-    if (status.reason === 'error') return FAILURE_FALLBACK.title
-    return status.reason === 'stream-broken' ? '实时显示中断，内容以保存记录为准' : '结果还没确认'
-  }
-  const parts = ['已完成']
-  if (stats.durationMs !== null) parts.push(`用时 ${formatMs(stats.durationMs)}`)
-  if (stats.sourcesRead !== null) parts.push(`查阅 ${String(stats.sourcesRead)} 份资料`)
-  if (stats.artifactsMade !== null) parts.push(`生成 ${String(stats.artifactsMade)} 份成果`)
-  return parts.join(' · ')
-}
-
-function formatMs(ms: number): string {
-  if (ms < 1000) return `${String(ms)}ms`
-  const totalSeconds = Math.round(ms / 1000)
-  if (totalSeconds < 60) return `${String(totalSeconds)} 秒`
-  const minutes = Math.floor(totalSeconds / 60)
-  const seconds = totalSeconds % 60
-  return seconds === 0 ? `${String(minutes)} 分` : `${String(minutes)} 分 ${String(seconds)} 秒`
-}
-
-function artifactSummaryText(card: DesktopArtifactCard): string | null {
-  const parts: string[] = []
-  if (card.bytes !== null) {
-    if (card.bytes < 1024) parts.push(`${String(card.bytes)} B`)
-    else if (card.bytes < 1024 * 1024) parts.push(`${String(Math.max(1, Math.round(card.bytes / 1024)))} KB`)
-    else parts.push(`${(card.bytes / (1024 * 1024)).toFixed(1)} MB`)
-  }
-  if (card.preflight !== undefined && card.preflight.summary.trim() !== '') {
-    parts.push(card.preflight.summary.trim())
-  }
-  return parts.length > 0 ? parts.join(' · ') : null
-}
-
-function shouldShowModelQueue(queue: DesktopModelQueue | null | undefined): queue is DesktopModelQueue {
-  if (queue === null || queue === undefined) return false
-  if (queue.state === 'unavailable') return true
-  return queue.state === 'read' && queue.verdict !== 'idle'
-}
+export type {
+  AssemblyInput,
+  BusinessActionsNode,
+  CommandResultNode,
+  CommerceDiagnosticsNode,
+  ContentReviewNode,
+  ConversationNode,
+  DeliveryAcceptanceNode,
+  DeliveryAcceptanceViewModel,
+  DeterministicCalculatorNode,
+  FailureAction,
+  FailureCopyNode,
+  MarketInsightsNode,
+  ModelQueueNode,
+  NodeStatus,
+  ParallelSubRunsNode,
+  ReviewReportNode,
+  ReviewReportViewModel,
+  SessionArtifactItem,
+  StepItem,
+  TurnStats,
+} from './session-assembly-types.js'
 
 /** The ordered assembly: per turn — user → turn-status → answer → artifacts → business cards → receipts → failure → suggestions.
  *  Keys are stable across polls: same fact, same key; an appended part never renumbers

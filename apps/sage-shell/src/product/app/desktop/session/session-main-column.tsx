@@ -1,10 +1,19 @@
 import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react'
 
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
-import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../../experts/expert-skill-bundles.js'
-import { SKILL_DISPLAY_TITLES } from '../../../experts/skill-display-titles.js'
+import { EXPERT_PRESET_BUNDLES } from '../../../experts/expert-skill-bundles.js'
 import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
-import { MarkdownText, normalizeCiteUrl } from '../../markdown.js'
+import { MarkdownText } from '../../markdown.js'
+import {
+  buildEmptyTemplates,
+  collectVerifiedToolUrls,
+  MAX_VISIBLE_TURNS,
+  olderTurnKey,
+  olderTurnPreview,
+} from './session-main-helpers.js'
+import { SessionOfflineBanner } from './session-offline-banner.js'
+
+export { MAX_VISIBLE_TURNS }
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews, DesktopUsage } from '../client/client.js'
 import type { DesktopAttachmentStatus } from '../composer/attachments.js'
 import { useDesktopCopy } from '../ui/i18n.js'
@@ -26,7 +35,7 @@ import type { KnowledgeCoverageView } from './KnowledgeCoverageSection.js'
 import { deriveDeliverableContractFromArtifacts } from './session-view-helpers.js'
 import type { DesktopSessionEditRecord } from './session-edits.js'
 import { projectNodesForSelectedBranches } from './session-branch-projection.js'
-import { SessionEmptyState, type SessionEmptyTemplate } from './session-empty-state.js'
+import { SessionEmptyState } from './session-empty-state.js'
 import { SessionHistoryBanner } from './session-history-banner.js'
 import { MessageFlagBadge } from './session-message-flag.js'
 import { ReasoningDisclosure, UserMessageItem } from './session-message-items.js'
@@ -55,85 +64,6 @@ import type { SessionControlResult } from './session-controls.js'
  * window with inline expanders for older turns, preserves Settling Bridge continuity, and
  * owns the non-pending honest tail state.
  */
-
-export const MAX_VISIBLE_TURNS = 12
-
-const TOOL_URL_RE = /https?:\/\/[^\s<>()'"`]+/gu
-
-function collectVerifiedToolUrls(toolResults: DesktopToolResults | null | undefined): ReadonlySet<string> | undefined {
-  if (toolResults === undefined || toolResults === null || toolResults.state !== 'read') return undefined
-  const urls = new Set<string>()
-  const scanText = (raw: string) => {
-    if (!raw.includes('http://') && !raw.includes('https://')) return
-    for (const match of raw.matchAll(TOOL_URL_RE)) {
-      const cleaned = match[0].replace(/[.,;:!?)\]]+$/u, '')
-      if (cleaned !== '') urls.add(normalizeCiteUrl(cleaned))
-    }
-  }
-  for (const res of toolResults.results) {
-    if (res.state !== 'read') continue
-    for (const field of res.fields) {
-      if (field.kind === 'link') urls.add(normalizeCiteUrl(field.url))
-      else if (field.kind === 'text') scanText(field.text)
-      else if (field.kind === 'key-values') field.entries.forEach((e) => scanText(e.value))
-      else if (field.kind === 'table') field.rows.forEach((r) => r.forEach(scanText))
-    }
-  }
-  return urls.size > 0 ? urls : undefined
-}
-
-function buildEmptyTemplates(agentPreset: string | null | undefined): {
-  readonly expertLabel: string | null
-  readonly templates: readonly SessionEmptyTemplate[]
-} {
-  if (agentPreset === undefined || agentPreset === null || agentPreset.trim() === '') {
-    return { expertLabel: null, templates: [] }
-  }
-  const normalized = agentPreset.trim().toLowerCase()
-  const expert = EXPERT_REGISTRY.experts.find(
-    (item) => item.id.toLowerCase() === normalized || EXPERT_PRESET_BUNDLES[item.id]?.presetId === normalized,
-  )
-  if (expert === undefined) return { expertLabel: null, templates: [] }
-  const skillIds = EXPERT_PRESET_BUNDLES[expert.id]?.coreSkills ?? []
-  const templates: SessionEmptyTemplate[] = []
-  for (const skillId of skillIds) {
-    if (templates.length >= 6) break
-    const title = SKILL_DISPLAY_TITLES[skillId] ?? SKILL_SOP_BRIEFS[skillId]?.title
-    if (title === undefined || title.trim() === '') continue
-    templates.push({
-      id: skillId,
-      title,
-      description: SKILL_SOP_BRIEFS[skillId]?.summary ?? null,
-      prompt: `请按「${title}」思路帮我分析本次事项的具体方案与交付清单：`,
-    })
-  }
-  return {
-    expertLabel: `${expert.alias} · ${expert.title}`,
-    templates,
-  }
-}
-
-function olderTurnKey(turn: DesktopTurnStream, index: number): string {
-  return `older:${String(turn.runSeq)}:${String(turn.turn ?? index)}`
-}
-
-function olderTurnPreview(turn: DesktopTurnStream): { readonly label: string; readonly summary: string } {
-  const userPart = turn.parts.find((part) => part.kind === 'user')
-  const textPart = turn.parts.find((part) => part.kind === 'text')
-  const raw = userPart?.text ?? textPart?.text ?? ''
-  const firstLine = raw.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
-  const clipped = firstLine.length > 64 ? `${firstLine.slice(0, 64)}…` : firstLine
-  const label = turn.turn !== null ? `第 ${String(turn.turn)} 轮` : `历史记录 #${String(turn.runSeq)}`
-  const stateLabel = turn.endKind === 'error'
-    ? '没有完成'
-    : turn.endKind === 'stopped' || turn.endKind === 'cancelled' || turn.endKind === 'aborted' || turn.endKind === 'blocked' || turn.endKind === 'skipped'
-      ? '已停止'
-      : '已完成'
-  return {
-    label: `${label} · ${stateLabel}`,
-    summary: clipped === '' ? '点击展开该轮完整对话记录' : clipped,
-  }
-}
 
 export interface SessionMainColumnProps {
   readonly scrollerRef: RefObject<HTMLDivElement | null>
@@ -532,25 +462,11 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
   const offlineReadOnly = streamBroken || readOnlyOffline
   return <><div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scrollerRef}>
     <div className="message-scroll">
-      {offlineReadOnly
-        ? <div className="session-offline-banner" role="status" data-offline-mode="read-only">
-          <div className="session-offline-banner-copy">
-            <span className="sage-tone-badge" data-tone="danger">连接中断 · 本地只读</span>
-            <span>网络暂时不可达，当前以本地缓存只读展示对话记录。未发送草稿与已生成内容均已安全保留，恢复连接后将自动同步。</span>
-          </div>
-          {onReconnect === undefined ? null
-            : <button type="button" className="primary-button session-offline-reconnect" onClick={onReconnect}>立即重连同步</button>}
-        </div>
-        : null}
-      {offlineReadOnly && currentDraft !== undefined && currentDraft.trim() !== ''
-        ? <div className="session-offline-draft" data-offline-draft="preserved">
-          <div className="session-offline-draft-head">
-            <span>未发送草稿已自动保存 · 恢复连接后可继续发送</span>
-            <span className="sage-tone-badge">只读保护中</span>
-          </div>
-          <div className="session-offline-draft-body">{currentDraft}</div>
-        </div>
-        : null}
+      <SessionOfflineBanner
+        offlineReadOnly={offlineReadOnly}
+        {...(currentDraft === undefined ? {} : { currentDraft })}
+        {...(onReconnect === undefined ? {} : { onReconnect })}
+      />
       <SessionHistoryBanner key={matterRef ?? 'none'} matterRef={matterRef} turnsCount={turns.length} scrollerRef={scrollerRef} />
       {olderTurns.length > 0
         ? <div className="sage-collapsed-turns" aria-label="已折叠早期轮次">
