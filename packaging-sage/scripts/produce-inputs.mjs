@@ -12,11 +12,11 @@ import {
   realpathSync,
   renameSync,
   rmSync,
-  rmdirSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { pruneInstalledDependencyClosure } from './node-closure.mjs'
 import { collectRuntimeGraph } from './runtime-graph.mjs'
 import {
   loadConfig,
@@ -104,124 +104,6 @@ function installedVersion(shellRoot, packageName) {
     throw new Error(`installed package has no version: ${packageName}`)
   }
   return manifest.version
-}
-
-function objectMap(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {}
-}
-
-function inside(root, candidate) {
-  const distance = relative(root, candidate)
-  return distance === '' || (distance !== '..' && !distance.startsWith(`..${sep}`) && !isAbsolute(distance))
-}
-
-function dependencyPackageDir(nodeModules, from, name) {
-  const parts = name.startsWith('@') ? name.split('/') : [name]
-  let cursor = from
-  while (inside(dirname(nodeModules), cursor)) {
-    const manifest = join(cursor, 'node_modules', ...parts, 'package.json')
-    if (existsSync(manifest)) {
-      const entry = lstatSync(manifest)
-      if (entry.isSymbolicLink() || !entry.isFile()) throw new Error(`dependency manifest is not a regular file: ${name}`)
-      const packageDir = realpathSync(dirname(manifest))
-      if (!inside(nodeModules, packageDir)) throw new Error(`dependency resolves outside isolated node_modules: ${name}`)
-      return packageDir
-    }
-    const parent = dirname(cursor)
-    if (parent === cursor) break
-    cursor = parent
-  }
-  return undefined
-}
-
-function pruneInstalledDependencyClosure(nodeModules, directNames) {
-  const virtualStore = directory(join(nodeModules, '.pnpm'), 'isolated pnpm virtual store')
-  const queue = directNames.map(name => ({ from: dirname(nodeModules), name, optional: false }))
-  const visited = new Set()
-  const retainedEntries = new Set()
-  while (queue.length > 0) {
-    const request = queue.shift()
-    const packageDir = dependencyPackageDir(nodeModules, request.from, request.name)
-    if (packageDir === undefined) {
-      if (request.optional) continue
-      throw new Error(`isolated dependency closure is missing ${request.name}`)
-    }
-    if (visited.has(packageDir)) continue
-    visited.add(packageDir)
-    const distance = relative(virtualStore, packageDir)
-    if (distance === '..' || distance.startsWith(`..${sep}`) || isAbsolute(distance)) {
-      throw new Error(`dependency package escapes the pnpm virtual store: ${request.name}`)
-    }
-    retainedEntries.add(distance.split(sep)[0])
-    const manifest = readJson(join(packageDir, 'package.json'), `dependency package ${request.name}`)
-    for (const name of Object.keys(objectMap(manifest.dependencies)).sort()) {
-      queue.push({ from: packageDir, name, optional: false })
-    }
-    for (const name of Object.keys(objectMap(manifest.optionalDependencies)).sort()) {
-      queue.push({ from: packageDir, name, optional: true })
-    }
-    const peerMetadata = objectMap(manifest.peerDependenciesMeta)
-    for (const name of Object.keys(objectMap(manifest.peerDependencies)).sort()) {
-      queue.push({ from: packageDir, name, optional: objectMap(peerMetadata[name]).optional === true })
-    }
-  }
-
-  const targetIsRetained = path => {
-    try {
-      const target = realpathSync(path)
-      const distance = relative(virtualStore, target)
-      return distance !== '..' && !distance.startsWith(`..${sep}`) && !isAbsolute(distance)
-        && retainedEntries.has(distance.split(sep)[0])
-    } catch {
-      return false
-    }
-  }
-  const pruneBinLinks = root => {
-    const bin = join(root, '.bin')
-    if (!existsSync(bin)) return
-    const entry = lstatSync(bin)
-    if (entry.isSymbolicLink() || !entry.isDirectory()) {
-      throw new Error(`pnpm .bin entry must be a real directory: ${bin}`)
-    }
-    for (const name of readdirSync(bin)) {
-      const command = join(bin, name)
-      if (!targetIsRetained(command)) rmSync(command, { recursive: true, force: true })
-    }
-    if (readdirSync(bin).length === 0) rmdirSync(bin)
-  }
-  const pruneLinkFarm = (root, skipVirtualStore = false) => {
-    if (!existsSync(root)) return
-    pruneBinLinks(root)
-    for (const name of readdirSync(root)) {
-      if (name === '.bin' || (skipVirtualStore && name === '.pnpm')) continue
-      const child = join(root, name)
-      if (name.startsWith('@')) {
-        const entry = lstatSync(child)
-        if (entry.isSymbolicLink() || !entry.isDirectory()) {
-          rmSync(child, { recursive: true, force: true })
-          continue
-        }
-        for (const packageName of readdirSync(child)) {
-          const packageLink = join(child, packageName)
-          if (!targetIsRetained(packageLink)) rmSync(packageLink, { recursive: true, force: true })
-        }
-        if (readdirSync(child).length === 0) rmdirSync(child)
-      } else if (!targetIsRetained(child)) {
-        rmSync(child, { recursive: true, force: true })
-      }
-    }
-  }
-  pruneLinkFarm(nodeModules, true)
-  pruneLinkFarm(join(virtualStore, 'node_modules'))
-  for (const name of readdirSync(virtualStore)) {
-    const child = join(virtualStore, name)
-    if (name === 'node_modules') continue
-    const entry = lstatSync(child)
-    if (!entry.isDirectory() || entry.isSymbolicLink() || !retainedEntries.has(name)) {
-      rmSync(child, { recursive: true, force: true })
-    }
-  }
-  process.stdout.write(`[sage-packaging] runtime dependency closure: ${String(visited.size)} packages in ${String(retainedEntries.size)} pnpm entries\n`)
 }
 
 function isolatedInstallEnvironment({ home, temporary }) {
@@ -347,7 +229,9 @@ async function produce() {
   if (process.platform !== 'darwin' || process.arch !== config.arch) {
     throw new Error(`producer requires Darwin ${config.arch}; observed ${process.platform} ${process.arch}`)
   }
-  const repoRoot = execFileSync('git', ['-C', packagingRoot, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
+  const repoRoot = realpathSync(
+    execFileSync('git', ['-C', packagingRoot, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim(),
+  )
   const shellRoot = directory(join(repoRoot, 'apps', 'sage-shell'), 'Sage shell root')
   const pnpmStore = directory(
     execFileSync('pnpm', ['store', 'path'], { encoding: 'utf8' }).trim(),
@@ -355,10 +239,15 @@ async function produce() {
   )
   // Honor the same relocation override the shell layer documents (ADR-0292): a checkout inside
   // an iCloud-managed scope must be able to build outside the sync domain, where the sync
-  // daemon cannot write .DS_Store files into the tree mid-digest.
-  const [stagingRoot] = ownedPackagingRoots(packagingRoot)
-  mkdirSync(stagingRoot, { recursive: true, mode: 0o755 })
-  const outputRoot = safeOutputPath(join(stagingRoot, 'input'), [stagingRoot])
+  // daemon cannot write .DS_Store files into the tree mid-digest. Normalize both staging and
+  // release roots with realpathSync after creation so symlinked macOS roots (/tmp -> /private/tmp)
+  // never diverge from resolved pnpm symlink targets.
+  const [configuredStagingRoot, configuredReleaseRoot] = ownedPackagingRoots(packagingRoot)
+  mkdirSync(configuredStagingRoot, { recursive: true, mode: 0o755 })
+  mkdirSync(configuredReleaseRoot, { recursive: true, mode: 0o755 })
+  const stagingRoot = realpathSync(configuredStagingRoot)
+  const releaseRoot = realpathSync(configuredReleaseRoot)
+  const outputRoot = safeOutputPath(join(stagingRoot, 'input'), [stagingRoot, releaseRoot])
   const existingOutput = lstatIfPresent(outputRoot)
   if (existingOutput !== undefined && (existingOutput.isSymbolicLink() || !existingOutput.isDirectory())) {
     throw new Error(`existing production input must be a real directory: ${relative(repoRoot, outputRoot)}`)

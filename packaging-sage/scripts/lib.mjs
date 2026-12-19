@@ -334,10 +334,7 @@ export function ownedPackagingRoots(packagingRoot, env = process.env) {
   if (env.PACKAGING_EXTRA_OUTPUT_ROOT !== undefined && env.PACKAGING_EXTRA_OUTPUT_ROOT !== '') {
     roots.push(env.PACKAGING_EXTRA_OUTPUT_ROOT)
   }
-  for (const root of roots) {
-    assertNotApplicationsPath(root, 'owned packaging root')
-  }
-  return roots
+  return roots.map(root => assertNotApplicationsPath(root, 'owned packaging root'))
 }
 
 export function safeOutputPath(output, allowedRoots) {
@@ -346,7 +343,7 @@ export function safeOutputPath(output, allowedRoots) {
     const effectiveRoot = assertNotApplicationsPath(item, 'owned packaging root')
     const distance = relative(effectiveRoot, effectiveCandidate)
     if (distance !== '' && distance !== '..' && !distance.startsWith(`..${sep}`) && !isAbsolute(distance)) {
-      return resolve(output)
+      return effectiveCandidate
     }
   }
   throw new Error(`output must be a strict descendant of an owned packaging root: ${output}`)

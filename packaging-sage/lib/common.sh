@@ -57,6 +57,11 @@ prepare_output_roots() {
     ownedPackagingRoots(packagingRoot)
   ' "$PACKAGING_SAGE_ROOT/scripts/lib.mjs" || die "owned packaging roots failed validation"
   mkdir -p "$STAGING_ROOT" "$RELEASE_ROOT"
+  STAGING_ROOT="$(canonical_existing_path "$STAGING_ROOT")"
+  RELEASE_ROOT="$(canonical_existing_path "$RELEASE_ROOT")"
+  export PACKAGING_STAGING_ROOT="$STAGING_ROOT"
+  export PACKAGING_RELEASE_ROOT="$RELEASE_ROOT"
+  PACKAGING_INPUT_LOCK_DIR="$STAGING_ROOT/.packaging-input.lock"
 }
 
 require_packaging_input_lock() {

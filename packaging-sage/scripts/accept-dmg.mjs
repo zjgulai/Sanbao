@@ -26,6 +26,7 @@ import {
   loadConfig,
   packagingRoot,
   ownedPackagingRoots,
+  resolveEffectivePath,
   safeOutputPath,
   sha256File,
   signingTimestampFor,
@@ -85,7 +86,7 @@ export function readInstalledSourceCommit(installedApp, expectedCommit = execFil
 
 function assertFuturePathInside(root, candidate, label) {
   const resolvedRoot = realpathSync(root)
-  const resolvedCandidate = resolve(candidate)
+  const resolvedCandidate = resolveEffectivePath(candidate)
   const distance = relative(resolvedRoot, resolvedCandidate)
   if (distance === '' || distance === '..' || distance.startsWith(`..${sep}`) || isAbsolute(distance)) {
     throw new Error(`${label} must be a strict descendant of ${resolvedRoot}`)
