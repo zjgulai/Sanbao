@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /** Build the retained renderer and default desktop as independently guarded, self-contained scripts. */
+import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -8,7 +9,7 @@ import { build } from 'esbuild'
 import { assertExpertProjectionCurrent, loadThemedExpertAvatarAssets } from '../../../scripts/experts/renderer-assets.mjs'
 import { assertFontContractCurrent, loadFontRendererAssets } from '../../../scripts/fonts/font-assets.mjs'
 
-import { cssCommentStripPlugin } from './css-comment-strip.mjs'
+import { cssCommentStripPlugin, precompiledDesktopStylesPlugin } from './css-comment-strip.mjs'
 
 const shellRoot = fileURLToPath(new URL('..', import.meta.url))
 /** ADR-0544 established the shipped renderer budget; ADR-0545 raised it for BR-40; ADR-0547 for X-C04/X-C05; ADR-0591 for CUX-01..04; ADR-0592 for MKB-09.
@@ -32,7 +33,7 @@ async function bundleRenderer(entry, output, exportName, assets, fontAssets) {
     legalComments: 'none',
     define: { 'process.env.NODE_ENV': '"production"' },
     logLevel: 'silent',
-    plugins: [cssCommentStripPlugin()],
+    plugins: [precompiledDesktopStylesPlugin(), cssCommentStripPlugin()],
   })
 
   if (result.outputFiles.length !== 1) {
@@ -67,8 +68,25 @@ async function bundleRenderer(entry, output, exportName, assets, fontAssets) {
     writeDesktopBundle(fontsFile, fontsPayload, { jsBytes: 0, avatarBytes: 0, fontBytes })
     imports += `export { SAGE_FONT_FILES } from './desktop-assets-fonts.js'\n`
   }
-  const payload = `export const ${exportName} = ${JSON.stringify(js)}\n${imports}`
+  const payload = `export const ${exportName} = ${encodeJsStringAsTemplateLiteral(js)}\n${imports}`
   writeDesktopBundle(outFile, payload, { jsBytes, avatarBytes: 0, fontBytes: 0 })
+}
+
+/**
+ * Serialize a bundled JS string as an ES template literal instead of `JSON.stringify` so tens of
+ * thousands of double quotes in minified JS/CSS are not escaped as `\"` (~102 KB overhead), while
+ * verifying 100% bit-for-bit runtime roundtrip identity before emitting (`ADR-0692`).
+ */
+export function encodeJsStringAsTemplateLiteral(str) {
+  const escaped = str
+    .replaceAll('\\', '\\\\')
+    .replaceAll('`', '\\`')
+    .replaceAll('${', '\\${')
+    .replaceAll('\r', '\\r')
+  const literal = `\`${escaped}\``
+  const evaluated = new Function(`return ${literal}`)()
+  assert.equal(evaluated, str, 'encodeJsStringAsTemplateLiteral roundtrip mismatch')
+  return literal
 }
 
 export function writeDesktopBundle(outFile, payload, { jsBytes, avatarBytes, fontBytes }) {

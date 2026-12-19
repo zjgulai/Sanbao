@@ -10,10 +10,15 @@
  * a declaration value is left alone. Template literals containing `${...}` or `\` stay untouched.
  */
 import { readFile } from 'node:fs/promises'
-import { transform } from 'esbuild'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { build, transform } from 'esbuild'
+
+const shellRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 // esbuild compiles this filter as a Go regular expression, which rejects the `u` flag.
-const STYLE_SHEET = /[\\/]product[\\/]app[\\/]desktop(?:[\\/][a-z-]+)?[\\/]styles(?:-[a-z-]+)?\.ts$/
+const STYLE_SHEET = /[\\/]product[\\/]app[\\/]desktop(?:[\\/][a-z0-9-]+)?[\\/]styles(?:-[a-z0-9-]+)?\.ts$/
+const ENTRY_DESKTOP_STYLES = /[\\/]product[\\/]app[\\/]desktop[\\/]styles\.ts$/
 const LINE_COMMENT = /^[ \t]*\/\*[\s\S]*?\*\/[ \t]*\r?\n/gmu
 
 export function stripCssComments(source) {
@@ -33,12 +38,61 @@ export async function minifyCssTemplates(source) {
     if (raw.includes('${') || raw.includes('\\') || !raw.includes('{')) {
       out += match[0]
     } else {
-      const { code } = await transform(raw, { loader: 'css', minify: true })
+      const { code } = await transform(raw, { loader: 'css', target: 'chrome136', minifyWhitespace: true })
       out += JSON.stringify(code.trim())
     }
     lastIndex = start + match[0].length
   }
   return out + stripped.slice(lastIndex)
+}
+
+/**
+ * Compile-time pre-evaluator for the assembled `SAGE_DESKTOP_CSS` sheet tree (ADR-0692).
+ *
+ * Evaluates `src/product/app/desktop/styles.ts` (including interpolated `${...}` sheets that
+ * per-literal `minifyCssTemplates` leaves untouched) and runs `esbuild.transform` with
+ * `target: 'chrome136'` and `minifyWhitespace: true` ONLY — stripping all CSS comments, newlines,
+ * and indentation while preserving `var(--sage-*)`, `color-mix(in oklab, ...)`, `@starting-style`,
+ * `text-box: trim-both cap alphabetic`, and `linear()` springs 100% verbatim.
+ */
+export async function compileMinifiedDesktopCss(entryPath = join(shellRoot, 'src/product/app/desktop/styles.ts')) {
+  const evaluated = await build({
+    entryPoints: [entryPath],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'browser',
+    target: 'es2022',
+    charset: 'utf8',
+    logLevel: 'silent',
+  })
+  const dataUrl = `data:text/javascript;base64,${Buffer.from(evaluated.outputFiles[0].text).toString('base64')}`
+  const mod = await import(dataUrl)
+  const rawCss = mod.SAGE_DESKTOP_CSS
+  if (typeof rawCss !== 'string' || rawCss.length === 0) {
+    throw new Error('compileMinifiedDesktopCss: SAGE_DESKTOP_CSS failed to evaluate to a non-empty string')
+  }
+  const { code } = await transform(rawCss, {
+    loader: 'css',
+    target: 'chrome136',
+    minifyWhitespace: true,
+  })
+  return code.trim()
+}
+
+export function precompiledDesktopStylesPlugin() {
+  return {
+    name: 'sage-precompiled-desktop-css',
+    setup(b) {
+      b.onLoad({ filter: ENTRY_DESKTOP_STYLES }, async (args) => {
+        const minified = await compileMinifiedDesktopCss(args.path)
+        return {
+          contents: `export const SAGE_DESKTOP_CSS = ${JSON.stringify(minified)};\n`,
+          loader: 'js',
+        }
+      })
+    },
+  }
 }
 
 export function cssCommentStripPlugin() {
