@@ -1,42 +1,38 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { adoptDesktopAttachmentBlob, cancelDesktopAttachment, pickDesktopAttachments, uploadDesktopAttachment, type DesktopAttachmentItem, type DesktopAttachmentStatus } from './attachments.js'
-import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopLocalTokenLimits, DesktopReadoutKnowledge, DesktopSessionPlanMode } from '../client/client.js'
 import { ComposerBindingsRow } from './composer-bindings-row.js'
-import type { KnowledgeSelectionIntent } from '../../../../domain/evo-contracts.js'
 import { ComposerChipStrip } from './composer-chip-strip.js'
 import { FirstConnectGuide } from './first-connect-guide.js'
 import { ComposerHints } from './composer-hints.js'
-import type { DesktopContextUsage } from '../session/session-compaction.js'
 import { useComposerKnowledgeState } from './composer-knowledge-chips.js'
 import { ComposerExpertEntry } from './composer-expert-picker.js'
 import { ComposerInputsEntry } from './composer-inputs-entry.js'
 import { ComposerMaterialsEntry } from './composer-materials-entry.js'
 import { buildComposerSlashSuggestions, ComposerPreSendPreviewBar, ComposerSlashMenu, formatWorkspaceFileReference, type SlashMenuItem } from './composer-slash-and-preview.js'
 import { composerStateOf, composerStatusLineOf } from './composer-state.js'
-import type { Page } from '../desktop-home-content.js'
-import type { ExpertRecord } from '../../../expert-registry.generated.js'
-import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 import { makeWorkspaceRulesInjector } from './composer-workspace-rules.js'
 import { DownloadsIntakePill } from './downloads-intake-pill.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
-import type { ModelRoutesController } from '../settings/model-routes.js'
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY, type ExtendedRelayStoryId } from '../../../commerce/overseas-commerce-engine.js'
-import { switchDesktopPlanMode } from '../session/plan-mode.js'
 import { createDesktopPlan } from '../session/plans.js'
 import { estimateSessionUsageLedger, evaluateModelRoutingMatrix } from '../../../models/relay-hub-engine.js'
 import { selectDesktopInput } from '../session/session-family.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import type { DesktopAttachmentStatus } from './attachments.js'
+import type { DesktopInputSelections, DesktopLocalTokenLimits, DesktopReadoutKnowledge, DesktopSessionPlanMode } from '../client/client.js'
+import type { KnowledgeSelectionIntent } from '../../../../domain/evo-contracts.js'
+import type { DesktopContextUsage } from '../session/session-compaction.js'
+import type { Page } from '../desktop-home-content.js'
+import type { ExpertRecord } from '../../../expert-registry.generated.js'
+import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
+import type { ModelRoutesController } from '../settings/model-routes.js'
 import { SUBMIT_GATE_LABEL, type DesktopQueue, type DesktopSubmitGate } from '../session/session.js'
 import { readPreferredSendShortcut } from '../settings/settings-view.js'
+import { receiptCode, useComposerAttachments, useComposerModeAndSelections } from './use-composer-attachments.js'
 
-export function receiptCode(value: unknown): string | null {
-  return value !== null && typeof value === 'object' && typeof (value as { readonly code?: unknown }).code === 'string'
-    ? (value as { readonly code: string }).code
-    : null
-}
+export { receiptCode }
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onForkWithSummary, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack, onOpenConnectors, companionBrowserOpen, onToggleCompanionBrowser }: {
+export interface DesktopComposerProps {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -44,52 +40,32 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly contextUsage: DesktopContextUsage | null; readonly localTokenLimits?: DesktopLocalTokenLimits | null
   readonly workspaceRoot: string | undefined
   readonly onAction: (kind: 'send' | 'stop' | 'resume', options?: { readonly mode?: 'queue' | 'steer'; readonly knowledgeSelection?: KnowledgeSelectionIntent; readonly knowledgeSummary?: string }) => Promise<void>
-  /** ADR-0340: the composer model selector's catalog/default port. */
   readonly modelRoutesController: ModelRoutesController
-  /** P7-O4: the default model name read at mount for the first-screen label. */
   readonly catalogDefault?: string
-  /** Deep link: opens Settings on the 模型 pane from the selector's 前往模型设置 entry. */
   readonly onConfigureModels?: () => void
-  /** The active matter: main binds a file reference to it, so the renderer cannot invent one. */
   readonly matterRef?: string
-  /** The session's own submit gate (session.ts). Absent = no session slot; the click reaches the
-   *  controller, which answers '发送尚未接通'. `false` disables the button and names the reason. */
   readonly canSubmit?: boolean
   readonly submitBlocked?: DesktopSubmitGate | null
-  /** W5 O02: the input-area projections the context submenus render (GET /.sage/state slots). */
   readonly inputSelections?: DesktopInputSelections
   readonly sessionPlanMode?: DesktopSessionPlanMode
   readonly attachments?: DesktopAttachmentStatus
   readonly activeExpert?: ExpertRecord | null
-  /** A09 D21: the live preset roster; absent keeps every expert badge at 未核验. */
   readonly expertRoster?: DesktopExpertRoster
-  /** C11 / CUX-16: lock the expert selector read-only once the task session starts. */
   readonly expertLocked?: boolean
   readonly onClearExpert?: () => void
   readonly onForkWithSummary?: () => void
-  /** Figma 专家 entry + 主责 binding: pick writes the same activeExpert slot the chip clears. */
   readonly onPickExpert?: (expert: ExpertRecord | null) => void
   readonly onRefreshState?: () => void
   readonly observedArtifactCount?: number
   readonly acceptedPlanStepCount?: number
-  /** The live queue snapshot (session.queue): the badge renders only a real `read` count —
-   *  `no-session`/`unavailable` never display as zero. */
   readonly queue?: DesktopQueue
-  /** C1: adopt any local directory as the NEXT task's workspace (pre-session only — a bound
-   *  session's cwd is fixed at creation). Page owns the adopt→pending→kickoff chain. */
   readonly onAddWorkspace?: () => void
-  /** The directory the user picked for the next task; rendered as a removable chip. */
   readonly pendingWorkspace?: { readonly workspaceId: string, readonly title: string, readonly path: string } | null
   readonly onClearWorkspacePick?: () => void
-  /** Batch C / T12: the live agent's mounted slash commands (the `/` palette's session half —
-   *  dispatching rides the same send path; the channel routes a leading `/` to
-   *  `commands/execute`, never to the model). Empty when no agent is live. */
   readonly sessionCommands?: readonly { readonly name: string, readonly description: string, readonly hint?: string }[]
-  /** Batch C / T12: the session's durable goal for the composer goal chip (null = none). */
   readonly sessionGoal?: { readonly objective: string, readonly phase: string, readonly roundsStarted: number | null, readonly maxGoalRounds: number | null, readonly activation: string | null } | null
   readonly sessionColumn?: boolean
   readonly readoutKnowledge?: DesktopReadoutKnowledge
-  /** T-W2-04 / WP8.2: navigate to 扩展 › 连接器 without opening OAuth inside the conversation. */
   readonly onOpenConnectors?: () => void
   readonly pendingKnowledgeBaseIds?: readonly string[]
   readonly pendingKnowledgeExcludedBaseIds?: readonly string[]
@@ -100,7 +76,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly onSelectionTrack?: (selection: { readonly start: number; readonly end: number }) => void
   readonly companionBrowserOpen?: boolean
   readonly onToggleCompanionBrowser?: (next: boolean) => void
-}): ReactNode {
+}
+
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onForkWithSummary, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, pendingKnowledgeExcludedBaseIds, onTogglePendingKnowledgeBase, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack, onOpenConnectors, companionBrowserOpen, onToggleCompanionBrowser }: DesktopComposerProps): ReactNode {
   const kb = useComposerKnowledgeState({
     hasSession, setNotice, selectionLocked: executing && hasSession,
     ...(matterRef === undefined ? {} : { matterRef }),
@@ -114,46 +92,18 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     ...(onRefreshState === undefined ? {} : { onRefreshState }),
   })
   const composing = useRef(false); const inputRef = useRef<HTMLTextAreaElement>(null); const focusInput = () => inputRef.current?.focus({ preventScroll: true })
-  // W5 O02 composer-local modes (QB5-01..02): goal/plan are mutually exclusive and purely local.
-  // ADR-0474 deleted the 站点 chip + 起步模板 panel; the cross-border toolbox stays reachable
-  // through the slash-command registry. None of these post anything — the exits are local
-  // restores, never a task send.
-  const [mode, setMode] = useState<'goal' | 'plan' | null>(null)
-  // Figma composer card: three context entries (资料/专家/技能), at most one menu open.
   const [openEntry, setOpenEntry] = useState<'materials' | 'expert' | 'inputs' | null>(null)
   const [slashActive, setSlashActive] = useState(0)
   const [reasoningDepth, setReasoningDepth] = useState<'fast' | 'deep'>('fast')
-  const [skill, setSkill] = useState<DesktopInputSkill | null>(null)
-  const [plugin, setPlugin] = useState<DesktopInputPlugin | null>(null)
-  const prevSelectedCount = useRef<number>(inputSelections?.state === 'read' ? inputSelections.selected.length : 0)
-  useEffect(() => {
-    if (inputSelections?.state !== 'read') return
-    const selSkill = inputSelections.selected.find((s) => s.kind === 'skill')
-    const selPlugin = inputSelections.selected.find((s) => s.kind === 'plugin')
-    if (selSkill !== undefined && skill === null) {
-      const matched = inputSelections.skills.find((k) => k.name === selSkill.ref)
-      setSkill(matched ?? { name: selSkill.ref, description: null, source: 'user', provider: 'local', userInvocable: true, modelInvocable: true })
-    } else if (selSkill === undefined && prevSelectedCount.current > 0 && inputSelections.selected.length === 0) {
-      setSkill(null)
-    }
-    if (selPlugin !== undefined && plugin === null) {
-      const matched = inputSelections.plugins.find((p) => p.identity === selPlugin.ref)
-      setPlugin(matched ?? { identity: selPlugin.ref, version: null, digestShort: null })
-    } else if (selPlugin === undefined && prevSelectedCount.current > 0 && inputSelections.selected.length === 0) {
-      setPlugin(null)
-    }
-    prevSelectedCount.current = inputSelections.selected.length
-  }, [inputSelections])
-  useEffect(() => {
-    if (sessionPlanMode?.state === 'read' && sessionPlanMode.active && mode === null) {
-      setMode('plan')
-    }
-  }, [sessionPlanMode])
-  useEffect(() => {
-    setLocalAttachments([])
-    setPickNote('')
-  }, [matterRef])
-  useEffect(() => { if (!hasSession) focusInput() }, [hasSession]) // A31: fresh-composer mount/edge claims focus; deps stop poll re-fires
+  const { mode, pickMode, closeMode, skill, setSkill, plugin, setPlugin } = useComposerModeAndSelections({
+    inputSelections, sessionPlanMode, hasSession, focusInput, setNotice, onRefreshState,
+  })
+  const {
+    pickBusy, pickNote, attBusyId, dragActive, setDragActive, visibleAttachments,
+    pickFiles, uploadAttachmentItem, cancelAttachmentItem, adoptDroppedFiles, uploadPendingCandidates,
+  } = useComposerAttachments({ attachments, matterRef, workspaceRoot, setNotice, onRefreshState })
+
+  useEffect(() => { if (!hasSession) focusInput() }, [hasSession])
   useEffect(() => {
     if (!restoreFocusOnMount) return
     const el = inputRef.current
@@ -168,184 +118,6 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const reportSelection = (el: HTMLTextAreaElement | null) => {
     if (el !== null) onSelectionTrack?.({ start: el.selectionStart ?? el.value.length, end: el.selectionEnd ?? el.value.length })
   }
-  const pickMode = (picked: 'goal' | 'plan') => {
-    const previous = mode
-    setMode(picked)
-    focusInput()
-    const planTarget = picked === 'plan' ? true : (picked === 'goal' && previous === 'plan' ? false : null)
-    if (planTarget !== null && hasSession) {
-      void switchDesktopPlanMode(planTarget).then((outcome) => {
-        if (outcome.kind === 'settled') { onRefreshState?.(); return }
-        if (outcome.kind === 'refused' && outcome.code !== 'plan-mode-result-unrecognised') {
-          setMode(previous)
-          setNotice(explainRefusal('切换计划模式未生效', outcome.code))
-        }
-      })
-    }
-  }
-  const closeMode = () => {
-    const previous = mode
-    setMode(null)
-    focusInput()
-    if (previous === 'plan' && hasSession) {
-      void switchDesktopPlanMode(false).then((outcome) => {
-        if (outcome.kind === 'settled') { onRefreshState?.(); return }
-        if (outcome.kind === 'refused' && outcome.code !== 'plan-mode-result-unrecognised') {
-          setMode(previous)
-          setNotice(explainRefusal('退出计划模式未生效', outcome.code))
-        }
-      })
-    }
-  }
-  // Attachment pick. The route opens the OS dialog, so it gets its own long budget and its own
-  // honesty rule: `cancelled` is a user decision (not a failure), and a timeout is `unknown`
-  // because the dialog cannot be aborted from here — main may still seal candidates afterwards.
-  const [pickBusy, setPickBusy] = useState(false)
-  const [pickNote, setPickNote] = useState('')
-  const [localAttachments, setLocalAttachments] = useState<readonly DesktopAttachmentItem[]>([])
-  const [attBusyId, setAttBusyId] = useState<string | null>(null)
-  const visibleAttachments: readonly DesktopAttachmentItem[] = (() => {
-    const byId = new Map<string, DesktopAttachmentItem>()
-    for (const item of localAttachments) byId.set(item.itemId, item)
-    if (attachments?.state === 'read') {
-      for (const item of attachments.items) byId.set(item.itemId, item)
-    }
-    return [...byId.values()].filter((item) => item.stage !== 'cancelled' && item.stage !== 'sent')
-  })()
-  const pickFiles = async (workspaceRoot: string, matterRef: string) => {
-    if (pickBusy) return
-    setPickBusy(true)
-    setPickNote('picking')
-    try {
-      const outcome = await pickDesktopAttachments(workspaceRoot, matterRef)
-      if (outcome.kind === 'picked') {
-        setLocalAttachments((prev) => {
-          const map = new Map(prev.map((x) => [x.itemId, x]))
-          for (const item of outcome.items) map.set(item.itemId, item)
-          return [...map.values()]
-        })
-        const refused = outcome.refused.length
-        setPickNote(outcome.items.length === 0 && refused === 0
-          ? '没有选中任何文件，草稿已保留。'
-          : `已选 ${String(outcome.items.length)} 个文件${refused === 0 ? '' : `（${String(refused)} 个不符合要求）`}，点「上传」发送。`)
-        onRefreshState?.()
-      } else if (outcome.kind === 'cancelled') {
-        setPickNote('已取消选文件，草稿已保留。')
-      } else if (outcome.kind === 'unknown') {
-        setPickNote('选文件超时了，请刷新状态再试。')
-      } else {
-        setPickNote(explainRefusal('选文件没成功', outcome.code, '没有添加附件。'))
-      }
-    } finally {
-      setPickBusy(false)
-    }
-  }
-  const uploadAttachmentItem = async (itemId: string) => {
-    if (attBusyId !== null || matterRef === undefined || workspaceRoot === undefined) return
-    setAttBusyId(itemId)
-    try {
-      const outcome = await uploadDesktopAttachment(itemId, matterRef, workspaceRoot)
-      if (outcome.kind === 'stored') {
-        setLocalAttachments((prev) => {
-          const map = new Map(prev.map((x) => [x.itemId, x]))
-          map.set(itemId, outcome.item)
-          return [...map.values()]
-        })
-        setNotice(`附件「${outcome.item.name}」已准备好，会随下一条消息发出。`)
-        onRefreshState?.()
-      } else if (outcome.kind === 'unknown') {
-        setNotice('上传超时了，请刷新核对。')
-      } else {
-        setNotice(explainRefusal('上传附件没成功', outcome.code))
-      }
-    } finally {
-      setAttBusyId(null)
-    }
-  }
-  const cancelAttachmentItem = async (itemId: string, name: string) => {
-    if (attBusyId !== null) return
-    setAttBusyId(itemId)
-    try {
-      const outcome = await cancelDesktopAttachment(itemId)
-      if (outcome.kind === 'cancelled') {
-        setLocalAttachments((prev) => {
-          const existing = prev.find((x) => x.itemId === itemId) ?? attachments?.items.find((x) => x.itemId === itemId)
-          if (existing === undefined) return prev
-          const map = new Map(prev.map((x) => [x.itemId, x]))
-          map.set(itemId, { ...existing, stage: 'cancelled' as const })
-          return [...map.values()]
-        })
-        setNotice(`已移出附件「${name}」。`)
-        onRefreshState?.()
-      } else if (outcome.kind === 'unknown') {
-        setNotice('取消附件超时了，请再试一次。')
-      } else {
-        setNotice(explainRefusal('移出附件没成功', outcome.code))
-      }
-    } finally {
-      setAttBusyId(null)
-    }
-  }
-  // Drag/paste adopt: the drop IS the attach act, so each adopted candidate uploads immediately —
-  // the same candidate→upload→stored lifecycle pick uses, without the second click. Sequential:
-  // one adopt session and one upload at a time, capped at the pick dialog's 8-file batch.
-  const [dragActive, setDragActive] = useState(false)
-  useEffect(() => {
-    if (!dragActive) return undefined
-    const clear = () => setDragActive(false)
-    window.addEventListener('dragend', clear)
-    window.addEventListener('blur', clear)
-    return () => { window.removeEventListener('dragend', clear); window.removeEventListener('blur', clear) }
-  }, [dragActive])
-  const adoptDroppedFiles = async (files: readonly File[]) => {
-    if (pickBusy || files.length === 0) return
-    if (workspaceRoot === undefined || matterRef === undefined) {
-      setPickNote('请先进入事项再添加附件；草稿已保留。')
-      return
-    }
-    const batch = files.slice(0, 8)
-    const overflow = files.length - batch.length
-    setPickBusy(true)
-    setPickNote('picking')
-    let storedCount = 0
-    let candidateCount = 0
-    let refusedCount = 0
-    let unknownCount = 0
-    try {
-      for (const file of batch) {
-        const adopted = await adoptDesktopAttachmentBlob(file)
-        if (adopted.kind === 'refused') { refusedCount += 1; continue }
-        if (adopted.kind === 'unknown') { unknownCount += 1; continue }
-        candidateCount += 1
-        setLocalAttachments((prev) => {
-          const map = new Map(prev.map((x) => [x.itemId, x]))
-          map.set(adopted.item.itemId, adopted.item)
-          return [...map.values()]
-        })
-        const uploaded = await uploadDesktopAttachment(adopted.item.itemId, matterRef, workspaceRoot)
-        if (uploaded.kind === 'stored') {
-          storedCount += 1
-          setLocalAttachments((prev) => {
-            const map = new Map(prev.map((x) => [x.itemId, x]))
-            map.set(adopted.item.itemId, uploaded.item)
-            return [...map.values()]
-          })
-        }
-      }
-    } finally {
-      setPickBusy(false)
-    }
-    const parts = [`共选 ${String(batch.length)} 个文件`]
-    if (storedCount > 0) parts.push(`${String(storedCount)} 个已上传`)
-    if (candidateCount - storedCount > 0) parts.push(`${String(candidateCount - storedCount)} 个待上传`)
-    if (refusedCount > 0) parts.push(`${String(refusedCount)} 个未通过`)
-    if (unknownCount > 0) parts.push(`${String(unknownCount)} 个超时`)
-    if (overflow > 0) parts.push(`${String(overflow)} 个超出单次上限`)
-    setPickNote(`${parts.join('，')}；附件将随下一条非空消息一同发送。`)
-    onRefreshState?.()
-  }
-  // X-C03: the /rules flow moved to composer-workspace-rules.ts (composer under the line gate);
-  // the closure binds the exact same composer facts, no behavior change.
   const probeAndInjectWorkspaceRules = makeWorkspaceRulesInjector({ workspaceRoot, draft, matterRef, changeDraft, setNotice })
   const expandSlashCommand = (raw: string): boolean => {
     const trimmed = raw.trim()
@@ -557,31 +329,17 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     const pendingCandidates = visibleAttachments.filter((item) => item.stage === 'candidate')
     if (pendingCandidates.length > 0 && matterRef !== undefined && workspaceRoot !== undefined) {
       void (async () => {
-        for (const candidate of pendingCandidates) {
-          const uploaded = await uploadDesktopAttachment(candidate.itemId, matterRef, workspaceRoot)
-          if (uploaded.kind === 'stored') {
-            setLocalAttachments((prev) => {
-              const map = new Map(prev.map((x) => [x.itemId, x]))
-              map.set(candidate.itemId, uploaded.item)
-              return [...map.values()]
-            })
-          }
-        }
+        await uploadPendingCandidates(pendingCandidates)
         await onAction('send', { ...(kb.knowledgeSelection === undefined ? {} : { knowledgeSelection: kb.knowledgeSelection }), knowledgeSummary: kb.knowledgeSummary })
       })()
       return
     }
     void onAction('send', { ...(kb.knowledgeSelection === undefined ? {} : { knowledgeSelection: kb.knowledgeSelection }), knowledgeSummary: kb.knowledgeSummary })
   }
-  // P7-O2: named send readiness — the reason the send button is blocked, for honest UX.
-  // `null` = sendable. The order is the precedence when several hold at once. A `false` submit
-  // gate is the session's own fact (capability roster unverified / runtime not ready / matter not
-  // ready / stream broken) and comes last so an in-flight turn still reads as 执行中.
   const sendBlocked: string | null =
     executing ? '执行中' :
     uncertain ? '结果未知' :
     kb.strictBlocked ? (kb.strictBlockReason ?? '知识范围严格能力缺失') :
-    // ADR-0449: with no session the first message starts a matter (quick start) instead of being refused.
     !hasSession ? (busy ? '正在处理' : null) :
     !draft.trim() ? null :
     busy ? '正在处理' :
@@ -745,8 +503,6 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {queue?.state === 'read' && queue.occurrences.length > 0
           ? <span className="composer-queue-badge" title="排队中的消息">队列 {queue.occurrences.length}</span>
           : null}
-        {/* C1: one morphing primary control — send / queue / stop / resume share a single slot,
-            same position, mutually exclusive states (Devin composer pattern). */}
         {(() => {
           const kind = paused ? 'resume' : executing ? (draft.trim() === '' ? 'stop' : 'queue') : 'send'
           if (kind === 'resume') {
@@ -769,7 +525,6 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
               aria-label="停止生成" title="停止生成" disabled={busy || uncertain}
               onClick={() => { void onAction('stop') }}><Icon name="stop" size={18} /></button>
           }
-          // P7-O2: show named readiness on the send button's data attribute so tests and tools can see the reason without changing the accessible label. `disabled` consumes the same conditions `submit` refuses on, plus the session's submit gate (`canSubmit === false`) — previously it omitted `executing`, so a running turn left the button enabled and the click round-tripped to a backend `session-send-not-idle` refusal.
           return <button type="button" className="send-button" data-composer-action="send"
             aria-label="发送任务" title={sendBlocked ?? '发送任务'}
             data-send-readiness={sendBlocked !== null ? sendBlocked : undefined}
