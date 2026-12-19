@@ -26,7 +26,7 @@ const SHARED = { tailwindConfig: 'shared-tailwind', craftCss: 'shared-craft' }
 
 function screen(id, title, width = 1280, height = 884) {
   return {
-    name: `projects/9802098687329149060/screens/${id}`,
+    name: `projects/11167952065278097692/screens/${id}`,
     title,
     width: String(width),
     height: String(height),
@@ -62,7 +62,7 @@ test('buildIndex 的 counts 从逐屏 status 聚合，不写死', () => {
     entries,
     shared: { ...SHARED, tailwindConfigBytes: 1, craftCssBytes: 1 },
     fetchedAt: '2026-01-01T00:00:00.000Z',
-    authority: { project: 'projects/9802098687329149060' },
+    authority: { project: 'projects/11167952065278097692' },
   })
   assert.equal(index.counts.expected, 2)
   assert.equal(index.counts.synced, 2)

@@ -232,8 +232,8 @@ function assertCleanSellerText(visibleText: string, scenarioLabel: string): void
   expect(hits, `${scenarioLabel} leaked internal terminology`).toEqual([])
 }
 
-describe('Wave H2 (ADR-0691): 125 App Screens, Craft 2.7 Inline-Style Purification & 10×4×3 Chrome Matrix', () => {
-  it('locks 125/125 App端 Stitch screens, purifies 5 desktop inline-style files, and registers 27 scenarios', () => {
+describe('Wave H2 (ADR-0691 / ADR-0692): 148 App Screens, Craft 2.7 Inline-Style Purification & 10×4×3 Chrome Matrix', () => {
+  it('locks 148/148 App端 Stitch V2 screens, purifies 5 desktop inline-style files, and registers 27 scenarios', () => {
     const baseline = JSON.parse(readFileSync(join(REPO_ROOT, 'docs/specs/stitch-27-baseline-index.json'), 'utf8')) as {
       readonly screens: readonly { readonly screenId: string; readonly title: string }[]
     }
@@ -251,10 +251,10 @@ describe('Wave H2 (ADR-0691): 125 App Screens, Craft 2.7 Inline-Style Purificati
     }
 
     const appBaseline = baseline.screens.filter((s) => s.title.startsWith('App端 · '))
-    expect(appBaseline).toHaveLength(125)
-    expect(coverage.totalAppScreens).toBe(125)
-    expect(coverage.coveredCount).toBe(125)
-    expect(coverage.screens).toHaveLength(125)
+    expect(appBaseline).toHaveLength(148)
+    expect(coverage.totalAppScreens).toBe(148)
+    expect(coverage.coveredCount).toBe(148)
+    expect(coverage.screens).toHaveLength(148)
 
     const validPages = new Set<string>(HARNESS_PAGES)
     const validScenarios = new Set<string>(HARNESS_SCENARIO_IDS)

@@ -1,9 +1,9 @@
 {
   "schema": "sage.stitch-app125-coverage.v1",
-  "authorityProject": "projects/9802098687329149060",
-  "baselineSha256": "c0423d2d83c46bdb88a6c644ac5a2cfa21f9f8f1f0782e2f84ac617e57fb40d3",
-  "totalAppScreens": 125,
-  "coveredCount": 125,
+  "authorityProject": "projects/11167952065278097692",
+  "baselineSha256": "7cda5ed814db1db4c8f66c86549a4ab6d8262a8aa6a0080ce21e78b38d9bda83",
+  "totalAppScreens": 148,
+  "coveredCount": 148,
   "screens": [
     {
       "screenId": "node_8551278938256812716",
@@ -990,19 +990,249 @@
       "status": "covered"
     },
     {
-      "screenId": "node_4784693639263714198",
-      "title": "App端 · A08f 会话确定性业务核算卡（四大跨境核算器契约）",
-      "appPage": "新任务",
-      "surfaceAnchor": "[data-node-kind=\"deterministic-calc\"]",
-      "harnessScenario": "a08f-calculators-pass-and-abstain",
-      "status": "covered"
+      "screenId": "node_7b6dfb33-d41b-4ef2-8303-99793d9065f3",
+      "title": "App端 · A14b 扩展管理 › 扩展包 · 读取失败",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "s83-honest-errors",
+      "status": "covered",
+      "targetWave": "Wave M3",
+      "wavePlanNote": "A14b 整板 StatePanel 读取失败态"
     },
     {
-      "screenId": "node_9717099689750724769",
+      "screenId": "node_14815701862067649235",
+      "title": "App端 · 03c 新建任务（标准 · 稳重主题对照）",
+      "appPage": "新任务",
+      "surfaceAnchor": ".sage-desktop.product-window",
+      "harnessScenario": "streaming-chat",
+      "status": "covered",
+      "targetWave": "Wave M2",
+      "wavePlanNote": "03c 标准·稳重主题对照（默认主题锁定 fashion-editorial）"
+    },
+    {
+      "screenId": "node_17833792154872234352",
+      "title": "App端 · 68b 切换主题页（已切换为 时尚 · 编辑）",
+      "appPage": "账号与设置",
+      "surfaceAnchor": ".settings-shell, .settings-appearance",
+      "harnessScenario": "81-enterprise-offboarding",
+      "status": "covered",
+      "targetWave": "Wave M2",
+      "wavePlanNote": "68b 切换主题页（时尚·编辑默认 210px+840px 对齐）"
+    },
+    {
+      "screenId": "node_4935648391808139151",
+      "title": "App端 · A14c 扩展管理 › 扩展包 · 刷新失败",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered",
+      "targetWave": "Wave M3",
+      "wavePlanNote": "A14c 顶条告警保留已安装列表刷新失败态"
+    },
+    {
+      "screenId": "node_13399113581861811938",
+      "title": "App端 · A20b 扩展管理 › 市场 › 扩展包 · 安装失败",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered",
+      "targetWave": "Wave M3",
+      "wavePlanNote": "A20b 市场扩展包安装失败右下 44px 持久危险 Toast"
+    },
+    {
+      "screenId": "node_16001313776044792327",
+      "title": "App端 · A21b 市场扩展包详情抽屉 · 安装失败",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered",
+      "targetWave": "Wave M3",
+      "wavePlanNote": "A21b 市场扩展包详情抽屉按钮下行内红字失败反馈"
+    },
+    {
+      "screenId": "node_3413191178452574397",
+      "title": "App端 · DS1-A2 当前计费账户选择器（展开态）",
+      "appPage": "用量与账单",
+      "surfaceAnchor": ".usage-page",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-A2 当前计费账户选择器展开态"
+    },
+    {
+      "screenId": "node_4450549049772811235",
+      "title": "App端 · DS1-A3 首次计费账户选择引导",
+      "appPage": "用量与账单",
+      "surfaceAnchor": ".usage-page",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-A3 首次计费账户选择引导"
+    },
+    {
+      "screenId": "node_15596539714661900507",
+      "title": "App端 · DS1-A4 切换计费账户确认弹窗",
+      "appPage": "用量与账单",
+      "surfaceAnchor": ".usage-page",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-A4 切换计费账户确认弹窗"
+    },
+    {
+      "screenId": "node_13744553329406948605",
+      "title": "App端 · DS1-A5a 计费账户失效（已回退个人账户）",
+      "appPage": "用量与账单",
+      "surfaceAnchor": ".usage-page",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-A5a 计费账户失效已回退个人账户"
+    },
+    {
+      "screenId": "node_13136419000540660897",
+      "title": "App端 · DS1-A5b 计费账户不可用与未选择状态",
+      "appPage": "用量与账单",
+      "surfaceAnchor": ".usage-page",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-A5b 计费账户不可用与未选择状态"
+    },
+    {
+      "screenId": "node_15523690858812541383",
+      "title": "App端 · DS1-A5c 没有可用计费账户状态",
+      "appPage": "用量与账单",
+      "surfaceAnchor": ".usage-page",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-A5c 没有可用计费账户状态"
+    },
+    {
+      "screenId": "node_14391102440108881447",
+      "title": "App端 · DS1-A6a 企业报价卡（成员共享额度用完）",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-node-kind=\"action-quote\"]",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-A6a 企业报价卡（成员共享额度用完）"
+    },
+    {
+      "screenId": "node_16132621065240075076",
+      "title": "App端 · DS1-A6b 企业报价卡（成员遇企业余额不足）",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-node-kind=\"action-quote\"]",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-A6b 企业报价卡（成员遇企业余额不足）"
+    },
+    {
+      "screenId": "node_2152933180788739069",
+      "title": "App端 · DS1-A6c 企业报价卡（管理员余额不足与无席位共享）",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-node-kind=\"action-quote\"]",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-A6c 企业报价卡（管理员余额不足与无席位共享）"
+    },
+    {
+      "screenId": "node_16531025927211659089",
+      "title": "App端 · DS1-B1a 云端 Store 连不上（首次进入整板）",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "s83-honest-errors",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-B1a 云端 Store 连不上（首次进入整板）"
+    },
+    {
+      "screenId": "node_664353676965731951",
+      "title": "App端 · DS1-B1b 云端 Store 连接中断（中途断网本地只读）",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-B1b 云端 Store 连接中断（中途断网本地只读）"
+    },
+    {
+      "screenId": "node_11320230824777634170",
+      "title": "App端 · DS1-B2a 工作流目录刷新失败（保留上次读取结果）",
+      "appPage": "工作流",
+      "surfaceAnchor": ".workflows-page, .wf-detail-drawer",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-B2a 工作流目录刷新失败（保留上次读取结果）"
+    },
+    {
+      "screenId": "node_13293113854413320131",
+      "title": "App端 · DS1-B2b 工作流目录无法读取（无缓存整板）",
+      "appPage": "工作流",
+      "surfaceAnchor": ".workflows-page, .wf-detail-drawer",
+      "harnessScenario": "s83-honest-errors",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-B2b 工作流目录无法读取（无缓存整板）"
+    },
+    {
+      "screenId": "node_5195905806537598379",
+      "title": "App端 · DS1-B3a 登录与账户关联异常（未登录 · 失效 · 未关联网站）",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-B3a 登录与账户关联异常"
+    },
+    {
+      "screenId": "node_4403927691144129761",
+      "title": "App端 · DS1-B3b Store 权限与环境异常（未开内测 · 登录被拒 · 未配置）",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-B3b Store 权限与环境异常"
+    },
+    {
+      "screenId": "node_15228504042203928016",
+      "title": "App端 · DS1-B4 云端 Store 连接加载中与超时取消",
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page",
+      "harnessScenario": "a20c-store-access-plan",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-B4 云端 Store 连接加载中与超时取消"
+    },
+    {
+      "screenId": "node_2853003068094731285",
+      "title": "App端 · DS1-B5 余额与账户同步失败及离线禁写",
+      "appPage": "用量与账单",
+      "surfaceAnchor": ".usage-page",
+      "harnessScenario": "a05-quote-low-balance",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "DS1-B5 余额与账户同步失败及离线禁写"
+    },
+    {
+      "screenId": "node_13241942479274263746",
       "title": "App端 · A20c 扩展管理 › Store 接入计划核验与四态回执抽屉（ADR-0687）",
       "appPage": "扩展",
       "surfaceAnchor": ".extensions-page",
       "harnessScenario": "a20c-store-access-plan",
+      "status": "covered"
+    },
+    {
+      "screenId": "node_3373369438450972353",
+      "title": "App端 · A08f 会话确定性业务核算卡（四大跨境核算器契约）",
+      "appPage": "新任务",
+      "surfaceAnchor": "[data-node-kind=\"deterministic-calc\"]",
+      "harnessScenario": "a08f-calculators-pass-and-abstain",
       "status": "covered"
     }
   ]

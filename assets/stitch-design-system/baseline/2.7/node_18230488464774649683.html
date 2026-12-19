@@ -3,36 +3,37 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · 16 工作区总览</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="fd72b62dfe3399ca===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
   theme: {
     extend: {
       colors: {
-        'primary': '#111111',
-        'on-primary': '#ffffff',
-        'primary-hover': '#2b2b2b',
-        'brand': '#c81e34',
-        'unread': '#c8102e',
-        'on-brand': '#ffffff',
-        'canvas': '#fbfaf7',
-        'sidebar': '#f3f0ea',
-        'surface': '#ffffff',
-        'raised': '#f4f0e8',
-        'overlay': '#ece8e0',
-        'ink': '#111111',
-        'muted': '#4f4a43',
-        'faint': '#656058',
-        'quaternary': '#9a948b',
-        'border': '#dfd9ce',
-        'border-tertiary': '#ebe6dd',
-        'success': '#246e4f',
-        'warning': '#8d520e',
-        'danger': '#a83e3e',
-        'success-soft': '#edf6f1',
-        'warning-soft': '#fbf4e9',
-        'danger-soft': '#faeded',
+        'primary': 'rgb(var(--sage-primary-rgb) / <alpha-value>)',
+        'on-primary': 'rgb(var(--sage-on-primary-rgb) / <alpha-value>)',
+        'primary-hover': 'rgb(var(--sage-primary-hover-rgb) / <alpha-value>)',
+        'brand': 'rgb(var(--sage-brand-rgb) / <alpha-value>)',
+        'unread': 'rgb(var(--sage-unread-rgb) / <alpha-value>)',
+        'on-brand': 'rgb(var(--sage-on-brand-rgb) / <alpha-value>)',
+        'accent-lime': 'rgb(var(--sage-accent-lime-rgb) / <alpha-value>)',
+        'canvas': 'rgb(var(--sage-canvas-rgb) / <alpha-value>)',
+        'sidebar': 'rgb(var(--sage-sidebar-rgb) / <alpha-value>)',
+        'surface': 'rgb(var(--sage-surface-rgb) / <alpha-value>)',
+        'raised': 'rgb(var(--sage-raised-rgb) / <alpha-value>)',
+        'overlay': 'rgb(var(--sage-overlay-rgb) / <alpha-value>)',
+        'ink': 'rgb(var(--sage-ink-rgb) / <alpha-value>)',
+        'muted': 'rgb(var(--sage-muted-rgb) / <alpha-value>)',
+        'faint': 'rgb(var(--sage-faint-rgb) / <alpha-value>)',
+        'quaternary': 'rgb(var(--sage-quaternary-rgb) / <alpha-value>)',
+        'border': 'rgb(var(--sage-border-rgb) / <alpha-value>)',
+        'border-tertiary': 'rgb(var(--sage-border-tertiary-rgb) / <alpha-value>)',
+        'success': 'rgb(var(--sage-success-rgb) / <alpha-value>)',
+        'warning': 'rgb(var(--sage-warning-rgb) / <alpha-value>)',
+        'danger': 'rgb(var(--sage-danger-rgb) / <alpha-value>)',
+        'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
+        'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
+        'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -50,22 +51,13 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
-        'disabled': '#f4f0e8',
-        'disabled-text': '#656058',
-        'divider-hairline': '#f0ebe2',
-        'action-pressed': '#d2cbbe',
-        'tag-text': '#6b3f2e',
-        'dark-disabled': '#221f1b',
-        'dark-disabled-text': '#9c9589',
-        'dark-divider-hairline': '#25221d',
-        'dark-action-pressed': '#c8c0b4',
-        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
-        'control': '6px',
-        'block': '10px',
-        'card': '14px',
-        'pill': '999px',
+        'control': 'var(--sage-radius-control, 6px)',
+        'block': 'var(--sage-radius-block, 10px)',
+        'card': 'var(--sage-radius, var(--sage-radius-card, 14px))',
+        'card-fixed': 'var(--sage-radius-card-fixed, 14px)',
+        'pill': 'var(--sage-radius-pill, 999px)',
       },
       spacing: {
         'xs': '4px',
@@ -84,14 +76,17 @@ globalThis.tailwind.config = {
         'mono': ['"Cousine"', 'monospace'],
       },
       fontSize: {
-        'display-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.025em', fontWeight: '600' }],
-        'headline-page': ['20px', { lineHeight: '28px', letterSpacing: '-0.02em', fontWeight: '600' }],
-        'headline-section': ['16px', { lineHeight: '24px', letterSpacing: '-0.012em', fontWeight: '600' }],
-        'body-md': ['14px', { lineHeight: '24px', fontWeight: '400' }],
-        'body-sm': ['13px', { lineHeight: '20px', fontWeight: '500' }],
-        'caption-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '400' }],
-        'badge-xs': ['11px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '600' }],
-        'mono-code': ['12px', { lineHeight: '19px', fontWeight: '400' }],
+        'display-lg': ['var(--sage-fs-display, 28px)', { lineHeight: '1.25', letterSpacing: '-0.025em', fontWeight: '600' }],
+        'display': ['var(--sage-fs-display, 28px)', { lineHeight: '1.25', letterSpacing: '-0.025em', fontWeight: '600' }],
+        'headline-page': ['var(--sage-fs-page, 20px)', { lineHeight: '1.3', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'title': ['var(--sage-fs-page, 20px)', { lineHeight: '1.3', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-section': ['var(--sage-fs-section, 16px)', { lineHeight: '1.35', letterSpacing: '-0.012em', fontWeight: '600' }],
+        'headline': ['var(--sage-fs-section, 16px)', { lineHeight: '1.35', letterSpacing: '-0.012em', fontWeight: '600' }],
+        'body-md': ['var(--sage-fs-body, 14px)', { lineHeight: '1.5', fontWeight: '400' }],
+        'body-sm': ['var(--sage-fs-body-sm, 13px)', { lineHeight: '1.45', fontWeight: '500' }],
+        'caption-sm': ['var(--sage-fs-sm, 12px)', { lineHeight: '1.4', letterSpacing: '0.01em', fontWeight: '400' }],
+        'badge-xs': ['var(--sage-fs-xs, 11px)', { lineHeight: '1.4', letterSpacing: '0.02em', fontWeight: '600' }],
+        'mono-code': ['var(--sage-fs-sm, 12px)', { lineHeight: '1.4', fontWeight: '400' }],
       },
     },
   },
@@ -110,7 +105,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
-  <style data-stitch-original-href="46eee8959dfb1147===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -137,15 +132,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 237 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-disabled-rgb: var(--sage-raised-rgb);
-  --sage-disabled-text-rgb: var(--sage-faint-rgb);
-  --sage-divider-hairline-rgb: 240 235 226;
-  --sage-action-pressed-rgb: 210 203 190;
-  --sage-tag-text-rgb: 107 63 46;
 
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
-  --sage-radius-card: 14px;
+  --sage-radius-card: var(--sage-radius);
+  --sage-radius-card-fixed: 14px;
   --sage-radius-pill: 999px;
 
   --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
@@ -155,6 +147,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-font-badge: "Manrope", "Noto Sans SC", sans-serif;
   --sage-font-mono: "Cousine", monospace;
 
+  --sage-fs-xs: 11px;
+  --sage-fs-sm: 12px;
+  --sage-fs-body-sm: 13px;
+  --sage-fs-body: 14px;
+  --sage-fs-section: 16px;
+  --sage-fs-page: 20px;
+  --sage-fs-display: 28px;
+
   --sage-avatar-pack: "collage";
   --sage-shadow-floating: 0 12px 32px rgba(17, 17, 17, 0.08), 0 2px 6px rgba(17, 17, 17, 0.04);
   --sage-focus: rgb(var(--sage-ink-rgb));
@@ -162,6 +162,43 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-motion-duration: 160ms;
   --sage-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --sage-spring-ease: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 18.2%, 1.017 22%, 1.031 25.3%, 1.007 34.4%, 0.998 44.3%, 1);
+}
+
+:root[data-sage-text-scale="compact"] {
+  --sage-fs-xs: 10px;
+  --sage-fs-sm: 11px;
+  --sage-fs-body-sm: 12px;
+  --sage-fs-body: 14px;
+  --sage-fs-section: 16px;
+  --sage-fs-page: 20px;
+  --sage-fs-display: 25px;
+}
+:root[data-sage-text-scale="standard"] {
+  --sage-fs-xs: 11px;
+  --sage-fs-sm: 12px;
+  --sage-fs-body-sm: 13px;
+  --sage-fs-body: 15px;
+  --sage-fs-section: 17px;
+  --sage-fs-page: 22px;
+  --sage-fs-display: 28px;
+}
+:root[data-sage-text-scale="large"] {
+  --sage-fs-xs: 12px;
+  --sage-fs-sm: 13px;
+  --sage-fs-body-sm: 14px;
+  --sage-fs-body: 16px;
+  --sage-fs-section: 18px;
+  --sage-fs-page: 23px;
+  --sage-fs-display: 30px;
+}
+:root[data-sage-text-scale="x-large"] {
+  --sage-fs-xs: 13px;
+  --sage-fs-sm: 15px;
+  --sage-fs-body-sm: 16px;
+  --sage-fs-body: 18px;
+  --sage-fs-section: 20px;
+  --sage-fs-page: 25px;
+  --sage-fs-display: 34px;
 }
 
 /* Theme 0: fashion-editorial (dark when explicitly opted in via data-sage-style) */
@@ -190,11 +227,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 23 38 31;
   --sage-warning-soft-rgb: 40 32 21;
   --sage-danger-soft-rgb: 42 25 25;
-  --sage-disabled-rgb: var(--sage-raised-rgb);
-  --sage-disabled-text-rgb: var(--sage-faint-rgb);
-  --sage-divider-hairline-rgb: 37 34 29;
-  --sage-action-pressed-rgb: 200 192 180;
-  --sage-tag-text-rgb: 232 180 188;
   --sage-shadow-floating: 0 14px 36px rgba(6, 5, 4, 0.5), 0 2px 8px rgba(6, 5, 4, 0.35);
 }
 
@@ -214,14 +246,19 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 15 21 28;
   --sage-muted-rgb: 66 78 92;
   --sage-faint-rgb: 90 102 117;
+  --sage-quaternary-rgb: 140 151 164;
   --sage-border-rgb: 213 221 231;
   --sage-border-tertiary-rgb: 230 235 242;
   --sage-success-rgb: 31 111 80;
   --sage-warning-rgb: 141 82 14;
   --sage-danger-rgb: 168 62 62;
+  --sage-success-soft-rgb: 235 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
-  --sage-radius-card: 14px;
+  --sage-radius-card: var(--sage-radius);
   --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
   --sage-font-headline: "Manrope", "Noto Sans SC", sans-serif;
   --sage-font-body: "Manrope", "Noto Sans SC", sans-serif;
@@ -245,6 +282,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 240 244 248;
   --sage-muted-rgb: 180 192 206;
   --sage-faint-rgb: 152 166 184;
+  --sage-quaternary-rgb: 112 126 144;
   --sage-border-rgb: 46 60 78;
   --sage-border-tertiary-rgb: 36 47 62;
   --sage-success-rgb: 91 185 140;
@@ -273,14 +311,19 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 11 10 20;
   --sage-muted-rgb: 66 63 84;
   --sage-faint-rgb: 92 88 112;
+  --sage-quaternary-rgb: 138 134 160;
   --sage-border-rgb: 213 209 234;
   --sage-border-tertiary-rgb: 231 228 244;
   --sage-success-rgb: 31 111 80;
   --sage-warning-rgb: 141 82 14;
   --sage-danger-rgb: 168 62 62;
+  --sage-success-soft-rgb: 235 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 18px;
   --sage-radius-control: 8px;
   --sage-radius-block: 12px;
-  --sage-radius-card: 18px;
+  --sage-radius-card: var(--sage-radius);
   --sage-font-display: "Space Grotesk", "Noto Sans SC", sans-serif;
   --sage-font-headline: "Space Grotesk", "Noto Sans SC", sans-serif;
   --sage-font-body: "Space Grotesk", "Noto Sans SC", sans-serif;
@@ -305,6 +348,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 242 240 255;
   --sage-muted-rgb: 189 184 219;
   --sage-faint-rgb: 156 150 190;
+  --sage-quaternary-rgb: 114 108 148;
   --sage-border-rgb: 50 44 82;
   --sage-border-tertiary-rgb: 37 32 64;
   --sage-success-rgb: 91 185 140;
@@ -332,14 +376,19 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 12 20 22;
   --sage-muted-rgb: 58 74 78;
   --sage-faint-rgb: 81 99 103;
+  --sage-quaternary-rgb: 128 146 150;
   --sage-border-rgb: 205 224 226;
   --sage-border-tertiary-rgb: 225 236 238;
   --sage-success-rgb: 31 111 80;
   --sage-warning-rgb: 141 82 14;
   --sage-danger-rgb: 168 62 62;
+  --sage-success-soft-rgb: 235 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 12px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
-  --sage-radius-card: 12px;
+  --sage-radius-card: var(--sage-radius);
   --sage-font-display: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
   --sage-font-headline: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
   --sage-font-body: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
@@ -363,6 +412,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 238 244 245;
   --sage-muted-rgb: 181 198 201;
   --sage-faint-rgb: 154 176 180;
+  --sage-quaternary-rgb: 108 130 134;
   --sage-border-rgb: 46 68 74;
   --sage-border-tertiary-rgb: 34 51 56;
   --sage-success-rgb: 91 185 140;
@@ -390,14 +440,19 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 10 10 10;
   --sage-muted-rgb: 71 71 71;
   --sage-faint-rgb: 97 97 97;
+  --sage-quaternary-rgb: 145 145 145;
   --sage-border-rgb: 216 216 216;
   --sage-border-tertiary-rgb: 234 234 234;
   --sage-success-rgb: 36 110 79;
   --sage-warning-rgb: 141 82 14;
   --sage-danger-rgb: 168 62 62;
+  --sage-success-soft-rgb: 237 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 7px;
   --sage-radius-control: 5px;
   --sage-radius-block: 7px;
-  --sage-radius-card: 7px;
+  --sage-radius-card: var(--sage-radius);
   --sage-font-display: "Geist", "Noto Sans SC", sans-serif;
   --sage-font-headline: "Geist", "Noto Sans SC", sans-serif;
   --sage-font-body: "Geist", "Noto Sans SC", sans-serif;
@@ -421,6 +476,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 245 245 245;
   --sage-muted-rgb: 184 184 184;
   --sage-faint-rgb: 155 155 155;
+  --sage-quaternary-rgb: 112 112 112;
   --sage-border-rgb: 48 48 48;
   --sage-border-tertiary-rgb: 34 34 34;
   --sage-success-rgb: 91 185 140;
@@ -570,6 +626,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
   }
 }
 
+/* 5b. Standard modal/floating shadow token */
+.sage-shadow-floating {
+  box-shadow: var(--sage-shadow-floating);
+}
+
 /* 6. Perceptual OKLAB hover discipline on primary CTA */
 .bg-primary:hover, .bg-primary-hover:hover {
   background-color: rgb(var(--sage-primary-hover-rgb));
@@ -584,15 +645,15 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-screen antialiased">
-  <div class="min-h-screen w-full flex bg-canvas">
+<body class="bg-canvas text-ink min-h-[900px] antialiased">
+  <div class="min-h-[900px] w-full flex bg-canvas">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-screen flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-sm xl:p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
-            <svg viewBox="0 0 32 32" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><path d="M22.2 8.2c.6 1.3-.3 2.8-1.9 3.4-3.2 1.2-6.4 2.1-7.3 3.7-.4.7-.1 1.4.8 2.1l-3.7 2.2c-1.8-1.2-2.6-3-1.8-5.1 1.2-3.1 6-5.2 10.8-6.8 1.4-.5 2.6-.3 3.1.5z" fill="#3C6396"></path><path d="M10.4 14.3c-.7 1.1-.1 2.4 1.3 3.2 2.4 1.4 5.9 2.6 8.2 4.1 1.1.7 2.4.1 2.6-1.1.2-1.1-.6-2.1-1.9-2.8-2.5-1.3-5.8-2.4-7.9-3.7-.9-.6-1.9-.4-2.3.3z" fill="#6F96C3"></path><path d="M9.6 25.1c-.6-1.3.3-2.9 1.9-3.5 3.4-1.3 6.6-2.2 7.5-3.8.4-.7.1-1.4-.9-2.1l3.7-2.2c1.9 1.2 2.7 3.1 1.8 5.2-1.2 3.2-6.2 5.4-11 7-1.4.4-2.5.2-3-.6z" fill="#3C6396"></path><path d="M25.5 2.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" fill="#5C85B8"></path></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
             <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">Sage</span>
           </div>
           <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
@@ -670,7 +731,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Workspace Overview + Right Context Rail -->
-    <div class="flex-1 min-w-0 min-h-screen flex bg-canvas">
+    <div class="flex-1 min-w-0 min-h-[900px] flex bg-canvas">
       <main class="flex-1 min-w-0 flex flex-col p-lg xl:p-2xl gap-xl">
         <header class="flex items-start justify-between gap-lg border-b border-border-tertiary pb-lg">
           <div class="flex flex-col gap-xs">

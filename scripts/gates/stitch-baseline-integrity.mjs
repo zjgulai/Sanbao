@@ -43,16 +43,18 @@ export const BASELINE_DIR_REL_PATH = 'assets/stitch-design-system/baseline/2.7'
  * 改动本常量必须与内容变更同提交，并在提交说明里写明为什么。
  */
 export const PIN = Object.freeze({
-  projectId: '9802098687329149060',
-  projectName: 'SageOS',
+  projectId: '11167952065278097692',
+  projectName: 'SageOS_APP_V2.0',
   mcpEndpoint: 'https://stitch.googleapis.com/mcp',
   designSystemAsset: 'assets/canvas_node_node_7051428679362049440',
-  /** 线上 design system 的 `theme.designMd` 指纹（2026-12-16 实拉）。 */
-  designMdSha256: 'c0423d2d83c46bdb88a6c644ac5a2cfa21f9f8f1f0782e2f84ac617e57fb40d3',
+  /** 线上 design system 的 `theme.designMd` 指纹（2026-12-19 V2 实拉，57560 B）。 */
+  designMdSha256: '7cda5ed814db1db4c8f66c86549a4ab6d8262a8aa6a0080ce21e78b38d9bda83',
   /** 归一化口径版本；规则变更必须递增（见 scripts/stitch/stitch-baseline.mjs）。 */
   normalizationVersion: 1,
-  /** 画板全集分母。 */
-  screenCount: 135,
+  /** 画板全集分母（148 App 屏 + 5 网站端归档 + 3 规范板 + 2 Prototype）。 */
+  screenCount: 158,
+  /** App 端目标屏分母。 */
+  appScreenCount: 148,
 })
 
 /** 索引里绝不允许出现的形状（凭据 / 本机路径）。 */
@@ -129,6 +131,12 @@ export function checkStitchBaselineIntegrity(options) {
   }
   if (index.screens.length !== pin.screenCount) {
     violations.push(`索引屏数（${index.screens.length}）≠ PIN（${pin.screenCount}）——画板全集分母被改动`)
+  }
+  if (pin.appScreenCount !== undefined) {
+    const appCount = index.screens.filter((entry) => typeof entry?.title === 'string' && entry.title.startsWith('App端 · ')).length
+    if (appCount !== pin.appScreenCount) {
+      violations.push(`索引 App端 屏数（${appCount}）≠ PIN（${pin.appScreenCount}）——App端目标屏分母被改动`)
+    }
   }
 
   // 7) 分母守恒

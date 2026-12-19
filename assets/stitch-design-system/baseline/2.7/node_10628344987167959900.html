@@ -3,36 +3,37 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A09 会话申诉弹窗</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="fd72b62dfe3399ca===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
   theme: {
     extend: {
       colors: {
-        'primary': '#111111',
-        'on-primary': '#ffffff',
-        'primary-hover': '#2b2b2b',
-        'brand': '#c81e34',
-        'unread': '#c8102e',
-        'on-brand': '#ffffff',
-        'canvas': '#fbfaf7',
-        'sidebar': '#f3f0ea',
-        'surface': '#ffffff',
-        'raised': '#f4f0e8',
-        'overlay': '#ece8e0',
-        'ink': '#111111',
-        'muted': '#4f4a43',
-        'faint': '#656058',
-        'quaternary': '#9a948b',
-        'border': '#dfd9ce',
-        'border-tertiary': '#ebe6dd',
-        'success': '#246e4f',
-        'warning': '#8d520e',
-        'danger': '#a83e3e',
-        'success-soft': '#edf6f1',
-        'warning-soft': '#fbf4e9',
-        'danger-soft': '#faeded',
+        'primary': 'rgb(var(--sage-primary-rgb) / <alpha-value>)',
+        'on-primary': 'rgb(var(--sage-on-primary-rgb) / <alpha-value>)',
+        'primary-hover': 'rgb(var(--sage-primary-hover-rgb) / <alpha-value>)',
+        'brand': 'rgb(var(--sage-brand-rgb) / <alpha-value>)',
+        'unread': 'rgb(var(--sage-unread-rgb) / <alpha-value>)',
+        'on-brand': 'rgb(var(--sage-on-brand-rgb) / <alpha-value>)',
+        'accent-lime': 'rgb(var(--sage-accent-lime-rgb) / <alpha-value>)',
+        'canvas': 'rgb(var(--sage-canvas-rgb) / <alpha-value>)',
+        'sidebar': 'rgb(var(--sage-sidebar-rgb) / <alpha-value>)',
+        'surface': 'rgb(var(--sage-surface-rgb) / <alpha-value>)',
+        'raised': 'rgb(var(--sage-raised-rgb) / <alpha-value>)',
+        'overlay': 'rgb(var(--sage-overlay-rgb) / <alpha-value>)',
+        'ink': 'rgb(var(--sage-ink-rgb) / <alpha-value>)',
+        'muted': 'rgb(var(--sage-muted-rgb) / <alpha-value>)',
+        'faint': 'rgb(var(--sage-faint-rgb) / <alpha-value>)',
+        'quaternary': 'rgb(var(--sage-quaternary-rgb) / <alpha-value>)',
+        'border': 'rgb(var(--sage-border-rgb) / <alpha-value>)',
+        'border-tertiary': 'rgb(var(--sage-border-tertiary-rgb) / <alpha-value>)',
+        'success': 'rgb(var(--sage-success-rgb) / <alpha-value>)',
+        'warning': 'rgb(var(--sage-warning-rgb) / <alpha-value>)',
+        'danger': 'rgb(var(--sage-danger-rgb) / <alpha-value>)',
+        'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
+        'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
+        'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -50,22 +51,13 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
-        'disabled': '#f4f0e8',
-        'disabled-text': '#656058',
-        'divider-hairline': '#f0ebe2',
-        'action-pressed': '#d2cbbe',
-        'tag-text': '#6b3f2e',
-        'dark-disabled': '#221f1b',
-        'dark-disabled-text': '#9c9589',
-        'dark-divider-hairline': '#25221d',
-        'dark-action-pressed': '#c8c0b4',
-        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
-        'control': '6px',
-        'block': '10px',
-        'card': '14px',
-        'pill': '999px',
+        'control': 'var(--sage-radius-control, 6px)',
+        'block': 'var(--sage-radius-block, 10px)',
+        'card': 'var(--sage-radius, var(--sage-radius-card, 14px))',
+        'card-fixed': 'var(--sage-radius-card-fixed, 14px)',
+        'pill': 'var(--sage-radius-pill, 999px)',
       },
       spacing: {
         'xs': '4px',
@@ -84,14 +76,17 @@ globalThis.tailwind.config = {
         'mono': ['"Cousine"', 'monospace'],
       },
       fontSize: {
-        'display-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.025em', fontWeight: '600' }],
-        'headline-page': ['20px', { lineHeight: '28px', letterSpacing: '-0.02em', fontWeight: '600' }],
-        'headline-section': ['16px', { lineHeight: '24px', letterSpacing: '-0.012em', fontWeight: '600' }],
-        'body-md': ['14px', { lineHeight: '24px', fontWeight: '400' }],
-        'body-sm': ['13px', { lineHeight: '20px', fontWeight: '500' }],
-        'caption-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '400' }],
-        'badge-xs': ['11px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '600' }],
-        'mono-code': ['12px', { lineHeight: '19px', fontWeight: '400' }],
+        'display-lg': ['var(--sage-fs-display, 28px)', { lineHeight: '1.25', letterSpacing: '-0.025em', fontWeight: '600' }],
+        'display': ['var(--sage-fs-display, 28px)', { lineHeight: '1.25', letterSpacing: '-0.025em', fontWeight: '600' }],
+        'headline-page': ['var(--sage-fs-page, 20px)', { lineHeight: '1.3', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'title': ['var(--sage-fs-page, 20px)', { lineHeight: '1.3', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-section': ['var(--sage-fs-section, 16px)', { lineHeight: '1.35', letterSpacing: '-0.012em', fontWeight: '600' }],
+        'headline': ['var(--sage-fs-section, 16px)', { lineHeight: '1.35', letterSpacing: '-0.012em', fontWeight: '600' }],
+        'body-md': ['var(--sage-fs-body, 14px)', { lineHeight: '1.5', fontWeight: '400' }],
+        'body-sm': ['var(--sage-fs-body-sm, 13px)', { lineHeight: '1.45', fontWeight: '500' }],
+        'caption-sm': ['var(--sage-fs-sm, 12px)', { lineHeight: '1.4', letterSpacing: '0.01em', fontWeight: '400' }],
+        'badge-xs': ['var(--sage-fs-xs, 11px)', { lineHeight: '1.4', letterSpacing: '0.02em', fontWeight: '600' }],
+        'mono-code': ['var(--sage-fs-sm, 12px)', { lineHeight: '1.4', fontWeight: '400' }],
       },
     },
   },
@@ -109,11 +104,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       -webkit-font-smoothing: antialiased;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
-    .sage-shadow-floating {
-      box-shadow: 0 20px 52px rgba(17, 17, 17, 0.12), 0 3px 10px rgba(17, 17, 17, 0.05);
-    }
   </style>
-  <style data-stitch-original-href="46eee8959dfb1147===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
+  <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
   /* Default theme: fashion-editorial (light) */
   --sage-primary-rgb: 17 17 17;
@@ -140,15 +132,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 237 246 241;
   --sage-warning-soft-rgb: 251 244 233;
   --sage-danger-soft-rgb: 250 237 237;
-  --sage-disabled-rgb: var(--sage-raised-rgb);
-  --sage-disabled-text-rgb: var(--sage-faint-rgb);
-  --sage-divider-hairline-rgb: 240 235 226;
-  --sage-action-pressed-rgb: 210 203 190;
-  --sage-tag-text-rgb: 107 63 46;
 
+  --sage-radius: 14px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
-  --sage-radius-card: 14px;
+  --sage-radius-card: var(--sage-radius);
+  --sage-radius-card-fixed: 14px;
   --sage-radius-pill: 999px;
 
   --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
@@ -158,6 +147,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-font-badge: "Manrope", "Noto Sans SC", sans-serif;
   --sage-font-mono: "Cousine", monospace;
 
+  --sage-fs-xs: 11px;
+  --sage-fs-sm: 12px;
+  --sage-fs-body-sm: 13px;
+  --sage-fs-body: 14px;
+  --sage-fs-section: 16px;
+  --sage-fs-page: 20px;
+  --sage-fs-display: 28px;
+
   --sage-avatar-pack: "collage";
   --sage-shadow-floating: 0 12px 32px rgba(17, 17, 17, 0.08), 0 2px 6px rgba(17, 17, 17, 0.04);
   --sage-focus: rgb(var(--sage-ink-rgb));
@@ -165,6 +162,43 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-motion-duration: 160ms;
   --sage-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --sage-spring-ease: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 18.2%, 1.017 22%, 1.031 25.3%, 1.007 34.4%, 0.998 44.3%, 1);
+}
+
+:root[data-sage-text-scale="compact"] {
+  --sage-fs-xs: 10px;
+  --sage-fs-sm: 11px;
+  --sage-fs-body-sm: 12px;
+  --sage-fs-body: 14px;
+  --sage-fs-section: 16px;
+  --sage-fs-page: 20px;
+  --sage-fs-display: 25px;
+}
+:root[data-sage-text-scale="standard"] {
+  --sage-fs-xs: 11px;
+  --sage-fs-sm: 12px;
+  --sage-fs-body-sm: 13px;
+  --sage-fs-body: 15px;
+  --sage-fs-section: 17px;
+  --sage-fs-page: 22px;
+  --sage-fs-display: 28px;
+}
+:root[data-sage-text-scale="large"] {
+  --sage-fs-xs: 12px;
+  --sage-fs-sm: 13px;
+  --sage-fs-body-sm: 14px;
+  --sage-fs-body: 16px;
+  --sage-fs-section: 18px;
+  --sage-fs-page: 23px;
+  --sage-fs-display: 30px;
+}
+:root[data-sage-text-scale="x-large"] {
+  --sage-fs-xs: 13px;
+  --sage-fs-sm: 15px;
+  --sage-fs-body-sm: 16px;
+  --sage-fs-body: 18px;
+  --sage-fs-section: 20px;
+  --sage-fs-page: 25px;
+  --sage-fs-display: 34px;
 }
 
 /* Theme 0: fashion-editorial (dark when explicitly opted in via data-sage-style) */
@@ -193,11 +227,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-success-soft-rgb: 23 38 31;
   --sage-warning-soft-rgb: 40 32 21;
   --sage-danger-soft-rgb: 42 25 25;
-  --sage-disabled-rgb: var(--sage-raised-rgb);
-  --sage-disabled-text-rgb: var(--sage-faint-rgb);
-  --sage-divider-hairline-rgb: 37 34 29;
-  --sage-action-pressed-rgb: 200 192 180;
-  --sage-tag-text-rgb: 232 180 188;
   --sage-shadow-floating: 0 14px 36px rgba(6, 5, 4, 0.5), 0 2px 8px rgba(6, 5, 4, 0.35);
 }
 
@@ -217,14 +246,19 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 15 21 28;
   --sage-muted-rgb: 66 78 92;
   --sage-faint-rgb: 90 102 117;
+  --sage-quaternary-rgb: 140 151 164;
   --sage-border-rgb: 213 221 231;
   --sage-border-tertiary-rgb: 230 235 242;
   --sage-success-rgb: 31 111 80;
   --sage-warning-rgb: 141 82 14;
   --sage-danger-rgb: 168 62 62;
+  --sage-success-soft-rgb: 235 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 10px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
-  --sage-radius-card: 14px;
+  --sage-radius-card: var(--sage-radius);
   --sage-font-display: "Manrope", "Noto Sans SC", sans-serif;
   --sage-font-headline: "Manrope", "Noto Sans SC", sans-serif;
   --sage-font-body: "Manrope", "Noto Sans SC", sans-serif;
@@ -248,6 +282,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 240 244 248;
   --sage-muted-rgb: 180 192 206;
   --sage-faint-rgb: 152 166 184;
+  --sage-quaternary-rgb: 112 126 144;
   --sage-border-rgb: 46 60 78;
   --sage-border-tertiary-rgb: 36 47 62;
   --sage-success-rgb: 91 185 140;
@@ -276,14 +311,19 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 11 10 20;
   --sage-muted-rgb: 66 63 84;
   --sage-faint-rgb: 92 88 112;
+  --sage-quaternary-rgb: 138 134 160;
   --sage-border-rgb: 213 209 234;
   --sage-border-tertiary-rgb: 231 228 244;
   --sage-success-rgb: 31 111 80;
   --sage-warning-rgb: 141 82 14;
   --sage-danger-rgb: 168 62 62;
+  --sage-success-soft-rgb: 235 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 18px;
   --sage-radius-control: 8px;
   --sage-radius-block: 12px;
-  --sage-radius-card: 18px;
+  --sage-radius-card: var(--sage-radius);
   --sage-font-display: "Space Grotesk", "Noto Sans SC", sans-serif;
   --sage-font-headline: "Space Grotesk", "Noto Sans SC", sans-serif;
   --sage-font-body: "Space Grotesk", "Noto Sans SC", sans-serif;
@@ -308,6 +348,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 242 240 255;
   --sage-muted-rgb: 189 184 219;
   --sage-faint-rgb: 156 150 190;
+  --sage-quaternary-rgb: 114 108 148;
   --sage-border-rgb: 50 44 82;
   --sage-border-tertiary-rgb: 37 32 64;
   --sage-success-rgb: 91 185 140;
@@ -335,14 +376,19 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 12 20 22;
   --sage-muted-rgb: 58 74 78;
   --sage-faint-rgb: 81 99 103;
+  --sage-quaternary-rgb: 128 146 150;
   --sage-border-rgb: 205 224 226;
   --sage-border-tertiary-rgb: 225 236 238;
   --sage-success-rgb: 31 111 80;
   --sage-warning-rgb: 141 82 14;
   --sage-danger-rgb: 168 62 62;
+  --sage-success-soft-rgb: 235 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 12px;
   --sage-radius-control: 6px;
   --sage-radius-block: 10px;
-  --sage-radius-card: 12px;
+  --sage-radius-card: var(--sage-radius);
   --sage-font-display: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
   --sage-font-headline: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
   --sage-font-body: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif;
@@ -366,6 +412,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 238 244 245;
   --sage-muted-rgb: 181 198 201;
   --sage-faint-rgb: 154 176 180;
+  --sage-quaternary-rgb: 108 130 134;
   --sage-border-rgb: 46 68 74;
   --sage-border-tertiary-rgb: 34 51 56;
   --sage-success-rgb: 91 185 140;
@@ -393,14 +440,19 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 10 10 10;
   --sage-muted-rgb: 71 71 71;
   --sage-faint-rgb: 97 97 97;
+  --sage-quaternary-rgb: 145 145 145;
   --sage-border-rgb: 216 216 216;
   --sage-border-tertiary-rgb: 234 234 234;
   --sage-success-rgb: 36 110 79;
   --sage-warning-rgb: 141 82 14;
   --sage-danger-rgb: 168 62 62;
+  --sage-success-soft-rgb: 237 246 241;
+  --sage-warning-soft-rgb: 251 244 233;
+  --sage-danger-soft-rgb: 250 237 237;
+  --sage-radius: 7px;
   --sage-radius-control: 5px;
   --sage-radius-block: 7px;
-  --sage-radius-card: 7px;
+  --sage-radius-card: var(--sage-radius);
   --sage-font-display: "Geist", "Noto Sans SC", sans-serif;
   --sage-font-headline: "Geist", "Noto Sans SC", sans-serif;
   --sage-font-body: "Geist", "Noto Sans SC", sans-serif;
@@ -424,6 +476,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   --sage-ink-rgb: 245 245 245;
   --sage-muted-rgb: 184 184 184;
   --sage-faint-rgb: 155 155 155;
+  --sage-quaternary-rgb: 112 112 112;
   --sage-border-rgb: 48 48 48;
   --sage-border-tertiary-rgb: 34 34 34;
   --sage-success-rgb: 91 185 140;
@@ -573,6 +626,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
   }
 }
 
+/* 5b. Standard modal/floating shadow token */
+.sage-shadow-floating {
+  box-shadow: var(--sage-shadow-floating);
+}
+
 /* 6. Perceptual OKLAB hover discipline on primary CTA */
 .bg-primary:hover, .bg-primary-hover:hover {
   background-color: rgb(var(--sage-primary-hover-rgb));
@@ -587,95 +645,97 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-screen antialiased">
-  <div class="min-h-screen w-full flex bg-canvas">
+<body class="bg-canvas text-ink min-h-[900px] h-[900px] overflow-hidden antialiased">
+  <div class="min-h-[900px] h-[900px] w-full flex bg-canvas overflow-hidden">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-screen flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
-            <svg viewBox="0 0 32 32" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><path d="M22.2 8.2c.6 1.3-.3 2.8-1.9 3.4-3.2 1.2-6.4 2.1-7.3 3.7-.4.7-.1 1.4.8 2.1l-3.7 2.2c-1.8-1.2-2.6-3-1.8-5.1 1.2-3.1 6-5.2 10.8-6.8 1.4-.5 2.6-.3 3.1.5z" fill="#3C6396"></path><path d="M10.4 14.3c-.7 1.1-.1 2.4 1.3 3.2 2.4 1.4 5.9 2.6 8.2 4.1 1.1.7 2.4.1 2.6-1.1.2-1.1-.6-2.1-1.9-2.8-2.5-1.3-5.8-2.4-7.9-3.7-.9-.6-1.9-.4-2.3.3z" fill="#6F96C3"></path><path d="M9.6 25.1c-.6-1.3.3-2.9 1.9-3.5 3.4-1.3 6.6-2.2 7.5-3.8.4-.7.1-1.4-.9-2.1l3.7-2.2c1.9 1.2 2.7 3.1 1.8 5.2-1.2 3.2-6.2 5.4-11 7-1.4.4-2.5.2-3-.6z" fill="#3C6396"></path><path d="M25.5 2.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" fill="#5C85B8"></path></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
             <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">Sage</span>
           </div>
           <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
         </div>
 
         <nav aria-label="主导航" class="flex flex-col gap-xs">
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="h-9 flex items-center justify-between px-[10px] rounded-block bg-surface border border-border font-medium text-ink hover:bg-raised font-body text-body-md transition-colors">
             <span class="flex items-center gap-sm">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
-              <span data-design-text-token="body-sm">新任务</span>
+              <span data-design-text-token="body-md">新任务</span>
             </span>
             <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">⌘N</span>
           </a>
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="h-[34px] flex items-center justify-between px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
             <span class="flex items-center gap-sm">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-              <span data-design-text-token="body-sm">搜索</span>
+              <span data-design-text-token="body-md">搜索</span>
             </span>
             <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">⌘K</span>
           </a>
-          <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作</div>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <div class="pt-sm px-[10px] font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作</div>
+          <a href="#" class="h-[34px] flex items-center gap-sm px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"></path><path d="M12 13v2"></path></svg>
-            <span data-design-text-token="body-sm">工作流</span>
+            <span data-design-text-token="body-md">工作流</span>
           </a>
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="h-[34px] flex items-center justify-between px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
             <span class="flex items-center gap-sm">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
-              <span data-design-text-token="body-sm">进行中</span>
+              <span data-design-text-token="body-md">进行中</span>
             </span>
             <span class="px-sm py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">6</span>
           </a>
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="h-[34px] flex items-center justify-between px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
             <span class="flex items-center gap-sm">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
-              <span data-design-text-token="body-sm">收件</span>
+              <span data-design-text-token="body-md">收件</span>
             </span>
             <span class="px-sm py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">9</span>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="h-[34px] flex items-center gap-sm px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
-            <span data-design-text-token="body-sm">成果</span>
+            <span data-design-text-token="body-md">成果</span>
           </a>
-          <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">资源</div>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <div class="pt-sm px-[10px] font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">资源</div>
+          <a href="#" class="h-[34px] flex items-center gap-sm px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
-            <span data-design-text-token="body-sm">专家</span>
+            <span data-design-text-token="body-md">专家</span>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="h-[34px] flex items-center gap-sm px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
-            <span data-design-text-token="body-sm">知识中心</span>
+            <span data-design-text-token="body-md">知识中心</span>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="h-[34px] flex items-center gap-sm px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"></rect><path d="M7 11v4a2 2 0 0 0 2 2h4"></path><rect width="8" height="8" x="13" y="13" rx="2"></rect></svg>
-            <span data-design-text-token="body-sm">扩展</span>
+            <span data-design-text-token="body-md">扩展</span>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="h-[34px] flex items-center gap-sm px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
-            <span data-design-text-token="body-sm">自动化</span>
+            <span data-design-text-token="body-md">自动化</span>
           </a>
-          <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作区</div>
-          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
-          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate" data-design-text-token="caption-sm">德国站 Listing 批量发布与同步</a>
-          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">吸奶器主图合规审核</a>
+          <div class="pt-sm px-[10px] font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作区</div>
+          <a href="#" class="h-[34px] flex items-center px-[10px] rounded-control bg-overlay text-ink font-body text-body-sm truncate transition-colors" data-design-text-token="body-sm">全部任务</a>
+          <a href="#" class="h-[34px] flex items-center px-[10px] rounded-control bg-overlay text-ink font-body text-body-sm truncate transition-colors" data-design-text-token="body-sm">德国站 Listing 批量发布与同步</a>
+          <a href="#" class="h-[34px] flex items-center px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-sm truncate transition-colors" data-design-text-token="body-sm">吸奶器主图合规审核</a>
         </nav>
       </div>
 
-      <div class="pt-md border-t border-divider-hairline flex items-center gap-sm px-sm">
-        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">李</div>
-        <div class="flex flex-col min-w-0">
-          <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">账号与设置</span>
-          <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已用 1,180 credits</span>
-        </div>
+      <div class="pt-md border-t border-border-tertiary">
+        <button type="button" aria-haspopup="menu" aria-expanded="false" class="w-full h-11 flex items-center gap-sm px-sm rounded-control hover:bg-overlay transition-colors text-left">
+          <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">李</div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">账号与设置</span>
+            <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已用 1,180 credits</span>
+          </div>
+        </button>
       </div>
     </aside>
 
     <!-- Main Background + Frosted Appeal Modal -->
-    <main class="flex-1 min-h-screen relative flex flex-col bg-canvas">
+    <main class="flex-1 min-w-0 h-[900px] overflow-hidden relative flex flex-col bg-canvas">
       <!-- Ambient Skeleton Session Header & Body -->
-      <div class="px-xl py-md border-b border-divider-hairline flex items-center justify-between" aria-hidden="true">
+      <div class="px-xl py-md border-b border-border-tertiary flex items-center justify-between" aria-hidden="true">
         <div class="h-5 w-48 rounded-control bg-overlay"></div>
         <div class="h-6 w-24 rounded-pill bg-raised"></div>
       </div>
@@ -684,22 +744,22 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <div class="h-64 rounded-block bg-surface border border-border-tertiary"></div>
       </div>
 
-      <!-- Frosted Backdrop -->
-      <div class="absolute inset-0 bg-canvas/75 backdrop-blur-md flex items-center justify-center p-xl pb-[6vh]">
-        <!-- 14px Rounded Appeal Modal Dialog (460px, 1px border, no shadow per v1.3 5.6) -->
-        <section role="dialog" aria-modal="true" aria-labelledby="appeal-modal-title" class="w-full max-w-[460px] bg-surface border border-border rounded-card p-xl shadow-none flex flex-col gap-lg">
+      <!-- Locked Modal Scrim -->
+      <div class="absolute inset-0 bg-ink/25 backdrop-blur-[8px] flex items-center justify-center p-xl">
+        <!-- Fixed 14px Rounded Appeal Modal Dialog (460px, 24px padding, standard modal shadow token) -->
+        <section role="dialog" aria-modal="true" aria-labelledby="appeal-dialog-title" class="w-full max-w-[460px] bg-surface border border-border rounded-card-fixed p-xl sage-shadow-floating flex flex-col gap-lg">
           <!-- Header -->
-          <div class="flex items-start justify-between gap-md pb-md border-b border-divider-hairline">
+          <div class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
             <div class="flex flex-col gap-xs">
               <div class="flex items-center gap-sm">
                 <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
-                <h1 id="appeal-modal-title" class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">申诉这次交付</h1>
+                <h1 id="appeal-dialog-title" class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">申诉这次交付</h1>
               </div>
               <p class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">
                 工业级内容审核 · 12月5日 10:42 前可申诉。同一次运行只能提交一次申诉，之后可以补充材料。本次为首次免费试用，未扣 credits。
               </p>
             </div>
-            <button type="button" aria-label="关闭申诉弹窗" class="w-7 h-7 rounded-control flex items-center justify-center text-muted hover:bg-raised active:bg-action-pressed hover:text-ink shrink-0">
+            <button type="button" aria-label="关闭申诉弹窗" class="w-8 h-8 rounded-control flex items-center justify-center text-muted hover:bg-raised hover:text-ink transition-colors shrink-0">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
             </button>
           </div>
@@ -708,11 +768,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <div class="flex flex-col gap-xs">
             <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">申诉哪些图</span>
             <div id="appeal-images" class="flex flex-wrap gap-xs">
-              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted font-caption text-caption-sm tabular-nums whitespace-nowrap" data-design-text-token="caption-sm">主图-01.jpg</button>
-              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted font-caption text-caption-sm tabular-nums whitespace-nowrap" data-design-text-token="caption-sm">主图-02.jpg</button>
-              <button type="button" aria-pressed="true" class="px-md py-xs rounded-pill bg-primary text-on-primary font-caption text-caption-sm tabular-nums whitespace-nowrap" data-design-text-token="caption-sm">场景-03.jpg</button>
-              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted font-caption text-caption-sm tabular-nums whitespace-nowrap" data-design-text-token="caption-sm">场景-04.jpg</button>
-              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted font-caption text-caption-sm tabular-nums whitespace-nowrap" data-design-text-token="caption-sm">细节-05.jpg</button>
+              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted hover:bg-overlay hover:text-ink font-caption text-caption-sm tabular-nums whitespace-nowrap transition-colors" data-design-text-token="caption-sm">主图-01.jpg</button>
+              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted hover:bg-overlay hover:text-ink font-caption text-caption-sm tabular-nums whitespace-nowrap transition-colors" data-design-text-token="caption-sm">主图-02.jpg</button>
+              <button type="button" aria-pressed="true" class="px-md py-xs rounded-pill bg-overlay border border-ink text-ink font-caption text-caption-sm tabular-nums whitespace-nowrap transition-colors" data-design-text-token="caption-sm">场景-03.jpg</button>
+              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted hover:bg-overlay hover:text-ink font-caption text-caption-sm tabular-nums whitespace-nowrap transition-colors" data-design-text-token="caption-sm">场景-04.jpg</button>
+              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted hover:bg-overlay hover:text-ink font-caption text-caption-sm tabular-nums whitespace-nowrap transition-colors" data-design-text-token="caption-sm">细节-05.jpg</button>
             </div>
           </div>
 
@@ -720,11 +780,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <div class="flex flex-col gap-xs">
             <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">没做到的结果定义</span>
             <div id="appeal-types" class="flex flex-wrap gap-xs">
-              <button type="button" aria-pressed="true" class="px-md py-xs rounded-pill bg-primary text-on-primary font-caption text-caption-sm whitespace-nowrap" data-design-text-token="caption-sm">结论判错</button>
-              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted font-caption text-caption-sm whitespace-nowrap" data-design-text-token="caption-sm">漏掉问题</button>
-              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted font-caption text-caption-sm whitespace-nowrap" data-design-text-token="caption-sm">依据引用错误</button>
-              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted font-caption text-caption-sm whitespace-nowrap" data-design-text-token="caption-sm">报告无法打开</button>
-              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted font-caption text-caption-sm whitespace-nowrap" data-design-text-token="caption-sm">其他</button>
+              <button type="button" aria-pressed="true" class="px-md py-xs rounded-pill bg-overlay border border-ink text-ink font-caption text-caption-sm whitespace-nowrap transition-colors" data-design-text-token="caption-sm">结论判错</button>
+              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted hover:bg-overlay hover:text-ink font-caption text-caption-sm whitespace-nowrap transition-colors" data-design-text-token="caption-sm">漏掉问题</button>
+              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted hover:bg-overlay hover:text-ink font-caption text-caption-sm whitespace-nowrap transition-colors" data-design-text-token="caption-sm">依据引用错误</button>
+              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted hover:bg-overlay hover:text-ink font-caption text-caption-sm whitespace-nowrap transition-colors" data-design-text-token="caption-sm">报告无法打开</button>
+              <button type="button" aria-pressed="false" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted hover:bg-overlay hover:text-ink font-caption text-caption-sm whitespace-nowrap transition-colors" data-design-text-token="caption-sm">其他</button>
             </div>
           </div>
 
@@ -737,17 +797,17 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
           <!-- Field 4: 附图 -->
           <div class="flex items-center justify-between gap-sm">
-            <button id="appeal-attach-btn" type="button" class="inline-flex items-center gap-xs px-md py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised active:bg-action-pressed font-body text-body-sm transition-colors shrink-0 whitespace-nowrap">
+            <button id="appeal-attach-btn" type="button" class="h-8 px-md rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] font-medium inline-flex items-center gap-xs transition-colors shrink-0 whitespace-nowrap">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
-              <span data-design-text-token="body-sm">附图</span>
+              <span>附图</span>
             </button>
             <span id="appeal-summary" class="font-caption text-caption-sm text-faint tabular-nums truncate" data-design-text-token="caption-sm">本次申诉：场景-03.jpg · 第 3 条 · 结论判错</span>
           </div>
 
           <!-- Grounded Footer -->
-          <div class="pt-md border-t border-divider-hairline flex items-center justify-end gap-sm">
-            <button id="appeal-cancel-btn" type="button" class="px-lg py-sm rounded-control text-muted hover:bg-raised active:bg-action-pressed hover:text-ink font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">取消</button>
-            <button id="appeal-submit-btn" type="button" class="px-lg py-sm rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">提交申诉</button>
+          <div class="pt-md border-t border-border-tertiary flex items-center justify-end gap-sm">
+            <button id="appeal-cancel-btn" type="button" class="h-8 px-md rounded-control text-muted hover:bg-raised hover:text-ink font-body text-[13px] leading-[20px] font-medium transition-colors whitespace-nowrap">取消</button>
+            <button id="appeal-submit-btn" type="button" class="h-8 px-md rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-[13px] leading-[20px] font-medium transition-colors whitespace-nowrap">提交申诉</button>
           </div>
         </section>
       </div>
@@ -775,8 +835,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           const on = btn.getAttribute('aria-pressed') !== 'true';
           btn.setAttribute('aria-pressed', String(on));
           btn.className = on
-            ? 'px-md py-xs rounded-pill bg-primary text-on-primary font-caption text-caption-sm tabular-nums'
-            : 'px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted font-caption text-caption-sm tabular-nums';
+            ? 'px-md py-xs rounded-pill bg-overlay border border-ink text-ink font-caption text-caption-sm tabular-nums whitespace-nowrap transition-colors'
+            : 'px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted hover:bg-overlay hover:text-ink font-caption text-caption-sm tabular-nums whitespace-nowrap transition-colors';
           updateSummary();
         });
       });
@@ -787,8 +847,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             const on = b === btn;
             b.setAttribute('aria-pressed', String(on));
             b.className = on
-              ? 'px-md py-xs rounded-pill bg-primary text-on-primary font-caption text-caption-sm'
-              : 'px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted font-caption text-caption-sm';
+              ? 'px-md py-xs rounded-pill bg-overlay border border-ink text-ink font-caption text-caption-sm whitespace-nowrap transition-colors'
+              : 'px-md py-xs rounded-pill bg-raised border border-border-tertiary text-muted hover:bg-overlay hover:text-ink font-caption text-caption-sm whitespace-nowrap transition-colors';
           });
           if (reasonErr) reasonErr.classList.add('hidden');
           updateSummary();
@@ -811,7 +871,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         if (reasonErr) reasonErr.classList.add('hidden');
         submitBtn.textContent = '已提交申诉';
         submitBtn.disabled = true;
-        submitBtn.className = 'px-lg py-xs rounded-control bg-disabled border border-divider-hairline text-disabled-text font-body text-body-sm cursor-not-allowed';
+        submitBtn.className = 'h-8 px-md rounded-control bg-raised border border-border-tertiary text-faint cursor-not-allowed font-body text-[13px] leading-[20px] font-medium transition-colors whitespace-nowrap';
       });
 
       function dismissModal() {

@@ -42,11 +42,14 @@ import { extractSharedBlocks, normalizeStitchHtml, stripSharedBlocks } from './s
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '..', '..')
-const PROJECT_ID = '9802098687329149060'
+const PROJECT_ID = '11167952065278097692'
+const PROJECT_NAME = 'SageOS_APP_V2.0'
 const PROJECT_RESOURCE = `projects/${PROJECT_ID}`
 const DEFAULT_INDEX = 'docs/specs/stitch-27-baseline-index.json'
 /** 网络瞬时故障的重试次数上限（含首次）。 */
 const MAX_ATTEMPTS = 4
+/** MCP 防断流并发上限：严格限制 <= 2。 */
+const MAX_CONCURRENCY = 2
 
 /** 归一化口径的版本号。规则变更必须递增，否则索引里的旧口径无法被察觉。 */
 export const NORMALIZATION_VERSION = 1
@@ -56,7 +59,7 @@ function sha256(value) {
 }
 
 function parseArgs(argv) {
-  const args = { out: DEFAULT_INDEX, source: null, check: false, endpoint: null, apiKey: null, emitDir: null }
+  const args = { out: DEFAULT_INDEX, source: null, check: false, endpoint: null, apiKey: null, emitDir: null, concurrency: MAX_CONCURRENCY }
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i]
     if (token === '--out') args.out = argv[++i]
@@ -65,6 +68,13 @@ function parseArgs(argv) {
     else if (token === '--endpoint') args.endpoint = argv[++i]
     else if (token === '--api-key') args.apiKey = argv[++i]
     else if (token === '--emit-dir') args.emitDir = argv[++i]
+    else if (token === '--concurrency') {
+      const n = Number(argv[++i])
+      if (!Number.isSafeInteger(n) || n < 1 || n > MAX_CONCURRENCY) {
+        throw new Error(`--concurrency 必须为 1..${MAX_CONCURRENCY}（防 MCP 断流铁律）`)
+      }
+      args.concurrency = n
+    }
     else throw new Error(`未知参数：${token}`)
   }
   if (args.apiKey === null) args.apiKey = process.env.STITCH_API_KEY ?? null
@@ -394,11 +404,21 @@ async function main() {
 
   const designSystem = await fetchDesignSystem(endpoint, args.apiKey)
   const screens = await fetchScreens(endpoint, args.apiKey)
+  const rawHtmls = new Array(screens.length)
+  let nextIdx = 0
+  const workers = Array.from({ length: Math.min(args.concurrency, MAX_CONCURRENCY, Math.max(1, screens.length)) }, async () => {
+    while (true) {
+      const idx = nextIdx++
+      if (idx >= screens.length) return
+      rawHtmls[idx] = await fetchHtml(endpoint, args.apiKey, screens[idx].htmlCode.name, 100 + idx)
+    }
+  })
+  await Promise.all(workers)
   const entries = []
   let shared = { tailwindConfig: null, craftCss: null }
   for (let i = 0; i < screens.length; i += 1) {
     const screen = screens[i]
-    const html = await fetchHtml(endpoint, args.apiKey, screen.htmlCode.name, 100 + i)
+    const html = rawHtmls[i]
     const blocks = extractSharedBlocks(html)
     if (shared.tailwindConfig === null) {
       if (blocks.tailwindConfig === null || blocks.craftCss === null) {
@@ -431,7 +451,7 @@ async function main() {
     authority: {
       project: PROJECT_RESOURCE,
       projectId: PROJECT_ID,
-      projectName: 'SageOS',
+      projectName: PROJECT_NAME,
       mcpEndpoint: endpoint,
       designSystemAsset: designSystem.name,
       designMdSha256: sha256(designSystem.designSystem.theme.designMd),
