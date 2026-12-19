@@ -148,6 +148,7 @@ describe('contracts-pin.json 18-contract lock & Wave 2 calculator/sanitization p
 
       const walk = (dir: string, acc: string[] = []): string[] => {
         for (const ent of readdirSync(dir)) {
+          if (ent === '.DS_Store') continue
           const full = join(dir, ent)
           if (statSync(full).isDirectory()) walk(full, acc)
           else acc.push(relative(SOUL_ROOT, full).replace(/\\/gu, '/'))

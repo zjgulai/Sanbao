@@ -22,6 +22,12 @@ export type HarnessViewportPreset = 'full' | '1280x840' | '1024x840' | '800x840'
 
 export type HarnessHudState = 'open' | 'hidden'
 
+export type HarnessOverlayMode = 'off' | 'onion' | 'diff'
+
+export type HarnessOverlayOpacity = 25 | 50 | 75
+
+export const HARNESS_OVERLAY_OPACITIES: readonly HarnessOverlayOpacity[] = [25, 50, 75]
+
 export type HarnessScenarioId =
   | 'streaming-chat'
   | 'action-dock-approval'
@@ -46,6 +52,9 @@ export interface HarnessUrlState {
   readonly scenario: HarnessScenarioId
   readonly hud: HarnessHudState
   readonly embedded: boolean
+  readonly overlay: HarnessOverlayMode
+  readonly opacity: HarnessOverlayOpacity
+  readonly refScreen: string
 }
 
 export const HARNESS_THEMES: ReadonlyArray<{ readonly id: HarnessThemeStyle; readonly label: string }> = [
@@ -127,6 +136,9 @@ export const DEFAULT_HARNESS_URL_STATE: HarnessUrlState = {
   scenario: 'streaming-chat',
   hud: 'open',
   embedded: false,
+  overlay: 'off',
+  opacity: 50,
+  refScreen: '',
 }
 
 const THEME_SET = new Set<string>(HARNESS_THEMES.map((item) => item.id))
@@ -160,6 +172,16 @@ export function readHarnessUrlState(search: string): HarnessUrlState {
   const scenarioRaw = params.get('scenario')
   const hudRaw = params.get('hud')
   const embeddedRaw = params.get('embedded')
+  const overlayRaw = params.get('overlay')
+  const opacityRaw = params.get('opacity')
+  const refScreenRaw = params.get('refScreen')
+
+  const overlay: HarnessOverlayMode = overlayRaw === 'onion' || overlayRaw === 'diff' ? overlayRaw : 'off'
+  const opacityNum = opacityRaw === null ? Number.NaN : Number(opacityRaw)
+  const opacity: HarnessOverlayOpacity = opacityNum === 25 || opacityNum === 50 || opacityNum === 75 ? opacityNum : 50
+  const refScreen = refScreenRaw !== null && /^[0-9A-Za-z_-]{1,40}$/u.test(refScreenRaw.trim())
+    ? refScreenRaw.trim()
+    : ''
 
   const scenario: HarnessScenarioId = scenarioRaw !== null && SCENARIO_SET.has(scenarioRaw)
     ? (scenarioRaw as HarnessScenarioId)
@@ -184,6 +206,9 @@ export function readHarnessUrlState(search: string): HarnessUrlState {
     scenario,
     hud: hudRaw === 'hidden' ? 'hidden' : 'open',
     embedded: embeddedRaw === '1' || embeddedRaw === 'true',
+    overlay,
+    opacity,
+    refScreen,
   }
 }
 
@@ -200,6 +225,9 @@ export function serializeHarnessUrlState(state: HarnessUrlState, baseHref: strin
   if (state.scenario !== DEFAULT_HARNESS_URL_STATE.scenario) params.set('scenario', state.scenario)
   if (state.hud !== DEFAULT_HARNESS_URL_STATE.hud) params.set('hud', state.hud)
   if (state.embedded) params.set('embedded', '1')
+  if (state.overlay !== DEFAULT_HARNESS_URL_STATE.overlay) params.set('overlay', state.overlay)
+  if (state.opacity !== DEFAULT_HARNESS_URL_STATE.opacity) params.set('opacity', String(state.opacity))
+  if (state.refScreen !== DEFAULT_HARNESS_URL_STATE.refScreen) params.set('refScreen', state.refScreen)
   url.search = params.toString()
   return url.toString()
 }

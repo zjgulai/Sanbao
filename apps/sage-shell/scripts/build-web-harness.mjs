@@ -4,14 +4,14 @@
  * Reuses `esbuild`, generates theme/font CSS from the single-source TypeScript modules,
  * rewrites `url(/assets/fonts/` to `url(./assets/fonts/`, and emits zero `.map` files.
  */
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { build } from 'esbuild'
 import { assertExpertProjectionCurrent, loadThemedExpertAvatarAssets } from '../../../scripts/experts/renderer-assets.mjs'
 import { assertFontContractCurrent, loadFontRendererAssets } from '../../../scripts/fonts/font-assets.mjs'
-import { cssCommentStripPlugin } from './css-comment-strip.mjs'
+import { cssCommentStripPlugin, precompiledDesktopStylesPlugin } from './css-comment-strip.mjs'
 
 const shellRoot = fileURLToPath(new URL('..', import.meta.url))
 export const DEFAULT_WEB_HARNESS_OUT_DIR = join(shellRoot, 'dist', 'web-harness')
@@ -59,6 +59,8 @@ function collectFilesRecursive(dir) {
 export async function buildWebHarness(options = {}) {
   const outDir = resolve(options.outDir ?? DEFAULT_WEB_HARNESS_OUT_DIR)
   const lockOffline = options.lockOffline === true
+  const withBaselines = options.withBaselines === true
+  const baselinePngDir = resolve(options.baselinePngDir ?? join(shellRoot, '..', '..', 'tmp', 'stitch-baseline-27'))
   rmSync(outDir, { recursive: true, force: true })
   mkdirSync(outDir, { recursive: true })
 
@@ -82,9 +84,10 @@ export async function buildWebHarness(options = {}) {
     define: {
       'process.env.NODE_ENV': '"production"',
       __SAGE_HARNESS_LOCK_OFFLINE__: lockOffline ? 'true' : 'false',
+      __SAGE_HARNESS_BUNDLED_BASELINES__: withBaselines ? 'true' : 'false',
     },
     logLevel: 'silent',
-    plugins: [cssCommentStripPlugin()],
+    plugins: [precompiledDesktopStylesPlugin(), cssCommentStripPlugin()],
   })
   if (bundleResult.outputFiles.length !== 1) {
     throw new Error(`build-web-harness expected 1 JS output, got ${bundleResult.outputFiles.length}`)
@@ -122,6 +125,18 @@ export async function buildWebHarness(options = {}) {
     writeFileSync(target, Buffer.from(b64, 'base64'))
   }
 
+  let baselinePngCount = 0
+  if (withBaselines && existsSync(baselinePngDir)) {
+    const targetBaselineDir = join(outDir, '__stitch_v2_png')
+    mkdirSync(targetBaselineDir, { recursive: true })
+    for (const entry of readdirSync(baselinePngDir, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith('.png')) {
+        copyFileSync(join(baselinePngDir, entry.name), join(targetBaselineDir, entry.name))
+        baselinePngCount += 1
+      }
+    }
+  }
+
   const emittedFiles = collectFilesRecursive(outDir)
   const mapFiles = emittedFiles.filter((file) => file.endsWith('.map'))
   if (mapFiles.length > 0) {
@@ -131,6 +146,8 @@ export async function buildWebHarness(options = {}) {
   const summary = {
     outDir,
     lockOffline,
+    withBaselines,
+    baselinePngCount,
     bundleBytes: Buffer.byteLength(bundleJs),
     htmlBytes: Buffer.byteLength(indexHtml),
     fontCount: Object.keys(fontAssets).length,
@@ -145,9 +162,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const outIdx = process.argv.indexOf('--out')
   const outDir = outIdx >= 0 && process.argv[outIdx + 1] ? process.argv[outIdx + 1] : undefined
   const lockOffline = process.argv.includes('--lock-offline')
+  const withBaselines = process.argv.includes('--with-baselines')
   const summary = await buildWebHarness({
     ...(outDir === undefined ? {} : { outDir }),
     lockOffline,
+    withBaselines,
   })
   process.stdout.write(`build-web-harness: ${JSON.stringify(summary)}\n`)
 }

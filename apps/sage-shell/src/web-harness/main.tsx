@@ -7,6 +7,7 @@ import type { Page } from '../product/app/desktop/desktop-home-content.js'
 import { SAGE_DESKTOP_CSS } from '../product/app/desktop/styles.js'
 import { DesktopErrorBoundary } from '../product/app/desktop/ui/error-boundary.js'
 import { HarnessInspectorBar } from './HarnessInspectorBar.js'
+import { HarnessOnionSkinLayer } from './HarnessOnionSkinOverlay.js'
 import { createHarnessFixtureStore } from './harness-fixtures.js'
 import { H2_EXCEL_DIFF_REVIEW_FIXTURE } from './harness-scenario-presets-h2.js'
 import { HARNESS_STYLES_CSS } from './harness-styles.js'
@@ -49,7 +50,9 @@ function HarnessShell(): ReactNode {
   const [urlState, setUrlState] = useState<HarnessUrlState>(INITIAL_URL_STATE)
   const [replayNonce, setReplayNonce] = useState(0)
   const [navResetNonce, setNavResetNonce] = useState(0)
+  const [onionBlinking, setOnionBlinking] = useState(false)
   const prevScenarioRef = useRef(INITIAL_URL_STATE.scenario)
+  const iframeRef = useRef<HTMLIFrameElement | null>(null)
 
   const applyPatch = useCallback((patch: Partial<HarnessUrlState>) => {
     let pageChangedExternally = false
@@ -86,6 +89,26 @@ function HarnessShell(): ReactNode {
       notifyExternalPreferenceSync = null
     }
   }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    if (!urlState.embedded) {
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: 'sage-wh:onion-blink', blinking: onionBlinking },
+        window.location.origin,
+      )
+      return undefined
+    }
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return
+      const payload = event.data as { type?: unknown; blinking?: unknown } | null
+      if (payload?.type === 'sage-wh:onion-blink') {
+        setOnionBlinking(payload.blinking === true)
+      }
+    }
+    window.addEventListener('message', onMessage)
+    return () => { window.removeEventListener('message', onMessage) }
+  }, [onionBlinking, urlState.embedded])
 
   const handleDesktopPageChange = useCallback((page: Page) => {
     setUrlState((prev) => {
@@ -210,10 +233,11 @@ function HarnessShell(): ReactNode {
 
   if (urlState.embedded) {
     return (
-      <div className="sage-wh-canvas">
+      <div className="sage-wh-canvas" data-onion-blink={onionBlinking ? 'true' : 'false'}>
         <DesktopErrorBoundary>
           {renderCanvasSurface()}
         </DesktopErrorBoundary>
+        <HarnessOnionSkinLayer state={urlState} blinking={onionBlinking} />
       </div>
     )
   }
@@ -229,12 +253,15 @@ function HarnessShell(): ReactNode {
         state={urlState}
         onChange={applyPatch}
         onReplayScenario={handleReplay}
+        blinking={onionBlinking}
+        onBlinkChange={setOnionBlinking}
       />
       <div className="sage-wh-body">
         {iframeSrc !== null && viewportSpec?.width != null && viewportSpec?.height != null
           ? (
               <div className="sage-wh-stage">
                 <iframe
+                  ref={iframeRef}
                   className="sage-wh-iframe"
                   src={iframeSrc}
                   title={`Sage 视口断点模拟 ${viewportSpec.label}`}
@@ -243,10 +270,11 @@ function HarnessShell(): ReactNode {
               </div>
             )
           : (
-              <div className="sage-wh-canvas">
+              <div className="sage-wh-canvas" data-onion-blink={onionBlinking ? 'true' : 'false'}>
                 <DesktopErrorBoundary>
                   {renderCanvasSurface()}
                 </DesktopErrorBoundary>
+                <HarnessOnionSkinLayer state={urlState} blinking={onionBlinking} />
               </div>
             )}
       </div>

@@ -4,7 +4,7 @@
  * Usage: node scripts/dev-web-harness.mjs [--port 4173] [--subpath /] [--api-origin http://127.0.0.1:9464]
  */
 import { createServer } from 'node:http'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Readable } from 'node:stream'
@@ -17,6 +17,7 @@ const MIME_BY_EXT = Object.freeze({
   '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2',
   '.webp': 'image/webp',
+  '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.json': 'application/json; charset=utf-8',
 })
@@ -35,7 +36,8 @@ function parseArgs(argv) {
 }
 
 function safeStaticPath(rootDir, relPath) {
-  const normalized = relPath === '' ? 'index.html' : relPath.replace(/^\/+/u, '')
+  const stripped = relPath.replace(/^\/+/u, '')
+  const normalized = stripped === '' ? 'index.html' : stripped
   if (normalized.includes('..') || normalized.includes('\\')) return null
   const resolved = resolve(rootDir, normalized)
   const rootPrefix = rootDir.endsWith('/') ? rootDir : `${rootDir}/`
@@ -44,11 +46,46 @@ function safeStaticPath(rootDir, relPath) {
   return resolved
 }
 
+const DEFAULT_BASELINE_PNG_DIR = fileURLToPath(new URL('../../../tmp/stitch-baseline-27', import.meta.url))
+const BASELINE_INDEX_PATH = fileURLToPath(new URL('../../../docs/specs/stitch-27-baseline-index.json', import.meta.url))
+
+function loadStitchScreenLookup() {
+  const map = new Map()
+  if (!existsSync(BASELINE_INDEX_PATH)) return map
+  try {
+    const index = JSON.parse(readFileSync(BASELINE_INDEX_PATH, 'utf8'))
+    for (const item of index.screens ?? []) {
+      if (typeof item?.screenId !== 'string') continue
+      map.set(item.screenId.toLowerCase(), item.screenId)
+      const codeMatch = /^App端\s*·\s*([^\s（(]+)/u.exec(String(item.title ?? ''))
+      if (codeMatch !== null) {
+        map.set(codeMatch[1].toLowerCase(), item.screenId)
+      }
+    }
+  } catch {
+    /* ignore malformed index */
+  }
+  return map
+}
+
+function hasAnyPngFiles(dirPath) {
+  if (dirPath === null || !existsSync(dirPath)) return false
+  try {
+    return readdirSync(dirPath).some((name) => name.endsWith('.png'))
+  } catch {
+    return false
+  }
+}
+
 export async function startWebHarnessServer(options = {}) {
   const summary = await buildWebHarness(options.outDir === undefined ? {} : { outDir: options.outDir })
   const rootDir = summary.outDir
   const prefix = (options.subpath ?? '/').endsWith('/') ? (options.subpath ?? '/') : `${options.subpath}/`
   const apiOrigin = options.apiOrigin ?? ''
+  const baselinePngDir = options.baselinePngDir === null
+    ? null
+    : resolve(options.baselinePngDir ?? DEFAULT_BASELINE_PNG_DIR)
+  const screenLookup = loadStitchScreenLookup()
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
@@ -91,6 +128,35 @@ export async function startWebHarnessServer(options = {}) {
       return
     }
 
+    const cleanRelPath = pathname.replace(/^\/+/u, '')
+    if (cleanRelPath.startsWith('__stitch_v2_png/')) {
+      const requestedName = decodeURIComponent(cleanRelPath.slice('__stitch_v2_png/'.length))
+      if (!/^[0-9A-Za-z_-]{1,64}\.png$/u.test(requestedName)) {
+        res.statusCode = 404
+        res.setHeader('content-type', 'text/plain; charset=utf-8')
+        res.end('Not Found')
+        return
+      }
+      const key = requestedName.slice(0, -4).toLowerCase()
+      const resolvedId = screenLookup.get(key) ?? requestedName.slice(0, -4)
+      const bundledCandidate = join(rootDir, '__stitch_v2_png', `${resolvedId}.png`)
+      const devCandidate = baselinePngDir === null ? null : join(baselinePngDir, `${resolvedId}.png`)
+      const pngPath = existsSync(bundledCandidate) && statSync(bundledCandidate).isFile()
+        ? bundledCandidate
+        : (devCandidate !== null && existsSync(devCandidate) && statSync(devCandidate).isFile() ? devCandidate : null)
+      if (pngPath === null) {
+        res.statusCode = 404
+        res.setHeader('content-type', 'text/plain; charset=utf-8')
+        res.end('Not Found')
+        return
+      }
+      res.statusCode = 200
+      res.setHeader('content-type', 'image/png')
+      res.setHeader('cache-control', 'no-store')
+      res.end(readFileSync(pngPath))
+      return
+    }
+
     const filePath = safeStaticPath(rootDir, pathname)
     if (filePath === null) {
       res.statusCode = 404
@@ -102,6 +168,14 @@ export async function startWebHarnessServer(options = {}) {
     res.statusCode = 200
     res.setHeader('content-type', MIME_BY_EXT[ext] ?? 'application/octet-stream')
     res.setHeader('cache-control', ext === '.html' || ext === '.js' ? 'no-store' : 'public, max-age=3600')
+    if (ext === '.html' && (hasAnyPngFiles(baselinePngDir) || hasAnyPngFiles(join(rootDir, '__stitch_v2_png')))) {
+      const html = readFileSync(filePath, 'utf8').replace(
+        '<script src="./harness.js"></script>',
+        '<script>window.__SAGE_STITCH_V2_PNG_ENABLED__=true;</script>\n  <script src="./harness.js"></script>',
+      )
+      res.end(html, 'utf8')
+      return
+    }
     res.end(readFileSync(filePath))
   })
 

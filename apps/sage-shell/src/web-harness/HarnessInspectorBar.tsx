@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { HarnessOnionSkinControls } from './HarnessOnionSkinOverlay.js'
 import { HARNESS_SCENARIOS } from './harness-sse-scenarios.js'
+import { areStitchBaselinesAvailable } from './stitch-v2-screens.js'
 import {
   HARNESS_OFFLINE_LOCKED,
   HARNESS_PAGES,
@@ -22,12 +24,16 @@ export interface HarnessInspectorBarProps {
   readonly state: HarnessUrlState
   readonly onChange: (patch: Partial<HarnessUrlState>) => void
   readonly onReplayScenario: () => void
+  readonly blinking?: boolean
+  readonly onBlinkChange?: (blinking: boolean) => void
 }
 
 export function HarnessInspectorBar({
   state,
   onChange,
   onReplayScenario,
+  blinking = false,
+  onBlinkChange,
 }: HarnessInspectorBarProps): ReactNode {
   const [copied, setCopied] = useState(false)
 
@@ -61,7 +67,13 @@ export function HarnessInspectorBar({
   }
 
   return (
-    <header className="sage-wh-bar" role="region" aria-label="同构众测检视条" data-harness-bar="true">
+    <header
+      className="sage-wh-bar"
+      role="region"
+      aria-label="同构众测检视条"
+      data-harness-bar="true"
+      data-stitch-baselines={areStitchBaselinesAvailable() ? 'available' : 'absent'}
+    >
       <span className="sage-wh-brand">Sage Web Workbench</span>
 
       <label className="sage-wh-group">
@@ -203,6 +215,13 @@ export function HarnessInspectorBar({
               <option value="live">本地代理</option>
             </select>
           </label>}
+
+      <HarnessOnionSkinControls
+        state={state}
+        onChange={onChange}
+        blinking={blinking}
+        onBlinkChange={onBlinkChange ?? (() => undefined)}
+      />
 
       <span className="sage-wh-spacer" />
 

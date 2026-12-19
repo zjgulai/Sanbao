@@ -81,6 +81,25 @@ html, body, #sage-desktop-root {
   width: 100%;
   height: 100%;
   display: flex;
+  position: relative;
+}
+.sage-wh-canvas[data-onion-blink="true"] > :not(.sage-wh-onion-overlay) {
+  opacity: 0 !important;
+}
+.sage-wh-onion-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+}
+.sage-wh-onion-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: none;
+  pointer-events: none;
 }
 .sage-wh-canvas > .sage-desktop {
   flex: 1 1 auto;
