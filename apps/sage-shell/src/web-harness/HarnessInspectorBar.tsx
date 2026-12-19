@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { HARNESS_SCENARIOS } from './harness-sse-scenarios.js'
 import {
+  HARNESS_OFFLINE_LOCKED,
   HARNESS_PAGES,
   HARNESS_SCALE_OPTIONS,
   HARNESS_THEMES,
@@ -188,18 +189,20 @@ export function HarnessInspectorBar({
         </button>
       </div>
 
-      <label className="sage-wh-group">
-        <span className="sage-wh-label">通道</span>
-        <select
-          className="sage-wh-select"
-          aria-label="切换请求通道"
-          value={state.mode}
-          onChange={(e) => { onChange({ mode: e.target.value as HarnessMode }) }}
-        >
-          <option value="fixture">离线剧本</option>
-          <option value="live">本地代理</option>
-        </select>
-      </label>
+      {HARNESS_OFFLINE_LOCKED
+        ? <span className="sage-wh-label" data-offline-locked="true">通道：离线锁死</span>
+        : <label className="sage-wh-group">
+            <span className="sage-wh-label">通道</span>
+            <select
+              className="sage-wh-select"
+              aria-label="切换请求通道"
+              value={state.mode}
+              onChange={(e) => { onChange({ mode: e.target.value as HarnessMode }) }}
+            >
+              <option value="fixture">离线剧本</option>
+              <option value="live">本地代理</option>
+            </select>
+          </label>}
 
       <span className="sage-wh-spacer" />
 

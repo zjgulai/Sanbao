@@ -3,6 +3,10 @@ import type { Page } from '../product/app/desktop/desktop-home-content.js'
 import { H1_SCENARIO_IDS, type H1ScenarioId } from './harness-scenario-presets-h1.js'
 import { H2_SCENARIO_DEFAULT_PAGE, H2_SCENARIO_IDS, type H2ScenarioId } from './harness-scenario-presets-h2.js'
 
+declare const __SAGE_HARNESS_LOCK_OFFLINE__: boolean | undefined
+
+export const HARNESS_OFFLINE_LOCKED: boolean = typeof __SAGE_HARNESS_LOCK_OFFLINE__ !== 'undefined' && __SAGE_HARNESS_LOCK_OFFLINE__ === true
+
 export type HarnessMode = 'fixture' | 'live'
 
 export type HarnessThemeStyle =
@@ -162,8 +166,8 @@ export function readHarnessUrlState(search: string): HarnessUrlState {
     : DEFAULT_HARNESS_URL_STATE.scenario
 
   return {
-    mode: modeRaw === 'live' ? 'live' : 'fixture',
-    apiOrigin: sanitizeApiOrigin(params.get('apiOrigin')),
+    mode: !HARNESS_OFFLINE_LOCKED && modeRaw === 'live' ? 'live' : 'fixture',
+    apiOrigin: HARNESS_OFFLINE_LOCKED ? '' : sanitizeApiOrigin(params.get('apiOrigin')),
     theme: themeRaw !== null && THEME_SET.has(themeRaw)
       ? (themeRaw as HarnessThemeStyle)
       : DEFAULT_HARNESS_URL_STATE.theme,
@@ -186,8 +190,8 @@ export function readHarnessUrlState(search: string): HarnessUrlState {
 export function serializeHarnessUrlState(state: HarnessUrlState, baseHref: string): string {
   const url = new URL(baseHref)
   const params = new URLSearchParams()
-  if (state.mode !== DEFAULT_HARNESS_URL_STATE.mode) params.set('mode', state.mode)
-  if (state.apiOrigin !== '') params.set('apiOrigin', state.apiOrigin)
+  if (!HARNESS_OFFLINE_LOCKED && state.mode !== DEFAULT_HARNESS_URL_STATE.mode) params.set('mode', state.mode)
+  if (!HARNESS_OFFLINE_LOCKED && state.apiOrigin !== '') params.set('apiOrigin', state.apiOrigin)
   params.set('theme', state.theme)
   params.set('colorMode', state.colorMode)
   params.set('scale', state.scale)

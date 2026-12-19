@@ -1,6 +1,6 @@
 import { isRecord } from '../base/record.js'
 import type { HarnessFixtureStore } from './harness-fixtures.js'
-import type { HarnessUrlState } from './url-state.js'
+import { HARNESS_OFFLINE_LOCKED, type HarnessUrlState } from './url-state.js'
 
 export interface HarnessTransportController {
   readonly updateState: (next: HarnessUrlState) => void
@@ -46,10 +46,18 @@ export function installHarnessTransport(options: {
   const wrappedFetch: typeof fetch = async (input, init) => {
     const parsedUrl = resolveRequestUrl(input)
     if (parsedUrl === null || !parsedUrl.pathname.startsWith('/.sage/')) {
+      if (
+        HARNESS_OFFLINE_LOCKED
+        && typeof window !== 'undefined'
+        && parsedUrl !== null
+        && parsedUrl.origin !== window.location.origin
+      ) {
+        return new Response(null, { status: 403, statusText: 'Offline Locked' })
+      }
       return nativeFetch(input, init)
     }
 
-    if (current.mode === 'live') {
+    if (!HARNESS_OFFLINE_LOCKED && current.mode === 'live') {
       const target = current.apiOrigin !== ''
         ? `${current.apiOrigin}${parsedUrl.pathname}${parsedUrl.search}`
         : `./_live_proxy${parsedUrl.pathname}${parsedUrl.search}`

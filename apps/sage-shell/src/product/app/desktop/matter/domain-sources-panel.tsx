@@ -251,7 +251,7 @@ export function DomainSourcesPanel({ sources, workspaces, onChanged }: {
         {sourceType === 'fs-watch'
           ? <>
             <label className="workspace-create-field">监听目录
-              <input aria-label="监听目录" value={directory} placeholder="/Users/.../inbox"
+              <input aria-label="监听目录" value={directory} placeholder="~/Documents/Sage-Inbox"
                 onChange={(event) => setDirectory(event.currentTarget.value)} />
             </label>
             <label className="workspace-create-field">触发指令

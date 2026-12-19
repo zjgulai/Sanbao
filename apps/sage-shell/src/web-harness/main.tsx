@@ -175,7 +175,7 @@ function HarnessShell(): ReactNode {
       ? {
           startupSecurityGate: {
             code: 'non-empty-unbound-dir' as const,
-            rootPath: '/Users/demo/Library/Application Support/Sage',
+            rootPath: '~/Library/Application Support/Sage',
             onConfirmBind: () => undefined,
             onPickEmptyDir: () => undefined,
             onExit: () => undefined,

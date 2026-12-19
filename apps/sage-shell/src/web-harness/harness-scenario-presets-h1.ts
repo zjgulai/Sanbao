@@ -248,7 +248,7 @@ export function buildH1ScenarioWireState(
                   coverage: {
                     queries: [{ queryId: 'q-eu-1', libraryLabel: '德国站退货与欧代合规规则', state: 'hit', hitCount: 4 }],
                     sources: [{ refId: 'kb-eu-rules', label: '欧盟站合规准则库', kind: 'verified_local' }],
-                    skills: [{ skillId: 'sk-eu-compliance', label: '欧规核查指引', state: 'loaded' }],
+                    skills: [{ skillId: 'skill-eu-compliance', label: '欧规核查指引', state: 'loaded' }],
                     redactedCount: 3,
                   },
                 },

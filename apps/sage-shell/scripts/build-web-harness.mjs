@@ -58,6 +58,7 @@ function collectFilesRecursive(dir) {
 
 export async function buildWebHarness(options = {}) {
   const outDir = resolve(options.outDir ?? DEFAULT_WEB_HARNESS_OUT_DIR)
+  const lockOffline = options.lockOffline === true
   rmSync(outDir, { recursive: true, force: true })
   mkdirSync(outDir, { recursive: true })
 
@@ -78,7 +79,10 @@ export async function buildWebHarness(options = {}) {
     minify: true,
     jsx: 'automatic',
     legalComments: 'none',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: {
+      'process.env.NODE_ENV': '"production"',
+      __SAGE_HARNESS_LOCK_OFFLINE__: lockOffline ? 'true' : 'false',
+    },
     logLevel: 'silent',
     plugins: [cssCommentStripPlugin()],
   })
@@ -86,7 +90,7 @@ export async function buildWebHarness(options = {}) {
     throw new Error(`build-web-harness expected 1 JS output, got ${bundleResult.outputFiles.length}`)
   }
 
-  const bundleJs = bundleResult.outputFiles[0].text
+  const bundleJs = bundleResult.outputFiles[0].text.replaceAll('url(/assets/', 'url(./assets/')
   const headCss = await compileHeadStyles()
   const indexHtml = [
     '<!doctype html>',
@@ -94,6 +98,7 @@ export async function buildWebHarness(options = {}) {
     '<head>',
     '  <meta charset="utf-8">',
     '  <meta name="viewport" content="width=device-width, initial-scale=1">',
+    '  <meta name="robots" content="noindex, nofollow">',
     '  <link rel="icon" href="data:,">',
     '  <title>Sage Web Workbench</title>',
     `  <style>${headCss}</style>`,
@@ -125,6 +130,7 @@ export async function buildWebHarness(options = {}) {
 
   const summary = {
     outDir,
+    lockOffline,
     bundleBytes: Buffer.byteLength(bundleJs),
     htmlBytes: Buffer.byteLength(indexHtml),
     fontCount: Object.keys(fontAssets).length,
@@ -138,6 +144,10 @@ export async function buildWebHarness(options = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const outIdx = process.argv.indexOf('--out')
   const outDir = outIdx >= 0 && process.argv[outIdx + 1] ? process.argv[outIdx + 1] : undefined
-  const summary = await buildWebHarness(outDir === undefined ? {} : { outDir })
+  const lockOffline = process.argv.includes('--lock-offline')
+  const summary = await buildWebHarness({
+    ...(outDir === undefined ? {} : { outDir }),
+    lockOffline,
+  })
   process.stdout.write(`build-web-harness: ${JSON.stringify(summary)}\n`)
 }
