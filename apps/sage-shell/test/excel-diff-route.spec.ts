@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
+import { createExcelDiffReviewRunner } from '../src/main/local-system-runners.js'
 
 const REVIEW = {
   reviewId: '00000000-0000-4000-8000-000000000000',
@@ -85,5 +86,107 @@ describe('the isolated Excel review routes', () => {
       .toEqual({ state: 'refused', code: 'excel-diff-unavailable' })
     expect(await (await post(providers, '/.sage/excel-diff/confirm', { reviewId: REVIEW.reviewId })).json())
       .toEqual({ state: 'refused', code: 'excel-diff-unavailable' })
+  })
+
+  it('validates snapshot list, snapshot diff, workbook preview, and rollback acts through the existing two routes', async () => {
+    const calls: unknown[] = []
+    const excelDiffReview = createExcelDiffReviewRunner({
+      callerBinding: { correlation: 'c-1' },
+      framePolicySnapshot: () => ({ ready: true, contaminated: false, generation: 1 }) as never,
+      excelDiffLocal: (request) => {
+        calls.push(request)
+        if (request.action === 'read' && 'mode' in request) {
+          if (request.mode === 'list-snapshots') {
+            return {
+              state: 'snapshots-listed',
+              snapshots: [{
+                snapshotId: REVIEW.reviewId,
+                reviewId: REVIEW.reviewId,
+                matterRef: 'matter:1',
+                path: 'quote.xlsx',
+                createdAt: '2026-12-20T00:00:00.000Z',
+                writtenAt: '2026-12-20T00:00:00.000Z',
+                beforeSha256: 'sha256:aa',
+                afterSha256: 'sha256:bb',
+                originalSha256: 'sha256:aa',
+                draftSha256: 'sha256:bb',
+                currentDiskSha256: 'sha256:bb',
+                beforeBytes: 10,
+                afterBytes: 11,
+                changedCellsCount: 2,
+                diskConflict: false,
+                undoState: 'available',
+                restoredAt: null,
+                diffLines: ['Sheet1!B1: 1 -> 2 (+1)'],
+              }],
+            }
+          }
+          if (request.mode === 'snapshot-diff') {
+            return {
+              state: 'snapshot-diff',
+              diff: {
+                snapshotId: request.snapshotId,
+                reviewId: request.snapshotId,
+                matterRef: 'matter:1',
+                path: 'quote.xlsx',
+                createdAt: '2026-12-20T00:00:00.000Z',
+                beforeSha256: 'sha256:aa',
+                afterSha256: 'sha256:bb',
+                currentDiskSha256: 'sha256:bb',
+                diskConflict: false,
+                undoState: 'available',
+                changedCellsCount: 1,
+                changes: [],
+                rows: [],
+                diffLines: [],
+                truncated: false,
+              },
+            }
+          }
+          return {
+            state: 'workbook-preview',
+            workbook: { path: request.path, fileName: 'quote.xlsx', sha256: 'sha256:bb', bytes: 11, sheets: [] },
+          }
+        }
+        return { state: 'discarded' }
+      },
+    })
+    const providers = createUnavailableFirstService(null, {
+      excelDiffReview,
+      excelDiffConfirm: (request) => {
+        calls.push(request)
+        if ('action' in request) {
+          return {
+            state: 'undone',
+            reviewId: request.snapshotId,
+            snapshotId: request.snapshotId,
+            path: 'quote.xlsx',
+            restoredSha256: 'sha256:aa',
+            receiptRef: 'xlsx-undo-1',
+            restoredAt: '2026-12-20T01:00:00.000Z',
+          }
+        }
+        return { state: 'refused', code: 'unexpected' }
+      },
+    })
+
+    const listed = await post(providers, '/.sage/excel-diff', { action: 'read', mode: 'list-snapshots', workspaceId: 'ws-1' })
+    expect(listed.status).toBe(200)
+    expect(await listed.json()).toMatchObject({ state: 'snapshots-listed' })
+
+    const diffed = await post(providers, '/.sage/excel-diff', { action: 'read', mode: 'snapshot-diff', snapshotId: REVIEW.reviewId })
+    expect(diffed.status).toBe(200)
+    expect(await diffed.json()).toMatchObject({ state: 'snapshot-diff' })
+
+    const previewed = await post(providers, '/.sage/excel-diff', { action: 'read', mode: 'preview-workbook', workspaceId: 'ws-1', path: 'quote.xlsx' })
+    expect(previewed.status).toBe(200)
+    expect(await previewed.json()).toMatchObject({ state: 'workbook-preview' })
+
+    const rolledBack = await post(providers, '/.sage/excel-diff/confirm', { rollbackSnapshotId: REVIEW.reviewId, forceOverwriteConflict: true, workspaceId: 'ws-1' })
+    expect(rolledBack.status).toBe(200)
+    expect(await rolledBack.json()).toMatchObject({ state: 'undone', snapshotId: REVIEW.reviewId, restoredSha256: 'sha256:aa' })
+
+    expect((await post(providers, '/.sage/excel-diff', { action: 'read', mode: 'preview-workbook', path: 'quote.xlsx' })).status).toBe(400)
+    expect((await post(providers, '/.sage/excel-diff/confirm', { rollbackSnapshotId: '../bad' })).status).toBe(400)
   })
 })

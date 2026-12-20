@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -282,6 +283,97 @@ describe('the isolated review and its atomic writeback', () => {
       await fixture.cleanup()
     }
   })
+
+  it('lists workspace snapshots newest-first, reads cell/row snapshot diff, guards external conflicts, and fails closed on missing or corrupted backup', async () => {
+    const fixture = await workspace()
+    try {
+      await writePair(fixture.root, originalBytes(), draftBytes())
+      const originalPath = join(fixture.root, 'quote.xlsx')
+      const before = await readFile(originalPath)
+      const shaBefore = digestOf(before)
+      let tick = 0
+      const stamps = ['2026-12-20T10:00:00.000Z', '2026-12-20T10:05:00.000Z', '2026-12-20T10:10:00.000Z']
+      const engine = createExcelDiffEngine({
+        dataRoot: fixture.dataRoot,
+        now: () => stamps[Math.min(tick++, stamps.length - 1)]!,
+      })
+
+      const prepared = engine.prepare({ matterRef: 'matter:1', workspaceRoot: fixture.root, path: 'quote.xlsx' })
+      expect(prepared.state).toBe('opened')
+      if (prepared.state !== 'opened') return
+      const written = engine.confirm(prepared.review.reviewId, 'matter:1')
+      expect(written.state).toBe('written')
+      const after = await readFile(originalPath)
+      const shaAfter = digestOf(after)
+      expect(shaAfter).not.toBe(shaBefore)
+
+      const listed = engine.listWorkspaceSnapshots({ workspaceRoot: fixture.root })
+      expect(listed.state).toBe('snapshots-listed')
+      if (listed.state !== 'snapshots-listed') return
+      expect(listed.snapshots).toHaveLength(1)
+      expect(listed.snapshots[0]).toMatchObject({
+        snapshotId: prepared.review.reviewId,
+        path: 'quote.xlsx',
+        beforeSha256: shaBefore,
+        afterSha256: shaAfter,
+        changedCellsCount: 5,
+        diskConflict: false,
+        undoState: 'available',
+      })
+
+      const snapDiff = engine.readSnapshotDiff(prepared.review.reviewId, { workspaceRoot: fixture.root })
+      expect(snapDiff.state).toBe('snapshot-diff')
+      if (snapDiff.state !== 'snapshot-diff') return
+      expect(snapDiff.diff.changedCellsCount).toBe(5)
+      expect(snapDiff.diff.rows.map((r) => r.rowNumber)).toEqual([1, 2, 4])
+
+      // Corrupt backup -> backup-corrupted fail-closed refusal
+      const backupFile = join(fixture.dataRoot, 'matters/excel-writeback-backups', `${prepared.review.reviewId}.xlsx`)
+      const savedBackup = await readFile(backupFile)
+      await writeFile(backupFile, Buffer.from('tampered-bytes'))
+      expect(engine.rollbackWritebackSnapshot(prepared.review.reviewId)).toEqual({ state: 'refused', code: 'backup-corrupted' })
+      expect(await readFile(originalPath)).toEqual(after)
+
+      // Missing backup -> backup-missing fail-closed refusal
+      await rm(backupFile)
+      expect(engine.rollbackWritebackSnapshot(prepared.review.reviewId)).toEqual({ state: 'refused', code: 'backup-missing' })
+      expect(await readFile(originalPath)).toEqual(after)
+
+      // Restore valid backup, then modify target externally -> conflict without forceOverwriteConflict
+      await writeFile(backupFile, savedBackup)
+      const externalBytes = workbook(DRAFT_SHEET.replace('<v>120</v>', '<v>999</v>'), SHARED)
+      const shaExternal = digestOf(externalBytes)
+      await writeFile(originalPath, externalBytes)
+
+      const conflictListed = engine.listWorkspaceSnapshots({ workspaceRoot: fixture.root })
+      expect(conflictListed.state === 'snapshots-listed' && conflictListed.snapshots[0]?.diskConflict).toBe(true)
+
+      const conflict = engine.rollbackWritebackSnapshot(prepared.review.reviewId)
+      expect(conflict).toEqual({
+        state: 'conflict',
+        code: 'excel-rollback-target-modified',
+        snapshotId: prepared.review.reviewId,
+        path: 'quote.xlsx',
+        expectedAfterSha256: shaAfter,
+        currentDiskSha256: shaExternal,
+      })
+      expect(await readFile(originalPath)).toEqual(externalBytes)
+
+      // Confirmed override saves protective backup of external edit and restores byte-exact original
+      const forced = engine.rollbackWritebackSnapshot(prepared.review.reviewId, { forceOverwriteConflict: true })
+      expect(forced.state).toBe('undone')
+      if (forced.state !== 'undone') return
+      expect(forced.restoredSha256).toBe(shaBefore)
+      expect(typeof forced.conflictBackupFileName).toBe('string')
+      const protectiveBackup = await readFile(join(fixture.dataRoot, 'matters/excel-writeback-backups', forced.conflictBackupFileName!))
+      expect(protectiveBackup.equals(externalBytes)).toBe(true)
+      const rolledBack = await readFile(originalPath)
+      expect(digestOf(rolledBack)).toBe(shaBefore)
+      expect(rolledBack.equals(before)).toBe(true)
+    } finally {
+      await fixture.cleanup()
+    }
+  })
 })
 
 /** The ledger's own digest is the same value main bound at prepare; a test-only helper keeps the
@@ -289,7 +381,3 @@ describe('the isolated review and its atomic writeback', () => {
 function digestOf(bytes: Buffer): string {
   return `sha256:${createHash('sha256').update(bytes).digest('hex')}`
 }
-
-// Keep the helper referenced so a future test can add a draft-digest assertion without inventing
-// a second digest spelling.
-void digestOf

@@ -6,14 +6,18 @@
  * `assertSafePath` before reading or writing.
  */
 import type { BrowserWindow } from 'electron'
-import { isAbsolute, relative, sep } from 'node:path'
+import { existsSync, lstatSync, readFileSync, statSync } from 'node:fs'
+import { isAbsolute, join, relative, sep } from 'node:path'
 
 import type {
   ExcelDiffConfirmOutcome,
+  ExcelDiffConfirmPortRequest,
   ExcelDiffLocalOutcome,
   ExcelDiffLocalRequest,
   ExcelDiffOpenOutcome,
 } from '../../appservice/contracts.js'
+import { isRecord } from '../../base/record.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 import { checkSafePath } from '../security/path-jail.js'
 import { createExcelDiffEngine } from './excel-diff-engine.js'
 import { createExcelDiffWindow, type ExcelDiffWindowController } from './excel-diff-window.js'
@@ -26,7 +30,7 @@ export interface ExcelDiffArtifactFact {
 export interface ExcelDiffWiring {
   readonly providers: {
     readonly excelDiffLocal: (request: ExcelDiffLocalRequest) => ExcelDiffLocalOutcome
-    readonly excelDiffConfirm: (request: { readonly reviewId: string, readonly admittedMatterRef?: string }) => ExcelDiffConfirmOutcome
+    readonly excelDiffConfirm: (request: ExcelDiffConfirmPortRequest) => ExcelDiffConfirmOutcome
   }
   /** The caller gate admits these windows only while they exist. */
   readonly windows: () => readonly BrowserWindow[]
@@ -48,9 +52,52 @@ export function createExcelDiffWiring(options: {
   readonly parentWindow: () => BrowserWindow | null
   readonly trustedWorkspaceRoot: (matterRef: string) => string | undefined
   readonly artifactOf: (artifactId: string) => ExcelDiffArtifactFact | undefined
+  readonly workspaceRootOfId?: (workspaceId: string) => string | undefined
 }): ExcelDiffWiring {
   const engine = createExcelDiffEngine({ dataRoot: options.dataRoot })
   const window: ExcelDiffWindowController = createExcelDiffWindow({ parent: options.parentWindow })
+
+  const canonicalizeTrustedDirectory = (candidate: string | undefined): string | null => {
+    if (candidate === undefined || !isAbsolute(candidate)) return null
+    try {
+      if (!existsSync(candidate) || lstatSync(candidate).isSymbolicLink()) return null
+      const checked = checkSafePath(candidate, { allowedRoots: [candidate] })
+      if (!checked.ok || !statSync(checked.canonical).isDirectory()) return null
+      const dataRootCheck = checkSafePath(options.dataRoot, { allowedRoots: [options.dataRoot] })
+      if (dataRootCheck.ok && checked.canonical === dataRootCheck.canonical) return null
+      return checked.canonical
+    } catch {
+      return null
+    }
+  }
+
+  const lookupWorkspacePathById = (workspaceId: string): string | undefined => {
+    const direct = options.workspaceRootOfId?.(workspaceId)
+    if (direct !== undefined) return direct
+    try {
+      const workspacePathsFile = join(options.dataRoot, DATA_FILES.matterLinksWorkspacePaths)
+      const safePathsFile = checkSafePath(workspacePathsFile, { allowedRoots: [options.dataRoot] })
+      if (safePathsFile.ok && existsSync(safePathsFile.canonical)) {
+        const parsed = JSON.parse(readFileSync(safePathsFile.canonical, 'utf8')) as unknown
+        if (isRecord(parsed) && typeof parsed[workspaceId] === 'string') {
+          return parsed[workspaceId] as string
+        }
+      }
+    } catch { /* ignore unreadable table */ }
+    return undefined
+  }
+
+  const resolveScopeWorkspace = (workspaceId?: string, matterRef?: string): string | null => {
+    if (workspaceId !== undefined) {
+      const byId = canonicalizeTrustedDirectory(lookupWorkspacePathById(workspaceId))
+      if (byId !== null) return byId
+    }
+    if (matterRef !== undefined) {
+      const byMatter = canonicalizeTrustedDirectory(options.trustedWorkspaceRoot(matterRef))
+      if (byMatter !== null) return byMatter
+    }
+    return null
+  }
 
   const openPrepared = (
     matterRef: string,
@@ -70,23 +117,68 @@ export function createExcelDiffWiring(options: {
     providers: {
       excelDiffLocal: (request) => {
         if (request.action === 'open') {
-          const root = options.trustedWorkspaceRoot(request.matterRef)
-          if (root === undefined) return { state: 'refused', code: 'session-workspace-unavailable' }
+          const root = canonicalizeTrustedDirectory(options.trustedWorkspaceRoot(request.matterRef))
+          if (root === null) return { state: 'refused', code: 'session-workspace-unavailable' }
           return openPrepared(request.matterRef, root, request.path)
         }
         if (request.action === 'open-artifact') {
           const artifact = options.artifactOf(request.artifactId)
           if (artifact === undefined) return { state: 'refused', code: 'artifact-unknown' }
-          const root = options.trustedWorkspaceRoot(artifact.matterRef)
-          if (root === undefined) return { state: 'refused', code: 'session-workspace-unavailable' }
+          const root = canonicalizeTrustedDirectory(options.trustedWorkspaceRoot(artifact.matterRef))
+          if (root === null) return { state: 'refused', code: 'session-workspace-unavailable' }
           const path = workspaceRelative(root, artifact.path)
           if (path === null) return { state: 'refused', code: 'excel-source-outside-workspace' }
           return openPrepared(artifact.matterRef, root, path)
         }
-        if (request.action === 'read') return engine.read(request.reviewId)
+        if (request.action === 'read') {
+          if (!('mode' in request)) return engine.read(request.reviewId)
+          if (request.mode === 'list-snapshots') {
+            if (request.workspaceId !== undefined || request.matterRef !== undefined) {
+              const trusted = resolveScopeWorkspace(request.workspaceId, request.matterRef)
+              if (trusted === null) return { state: 'refused', code: 'session-workspace-unavailable' }
+              return engine.listWorkspaceSnapshots({
+                workspaceRoot: trusted,
+                ...(request.path === undefined ? {} : { path: request.path }),
+                ...(request.workspaceId === undefined && request.matterRef !== undefined ? { matterRef: request.matterRef } : {}),
+              })
+            }
+            return engine.listWorkspaceSnapshots({
+              ...(request.path === undefined ? {} : { path: request.path }),
+            })
+          }
+          if (request.mode === 'snapshot-diff') {
+            if (request.workspaceId !== undefined) {
+              const trusted = resolveScopeWorkspace(request.workspaceId, request.matterRef)
+              if (trusted === null) return { state: 'refused', code: 'session-workspace-unavailable' }
+              return engine.readSnapshotDiff(request.snapshotId, { workspaceRoot: trusted })
+            }
+            return engine.readSnapshotDiff(
+              request.snapshotId,
+              request.matterRef === undefined ? undefined : { matterRef: request.matterRef },
+            )
+          }
+          const trusted = resolveScopeWorkspace(request.workspaceId, request.matterRef)
+          if (trusted === null) return { state: 'refused', code: 'session-workspace-unavailable' }
+          return engine.previewWorkbook({ workspaceRoot: trusted, path: request.path })
+        }
         return engine.discard(request.reviewId)
       },
-      excelDiffConfirm: (request) => engine.confirm(request.reviewId, request.admittedMatterRef),
+      excelDiffConfirm: (request) => {
+        if ('reviewId' in request) return engine.confirm(request.reviewId, request.admittedMatterRef)
+        let trustedWorkspaceRoot: string | undefined
+        if (request.workspaceId !== undefined) {
+          const trusted = resolveScopeWorkspace(request.workspaceId, request.admittedMatterRef)
+          if (trusted === null) return { state: 'refused', code: 'session-workspace-unavailable' }
+          trustedWorkspaceRoot = trusted
+        }
+        return engine.rollbackWritebackSnapshot(request.snapshotId, {
+          ...(trustedWorkspaceRoot === undefined && request.admittedMatterRef !== undefined
+            ? { admittedMatterRef: request.admittedMatterRef }
+            : {}),
+          ...(trustedWorkspaceRoot === undefined ? {} : { workspaceRoot: trustedWorkspaceRoot }),
+          ...(request.forceOverwriteConflict === undefined ? {} : { forceOverwriteConflict: request.forceOverwriteConflict }),
+        })
+      },
     },
     windows: () => {
       const current = window.current()

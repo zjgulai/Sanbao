@@ -515,7 +515,90 @@ export type ExcelDiffReadOutcome =
   | { readonly state: 'read', readonly review: ExcelDiffReviewView }
   | { readonly state: 'refused', readonly code: string }
 
-export type ExcelDiffConfirmOutcome =
+export interface ExcelWritebackSnapshotSummary {
+  readonly snapshotId: string
+  readonly reviewId: string
+  readonly matterRef: string
+  readonly path: string
+  readonly createdAt: string
+  readonly writtenAt: string
+  readonly beforeSha256: string
+  readonly afterSha256: string
+  readonly originalSha256: string
+  readonly draftSha256: string
+  readonly currentDiskSha256: string | null
+  readonly beforeBytes: number
+  readonly afterBytes: number
+  readonly changedCellsCount: number
+  readonly diskConflict: boolean
+  readonly undoState: 'available' | 'restored'
+  readonly restoredAt: string | null
+  readonly diffLines: readonly string[]
+}
+
+export interface ExcelSnapshotRowDiff {
+  readonly sheetName: string
+  readonly rowNumber: number
+  readonly cells: readonly ExcelCellChange[]
+}
+
+export interface ExcelWritebackSnapshotDiffView {
+  readonly snapshotId: string
+  readonly reviewId: string
+  readonly matterRef: string
+  readonly path: string
+  readonly createdAt: string
+  readonly beforeSha256: string
+  readonly afterSha256: string
+  readonly currentDiskSha256: string | null
+  readonly diskConflict: boolean
+  readonly undoState: 'available' | 'restored'
+  readonly changedCellsCount: number
+  readonly changes: readonly ExcelCellChange[]
+  readonly rows: readonly ExcelSnapshotRowDiff[]
+  readonly diffLines: readonly string[]
+  readonly truncated: boolean
+}
+
+export interface ExcelWorkbookPreviewCell {
+  readonly value: string
+  readonly formula: string | null
+}
+
+export interface ExcelWorkbookPreviewRow {
+  readonly rowNumber: number
+  readonly cells: Readonly<Record<string, ExcelWorkbookPreviewCell>>
+}
+
+export interface ExcelWorkbookPreviewSheet {
+  readonly name: string
+  readonly columns: readonly string[]
+  readonly rows: readonly ExcelWorkbookPreviewRow[]
+  readonly truncated: boolean
+}
+
+export interface ExcelWorkbookPreviewView {
+  readonly path: string
+  readonly fileName: string
+  readonly sha256: string
+  readonly bytes: number
+  readonly sheets: readonly ExcelWorkbookPreviewSheet[]
+}
+
+export type ExcelDiffSnapshotsOutcome =
+  | { readonly state: 'snapshots-listed', readonly snapshots: readonly ExcelWritebackSnapshotSummary[] }
+  | { readonly state: 'refused', readonly code: string }
+
+export type ExcelDiffSnapshotDiffOutcome =
+  | { readonly state: 'snapshot-diff', readonly diff: ExcelWritebackSnapshotDiffView }
+  | { readonly state: 'refused', readonly code: string }
+
+export type ExcelWorkbookPreviewOutcome =
+  | { readonly state: 'workbook-preview', readonly workbook: ExcelWorkbookPreviewView }
+  | { readonly state: 'unsupported', readonly code: string, readonly side: 'original' }
+  | { readonly state: 'refused', readonly code: string }
+
+export type ExcelDiffWriteOutcome =
   | {
     readonly state: 'written'
     readonly receiptRef: string
@@ -526,18 +609,89 @@ export type ExcelDiffConfirmOutcome =
   }
   | { readonly state: 'refused', readonly code: string }
 
+export type ExcelRollbackOutcome =
+  | {
+    readonly state: 'undone'
+    readonly reviewId: string
+    readonly snapshotId: string
+    readonly path: string
+    readonly restoredSha256: string
+    readonly receiptRef: string
+    readonly restoredAt: string
+    readonly conflictBackupFileName?: string
+  }
+  | {
+    readonly state: 'conflict'
+    readonly code: 'excel-rollback-target-modified'
+    readonly snapshotId: string
+    readonly path: string
+    readonly expectedAfterSha256: string
+    readonly currentDiskSha256: string | null
+  }
+  | { readonly state: 'refused', readonly code: string }
+
+export type ExcelDiffConfirmOutcome = ExcelDiffWriteOutcome | ExcelRollbackOutcome
+
+export type ExcelDiffConfirmRequest =
+  | { readonly reviewId: string }
+  | {
+    readonly action: 'rollback'
+    readonly snapshotId: string
+    readonly forceOverwriteConflict?: boolean
+    readonly workspaceId?: string
+    readonly matterRef?: string
+  }
+
+export type ExcelDiffConfirmPortRequest =
+  | { readonly reviewId: string, readonly admittedMatterRef?: string }
+  | {
+    readonly action: 'rollback'
+    readonly snapshotId: string
+    readonly forceOverwriteConflict?: boolean
+    readonly workspaceId?: string
+    readonly admittedMatterRef?: string
+  }
+
 export type ExcelDiffDiscardOutcome =
   | { readonly state: 'discarded' }
   | { readonly state: 'refused', readonly code: string }
 
-/** T-W3-04: the four local-system review acts, parsed once by the route and passed whole to the
- *  one local-system runner. `confirm` is deliberately not here: it is the protected write. */
+/** T-W3-04 + TKT-F4-04: the four local-system review acts, parsed once by the route and passed
+ *  whole to the one local-system runner. `confirm` / `rollback` stay on the protected write route. */
 export type ExcelDiffLocalRequest =
   | { readonly action: 'open', readonly matterRef: string, readonly path: string }
   | { readonly action: 'open-artifact', readonly artifactId: string }
-  | { readonly action: 'read' | 'discard', readonly reviewId: string }
+  | { readonly action: 'read', readonly reviewId: string }
+  | {
+    readonly action: 'read'
+    readonly mode: 'list-snapshots'
+    readonly workspaceId?: string
+    readonly path?: string
+    readonly matterRef?: string
+  }
+  | {
+    readonly action: 'read'
+    readonly mode: 'snapshot-diff'
+    readonly snapshotId: string
+    readonly workspaceId?: string
+    readonly matterRef?: string
+  }
+  | {
+    readonly action: 'read'
+    readonly mode: 'preview-workbook'
+    readonly path: string
+    readonly workspaceId?: string
+    readonly matterRef?: string
+  }
+  | { readonly action: 'discard', readonly reviewId: string }
 
-export type ExcelDiffLocalOutcome = ExcelDiffOpenOutcome | ExcelDiffReadOutcome | ExcelDiffDiscardOutcome
+export type ExcelDiffLocalOutcome =
+  | ExcelDiffOpenOutcome
+  | ExcelDiffReadOutcome
+  | ExcelDiffSnapshotsOutcome
+  | ExcelDiffSnapshotDiffOutcome
+  | ExcelWorkbookPreviewOutcome
+  | ExcelDiffDiscardOutcome
 
 /** SAGE-W4-03: the snapshot shape the clipper hands to main for archiving. Single home —
  *  `MatterClipperCapsule` (renderer) and `matter-clipper-window.ts` (main) both `import type` it
@@ -5338,7 +5492,7 @@ export interface ServiceProviders {
   /** T-W3-04: the isolated spreadsheet review. The local runner admits open/read/discard; confirm
    *  is the one protected-effect write and runs the session-core precheck in composition. */
   readonly excelDiffReview: (request: ExcelDiffLocalRequest) => Promise<Response>
-  readonly confirmExcelDiff: (request: { readonly reviewId: string }) => Promise<Response>
+  readonly confirmExcelDiff: (request: ExcelDiffConfirmRequest) => Promise<Response>
   /** Ticket 029: matter administration — one archive, one restore, one batch, one rename. */
   readonly archiveMatter: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => Promise<Response>
   readonly restoreMatter: (request: { readonly matterRef: string }) => Promise<Response>

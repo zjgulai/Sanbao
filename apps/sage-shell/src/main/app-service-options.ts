@@ -1,5 +1,5 @@
 import type { CloudCommerceRequest } from '../appservice/cloud-commerce-contracts.js'
-import type { StorefrontDraftOutcome, StorefrontDraftRequest } from '../appservice/contracts.js'
+import type { ExcelDiffConfirmPortRequest, StorefrontDraftOutcome, StorefrontDraftRequest } from '../appservice/contracts.js'
 /** The single options contract for every provider the app-service assembly wires.
  *  Lifted out of app-service.ts under the ADR-0426 2000-line ceiling: the runner bodies and
  *  their admission contracts stay pinned in the assembly module; the options surface they read
@@ -456,7 +456,7 @@ export interface SageAppServiceOptions {
   readonly editDraftWriteback?: (request: { readonly draftId: string, readonly confirmationId?: string, readonly action?: 'undo', readonly matterRef?: string }) => Promise<EditDraftWritebackOutcome>
   /** T-W3-04: the device-local review acts and the protected confirm port. */
   readonly excelDiffLocal?: (request: ExcelDiffLocalRequest) => ExcelDiffLocalOutcome
-  readonly excelDiffConfirm?: (request: { readonly reviewId: string, readonly admittedMatterRef?: string }) => ExcelDiffConfirmOutcome
+  readonly excelDiffConfirm?: (request: ExcelDiffConfirmPortRequest) => ExcelDiffConfirmOutcome
   readonly editDraftScope?: (draftId: string) => { readonly matterRef: string, readonly workspaceRoot: string } | undefined
   readonly sideChatScope?: (sideChatId: string) => { readonly matterRef: string } | undefined
   readonly matterAdmin?: () => MatterAdminStatus

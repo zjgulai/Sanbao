@@ -263,4 +263,81 @@ describe('WSX-03 WorkspaceDetailView, WorkspaceTasksTab & WorkspaceFilesTab', ()
     expect(onNewTaskInWorkspace).toHaveBeenCalledWith('ws-de', 'Amazon DE')
     expect(onBackToOverview).toHaveBeenCalledTimes(1)
   })
+
+  it('forwards Excel UndoWritebackStack snapshots and conflict confirmation prompt into 16c WorkspaceFilesTab', async () => {
+    const onRollback = vi.fn(async (_id: string, opts?: { readonly forceOverwriteConflict?: boolean }) => {
+      if (opts?.forceOverwriteConflict === true) return { ok: true as const, receiptRef: 'xlsx-undo-forced' }
+      return {
+        ok: false as const,
+        conflict: true,
+        code: 'excel-rollback-target-modified',
+        expectedAfterSha256: 'sha256:bbbb11112222',
+        currentDiskSha256: 'sha256:cccc33334444',
+      }
+    })
+    const listFiles = vi.fn(async () => ({
+      state: 'read' as const,
+      truncated: false,
+      entries: [{ name: 'margin.xlsx', path: 'margin.xlsx' }],
+    }))
+
+    const root = await mount(createElement(WorkspaceDetailView, {
+      entry,
+      activeTab: 'files',
+      onSelectTab: vi.fn(),
+      onBackToOverview: vi.fn(),
+      onNewTaskInWorkspace: vi.fn(),
+      onEditWorkspace: vi.fn(),
+      onRemoveWorkspace: vi.fn(),
+      matterList,
+      matterLinks,
+      activeMatterRef: 'm-de-1',
+      onOpenMatter: vi.fn(),
+      listFiles,
+      excelSnapshots: [{
+        snapshotId: 'snap-16c-1',
+        reviewId: 'snap-16c-1',
+        path: 'margin.xlsx',
+        createdAt: '2026-12-20T12:00:00.000Z',
+        writtenAt: '2026-12-20T12:00:00.000Z',
+        beforeSha256: 'sha256:aaaa00001111',
+        afterSha256: 'sha256:bbbb11112222',
+        originalSha256: 'sha256:aaaa00001111',
+        draftSha256: 'sha256:bbbb11112222',
+        changedCellsCount: 3,
+        diskConflict: true,
+        undoState: 'available',
+        diffLines: ['Sheet1!B2: 0.25 -> 0.18 (-0.07)'],
+      }],
+      onRollbackExcelSnapshot: onRollback,
+    }))
+    await act(async () => { await Promise.resolve() })
+
+    const stack = root.querySelector('section[aria-label="撤销写回堆栈"]')!
+    expect(stack.textContent).toContain('1 条可回滚')
+
+    await act(async () => {
+      stack.querySelector<HTMLButtonElement>('button[aria-label="切换撤销写回堆栈"]')?.click()
+    })
+    expect(stack.textContent).toContain('磁盘已被外部修改')
+
+    await act(async () => {
+      stack.querySelector<HTMLButtonElement>('button[aria-label="一键回滚 margin.xlsx"]')?.click()
+    })
+    await act(async () => { await Promise.resolve() })
+    expect(onRollback).toHaveBeenCalledTimes(1)
+    expect(onRollback).toHaveBeenNthCalledWith(1, 'snap-16c-1')
+    const conflictAlert = stack.querySelector('[aria-label="回滚冲突确认 margin.xlsx"]')
+    expect(conflictAlert).not.toBeNull()
+    expect(conflictAlert?.textContent).toContain('bbbb11112222')
+    expect(conflictAlert?.textContent).toContain('cccc33334444')
+
+    await act(async () => {
+      stack.querySelector<HTMLButtonElement>('button[aria-label="确认覆盖并回滚 margin.xlsx"]')?.click()
+    })
+    await act(async () => { await Promise.resolve() })
+    expect(onRollback).toHaveBeenNthCalledWith(2, 'snap-16c-1', { forceOverwriteConflict: true })
+    expect(listFiles).toHaveBeenCalledTimes(2)
+    expect(stack.textContent).toContain('已全部回滚（1）')
+  })
 })

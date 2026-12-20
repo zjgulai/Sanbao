@@ -1,7 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
+import type { ExcelDiffSnapshotDiffOutcome } from '../../../../appservice/contracts.js'
 import type { DesktopMatterLinks, DesktopMatterList, DesktopReadoutKnowledge, DesktopWorkspaceEntry } from '../client/client.js'
 import type { DesktopEditDraftSlot } from '../composer/edit-drafts.js'
+import {
+  listDesktopExcelWritebackSnapshots,
+  readDesktopExcelSnapshotDiff,
+  rollbackDesktopExcelSnapshot,
+  type ExcelRollbackActionResult,
+} from '../composer/excel-diff.js'
 import type { listDesktopFileCandidates } from '../composer/files.js'
 import { Button, IconButton } from '../ui/button.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
@@ -9,6 +16,7 @@ import { useDesktopCopy } from '../ui/i18n.js'
 import { Icon } from '../ui/icons.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
+import type { ExcelWritebackSnapshotView } from './undo-writeback-stack.js'
 import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
 import { WorkspaceFilesTab } from './workspace-files-tab.js'
 import { WorkspaceKpiStrip } from './workspace-kpi-strip.js'
@@ -38,6 +46,12 @@ export interface WorkspaceDetailViewProps {
   readonly tasksNotice?: string
   readonly listFiles?: typeof listDesktopFileCandidates
   readonly editDrafts?: DesktopEditDraftSlot
+  readonly excelSnapshots?: readonly ExcelWritebackSnapshotView[]
+  readonly onReadExcelSnapshotDiff?: (snapshotId: string) => Promise<ExcelDiffSnapshotDiffOutcome>
+  readonly onRollbackExcelSnapshot?: (
+    reviewId: string,
+    options?: { readonly forceOverwriteConflict?: boolean },
+  ) => Promise<ExcelRollbackActionResult>
   readonly matterSelected?: boolean
   readonly onDraftsChanged?: () => void
 }
@@ -70,6 +84,9 @@ export function WorkspaceDetailView({
   tasksNotice,
   listFiles,
   editDrafts,
+  excelSnapshots,
+  onReadExcelSnapshotDiff,
+  onRollbackExcelSnapshot,
   matterSelected,
   onDraftsChanged,
 }: WorkspaceDetailViewProps): ReactNode {
@@ -77,12 +94,98 @@ export function WorkspaceDetailView({
   const [copied, setCopied] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [ruleCount, setRuleCount] = useState<number | null>(null)
+  const [loadedExcelSnapshots, setLoadedExcelSnapshots] = useState<readonly ExcelWritebackSnapshotView[]>([])
+  const [excelSnapshotsLoaded, setExcelSnapshotsLoaded] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const tone = workspaceTone(entry.color)
 
+  const resolvedWorkspaceMatterRef = (() => {
+    if (activeMatterRef !== undefined && activeMatterRef !== null) {
+      if (matterLinks?.state !== 'read') return activeMatterRef
+      if (matterLinks.links.some((link) => link.matterRef === activeMatterRef && link.workspaceRef === entry.workspaceId)) {
+        return activeMatterRef
+      }
+    }
+    if (matterLinks?.state === 'read') {
+      return matterLinks.links.find((link) => link.workspaceRef === entry.workspaceId && link.isDefault)?.matterRef
+        ?? matterLinks.links.find((link) => link.workspaceRef === entry.workspaceId)?.matterRef
+    }
+    return activeMatterRef ?? undefined
+  })()
+
+  const refreshExcelSnapshots = useCallback(async (): Promise<void> => {
+    if (excelSnapshots !== undefined) return
+    const outcome = await listDesktopExcelWritebackSnapshots({
+      workspaceId: entry.workspaceId,
+      ...(resolvedWorkspaceMatterRef === undefined ? {} : { matterRef: resolvedWorkspaceMatterRef }),
+    })
+    if (outcome.state === 'snapshots-listed') {
+      setLoadedExcelSnapshots(outcome.snapshots)
+      setExcelSnapshotsLoaded(true)
+    }
+  }, [excelSnapshots, entry.workspaceId, resolvedWorkspaceMatterRef])
+
   useEffect(() => {
     setRuleCount(null)
+    setLoadedExcelSnapshots([])
+    setExcelSnapshotsLoaded(false)
   }, [entry.workspaceId])
+
+  useEffect(() => {
+    if (activeTab !== 'files') return
+    void refreshExcelSnapshots()
+  }, [activeTab, refreshExcelSnapshots])
+
+  const handleReadExcelSnapshotDiff = useCallback(
+    (snapshotId: string): Promise<ExcelDiffSnapshotDiffOutcome> => {
+      if (onReadExcelSnapshotDiff !== undefined) return onReadExcelSnapshotDiff(snapshotId)
+      return readDesktopExcelSnapshotDiff({
+        snapshotId,
+        workspaceId: entry.workspaceId,
+        ...(resolvedWorkspaceMatterRef === undefined ? {} : { matterRef: resolvedWorkspaceMatterRef }),
+      })
+    },
+    [onReadExcelSnapshotDiff, entry.workspaceId, resolvedWorkspaceMatterRef],
+  )
+
+  const handleRollbackExcelSnapshot = useCallback(
+    async (
+      snapshotId: string,
+      options?: { readonly forceOverwriteConflict?: boolean },
+    ): Promise<ExcelRollbackActionResult> => {
+      if (onRollbackExcelSnapshot !== undefined) {
+        return options?.forceOverwriteConflict === true
+          ? onRollbackExcelSnapshot(snapshotId, options)
+          : onRollbackExcelSnapshot(snapshotId)
+      }
+      const outcome = await rollbackDesktopExcelSnapshot({
+        snapshotId,
+        ...(options?.forceOverwriteConflict === undefined ? {} : { forceOverwriteConflict: options.forceOverwriteConflict }),
+        workspaceId: entry.workspaceId,
+        ...(resolvedWorkspaceMatterRef === undefined ? {} : { matterRef: resolvedWorkspaceMatterRef }),
+      })
+      if (outcome.state === 'undone') {
+        void refreshExcelSnapshots()
+        return {
+          ok: true,
+          receiptRef: outcome.receiptRef,
+          restoredSha256: outcome.restoredSha256,
+          ...(outcome.conflictBackupFileName === undefined ? {} : { conflictBackupFileName: outcome.conflictBackupFileName }),
+        }
+      }
+      if (outcome.state === 'conflict') {
+        return {
+          ok: false,
+          conflict: true,
+          code: outcome.code,
+          expectedAfterSha256: outcome.expectedAfterSha256,
+          currentDiskSha256: outcome.currentDiskSha256,
+        }
+      }
+      return { ok: false, code: outcome.code }
+    },
+    [onRollbackExcelSnapshot, entry.workspaceId, resolvedWorkspaceMatterRef, refreshExcelSnapshots],
+  )
 
   useEffect(() => {
     if (!menuOpen) return undefined
@@ -245,10 +348,15 @@ export function WorkspaceDetailView({
           <WorkspaceFilesTab
             workspaceRoot={entry.path}
             workspaceId={entry.workspaceId}
+            excelSnapshots={excelSnapshots ?? loadedExcelSnapshots}
+            excelSnapshotsLoaded={excelSnapshots !== undefined || excelSnapshotsLoaded}
+            onReadExcelSnapshotDiff={handleReadExcelSnapshotDiff}
+            onRollbackExcelSnapshot={handleRollbackExcelSnapshot}
+            onRefreshExcelSnapshots={() => { void refreshExcelSnapshots() }}
             {...(listFiles === undefined ? {} : { listFiles })}
             {...(editDrafts === undefined ? {} : { editDrafts })}
             {...(matterSelected === undefined ? {} : { matterSelected })}
-            {...(activeMatterRef === undefined || activeMatterRef === null ? {} : { matterRef: activeMatterRef })}
+            {...(resolvedWorkspaceMatterRef === undefined ? {} : { matterRef: resolvedWorkspaceMatterRef })}
             {...(onDraftsChanged === undefined ? {} : { onDraftsChanged })}
           />
         )}

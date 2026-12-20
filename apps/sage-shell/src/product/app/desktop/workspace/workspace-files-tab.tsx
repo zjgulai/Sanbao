@@ -1,5 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
+import type {
+  ExcelDiffSnapshotDiffOutcome,
+  ExcelWorkbookPreviewView,
+} from '../../../../appservice/contracts.js'
 import { EditDraftsSection } from '../composer/edit-drafts-view.js'
 import { createDesktopEditDraft, type DesktopEditDraftSlot } from '../composer/edit-drafts.js'
 import {
@@ -12,7 +16,14 @@ import { Icon } from '../ui/icons.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
-import { openDesktopExcelDiff } from '../composer/excel-diff.js'
+import {
+  listDesktopExcelWritebackSnapshots,
+  openDesktopExcelDiff,
+  previewDesktopExcelWorkbook,
+  readDesktopExcelSnapshotDiff,
+  rollbackDesktopExcelSnapshot,
+  type ExcelRollbackActionResult,
+} from '../composer/excel-diff.js'
 import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
 import { UndoWritebackStack, type ExcelWritebackSnapshotView } from './undo-writeback-stack.js'
 import { StorefrontDraftSection } from './storefront-draft-section.js'
@@ -23,7 +34,13 @@ export interface WorkspaceFilesTabProps {
   readonly listFiles?: typeof listDesktopFileCandidates
   readonly editDrafts?: DesktopEditDraftSlot
   readonly excelSnapshots?: readonly ExcelWritebackSnapshotView[]
-  readonly onRollbackExcelSnapshot?: (reviewId: string) => Promise<{ readonly ok: boolean; readonly receiptRef?: string; readonly code?: string }>
+  readonly excelSnapshotsLoaded?: boolean
+  readonly onReadExcelSnapshotDiff?: (snapshotId: string) => Promise<ExcelDiffSnapshotDiffOutcome>
+  readonly onRollbackExcelSnapshot?: (
+    reviewId: string,
+    options?: { readonly forceOverwriteConflict?: boolean },
+  ) => Promise<ExcelRollbackActionResult>
+  readonly onRefreshExcelSnapshots?: () => void
   readonly matterSelected?: boolean
   readonly matterRef?: string
   readonly defaultUndoStackOpen?: boolean
@@ -58,6 +75,14 @@ interface FilePreviewState {
   readonly error: string | null
 }
 
+interface XlsxPreviewState {
+  readonly name: string
+  readonly path: string
+  readonly workbook: ExcelWorkbookPreviewView | null
+  readonly loading: boolean
+  readonly error: string | null
+}
+
 function isDirectoryEntry(entry: DesktopFileCandidate): boolean {
   return entry.name.endsWith('/') || entry.path.endsWith('/')
 }
@@ -69,7 +94,10 @@ export function WorkspaceFilesTab({
   listFiles = listDesktopFileCandidates,
   editDrafts,
   excelSnapshots,
+  excelSnapshotsLoaded,
+  onReadExcelSnapshotDiff,
   onRollbackExcelSnapshot,
+  onRefreshExcelSnapshots,
   matterSelected = false,
   matterRef,
   defaultUndoStackOpen = false,
@@ -86,6 +114,28 @@ export function WorkspaceFilesTab({
   const [draftActionBusy, setDraftActionBusy] = useState<string | null>(null)
   const [draftActionNote, setDraftActionNote] = useState<string | null>(null)
   const [preview, setPreview] = useState<FilePreviewState | null>(null)
+  const [xlsxPreview, setXlsxPreview] = useState<XlsxPreviewState | null>(null)
+  const [autoExcelSnapshots, setAutoExcelSnapshots] = useState<readonly ExcelWritebackSnapshotView[]>([])
+  const [autoExcelLoaded, setAutoExcelLoaded] = useState(false)
+
+  const reloadAutoExcelSnapshots = useCallback(async (): Promise<void> => {
+    if (excelSnapshots !== undefined) return
+    if (workspaceId === undefined && matterRef === undefined) return
+    const res = await listDesktopExcelWritebackSnapshots({
+      ...(workspaceId === undefined ? {} : { workspaceId }),
+      ...(matterRef === undefined ? {} : { matterRef }),
+    })
+    if (res.state === 'snapshots-listed') {
+      setAutoExcelSnapshots(res.snapshots)
+      setAutoExcelLoaded(true)
+    }
+  }, [excelSnapshots, workspaceId, matterRef])
+
+  useEffect(() => {
+    setAutoExcelSnapshots([])
+    setAutoExcelLoaded(false)
+    void reloadAutoExcelSnapshots()
+  }, [workspaceRoot, reloadAutoExcelSnapshots])
 
   const loadPreviewPage = async (referenceId: string, name: string, path: string, version: string, offset: number): Promise<void> => {
     setPreview((prev) => ({
@@ -151,17 +201,51 @@ export function WorkspaceFilesTab({
     })
   }
 
+  const loadXlsxPreview = async (name: string, path: string): Promise<'handled' | 'fallback'> => {
+    if (workspaceId === undefined && matterRef === undefined) return 'fallback'
+    const outcome = await previewDesktopExcelWorkbook({
+      path,
+      ...(workspaceId === undefined ? {} : { workspaceId }),
+      ...(matterRef === undefined ? {} : { matterRef }),
+    })
+    if (outcome.state === 'workbook-preview') {
+      setPreview(null)
+      setXlsxPreview({ name, path, workbook: outcome.workbook, loading: false, error: null })
+      return 'handled'
+    }
+    if (outcome.state === 'unsupported') {
+      setPreview(null)
+      setXlsxPreview({ name, path, workbook: null, loading: false, error: excelDiffRefusalText(outcome.code) })
+      return 'handled'
+    }
+    if (outcome.code !== 'excel-diff-request-failed') {
+      setPreview(null)
+      setXlsxPreview({ name, path, workbook: null, loading: false, error: excelDiffRefusalText(outcome.code) })
+      return 'handled'
+    }
+    return 'fallback'
+  }
+
+  const loadTextReferencePreview = async (name: string, path: string): Promise<void> => {
+    const refRes = await createDesktopFileReference(workspaceRoot, path)
+    if (refRes.kind !== 'created') {
+      setDraftActionNote(refRes.kind === 'unknown' ? '读取文件引用超时，请重试。' : explainRefusal('无法预览该文件', refRes.code))
+      return
+    }
+    setXlsxPreview(null)
+    await loadPreviewPage(refRes.reference.referenceId, name, path, refRes.reference.version, 1)
+  }
+
   const openFilePreview = async (entry: DesktopFileCandidate): Promise<void> => {
     if (draftActionBusy !== null) return
     setDraftActionBusy(`preview:${entry.path}`)
     setDraftActionNote(null)
     try {
-      const refRes = await createDesktopFileReference(workspaceRoot, entry.path)
-      if (refRes.kind !== 'created') {
-        setDraftActionNote(refRes.kind === 'unknown' ? '读取文件引用超时，请重试。' : explainRefusal('无法预览该文件', refRes.code))
-        return
+      if (entry.name.toLowerCase().endsWith('.xlsx')) {
+        const res = await loadXlsxPreview(entry.name, entry.path)
+        if (res === 'handled') return
       }
-      await loadPreviewPage(refRes.reference.referenceId, entry.name, entry.path, refRes.reference.version, 1)
+      await loadTextReferencePreview(entry.name, entry.path)
     } finally {
       setDraftActionBusy(null)
     }
@@ -246,15 +330,71 @@ export function WorkspaceFilesTab({
     void loadDirectory('')
   }, [workspaceRoot, listFiles])
 
+  const effectiveExcelSnapshots = excelSnapshots ?? autoExcelSnapshots
+  const effectiveExcelLoaded = excelSnapshotsLoaded ?? (excelSnapshots !== undefined || autoExcelLoaded)
+  const effectiveReadSnapshotDiff = onReadExcelSnapshotDiff ?? (
+    workspaceId !== undefined || matterRef !== undefined
+      ? (snapshotId: string) => readDesktopExcelSnapshotDiff({
+        snapshotId,
+        ...(workspaceId === undefined ? {} : { workspaceId }),
+        ...(matterRef === undefined ? {} : { matterRef }),
+      })
+      : undefined
+  )
+  const effectiveRollbackExcel = onRollbackExcelSnapshot ?? (
+    workspaceId !== undefined || matterRef !== undefined
+      ? async (snapshotId: string, opts?: { readonly forceOverwriteConflict?: boolean }): Promise<ExcelRollbackActionResult> => {
+        const res = await rollbackDesktopExcelSnapshot({
+          snapshotId,
+          ...(opts?.forceOverwriteConflict === undefined ? {} : { forceOverwriteConflict: opts.forceOverwriteConflict }),
+          ...(workspaceId === undefined ? {} : { workspaceId }),
+          ...(matterRef === undefined ? {} : { matterRef }),
+        })
+        if (res.state === 'undone') {
+          return {
+            ok: true,
+            receiptRef: res.receiptRef,
+            restoredSha256: res.restoredSha256,
+            ...(res.conflictBackupFileName === undefined ? {} : { conflictBackupFileName: res.conflictBackupFileName }),
+          }
+        }
+        if (res.state === 'conflict') {
+          return {
+            ok: false,
+            conflict: true,
+            code: res.code,
+            expectedAfterSha256: res.expectedAfterSha256,
+            currentDiskSha256: res.currentDiskSha256,
+          }
+        }
+        return { ok: false, code: res.code }
+      }
+      : undefined
+  )
+
+  const handleExcelRolledBack = (): void => {
+    void loadDirectory(currentPath)
+    if (onRefreshExcelSnapshots !== undefined) onRefreshExcelSnapshots()
+    else void reloadAutoExcelSnapshots()
+    if (xlsxPreview !== null) {
+      void loadXlsxPreview(xlsxPreview.name, xlsxPreview.path)
+    } else if (preview !== null) {
+      void loadTextReferencePreview(preview.name, preview.path)
+    }
+  }
+
   const segments = currentPath === '' ? [] : currentPath.split('/')
 
   return (
     <div className="ws-files-panel" aria-label="工作区文件与草稿">
       <UndoWritebackStack
         defaultOpen={defaultUndoStackOpen}
+        excelSnapshots={effectiveExcelSnapshots}
+        excelSnapshotsLoaded={effectiveExcelLoaded}
+        onExcelRolledBack={handleExcelRolledBack}
         {...(editDrafts === undefined ? {} : { slot: editDrafts })}
-        {...(excelSnapshots === undefined ? {} : { excelSnapshots })}
-        {...(onRollbackExcelSnapshot === undefined ? {} : { onRollbackExcelSnapshot })}
+        {...(effectiveReadSnapshotDiff === undefined ? {} : { onReadExcelSnapshotDiff: effectiveReadSnapshotDiff })}
+        {...(effectiveRollbackExcel === undefined ? {} : { onRollbackExcelSnapshot: effectiveRollbackExcel })}
         {...(onDraftsChanged === undefined ? {} : { onChanged: onDraftsChanged })}
       />
       {workspaceId === undefined ? null : <StorefrontDraftSection workspaceId={workspaceId} />}
@@ -398,6 +538,78 @@ export function WorkspaceFilesTab({
               </button>
               <button type="button" className="text-button" aria-label="关闭文件预览"
                 onClick={() => setPreview(null)}>
+                关闭预览
+              </button>
+            </div>
+          </section>
+        )}
+
+        {xlsxPreview === null ? null : (
+          <section className="ws-file-preview" aria-label="文件只读预览">
+            <div className="sage-chat-card-head">
+              <strong>
+                {xlsxPreview.path}
+                {xlsxPreview.workbook === null ? '' : (
+                  <>
+                    {' · 版本 '}
+                    <code>{xlsxPreview.workbook.sha256.replace(/^sha256:/u, '').slice(0, 12)}</code>
+                  </>
+                )}
+              </strong>
+              <span className="page-note">
+                {xlsxPreview.workbook === null
+                  ? '只读表格预览'
+                  : `只读表格 · ${String(xlsxPreview.workbook.sheets.length)} 张工作表 · ${String(xlsxPreview.workbook.bytes)} B`}
+              </span>
+            </div>
+            {xlsxPreview.error !== null ? (
+              <p className="workspace-note" role="alert">{xlsxPreview.error}</p>
+            ) : xlsxPreview.loading || xlsxPreview.workbook === null ? (
+              <p className="workspace-note" role="status">正在读取表格内容…</p>
+            ) : (
+              xlsxPreview.workbook.sheets.map((sheet) => (
+                <div key={sheet.name} className="ws-xlsx-sheet-wrap">
+                  <strong className="page-note">{sheet.name}</strong>
+                  {sheet.rows.length === 0 ? (
+                    <p className="workspace-note" role="status">（工作表为空）</p>
+                  ) : (
+                    <table className="ws-xlsx-preview-table" aria-label={`工作表只读预览 ${sheet.name}`}>
+                      <thead>
+                        <tr>
+                          <th scope="col">#</th>
+                          {sheet.columns.map((col) => <th key={col} scope="col">{col}</th>)}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sheet.rows.map((row) => (
+                          <tr key={row.rowNumber}>
+                            <th scope="row">{row.rowNumber}</th>
+                            {sheet.columns.map((col) => {
+                              const cell = row.cells[col]
+                              return (
+                                <td key={col}>
+                                  {cell === undefined
+                                    ? ''
+                                    : `${cell.value}${cell.formula !== null ? ` (=${cell.formula})` : ''}`}
+                                </td>
+                              )
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  {sheet.truncated ? <p className="page-note">…（仅预览前 80 行 / 20 列）</p> : null}
+                </div>
+              ))
+            )}
+            <div className="control-actions">
+              <button
+                type="button"
+                className="text-button"
+                aria-label="关闭文件预览"
+                onClick={() => setXlsxPreview(null)}
+              >
                 关闭预览
               </button>
             </div>

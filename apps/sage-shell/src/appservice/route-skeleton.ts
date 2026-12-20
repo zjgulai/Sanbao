@@ -15,6 +15,8 @@ import type {
   BusinessActionIntentV1,
   CompanionBrowserBounds,
   DisplayPreferenceValues,
+  ExcelDiffConfirmRequest,
+  ExcelDiffLocalRequest,
   ExternalLinkRouteRequest,
   InputSelectionKind,
   NotificationWriteRequest,
@@ -3957,15 +3959,12 @@ function parseMatterAdminRequest(body: string):
   return undefined
 }
 
-/** T-W3-04: one bounded grammar for the isolated spreadsheet review. Every action names its
- *  exact members; a path is workspace-relative text, never an absolute path. */
+/** T-W3-04 + TKT-F4-04: one bounded grammar for the isolated spreadsheet review and its
+ *  UndoWritebackStack snapshot reads / byte-exact rollback. */
 const EXCEL_REVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
+const EXCEL_SNAPSHOT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{3,127}$/u
 
-function parseExcelDiffRequest(body: string):
-  | { readonly action: 'open', readonly matterRef: string, readonly path: string }
-  | { readonly action: 'open-artifact', readonly artifactId: string }
-  | { readonly action: 'read' | 'discard', readonly reviewId: string }
-  | undefined {
+function parseExcelDiffRequest(body: string): ExcelDiffLocalRequest | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
@@ -3983,23 +3982,92 @@ function parseExcelDiffRequest(body: string):
     if (!boundedText(record.artifactId, 256)) return undefined
     return { action: 'open-artifact', artifactId: record.artifactId }
   }
-  if (record.action === 'read' || record.action === 'discard') {
+  if (record.action === 'discard') {
     if (keys.length !== 2 || !keys.every((key) => ['action', 'reviewId'].includes(key))) return undefined
     if (typeof record.reviewId !== 'string' || !EXCEL_REVIEW_ID.test(record.reviewId)) return undefined
-    return { action: record.action, reviewId: record.reviewId }
+    return { action: 'discard', reviewId: record.reviewId }
+  }
+  if (record.action === 'read') {
+    if (record.mode === undefined) {
+      if (keys.length !== 2 || !keys.every((key) => ['action', 'reviewId'].includes(key))) return undefined
+      if (typeof record.reviewId !== 'string' || !EXCEL_REVIEW_ID.test(record.reviewId)) return undefined
+      return { action: 'read', reviewId: record.reviewId }
+    }
+    if (record.mode === 'list-snapshots') {
+      if (!keys.every((key) => ['action', 'mode', 'workspaceId', 'path', 'matterRef'].includes(key))) return undefined
+      if (record.workspaceId !== undefined && !boundedText(record.workspaceId, 256)) return undefined
+      if (record.path !== undefined && !boundedText(record.path, 512)) return undefined
+      if (record.matterRef !== undefined && !boundedText(record.matterRef, 256)) return undefined
+      return {
+        action: 'read',
+        mode: 'list-snapshots',
+        ...(record.workspaceId === undefined ? {} : { workspaceId: record.workspaceId }),
+        ...(record.path === undefined ? {} : { path: record.path }),
+        ...(record.matterRef === undefined ? {} : { matterRef: record.matterRef }),
+      }
+    }
+    if (record.mode === 'snapshot-diff') {
+      if (!keys.every((key) => ['action', 'mode', 'snapshotId', 'workspaceId', 'matterRef'].includes(key))) return undefined
+      if (typeof record.snapshotId !== 'string' || !EXCEL_SNAPSHOT_ID.test(record.snapshotId)) return undefined
+      if (record.workspaceId !== undefined && !boundedText(record.workspaceId, 256)) return undefined
+      if (record.matterRef !== undefined && !boundedText(record.matterRef, 256)) return undefined
+      return {
+        action: 'read',
+        mode: 'snapshot-diff',
+        snapshotId: record.snapshotId,
+        ...(record.workspaceId === undefined ? {} : { workspaceId: record.workspaceId }),
+        ...(record.matterRef === undefined ? {} : { matterRef: record.matterRef }),
+      }
+    }
+    if (record.mode === 'preview-workbook') {
+      if (!keys.every((key) => ['action', 'mode', 'workspaceId', 'path', 'matterRef'].includes(key))) return undefined
+      if (!boundedText(record.path, 512)) return undefined
+      if (record.workspaceId === undefined && record.matterRef === undefined) return undefined
+      if (record.workspaceId !== undefined && !boundedText(record.workspaceId, 256)) return undefined
+      if (record.matterRef !== undefined && !boundedText(record.matterRef, 256)) return undefined
+      return {
+        action: 'read',
+        mode: 'preview-workbook',
+        path: record.path,
+        ...(record.workspaceId === undefined ? {} : { workspaceId: record.workspaceId }),
+        ...(record.matterRef === undefined ? {} : { matterRef: record.matterRef }),
+      }
+    }
   }
   return undefined
 }
 
-function parseExcelDiffConfirmRequest(body: string): { readonly reviewId: string } | undefined {
+function parseExcelDiffConfirmRequest(body: string): ExcelDiffConfirmRequest | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
-  if (keys.length !== 1 || keys[0] !== 'reviewId') return undefined
-  if (typeof record.reviewId !== 'string' || !EXCEL_REVIEW_ID.test(record.reviewId)) return undefined
-  return { reviewId: record.reviewId }
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  if (keys.length === 1 && keys[0] === 'reviewId') {
+    if (typeof record.reviewId !== 'string' || !EXCEL_REVIEW_ID.test(record.reviewId)) return undefined
+    return { reviewId: record.reviewId }
+  }
+  const hasRollbackId = record.rollbackSnapshotId !== undefined
+  const hasRollbackAction = record.action === 'rollback'
+  if (!hasRollbackId && !hasRollbackAction) return undefined
+  const allowedKeys = hasRollbackId
+    ? ['rollbackSnapshotId', 'forceOverwriteConflict', 'workspaceId', 'matterRef']
+    : ['action', 'snapshotId', 'forceOverwriteConflict', 'workspaceId', 'matterRef']
+  if (!keys.every((key) => allowedKeys.includes(key))) return undefined
+  const rawSnapshotId = hasRollbackId ? record.rollbackSnapshotId : record.snapshotId
+  if (typeof rawSnapshotId !== 'string' || !EXCEL_SNAPSHOT_ID.test(rawSnapshotId)) return undefined
+  if (record.forceOverwriteConflict !== undefined && typeof record.forceOverwriteConflict !== 'boolean') return undefined
+  if (record.workspaceId !== undefined && !boundedText(record.workspaceId, 256)) return undefined
+  if (record.matterRef !== undefined && !boundedText(record.matterRef, 256)) return undefined
+  return {
+    action: 'rollback',
+    snapshotId: rawSnapshotId,
+    ...(record.forceOverwriteConflict === undefined ? {} : { forceOverwriteConflict: record.forceOverwriteConflict }),
+    ...(record.workspaceId === undefined ? {} : { workspaceId: record.workspaceId }),
+    ...(record.matterRef === undefined ? {} : { matterRef: record.matterRef }),
+  }
 }
 
 /** Figma expert directory: one route per object, named actions, exact members per act. */

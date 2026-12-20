@@ -30,6 +30,17 @@ const REFUSAL_TEXT: Readonly<Record<string, string>> = {
   'xlsx-no-sheets': '工作簿里没有可读取的工作表。',
   'excel-diff-request-failed': '本机审查服务没有返回结果，请重试。',
   'excel-diff-confirm-failed': '确认写回没有完成；原文件保持原样。',
+  'excel-source-symlink': '目标文件是符号链接，已拒绝写入。',
+  'excel-backup-failed': '无法保存保护备份，已中止写盘；原文件保持当前状态。',
+  'excel-backup-tampered': '写前备份指纹核对未通过，已拒绝回滚；原文件保持当前状态。',
+  'backup-missing': '写前备份文件不存在，已拒绝回滚；原文件保持当前状态。',
+  'backup-corrupted': '写前备份指纹核对未通过，已拒绝回滚；原文件保持当前状态。',
+  'excel-snapshot-missing': '找不到对应的写回快照记录。',
+  'excel-snapshot-invalid': '写回快照记录不完整，已拒绝回滚。',
+  'excel-snapshot-already-restored': '该写回快照已恢复过写前备份。',
+  'excel-rollback-target-modified': '目标表格在写回后已被外部修改，请先确认是否覆盖外部改动。',
+  'excel-rollback-failed': '回滚写盘没有完成；原文件保持当前状态。',
+  'excel-rollback-verification-failed': '回滚后磁盘指纹核对未通过；请检查工作区文件。',
 }
 
 export function excelDiffRefusalText(code: string): string {

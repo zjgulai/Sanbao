@@ -30,21 +30,19 @@ import {
 import { dirname, isAbsolute, join } from 'node:path'
 
 import type {
-  ExcelCellChange,
-  ExcelCellChangeType,
-  ExcelDiffConfirmOutcome,
-  ExcelDiffDiscardOutcome,
-  ExcelDiffOpenOutcome,
-  ExcelDiffReadOutcome,
-  ExcelDiffReviewView,
-  ExcelRedlineRow,
-  ExcelRedlineState,
+  ExcelCellChange, ExcelCellChangeType, ExcelDiffDiscardOutcome, ExcelDiffOpenOutcome, ExcelDiffReadOutcome,
+  ExcelDiffReviewView, ExcelDiffSnapshotDiffOutcome, ExcelDiffSnapshotsOutcome, ExcelDiffWriteOutcome,
+  ExcelRedlineRow, ExcelRedlineState, ExcelRollbackOutcome, ExcelSnapshotRowDiff, ExcelWorkbookPreviewCell,
+  ExcelWorkbookPreviewOutcome, ExcelWorkbookPreviewRow, ExcelWorkbookPreviewSheet, ExcelWritebackSnapshotSummary,
 } from '../../appservice/contracts.js'
+import { isRecord } from '../../base/record.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 import { loadPersistedArray, savePersistedArray, writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
-import { assertSafePath, PathJailError } from '../security/path-jail.js'
+import { assertSafePath, checkSafePath, PathJailError } from '../security/path-jail.js'
 import { patchSpreadsheetBytes, type SpreadsheetPatchOp } from './formula-preserving-patcher.js'
 import { colRefToIndex, indexToColRef, readXlsxWorkbook, type XlsxCell, type XlsxSheet } from './ooxml.js'
+
+export type { ExcelRollbackOutcome }
 
 const MAX_SOURCE_BYTES = 32 * 1024 * 1024
 const MAX_CHANGES = 2000
@@ -97,17 +95,24 @@ export interface ExcelWritebackSnapshot {
   readonly diffLines: readonly string[]
 }
 
-export type ExcelRollbackOutcome =
-  | { readonly state: 'undone'; readonly reviewId: string; readonly receiptRef: string; readonly restoredAt: string }
-  | { readonly state: 'refused'; readonly code: string }
+export interface ExcelRollbackOptions {
+  readonly admittedMatterRef?: string
+  readonly workspaceRoot?: string
+  readonly forceOverwriteConflict?: boolean
+}
 
 export interface ExcelDiffEngine {
   readonly prepare: (request: ExcelDiffPrepareRequest) => ExcelDiffOpenOutcome
   readonly read: (reviewId: string) => ExcelDiffReadOutcome
-  readonly confirm: (reviewId: string, admittedMatterRef?: string) => ExcelDiffConfirmOutcome
+  readonly confirm: (reviewId: string, admittedMatterRef?: string) => ExcelDiffWriteOutcome
   readonly discard: (reviewId: string) => ExcelDiffDiscardOutcome
   readonly listSnapshots: (matterRef?: string) => readonly ExcelWritebackSnapshot[]
+  readonly listWorkspaceSnapshots: (input?: { readonly workspaceRoot?: string; readonly path?: string; readonly matterRef?: string }) => ExcelDiffSnapshotsOutcome
+  readonly readSnapshotDiff: (snapshotId: string, filter?: { readonly workspaceRoot?: string; readonly matterRef?: string }) => ExcelDiffSnapshotDiffOutcome
+  readonly previewWorkbook: (input: { readonly workspaceRoot: string; readonly path: string }) => ExcelWorkbookPreviewOutcome
+  readonly rollbackWritebackSnapshot: (snapshotId: string, options?: ExcelRollbackOptions) => ExcelRollbackOutcome
   readonly rollback: (reviewId: string, admittedMatterRef?: string) => ExcelRollbackOutcome
+  readonly isKnownWorkspaceRoot: (canonicalWorkspaceRoot: string) => boolean
 }
 
 export interface ExcelDiffEngineOptions {
@@ -556,7 +561,25 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
     return prepared.delete(reviewId) ? { state: 'discarded' } : { state: 'refused', code: 'excel-review-unavailable' }
   }
 
-  const confirm = (reviewId: string, admittedMatterRef?: string): ExcelDiffConfirmOutcome => {
+  const atomicReplace0600 = (destPath: string, allowedRoot: string, bytes: Buffer): boolean => {
+    const tempPath = `${destPath}.${randomUUID()}.tmp`
+    try {
+      mkdirSync(assertSafePath(dirname(destPath), { allowedRoots: [allowedRoot] }), { recursive: true })
+      const fd = openSync(tempPath, 'wx', 0o600)
+      try { writeSync(fd, bytes); fsyncSync(fd) } finally { closeSync(fd) }
+      renameSync(tempPath, destPath)
+    } catch {
+      try { rmSync(tempPath, { force: true }) } catch { /* best-effort */ }
+      return false
+    }
+    try {
+      const dirFd = openSync(dirname(destPath), 'r')
+      try { fsyncSync(dirFd) } finally { closeSync(dirFd) }
+    } catch { /* platform may not allow opening a directory */ }
+    return true
+  }
+
+  const confirm = (reviewId: string, admittedMatterRef?: string): ExcelDiffWriteOutcome => {
     purgeExpired()
     const review = prepared.get(reviewId)
     if (review === undefined) return { state: 'refused', code: 'excel-review-unavailable' }
@@ -620,82 +643,93 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
       return { state: 'refused', code: 'excel-backup-failed' }
     }
 
-    const tempPath = `${originalPath}.${randomUUID()}.tmp`
-    try {
-      const fd = openSync(tempPath, 'wx', 0o600)
-      try {
-        writeSync(fd, draftBytes)
-        fsyncSync(fd)
-      } finally {
-        closeSync(fd)
-      }
-      renameSync(tempPath, originalPath)
-    } catch {
-      try { rmSync(tempPath, { force: true }) } catch { /* best-effort */ }
+    if (!atomicReplace0600(originalPath, review.workspaceRoot, draftBytes)) {
       return { state: 'refused', code: 'excel-write-failed' }
     }
 
     let mode = '0600'
-    try {
-      if ((statSync(originalPath).mode & 0o777) !== 0o600) mode = 'unverified'
-    } catch {
-      mode = 'unverified'
-    }
-    // Best-effort directory fsync: the rename is already atomic; this only improves durability.
-    try {
-      const dirFd = openSync(dirname(originalPath), 'r')
-      try { fsyncSync(dirFd) } finally { closeSync(dirFd) }
-    } catch { /* platform may not allow opening a directory */ }
+    try { if ((statSync(originalPath).mode & 0o777) !== 0o600) mode = 'unverified' } catch { mode = 'unverified' }
 
     const writtenAt = now()
     const diffLines = formatDiffLines(review.view.changes)
     const ledger = appendLedger({
-      at: writtenAt,
-      reviewId,
-      matterRef: review.matterRef,
-      workspaceRoot: review.workspaceRoot,
-      path: review.view.path,
-      originalSha256: review.originalSha256,
-      draftSha256: review.draftSha256,
-      originalBytes: review.originalBytes,
-      bytes: review.draftBytes,
-      changes: review.view.changes.length,
+      at: writtenAt, reviewId, matterRef: review.matterRef, workspaceRoot: review.workspaceRoot,
+      path: review.view.path, originalSha256: review.originalSha256, draftSha256: review.draftSha256,
+      originalBytes: review.originalBytes, bytes: review.draftBytes, changes: review.view.changes.length,
       redlineWarnings: review.view.redlines.filter((row) => row.state === 'warn' || row.state === 'danger').length,
-      formulaPreserved: true,
-      formulaGuard: formulaGuard === null ? 'no-static-write' : 'passed',
+      formulaPreserved: true, formulaGuard: formulaGuard === null ? 'no-static-write' : 'passed',
       recalculatedFormulas: formulaGuard === null ? 0 : formulaGuard.recalculatedFormulas.length,
-      mode,
-      backupFileName,
-      backupSha256: review.originalSha256,
-      undoState: 'available',
-      restoredAt: null,
-      diffLines,
+      mode, backupFileName, backupSha256: review.originalSha256, undoState: 'available', restoredAt: null,
+      diffLines, cellChanges: review.view.changes, truncated: review.view.truncated,
     })
     originalTargets.set(reviewId, { workspaceRoot: review.workspaceRoot, originalPath })
     if (ledger === 'recorded') {
       options.onWritebackSnapshot?.({
-        reviewId,
-        matterRef: review.matterRef,
-        path: review.view.path,
-        originalSha256: review.originalSha256,
-        draftSha256: review.draftSha256,
-        originalBytes: review.originalBytes,
-        draftBytes: review.draftBytes,
-        writtenAt,
-        backupFileName,
-        undoState: 'available',
-        restoredAt: null,
-        diffLines,
+        reviewId, matterRef: review.matterRef, path: review.view.path,
+        originalSha256: review.originalSha256, draftSha256: review.draftSha256,
+        originalBytes: review.originalBytes, draftBytes: review.draftBytes,
+        writtenAt, backupFileName, undoState: 'available', restoredAt: null, diffLines,
       })
     }
     return {
-      state: 'written',
-      receiptRef: `xlsx-${randomUUID()}`,
+      state: 'written', receiptRef: `xlsx-${randomUUID()}`,
       revisionId: ledger === 'recorded' ? `rev-${review.draftSha256.replace(/^sha256:/u, '').slice(0, 12)}` : null,
-      draftSha256: review.draftSha256,
-      writtenAt,
-      ledger,
+      draftSha256: review.draftSha256, writtenAt, ledger,
     }
+  }
+
+  const parseStoredCellChange = (item: unknown): ExcelCellChange | null => {
+    if (!isRecord(item) || typeof item.sheetName !== 'string' || typeof item.cellRef !== 'string') return null
+    const ct = item.changeType
+    if (ct !== 'added' && ct !== 'removed' && ct !== 'value-changed' && ct !== 'formula-changed' && ct !== 'value-and-formula-changed') return null
+    const strOrNull = (v: unknown): string | null => (v === null || typeof v === 'string' ? v : null)
+    return {
+      sheetName: item.sheetName, cellRef: item.cellRef, changeType: ct,
+      oldValue: strOrNull(item.oldValue), newValue: strOrNull(item.newValue),
+      oldFormula: strOrNull(item.oldFormula), newFormula: strOrNull(item.newFormula),
+      ...(typeof item.deltaText === 'string' ? { deltaText: item.deltaText } : {}),
+    }
+  }
+
+  const groupChangesByRow = (changes: readonly ExcelCellChange[]): readonly ExcelSnapshotRowDiff[] => {
+    const groups = new Map<string, { readonly sheetName: string; readonly rowNumber: number; readonly cells: ExcelCellChange[] }>()
+    for (const change of changes) {
+      const rowNumber = cellPosition(change.cellRef)?.row ?? 0
+      const key = `${change.sheetName}\u0000${String(rowNumber)}`
+      const existing = groups.get(key)
+      if (existing !== undefined) existing.cells.push(change)
+      else groups.set(key, { sheetName: change.sheetName, rowNumber, cells: [change] })
+    }
+    return [...groups.values()]
+  }
+
+  const canonicalWorkspaceOfRecord = (record: Record<string, unknown>, reviewId: string): string | null => {
+    const raw = typeof record.workspaceRoot === 'string' && isAbsolute(record.workspaceRoot)
+      ? record.workspaceRoot
+      : originalTargets.get(reviewId)?.workspaceRoot
+    if (raw === undefined) return null
+    const checked = checkSafePath(raw, { allowedRoots: [raw] })
+    return checked.ok ? checked.canonical : null
+  }
+
+  const computeCurrentDiskSha256 = (canonicalRoot: string, relativePath: string): string | null => {
+    try {
+      const targetPath = assertSafePath(join(canonicalRoot, relativePath), { allowedRoots: [canonicalRoot] })
+      const bytes = existsSync(targetPath) ? readBoundedFile(targetPath) : null
+      return bytes === null ? null : sha256OfBytes(bytes)
+    } catch { return null }
+  }
+
+  const isKnownWorkspaceRoot = (canonicalWorkspaceRoot: string): boolean => {
+    for (const record of readLedgerRecords()) {
+      const id = typeof record.reviewId === 'string' ? record.reviewId : ''
+      if (id !== '' && canonicalWorkspaceOfRecord(record, id) === canonicalWorkspaceRoot) return true
+    }
+    for (const target of originalTargets.values()) {
+      const checked = checkSafePath(target.workspaceRoot, { allowedRoots: [target.workspaceRoot] })
+      if (checked.ok && checked.canonical === canonicalWorkspaceRoot) return true
+    }
+    return false
   }
 
   const listSnapshots = (matterRef?: string): readonly ExcelWritebackSnapshot[] => (
@@ -705,47 +739,251 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
       .reverse()
   )
 
-  const rollback = (reviewId: string, admittedMatterRef?: string): ExcelRollbackOutcome => {
+  const listWorkspaceSnapshots = (input: { readonly workspaceRoot?: string; readonly path?: string; readonly matterRef?: string } = {}): ExcelDiffSnapshotsOutcome => {
+    let filterCanonicalRoot: string | undefined
+    if (input.workspaceRoot !== undefined) {
+      if (!isAbsolute(input.workspaceRoot)) return { state: 'refused', code: 'excel-workspace-untrusted' }
+      const checkedRoot = checkSafePath(input.workspaceRoot, { allowedRoots: [input.workspaceRoot] })
+      if (!checkedRoot.ok) return { state: 'refused', code: 'excel-workspace-untrusted' }
+      filterCanonicalRoot = checkedRoot.canonical
+    }
+    let filterPath: string | undefined
+    if (input.path !== undefined) {
+      const safe = safeRelativePath(input.path)
+      if (safe === null) return { state: 'refused', code: 'excel-source-path-invalid' }
+      filterPath = safe
+    }
+    const diskHashCache = new Map<string, string | null>()
+    const getDiskSha = (root: string, relPath: string): string | null => {
+      const key = `${root}\u0000${relPath}`
+      if (diskHashCache.has(key)) return diskHashCache.get(key) ?? null
+      const sha = computeCurrentDiskSha256(root, relPath)
+      diskHashCache.set(key, sha)
+      return sha
+    }
     const records = readLedgerRecords()
-    const index = records.findIndex((entry) => entry.reviewId === reviewId)
+    const matched: Array<{ readonly index: number; readonly summary: ExcelWritebackSnapshotSummary }> = []
+    for (let index = 0; index < records.length; index += 1) {
+      const record = records[index]!
+      const snapshot = recordToSnapshot(record)
+      if (snapshot === null) continue
+      if (input.matterRef !== undefined && snapshot.matterRef !== input.matterRef) continue
+      if (filterPath !== undefined && snapshot.path !== filterPath) continue
+      const recRoot = canonicalWorkspaceOfRecord(record, snapshot.reviewId)
+      if (recRoot === null || (filterCanonicalRoot !== undefined && recRoot !== filterCanonicalRoot)) continue
+      const currentDiskSha256 = getDiskSha(recRoot, snapshot.path)
+      const changedCellsCount = typeof record.changes === 'number' && Number.isSafeInteger(record.changes) && record.changes >= 0
+        ? record.changes
+        : snapshot.diffLines.length
+      matched.push({
+        index,
+        summary: {
+          snapshotId: snapshot.reviewId, reviewId: snapshot.reviewId, matterRef: snapshot.matterRef,
+          path: snapshot.path, createdAt: snapshot.writtenAt, writtenAt: snapshot.writtenAt,
+          beforeSha256: snapshot.originalSha256, afterSha256: snapshot.draftSha256,
+          originalSha256: snapshot.originalSha256, draftSha256: snapshot.draftSha256,
+          currentDiskSha256, beforeBytes: snapshot.originalBytes, afterBytes: snapshot.draftBytes,
+          changedCellsCount,
+          diskConflict: snapshot.undoState === 'available' && currentDiskSha256 !== snapshot.draftSha256,
+          undoState: snapshot.undoState, restoredAt: snapshot.restoredAt, diffLines: snapshot.diffLines,
+        },
+      })
+    }
+    matched.sort((l, r) => (r.summary.createdAt.localeCompare(l.summary.createdAt) || (r.index - l.index)))
+    return { state: 'snapshots-listed', snapshots: matched.map((item) => item.summary) }
+  }
+
+  const readSnapshotDiff = (
+    snapshotId: string,
+    filter?: { readonly workspaceRoot?: string; readonly matterRef?: string },
+  ): ExcelDiffSnapshotDiffOutcome => {
+    const record = readLedgerRecords().find((entry) => entry.reviewId === snapshotId)
+    if (record === undefined) return { state: 'refused', code: 'excel-snapshot-missing' }
+    const snapshot = recordToSnapshot(record)
+    if (snapshot === null) return { state: 'refused', code: 'excel-snapshot-invalid' }
+    if (filter?.matterRef !== undefined && snapshot.matterRef !== filter.matterRef) return { state: 'refused', code: 'excel-matter-mismatch' }
+    const canonicalStored = canonicalWorkspaceOfRecord(record, snapshot.reviewId)
+    if (canonicalStored === null) return { state: 'refused', code: 'excel-workspace-untrusted' }
+    if (filter?.workspaceRoot !== undefined) {
+      const candidate = checkSafePath(filter.workspaceRoot, { allowedRoots: [filter.workspaceRoot] })
+      if (!candidate.ok || candidate.canonical !== canonicalStored) return { state: 'refused', code: 'excel-workspace-untrusted' }
+    }
+    let changes: readonly ExcelCellChange[] = Array.isArray(record.cellChanges)
+      ? record.cellChanges.map(parseStoredCellChange).filter((entry): entry is ExcelCellChange => entry !== null)
+      : []
+    let truncated = record.truncated === true
+    if (changes.length === 0 && !Array.isArray(record.cellChanges)) {
+      try {
+        const backupPath = assertSafePath(join(backupDir, snapshot.backupFileName), { allowedRoots: [options.dataRoot] })
+        const targetPath = assertSafePath(join(canonicalStored, snapshot.path), { allowedRoots: [canonicalStored] })
+        const beforeBytes = readBoundedFile(backupPath)
+        const afterBytes = readBoundedFile(targetPath)
+        if (beforeBytes !== null && afterBytes !== null) {
+          const beforeWb = readXlsxWorkbook(beforeBytes)
+          const afterWb = readXlsxWorkbook(afterBytes)
+          if (beforeWb.state === 'read' && afterWb.state === 'read') {
+            const computed = diffWorkbooks(beforeWb.sheets, afterWb.sheets)
+            changes = computed.changes
+            truncated = computed.truncated
+          }
+        }
+      } catch { /* fall back to recorded diffLines */ }
+    }
+    const currentDiskSha256 = computeCurrentDiskSha256(canonicalStored, snapshot.path)
+    const changedCellsCount = typeof record.changes === 'number' && Number.isSafeInteger(record.changes) && record.changes >= 0
+      ? record.changes
+      : (changes.length > 0 ? changes.length : snapshot.diffLines.length)
+    const diffLines = snapshot.diffLines.length > 0 ? snapshot.diffLines : formatDiffLines(changes)
+    return {
+      state: 'snapshot-diff',
+      diff: {
+        snapshotId: snapshot.reviewId, reviewId: snapshot.reviewId, matterRef: snapshot.matterRef,
+        path: snapshot.path, createdAt: snapshot.writtenAt,
+        beforeSha256: snapshot.originalSha256, afterSha256: snapshot.draftSha256,
+        currentDiskSha256,
+        diskConflict: snapshot.undoState === 'available' && currentDiskSha256 !== snapshot.draftSha256,
+        undoState: snapshot.undoState, changedCellsCount, changes,
+        rows: groupChangesByRow(changes), diffLines, truncated,
+      },
+    }
+  }
+
+  const previewWorkbook = (input: { readonly workspaceRoot: string; readonly path: string }): ExcelWorkbookPreviewOutcome => {
+    const relative = safeRelativePath(input.path)
+    if (relative === null) return { state: 'refused', code: 'excel-source-path-invalid' }
+    if (!/\.xlsx$/iu.test(relative)) return { state: 'refused', code: 'excel-source-not-xlsx' }
+    if (!isAbsolute(input.workspaceRoot)) return { state: 'refused', code: 'excel-workspace-untrusted' }
+    let targetPath: string
+    try {
+      targetPath = assertSafePath(join(input.workspaceRoot, relative), { allowedRoots: [input.workspaceRoot] })
+    } catch (error) {
+      return { state: 'refused', code: error instanceof PathJailError ? 'excel-source-outside-workspace' : 'excel-source-unreadable' }
+    }
+    if (!existsSync(targetPath)) return { state: 'refused', code: 'excel-source-missing' }
+    const bytes = readBoundedFile(targetPath)
+    if (bytes === null) return { state: 'refused', code: 'excel-source-unreadable' }
+    const parsed = readXlsxWorkbook(bytes)
+    if (parsed.state !== 'read') return { state: 'unsupported', code: parsed.code, side: 'original' }
+
+    const MAX_ROWS = 80
+    const MAX_COLS = 20
+    const sheets: ExcelWorkbookPreviewSheet[] = parsed.sheets.map((sheet) => {
+      const colIndexes = new Set<number>()
+      const byRow = new Map<number, Map<string, ExcelWorkbookPreviewCell>>()
+      for (const [ref, cell] of sheet.cells) {
+        const pos = cellPosition(ref)
+        if (pos === null) continue
+        colIndexes.add(pos.column)
+        let rowCells = byRow.get(pos.row)
+        if (rowCells === undefined) { rowCells = new Map(); byRow.set(pos.row, rowCells) }
+        rowCells.set(indexToColRef(pos.column), { value: cell.value, formula: cell.formula })
+      }
+      const sortedCols = [...colIndexes].sort((a, b) => a - b)
+      const sortedRowNums = [...byRow.keys()].sort((a, b) => a - b)
+      const columns = sortedCols.slice(0, MAX_COLS).map(indexToColRef)
+      const rows: ExcelWorkbookPreviewRow[] = sortedRowNums.slice(0, MAX_ROWS).map((rowNumber) => {
+        const rowMap = byRow.get(rowNumber)!
+        const cells: Record<string, ExcelWorkbookPreviewCell> = {}
+        for (const col of columns) {
+          const hit = rowMap.get(col)
+          if (hit !== undefined) cells[col] = hit
+        }
+        return { rowNumber, cells }
+      })
+      return { name: sheet.name, columns, rows, truncated: sortedCols.length > MAX_COLS || sortedRowNums.length > MAX_ROWS }
+    })
+    return {
+      state: 'workbook-preview',
+      workbook: { path: relative, fileName: relative.split('/').at(-1) ?? relative, sha256: sha256OfBytes(bytes), bytes: bytes.length, sheets },
+    }
+  }
+
+  const rollbackWritebackSnapshot = (snapshotId: string, rollbackOptions?: ExcelRollbackOptions): ExcelRollbackOutcome => {
+    const records = readLedgerRecords()
+    const index = records.findIndex((entry) => entry.reviewId === snapshotId)
     if (index === -1) return { state: 'refused', code: 'excel-snapshot-missing' }
     const record = records[index]!
     const snapshot = recordToSnapshot(record)
     if (snapshot === null) return { state: 'refused', code: 'excel-snapshot-invalid' }
-    if (admittedMatterRef !== undefined && snapshot.matterRef !== admittedMatterRef) {
+    if (rollbackOptions?.admittedMatterRef !== undefined && snapshot.matterRef !== rollbackOptions.admittedMatterRef) {
       return { state: 'refused', code: 'excel-matter-mismatch' }
     }
     if (snapshot.undoState === 'restored') return { state: 'refused', code: 'excel-snapshot-already-restored' }
 
-    const storedRoot = typeof record.workspaceRoot === 'string' && isAbsolute(record.workspaceRoot)
-      ? record.workspaceRoot
-      : originalTargets.get(reviewId)?.workspaceRoot
-    if (storedRoot === undefined) return { state: 'refused', code: 'excel-workspace-untrusted' }
+    const canonicalRoot = canonicalWorkspaceOfRecord(record, snapshot.reviewId)
+    if (canonicalRoot === null) return { state: 'refused', code: 'excel-workspace-untrusted' }
+    if (rollbackOptions?.workspaceRoot !== undefined) {
+      const candidateRoot = checkSafePath(rollbackOptions.workspaceRoot, { allowedRoots: [rollbackOptions.workspaceRoot] })
+      if (!candidateRoot.ok || candidateRoot.canonical !== canonicalRoot) return { state: 'refused', code: 'excel-workspace-untrusted' }
+    }
 
     let backupPath: string
     let targetPath: string
     try {
       backupPath = assertSafePath(join(backupDir, snapshot.backupFileName), { allowedRoots: [options.dataRoot] })
-      targetPath = assertSafePath(join(storedRoot, snapshot.path), { allowedRoots: [storedRoot] })
-    } catch {
-      return { state: 'refused', code: 'excel-source-outside-workspace' }
+      targetPath = assertSafePath(join(canonicalRoot, snapshot.path), { allowedRoots: [canonicalRoot] })
+    } catch { return { state: 'refused', code: 'excel-source-outside-workspace' } }
+
+    if (!existsSync(backupPath)) return { state: 'refused', code: 'backup-missing' }
+    const backupBytes = readBoundedFile(backupPath)
+    if (backupBytes === null || sha256OfBytes(backupBytes) !== snapshot.originalSha256) return { state: 'refused', code: 'backup-corrupted' }
+
+    try {
+      if (existsSync(targetPath) && lstatSync(targetPath).isSymbolicLink()) return { state: 'refused', code: 'excel-source-symlink' }
+    } catch { return { state: 'refused', code: 'excel-rollback-failed' } }
+
+    const currentTargetBytes = existsSync(targetPath) ? readBoundedFile(targetPath) : null
+    const currentDiskSha256 = currentTargetBytes === null ? null : sha256OfBytes(currentTargetBytes)
+    let conflictBackupFileName: string | null = null
+    if (currentDiskSha256 !== snapshot.draftSha256) {
+      if (rollbackOptions?.forceOverwriteConflict !== true) {
+        return {
+          state: 'conflict', code: 'excel-rollback-target-modified',
+          snapshotId: snapshot.reviewId, path: snapshot.path,
+          expectedAfterSha256: snapshot.draftSha256, currentDiskSha256,
+        }
+      }
+      if (currentTargetBytes !== null) {
+        const nextConflictName = `${snapshot.reviewId}.conflict-${randomUUID()}.xlsx`
+        try {
+          mkdirSync(backupDir, { recursive: true, mode: 0o700 })
+          const conflictBackupPath = assertSafePath(join(backupDir, nextConflictName), { allowedRoots: [options.dataRoot] })
+          if (!writeAtomicBytes0600(conflictBackupPath, currentTargetBytes).ok) return { state: 'refused', code: 'excel-backup-failed' }
+          conflictBackupFileName = nextConflictName
+        } catch { return { state: 'refused', code: 'excel-backup-failed' } }
+      }
     }
 
-    const backupBytes = readBoundedFile(backupPath)
-    if (backupBytes === null || sha256OfBytes(backupBytes) !== snapshot.originalSha256) {
-      return { state: 'refused', code: 'excel-backup-tampered' }
-    }
-    if (!writeAtomicBytes0600(targetPath, backupBytes).ok) {
+    if (!atomicReplace0600(targetPath, canonicalRoot, backupBytes)) {
       return { state: 'refused', code: 'excel-rollback-failed' }
     }
 
+    const restoredBytes = readBoundedFile(targetPath)
+    if (restoredBytes === null || sha256OfBytes(restoredBytes) !== snapshot.originalSha256 || !restoredBytes.equals(backupBytes)) {
+      return { state: 'refused', code: 'excel-rollback-verification-failed' }
+    }
+
     const restoredAt = now()
-    records[index] = { ...record, undoState: 'restored', restoredAt }
+    records[index] = {
+      ...record, undoState: 'restored', restoredAt,
+      ...(conflictBackupFileName === null ? {} : { conflictBackupFileName, overwrittenDiskSha256: currentDiskSha256 }),
+    }
     writeLedgerRecords(records)
-    return { state: 'undone', reviewId, receiptRef: `xlsx-undo-${randomUUID()}`, restoredAt }
+    return {
+      state: 'undone', reviewId: snapshot.reviewId, snapshotId: snapshot.reviewId, path: snapshot.path,
+      restoredSha256: snapshot.originalSha256, receiptRef: `xlsx-undo-${randomUUID()}`, restoredAt,
+      ...(conflictBackupFileName === null ? {} : { conflictBackupFileName }),
+    }
   }
 
-  return { prepare, read, confirm, discard, listSnapshots, rollback }
+  const rollback = (reviewId: string, admittedMatterRef?: string): ExcelRollbackOutcome => (
+    rollbackWritebackSnapshot(reviewId, admittedMatterRef === undefined ? undefined : { admittedMatterRef })
+  )
+
+  return {
+    prepare, read, confirm, discard, listSnapshots, listWorkspaceSnapshots,
+    readSnapshotDiff, previewWorkbook, rollbackWritebackSnapshot, rollback, isKnownWorkspaceRoot,
+  }
 }
 
 /** ADR-style witness used by the receipt and tests: the original file's bytes before a confirm

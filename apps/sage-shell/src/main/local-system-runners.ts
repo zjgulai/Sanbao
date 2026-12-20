@@ -678,6 +678,39 @@ function isExcelDiffLocalOutcome(value: unknown): value is ExcelDiffLocalOutcome
   if (value.state === 'opened' || value.state === 'read') {
     return isRecord(value.review) && typeof value.review.reviewId === 'string' && value.review.reviewId !== ''
   }
+  if (value.state === 'snapshots-listed') {
+    return Array.isArray(value.snapshots) && value.snapshots.every((snap) => (
+      isRecord(snap)
+      && typeof snap.snapshotId === 'string' && snap.snapshotId !== ''
+      && typeof snap.path === 'string' && snap.path !== ''
+      && typeof snap.createdAt === 'string' && snap.createdAt !== ''
+      && typeof snap.beforeSha256 === 'string' && snap.beforeSha256 !== ''
+      && typeof snap.afterSha256 === 'string' && snap.afterSha256 !== ''
+      && isNonNegativeSafeInt(snap.changedCellsCount)
+      && typeof snap.diskConflict === 'boolean'
+      && (snap.undoState === 'available' || snap.undoState === 'restored')
+    ))
+  }
+  if (value.state === 'snapshot-diff') {
+    return isRecord(value.diff)
+      && typeof value.diff.snapshotId === 'string' && value.diff.snapshotId !== ''
+      && typeof value.diff.path === 'string' && value.diff.path !== ''
+      && typeof value.diff.beforeSha256 === 'string' && value.diff.beforeSha256 !== ''
+      && typeof value.diff.afterSha256 === 'string' && value.diff.afterSha256 !== ''
+      && typeof value.diff.diskConflict === 'boolean'
+      && isNonNegativeSafeInt(value.diff.changedCellsCount)
+      && Array.isArray(value.diff.changes)
+      && Array.isArray(value.diff.rows)
+      && Array.isArray(value.diff.diffLines)
+  }
+  if (value.state === 'workbook-preview') {
+    return isRecord(value.workbook)
+      && typeof value.workbook.path === 'string' && value.workbook.path !== ''
+      && typeof value.workbook.fileName === 'string' && value.workbook.fileName !== ''
+      && typeof value.workbook.sha256 === 'string' && value.workbook.sha256 !== ''
+      && isNonNegativeSafeInt(value.workbook.bytes)
+      && Array.isArray(value.workbook.sheets)
+  }
   if (value.state === 'unsupported') {
     return typeof value.code === 'string' && value.code !== '' && (value.side === 'original' || value.side === 'draft')
   }
