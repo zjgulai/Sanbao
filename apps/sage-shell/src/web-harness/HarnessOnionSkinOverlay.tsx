@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import {
   areStitchBaselinesAvailable,
+  findStitchV2ScreenByRef,
   resolveStitchV2Screen,
   STITCH_V2_APP_SCREENS,
 } from './stitch-v2-screens.js'
@@ -56,7 +57,23 @@ export function HarnessOnionSkinControls({
           className="sage-wh-select"
           aria-label="选择 V2 基准原型屏"
           value={selectValue}
-          onChange={(e) => { onChange({ refScreen: e.target.value }) }}
+          onChange={(e) => {
+            const nextRef = e.target.value
+            const matched = findStitchV2ScreenByRef(nextRef)
+            if (matched === null) {
+              onChange({ refScreen: nextRef })
+              return
+            }
+            onChange({
+              refScreen: nextRef,
+              scenario: matched.harnessScenario,
+              page: matched.appPage,
+              theme: matched.theme,
+              colorMode: matched.colorMode,
+              scale: matched.scale,
+              viewport: matched.viewport,
+            })
+          }}
         >
           <option value="">{`自动 (${autoMatch.screen.code})`}</option>
           {STITCH_V2_APP_SCREENS.map((item) => (
