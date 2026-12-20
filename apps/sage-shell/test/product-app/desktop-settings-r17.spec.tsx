@@ -62,22 +62,20 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     expect(container.querySelector('.settings-appearance h2')?.textContent).toBe('外观与显示')
     const nav = container.querySelector('[aria-label="设置导航"]')!
-    for (const label of ['设置项 个人资料', '设置项 快捷键', '设置项 外观与显示', '设置项 模型', '设置项 扩展管理']) {
+    for (const label of ['设置项 个人资料', '设置项 用量与账单', '设置项 快捷键', '设置项 外观与语言', '设置项 模型', '设置项 工具目录', '设置项 企业管理']) {
       expect(button(container, label), label).toBeDefined()
     }
-    expect(button(container, '设置项 外观与显示').getAttribute('aria-current')).toBe('page')
+    expect(button(container, '设置项 外观与语言').getAttribute('aria-current')).toBe('page')
     expect(nav.textContent).toContain('搜索设置')
+    expect(container.querySelector('[aria-label="设置项 扩展管理"]')).toBeNull()
   })
 
-  it('reproduces the 扩展管理 observed pane with the honest 未接线 state and the page jump', () => {
+  it('renders the 工具目录 pane honestly without any 扩展 nav entry (Wave M2)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController, onNavigatePage: vi.fn() }))
-    click(button(container, '设置项 扩展管理'))
-    const pane = container.querySelector('[aria-label="扩展管理"]')!
-    expect(pane.querySelector('h2')?.textContent).toBe('扩展管理')
-    expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(1)
-    expect(pane.textContent).toContain('已安装扩展')
-    expect(pane.textContent).toContain('去管理扩展')
-    // No fabricated controls: the structure reproduces labels and descriptions only.
+    click(button(container, '设置项 工具目录'))
+    const pane = container.querySelector('[aria-label="工具目录"]')!
+    expect(pane.querySelector('h2')?.textContent).toBe('工具目录')
+    expect(pane.textContent).toContain('还没加载到工具目录')
     expect(pane.querySelectorAll('select, input')).toHaveLength(0)
   })
 
@@ -120,7 +118,7 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
   it('filters the entries by the search box and restores with 清空搜索', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     search(container, '外观')
-    expect(container.querySelector('[aria-label="设置项 外观与显示"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="设置项 外观与语言"]')).not.toBeNull()
     expect(container.querySelector('[aria-label="设置项 快捷键"]')).toBeNull()
     search(container, 'sanbao-fixture-no-match')
     expect(container.querySelector('[aria-label="设置导航"]')!.textContent).toContain('没有匹配的设置项')
@@ -135,28 +133,25 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  // ADR-0474: PANES 18 -> 13. The seven Figma-absent panes were deleted; every remaining entry
-  // renders a real pane and every entry now sits inside a nav group, so `li button` equals the
-  // PANES count exactly. ADR-0492 B5 added 「关于 Sage」, A11 added 「工具目录」 — 15.
-  it('renders the 15-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
+  // Wave M2 (ADR-0693 / Stitch 68): strictly 12 visible entries in 3 groups, with 企业管理
+  // consolidated into one item backed by four segmented tabs.
+  it('renders the 12-entry grouped settings navigation and opens the supplemental panes', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     const nav = container.querySelector('[aria-label="设置导航"]')!
-    expect(nav.querySelectorAll('li button')).toHaveLength(15)
-    for (const group of ['个人与外观', '能力与安全', '系统与支持', '企业管理']) {
+    expect(nav.querySelectorAll('li button')).toHaveLength(12)
+    for (const group of ['个人与外观', '能力与安全', '系统与支持']) {
       expect(nav.textContent).toContain(group)
     }
     search(container, '崩溃')
     expect(container.querySelector('[aria-label="设置项 帮助与诊断"]')).not.toBeNull()
     search(container, '')
     expect(nav.textContent).not.toContain('归档管理')
-    // ADR-0491 B4: 企业管理 has no backend yet — it is last, folded, and labelled 即将支持;
-    // its panes stay in the DOM and reachable, and landing on one opens the fold.
-    const fold = nav.querySelector<HTMLDetailsElement>('details.settings-nav-fold')!
-    expect(fold.open).toBe(false)
-    expect(fold.querySelector('summary')?.textContent).toContain('即将支持')
-    expect(nav.querySelectorAll('.settings-nav-group')[nav.querySelectorAll('.settings-nav-group').length - 1]).toBe(fold)
-    click(button(container, '设置项 成员与部门'))
-    expect(nav.querySelector<HTMLDetailsElement>('details.settings-nav-fold')!.open).toBe(true)
+    expect(nav.querySelector('details.settings-nav-fold')).toBeNull()
+    click(button(container, '设置项 企业管理'))
+    const tabs = [...container.querySelectorAll<HTMLButtonElement>('.enterprise-tabs [role="tab"]')]
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['策略与审计', '成员与角色', '额度分配', '离职交接'])
+    click(tabs.find((tab) => tab.textContent?.trim() === '成员与角色')!)
+    expect(container.querySelector('section[aria-label="成员与部门"]')).not.toBeNull()
     click(button(container, '设置项 安全'))
     const security = container.querySelector('[aria-label="安全"]')!
     expect(security.querySelector('h2')?.textContent).toBe('安全')

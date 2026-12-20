@@ -252,7 +252,7 @@ describe('Wave R1 shell alignment (Stitch 2.7)', () => {
     expect(panel.querySelector('.usage-metric-grid')).not.toBeNull()
     expect(panel.textContent).toContain('1,200')
     expect(panel.textContent).toContain('8,000')
-    expect(panel.querySelector('[aria-label="本轮 tokens"]')?.textContent).toBe('本轮 tokens：输入 1200 · 输出 340 · 缓存读 8000')
+    expect(panel.querySelector('[aria-label="本轮用量"]')?.textContent).toBe('本轮用量：输入 1200 · 输出 340 · 缓存读 8000')
     expect(panel.querySelector('[aria-label="上下文构成"]')?.textContent).toBe('上下文构成：系统 300 · 工具 200 · 消息 700')
     expect(panel.textContent).not.toContain('套餐额度')
     expect(panel.textContent).not.toContain('资源包')
@@ -293,9 +293,9 @@ describe('Wave R1 shell alignment (Stitch 2.7)', () => {
     const preview = container.querySelector('[aria-label="实时效果预览"]')!
     expect(preview).not.toBeNull()
     expect(preview.getAttribute('data-preview-style')).toBe('sage')
-    expect(preview.textContent).toContain('天時')
+    expect(preview.textContent).toContain('天 · 天时')
     expect(preview.textContent).toContain('地利')
-    expect(preview.textContent).toContain('人和')
+    expect(preview.textContent).toContain('枢 · 枢衡')
     expect(preview.querySelectorAll('button').length).toBe(0)
 
     const electricCard = [...container.querySelectorAll('[role="radio"]')].find((el) => el.textContent?.includes('新锐 · 电光'))!

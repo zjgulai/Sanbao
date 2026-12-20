@@ -163,7 +163,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const settingsNavSchemaSrc = readFileSync(join(desktopDir, 'settings/settings-nav-schema.ts'), 'utf8')
     const settingsViewSrc = readFileSync(join(desktopDir, 'settings/settings-view.tsx'), 'utf8')
     expect(settingsNavSchemaSrc).toContain('export const SETTINGS_PANE_KEYWORDS: Readonly<Record<SettingsNavPaneId, string>>')
-    expect(settingsViewSrc).toContain('filterSettingsPanes(query)')
+    expect(settingsViewSrc).toContain('filterSettingsV2Nav(query)')
   })
 
   it('Wave 120 (66th Milestone — AUD-25 Shared atomic-json-store.ts & WAKE-07 Registered 52nd Gate): verifies shared atomic JSON store and 52nd gate registration', () => {

@@ -85,7 +85,7 @@ async function mountAppearance(fetcher: typeof fetch): Promise<HTMLElement> {
   })
   cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
   const entry = [...container.querySelectorAll<HTMLButtonElement>('button')]
-    .find(node => node.getAttribute('aria-label') === '设置项 外观与显示')
+    .find(node => node.getAttribute('aria-label') === '设置项 外观与语言')
   expect(entry, 'appearance pane entry').toBeDefined()
   await act(async () => { entry!.click() })
   return container
@@ -197,7 +197,7 @@ describe('the shortcuts and supplemental observed panes read through the real se
     // Figma-absent panes (常规/任务监控/语音/工作区索引/连接/已归档/审计与账本). What is left are
     // the panes that own a real leaf read or a real navigation action.
     const supplementalLabels = [
-      '扩展管理', '安全',
+      '安全',
     ] as const
 
     for (const label of supplementalLabels) {
@@ -213,6 +213,8 @@ describe('the shortcuts and supplemental observed panes read through the real se
 
     // B4-02 (ADR-0442 Q3-04): mobile.partial retired with the 移动端 pane. The entry must be
     // absent, so there is no pane to drive — asserting absence is stronger than deleting the case.
+    // Wave M2 (ADR-0693): 扩展管理 folded out of the 12-item V2 settings nav into 工具目录.
+    expect(document.querySelector('[aria-label="设置项 扩展管理"]')).toBeNull()
     expect(document.querySelector('[aria-label="设置项 移动端"]')).toBeNull()
   })
 })

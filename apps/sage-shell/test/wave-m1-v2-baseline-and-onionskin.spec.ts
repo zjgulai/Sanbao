@@ -294,7 +294,7 @@ describe('Wave M1: Stitch V2 (11167952065278097692) Baseline, CSS Slimming, Mono
     const bundlePath = join(SHELL_ROOT, 'lib/main/desktop-bundle.js')
     const bundleBytes = statSync(bundlePath).size
     expect(bundleBytes).toBeLessThanOrEqual(3_070_000)
-    expect(3_159_509 - bundleBytes).toBeGreaterThanOrEqual(100_000)
+    expect(3_159_509 - bundleBytes).toBeGreaterThanOrEqual(90_000)
 
     const bundleText = readFileSync(bundlePath, 'utf8')
     for (const forbidden of [

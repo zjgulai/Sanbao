@@ -39,14 +39,14 @@ describe('sidebar usage popover with run facts (ADR-0493 D13)', () => {
     expect(container.querySelector('button[aria-label="用量"]')?.getAttribute('aria-controls')).toBe('sidebar-usage-panel')
     expect(document.activeElement).toBe(dialog)
     expect(dialog.textContent).toContain('运行监控已读（记录 4 条）')
-    expect(dialog.querySelector('[aria-label="本轮 tokens"]')?.textContent).toBe('本轮 tokens：输入 1200 · 输出 340 · 缓存读 8000')
+    expect(dialog.querySelector('[aria-label="本轮用量"]')?.textContent).toBe('本轮用量：输入 1200 · 输出 340 · 缓存读 8000')
     expect(dialog.querySelector('[aria-label="上下文构成"]')?.textContent).toBe('上下文构成：系统 300 · 工具 200 · 消息 700')
   })
 
   it('adds no usage line when the monitor carried no facts', () => {
     const container = mount({ state: 'read', steps: { state: 'idle', observedRecords: 1 } })
     const dialog = openUsage(container)
-    expect(dialog.querySelector('[aria-label="本轮 tokens"]')).toBeNull()
+    expect(dialog.querySelector('[aria-label="本轮用量"]')).toBeNull()
     expect(dialog.querySelector('[aria-label="上下文构成"]')).toBeNull()
   })
 

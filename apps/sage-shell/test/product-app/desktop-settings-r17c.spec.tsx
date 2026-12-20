@@ -268,10 +268,11 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     ])
     expect(pane.textContent).toContain('已自定义 1 条')
 
-    // The 扩展管理 observed pane keeps its single page jump.
-    click(button(container, '设置项 扩展管理'))
-    click(button(container, '打开扩展页'))
-    expect(onNavigatePage).toHaveBeenCalledWith('扩展')
+    // Wave M2 (ADR-0693): 扩展管理 is consolidated out of the 12-item V2 settings nav into 工具目录.
+    expect(container.querySelector('[aria-label="设置项 扩展管理"]')).toBeNull()
+    click(button(container, '设置项 工具目录'))
+    expect(container.querySelector('[aria-label="工具目录"]')).not.toBeNull()
+    expect(onNavigatePage).not.toHaveBeenCalled()
   })
 
   it('GUI-04-B: moves focus into the shortcut modal, closes on Escape, and restores the opener', () => {

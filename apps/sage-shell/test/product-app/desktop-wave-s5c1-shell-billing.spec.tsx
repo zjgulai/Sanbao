@@ -213,7 +213,7 @@ describe('Wave S5C-1 Step 4: Sidebar AccountEntry & ToplineUpdaterPill', () => {
     }))
 
     const opener = container.querySelector('button[aria-label="账号与设置"]')!
-    expect(opener.textContent).toContain('已登录 · 本轮 1,550 tokens')
+    expect(opener.textContent).toContain('已登录 · 本期 1,550')
 
     await click(opener)
     const menu = container.querySelector('#sage-account-menu')!
@@ -235,9 +235,10 @@ describe('Wave S5C-1 Step 4: Sidebar AccountEntry & ToplineUpdaterPill', () => {
       onOpenAbout,
     }))
     const pill = ready.querySelector<HTMLButtonElement>('button[data-updater-pill="downloaded"]')!
-    expect(pill.textContent).toBe('更新就绪 · 重启安装')
+    expect(pill.textContent).toBe('更新已就绪 v0.2.6')
     await click(pill)
-    expect(onOpenAbout).toHaveBeenCalledTimes(1)
+    expect(ready.querySelector('[role="dialog"][aria-label="确认重启更新"]')).not.toBeNull()
+    expect(onOpenAbout).not.toHaveBeenCalled()
   })
 })
 

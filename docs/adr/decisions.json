@@ -27535,6 +27535,43 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0693",
+      "title": "ADR-0693 · Wave M2：全局壳层像素握手归零、`68/68b` 五主题横卡重铸、双语诚实门控与 `25/25b/A13/65` 闭环",
+      "status": "accepted（2026-12-20）",
+      "date": "2026-12-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Upgrade Web Harness viewport presets to 1440x900, 1024x900, and 800x900 (keeping legacy 840px URLs parse-compatible) and add M2 scenarios for 03c, 68b, 25, 25b, 65, and A13.",
+          "constraints": [
+            "keep legacy 1280x840, 1024x840, and 800x840 URL parsing compatible"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Add ui/styles-v2-shell.ts enforcing 42px y=0 single-layer topbar, 256/52px sidebar rhythm (36/34/44px), 760px centered column, 256+884+300 session grid, 400x900 right drawer, and flush 256+210+840 settings shell with 12 visible nav items.",
+          "constraints": [
+            "keep styles-static-surface.ts < 260L, styles-session.ts < 240L, styles-workspace.ts < 240L, ui/styles-craft.ts < 220L, and all desktop/ files < 800L",
+            "keep fashion-editorial (10px radius) as sole default style"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Rebuild 68/68b appearance into 840x70px horizontal radio cards with live portrait preview (MGT-001/MGT-002/AGT-002) and undo toast; set i18n.english-pack gate state to deferred and lock unfinished languages.",
+          "constraints": [
+            "keep i18n.english-pack state as deferred until full catalog translation lands"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Close 25/25b/A13/65 with 4-state ToplineUpdaterPill restart popover, token-free usage/account entries, 460px TopupConfirmModal navigating to /pages/billing.html#credits via main commerce service, and contextWarningPercent (75|90) amber banner.",
+          "constraints": [
+            "never expose visible raw token jargon in AccountEntry, UsageEntry, or session context warning banner"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -357,7 +357,7 @@ describe('CUX-15 (B5) frontend: sidebar 等你处理 n, matter badges, deep-link
     await click(control(container, '账号与设置页'))
     await settle()
     expect(container.querySelector('.sage-action-dock')).toBeNull()
-    await click(control(container, '设置项 成员与部门'))
+    await click(control(container, '设置项 企业管理'))
     expect(container.querySelector('.settings-pane [data-feature-gate-id="enterprise.admin-panes"]')).not.toBeNull()
 
     scrollIntoView.mockClear()

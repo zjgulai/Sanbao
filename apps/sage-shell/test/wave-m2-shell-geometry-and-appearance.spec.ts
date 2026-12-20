@@ -1,0 +1,293 @@
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const SHELL_ROOT = fileURLToPath(new URL('..', import.meta.url))
+const CHROME_CANDIDATES = [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/Chromium',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+]
+
+async function openChrome(allowedPort: number) {
+  const chromePath = CHROME_CANDIDATES.find((p) => existsSync(p))
+  if (chromePath === undefined) throw new Error('Headless Chrome not found')
+  const udd = mkdtempSync(join(tmpdir(), 'sage-m2-chrome-'))
+  const child = spawn(chromePath, [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-background-networking',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${udd}`,
+    'about:blank',
+  ], { stdio: ['ignore', 'pipe', 'pipe'] })
+  const port = await new Promise<number>((resolve, reject) => {
+    let stderr = ''
+    const t = setTimeout(() => reject(new Error(`Chrome timeout: ${stderr.slice(-400)}`)), 15_000)
+    const onData = (c: Buffer) => {
+      stderr += c.toString('utf8')
+      const m = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//u.exec(stderr)
+      if (m) { clearTimeout(t); child.stderr.off('data', onData); resolve(Number(m[1])) }
+    }
+    child.stderr.on('data', onData)
+    child.once('exit', (code) => { clearTimeout(t); reject(new Error(`Chrome exit ${String(code)}`)) })
+  })
+  const targets = await (await fetch(`http://127.0.0.1:${String(port)}/json/list`)).json() as Array<{ type?: string; webSocketDebuggerUrl?: string }>
+  const page = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl)
+  if (!page?.webSocketDebuggerUrl) throw new Error('No Chrome page target')
+  const ws = new WebSocket(page.webSocketDebuggerUrl)
+  await new Promise<void>((res, rej) => {
+    ws.addEventListener('open', () => res(), { once: true })
+    ws.addEventListener('error', (e) => rej(new Error(String(e))), { once: true })
+  })
+  let id = 1
+  const pending = new Map<number, { res: (v: Record<string, unknown>) => void; rej: (e: Error) => void }>()
+  const pageErrors: string[] = []
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(String(ev.data)) as { id?: number; result?: Record<string, unknown>; error?: { message: string }; method?: string; params?: Record<string, unknown> }
+    if (msg.method === 'Runtime.exceptionThrown') pageErrors.push(JSON.stringify(msg.params))
+    if (msg.id && pending.has(msg.id)) {
+      const slot = pending.get(msg.id)!
+      pending.delete(msg.id)
+      if (msg.error) slot.rej(new Error(msg.error.message))
+      else slot.res(msg.result ?? {})
+    }
+  })
+  const send = (method: string, params: Record<string, unknown> = {}) => new Promise<Record<string, unknown>>((res, rej) => {
+    const seq = id++
+    pending.set(seq, { res, rej })
+    ws.send(JSON.stringify({ id: seq, method, params }))
+  })
+  await send('Page.enable')
+  await send('Runtime.enable')
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(String(ev.data)) as { method?: string; params?: { requestId?: string; request?: { url?: string } } }
+    if (msg.method !== 'Fetch.requestPaused' || !msg.params?.requestId) return
+    const reqUrl = msg.params.request?.url ?? ''
+    let allow = reqUrl.startsWith('data:') || reqUrl.startsWith('blob:') || reqUrl === 'about:blank'
+    if (!allow) {
+      try {
+        const parsed = new URL(reqUrl)
+        allow = parsed.hostname === '127.0.0.1' && Number(parsed.port) === allowedPort
+      } catch { allow = false }
+    }
+    void send(allow ? 'Fetch.continueRequest' : 'Fetch.failRequest', allow ? { requestId: msg.params.requestId } : { requestId: msg.params.requestId, errorReason: 'BlockedByClient' })
+  })
+  const evalJson = async <T,>(expr: string): Promise<T> => {
+    const out = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })
+    if (out.exceptionDetails) throw new Error(JSON.stringify(out.exceptionDetails))
+    return (out.result as { value: T }).value
+  }
+  const waitFor = async (pred: string, timeoutMs = 10_000) => {
+    const start = Date.now()
+    while (Date.now() - start < timeoutMs) {
+      if (await evalJson<boolean>(`Boolean(${pred})`)) return
+      await new Promise((r) => setTimeout(r, 80))
+    }
+    throw new Error(`waitFor timeout: ${pred}`)
+  }
+  const nav = async (url: string, width: number, height: number) => {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await send('Page.navigate', { url })
+    await waitFor('document.querySelector(".sage-desktop.product-window") !== null')
+    await new Promise((r) => setTimeout(r, 350))
+  }
+  const close = async () => {
+    ws.close()
+    child.kill('SIGTERM')
+    await new Promise((r) => setTimeout(r, 200))
+    rmSync(udd, { recursive: true, force: true })
+  }
+  return { nav, evalJson, waitFor, close, pageErrors }
+}
+
+describe('Wave M2: shell pixel handshake, 68/68b horizontal cards, honest i18n gate & 25/25b/A13/65 (ADR-0693)', () => {
+  it('passes exact geometry assertions across 03/03c, 68/68b, A07+A13, 25/25b, A02, and 106 (800x900)', async () => {
+    const outDir = mkdtempSync(join(tmpdir(), 'sage-m2-wh-'))
+    const { startWebHarnessServer } = await import('../scripts/dev-web-harness.mjs') as {
+      startWebHarnessServer: (opts: { outDir: string; port: number; baselinePngDir?: string | null }) => Promise<{
+        server: { close: (cb: () => void) => void; closeAllConnections?: () => void }
+        port: number
+        url: string
+      }>
+    }
+    const srv = await startWebHarnessServer({ outDir, port: 0, baselinePngDir: null })
+    const chrome = await openChrome(srv.port)
+    try {
+      // 1) 03 Home (fashion-editorial, 10px)
+      await chrome.nav(`${srv.url}?hud=hidden&page=%E6%96%B0%E4%BB%BB%E5%8A%A1&scenario=03c-home-sage&theme=fashion-editorial`, 1440, 900)
+      await chrome.waitFor('document.querySelector(".home-composer") !== null')
+      const m03 = await chrome.evalJson<{
+        topH: number; topY: number; sbW: number; navRowH: number; acctH: number; acctBottom: number
+        composerW: number; radius: string
+      }>(`(() => {
+        const b = (s) => document.querySelector(s).getBoundingClientRect();
+        return {
+          topH: Math.round(b('.shell-topline').height),
+          topY: Math.round(b('.shell-topline').y),
+          sbW: Math.round(b('.product-sidebar').width),
+          navRowH: Math.round(b('.sidebar-nav-section .sidebar-row').height),
+          acctH: Math.round(b('.account-row').height),
+          acctBottom: Math.round(b('.account-row').bottom),
+          composerW: Math.round(b('.home-composer').width),
+          radius: getComputedStyle(document.documentElement).getPropertyValue('--sage-radius').trim(),
+        };
+      })()`)
+      expect(m03.topH).toBeGreaterThanOrEqual(40)
+      expect(m03.topH).toBeLessThanOrEqual(44)
+      expect(m03.topY).toBe(0)
+      expect(m03.sbW).toBe(256)
+      expect(m03.navRowH).toBeGreaterThanOrEqual(33)
+      expect(m03.navRowH).toBeLessThanOrEqual(35)
+      expect(m03.acctH).toBeGreaterThanOrEqual(43)
+      expect(m03.acctH).toBeLessThanOrEqual(45)
+      expect(m03.acctBottom).toBeGreaterThanOrEqual(898)
+      expect(m03.acctBottom).toBeLessThanOrEqual(901)
+      expect(m03.composerW).toBeGreaterThanOrEqual(758)
+      expect(m03.composerW).toBeLessThanOrEqual(762)
+      expect(m03.radius).toBe('10px')
+
+      // 2) 03c Home (sage, 14px)
+      await chrome.nav(`${srv.url}?hud=hidden&page=%E6%96%B0%E4%BB%BB%E5%8A%A1&scenario=03c-home-sage&theme=sage`, 1440, 900)
+      const r03c = await chrome.evalJson<string>('getComputedStyle(document.documentElement).getPropertyValue("--sage-radius").trim()')
+      expect(r03c).toBe('14px')
+
+      // 3) 68 / 68b Settings & Appearance (256 + 210 + 840, 12 items, horizontal 5 theme cards, honest i18n)
+      await chrome.nav(`${srv.url}?hud=hidden&page=%E8%B4%A6%E5%8F%B7%E4%B8%8E%E8%AE%BE%E7%BD%AE&scenario=68b-appearance-switched&theme=fashion-editorial`, 1440, 900)
+      await chrome.waitFor('document.querySelectorAll(".style-card").length === 5')
+      const m68 = await chrome.evalJson<{
+        sbW: number; navW: number; navX: number; navCount: number; navLabels: string[]
+        paneInnerW: number; cardW: number; cardH: number; avatarCount: number; avatarsLoaded: boolean
+        disabledEn: boolean; disabledDe: boolean
+      }>(`(() => {
+        const b = (s) => document.querySelector(s).getBoundingClientRect();
+        const btns = [...document.querySelectorAll('.settings-nav ul button')];
+        const card = b('.style-card');
+        const imgs = [...document.querySelectorAll('.appearance-preview-experts img')];
+        const lang = document.querySelector('#device-preferences-language');
+        return {
+          sbW: Math.round(b('.product-sidebar').width),
+          navW: Math.round(b('.settings-nav-slot').width),
+          navX: Math.round(b('.settings-nav-slot').x),
+          navCount: btns.length,
+          navLabels: btns.map((el) => (el.textContent || '').trim()),
+          paneInnerW: Math.round(b('.settings-appearance').width),
+          cardW: Math.round(card.width),
+          cardH: Math.round(card.height),
+          avatarCount: imgs.length,
+          avatarsLoaded: imgs.every((img) => img.complete && img.naturalWidth > 0),
+          disabledEn: Boolean(lang?.querySelector('option[value="en"]')?.disabled),
+          disabledDe: Boolean(lang?.querySelector('option[value="de"]')?.disabled),
+        };
+      })()`)
+      expect(m68.sbW).toBe(256)
+      expect(Math.abs(m68.navW - 210)).toBeLessThanOrEqual(2)
+      expect(Math.abs(m68.navX - 256)).toBeLessThanOrEqual(2)
+      expect(m68.navCount).toBe(12)
+      expect(m68.navLabels).not.toContain('扩展管理')
+      expect(m68.navLabels).not.toContain('扩展')
+      expect(m68.paneInnerW).toBeGreaterThanOrEqual(836)
+      expect(m68.paneInnerW).toBeLessThanOrEqual(842)
+      expect(m68.cardW).toBeGreaterThanOrEqual(800)
+      expect(m68.cardH).toBeGreaterThanOrEqual(60)
+      expect(m68.cardH).toBeLessThanOrEqual(84)
+      expect(m68.avatarCount).toBe(3)
+      expect(m68.avatarsLoaded).toBe(true)
+      expect(m68.disabledEn).toBe(true)
+      expect(m68.disabledDe).toBe(true)
+
+      // 68b toast on clicking a second theme card
+      await chrome.evalJson('document.querySelectorAll(".style-card")[1].click()')
+      await chrome.waitFor('document.querySelector(".settings-switch-toast") !== null')
+
+      // 4) A07 + A13 (256 + 884 + 300, 42px session header, 75% amber warning)
+      await chrome.nav(`${srv.url}?hud=hidden&page=%E6%96%B0%E4%BB%BB%E5%8A%A1&scenario=a13-context-warning-75&theme=fashion-editorial`, 1440, 900)
+      await chrome.waitFor('document.querySelector(".session-header") !== null')
+      const mA07 = await chrome.evalJson<{
+        hdrH: number; hdrY: number; sbW: number; mainW: number; railW: number; hasWarn: boolean; warnHasToken: boolean
+      }>(`(() => {
+        const b = (s) => document.querySelector(s)?.getBoundingClientRect() || { width: 0, height: 0, y: -1 };
+        const w = document.querySelector('.session-context-warning');
+        return {
+          hdrH: Math.round(b('.session-header').height),
+          hdrY: Math.round(b('.session-header').y),
+          sbW: Math.round(b('.product-sidebar').width),
+          mainW: Math.round(b('.session-main').width),
+          railW: Math.round(b('.artifact-rail').width),
+          hasWarn: w !== null,
+          warnHasToken: /token/i.test(w?.textContent || ''),
+        };
+      })()`)
+      expect(mA07.hdrH).toBeGreaterThanOrEqual(40)
+      expect(mA07.hdrH).toBeLessThanOrEqual(44)
+      expect(mA07.hdrY).toBe(0)
+      expect(mA07.sbW).toBe(256)
+      expect(Math.abs(mA07.mainW - 884)).toBeLessThanOrEqual(2)
+      expect(Math.abs(mA07.railW - 300)).toBeLessThanOrEqual(2)
+      expect(mA07.hasWarn).toBe(true)
+      expect(mA07.warnHasToken).toBe(false)
+
+      // 5) 25 updater pill + 25b usage popover (zero token text)
+      await chrome.nav(`${srv.url}?hud=hidden&page=%E6%96%B0%E4%BB%BB%E5%8A%A1&scenario=25-updater-ready-account&theme=fashion-editorial`, 1440, 900)
+      await chrome.waitFor('document.querySelector("[data-updater-pill=downloaded]") !== null')
+      await chrome.evalJson('document.querySelector("[data-updater-pill=downloaded]").click()')
+      await chrome.waitFor('document.querySelector(".updater-popover") !== null')
+      await chrome.evalJson('document.querySelector("button[aria-label=用量]").click()')
+      await chrome.waitFor('document.querySelector("#sidebar-usage-panel") !== null')
+      const usageHasToken = await chrome.evalJson<boolean>('/\\btoken(s)?\\b/i.test(document.querySelector("#sidebar-usage-panel")?.textContent || "")')
+      expect(usageHasToken).toBe(false)
+
+      // 6) A02 right drawer 400x900 @ x=1040, rad=0, shadow=none
+      await chrome.nav(`${srv.url}?hud=hidden&page=%E6%89%A9%E5%B1%95&scenario=a20c-store-access-plan&theme=fashion-editorial`, 1440, 900)
+      await chrome.waitFor('document.querySelector(".plugin-drawer") !== null')
+      const mDrawer = await chrome.evalJson<{ x: number; w: number; h: number; rad: string; shadow: string }>(`(() => {
+        const el = document.querySelector('.plugin-drawer');
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return { x: Math.round(r.x), w: Math.round(r.width), h: Math.round(r.height), rad: cs.borderRadius, shadow: cs.boxShadow };
+      })()`)
+      expect(Math.abs(mDrawer.w - 400)).toBeLessThanOrEqual(1)
+      expect(Math.abs(mDrawer.x - 1040)).toBeLessThanOrEqual(1)
+      expect(mDrawer.h).toBe(900)
+      expect(mDrawer.rad).toBe('0px')
+      expect(mDrawer.shadow).toBe('none')
+
+      // 7) 106 ultra-narrow settings (800x900)
+      await chrome.nav(`${srv.url}?hud=hidden&page=%E8%B4%A6%E5%8F%B7%E4%B8%8E%E8%AE%BE%E7%BD%AE&scenario=streaming-chat&theme=fashion-editorial`, 800, 900)
+      await chrome.waitFor('document.querySelector(".settings-appearance") !== null')
+      const m106 = await chrome.evalJson<{ sbW: number; hY: number; cardW: number; overflow: boolean }>(`(() => {
+        const r = (s) => document.querySelector(s).getBoundingClientRect();
+        return {
+          sbW: Math.round(r('.product-sidebar').width),
+          hY: Math.round(r('#device-preferences-title').y),
+          cardW: Math.round(r('.style-card').width),
+          overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        };
+      })()`)
+      expect(m106.sbW).toBe(52)
+      expect(m106.hY).toBeLessThanOrEqual(56)
+      expect(m106.cardW).toBeGreaterThanOrEqual(680)
+      expect(m106.overflow).toBe(false)
+
+      // 8) 65 Topup modal opens from A13 inside settings shell
+      await chrome.nav(`${srv.url}?hud=hidden&page=%E7%94%A8%E9%87%8F%E4%B8%8E%E8%B4%A6%E5%8D%95&scenario=65-topup-credits-modal&theme=fashion-editorial`, 1440, 900)
+      await chrome.waitFor('document.querySelector(".usage-page") !== null && document.querySelector(".settings-nav-slot") !== null')
+      await chrome.evalJson('document.querySelector("button[aria-label=前往官网加购额度]").click()')
+      await chrome.waitFor('document.querySelector(".topup-confirm-modal") !== null')
+
+      expect(chrome.pageErrors).toEqual([])
+      console.log('M2_GEOMETRY_PROOF', JSON.stringify({ m03, r03c, m68: { ...m68, navLabels: undefined }, mA07, mDrawer, m106 }))
+    } finally {
+      await chrome.close()
+      srv.server.closeAllConnections?.()
+      await new Promise<void>((r) => srv.server.close(() => r()))
+      rmSync(outDir, { recursive: true, force: true })
+    }
+  }, 60_000)
+})

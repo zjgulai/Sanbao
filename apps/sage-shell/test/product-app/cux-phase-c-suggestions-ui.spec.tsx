@@ -379,7 +379,7 @@ describe('CUX-14 frontend: useSessionSuggestions & Settings AppearancePane toggl
     await act(async () => { await Promise.resolve() })
 
     const appearanceEntry = [...container.querySelectorAll<HTMLButtonElement>('button')]
-      .find((node) => node.getAttribute('aria-label') === '设置项 外观与显示')!
+      .find((node) => node.getAttribute('aria-label') === '设置项 外观与语言')!
     expect(appearanceEntry).toBeDefined()
     await act(async () => { appearanceEntry.click() })
     await act(async () => { await Promise.resolve() })

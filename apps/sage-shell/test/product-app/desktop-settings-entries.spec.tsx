@@ -81,17 +81,16 @@ function openPane(container: HTMLElement, label: string): HTMLElement {
  */
 const PANES: ReadonlyArray<{ label: string, heading: string, honest: string | null }> = [
   { label: '个人资料', heading: '个人资料', honest: '不会显示密码或密钥' },
-  { label: '快捷键', heading: '快捷键', honest: null },
-  { label: '外观与显示', heading: '外观与显示', honest: null },
+  { label: '用量与账单', heading: '用量与账单', honest: null },
+  { label: '外观与语言', heading: '外观与显示', honest: null },
+  { label: '通知', heading: '通知', honest: null },
   { label: '记忆', heading: '记忆', honest: null },
-  { label: '扩展管理', heading: '扩展管理', honest: '侧栏「扩展」页管理' },
+  { label: '快捷键', heading: '快捷键', honest: null },
+  { label: '工具目录', heading: '工具目录', honest: '还没加载到工具目录' },
   { label: '安全', heading: '安全', honest: null },
-  { label: '关于 Sage', heading: '关于 Sage', honest: '保存在这台电脑上' },
+  { label: '企业管理', heading: '企业管理', honest: '企业级多部门成员编排' },
   { label: '帮助与诊断', heading: '帮助与诊断', honest: null },
-  { label: '成员与部门', heading: '成员与部门', honest: '企业级多部门成员编排' },
-  { label: '企业额度', heading: '额度', honest: '企业级多部门成员编排' },
-  { label: '策略与审计', heading: '策略与审计', honest: '企业级多部门成员编排' },
-  { label: '办理离职', heading: '办理离职', honest: '企业级多部门成员编排' },
+  { label: '关于 Sage', heading: '关于 Sage', honest: '保存在这台电脑上' },
 ]
 
 describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', () => {
@@ -179,14 +178,32 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     expect(region.textContent).not.toContain('本机自签名')
   })
 
-  // ADR-0474 deleted the seven Figma-absent panes; S069/S070 added 通知/记忆, B5 added
-  // 关于 Sage, A11 added 工具目录 — 15 PANES remain and every entry renders inside a nav-group
-  // list, so button count equals PANES count exactly.
-  it('lists exactly the fifteen entries the navigation declares', () => {
+  it('switches across all four enterprise tabs inside 企业管理', () => {
+    const container = mount()
+    const region = openPane(container, '企业管理')
+    for (const [tabLabel, sectionLabel] of [
+      ['策略与审计', '策略与审计'],
+      ['成员与角色', '成员与部门'],
+      ['额度分配', '额度'],
+      ['离职交接', '办理离职'],
+    ] as const) {
+      const tab = Array.from(region.querySelectorAll<HTMLButtonElement>('.enterprise-tabs [role="tab"]'))
+        .find((el) => el.textContent?.trim() === tabLabel)!
+      expect(tab, tabLabel).toBeDefined()
+      act(() => { tab.click() })
+      expect(region.querySelector(`section[aria-label="${sectionLabel}"]`)?.textContent).toContain('企业级多部门成员编排')
+    }
+  })
+
+  // Wave M2 (ADR-0693 / Stitch 68): strictly 12 V2 settings nav entries.
+  it('lists exactly the twelve V2 entries the navigation declares', () => {
     const container = mount()
     const nav = container.querySelector('[aria-label="设置导航"]') as HTMLElement
-    expect(nav.querySelectorAll('li button')).toHaveLength(15)
-    expect(nav.querySelectorAll('button')).toHaveLength(15)
+    expect(nav.querySelectorAll('li button')).toHaveLength(12)
+    expect(nav.querySelectorAll('button')).toHaveLength(12)
+    for (const folded of ['扩展管理', '成员与部门', '企业额度', '策略与审计', '办理离职']) {
+      expect(container.querySelector(`[aria-label="设置项 ${folded}"]`), folded).toBeNull()
+    }
   })
 
   // The deletions are pinned by name: a pane that quietly came back would have no route behind it.

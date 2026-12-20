@@ -107,7 +107,7 @@ describe('SUI-02 static surface stylesheet scale & elevation guards', () => {
     expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).not.toContain('.home-hero-title')
     expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).not.toContain('.first-run-panel h1')
 
-    expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).toContain('min(780px, calc(100% - 56px))')
+    expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).toContain('min(760px, calc(100% - 48px))')
     for (const selector of ['.experts-page', '.extensions-page', '.collaboration-page', '.notifications-page']) {
       expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).toContain(`[data-content-width="standard"] ${selector}`)
       expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).toContain(`[data-content-width="wide"] ${selector}`)

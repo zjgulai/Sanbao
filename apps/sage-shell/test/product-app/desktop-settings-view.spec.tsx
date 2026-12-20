@@ -134,7 +134,7 @@ describe('desktop settings appearance view', () => {
     const container = await mount(controller)
     const cards = [...container.querySelectorAll<HTMLButtonElement>('[aria-label="主题风格"] [role="radio"]')]
     expect(cards.map(card => card.textContent)).toHaveLength(5)
-    expect(container.textContent).toContain('商务 · 稳重')
+    expect(container.textContent).toContain('标准 · 稳重')
 
     act(() => { cards.find(card => card.textContent?.includes('新锐 · 电光'))!.click() })
     expect(document.documentElement.getAttribute('data-sage-style')).toBe('sharp-electric')
@@ -173,9 +173,9 @@ describe('desktop settings appearance view', () => {
     const labels = [...container.querySelectorAll('[aria-label="主题风格"] [role="radio"]')]
       .map(card => card.textContent)
     expect(labels).toEqual([
-      expect.stringContaining('商务 · 稳重'),
-      expect.stringContaining('新锐 · 电光'),
       expect.stringContaining('时尚 · 编辑'),
+      expect.stringContaining('标准 · 稳重'),
+      expect.stringContaining('新锐 · 电光'),
       expect.stringContaining('舒适 · 易读'),
       expect.stringContaining('极简 · 专注'),
     ])
@@ -207,12 +207,12 @@ describe('desktop settings appearance view', () => {
     expect(selects).toHaveLength(6)
     expect(selects.map(select => select.name)).toEqual(ADVANCED_SELECTS)
     expect(Object.fromEntries(selects.map(select => [select.name, select.value])))
-      .toEqual({ language: 'en', fontStyle: 'serif', contentWidth: 'wide', terminalTheme: 'manual', fileIcons: 'material', iconAppearance: 'light' })
+      .toEqual({ language: 'zh', fontStyle: 'serif', contentWidth: 'wide', terminalTheme: 'manual', fileIcons: 'material', iconAppearance: 'light' })
     for (const select of selects) {
       expect(container.querySelector(`label[for="${select.id}"]`)).not.toBeNull()
       expect(select.disabled).toBe(false)
     }
-    expect(radio(container, '主题风格', '商务 · 稳重Sage 蓝 · 统一标准组件').getAttribute('aria-checked')).toBe('true')
+    expect(radio(container, '主题风格', '标准 · 稳重Sage 蓝 + 冷静灰 · Manrope · 写实头像 · 圆角 14px').getAttribute('aria-checked')).toBe('true')
     expect(radio(container, '外观模式', '深色').getAttribute('aria-checked')).toBe('true')
     expect(radio(container, '界面密度', '紧凑').getAttribute('aria-checked')).toBe('true')
     expect(document.documentElement.getAttribute('data-sage-style')).toBe('sage')
@@ -242,7 +242,12 @@ describe('desktop settings appearance view', () => {
         labels: [...select.options].map(option => option.textContent),
       }
     }
-    expect(optionsOf('language')).toEqual({ values: ['zh', 'en'], labels: ['中文', 'English'] })
+    expect(optionsOf('language')).toEqual({
+      values: ['zh', 'en', 'de'],
+      labels: ['简体中文（当前完整支持）', 'English (US)（筹备中）', 'Deutsch（筹备中）'],
+    })
+    const langSelect = container.querySelector<HTMLSelectElement>('select[name="language"]')!
+    expect([...langSelect.options].map(option => option.disabled)).toEqual([false, true, true])
     expect(optionsOf('iconAppearance')).toEqual({ values: ['system', 'light', 'dark'], labels: ['跟随系统', '浅色', '深色'] })
   })
 
@@ -294,7 +299,7 @@ describe('desktop settings appearance view', () => {
       },
     })
     const container = await mount(controller)
-    clickRadio(container, '主题风格', '商务 · 稳重')
+    clickRadio(container, '主题风格', '标准 · 稳重')
     clickRadio(container, '外观模式', '浅色')
     clickRadio(container, '界面密度', '舒适')
     act(() => {
@@ -309,11 +314,12 @@ describe('desktop settings appearance view', () => {
     await act(async () => {
       await vi.waitFor(() => expect(controller.snapshot().lastSave).toBe('saved'))
     })
-    expect(posts).toEqual([alternate])
+    // i18n.english-pack is honestly deferred in Wave M2, so the locked language select keeps stored.language on POST.
+    expect(posts).toEqual([{ ...alternate, language: stored.language }])
     expect(Object.fromEntries([...container.querySelectorAll<HTMLSelectElement>('select')]
       .map(select => [select.name, select.value])))
       .toEqual({ language: 'zh', fontStyle: 'sans', contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'dark' })
-    expect(radio(container, '主题风格', '商务 · 稳重').getAttribute('aria-checked')).toBe('true')
+    expect(radio(container, '主题风格', '标准 · 稳重').getAttribute('aria-checked')).toBe('true')
     expect(radio(container, '外观模式', '浅色').getAttribute('aria-checked')).toBe('true')
     expect(radio(container, '界面密度', '舒适').getAttribute('aria-checked')).toBe('true')
     expect(container.querySelector('[role="status"]')?.textContent).toContain('2026-10-05T09:00:00.000Z')

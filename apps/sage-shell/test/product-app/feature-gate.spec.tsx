@@ -56,15 +56,15 @@ describe('FeatureGate registry and UI notice (E2E-01, ADR-0590)', () => {
       expect(gate.fallbackGuidance.trim().length).toBeGreaterThan(0)
       // Must never point to stale ADR-0581..0584 governance ADRs after ADR-0585..0590 renumbering
       expect(gate.ownerAdr).not.toMatch(/ADR-058[1-4]\b/)
-      const expectedWired = id === 'app.auto-updater' || id === 'i18n.english-pack'
+      const expectedWired = id === 'app.auto-updater'
       expect(isFeatureWired(id)).toBe(expectedWired)
     }
 
     expect(getFeatureGate('billing.cloud-task-ledger').ownerAdr).toContain('ADR-0586')
     expect(getFeatureGate('workspace.member-sharing').ownerAdr).toContain('ADR-0587')
     expect(listFeatureGatesByState('cloud-pending')).toHaveLength(5)
-    expect(listFeatureGatesByState('deferred')).toHaveLength(3)
-    expect(listFeatureGatesByState('wired').map((g) => g.id)).toEqual(['app.auto-updater', 'i18n.english-pack'])
+    expect(listFeatureGatesByState('deferred')).toHaveLength(4)
+    expect(listFeatureGatesByState('wired').map((g) => g.id)).toEqual(['app.auto-updater'])
   })
 
   it('renders banner and inline variants with accessible role, badge, honest summary, and fallback', async () => {

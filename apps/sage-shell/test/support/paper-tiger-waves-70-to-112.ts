@@ -151,7 +151,7 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
   it('Wave 78 (Listing v1.1 Writeback Refusal Card Cleanup & 4-Step Remediation Guidance): clears consumed card and explains remediation order', () => {
     const edvSrc = readFileSync(join(desktopDir, 'composer/edit-drafts-view.tsx'), 'utf8')
     expect(edvSrc).toContain('setCard(null)')
-    expect(edvSrc).toContain('setNote(writebackRefusalNote(outcome.code))')
+    expect(edvSrc).toContain('setNote(writebackRefusalNote(outcome.code, copy))')
     const note = writebackRefusalNote('listing-compliance-blocked')
     expect(note).toContain('① 替换为合规词')
     expect(note).toContain('② 保存草稿')
