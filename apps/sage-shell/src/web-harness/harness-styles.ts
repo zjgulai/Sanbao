@@ -126,7 +126,8 @@ html, body, #sage-desktop-root {
 }
 .sage-wh-restore-pill {
   position: fixed;
-  right: 12px;
+  left: 12px;
+  right: auto;
   bottom: 12px;
   z-index: 80;
   min-height: 28px;
