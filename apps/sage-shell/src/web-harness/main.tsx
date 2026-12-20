@@ -9,6 +9,7 @@ import { DesktopErrorBoundary } from '../product/app/desktop/ui/error-boundary.j
 import { HarnessInspectorBar } from './HarnessInspectorBar.js'
 import { HarnessOnionSkinLayer } from './HarnessOnionSkinOverlay.js'
 import { M4_SETTINGS_INITIAL_PANE, type M4ScenarioId } from './harness-scenario-presets-m4.js'
+import { writeSessionWindowBag } from '../product/app/desktop/session/session-window-bag.js'
 import { createHarnessFixtureStore } from './harness-fixtures.js'
 import { H2_EXCEL_DIFF_REVIEW_FIXTURE } from './harness-scenario-presets-h2.js'
 import { M5_EXCEL_DIFF_REVIEW_FIXTURE } from './harness-scenario-presets-m5.js'
@@ -35,6 +36,7 @@ const INITIAL_URL_STATE = readHarnessUrlState(typeof window !== 'undefined' ? wi
 
 if (typeof document !== 'undefined') {
   applyHarnessDocumentAttrs(document.documentElement, INITIAL_URL_STATE)
+  writeSessionWindowBag({ textScale: INITIAL_URL_STATE.scale })
 }
 
 let notifyExternalPreferenceSync: ((patch: Partial<HarnessUrlState>) => void) | null = null
@@ -68,6 +70,7 @@ function HarnessShell(): ReactNode {
       syncHarnessUrlState(next)
       if (typeof document !== 'undefined') {
         applyHarnessDocumentAttrs(document.documentElement, next)
+        writeSessionWindowBag({ textScale: next.scale })
       }
       return next
     })

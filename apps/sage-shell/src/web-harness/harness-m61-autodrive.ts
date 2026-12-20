@@ -263,6 +263,37 @@ export function scheduleM61ScenarioAutoDrive(
       return true
     }
 
+    case '65-topup-credits-modal':
+      pollUntil(() => {
+        if (document.querySelector('[role="dialog"]') !== null) return true
+        const btn = document.querySelector<HTMLButtonElement>('button[aria-label="前往官网加购额度"]')
+        if (btn === null || btn.disabled) return false
+        btn.click()
+        return document.querySelector('[role="dialog"]') !== null
+      })
+      return true
+
+    case 'A10a-side-chat': {
+      pollUntil(() => {
+        if (document.querySelector('.sage-side-chat-drawer') !== null) return true
+        const closedToggle = document.querySelector<HTMLButtonElement>('[data-rail="closed"] button.side-panel-toggle')
+        if (closedToggle !== null) {
+          closedToggle.click()
+          return false
+        }
+        const threadTab = document.getElementById('artifact-rail-tab-thread')
+        if (threadTab instanceof HTMLElement && threadTab.getAttribute('aria-selected') !== 'true') {
+          threadTab.click()
+          return false
+        }
+        const openBtn = document.querySelector<HTMLButtonElement>('button[aria-label="打开侧聊抽屉"]')
+        if (openBtn === null) return false
+        openBtn.click()
+        return document.querySelector('.sage-side-chat-drawer') !== null
+      }, 30)
+      return true
+    }
+
     case '48-48b-inbox-triage-and-channels':
       pollUntil(() => {
         const btn = document.querySelector<HTMLButtonElement>('button[aria-label="渠道接入"]')
