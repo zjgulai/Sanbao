@@ -131,4 +131,25 @@ describe('personal commerce session service', () => {
     expect((await (await createCloudCommerceRunners(options()).cloudCommerceRead({ resource: 'account' })).json()).state).toBe('read')
   })
 
+  it('opens all 6 whitelisted website sections safely under configured website origin', async () => {
+    const s = setup()
+    const service = createCloudCommerceSessionService(s.deps)
+    const expected: Array<[
+      'billing-credits' | 'enterprise-console' | 'enterprise-members' | 'enterprise-quota' | 'enterprise-offboarding' | 'store-apply',
+      string,
+    ]> = [
+      ['billing-credits', 'https://web.example.test/pages/billing.html#credits'],
+      ['enterprise-console', 'https://web.example.test/pages/enterprise.html'],
+      ['enterprise-members', 'https://web.example.test/pages/team.html#members'],
+      ['enterprise-quota', 'https://web.example.test/pages/billing.html#quota'],
+      ['enterprise-offboarding', 'https://web.example.test/pages/profile.html#organization'],
+      ['store-apply', 'https://web.example.test/pages/store.html#apply'],
+    ]
+    for (const [section, targetUrl] of expected) {
+      s.openExternal.mockClear()
+      expect(await (await service.action({ action: 'open-website', section })).json()).toEqual({ state: 'opened' })
+      expect(s.openExternal).toHaveBeenCalledWith(targetUrl)
+    }
+  })
+
 })

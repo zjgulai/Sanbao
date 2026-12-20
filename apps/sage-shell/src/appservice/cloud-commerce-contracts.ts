@@ -1,4 +1,4 @@
-/** Personal cloud requests never carry a URL, bearer token or account selector.
+/** Personal cloud requests never carry a URL, bearer token or raw external origin.
  *
  *  T-W4-02-WIRE extends the same sealed personal-cloud transport with the desktop Store
  *  operations. A separate route would duplicate the caller/frame/root/lease admission for no
@@ -8,17 +8,45 @@
  *  T-W7-02 adds the desktop governance operations (connector impact, knowledge range and
  *  operation recovery) to the same route. CB1, the personal-cloud policy and the route matrix
  *  are reused; no renderer gains a new authority path.
+ *
+ *  Wave F3 (ADR-0700) adds persisted multi-billing-account selection/fallback, dynamic Store
+ *  workflow catalog & demand signups, enterprise website sections, generalized Store quotes,
+ *  and run cancel/accept/1000-char appeal lifecycle operations on the same sealed route.
  */
+import { isRecord } from '../base/record.js'
 import { ACCESS_PLAN_CODE_RE } from '../domain/access-plan-contracts.js'
+import {
+  STORE_APPEAL_MAX_ITEM_LENGTH,
+  STORE_APPEAL_MAX_REASON_LENGTH,
+} from '../domain/billing-account-state.js'
+
+export const CLOUD_COMMERCE_WEBSITE_SECTIONS = [
+  'billing-credits',
+  'enterprise-console',
+  'enterprise-members',
+  'enterprise-quota',
+  'enterprise-offboarding',
+  'store-apply',
+] as const
+
+export type CloudCommerceWebsiteSection = (typeof CLOUD_COMMERCE_WEBSITE_SECTIONS)[number]
 
 export type CloudCommerceRequest =
-  | { readonly resource: 'account' | 'billing' | 'subscriptions' }
-  | { readonly resource: 'orders' | 'usage'; readonly offset: number }
+  | { readonly resource: 'account' }
+  | { readonly resource: 'billing' }
+  | { readonly resource: 'billing-accounts' }
+  | { readonly resource: 'subscriptions' }
+  | { readonly resource: 'store-workflows' }
+  | { readonly resource: 'orders'; readonly offset: number }
+  | { readonly resource: 'usage'; readonly offset: number }
   | { readonly resource: 'order-detail'; readonly orderId: string }
   | { readonly resource: 'store-runs' }
-  | { readonly resource: 'store-run' | 'store-drafts'; readonly runId: string }
-  | { readonly resource: 'connector-impact' | 'knowledge-resource-tree'; readonly connectionId: string }
-  | { readonly resource: 'store-access-plan-pending' | 'store-access-plan-receipts' }
+  | { readonly resource: 'store-run'; readonly runId: string }
+  | { readonly resource: 'store-drafts'; readonly runId: string }
+  | { readonly resource: 'connector-impact'; readonly connectionId: string }
+  | { readonly resource: 'knowledge-resource-tree'; readonly connectionId: string }
+  | { readonly resource: 'store-access-plan-pending' }
+  | { readonly resource: 'store-access-plan-receipts' }
   | { readonly resource: 'store-access-plan-preview'; readonly code: string }
 
 export type CloudCommerceContainerRef = {
@@ -27,11 +55,41 @@ export type CloudCommerceContainerRef = {
   readonly label?: string
 }
 
+export type CloudCommerceStoreQuoteAction = {
+  readonly action: 'store-quote'
+  readonly workflow?: string
+  readonly productRef?: string
+  readonly days?: 30 | 90
+  readonly category?: string
+  readonly fileIds?: readonly string[]
+  readonly imageCount?: number
+  readonly estimatedReviews?: number
+  readonly diagnosisInput?: Readonly<Record<string, unknown>>
+  readonly lang?: 'zh' | 'en'
+  readonly maxRecords?: number
+  readonly query?: string
+  readonly platform?: string
+  readonly categoryScope?: string
+  readonly competitorRefs?: readonly string[]
+}
+
 export type CloudCommerceAction =
-  | { readonly action: 'open-website'; readonly section?: 'billing-credits' }
-  | { readonly action: 'store-estimate' | 'store-quote'; readonly productRef: string; readonly days: 30 | 90 }
+  | { readonly action: 'open-website'; readonly section?: CloudCommerceWebsiteSection }
+  | { readonly action: 'billing-account-select'; readonly accountId: string; readonly confirmInitial?: boolean }
+  | { readonly action: 'billing-account-dismiss-fallback' }
+  | { readonly action: 'store-signup'; readonly workflow: string; readonly notify?: boolean }
+  | { readonly action: 'store-estimate'; readonly productRef: string; readonly days: 30 | 90 }
+  | CloudCommerceStoreQuoteAction
   | { readonly action: 'store-start'; readonly quoteId: string }
-  | { readonly action: 'store-appeal'; readonly runId: string; readonly reason: string }
+  | { readonly action: 'store-cancel'; readonly runId: string }
+  | { readonly action: 'store-accept'; readonly runId: string }
+  | {
+    readonly action: 'store-appeal'
+    readonly runId: string
+    readonly reason: string
+    readonly item?: string
+    readonly units?: readonly string[]
+  }
   | { readonly action: 'store-draft-export'; readonly draftId: string; readonly format: 'copy' | 'export' }
   | {
     readonly action: 'knowledge-validate-range'
@@ -66,23 +124,45 @@ const OPERATION_STEP_KEYS: readonly CloudOperationStepKey[] = [
 const RUN_ID = /^R[0-9A-Z]{9}$/u
 const QUOTE_ID = /^[0-9A-Z]{2,8}$/u
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
+const SAFE_ACCOUNT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u
+const WORKFLOW_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/u
+const SAFE_FILE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u
 const SHA256_HEX = /^[0-9a-f]{64}$/u
 const MAX_QUERY = 400
 const MAX_CONTAINER_REFS = 32
+const MAX_STORE_UNITS = 20
+const MAX_DIAGNOSIS_JSON_BYTES = 32 * 1024
+
+const STORE_QUOTE_ALLOWED_KEYS = new Set([
+  'action',
+  'workflow',
+  'productRef',
+  'days',
+  'category',
+  'fileIds',
+  'imageCount',
+  'estimatedReviews',
+  'diagnosisInput',
+  'lang',
+  'maxRecords',
+  'query',
+  'platform',
+  'categoryScope',
+  'competitorRefs',
+])
 
 function containerRef(value: unknown): CloudCommerceContainerRef | undefined {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
-  const record = value as Record<string, unknown>
-  if (!Object.keys(record).every((key) => key === 'externalId' || key === 'isDynamicContainer' || key === 'label')) return undefined
-  const externalId = record.externalId
-  const dynamic = record.isDynamicContainer
+  if (!isRecord(value)) return undefined
+  if (!Object.keys(value).every((key) => key === 'externalId' || key === 'isDynamicContainer' || key === 'label')) return undefined
+  const externalId = value.externalId
+  const dynamic = value.isDynamicContainer
   if (typeof externalId !== 'string' || externalId.trim() === '' || externalId.length > 160) return undefined
   if (typeof dynamic !== 'boolean') return undefined
-  if (record.label !== undefined && (typeof record.label !== 'string' || record.label.length > 200)) return undefined
+  if (value.label !== undefined && (typeof value.label !== 'string' || value.label.length > 200)) return undefined
   return {
     externalId,
     isDynamicContainer: dynamic,
-    ...(record.label === undefined ? {} : { label: record.label }),
+    ...(value.label === undefined ? {} : { label: value.label }),
   }
 }
 
@@ -99,7 +179,13 @@ export function parseCloudCommerceRequest(params: URLSearchParams): CloudCommerc
   for (const key of params.keys()) {
     if (!allowed.includes(key) || params.getAll(key).length !== 1) return undefined
   }
-  if (resource === 'account' || resource === 'billing' || resource === 'subscriptions') return { resource }
+  if (
+    resource === 'account'
+    || resource === 'billing'
+    || resource === 'billing-accounts'
+    || resource === 'subscriptions'
+    || resource === 'store-workflows'
+  ) return { resource }
   if (resource === 'store-runs') return { resource }
   if (resource === 'store-access-plan-pending' || resource === 'store-access-plan-receipts') return { resource }
   if (resource === 'store-access-plan-preview') {
@@ -130,34 +216,243 @@ export function parseCloudCommerceRequest(params: URLSearchParams): CloudCommerc
   return undefined
 }
 
+function parseGeneralizedStoreQuote(record: Record<string, unknown>, keys: readonly string[]): CloudCommerceStoreQuoteAction | undefined {
+  if (!keys.every((key) => STORE_QUOTE_ALLOWED_KEYS.has(key))) return undefined
+
+  let workflow: string | undefined
+  if (record.workflow !== undefined) {
+    if (typeof record.workflow !== 'string') return undefined
+    const trimmed = record.workflow.trim()
+    if (!WORKFLOW_SLUG.test(trimmed)) return undefined
+    workflow = trimmed
+  }
+
+  let productRef: string | undefined
+  if (record.productRef !== undefined) {
+    if (typeof record.productRef !== 'string' || record.productRef.trim() === '' || record.productRef.length > 512) {
+      return undefined
+    }
+    productRef = record.productRef.trim()
+  }
+
+  let days: 30 | 90 | undefined
+  if (record.days !== undefined) {
+    if (record.days !== 30 && record.days !== 90) return undefined
+    days = record.days
+  }
+
+  let category: string | undefined
+  if (record.category !== undefined) {
+    if (typeof record.category !== 'string' || record.category.trim() === '' || record.category.length > 120) {
+      return undefined
+    }
+    category = record.category.trim()
+  }
+
+  let fileIds: string[] | undefined
+  if (record.fileIds !== undefined) {
+    if (!Array.isArray(record.fileIds) || record.fileIds.length === 0 || record.fileIds.length > MAX_STORE_UNITS) {
+      return undefined
+    }
+    const parsedIds: string[] = []
+    for (const rawId of record.fileIds) {
+      if (typeof rawId !== 'string' || !SAFE_FILE_ID.test(rawId.trim())) return undefined
+      parsedIds.push(rawId.trim())
+    }
+    fileIds = parsedIds
+  }
+
+  let imageCount: number | undefined
+  if (record.imageCount !== undefined) {
+    if (typeof record.imageCount !== 'number' || !Number.isSafeInteger(record.imageCount) || record.imageCount < 1 || record.imageCount > MAX_STORE_UNITS) {
+      return undefined
+    }
+    imageCount = record.imageCount
+  }
+
+  let estimatedReviews: number | undefined
+  if (record.estimatedReviews !== undefined) {
+    if (typeof record.estimatedReviews !== 'number' || !Number.isSafeInteger(record.estimatedReviews) || record.estimatedReviews < 0 || record.estimatedReviews > 1_000_000) {
+      return undefined
+    }
+    estimatedReviews = record.estimatedReviews
+  }
+
+  let diagnosisInput: Readonly<Record<string, unknown>> | undefined
+  if (record.diagnosisInput !== undefined) {
+    if (!isRecord(record.diagnosisInput)) return undefined
+    let serialized: string
+    try { serialized = JSON.stringify(record.diagnosisInput) } catch { return undefined }
+    if (Buffer.byteLength(serialized, 'utf8') > MAX_DIAGNOSIS_JSON_BYTES) return undefined
+    diagnosisInput = record.diagnosisInput
+  }
+
+  let lang: 'zh' | 'en' | undefined
+  if (record.lang !== undefined) {
+    if (record.lang !== 'zh' && record.lang !== 'en') return undefined
+    lang = record.lang
+  }
+
+  let maxRecords: number | undefined
+  if (record.maxRecords !== undefined) {
+    if (typeof record.maxRecords !== 'number' || !Number.isSafeInteger(record.maxRecords) || record.maxRecords < 1 || record.maxRecords > 500) {
+      return undefined
+    }
+    maxRecords = record.maxRecords
+  }
+
+  let query: string | undefined
+  if (record.query !== undefined) {
+    if (typeof record.query !== 'string' || record.query.trim() === '' || record.query.length > 200) return undefined
+    query = record.query.trim()
+  }
+
+  let platform: string | undefined
+  if (record.platform !== undefined) {
+    if (typeof record.platform !== 'string' || record.platform.trim() === '' || record.platform.length > 40) return undefined
+    platform = record.platform.trim()
+  }
+
+  let categoryScope: string | undefined
+  if (record.categoryScope !== undefined) {
+    if (typeof record.categoryScope !== 'string' || record.categoryScope.trim() === '' || record.categoryScope.length > 200) {
+      return undefined
+    }
+    categoryScope = record.categoryScope.trim()
+  }
+
+  let competitorRefs: string[] | undefined
+  if (record.competitorRefs !== undefined) {
+    if (!Array.isArray(record.competitorRefs) || record.competitorRefs.length > 5) return undefined
+    const refs: string[] = []
+    for (const entry of record.competitorRefs) {
+      if (typeof entry !== 'string' || entry.trim() === '' || entry.length > 200) return undefined
+      refs.push(entry.trim())
+    }
+    competitorRefs = refs
+  }
+
+  if (workflow === undefined && productRef === undefined) return undefined
+  if (workflow === undefined && days === undefined) return undefined
+
+  return {
+    action: 'store-quote',
+    ...(workflow === undefined ? {} : { workflow }),
+    ...(productRef === undefined ? {} : { productRef }),
+    ...(days === undefined ? {} : { days }),
+    ...(category === undefined ? {} : { category }),
+    ...(fileIds === undefined ? {} : { fileIds }),
+    ...(imageCount === undefined ? {} : { imageCount }),
+    ...(estimatedReviews === undefined ? {} : { estimatedReviews }),
+    ...(diagnosisInput === undefined ? {} : { diagnosisInput }),
+    ...(lang === undefined ? {} : { lang }),
+    ...(maxRecords === undefined ? {} : { maxRecords }),
+    ...(query === undefined ? {} : { query }),
+    ...(platform === undefined ? {} : { platform }),
+    ...(categoryScope === undefined ? {} : { categoryScope }),
+    ...(competitorRefs === undefined ? {} : { competitorRefs }),
+  }
+}
+
 /** The POST body grammar. Exactly one action, no extra keys, every value bounded. */
 export function parseCloudCommerceAction(body: string): CloudCommerceAction | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
-  const record = value as Record<string, unknown>
+  if (!isRecord(value)) return undefined
+  const record = value
   const keys = Object.keys(record)
   if (record.action === 'open-website') {
     if (keys.length === 1) return { action: 'open-website' }
-    if (keys.length === 2 && record.section === 'billing-credits') return { action: 'open-website', section: 'billing-credits' }
+    if (
+      keys.length === 2
+      && typeof record.section === 'string'
+      && (CLOUD_COMMERCE_WEBSITE_SECTIONS as readonly string[]).includes(record.section)
+    ) {
+      return { action: 'open-website', section: record.section as CloudCommerceWebsiteSection }
+    }
     return undefined
   }
-  if (record.action === 'store-estimate' || record.action === 'store-quote') {
+  if (record.action === 'billing-account-select') {
+    if (!keys.every((key) => key === 'action' || key === 'accountId' || key === 'confirmInitial')) return undefined
+    if (typeof record.accountId !== 'string' || !SAFE_ACCOUNT_ID.test(record.accountId.trim())) return undefined
+    if (record.confirmInitial !== undefined && typeof record.confirmInitial !== 'boolean') return undefined
+    return {
+      action: 'billing-account-select',
+      accountId: record.accountId.trim(),
+      ...(record.confirmInitial === undefined ? {} : { confirmInitial: record.confirmInitial }),
+    }
+  }
+  if (record.action === 'billing-account-dismiss-fallback') {
+    if (keys.length !== 1) return undefined
+    return { action: 'billing-account-dismiss-fallback' }
+  }
+  if (record.action === 'store-signup') {
+    if (!keys.every((key) => key === 'action' || key === 'workflow' || key === 'notify')) return undefined
+    if (typeof record.workflow !== 'string' || !WORKFLOW_SLUG.test(record.workflow.trim())) return undefined
+    if (record.notify !== undefined && typeof record.notify !== 'boolean') return undefined
+    return {
+      action: 'store-signup',
+      workflow: record.workflow.trim(),
+      ...(record.notify === undefined ? {} : { notify: record.notify }),
+    }
+  }
+  if (record.action === 'store-estimate') {
     if (keys.length !== 3) return undefined
     const productRef = record.productRef
     const days = record.days
     if (typeof productRef !== 'string' || productRef.trim() === '' || productRef.length > 512) return undefined
     if (days !== 30 && days !== 90) return undefined
-    return { action: record.action, productRef: productRef.trim(), days }
+    return { action: 'store-estimate', productRef: productRef.trim(), days }
+  }
+  if (record.action === 'store-quote') {
+    return parseGeneralizedStoreQuote(record, keys)
   }
   if (record.action === 'store-start') {
     if (keys.length !== 2 || typeof record.quoteId !== 'string' || !QUOTE_ID.test(record.quoteId)) return undefined
     return { action: 'store-start', quoteId: record.quoteId }
   }
+  if (record.action === 'store-cancel' || record.action === 'store-accept') {
+    if (keys.length !== 2 || typeof record.runId !== 'string' || !RUN_ID.test(record.runId)) return undefined
+    return { action: record.action, runId: record.runId }
+  }
   if (record.action === 'store-appeal') {
-    if (keys.length !== 3 || typeof record.runId !== 'string' || !RUN_ID.test(record.runId)) return undefined
-    if (typeof record.reason !== 'string' || record.reason.trim() === '' || record.reason.length > 2000) return undefined
-    return { action: 'store-appeal', runId: record.runId, reason: record.reason.trim() }
+    if (!keys.every((key) => key === 'action' || key === 'runId' || key === 'reason' || key === 'item' || key === 'units')) {
+      return undefined
+    }
+    if (typeof record.runId !== 'string' || !RUN_ID.test(record.runId)) return undefined
+    if (typeof record.reason !== 'string') return undefined
+    const reason = record.reason.trim()
+    if (reason === '' || reason.length > STORE_APPEAL_MAX_REASON_LENGTH || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(reason)) {
+      return undefined
+    }
+    let item: string | undefined
+    if (record.item !== undefined) {
+      if (typeof record.item !== 'string') return undefined
+      const trimmedItem = record.item.trim()
+      if (trimmedItem.length > STORE_APPEAL_MAX_ITEM_LENGTH || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(trimmedItem)) {
+        return undefined
+      }
+      if (trimmedItem !== '') item = trimmedItem
+    }
+    let units: string[] | undefined
+    if (record.units !== undefined) {
+      if (!Array.isArray(record.units) || record.units.length === 0 || record.units.length > MAX_STORE_UNITS) {
+        return undefined
+      }
+      const parsedUnits: string[] = []
+      for (const rawUnit of record.units) {
+        if (typeof rawUnit !== 'string' || rawUnit.trim() === '' || rawUnit.trim().length > 120) return undefined
+        parsedUnits.push(rawUnit.trim())
+      }
+      units = parsedUnits
+    }
+    return {
+      action: 'store-appeal',
+      runId: record.runId,
+      reason,
+      ...(item === undefined ? {} : { item }),
+      ...(units === undefined ? {} : { units }),
+    }
   }
   if (record.action === 'store-draft-export') {
     if (keys.length !== 3 || typeof record.draftId !== 'string' || !UUID.test(record.draftId)) return undefined

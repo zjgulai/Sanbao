@@ -1,19 +1,52 @@
 /** Main-only personal commerce session boundary. No matter authority is implied. */
-import type { CloudCommerceAction, CloudCommerceRequest } from '../../appservice/cloud-commerce-contracts.js'
+import type {
+  CloudCommerceAction,
+  CloudCommerceRequest,
+  CloudCommerceWebsiteSection,
+} from '../../appservice/cloud-commerce-contracts.js'
 import type { RootEligibility } from '../../base/root-eligibility.js'
-import type { TokenVault, VaultLease } from '../authority/token-vault.js'
 import type { IdentitySessionManager } from '../authority/identity-session-manager.js'
-import { createCloudCommerceClient, resolveCloudCommerceBaseUrl, type CloudCommerceClientDeps } from './cloud-commerce-client.js'
-import { createDesktopGovernanceClient } from './desktop-governance-client.js'
-import { createDesktopStoreClient } from './desktop-store-client.js'
-import type { AccessPlanSessionHandlers } from './access-plan-session-handlers.js'
+import type { TokenVault, VaultLease } from '../authority/token-vault.js'
 import type { LocalOperationRecovery } from '../extensions/operation-receipt-store.js'
 import { readArtifactBuildStamp } from '../shell/build-stamp.js'
+import type { AccessPlanSessionHandlers } from './access-plan-session-handlers.js'
+import {
+  createBillingAccountStore,
+  type BillingAccountPersistenceStore,
+} from './billing-account-store.js'
+import {
+  createCloudCommerceClient,
+  resolveCloudCommerceBaseUrl,
+  type CloudCommerceClient,
+  type CloudCommerceClientDeps,
+} from './cloud-commerce-client.js'
+import { createDesktopGovernanceClient } from './desktop-governance-client.js'
+import {
+  createDesktopStoreClient,
+  type DesktopStoreAction,
+  type DesktopStoreClient,
+} from './desktop-store-client.js'
+import {
+  SIGNUP_SYNCED_RECEIPT_TEXT,
+  createStoreWorkflowCatalogStore,
+  type StoreWorkflowCatalogStore,
+} from './store-catalog-and-signups.js'
 
 export const cloudRefusal = (code: string): Response => Response.json({ state: 'refused', code })
+
+const WEBSITE_SECTION_PATHS: Readonly<Record<CloudCommerceWebsiteSection, string>> = {
+  'billing-credits': '/pages/billing.html#credits',
+  'enterprise-console': '/pages/enterprise.html',
+  'enterprise-members': '/pages/team.html#members',
+  'enterprise-quota': '/pages/billing.html#quota',
+  'enterprise-offboarding': '/pages/profile.html#organization',
+  'store-apply': '/pages/store.html#apply',
+}
+
 export interface CloudCommerceSessionDeps {
   readonly isPackaged: boolean
   readonly env: Readonly<Record<string, string | undefined>>
+  readonly sageRoot?: string
   readonly resourcesPath?: string
   readonly buildStampBaseUrl?: string | null
   readonly buildStampWebsiteUrl?: string | null
@@ -24,9 +57,29 @@ export interface CloudCommerceSessionDeps {
   readonly fetchImpl?: CloudCommerceClientDeps['fetchImpl']
   readonly localOperationRecovery?: LocalOperationRecovery
   readonly accessPlanHandlers?: AccessPlanSessionHandlers
+  readonly billingAccountStore?: BillingAccountPersistenceStore
+  readonly storeCatalogStore?: StoreWorkflowCatalogStore
 }
+
+function isRateLimitedRefusal(code: string): boolean {
+  return code === 'PROVISIONING_RATE_LIMITED' || code === 'cloud-rate-limited' || code === 'store-http-429' || code === 'RATE_LIMITED'
+}
+
+function isTransientOfflineStoreCode(code: string): boolean {
+  return code === 'cloud-unreachable'
+    || code === 'cloud-not-configured'
+    || code === 'cloud-signed-out'
+    || code === 'DATABASE_UNAVAILABLE'
+    || /^store-http-5\d\d$/u.test(code)
+}
+
 export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps) {
   const pending = new Set<AbortController>()
+  const billingStore = deps.billingAccountStore
+    ?? (deps.sageRoot !== undefined ? createBillingAccountStore({ sageRoot: deps.sageRoot }) : undefined)
+  const catalogStore = deps.storeCatalogStore
+    ?? (deps.sageRoot !== undefined ? createStoreWorkflowCatalogStore({ sageRoot: deps.sageRoot }) : undefined)
+
   const readStamp = () => {
     if (!deps.isPackaged) return null
     const resourcesPath = deps.resourcesPath
@@ -61,13 +114,20 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
   }
   const clientDeps = (baseUrl: string, signal: AbortSignal, lease: VaultLease) => ({
     baseUrl,
+    isPackaged: deps.isPackaged,
     ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
     signal,
     accessToken: () => sameLease(lease) ? deps.vault.refreshMaterial()?.accessToken ?? null : null,
+    billingAccountId: () => billingStore?.activeAccountId() ?? null,
     rootGeneration: () => deps.rootEligibility.current()?.generation ?? null,
   })
+
   return {
-    cancelPending() { for (const controller of pending) controller.abort(); pending.clear(); deps.accessPlanHandlers?.clearCachedPlans() },
+    cancelPending() {
+      for (const controller of pending) controller.abort()
+      pending.clear()
+      deps.accessPlanHandlers?.clearCachedPlans()
+    },
     async read(request: CloudCommerceRequest): Promise<Response> {
       if (request.resource === 'store-access-plan-pending') {
         if (deps.accessPlanHandlers === undefined) return cloudRefusal('cloud-not-configured')
@@ -75,7 +135,20 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         return Response.json(deps.accessPlanHandlers.consumePending())
       }
       const config = resolveApiConfig()
-      if (!config.ok) return cloudRefusal(config.code)
+      if (!config.ok) {
+        if (deps.rootEligibility.current() === null) return cloudRefusal('cloud-root-closed')
+        if (request.resource === 'store-workflows') {
+          const cached = catalogStore?.readCachedCatalog(config.code) ?? null
+          return cached !== null
+            ? Response.json({ state: 'read', data: cached })
+            : Response.json({ state: 'refused', code: config.code, cacheState: 'empty-unreachable' })
+        }
+        if (request.resource === 'billing-accounts') {
+          const persisted = billingStore?.readProjection({ syncState: 'failed', syncErrorKind: 'network_failed' }) ?? null
+          if (persisted !== null) return Response.json({ state: 'read', data: persisted })
+        }
+        return cloudRefusal(config.code)
+      }
       const root = deps.rootEligibility.current()
       if (root === null) return cloudRefusal('cloud-root-closed')
       const lease = deps.vault.sessionLease()
@@ -83,43 +156,79 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
       const identity = identitySession?.identityHandle
       const material = deps.vault.refreshMaterial()
       if (lease === null || identity === undefined || identitySession?.issuer === 'urn:sage:local-byok' || !material?.accessToken) {
+        if (request.resource === 'store-workflows') {
+          const cached = catalogStore?.readCachedCatalog('cloud-signed-out') ?? null
+          return cached !== null
+            ? Response.json({ state: 'read', data: cached })
+            : Response.json({ state: 'refused', code: 'cloud-signed-out', cacheState: 'empty-unreachable' })
+        }
+        if (request.resource === 'billing-accounts') {
+          const persisted = billingStore?.readProjection({ syncState: 'auth_error', syncErrorKind: 'signed_out' }) ?? null
+          if (persisted !== null) return Response.json({ state: 'read', data: persisted })
+        }
         return cloudRefusal('cloud-signed-out')
       }
       const controller = new AbortController(); pending.add(controller)
       try {
         const fresh = await deps.identitySessions.ensureFresh()
-        if (fresh.state !== 'fresh') return cloudRefusal(fresh.code ?? 'cloud-signed-out')
+        if (fresh.state !== 'fresh') {
+          const staleCode = fresh.code ?? 'cloud-signed-out'
+          if (request.resource === 'store-workflows') {
+            const cached = catalogStore?.readCachedCatalog(staleCode) ?? null
+            return cached !== null
+              ? Response.json({ state: 'read', data: cached })
+              : Response.json({ state: 'refused', code: staleCode, cacheState: 'empty-unreachable' })
+          }
+          if (request.resource === 'billing-accounts') {
+            const persisted = billingStore?.readProjection({ syncState: 'auth_error', syncErrorKind: 'token_expired' }) ?? null
+            if (persisted !== null) return Response.json({ state: 'read', data: persisted })
+          }
+          return cloudRefusal(staleCode)
+        }
         if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
         if (!sameLease(lease) || deps.vault.identitySession()?.identityHandle !== identity || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
-        const client = createCloudCommerceClient(clientDeps(config.baseUrl, controller.signal, lease))
+        const sharedDeps = clientDeps(config.baseUrl, controller.signal, lease)
+        const client = createCloudCommerceClient(sharedDeps)
+        const store = createDesktopStoreClient(sharedDeps)
         let result: unknown
         if (request.resource === 'store-access-plan-receipts') {
           if (deps.accessPlanHandlers === undefined) return cloudRefusal('cloud-not-configured')
           result = deps.accessPlanHandlers.readReceipts()
         } else if (request.resource === 'store-access-plan-preview') {
           if (deps.accessPlanHandlers === undefined) return cloudRefusal('cloud-not-configured')
-          const store = createDesktopStoreClient(clientDeps(config.baseUrl, controller.signal, lease))
           result = await deps.accessPlanHandlers.preview(request.code, store)
         } else if (request.resource === 'connector-impact' || request.resource === 'knowledge-resource-tree') {
-          const governance = createDesktopGovernanceClient(clientDeps(config.baseUrl, controller.signal, lease))
+          const governance = createDesktopGovernanceClient(sharedDeps)
           const outcome = request.resource === 'connector-impact'
             ? await governance.impact(request.connectionId)
             : await governance.resourceTree(request.connectionId)
           if (outcome.state !== 'read') return Response.json(outcome)
           result = outcome.data
-        } else if (request.resource === 'store-runs' || request.resource === 'store-run' || request.resource === 'store-drafts') {
-          result = await readStore(deps, config.baseUrl, controller.signal, sameLease, lease, request)
-        } else if (request.resource === 'order-detail') {
-          result = await client.orderDetail(request.orderId)
-        } else if (request.resource === 'orders' || request.resource === 'usage') {
-          result = await client[request.resource](request.offset)
+        } else if (request.resource === 'billing-accounts') {
+          result = await readBillingAccounts(store, billingStore, catalogStore)
+        } else if (request.resource === 'store-workflows') {
+          result = await readStoreWorkflows(store, billingStore, catalogStore)
+        } else if (request.resource === 'store-runs') {
+          result = await readStore(store, billingStore, request)
+        } else if (request.resource === 'store-run' || request.resource === 'store-drafts') {
+          result = await readStore(store, billingStore, request)
+        } else if (request.resource === 'account') {
+          result = await client.account()
         } else {
-          result = await client[request.resource]()
+          result = await readAccountBoundCommerce(client, store, billingStore, request)
         }
         if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
         if (!sameLease(lease) || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
         return Response.json(result)
-      } catch { return cloudRefusal('cloud-unreachable') }
+      } catch {
+        if (request.resource === 'store-workflows') {
+          const cached = catalogStore?.readCachedCatalog('cloud-unreachable') ?? null
+          return cached !== null
+            ? Response.json({ state: 'read', data: cached })
+            : Response.json({ state: 'refused', code: 'cloud-unreachable', cacheState: 'empty-unreachable' })
+        }
+        return cloudRefusal('cloud-unreachable')
+      }
       finally { pending.delete(controller) }
     },
     async action(action: CloudCommerceAction): Promise<Response> {
@@ -134,8 +243,8 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         const config = resolveWebsiteConfig()
         if (!config.ok) return cloudRefusal(config.code === 'cloud-not-configured' ? 'cloud-website-not-configured' : 'cloud-website-url-invalid')
         try {
-          if (action.section === 'billing-credits') {
-            await deps.openExternal(new URL('/pages/billing.html#credits', config.baseUrl).toString())
+          if (action.section !== undefined) {
+            await deps.openExternal(new URL(WEBSITE_SECTION_PATHS[action.section], config.baseUrl).toString())
           } else {
             await deps.openExternal(config.baseUrl)
           }
@@ -143,28 +252,62 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         }
         catch { return cloudRefusal('cloud-website-open-failed') }
       }
-      const config = resolveApiConfig()
-      if (!config.ok) return cloudRefusal(config.code)
+      if (action.action === 'billing-account-select') {
+        if (deps.rootEligibility.current() === null) return cloudRefusal('cloud-root-closed')
+        if (billingStore === undefined) return cloudRefusal('cloud-not-configured')
+        const projection = billingStore.selectAccount({
+          accountId: action.accountId,
+          ...(action.confirmInitial === undefined ? {} : { confirmInitial: action.confirmInitial }),
+        })
+        return Response.json({ state: 'read', data: projection })
+      }
+      if (action.action === 'billing-account-dismiss-fallback') {
+        if (deps.rootEligibility.current() === null) return cloudRefusal('cloud-root-closed')
+        if (billingStore === undefined) return cloudRefusal('cloud-not-configured')
+        const projection = billingStore.dismissFallbackNotice()
+        return Response.json({ state: 'read', data: projection })
+      }
       const root = deps.rootEligibility.current()
       if (root === null) return cloudRefusal('cloud-root-closed')
+      const config = resolveApiConfig()
       const lease = deps.vault.sessionLease()
       const identitySession = deps.vault.identitySession()
       const identity = identitySession?.identityHandle
       const material = deps.vault.refreshMaterial()
-      if (lease === null || identity === undefined || identitySession?.issuer === 'urn:sage:local-byok' || !material?.accessToken) {
-        return cloudRefusal('cloud-signed-out')
+      const signedOutOrLocal = lease === null
+        || identity === undefined
+        || identitySession?.issuer === 'urn:sage:local-byok'
+        || !material?.accessToken
+      if (!config.ok || signedOutOrLocal) {
+        if (action.action === 'store-signup' && catalogStore !== undefined) {
+          const queued = catalogStore.queueLocalSignup({
+            workflow: action.workflow,
+            ...(action.notify === undefined ? {} : { notify: action.notify }),
+          })
+          return Response.json({ state: 'read', data: queued })
+        }
+        return cloudRefusal(!config.ok ? config.code : 'cloud-signed-out')
       }
       const controller = new AbortController(); pending.add(controller)
       try {
         const fresh = await deps.identitySessions.ensureFresh()
-        if (fresh.state !== 'fresh') return cloudRefusal(fresh.code ?? 'cloud-signed-out')
+        if (fresh.state !== 'fresh') {
+          if (action.action === 'store-signup' && catalogStore !== undefined) {
+            const queued = catalogStore.queueLocalSignup({
+              workflow: action.workflow,
+              ...(action.notify === undefined ? {} : { notify: action.notify }),
+            })
+            return Response.json({ state: 'read', data: queued })
+          }
+          return cloudRefusal(fresh.code ?? 'cloud-signed-out')
+        }
         if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
         if (!sameLease(lease) || deps.vault.identitySession()?.identityHandle !== identity || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
         const depsForCloud = clientDeps(config.baseUrl, controller.signal, lease)
+        const store = createDesktopStoreClient(depsForCloud)
         let result: unknown
         if (action.action === 'store-access-plan-confirm' || action.action === 'store-access-plan-receipt-flush') {
           if (deps.accessPlanHandlers === undefined) return cloudRefusal('cloud-not-configured')
-          const store = createDesktopStoreClient(depsForCloud)
           result = action.action === 'store-access-plan-confirm'
             ? await deps.accessPlanHandlers.confirm(action, store)
             : await deps.accessPlanHandlers.flushReceipts(action.code, store)
@@ -177,31 +320,282 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
                 : await governance.reconcile(action.operationId)
           if (outcome.state !== 'read') return Response.json(outcome)
           result = outcome.data
+        } else if (action.action === 'store-signup') {
+          result = await performStoreSignup(store, billingStore, catalogStore, action)
         } else {
-          const store = createDesktopStoreClient(depsForCloud)
-          result = await store.act(action)
+          result = await performStoreAction(store, billingStore, action)
         }
         if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
         if (!sameLease(lease) || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
         return Response.json(result)
-      } catch { return cloudRefusal('cloud-unreachable') }
+      } catch {
+        if (action.action === 'store-signup' && catalogStore !== undefined) {
+          const queued = catalogStore.queueLocalSignup({
+            workflow: action.workflow,
+            ...(action.notify === undefined ? {} : { notify: action.notify }),
+          })
+          return Response.json({ state: 'read', data: queued })
+        }
+        return cloudRefusal('cloud-unreachable')
+      }
       finally { pending.delete(controller) }
     },
   }
 }
 
+async function readBillingAccounts(
+  store: DesktopStoreClient,
+  billingStore: BillingAccountPersistenceStore | undefined,
+  catalogStore: StoreWorkflowCatalogStore | undefined,
+) {
+  const outcome = await store.accounts()
+  if (outcome.state === 'read') {
+    const projection = billingStore !== undefined
+      ? billingStore.reconcileRemoteAccounts(outcome.data)
+      : {
+          accounts: [],
+          activeBillingAccountId: null,
+          initialAccountConfirmed: false,
+          accountState: 'none_available' as const,
+          needsInitialSelection: false,
+          fallbackNotice: null,
+        }
+    if (catalogStore !== undefined && catalogStore.readSignups().some((s) => s.syncState === 'queued_local')) {
+      await catalogStore.flushPendingSignups((entry) => store.signup(entry)).catch(() => 0)
+    }
+    return { state: 'read' as const, data: projection }
+  }
+  if (isRateLimitedRefusal(outcome.code)) {
+    const cached = billingStore?.readProjection({ syncState: 'failed', syncErrorKind: 'network_failed' }) ?? null
+    const code = outcome.code === 'store-http-429' ? 'PROVISIONING_RATE_LIMITED' : outcome.code
+    if (cached !== null) {
+      return {
+        state: 'read' as const,
+        data: {
+          ...cached,
+          rateLimited: true,
+          retryAfterSeconds: outcome.retryAfterSeconds ?? null,
+          cachedSnapshot: cached,
+        },
+      }
+    }
+    return {
+      state: 'refused' as const,
+      code,
+      rateLimited: true,
+      retryAfterSeconds: outcome.retryAfterSeconds ?? null,
+      cachedSnapshot: null,
+    }
+  }
+  const cached = billingStore?.readProjection({ syncState: 'failed', syncErrorKind: 'network_failed' }) ?? null
+  return cached !== null ? { state: 'read' as const, data: cached } : outcome
+}
+
+async function readStoreWorkflows(
+  store: DesktopStoreClient,
+  billingStore: BillingAccountPersistenceStore | undefined,
+  catalogStore: StoreWorkflowCatalogStore | undefined,
+) {
+  if (catalogStore !== undefined && catalogStore.readSignups().some((s) => s.syncState === 'queued_local')) {
+    await catalogStore.flushPendingSignups((entry) => store.signup(entry)).catch(() => 0)
+  }
+  const attemptedAccount = billingStore?.activeAccountId() ?? null
+  let outcome = await store.workflows()
+  if (
+    outcome.state === 'refused'
+    && (outcome.code === 'ACCOUNT_UNAVAILABLE' || outcome.code === 'ACCOUNT_MISMATCH')
+    && billingStore !== undefined
+  ) {
+    const fallback = billingStore.handleAccountRefusalFallback(attemptedAccount, outcome.code)
+    if (fallback !== null) outcome = await store.workflows()
+  }
+  if (outcome.state === 'read') {
+    if (catalogStore !== undefined) {
+      return { state: 'read' as const, data: catalogStore.recordRemoteCatalog(outcome.data) }
+    }
+    return {
+      state: 'read' as const,
+      data: {
+        cacheState: 'live' as const,
+        authenticated: outcome.data.authenticated,
+        accountId: outcome.data.account_id,
+        productUpdates: outcome.data.product_updates,
+        lastSyncedAt: new Date().toISOString(),
+        items: outcome.data.items.map((item) => ({
+          ...item,
+          signup: item.signup === null
+            ? null
+            : {
+                ...item.signup,
+                syncState: 'synced' as const,
+                receiptText: SIGNUP_SYNCED_RECEIPT_TEXT,
+              },
+        })),
+      },
+    }
+  }
+  const cached = catalogStore?.readCachedCatalog(outcome.code) ?? null
+  if (cached !== null) return { state: 'read' as const, data: cached }
+  return { state: 'refused' as const, code: outcome.code, cacheState: 'empty-unreachable' as const }
+}
+
+type AccountBoundCommerceRequest =
+  | { readonly resource: 'billing' | 'subscriptions' }
+  | { readonly resource: 'orders' | 'usage'; readonly offset: number }
+  | { readonly resource: 'order-detail'; readonly orderId: string }
+
+async function readAccountBoundCommerce(
+  client: CloudCommerceClient,
+  store: DesktopStoreClient,
+  billingStore: BillingAccountPersistenceStore | undefined,
+  request: AccountBoundCommerceRequest,
+) {
+  if (billingStore !== undefined && billingStore.activeAccountId() === null) {
+    const accountsRes = await store.accounts()
+    if (accountsRes.state === 'read') {
+      billingStore.reconcileRemoteAccounts(accountsRes.data)
+    }
+  }
+  const attemptedAccountId = billingStore?.activeAccountId() ?? null
+  if (request.resource === 'billing') {
+    let outcome = await client.billing()
+    if (
+      outcome.state === 'refused'
+      && outcome.code === 'ACCOUNT_MISMATCH'
+      && billingStore !== undefined
+    ) {
+      const fallback = billingStore.handleAccountRefusalFallback(attemptedAccountId, outcome.code)
+      if (fallback !== null && fallback.activeBillingAccountId !== attemptedAccountId) {
+        outcome = await client.billing()
+      }
+    }
+    if (outcome.state === 'read') {
+      if (billingStore === undefined) return outcome
+      const stamped = billingStore.recordBillingSnapshot(outcome.data)
+      return { state: 'read' as const, data: stamped }
+    }
+    if (isRateLimitedRefusal(outcome.code)) {
+      if (billingStore === undefined && outcome.retryAfterSeconds === undefined) return outcome
+      const cachedSnapshot = billingStore?.readCachedBilling(attemptedAccountId) ?? null
+      return {
+        state: 'refused' as const,
+        code: outcome.code,
+        rateLimited: true,
+        retryAfterSeconds: outcome.retryAfterSeconds ?? null,
+        cachedSnapshot,
+      }
+    }
+    return outcome
+  }
+  const invoke = () => {
+    if (request.resource === 'order-detail') return client.orderDetail(request.orderId)
+    if (request.resource === 'orders' || request.resource === 'usage') return client[request.resource](request.offset)
+    return client.subscriptions()
+  }
+  let outcome = await invoke()
+  if (
+    outcome.state === 'refused'
+    && outcome.code === 'ACCOUNT_MISMATCH'
+    && billingStore !== undefined
+  ) {
+    const fallback = billingStore.handleAccountRefusalFallback(attemptedAccountId, outcome.code)
+    if (fallback !== null && fallback.activeBillingAccountId !== attemptedAccountId) {
+      outcome = await invoke()
+    }
+  }
+  return outcome
+}
+
 async function readStore(
-  deps: CloudCommerceSessionDeps,
-  baseUrl: string,
-  signal: AbortSignal,
-  sameLease: (lease: VaultLease) => boolean,
-  lease: VaultLease,
+  store: DesktopStoreClient,
+  billingStore: BillingAccountPersistenceStore | undefined,
   request: Extract<CloudCommerceRequest, { resource: 'store-runs' | 'store-run' | 'store-drafts' }>,
 ) {
-  const store = createDesktopStoreClient({ baseUrl, ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }), signal,
-    accessToken: () => sameLease(lease) ? deps.vault.refreshMaterial()?.accessToken ?? null : null,
-    rootGeneration: () => deps.rootEligibility.current()?.generation ?? null })
-  if (request.resource === 'store-runs') return store.runs()
-  if (request.resource === 'store-run') return store.run(request.runId)
-  return store.drafts(request.runId)
+  const invoke = () => {
+    if (request.resource === 'store-runs') return store.runs()
+    if (request.resource === 'store-run') return store.run(request.runId)
+    return store.drafts(request.runId)
+  }
+  const attempted = billingStore?.activeAccountId() ?? null
+  const outcome = await invoke()
+  if (
+    outcome.state === 'refused'
+    && (outcome.code === 'ACCOUNT_UNAVAILABLE' || outcome.code === 'ACCOUNT_MISMATCH')
+    && billingStore !== undefined
+  ) {
+    const fallback = billingStore.handleAccountRefusalFallback(attempted, outcome.code)
+    if (fallback !== null && fallback.activeBillingAccountId !== attempted) {
+      return invoke()
+    }
+  }
+  return outcome
+}
+
+async function performStoreSignup(
+  store: DesktopStoreClient,
+  billingStore: BillingAccountPersistenceStore | undefined,
+  catalogStore: StoreWorkflowCatalogStore | undefined,
+  action: Extract<CloudCommerceAction, { action: 'store-signup' }>,
+) {
+  const attempted = billingStore?.activeAccountId() ?? null
+  let outcome = await store.signup({
+    workflow: action.workflow,
+    ...(action.notify === undefined ? {} : { notify: action.notify }),
+  })
+  if (
+    outcome.state === 'refused'
+    && (outcome.code === 'ACCOUNT_UNAVAILABLE' || outcome.code === 'ACCOUNT_MISMATCH')
+    && billingStore !== undefined
+  ) {
+    const fallback = billingStore.handleAccountRefusalFallback(attempted, outcome.code)
+    if (fallback !== null && fallback.activeBillingAccountId !== attempted) {
+      outcome = await store.signup({
+        workflow: action.workflow,
+        ...(action.notify === undefined ? {} : { notify: action.notify }),
+      })
+    }
+  }
+  if (outcome.state === 'read') {
+    const data = catalogStore !== undefined
+      ? catalogStore.recordSyncedSignup(outcome.data)
+      : {
+          workflow: outcome.data.workflow,
+          uiSlug: outcome.data.uiSlug,
+          registered: true as const,
+          notify: outcome.data.notify,
+          created: outcome.data.created,
+          created_at: outcome.data.created_at,
+          syncState: 'synced' as const,
+          receiptText: SIGNUP_SYNCED_RECEIPT_TEXT,
+        }
+    return { state: 'read' as const, data }
+  }
+  if (isTransientOfflineStoreCode(outcome.code) && catalogStore !== undefined) {
+    const queued = catalogStore.queueLocalSignup({
+      workflow: action.workflow,
+      ...(action.notify === undefined ? {} : { notify: action.notify }),
+    })
+    return { state: 'read' as const, data: queued }
+  }
+  return outcome
+}
+
+async function performStoreAction(
+  store: DesktopStoreClient,
+  billingStore: BillingAccountPersistenceStore | undefined,
+  action: DesktopStoreAction,
+) {
+  const attempted = billingStore?.activeAccountId() ?? null
+  const outcome = await store.act(action)
+  if (
+    outcome.state === 'refused'
+    && (outcome.code === 'ACCOUNT_UNAVAILABLE' || outcome.code === 'ACCOUNT_MISMATCH')
+    && billingStore !== undefined
+  ) {
+    const fallback = billingStore.handleAccountRefusalFallback(attempted, outcome.code)
+    if (fallback !== null && fallback.activeBillingAccountId !== attempted) {
+      return store.act(action)
+    }
+  }
+  return outcome
 }

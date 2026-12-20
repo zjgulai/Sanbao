@@ -14,7 +14,7 @@ function call(query = '', method = 'GET', body?: unknown, configured = true) {
 }
 describe('cloud commerce sealed route', () => {
   it('requires the identity gate', () => { expect(shouldGateIdentity('/.sage/cloud-commerce')).toBe(true) })
-  it.each(['account', 'billing', 'subscriptions', 'orders', 'usage', 'store-runs'])('dispatches %s without a caller-selected URL', async resource => {
+  it.each(['account', 'billing', 'billing-accounts', 'subscriptions', 'store-workflows', 'orders', 'usage', 'store-runs'])('dispatches %s without a caller-selected URL', async resource => {
     read.mockClear()
     expect((await call(`?resource=${resource}`)).status).toBe(200)
     expect(read).toHaveBeenCalledWith({ resource, ...(['orders', 'usage'].includes(resource) ? { offset: 0 } : {}) })
@@ -46,10 +46,23 @@ describe('cloud commerce sealed route', () => {
     act.mockClear()
     const bodies = [
       { action: 'open-website' },
-      { action: 'store-estimate', productRef: 'B08C1W5N87', days: 90 },
-      { action: 'store-quote', productRef: 'B08C1W5N87', days: 30 },
+      { action: 'open-website', section: 'billing-credits' },
+      { action: 'open-website', section: 'enterprise-console' },
+      { action: 'open-website', section: 'enterprise-members' },
+      { action: 'open-website', section: 'enterprise-quota' },
+      { action: 'open-website', section: 'enterprise-offboarding' },
+      { action: 'open-website', section: 'store-apply' },
+      { action: 'billing-account-select', accountId: '12345678-1234-1234-1234-123456789abc', confirmInitial: true },
+      { action: 'billing-account-select', accountId: 'acct-personal-01' },
+      { action: 'billing-account-dismiss-fallback' },
+      { action: 'store-signup', workflow: 'product-storyboard', notify: true },
+      { action: 'store-estimate', productRef: 'SYN0000101', days: 90 },
+      { action: 'store-quote', productRef: 'SYN0000101', days: 30 },
+      { action: 'store-quote', workflow: 'industrial-content-audit', category: '消费电子', imageCount: 4 },
       { action: 'store-start', quoteId: 'AB12CD' },
-      { action: 'store-appeal', runId: 'R123456789', reason: '样本与报告不一致' },
+      { action: 'store-cancel', runId: 'R123456789' },
+      { action: 'store-accept', runId: 'R123456789' },
+      { action: 'store-appeal', runId: 'R123456789', reason: '样本与报告不一致', item: '结果偏差', units: ['1'] },
       { action: 'store-draft-export', draftId: '12345678-1234-1234-1234-123456789abc', format: 'copy' },
       { action: 'knowledge-validate-range', baseId: '12345678-1234-1234-1234-123456789abc',
         connectionId: '12345678-1234-1234-1234-123456789abc', rangeMode: 'entire_connection', containerRefs: [] },
@@ -57,14 +70,25 @@ describe('cloud commerce sealed route', () => {
       { action: 'operation-retry', operationId: '12345678-1234-1234-1234-123456789abc', stepKey: 'verify_auth' },
       { action: 'operation-reconcile', operationId: '12345678-1234-1234-1234-123456789abc' },
     ]
-    for (const body of bodies) expect((await call('', 'POST', body)).status).toBe(200)
+    for (const body of bodies) expect((await call('', 'POST', body)).status, JSON.stringify(body)).toBe(200)
     expect(act).toHaveBeenCalledTimes(bodies.length)
     for (const body of [
-      { action: 'open-website', url: 'https://evil.test' }, {}, [], { action: 'other' },
+      { action: 'open-website', url: 'https://evil.test' },
+      { action: 'open-website', section: 'https://evil.test' },
+      {}, [], { action: 'other' },
+      { action: 'billing-account-select', accountId: '../evil' },
+      { action: 'billing-account-dismiss-fallback', extra: true },
+      { action: 'store-signup', workflow: 'UPPERCASE' },
       { action: 'store-estimate', productRef: '', days: 90 },
-      { action: 'store-estimate', productRef: 'B08C1W5N87', days: 60 },
+      { action: 'store-estimate', productRef: 'SYN0000101', days: 60 },
+      { action: 'store-quote' },
+      { action: 'store-quote', workflow: 'content-review', unknownField: 1 },
       { action: 'store-start', quoteId: 'ab' },
+      { action: 'store-cancel', runId: 'r123' },
+      { action: 'store-accept', runId: '../x' },
       { action: 'store-appeal', runId: 'R123456789', reason: '' },
+      { action: 'store-appeal', runId: 'R123456789', reason: '字'.repeat(1001) },
+      { action: 'store-appeal', runId: 'R123456789', reason: '原因', item: '字'.repeat(21) },
       { action: 'store-draft-export', draftId: '../../x', format: 'copy' },
       { action: 'store-draft-export', draftId: '12345678-1234-1234-1234-123456789abc', format: 'delete' },
       { action: 'knowledge-validate-range', baseId: '12345678-1234-1234-1234-123456789abc',

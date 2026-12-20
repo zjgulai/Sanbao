@@ -988,7 +988,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     // so local matters/knowledge/calculators stay reachable instead of a login lock-out.
     enterOfflineSovereign: () => (enterOfflineSovereignSession(vault, new Date()) === null ? null : vault.identitySession()?.sessionRef ?? null),
   })
-  const cloudCommerce = createCloudCommerceSessionService({ isPackaged: app.isPackaged, env: process.env, vault, identitySessions, rootEligibility, openExternal: (url) => shell.openExternal(url), localOperationRecovery, accessPlanHandlers: createAccessPlanSessionHandlers({ paths, hostVersion: app.getVersion(), playbookStore: adaptPlaybookWiringToStore(playbookWiring), automationStore: automationWiring.automationStore, deepLinkIntake: storeDeepLinkIntake, ledgerStore: wave2Runtime.ledger, knownSecrets: () => { const m = vault.refreshMaterial(); return m?.accessToken ? [m.accessToken] : [] } }) })
+  const cloudCommerce = createCloudCommerceSessionService({ isPackaged: app.isPackaged, env: process.env, sageRoot: paths.root, vault, identitySessions, rootEligibility, openExternal: (url) => shell.openExternal(url), localOperationRecovery, accessPlanHandlers: createAccessPlanSessionHandlers({ paths, hostVersion: app.getVersion(), playbookStore: adaptPlaybookWiringToStore(playbookWiring), automationStore: automationWiring.automationStore, deepLinkIntake: storeDeepLinkIntake, ledgerStore: wave2Runtime.ledger, knownSecrets: () => { const m = vault.refreshMaterial(); return m?.accessToken ? [m.accessToken] : [] } }) })
   if (hydratedFromDisk) void identitySessions.ensureFresh().catch(() => undefined)
 
   const w4Main = installW4MainWiring({

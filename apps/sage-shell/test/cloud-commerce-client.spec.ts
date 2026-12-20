@@ -134,7 +134,7 @@ describe('BC-19 cloud commerce client (BR-21 main-owned transport)', () => {
 
   it('passes every contract refusal code through unchanged, bound to its documented HTTP status', async () => {
     const entries = Object.entries(SERVER_REFUSAL_HTTP)
-    expect(entries).toHaveLength(20)
+    expect(entries).toHaveLength(23)
     for (const [code, status] of entries) {
       const { client } = make(async () => refused(code, status))
       expect(await client.account(), code).toEqual({ state: 'refused', code })
@@ -199,12 +199,12 @@ describe('BC-19 cloud commerce client (BR-21 main-owned transport)', () => {
       .toEqual({ state: 'refused', code: 'cloud-response-invalid' })
   })
 
-  it('rejects subscription rows with an unknown status or extra keys', async () => {
-    for (const row of [{ ...SUB, status: 'paused' }, { ...SUB, extra: 1 }, { ...SUB, auto_renew: 'yes' }, { ...SUB, period_end: 'tomorrow' }]) {
+  it('rejects subscription rows with an unknown status while ignoring additive keys', async () => {
+    for (const row of [{ ...SUB, status: 'paused' }, { ...SUB, auto_renew: 'yes' }, { ...SUB, period_end: 'tomorrow' }]) {
       expect(await make(async () => json({ state: 'read', source: 'django-commerce', currency: 'CNY', items: [row] })).client.subscriptions())
         .toEqual({ state: 'refused', code: 'cloud-response-invalid' })
     }
-    const ok = await make(async () => json({ state: 'read', source: 'django-commerce', currency: 'CNY', items: [SUB] })).client.subscriptions()
+    const ok = await make(async () => json({ state: 'read', source: 'django-commerce', currency: 'CNY', items: [{ ...SUB, extra: 1 }], additive_env_flag: true })).client.subscriptions()
     expect(ok.state).toBe('read')
   })
 
@@ -251,14 +251,13 @@ describe('BC-19 cloud commerce client (BR-21 main-owned transport)', () => {
     expect(out).toMatchObject({ state: 'read', data: { accountId: '2', nextOffset: 100, items: [{ id: ORDER_ID, amountMinor: 9900, planCode: 'pro', seatQuantity: 1 }] } })
   })
 
-  it('rejects orders with string or float amounts, extra or missing keys, or a wrong currency', async () => {
+  it('rejects orders with string or float amounts, missing keys, or a wrong currency while ignoring additive keys', async () => {
     const bad: Array<[string, unknown]> = [
       ['string amount', { ...ORDER, amount_minor: '9900' }],
       ['float amount', { ...ORDER, amount_minor: 99.5 }],
       ['negative amount', { ...ORDER, amount_minor: -1 }],
       ['unsafe integer', { ...ORDER, amount_minor: 2 ** 60 }],
       ['USD', { ...ORDER, currency: 'USD' }],
-      ['extra key', { ...ORDER, extra: 1 }],
       ['missing seat_quantity', (() => { const { seat_quantity: _s, ...rest } = ORDER; return rest })()],
       ['bad created_at', { ...ORDER, created_at: 'x' }],
       ['string seat_quantity', { ...ORDER, seat_quantity: '1' }],
@@ -267,6 +266,8 @@ describe('BC-19 cloud commerce client (BR-21 main-owned transport)', () => {
       const env = { state: 'read', source: 'django-commerce', currency: 'CNY', account_id: '2', items: [order], next_offset: null }
       expect(await make(async () => json(env)).client.orders(0), label).toEqual({ state: 'refused', code: 'cloud-response-invalid' })
     }
+    const additiveEnv = { state: 'read', source: 'django-commerce', currency: 'CNY', account_id: '2', items: [{ ...ORDER, extra: 1 }], next_offset: null, extra_top: 'ok' }
+    expect((await make(async () => json(additiveEnv)).client.orders(0)).state).toBe('read')
     const wrongNext = { state: 'read', source: 'django-commerce', currency: 'CNY', account_id: '2', items: [ORDER], next_offset: 7 }
     expect(await make(async () => json(wrongNext)).client.orders(0)).toEqual({ state: 'refused', code: 'cloud-response-invalid' })
   })
@@ -283,19 +284,19 @@ describe('BC-19 cloud commerce client (BR-21 main-owned transport)', () => {
     expect(out.data.invoice).toEqual({ status: 'requested', updatedAt: '2026-12-08T10:00:00+00:00' })
   })
 
-  it('rejects order detail that breaks the payment, refund, delivery or review contract', async () => {
+  it('rejects order detail that breaks the payment, refund, delivery or review contract while ignoring additive keys', async () => {
     const bad: Array<[string, Record<string, unknown>]> = [
       ['string payment amount', { payments: [{ ...DETAIL.payments[0], amount_minor: '9900' }] }],
       ['unknown payment status', { payments: [{ ...DETAIL.payments[0], status: 'ok' }] }],
       ['integer refund amount', { refunds: [{ ...DETAIL.refunds[0], amount_minor: 100 }] }],
       ['bad delivery', { delivery: { status: 'done' } }],
       ['review flag not boolean', { needs_review: 'no' }],
-      ['extra top-level key', { extra: 1 }],
     ]
     for (const [label, patch] of bad) {
       expect(await make(async () => json({ ...DETAIL, ...patch })).client.orderDetail(ORDER_ID), label)
         .toEqual({ state: 'refused', code: 'cloud-response-invalid' })
     }
+    expect((await make(async () => json({ ...DETAIL, extra: 1 })).client.orderDetail(ORDER_ID)).state).toBe('read')
   })
 
   it('sends an order id only when it is a canonical lowercase UUID (else the website catch-all would answer)', async () => {
@@ -342,5 +343,118 @@ describe('BC-19 cloud commerce client (BR-21 main-owned transport)', () => {
   it('never leaks the token into refusals', async () => {
     const { client } = make(async () => { throw new Error('boom tok-secret') })
     expect(JSON.stringify(await client.account())).not.toContain('tok-secret')
+  })
+
+  it('normalizes https://store.sagegogo.com to https://sagegogo.com and allows unpackaged explicit-port loopback http', async () => {
+    expect(resolveCloudCommerceBaseUrl({
+      isPackaged: false,
+      env: { SAGE_CLOUD_COMMERCE_BASE_URL: 'https://store.sagegogo.com' },
+    })).toEqual({ ok: true, baseUrl: 'https://sagegogo.com' })
+
+    expect(resolveCloudCommerceBaseUrl({
+      isPackaged: false,
+      env: { SAGE_CLOUD_COMMERCE_BASE_URL: 'http://127.0.0.1:18420' },
+    })).toEqual({ ok: true, baseUrl: 'http://127.0.0.1:18420' })
+
+    expect(resolveCloudCommerceBaseUrl({
+      isPackaged: true,
+      env: {},
+      buildStampBaseUrl: 'http://127.0.0.1:18420',
+    })).toEqual({ ok: false, code: 'cloud-base-url-invalid' })
+
+    let seenUrl = ''
+    const client = createCloudCommerceClient({
+      baseUrl: 'https://store.sagegogo.com',
+      fetchImpl: async (url) => { seenUrl = url; return json(ACCOUNT_OK) },
+      accessToken: () => 'tok',
+      rootGeneration: () => 1,
+    })
+    await client.account()
+    expect(seenUrl).toBe('https://sagegogo.com/api/desktop/account')
+  })
+
+  it('injects X-Billing-Account on all 5 account-bound endpoints, parses account_context, and parses 429 Retry-After', async () => {
+    const ACCT_UUID = '22222222-2222-4222-8222-000000000002'
+    const seenHeaders: Array<{ url: string; billingHeader: string | undefined }> = []
+    const client = createCloudCommerceClient({
+      baseUrl: BASE,
+      accessToken: () => 'tok-1',
+      billingAccountId: () => ACCT_UUID,
+      rootGeneration: () => 1,
+      fetchImpl: async (url, init) => {
+        const headers = init.headers as Record<string, string>
+        seenHeaders.push({ url, billingHeader: headers['x-billing-account'] })
+        if (url.endsWith('/account')) return json(ACCOUNT_OK)
+        if (url.endsWith('/billing')) {
+          return json({
+            ...BILLING_OK,
+            account_context: {
+              account_id: ACCT_UUID,
+              kind: 'business',
+              tenant_id: ACCT_UUID,
+              tenant_name: '领航贸易有限公司',
+              role: 'billing_admin',
+              additive_server_field: 'ignored',
+            },
+          })
+        }
+        if (url.endsWith('/subscriptions')) return json({ state: 'read', source: 'django-commerce', currency: 'CNY', items: [SUB] })
+        if (url.includes('/usage')) return json(usagePage())
+        if (url.endsWith('/orders?offset=0')) return json({ state: 'read', source: 'django-commerce', currency: 'CNY', account_id: ACCT_UUID, items: [ORDER], next_offset: null })
+        return json(DETAIL)
+      },
+    })
+
+    await client.account()
+    const billingRes = await client.billing()
+    await client.subscriptions()
+    await client.usage(0)
+    await client.orders(0)
+    await client.orderDetail(ORDER_ID)
+
+    expect(seenHeaders[0]?.billingHeader).toBeUndefined()
+    for (const call of seenHeaders.slice(1)) {
+      expect(call.billingHeader, call.url).toBe(ACCT_UUID)
+    }
+    expect(billingRes.state).toBe('read')
+    if (billingRes.state === 'read') {
+      expect(billingRes.data.accountContext).toEqual({
+        accountId: ACCT_UUID,
+        kind: 'enterprise',
+        rawKind: 'business',
+        tenantId: ACCT_UUID,
+        tenantName: '领航贸易有限公司',
+        role: 'admin',
+        rawRole: 'billing_admin',
+      })
+    }
+
+    const rateLimited = createCloudCommerceClient({
+      baseUrl: BASE,
+      accessToken: () => 'tok-1',
+      billingAccountId: () => ACCT_UUID,
+      rootGeneration: () => 1,
+      fetchImpl: async () => new Response(
+        JSON.stringify({ error: { code: 'PROVISIONING_RATE_LIMITED', message: '请求过于频繁' }, request_id: 'req-1' }),
+        { status: 429, headers: { 'content-type': 'application/json', 'retry-after': '45' } },
+      ),
+    })
+    expect(await rateLimited.billing()).toEqual({
+      state: 'refused',
+      code: 'PROVISIONING_RATE_LIMITED',
+      retryAfterSeconds: 45,
+    })
+
+    const generic429 = createCloudCommerceClient({
+      baseUrl: BASE,
+      accessToken: () => 'tok-1',
+      rootGeneration: () => 1,
+      fetchImpl: async () => new Response('Too Many Requests', { status: 429, headers: { 'retry-after': '12' } }),
+    })
+    expect(await generic429.billing()).toEqual({
+      state: 'refused',
+      code: 'cloud-rate-limited',
+      retryAfterSeconds: 12,
+    })
   })
 })

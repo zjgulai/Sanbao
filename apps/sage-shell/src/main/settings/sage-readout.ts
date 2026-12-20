@@ -25,6 +25,7 @@ import { loadOrganizationPolicy } from '../authority/organization-policy.js'
 import { readKnowledgeBases } from '../knowledge/knowledge-store.js'
 import { resolveAllExpertKnowledgeBindings } from '../knowledge/expert-kb-bindings.js'
 import { readCollaboration } from '../../persistence/collaboration-store.js'
+import { createBillingAccountStore } from '../commerce/billing-account-store.js'
 import { readQoderDomainStoreCounts } from '../commerce/commerce-session-bridge.js'
 import { buildM4DiagnosticsExtras } from './desktop-security-guards.js'
 import type { ShellHostRuntimeSnapshot } from '../runtime/host-process.js'
@@ -160,6 +161,7 @@ export function createMainReadoutAndCapabilitiesPorts<TRepoWiki extends readonly
   readonly keychainAvailable: () => boolean
   readonly biometricSupported: () => boolean
 }) {
+  const billingAccountStore = createBillingAccountStore({ sageRoot: input.paths.root })
   return {
     runtimeCapabilities: () => {
       const caps = readRuntimeCapabilities(input.paths.root)
@@ -189,8 +191,12 @@ export function createMainReadoutAndCapabilitiesPorts<TRepoWiki extends readonly
       const knowledge = readKnowledgeBases(input.paths.root)
       const collaboration = readCollaboration(input.paths.root)
       const ds = readQoderDomainStoreCounts(input.paths)
+      const billingAccounts = billingAccountStore.readProjection()
+      const cloudBilling = billingAccountStore.readCachedBilling()
       return {
         domainStores: { briefs: ds.briefs ?? 0, specs: ds.specs ?? 0, outcomes: ds.outcomes ?? 0, goals: ds.goals ?? 0, schedules: ds.schedules ?? 0, flowRuns: ds.flowRuns ?? 0, reviews: ds.reviews ?? 0, dreams: ds.dreams ?? 0, auditEvents: ds.auditEvents ?? 0, metricsIndicators: ds.metricsIndicators ?? 0 },
+        ...(billingAccounts === null ? {} : { billingAccounts }),
+        ...(cloudBilling === null ? {} : { cloudBilling }),
         visibility: classifyVisibility({ policy: policy.kind === 'loaded' ? { kind: 'loaded', organizationId: policy.policy.organizationId } : { kind: policy.kind }, matterProjection: input.fixtureProjection?.() }),
         plugins: classifyPlugins(readiness.state === 'settled' ? readiness.result : undefined, snapshot.kind === 'active' ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase } : { kind: 'unavailable' }),
         knowledge: knowledge.state === 'read' ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: input.readRepoWikiProjects() }, expertKnowledgeBindings: resolveAllExpertKnowledgeBindings(input.paths.root, knowledge.bases) } : knowledge,

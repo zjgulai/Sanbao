@@ -81,12 +81,31 @@ describe('desktop store main transport', () => {
     expect(requests[0]?.url).toContain('/api/desktop/store/accounts')
   })
 
-  it('refuses locally when the user has only business accounts', async () => {
-    const { client, requests } = clientWith(async () => Response.json({ accounts: [
-      { id: ACCOUNT, name: '公司', kind: 'business', role: 'owner' },
-    ] }))
-    expect(await client.runs()).toEqual({ state: 'refused', code: 'store-account-unavailable' })
-    expect(requests).toHaveLength(1)
+  it('allows a single business account or explicit enterprise billingAccountId in X-Billing-Account', async () => {
+    const { client, requests } = clientWith(async (url) => url.endsWith('/api/desktop/store/accounts')
+      ? Response.json({ accounts: [
+        { id: ACCOUNT, name: '公司', kind: 'business', role: 'owner' },
+      ] })
+      : Response.json({ items: [] }))
+    expect(await client.runs()).toEqual({ state: 'read', data: [] })
+    expect(requests).toHaveLength(2)
+    expect((requests[1]?.init.headers as Record<string, string>)['x-billing-account']).toBe(ACCOUNT)
+
+    const ENT_UUID = '22222222-2222-4222-8222-000000000002'
+    const explicitRequests: Array<{ url: string; init: RequestInit }> = []
+    const explicitClient = createDesktopStoreClient({
+      baseUrl: 'https://store.sagegogo.com',
+      accessToken: () => 'test-token',
+      billingAccountId: () => ENT_UUID,
+      rootGeneration: () => 1,
+      fetchImpl: async (url, init) => {
+        explicitRequests.push({ url, init })
+        return Response.json({ items: [] })
+      },
+    })
+    expect(await explicitClient.runs()).toEqual({ state: 'read', data: [] })
+    expect(explicitRequests[0]?.url).toBe('https://sagegogo.com/api/desktop/store/runs?offset=0')
+    expect((explicitRequests[0]?.init.headers as Record<string, string>)['x-billing-account']).toBe(ENT_UUID)
   })
   it('reads a delivered run with three signed deliverables', async () => {
     const run = {
@@ -199,5 +218,191 @@ describe('desktop store main transport', () => {
     const { client } = clientWith(network)
     expect(await client.act({ action: 'store-start', quoteId: 'AB12CD' })).toEqual({ state: 'refused', code: 'cloud-unreachable' })
     expect(network).toHaveBeenCalledTimes(1)
+  })
+
+  it('generalizes store-quote strictly to Sage-2.0 allowed keys and supports cancel, accept, and 1000-char appeals', async () => {
+    const FILE_1 = '11111111-1111-4111-8111-000000000011'
+    const FILE_2 = '11111111-1111-4111-8111-000000000012'
+    const seenBodies: Array<{ url: string; body: Record<string, unknown> }> = []
+    const client = createDesktopStoreClient({
+      baseUrl: 'https://sagegogo.com',
+      accessToken: () => 'tok',
+      billingAccountId: () => ACCOUNT,
+      rootGeneration: () => 1,
+      fetchImpl: async (url, init) => {
+        const parsedBody = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {}
+        seenBodies.push({ url, body: parsedBody })
+        if (url.endsWith('/api/desktop/store/quotes')) {
+          return Response.json({
+            quote: {
+              quote_id: 'Q23456',
+              workflow: 'content-review',
+              category: '消费电子',
+              units: 2,
+              unit_price: 20,
+              trial_units: 2,
+              paid_units: 0,
+              list_max: 0,
+              max_credits: 0,
+              estimated_credits: 0,
+              beta: false,
+              expires_at: '2026-12-21T04:00:00Z',
+              expired: false,
+              needs_confirm: false,
+              funding: { scope: 'account', available: '500', seat: null, shared: null, cap: null, seatless: false },
+              blocked: null,
+              summary: '首次免费试用 2 张：本次 0 credit',
+            },
+          }, { status: 201 })
+        }
+        if (url.endsWith(`/runs/${RUN}/cancel`)) {
+          return Response.json({
+            run: {
+              run_id: RUN,
+              workflow: 'content-review',
+              workflow_name_zh: '工业级内容审核',
+              state: 'cancelled',
+              sample_size: null,
+              sample_tier: '',
+              failure_code: '',
+              units: 10,
+              unit_price: 20,
+              reserved: 0,
+              max_credits: 200,
+              charged: 60,
+              refunded: 0,
+              billable_units: 3,
+              free_units: 0,
+              progress: { done: 3, total: 10 },
+              beta: false,
+              appeal_deadline: '2026-12-24T00:00:00Z',
+              finished_at: '2026-12-21T03:10:00Z',
+              accepted_at: null,
+              can_cancel: false,
+              can_accept: true,
+              can_appeal: true,
+              appeal: null,
+              deliverables: [],
+              unit_rows: [
+                { position: 1, state: 'reviewed' },
+                { position: 2, state: 'reviewed' },
+                { position: 3, state: 'reviewed' },
+                { position: 4, state: 'cancelled' },
+              ],
+            },
+          })
+        }
+        if (url.endsWith(`/runs/${RUN}/accept`)) {
+          return Response.json({
+            run: {
+              run_id: RUN,
+              workflow: 'content-review',
+              workflow_name_zh: '工业级内容审核',
+              state: 'delivered',
+              sample_size: null,
+              sample_tier: '',
+              failure_code: '',
+              charged: 60,
+              beta: false,
+              appeal_deadline: '2026-12-24T00:00:00Z',
+              finished_at: '2026-12-21T03:10:00Z',
+              accepted_at: '2026-12-21T03:20:00Z',
+              can_cancel: false,
+              can_accept: false,
+              can_appeal: false,
+              appeal: null,
+              deliverables: [],
+            },
+          })
+        }
+        return Response.json({
+          run: {
+            run_id: RUN,
+            workflow: 'content-review',
+            workflow_name_zh: '工业级内容审核',
+            state: 'delivered',
+            sample_size: null,
+            sample_tier: '',
+            failure_code: '',
+            charged: 60,
+            beta: false,
+            appeal_deadline: '2026-12-24T00:00:00Z',
+            finished_at: '2026-12-21T03:10:00Z',
+            accepted_at: null,
+            can_cancel: false,
+            can_accept: false,
+            can_appeal: false,
+            appeal: {
+              number: 'A123456789',
+              state: 'open',
+              units: ['1', '2'],
+              item: '误判违规',
+              reason: String(parsedBody.reason ?? ''),
+              created_at: '2026-12-21T03:25:00Z',
+              decisions: null,
+              decision_reason: '',
+              decided_at: null,
+              refund_credits: 0,
+            },
+            deliverables: [],
+          },
+        })
+      },
+    })
+
+    const quoteRes = await client.act({
+      action: 'store-quote',
+      workflow: 'industrial-content-audit',
+      category: '消费电子',
+      fileIds: [FILE_1, FILE_2],
+      imageCount: 2,
+      estimatedReviews: 80,
+    })
+    expect(quoteRes.state).toBe('read')
+    expect(seenBodies[0]?.body).toEqual({
+      workflow: 'content-review',
+      category: '消费电子',
+      file_ids: [FILE_1, FILE_2],
+      lang: 'zh',
+    })
+    expect(seenBodies[0]?.body).not.toHaveProperty('imageCount')
+    expect(seenBodies[0]?.body).not.toHaveProperty('estimatedReviews')
+
+    const cancelRes = await client.act({ action: 'store-cancel', runId: RUN })
+    expect(cancelRes).toMatchObject({
+      state: 'read',
+      data: {
+        state: 'cancelled',
+        charged: 60,
+        released_credits: 140,
+        delivered_units: 3,
+        unit_rows_summary: { total: 4, delivered: 3, reviewed: 3, cancelled: 1, failed: 0 },
+      },
+    })
+
+    const acceptRes = await client.act({ action: 'store-accept', runId: RUN })
+    expect(acceptRes).toMatchObject({
+      state: 'read',
+      data: { accepted_at: '2026-12-21T03:20:00Z', can_accept: false, can_appeal: false },
+    })
+
+    expect(await client.act({ action: 'store-appeal', runId: RUN, reason: '字'.repeat(1001) }))
+      .toEqual({ state: 'refused', code: 'cloud-request-invalid' })
+
+    const appealOk = await client.act({
+      action: 'store-appeal',
+      runId: RUN,
+      reason: '字'.repeat(1000),
+      item: '误判违规',
+      units: ['1', '2'],
+    })
+    expect(appealOk).toMatchObject({
+      state: 'read',
+      data: {
+        can_appeal: false,
+        appeal_status: 'appealing',
+        appeal: { number: 'A123456789', state: 'open', item: '误判违规', units: ['1', '2'] },
+      },
+    })
   })
 })

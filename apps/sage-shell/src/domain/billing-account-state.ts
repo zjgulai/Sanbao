@@ -99,6 +99,47 @@ const KNOWN_QUOTE_BLOCKS: Readonly<Record<string, QuoteBlockReason>> = {
   enterprise_no_shared_seat: 'enterprise_no_shared_seat',
 }
 
+export const STORE_APPEAL_MAX_REASON_LENGTH = 1000
+export const STORE_APPEAL_MAX_ITEM_LENGTH = 20
+
+const WORKFLOW_TO_CANONICAL_SLUG: Readonly<Record<string, string>> = {
+  'industrial-content-review': 'content-review',
+  'industrial-content-audit': 'content-review',
+  'product-storyboard': 'storyboard',
+  'external-data-collection': 'data-collect',
+  'viral-video-replication': 'viral-remake',
+}
+
+const CANONICAL_TO_UI_WORKFLOW_SLUG: Readonly<Record<string, string>> = {
+  'content-review': 'industrial-content-audit',
+  storyboard: 'product-storyboard',
+  'data-collect': 'external-data-collection',
+  'viral-remake': 'viral-video-replication',
+}
+
+export function canonicalizeStoreWorkflowSlug(slug: string): string {
+  const trimmed = slug.trim()
+  return Object.hasOwn(WORKFLOW_TO_CANONICAL_SLUG, trimmed) ? WORKFLOW_TO_CANONICAL_SLUG[trimmed]! : trimmed
+}
+
+export function toDesktopCatalogWorkflowSlug(slug: string): string {
+  const canonical = canonicalizeStoreWorkflowSlug(slug)
+  return Object.hasOwn(CANONICAL_TO_UI_WORKFLOW_SLUG, canonical) ? CANONICAL_TO_UI_WORKFLOW_SLUG[canonical]! : canonical
+}
+
+export function normalizeBillingAccountKind(raw: unknown): BillingAccountKind | null {
+  if (raw === 'personal') return 'personal'
+  if (raw === 'enterprise' || raw === 'business') return 'enterprise'
+  return null
+}
+
+export function normalizeBillingAccountRole(raw: unknown): BillingAccountRole | null {
+  if (raw === 'owner') return 'owner'
+  if (raw === 'admin' || raw === 'billing_admin') return 'admin'
+  if (raw === 'member') return 'member'
+  return null
+}
+
 export function normalizeQuoteBlockReason(raw: unknown): QuoteBlockReason | null {
   if (typeof raw !== 'string') return null
   return Object.hasOwn(KNOWN_QUOTE_BLOCKS, raw) ? KNOWN_QUOTE_BLOCKS[raw]! : null
@@ -108,6 +149,12 @@ export function resolveBillingAccountState(input: {
   readonly accounts: readonly BillingAccountEntry[]
   readonly activeBillingAccountId?: string | null
   readonly initialAccountConfirmed?: boolean
+  readonly previousActiveAccount?: {
+    readonly accountId: string
+    readonly kind: BillingAccountKind
+    readonly displayName: string
+    readonly disabledReason?: string | null
+  } | null
 }): {
   readonly accounts: readonly BillingAccountEntry[]
   readonly activeAccount: BillingAccountEntry | null
@@ -132,6 +179,29 @@ export function resolveBillingAccountState(input: {
   const requestedId = input.activeBillingAccountId ?? null
   const requested = requestedId === null ? undefined : accounts.find((a) => a.accountId === requestedId)
   const personalFallback = activeList.find((a) => a.kind === 'personal') ?? null
+  const prev = input.previousActiveAccount ?? null
+
+  if (
+    requested === undefined
+    && requestedId !== null
+    && prev !== null
+    && prev.accountId === requestedId
+    && prev.kind === 'enterprise'
+    && personalFallback !== null
+  ) {
+    return {
+      accounts,
+      activeAccount: personalFallback,
+      activeBillingAccountId: personalFallback.accountId,
+      accountState: 'fallback_personal',
+      needsInitialSelection: false,
+      fallbackNotice: {
+        previousAccountName: prev.displayName,
+        fallbackAccountName: `${personalFallback.displayName}（${personalFallback.planLabel.split(' ')[0] ?? '个人'}）`,
+        reason: prev.disabledReason ?? '授权已失效',
+      },
+    }
+  }
 
   if (!initialConfirmed && activeList.length >= 2) {
     const pick = (requested?.status === 'active' ? requested : activeList[0]) ?? null
@@ -211,17 +281,19 @@ const STORE_MODES = new Set<string>([
 function parseEntry(raw: unknown): BillingAccountEntry | null {
   if (!isRecord(raw)) return null
   if (typeof raw.accountId !== 'string' || raw.accountId === '') return null
-  if (typeof raw.kind !== 'string' || !KINDS.has(raw.kind)) return null
+  const kind = normalizeBillingAccountKind(raw.kind)
+  if (kind === null || !KINDS.has(kind)) return null
   if (typeof raw.displayName !== 'string' || typeof raw.planLabel !== 'string') return null
-  if (typeof raw.role !== 'string' || !ROLES.has(raw.role)) return null
+  const role = normalizeBillingAccountRole(raw.role)
+  if (role === null || !ROLES.has(role)) return null
   if (typeof raw.status !== 'string' || !STATUSES.has(raw.status)) return null
   if (raw.availableCredits !== null && typeof raw.availableCredits !== 'number') return null
   return {
     accountId: raw.accountId,
-    kind: raw.kind as BillingAccountKind,
+    kind,
     displayName: raw.displayName,
     planLabel: raw.planLabel,
-    role: raw.role as BillingAccountRole,
+    role,
     availableCredits: raw.availableCredits,
     ...(typeof raw.cycleQuotaCredits === 'number' || raw.cycleQuotaCredits === null ? { cycleQuotaCredits: raw.cycleQuotaCredits } : {}),
     status: raw.status as BillingAccountStatus,
