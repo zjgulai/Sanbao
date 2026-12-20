@@ -145,7 +145,7 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     expect(region.textContent).toContain('0.1.7')
     expect(region.textContent).toContain('内测试用版')
     expect(region.textContent).toContain('本机自签名，未公证')
-    expect(region.textContent).toContain('/Users/someone/Library/Application Support/Sage')
+    expect(region.textContent).toContain('~/Library/Application Support/Sage')
     expect(region.textContent).toContain('无法验证开发者')
   })
 

@@ -141,10 +141,10 @@ export function ToolsCatalogPane({ toolsCatalog }: { readonly toolsCatalog?: Des
                 </ul>
               </section>
             )
-            return <>
+            return <div aria-label="工具列表">
               {renderList('Sage 系统内置基础工具', builtin)}
               {renderList('来自扩展包与连接器的外部工具', external)}
-            </>
+            </div>
           })()}
     </div>
   </section>

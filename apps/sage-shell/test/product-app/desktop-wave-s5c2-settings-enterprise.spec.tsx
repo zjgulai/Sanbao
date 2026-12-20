@@ -422,8 +422,8 @@ describe('Wave S5C-2 Stitch 2.7 Settings UI Panes', () => {
     expect(policyNode.querySelector('[aria-label="本机安全合规基线"]')?.textContent).toContain('0600 已封印')
     expect(policyNode.querySelectorAll('[aria-label="本机审计明细列表"] li').length).toBeGreaterThanOrEqual(2)
     await act(async () => {
-      policyNode.querySelector<HTMLButtonElement>('button[aria-label="导出本机审计记录"]')?.click()
+      policyNode.querySelector<HTMLButtonElement>('button[aria-label="导出审计记录 CSV"]')?.click()
     })
-    expect(policyNode.textContent).toContain('已导出本机审计记录')
+    expect(policyNode.textContent).toContain('已导出审计记录 CSV')
   })
 })

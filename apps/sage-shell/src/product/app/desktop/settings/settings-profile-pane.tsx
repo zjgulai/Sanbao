@@ -115,10 +115,10 @@ export function ProfilePane({
   const activeAccount = billingAccounts?.accounts.find((entry) => entry.accountId === billingAccounts.activeBillingAccountId) ?? null
 
   return (
-    <section className="settings-observed settings-profile" aria-label="个人资料与账户">
+    <section className="settings-observed settings-profile" aria-label="个人资料">
       <header>
         <div className="settings-pane-head">
-          <h2>个人资料与账户</h2>
+          <h2>个人资料</h2>
           <div className="ds1-banner-actions">
             {saveNote === '资料已保存。' ? <span className="settings-saved-pill" role="status">✓ 已保存</span> : null}
             <button

@@ -120,7 +120,7 @@ const SETTINGS_CASES = [
   { id: '71', scenario: 'm4-71-memory', mode: 'light', expectText: '快速添加固定偏好' },
   { id: '72', scenario: 'm4-72-shortcuts', mode: 'light', expectText: '桌面全局快速唤起' },
   { id: '73', scenario: 'm4-73-diagnostics', mode: 'light', expectText: '本机运行环境健康自检' },
-  { id: '74', scenario: 'm4-74-profile', mode: 'light', expectText: '个人资料与账户' },
+  { id: '74', scenario: 'm4-74-profile', mode: 'light', expectText: '经营范围与默认业务上下文' },
   { id: '75', scenario: 'm4-75-notifications', mode: 'light', expectText: '勿扰时段' },
   { id: '76', scenario: 'm4-76-tools', mode: 'light', expectText: 'Sage 系统内置基础工具' },
   { id: '77', scenario: 'm4-77-enterprise-policy', mode: 'light', expectText: '90 天本地审计与拒答记录' },
@@ -128,7 +128,7 @@ const SETTINGS_CASES = [
   { id: '79', scenario: 'm4-79-enterprise-members', mode: 'light', expectText: '云端统一治理' },
   { id: '80', scenario: 'm4-80-enterprise-quota', mode: 'light', expectText: '企业共享池额度摘要' },
   { id: '81', scenario: 'm4-81-enterprise-offboarding', mode: 'light', expectText: '成员离职与资产交接核对清单' },
-  { id: '99', scenario: 'm4-99-dark-profile', mode: 'dark', expectText: '个人资料与账户' },
+  { id: '99', scenario: 'm4-99-dark-profile', mode: 'dark', expectText: '经营范围与默认业务上下文' },
 ] as const
 
 const FORBIDDEN_LEAK_RE = /(?:root-owner\.json|safeStorage|explainRefusal|data-reason|\/Users\/)/u
