@@ -97,7 +97,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -645,11 +650,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -679,7 +684,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"></path><path d="M12 13v2"></path></svg>
             <span data-design-text-token="body-sm">工作流</span>
           </a>
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control bg-overlay text-ink font-body text-body-sm">
+          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
             <span class="flex items-center gap-sm">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
               <span data-design-text-token="body-sm">进行中</span>
@@ -731,7 +736,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main All Tasks Page -->
-    <main class="flex-1 min-w-0 px-lg py-lg xl:px-2xl xl:py-xl flex flex-col gap-lg bg-canvas">
+    <main class="flex-1 min-w-0 h-[900px] max-h-[900px] overflow-y-auto px-lg py-lg xl:px-2xl xl:py-xl flex flex-col gap-lg bg-canvas">
       <header class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
         <div class="flex flex-col gap-xs">
           <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">全部任务</h1>
@@ -778,7 +783,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">德国站 Listing 批量发布与价格同步</span>
               <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">欧洲 Q1 上新</span>
             </div>
-            <span class="col-span-2 font-body text-body-sm text-muted" data-design-text-token="body-sm">林溪 · 知量</span>
+            <span class="col-span-2 font-body text-body-sm text-muted" data-design-text-token="body-sm">律衡 · 明镜</span>
             <div class="col-span-2">
               <span class="px-sm py-xs rounded-pill bg-surface border border-warning/40 text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">待我决定</span>
             </div>
@@ -791,7 +796,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">Q1 德国站新品全链路准备</span>
               <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">欧洲 Q1 上新</span>
             </div>
-            <span class="col-span-2 font-body text-body-sm text-muted" data-design-text-token="body-sm">林溪 · 3 专家</span>
+            <span class="col-span-2 font-body text-body-sm text-muted" data-design-text-token="body-sm">枢衡 · 3 专家</span>
             <div class="col-span-2">
               <span class="px-sm py-xs rounded-pill bg-surface border border-brand/40 text-brand font-badge text-badge-xs" data-design-text-token="badge-xs">并行运行中</span>
             </div>
@@ -804,7 +809,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">吸奶器主图合规审核</span>
               <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">北美上新 Q1</span>
             </div>
-            <span class="col-span-2 font-body text-body-sm text-muted" data-design-text-token="body-sm">林溪</span>
+            <span class="col-span-2 font-body text-body-sm text-muted" data-design-text-token="body-sm">律衡</span>
             <div class="col-span-2">
               <span class="px-sm py-xs rounded-pill bg-surface border border-brand/40 text-brand font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">运行中 3/5</span>
             </div>

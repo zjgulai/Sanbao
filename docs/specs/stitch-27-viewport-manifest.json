@@ -1,27 +1,17 @@
 {
   "schema": "sage.stitch-27-viewport-manifest.v1",
   "kind": "stitch-sageos-2.7-viewport-manifest",
-  "createdAt": "2026-12-19",
-  "source": "docs/specs/stitch-27-baseline-index.json → screens[].viewport（取自 Stitch SageOS_APP_V2.0 list_screens 的 screen.width / screen.height）",
+  "createdAt": "2026-12-20",
+  "source": "docs/specs/stitch-27-baseline-index.json → screens[].viewport（2026-12-20 Wave 8 终局封印：138 桌面 App + 3 规范 + 2 Prototype 锁定 1440×900，3 中窄屏锁定 1024×900，7 极窄屏锁定 800×900，5 网站端归档保持 1440×1024）",
   "counts": {
     "expected": 158,
-    "distinctViewports": 9
+    "distinctViewports": 4
   },
   "viewports": [
     {
       "width": 1440,
-      "height": 1024,
-      "count": 127
-    },
-    {
-      "width": 1440,
       "height": 900,
-      "count": 11
-    },
-    {
-      "width": 1280,
-      "height": 1024,
-      "count": 7
+      "count": 143
     },
     {
       "width": 800,
@@ -29,663 +19,806 @@
       "count": 7
     },
     {
-      "width": 1024,
-      "height": 900,
-      "count": 2
-    },
-    {
       "width": 1440,
-      "height": 1089,
-      "count": 1
-    },
-    {
-      "width": 1440,
-      "height": 1063,
-      "count": 1
-    },
-    {
-      "width": 1440,
-      "height": 1036,
-      "count": 1
+      "height": 1024,
+      "count": 5
     },
     {
       "width": 1024,
-      "height": 996,
-      "count": 1
+      "height": 900,
+      "count": 3
     }
   ],
   "screens": {
     "node_4377864920773457872": {
-      "width": 1280,
-      "height": 1024
+      "width": 1440,
+      "height": 900,
+      "title": "Sage 2.7 圆角模态对话框体系"
     },
     "node_15036800567861827009": {
-      "width": 1280,
-      "height": 1024
+      "width": 1440,
+      "height": 900,
+      "title": "Sage 2.7 圆角会话画布与输入区"
     },
     "node_8551278938256812716": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A01 工作流"
     },
     "node_18115711018931527600": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A02 详情抽屉（工业级内容审核）"
     },
     "node_11189239974852120845": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A05 会话报价卡（待确认）"
     },
     "node_12541961277612317876": {
       "width": 1440,
-      "height": 1089
+      "height": 900,
+      "title": "App端 · A08 会话审核报告与交付"
     },
     "node_10628344987167959900": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A09 会话申诉弹窗"
     },
     "node_12161114485164670418": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A01b 工作流 › 市场"
     },
     "node_13479630322728804461": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A13 账号与设置 › 用量与账单"
     },
     "node_9285299055372859526": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A07 会话运行中"
     },
     "node_10803004661731719531": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A14 扩展管理 › 扩展包"
     },
     "node_12416808920130513237": {
       "width": 1440,
-      "height": 1036
+      "height": 900,
+      "title": "App端 · A17 扩展管理 › 连接器"
     },
     "node_14448760317705818188": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A07b 会话运行中取消后"
     },
     "node_612012597851293144": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A15 扩展管理 › 技能"
     },
     "node_3160054960252460928": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A18 连接器详情抽屉"
     },
     "node_7122358522196340610": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 03 新建任务"
     },
     "node_8555411049583612665": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 15 进行中总览"
     },
     "node_10240129445266952018": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 48 收件（待我决定）"
     },
     "node_5737321475447876505": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 25 侧栏账号浮层与菜单"
     },
     "node_16841272954448933559": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 27 专家目录"
     },
     "node_11378458243446537301": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 39 知识中心"
     },
     "node_9455389801435077729": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 54 成果"
     },
     "node_15732003075981349621": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 57 自动化"
     },
     "node_14737326481006823184": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 26 全局搜索"
     },
     "node_18230488464774649683": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 16 工作区总览"
     },
     "node_10885075140697103321": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 21 多专家编排视图"
     },
     "node_5121386754694372002": {
       "width": 1440,
-      "height": 1063
+      "height": 900,
+      "title": "App端 · 68 设置与外观"
     },
     "node_16589590378450483408": {
       "width": 1024,
-      "height": 900
+      "height": 900,
+      "title": "App端 · 101 窄窗口 1024 任务详情"
     },
     "node_6413448376676810961": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 01 登录"
     },
     "node_11936957703899832161": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 02 首次引导"
     },
     "node_1053840821837595999": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 61 通知中心"
     },
     "node_802778235240470220": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 77 企业策略与审计"
     },
     "node_17137084656745539887": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 83 四类通用异常态"
     },
     "node_2837468642973585779": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 98 深色模式任务详情"
     },
     "node_1768052018873767049": {
       "width": 800,
-      "height": 900
+      "height": 900,
+      "title": "App端 · 104 极窄窗口 800 任务详情"
     },
     "node_12379651102515818588": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 32 新建专家向导"
     },
     "node_13802144846580385331": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 55 成果预览"
     },
     "node_5472343927034845842": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 33 专家资料与协作网络"
     },
     "node_10397490781725912280": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 41 知识图谱"
     },
     "node_1862025252193715826": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 56 成果沉淀为自动化规则"
     },
     "node_5733342841184248789": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 42 知识中心 › 授权范围"
     },
     "node_13323467976136845628": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 58 自动化运行历史与规则详情"
     },
     "node_17303802672359014592": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 04 新任务模板库"
     },
     "node_4616004870074594912": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 69 多端登录与权限安全设置"
     },
     "node_2668846073739404604": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 70 设置 › 模型与推理偏好"
     },
     "node_5199859330930773204": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 71 设置 › 长期记忆管理"
     },
     "node_8414691721539336194": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 72 设置 › 快捷键配置"
     },
     "node_10260211817254257464": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 73 设置 › 帮助与诊断"
     },
     "node_3186578091939262897": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 74 设置 › 个人资料（左下角账号直达）"
     },
     "node_3419772837765231388": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 25b 侧栏左下角实时用量浮层"
     },
     "node_11915207201387140855": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 75 设置 › 通知与勿扰"
     },
     "node_6800565759867136839": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A07c 会话 ActionDock 高危审批与澄清提问态"
     },
     "node_9112274483468860209": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A06 会话 Plan Card 计划与步骤编辑态"
     },
     "node_12944188790444619555": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A10a 会话 Side-Chat 侧边追问抽屉"
     },
     "node_10912564925155996054": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 76 设置 › 工具目录"
     },
     "node_16760468328976603022": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 78 设置 › 关于 Sage 与更新"
     },
     "node_2113004259566864398": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 79 设置 › 企业成员与角色"
     },
     "node_17750512257068555225": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 80 设置 › 企业额度分配"
     },
     "node_877352763481513301": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 81 设置 › 成员离职与资产交接"
     },
     "node_9479045001780835633": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A07d 会话多专家并行子运行态"
     },
     "node_17636792941153448861": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A04b Composer 斜杠命令与高阶参数浮层"
     },
     "node_5420138608378656218": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A11 会话伴生浏览器实时预览面板"
     },
     "node_7307877746428915611": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 15b 全部任务列表"
     },
     "node_6069285534699723176": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 28 专家团队"
     },
     "node_3554431737365149357": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 16b 工作区详情与规则编辑"
     },
     "node_17557154370774274712": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 48b 收件渠道配置抽屉（飞书/企微/文件通道）"
     },
     "node_233162567945495784": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 98b 深色模式 ActionDock 高危审批"
     },
     "node_5934828520312074784": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 99 深色模式设置 › 个人资料与用量"
     },
     "node_2344273444635562040": {
       "width": 800,
-      "height": 900
+      "height": 900,
+      "title": "App端 · 105 极窄窗口 800 ActionDock 与并行子运行"
     },
     "node_1116639642667508246": {
       "width": 800,
-      "height": 900
+      "height": 900,
+      "title": "App端 · 106 极窄窗口 800 设置与企业管理"
     },
     "node_17258961242807656587": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · T01 主题对照 › 标准 · 稳重 (sage)"
     },
     "node_16753618787873932216": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · T02 主题对照 › 新锐 · 电光 (sharp-electric)"
     },
     "node_4095843250991807627": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · T03 主题对照 › 舒适 · 易读 (comfortable-legible)"
     },
     "node_5952037108854074072": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · T04 主题对照 › 极简 · 专注 (minimal-focus)"
     },
     "node_7236367263549140873": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · T05 动态字号 › 超大号 (x-large 13–34px)"
     },
     "node_17037796009839463434": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · T06 深色对照 › 标准 · 稳重 (sage dark)"
     },
     "node_1366577412977359955": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · T07 深色对照 › 新锐 · 电光 (sharp-electric dark)"
     },
     "node_12793020925077369010": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · T08 深色对照 › 舒适 · 易读 (comfortable-legible dark)"
     },
     "node_12583455702560583680": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · T09 深色对照 › 极简 · 专注 (minimal-focus dark)"
     },
     "node_6023778055279502451": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A12 会话断网只读、未落盘保底与重试态"
     },
     "node_6358413986448849587": {
-      "width": 1280,
-      "height": 1024
+      "width": 1440,
+      "height": 900,
+      "title": "Sage 2.7 导航栏、交互控件与主题矩阵规范"
     },
     "node_1181037901457448563": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A20 扩展管理 › 市场 › 扩展包"
     },
     "node_1503490415457888794": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A21 市场扩展包详情抽屉（未安装）"
     },
     "node_17415680257413329568": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 14 本月额度已用完"
     },
     "node_14225144782582659285": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 23 内容审核结果卡"
     },
     "node_18357848653277011433": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 45 技能详情抽屉"
     },
     "node_3577048563965316957": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 65 加购（跳转官网）"
     },
     "node_9733762849727246509": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 82 确认弹窗与撤销提示条"
     },
     "node_2883908842700134618": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A03 详情抽屉（筹备中 · 商品分镜）"
     },
     "node_14742076851742436615": {
-      "width": 1024,
-      "height": 996
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · A04 详情抽屉浮层（1024 窄窗口）"
     },
     "node_17493992275912914426": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A01c 市场工作流详情抽屉（多语言 Listing 本地化）"
     },
     "node_14072270191307377621": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A10b 会话 · 申诉中"
     },
     "node_14072270191307376573": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A22/A22b 进行中 · 工作流任务与交付状态"
     },
     "node_17725462980120498460": {
       "width": 1440,
-      "height": 1024
+      "height": 1024,
+      "title": "网站端 · W08 申诉弹窗"
     },
     "node_13542800844105260424": {
       "width": 1440,
-      "height": 1024
+      "height": 1024,
+      "title": "网站端 · W09/W49 申诉中与判定结果"
     },
     "node_9733174585120973167": {
       "width": 1440,
-      "height": 1024
+      "height": 1024,
+      "title": "网站端 · W39 报价余额不足拦截"
     },
     "node_6063321457949449389": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A05b 会话报价卡（余额不足）"
     },
     "node_9468326815157927846": {
       "width": 1440,
-      "height": 1024
+      "height": 1024,
+      "title": "网站端 · W06b/W40/W48 取消、失败重试与部分交付"
     },
     "node_11721504647448446700": {
       "width": 1440,
-      "height": 1024
+      "height": 1024,
+      "title": "网站端 · W03b 接入其他 AI 工具（一键复制）"
     },
     "node_15864233562769844432": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A02c 详情抽屉 › 接入其他 AI 工具（已复制）"
     },
     "node_1256867964204695381": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A01p 扩展管理 › 市场空态占位（四期前）"
     },
     "node_2747812994944858937": {
-      "width": 1440,
-      "height": 1024
+      "width": 1024,
+      "height": 900,
+      "title": "App端 · A02b 详情抽屉（展开全部区块）"
     },
     "node_7596196978219764986": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A16 扩展包详情抽屉（已安装）"
     },
     "node_12399757663484004788": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A06b 会话内工作流上传与补充输入"
     },
     "node_16024185483537330122": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 98-E1 深色 · 工作流详情抽屉（展开全部）"
     },
     "node_14698885985268984499": {
       "width": 1024,
-      "height": 900
+      "height": 900,
+      "title": "App端 · 98-S5 深色 · 会话内上传与补充输入（1024 窄屏）"
     },
     "node_18254295588583364292": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A18b 连接配置、授权与分步反馈"
     },
     "node_4083787565358078263": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A08b 会话输出契约与行动接缝"
     },
     "node_15704219337797919791": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A08c 独立站经营诊断卡（查算分离）"
     },
     "node_5540989374736749866": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A08d 市场洞察证据分级与来源高亮"
     },
     "node_10599607239555614605": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 98-S1 深色 · 会话输出契约与行动接缝"
     },
     "node_9300534118453260936": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 98-S2 深色 · 独立站经营诊断卡（查算分离）"
     },
     "node_7755926201400737356": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 98-S3 深色 · 市场洞察证据分级与来源高亮"
     },
     "node_8011847072697750284": {
       "width": 800,
-      "height": 900
+      "height": 900,
+      "title": "App端 · 107 极窄窗口 800 会话输出契约与行动接缝"
     },
     "node_2323708994817056889": {
       "width": 800,
-      "height": 900
+      "height": 900,
+      "title": "App端 · 108 极窄窗口 800 独立站经营诊断卡"
     },
     "node_4683685695633947521": {
       "width": 800,
-      "height": 900
+      "height": 900,
+      "title": "App端 · 109 极窄窗口 800 市场洞察证据分级与来源高亮"
     },
     "node_17596985140878073932": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 98-S4 深色 · 内容审核结果卡"
     },
     "node_12190861969561896338": {
       "width": 800,
-      "height": 900
+      "height": 900,
+      "title": "App端 · 110 极窄窗口 800 内容审核结果卡"
     },
     "node_11512468671362175200": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 98-E2 深色 · 扩展包详情抽屉（已安装）"
     },
     "node_7741730816714966489": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 98-E3 深色 · 连接器详情抽屉"
     },
     "node_10181055249037503041": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 98-E4 深色 · 技能详情抽屉"
     },
     "node_3123305812205811806": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 01b 启动安全门控（数据根归属维护与校验失败）"
     },
     "node_15460628564811041309": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 03b 首页未配置模型凭证引导态（CredentialGuideCard）"
     },
     "node_12852286949908843546": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 39b 外部知识库创建与资料范围编辑弹窗（UI-05 完整态）"
     },
     "node_15820989902671042435": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A16b 扩展包卸载影响确认与对象内单步操作恢复（UI-11）"
     },
     "node_10394297870910960979": {
-      "width": 1280,
-      "height": 1024
+      "width": 1440,
+      "height": 900,
+      "title": "Prototype · SageOS 核心全景交互原型（桌面端 1440×900）"
     },
     "node_7974395619070671668": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 16c 工作区文件下钻与撤销写回堆栈"
     },
     "node_18010786260163985697": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 32b 新建专家向导（能力组装与第 6 步测试验证）"
     },
     "node_209455617696326538": {
-      "width": 1280,
-      "height": 1024
+      "width": 1440,
+      "height": 900,
+      "title": "Prototype · SageOS 启动门控与扩展知识库联调原型"
     },
     "node_17938895866999323449": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A07e 会话首次连接店铺跳转引导态（WP8.2）"
     },
     "node_18093455824781416589": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A05c 工作流三步商品确认报价卡（用户情绪分析样板）"
     },
     "node_596384768125251580": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A08e 工作流三件交付、样本三档与律衡复核门禁页（用户情绪分析）"
     },
     "node_9176546572798071954": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 55b 内置表格交付隔离审查窗（单元格级 Diff 与红线核验）"
     },
     "node_7b6dfb33-d41b-4ef2-8303-99793d9065f3": {
       "width": 1440,
-      "height": 900
+      "height": 900,
+      "title": "App端 · A14b 扩展管理 › 扩展包 · 读取失败"
     },
     "node_14815701862067649235": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 03c 新建任务（标准 · 稳重主题对照）"
     },
     "node_17833792154872234352": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · 68b 切换主题页（已切换为 时尚 · 编辑）"
     },
     "node_4935648391808139151": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A14c 扩展管理 › 扩展包 · 刷新失败"
     },
     "node_13399113581861811938": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A20b 扩展管理 › 市场 › 扩展包 · 安装失败"
     },
     "node_16001313776044792327": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · A21b 市场扩展包详情抽屉 · 安装失败"
     },
     "node_3413191178452574397": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · DS1-A2 当前计费账户选择器（展开态）"
     },
     "node_4450549049772811235": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · DS1-A3 首次计费账户选择引导"
     },
     "node_15596539714661900507": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · DS1-A4 切换计费账户确认弹窗"
     },
     "node_13744553329406948605": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · DS1-A5a 计费账户失效（已回退个人账户）"
     },
     "node_13136419000540660897": {
       "width": 1440,
-      "height": 900
+      "height": 900,
+      "title": "App端 · DS1-A5b 计费账户不可用与未选择状态"
     },
     "node_15523690858812541383": {
       "width": 1440,
-      "height": 900
+      "height": 900,
+      "title": "App端 · DS1-A5c 没有可用计费账户状态"
     },
     "node_14391102440108881447": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · DS1-A6a 企业报价卡（成员共享额度用完）"
     },
     "node_16132621065240075076": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · DS1-A6b 企业报价卡（成员遇企业余额不足）"
     },
     "node_2152933180788739069": {
       "width": 1440,
-      "height": 1024
+      "height": 900,
+      "title": "App端 · DS1-A6c 企业报价卡（管理员余额不足与无席位共享）"
     },
     "node_16531025927211659089": {
       "width": 1440,
-      "height": 900
+      "height": 900,
+      "title": "App端 · DS1-B1a 云端 Store 连不上（首次进入整板）"
     },
     "node_664353676965731951": {
       "width": 1440,
-      "height": 900
+      "height": 900,
+      "title": "App端 · DS1-B1b 云端 Store 连接中断（中途断网本地只读）"
     },
     "node_11320230824777634170": {
       "width": 1440,
-      "height": 900
+      "height": 900,
+      "title": "App端 · DS1-B2a 工作流目录刷新失败（保留上次读取结果）"
     },
     "node_13293113854413320131": {
       "width": 1440,
-      "height": 900
+      "height": 900,
+      "title": "App端 · DS1-B2b 工作流目录无法读取（无缓存整板）"
     },
     "node_5195905806537598379": {
       "width": 1440,
-      "height": 900
+      "height": 900,
+      "title": "App端 · DS1-B3a 登录与账户关联异常（未登录 · 失效 · 未关联网站）"
     },
     "node_4403927691144129761": {
       "width": 1440,
-      "height": 900
+      "height": 900,
+      "title": "App端 · DS1-B3b Store 权限与环境异常（未开内测 · 登录被拒 · 未配置）"
     },
     "node_15228504042203928016": {
       "width": 1440,
-      "height": 900
+      "height": 900,
+      "title": "App端 · DS1-B4 云端 Store 连接加载中与超时取消"
     },
     "node_2853003068094731285": {
       "width": 1440,
-      "height": 900
+      "height": 900,
+      "title": "App端 · DS1-B5 余额与账户同步失败及离线禁写"
     },
     "node_13241942479274263746": {
-      "width": 1280,
-      "height": 1024
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · A20c 扩展管理 › Store 接入计划核验与四态回执抽屉（ADR-0687）"
     },
     "node_3373369438450972353": {
-      "width": 1280,
-      "height": 1024
+      "width": 1440,
+      "height": 900,
+      "title": "App端 · A08f 会话确定性业务核算卡（四大跨境核算器契约）"
     }
   }
 }

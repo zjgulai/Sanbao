@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -731,14 +738,14 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Content: Workspace File Drill-Down & Undo Writeback Stack -->
-    <main class="flex-1 min-w-0 px-lg py-lg xl:px-2xl xl:py-xl flex flex-col gap-lg bg-canvas">
+    <main class="flex-1 min-w-0 h-[900px] max-h-[900px] overflow-y-auto px-lg py-lg xl:px-2xl xl:py-xl flex flex-col gap-lg bg-canvas">
 
       <!-- Header with Verified Path Micro-Badge & View Switcher -->
       <header class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary flex-wrap">
         <div class="flex flex-col gap-xs min-w-0">
           <div class="flex items-center gap-sm flex-wrap">
             <a href="#" class="font-caption text-caption-sm text-muted hover:text-ink" data-design-text-token="caption-sm">← 返回工作区详情</a>
-            <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-mono text-mono-code tabular-nums" data-design-text-token="mono-code">/Users/lillian/Workspaces/europe-q1 · 路径已校验</span>
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-mono text-mono-code tabular-nums" data-design-text-token="mono-code">~/Workspaces/europe-q1 · 路径已校验</span>
           </div>
           <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">欧洲 Q1 上新 · 文件下钻与撤销写回堆栈</h1>
         </div>
@@ -771,10 +778,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <div class="undo-row px-lg py-md flex items-center justify-between gap-md flex-wrap">
             <div class="flex items-center gap-md min-w-0">
               <span class="font-mono text-mono-code text-faint tabular-nums shrink-0" data-design-text-token="mono-code">14:20:15</span>
-              <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs shrink-0">林</span>
+              <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs shrink-0">律</span>
               <div class="flex flex-col gap-0.5 min-w-0">
                 <div class="flex items-center gap-sm flex-wrap">
-                  <span class="font-body text-body-sm text-ink font-medium" data-design-text-token="body-sm">林溪 · 德语合规词条与 EUR 含税价写回</span>
+                  <span class="font-body text-body-sm text-ink font-medium" data-design-text-token="body-sm">律衡 · 德语合规词条与 EUR 含税价写回</span>
                   <span class="font-mono text-mono-code text-muted truncate" data-design-text-token="mono-code">listings/de-coffee-48sku.json</span>
                 </div>
                 <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">变更行数：+42 / -18 行 · 写回前已自动保留原文件快照</span>
@@ -799,7 +806,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <div class="undo-row px-lg py-md flex items-center justify-between gap-md flex-wrap">
             <div class="flex items-center gap-md min-w-0">
               <span class="font-mono text-mono-code text-faint tabular-nums shrink-0" data-design-text-token="mono-code">11:45:08</span>
-              <span class="w-6 h-6 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0">陈</span>
+              <span class="w-6 h-6 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0">知</span>
               <div class="flex flex-col gap-0.5 min-w-0">
                 <div class="flex items-center gap-sm flex-wrap">
                   <span class="font-body text-body-sm text-ink font-medium" data-design-text-token="body-sm">知量 · 更新德国 19% MwSt 毛利核算矩阵</span>
@@ -855,7 +862,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
 
           <div class="px-md py-sm bg-raised/50 border-b border-border-tertiary flex items-center justify-between gap-xs">
-            <span class="font-mono text-mono-code text-muted truncate" data-design-text-token="mono-code">/Users/lillian/Workspaces/europe-q1</span>
+            <span class="font-mono text-mono-code text-muted truncate" data-design-text-token="mono-code">~/Workspaces/europe-q1</span>
             <span class="px-xs py-0.5 rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs shrink-0">已绑定</span>
           </div>
 
@@ -901,7 +908,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <div class="col-span-1 lg:col-span-8 bg-surface border border-border rounded-card flex flex-col overflow-hidden">
           <div class="px-lg py-md border-b border-border-tertiary flex items-center justify-between gap-md flex-wrap">
             <div class="flex items-center gap-sm min-w-0">
-              <span id="preview-file-path" class="font-mono text-mono-code text-ink truncate" data-design-text-token="mono-code">/Users/lillian/Workspaces/europe-q1/listings/de-coffee-48sku.json</span>
+              <span id="preview-file-path" class="font-mono text-mono-code text-ink truncate" data-design-text-token="mono-code">~/Workspaces/europe-q1/listings/de-coffee-48sku.json</span>
               <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">只读预览</span>
             </div>
             <span id="preview-file-meta" class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">UTF-8 · 48 条 SKU · 最后修改 14:20:15</span>
@@ -966,7 +973,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
       var FILE_PREVIEWS = {
         'de-coffee': {
-          path: '/Users/lillian/Workspaces/europe-q1/listings/de-coffee-48sku.json',
+          path: '~/Workspaces/europe-q1/listings/de-coffee-48sku.json',
           meta: 'UTF-8 · 48 条 SKU · 最后修改 14:20:15',
           lines: [
             '{',
@@ -979,7 +986,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           ]
         },
         'fr-listing': {
-          path: '/Users/lillian/Workspaces/europe-q1/listings/fr-kettle-draft.json',
+          path: '~/Workspaces/europe-q1/listings/fr-kettle-draft.json',
           meta: 'UTF-8 · 16 条 SKU · 最后修改 昨天 17:12',
           lines: [
             '{',
@@ -991,7 +998,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           ]
         },
         'margin': {
-          path: '/Users/lillian/Workspaces/europe-q1/pricing/eu-margin-rules.yaml',
+          path: '~/Workspaces/europe-q1/pricing/eu-margin-rules.yaml',
           meta: 'UTF-8 · YAML · 最后修改 11:45:08',
           lines: [
             'region: EU_CENTRAL',
@@ -1001,7 +1008,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           ]
         },
         'epr': {
-          path: '/Users/lillian/Workspaces/europe-q1/compliance/de-epr-checklist.md',
+          path: '~/Workspaces/europe-q1/compliance/de-epr-checklist.md',
           meta: 'UTF-8 · Markdown · 最后修改 昨天 19:04',
           lines: [
             '# 德国站 EPR 合规核验清单',

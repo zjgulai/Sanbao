@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -648,11 +655,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas relative">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas relative">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -734,8 +741,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Frosted Backdrop + Create Expert Modal -->
-    <main class="flex-1 min-h-[900px] bg-ink/15 backdrop-blur-sm flex items-center justify-center p-2xl">
-      <section role="dialog" aria-label="新建专家" class="w-full max-w-[660px] bg-surface border border-border rounded-card p-xl sage-shadow-modal flex flex-col gap-lg">
+    <main class="flex-1 min-w-0 h-[900px] max-h-[900px] overflow-y-auto bg-ink/15 backdrop-blur-sm flex items-center justify-center p-lg">
+      <section role="dialog" aria-label="新建专家" class="w-full max-w-[660px] max-h-[852px] overflow-y-auto bg-surface border border-border rounded-card p-lg xl:p-xl sage-shadow-modal flex flex-col gap-md">
 
         <header class="flex flex-col gap-md pb-md border-b border-border-tertiary">
           <div class="flex items-start justify-between">

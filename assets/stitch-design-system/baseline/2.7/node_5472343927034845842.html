@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-full flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -731,7 +738,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Expert Profile & Collaboration Network -->
-    <main class="flex-1 h-full min-h-0 overflow-y-auto flex flex-col bg-canvas">
+    <main class="flex-1 min-w-0 h-[900px] max-h-[900px] overflow-y-auto flex flex-col bg-canvas">
       <!-- Contextual Header -->
       <header class="px-2xl py-md border-b border-border-tertiary flex items-center justify-between gap-md">
         <div class="flex items-center gap-sm min-w-0">

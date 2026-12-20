@@ -97,7 +97,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -645,11 +650,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="relative w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -731,7 +736,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Content: 扩展管理 › 技能 -->
-    <main class="flex-1 min-w-0 min-h-[900px] flex flex-col bg-canvas">
+    <main class="flex-1 min-w-0 h-[900px] overflow-y-auto flex flex-col bg-canvas">
       <header class="px-lg xl:px-2xl pt-lg xl:pt-xl pb-0 border-b border-border-tertiary bg-canvas">
         <div class="flex items-center justify-between gap-md pb-lg flex-wrap">
           <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">扩展管理</h1>

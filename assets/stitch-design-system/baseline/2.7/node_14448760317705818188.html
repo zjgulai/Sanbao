@@ -97,7 +97,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -648,11 +653,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -718,9 +723,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span data-design-text-token="body-sm">自动化</span>
           </a>
           <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作区</div>
-          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
-          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate" data-design-text-token="caption-sm">德国站 Listing 批量发布与同步</a>
-          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">吸奶器主图合规审核</a>
+          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
+          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">德国站 Listing 批量发布与同步</a>
+          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate" data-design-text-token="caption-sm">吸奶器主图合规审核</a>
         </nav>
       </div>
 
@@ -734,27 +739,28 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Session + Right Task Progress Rail -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-canvas">
+    <div class="flex-1 h-[900px] max-h-[900px] flex flex-col bg-canvas min-w-0">
       <!-- TaskHeaderBar -->
-      <header class="sticky top-0 z-10 px-xl py-md border-b border-border-tertiary bg-canvas/90 backdrop-blur-md flex items-center justify-between">
-        <div class="flex items-center gap-md">
-          <h1 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">吸奶器主图合规审核</h1>
-          <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">北美上新 Q1</span>
-          <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">已取消 · 交付 2 张</span>
+      <header class="h-[42px] shrink-0 px-lg border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
+        <div class="flex items-center gap-sm min-w-0">
+          <h1 class="font-headline text-headline-section text-ink truncate" data-design-text-token="headline-section">吸奶器主图合规审核</h1>
+          <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">北美上新 Q1</span>
+          <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs tabular-nums shrink-0" data-design-text-token="badge-xs">已取消 · 交付 2 张</span>
         </div>
-        <div class="flex items-center gap-sm">
+        <div class="flex items-center gap-sm shrink-0">
           <div class="flex items-center -space-x-1">
-            <span class="w-6 h-6 rounded-pill bg-primary text-on-primary border border-surface flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">林</span>
+            <span class="w-6 h-6 rounded-pill bg-primary text-on-primary border border-surface flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">律</span>
             <span class="w-6 h-6 rounded-pill bg-overlay text-ink border border-surface flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">李</span>
           </div>
           <span class="px-sm py-xs rounded-pill border border-border bg-surface text-muted font-caption text-caption-sm" data-design-text-token="caption-sm">编排</span>
         </div>
       </header>
 
-      <div class="flex-1 flex">
-        <!-- Conversation Column -->
-        <main class="flex-1 flex flex-col justify-between px-xl py-lg">
-          <div class="w-full max-w-[760px] mx-auto flex flex-col gap-lg">
+      <div class="flex-1 min-h-0 flex">
+        <!-- Conversation Column (884px) -->
+        <main class="flex-1 min-w-0 h-full flex flex-col justify-between">
+          <div class="flex-1 min-h-0 overflow-y-auto px-xl py-md">
+          <div class="w-full max-w-[760px] mx-auto flex flex-col gap-md">
 
             <!-- Settled Quote Summary Card -->
             <section class="bg-surface border border-border rounded-block p-md flex flex-col gap-sm">
@@ -768,8 +774,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <!-- Clarification Turn -->
             <div class="flex flex-col gap-sm">
               <div class="flex items-center gap-sm">
-                <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">林</span>
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">林溪</span>
+                <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">律</span>
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">律衡</span>
                 <span class="px-xs py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">主责</span>
                 <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">内容与合规 · 10:32</span>
               </div>
@@ -784,8 +790,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <!-- Cancellation Settlement Turn -->
             <article class="flex flex-col gap-md">
               <div class="flex items-center gap-sm">
-                <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">林</span>
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">林溪</span>
+                <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">律</span>
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">律衡</span>
                 <span class="px-xs py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">主责</span>
                 <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">内容与合规 · 10:35</span>
               </div>
@@ -815,17 +821,19 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </article>
 
           </div>
+          </div>
 
           <!-- Bottom 14px Composer -->
-          <div class="w-full max-w-[760px] mx-auto pt-lg">
+          <div class="shrink-0 px-xl pb-md pt-xs">
+          <div class="w-full max-w-[760px] mx-auto">
             <div class="bg-surface border border-border rounded-card px-lg py-md sage-shadow-floating flex flex-col gap-sm">
-              <textarea rows="2" placeholder="回复林溪，或补充要求…" class="w-full resize-none border-0 bg-transparent p-0 text-ink placeholder:text-faint font-body text-body-md focus:ring-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control"></textarea>
+              <textarea rows="2" placeholder="回复律衡，或补充要求…" class="w-full resize-none border-0 bg-transparent p-0 text-ink placeholder:text-faint font-body text-body-md focus:ring-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control"></textarea>
               <div class="flex items-center justify-between pt-xs">
                 <div class="flex items-center gap-xs">
                   <button type="button" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">资料</button>
                   <button type="button" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">专家</button>
                   <button type="button" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">技能</button>
-                  <span class="pl-sm font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主责：林溪 · 模型：自动</span>
+                  <span class="pl-sm font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主责：律衡 · 模型：自动</span>
                 </div>
                 <button type="button" aria-label="发送" class="w-9 h-9 rounded-block bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center transition-colors">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>
@@ -833,10 +841,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               </div>
             </div>
           </div>
+          </div>
         </main>
 
-        <!-- Right-Side Task Progress Rail (280px) -->
-        <aside class="w-[280px] shrink-0 border-l border-border-tertiary bg-canvas p-lg flex flex-col gap-xl">
+        <!-- Right-Side Task Progress Rail (300px) -->
+        <aside class="w-[300px] shrink-0 h-full border-l border-border-tertiary bg-canvas p-lg overflow-y-auto flex flex-col gap-xl">
           <div class="flex flex-col gap-md">
             <div class="flex items-center justify-between">
               <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">进度</h2>
@@ -870,7 +879,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 </span>
                 <div class="flex flex-col">
                   <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">逐张审核</span>
-                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">林溪 · 1 分钟</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">律衡 · 1 分钟</span>
                 </div>
               </div>
 
@@ -889,9 +898,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <div class="pt-lg border-t border-border-tertiary flex flex-col gap-sm">
             <span class="font-badge text-badge-xs text-faint tabular-nums" data-design-text-token="badge-xs">参与者 · 1</span>
             <div class="flex items-center gap-sm">
-              <span class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">林</span>
+              <span class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">律</span>
               <div class="flex flex-col">
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">林溪</span>
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">律衡</span>
                 <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主责专家</span>
               </div>
             </div>

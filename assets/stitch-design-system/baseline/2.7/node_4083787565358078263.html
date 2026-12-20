@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A08b 会话输出契约与行动接缝</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,6 +107,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +662,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-full flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -722,7 +739,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
 
       <div class="pt-md border-t border-border-tertiary flex items-center gap-sm px-sm">
-        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0">L</div>
+        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0">李</div>
         <div class="flex flex-col min-w-0">
           <span class="font-body text-body-sm text-ink">账号与设置</span>
           <span class="font-caption text-caption-sm text-faint tabular-nums">本期已用 1,180 credits</span>
@@ -731,28 +748,28 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Session -->
-    <div class="flex-1 h-full min-h-0 overflow-y-auto flex flex-col bg-canvas">
-      <header class="sticky top-0 z-10 px-xl py-md border-b border-border-tertiary bg-canvas/90 backdrop-blur-md flex items-center justify-between">
+    <div class="flex-1 min-w-0 h-[900px] max-h-[900px] flex flex-col bg-canvas">
+      <header class="h-[42px] shrink-0 px-xl border-b border-border-tertiary bg-canvas flex items-center justify-between">
         <div class="flex items-center gap-md">
           <h1 class="font-headline text-headline-section text-ink">北美独立站运费与库存巡检</h1>
-          <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs">输出契约 · Action Seam</span>
+          <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs">输出契约 · 行动接缝</span>
         </div>
         <div class="flex items-center gap-sm">
           <button type="button" class="px-md py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised">编排</button>
         </div>
       </header>
 
-      <div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_300px] min-h-0">
+      <div class="flex-1 min-h-0 grid grid-cols-[1fr_300px]">
         <!-- Session Stream -->
-        <main class="p-xl flex flex-col gap-lg max-w-[860px] w-full mx-auto">
+        <main class="h-full min-h-0 overflow-y-auto p-lg flex flex-col gap-md max-w-[860px] w-full mx-auto">
 
           <!-- Agent Response: Markdown Link Circuit Breaker + Tolerant Table + Action Seam -->
           <div class="flex items-start gap-md">
-            <span class="w-7 h-7 rounded-pill bg-raised border border-border text-ink text-badge-xs flex items-center justify-center shrink-0">言</span>
+            <span class="w-7 h-7 rounded-pill bg-raised border border-border text-ink text-badge-xs flex items-center justify-center shrink-0">明</span>
             <div class="flex-1 flex flex-col gap-md">
               <div class="flex items-center gap-sm text-caption-sm">
-                <span class="font-medium text-ink">言觅</span>
-                <span class="px-sm py-xs rounded-pill bg-raised text-muted text-badge-xs">运营分析</span>
+                <span class="font-medium text-ink">明镜</span>
+                <span class="px-sm py-xs rounded-pill bg-raised text-muted text-badge-xs">经营分析</span>
                 <span class="text-faint">15:08</span>
               </div>
 
@@ -764,8 +781,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <div class="flex flex-wrap items-center gap-sm text-caption-sm text-muted bg-raised rounded-control px-md py-sm">
                   <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs">操作链接已熔断</span>
                   <span>正文中的非受控链接</span>
-                  <span class="px-sm py-xs rounded-control bg-surface border border-border-tertiary font-mono text-mono-code text-faint line-through cursor-not-allowed">修改运费 (app://update-shipping)</span>
-                  <span>已在 AST 阶段剥离为纯文本，请使用下方受控行动按钮执行。</span>
+                  <span class="px-sm py-xs rounded-control bg-surface border border-border-tertiary font-mono text-mono-code text-faint line-through cursor-not-allowed">修改运费（非受控跳转）</span>
+                  <span>已在解析阶段剥离为纯文本，请使用下方受控行动按钮执行。</span>
                 </div>
               </div>
 
@@ -808,19 +825,19 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
                 <!-- BusinessActionGroup (Action Seam Contract) -->
                 <div class="px-lg py-md border-t border-border-tertiary bg-surface flex flex-wrap items-center justify-between gap-md">
-                  <span class="text-caption-sm text-faint">受控行动接缝 (Action Seam) · 仅允许白名单 intent</span>
+                  <span class="text-caption-sm text-faint">受控行动接缝 · 仅允许白名单操作</span>
                   <div class="flex flex-wrap items-center gap-sm">
                     <!-- ready -->
                     <button type="button" id="action-ready-btn" class="px-md py-xs rounded-control bg-primary text-on-primary text-caption-sm font-medium hover:bg-primary-hover transition-colors">调整满减阈值（进审批）</button>
                     <!-- missing_connector -->
                     <div class="relative group">
                       <button type="button" disabled aria-disabled="true" title="当前店铺连接器未授权写入权限，请先在扩展管理中开启" class="px-md py-xs rounded-control bg-raised border border-border-tertiary text-caption-sm text-faint cursor-not-allowed">同步至 Shopify</button>
-                      <div class="hidden group-hover:block absolute bottom-full left-1/2 -translate-x-1/2 mb-xs px-sm py-xs rounded-block bg-ink text-surface text-caption-sm whitespace-nowrap sage-shadow-floating z-20">未接入 Shopify 连接器 (missing_connector)</div>
+                      <div class="hidden group-hover:block absolute bottom-full left-1/2 -translate-x-1/2 mb-xs px-sm py-xs rounded-block bg-ink text-surface text-caption-sm whitespace-nowrap sage-shadow-floating z-20">未接入 Shopify 连接器</div>
                     </div>
                     <!-- unauthorized -->
                     <div class="relative group">
                       <button type="button" disabled aria-disabled="true" title="当前店铺连接器未授权写入权限，请先在扩展管理中开启" class="px-md py-xs rounded-control bg-raised border border-border-tertiary text-caption-sm text-faint cursor-not-allowed">批量改运费模板</button>
-                      <div class="hidden group-hover:block absolute bottom-full left-1/2 -translate-x-1/2 mb-xs px-sm py-xs rounded-block bg-ink text-surface text-caption-sm whitespace-nowrap sage-shadow-floating z-20">当前角色无权执行此操作 (unauthorized)</div>
+                      <div class="hidden group-hover:block absolute bottom-full left-1/2 -translate-x-1/2 mb-xs px-sm py-xs rounded-block bg-ink text-surface text-caption-sm whitespace-nowrap sage-shadow-floating z-20">当前角色无权执行此操作</div>
                     </div>
                   </div>
                 </div>
@@ -830,17 +847,17 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <section class="bg-surface border border-warning/40 rounded-card overflow-hidden">
                 <div class="px-lg py-md border-b border-border-tertiary bg-warning-soft/40 flex flex-wrap items-center justify-between gap-sm">
                   <div class="flex items-center gap-sm">
-                    <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs">结构降级展示 (Fallback)</span>
+                    <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs">结构降级展示</span>
                     <span class="font-body text-body-sm text-ink">第三方 ERP 仓库回传结构与预期不匹配，已保留原始脱敏载荷</span>
                   </div>
-                  <button type="button" id="toggle-tech-btn" class="px-sm py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised">展开 techDetail</button>
+                  <button type="button" id="toggle-tech-btn" class="px-sm py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised">[展开原始诊断详情]</button>
                 </div>
                 <div class="p-lg flex flex-col gap-sm">
                   <p class="text-body-sm text-muted">为避免吞没异常或静默丢弃数据，系统已将本次未通过校验的响应映射为降级块，不影响主流程继续。</p>
                   <pre id="tech-detail-box" class="hidden p-md rounded-block bg-raised border border-border-tertiary font-mono text-mono-code text-muted overflow-x-auto">{
-  &#34;type&#34;: &#34;fallback&#34;,
-  &#34;reason&#34;: &#34;ZodError: expected rows[].warehouseCode, received null&#34;,
-  &#34;payloadDigest&#34;: &#34;sha256:8f21...c90e (已脱敏 tokens/keys)&#34;
+  &#34;状态&#34;: &#34;降级展示&#34;,
+  &#34;原因&#34;: &#34;仓库编码字段缺失（返回为空）&#34;,
+  &#34;载荷摘要&#34;: &#34;已脱敏访问凭证与密钥&#34;
 }</pre>
                 </div>
               </section>
@@ -849,7 +866,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </main>
 
         <!-- Right Progress Rail -->
-        <aside class="border-l border-border-tertiary bg-surface/50 p-lg flex flex-col gap-lg">
+        <aside class="w-[300px] h-full overflow-y-auto border-l border-border-tertiary bg-surface/50 p-lg flex flex-col gap-lg">
           <div class="flex items-center gap-lg border-b border-border-tertiary pb-sm text-caption-sm">
             <span class="font-medium text-ink border-b-2 border-primary pb-sm -mb-sm">契约状态</span>
             <span class="text-faint">审批 <span class="tabular-nums">1</span></span>
@@ -858,8 +875,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <div class="flex items-start gap-sm">
               <span class="w-4 h-4 rounded-pill bg-success-soft text-success flex items-center justify-center text-badge-xs mt-0.5">✓</span>
               <div>
-                <div class="text-ink">Markdown 操作链接熔断</div>
-                <div class="text-caption-sm text-faint">已拦截 1 条 app:// 伪造动作</div>
+                <div class="text-ink">正文操作链接熔断</div>
+                <div class="text-caption-sm text-faint">已拦截 1 条非受控跳转动作</div>
               </div>
             </div>
             <div class="flex items-start gap-sm">
@@ -898,7 +915,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     const techBox = document.getElementById('tech-detail-box');
     techBtn.addEventListener('click', () => {
       const hidden = techBox.classList.toggle('hidden');
-      techBtn.textContent = hidden ? '展开 techDetail' : '收起 techDetail';
+      techBtn.textContent = hidden ? '展开原始诊断详情' : '收起原始诊断详情';
     });
   </script>
 

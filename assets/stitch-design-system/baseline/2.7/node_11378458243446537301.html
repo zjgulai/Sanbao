@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-full overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
@@ -731,8 +738,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Knowledge Center + Right Detail Drawer -->
-    <div class="flex-1 min-w-0 h-full min-h-0 overflow-y-auto flex bg-canvas">
-      <div class="flex-1 min-w-0 flex flex-col">
+    <div class="flex-1 min-w-0 h-[900px] overflow-hidden flex bg-canvas">
+      <main class="flex-1 min-w-0 h-[900px] overflow-y-auto flex flex-col">
         <header class="px-lg xl:px-2xl pt-lg xl:pt-xl pb-lg border-b border-border-tertiary flex flex-col gap-md">
           <div class="flex items-center justify-between gap-md flex-wrap">
             <div class="flex flex-col gap-xs">
@@ -770,7 +777,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <span class="pb-md text-muted font-body text-body-sm" data-design-text-token="body-sm">授权范围</span>
             </div>
             <div class="flex items-center gap-xs flex-wrap">
-              <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-caption text-caption-sm tabular-nums" data-design-text-token="caption-sm">Schema v4 · FTS5 + 向量 RRF</span>
+              <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-caption text-caption-sm tabular-nums" data-design-text-token="caption-sm">全文与语义混合检索（离线可用）</span>
               <span class="px-md py-xs rounded-pill bg-surface border border-border text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">范围：本地库 + 外部按需查询</span>
             </div>
           </div>
@@ -806,7 +813,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                   <button type="button" class="px-sm py-xs rounded-control border border-ink bg-raised text-ink font-caption text-caption-sm font-medium" data-design-text-token="caption-sm">业务域</button>
                   <button type="button" class="px-sm py-xs rounded-control border border-border bg-canvas text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">业务场景</button>
                   <button type="button" class="px-sm py-xs rounded-control border border-border bg-canvas text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">公司</button>
-                  <button type="button" class="px-sm py-xs rounded-control border border-border bg-canvas text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">Sage 知识包（只读·内测未定稿）</button>
+                  <button type="button" class="px-sm py-xs rounded-control border border-border bg-canvas text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">Sage 知识包（官方只读）</button>
                 </div>
               </div>
             </div>
@@ -904,7 +911,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">Sage 知识包</span>
                 <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">内测未定稿</span>
               </div>
-              <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">归属：Sage 知识包（平台官方只读） · 正式上架仅提供定稿知识</span>
+              <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">归属：Sage 知识包（官方只读） · 正式上架仅提供定稿知识</span>
             </div>
             <div class="flex items-center gap-md shrink-0">
               <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">16 份</span>
@@ -913,10 +920,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
           </article>
         </section>
-      </div>
+      </main>
 
-      <!-- Right Knowledge Base Detail Drawer (380px) -->
-      <aside aria-label="知识库详情" class="w-[290px] xl:w-[380px] shrink-0 bg-surface border-l border-border p-lg xl:p-xl flex flex-col gap-lg">
+      <!-- Right Knowledge Base Detail Drawer (400px) -->
+      <section aria-label="知识库详情" class="w-[400px] shrink-0 h-[900px] overflow-y-auto bg-surface border-l border-border p-lg xl:p-xl flex flex-col gap-lg">
         <!-- Drawer Mode Switcher -->
         <div class="flex items-center gap-xs bg-canvas p-xs rounded-control border border-border-tertiary">
           <button id="drawer-tab-local" type="button" class="flex-1 px-sm py-xs rounded-control bg-surface border border-border text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">本地库详情</button>
@@ -982,11 +989,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
           <div class="pt-md border-t border-border-tertiary flex flex-col gap-sm">
             <div class="flex items-center justify-between">
-              <h3 class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">结构感知分块与 Repo Wiki</h3>
+              <h3 class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">章节结构智能索引</h3>
               <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">184 个结构分块</span>
             </div>
-            <p class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">已启用 #–###### 标题面包屑切片，围栏代码块与表格不断裂；离线时自动降级为纯 BM25。</p>
-            <button type="button" class="w-full px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">生成 Repo Wiki 增量索引</button>
+            <p class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">按文档标题层级自动分段，表格与条款不断裂；断网离线时自动切换本地关键词检索。</p>
+            <button type="button" class="w-full px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">更新资料结构索引</button>
           </div>
         </div>
 
@@ -1045,7 +1052,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <button type="button" class="px-md py-xs rounded-control bg-surface border border-border hover:bg-danger-soft text-danger font-body text-body-sm transition-colors" data-design-text-token="body-sm">删除外部登记</button>
           </div>
         </div>
-      </aside>
+      </section>
     </div>
 
   </div>

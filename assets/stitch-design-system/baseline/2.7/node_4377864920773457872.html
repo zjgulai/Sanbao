@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sage 2.7 圆角模态对话框体系</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,6 +107,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -653,10 +670,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="relative min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="relative w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
     <!-- Left Sidebar Rail (256px) - Ambient Workstation Context -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-lg select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-full overflow-y-auto flex flex-col justify-between p-lg select-none">
       <div class="flex flex-col gap-lg">
         <!-- Brand Header -->
         <div class="flex items-center justify-between px-sm py-xs">
@@ -725,6 +742,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span data-design-text-token="body-sm">自动化</span>
           </a>
           <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作区</div>
+          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm" data-design-text-token="body-sm">全部任务</a>
           <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">德国站 Listing 批量发布与同步</a>
           <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">吸奶器主图合规审核</a>
         </nav>
@@ -740,7 +758,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Background Content (Extensions / Connectors Page underneath Frosted Backdrop) -->
-    <main class="flex-1 min-h-[900px] relative flex flex-col">
+    <main class="flex-1 min-w-0 h-full overflow-y-auto relative flex flex-col">
       <header class="px-2xl py-lg border-b border-border-tertiary flex items-center justify-between bg-canvas" aria-hidden="true">
         <div class="flex flex-col gap-xs">
           <div class="h-6 w-48 rounded-control bg-overlay"></div>
@@ -796,8 +814,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
               <div class="flex flex-col gap-xs">
                 <label for="connector-url" class="font-body text-body-sm text-ink" data-design-text-token="body-sm">连接地址</label>
-                <input id="connector-url" type="url" value="https://ca.luteos.com/mcp" class="w-full px-md py-sm rounded-control border border-border bg-surface text-ink font-mono text-mono-code focus:outline-none focus:border-ink focus-visible:ring-2 focus-visible:ring-primary">
-                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">支持 HTTPS MCP 协议端点，启用前将自动校验连通性。</span>
+                <input id="connector-url" type="url" value="https://ca.luteos.com/connect" class="w-full px-md py-sm rounded-control border border-border bg-surface text-ink font-mono text-mono-code focus:outline-none focus:border-ink focus-visible:ring-2 focus-visible:ring-primary">
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">支持 HTTPS 标准服务接入地址，启用前将自动校验连通性。</span>
               </div>
 
               <!-- Collapsed "高级连接参数" Disclosure -->

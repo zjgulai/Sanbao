@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas relative">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-canvas relative overflow-hidden">
 
     <!-- 256px Sidebar Rail with Active Bottom-Left UsageEntry Popover -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 flex flex-col justify-between p-sm xl:p-md select-none relative">
@@ -736,9 +743,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
 
       <!-- Floating UsageEntry Dialog (Anchored Bottom-Left) -->
-      <section id="usage-popover-dialog" role="dialog" aria-label="实时用量与上下文状态" class="absolute left-[196px] xl:left-[268px] bottom-md w-[340px] bg-surface border border-border rounded-card p-lg shadow-xl flex flex-col gap-md z-20">
+      <section id="usage-popover-dialog" role="dialog" aria-label="实时用量与上下文状态" class="absolute left-[196px] xl:left-[268px] bottom-md w-[356px] bg-surface border border-border rounded-[10px] p-lg shadow-xl flex flex-col gap-md z-20">
         <div class="flex items-center justify-between px-sm py-xs rounded-control bg-raised border border-border-tertiary">
-          <span class="font-caption text-caption-sm text-ink truncate" data-design-text-token="caption-sm">当前计费账户：Lillian Li · 个人</span>
+          <span class="font-caption text-caption-sm text-ink truncate tabular-nums" data-design-text-token="caption-sm">众妙之门 · 企业（Teams） · 本期已用 1,180 / 8,000 credits</span>
         </div>
 
         <header class="flex items-start justify-between pb-sm border-b border-border-tertiary">
@@ -758,17 +765,17 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <div class="flex flex-col gap-xs">
           <div class="flex items-center justify-between">
             <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">本期 credits 用量</span>
-            <span class="font-mono text-mono-code text-ink tabular-nums" data-design-text-token="mono-code">1,180 / 10,000</span>
+            <span class="font-mono text-mono-code text-ink tabular-nums" data-design-text-token="mono-code">1,180 / 8,000</span>
           </div>
           <div class="w-full h-2 rounded-pill bg-raised overflow-hidden">
-            <div class="h-full w-[12%] rounded-pill bg-primary"></div>
+            <div class="h-full w-[15%] rounded-pill bg-primary"></div>
           </div>
           <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">预计本周期可覆盖全部常规自动化与调研任务</span>
         </div>
 
         <!-- Context Breakdown (from sidebar-usage-entry.tsx) -->
         <div class="bg-canvas border border-border-tertiary rounded-block p-md flex flex-col gap-sm">
-          <span class="font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">当前会话上下文用量</span>
+          <span class="font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">当前会话上下文占用统计</span>
           <div class="grid grid-cols-2 gap-sm">
             <div class="flex flex-col">
               <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">非缓存输入</span>
@@ -796,22 +803,67 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </section>
     </aside>
 
-    <!-- Main New Task Backdrop -->
-    <main class="flex-1 min-w-0 min-h-[900px] flex flex-col justify-center items-center px-lg xl:px-2xl py-xl xl:py-2xl bg-canvas">
-      <div class="w-full max-w-[780px] flex flex-col gap-xl">
-        <header class="flex flex-col gap-sm">
-          <h1 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">上午好，Lillian</h1>
-          <p class="font-body text-body-md text-muted" data-design-text-token="body-md">今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。</p>
-        </header>
-        <div class="bg-surface border border-border rounded-card p-lg min-h-[120px] flex flex-col justify-between">
-          <span class="font-body text-body-md text-faint" data-design-text-token="body-md">描述你想交办的任务，或输入 / 选择模板与技能…</span>
-          <div class="flex items-center justify-between pt-md">
-            <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">已连接 4 份知识库</span>
-            <span class="px-md py-xs rounded-block bg-primary text-on-primary font-body text-body-sm" data-design-text-token="body-sm">发送</span>
-          </div>
-        </div>
+    <!-- Main New Task Backdrop (aligned with 03 新建任务 760px structure) -->
+    <div class="flex-1 min-w-0 h-[900px] overflow-hidden flex flex-col bg-canvas">
+      <div class="px-md pt-md flex items-center justify-end gap-sm shrink-0">
+        <button type="button" title="查看帮助与诊断" class="px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink" data-design-text-token="caption-sm">
+          <span class="w-2 h-2 rounded-pill bg-success" aria-hidden="true"></span>
+          <span>已就绪</span>
+        </button>
+        <button type="button" aria-label="通知中心" class="relative w-7 h-7 rounded-control border border-border-tertiary bg-surface hover:bg-raised text-muted hover:text-ink flex items-center justify-center">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+          <span class="w-2 h-2 rounded-pill bg-unread absolute top-1 right-1" aria-hidden="true"></span>
+        </button>
       </div>
-    </main>
+
+      <main class="flex-1 flex flex-col justify-center items-center px-[28px] pt-md pb-lg bg-canvas">
+        <div class="w-full max-w-[760px] flex flex-col gap-md">
+          <header class="flex flex-col items-center text-center gap-xs mb-xs">
+            <h1 class="font-headline text-display-lg font-semibold text-ink tracking-tight" data-design-text-token="display-lg">上午好</h1>
+            <p class="font-body text-body-md text-faint" data-design-text-token="body-md">今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。</p>
+          </header>
+
+          <section class="bg-surface border border-border rounded-[14px] px-md pt-md pb-sm sage-shadow-floating flex flex-col gap-sm">
+            <div class="min-h-[52px] font-body text-body-md text-faint leading-[26px]">描述你想交办的任务，或输入 / 选择模板与技能…</div>
+
+            <div class="flex items-center justify-between gap-sm min-h-[37px] pt-xs">
+              <div class="flex items-center gap-xs flex-wrap">
+                <button type="button" class="px-sm py-xs rounded-control hover:bg-raised text-muted hover:text-ink font-body text-body-sm inline-flex items-center gap-xs transition-colors" data-design-text-token="body-sm">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                  <span>资料</span>
+                </button>
+                <button type="button" class="px-sm py-xs rounded-control hover:bg-raised text-muted hover:text-ink font-body text-body-sm inline-flex items-center gap-xs transition-colors" data-design-text-token="body-sm">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+                  <span>专家</span>
+                </button>
+                <button type="button" class="px-sm py-xs rounded-control hover:bg-raised text-muted hover:text-ink font-body text-body-sm inline-flex items-center gap-xs transition-colors" data-design-text-token="body-sm">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+                  <span>技能</span>
+                </button>
+                <button type="button" class="px-sm py-xs rounded-control hover:bg-raised text-muted hover:text-ink font-body text-body-sm inline-flex items-center gap-xs transition-colors" data-design-text-token="body-sm">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
+                  <span>规划</span>
+                </button>
+              </div>
+              <button type="button" aria-label="发送任务" class="w-9 h-9 rounded-[10px] bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center shrink-0 transition-colors">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
+              </button>
+            </div>
+
+            <div class="pt-sm border-t border-border-tertiary flex items-center justify-between gap-sm font-caption text-caption-sm text-muted">
+              <button type="button" class="hover:text-ink inline-flex items-center gap-xs transition-colors" data-design-text-token="caption-sm">
+                <span>主责：Sage 助手（自动）</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"></path></svg>
+              </button>
+              <button type="button" class="hover:text-ink inline-flex items-center gap-xs transition-colors" data-design-text-token="caption-sm">
+                <span>高级</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"></path></svg>
+              </button>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
 
   </div>
   <script>

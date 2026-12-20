@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A01b 工作流 › 市场</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,7 +107,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -645,8 +660,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-md select-none">
@@ -731,16 +746,24 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Market Workflows View -->
-    <main class="flex-1 min-h-[900px] flex flex-col bg-canvas">
+    <main class="flex-1 min-w-0 h-[900px] max-h-[900px] overflow-y-auto flex flex-col bg-canvas">
       <header class="px-2xl pt-xl pb-0 border-b border-border-tertiary bg-canvas">
         <div class="flex items-center justify-between pb-lg">
           <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">工作流</h1>
           <div class="flex items-center gap-sm">
             <div class="relative">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="absolute left-md top-1/2 -translate-y-1/2 text-faint"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-              <input type="search" placeholder="搜索工作流" class="w-60 pl-2xl pr-md py-xs rounded-control border border-border bg-surface text-ink placeholder:text-faint font-body text-body-sm focus:outline-none focus:border-ink focus-visible:ring-2 focus-visible:ring-primary">
+              <input type="search" placeholder="搜索工作流" class="w-52 pl-2xl pr-md py-xs rounded-control border border-border bg-surface text-ink placeholder:text-faint font-body text-body-sm focus:outline-none focus:border-ink focus-visible:ring-2 focus-visible:ring-primary">
             </div>
             <button type="button" class="px-md py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors" data-design-text-token="body-sm">刷新</button>
+            <button type="button" title="查看帮助与诊断" class="shell-status px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink whitespace-nowrap" data-design-text-token="caption-sm">
+              <span class="w-1.5 h-1.5 rounded-pill bg-success shrink-0" aria-hidden="true"></span>
+              <span>已就绪</span>
+            </button>
+            <button type="button" aria-label="通知中心" class="relative w-8 h-8 rounded-control border border-border-tertiary bg-surface hover:bg-raised text-muted hover:text-ink flex items-center justify-center shrink-0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+              <span class="w-2 h-2 rounded-pill bg-unread absolute top-1.5 right-1.5" aria-hidden="true"></span>
+            </button>
           </div>
         </div>
 
@@ -760,7 +783,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       <section class="p-2xl grid grid-cols-2 gap-lg items-stretch">
 
         <!-- Card 1: 多语言 Listing 本地化 -->
-        <article class="bg-surface border border-border rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-md">
+        <article class="bg-surface border border-border rounded-block shadow-none min-h-[152px] p-lg flex flex-col justify-between gap-md">
           <div class="flex flex-col gap-sm">
             <div class="flex items-start justify-between gap-sm">
               <div class="flex flex-col gap-xs">
@@ -783,7 +806,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </article>
 
         <!-- Card 2: TikTok 达人建联 -->
-        <article class="bg-surface border border-border rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-md">
+        <article class="bg-surface border border-border rounded-block shadow-none min-h-[152px] p-lg flex flex-col justify-between gap-md">
           <div class="flex flex-col gap-sm">
             <div class="flex items-start justify-between gap-sm">
               <div class="flex flex-col gap-xs">
@@ -806,7 +829,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </article>
 
         <!-- Card 3: 亚马逊 A+ 页面设计 -->
-        <article class="bg-surface border border-border rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-md">
+        <article class="bg-surface border border-border rounded-block shadow-none min-h-[152px] p-lg flex flex-col justify-between gap-md">
           <div class="flex flex-col gap-sm">
             <div class="flex items-start justify-between gap-sm">
               <div class="flex flex-col gap-xs">
@@ -829,7 +852,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </article>
 
         <!-- Card 4: 差评回复与申诉草稿 -->
-        <article class="bg-surface border border-border rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-md">
+        <article class="bg-surface border border-border rounded-block shadow-none min-h-[152px] p-lg flex flex-col justify-between gap-md">
           <div class="flex flex-col gap-sm">
             <div class="flex items-start justify-between gap-sm">
               <div class="flex flex-col gap-xs">

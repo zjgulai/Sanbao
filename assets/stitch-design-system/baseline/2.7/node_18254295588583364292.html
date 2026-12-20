@@ -97,7 +97,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -645,11 +650,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="relative w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -717,6 +722,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作区</div>
           <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
           <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">德国站 Listing 批量发布与同步</a>
+          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">吸奶器主图合规审核</a>
         </nav>
       </div>
 
@@ -730,7 +736,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Configuration & Stepwise Feedback Workspace -->
-    <main class="flex-1 min-w-0 min-h-[900px] flex flex-col bg-canvas">
+    <main class="flex-1 min-w-0 h-[900px] overflow-y-auto flex flex-col bg-canvas">
       <header class="px-lg xl:px-2xl py-lg border-b border-border-tertiary bg-canvas flex items-center justify-between gap-md flex-wrap">
         <div class="flex items-center gap-md">
           <button type="button" class="px-md py-xs rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">返回连接器</button>
@@ -769,7 +775,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
             <div class="flex flex-col gap-xs min-w-0">
               <label for="cfg-target-url" class="font-caption text-caption-sm font-medium text-muted">目标服务地址（标准工具连接 / 接口连接 / IM 执行目标）</label>
-              <input id="cfg-target-url" type="text" value="https://open.feishu.cn/mcp/v2/east-ops" class="h-9 px-md rounded-control border border-border bg-canvas text-ink font-mono text-mono-code tabular-nums focus:outline-none focus:ring-2 focus:ring-primary">
+              <input id="cfg-target-url" type="text" value="https://open.feishu.cn/connect/v2/east-ops" class="h-9 px-md rounded-control border border-border bg-canvas text-ink font-mono text-mono-code tabular-nums focus:outline-none focus:ring-2 focus:ring-primary">
             </div>
           </div>
 

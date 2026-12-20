@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-canvas overflow-hidden">
 
     <!-- 256px Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-md select-none">
@@ -715,7 +722,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span data-design-text-token="body-sm">自动化</span>
           </a>
           <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作区</div>
-          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
+          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm" data-design-text-token="body-sm">全部任务</a>
           <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">德国站 Listing 批量发布与同步</a>
           <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">吸奶器主图合规审核</a>
         </nav>
@@ -731,17 +738,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Settings Shell -->
-    <div class="flex-1 min-h-[900px] flex bg-canvas relative">
-      <!-- Narrow-screen Settings Nav Scrim -->
-      <div id="settings-nav-scrim" class="hidden fixed inset-0 z-30 bg-ink/25 xl:hidden" aria-hidden="true"></div>
-
-      <aside id="settings-nav-drawer" aria-label="设置分类" class="hidden xl:flex w-[240px] xl:w-[210px] shrink-0 border-r border-border-tertiary p-lg flex-col gap-xs bg-canvas">
-        <div class="flex items-center justify-between px-sm pb-sm">
-          <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">设置</h2>
-          <button id="settings-nav-close" type="button" aria-label="关闭设置目录" class="xl:hidden w-7 h-7 rounded-control bg-surface border border-border flex items-center justify-center text-muted hover:text-ink">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
-          </button>
-        </div>
+    <div class="flex-1 min-w-0 h-[900px] flex bg-canvas relative">
+      <!-- Inner Settings Nav (210px, strictly 12 items) -->
+      <nav id="settings-nav-drawer" aria-label="设置导航" class="w-[210px] h-[900px] shrink-0 border-r border-border-tertiary p-lg flex flex-col gap-xs bg-canvas overflow-y-auto">
+        <h2 class="px-sm pb-sm font-headline text-headline-section text-ink" data-design-text-token="headline-section">设置</h2>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">个人资料</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">用量与账单</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">外观与语言</a>
@@ -752,112 +752,120 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">工具目录</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">安全</a>
         <div class="my-xs border-t border-border-tertiary"></div>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业策略与审计</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业成员与角色</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业额度分配</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">成员离职交接</a>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业管理</a>
         <div class="my-xs border-t border-border-tertiary"></div>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">帮助与诊断</a>
         <a href="#" class="px-sm py-xs rounded-control bg-raised text-ink font-body text-body-sm" data-design-text-token="body-sm">关于 Sage</a>
-      </aside>
+      </nav>
 
       <!-- About & Updates Pane -->
-      <main class="flex-1 p-xl xl:p-2xl flex flex-col gap-lg max-w-[820px]">
-        <header class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
-          <div class="flex flex-col gap-xs">
-            <div class="flex items-center gap-sm">
-              <button id="settings-nav-toggle" type="button" aria-expanded="false" aria-controls="settings-nav-drawer" class="xl:hidden px-md py-xs rounded-control bg-surface border border-border text-ink font-body text-body-sm whitespace-nowrap shrink-0" data-design-text-token="body-sm">设置目录</button>
-              <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">关于 Sage 与版本更新</h1>
-            </div>
-            <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">查看当前桌面端构建版本、自动更新通道与最新功能发行说明</p>
-          </div>
-          <button type="button" class="shrink-0 px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">检查更新</button>
-        </header>
-
-        <!-- Version Card -->
-        <section class="bg-surface border border-border rounded-card p-xl flex items-center justify-between gap-md">
-          <div class="flex items-center gap-md">
-            <div class="w-12 h-12 rounded-block bg-surface border border-border flex items-center justify-center shrink-0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg></div>
+      <main class="flex-1 min-w-0 h-[900px] overflow-y-auto p-xl xl:p-2xl">
+        <div class="max-w-[840px] flex flex-col gap-lg">
+          <header class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
             <div class="flex flex-col gap-xs">
-              <div class="flex items-center gap-sm">
-                <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">Sage Desktop v2.7.4</span>
-                <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已是最新版本</span>
-              </div>
-              <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">Build 20261209 · Apple Silicon / Chromium 136 · 上次检查 今天 05:30</span>
+              <h1 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">关于 Sage 与版本更新</h1>
+              <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">查看当前桌面端构建版本、公证签名信息、更新通道与 v0.2.11 版本更新说明</p>
             </div>
-          </div>
-          <button type="button" class="shrink-0 px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">复制版本信息</button>
-        </section>
+            <button id="btn-check-update" type="button" class="shrink-0 px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">检查更新</button>
+          </header>
 
-        <!-- Release Channel -->
-        <section class="bg-surface border border-border rounded-card p-xl flex flex-col gap-md">
-          <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">更新通道与安装策略</h2>
-          <div class="grid grid-cols-2 gap-md">
-            <div class="p-md rounded-block bg-raised border border-ink flex flex-col gap-xs">
-              <div class="flex items-center justify-between">
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">稳定版通道 (Stable)</span>
-                <span class="px-sm py-xs rounded-pill bg-raised border border-border text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">当前</span>
+          <!-- Version & Notarization Card -->
+          <section class="bg-surface border border-border rounded-card p-xl flex items-center justify-between gap-md">
+            <div class="flex items-center gap-md min-w-0">
+              <div class="w-12 h-12 rounded-block bg-surface border border-border flex items-center justify-center shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light-2" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light-2" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light-2" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light-2" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light-2)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light-2)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light-2)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light-2)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
               </div>
-              <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">面向企业生产环境，每两周推送一次全量回归版本</span>
-            </div>
-            <div class="p-md rounded-block bg-canvas border border-border-tertiary flex flex-col gap-xs">
-              <div class="flex items-center justify-between">
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">先行体验通道 (Beta)</span>
+              <div class="flex flex-col gap-xs min-w-0">
+                <div class="flex items-center gap-sm">
+                  <span class="font-headline text-headline-section text-ink tabular-nums" data-design-text-token="headline-section">Sage v0.2.11</span>
+                  <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已是最新版本</span>
+                </div>
+                <span class="font-mono text-mono-code text-faint tabular-nums truncate" data-design-text-token="mono-code">Sage v0.2.11（macOS Apple Silicon arm64 · Apple 公证 Developer ID: KUCMBTLGS8）</span>
               </div>
-              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">抢先体验新编排器与伴生浏览器实验特性</span>
             </div>
-          </div>
-        </section>
+            <button id="btn-copy-version" type="button" class="shrink-0 px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">复制版本信息</button>
+          </section>
 
-        <!-- Changelog -->
-        <section class="bg-surface border border-border rounded-card p-xl flex flex-col gap-md">
-          <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">v2.7.4 发行说明</h2>
-          <ul class="flex flex-col gap-sm">
-            <li class="flex items-start gap-sm">
-              <span class="w-1.5 h-1.5 rounded-pill bg-primary mt-2 shrink-0"></span>
-              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">新增 Side-Chat 侧边追问抽屉，支持在不打断主任务执行的情况下独立检索规则并一键采纳建议。</span>
-            </li>
-            <li class="flex items-start gap-sm">
-              <span class="w-1.5 h-1.5 rounded-pill bg-primary mt-2 shrink-0"></span>
-              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">升级 ActionDock 高危外部写入审批，支持按工作区记住 7 天免审规则并自动留存修改前快照。</span>
-            </li>
-            <li class="flex items-start gap-sm">
-              <span class="w-1.5 h-1.5 rounded-pill bg-primary mt-2 shrink-0"></span>
-              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">优化侧栏左下角实时用量浮层，展示非缓存输入、缓存命中读取与系统工具上下文占比。</span>
-            </li>
-          </ul>
-          <div class="pt-md border-t border-border-tertiary flex items-center gap-lg font-caption text-caption-sm text-muted">
-            <a href="#" class="hover:text-ink" data-design-text-token="caption-sm">服务条款</a>
-            <a href="#" class="hover:text-ink" data-design-text-token="caption-sm">隐私政策</a>
-            <a href="#" class="hover:text-ink" data-design-text-token="caption-sm">第三方开源许可声明</a>
-          </div>
-        </section>
+          <!-- Release Channel -->
+          <section class="bg-surface border border-border rounded-card p-xl flex flex-col gap-md">
+            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">更新通道</h2>
+            <div class="grid grid-cols-2 gap-md">
+              <button type="button" data-channel="stable" class="channel-card text-left p-md rounded-block bg-raised border border-ink flex flex-col gap-xs transition-colors">
+                <div class="flex items-center justify-between w-full">
+                  <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">正式版 Stable</span>
+                  <span class="channel-badge px-sm py-xs rounded-pill bg-raised border border-border text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">当前</span>
+                </div>
+                <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">面向企业生产环境，提供经完整回归与 Apple 公证签名的稳定版本</span>
+              </button>
+              <button type="button" data-channel="beta" class="channel-card text-left p-md rounded-block bg-canvas border border-border-tertiary hover:bg-raised flex flex-col gap-xs transition-colors">
+                <div class="flex items-center justify-between w-full">
+                  <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">预览版 Beta</span>
+                  <span class="channel-badge hidden px-sm py-xs rounded-pill bg-raised border border-border text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">当前</span>
+                </div>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">抢先体验新编排器、能力市场实验插件与工作流预览特性</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- v0.2.11 Changelog -->
+          <section class="bg-surface border border-border rounded-card p-xl flex flex-col gap-md">
+            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">v0.2.11 版本更新说明</h2>
+            <ul class="flex flex-col gap-sm">
+              <li class="flex items-start gap-sm">
+                <span class="w-1.5 h-1.5 rounded-pill bg-primary mt-2 shrink-0"></span>
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">支持 Store 接入计划一键配对，快速导入扩展包、连接器与技能组合并在本机安全启用。</span>
+              </li>
+              <li class="flex items-start gap-sm">
+                <span class="w-1.5 h-1.5 rounded-pill bg-primary mt-2 shrink-0"></span>
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">全新上线 5 套三元主题外观，覆盖浅色编辑纸张、深色夜读及高对比度工作台模式。</span>
+              </li>
+              <li class="flex items-start gap-sm">
+                <span class="w-1.5 h-1.5 rounded-pill bg-primary mt-2 shrink-0"></span>
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">内置四大跨境精准核算工具与表格隔离差异写回，所有公式改动先审后写、可溯源可回滚。</span>
+              </li>
+            </ul>
+            <div class="pt-md border-t border-border-tertiary flex items-center gap-lg font-caption text-caption-sm text-muted">
+              <a href="#" class="hover:text-ink" data-design-text-token="caption-sm">服务条款</a>
+              <a href="#" class="hover:text-ink" data-design-text-token="caption-sm">隐私政策</a>
+              <a href="#" class="hover:text-ink" data-design-text-token="caption-sm">第三方开源许可声明</a>
+            </div>
+          </section>
+        </div>
       </main>
     </div>
 
   </div>
   <script>
-    (() => {
-      const navToggle = document.getElementById('settings-nav-toggle');
-      const navClose = document.getElementById('settings-nav-close');
-      const navDrawer = document.getElementById('settings-nav-drawer');
-      const navScrim = document.getElementById('settings-nav-scrim');
-      const setDrawerOpen = (open) => {
-        if (!navDrawer || !navScrim || !navToggle) return;
-        navToggle.setAttribute('aria-expanded', String(open));
-        navScrim.classList.toggle('hidden', !open);
-        navDrawer.classList.toggle('hidden', !open);
-        navDrawer.classList.toggle('flex', open);
-        navDrawer.classList.toggle('fixed', open);
-        navDrawer.classList.toggle('inset-y-0', open);
-        navDrawer.classList.toggle('left-0', open);
-        navDrawer.classList.toggle('z-40', open);
-      };
-      navToggle?.addEventListener('click', () => setDrawerOpen(true));
-      navClose?.addEventListener('click', () => setDrawerOpen(false));
-      navScrim?.addEventListener('click', () => setDrawerOpen(false));
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') setDrawerOpen(false);
+    (function () {
+      var copyBtn = document.getElementById('btn-copy-version');
+      var checkBtn = document.getElementById('btn-check-update');
+
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          copyBtn.textContent = '已复制版本信息';
+          setTimeout(function () { copyBtn.textContent = '复制版本信息'; }, 2000);
+        });
+      }
+
+      if (checkBtn) {
+        checkBtn.addEventListener('click', function () {
+          checkBtn.textContent = '当前已是 v0.2.11 最新版';
+          setTimeout(function () { checkBtn.textContent = '检查更新'; }, 2200);
+        });
+      }
+
+      document.querySelectorAll('.channel-card').forEach(function (card) {
+        card.addEventListener('click', function () {
+          document.querySelectorAll('.channel-card').forEach(function (c) {
+            var active = c === card;
+            c.classList.toggle('bg-raised', active);
+            c.classList.toggle('border-ink', active);
+            c.classList.toggle('bg-canvas', !active);
+            c.classList.toggle('border-border-tertiary', !active);
+            var badge = c.querySelector('.channel-badge');
+            if (badge) badge.classList.toggle('hidden', !active);
+          });
+        });
       });
     })();
   </script>

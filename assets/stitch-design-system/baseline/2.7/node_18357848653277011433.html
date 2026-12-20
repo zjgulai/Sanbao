@@ -97,7 +97,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -645,11 +650,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="relative w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -731,15 +736,23 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Extensions List + Docked 400px Skill Detail Drawer -->
-    <div class="flex-1 min-h-[900px] grid grid-cols-1 lg:grid-cols-[1fr_400px]">
-      <!-- Left: Skills List -->
-      <main class="p-2xl flex flex-col gap-lg">
+    <main class="flex-1 min-w-0 h-[900px] overflow-y-auto p-2xl flex flex-col gap-lg bg-canvas">
         <div class="flex items-start justify-between gap-md">
           <div>
             <h1 class="font-headline text-headline-page text-ink">扩展管理</h1>
             <p class="text-caption-sm text-faint mt-1">内置基础工具在「账号与设置 › 工具目录」查看策略，知识库在「知识中心」管理</p>
           </div>
-          <input type="search" placeholder="搜索技能" class="w-48 px-md py-xs rounded-control bg-surface border border-border-tertiary text-body-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <div class="flex items-center gap-sm shrink-0">
+            <input type="search" placeholder="搜索技能" class="w-48 px-md py-xs rounded-control bg-surface border border-border-tertiary text-body-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <button type="button" title="查看帮助与诊断" class="shell-status px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink whitespace-nowrap" data-design-text-token="caption-sm">
+              <span class="w-1.5 h-1.5 rounded-pill bg-success shrink-0" aria-hidden="true"></span>
+              <span>已就绪</span>
+            </button>
+            <button type="button" aria-label="通知中心" class="relative w-8 h-8 rounded-control border border-border-tertiary bg-surface hover:bg-raised text-muted hover:text-ink flex items-center justify-center shrink-0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+              <span class="w-2 h-2 rounded-pill bg-unread absolute top-1.5 right-1.5" aria-hidden="true"></span>
+            </button>
+          </div>
         </div>
 
         <div class="flex items-center gap-md border-b border-border-tertiary text-body-sm">
@@ -794,8 +807,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </main>
 
-      <!-- Right: 400px Docked Skill Detail Drawer (Screen 45, right-angle no-shadow, flat 1px sections) -->
-      <aside class="w-[400px] shrink-0 border-l border-border bg-surface rounded-none shadow-none p-xl flex flex-col gap-lg">
+      <!-- Full-Window 24% Overlay + 400x900 Square Shadowless Skill Detail Drawer -->
+      <div class="absolute inset-0 z-30 bg-ink/25" aria-hidden="true"></div>
+      <section role="dialog" aria-modal="true" aria-label="技能详情抽屉" class="absolute inset-y-0 right-0 z-40 w-[400px] h-[900px] border-l border-border bg-surface rounded-none shadow-none overflow-y-auto p-xl flex flex-col gap-lg">
         <div class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
           <div class="min-w-0">
             <div class="flex items-center gap-sm flex-wrap">
@@ -885,11 +899,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <div class="text-caption-sm font-medium text-muted">使用的专家</div>
           <div class="flex items-center gap-sm flex-wrap">
             <span class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-body-sm text-ink">望野</span>
-            <span class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-body-sm text-ink">言觅</span>
+            <span class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-body-sm text-ink">觅位</span>
           </div>
         </div>
-      </aside>
-    </div>
+      </section>
   </div>
 
 

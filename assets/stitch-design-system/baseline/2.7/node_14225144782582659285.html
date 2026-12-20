@@ -97,7 +97,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -645,11 +650,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-canvas">
+<body class="bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-full flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -722,7 +727,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
 
       <div class="pt-md border-t border-border-tertiary flex items-center gap-sm px-sm">
-        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0">L</div>
+        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0">李</div>
         <div class="flex flex-col min-w-0">
           <span class="font-body text-body-sm text-ink">账号与设置</span>
           <span class="font-caption text-caption-sm text-faint tabular-nums">本期已用 1,180 credits</span>
@@ -731,8 +736,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Session + Right Rail -->
-    <div class="flex-1 h-full min-h-0 overflow-y-auto flex flex-col bg-canvas">
-      <header class="sticky top-0 z-10 px-xl py-md border-b border-border-tertiary bg-canvas/90 backdrop-blur-md flex items-center justify-between">
+    <div class="flex-1 min-w-0 h-full flex flex-col bg-canvas">
+      <header class="h-[42px] shrink-0 px-lg border-b border-border-tertiary bg-canvas flex items-center justify-between">
         <div class="flex items-center gap-md">
           <h1 class="font-headline text-headline-section text-ink">X1 德语 Listing 上架前审核</h1>
           <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs">德国市场进入</span>
@@ -744,15 +749,16 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </header>
 
-      <div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_300px] min-h-0">
+      <div class="flex-1 min-h-0 grid grid-cols-[1fr_300px]">
         <!-- Session Stream -->
-        <div class="p-xl flex flex-col justify-between gap-lg max-w-[860px] w-full mx-auto">
-          <div class="flex flex-col gap-lg">
+        <div class="h-full min-h-0 flex flex-col justify-between">
+          <div class="flex-1 min-h-0 overflow-y-auto px-xl py-lg">
+          <div class="w-full max-w-[760px] mx-auto flex flex-col gap-lg">
             <!-- User Message -->
             <div class="flex items-start gap-md">
-              <span class="w-7 h-7 rounded-pill bg-primary text-on-primary text-badge-xs flex items-center justify-center shrink-0">L</span>
+              <span class="w-7 h-7 rounded-pill bg-primary text-on-primary text-badge-xs flex items-center justify-center shrink-0">李</span>
               <div class="flex flex-col gap-xs">
-                <div class="text-caption-sm text-faint">Lillian Li · 今天 14:05</div>
+                <div class="text-caption-sm text-faint">李琳 · 今天 14:05</div>
                 <div class="text-body-md text-ink">上架前帮我审核这份德语 Listing 和主图，看看有没有违反 Amazon.de 政策和德国法规的地方。</div>
                 <div class="flex flex-wrap items-center gap-xs mt-1">
                   <span class="px-sm py-0.5 rounded-control bg-raised border border-border-tertiary text-caption-sm text-muted">X1 Listing DE v2.docx</span>
@@ -770,7 +776,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                   <span class="px-sm py-xs rounded-pill bg-raised text-muted text-badge-xs">主责</span>
                   <span class="text-faint">合规与认证 · 14:11</span>
                 </div>
-                <div class="text-body-md text-ink">已由律衡、立言、言觅、绘言四位专家并行审核，呈交汇总。结论：需要修改 3 处后再上架。</div>
+                <div class="text-body-md text-ink">已由律衡、立言、译境、绘影四位专家并行审核，呈交汇总。结论：需要修改 3 处后再上架。</div>
 
                 <!-- Content Audit Result Card (Screen 23 · UI-T18 防误报与版本流转改造) -->
                 <div class="bg-surface border border-border rounded-card overflow-hidden">
@@ -787,7 +793,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                         <span class="text-border">·</span>
                         <span id="audit-op-badge" class="font-badge text-badge-xs text-muted">状态待核定</span>
                         <span class="text-border">·</span>
-                        <span class="font-mono text-mono-code text-faint">基线 rev_882a</span>
+                        <span class="font-mono text-mono-code text-faint">基线版本 v1</span>
                       </div>
                     </div>
                     <div class="flex items-center gap-xs">
@@ -800,7 +806,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                   <!-- State Separation Notice -->
                   <div id="audit-partial-banner" class="px-lg py-sm border-b border-border-tertiary bg-raised/60 flex flex-wrap items-center justify-between gap-sm text-caption-sm">
                     <span class="text-muted">覆盖率提示：<span class="font-medium text-ink">德国本土文化语境</span> 本期未完成校验；仅当覆盖率为完整且无已知风险时，才展示绿色“审核通过”。</span>
-                    <span id="audit-revision-readout" class="font-mono text-mono-code text-faint">待写入 newPackageRevisionId</span>
+                    <span id="audit-revision-readout" class="font-mono text-mono-code text-faint">等待新版本保存确认</span>
                   </div>
 
                   <!-- Category Filter Chips -->
@@ -822,7 +828,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                           <span class="font-medium text-body-sm text-ink">健康功效宣称超出允许范围</span>
                         </div>
                         <div class="flex items-center gap-sm text-caption-sm tabular-nums">
-                          <span class="font-mono text-mono-code text-muted">title · L14 · rev_882a</span>
+                          <span class="font-mono text-mono-code text-muted">商品标题 · 第 14 行</span>
                           <span class="text-border">·</span>
                           <span class="text-faint">平台政策</span>
                         </div>
@@ -839,7 +845,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                       </div>
                       <div class="text-caption-sm text-faint">依据：德国《反不正当竞争法》(UWG §5) · Amazon 除菌产品政策 · 医疗宣称</div>
                       <div class="flex items-center gap-xs">
-                        <button type="button" class="issue-action px-md py-xs rounded-control bg-primary text-on-primary text-caption-sm hover:bg-primary-hover" data-msg="已提交第 1 处定位替换提案，等待返回 revisionId 核定">提交定位替换</button>
+                        <button type="button" class="issue-action px-md py-xs rounded-control bg-primary text-on-primary text-caption-sm hover:bg-primary-hover" data-msg="已提交第 1 处定位替换提案，等待新版本保存确认">提交定位替换</button>
                         <button type="button" class="issue-action px-md py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised" data-msg="已复制改写文案">复制</button>
                         <button type="button" class="issue-action px-md py-xs rounded-control text-caption-sm text-muted hover:text-ink" data-msg="已忽略该提示">忽略</button>
                       </div>
@@ -853,7 +859,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                           <span class="font-medium text-body-sm text-ink">品牌规范：对外内容应使用正式称谓 &#34;Sie&#34;</span>
                         </div>
                         <div class="flex items-center gap-sm text-caption-sm tabular-nums">
-                          <span class="font-mono text-mono-code text-muted">bullets[1] · L42 · rev_882a</span>
+                          <span class="font-mono text-mono-code text-muted">五点描述第 2 条 · 第 42 行</span>
                           <span class="text-border">·</span>
                           <span class="text-faint">品牌规范</span>
                         </div>
@@ -870,7 +876,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                       </div>
                       <div class="text-caption-sm text-faint">依据：工作区「德国市场进入」规则第 3 条</div>
                       <div class="flex items-center gap-xs">
-                        <button type="button" class="issue-action px-md py-xs rounded-control bg-primary text-on-primary text-caption-sm hover:bg-primary-hover" data-msg="已提交第 2 处定位替换提案，等待返回 revisionId 核定">提交定位替换</button>
+                        <button type="button" class="issue-action px-md py-xs rounded-control bg-primary text-on-primary text-caption-sm hover:bg-primary-hover" data-msg="已提交第 2 处定位替换提案，等待新版本保存确认">提交定位替换</button>
                         <button type="button" class="issue-action px-md py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised" data-msg="已复制改写文案">复制</button>
                         <button type="button" class="issue-action px-md py-xs rounded-control text-caption-sm text-muted hover:text-ink" data-msg="已忽略该提示">忽略</button>
                       </div>
@@ -881,7 +887,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                       <div class="flex items-center gap-sm">
                         <span class="w-2 h-2 rounded-pill bg-brand shrink-0"></span>
                         <span class="font-medium text-body-sm text-ink">主图右上角含促销文字</span>
-                        <span class="font-mono text-mono-code text-faint tabular-nums">image[0] · rev_882a</span>
+                        <span class="font-mono text-mono-code text-faint tabular-nums">主图 1 · 第 1 版</span>
                       </div>
                       <div class="flex items-center gap-sm text-caption-sm">
                         <span class="text-faint">图片 · 已生成修改版</span>
@@ -893,23 +899,26 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               </div>
             </div>
           </div>
+          </div>
 
           <!-- Composer -->
-          <div class="bg-surface border border-border-tertiary rounded-card p-md">
-            <div class="text-body-sm text-faint px-sm py-xs">回复律衡，或补充要求…</div>
-            <div class="flex items-center justify-between pt-sm border-t border-border-tertiary">
-              <div class="flex items-center gap-xs text-caption-sm text-muted">
-                <span class="px-sm py-0.5 rounded-control bg-raised">资料</span>
-                <span class="px-sm py-0.5 rounded-control bg-raised">专家</span>
-                <span class="px-sm py-0.5 rounded-control bg-raised">技能</span>
+          <div class="shrink-0 px-xl pb-md pt-xs">
+            <div class="w-full max-w-[760px] mx-auto bg-surface border border-border-tertiary rounded-card p-md">
+              <div class="text-body-sm text-faint px-sm py-xs">回复律衡，或补充要求…</div>
+              <div class="flex items-center justify-between pt-sm border-t border-border-tertiary">
+                <div class="flex items-center gap-xs text-caption-sm text-muted">
+                  <span class="px-sm py-0.5 rounded-control bg-raised">资料</span>
+                  <span class="px-sm py-0.5 rounded-control bg-raised">专家</span>
+                  <span class="px-sm py-0.5 rounded-control bg-raised">技能</span>
+                </div>
+                <button type="button" aria-label="发送" title="发送" class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center text-body-sm">↑</button>
               </div>
-              <button type="button" aria-label="发送" title="发送" class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center text-body-sm">↑</button>
             </div>
           </div>
         </div>
 
         <!-- Right Progress Rail -->
-        <aside class="border-l border-border-tertiary bg-surface/50 p-lg flex flex-col gap-lg">
+        <aside class="w-[300px] shrink-0 h-full overflow-y-auto border-l border-border-tertiary bg-surface/50 p-lg flex flex-col gap-lg">
           <div class="flex items-center gap-lg border-b border-border-tertiary pb-sm text-caption-sm">
             <span class="font-medium text-ink border-b-2 border-primary pb-sm -mb-sm">进度</span>
             <span class="text-faint">成果 <span class="tabular-nums">2</span></span>
@@ -934,7 +943,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <span class="w-4 h-4 rounded-pill bg-success-soft text-success flex items-center justify-center text-badge-xs mt-0.5">✓</span>
               <div>
                 <div class="text-ink">法规与品牌规范审核</div>
-                <div class="text-caption-sm text-faint">律衡 · 言觅 · 4 分钟</div>
+                <div class="text-caption-sm text-faint">律衡 · 译境 · 4 分钟</div>
               </div>
             </div>
             <div class="flex items-start gap-sm">
@@ -943,6 +952,16 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <div class="text-ink font-medium">汇总结果待你拍板</div>
                 <div class="text-caption-sm text-warning">3 处待确认</div>
               </div>
+            </div>
+          </div>
+
+          <div class="pt-md border-t border-border-tertiary flex flex-col gap-sm">
+            <div class="text-caption-sm text-faint">参与者 · 4</div>
+            <div class="flex flex-col gap-xs text-caption-sm text-ink">
+              <div class="flex items-center gap-sm"><span class="w-5 h-5 rounded-pill bg-overlay flex items-center justify-center text-badge-xs">律</span><span>律衡 · 合规与风险控制</span></div>
+              <div class="flex items-center gap-sm"><span class="w-5 h-5 rounded-pill bg-overlay flex items-center justify-center text-badge-xs">立</span><span>立言 · Amazon 政策文案</span></div>
+              <div class="flex items-center gap-sm"><span class="w-5 h-5 rounded-pill bg-overlay flex items-center justify-center text-badge-xs">译</span><span>译境 · 德语本地化</span></div>
+              <div class="flex items-center gap-sm"><span class="w-5 h-5 rounded-pill bg-overlay flex items-center justify-center text-badge-xs">绘</span><span>绘影 · 主图视觉规范</span></div>
             </div>
           </div>
         </aside>
@@ -974,16 +993,16 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       applyAllBtn.className = 'px-md py-xs rounded-control bg-raised border border-border-tertiary text-faint text-caption-sm font-medium cursor-not-allowed';
       opBadge.textContent = '状态待核定';
       opBadge.className = 'font-badge text-badge-xs text-warning tabular-nums';
-      revReadout.textContent = '正在等待远端返回 newPackageRevisionId…';
-      showToast('已提交替换提案，正在阻塞等待文件落盘确认');
+      revReadout.textContent = '正在等待新版本保存确认…';
+      showToast('已提交替换提案，正在等待文件保存确认');
 
       setTimeout(() => {
-        const revId = 'pkg_rev_94c2';
+        const revId = 'v2';
         opBadge.textContent = '已保存 · 待复核';
         opBadge.className = 'font-badge text-badge-xs text-success tabular-nums';
-        revReadout.textContent = 'newPackageRevisionId: ' + revId;
+        revReadout.textContent = '已保存版本：' + revId;
         applyAllBtn.textContent = '已保存 · 待复核';
-        showToast('远端已落盘确认 (' + revId + ')，进入待复核状态');
+        showToast('已保存为版本 ' + revId + '，进入待复核状态');
       }, 1100);
     });
 

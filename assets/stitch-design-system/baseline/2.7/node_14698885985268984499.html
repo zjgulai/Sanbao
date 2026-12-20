@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-CN"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App端 · 98d 深色模式会话内上传与补充输入（1024 窄屏）</title>
+  <title>App端 · 98-S5 深色 · 会话内上传与补充输入（1024 窄屏）</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1024px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-dark-canvas text-dark-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-dark-canvas">
+<body class="bg-dark-canvas text-dark-ink w-[1024px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1024px] h-[900px] max-h-[900px] overflow-hidden flex bg-dark-canvas">
 
-    <!-- 256px Dark Sidebar Rail (185px below lg) -->
-    <aside class="w-[185px] lg:w-[256px] shrink-0 bg-dark-sidebar border-r border-dark-raised min-h-[900px] flex flex-col justify-between p-md select-none">
+    <!-- 256px Dark Sidebar Rail -->
+    <aside class="w-[256px] shrink-0 bg-dark-sidebar border-r border-dark-raised h-full overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -731,8 +738,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- 1024px Narrow Dark Session (Right Progress Rail Collapsed Behind Toggle) -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-dark-canvas">
-      <header class="sticky top-0 z-10 px-xl py-md border-b border-dark-raised bg-dark-canvas flex items-center justify-between gap-sm">
+    <div class="flex-1 min-w-0 h-full overflow-hidden flex flex-col bg-dark-canvas">
+      <header class="shrink-0 z-10 px-xl py-md border-b border-dark-raised bg-dark-canvas flex items-center justify-between gap-sm">
         <div class="flex items-center gap-sm min-w-0">
           <h1 class="font-headline text-headline-section text-dark-ink truncate" data-design-text-token="headline-section">吸奶器主图合规审核</h1>
           <span class="px-sm py-xs rounded-pill bg-dark-raised text-dark-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">工业级内容审核</span>
@@ -741,7 +748,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <button id="dark-progress-btn" type="button" class="xl:hidden px-md py-xs rounded-control bg-dark-primary text-dark-on-primary font-caption text-caption-sm shrink-0" data-design-text-token="caption-sm">运行进度 1/4</button>
       </header>
 
-      <main class="flex-1 flex flex-col justify-between px-xl py-lg">
+      <main class="flex-1 min-h-0 overflow-y-auto flex flex-col justify-between px-xl py-lg">
         <div class="w-full max-w-[680px] mx-auto flex flex-col gap-lg">
 
           <!-- User Request -->

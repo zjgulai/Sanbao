@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] h-[900px] overflow-hidden antialiased">
-  <div class="min-h-[900px] h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-canvas overflow-hidden">
 
     <!-- 256px Sidebar Rail (Sage Desktop 2.7) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
       <div class="flex flex-col gap-md">
         <!-- Brand Header -->
         <div class="flex items-center justify-between px-sm py-xs">
@@ -733,10 +740,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
     </aside>
 
-    <!-- Main Content: 扩展管理 › 工作流 -->
-    <main class="flex-1 min-w-0 min-h-[900px] h-[900px] overflow-y-auto flex flex-col bg-canvas">
+    <!-- Main Content: 工作流 (1184px × 900px scrollable) -->
+    <main class="flex-1 min-w-0 h-[900px] overflow-y-auto flex flex-col bg-canvas">
       <!-- Page Header & Sub-Navigation Tabs -->
-      <header class="px-lg xl:px-2xl pt-lg xl:pt-xl pb-0 border-b border-border-tertiary bg-canvas">
+      <header class="px-lg xl:px-2xl pt-lg xl:pt-xl pb-0 border-b border-border-tertiary bg-canvas shrink-0">
         <div class="flex items-center justify-between gap-md pb-lg flex-wrap">
           <div class="flex flex-col gap-xs min-w-0">
             <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">工作流</h1>
@@ -771,15 +778,17 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </header>
 
-      <!-- Warning Banner + Billing Account Bar + Store Scenario Chips (10 Categories) & 3-View Switcher -->
+      <!-- Amber Fallback Warning Banner + Billing Account Bar + Scenario Chips -->
       <div class="px-lg xl:px-2xl pt-md flex flex-col gap-md">
-        <!-- Full-width Warning Banner (A14c Spec: 10px radius, 1px border, warning-soft bg, left icon, dismiss button) -->
         <div id="fallback-warning-banner" role="alert" class="w-full px-md py-sm rounded-[10px] bg-warning-soft border border-warning/40 text-warning flex items-center justify-between gap-md">
           <div class="flex items-center gap-sm min-w-0">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
-            <span class="font-body text-body-sm" data-design-text-token="body-sm">原企业账户「众妙之门 · 企业」已不可用，已自动改用你的个人账户（Lillian Li · 个人）。</span>
+            <span class="font-body text-body-sm" data-design-text-token="body-sm">原企业计费账户「华东分部 · 企业」授权已失效，已自动切换至「李琳 · 个人（Pro+）」以免中断工作</span>
           </div>
-          <button type="button" onclick="document.getElementById(&#39;fallback-warning-banner&#39;).classList.add(&#39;hidden&#39;)" class="font-body text-body-sm font-medium text-warning hover:underline shrink-0 whitespace-nowrap" data-design-text-token="body-sm">知道了</button>
+          <div class="flex items-center gap-md shrink-0">
+            <button type="button" class="h-7 px-sm rounded-control bg-surface border border-warning/40 text-warning hover:bg-raised font-caption text-caption-sm font-medium whitespace-nowrap">查看账户设置</button>
+            <button type="button" onclick="document.getElementById(&#39;fallback-warning-banner&#39;).classList.add(&#39;hidden&#39;)" class="font-body text-body-sm font-medium text-warning hover:underline whitespace-nowrap" data-design-text-token="body-sm">知道了</button>
+          </div>
         </div>
 
         <!-- 当前计费账户常驻条 -->
@@ -787,9 +796,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <div class="flex items-center gap-sm flex-wrap">
             <span class="font-caption text-caption-sm text-muted">当前计费账户</span>
             <button type="button" class="h-8 inline-flex items-center gap-xs px-sm rounded-control bg-raised hover:bg-overlay border border-border-tertiary text-ink font-body text-[13px] leading-[20px] transition-colors">
-              <span class="font-medium">Lillian Li · 个人</span>
+              <span class="font-medium">李琳 · 个人（Pro+）</span>
               <span class="text-faint">·</span>
-              <span class="font-caption text-caption-sm text-muted tabular-nums">可用 1,180 credits</span>
+              <span class="font-caption text-caption-sm text-muted tabular-nums">可用 4,820 credits</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="text-muted shrink-0" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
             </button>
           </div>
@@ -806,11 +815,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <button type="button" data-scenario="经营复盘与财务" aria-pressed="false" class="wf-chip px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink font-caption text-caption-sm transition-colors whitespace-nowrap">经营复盘与财务</button>
             <button type="button" data-scenario="品牌建设" aria-pressed="false" class="wf-chip px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink font-caption text-caption-sm transition-colors whitespace-nowrap">品牌建设</button>
             <button type="button" data-scenario="内容与社媒" aria-pressed="false" class="wf-chip px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink font-caption text-caption-sm transition-colors whitespace-nowrap">内容与社媒</button>
-            <button type="button" data-scenario="老客复购与会员" aria-pressed="false" class="wf-chip px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink font-caption text-caption-sm transition-colors whitespace-nowrap">老客复购与会员</button>
-            <button type="button" data-scenario="出海准备与政策" aria-pressed="false" class="wf-chip px-md py-xs rounded-pill bg-surface border border-border-tertiary text-muted hover:text-ink font-caption text-caption-sm transition-colors whitespace-nowrap">出海准备与政策</button>
           </div>
           <div id="wf-view-tabs" role="group" aria-label="工作流视图切换" class="inline-flex items-center p-xs rounded-control bg-raised border border-border-tertiary gap-xs shrink-0">
-            <button type="button" data-view="all" aria-pressed="true" class="wf-view-btn px-sm py-xs rounded-control bg-surface text-ink font-caption text-caption-sm font-medium shadow-sm">全部</button>
+            <button type="button" data-view="all" aria-pressed="true" class="wf-view-btn px-sm py-xs rounded-control bg-surface text-ink font-caption text-caption-sm font-medium">全部</button>
             <button type="button" data-view="used" aria-pressed="false" class="wf-view-btn px-sm py-xs rounded-control text-muted hover:text-ink font-caption text-caption-sm">用过的</button>
             <button type="button" data-view="scheduled" aria-pressed="false" class="wf-view-btn px-sm py-xs rounded-control text-muted hover:text-ink font-caption text-caption-sm">定期运行</button>
           </div>
@@ -820,7 +827,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       <!-- Workflow Cards Grid -->
       <section class="p-lg xl:p-2xl pt-md xl:pt-lg grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-lg items-stretch">
 
-        <!-- Seed Card 0: 用户情绪分析 (首发种子工作流 · 含零授权示例试跑入口) -->
+        <!-- Seed Card 0: 用户情绪分析 (已上线可用) -->
         <article data-scenario="新品机会与老品改良" data-views="all used" class="bg-surface border border-border rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-lg">
           <div class="flex flex-col gap-sm">
             <div class="flex items-center justify-between gap-sm">
@@ -841,7 +848,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
         </article>
 
-        <!-- Card 1: 工业级内容审核 (筹备中) -->
+        <!-- Card 1: 工业级内容审核 (筹备中 -> 登记需求) -->
         <article data-scenario="新市场进入与上架" data-views="all used" class="bg-surface border border-border rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-lg">
           <div class="flex flex-col gap-sm">
             <div class="flex items-center justify-between gap-sm">
@@ -857,12 +864,12 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
 
           <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm">
-            <button type="button" aria-label="查看「工业级内容审核」工作流详情" class="h-8 px-md rounded-control text-muted hover:bg-raised hover:text-ink font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">详情</button>
-            <button type="button" class="h-8 px-lg rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">使用</button>
+            <button type="button" aria-label="查看「工业级内容审核」工作流详情" class="h-8 px-md rounded-control text-muted hover:bg-raised hover:text-ink font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">查看详情</button>
+            <button type="button" class="h-8 px-lg rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">登记需求</button>
           </div>
         </article>
 
-        <!-- Card 2: 商品分镜 (筹备中) -->
+        <!-- Card 2: 商品分镜 (筹备中 -> 登记需求) -->
         <article data-scenario="内容与社媒" data-views="all" class="bg-surface border border-border rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-lg">
           <div class="flex flex-col gap-sm">
             <div class="flex items-center justify-between gap-sm">
@@ -878,12 +885,12 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
 
           <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm">
-            <button type="button" aria-label="查看「商品分镜」工作流详情" class="px-md py-xs rounded-control text-muted hover:bg-raised hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">详情</button>
-            <button type="button" class="px-lg py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors" data-design-text-token="body-sm">使用</button>
+            <button type="button" aria-label="查看「商品分镜」工作流详情" class="h-8 px-md rounded-control text-muted hover:bg-raised hover:text-ink font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">查看详情</button>
+            <button type="button" class="h-8 px-lg rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">登记需求</button>
           </div>
         </article>
 
-        <!-- Card 3: 外部数据采集 (筹备中) -->
+        <!-- Card 3: 外部数据采集 (筹备中 -> 登记需求) -->
         <article data-scenario="新品机会与老品改良" data-views="all scheduled" class="bg-surface border border-border rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-lg">
           <div class="flex flex-col gap-sm">
             <div class="flex items-center justify-between gap-sm">
@@ -899,12 +906,12 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
 
           <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm">
-            <button type="button" aria-label="查看「外部数据采集」工作流详情" class="px-md py-xs rounded-control text-muted hover:bg-raised hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">详情</button>
-            <button type="button" class="px-lg py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors" data-design-text-token="body-sm">使用</button>
+            <button type="button" aria-label="查看「外部数据采集」工作流详情" class="h-8 px-md rounded-control text-muted hover:bg-raised hover:text-ink font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">查看详情</button>
+            <button type="button" class="h-8 px-lg rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">登记需求</button>
           </div>
         </article>
 
-        <!-- Card 4: 广告诊断 (筹备中) -->
+        <!-- Card 4: 广告诊断 (筹备中 -> 登记需求) -->
         <article data-scenario="店铺增长与促销" data-views="all used scheduled" class="bg-surface border border-border rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-lg">
           <div class="flex flex-col gap-sm">
             <div class="flex items-center justify-between gap-sm">
@@ -920,12 +927,12 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
 
           <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm">
-            <button type="button" aria-label="查看「广告诊断」工作流详情" class="px-md py-xs rounded-control text-muted hover:bg-raised hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">详情</button>
-            <button type="button" class="px-lg py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors" data-design-text-token="body-sm">使用</button>
+            <button type="button" aria-label="查看「广告诊断」工作流详情" class="h-8 px-md rounded-control text-muted hover:bg-raised hover:text-ink font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">查看详情</button>
+            <button type="button" class="h-8 px-lg rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">登记需求</button>
           </div>
         </article>
 
-        <!-- Card 5: 爆款复刻 (筹备中) -->
+        <!-- Card 5: 爆款复刻 (筹备中 -> 登记需求) -->
         <article data-scenario="内容与社媒" data-views="all" class="bg-surface border border-border rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-lg">
           <div class="flex flex-col gap-sm">
             <div class="flex items-center justify-between gap-sm">
@@ -941,23 +948,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
 
           <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm">
-            <button type="button" aria-label="查看「爆款复刻」工作流详情" class="px-md py-xs rounded-control text-muted hover:bg-raised hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">详情</button>
-            <button type="button" class="px-lg py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors" data-design-text-token="body-sm">使用</button>
+            <button type="button" aria-label="查看「爆款复刻」工作流详情" class="h-8 px-md rounded-control text-muted hover:bg-raised hover:text-ink font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">查看详情</button>
+            <button type="button" class="h-8 px-lg rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">登记需求</button>
           </div>
         </article>
 
-      </section>
-    
-      <!-- Empty Search StatePanel (DESIGN.md Contract 7) -->
-      <section id="ext-empty-search" class="hidden px-2xl py-2xl flex flex-col items-center justify-center text-center gap-md">
-        <span class="w-11 h-11 rounded-card bg-raised border border-border-tertiary text-muted flex items-center justify-center">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-        </span>
-        <div class="flex flex-col gap-xs">
-          <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">没有找到匹配的工作流</h2>
-          <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">换个关键词或业务场景试试，或清空当前筛选条件</p>
-        </div>
-        <button id="ext-clear-search-btn" type="button" class="h-8 px-lg rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">清空搜索</button>
       </section>
     </main>
 
@@ -967,8 +962,6 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     (() => {
       const input = document.querySelector('input[type="search"]');
       const cards = Array.from(document.querySelectorAll('main section.grid > article'));
-      const empty = document.getElementById('ext-empty-search');
-      const clearBtn = document.getElementById('ext-clear-search-btn');
       const chips = Array.from(document.querySelectorAll('.wf-chip'));
       const viewBtns = Array.from(document.querySelectorAll('.wf-view-btn'));
       if (!cards.length) return;
@@ -978,17 +971,13 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
       function applyFilter() {
         const q = (input?.value || '').trim().toLowerCase();
-        let visible = 0;
         cards.forEach((card) => {
           const matchQ = !q || card.textContent.toLowerCase().includes(q);
           const matchS = activeScenario === 'all' || card.getAttribute('data-scenario') === activeScenario;
           const views = (card.getAttribute('data-views') || 'all').split(/\s+/);
           const matchV = activeView === 'all' || views.includes(activeView);
-          const show = matchQ && matchS && matchV;
-          card.classList.toggle('hidden', !show);
-          if (show) visible++;
+          card.classList.toggle('hidden', !(matchQ && matchS && matchV));
         });
-        if (empty) empty.classList.toggle('hidden', visible > 0);
       }
 
       chips.forEach((c) => {
@@ -1012,7 +1001,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             const on = other === b;
             other.setAttribute('aria-pressed', String(on));
             other.className = on
-              ? 'wf-view-btn px-sm py-xs rounded-control bg-surface text-ink font-caption text-caption-sm font-medium shadow-sm'
+              ? 'wf-view-btn px-sm py-xs rounded-control bg-surface text-ink font-caption text-caption-sm font-medium'
               : 'wf-view-btn px-sm py-xs rounded-control text-muted hover:text-ink font-caption text-caption-sm';
           });
           applyFilter();
@@ -1020,13 +1009,6 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       });
 
       input?.addEventListener('input', applyFilter);
-      clearBtn?.addEventListener('click', () => {
-        if (input) input.value = '';
-        activeScenario = 'all';
-        activeView = 'all';
-        applyFilter();
-        input?.focus();
-      });
     })();
   </script>
 

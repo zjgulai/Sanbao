@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-dark-canvas text-dark-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-dark-canvas">
+<body class="bg-dark-canvas text-dark-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-dark-canvas overflow-hidden">
 
     <!-- 256px Dark Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-dark-sidebar border-r border-dark-raised h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-md select-none">
@@ -731,12 +738,12 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Dark Settings -->
-    <div class="flex-1 min-h-[900px] flex bg-dark-canvas relative">
+    <div class="flex-1 min-w-0 h-[900px] flex bg-dark-canvas relative overflow-hidden">
       <!-- Narrow-screen Settings Nav Scrim -->
       <div id="settings-nav-scrim" class="hidden fixed inset-0 z-30 bg-dark-canvas/70 xl:hidden" aria-hidden="true"></div>
 
       <!-- Inner Settings Nav (210px on xl, slide-over drawer below xl) -->
-      <aside id="settings-nav-drawer" aria-label="设置分类" class="hidden xl:flex w-[240px] xl:w-[210px] shrink-0 border-r border-dark-raised p-lg flex-col gap-xs bg-dark-canvas">
+      <nav id="settings-nav-drawer" aria-label="设置导航" class="hidden xl:flex w-[210px] shrink-0 h-[900px] overflow-y-auto border-r border-dark-raised p-lg flex-col gap-xs bg-dark-canvas">
         <div class="flex items-center justify-between px-sm pb-sm">
           <h2 class="font-headline text-headline-section text-dark-ink" data-design-text-token="headline-section">设置</h2>
           <button id="settings-nav-close" type="button" aria-label="关闭设置目录" class="xl:hidden w-7 h-7 rounded-control bg-dark-surface border border-dark-overlay flex items-center justify-center text-dark-muted hover:text-dark-ink">
@@ -752,17 +759,13 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <a href="#" class="px-sm py-xs rounded-control text-dark-muted hover:bg-dark-raised font-body text-body-sm" data-design-text-token="body-sm">模型</a>
         <a href="#" class="px-sm py-xs rounded-control text-dark-muted hover:bg-dark-raised font-body text-body-sm" data-design-text-token="body-sm">工具目录</a>
         <a href="#" class="px-sm py-xs rounded-control text-dark-muted hover:bg-dark-raised font-body text-body-sm" data-design-text-token="body-sm">安全</a>
-        <div class="my-xs border-t border-dark-raised"></div>
-        <a href="#" class="px-sm py-xs rounded-control text-dark-muted hover:bg-dark-raised font-body text-body-sm" data-design-text-token="body-sm">企业策略与审计</a>
-        <a href="#" class="px-sm py-xs rounded-control text-dark-muted hover:bg-dark-raised font-body text-body-sm" data-design-text-token="body-sm">企业成员与角色</a>
-        <a href="#" class="px-sm py-xs rounded-control text-dark-muted hover:bg-dark-raised font-body text-body-sm" data-design-text-token="body-sm">企业额度分配</a>
-        <a href="#" class="px-sm py-xs rounded-control text-dark-muted hover:bg-dark-raised font-body text-body-sm" data-design-text-token="body-sm">成员离职交接</a>
-        <div class="my-xs border-t border-dark-raised"></div>
+        <a href="#" class="px-sm py-xs rounded-control text-dark-muted hover:bg-dark-raised font-body text-body-sm" data-design-text-token="body-sm">企业管理</a>
         <a href="#" class="px-sm py-xs rounded-control text-dark-muted hover:bg-dark-raised font-body text-body-sm" data-design-text-token="body-sm">帮助与诊断</a>
         <a href="#" class="px-sm py-xs rounded-control text-dark-muted hover:bg-dark-raised font-body text-body-sm" data-design-text-token="body-sm">关于 Sage</a>
-      </aside>
+      </nav>
 
-      <main class="flex-1 p-xl xl:p-2xl flex flex-col gap-lg max-w-[820px]">
+      <main class="flex-1 min-w-0 h-[900px] overflow-y-auto p-xl xl:p-2xl">
+        <div class="max-w-[840px] flex flex-col gap-lg">
         <header class="flex items-start justify-between gap-md pb-md border-b border-dark-raised">
           <div class="flex flex-col gap-xs">
             <div class="flex items-center gap-sm">
@@ -779,10 +782,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <div class="w-14 h-14 rounded-pill bg-dark-primary text-dark-on-primary flex items-center justify-center font-headline text-headline-page shrink-0" data-design-text-token="headline-page">李</div>
             <div class="flex flex-col gap-xs">
               <div class="flex items-center gap-sm">
-                <span class="font-headline text-headline-section text-dark-ink" data-design-text-token="headline-section">Lillian Li (李明)</span>
+                <span class="font-headline text-headline-section text-dark-ink" data-design-text-token="headline-section">李琳 (Lillian Li)</span>
                 <span class="px-sm py-xs rounded-pill bg-dark-raised border border-dark-success/40 text-dark-success font-badge text-badge-xs" data-design-text-token="badge-xs">企业版管理员</span>
               </div>
-              <span class="font-body text-body-sm text-dark-muted" data-design-text-token="body-sm">lillian.li@sanbao-commerce.com · 所属团队：欧洲增长业务部</span>
+              <span class="font-body text-body-sm text-dark-muted" data-design-text-token="body-sm">lillian.li@zhongmiao.ai · 所属组织：众妙之门 · 企业</span>
             </div>
           </div>
           <button id="dark-switch-account" type="button" class="shrink-0 px-md py-xs rounded-control bg-dark-raised border border-dark-overlay hover:bg-dark-overlay text-dark-ink font-body text-body-sm" data-design-text-token="body-sm">切换账户</button>
@@ -810,23 +813,24 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <section class="bg-dark-raised border border-dark-overlay rounded-block p-lg flex items-center justify-between gap-md">
           <div class="flex flex-col gap-xs">
             <span class="font-body text-body-sm text-dark-ink" data-design-text-token="body-sm">当前套餐</span>
-            <span class="font-caption text-caption-sm text-dark-muted tabular-nums" data-design-text-token="caption-sm">本期用量：1,180 / 10,000 credits · 账单周期 2026-12-01 至 2026-12-31</span>
+            <span class="font-caption text-caption-sm text-dark-muted tabular-nums" data-design-text-token="caption-sm">众妙之门 · 企业（Teams 企业版 · 本期已用 1,180 / 8,000 credits · 账单周期 2026-12-01 至 2026-12-31）</span>
           </div>
           <button id="dark-view-billing" type="button" class="shrink-0 px-md py-xs rounded-control bg-dark-surface border border-dark-overlay hover:bg-dark-overlay text-dark-ink font-body text-body-sm" data-design-text-token="body-sm">查看用量与账单</button>
         </section>
 
         <!-- Data Root Ownership Gate & Dual-Notarized Version Status -->
-        <section class="bg-dark-surface border border-dark-raised rounded-card p-lg flex items-center justify-between gap-md" data-reason="none">
+        <section class="bg-dark-surface border border-dark-raised rounded-card p-lg flex items-center justify-between gap-md">
           <div class="flex flex-col gap-xs">
             <div class="flex items-center gap-sm flex-wrap">
               <span class="font-body text-body-sm text-dark-ink" data-design-text-token="body-sm">数据根归属门控与客户端公证</span>
               <span class="px-sm py-xs rounded-pill bg-dark-raised border border-dark-success/40 text-dark-success font-badge text-badge-xs" data-design-text-token="badge-xs">0600 已封印</span>
-              <span class="px-sm py-xs rounded-pill bg-dark-raised border border-dark-overlay text-dark-muted font-badge text-badge-xs" data-design-text-token="badge-xs">Sage 0.2.6+ · Desktop 2.7.4</span>
+              <span class="px-sm py-xs rounded-pill bg-dark-raised border border-dark-overlay text-dark-muted font-badge text-badge-xs" data-design-text-token="badge-xs">Sage v0.2.11</span>
             </div>
-            <span class="font-caption text-caption-sm text-dark-muted" data-design-text-token="caption-sm">root-owner.json 与 safeStorage 钥匙串校验通过 · 已启用 explainRefusal 脱敏拒答与 data-reason 审计追踪</span>
+            <span class="font-caption text-caption-sm text-dark-muted" data-design-text-token="caption-sm">本地数据目录已加密封印（0600）· 系统钥匙串归属校验通过 · 越权请求拦截与审计留痕已启用</span>
           </div>
           <button type="button" class="shrink-0 px-md py-xs rounded-control bg-dark-raised border border-dark-overlay hover:bg-dark-overlay text-dark-ink font-body text-body-sm" data-design-text-token="body-sm">查看归属回执</button>
         </section>
+        </div>
       </main>
     </div>
 

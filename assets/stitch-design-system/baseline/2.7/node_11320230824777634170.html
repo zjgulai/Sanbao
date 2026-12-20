@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] h-[900px] overflow-hidden antialiased">
-  <div class="min-h-[900px] h-[900px] w-full flex bg-canvas overflow-hidden">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-canvas overflow-hidden">
 
     <!-- 256px Sidebar Rail (Sage Desktop 2.7) -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
@@ -779,7 +786,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <div role="alert" data-reason="refresh-failed" class="w-full px-md py-sm rounded-[10px] bg-warning-soft text-warning flex items-center justify-between gap-md">
           <div class="flex items-center gap-sm min-w-0">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
-            <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">刷新失败：列表显示的是上次读取的结果。</span>
+            <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">目录刷新未成功，已为你保留上次同步的工作流列表</span>
           </div>
           <button type="button" class="font-body text-body-sm font-medium text-warning hover:underline shrink-0 whitespace-nowrap" data-design-text-token="body-sm">重试</button>
         </div>
@@ -843,7 +850,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
         </article>
 
-        <!-- Card 1: 工业级内容审核 (筹备中) -->
+        <!-- Card 1: 工业级内容审核 -->
         <article data-scenario="新市场进入与上架" data-views="all used" class="bg-surface border border-border rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-lg">
           <div class="flex flex-col gap-sm">
             <div class="flex items-center justify-between gap-sm">
@@ -853,14 +860,14 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 </span>
                 <h2 class="font-headline text-body-sm font-semibold text-ink">工业级内容审核</h2>
               </div>
-              <span class="shrink-0 px-sm py-[4px] rounded-pill bg-raised text-faint font-badge text-badge-xs" data-design-text-token="badge-xs">筹备中</span>
+              <span class="shrink-0 px-sm py-[4px] rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">可免费试用</span>
             </div>
             <p class="font-body text-body-sm text-muted line-clamp-2 text-balance" data-design-text-token="body-sm">按设计规范和合规规则逐张审核商品图，交付审核报告</p>
           </div>
 
           <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm">
-            <button type="button" aria-label="查看「工业级内容审核」工作流详情" class="h-8 px-md rounded-control text-muted hover:bg-raised hover:text-ink font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">详情</button>
-            <button type="button" class="h-8 px-lg rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">使用</button>
+            <button type="button" aria-label="查看「工业级内容审核」工作流详情" class="h-8 px-md rounded-control text-muted hover:bg-raised hover:text-ink font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">查看详情</button>
+            <button type="button" class="h-8 px-lg rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">免费试用</button>
           </div>
         </article>
 
@@ -880,8 +887,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
 
           <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm">
-            <button type="button" aria-label="查看「商品分镜」工作流详情" class="px-md py-xs rounded-control text-muted hover:bg-raised hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">详情</button>
-            <button type="button" class="px-lg py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors" data-design-text-token="body-sm">使用</button>
+            <button type="button" aria-label="查看「商品分镜」工作流详情" class="h-8 px-md rounded-control text-muted hover:bg-raised hover:text-ink font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">查看详情</button>
+            <button type="button" class="h-8 px-lg rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">登记需求</button>
           </div>
         </article>
 
@@ -901,8 +908,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
 
           <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm">
-            <button type="button" aria-label="查看「外部数据采集」工作流详情" class="px-md py-xs rounded-control text-muted hover:bg-raised hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">详情</button>
-            <button type="button" class="px-lg py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors" data-design-text-token="body-sm">使用</button>
+            <button type="button" aria-label="查看「外部数据采集」工作流详情" class="h-8 px-md rounded-control text-muted hover:bg-raised hover:text-ink font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">查看详情</button>
+            <button type="button" class="h-8 px-lg rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">登记需求</button>
           </div>
         </article>
 
@@ -922,8 +929,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
 
           <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm">
-            <button type="button" aria-label="查看「广告诊断」工作流详情" class="px-md py-xs rounded-control text-muted hover:bg-raised hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">详情</button>
-            <button type="button" class="px-lg py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors" data-design-text-token="body-sm">使用</button>
+            <button type="button" aria-label="查看「广告诊断」工作流详情" class="h-8 px-md rounded-control text-muted hover:bg-raised hover:text-ink font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">查看详情</button>
+            <button type="button" class="h-8 px-lg rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">登记需求</button>
           </div>
         </article>
 
@@ -943,8 +950,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
 
           <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm">
-            <button type="button" aria-label="查看「爆款复刻」工作流详情" class="px-md py-xs rounded-control text-muted hover:bg-raised hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">详情</button>
-            <button type="button" class="px-lg py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors" data-design-text-token="body-sm">使用</button>
+            <button type="button" aria-label="查看「爆款复刻」工作流详情" class="h-8 px-md rounded-control text-muted hover:bg-raised hover:text-ink font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">查看详情</button>
+            <button type="button" class="h-8 px-lg rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">登记需求</button>
           </div>
         </article>
 

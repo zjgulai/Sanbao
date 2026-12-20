@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-CN"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App端 · 98f 深色模式 内容审核结果卡</title>
+  <title>App端 · 98-S4 深色 · 内容审核结果卡</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-dark-canvas text-dark-ink h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-dark-canvas">
+<body class="bg-dark-canvas text-dark-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-dark-canvas">
 
     <!-- 256px Dark Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-dark-sidebar border-r border-dark-raised h-full flex flex-col justify-between p-sm xl:p-md select-none">
@@ -731,8 +738,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Session + Right Rail -->
-    <div class="flex-1 h-full min-h-0 overflow-y-auto flex flex-col bg-dark-canvas">
-      <header class="sticky top-0 z-10 px-xl py-md border-b border-dark-raised bg-dark-canvas/90 backdrop-blur-md flex items-center justify-between">
+    <div class="flex-1 h-full min-h-0 overflow-hidden flex flex-col bg-dark-canvas">
+      <header class="sticky top-0 z-10 px-xl py-md border-b border-dark-raised bg-dark-canvas/90 backdrop-blur-md flex items-center justify-between shrink-0">
         <div class="flex items-center gap-md">
           <h1 class="font-headline text-headline-section text-dark-ink">X1 德语 Listing 上架前审核</h1>
           <span class="px-sm py-xs rounded-pill bg-dark-raised text-dark-muted font-badge text-badge-xs">深色 · 防误报改造</span>
@@ -742,8 +749,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </header>
 
-      <div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_300px] min-h-0">
-        <main class="p-xl flex flex-col gap-lg max-w-[780px] w-full mx-auto">
+      <div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_300px] min-h-0 overflow-hidden">
+        <main class="h-full overflow-y-auto p-xl flex flex-col gap-lg max-w-[780px] w-full mx-auto">
           <div class="flex items-start gap-md">
             <span class="w-7 h-7 rounded-pill bg-dark-raised border border-dark-overlay text-dark-ink text-badge-xs flex items-center justify-center shrink-0">律</span>
             <div class="flex-1 flex flex-col gap-md">
@@ -765,7 +772,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                       <span class="text-dark-muted" aria-hidden="true">·</span>
                       <span class="text-dark-muted">状态待核定</span>
                       <span class="text-dark-muted" aria-hidden="true">·</span>
-                      <span class="text-dark-muted">基线 <span class="font-mono text-mono-code">rev_882a</span></span>
+                      <span class="text-dark-muted">基线版本 v1</span>
                     </div>
                   </div>
                   <div class="flex items-center gap-xs">
@@ -776,7 +783,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
                 <div class="px-lg py-sm border-b border-dark-raised bg-dark-raised/60 border-l-2 border-l-dark-warning flex flex-wrap items-center justify-between gap-sm text-caption-sm">
                   <span class="text-dark-ink">覆盖率提示：<span class="font-medium">德国本土文化语境</span> 本期未完成校验；部分覆盖仅显示“已检查范围内未发现”，不展示绿色“审核通过”。</span>
-                  <span class="font-mono text-mono-code text-dark-muted">待写入 newPackageRevisionId → 待复核</span>
+                  <span class="font-caption text-caption-sm text-dark-muted">等待新版本保存确认 → 待复核</span>
                 </div>
 
                 <div class="divide-y divide-dark-raised">
@@ -787,7 +794,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                         <span class="font-medium text-body-sm text-dark-ink">健康功效宣称超出允许范围</span>
                       </div>
                       <div class="flex items-center gap-xs">
-                        <span class="px-sm py-xs rounded-control bg-dark-raised font-mono text-mono-code text-dark-muted tabular-nums">title · L14 · rev_882a</span>
+                        <span class="px-sm py-xs rounded-control bg-dark-raised font-caption text-caption-sm text-dark-muted tabular-nums">商品标题 · 第 14 行</span>
                         <span class="text-caption-sm text-dark-muted">平台政策</span>
                       </div>
                     </div>
@@ -814,7 +821,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                         <span class="font-medium text-body-sm text-dark-ink">品牌规范：对外内容应使用正式称谓 &#34;Sie&#34;</span>
                       </div>
                       <div class="flex items-center gap-xs">
-                        <span class="px-sm py-xs rounded-control bg-dark-raised font-mono text-mono-code text-dark-muted tabular-nums">bullets[1] · L42 · rev_882a</span>
+                        <span class="px-sm py-xs rounded-control bg-dark-raised font-caption text-caption-sm text-dark-muted tabular-nums">五点描述第 2 条 · 第 42 行</span>
                         <span class="text-caption-sm text-dark-muted">品牌规范</span>
                       </div>
                     </div>
@@ -836,7 +843,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </main>
 
         <!-- Right Progress Rail -->
-        <aside class="border-l border-dark-raised bg-dark-canvas p-lg flex flex-col gap-lg">
+        <section aria-label="审核进度与成果" class="h-full overflow-y-auto border-l border-dark-raised bg-dark-canvas p-lg flex flex-col gap-lg">
           <div class="flex items-center gap-lg border-b border-dark-raised pb-sm text-caption-sm">
             <span class="font-medium text-dark-ink border-b-2 border-dark-primary pb-sm -mb-sm">进度</span>
             <span class="text-dark-muted">成果 <span class="tabular-nums">2</span></span>
@@ -853,11 +860,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <span class="w-4 h-4 rounded-pill bg-dark-warning-soft text-dark-warning flex items-center justify-center text-badge-xs mt-0.5 shrink-0">•</span>
               <div>
                 <div class="text-dark-ink font-medium">等待落盘确认</div>
-                <div class="text-caption-sm text-dark-warning">待写入 newPackageRevisionId</div>
+                <div class="text-caption-sm text-dark-warning">等待新版本保存确认</div>
               </div>
             </div>
           </div>
-        </aside>
+        </section>
       </div>
     </div>
   </div>

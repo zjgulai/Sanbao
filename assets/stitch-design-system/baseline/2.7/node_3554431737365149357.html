@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -715,9 +722,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span data-design-text-token="body-sm">自动化</span>
           </a>
           <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作区</div>
-          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
-          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate" data-design-text-token="caption-sm">德国站 Listing 批量发布与同步</a>
-          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">吸奶器主图合规审核</a>
+          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
         </nav>
       </div>
 
@@ -731,7 +736,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Workspace Detail & Rules -->
-    <main class="flex-1 min-w-0 px-lg py-lg xl:px-2xl xl:py-xl flex flex-col gap-lg bg-canvas">
+    <main class="flex-1 min-w-0 h-[900px] max-h-[900px] overflow-y-auto px-lg py-lg xl:px-2xl xl:py-xl flex flex-col gap-lg bg-canvas">
       <header class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary flex-wrap">
         <div class="flex flex-col gap-xs">
           <div class="flex items-center gap-sm flex-wrap">
@@ -819,8 +824,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <div class="flex flex-col gap-sm pt-xs">
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-sm">
-                  <span class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">林</span>
-                  <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">林溪</span>
+                  <span class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">律</span>
+                  <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">律衡</span>
                 </div>
                 <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主责 · 合规</span>
               </div>

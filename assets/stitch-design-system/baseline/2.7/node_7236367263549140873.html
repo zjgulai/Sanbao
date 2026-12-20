@@ -635,9 +635,18 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
   }
 }
 </style>
+  <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
+  </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-full overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
@@ -726,8 +735,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <span id="scale-ladder" class="text-caption-sm text-faint tabular-nums">13 / 15 / 16 / 18 / 20 / 25 / 34 px</span>
         </div>
         <div class="flex items-center gap-sm">
-          <button id="btn-reset-scale" type="button" class="h-8 px-md rounded-control bg-surface border border-border hover:bg-raised text-ink text-[13px] leading-[20px] font-medium">恢复标准</button>
-          <button id="btn-save-scale" type="button" class="h-9 px-lg rounded-control bg-primary hover:bg-primary-hover text-on-primary text-[13px] leading-[20px] font-medium">保存缩放</button>
+          <button id="btn-reset-scale" type="button" class="min-h-[36px] h-auto py-xs px-md rounded-control bg-surface border border-border hover:bg-raised text-ink text-[13px] leading-[20px] font-medium whitespace-nowrap">恢复标准</button>
+          <button id="btn-save-scale" type="button" class="min-h-[36px] h-auto py-xs px-lg rounded-control bg-primary hover:bg-primary-hover text-on-primary text-[13px] leading-[20px] font-medium whitespace-nowrap">保存缩放</button>
         </div>
       </header>
 
@@ -748,13 +757,13 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <section class="rounded-card bg-surface border border-border p-lg flex flex-col gap-md">
             <div class="flex items-center justify-between flex-wrap gap-sm">
               <span class="font-headline text-headline text-ink">字号阶梯切换</span>
-              <span class="px-md py-xs rounded-pill bg-raised text-success text-badge-xs">WCAG 2.2 AA · 零裁切</span>
+              <span class="min-h-[36px] h-auto px-md py-xs rounded-pill bg-raised text-success text-badge-xs inline-flex items-center whitespace-nowrap">WCAG 2.2 AA · 零裁切</span>
             </div>
             <div id="scale-tablist" role="tablist" aria-label="动态字号档位" class="grid grid-cols-4 gap-sm bg-raised p-xs rounded-block">
-              <button type="button" role="tab" data-scale="compact" aria-selected="false" class="h-8 px-md rounded-control text-muted hover:text-ink text-[13px] leading-[20px] font-medium">紧凑 10–25px</button>
-              <button type="button" role="tab" data-scale="standard" aria-selected="false" class="h-8 px-md rounded-control text-muted hover:text-ink text-[13px] leading-[20px] font-medium">标准 11–28px</button>
-              <button type="button" role="tab" data-scale="large" aria-selected="false" class="h-8 px-md rounded-control text-muted hover:text-ink text-[13px] leading-[20px] font-medium">大号 12–30px</button>
-              <button type="button" role="tab" data-scale="x-large" aria-selected="true" class="h-8 px-md rounded-control bg-surface border border-border text-ink text-[13px] leading-[20px] font-medium">超大 13–34px</button>
+              <button type="button" role="tab" data-scale="compact" aria-selected="false" class="min-h-[36px] h-auto py-xs px-md rounded-control text-muted hover:text-ink text-[13px] leading-[20px] font-medium whitespace-nowrap">紧凑 10–25px</button>
+              <button type="button" role="tab" data-scale="standard" aria-selected="false" class="min-h-[36px] h-auto py-xs px-md rounded-control text-muted hover:text-ink text-[13px] leading-[20px] font-medium whitespace-nowrap">标准 11–28px</button>
+              <button type="button" role="tab" data-scale="large" aria-selected="false" class="min-h-[36px] h-auto py-xs px-md rounded-control text-muted hover:text-ink text-[13px] leading-[20px] font-medium whitespace-nowrap">大号 12–30px</button>
+              <button type="button" role="tab" data-scale="x-large" aria-selected="true" class="min-h-[36px] h-auto py-xs px-md rounded-control bg-surface border border-border text-ink text-[13px] leading-[20px] font-medium whitespace-nowrap">超大 13–34px</button>
             </div>
           </section>
 
@@ -770,8 +779,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <div class="flex flex-wrap items-center justify-between gap-md pt-md border-t border-border-tertiary">
               <span class="text-caption-sm text-faint tabular-nums">预计耗时 18s · 毛利率 ≥ 24.5%</span>
               <div class="flex flex-wrap items-center gap-sm">
-                <button id="btn-defer" type="button" class="h-8 px-md rounded-control bg-surface border border-danger/50 hover:bg-raised text-danger text-[13px] leading-[20px] font-medium">暂缓执行</button>
-                <button id="btn-approve" type="button" class="h-8 px-lg rounded-control bg-primary hover:bg-primary-hover text-on-primary text-[13px] leading-[20px] font-medium">批准写入</button>
+                <button id="btn-defer" type="button" class="min-h-[36px] h-auto py-xs px-md rounded-control bg-surface border border-danger/50 hover:bg-raised text-danger text-[13px] leading-[20px] font-medium whitespace-nowrap">暂缓执行</button>
+                <button id="btn-approve" type="button" class="min-h-[36px] h-auto py-xs px-lg rounded-control bg-primary hover:bg-primary-hover text-on-primary text-[13px] leading-[20px] font-medium whitespace-nowrap">批准写入</button>
               </div>
             </div>
           </section>
@@ -822,8 +831,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           const active = tab.getAttribute('data-scale') === key;
           tab.setAttribute('aria-selected', String(active));
           tab.className = active
-            ? 'h-8 px-md rounded-control bg-surface border border-border text-ink text-[13px] leading-[20px] font-medium'
-            : 'h-8 px-md rounded-control text-muted hover:text-ink text-[13px] leading-[20px] font-medium';
+            ? 'min-h-[36px] h-auto py-xs px-md rounded-control bg-surface border border-border text-ink text-[13px] leading-[20px] font-medium whitespace-nowrap'
+            : 'min-h-[36px] h-auto py-xs px-md rounded-control text-muted hover:text-ink text-[13px] leading-[20px] font-medium whitespace-nowrap';
         });
       }
 

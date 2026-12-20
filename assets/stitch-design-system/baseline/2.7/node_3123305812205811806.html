@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · 01b 启动安全门控（数据根归属维护与校验失败）</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,16 +107,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
       -webkit-font-smoothing: antialiased;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
-    .sage-shadow-floating {
-      box-shadow: 0 18px 48px rgba(17, 17, 17, 0.08), 0 2px 8px rgba(17, 17, 17, 0.04);
-    }
   </style>
   <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
@@ -648,109 +660,159 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased flex flex-col justify-center p-xl xl:p-2xl">
-  <div class="w-full max-w-[1160px] mx-auto flex flex-col gap-xl">
+<body class="bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex flex-col justify-between bg-canvas relative">
 
-    <!-- Gate Context Header -->
-    <header class="flex items-center justify-between gap-md flex-wrap pb-md border-b border-border-tertiary">
+    <!-- 42px Desktop Window Title / Drag Bar -->
+    <header class="h-[42px] shrink-0 px-md flex items-center justify-between border-b border-border-tertiary bg-canvas relative z-20 select-none">
       <div class="flex items-center gap-sm">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
-        <div class="flex flex-col">
-          <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">启动安全门控 · 数据目录归属校验</h1>
-          <p class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">登录完成、加载本地工作区前执行；左侧为首次检测非空旧目录的三选一确认，右侧为钥匙串解封失败时的硬拒绝兜底</p>
+        <div class="flex items-center gap-[6px] mr-xs" aria-hidden="true">
+          <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
+          <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
+          <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
         </div>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-4 h-4 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
+        <span class="font-caption text-caption-sm text-ink tabular-nums">Sage v0.2.11</span>
       </div>
-      <span class="px-md py-xs rounded-pill bg-raised border border-border font-badge text-badge-xs text-ink whitespace-nowrap" data-design-text-token="badge-xs">当前登录账户：lillian.li@sanbao-commerce.com</span>
+
+      <!-- Lightweight State Switch Capsule -->
+      <div class="flex items-center gap-xs bg-raised border border-border rounded-pill p-[2px]" role="tablist" aria-label="启动安全门控状态预览">
+        <button id="tab-bind" type="button" role="tab" aria-selected="true" class="px-sm py-[3px] rounded-pill bg-surface text-ink font-caption text-caption-sm transition-colors">预览态：首次绑定三选一</button>
+        <button id="tab-deny" type="button" role="tab" aria-selected="false" class="px-sm py-[3px] rounded-pill text-muted hover:text-ink font-caption text-caption-sm transition-colors">钥匙串解封失败硬拒绝</button>
+      </div>
     </header>
 
-    <!-- Dual-State Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-xl items-start">
-
-      <!-- State 1: 14px Native Ownership Confirmation Modal -->
-      <section aria-label="首次检测非空旧数据目录确认弹窗" class="bg-surface border border-border rounded-card p-xl sage-shadow-floating flex flex-col gap-lg">
-        <div class="flex items-start justify-between gap-md">
-          <div class="flex flex-col gap-xs">
-            <span class="self-start px-sm py-xs rounded-pill bg-warning-soft border border-warning/40 text-warning font-badge text-badge-xs whitespace-nowrap" data-design-text-token="badge-xs">首次绑定确认 · 三选一</span>
-            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">检测到已有本地数据目录</h2>
-          </div>
-          <span class="w-8 h-8 rounded-control bg-raised border border-border-tertiary text-ink flex items-center justify-center shrink-0">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-          </span>
+    <!-- Warm Stone White Launch Backdrop + 65% Frosted Overlay -->
+    <main class="flex-1 min-h-0 relative flex items-center justify-center pb-[4vh] bg-canvas">
+      <!-- Subtle Launch Backdrop Layer -->
+      <div class="absolute inset-0 bg-canvas flex flex-col items-center justify-center pointer-events-none select-none" aria-hidden="true">
+        <div class="w-[560px] flex flex-col items-center gap-sm opacity-40">
+          <span class="font-headline text-[24px] text-ink">Sage 桌面端</span>
+          <span class="font-body text-body-sm text-faint">正在检查本地数据目录归属与安全凭证…</span>
         </div>
+      </div>
 
-        <p class="font-body text-body-sm text-muted leading-relaxed" data-design-text-token="body-sm">
-          以下目录已存在历史任务记录与本地知识索引，但尚未与当前账户建立归属绑定。为防止数据误读或跨账户混用，请确认下一步处理方式：
-        </p>
+      <!-- 65% Frosted Overlay -->
+      <div class="absolute inset-0 bg-canvas/65 backdrop-blur-md" aria-hidden="true"></div>
 
-        <!-- Absolute Local Path -->
-        <div class="flex flex-col gap-xs pt-md border-t border-border-tertiary">
-          <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">本地数据目录绝对路径</span>
-          <div class="px-md py-sm rounded-block bg-raised border border-border-tertiary font-mono text-mono-code text-ink break-all" data-design-text-token="mono-code">
-            /Users/lillian/Library/Application Support/SageDesktop/data-root
+      <!-- Single Optically Centered 560px × 14px-Radius Modal Dialog -->
+      <div class="relative z-10 w-[560px]">
+        <!-- State 1: 首次绑定三选一 -->
+        <section id="panel-bind" aria-label="首次检测非空旧数据目录确认弹窗" class="w-[560px] bg-surface border border-border rounded-[14px] p-xl flex flex-col gap-lg">
+          <div class="flex items-start justify-between gap-md">
+            <div class="flex flex-col gap-xs">
+              <span class="self-start px-sm py-xs rounded-pill bg-warning-soft border border-warning/40 text-warning font-badge text-badge-xs whitespace-nowrap">首次绑定确认 · 三选一</span>
+              <h1 class="font-headline text-headline-section text-ink">检测到已有本地数据目录</h1>
+            </div>
+            <span class="w-8 h-8 rounded-control bg-raised border border-border-tertiary text-ink flex items-center justify-center shrink-0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </span>
           </div>
-        </div>
 
-        <!-- Zero-Byte Modification Guarantee -->
-        <div class="flex items-start gap-sm pt-md border-t border-border-tertiary">
-          <span class="w-1.5 h-1.5 rounded-pill bg-success mt-2 shrink-0" aria-hidden="true"></span>
-          <p class="font-caption text-caption-sm text-muted leading-relaxed" data-design-text-token="caption-sm">
-            安全承诺：确认绑定仅向系统钥匙串写入当前账户的目录归属签名，<strong class="font-medium text-ink">原数据零字节改动</strong>；若目录不属于当前账户，请勿强行绑定。
+          <p class="font-body text-body-sm text-muted leading-relaxed">
+            以下目录已存在历史任务记录与本地知识索引，但尚未与当前账户建立归属绑定。为防止数据误读或跨账户混用，请确认下一步处理方式：
           </p>
-        </div>
 
-        <!-- Three Explicit Actions -->
-        <div class="pt-md border-t border-border-tertiary flex items-center justify-end gap-sm flex-wrap">
-          <button type="button" class="px-md py-xs rounded-control text-muted hover:bg-raised hover:text-ink font-body text-body-sm whitespace-nowrap transition-colors" data-design-text-token="body-sm">取消并退出</button>
-          <button type="button" class="px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm whitespace-nowrap transition-colors" data-design-text-token="body-sm">选择新空目录</button>
-          <button type="button" class="px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm whitespace-nowrap transition-colors" data-design-text-token="body-sm">确认归属并绑定</button>
-        </div>
-      </section>
-
-      <!-- State 2: Keychain Unseal Failure Hard-Deny Fallback -->
-      <section aria-label="钥匙串解封失败硬拒绝兜底态" class="bg-surface border border-border border-l-2 border-l-danger rounded-card p-xl sage-shadow-floating flex flex-col gap-lg">
-        <div class="flex items-start justify-between gap-md">
-          <div class="flex flex-col gap-xs">
-            <span class="self-start px-sm py-xs rounded-pill bg-danger-soft border border-danger/40 text-danger font-badge text-badge-xs whitespace-nowrap" data-design-text-token="badge-xs">硬拒绝 · 已阻止静默接管</span>
-            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">无法验证此数据目录归属</h2>
-          </div>
-          <span class="w-8 h-8 rounded-control bg-danger-soft border border-danger/30 text-danger flex items-center justify-center shrink-0">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
-          </span>
-        </div>
-
-        <p class="font-body text-body-sm text-muted leading-relaxed" data-design-text-token="body-sm">
-          系统钥匙串未能解封该目录的本地归属凭证。为避免未授权账户读取历史会话与本地知识库，Sage 已中止自动加载并保持原目录只读封存。
-        </p>
-
-        <!-- Human-readable Troubleshooting (No raw error codes exposed in primary copy) -->
-        <div class="flex flex-col divide-y divide-border-tertiary border-t border-border-tertiary">
-          <div class="py-md flex items-start gap-sm">
-            <span class="font-mono text-mono-code text-faint shrink-0 tabular-nums" data-design-text-token="mono-code">01</span>
-            <div class="flex flex-col gap-xs">
-              <span class="font-body text-body-sm font-medium text-ink" data-design-text-token="body-sm">检查系统钥匙串解锁与授权状态</span>
-              <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">请确认当前系统登录钥匙串处于解锁状态，且在系统弹窗中允许 Sage 访问对应凭证。</span>
+          <!-- Desensitized Local Path -->
+          <div class="flex flex-col gap-xs pt-md border-t border-border-tertiary">
+            <span class="font-caption text-caption-sm text-faint">本地数据目录路径</span>
+            <div class="px-md py-sm rounded-[10px] bg-raised border border-border-tertiary font-mono text-mono-code text-ink break-all">
+              ~/Library/Application Support/Sage/data-root
             </div>
           </div>
-          <div class="py-md flex items-start gap-sm">
-            <span class="font-mono text-mono-code text-faint shrink-0 tabular-nums" data-design-text-token="mono-code">02</span>
+
+          <!-- Zero-Byte Modification Guarantee -->
+          <div class="flex items-start gap-sm pt-md border-t border-border-tertiary">
+            <span class="w-1.5 h-1.5 rounded-pill bg-success mt-2 shrink-0" aria-hidden="true"></span>
+            <p class="font-caption text-caption-sm text-muted leading-relaxed">
+              安全承诺：确认绑定仅向系统钥匙串写入当前账户的目录归属签名，<strong class="font-medium text-ink">原数据零字节改动</strong>；若目录不属于当前账户，请勿强行绑定。
+            </p>
+          </div>
+
+          <!-- Three Explicit Actions -->
+          <div class="pt-md border-t border-border-tertiary flex items-center justify-end gap-sm">
+            <button type="button" class="px-md py-xs rounded-control text-muted hover:bg-raised hover:text-ink font-body text-body-sm whitespace-nowrap transition-colors">取消并退出</button>
+            <button type="button" class="px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm whitespace-nowrap transition-colors">选择新空目录</button>
+            <button type="button" class="px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm whitespace-nowrap transition-colors">确认归属并绑定</button>
+          </div>
+        </section>
+
+        <!-- State 2: 钥匙串解封失败硬拒绝 -->
+        <section id="panel-deny" aria-label="钥匙串解封失败硬拒绝兜底态" class="hidden w-[560px] bg-surface border border-border border-l-2 border-l-danger rounded-[14px] p-xl flex flex-col gap-lg">
+          <div class="flex items-start justify-between gap-md">
             <div class="flex flex-col gap-xs">
-              <span class="font-body text-body-sm font-medium text-ink" data-design-text-token="body-sm">核对目录来源或切换全新目录</span>
-              <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">若该目录拷贝自其他设备或属于其他账户，请点击下方「切换数据目录」重新选择空目录初始化。</span>
+              <span class="self-start px-sm py-xs rounded-pill bg-danger-soft border border-danger/40 text-danger font-badge text-badge-xs whitespace-nowrap">硬拒绝 · 已阻止静默接管</span>
+              <h1 class="font-headline text-headline-section text-ink">无法验证此数据目录归属</h1>
+            </div>
+            <span class="w-8 h-8 rounded-control bg-danger-soft border border-danger/30 text-danger flex items-center justify-center shrink-0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+            </span>
+          </div>
+
+          <p class="font-body text-body-sm text-muted leading-relaxed">
+            系统钥匙串未能解封该目录的本地归属凭证。为避免未授权账户读取历史会话与本地知识库，Sage 已中止自动加载并保持原目录只读封存。
+          </p>
+
+          <div class="flex flex-col divide-y divide-border-tertiary border-t border-border-tertiary">
+            <div class="py-md flex items-start gap-sm">
+              <span class="font-mono text-mono-code text-faint shrink-0 tabular-nums">01</span>
+              <div class="flex flex-col gap-xs">
+                <span class="font-body text-body-sm font-medium text-ink">检查系统钥匙串解锁与授权状态</span>
+                <span class="font-caption text-caption-sm text-muted">请确认当前系统登录钥匙串处于解锁状态，且在系统弹窗中允许 Sage 访问对应凭证。</span>
+              </div>
+            </div>
+            <div class="py-md flex items-start gap-sm">
+              <span class="font-mono text-mono-code text-faint shrink-0 tabular-nums">02</span>
+              <div class="flex flex-col gap-xs">
+                <span class="font-body text-body-sm font-medium text-ink">核对目录来源或切换全新目录</span>
+                <span class="font-caption text-caption-sm text-muted">若该目录拷贝自其他设备或属于其他账户，请点击下方「切换数据目录」重新选择空目录初始化。</span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm flex-wrap">
-          <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">完整诊断信息已写入本机诊断包</span>
-          <div class="flex items-center gap-sm shrink-0">
-            <button type="button" class="px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm whitespace-nowrap transition-colors" data-design-text-token="body-sm">退出 Sage</button>
-            <button type="button" class="px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm whitespace-nowrap transition-colors" data-design-text-token="body-sm">切换数据目录</button>
+          <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm">
+            <span class="font-caption text-caption-sm text-faint">完整诊断信息已写入本机诊断包</span>
+            <div class="flex items-center gap-sm shrink-0">
+              <button type="button" class="px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm whitespace-nowrap transition-colors">退出 Sage</button>
+              <button type="button" class="px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm whitespace-nowrap transition-colors">切换数据目录</button>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
+    </main>
 
-    </div>
+    <!-- Bottom Account & Compliance Footer -->
+    <footer class="h-[40px] shrink-0 flex items-center justify-center relative z-20">
+      <span class="font-caption text-caption-sm text-faint tabular-nums">当前登录账户：lillian.li@sanbao-commerce.com · 数据默认加密存储于本机</span>
+    </footer>
+
   </div>
+
+  <script>
+    (() => {
+      const tabBind = document.getElementById('tab-bind');
+      const tabDeny = document.getElementById('tab-deny');
+      const panelBind = document.getElementById('panel-bind');
+      const panelDeny = document.getElementById('panel-deny');
+
+      function setMode(mode) {
+        const isBind = mode === 'bind';
+        panelBind.classList.toggle('hidden', !isBind);
+        panelDeny.classList.toggle('hidden', isBind);
+        tabBind.setAttribute('aria-selected', String(isBind));
+        tabDeny.setAttribute('aria-selected', String(!isBind));
+        tabBind.className = isBind
+          ? 'px-sm py-[3px] rounded-pill bg-surface text-ink font-caption text-caption-sm transition-colors'
+          : 'px-sm py-[3px] rounded-pill text-muted hover:text-ink font-caption text-caption-sm transition-colors';
+        tabDeny.className = !isBind
+          ? 'px-sm py-[3px] rounded-pill bg-surface text-ink font-caption text-caption-sm transition-colors'
+          : 'px-sm py-[3px] rounded-pill text-muted hover:text-ink font-caption text-caption-sm transition-colors';
+      }
+
+      tabBind?.addEventListener('click', () => setMode('bind'));
+      tabDeny?.addEventListener('click', () => setMode('deny'));
+    })();
+  </script>
 
 
 </body></html>

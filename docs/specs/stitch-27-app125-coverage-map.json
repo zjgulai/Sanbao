@@ -1,7 +1,7 @@
 {
   "schema": "sage.stitch-app125-coverage.v1",
   "authorityProject": "projects/11167952065278097692",
-  "baselineSha256": "7cda5ed814db1db4c8f66c86549a4ab6d8262a8aa6a0080ce21e78b38d9bda83",
+  "baselineSha256": "a64622433aa7e0cce185032219ebeb2a6f324dc36dd64cca7b09ac63527f4740",
   "totalAppScreens": 148,
   "coveredCount": 148,
   "screens": [

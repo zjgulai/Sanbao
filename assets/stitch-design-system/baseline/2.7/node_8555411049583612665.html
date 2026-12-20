@@ -97,7 +97,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -645,8 +650,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] h-[900px] overflow-hidden antialiased">
-  <div class="min-h-[900px] h-[900px] w-full flex bg-canvas overflow-hidden">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-canvas overflow-hidden">
 
     <!-- 256px Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
@@ -854,7 +859,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
             <div class="flex items-center gap-md shrink-0">
               <div class="flex items-center -space-x-1.5" aria-label="参与专家">
-                <span class="w-6 h-6 rounded-pill bg-primary text-on-primary border border-surface flex items-center justify-center font-badge text-badge-xs">林</span>
+                <span class="w-6 h-6 rounded-pill bg-primary text-on-primary border border-surface flex items-center justify-center font-badge text-badge-xs">律</span>
               </div>
               <span class="px-sm py-xs rounded-pill bg-surface border border-danger/40 text-danger font-badge text-badge-xs whitespace-nowrap" data-design-text-token="badge-xs">卡住 · 需要你决定</span>
               <span class="font-caption text-caption-sm text-faint tabular-nums w-16 text-right shrink-0" data-design-text-token="caption-sm">41 分钟</span>
@@ -900,7 +905,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <div class="flex items-center -space-x-1.5" aria-label="参与专家">
                 <span class="w-6 h-6 rounded-pill bg-primary text-on-primary border border-surface flex items-center justify-center font-badge text-badge-xs">望</span>
                 <span class="w-6 h-6 rounded-pill bg-raised text-ink border border-surface flex items-center justify-center font-badge text-badge-xs">听</span>
-                <span class="w-6 h-6 rounded-pill bg-raised text-ink border border-surface flex items-center justify-center font-badge text-badge-xs">律</span>
+                <span class="w-6 h-6 rounded-pill bg-raised text-ink border border-surface flex items-center justify-center font-badge text-badge-xs">知</span>
               </div>
               <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs tabular-nums whitespace-nowrap" data-design-text-token="badge-xs">进行中 1/6</span>
               <span class="font-caption text-caption-sm text-faint tabular-nums w-16 text-right shrink-0" data-design-text-token="caption-sm">3 分钟</span>

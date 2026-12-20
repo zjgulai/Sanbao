@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-CN"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App端 · 98e 深色模式连接器详情抽屉</title>
+  <title>App端 · 98-E3 深色 · 连接器详情抽屉</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-dark-canvas text-dark-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-dark-canvas">
+<body class="bg-dark-canvas text-dark-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-dark-canvas">
 
-    <!-- 256px Dark Sidebar Rail (185px below lg) -->
-    <aside class="w-[185px] lg:w-[256px] shrink-0 bg-dark-sidebar border-r border-dark-raised min-h-[900px] flex flex-col justify-between p-md select-none">
+    <!-- 256px Dark Sidebar Rail -->
+    <aside class="w-[256px] h-[900px] overflow-y-auto shrink-0 bg-dark-sidebar border-r border-dark-raised flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -730,13 +737,19 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
     </aside>
 
-    <!-- Main Area + Docked Right Dark Connector Drawer (98e) -->
-    <main class="flex-1 min-h-[900px] flex bg-dark-canvas">
-      <div class="flex-1 flex flex-col">
+    <!-- Main Area + Docked Right Dark Connector Drawer (98-E3) -->
+    <main class="relative flex-1 h-[900px] overflow-hidden flex bg-dark-canvas">
+      <div class="flex-1 min-w-0 h-full overflow-y-auto flex flex-col">
         <header class="px-2xl pt-xl pb-0 border-b border-dark-raised">
           <div class="flex items-center justify-between pb-lg">
             <h1 class="font-headline text-headline-page text-dark-ink" data-design-text-token="headline-page">扩展管理</h1>
-            <button type="button" class="px-md py-xs rounded-control border border-dark-overlay bg-dark-surface hover:bg-dark-raised text-dark-ink font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">刷新</button>
+            <div class="flex items-center gap-sm shrink-0">
+              <button type="button" class="px-md py-xs rounded-control border border-dark-overlay bg-dark-surface hover:bg-dark-raised text-dark-ink font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">刷新</button>
+              <button type="button" title="查看帮助与诊断" class="shell-status px-sm py-xs rounded-pill bg-dark-surface border border-dark-overlay flex items-center gap-xs font-caption text-caption-sm text-dark-muted hover:text-dark-ink whitespace-nowrap" data-design-text-token="caption-sm">
+                <span class="w-1.5 h-1.5 rounded-pill bg-dark-success shrink-0" aria-hidden="true"></span>
+                <span>已就绪</span>
+              </button>
+            </div>
           </div>
           <div class="flex items-center gap-xl">
             <span class="pb-md border-b-2 border-transparent text-dark-muted font-body text-body-sm" data-design-text-token="body-sm">市场</span>
@@ -814,8 +827,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </div>
 
+      <!-- 24% Full-Window Scrim -->
+      <div class="fixed inset-0 z-30 bg-black/24 pointer-events-none" aria-hidden="true"></div>
+
       <!-- Right-Edge Docked Dark Connector Drawer (400px, flat 1px sections) -->
-      <aside id="connector-drawer" aria-label="连接器详情抽屉" class="w-[340px] xl:w-[400px] shrink-0 bg-dark-surface border-l border-dark-overlay min-h-[900px] rounded-none shadow-none p-lg xl:p-xl flex flex-col gap-lg">
+      <section id="connector-drawer" role="dialog" aria-modal="true" aria-label="连接器详情抽屉" class="relative z-40 w-[400px] h-[900px] overflow-y-auto shrink-0 bg-dark-surface border-l border-dark-overlay rounded-none shadow-none p-xl flex flex-col gap-lg">
         <div class="flex items-start justify-between gap-md pb-md border-b border-dark-raised">
           <div class="flex flex-col gap-xs min-w-0 flex-1">
             <div class="flex items-center gap-xs flex-wrap">
@@ -934,7 +950,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <span class="font-caption text-caption-sm text-dark-muted" data-design-text-token="caption-sm">危险操作</span>
           <button type="button" class="h-8 px-md rounded-control border border-dark-overlay text-dark-danger hover:bg-dark-danger-soft font-caption text-caption-sm transition-colors shrink-0 whitespace-nowrap" data-design-text-token="caption-sm">移除连接</button>
         </div>
-      </aside>
+      </section>
     </main>
 
   </div>

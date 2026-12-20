@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-CN"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App端 · 98c 深色模式 会话输出契约与行动接缝</title>
+  <title>App端 · 98-S1 深色 · 会话输出契约与行动接缝</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-dark-canvas text-dark-ink h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-dark-canvas">
+<body class="bg-dark-canvas text-dark-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-dark-canvas">
 
     <!-- 256px Dark Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-dark-sidebar border-r border-dark-raised h-full flex flex-col justify-between p-sm xl:p-md select-none">
@@ -740,13 +747,13 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <button type="button" class="px-md py-xs rounded-control bg-dark-surface border border-dark-overlay text-caption-sm text-dark-ink hover:bg-dark-raised">编排</button>
       </header>
 
-      <div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_300px] min-h-0">
-        <main class="p-xl flex flex-col gap-lg max-w-[780px] w-full mx-auto">
+      <div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_300px] min-h-0 overflow-hidden">
+        <main class="h-full overflow-y-auto p-xl flex flex-col gap-lg max-w-[780px] w-full mx-auto">
           <div class="flex items-start gap-md">
-            <span class="w-7 h-7 rounded-pill bg-dark-raised border border-dark-overlay text-dark-ink text-badge-xs flex items-center justify-center shrink-0">言</span>
+            <span class="w-7 h-7 rounded-pill bg-dark-raised border border-dark-overlay text-dark-ink text-badge-xs flex items-center justify-center shrink-0">明</span>
             <div class="flex-1 flex flex-col gap-md">
               <div class="flex items-center gap-sm text-caption-sm">
-                <span class="font-medium text-dark-ink">言觅</span>
+                <span class="font-medium text-dark-ink">明镜</span>
                 <span class="px-sm py-xs rounded-pill bg-dark-raised text-dark-muted text-badge-xs">运营分析</span>
                 <span class="text-dark-muted tabular-nums">15:08</span>
               </div>
@@ -820,7 +827,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                     <span class="font-badge text-badge-xs text-dark-warning">结构降级展示 (Fallback)</span>
                     <span class="font-body text-body-sm text-dark-ink">第三方 ERP 仓库回传结构与预期不匹配，已保留原始脱敏载荷</span>
                   </div>
-                  <button type="button" class="px-sm py-xs rounded-control bg-dark-raised/60 border border-dark-overlay text-caption-sm text-dark-ink hover:bg-dark-overlay">展开 techDetail</button>
+                  <button type="button" class="px-sm py-xs rounded-control bg-dark-raised/60 border border-dark-overlay text-caption-sm text-dark-ink hover:bg-dark-overlay">展开原始诊断详情</button>
                 </div>
                 <div class="p-lg text-body-sm text-dark-muted leading-relaxed">
                   为避免吞没异常或静默丢弃数据，系统已将本次未通过校验的响应映射为降级块，不影响主流程继续。
@@ -831,7 +838,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </main>
 
         <!-- Right Progress Rail -->
-        <aside class="border-l border-dark-raised bg-dark-canvas p-lg flex flex-col gap-lg">
+        <section aria-label="契约与审批状态" class="h-full overflow-y-auto border-l border-dark-raised bg-dark-canvas p-lg flex flex-col gap-lg">
           <div class="flex items-center gap-lg border-b border-dark-raised pb-sm text-caption-sm">
             <span class="font-medium text-dark-ink border-b-2 border-dark-primary pb-sm -mb-sm">契约状态</span>
             <span class="text-dark-muted">审批 <span class="tabular-nums">1</span></span>
@@ -852,7 +859,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               </div>
             </div>
           </div>
-        </aside>
+        </section>
       </div>
     </div>
   </div>

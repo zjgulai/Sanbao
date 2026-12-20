@@ -635,9 +635,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
   }
 }
 </style>
+  <style>html, body { width: 1440px; height: 900px; max-height: 900px; margin: 0; overflow: hidden; }</style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-full overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
@@ -719,18 +720,18 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
     </aside>
 
-    <div class="flex-1 min-w-0 h-full overflow-y-auto flex flex-col bg-canvas">
-      <header class="sticky top-0 z-10 px-xl py-md border-b border-border-tertiary bg-canvas flex items-center justify-between">
+    <div class="flex-1 min-w-0 h-full overflow-hidden flex flex-col bg-canvas">
+      <header class="shrink-0 z-10 px-xl py-md border-b border-border-tertiary bg-canvas flex items-center justify-between">
         <div class="flex items-center gap-md">
           <h1 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">德国站 Listing 批量发布与价格同步</h1>
           <span class="px-sm py-xs rounded-pill bg-raised text-brand font-badge text-badge-xs" data-design-text-token="badge-xs">商务 · 稳重 (Dark)</span>
           <span class="px-sm py-xs rounded-pill bg-warning-soft border border-warning/40 text-warning font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">待我决定 · 1/2</span>
         </div>
-        <span class="px-sm py-xs rounded-pill border border-border bg-surface text-muted font-caption text-caption-sm" data-design-text-token="caption-sm">Midnight Navy · Manrope · 10px</span>
+        <span class="px-sm py-xs rounded-pill border border-border bg-surface text-muted font-caption text-caption-sm" data-design-text-token="caption-sm">Midnight Navy · Manrope · 14px</span>
       </header>
 
-      <div class="flex-1 flex min-h-0">
-        <main class="flex-1 flex flex-col justify-between px-xl py-lg min-w-0">
+      <div class="flex-1 flex min-h-0 overflow-hidden">
+        <main class="flex-1 h-full overflow-y-auto flex flex-col justify-between px-xl py-lg min-w-0">
           <div class="w-full max-w-[760px] mx-auto flex flex-col gap-lg">
             <div class="flex justify-end">
               <span class="px-md py-sm rounded-card bg-raised border border-border text-ink font-body text-body-md max-w-[560px]" data-design-text-token="body-md">
@@ -740,10 +741,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
             <div class="flex flex-col gap-sm">
               <div class="flex items-center gap-sm">
-                <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">林</span>
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">林溪</span>
+                <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">律</span>
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">律衡</span>
                 <span class="px-xs py-xs rounded-pill bg-raised text-brand font-badge text-badge-xs" data-design-text-token="badge-xs">主责</span>
-                <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">欧洲跨境运营 · 05:31</span>
+                <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">欧洲跨境合规 · 05:31</span>
               </div>
               <p class="font-body text-body-md text-ink" data-design-text-token="body-md">
                 已完成 48 个 SKU 的德语合规校验与 EUR 含税毛利复算。接下来需要调用外部连接器写入 Amazon.de 正式目录，已按企业策略暂停等待你的高危写入审批。
@@ -778,7 +779,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
         </main>
 
-        <aside class="w-[320px] shrink-0 border-l border-border-tertiary bg-canvas p-lg flex flex-col justify-between gap-lg">
+        <section aria-label="进度" class="w-[280px] h-full overflow-y-auto shrink-0 border-l border-border-tertiary bg-canvas p-lg flex flex-col justify-between gap-lg">
           <div class="flex flex-col gap-lg">
             <div class="flex items-center justify-between pb-sm border-b border-border-tertiary"><h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">进度</h2><span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">成果 1 · 资料 4</span></div>
             <div class="flex flex-col gap-md">
@@ -791,7 +792,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">完成后可导出回执</span>
             <button type="button" disabled class="h-8 px-md rounded-control bg-raised border border-border-tertiary text-faint cursor-not-allowed text-[13px] leading-[20px] font-medium">导出回执</button>
           </div>
-        </aside>
+        </section>
       </div>
     </div>
   </div>

@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 800px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[800px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[800px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 52px Compact Icon Rail (Below 860px Adaptive Mode of Our Primary Nav) -->
-    <aside aria-label="主导航" class="w-[52px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 flex flex-col items-center justify-between py-md select-none">
+    <aside aria-label="主导航" class="w-[52px] shrink-0 bg-sidebar border-r border-border-tertiary h-full overflow-y-auto flex flex-col items-center justify-between py-md select-none">
       <div class="flex flex-col items-center gap-md">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
 
@@ -709,8 +716,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- 800px Narrow Viewport Session -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-canvas">
-      <header class="px-lg py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
+    <div class="flex-1 min-w-0 h-full overflow-hidden flex flex-col bg-canvas">
+      <header class="shrink-0 px-lg py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
         <div class="flex items-center gap-sm min-w-0">
           <h1 class="font-headline text-headline-section text-ink truncate" data-design-text-token="headline-section">德国站竞品格局调研</h1>
           <span class="px-sm py-xs rounded-pill bg-surface border border-warning/50 text-warning font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">待你确认</span>
@@ -721,7 +728,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </header>
 
-      <main class="relative flex-1 flex flex-col justify-between p-lg gap-lg overflow-hidden">
+      <main class="relative flex-1 min-h-0 flex flex-col justify-between p-lg gap-md overflow-y-auto">
         <div class="flex flex-col gap-lg">
           <div class="flex flex-col items-end gap-xs">
             <div class="bg-sidebar border border-border-tertiary rounded-card px-lg py-md max-w-[540px]">
@@ -748,7 +755,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <div class="sage-tech-detail-flat border-l-2 border-border pl-md py-xs flex flex-col gap-xs">
                 <div class="flex items-center justify-between gap-sm">
                   <span class="font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">已核验来源 · 3 项</span>
-                  <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">kb_scope: de_market · 142 chunks</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">德国市场法规库 · 命中 3 处段落</span>
                 </div>
                 <div class="divide-y divide-border-tertiary flex flex-col">
                   <div class="py-xs flex items-center justify-between gap-sm">
@@ -802,7 +809,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </section>
 
         <!-- Collapsible Slide-Over Drawer for 800px Narrow Viewport -->
-        <aside id="narrow-progress-drawer-800" aria-label="进度与成果抽屉" class="hidden absolute inset-y-0 right-0 w-[280px] bg-canvas border-l border-border shadow-lg p-lg flex flex-col gap-lg z-20">
+        <section id="narrow-progress-drawer-800" role="dialog" aria-label="进度与成果抽屉" class="hidden absolute inset-y-0 right-0 w-[280px] bg-canvas border-l border-border shadow-lg p-lg flex flex-col gap-lg z-20">
           <div class="flex items-center justify-between pb-sm border-b border-border-tertiary">
             <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">进度与成果</span>
             <button id="close-drawer-800" type="button" aria-label="关闭抽屉" class="px-sm py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm">收起</button>
@@ -817,7 +824,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span class="font-badge text-badge-xs text-faint">产出草稿</span>
             <div class="px-md py-sm rounded-control bg-surface border border-border text-body-sm text-ink">德国站竞品格局报告 · 草稿 v1</div>
           </div>
-        </aside>
+        </section>
       </main>
     </div>
 
@@ -852,7 +859,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             badge.className = 'px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs';
           } else if (action === 'reject') {
             badge.setAttribute('data-reason', 'user_rejected');
-            badge.textContent = '已拒绝（E_USER_REJECTED）';
+            badge.textContent = '已拒绝';
             badge.className = 'px-sm py-xs rounded-pill bg-surface border border-danger/40 text-danger font-badge text-badge-xs';
           } else {
             badge.removeAttribute('data-reason');

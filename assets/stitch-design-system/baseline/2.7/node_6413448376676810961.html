@@ -97,15 +97,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
       -webkit-font-smoothing: antialiased;
     }
-    .sage-shadow-floating {
-      box-shadow: 0 18px 48px rgba(17, 17, 17, 0.08), 0 2px 8px rgba(17, 17, 17, 0.04);
-    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
   <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
@@ -647,58 +650,78 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased flex items-center justify-center p-2xl">
-  <main class="w-full max-w-[440px] bg-surface border border-border rounded-card p-2xl sage-shadow-floating flex flex-col gap-xl">
+<body class="bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex flex-col justify-between bg-canvas">
 
-    <!-- Brand Header -->
-    <header class="flex flex-col items-center text-center gap-sm">
-      <div class="flex items-center gap-sm">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
-        <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
+    <!-- 42px Minimal Desktop Window Drag Bar -->
+    <header class="h-[42px] shrink-0 px-md flex items-center justify-between select-none">
+      <div class="flex items-center gap-[6px]" aria-hidden="true">
+        <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
+        <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
+        <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
       </div>
-      <h1 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">登录 Sage</h1>
-      <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">出海品牌的 AI 数字同事与多专家协作工作台</p>
+      <span class="font-caption text-caption-sm text-faint">Sage 桌面端</span>
+      <div class="w-[42px]" aria-hidden="true"></div>
     </header>
 
-    <!-- SSO Options -->
-    <div class="flex flex-col gap-sm">
-      <button type="button" class="w-full px-lg py-sm rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm flex items-center justify-center gap-sm transition-colors" data-design-text-token="body-sm">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg>
-        <span>使用 Sage 账号登录</span>
-      </button>
-      <button type="button" class="w-full px-lg py-sm rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm flex items-center justify-center gap-sm transition-colors" data-design-text-token="body-sm">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect width="18" height="11" x="3" y="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-        <span>使用企业 SSO 继续</span>
-      </button>
-    </div>
+    <!-- Optically Centered 420px Login Card -->
+    <main class="flex-1 min-h-0 flex items-center justify-center pb-[4vh]">
+      <div class="w-[420px] bg-surface border border-border rounded-[14px] p-xl flex flex-col gap-lg">
 
-    <!-- Divider -->
-    <div class="flex items-center gap-md">
-      <div class="flex-1 border-t border-border-tertiary"></div>
-      <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">或使用邮箱</span>
-      <div class="flex-1 border-t border-border-tertiary"></div>
-    </div>
+        <!-- Brand Header -->
+        <header class="flex flex-col items-center text-center gap-xs">
+          <div class="flex items-center gap-sm mb-xs">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
+            <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
+          </div>
+          <h1 class="font-headline text-[20px] leading-[28px] font-semibold text-ink">登录 Sage</h1>
+          <p class="font-body text-body-sm text-muted">出海品牌的 AI 数字同事与多专家协作工作台</p>
+        </header>
 
-    <!-- Email Form -->
-    <form class="flex flex-col gap-md">
-      <div class="flex flex-col gap-xs">
-        <label for="login-email" class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">工作邮箱</label>
-        <input id="login-email" type="email" value="lillian@example.com" class="w-full px-md py-sm rounded-control bg-canvas border border-border text-ink font-body text-body-sm focus:border-ink focus:ring-0">
+        <!-- Primary & SSO Actions -->
+        <div class="flex flex-col gap-sm">
+          <button type="button" class="w-full h-[36px] px-lg rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm font-medium flex items-center justify-center gap-sm transition-colors">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg>
+            <span>使用 Sage 账号登录</span>
+          </button>
+          <button type="button" class="w-full h-[36px] px-lg rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm flex items-center justify-center gap-sm transition-colors">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect width="18" height="11" x="3" y="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            <span>使用企业 SSO 继续</span>
+          </button>
+        </div>
+
+        <!-- Divider -->
+        <div class="flex items-center gap-md">
+          <div class="flex-1 border-t border-border-tertiary"></div>
+          <span class="font-caption text-caption-sm text-faint">或使用工作邮箱</span>
+          <div class="flex-1 border-t border-border-tertiary"></div>
+        </div>
+
+        <!-- Email Form -->
+        <form class="flex flex-col gap-sm">
+          <div class="flex flex-col gap-xs">
+            <label for="login-email" class="font-caption text-caption-sm text-muted">工作邮箱</label>
+            <input id="login-email" type="email" value="name@company.com" class="w-full h-[36px] px-md rounded-control bg-canvas border border-border text-ink font-body text-body-sm focus:border-ink focus:ring-0">
+          </div>
+          <button type="button" class="w-full h-[36px] px-lg rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm font-medium transition-colors">发送登录验证码</button>
+        </form>
+
+        <!-- Local Trial Link -->
+        <footer class="pt-md border-t border-border-tertiary flex flex-col items-center text-center gap-xs">
+          <a href="#" class="font-caption text-caption-sm text-ink hover:underline">
+            想先体验？以本机试用身份进入（数据只保存在本机）
+          </a>
+        </footer>
+
       </div>
-      <button type="button" class="w-full px-lg py-sm rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">发送登录验证码</button>
-    </form>
+    </main>
 
-    <!-- Footer Legal & Local Trial -->
-    <footer class="pt-md border-t border-border-tertiary flex flex-col items-center text-center gap-xs">
-      <p class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">
-        继续即表示同意《服务条款》与《隐私政策》。
-      </p>
-      <a href="#" class="font-caption text-caption-sm text-ink hover:underline" data-design-text-token="caption-sm">
-        想先体验？以本机试用身份进入（数据只保存在本机）
-      </a>
+    <!-- Bottom Centered Version & Compliance Footer -->
+    <footer class="h-[40px] shrink-0 flex items-center justify-center">
+      <span class="font-caption text-caption-sm text-faint tabular-nums">Sage v0.2.11 · 数据默认加密存储于本机</span>
     </footer>
 
-  </main>
+  </div>
 
 
 </body></html>

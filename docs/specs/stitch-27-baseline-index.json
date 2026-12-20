@@ -8,8 +8,8 @@
     "projectName": "SageOS_APP_V2.0",
     "mcpEndpoint": "https://stitch.googleapis.com/mcp",
     "designSystemAsset": "assets/canvas_node_node_7051428679362049440",
-    "designMdSha256": "7cda5ed814db1db4c8f66c86549a4ab6d8262a8aa6a0080ce21e78b38d9bda83",
-    "designMdBytes": 57560,
+    "designMdSha256": "a64622433aa7e0cce185032219ebeb2a6f324dc36dd64cca7b09ac63527f4740",
+    "designMdBytes": 57843,
     "layer": "designSystems[].designSystem + screens[].htmlCode"
   },
   "normalizationVersion": 1,
@@ -20,14 +20,21 @@
   "sharedAssets": {
     "tailwindConfig": {
       "sha256": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
-      "bytes": 4618
+      "bytes": 4618,
+      "count": 118
+    },
+    "tailwindConfigV2Wave8": {
+      "sha256": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
+      "bytes": 4991,
+      "count": 40
     },
     "craftCss": {
       "sha256": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103",
-      "bytes": 18888
+      "bytes": 18888,
+      "count": 158
     }
   },
-  "fetchedAt": "2026-12-19T16:55:00.000Z",
+  "fetchedAt": "2026-12-20T05:32:29.424Z",
   "counts": {
     "expected": 158,
     "synced": 158,
@@ -42,15 +49,15 @@
       "screenId": "node_4377864920773457872",
       "title": "Sage 2.7 圆角模态对话框体系",
       "viewport": {
-        "width": 1280,
-        "height": 1024
+        "width": 1440,
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "02c118e76e9abc18add942db389b01e1130511732080f540e08993c3bc94deed",
-      "normalizedSha256": "f4d6b52e58dd6dcdc4b073b1b5fec2cdf3714b36627d7d40b3314d6a810fadc3",
-      "screenOnlySha256": "79cb12a6ce25d6d4d4929edc481b8dd08738ed6bb299669ac6c7fbeb729c51b2",
+      "rawSha256": "0eee923640e8d83461fc5124d81e87e2d36fb66b9cb8b5707693079d0efa8315",
+      "normalizedSha256": "8ebae1f75c921d28f20187918687c34a340de58a01aa225f51c6d0469bec0906",
+      "screenOnlySha256": "71faca0adda175cfd53773019b8f4e9ae877a52f9400dad94a90f9fec9167d31",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -63,15 +70,15 @@
       "screenId": "node_15036800567861827009",
       "title": "Sage 2.7 圆角会话画布与输入区",
       "viewport": {
-        "width": 1280,
-        "height": 1024
+        "width": 1440,
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "ec385d69722cebd51a2001c60b4bbec50fabf31632b335e4df6cd7bdad5c69a4",
-      "normalizedSha256": "9895ea4a657a1d3dbe07cdcbf7c6e9d1f6838327741e467222d7b233dcacb660",
-      "screenOnlySha256": "afb6052a5c758093f071fe779191cfa6cdf625fd8967ab877bbedb0457d3d17a",
+      "rawSha256": "f6106b4bf58c71be4fb477c7bfc9dc0c24908688e8ce1ff4f063ec900a7c4ba1",
+      "normalizedSha256": "658b485863487ed8797d0b7524a7dc5059331660a11dcefc8dc9211dd66c3862",
+      "screenOnlySha256": "8ecabee7040d57f861427725b32de4e6b609004679f45c18c54cc9fc64b26519",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -85,14 +92,14 @@
       "title": "App端 · A01 工作流",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "f36ab6fbab65fc90363d6ea81a386711f0f798b7c990045861002d92e15cf8ce",
-      "normalizedSha256": "3f7d8205c6649e19102586042763203cd4c57059ffa39aa213ae41af5a070691",
-      "screenOnlySha256": "cb591c532d4e8b11b3cc9e09334b9ca4373de91c9c68d4cf1463d3423a7cfd4f",
+      "rawSha256": "96a1f65ac6524e29e5a0238a4744c13978ecaabd3cf734aa1202de1db95fd253",
+      "normalizedSha256": "92db19ae1d0b57e16998a60eaada1f891b356142e7e79c461657972e68ab9685",
+      "screenOnlySha256": "85fc0fd005e2fed6e45081642a5cc86293dd7077e61ad698127bf41e1ba79f40",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -106,14 +113,14 @@
       "title": "App端 · A02 详情抽屉（工业级内容审核）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "d837fe31bac8205e18ae85ba0dc72727293781ac18d80c08631face0b01fe361",
-      "normalizedSha256": "c38c75603cff2dba8bbf5f6048ed774ef93fc96cb9bf25d60ecbf0570fa55c26",
-      "screenOnlySha256": "c961909f9afe860f9bb58d76385bcedafb510d6925b718ff476bc7ef032c0099",
+      "rawSha256": "8aa94cc9b01db1a5225eb4836927564679c0a9e83e6328b275ce95f5b3d4bbdb",
+      "normalizedSha256": "fece1a1d007bc4deaa34bc4d2aa07223a1a23984cc35948c5366b1bcff637a5d",
+      "screenOnlySha256": "24b01fa045a752d157fcd80c86510abc94c13b0e3b42cc974af530592d07bb9a",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -127,12 +134,12 @@
       "title": "App端 · A05 会话报价卡（待确认）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "c9a1a03b2d026af7037bc3fd4b475bebc1861c964cb3b58fba84b63e09ae9815",
-      "normalizedSha256": "e3a632cf6be3210ff972d61d2adb36dbdf8fb9d75a667cc44fbc5065586d3903",
-      "screenOnlySha256": "94d91561afe3e9038cd7b8e4113a2bf4d3b4bc2838c0fd0f9dced26c4787d694",
+      "rawSha256": "596aaa67015442c9a85c6424512db4dae96739c601be1b8f02c67df187258916",
+      "normalizedSha256": "3ebaecd95f870279fb2f6214a262b35409f5eb3c0cccdf4cd3487d2916d2f85b",
+      "screenOnlySha256": "829d1ddb5e8159cd4351b717b2d3311e66a63e78814d759aaca5c4fb744d0479",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -148,14 +155,14 @@
       "title": "App端 · A08 会话审核报告与交付",
       "viewport": {
         "width": 1440,
-        "height": 1089
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "01ccb511c81c2a52b0efdf82cf7b29ec50279e6fcbaaa5c2cd25bb2e3ecce78a",
-      "normalizedSha256": "8dc3e465bf42f0ae0388674117e4b0486819c6b0c717cfea3a0b3a797e29727f",
-      "screenOnlySha256": "d54ddd538c9e82af05b0fe26a7a689677defeac2fdb0f173505037a33e228421",
+      "rawSha256": "d5d4b4c06e27a2f0c355916e52c4dd91a2f8cf51ccc41057b373c6ff088586e2",
+      "normalizedSha256": "e950bcfa25910d174798225b2288dbd2131b6c267a1f0e772e642024297c990e",
+      "screenOnlySha256": "f9c05bf568d3ba57e4cd44661d1135442a2f1c32c45ccbcd37a2178faf0e5fec",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -169,14 +176,14 @@
       "title": "App端 · A09 会话申诉弹窗",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "69d6a18ab31d98b49e8bacd01d94f5862ca3b278a9731cae1b5191323a22174c",
-      "normalizedSha256": "b8d0c1743f0f508fb9b7409d6dfd3d390949f0f37ee1e63e97c606eeacd19008",
-      "screenOnlySha256": "4c2516ed03f7b33a03ef82e482ced2b52154c13338567c8767882dd219765b9c",
+      "rawSha256": "3293c3db3134f57240dacd40756571440388bb87293500d0090496b01eaca998",
+      "normalizedSha256": "57d75dfb218f8a3fd97af65d9040090b75d37eee8dd85cf15afd08dd2f9f0ab9",
+      "screenOnlySha256": "55602fe442562cd7209a3bea3d2ed63e1897cd0e11125553df910bd195a41d5b",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -190,14 +197,14 @@
       "title": "App端 · A01b 工作流 › 市场",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "544c2f708ec2792059dfabcc7376838929ea602c403c5f1fb2d5d58507aca0c9",
-      "normalizedSha256": "35d5a2e3dc1c3ca96d63b8d68d523e2a762a2b4865a8f01e6a4a6cd77c9622bd",
-      "screenOnlySha256": "b9dfbfdf8952fb7e43d8f0e2371d2000cec8194c8db45a274ee7ec3d1f3d56f5",
+      "rawSha256": "54ebcd1d7b6dfcd9cec5461e17fd1dd452ccf863ce905a3dcc7775179cea806f",
+      "normalizedSha256": "9b3cd44b40e9c1438f39057f9f21360a393798e1d482b702d5ce44fe7a7bfb85",
+      "screenOnlySha256": "0600fbb5847d2d0f52ad9b97ff696d0bf00d158272d878a69f0418395b036556",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -211,12 +218,12 @@
       "title": "App端 · A13 账号与设置 › 用量与账单",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "f64b3c1b529f9d5af937c8fe7b2816f23961821cb08ac564008ade7236581e56",
-      "normalizedSha256": "1be993d5172dea2509372ef72c0424c8f426fc68e3c5fe602525e552e630b74e",
-      "screenOnlySha256": "4c333b56274a4f0855eb87a57905104de7c2d7ae2e36090534e48af369aa1f6b",
+      "rawSha256": "c58f2400370e1d968318596379394547a0aa3252c04fe6d577ba2168db21376b",
+      "normalizedSha256": "074ccca7f5cbf7b663f9e08a772efb0cc51c28f229312a1f07b26e2770e1f59e",
+      "screenOnlySha256": "9d71f39d95fc0471dcd511670c2500375ff189f6d387952fd58b16553c6844b3",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -232,12 +239,12 @@
       "title": "App端 · A07 会话运行中",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "5a2735e53ff42239bbc1c4116bb6b507920e7d919a53405e4bf5628f20ab69a7",
-      "normalizedSha256": "8ac9fb2d337b8a726dafa79e3f563338763cd4b0857100d5216cfc5c296e4fed",
-      "screenOnlySha256": "9e197c09a6c0ef26667e7cdea3c4fd41b7186653033064525981b26bf63c8c88",
+      "rawSha256": "db60b00a8da91a0d0c14a20123c8a52d4370c12c19623e3cfd4f788eac90aedd",
+      "normalizedSha256": "845b4f27c636043a74d39dd7282c869e44ad65baf6300be0e271ab711ed2c61e",
+      "screenOnlySha256": "e3a7fc20005518d56f3ff7b0048cf0f7d8573a10206cd6d6b8d6d15165663a49",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -253,12 +260,12 @@
       "title": "App端 · A14 扩展管理 › 扩展包",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "885ed5fa84fa1bd8c313b72849f8e2d4d956910b4fab42f33e15c9fa0e1bc8f1",
-      "normalizedSha256": "7a82f55b47beb49a9b718430d0201f1b3e512103f82273fbfa7e2e480e190fa0",
-      "screenOnlySha256": "21c0d659fdf55ae730601975ca5cb4cf7d46fdb7fc56db9c4e841a404e8c3805",
+      "rawSha256": "d2ea0b63ebc3be59241c8b0d4bacbc9a29dd4a73a248f64fd5f8302910fc503d",
+      "normalizedSha256": "6a3ecb33c73db869a0c2ff508af9852874bec1f9aea41d7920207eb1406f084e",
+      "screenOnlySha256": "6935dc683d82b01c9e531c2fcdbbfe0800f630af5f65171237f4e604c8c456dd",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -274,12 +281,12 @@
       "title": "App端 · A17 扩展管理 › 连接器",
       "viewport": {
         "width": 1440,
-        "height": 1036
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "aa3e9af785e39d4f52b3194d26d3c096dd733395ddec185b23e9ba9e244b03c5",
-      "normalizedSha256": "d5224f49b826ed16a25c673c5c7e05ffd6003398cd19482212d80cef4060ea05",
-      "screenOnlySha256": "4fa2087121a790e9d7c002aa792e946c2b6b5dfd301a4cb9cbb14cac615f41e9",
+      "rawSha256": "1b356123a52f5a128ee50ea843e6b5b4498a9ea4bd274d14918edec5f442eecb",
+      "normalizedSha256": "3eb66196ed349c5148d396d3781a2f8ca1f56619f93f75ea7a6a23772b90cc31",
+      "screenOnlySha256": "7f1690c5d1bf9199648142a92627c67dc81382505a1de3d2027f62342355f831",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -295,12 +302,12 @@
       "title": "App端 · A07b 会话运行中取消后",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "b346d5e385bf20412cb8c32294f8863d3f9e3ad142c7a86ac782595da4e542e9",
-      "normalizedSha256": "36d7c4f37489a8d7e953bebb0afc178d1c5a679c482937ba1557e41a4f6e00d5",
-      "screenOnlySha256": "d6137b5c82c2df90dd10830208782cce24c5da5a2a6fdb5e61ded7df0d38333a",
+      "rawSha256": "bacb9d8bd8dd6fb388c11233a4e326a7445c7f40de8f1e1977a179c4f4869b0c",
+      "normalizedSha256": "bd6c342aff84f87fdb58019dde72d8ff3c0292f2b4cbb13e366481c56a1ef784",
+      "screenOnlySha256": "ec3bd31237205a1d0145d24993c202ec118ff2473a459b6cc6ba44fbf6593452",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -316,12 +323,12 @@
       "title": "App端 · A15 扩展管理 › 技能",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "e29905a3f9cb8c616573753972dec1a61c6985af413ada6efd53dbd328fcbed0",
-      "normalizedSha256": "c5230090356b74d09620b46b7e3d5c8dc02d4ab2c4aa9399e418b3bd80895b85",
-      "screenOnlySha256": "0c3ce7849d014662301c6ef63c0f808f55fa5c2a7ac815ab518575a628e3cbc9",
+      "rawSha256": "1312022f3d040489122ca20fb33d083e6248b5eeff68e9b6335dee2e8752b038",
+      "normalizedSha256": "f6e30f255e36a85672d0f9d53ac5415e28911ab5dcd020ebffb5e3d2e7904cf2",
+      "screenOnlySha256": "769ef171726153247293b579cc3c70ceee61c1da59dc749522c7f208a356484c",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -337,12 +344,12 @@
       "title": "App端 · A18 连接器详情抽屉",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "ec0d3387954dd17e60bf9b2ecf6cc60990a4b6f7b6fc769e8618967816f13158",
-      "normalizedSha256": "27eca5cc3b532215e438f8bc40bb402a62a3223aefeebe61303010d5653f8c1a",
-      "screenOnlySha256": "1f0ffb975e83c0a11b5e2be1d235a9896ffa921b1a17e7e157689d2ff66d1c34",
+      "rawSha256": "6d94c36ede7733c23bda4fcb7ef6f8be8aa8f22b1ba5642a37e678a89b150dae",
+      "normalizedSha256": "8415c9213b07ba40b5807a17ae00a193947b0870b7e919c7f037ca4d63c33f2c",
+      "screenOnlySha256": "ebd1674d6c719441a9feb817da860a152aca3a012f1b352161e4be17e0519257",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -358,12 +365,12 @@
       "title": "App端 · 03 新建任务",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "a462465875be9c2ca1317c3f52a010e3f7499000408069fecd874550b0d39c6a",
-      "normalizedSha256": "be87ec200b481f15e034718a09b07f553f5cc285306ef8977360bf70259318f8",
-      "screenOnlySha256": "b6522c5736cf1ba040dc3d5e9c95d66d950627cbd62c16fccf9b7223567f8fa4",
+      "rawSha256": "9fe19d526531f031890ce1c71a0023984fa87fde0ce0a348fe279cd092630b6d",
+      "normalizedSha256": "e019f69572d34c2dedd20e27e780e0bfafc609a9343669013f2845ec76cd6c43",
+      "screenOnlySha256": "a961d51315e92efcbb48978ab3c024ce2d4f2bd56a342e7d6ed61c195047b338",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -379,12 +386,12 @@
       "title": "App端 · 15 进行中总览",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "1332b5c1b3398bbf65935f2420de865dae5275b51fdbf04a02247e866d3cebbf",
-      "normalizedSha256": "5f25c711c2289ca340a58a07a5bd8021434b72ae8e8dc3a921fc2e0670a98d11",
-      "screenOnlySha256": "c44243943c557129df05a9899687ed506f401579eaa91beff5ae83f2892adb59",
+      "rawSha256": "149a1e7d382c870fceaafdefe3257beef5f5e247b2a64dfeeed6668d1631a0f8",
+      "normalizedSha256": "e6cf4e99c0f09789aa8c9dfaf5654bc8da825fb3b1349741218bfbaf004e9779",
+      "screenOnlySha256": "0c85ad70c4ed534e954886a04f82f87ff0ae51a9289afde26b103455609f5a91",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -400,12 +407,12 @@
       "title": "App端 · 48 收件（待我决定）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "64e7181692ad42e88125c08140ee3844fb93be241459fedd5b13fd18c3343d10",
-      "normalizedSha256": "f0adf1ef1a02172f7d2013b31c3cfaf2e454426d8d6bb18b09e75dd0995c6586",
-      "screenOnlySha256": "5c39d300351863313fc5aea7f8a676ef355633eeeea5930cf2be7b61e8535fcd",
+      "rawSha256": "77c7950ec64e76958fc0f4dc233153314b351d42f454b39b2a56104bea1bf0d8",
+      "normalizedSha256": "8f20a65b2622472292c5337c41c65c138428e68b5cac51b27063796287521fd5",
+      "screenOnlySha256": "78c593077cdfc9851823ec4a74450fe403057025191490e8f4215ebfedd4d469",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -421,12 +428,12 @@
       "title": "App端 · 25 侧栏账号浮层与菜单",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "76454c057c68aa908ad7bf3e37b29c6cdd1fc3a331c31016c1ff40d861705447",
-      "normalizedSha256": "b88c69f26b5f5b24a531ec3d503b4debd4f54299501130f14e9e4beb9c547693",
-      "screenOnlySha256": "5691e61043e38cc381a769ea7d3f87e13da03e17b4a48b1ee3b267cf94e086d3",
+      "rawSha256": "fa629347e0b68173f5ab1fa041a4b01c2a2f7d6d3228e210628aa41f655eb74b",
+      "normalizedSha256": "02cc2c118fb8d64ac7879918358cd86893d86f7dd239d336123fd713db9b03d0",
+      "screenOnlySha256": "f5760b79baba4f5e81547eac79e0525887f7d843cd0d12dd34cbd6f6e20ee497",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -442,12 +449,12 @@
       "title": "App端 · 27 专家目录",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "9d27b1bc3cc0356d7894b5686f04ccb8ec0072da06ddabcc53d4173233457f94",
-      "normalizedSha256": "acca9d684e294508b4316f4d4f64638019b17a48e57e3ff24c6c5199efbe03e3",
-      "screenOnlySha256": "1ce320e0fed97a6e220c6c96c597ac7a311f0d1d3c6fa5ef1c8cb2873429b25b",
+      "rawSha256": "ddb1ed8e4801f8f028f4314ff11dabb6c6204874c646721b8a6f95579f9a1a33",
+      "normalizedSha256": "0d4876d93f7e8e61de1c976ff82c1649c39d17f2b004a54f67a17ac27ecab7f1",
+      "screenOnlySha256": "9b35e05b25f67e9284aed93d5e851e548c378d0ed380802fc14d82d5ac10c880",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -463,12 +470,12 @@
       "title": "App端 · 39 知识中心",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "0afdd3fa1071c630915b6b193bf9ff06348f112bb0cf89800fc7ba77fca91ff1",
-      "normalizedSha256": "c7551acfbc6d8eb14e5456d54bbe49464c0a0e49c3f1fa6410962be76630ac7d",
-      "screenOnlySha256": "1008ae82c77e77971438d0a6ac1b649c9bcd4509b8d78b0f60af91cb9bd26895",
+      "rawSha256": "460938d6442099b31aa163106cd6dfe0231925c53aab3e4d47c5f71673579405",
+      "normalizedSha256": "f41b2abec4bc995b223b738946c82c972a91614898813df03d3b998b6496936c",
+      "screenOnlySha256": "9290ebc6e6626d0f392bc2a24652c67872aa70393ebc4657214b95b502ee8b41",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -484,12 +491,12 @@
       "title": "App端 · 54 成果",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "8ce515356810ea32e04e624b732bef7a77ca9ef2e41f8324612ef18ebacbc480",
-      "normalizedSha256": "662ce5d46a7000fca858af610b8b3b30f16b59c515de2c12c9ccd13fa0893c8e",
-      "screenOnlySha256": "693dead76d5e8035f8f2a9e242e30b81d2777c36b528775ad0d7e3977782cf6d",
+      "rawSha256": "b9c968e093ac32396cb7a2a1334f1c429aae6f1445d7b98f362517fcb5f48990",
+      "normalizedSha256": "41681ede95648227ad5bba8a215dbe8a84cef5adf7e6bb382714c273ac0cbef6",
+      "screenOnlySha256": "8f1e4b9cbf47f5ac6e8b4a3ebbfd932b600040c5299107212f3fdd9a1fdccb7c",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -505,14 +512,14 @@
       "title": "App端 · 57 自动化",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "8ce84eaa60706a8752f6615d9c675e09ae46b5b521343075c37ed5d85f3e0dae",
-      "normalizedSha256": "90146463d49b16bf47ad07b00fe675cac739665c0fed1feed3345e4487b0def2",
-      "screenOnlySha256": "2699960a7d64f98cb98495491e3a80096c81914f427ea06a34a414a51555d7b9",
+      "rawSha256": "453d965d924aec4e863e7fc35fd85a4f2aeab4ea5b15a2f8b81d34ed6c57ed4f",
+      "normalizedSha256": "291a67ed5537007258cde7bd39980e1e49d35813760897c2ac04e20b98dae7dd",
+      "screenOnlySha256": "44bb01996dc17ecfcb782b119bee7d9e695ed7d4be75663449cf0019111c2896",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -526,12 +533,12 @@
       "title": "App端 · 26 全局搜索",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "2ba563154dc1d70cb852d811d42e73f0f6de4f7c7f0173159df88c50757ea532",
-      "normalizedSha256": "bc40ba79e9306d76d5b096051538d8c69f081d262c9857e2aa9f97285875d159",
-      "screenOnlySha256": "c47bc1a126fe1c61286c596f83444ed48ca0d1f7b4d2d90681c42114401e2412",
+      "rawSha256": "3d98a500fc10978fc75f06d5be9d459d94a44013412ebf9925a689a4449c6104",
+      "normalizedSha256": "36a1d079526e17924fe5d3ffd4465fa2169e533cd212b06a0055391e63f87228",
+      "screenOnlySha256": "008850b5b0f8a381e31321e353de67420cc448bf815a242fe64af928e05a41f3",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -547,12 +554,12 @@
       "title": "App端 · 16 工作区总览",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "f94f83b4c7446f926258da4dcde9b0a91510e18a7a81e1da710d12bced0bfeca",
-      "normalizedSha256": "675b44195bc5b5398c9ee0accfa4a5b339e08932174152ae9afd297bc05f98a7",
-      "screenOnlySha256": "236769b1ab80c7c9830ab3b7942cafeaafaa89c171020c944ab70a573c4ff50c",
+      "rawSha256": "cb9e2f441e57e830c3efce2db1a4dc5972eb7cc9997849c2c847cd789df72b8f",
+      "normalizedSha256": "74ff66ea0e7a28ef2a0dc537b68e85a39e4d0d80b1d46b233c993074367d70ea",
+      "screenOnlySha256": "89af33927abfc6d793d0ce80705046c2492d4c1ae94eccae2e988e350174dc50",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -568,12 +575,12 @@
       "title": "App端 · 21 多专家编排视图",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "568fc1066fd785e369a6fb55801428780c96a55367b9f22062e7aa1239bc3d71",
-      "normalizedSha256": "88bb05d9520f12c6a058a3be35683b606108259b937f4129d5667db611626af3",
-      "screenOnlySha256": "67f0576259ab9480afc8cadb4c8af895f8d212d66eeda5d44e691241e4fb980b",
+      "rawSha256": "ace4a111f0ec18315ed636da64515041b5d867a0f83b818aade54395a8cb76a3",
+      "normalizedSha256": "734b5c020f6b898b015c8e34cf6097d8da2ed8652f82bf45f39f45407e35ac57",
+      "screenOnlySha256": "9f0ff3823e92acf573dfed1986eda998e6c0a7c8ae69c4dc927e95061ca4f9de",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -589,12 +596,12 @@
       "title": "App端 · 68 设置与外观",
       "viewport": {
         "width": 1440,
-        "height": 1063
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "edea3386be39e40a9ae685e96ca2fda14c90368c35db268eb318cc30760e4dd3",
-      "normalizedSha256": "4a7088c25bbbf8c9b6303c11b353edccce5faac2bf511a64236eb4f61926ec10",
-      "screenOnlySha256": "ee2f753974173a4e7c1d7fee1d2fb668af80eaca9272e5d38b1dee5ab7fa6f3e",
+      "rawSha256": "8edef2d98384ec73a1430ec2d88a3705e1f14b13658b19eae77e5ac1c326863f",
+      "normalizedSha256": "e5a5720e9ac2965cddb5c86a8b84234ebe29ce8ea7eaef82da9c8cb12efe2758",
+      "screenOnlySha256": "ecb5a2a79478118b46b17ca2a6141b62444638dd94abd3b33d3eeb9314744c91",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -613,9 +620,9 @@
         "height": 900
       },
       "deviceType": "TABLET",
-      "rawSha256": "71b68d9c671f02e31911590faeed0f0a01a04320ff7d1408ac9cf4f19214d6a6",
-      "normalizedSha256": "20aae9f43d4f35b1b6539d3d5b1c40d9a14076bc0e246eb0360e832b0ce3ed69",
-      "screenOnlySha256": "12d8898dd7554a4e819dea33b32def6e39bf183e68fb187703b58169b28546b6",
+      "rawSha256": "c787ace27191fe139a181c44fad93a0386fbc64e127e46f2cebf898dbfc3f314",
+      "normalizedSha256": "8dc31dcd896fffcc3d69f240df7f6d388963bb4bebbc299d19fbb2f4c0b99df2",
+      "screenOnlySha256": "9da5aebae19241faa055ab365d778cbf897dc279fce3442d77ae37b252797b64",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -631,12 +638,12 @@
       "title": "App端 · 01 登录",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "599d0345ba1ab7877665230bf14cae514668f0b63c407e7cfb8ebad8bc784ce9",
-      "normalizedSha256": "4c0cfe3a4415547ab4b9c90870b28caa26d5bb87512df4937323dcbb6df5577c",
-      "screenOnlySha256": "6bf92fc10e327793d5d738e3998f7e4d8a4cfdb433b7b09c3b2b758627548877",
+      "rawSha256": "82c6f9922f5f5206ad69aafffdfd95ab5be3ec8b957301e8c78e820154cb0169",
+      "normalizedSha256": "46246c151c665b5213c86f2f158075258abe8fc62fb919aa54be7c63e918fbc2",
+      "screenOnlySha256": "215630fa3de1851259a4e04530652d94a8e501a27ad681d4dfa5885e6e0ad7cd",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -652,12 +659,12 @@
       "title": "App端 · 02 首次引导",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "5e0cca3ee0a2ed0bc04f38451dbd9e00b65c8212320f176bd253eb1181cb984c",
-      "normalizedSha256": "ee2ba19207cfdc8c857dca0f5a2a172f02fa00af1ffb06820c8fd21f863f8987",
-      "screenOnlySha256": "32d2841f5487cd9f005dbe89f8c38a9707b1e74f90becfaeedf57c18667127ef",
+      "rawSha256": "07a690c3eb036fada88e6e58713aa51e10ab9018280732a5192ed05d867b4baa",
+      "normalizedSha256": "40bfd47ea3d756b3371e0033987c46194c63fbfc7bfe7e2c1ed654b75a7a5a8a",
+      "screenOnlySha256": "719a2f4714baa4dd84c232d25de3e75e1b488358da1ec9ca1205bdc6a9c84832",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -673,14 +680,14 @@
       "title": "App端 · 61 通知中心",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "d4f304d1dc219c6d32c60361e6b4420cd8794be47f46b24012f81baa1e5c6557",
-      "normalizedSha256": "a831a7ec39163b05b1e4895a2e321ca0fe2c46e829a6295d4e313cd779b257fb",
-      "screenOnlySha256": "b93d91761bdd119da4916e6502286815d3e8180843416ea97d70af56860b8e10",
+      "rawSha256": "283b5b1a3490c1adb7dad28303198b990e488f05ccd0f47404976257dc55ed96",
+      "normalizedSha256": "09b805931379b6f78cbe3bbf0e5e35c37f0169d1f1e25cafd0fafa3facde0c04",
+      "screenOnlySha256": "fbe0efa20c0b6f12c77cbacf6a34111c05f06cc53388b933e2941fe493607d7f",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -694,12 +701,12 @@
       "title": "App端 · 77 企业策略与审计",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "ca29943460ae1dd4921effd49f0c55ebb741aef80cf0ef4f8243906ba8c96a13",
-      "normalizedSha256": "1137c6078af17932dd4181181414348ad29a30cee309256ec0d22b57d5badb73",
-      "screenOnlySha256": "83ce17c330bda4ffad65a6415d385501654227b1aceec024223ac200e8e8e9d2",
+      "rawSha256": "5aea77e39eefe6bd20f3fc7defebd1cf3d7019284ee473cc25da2406d80bd1f2",
+      "normalizedSha256": "09e9cd8e44f06a6bc3ab6cba3bcb41e93c76e4508bdc545045f06ed7df4d3fe9",
+      "screenOnlySha256": "a0701d4bf8243debd6784812d497e9ae8f2ee097cb03a0f5f42f5bf98dbece04",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -715,12 +722,12 @@
       "title": "App端 · 83 四类通用异常态",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "d7c035827e0ca87e9cbf99948b780bf61c3990fe0f8a1f98df0681ce1122bd6e",
-      "normalizedSha256": "a2f2d41b702c11b5425ef032fe1d6fa077cca7edfc8328b2030cdf64a30767b7",
-      "screenOnlySha256": "501701132fe9a41d3574fb7f64c8b81915db5dcf77478f45f378b0e9a13ab294",
+      "rawSha256": "4f7cbaa1faee935c8858dd09585ca7ed95b518f9c43447dbace0df1fd75c19a6",
+      "normalizedSha256": "e0878b5d61d70b0c182cfab101b3da0fe51e9ff30df87cda340e41ff84e5fed3",
+      "screenOnlySha256": "cff5a98ea09e8f4160ef060f1d10f142e4106f19e8e330619070bd902c735fc0",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -736,12 +743,12 @@
       "title": "App端 · 98 深色模式任务详情",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "26b52cfbe6bfaa4288c04b8bc9026b48f0c83004090b22c6f6ad2902875b917d",
-      "normalizedSha256": "fe614ca18dd26d690132f7a1560bb10a0c78b1226ae611abeb54594aa60aed0f",
-      "screenOnlySha256": "7756e79c2ffeeadce79bc26bc5b51c6e36b4a211521d688b9ddb25da9ff3e702",
+      "rawSha256": "9066567eb20f75838618d646674beb27d2bd6c3506f3d79adf6a257ee6617d1a",
+      "normalizedSha256": "f9f8d4485e56c284ce330f0bde6ad35fbd1bad79e9c7740109423dd17c4957b6",
+      "screenOnlySha256": "59ed47cd86f2fb255614bbaa17f11735aae1edbe5489792d2e193cfc5878d05d",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -760,9 +767,9 @@
         "height": 900
       },
       "deviceType": "TABLET",
-      "rawSha256": "ca32e00a0dab99fca42658e135e323417137dd2904799f7c521a680276004f8d",
-      "normalizedSha256": "02adbe963721fe34b4e04cd0f0c9d8d9c97c7385ec5fe513689128fc1437d15b",
-      "screenOnlySha256": "9e357b1921c7eea7e879dd32156f8d874bb2f3d0276e80a842a1c283aa52f6f1",
+      "rawSha256": "8f31377ef49c33fabf1bfd90d9c980f81e69030ab2cf300cdb0687c3c0a83b00",
+      "normalizedSha256": "be9b488d42675e381f2077501d0282bcf075143c183310fd199bf6bcdcc3a7b5",
+      "screenOnlySha256": "1cff01db3ebff0a16f50bde06bc43d8d9882dd0e671f699b284e2e835ad0a686",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -778,12 +785,12 @@
       "title": "App端 · 32 新建专家向导",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "6c4002ce388e6d6122dfd7573b499a46fb258808abd9890711dcc3e5be686c0a",
-      "normalizedSha256": "5e95a7e233add8980c416c9b4a5736b824cfd1eaee09e9073e454997a7849682",
-      "screenOnlySha256": "519d4c5727bb806b3ad4e78490551eadae652891af65f8bb0206c260270a2938",
+      "rawSha256": "bf88ba49f38f9219c9ca418c9a60628818f9f5faf4c551894f311ac5550d32d7",
+      "normalizedSha256": "191ee49eeb098649a9ef53d6e21fd4cf64b1c48e3cd88f70acb465e9c97007d5",
+      "screenOnlySha256": "593a92e594d65bd0a9411ae09183626bfac5444d99730d3f79c5099da23e4da5",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -799,14 +806,14 @@
       "title": "App端 · 55 成果预览",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "57d299e4307f194ad2ff161daac3eec5f390d2ea2664c43331887d2e9ae0edde",
-      "normalizedSha256": "c33c8c5cc0677c916e2bc4da3e352d3787e764c30524ba514ba80eb5e272b8d5",
-      "screenOnlySha256": "2059903100a6cfd350d344b8eb80718b8169d5a765ab32a0135a66a2dd9dc9a6",
+      "rawSha256": "7676f09338e191ce4b3c15ed65236b50fb3ae0a0a682bfd82c338ff124010a2c",
+      "normalizedSha256": "6d838b7e4354dbaff68be771b8c2a04b262d74e6c46855a073da4e91da82e6a9",
+      "screenOnlySha256": "f13f66ee9125e86711c2373aa280a280743eeada2fc0f64a65b1dd2663d57ba3",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -820,12 +827,12 @@
       "title": "App端 · 33 专家资料与协作网络",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "603e2f55568ddbe87fdf6924c31edc1c3496d80570fce50fe610942b5366dcb9",
-      "normalizedSha256": "ee8de027428444c8e0eab68190f480be3432aae6ccfabdf06755733bccbbfd21",
-      "screenOnlySha256": "7ce0d32c3838fa10073f07485e698e448631d5eaab395ba0cd4453dfff7e4b93",
+      "rawSha256": "8b781ffb1db969fb258eb8cc7db59f6149a5827b71bdbc1ef8cabfb995da9e3e",
+      "normalizedSha256": "8e5b4f63bfeda9828ba03d86cdf59dcecc38bca0df12a204a9e0d48efdc386e9",
+      "screenOnlySha256": "3bb56abecc5028dd65f53ad858d2fb31696019482081a95469f810126222b15e",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -841,12 +848,12 @@
       "title": "App端 · 41 知识图谱",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "1f782fb3b6eed944f686339057b914013dad435da800f3d2b933e950c517f945",
-      "normalizedSha256": "e16d30d6dc51886201e403caf77857265254b7b2b3be3da231b8c9035f2ca9a2",
-      "screenOnlySha256": "cceff38e7a3b3334ef8e93a73d37e74906d816e2417c0479a21cc4c9904182e8",
+      "rawSha256": "cdaff0900703db01e77360282441771592e411b0d37087183d429b5765c33ec4",
+      "normalizedSha256": "20ef429908dbfa09166d3a875eb4e04c57efa7f869d0974089c9accb3cd27074",
+      "screenOnlySha256": "b847c04dcd488fa5f831913db258df5956caa89c686d4f3a3b86074efbe4f1b9",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -862,14 +869,14 @@
       "title": "App端 · 56 成果沉淀为自动化规则",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "5d9bd00db1560c7ab591d9f537fbb48e318788a6543020afc506f855132a3e09",
-      "normalizedSha256": "aee8ce510b416274ac1463b388f21d23a7f78ac50ae30502987d3191a91352c6",
-      "screenOnlySha256": "9bb5f7daeb95ec8afdeaad631275f09c7d666cc1b3b0a90780b6c461aa22158e",
+      "rawSha256": "8aacb7041b914b817fa4978b76ea5d2a9d9e02e13c1df5df6470387f600698bb",
+      "normalizedSha256": "377ad1307f81964fcd3eb5cbbc13ce25c1c35891c89ad9cad1df239fea2a6bd3",
+      "screenOnlySha256": "b7663e2adefd0596eb6124e378fd05fa8faf2ea43c17f8dde9ae03dac274506d",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -883,12 +890,12 @@
       "title": "App端 · 42 知识中心 › 授权范围",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "e5df67c1b38c587c07f2992814addd01d4e6ceae91c775def95253892a0266f6",
-      "normalizedSha256": "f70fb51ee2f5a44fdf4353dc2a06aac7a3403440c9bf04f2ba66c78d9919160d",
-      "screenOnlySha256": "b1b67c74b8924b33f5b75ce3cabcc1b4a9f35dc0f99dc9b136a95a0f50a63dbd",
+      "rawSha256": "500b494f3f1892e0787c032ede097621adf29ce109b50174ea68af560cf5b59d",
+      "normalizedSha256": "bcaafcb1277c572162450698f337bc0d5d82d5a492b43603a64f5b5dbfd52172",
+      "screenOnlySha256": "4c8b426b0c66910a5590be4cbe3c7045954a335edc560c9fd5200f56c58b3a2c",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -904,14 +911,14 @@
       "title": "App端 · 58 自动化运行历史与规则详情",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "0007e37d4f323b0d3c3a6a97cc897ae10c8e0f7ca8c1e7fb4d9c0fd0efba317c",
-      "normalizedSha256": "3cb75fa445ff76aadbba8db27b77798d36461d5aaff7f7b93fd206e687227a1e",
-      "screenOnlySha256": "49513561594cacf6f0e8c367e4542ea2dbb339b9c44be43020687a96258a2979",
+      "rawSha256": "b9293eb3839c9e64897bec6bad9c55e8808416c695f6a792d88f186b38d061a6",
+      "normalizedSha256": "a14c50d3e58ce3052e6063e58a9221898fff12bb1959a27aea7b6fa4c694a7d9",
+      "screenOnlySha256": "299247632732587d730d35a9f959b5dfeb4839a2635e378d890073c6c8c571bf",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -925,12 +932,12 @@
       "title": "App端 · 04 新任务模板库",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "3beff36bee660c4483c4f1c1dc619d823609597b3fcd5cae38afb5a33ad2c030",
-      "normalizedSha256": "b85469dadf85e91e3de5660f0d2735ab30ae66e7bab457288158b0fbf44a1828",
-      "screenOnlySha256": "de117082f8cf1271cd9b13f86c87879e24bf20e5bf2fcf3b5c858862a5bc7880",
+      "rawSha256": "15d4266d075c353fadd7dd82de29e277c961d8134cf1844f5798e69bb9d19143",
+      "normalizedSha256": "0938d83c0ec4cdf829022ee20a8d1054813bb38a7a06dbec3e0d996e43881535",
+      "screenOnlySha256": "b09625ad228f9db5cbc52661e4fd506905ba2f452339b1db855c0509d80699c1",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -946,12 +953,12 @@
       "title": "App端 · 69 多端登录与权限安全设置",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "47406a7acf015b84ff1750b1d653267b6888602f4a517c648adf208da6c6f58c",
-      "normalizedSha256": "f9dab0852efdfca0e6e4bf5680495854c438e3a86a49176e5345b83ea104f9db",
-      "screenOnlySha256": "f2182e69d0a813a1793451abeb2d9e7f1f03253e4c05445b97d0a14b2decd32b",
+      "rawSha256": "9c42e4355861bf7cd3cf71b415a54338bca6cec540c5b048d64afbc1d8115323",
+      "normalizedSha256": "c3c990a77838bec2ac5d9646c6428b2920ade4f453feb6a7049a3600ea84c1f7",
+      "screenOnlySha256": "e375c093301fa98414837928720edfb73722b31119ea1bd722f922e23d964603",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -967,12 +974,12 @@
       "title": "App端 · 70 设置 › 模型与推理偏好",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "0b28feeb1b87a135534934de3a38b9e4f37133875787a10166919318161323d4",
-      "normalizedSha256": "6de4b098ce3b29ba64a3051662969bc18b6332edac196ef8a8adac098eeac621",
-      "screenOnlySha256": "733bbf1ecbd3d0e41648df4a9a28838587995c04f0aca091102ab79a5e3df8fd",
+      "rawSha256": "63763ba612962583de20916e3edbd7af8fd0c0f6748bb4b5060cf9fb04c48ad9",
+      "normalizedSha256": "9fff6900ee1bb4391b892d4eee3d75a209822219f19adfa5d49ee27767634776",
+      "screenOnlySha256": "0f8eb874230e36b07a9a4c4a84e09f223a44ae4e3a91df298bc4ca7e78c060fb",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -988,12 +995,12 @@
       "title": "App端 · 71 设置 › 长期记忆管理",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "2f058ab7464ccaeba72a60a11aec1250f7707130e89868abb68b0951b9e4d626",
-      "normalizedSha256": "442623193e7a67e6b5732b3fd448751df6ac3ab42597c59a073514e42cdd7d27",
-      "screenOnlySha256": "3d11622d5ef3201ef984d7b06d99bacd1c0f7a5aa41e49e002827a5ba6b69f8e",
+      "rawSha256": "1f094e879c44bfac98ab6b3291b08c60b23573941134df862d3e7669bcf6eeea",
+      "normalizedSha256": "73448edb0c69640c82654793044af8403ba9fa9e771d207c873e30139c171dd8",
+      "screenOnlySha256": "6b60c5808eb4e6e1d38936bf0fed919860ff12efec7c21ed71b4ead31b2afa52",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1009,12 +1016,12 @@
       "title": "App端 · 72 设置 › 快捷键配置",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "02e8116b44f27ab65fc44b8dfc2cba7a14f08f8a3fca722fa210f9116609fb64",
-      "normalizedSha256": "03edb2ebd4ab909332ddd3c6893a54476d7ce217abd9f9bd84378723306dc5f0",
-      "screenOnlySha256": "cdfd353469f4ae37b4eaec6d1fbdb60ebb0a62f1a462c57fd7039098970bd0a0",
+      "rawSha256": "156230068815ad82052aaf051bd226db1eba77277d260989792cb8810bd8f9a0",
+      "normalizedSha256": "a9b7c11441079caa42c0a2fd8cc857f489778637fa8262bd6cee7cd0b505f75a",
+      "screenOnlySha256": "5e8a681ded4446fa4df2de56bf93a6340712c699eeadf86cb3afe9f6c2792ac5",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1030,12 +1037,12 @@
       "title": "App端 · 73 设置 › 帮助与诊断",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "deea7d4a8d96c83f32999c96608331043ad4a981480bbbca8558d2aac5f9640a",
-      "normalizedSha256": "eee2fb6a970a3d9f839f9fa0d9e542085193692268838a45e5e63f53d5406af3",
-      "screenOnlySha256": "3874a821064b4b0444f375027c2fcceef40809275b047882ffa830a3b5e67be7",
+      "rawSha256": "988cb28437607ec3ff98f3101e2ab7a37030e4aaf65770334f104932528a9494",
+      "normalizedSha256": "cabab161991f65d3e347137fa06f56420e556301bd3d309790782429f72de23f",
+      "screenOnlySha256": "014767bc2d5865f80ee47b31400fbe97f37ecca65f6dff73c35f66ab02a1ccc4",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1051,12 +1058,12 @@
       "title": "App端 · 74 设置 › 个人资料（左下角账号直达）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "56c7583cf6e2a107ee501af2da41d75750e6a21e1b7146b832dce50d35ef10ac",
-      "normalizedSha256": "bf717040706ae84be58c5d4b9d52e17853d21f9d56c53e8f34c119dbbe35725d",
-      "screenOnlySha256": "9da0a658760699a0bd985bcae3892467ae922e6e7b91f9b5cd55356984dd36b4",
+      "rawSha256": "b786c1496bc36be54fca5f0bad6873cf223e9368c285a9a924c33a32f15263ef",
+      "normalizedSha256": "cc7ba8812acd8614ffb337156eabe75c87b73ed8db1605267a609d44bed50de7",
+      "screenOnlySha256": "d1f95fd0e1dd1c79a54546f1a8008617e449681f3acd4c8955154dab763cf08b",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1072,12 +1079,12 @@
       "title": "App端 · 25b 侧栏左下角实时用量浮层",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "648141f3fc3f99a3585efe27d50b3803c865350eb104fd0c1e185733c2256a62",
-      "normalizedSha256": "a271e488c47662e55639deb7e971fc095a09a0bdb790b9ecc54d5b88ef6eda30",
-      "screenOnlySha256": "a0f6c44213021c5b5e950a486e21a09079739116a52d6b495ec771e2b93b3767",
+      "rawSha256": "16db3f624722d5d6fdf151c1aa39cf04da8f2a1730bfcd45e15456a527c76329",
+      "normalizedSha256": "956433539af4f723d9447a55920462318a888659dbebf594478cd55eda8a9f52",
+      "screenOnlySha256": "83c36d4608c0297cbbecd4007e6f7ff18ffbc187587d88e3e20de82ddfcad5ec",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1093,12 +1100,12 @@
       "title": "App端 · 75 设置 › 通知与勿扰",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "1181fa9977bf5d14d7447eeed0a80661dc3beb14eba638560245890bdb7c6cd8",
-      "normalizedSha256": "3addfaf6356d636fde7afff9bc8c19e224de6d23e6511fc0fee3410ba17ebf4d",
-      "screenOnlySha256": "7506c62fd2e54b0ffb232fe4362cf33d5f5dc06535823acc75dbff863a7d01d4",
+      "rawSha256": "c9f7fef2285f97f5e17d3564afb65b3afa2bb792c12b47f019e78133e80b5292",
+      "normalizedSha256": "fac8e6af9cca26fd043532290d6c716085dd5db093f78e02264933cd2279b1b6",
+      "screenOnlySha256": "4d02312f037575426d1d083233bdaa9d6f55213c3dece409c22accab7ec28db3",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1114,14 +1121,14 @@
       "title": "App端 · A07c 会话 ActionDock 高危审批与澄清提问态",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "2502efb507f6634414a2f6b80dfc70429a484806d891146e68a34bce4819bcfd",
-      "normalizedSha256": "877af608a3d2981323f39333c5f6053e5638009be95297e8054c083545eeea0a",
-      "screenOnlySha256": "16fbd417b331ebf0a78e78f861384fed2eac86ed1a2e42821b489971c9f9ecf1",
+      "rawSha256": "55bce31bfcda3b413e7686ca121cee62435917d7b8d662b4167c21ea9103bfc1",
+      "normalizedSha256": "6fe27baaf053159fb8bf54db651cae3d2b63bca794f2960f199088ba7d09c175",
+      "screenOnlySha256": "3b0b2335cdc4a46edab5dcb8e3fa8099a6673fe4196857d039ddd184b00cfa2c",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -1135,12 +1142,12 @@
       "title": "App端 · A06 会话 Plan Card 计划与步骤编辑态",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "99e0f874f2564c37ce9f35dc577fc0b5632978689e027cde95235211ccccf5e8",
-      "normalizedSha256": "4f16ea80165450532e0eaa85b101d17975bd03f411d7a202eedb0a0b12eae6d1",
-      "screenOnlySha256": "89f4a0907cf874666f448a266c3526b005fc6991e5252b6737b9d4ba181a8b9c",
+      "rawSha256": "0972e9538fcd2e66a891acad51cca4752f432e347aee7a6ba867469759bcb68d",
+      "normalizedSha256": "04fb5dfb29a8dbcb1ea2b900fdf05524ffdc0cf2c7a6834f29abb3c9ef863ab4",
+      "screenOnlySha256": "50e5107774b17202a4bcf280c047c2ec0ed8b4d2f969acfdc5ebd5086221dfe4",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1156,14 +1163,14 @@
       "title": "App端 · A10a 会话 Side-Chat 侧边追问抽屉",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "285a885d79f939106d11633c1210001b9d8990d09a1474c43e091b91aef836f9",
-      "normalizedSha256": "4c6cb58b5d73f1675d41a1318cd922a3b3f24ce292feba68336383c4c3ff0cae",
-      "screenOnlySha256": "d4cbf9494ca663f70d646c0aed8234cc4c9b2875afd2863ca853ca9f3b6afca7",
+      "rawSha256": "7de33894d9ae467fc1152e58a011ab4d27cac1962daba3f1e92c3f633a4bd9c2",
+      "normalizedSha256": "6cfbda3881b5da6b5dd6eb91f8a550ee7bb0e90cd077dcf2729ca3bebf24227d",
+      "screenOnlySha256": "32f4d0afa314767cc6c28cefc0c6dbab7fafe700678c9dde86efc9dfe8aba631",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -1177,12 +1184,12 @@
       "title": "App端 · 76 设置 › 工具目录",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "02f56816003cc1da284b81e4f9d0547011ccccb454b0faa59a009eb91410e6d9",
-      "normalizedSha256": "d7bc5ce54c4efa161e3ec9355f8100277f09fe69f8604bc5165c147433d83e59",
-      "screenOnlySha256": "b3be113520f92325e7e3aeb713280df344e5f79523e24bb3c84febf52de9bdd9",
+      "rawSha256": "4ab86725971ed69b22ac8e1b98962bf2c7f74169936c53f95333d3041901efd7",
+      "normalizedSha256": "47178a4d9158403682cb72fe301d868e539dd7ec3e8a9e3956f0ce5fe771f51b",
+      "screenOnlySha256": "6ae073d81e5ae9f8a03d05ec1a1d21921d627da150f7cf912118b157ea91f7bd",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1198,12 +1205,12 @@
       "title": "App端 · 78 设置 › 关于 Sage 与更新",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "e59e98714bddd3f6b5914fd24aad2127b33d6e0cc5ce3fedc62d43e78d5cf16d",
-      "normalizedSha256": "5effb65c36dcc766a34ff6686ad7e85efa2be615f45f434fc88da303901ebe93",
-      "screenOnlySha256": "172fea85340e62167ec1fdec057f08daf804b047af101199357b1ef08a5a42d4",
+      "rawSha256": "cb125944ef3d1d25b7d7b86cfd6a7b11eac0e92b076b5db17a759570d4d0c321",
+      "normalizedSha256": "7637dac9aac8a1fdec97fc5623b465dcb6294bbe1464ccdb9c6edd0ea629db42",
+      "screenOnlySha256": "6391d46ea976b68c85b5d62a761eb04aeca830bebc2d7558c3f547490fc70ae4",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1219,12 +1226,12 @@
       "title": "App端 · 79 设置 › 企业成员与角色",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "28e133ee1f3fc3caf827f07caad3c26c0048a30f24028aea6e121633828d8308",
-      "normalizedSha256": "3256a82596199454cdb6caece675cc99772da7b7e2347fceb5156091a02954a3",
-      "screenOnlySha256": "345c212875f310eff823a4ecd13ec3e859070b41baf7e6a773d30b4d5cba16ee",
+      "rawSha256": "5f752d0a4c46b1294eadab5d41c48657be8a996a709852af7cf41ef476b1f68d",
+      "normalizedSha256": "0b44be9dd0acdb1f4e261fa2b884721cf1649da2955c05400bf0fe10066029b0",
+      "screenOnlySha256": "d68d3666bf583681cb8b302c3c104b3e24dde2b2315d39a3009cb9ca27c42ebc",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1240,12 +1247,12 @@
       "title": "App端 · 80 设置 › 企业额度分配",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "c82ef63ce25bdeb1f222c2723fdad82e3ea99ab8fff666c1a1fc4551d9292718",
-      "normalizedSha256": "de9242ce8cf7f851f638896d972753b632aec10e4ccefb651733e5ce5300e372",
-      "screenOnlySha256": "d2577698d71b1fbf84466fa7a203abc482d85d2cd8d53a780183d777ac36d389",
+      "rawSha256": "52dd82734cf1422ed2b150c9fdf0c6962361ae2e3818da327840cfcc5a83c4eb",
+      "normalizedSha256": "f63821233f4c83be3b5380fe95e63f669f513c7763738517d69ac8803fb36781",
+      "screenOnlySha256": "e578ca8a72ee5b18b6171102ff364c7856c3aadd180f8b8abf559805f55e681d",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1261,12 +1268,12 @@
       "title": "App端 · 81 设置 › 成员离职与资产交接",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "cfad86fdecee8a2f58e24225011e063929172d21f9b60602f3d064808215e6d2",
-      "normalizedSha256": "7fb2faa64a8f347cfac071840a1656c0e9bdc541c8a435849f802adfb155cca2",
-      "screenOnlySha256": "7c9a69eacae64e2e2adda1c03f74e6d7a877a46852c30b96831bc8415cb1aa7c",
+      "rawSha256": "065e0b601c76edb7b52da4090826f7c97c92f84b08b0ff87bf911804d4ba9862",
+      "normalizedSha256": "8a91fd0ffc89f6e2ca8a7c544592d8ac09c1d1798f73d0aa1909bec951c5dde3",
+      "screenOnlySha256": "887ef5def2c39a48a979cba5ebf6909abbedea81992a0191edce00155e7e1d80",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1282,14 +1289,14 @@
       "title": "App端 · A07d 会话多专家并行子运行态",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "976405391911ddf4706986f5f3484914417e73b1d2f045560eff38a36b45a37c",
-      "normalizedSha256": "1f4108f0d31e672973b3f4238ca69797ec0e1dae074a3ade49fae07e8467a56a",
-      "screenOnlySha256": "d3d20c506e27859a35a8818269577d24c54019b26e3dd96bc6dc62faa5fa07ee",
+      "rawSha256": "5d2581b2f9f2bc4a435af1212e94c61a554951a28b3da8dcfabceeddb768b8d8",
+      "normalizedSha256": "1bc82448d65dff34c8db1f6ef6e7760a925277a9275031e6aa9f45a8eb3ea3d1",
+      "screenOnlySha256": "3c009281bd17f33ca60133e0aeb32fe296668dd7f2e36c006f4f0b377e47cfa2",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -1303,14 +1310,14 @@
       "title": "App端 · A04b Composer 斜杠命令与高阶参数浮层",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "3cbeac8be44f4d588efa1ceb121581f69ab4a77ed4ba42fdf076a8e2b1747a08",
-      "normalizedSha256": "5029e527a93198308a6d73b2c7bdf7745d9481b74b6c08fc57d8befb49f7e96f",
-      "screenOnlySha256": "0ec0daace0a52c04fc0defcda31e45a572546e1cd5fb8df47b0c7517f7a5be4e",
+      "rawSha256": "8cd37f29a1cb390167a7ae8121b5c0bc92d59f5f3f87da65d38dfc0d7386bbbd",
+      "normalizedSha256": "343f915a3a893d75fe25e70b76635c1ef0e2427beefeb9f6c3b42b02e8f4a9d0",
+      "screenOnlySha256": "8fd88497ecfa91e1dc244fd29540255ef85af28662651a74a14263eddcf12e44",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -1324,12 +1331,12 @@
       "title": "App端 · A11 会话伴生浏览器实时预览面板",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "0d28037f624d5ee099c5c0c20bc615a3e24df3769949c6c642a800c353f995a5",
-      "normalizedSha256": "c73b4c01b758b0f633be62736e8b5c49a5fe80acec110c3ad967b06420bbd8d0",
-      "screenOnlySha256": "f3c68254687c76a25ea085cb49fb19dc280956d15a9ec335259089cfcf5849ce",
+      "rawSha256": "4d80e22bdb89eac307cedc9d66a94e3930d33fa158d207f9ea7a6809ea972763",
+      "normalizedSha256": "1d7affd34ad9a37be96a8fcd5eedf3d0db9fa13426073fe9fbf829fd47b4c8f9",
+      "screenOnlySha256": "51c2b0dd87389f453b2a48a0b27ed3e20ae374e6183b763fbe85201ece01770f",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1345,12 +1352,12 @@
       "title": "App端 · 15b 全部任务列表",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "9dca86bd5b294fce9b7f667fc802aead43ac4a439d2704f06d40e198e33b7287",
-      "normalizedSha256": "b5caafb885dd8384180067f192819f6a545ee10bdbb6193e0e4687783eabd16f",
-      "screenOnlySha256": "7099a21fe56dadff5d4c334739093e50f0c527c0f231e81dd4354e7d2d56cfa6",
+      "rawSha256": "57c4fd365383515ad943edac2a7e4ba8bbb0bf89f2b393853805202b08057db4",
+      "normalizedSha256": "374800d851e5e88bd0c24b832bc96fb5198804335fde44a60ce03bb7748aa912",
+      "screenOnlySha256": "fd2fa709fdbdb1af6ba0ad57623e5f20b878f139ef88351f2dc428726918eb2c",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1366,12 +1373,12 @@
       "title": "App端 · 28 专家团队",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "b944a67f99ee7fd9993099ff0508fa447651f300a5df0bce05ca0be53d2faa6e",
-      "normalizedSha256": "7b22dfb8e36d0e4c30363f166295acabc0a8429cfe9e3c293a112cb048c630ee",
-      "screenOnlySha256": "25956ef338c08130e2d2d8b2fccdded4fbba7d7101630ec4c4b2ea0650b8ac92",
+      "rawSha256": "095df63c7be5c1c6245fddb777034cd5468ed4625e88fba4eb24ca8a7f34f7b6",
+      "normalizedSha256": "cd84f93c27e8b3c5f26b851b386377dff204f27fda494f6c6fdfae26ae77ce63",
+      "screenOnlySha256": "ad815a11173e1284603b7137cc8807c43a8b4c4de5c88bef8d7fcdbd665608ff",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1387,12 +1394,12 @@
       "title": "App端 · 16b 工作区详情与规则编辑",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "f0cc69435c5e93df4a8b46f5aab8437e3dfeb44c2ef7b5164d7f2237a5061bde",
-      "normalizedSha256": "7ef15f62cccbc4440d80a3b0da4d3473e20aea5427446a393bcb98b7331ad0b4",
-      "screenOnlySha256": "d548400dfc329a80537bcdde7bd39f457738fe8d8d95b550f01916c393b41e8e",
+      "rawSha256": "150299d10a199058466b4b1289a04d8fbabb3cb3bf88546c1e15ae49dd255343",
+      "normalizedSha256": "786f5968066c09198ae06cfb2666a0429279d2cda74ae5ef4fb9ad72f47d5c08",
+      "screenOnlySha256": "4db8d069bd11e68e9127e79a7bb0d767a7f6f56ca07e23004adc64ca559b5f3d",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1408,12 +1415,12 @@
       "title": "App端 · 48b 收件渠道配置抽屉（飞书/企微/文件通道）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "4f79f3ca93d3e6b96dabfc28f9df2edd01b976ce5d4c0f5695a954c5f34c452f",
-      "normalizedSha256": "d9bea6ebf10df4190c53771c6c77397c60071b089d221542701b46c4cd7a2769",
-      "screenOnlySha256": "bbd43fb44f354084f910189d7db23529a2f8a6b1382becf9d78171f1745f2a15",
+      "rawSha256": "2935370eb2a0e8c78e432d0fabb0190f68bd6d63a5eccc3737c16aafc926aaf6",
+      "normalizedSha256": "a6c40adf54c2a6217412ebd034aa08b99e11aeed5f95424aec6c7ad5fb4f133c",
+      "screenOnlySha256": "1014269e660bff8f4d0398e4ad299c173f029a0010131c702e2e3130d8d2372a",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1429,12 +1436,12 @@
       "title": "App端 · 98b 深色模式 ActionDock 高危审批",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "598ae2641c2da4907f57d1d1d89a711cec0b025ea061554d30dac425455b1867",
-      "normalizedSha256": "c935be1655b70b4291e4c23ff07a610b6dda222a7ac392f236624c6b73f0e3f9",
-      "screenOnlySha256": "f38a5cdf2b105b16cc0bb8f5e52d6b0f142e3eea0182fec6f8a9194c749b7f03",
+      "rawSha256": "9b6ba974ee130207099d3602f4d3befa5c971910a69d94a864f190bb0e8ea4f9",
+      "normalizedSha256": "716b71dc37f2b497c3cbc42333abcc8848c3d9e85271cf0045cef9637c5d6759",
+      "screenOnlySha256": "10b2308a3230e662b95bae47f7112965256978f03fea9581d36591aaf0d131a7",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1450,12 +1457,12 @@
       "title": "App端 · 99 深色模式设置 › 个人资料与用量",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "b0eeba876d4bea89cdcd2412c0ede698f3a1236268e19f197ee9eb0fef3d578e",
-      "normalizedSha256": "cfbf1faa5101c324449f0da53f1bc56c1bd06bbce6cf665416a62a243f284696",
-      "screenOnlySha256": "3773fef881a28f4c08cc79a9c5d902937bed1e5fa3a279e2a24230ae4f998519",
+      "rawSha256": "0dfdef3d58bc386a82412b1201f6b39ae1fc44e3f1b18e171dd4b1ecce7ab6b0",
+      "normalizedSha256": "9072c0674a485b2ac6e41b4c9c8834d4f80869b10d9c4506bc12efa59fe65ac9",
+      "screenOnlySha256": "c7d83f3ef9d29fa5c1d0d43e17085baa79dee94930f9d0656ea95e5af9043058",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1474,9 +1481,9 @@
         "height": 900
       },
       "deviceType": "TABLET",
-      "rawSha256": "039927839a56e4ebbc1bfbdf017b66d2f18ab5397d603cac4f0dd4c5255b5895",
-      "normalizedSha256": "cba9cfd267c9532c3d334fea063ae3d38d525d1961c69f97d82e69d4fdde9f0f",
-      "screenOnlySha256": "80d8c55275015e9f309ef2c9dcb6c95b6f90a46d0a139a416a7976a282112881",
+      "rawSha256": "9f292105c2fbcef813e21b61a15e89e0e8b130549435b7268b095040c6109535",
+      "normalizedSha256": "de62e50eef3a4ba73faa6d480877e8b5b4568301989a921fb09a1196e6a3ab18",
+      "screenOnlySha256": "ba53dc7b7d613f44af7a4230902ffdede89f0e42333b35b4be11e30b4363e0cd",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1495,9 +1502,9 @@
         "height": 900
       },
       "deviceType": "TABLET",
-      "rawSha256": "066e5f78572311368a1351dab60f58da8bdca7fbb277258d1160993b11c6d77c",
-      "normalizedSha256": "102ae473ed808c260ff5be572f947d23e830aee44699144bb4d0045ef3ee6436",
-      "screenOnlySha256": "ee596e5153e68cb8858b3a2bdaf4a9be72ca0429388ea3581738ea754fc9b191",
+      "rawSha256": "b09b86831ab54f7917edda4f3fe96c04972ba00e5aa03667c8e8c5cf826032a8",
+      "normalizedSha256": "eab1d14636689f7f980cd20e025ad6d9b475cb2a2be6d1f87d7667e91872b700",
+      "screenOnlySha256": "40393560b86ff451f5546328bcd446e0accd3213d8d3e06316cfe08d4cec36b4",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1513,12 +1520,12 @@
       "title": "App端 · T01 主题对照 › 标准 · 稳重 (sage)",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "29e92d16a1eb06c85d225764d8786c858610012c9c346b9f9c5b37047e4b9d59",
-      "normalizedSha256": "157901562f73c6f53e613766adc1038ed4871301a112536e872e64f64badf3d2",
-      "screenOnlySha256": "3f410452b369870cf8beec8f660b69769e1e8237b416a6b9418f3dcd45bea634",
+      "rawSha256": "e561c8afdbdd140840e05d386cfa1a904a2eaa50b50efdeffeab0aa5eaf5718c",
+      "normalizedSha256": "a701e39b8b73c1d9404c47631358e2a3cab756b68ab082a07cfec7fdc274c176",
+      "screenOnlySha256": "ad6286411c64c0fca3ca0791bc3e1c650fedfe6eed131eff7ebe641123866dca",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1534,12 +1541,12 @@
       "title": "App端 · T02 主题对照 › 新锐 · 电光 (sharp-electric)",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "4cc894510a442ef642e0db1740b00ec6adcf37d1931ac2246fd45446c5166a37",
-      "normalizedSha256": "55251e9b8f64bcbe52825d90af3675da76f1b854288ec9d3b8cf0f1745cdea9e",
-      "screenOnlySha256": "907fed851ad0ce6ea87d54e71c2289660b2affd8f8c3d4d4ce7d87c455b7bd1f",
+      "rawSha256": "860ee584972e1f1c6676898dc80dbfa1459272ce13a13a5e9ba0ccd08e53c305",
+      "normalizedSha256": "5ddeaed09f6075be261fad88c4579041301df1f7af28f71335f8f650cde59a9e",
+      "screenOnlySha256": "ef64b2d9f25a8030222116d39aec8130ea970356de1ef90f2dc9b98904540c13",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1555,12 +1562,12 @@
       "title": "App端 · T03 主题对照 › 舒适 · 易读 (comfortable-legible)",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "e4ed33f81fbcd9e38f290b95ca824af1f34c5f23600a80f63ccddcc13a6f04dc",
-      "normalizedSha256": "0433b195bef303d6938843848b1a983c7ea075a1ca6e80559823075daf55d7a9",
-      "screenOnlySha256": "b6930149da70302210c57ddb8ae1fbaf440b8bb1ab7f13479d383c11005ce2de",
+      "rawSha256": "fabd85e0a301febf00e9a11a355dd580b659937f0e8c3e5ff81a1984c308839a",
+      "normalizedSha256": "b3b9add7cf699c9bbd61077454456ac85e7f5b4a06c9e8d920357061e4f493f3",
+      "screenOnlySha256": "a87105f99668d52ead2fc2f83427a8464638014df42b6575c768c1fbfeb356f1",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1576,12 +1583,12 @@
       "title": "App端 · T04 主题对照 › 极简 · 专注 (minimal-focus)",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "e8c03fa5a7bdf50a0718837083913e245df6ab8a4fbac56df97a0a872731fcdc",
-      "normalizedSha256": "046a70b4db480741f13007fccb4e879791db16bad336f319cff384304138eba6",
-      "screenOnlySha256": "2aa3e335d9cd8c26e9d6321caad98fac5316867dd17fa5c162795836804961e3",
+      "rawSha256": "3a288355a4d6d77ac587c2176c8259e162f33af36c082181a20b422c8275253d",
+      "normalizedSha256": "88b1df05a3e54deaf01fff510492dfc7e4f7c635e8779c6bfe03cbcd56cb5322",
+      "screenOnlySha256": "44b92dffc019e7cdde9a5cc177397dc9439d43f12f2492b55444f8f6d9edfc02",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1597,12 +1604,12 @@
       "title": "App端 · T05 动态字号 › 超大号 (x-large 13–34px)",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "ec5ca8bc7c69d2b9c185bc402b9fb4908a3f70bac7908e8eef836cc20ecaf5dc",
-      "normalizedSha256": "eacd541616b7e6cc326b24f01ccabef808e05151c8382ff31fc8a3e91ff1c69d",
-      "screenOnlySha256": "b75554714158e9387846e58b929329e7470353794b33590d2f7598bd1e8db8e4",
+      "rawSha256": "208d0f3d4d55bdb9e07c27c02d393c42258a69e3d40810408644d06ea2bacb6a",
+      "normalizedSha256": "f7bcd8eb0f7f9f5bacb6f25de5783c52e44b4617df0f12d7cedf515797c8a5a0",
+      "screenOnlySha256": "cc5b79d0493b7ae1d8c368b40db7c94357068ed992e8a4e262602e8d34686aee",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1618,12 +1625,12 @@
       "title": "App端 · T06 深色对照 › 标准 · 稳重 (sage dark)",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "10286165f2ed6bc43add1f09c18ad1d1cfceca4f241d6be78a8751bea3a91aed",
-      "normalizedSha256": "deadbb8a3a06b8bbad950f1e5010f0b49100c0211aba22a99f87f2ddc6656993",
-      "screenOnlySha256": "8a42c26c228ea33e04f23a766962e4dd9f415bbf9178397aa3230a29fe77c606",
+      "rawSha256": "dcb41e3e21beb390e6d7f76ff060605592c64b2f7bdac30e3d241670bdf946f4",
+      "normalizedSha256": "2bfb0ed204a0a3a1db32aa50a0d4d767e503402239a28ccaadb4369bdaf66b3c",
+      "screenOnlySha256": "4b9b1e46a9c59eda4852517dab564cfb1bab99a8d9ffda313aa742261cef7843",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1639,12 +1646,12 @@
       "title": "App端 · T07 深色对照 › 新锐 · 电光 (sharp-electric dark)",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "67a3aeccbf32650be620ad903ee47b1a287b3d16105ad861e2ee67c1eeae6725",
-      "normalizedSha256": "be8a83bacb73ca1204f405129f86316b133301b1b60eea8bdb581c2bb3e67027",
-      "screenOnlySha256": "f720a147112072739144a4b502d4a6e1b36d7a8c013bfe5fdd2a002afabb0607",
+      "rawSha256": "9b77af64f51697aab9584c5c6878e2bf924e2fbccb8884a3ddcad0bbb594b001",
+      "normalizedSha256": "403e1de150bd64e0490ca05b40c5fab14af92d78b9ca7f4ef74e68b3315ea2f4",
+      "screenOnlySha256": "740345b58e5d245746504a837c74765a2e762ebba2b79c981f01525e425ec470",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1660,12 +1667,12 @@
       "title": "App端 · T08 深色对照 › 舒适 · 易读 (comfortable-legible dark)",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "169087ba21f04e583e4e5947d83081986c4944164758b704288db3a378664663",
-      "normalizedSha256": "f32c1a5a1f28e7c341936b8e7f2bf68af1dbc89b735b2a72a1940932e81ce245",
-      "screenOnlySha256": "5dc5456451017b826b9d03934eb14925db488d8f1f95a95e55271676eec6a980",
+      "rawSha256": "0bd936f2e54a415b595f6f2ed2ad1ec860e151cbc87995c355dbb1ab8136bdea",
+      "normalizedSha256": "d742635c9a6ac8ed1200fcf9e4df08f8adf86b89ac979e488729eac76fe37aa8",
+      "screenOnlySha256": "0276b847b802f039a6b9fc5ad66e584e516220efa4a874ba75ce854c9e1d7626",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1681,12 +1688,12 @@
       "title": "App端 · T09 深色对照 › 极简 · 专注 (minimal-focus dark)",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "0abf6f3857c42a597d569fc7932748bebd86535a3129d49c8442692beb319edd",
-      "normalizedSha256": "9d8f51e16a84b273dd17bf03005d9b893ddd2aa8f867e3a116b295ee058a63cb",
-      "screenOnlySha256": "c43cfdd9aa43ea449d7a7ac28586da7464bb6c0d9dd70108298426715ff098e0",
+      "rawSha256": "216a6eb8916cfadd881e6f0fe9e4032bf43a0d7101366ec3e701c905dafea979",
+      "normalizedSha256": "01356c73fbd758bc6d265f462ec21c73d627c82428b8aaa76c99af005d52dbb9",
+      "screenOnlySha256": "cb8bd05c3de1b3ca1d0a5d88a815afb122014453bdee72a2af8f08bbb64ff965",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1702,12 +1709,12 @@
       "title": "App端 · A12 会话断网只读、未落盘保底与重试态",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "ee5f7c20e83db11d761eea2ac257e5c637019fd148d62dbc63e78d44c0b4a24a",
-      "normalizedSha256": "e72849cf545fb7b253848704533cf8ff4068fce00bde8a3c6b4ed6f9ca7d3fc6",
-      "screenOnlySha256": "4f513f918b52ac834447e23aff8ef6eaf4831017fbcc6fd7bbc6ada3bbb84ede",
+      "rawSha256": "82e0e4c2f5b1feaef02a609b2fd9ef77c06d883b1a5db9d3cfe19ab27a7de84b",
+      "normalizedSha256": "e0b59eaaa6a84f1017437564dc2590013e16b3265609c929346c7a17307ecfa1",
+      "screenOnlySha256": "e14e30dca2abfd15d35f4b921e61274aa3f02b0fe07d5e35eb57cbb43930dc6f",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1722,15 +1729,15 @@
       "screenId": "node_6358413986448849587",
       "title": "Sage 2.7 导航栏、交互控件与主题矩阵规范",
       "viewport": {
-        "width": 1280,
-        "height": 1024
+        "width": 1440,
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "a683d1e5ff8d94b7d257c40a8ac0bae45262ebae04b61e24d20cbe49fd1650b4",
-      "normalizedSha256": "8e7731ded1356c0c8909f5cfa9c45cd481f9ac54d789dfb81e9ecb752d281a5e",
-      "screenOnlySha256": "1738eb07893b80c6198561efb474f2846abdd4088a53b50dc0c51c703cb8022e",
+      "rawSha256": "ae47472869b6cf9cce3448a737e7fec5ffed7bb12fdfe7f293c112dd43c7e2a6",
+      "normalizedSha256": "cd450866a7e33adbf07473cffdcb7a2bf4e67caef5a4a9df2b3ae9d194c6d136",
+      "screenOnlySha256": "02c51a92ac44efbed3841df535a259105939cf111edc44c8210b077fbe84d89b",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -1744,14 +1751,14 @@
       "title": "App端 · A20 扩展管理 › 市场 › 扩展包",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "4293601573c2fbea691ac3c6cf5eed7af8174fb3a5421f8ba3f0e3dd200dd5b1",
-      "normalizedSha256": "d80c4a74e267d62764f258f4cf6fb41ea3ba9e504baf5141c5318cc228537509",
-      "screenOnlySha256": "e75dd2b521c3377bd25755199326c261930da52d8ff699fafcef41203a63858e",
+      "rawSha256": "0d4d56ab38f91fab6afa5b1141b8fed9dd1ce3fe0f4c4f058d17893dcbbc5707",
+      "normalizedSha256": "2ca5e0d6a57479b1c97d9b2d2c7ef30c8da9be789ada7261d817e9bd4de1c97b",
+      "screenOnlySha256": "231d4f9d1a04e1c483bbb6ad324064d43bb7b6b03bc6043727cb496cbc99db08",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -1765,14 +1772,14 @@
       "title": "App端 · A21 市场扩展包详情抽屉（未安装）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "a63f53c0e1a5fe75965892e1c45a672390af36831dfa5ba3511b11a2f90eb6c1",
-      "normalizedSha256": "f91cf5515cedfd1c5c61628481996baa06f5c293818e4bda7ea2bb55f110e10e",
-      "screenOnlySha256": "159aec21c66010df0e9360d1805b08a874abc844f6fdcf4afc360d9db8e02b65",
+      "rawSha256": "afda710e6688cbe7e2513e20c4f969f46e7f40614f2ce754b5c84d45d568e508",
+      "normalizedSha256": "dce55b0026ad5a362037a7b2e1ef3341cdd897713e95b126ee0ac3ca8a0b9a44",
+      "screenOnlySha256": "f8d9f903be319ffddd26dbdea04af7e8e3e33ab1afb045da49ea0482e8f00ba1",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -1786,12 +1793,12 @@
       "title": "App端 · 14 本月额度已用完",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "3651e9b3584ec8439a2a3964af00a402435a2e8dc747ebb69718fd88b2ca22e2",
-      "normalizedSha256": "163b7cb99a00413bf880bae66c8604d7aa0b9207392ab11e877bf3de3bd86403",
-      "screenOnlySha256": "ed873e8eca46fd4e3be45df1bfc1c96e803024e5f539a5515571dc1aab509abc",
+      "rawSha256": "c4d1cfdbeab4c97beb7f24aacd3c65e642ed41a817a06be0361ff804b935a7b2",
+      "normalizedSha256": "7b0d1308ff1f427356556a108486cd03bf114efdf1d777481d30b81c99878fa0",
+      "screenOnlySha256": "9bb3dc1706a0881afa4a67827410b3191f97ebf6eb1a694f2059e50e18ea4925",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1807,12 +1814,12 @@
       "title": "App端 · 23 内容审核结果卡",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "f96e082ad8ea6389f6247df935f17dd7e4f24bfff185deded3b1a3935ca240b6",
-      "normalizedSha256": "f921df784063b34abef8550d9dbe177431f617604723203eb4a639ca8483a6a7",
-      "screenOnlySha256": "fac9d60aa8465cdb6d892c565cfd2d3679ea8427fb5a7f170f3b9f43d92962dd",
+      "rawSha256": "7542ea71397155a0e71299da053b26d131733a7d35726ebcd9def9566bfea8b5",
+      "normalizedSha256": "5d62e9a7f5791c059a04915312ffab7e9f268d8bbc6b1058a32ec1b937872801",
+      "screenOnlySha256": "c5075d23afd74c91107dc4f9c66cb997820c6299a86901507e9dbbe2e2d2ccf2",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1828,12 +1835,12 @@
       "title": "App端 · 45 技能详情抽屉",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "0111fcd1e3b920f4e0ae2aeb6a816a67b3444bbe1cd438228d1d6e874aa757f6",
-      "normalizedSha256": "794c3e87be397ebb71183222ac275a9bce69bfeeeb17bf8b5400c8ba2120d08a",
-      "screenOnlySha256": "67ca4241386820031c6e78c5da76d246df59218a740e5f635f3659460e862b1e",
+      "rawSha256": "dc88a6c975e2a0391dfb9fe52ab4db769c9536538921dccba18614beca0d13c1",
+      "normalizedSha256": "df3763822e55c9cf34b14e447668ce6e623b8bfabfef3d8ad696603faf40b1e1",
+      "screenOnlySha256": "f8151d16a60bdc5797fb4732e6a86edbf3023a2692ea775199ee3eb2f4bf73d9",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1849,12 +1856,12 @@
       "title": "App端 · 65 加购（跳转官网）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "1f76a8612ca10e4bfa8858352563c13459b3f4f66710f57f3bd26c7831abfa51",
-      "normalizedSha256": "9fcf7940a6d7d66e8a7d704ef2caaecde771afe38fa4c712962a9b9e401d61e9",
-      "screenOnlySha256": "afadb79efdf43446797f367f3d56d7350846f88597fab5e898285937ea870733",
+      "rawSha256": "dc575f38d49b843a5068a1119163f7d1d333ab7398a41527a1e5a958255fbdc8",
+      "normalizedSha256": "8927094b7f4fef252d4f0c68bf6891944bd631c9b0c6bfdc79d1c5dc33eefbce",
+      "screenOnlySha256": "102b12baf3957809ef507ec72833366d1125ef220dbdbaea708388ef43045b3e",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1870,12 +1877,12 @@
       "title": "App端 · 82 确认弹窗与撤销提示条",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "b8ed5e683d2a751664ed384b8be45a8054e52569d59ab9738a5c170969e54dd0",
-      "normalizedSha256": "01534d70a9039398134e9d0025a487382cb9221f27ca4980fbb7af7256654c5b",
-      "screenOnlySha256": "5a32ab55a09decb8b923d0b1d46111aee6e7ef3def99d88ffdc0fbd825cd779b",
+      "rawSha256": "eaa61a103af84fe9725507debf071ef4f0ce3c788d57953ff491b809a68c7fc6",
+      "normalizedSha256": "28570c24ae494c32b1363df7e3e07c61cc895f25732d6b6261008a372e279c09",
+      "screenOnlySha256": "2959642ae29f9f6bf9adc23ca72bb2b1a870e8e06d0e41469193e61d3a1a20e9",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1891,14 +1898,14 @@
       "title": "App端 · A03 详情抽屉（筹备中 · 商品分镜）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "123d69d96ecc371a6af18765bb192065b5ec111da2c59b24914fa03976dd8a40",
-      "normalizedSha256": "33557fb721eb67f6b79f08a5c5044d6af2460438f1ad2b2d5f6b50fe757be589",
-      "screenOnlySha256": "40258c8a222423b97d909ec81361e61ae9bb96cc31152125233bae4891275c43",
+      "rawSha256": "684ddc9195d9acdea40689cced3027a322dbbcbe97b16072b0d16bb2f0b84a5b",
+      "normalizedSha256": "4bf7ae74ac1384af2bc95f1f4961604f3aef568a37f893f0cece3b2d1c59f064",
+      "screenOnlySha256": "363e74465532bccec63d67f8c8b6502853d6480f4a26a9ef514bb60bf394dc1c",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -1911,13 +1918,13 @@
       "screenId": "node_14742076851742436615",
       "title": "App端 · A04 详情抽屉浮层（1024 窄窗口）",
       "viewport": {
-        "width": 1024,
-        "height": 996
+        "width": 1440,
+        "height": 900
       },
       "deviceType": "TABLET",
-      "rawSha256": "305f169e774931c8d8c2ea95b7e762c9d008afebf85b79396b6d85480474882a",
-      "normalizedSha256": "a96d9d87ae1125c134e41e35eca19f03f016a6fc179eeb39910caed83fc2702d",
-      "screenOnlySha256": "201fcb1672fbe1f54be741db2ca19770ce5f4c7f5d618e3bce29aa892984c7d4",
+      "rawSha256": "f21cfc6fc69fb5f42e2fbf79aa0811b915e25458604d26a3845be8da725b20ca",
+      "normalizedSha256": "157beefe78ebf38aa8c72e968b3418f3bb7f284d35d4bf6297391bdcc1ccafff",
+      "screenOnlySha256": "78ae0db0f150ac9c40eda7764bfd037a557aaf08bd5f10a4fc1281bfa4b1f906",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -1933,14 +1940,14 @@
       "title": "App端 · A01c 市场工作流详情抽屉（多语言 Listing 本地化）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "0f74ae343b4b13940e737231f1db3ac380fff7f89edfa7f69719f8b22862cfa0",
-      "normalizedSha256": "295e248e6f7a28b5d076cfac3fc2ea989264206f5c534a307a40518fa98c12f6",
-      "screenOnlySha256": "1eb83de544567bfb5d7aa0af0962493d34413449804041d3e8d010241b8b1e09",
+      "rawSha256": "ef06dec8753ddc34031948bef04b04f829f689c17090ef9f3a768bce3fc4a383",
+      "normalizedSha256": "fbaeefc92e581ab02749c614b1f93fd13cec2952c3a8c848c624ab2d44e35c67",
+      "screenOnlySha256": "e07286c3d605b3a4d4588b26cf26d9f534c13f8b31cfa04aed84d57065a7e378",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -1954,14 +1961,14 @@
       "title": "App端 · A10b 会话 · 申诉中",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "8d7f69fd40e8399e1621543a546a0dfeb20893fdad0d73a8c4db788fb84e5de1",
-      "normalizedSha256": "53dbf51629e8dd15b0ceee0d9aaeece9f3f0a6a7decf989915543dbc10b24d5b",
-      "screenOnlySha256": "2f45ce588aabc08a06f312cce9ebad1aaed74a0f1b91126201c02fb173f4ca4c",
+      "rawSha256": "47b95f0ffaa6c02a4b31cc316775c1f2cc5c9736f028079bc6b88be1cd03199c",
+      "normalizedSha256": "678eb8b7cdb1187bb083f0322ae1dd4ba1096561d14ad869548a2ec3a0a5cadd",
+      "screenOnlySha256": "f5def9b8ce03d2909d752a048bb4ba1b64ace5eae817471f86d5a09d930c9720",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -1975,14 +1982,14 @@
       "title": "App端 · A22/A22b 进行中 · 工作流任务与交付状态",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "50924e4473e03e6d3c235d03662d72551f52166de4157d70d74a0b0fec5650b6",
-      "normalizedSha256": "e170c7c40d829d161794234fffda8883da4acbf668af4927847032cc854f5a02",
-      "screenOnlySha256": "3cdf5cb6016ddc03718468614501405f1a8ce4ec4a22b674c2224d75d1257673",
+      "rawSha256": "b75a87bc1f7c5d7eab835a5fcc33efc71142e83003f6fc2044015665b9e0b38f",
+      "normalizedSha256": "2d89dc5dfe323c7add4804e55688efe51ef91ec06f4c9f891e0d0193e62ef611",
+      "screenOnlySha256": "6f5c756cef72221e4f47e45046efca3c387adb1a328d33afde66b00192be6a9a",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2001,7 +2008,7 @@
       "deviceType": "DESKTOP",
       "rawSha256": "1f7286a15ebf04292b823efb44eefa6cbd83f67972ce00b8b019b51fd44f1ed5",
       "normalizedSha256": "2b1bd31fe85836d6976dd27c7c2f973b01f404015879cf8c0a9e7a5a504fcdf1",
-      "screenOnlySha256": "9f80c0bbe3c6854a014ef763414ad17a6af58a69de3711c33620d9a659861fb2",
+      "screenOnlySha256": "d3fe2e7a49c34c296425c76465f1b90e04b266da376aa53b0d6581054fbfdadb",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2022,7 +2029,7 @@
       "deviceType": "DESKTOP",
       "rawSha256": "30eaf94e4b791e3a01869dca488ee0c437ed1ce1d8d625a04770324a2e54a24d",
       "normalizedSha256": "6e5ec4283a2ab62a0c09cbb655368ac1ac9d7aa4a74fc5c55902987f9f43502f",
-      "screenOnlySha256": "4e9bd591caf723cfab8be0b577722e3e258e2a26366c1a6cd6c856044116cb11",
+      "screenOnlySha256": "339472439bc0bf3cb9f2446b719fdfc1ca6f8b1fe85470096297d16ef6f3bfba",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2043,7 +2050,7 @@
       "deviceType": "DESKTOP",
       "rawSha256": "48aabb69cfbfe10b7100a14f0deaff6e2eaa7ab01dcd66a9e7ab41261e6e08e3",
       "normalizedSha256": "a7c54f716b71365e3c53c3ee4730d111900a3385e5de4598f67d4d2b4af1d043",
-      "screenOnlySha256": "f4887f28af1550f793c5f6c0779ca52afb972bc8e1b4e0dc475322c1a37d8013",
+      "screenOnlySha256": "108895cc2bea21113bdb463fd5fbdb129d9d6e2c55fafde1d58cc4369a9fc5bd",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2059,12 +2066,12 @@
       "title": "App端 · A05b 会话报价卡（余额不足）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "d3c114ad9c50d04718eb116733ae1a17a51788d5761c2ef2d139f3efd62dbe7c",
-      "normalizedSha256": "b24ebee3e0f7ac12eb0935b3ff6284655a17004a5d946b7da313f86fcf28a36c",
-      "screenOnlySha256": "841784fee179657c865f223d417186a39544bd966e011d9ce5c01a870d2bd22d",
+      "rawSha256": "d254b9938b6ede96edf231e2e461a6afdddcdf322b9da28788dc40ef68755a55",
+      "normalizedSha256": "0f9f5138127080767d95a0d5b1b9ad703841ef0ccd066c969313e16f9ca9e183",
+      "screenOnlySha256": "6957f1ee10b6ae7726087a59b4dc26810e9ca05d59693d3be088beaef04c0b63",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2085,7 +2092,7 @@
       "deviceType": "DESKTOP",
       "rawSha256": "2f65e6cddc5ebd1a2a5af9ceec8704836744c7c2183b96ea7e58630da0271cf5",
       "normalizedSha256": "a472dbbe0b6a517533a78da839d0b613357350f064ed5d3fb422646bddf66183",
-      "screenOnlySha256": "ae677089db4684b59e6c247b4927ca9bcc9cf352674d30484996470dd4e0618d",
+      "screenOnlySha256": "7d782bab5a8174d6a9291816f5f42a8b4951ffe4e691b6219eecdaef4af2d23b",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2104,11 +2111,11 @@
         "height": 1024
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "d413f83db9f9e8b0004743b9c96a2e5f1bab86f8f5862962887d80c5b031916c",
-      "normalizedSha256": "6624cac735279d887d169bcf23e9437b9a632674cefc76193281f9c6fd9cdb0f",
-      "screenOnlySha256": "5c237a39931888c3211d1bb0e4cf849acd9c25b2f2bcf75ecf6bc9020ad18d5c",
+      "rawSha256": "813e220ebb87cb0aadb4713f977f9af86582088cb10aaae7a3fcabea88209b08",
+      "normalizedSha256": "f57df710368a911b33e9835336a965d04dc33b87634ef5106f359490ab497b4c",
+      "screenOnlySha256": "2775d3551510100c3b4aaff5f111d1e6f5e0c0ca26866a7eed5c41fbc1b9ec9b",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2122,14 +2129,14 @@
       "title": "App端 · A02c 详情抽屉 › 接入其他 AI 工具（已复制）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "401be570b397a4b978ae4946fc6e57edc874dfff37816bca563b90a83b2a8d60",
-      "normalizedSha256": "cb62273748ba171b82daffd9af9dd6edad8213d110d8d330c99eb8778a900c72",
-      "screenOnlySha256": "77a70bf38ef4cc49511433306ea92c0d6fdb577305c2b963475c9262144c89a8",
+      "rawSha256": "c6cd07cc5e542f19918ecc93dbafe307ae30cbb17869fd196b4b94572d47d93f",
+      "normalizedSha256": "4959368c5ead0adf929afccd88cc7bf29392209155a767dacf2762a93de4ed33",
+      "screenOnlySha256": "77afa334683cc2b4e5cf0e2e1a4311f5b9f03162771b55f4de3ebc54cad00684",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2143,12 +2150,12 @@
       "title": "App端 · A01p 扩展管理 › 市场空态占位（四期前）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "7c4ebfb351d09f0b218a39d9b9dc4ec3372091b38ce94d51132cd63875de157d",
-      "normalizedSha256": "7047bca1301bbf446ad45430d8da85fbf1245a2581ae364417cec470d17fc01d",
-      "screenOnlySha256": "fced09a44d43bcf005af90d3635d8d8c7d9649cdf4c1136826cf26628f417496",
+      "rawSha256": "e72d7b5d306d18bb01e8cf6f4e332988e0ccda130f2e6c6897f9cbd5ad45271b",
+      "normalizedSha256": "350173eb1dd8659fe84c1f0ea6c9ee3a68c834f149564f8797a86264f02b8340",
+      "screenOnlySha256": "0b83a57099838a4bb309610c1fdde345efc2f12809130ada25201982971e69e9",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2163,15 +2170,15 @@
       "screenId": "node_2747812994944858937",
       "title": "App端 · A02b 详情抽屉（展开全部区块）",
       "viewport": {
-        "width": 1440,
-        "height": 1024
+        "width": 1024,
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "a055cc3b7c13d9d3341b52e882545fcb994c27c57361c48bb1bd71ecf5f9859a",
-      "normalizedSha256": "55e4a6428731540451daf988f9489380d867d4bec310f5043173b93feeae5cb8",
-      "screenOnlySha256": "c663fa8ad8d1855591dfe6bf4ced81390dd8b01d5cbb68d5326491d4207ed6f6",
+      "rawSha256": "7f717dbadd9f7c78d05ca27ee33f590a0c46aee63eeacc6629d6c9b3bb3fd074",
+      "normalizedSha256": "7a2e31fdd959e6a477e31bd4870cc93ba6b2cffc710281b3c5341ab61f74a370",
+      "screenOnlySha256": "bac4d2acfe2911f9d8f41d5f7465317eed3d89bfd1b7eddce7fe6a6544407c31",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2185,12 +2192,12 @@
       "title": "App端 · A16 扩展包详情抽屉（已安装）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "67a0d934c379050d9164ce2377bca8b675b44af6b1d56245e0a755040c0e5307",
-      "normalizedSha256": "2e4a90ca2ec444867047d179fead29c66a0c580f1e562a765949984c3ca0030b",
-      "screenOnlySha256": "29d3ab0fc25467870a3493df65528e2b2b5f7d39c36e25577acaab0b04dfd1cd",
+      "rawSha256": "4a629507a16e608d32289b2e16c7b228163072c9ef61e8744db0a4234814cbf1",
+      "normalizedSha256": "99c60d34e6373b885f746d26f9c466324bf5f1e2ac0710779df050be02345ae8",
+      "screenOnlySha256": "035fc73bb655a5b819e6435aa6b819218f66851f40b0ec9e757c6e73d52c2878",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2206,12 +2213,12 @@
       "title": "App端 · A06b 会话内工作流上传与补充输入",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "a0c5db284e74851aa94bb0aae0fce6c2eddbda2da9d257ab000cfa341b9579cc",
-      "normalizedSha256": "284f2d6f12ed66f832a24cbf9ac2e388efc459b65a9f089b101a351a931cb38c",
-      "screenOnlySha256": "62d4dfbd1cd4e48717fb1f3734e36ce077486a803a5236ed413639cf673326de",
+      "rawSha256": "d3f535e0418346848edb37218c46c733495831579a11afa6343381b7b2c7c6be",
+      "normalizedSha256": "285c928a21bdfcf9db3eda6b9cbf9113753a69ac251ebfff7e3a01cb04af0f8a",
+      "screenOnlySha256": "6b1599a8f9dad3774358bf8c520d00dd30116740599a2c1efefac97909a2d840",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2227,12 +2234,12 @@
       "title": "App端 · 98-E1 深色 · 工作流详情抽屉（展开全部）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "ac42ddc23940b48086668f1d9dbd8b4974f338df37ed0cff5c57357a3f537169",
-      "normalizedSha256": "5747b8d7314ac1eca50db0d990e6e03ac0b6e1586e974a29344217499c233147",
-      "screenOnlySha256": "a009372cabc380c9753e35bf59ffb5b1acb5e62fc653cdf0cdc147216f197e11",
+      "rawSha256": "ba04bb0a1d13a9e62dde64f2481987ef6ece582cb103ead7fa7f25d760ec0454",
+      "normalizedSha256": "fa2772502137dc5ca4fe737b6038b424d9410a42b5a18697c7a013e7f0073c4d",
+      "screenOnlySha256": "db803d61bf248b46ec5adc0c99829af6082c038ce4a113765c3050bad9613c61",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2251,9 +2258,9 @@
         "height": 900
       },
       "deviceType": "TABLET",
-      "rawSha256": "9f015a3509d10cbf7ad4e0dc8e842eecba131b9d73ac82f939423e306cbb3d91",
-      "normalizedSha256": "dd6b3042ff6946ef4da33e5a267859c25a58985bafb3fae10cfa425c367d052e",
-      "screenOnlySha256": "ac66475fe8aba28005daf6de4f5cbc58b975d12206c68d23b1e17914b7386ff1",
+      "rawSha256": "47017a4cde37743b72aebb9b0490ddc6e750d9fa1869590d8d39d5901d35798e",
+      "normalizedSha256": "0db7fe6bab6e15f9d05c5a021114eb005ffaa3a58e7c762054202851af8a6e43",
+      "screenOnlySha256": "ac99f293991c4a7cddab9b90ac65a510e0f279644cef12a42d8d6aaaceeb4e7d",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2269,12 +2276,12 @@
       "title": "App端 · A18b 连接配置、授权与分步反馈",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "952f9c50584e3d7c06b8d5d6e00bd5fe312e394b9ab12bf82ba0a68d05e6b95f",
-      "normalizedSha256": "03dd7cb41a429f30b4c8c7d2077ae3e8d38a02e8dbd55643e7034d5d061451bd",
-      "screenOnlySha256": "131088f19840bb0a29d1af37d03ac136e012fb15a596fc64e14d259d91290e04",
+      "rawSha256": "1ce55f71005917415d7080f12264e504588747772763aaa7929ce3b6281a0607",
+      "normalizedSha256": "782e2e64255f15303082e5ed25a5320eea3dfca8a91d4545cb9eeb8e5ada8f2a",
+      "screenOnlySha256": "2d9f0c9d491cf92bbfe82bc3894805254da1fa157b632f2e4a9504495d8bd55f",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2290,14 +2297,14 @@
       "title": "App端 · A08b 会话输出契约与行动接缝",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "be4371f9bc47dc437c97e82c181498e0ffb2d0f361b0abc702cafbd46dd998c6",
-      "normalizedSha256": "68d1fa20c518cd1911666ee7507237d7997af1374440800957e7cb66bcc02719",
-      "screenOnlySha256": "eecec8df3dde1023373a7a4dd797574caa2b130746620b7f489c0d3398adae47",
+      "rawSha256": "c096b98da2871ca8725def01ce247e2a583a0b59af226a3325dc48e6d98b29ff",
+      "normalizedSha256": "c9dac64bd1d321c78956deaefbd3a855cae3b2c6bd67c20a6cdae8cb28239b3c",
+      "screenOnlySha256": "4d9c629f45a2463d0263179af8b7e6a32862a76261283ddd0aaaf18886fd8a4c",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2311,14 +2318,14 @@
       "title": "App端 · A08c 独立站经营诊断卡（查算分离）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "3ecd9bd415871e59b2c87f8ff77c9198293385160c312dc83539bfb7c336b390",
-      "normalizedSha256": "08b126aad0cdecbc8ec2344f0e88d4a2593045d7ff38c994689c8288fbf01a5d",
-      "screenOnlySha256": "d04316f9cd974e8ebdde9385b318eb1fb65050cd3a046eb98ad880ba13b81270",
+      "rawSha256": "7f4c31ed3c3f474ce9b12452e91ce7985a8e7e6946ae52dc888c5e33767f76ee",
+      "normalizedSha256": "0b5ecacc97f65fc8ea592676cf1f6aacc1a33542d226ace17092a797eb5a21fd",
+      "screenOnlySha256": "d88864b8f1da7d40b964c5a4801c4ba5c1417b6e58e18c047ad79e6784710602",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2332,14 +2339,14 @@
       "title": "App端 · A08d 市场洞察证据分级与来源高亮",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "d96945c95324b8acb6c41fc9d42f1c5bd8927b160b8d361372c198a371d21457",
-      "normalizedSha256": "f0a42cacceb236c2ad695bc05f9c3664fabb218da5f41c946791d85de4e92d16",
-      "screenOnlySha256": "3ed0b416c177cddaadbefecf7b3d061e825caf391d3df055407ad29eb50ad66c",
+      "rawSha256": "2123452281b127fbca43555a48ec4d00da0a37baa4263bb579ef486b790f7633",
+      "normalizedSha256": "1ea85b9fa2ae1ca61673de6a04a86788b523909d533f724cce366d420808d725",
+      "screenOnlySha256": "36e1653d5ea95d1ecd74c5939d22b7db1b131f60ec1c2bb3c8918c3b0afa773a",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2353,12 +2360,12 @@
       "title": "App端 · 98-S1 深色 · 会话输出契约与行动接缝",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "6b21adfc5eed006ca1eca46eb3f901d7e9a0dd675032c6cfec0a2f13e94a285a",
-      "normalizedSha256": "cf5dfa31db4d11789333a1447e37f6c57e7d7ecd623395e966bb4e56c3e8daa1",
-      "screenOnlySha256": "6deb766119c076a5163e4d1ad4153cd5716fb7bd16e8484461315b6d8c54763d",
+      "rawSha256": "f8636201a68231e6b5ed713c892fb023f1d5baf051a946d0b454e98438e0bd0a",
+      "normalizedSha256": "8fa064b04f2b0b98daf8ee6851e5a73d9c76f30cf60f7ec5d93f13abd48f968b",
+      "screenOnlySha256": "c535c63523696a607169d10a04eaf4f00972b1b7cafbd466a32262634ee133c3",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2374,12 +2381,12 @@
       "title": "App端 · 98-S2 深色 · 独立站经营诊断卡（查算分离）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "af96b4fc3052c1d058af528ecbfb098400f92cbf9dccc2a793ca4fd5f9e62efa",
-      "normalizedSha256": "675a9f3aecfc514bb48b40e3b0fe2afeec619f24324e4eabaf9bb5daa7dd79fb",
-      "screenOnlySha256": "2bca2a55dda10391f7742c308aa988391ea6ff1fde2d3561e0fc8f4ca017c9fe",
+      "rawSha256": "74dd36a7d2a3fc72b3632cc4b21103defc3a6354d6d971e2ebfeaff8a3770918",
+      "normalizedSha256": "d9dc5e97d0b8764371c74f6fbf7fcfcfe0205e1b1e58e8fe4a9c2af3e71e841f",
+      "screenOnlySha256": "7de55323e964e1676639b12dfcded567ee02c2bc264c2285060ad3b95763fcee",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2395,12 +2402,12 @@
       "title": "App端 · 98-S3 深色 · 市场洞察证据分级与来源高亮",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "c196416ce9f19a1d84a8a506e6230596519932a5604c98c05fd56cd7d968a5fb",
-      "normalizedSha256": "563baf2705f6585fa8bcc7bb29d3120ff95dc5695fdc3da6b27d7b07eacb82a8",
-      "screenOnlySha256": "741e90270802e10a29053800d85dc7c181cdeb5d320b3bb815f60bcdb1da57b5",
+      "rawSha256": "7d5505f658149ac33a23418ec01d387e0962df817751eb49fdacb29471e9c21e",
+      "normalizedSha256": "de337d75139a5b1e293f683aeafae7959004e46432f92371ce600f38f241ba3e",
+      "screenOnlySha256": "f9b400929a26b0cd634111a314363d7eee9d14a03c46bc904ab748bdffb50146",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2419,9 +2426,9 @@
         "height": 900
       },
       "deviceType": "TABLET",
-      "rawSha256": "cf3bed355fa62f3a8cc4e763a084054dc2ab0afd90faa9cc753c8b123b7d4c22",
-      "normalizedSha256": "08c304f8df94afe2a958e77050b3135ad8777afcd2873dec98e78a19afef6a1b",
-      "screenOnlySha256": "487656ba56faf966681dc6247d8d0f17fb180c5bcb6862ce03a679ee6123ccb4",
+      "rawSha256": "9618e7c034a94f53c258405798e000186161d09ce4424b9f00a31dedf144f456",
+      "normalizedSha256": "9f1263a18c57f862d2e5631d2d44e63c472da3e4440e70fb09b0bd29dc53b7ab",
+      "screenOnlySha256": "5c03441bf9c8240d190793f41d3f1d535c61acc47572a43a0d1af4e19eb37ab4",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2440,9 +2447,9 @@
         "height": 900
       },
       "deviceType": "TABLET",
-      "rawSha256": "9a18aa3ada53406500167b29e082fecb2cf67e1c9ef0cfa532f95783b1034fb4",
-      "normalizedSha256": "5cb708c09979330e65092824f2cda9b514629c40ac99e07213e4d57d8bad51af",
-      "screenOnlySha256": "0cac30d1110f7abaf08ee3fcf5642df4e9733b737e666349030e7446a11a70ed",
+      "rawSha256": "cf3213505a7c7b93393d9afd6cd9fed50085e67535f31e37a13851eb1653cc77",
+      "normalizedSha256": "7eed8c15f6c74dd798ee38a1118f01235e7330426d1edfb4f9f16667d6c56698",
+      "screenOnlySha256": "b16486a1953aec818462bb2a7e72dc865e94c400455a4788f28854b0f49b6c9f",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2461,9 +2468,9 @@
         "height": 900
       },
       "deviceType": "TABLET",
-      "rawSha256": "7c655d7e7c2e49533d2b25319864515fcc45520081862696718564e9fdf82ccc",
-      "normalizedSha256": "a10a345fcfb4aa0327a34b29cd16d97e05540d91cba374bc84c5493d86163fbe",
-      "screenOnlySha256": "8ca4ca4eddac5d60ec7df9df1918d876e12d7b339a4cac0574992677a86f5dd6",
+      "rawSha256": "f730a132b734effa08e1bc53323dc69b249f44c6a6aa3f3bf6b19c40ee0901d5",
+      "normalizedSha256": "bfd39ca7c7167c557986f38b6971cde57d0e48fdcd4dc4a7cdecc7aa1bfc3f3c",
+      "screenOnlySha256": "2d1fd85deb1f2d0d077ecb11e901dc70f2fbfd9fba940f89b7be7b5ca32fee19",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2479,12 +2486,12 @@
       "title": "App端 · 98-S4 深色 · 内容审核结果卡",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "b7a2b75538a6a636804b61036038bd7b70925c1ab1eeba5be95315bb5df9bb00",
-      "normalizedSha256": "6e4f05c2ead7357fd06d194e7bb1d881b3ae6b5bd5b60c98f128f170da419755",
-      "screenOnlySha256": "615c18e80e8aede02f83dd1fd884cf62a61aee0ecc9b17900157d3d18c792d66",
+      "rawSha256": "7e6bb657cee6b2457a69334424b7b99dfd528d0f08bce16eeba5158d0a941fbb",
+      "normalizedSha256": "579007faf3099e8585d92d6ee2c54391385b00e98fe8d4a34dae213757b8cf8a",
+      "screenOnlySha256": "90135937162dc400b3fbce2cf8d076899aef5f492c53ea99ca4af95bb57f5df8",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2503,9 +2510,9 @@
         "height": 900
       },
       "deviceType": "TABLET",
-      "rawSha256": "923446e5f732d872ffa74a7805605b1fe22439e6d4297519f65f960a989dba57",
-      "normalizedSha256": "f81c153972cbcc83851ffe99795c9bc375e2e0a42bd22f1e06f9672f1fdfecc9",
-      "screenOnlySha256": "bc6bf9d2dce5cc6d38dd91c6d0c87325b0fa75d4d72fa34e74bebdff9a74dccb",
+      "rawSha256": "911c932a4820724ba34b0a6e8b89f93989a2672fecdf8894755c09b458a27486",
+      "normalizedSha256": "ef725e4652fa1deb8f180b2236a34b3d83f55a761801f4f1d1066b53aeedb77a",
+      "screenOnlySha256": "2a402cb26d6aad94153d6ab6e1e5714a3e0b5285f6e8e3a7b6a7a80ff576df3c",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2521,12 +2528,12 @@
       "title": "App端 · 98-E2 深色 · 扩展包详情抽屉（已安装）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "98c5ee11c0176a5cef624edd8c13d2eda0c616ce03998c6231afa6170ce1c730",
-      "normalizedSha256": "83459baba34453d840eb7521493c5e4f7363f95ad5d8cb3a2fcfea0388adcd99",
-      "screenOnlySha256": "544563a536c73227a323c1a23165a0536cede4106a93cda66660c9bd7c7ecac0",
+      "rawSha256": "f5b2a6d6fbde7b5d9fc7aa488fd84d8cb87d73678d647078815e7575a51b2414",
+      "normalizedSha256": "8c26007618d654e4e4140704f6194f5262b6bd2ba5254778e17bc62cbd933ba3",
+      "screenOnlySha256": "93baf718073d417cc51d60c1609462bae8d659e67e5c87acfb20ee14e488f9cd",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2542,12 +2549,12 @@
       "title": "App端 · 98-E3 深色 · 连接器详情抽屉",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "f23dd8a55c74f9078cd50225303462866ff239be3e514bc32ae10bf6f48c0980",
-      "normalizedSha256": "850435b04d2f70045c86f34b926339c51b14f6a65ab5aa5fd2b730285dcdeb16",
-      "screenOnlySha256": "68c5163b3e68b0b7d5218ba1a2045f928e62ac020e6aaaed50ec59f3cce08b76",
+      "rawSha256": "9c24c5f900c59ba3626aee85d1c7abe8929aa7ea0ff43807151a6e9f63acc8b5",
+      "normalizedSha256": "b08577acd8fe3c0377bae1b1c5d9ab2465a1cf3ee2dec171966fe5dbf118d01b",
+      "screenOnlySha256": "25073ed1dfa2b5e925aef3d2fd6eb4875d1ef3a49d8f440d4387c70e5e314f69",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2563,12 +2570,12 @@
       "title": "App端 · 98-E4 深色 · 技能详情抽屉",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "1f4864e9076069479d67df93e0b541aa191515ded66e5cb687e5637613700546",
-      "normalizedSha256": "89db94aa17296718aa335071863c6dcd3664319fab962501f74c146d9ceb2a72",
-      "screenOnlySha256": "1038adedbeefd5ba4306e8f6542f4ba21a35f9fc8edc67e68e9a5e43f6d0d340",
+      "rawSha256": "dd5f8d436b543e091f3e3cfb0347ce667f8b1c1b83f5bc8adb858e4fe6ce50fb",
+      "normalizedSha256": "ca7f1c279341c7760234da6d68fdc04b0c72d20442ee55d63854dd1ec321f2be",
+      "screenOnlySha256": "dc1b194046b0014fe783ac4098670219180a688c13dfb3cf61a46c3d80bef1c2",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2584,14 +2591,14 @@
       "title": "App端 · 01b 启动安全门控（数据根归属维护与校验失败）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "4bb50644f41342a2e23da48dece449cd040f584d6a8f35fc156ec5d799b4faa6",
-      "normalizedSha256": "c3aa4fa8a4ab97efdf54a92721b1af39f33b35f415d0e9886db57d7e49a018b2",
-      "screenOnlySha256": "301b2382346ba9f86729d71f5b74dd7178fdd5b40b662eb36a9fb9d04c06d69a",
+      "rawSha256": "d9ca5ff562438f92d5086e8923072f0340f1e3b0b31d79baf7073fdac440cda1",
+      "normalizedSha256": "ed3c11126e7092c9d158d680f4a0da1569d5251b731e03b16d9a2c74faf18af3",
+      "screenOnlySha256": "7b533ade7f6e62147519ca12ac8e7b6935ffd9f070e24b920e47bc93dde2b2f1",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2605,12 +2612,12 @@
       "title": "App端 · 03b 首页未配置模型凭证引导态（CredentialGuideCard）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "b3d59717b7aaca8d882a9f1051c5c449b16a804c376fd53f4723ca4fb851d808",
-      "normalizedSha256": "43a22206a6c5f42bab5924d49e8f265ba756182383a6fa201f8fbb2f97f79324",
-      "screenOnlySha256": "e68b1120e5e448e5ba481577248039ad45309c8dc31ffc1bcbec96f008507418",
+      "rawSha256": "49979d797f653b96d3ed98200d9d26747a2bd98e94d89413f60340fe3211e4bc",
+      "normalizedSha256": "0951c813881e7a725ce97cea39451a22f0748848561055a14ccdb701e19b2801",
+      "screenOnlySha256": "bf6ac2e3678ab6e57306eaa9c67312690773fe4007cfac7407867ec0e8670a1b",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2626,12 +2633,12 @@
       "title": "App端 · 39b 外部知识库创建与资料范围编辑弹窗（UI-05 完整态）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "d8dfe236bf198041e288d38b8dae81aab1771b0618abeaa189a39d2a68ea546e",
-      "normalizedSha256": "35e2e84f4dfa9793d6849d30966f0ec7bbddab6757c9a37c2d06afcc30c81dd2",
-      "screenOnlySha256": "f0127e3c1fbaef1d17e6ff380d96ed6c418d4829dd90d890ce62d4bdee4467ca",
+      "rawSha256": "adfd194dbd06f9496e4a50dae55d8de33f6e882ede39ed4fafbb44b8706f226e",
+      "normalizedSha256": "73a724feda8e490ab26ad2409c0c28d1f49b08d8eef04d507467c781591197df",
+      "screenOnlySha256": "3de4c7903b84f1e62af41971109e6eaffb0df7e20806df62699533f7eca52cce",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2647,12 +2654,12 @@
       "title": "App端 · A16b 扩展包卸载影响确认与对象内单步操作恢复（UI-11）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "73cbccba4ae730ae3bd1f4635005b558a90aac81a6109804d5667ca55227f758",
-      "normalizedSha256": "436cb26357949e8092530c446e6b55781c46ba3959b59e79097b58a992cbe31a",
-      "screenOnlySha256": "a713360f4fe6703640eb8bb8e450085d6510de49f76f228870d862b12199394b",
+      "rawSha256": "f308242721c351a93fa9031b5cdf574c8a6d290e1a7a92a5f07edb6848b52d7b",
+      "normalizedSha256": "7f8e2b1568dffdd4c21c5a98f1e312ab86d6109074b8e593396a56aa900e93db",
+      "screenOnlySha256": "94cbefe3ffd4acd325de69674465e4252bde964f2c919b41bf239f1001626344",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2665,17 +2672,17 @@
     },
     {
       "screenId": "node_10394297870910960979",
-      "title": "Prototype · SageOS 核心全景交互原型（桌面端 1280×840）",
+      "title": "Prototype · SageOS 核心全景交互原型（桌面端 1440×900）",
       "viewport": {
-        "width": 1280,
-        "height": 1024
+        "width": 1440,
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "a1891023cba1c6d0dfcf8aff6dd89fd10239c0fc305b9bdbd9310e5f626eddb1",
-      "normalizedSha256": "8fff058881cf3cc074799f67d00dea60230ba468d91b9f09123c2915a444bfae",
-      "screenOnlySha256": "22129578c7e22f4a93155c59b164bff2db2f95fa48a1523b27e20f64b4ff3f0a",
+      "rawSha256": "eb2736cacf631798dcefdc7744194ac07c3d9d62e5e0a1555dd847df14e8c6a3",
+      "normalizedSha256": "af14f23531d90944880ee05471612cab6999d1b798e92131df26f6dc6c7e1c8a",
+      "screenOnlySha256": "edfcf3b72d736fac12664bcf3340677f32e3a367b3bd4ea1d03a3cbcfabaa28f",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2689,12 +2696,12 @@
       "title": "App端 · 16c 工作区文件下钻与撤销写回堆栈",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "d0018dd44159627c91dd7c9c2e3bd783a3ee98a6fd241d6ae3c1564e654be90c",
-      "normalizedSha256": "483f477770f7362ce9895ca372e86913b3f332881660bb44d6c1f3ef05d466fd",
-      "screenOnlySha256": "966a78ec74b820f0d6e0530259c4fe3ff5ceaed0ce7aba0d2da0fb4d1323e60f",
+      "rawSha256": "fb8c3ff7732a4b007eaa8d049565ccd16e2f3448d59cb038f4811f1663f5136f",
+      "normalizedSha256": "41167f1a1d028b24fecb18623f66eed90b054f215ce20d9c238452d5ff047fdd",
+      "screenOnlySha256": "3ba959704474eed8e23c4a028ecd508018c52ecf75072c8aa73be79cfb942835",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2710,12 +2717,12 @@
       "title": "App端 · 32b 新建专家向导（能力组装与第 6 步测试验证）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "2a1c76f2fbdb0d45fdb57d3d4322da7fa583fa57a8db4d2362eba668d5593530",
-      "normalizedSha256": "db6ffa2962e00b96a6aafecb08859ac1b754413d17f75d12c32975cb1301e19a",
-      "screenOnlySha256": "e76a22e3fa40009ddf3850004c286aa34e2fd484e72819338c184c31c2e02f8e",
+      "rawSha256": "d767329d42d7348e666cc450d82d6cb40871a62549cad1fc86cf81eefbe05156",
+      "normalizedSha256": "45eb3a39fcd7ef77dfbbab94ba0c130c237c364ec736d49fd365a7a7cc99408d",
+      "screenOnlySha256": "e6041660a9fa6c880a182f6eb1cb855e5ac2d74d5ebe2247f88d15401d618d9f",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2730,15 +2737,15 @@
       "screenId": "node_209455617696326538",
       "title": "Prototype · SageOS 启动门控与扩展知识库联调原型",
       "viewport": {
-        "width": 1280,
-        "height": 1024
+        "width": 1440,
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "13bce4020c3e5b58ad5fb8725d98ebbb619b1603dc988e8ea55d3db7d8857475",
-      "normalizedSha256": "8c1706fd7e9d978a644d2428491bd7fde162c18a1d85c69e155f4e47cdb4aca0",
-      "screenOnlySha256": "d4e31231e06af2aa62837684f862ab55f914d0b094bde587ba2097e71b3d8fb7",
+      "rawSha256": "d72cbf45056625ad4f2176b679ce91fb10887012b565935a680f287b044db3ee",
+      "normalizedSha256": "b984a22b05c23ffdc8b5af461cf3dac3097f9fc28a9f08ebafc1c5c863b87d33",
+      "screenOnlySha256": "c0425cb0ba0fdd3a3aa0cd586f187ac14aed3e122a31aa7cb0b7534b564d159b",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2752,14 +2759,14 @@
       "title": "App端 · A07e 会话首次连接店铺跳转引导态（WP8.2）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "85831246f85bd0dabf8346996f29ca1055eb07373a902c8b86b6b5ec81446543",
-      "normalizedSha256": "5eba55ae51f1a557a738ea02bf459ab53affa84da98339d4fc0f612f12fcfa59",
-      "screenOnlySha256": "20eec2d6922ddb6ba1ca9f6ad75879bceb4bc67c8c4b57aeb08206691471c25b",
+      "rawSha256": "3ce84de684ebb7ae4388fe97b62f98399748d54bca961266cbfe85fc3c5b997c",
+      "normalizedSha256": "7dfa06cb5fb0b60c99160d7b03e1a2dc3ffae4987d53dfc74eb4f268118bc192",
+      "screenOnlySha256": "6acb52998305942751016d6273b4db995cab7104e7e7fa2ba67211b56d0cdc54",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2773,12 +2780,12 @@
       "title": "App端 · A05c 工作流三步商品确认报价卡（用户情绪分析样板）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "a833c7ebd2a1a4688cbedbf7d94e638df8002b30f9503cd7f3baa4a2c3d661ae",
-      "normalizedSha256": "dc70e7def2a8fe810af37784fdde38f16a04bec557028a1e2eeb3d5c77c83d13",
-      "screenOnlySha256": "b9ffe76eacf92f0a44bd670e23f78cd11f48c2ad1146dbc95a29c440aa469e79",
+      "rawSha256": "e6c6b875a43441a24ce42c24082e2ecb12188bbd889295250074d291202a6833",
+      "normalizedSha256": "f4ff02a4fa54f6317425e5ea62ad3900eccda3782b2dd1f6780d1b24ad9ae41e",
+      "screenOnlySha256": "8475240a261d959c3f13e5217c223178301b4dc1982940e490130822505b14f9",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2794,14 +2801,14 @@
       "title": "App端 · A08e 工作流三件交付、样本三档与律衡复核门禁页（用户情绪分析）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "a93aadadd1d365af83ecb04d900f2ff44663c187de1ddc2c5bdd8130505bd4ea",
-      "normalizedSha256": "8df2204fc10f186af6d320a4263b62e296e55d7afb4174af1773df360fa72200",
-      "screenOnlySha256": "e14e59d9f23aff5b5dcbd300f556f5494a397ded77c0b9fe6a15b1747fbbaf9e",
+      "rawSha256": "702df4260713fb7a70123997768b74ce73dcba86d8ad4dc301e2a75b48e90c5b",
+      "normalizedSha256": "62ff89e6b24e1c3ae72ea97375b574b20922c3859c50d54c3fe1804a68d960f7",
+      "screenOnlySha256": "4e8a2bdadc58009f2d768112d377a3673ff0e5a122f64e717f5f2f029a2d94b1",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2815,14 +2822,14 @@
       "title": "App端 · 55b 内置表格交付隔离审查窗（单元格级 Diff 与红线核验）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "55c4c06f2ae85183abcc90b5cc36d5b29d336c0e19b88da55471387ccd8c9b77",
-      "normalizedSha256": "400efeab1224dd053240ebc1d1364b722185c2bfa53d771b8bbdba0318abef7f",
-      "screenOnlySha256": "f79b09421c5114fe35f2ea2ae3dc1e388c506aceb4b47b8114d4c294c5f54fa3",
+      "rawSha256": "2d39a68ebc3165b0d64ee78fcc9d036a84f8f37d8d69e418f262b4f4671b03fb",
+      "normalizedSha256": "900e853f361c2d3622d3c9a20dfbb8dc18381317d9960f349ebff8af146c8647",
+      "screenOnlySha256": "95c02ba96a453565f875f0dd45663622529f6019dcf5acad1ce64132f1c40a1e",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2839,9 +2846,9 @@
         "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "110d9270c08b6a539bcfc5ee223215cadef98a822d6f00cbea6e770186a6fcd4",
-      "normalizedSha256": "b8d40d5ccb2d2daeed2ccb2337a94166c87c7baf7c007b827636e861543de9a4",
-      "screenOnlySha256": "47b018f41fa4d62f6865f55e1122bb8cc56bba738ec072d4307c4c630a2c19ba",
+      "rawSha256": "b1aa47465b0e094791bdfe0b6846829c2e44e0bd22462ed1f50dd11f4255ff9f",
+      "normalizedSha256": "5b70286778cd4c88deef40762e9bbacc428bf1958415f855f77ac3aa3e015c2f",
+      "screenOnlySha256": "806cb00929a9edda211a606886fc7ba8c8128f0f49e33bd3aba769ba7a84eb0f",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2857,12 +2864,12 @@
       "title": "App端 · 03c 新建任务（标准 · 稳重主题对照）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "eb4d5cc240cfaf3e824aa95093c14120a7fc7186469c027655532b4bdee5ed17",
-      "normalizedSha256": "5249a976ab65a904ac53074b16be749fcf52852767d8b1c24dee9a66946ad95b",
-      "screenOnlySha256": "0bb94ef95fcd64b8c0226f1d35c9f25142e1cbe227f6f04a1dde349fe0bad433",
+      "rawSha256": "0ecad0024a8163dd7417c2c5c3bea2e97fc7e811b40e98c1f2130c74ae92ab36",
+      "normalizedSha256": "67be2f2493c08f8273b1a707e9e3e2ff6b610001e9ac27a0af447b43a05d9014",
+      "screenOnlySha256": "080a0f76cf0d85876515f97e612b6aa361a6d6e7b8823f8d13b24c46d154fda8",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2878,12 +2885,12 @@
       "title": "App端 · 68b 切换主题页（已切换为 时尚 · 编辑）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "bae39974567a86b769d314436ffab15576934384852a9cc61bcbc89ec8c062f3",
-      "normalizedSha256": "267bf8a0b7ef60b41e8cf68caa96f1cfd70ec11ca0c2cbea4d029c72ec151ff2",
-      "screenOnlySha256": "a9a7abc071566ae4d86dce64024cbab21c8fee7268389581745921096e21d9f7",
+      "rawSha256": "329d160780659bc3d6271738aaee86f8ff360a72a39b554984dc59955a689831",
+      "normalizedSha256": "9d583424b04b811074824affbb624fa056f39e1b938e706766bc7f314b5caca7",
+      "screenOnlySha256": "fa9652a12bc9f37dda4eeedd3a5a8c799bca53977d6b377403d90b79a45bf491",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2899,12 +2906,12 @@
       "title": "App端 · A14c 扩展管理 › 扩展包 · 刷新失败",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "9f94d652ea4e0bfcbf48d294921e3bfdfdb08534d30932f3d970056fbc7c0a7b",
-      "normalizedSha256": "8dd6d6825c187dbae685e0e47a49719930f091dce2bbca3a6cbed418ea93b621",
-      "screenOnlySha256": "af2fa7fc291af0db43ec6ed00e429f3285df1dc5535be09bf15d8a91bec6274c",
+      "rawSha256": "568fd4fae0bcd0d6f81917e9221c028b7031a1002fc0bf322100f4939538c662",
+      "normalizedSha256": "2d814f9ca1df4403b399344d850901ccf653207ebac2f47160adc800f8198030",
+      "screenOnlySha256": "9f5e4bf469e0b064e64451e75b7ae94b8b8141ca9b71646180ef4b7d949e6486",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -2920,14 +2927,14 @@
       "title": "App端 · A20b 扩展管理 › 市场 › 扩展包 · 安装失败",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "ec013a64222e3843662aebaa97fce6f53b2c478b79c742ef7b383050bd07b2ae",
-      "normalizedSha256": "b17fcc9dec1da7763a6a8a4eb07e82238fc094ecb676fca58211326eab83a3d1",
-      "screenOnlySha256": "3c2317de3172863ff71761ac1eb73b65ca54f855b684293de3da065a2e96a981",
+      "rawSha256": "f5461f002900e7d9daa4d66415f84a1418da11c624afd33088736e68b8b94bb8",
+      "normalizedSha256": "3d41d84455a4d1223470b3f5838e5a698ac5ed97a6e25e3d6913e8650445d9d8",
+      "screenOnlySha256": "6e1ddb0da12cba3060fe7b0e11c1756aba3cafe405e42da0e55d2faf998864cf",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2941,14 +2948,14 @@
       "title": "App端 · A21b 市场扩展包详情抽屉 · 安装失败",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "2850dca9bf75d18c9bade1a52e3a2823790d501138e8ffe2552bc31e93b1b006",
-      "normalizedSha256": "5fd2169ee88e1441e41ed190587930458745cf3e65518cd020cd3c6d3764634d",
-      "screenOnlySha256": "42712c20351405f9963034bcf97998b5fa1c2242c4bc1c825424c24ab24513f8",
+      "rawSha256": "c609b9d959471bebb773bba05ee715e9550e625cabc5ab923ef49cc6e8835dee",
+      "normalizedSha256": "af22b0e6c0a9326170a5707651b90b5546d4c20d92f3f24d9dcd30c9d4e135a3",
+      "screenOnlySha256": "19583b8c2dd32c6bf44396354ca2ceecacbdab1738f08b228f0f9228c0f06e8a",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2962,14 +2969,14 @@
       "title": "App端 · DS1-A2 当前计费账户选择器（展开态）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "0a43bce5260bab0fbfe8ad57666b3ea9b65aee8a3c25ff11d1dae82580cba8d6",
-      "normalizedSha256": "740225537586005f8bb6ba69fcf067344efca287cee364cf04a406f041281f63",
-      "screenOnlySha256": "033d839e37b9c4dceb75ef6805c157d4bdfbfb0fe6af6412e9ed85d3f5ae2d4d",
+      "rawSha256": "b5f80946784c0de996f484ff0ef058fbac4e163b4acaa0bc03bde4f79fc32d88",
+      "normalizedSha256": "7274a936883e8d91f67fba89c62a94701571b2ae25e0aacad38318c24c66b2fd",
+      "screenOnlySha256": "372002a7a0931f809519420784cdf9620a44c7170ec606cb285e3cc8f730f714",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -2983,12 +2990,12 @@
       "title": "App端 · DS1-A3 首次计费账户选择引导",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "dc79d27d13f1d7f854dc41c713452d9e8aee129f68f52ee67be9973471c0ad1e",
-      "normalizedSha256": "f80812c06ff19789141247e9e077606b68583f9bb72da64148d62a3e33e2f5a8",
-      "screenOnlySha256": "4c5bf2be77ed58bce3716b24d9298d655dcd73460bcf28a05b8cea37d7ad5d60",
+      "rawSha256": "bc2e7d7505c4b06dda379b661d5f62b4e1f5dee770671fd4dc2fde9f3374e972",
+      "normalizedSha256": "2702e9bdba06d59d957cf3f990b28ddd852d7bfc78d4d0abbcd6d89c4cae5be8",
+      "screenOnlySha256": "aea6a9a3e8e4b1dec4aa23df10bca19566a22080cde887da66670f6069b8abca",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3004,12 +3011,12 @@
       "title": "App端 · DS1-A4 切换计费账户确认弹窗",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "f4b6a82927efbd6964846c59bf1d5a065999c8d12fbdd21f219f0c1bc1eeae0b",
-      "normalizedSha256": "e220b5cd6587dfd0fbed23470dc8099aab11db2c2347d98fc1acecae9a714ac1",
-      "screenOnlySha256": "73e13a90eb465911cacc0fcb4287be8d6edfba75d7d7337cd3fa3a8ee9505e63",
+      "rawSha256": "3decf25a96033ddbbe234ee661b9557fede79e426a8ff8612241195581a49049",
+      "normalizedSha256": "e3e420d1f100d46c7625d8922c2dee80b562c2662e2050dfd3ef9a9267d88d40",
+      "screenOnlySha256": "2eda8317dd3f4bbc5b009136b70e961489295cf61c08a34a85928ee7250c3940",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3025,12 +3032,12 @@
       "title": "App端 · DS1-A5a 计费账户失效（已回退个人账户）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "d92fb94df49137d1c0f98fdde370943d5780cac3551fbfe2c93bf2b37bf9d5c9",
-      "normalizedSha256": "b069eb8e82aed44ff6d5c64baa78f826e41c916071e922cca65010d70a2007f9",
-      "screenOnlySha256": "3a316760def38fe1ed4966d1bf210d57385522317c19916ea07dd8687af29e12",
+      "rawSha256": "b26eed17b5d60723f54d928f3b8fe6098636cf6eaa49bcad85a2009523484190",
+      "normalizedSha256": "1d2368f6b040d9545b736022aad5658a28932601a4021ac5d7b427dcb6cd7562",
+      "screenOnlySha256": "2311b43ee9d75d2c4df3cca8c6e49703bbfb7136be86294f2397f55702edcc6e",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3049,9 +3056,9 @@
         "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "04e8af012754aeb71b54b1e33915254c8b448c031de400344e6a97e6fce3fda8",
-      "normalizedSha256": "6945d9e54dd28f8c144726a5d0db01d823485320eda82e17e45de50a0320b3a6",
-      "screenOnlySha256": "add8a7135521805ba56f522c801205d8734327c34e626ab206d58b7659d3b744",
+      "rawSha256": "66a36591bdf01999f4829558aa24df006f3d147faca46ee94ff9b83ad4d328d2",
+      "normalizedSha256": "1ed4166a9c6fe92df1b6268c3df094d30a8e3f02949be35aa844e98cddc7ce7c",
+      "screenOnlySha256": "983f36e4dfa81e8f6c573055f11787932d7397efb65483b084377f689ccab676",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3072,7 +3079,7 @@
       "deviceType": "DESKTOP",
       "rawSha256": "9d7e56f1c1943b8e4c70b87d3e66fa8b7b13617e750d352c5b8496ee4a7c71cb",
       "normalizedSha256": "e494b3b30795661fe10b582ee5f0b19c76055f2cd353a498076c379ad0d10468",
-      "screenOnlySha256": "a935d41ecf7a20c4170c56ce2599a1f2701b2b6263c4fe2a320d55c567c16598",
+      "screenOnlySha256": "6534e4e1a1e4e2785abf7841a1fdb93119d00dc89ec228367c070ac4a9a22cd4",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3088,12 +3095,12 @@
       "title": "App端 · DS1-A6a 企业报价卡（成员共享额度用完）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "35a19acf3cc73fdaf32ae44c4cb72c59e7c6c58be4d590890e7db76bae1f46d4",
-      "normalizedSha256": "bfe39b7d6f9d031acb146b97483797d35486bbf26352fdc4f0c8969788a379f6",
-      "screenOnlySha256": "db67cb3def1457a7c6d4b51fa238e4613da5eecd3a950ecc705580a31868d81e",
+      "rawSha256": "5c4397be3439154accddcc3fa4245ef5396202a3cea0eef3d9205733171fce9c",
+      "normalizedSha256": "8e38c5cf03b150af9627286b50e098807ffdfe242a9b1da06d9baefd6571c761",
+      "screenOnlySha256": "5ea7a2d90a36d5e95bf04d809011b58269f074dee328f4fdb62af9ba810cc31d",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3109,12 +3116,12 @@
       "title": "App端 · DS1-A6b 企业报价卡（成员遇企业余额不足）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "4b87b28570d2dd4085f6d64b10ab74b101b204a36c373b592a8425fe8ca83029",
-      "normalizedSha256": "2e6a42d5a3f01049917b2f593bd81c740bf984c6dccba5515b218cfb33a8ec86",
-      "screenOnlySha256": "bcd64d57f6b7b77f61b3d15ab554c0c11e3a8399fb1e2aca2ceae17d418ed350",
+      "rawSha256": "362e0afe7f36a51ee3c115cf4b0a175a449253ebb90ef94433c6a8835add39c9",
+      "normalizedSha256": "a707d70467f3468e0a6fc2ae299400eece5b3fb1f6096655e3c9eb2ae471eccc",
+      "screenOnlySha256": "807c88aac03a72f55a95b7299a586c50142e866ebc3ecd92c67a40f8f755e643",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3130,12 +3137,12 @@
       "title": "App端 · DS1-A6c 企业报价卡（管理员余额不足与无席位共享）",
       "viewport": {
         "width": 1440,
-        "height": 1024
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "dae323b5dcdec3dc45cea4b38508be98c19113e735612b7904c92a1b928149f1",
-      "normalizedSha256": "648c19a3619195fdde4fc06976e5653940137faaeb40d54ccccfb2a89d16d3f7",
-      "screenOnlySha256": "e5f98927da87ff1ab7b621a38cad6043eafcb84f4e1a98e5e5de4fe7ced2e0d6",
+      "rawSha256": "374580204e87a427ff86c14c99795d4a76e892bd7b7b6a7964e708a07f9d04e6",
+      "normalizedSha256": "04e4f57810c540c34418f180fc06a87373586a96cae51a6445e2952703ca5d45",
+      "screenOnlySha256": "c85da5aae167e0843d0bd549036b2ef1656cd46611ebaf2025478d1f2a20089b",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3154,9 +3161,9 @@
         "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "a1f699c6166088593dc727434e8b37c07efa938d72ab8371beaa0a9b584f3913",
-      "normalizedSha256": "9e0649d964ab9001dd49ead2e354ddc9f875e901b1ff39dd53b9a7cb41f01724",
-      "screenOnlySha256": "9f3caaf1b072f63738b401eba4bfdbda66ccb18f9c68b1f7db8b27081f5b7b35",
+      "rawSha256": "bd872b4f3f38c096ae705636f09e5a7c101fd5ea8f5db14609a97324bcf3ab10",
+      "normalizedSha256": "0a9db9e3aee1d217349ecc41abd991e5206d152e7e88d77d5fb1982c86dca970",
+      "screenOnlySha256": "67ee8cd735641ff19afb484bc6253edd76fccd9827031e56bf7dc3f20bed7cb6",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3175,9 +3182,9 @@
         "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "09046ad2c11d6d52945b823cf09ffd0d7432ebaf5148b2e79fc623b9d80e665a",
-      "normalizedSha256": "d147b9fed95f0176957a83cb45476a1e99e9de7a640a192cce7c331a6e39b205",
-      "screenOnlySha256": "b3eef8eb15079c7970e9f74524ff411480deb0d6f1db2f02c5dd1f3edb7672ee",
+      "rawSha256": "b30a9fb20cc44a7524c4b4f913f4363ce351cf093dbc16b4a631d5b2ef4f4a18",
+      "normalizedSha256": "d4d47141289456b646413cd437e20ec4a2fa876d9fc03bb24e0bdbc1c7b0c006",
+      "screenOnlySha256": "1a2f4860c1a5f2dfe85214a8714ac0b0a9da64948667432c3c3af9901d210880",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3196,9 +3203,9 @@
         "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "74a95d4d3832c92499cba3048417d17a55e06ca45e4ca18caa9ee1f35dfa3b70",
-      "normalizedSha256": "673af6944a66a2529631af52fad947f7142c7e95567a45c1df85f85dd7e035b0",
-      "screenOnlySha256": "1f7e42ad92a0c1f151291cacdbcd7e94839917ffbde9ca8cf6572f0f2e339e09",
+      "rawSha256": "265403eec5ac41559782d78b3074549a09f0a7990ea51c1eeed28a0610267dd0",
+      "normalizedSha256": "9a0e3d3a54cb7b7a11c9b79b173d723b35fbdd3f1c6260a1cd573dfd069e9e8d",
+      "screenOnlySha256": "e876627287e13d761b017d505f43238486f83bf27961084873681bb6c08f1aab",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3217,9 +3224,9 @@
         "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "7209ee107174f228fbcdbad2c59677565f8f723dbb0c018f398c185651f9b3d1",
-      "normalizedSha256": "5197632cbf7ce959e6a45f4bc441dde02cc553147fa24395176c5c9f403aa9f5",
-      "screenOnlySha256": "1e80ca86cbc6052e8839e520af0cc5ad2e87d7a96c44d46aaacb5027e61a7e43",
+      "rawSha256": "c58e717fac3885ebb657551a47ceaae18182ad4a23de816662bf608d08c2f5ff",
+      "normalizedSha256": "74cb481a4df0331469b7b70998043b235c9897bb5830c9c737e24fff8d1f5b23",
+      "screenOnlySha256": "625ba40cf3ac7102fbcac89f47dc02142119bc1e787693ebb6ac58f3b5cf9658",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3238,9 +3245,9 @@
         "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "70bdfa6dfbc59177a5fb2a270815876ee597a762a583f22b902baf898c23f1ab",
-      "normalizedSha256": "8a0d4279b037287b59366b5b84cd44c72a1d6b9817010ea271cc1e501d96c6e9",
-      "screenOnlySha256": "f8c7b7308e317c891a2c638a37a68021429a05b00d792277a51b9b580618ad5c",
+      "rawSha256": "7148298f6d29056ff159fe0284a25f5e39c150e4464ac4269337648fa7b0a443",
+      "normalizedSha256": "038bee366b9e122b58e56d9ec1b2995dbf8d04d855d6c7cbb2b4875687baf5e1",
+      "screenOnlySha256": "ad0a10b0ab1e4c7d23a859979bf6b5062288895b1fb23f80f882c3d46f0d8e41",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3259,9 +3266,9 @@
         "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "f2c2a9848351aa4eb0a8ed81b131dd5bc3f4942a0799d7cf0928844f6f0d7fee",
-      "normalizedSha256": "36e6d3ad4467cc262723f5f7891a0960a20580ff87c32481aec3e280c9c87126",
-      "screenOnlySha256": "d6e026718e44a36c4a0b7fd956b6274080196a6fc7f829f69c94b47b33637802",
+      "rawSha256": "1360f87c7fef6789edc6585ff8f1d3d09fa6d5580842d3f0c78532a70580cdae",
+      "normalizedSha256": "2482b703499ca3e0fc95e6b2c4410d91e519e0f36e4abaf44a9318e96691c9fa",
+      "screenOnlySha256": "a9e3d60fe726727934ffba523083e04e3b9c46533b9ad1672ae9fec889f83a54",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3280,9 +3287,9 @@
         "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "9c503c496d2d3f84880f432ec727108d1ecd3830a6330fcb317ae02885c7282d",
-      "normalizedSha256": "6241b37043208129cfbcd25f57ebd106eef16ef43afd692ef6e91734241f92d5",
-      "screenOnlySha256": "f8ca36c1f5cf671268a0d7b55f3763a5935990a2cd5bf62e9f16e64f5b380abd",
+      "rawSha256": "4a0c3903f3abe045a8be204157d903319fb0db4413cbc05f15009dfe78d7f60d",
+      "normalizedSha256": "d6665a4e6deb50053035e457ee8c63a6355e1cc7740a03996afe83ad690f9fd6",
+      "screenOnlySha256": "9ba2d0d63fa491a5a6d5bc385d35767cf8e4b04e25a98b0989323c3677751153",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3303,7 +3310,7 @@
       "deviceType": "DESKTOP",
       "rawSha256": "2a81a2c04367fab5281d8b33b5286e19f3b4e50d11d8f7c2d01f75064d5e61d8",
       "normalizedSha256": "2879a4da4838d30cb036a88474b3d09fbce97b9084df40dffdf1e0d68450bf99",
-      "screenOnlySha256": "a3bc12b1ff5055aeb0f980929b11d200584089989eefe49a4b7dfed2380efee4",
+      "screenOnlySha256": "d60acf82eae89c53b341517fb7870d62170c67b96b8bb53c270dacb2d771af0c",
       "shared": {
         "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
@@ -3318,15 +3325,15 @@
       "screenId": "node_13241942479274263746",
       "title": "App端 · A20c 扩展管理 › Store 接入计划核验与四态回执抽屉（ADR-0687）",
       "viewport": {
-        "width": 1280,
-        "height": 1024
+        "width": 1440,
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "bdc32dea7adf08b65f67be61400a41a990da152c8e60f385ac4bf2898df78977",
-      "normalizedSha256": "cf52d365166874b8886a55d9ad8ed67a6b687af2cb266a7883fae6bb7f88c904",
-      "screenOnlySha256": "40fb4b7248082d23b3d0d36df2cf32a00a78804fda738acc0860990e41c45a40",
+      "rawSha256": "af618bdb8a8e5a8e1572c24c172c6751d646df9b8eb039b5b097468779dfb700",
+      "normalizedSha256": "925b1af27bd6ee48b08a7703ef9820e1becfb2c4d662c5219b312df534829d97",
+      "screenOnlySha256": "fa6d1dbb8a09a08336a8bce8b11ba7bd2a1e38629f894872c47188ae4e1c2846",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {
@@ -3339,15 +3346,15 @@
       "screenId": "node_3373369438450972353",
       "title": "App端 · A08f 会话确定性业务核算卡（四大跨境核算器契约）",
       "viewport": {
-        "width": 1280,
-        "height": 1024
+        "width": 1440,
+        "height": 900
       },
       "deviceType": "DESKTOP",
-      "rawSha256": "f02c1769a84fd414a7dafb7636bc3759cbd08439e534b6e775fcda6a45899d8b",
-      "normalizedSha256": "6f0b3bb03da6dc7faf6cd899dc39e5bc6c1dd3695aea34c9d907ff2e90c5f521",
-      "screenOnlySha256": "bbd8f7ae4804c7ae46aba0b55389b8217443c34ad0932f13fa4265a682454e7b",
+      "rawSha256": "dcc7b409f38927209dadd131812d50f71c59f08c82150c3e98485aa5df3c252b",
+      "normalizedSha256": "ac60a4cb633a5b25ec8d0735e11e474689d45f0d83a142d43918c854da97baac",
+      "screenOnlySha256": "2802f416634a693abdb5c43eeb14494f9638edbeae692ebdd6895ee8e72d837d",
       "shared": {
-        "tailwindConfig": "c3c14881d50cf2c7b803fa3680531ee33a34295748a91187a45847a9fa474130",
+        "tailwindConfig": "71618a6cde9b78506efcd8c5d85539378c77c6e3ecc742952f0d3fcea018528c",
         "craftCss": "cb600a0491ad228d3f8832911deac08a666dacd656edb4d41aacc1833d5a6103"
       },
       "contract": {

@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] h-[900px] overflow-hidden antialiased">
-  <div class="min-h-[900px] h-[900px] w-full flex bg-canvas overflow-hidden">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-canvas overflow-hidden">
 
     <!-- 256px Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
@@ -735,13 +742,21 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
     </aside>
 
-    <!-- Main Content: 工作流 · 连接加载中与超时取消 -->
+    <!-- Main Content: 工作流 › 市场 · 连接加载中与超时取消 -->
     <main class="flex-1 min-w-0 h-[900px] overflow-hidden flex flex-col bg-canvas">
-      <header class="px-lg xl:px-2xl pt-lg xl:pt-xl pb-lg border-b border-border-tertiary bg-canvas shrink-0">
-        <div class="flex items-center justify-between gap-md flex-wrap">
-          <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">工作流</h1>
-          <div class="flex items-center gap-sm shrink-0">
-            <button type="button" disabled class="h-8 px-md rounded-control bg-raised border border-border-tertiary text-faint font-body text-[13px] leading-[20px] cursor-not-allowed whitespace-nowrap" data-design-text-token="body-sm" title="正在连接 Store，请稍候">刷新</button>
+      <header class="px-lg xl:px-2xl pt-lg xl:pt-xl pb-0 border-b border-border-tertiary bg-canvas shrink-0">
+        <div class="flex items-center justify-between gap-md pb-lg flex-wrap">
+          <div class="flex flex-col gap-xs min-w-0">
+            <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">工作流 › 市场</h1>
+            <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">从云端 Store 获取已上架的标准交付工作流与最新报价</p>
+          </div>
+          <div class="flex items-center gap-sm shrink-0 flex-wrap">
+            <!-- Lightweight State Preview Toggle Pill -->
+            <div id="loading-preview-toggle" role="group" aria-label="加载状态预览切换" class="inline-flex items-center p-[2px] rounded-pill bg-raised border border-border-tertiary gap-[2px]">
+              <button type="button" data-state="timeout" aria-pressed="true" class="preview-state-btn px-sm py-[4px] rounded-pill bg-surface border border-border-tertiary text-ink font-caption text-caption-sm font-medium whitespace-nowrap transition-colors">超过 10 秒仍在加载与取消</button>
+              <button type="button" data-state="skeleton" aria-pressed="false" class="preview-state-btn px-sm py-[4px] rounded-pill border border-transparent text-muted hover:text-ink font-caption text-caption-sm whitespace-nowrap transition-colors">初始加载骨架 (&gt;300ms)</button>
+            </div>
+            <button type="button" disabled class="h-8 px-md rounded-control bg-raised border border-border-tertiary text-faint font-body text-[13px] leading-[20px] cursor-not-allowed whitespace-nowrap" data-design-text-token="body-sm" title="正在连接云端目录，请稍候">刷新</button>
             <span class="px-sm py-[4px] rounded-pill bg-raised text-muted flex items-center gap-xs font-caption text-caption-sm whitespace-nowrap" data-design-text-token="caption-sm">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="animate-spin shrink-0" aria-hidden="true">
                 <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
@@ -750,87 +765,149 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </span>
           </div>
         </div>
+
+        <!-- Category Tabs -->
+        <div role="tablist" aria-label="工作流分类" class="flex items-center gap-lg xl:gap-xl flex-wrap">
+          <button type="button" role="tab" aria-selected="true" class="pb-md border-b-2 border-primary text-ink font-body text-body-sm flex items-center gap-xs">
+            <span data-design-text-token="body-sm">市场</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="pb-md border-b-2 border-transparent text-muted hover:text-ink font-body text-body-sm flex items-center gap-xs">
+            <span data-design-text-token="body-sm">工作流</span>
+          </button>
+        </div>
       </header>
 
-      <!-- Dual Independent State Panels -->
-      <div class="flex-1 min-h-0 px-lg xl:px-2xl py-xl grid grid-cols-2 gap-lg items-stretch">
-
-        <!-- Left Panel: Initial Connecting State -->
-        <section aria-busy="true" role="status" aria-live="polite" class="bg-surface border border-border rounded-card p-xl flex flex-col justify-between">
-          <div class="flex items-center justify-start">
-            <span class="px-sm py-[4px] rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">初始加载</span>
-          </div>
-
-          <div class="flex flex-col items-center justify-center text-center gap-md py-lg">
-            <span class="w-11 h-11 rounded-[14px] bg-raised text-ink flex items-center justify-center shrink-0">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="animate-spin" aria-hidden="true">
-                <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
-              </svg>
-            </span>
-            <h2 class="font-headline text-[16px] leading-[24px] font-semibold text-ink" data-design-text-token="headline-section">正在连接云端 Store…</h2>
-          </div>
-
-          <!-- 3 Clean Workflow Skeleton Placeholder Cards -->
-          <div class="flex flex-col gap-sm">
-            <div class="animate-pulse bg-raised/60 border border-border-tertiary rounded-card p-md flex flex-col gap-sm">
+      <!-- Single-State Main Workspace -->
+      <div class="relative flex-1 min-h-0 px-lg xl:px-2xl py-xl overflow-hidden">
+        <!-- Background Quiet Skeleton Grid (visible in both >300ms initial skeleton and >10s timeout background) -->
+        <div aria-busy="true" aria-label="云端目录骨架占位" class="grid grid-cols-3 gap-lg">
+          <div class="bg-surface border border-border-tertiary rounded-card min-h-[168px] p-lg flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-sm">
               <div class="flex items-center justify-between gap-sm">
                 <div class="flex items-center gap-sm">
-                  <div class="w-7 h-7 rounded-control bg-overlay"></div>
-                  <div class="h-3.5 w-28 rounded-control bg-overlay"></div>
+                  <div class="w-8 h-8 rounded-control bg-raised"></div>
+                  <div class="h-4 w-28 rounded-control bg-raised"></div>
                 </div>
-                <div class="h-5 w-16 rounded-pill bg-overlay"></div>
+                <div class="h-5 w-16 rounded-pill bg-raised"></div>
               </div>
-              <div class="h-3 w-4/5 rounded-control bg-overlay"></div>
+              <div class="h-3 w-full rounded-control bg-raised"></div>
+              <div class="h-3 w-4/5 rounded-control bg-raised"></div>
             </div>
-
-            <div class="animate-pulse bg-raised/60 border border-border-tertiary rounded-card p-md flex flex-col gap-sm">
-              <div class="flex items-center justify-between gap-sm">
-                <div class="flex items-center gap-sm">
-                  <div class="w-7 h-7 rounded-control bg-overlay"></div>
-                  <div class="h-3.5 w-32 rounded-control bg-overlay"></div>
-                </div>
-                <div class="h-5 w-14 rounded-pill bg-overlay"></div>
-              </div>
-              <div class="h-3 w-3/4 rounded-control bg-overlay"></div>
-            </div>
-
-            <div class="animate-pulse bg-raised/60 border border-border-tertiary rounded-card p-md flex flex-col gap-sm">
-              <div class="flex items-center justify-between gap-sm">
-                <div class="flex items-center gap-sm">
-                  <div class="w-7 h-7 rounded-control bg-overlay"></div>
-                  <div class="h-3.5 w-24 rounded-control bg-overlay"></div>
-                </div>
-                <div class="h-5 w-14 rounded-pill bg-overlay"></div>
-              </div>
-              <div class="h-3 w-5/6 rounded-control bg-overlay"></div>
+            <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
+              <div class="h-7 w-20 rounded-control bg-raised"></div>
+              <div class="h-7 w-16 rounded-control bg-raised"></div>
             </div>
           </div>
-        </section>
 
-        <!-- Right Panel: Timeout Waiting State -->
-        <section aria-busy="true" role="status" aria-live="polite" class="bg-surface border border-border rounded-card p-xl flex flex-col justify-between">
-          <div class="flex items-center justify-start">
-            <span class="px-sm py-[4px] rounded-pill bg-warning-soft text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">连接较慢</span>
+          <div class="bg-surface border border-border-tertiary rounded-card min-h-[168px] p-lg flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-sm">
+              <div class="flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-sm">
+                  <div class="w-8 h-8 rounded-control bg-raised"></div>
+                  <div class="h-4 w-32 rounded-control bg-raised"></div>
+                </div>
+                <div class="h-5 w-14 rounded-pill bg-raised"></div>
+              </div>
+              <div class="h-3 w-11/12 rounded-control bg-raised"></div>
+              <div class="h-3 w-3/4 rounded-control bg-raised"></div>
+            </div>
+            <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
+              <div class="h-7 w-20 rounded-control bg-raised"></div>
+              <div class="h-7 w-16 rounded-control bg-raised"></div>
+            </div>
           </div>
 
-          <div class="flex-1 flex flex-col items-center justify-center text-center gap-md py-xl">
+          <div class="bg-surface border border-border-tertiary rounded-card min-h-[168px] p-lg flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-sm">
+              <div class="flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-sm">
+                  <div class="w-8 h-8 rounded-control bg-raised"></div>
+                  <div class="h-4 w-24 rounded-control bg-raised"></div>
+                </div>
+                <div class="h-5 w-14 rounded-pill bg-raised"></div>
+              </div>
+              <div class="h-3 w-full rounded-control bg-raised"></div>
+              <div class="h-3 w-2/3 rounded-control bg-raised"></div>
+            </div>
+            <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
+              <div class="h-7 w-20 rounded-control bg-raised"></div>
+              <div class="h-7 w-16 rounded-control bg-raised"></div>
+            </div>
+          </div>
+
+          <div class="bg-surface border border-border-tertiary rounded-card min-h-[168px] p-lg flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-sm">
+              <div class="flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-sm">
+                  <div class="w-8 h-8 rounded-control bg-raised"></div>
+                  <div class="h-4 w-28 rounded-control bg-raised"></div>
+                </div>
+                <div class="h-5 w-16 rounded-pill bg-raised"></div>
+              </div>
+              <div class="h-3 w-5/6 rounded-control bg-raised"></div>
+              <div class="h-3 w-3/4 rounded-control bg-raised"></div>
+            </div>
+            <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
+              <div class="h-7 w-20 rounded-control bg-raised"></div>
+              <div class="h-7 w-16 rounded-control bg-raised"></div>
+            </div>
+          </div>
+
+          <div class="bg-surface border border-border-tertiary rounded-card min-h-[168px] p-lg flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-sm">
+              <div class="flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-sm">
+                  <div class="w-8 h-8 rounded-control bg-raised"></div>
+                  <div class="h-4 w-24 rounded-control bg-raised"></div>
+                </div>
+                <div class="h-5 w-14 rounded-pill bg-raised"></div>
+              </div>
+              <div class="h-3 w-full rounded-control bg-raised"></div>
+              <div class="h-3 w-4/5 rounded-control bg-raised"></div>
+            </div>
+            <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
+              <div class="h-7 w-20 rounded-control bg-raised"></div>
+              <div class="h-7 w-16 rounded-control bg-raised"></div>
+            </div>
+          </div>
+
+          <div class="bg-surface border border-border-tertiary rounded-card min-h-[168px] p-lg flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-sm">
+              <div class="flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-sm">
+                  <div class="w-8 h-8 rounded-control bg-raised"></div>
+                  <div class="h-4 w-32 rounded-control bg-raised"></div>
+                </div>
+                <div class="h-5 w-14 rounded-pill bg-raised"></div>
+              </div>
+              <div class="h-3 w-11/12 rounded-control bg-raised"></div>
+              <div class="h-3 w-3/5 rounded-control bg-raised"></div>
+            </div>
+            <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
+              <div class="h-7 w-20 rounded-control bg-raised"></div>
+              <div class="h-7 w-16 rounded-control bg-raised"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Default (>10s Slow Connection) Centered Compact Status Card -->
+        <div id="timeout-status-overlay" class="absolute inset-0 flex items-center justify-center bg-canvas/70 px-lg">
+          <section role="status" aria-live="polite" class="w-full max-w-[440px] bg-surface border border-border rounded-card p-xl flex flex-col items-center text-center gap-md">
             <span class="w-11 h-11 rounded-[14px] bg-warning-soft text-warning flex items-center justify-center shrink-0">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="animate-spin" aria-hidden="true">
                 <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
               </svg>
             </span>
             <div class="flex flex-col items-center gap-xs">
-              <h2 class="font-headline text-[16px] leading-[24px] font-semibold text-ink" data-design-text-token="headline-section">仍在连接云端 Store…</h2>
-              <p class="font-body text-[13px] leading-[22px] text-muted max-w-sm" data-design-text-token="body-sm">当前响应时间较长，你可以继续等待，或先取消并查看本机内容。</p>
+              <h2 id="timeout-heading" class="font-headline text-[16px] leading-[24px] font-semibold text-ink tabular-nums" data-design-text-token="headline-section">仍在连接云端目录（已等待 12s）…</h2>
+              <p class="font-body text-[13px] leading-[22px] text-muted" data-design-text-token="body-sm">当前网络响应较慢，你可以取消本次加载，或先查看本机已启用的能力与历史交付。</p>
             </div>
-            <div class="pt-xs">
-              <button id="cancel-connect-btn" type="button" class="h-8 px-lg rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">取消</button>
+            <div class="pt-xs flex items-center justify-center gap-sm flex-wrap">
+              <button id="cancel-connect-btn" type="button" class="h-8 px-lg rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-[13px] leading-[20px] font-medium transition-colors whitespace-nowrap" data-design-text-token="body-sm">取消加载</button>
+              <button type="button" class="h-8 px-lg rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-[13px] leading-[20px] font-medium transition-colors whitespace-nowrap" data-design-text-token="body-sm">先看本地已启用能力</button>
             </div>
-          </div>
-
-          <div class="h-6" aria-hidden="true"></div>
-        </section>
-
+          </section>
+        </div>
       </div>
     </main>
 
@@ -838,12 +915,35 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
   <script>
     (function () {
+      const overlay = document.getElementById('timeout-status-overlay');
+      const stateBtns = document.querySelectorAll('.preview-state-btn');
       const cancelBtn = document.getElementById('cancel-connect-btn');
+      const heading = document.getElementById('timeout-heading');
+
+      stateBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetState = btn.getAttribute('data-state');
+          stateBtns.forEach((b) => {
+            const active = b === btn;
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            b.className = active
+              ? 'preview-state-btn px-sm py-[4px] rounded-pill bg-surface border border-border-tertiary text-ink font-caption text-caption-sm font-medium whitespace-nowrap transition-colors'
+              : 'preview-state-btn px-sm py-[4px] rounded-pill border border-transparent text-muted hover:text-ink font-caption text-caption-sm whitespace-nowrap transition-colors';
+          });
+          if (overlay) {
+            overlay.classList.toggle('hidden', targetState === 'skeleton');
+          }
+        });
+      });
+
       if (cancelBtn) {
         cancelBtn.addEventListener('click', () => {
           cancelBtn.disabled = true;
-          cancelBtn.textContent = '已取消';
+          cancelBtn.textContent = '已取消加载';
           cancelBtn.className = 'h-8 px-lg rounded-control bg-raised border border-border-tertiary text-faint font-body text-[13px] leading-[20px] cursor-not-allowed whitespace-nowrap';
+          if (heading) {
+            heading.textContent = '已取消连接云端目录';
+          }
         });
       }
     })();

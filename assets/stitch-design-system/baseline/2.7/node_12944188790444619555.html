@@ -1,9 +1,9 @@
 <!DOCTYPE html><html lang="zh-CN"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App端 · A10 会话 Side-Chat 侧边追问抽屉</title>
+  <title>App端 · A10a 会话 Side-Chat 侧边追问抽屉</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,6 +107,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -648,11 +665,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -734,9 +751,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Session + Side-Chat Drawer -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-canvas">
+    <div class="flex-1 min-w-0 h-[900px] max-h-[900px] flex flex-col bg-canvas">
       <!-- TaskHeaderBar -->
-      <header class="sticky top-0 z-10 px-lg xl:px-xl py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
+      <header class="h-[42px] shrink-0 px-lg border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
         <div class="flex items-center gap-sm xl:gap-md min-w-0">
           <h1 class="font-headline text-headline-section text-ink truncate" data-design-text-token="headline-section">吸奶器主图合规审核</h1>
           <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">北美上新 Q1</span>
@@ -748,61 +765,65 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </header>
 
-      <div class="flex-1 flex">
+      <div class="flex-1 min-h-0 flex">
         <!-- Main Conversation Column (continues running uninterrupted) -->
-        <main class="flex-1 flex flex-col justify-between px-lg py-md xl:px-xl xl:py-lg min-w-0">
-          <div class="w-full max-w-[680px] mx-auto flex flex-col gap-lg">
+        <main class="flex-1 min-w-0 h-full flex flex-col justify-between">
+          <div class="flex-1 min-h-0 overflow-y-auto px-lg py-md">
+            <div class="w-full max-w-[680px] mx-auto flex flex-col gap-lg">
 
-            <section class="bg-surface border border-border rounded-block p-md flex flex-col gap-sm">
-              <div class="flex items-center justify-between">
-                <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已确认报价 · 首次免费试用</span>
-                <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">余额 4,200 credits</span>
-              </div>
-              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">用工作流「工业级内容审核」审核 5 张主图 · 依据：内容审核规则库 v0.3</span>
-            </section>
-
-            <!-- Active Running Progress Card -->
-            <section aria-label="运行进度" class="bg-surface border border-border rounded-block p-lg flex flex-col gap-md">
-              <div class="flex items-center justify-between gap-md">
-                <div class="flex items-center gap-sm">
-                  <span class="w-2 h-2 rounded-pill bg-brand shrink-0" aria-hidden="true"></span>
-                  <span class="font-body text-body-sm text-ink tabular-nums" data-design-text-token="body-sm">正在审核第 3/5 张 · 场景-03 发现 1 条可疑宣称</span>
+              <section class="bg-surface border border-border rounded-block p-md flex flex-col gap-sm">
+                <div class="flex items-center justify-between">
+                  <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已确认报价 · 首次免费试用</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">余额 4,200 credits</span>
                 </div>
-                <button type="button" class="shrink-0 px-md py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-caption text-caption-sm transition-colors" data-design-text-token="caption-sm">在侧边追问</button>
-              </div>
-              <div class="w-full h-2 rounded-pill bg-raised overflow-hidden">
-                <div class="h-2 w-3/5 rounded-pill bg-primary"></div>
-              </div>
-              <div class="grid grid-cols-3 xl:grid-cols-5 gap-sm font-caption text-caption-sm tabular-nums">
-                <span class="px-sm py-xs rounded-control bg-canvas border border-border-tertiary text-success text-center" data-design-text-token="caption-sm">主图-01 ✓</span>
-                <span class="px-sm py-xs rounded-control bg-canvas border border-border-tertiary text-success text-center" data-design-text-token="caption-sm">主图-02 ✓</span>
-                <span class="px-sm py-xs rounded-control bg-raised border border-ink text-ink text-center" data-design-text-token="caption-sm">场景-03 …</span>
-                <span class="px-sm py-xs rounded-control bg-canvas border border-border-tertiary text-faint text-center" data-design-text-token="caption-sm">场景-04</span>
-                <span class="px-sm py-xs rounded-control bg-canvas border border-border-tertiary text-faint text-center" data-design-text-token="caption-sm">细节-05</span>
-              </div>
-            </section>
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">用工作流「工业级内容审核」审核 5 张主图 · 依据：内容审核规则库 v0.3</span>
+              </section>
 
+              <!-- Active Running Progress Card -->
+              <section aria-label="运行进度" class="bg-surface border border-border rounded-block p-lg flex flex-col gap-md">
+                <div class="flex items-center justify-between gap-md">
+                  <div class="flex items-center gap-sm">
+                    <span class="w-2 h-2 rounded-pill bg-brand shrink-0" aria-hidden="true"></span>
+                    <span class="font-body text-body-sm text-ink tabular-nums" data-design-text-token="body-sm">正在审核第 3/5 张 · 场景-03 发现 1 条可疑宣称</span>
+                  </div>
+                  <button type="button" class="shrink-0 px-md py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-caption text-caption-sm transition-colors" data-design-text-token="caption-sm">在侧边追问</button>
+                </div>
+                <div class="w-full h-2 rounded-pill bg-raised overflow-hidden">
+                  <div class="h-2 w-3/5 rounded-pill bg-primary"></div>
+                </div>
+                <div class="grid grid-cols-3 xl:grid-cols-5 gap-sm font-caption text-caption-sm tabular-nums">
+                  <span class="px-sm py-xs rounded-control bg-canvas border border-border-tertiary text-success text-center" data-design-text-token="caption-sm">主图-01 ✓</span>
+                  <span class="px-sm py-xs rounded-control bg-canvas border border-border-tertiary text-success text-center" data-design-text-token="caption-sm">主图-02 ✓</span>
+                  <span class="px-sm py-xs rounded-control bg-raised border border-ink text-ink text-center" data-design-text-token="caption-sm">场景-03 …</span>
+                  <span class="px-sm py-xs rounded-control bg-canvas border border-border-tertiary text-faint text-center" data-design-text-token="caption-sm">场景-04</span>
+                  <span class="px-sm py-xs rounded-control bg-canvas border border-border-tertiary text-faint text-center" data-design-text-token="caption-sm">细节-05</span>
+                </div>
+              </section>
+
+            </div>
           </div>
 
           <!-- Main Bottom Composer -->
-          <div class="w-full max-w-[680px] mx-auto pt-lg">
-            <div class="bg-surface border border-border rounded-card px-lg py-md sage-shadow-floating flex flex-col gap-sm">
-              <textarea rows="2" placeholder="回复主任务，或等待第 3/5 张审核完成…" class="w-full resize-none border-0 bg-transparent p-0 text-ink placeholder:text-faint font-body text-body-md focus:ring-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control"></textarea>
-              <div class="flex items-center justify-between pt-xs">
-                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主会话继续运行中 · 侧边追问不会打断执行</span>
-                <button type="button" aria-label="发送" class="w-9 h-9 rounded-block bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center transition-colors">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>
-                </button>
+          <div class="shrink-0 px-lg pb-md pt-xs">
+            <div class="w-full max-w-[680px] mx-auto">
+              <div class="bg-surface border border-border rounded-card px-lg py-md sage-shadow-floating flex flex-col gap-sm">
+                <textarea rows="2" placeholder="回复主任务，或等待第 3/5 张审核完成…" class="w-full resize-none border-0 bg-transparent p-0 text-ink placeholder:text-faint font-body text-body-md focus:ring-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control"></textarea>
+                <div class="flex items-center justify-between pt-xs">
+                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主会话继续运行中 · 侧边追问不会打断执行</span>
+                  <button type="button" aria-label="发送" class="w-9 h-9 rounded-block bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center transition-colors">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </main>
 
-        <!-- Right ArtifactRail (380px: 成果档案 / 侧聊抽屉 / 集成终端) -->
-        <aside aria-label="辅助工作轨" class="w-[300px] xl:w-[380px] shrink-0 border-l border-border bg-surface flex flex-col justify-between">
-          <div class="flex flex-col flex-1">
+        <!-- Right ArtifactRail (400px: 成果档案 / 侧聊抽屉 / 集成终端) -->
+        <aside aria-label="辅助工作轨" class="w-[400px] shrink-0 h-full border-l border-border bg-surface flex flex-col min-h-0">
+          <div class="flex flex-col flex-1 min-h-0">
             <!-- 3-Tab Switcher (SOP 5.3) -->
-            <div class="px-lg pt-md pb-sm border-b border-border-tertiary flex items-center justify-between gap-sm">
+            <div class="shrink-0 px-lg pt-md pb-sm border-b border-border-tertiary flex items-center justify-between gap-sm">
               <div class="flex items-center gap-xs bg-raised p-xs rounded-control">
                 <button type="button" data-rail-tab="artifacts" class="rail-tab px-sm py-xs rounded-control text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">成果档案</button>
                 <button type="button" data-rail-tab="sidechat" class="rail-tab px-sm py-xs rounded-control bg-surface text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">侧聊抽屉</button>
@@ -812,7 +833,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
 
             <!-- Tab 1: Artifacts Panel -->
-            <div id="rail-panel-artifacts" class="hidden p-lg flex flex-col gap-md">
+            <div id="rail-panel-artifacts" class="hidden flex-1 min-h-0 overflow-y-auto p-lg flex flex-col gap-md">
               <div class="flex items-center justify-between">
                 <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">本会话成果档案</h2>
                 <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">2 项</span>
@@ -836,8 +857,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
 
             <!-- Tab 2: Side-Chat Panel (Default Active) -->
-            <div id="rail-panel-sidechat" class="flex flex-col flex-1 justify-between">
-              <div class="flex flex-col">
+            <div id="rail-panel-sidechat" class="flex flex-col flex-1 min-h-0 justify-between">
+              <div class="flex flex-col flex-1 min-h-0 overflow-y-auto">
                 <div class="px-lg py-sm border-b border-border-tertiary flex items-center justify-between">
                   <div class="flex flex-col">
                     <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">侧边追问 · Side-Chat</h2>
@@ -863,8 +884,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
                   <div class="flex flex-col gap-sm">
                     <div class="flex items-center gap-sm">
-                      <span data-expert-avatar="linxi" class="w-5 h-5 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">林</text></svg></span>
-                      <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">林溪 · 规则库检索</span>
+                      <span data-expert-avatar="lvheng" class="w-5 h-5 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">律</text></svg></span>
+                      <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">律衡 · 规则库检索</span>
                     </div>
                     <div class="p-md rounded-block bg-canvas border border-border-tertiary flex flex-col gap-sm">
                       <p class="font-body text-body-sm text-ink" data-design-text-token="body-sm">
@@ -883,7 +904,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               </div>
 
               <!-- Side-Chat Input -->
-              <div class="p-md border-t border-border-tertiary bg-canvas">
+              <div class="shrink-0 p-md border-t border-border-tertiary bg-canvas">
                 <div class="bg-surface border border-border rounded-block p-sm flex flex-col gap-sm">
                   <textarea rows="2" placeholder="针对当前引用继续追问…" class="w-full resize-none border-0 bg-transparent p-xs text-ink placeholder:text-faint font-body text-body-sm focus:ring-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"></textarea>
                   <div class="flex items-center justify-between">
@@ -895,7 +916,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
 
             <!-- Tab 3: Terminal Panel -->
-            <div id="rail-panel-terminal" class="hidden p-lg flex flex-col gap-md flex-1">
+            <div id="rail-panel-terminal" class="hidden flex-1 min-h-0 overflow-y-auto p-lg flex flex-col gap-md">
               <div class="flex items-center justify-between">
                 <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">集成终端 · PTY</h2>
                 <span class="px-sm py-xs rounded-pill bg-raised text-success font-badge text-badge-xs" data-design-text-token="badge-xs">运行中</span>
@@ -940,11 +961,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         'comfortable-legible': 'flat',
         'minimal-focus': 'line',
       };
-      const LABELS = { linxi: '林' };
+      const LABELS = { lvheng: '律' };
       const renderPack = (styleId) => {
         const pack = PACK_BY_STYLE[styleId] || 'collage';
         document.querySelectorAll('[data-expert-avatar]').forEach((el, idx) => {
-          const key = el.getAttribute('data-expert-avatar') || 'linxi';
+          const key = el.getAttribute('data-expert-avatar') || 'lvheng';
           const ch = LABELS[key] || '专';
           if (pack === 'photo') {
             const c = idx % 2 === 0 ? '#396397' : '#1f6f50';

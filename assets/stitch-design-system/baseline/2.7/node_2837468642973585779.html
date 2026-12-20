@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-dark-canvas text-dark-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-dark-canvas">
+<body class="bg-dark-canvas text-dark-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-dark-canvas overflow-hidden">
 
     <!-- 256px Dark Sidebar Rail (Current Project Standard) -->
     <aside class="w-[256px] shrink-0 bg-dark-sidebar border-r border-dark-raised h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
@@ -731,8 +738,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Dark Session + Right Progress Rail -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-dark-canvas">
-      <header class="px-lg xl:px-xl py-md border-b border-dark-raised bg-dark-canvas flex items-center justify-between gap-sm">
+    <div class="flex-1 min-w-0 h-[900px] flex flex-col bg-dark-canvas overflow-hidden">
+      <header class="px-lg xl:px-xl py-md border-b border-dark-raised bg-dark-canvas flex items-center justify-between gap-sm shrink-0">
         <div class="flex items-center gap-sm xl:gap-md min-w-0">
           <h1 class="font-headline text-headline-section text-dark-ink truncate" data-design-text-token="headline-section">德国站竞品格局调研</h1>
           <span class="px-sm py-xs rounded-pill bg-dark-raised text-dark-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">德国市场进入</span>
@@ -744,8 +751,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </header>
 
-      <div class="flex-1 flex">
-        <main class="flex-1 flex flex-col justify-between px-lg py-md xl:px-xl xl:py-lg min-w-0">
+      <div class="flex-1 min-h-0 flex overflow-hidden">
+        <main class="flex-1 min-w-0 h-full overflow-y-auto flex flex-col justify-between px-lg py-md xl:px-xl xl:py-lg">
           <div class="w-full max-w-[780px] mx-auto flex flex-col gap-lg">
             <!-- User Message -->
             <div class="flex flex-col items-end gap-xs">
@@ -774,7 +781,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <div class="sage-tech-detail-flat border-l-2 border-dark-quaternary/50 pl-md py-xs flex flex-col gap-xs">
                   <div class="flex items-center justify-between gap-sm">
                     <span class="font-badge text-badge-xs text-dark-muted" data-design-text-token="badge-xs">已核验来源 · 3 项</span>
-                    <span class="font-mono text-mono-code text-dark-muted tabular-nums" data-design-text-token="mono-code">kb_scope: de_market · 142 chunks</span>
+                    <span class="font-caption text-caption-sm text-dark-muted tabular-nums" data-design-text-token="caption-sm">德国市场法规库 · 命中 3 处段落</span>
                   </div>
                   <div class="divide-y divide-dark-raised flex flex-col">
                     <div class="py-xs flex items-center justify-between gap-sm">
@@ -831,7 +838,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </main>
 
         <!-- Right Progress Rail (300px) -->
-        <aside class="w-[224px] xl:w-[300px] shrink-0 border-l border-dark-raised bg-dark-canvas p-md xl:p-lg flex flex-col gap-xl">
+        <section aria-label="任务进度与成果" class="w-[300px] shrink-0 h-full overflow-y-auto border-l border-dark-raised bg-dark-canvas p-md xl:p-lg flex flex-col gap-xl">
           <div class="flex items-center justify-between">
             <h2 class="font-headline text-headline-section text-dark-ink" data-design-text-token="headline-section">进度</h2>
             <span class="font-caption text-caption-sm text-dark-muted tabular-nums" data-design-text-token="caption-sm">成果 2 · 资料 3</span>
@@ -880,7 +887,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <span class="font-badge text-badge-xs text-dark-muted shrink-0 tabular-nums" data-design-text-token="badge-xs">v1</span>
             </div>
           </div>
-        </aside>
+        </section>
       </div>
     </div>
 
@@ -903,15 +910,12 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           const action = btn.getAttribute('data-action');
           if (!badge) return;
           if (action === 'approve') {
-            badge.removeAttribute('data-reason');
             badge.textContent = '已批准执行';
             badge.className = 'px-sm py-xs rounded-pill bg-dark-surface border border-dark-success/40 text-dark-success font-badge text-badge-xs';
           } else if (action === 'reject') {
-            badge.setAttribute('data-reason', 'user_rejected');
-            badge.textContent = '已拒绝（E_USER_REJECTED）';
+            badge.textContent = '已拒绝本次请求';
             badge.className = 'px-sm py-xs rounded-pill bg-dark-surface border border-dark-danger/40 text-dark-danger font-badge text-badge-xs';
           } else {
-            badge.removeAttribute('data-reason');
             badge.textContent = '编辑范围中';
             badge.className = 'px-sm py-xs rounded-pill bg-dark-surface border border-dark-overlay text-dark-ink font-badge text-badge-xs';
           }

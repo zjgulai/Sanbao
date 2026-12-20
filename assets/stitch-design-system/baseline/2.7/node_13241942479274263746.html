@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A20c 扩展管理 › Store 接入计划核验与四态回执抽屉（ADR-0687）</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,6 +107,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +662,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[884px] antialiased">
-  <div class="min-h-[884px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="relative w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Locked Left Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[884px] sticky top-0 flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -730,76 +747,91 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
     </aside>
 
-    <!-- Main Market View + 400px Right-Angle Edge-Pinned Drawer -->
-    <div class="flex-1 min-w-0 min-h-[884px] flex bg-canvas">
-      <main class="flex-1 min-w-0 flex flex-col bg-canvas">
-        <header class="px-xl pt-xl pb-0 border-b border-border-tertiary bg-canvas">
-          <div class="flex items-center justify-between gap-md pb-lg">
-            <div class="flex items-center gap-md">
-              <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">扩展管理</h1>
-              <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">Sage 官方源</span>
-            </div>
-            <div class="flex items-center gap-sm">
-              <button type="button" class="px-md py-xs rounded-control border border-primary bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">导入 Store 接入计划</button>
-              <button type="button" class="px-md py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">刷新</button>
-            </div>
+    <!-- Main Market View (1184px × 900px) + 24% Scrim + 400px Right-Angle Edge-Pinned Drawer -->
+    <main class="flex-1 min-w-0 h-[900px] overflow-y-auto flex flex-col bg-canvas">
+      <header class="px-2xl pt-xl pb-0 border-b border-border-tertiary bg-canvas">
+        <div class="flex items-center justify-between gap-md pb-lg">
+          <div class="flex items-center gap-md">
+            <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">扩展管理</h1>
+            <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">Sage 官方源</span>
           </div>
-
-          <div role="tablist" aria-label="扩展管理分类" class="flex items-center gap-xl">
-            <button type="button" role="tab" aria-selected="true" class="pb-md border-b-2 border-primary text-ink font-body text-body-sm flex items-center gap-xs whitespace-nowrap">
-              <span data-design-text-token="body-sm">市场</span>
-              <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">6</span>
+          <div class="flex items-center gap-sm shrink-0">
+            <button type="button" class="px-md py-xs rounded-control border border-primary bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">导入 Store 接入计划</button>
+            <button type="button" class="px-md py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">刷新</button>
+            <button type="button" title="查看帮助与诊断" class="shell-status px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted whitespace-nowrap" data-design-text-token="caption-sm">
+              <span class="w-1.5 h-1.5 rounded-pill bg-success shrink-0" aria-hidden="true"></span>
+              <span>已就绪</span>
             </button>
-            <button type="button" role="tab" aria-selected="false" class="pb-md border-b-2 border-transparent text-muted hover:text-ink font-body text-body-sm whitespace-nowrap" data-design-text-token="body-sm">扩展包</button>
-            <button type="button" role="tab" aria-selected="false" class="pb-md border-b-2 border-transparent text-muted hover:text-ink font-body text-body-sm whitespace-nowrap" data-design-text-token="body-sm">连接器</button>
-            <button type="button" role="tab" aria-selected="false" class="pb-md border-b-2 border-transparent text-muted hover:text-ink font-body text-body-sm whitespace-nowrap" data-design-text-token="body-sm">技能</button>
           </div>
-        </header>
-
-        <div class="px-xl pt-md">
-          <p class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">内置基础工具在「账号与设置 › 工具目录」查看策略，知识库在「知识中心」管理</p>
         </div>
 
-        <section class="p-xl grid grid-cols-1 gap-lg">
-          <article class="bg-surface border border-border-tertiary rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-md">
-            <div class="flex flex-col gap-sm">
-              <div class="flex items-center justify-between gap-sm">
-                <div class="flex items-center gap-sm">
-                  <span class="w-8 h-8 rounded-block bg-raised border border-border-tertiary flex items-center justify-center font-headline text-body-sm text-ink">BS</span>
-                  <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">BrowserSkill（网页浏览增强）</h2>
-                </div>
-                <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs whitespace-nowrap" data-design-text-token="badge-xs">待重启生效</span>
-              </div>
-              <p class="text-body-sm text-muted" data-design-text-token="body-sm">复用已登录会话抓取店铺后台、广告后台与平台页面</p>
-            </div>
-            <div class="flex items-center justify-between pt-sm border-t border-border-tertiary text-caption-sm">
-              <span class="text-faint tabular-nums" data-design-text-token="caption-sm">Sage 官方源 · 2 技能 · 1 连接器 · 1 工具</span>
-              <button type="button" class="text-ink hover:underline underline-offset-4 whitespace-nowrap" data-design-text-token="caption-sm">查看详情</button>
-            </div>
-          </article>
+        <div role="tablist" aria-label="扩展管理分类" class="flex items-center gap-xl">
+          <button type="button" role="tab" aria-selected="true" class="pb-md border-b-2 border-primary text-ink font-body text-body-sm flex items-center gap-xs whitespace-nowrap">
+            <span data-design-text-token="body-sm">市场</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="pb-md border-b-2 border-transparent text-muted hover:text-ink font-body text-body-sm flex items-center gap-xs whitespace-nowrap">
+            <span data-design-text-token="body-sm">扩展包</span>
+            <span class="px-xs py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">3</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="pb-md border-b-2 border-transparent text-muted hover:text-ink font-body text-body-sm flex items-center gap-xs whitespace-nowrap">
+            <span data-design-text-token="body-sm">连接器</span>
+            <span class="px-xs py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">4</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="pb-md border-b-2 border-transparent text-muted hover:text-ink font-body text-body-sm flex items-center gap-xs whitespace-nowrap">
+            <span data-design-text-token="body-sm">技能</span>
+            <span class="px-xs py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">5</span>
+          </button>
+        </div>
+      </header>
 
-          <article class="bg-surface border border-border-tertiary rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-md">
-            <div class="flex flex-col gap-sm">
-              <div class="flex items-center justify-between gap-sm">
-                <div class="flex items-center gap-sm">
-                  <span class="w-8 h-8 rounded-block bg-raised border border-border-tertiary flex items-center justify-center font-headline text-body-sm text-ink">ML</span>
-                  <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">ModLens（内容合规审视）</h2>
-                </div>
-                <button type="button" class="px-md py-xs rounded-control bg-surface border border-border text-ink text-caption-sm hover:bg-raised whitespace-nowrap" data-design-text-token="caption-sm">安装</button>
-              </div>
-              <p class="text-body-sm text-muted" data-design-text-token="body-sm">把商品主图、详情页截图、包装图与质检图转成合规审视报告</p>
-            </div>
-            <div class="flex items-center justify-between pt-sm border-t border-border-tertiary text-caption-sm">
-              <span class="text-faint tabular-nums" data-design-text-token="caption-sm">Sage 官方源 · 2 技能 · 1 内置工具</span>
-              <button type="button" class="text-ink hover:underline underline-offset-4 whitespace-nowrap" data-design-text-token="caption-sm">查看详情</button>
-            </div>
-          </article>
-        </section>
-      </main>
+      <div class="px-2xl pt-md flex items-center justify-between gap-md">
+        <p class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">内置基础工具在「账号与设置 › 工具目录」查看策略，知识库在「知识中心」管理</p>
+        <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs tabular-nums shrink-0" data-design-text-token="badge-xs">市场 · 扩展包 5</span>
+      </div>
 
-      <!-- Right 400px Edge-Pinned Detail Drawer (rounded-none, shadow-none, 1px left border) -->
-      <aside role="dialog" aria-modal="true" aria-label="Store 接入计划核验与四态回执抽屉" class="w-[400px] shrink-0 bg-surface border-l border-border rounded-none shadow-none min-h-[884px] flex flex-col justify-between p-xl">
-        <div class="flex flex-col gap-md">
+      <section class="p-2xl grid grid-cols-2 gap-lg">
+        <article class="bg-surface border border-border-tertiary rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-md">
+          <div class="flex flex-col gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-sm">
+                <span class="w-8 h-8 rounded-block bg-raised border border-border-tertiary flex items-center justify-center font-headline text-body-sm text-ink">BS</span>
+                <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">BrowserSkill（网页浏览增强）</h2>
+              </div>
+              <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs whitespace-nowrap" data-design-text-token="badge-xs">待重启生效</span>
+            </div>
+            <p class="text-body-sm text-muted" data-design-text-token="body-sm">复用已登录会话抓取店铺后台、广告后台与平台页面</p>
+          </div>
+          <div class="flex items-center justify-between pt-sm border-t border-border-tertiary text-caption-sm">
+            <span class="text-faint tabular-nums" data-design-text-token="caption-sm">Sage 官方源 · 2 技能 · 1 连接器 · 1 工具</span>
+            <button type="button" class="text-ink hover:underline underline-offset-4 whitespace-nowrap" data-design-text-token="caption-sm">查看详情</button>
+          </div>
+        </article>
+
+        <article class="bg-surface border border-border-tertiary rounded-card min-h-[152px] p-lg flex flex-col justify-between gap-md">
+          <div class="flex flex-col gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-sm">
+                <span class="w-8 h-8 rounded-block bg-raised border border-border-tertiary flex items-center justify-center font-headline text-body-sm text-ink">ML</span>
+                <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">ModLens（内容合规审视）</h2>
+              </div>
+              <button type="button" class="px-md py-xs rounded-control bg-primary text-on-primary text-caption-sm whitespace-nowrap" data-design-text-token="caption-sm">安装</button>
+            </div>
+            <p class="text-body-sm text-muted" data-design-text-token="body-sm">把商品主图、详情页截图、包装图与质检图转成合规审视报告</p>
+          </div>
+          <div class="flex items-center justify-between pt-sm border-t border-border-tertiary text-caption-sm">
+            <span class="text-faint tabular-nums" data-design-text-token="caption-sm">Sage 官方源 · 2 技能 · 1 内置工具</span>
+            <button type="button" class="text-ink hover:underline underline-offset-4 whitespace-nowrap" data-design-text-token="caption-sm">查看详情</button>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- Full-Window 24% Scrim (zero blur) -->
+    <div class="absolute inset-0 z-30 bg-ink/25" aria-hidden="true"></div>
+
+    <!-- Right 400px × 900px Edge-Pinned Detail Drawer (rounded-none, shadow-none, 1px left border) -->
+    <section role="dialog" aria-modal="true" aria-label="Store 接入计划核验与四态回执抽屉" class="absolute inset-y-0 right-0 z-40 w-[400px] h-[900px] shrink-0 bg-surface border-l border-border rounded-none shadow-none flex flex-col overflow-hidden">
+      <div class="flex-1 overflow-y-auto p-xl flex flex-col gap-md">
           <!-- Drawer Header -->
           <div class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
             <div class="flex flex-col gap-xs min-w-0">
@@ -903,15 +935,14 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span class="font-badge text-badge-xs text-warning" data-design-text-token="badge-xs">partial_blocked · 锁定自动化不派发</span>
             <p class="font-caption text-caption-sm text-ink text-pretty" data-design-text-token="caption-sm">已锁定自动化规则「每日竞品巡检」不派发任务；需先完成失败项重试、未知回执核对并重启生效后自动解锁。</p>
           </div>
-        </div>
+      </div>
 
-        <!-- Grounded Drawer Footer -->
-        <div class="pt-md border-t border-border-tertiary flex items-center justify-end gap-sm">
-          <button type="button" class="px-md py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm whitespace-nowrap" data-design-text-token="body-sm">核对未知回执</button>
-          <button type="button" class="px-md py-xs rounded-control bg-primary text-on-primary hover:bg-primary-hover font-body text-body-sm whitespace-nowrap" data-design-text-token="body-sm">单步重试失败项</button>
-        </div>
-      </aside>
-    </div>
+      <!-- Grounded Drawer Footer -->
+      <div class="sticky bottom-0 z-10 bg-surface px-xl py-md border-t border-border-tertiary flex items-center justify-end gap-sm shrink-0">
+        <button type="button" class="px-md py-xs rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-body-sm whitespace-nowrap" data-design-text-token="body-sm">核对未知回执</button>
+        <button type="button" class="px-md py-xs rounded-control bg-primary text-on-primary hover:bg-primary-hover font-body text-body-sm whitespace-nowrap" data-design-text-token="body-sm">单步重试失败项</button>
+      </div>
+    </section>
 
   </div>
 

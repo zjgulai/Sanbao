@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -648,18 +655,18 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-canvas overflow-hidden">
 
     <!-- 256px Sidebar Rail with Active Account Menu Trigger -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none relative">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 flex flex-col justify-between p-sm xl:p-md select-none relative">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
             <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">Sage</span>
           </div>
-          <span class="px-sm py-xs rounded-pill bg-raised border border-border text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">更新</span>
+          <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
         </div>
 
         <nav aria-label="主导航" class="flex flex-col gap-xs">
@@ -725,7 +732,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
 
       <!-- Bottom Account Row (Highlighted) -->
-      <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm px-sm py-xs rounded-control bg-overlay">
+      <button id="acct-popover-trigger" type="button" aria-expanded="true" aria-controls="acct-popover-menu" class="w-full text-left pt-md border-t border-border-tertiary flex items-center justify-between gap-sm px-sm py-xs rounded-control bg-overlay hover:bg-raised">
         <div class="flex items-center gap-sm min-w-0">
           <div class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">李</div>
           <div class="flex flex-col min-w-0">
@@ -733,121 +740,134 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span class="font-caption text-caption-sm text-faint tabular-nums truncate" data-design-text-token="caption-sm">本期已用 1,180 credits</span>
           </div>
         </div>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-ink shrink-0"><rect width="14" height="20" x="5" y="2" rx="2"></rect><path d="M12 18h.01"></path></svg>
-      </div>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-muted shrink-0"><path d="m18 15-6-6-6 6"></path></svg>
+      </button>
+
+      <!-- Bottom-Left Account Floating Popover Menu -->
+      <section id="acct-popover-menu" role="menu" aria-label="账户菜单" class="absolute left-[16px] xl:left-[268px] bottom-md w-[296px] bg-surface border border-border rounded-[14px] p-md sage-shadow-floating flex flex-col gap-sm z-30">
+        <div class="flex items-center gap-sm pb-sm border-b border-border-tertiary">
+          <span class="w-8 h-8 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">李</span>
+          <div class="flex flex-col min-w-0">
+            <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">李琳 (Lillian Li) · Pro+</span>
+            <span class="font-caption text-caption-sm text-faint truncate" data-design-text-token="caption-sm">lillian.li@sanbao-commerce.com</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <button type="button" role="menuitem" class="w-full text-left px-sm py-xs rounded-control hover:bg-raised text-ink font-body text-body-sm flex items-center justify-between gap-xs transition-colors">
+            <span class="truncate" data-design-text-token="body-sm">当前计费：众妙之门 · 企业</span>
+            <span class="px-xs py-[2px] rounded-control bg-raised border border-border-tertiary font-caption text-caption-sm text-ink shrink-0" data-design-text-token="caption-sm">切换</span>
+          </button>
+          <button type="button" role="menuitem" class="w-full text-left px-sm py-xs rounded-control hover:bg-raised text-ink font-body text-body-sm flex items-center justify-between transition-colors">
+            <span data-design-text-token="body-sm">设置</span>
+            <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">⌘,</span>
+          </button>
+          <button type="button" role="menuitem" class="w-full text-left px-sm py-xs rounded-control hover:bg-raised text-ink font-body text-body-sm flex items-center justify-between transition-colors">
+            <span data-design-text-token="body-sm">局域网手机扫码审批</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-faint shrink-0"><rect width="14" height="20" x="5" y="2" rx="2"></rect><path d="M12 18h.01"></path></svg>
+          </button>
+          <button id="menu-check-update" type="button" role="menuitem" class="w-full text-left px-sm py-xs rounded-control hover:bg-raised text-ink font-body text-body-sm flex items-center justify-between transition-colors">
+            <span data-design-text-token="body-sm">检查更新（当前 v0.2.11）</span>
+          </button>
+        </div>
+
+        <div class="pt-xs border-t border-border-tertiary">
+          <button type="button" role="menuitem" class="w-full text-left px-sm py-xs rounded-control hover:bg-raised text-danger font-body text-body-sm transition-colors" data-design-text-token="body-sm">退出登录</button>
+        </div>
+      </section>
     </aside>
 
-    <!-- Main Spec & Floating Popover Showcase -->
-    <main class="flex-1 min-w-0 min-h-[900px] p-lg xl:p-2xl flex flex-col gap-xl bg-canvas">
-      <header class="flex flex-col gap-xs border-b border-border-tertiary pb-lg">
-        <h1 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">侧栏细节 · App 更新、手机 App、账户菜单</h1>
-        <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">这些入口都放在侧栏边缘的固定位置，不占用工作区列表；只有状态需要用户处理时才出现。</p>
-      </header>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-lg xl:gap-xl items-start">
-
-        <!-- Column 1: Update Button 4 States -->
-        <section class="bg-surface border border-border rounded-card p-xl flex flex-col gap-lg">
-          <div class="flex flex-col gap-xs">
-            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">1. 标题栏“更新”按钮状态</h2>
-            <p class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">点击“更新”弹出确认：重启 Sage 以完成更新？运行中的任务会在重启后继续。</p>
-          </div>
-
-          <div class="flex flex-col gap-md">
-            <div class="p-md rounded-block bg-raised border border-border-tertiary flex items-center justify-between">
-              <span class="font-body text-body-sm text-muted" data-design-text-token="body-sm">无更新</span>
-              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">不显示按钮</span>
-            </div>
-
-            <div class="p-md rounded-block bg-raised border border-border-tertiary flex items-center justify-between">
-              <span class="font-body text-body-sm text-muted" data-design-text-token="body-sm">后台下载中</span>
-              <span class="px-md py-xs rounded-pill bg-surface border border-border text-muted font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">下载中 37%</span>
-            </div>
-
-            <div class="p-md rounded-block bg-raised border border-border-tertiary flex items-center justify-between">
-              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">已就绪</span>
-              <button type="button" class="px-md py-xs rounded-pill bg-raised border border-border text-ink font-badge text-badge-xs hover:bg-overlay transition-colors" data-design-text-token="badge-xs">更新</button>
-            </div>
-
-            <div class="p-md rounded-block bg-raised border border-border-tertiary flex items-center justify-between">
-              <span class="font-body text-body-sm text-danger" data-design-text-token="body-sm">失败重试</span>
-              <div class="flex items-center gap-xs">
-                <span class="px-md py-xs rounded-pill bg-surface border border-danger/40 text-danger font-badge text-badge-xs" data-design-text-token="badge-xs">更新失败</span>
-                <button type="button" class="px-md py-xs rounded-pill bg-surface border border-border text-ink font-badge text-badge-xs hover:bg-overlay transition-colors" data-design-text-token="badge-xs">重试</button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- Column 2: Mobile App QR Popover -->
-        <section class="bg-surface border border-border rounded-[10px] p-2 sage-shadow-floating flex flex-col gap-lg">
-          <div class="flex flex-col gap-xs">
-            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">2. 下载 Sage 手机 App</h2>
-            <p class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">随时查看任务进度、处理审批</p>
-          </div>
-
-          <div class="bg-raised border border-border rounded-block p-lg flex flex-col items-center justify-center gap-md">
-            <div class="w-36 h-36 bg-surface border border-border rounded-block p-md grid grid-cols-5 gap-xs" role="img" aria-label="手机 App 下载二维码示意">
-              <span class="bg-ink rounded-control"></span><span class="bg-ink rounded-control"></span><span class="bg-raised"></span><span class="bg-ink rounded-control"></span><span class="bg-ink rounded-control"></span>
-              <span class="bg-ink rounded-control"></span><span class="bg-raised"></span><span class="bg-ink rounded-control"></span><span class="bg-raised"></span><span class="bg-ink rounded-control"></span>
-              <span class="bg-raised"></span><span class="bg-ink rounded-control"></span><span class="bg-ink rounded-control"></span><span class="bg-ink rounded-control"></span><span class="bg-raised"></span>
-              <span class="bg-ink rounded-control"></span><span class="bg-raised"></span><span class="bg-ink rounded-control"></span><span class="bg-raised"></span><span class="bg-ink rounded-control"></span>
-              <span class="bg-ink rounded-control"></span><span class="bg-ink rounded-control"></span><span class="bg-raised"></span><span class="bg-ink rounded-control"></span><span class="bg-ink rounded-control"></span>
-            </div>
-            <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">二维码为示意 · 支持 iOS 与 Android</span>
-          </div>
-
-          <div class="flex items-center gap-sm pt-sm border-t border-border-tertiary">
-            <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">李</span>
-            <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">Lillian Li</span>
-          </div>
-        </section>
-
-        <!-- Column 3: Account Floating Popover Menu -->
-        <section class="bg-surface border border-border rounded-[10px] p-2 sage-shadow-floating flex flex-col gap-md" role="menu">
-          <div class="flex items-center justify-between pb-md border-b border-border-tertiary">
-            <div class="flex items-center gap-sm min-w-0">
-              <span class="w-8 h-8 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">李</span>
-              <div class="flex flex-col min-w-0">
-                <div class="flex items-center gap-xs">
-                  <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">Lillian Li</span>
-                </div>
-                <span class="font-caption text-caption-sm text-faint truncate" data-design-text-token="caption-sm">lillian.li@sanbao-commerce.com</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex flex-col gap-xs">
-            <button type="button" role="menuitem" class="w-full text-left px-md py-xs rounded-control hover:bg-raised text-ink font-body text-body-sm flex items-center justify-between transition-colors">
-              <span data-design-text-token="body-sm">当前计费账户：Lillian Li · 个人</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-faint shrink-0"><path d="m9 18 6-6-6-6"></path></svg>
-            </button>
-            <button type="button" role="menuitem" class="w-full text-left px-md py-xs rounded-control hover:bg-raised text-ink font-body text-body-sm flex items-center justify-between transition-colors">
-              <span data-design-text-token="body-sm">切换账户 / 企业</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-faint"><path d="m9 18 6-6-6-6"></path></svg>
-            </button>
-            <button type="button" role="menuitem" class="w-full text-left px-md py-xs rounded-control hover:bg-raised text-ink font-body text-body-sm flex items-center justify-between transition-colors">
-              <span data-design-text-token="body-sm">设置</span>
-              <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">⌘,</span>
-            </button>
-            <button type="button" role="menuitem" class="w-full text-left px-md py-xs rounded-control hover:bg-raised text-ink font-body text-body-sm flex items-center justify-between transition-colors">
-              <span data-design-text-token="body-sm">帮助与反馈</span>
-            </button>
-            <button type="button" role="menuitem" class="w-full text-left px-md py-xs rounded-control hover:bg-raised text-ink font-body text-body-sm flex items-center justify-between transition-colors">
-              <span data-design-text-token="body-sm">检查更新</span>
-              <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">v0.1.0</span>
-            </button>
-          </div>
-
-          <div class="pt-sm border-t border-border-tertiary">
-            <button type="button" role="menuitem" class="w-full text-left px-md py-xs rounded-control hover:bg-raised text-danger font-body text-body-sm transition-colors" data-design-text-token="body-sm">退出登录</button>
-          </div>
-        </section>
-
+    <!-- Main Standard Home Canvas (matching 03 新建任务) -->
+    <div class="flex-1 min-w-0 h-[900px] overflow-hidden flex flex-col bg-canvas relative">
+      <!-- Shell Topline with Update Ready Pill -->
+      <div class="px-md pt-md flex items-center justify-end gap-sm shrink-0">
+        <button id="topline-update-pill" type="button" class="px-sm py-xs rounded-pill bg-surface border border-border flex items-center gap-xs font-caption text-caption-sm text-ink hover:bg-raised tabular-nums transition-colors" data-design-text-token="caption-sm">
+          <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
+          <span>更新已就绪 v0.2.12</span>
+        </button>
+        <button type="button" title="查看帮助与诊断" class="px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink" data-design-text-token="caption-sm">
+          <span class="w-2 h-2 rounded-pill bg-success" aria-hidden="true"></span>
+          <span>已就绪</span>
+        </button>
+        <button type="button" aria-label="通知中心" class="relative w-7 h-7 rounded-control border border-border-tertiary bg-surface hover:bg-raised text-muted hover:text-ink flex items-center justify-center">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+          <span class="w-2 h-2 rounded-pill bg-unread absolute top-1 right-1" aria-hidden="true"></span>
+        </button>
       </div>
-    </main>
+
+      <!-- Lightweight Restart Confirmation Bar -->
+      <div id="update-confirm-bar" class="mx-md mt-sm px-md py-sm rounded-block bg-raised border border-border flex items-center justify-between gap-md shrink-0">
+        <span class="font-body text-body-sm text-ink tabular-nums" data-design-text-token="body-sm">重启 Sage 以完成更新？运行中任务将在重启后恢复</span>
+        <div class="flex items-center gap-xs shrink-0">
+          <button id="btn-update-later" type="button" class="px-sm py-xs rounded-control bg-surface border border-border hover:bg-canvas text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">稍后</button>
+          <button id="btn-update-restart" type="button" class="px-md py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">立即重启更新</button>
+        </div>
+      </div>
+
+      <main class="flex-1 flex flex-col justify-center items-center px-[28px] pt-md pb-lg bg-canvas">
+        <div class="w-full max-w-[760px] flex flex-col gap-md">
+          <header class="flex flex-col items-center text-center gap-xs mb-xs">
+            <h1 class="font-headline text-display-lg font-semibold text-ink tracking-tight" data-design-text-token="display-lg">上午好</h1>
+            <p class="font-body text-body-md text-faint" data-design-text-token="body-md">今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。</p>
+          </header>
+
+          <section class="bg-surface border border-border rounded-[14px] px-md pt-md pb-sm sage-shadow-floating flex flex-col gap-sm">
+            <div class="min-h-[52px] font-body text-body-md text-faint leading-[26px]">描述你想完成的任务，或输入 / 选择模板与技能…</div>
+
+            <div class="flex items-center justify-between gap-sm min-h-[37px] pt-xs">
+              <div class="flex items-center gap-xs flex-wrap">
+                <button type="button" class="px-sm py-xs rounded-control hover:bg-raised text-muted hover:text-ink font-body text-body-sm inline-flex items-center gap-xs transition-colors" data-design-text-token="body-sm">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                  <span>资料</span>
+                </button>
+                <button type="button" class="px-sm py-xs rounded-control hover:bg-raised text-muted hover:text-ink font-body text-body-sm inline-flex items-center gap-xs transition-colors" data-design-text-token="body-sm">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+                  <span>专家</span>
+                </button>
+                <button type="button" class="px-sm py-xs rounded-control hover:bg-raised text-muted hover:text-ink font-body text-body-sm inline-flex items-center gap-xs transition-colors" data-design-text-token="body-sm">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+                  <span>技能</span>
+                </button>
+                <button type="button" class="px-sm py-xs rounded-control hover:bg-raised text-muted hover:text-ink font-body text-body-sm inline-flex items-center gap-xs transition-colors" data-design-text-token="body-sm">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
+                  <span>规划</span>
+                </button>
+              </div>
+              <button type="button" aria-label="发送任务" class="w-9 h-9 rounded-[10px] bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center shrink-0 transition-colors">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
+              </button>
+            </div>
+
+            <div class="pt-sm border-t border-border-tertiary flex items-center justify-between gap-sm font-caption text-caption-sm text-muted">
+              <button type="button" class="hover:text-ink inline-flex items-center gap-xs transition-colors" data-design-text-token="caption-sm">
+                <span>主责：Sage 助手（自动）</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"></path></svg>
+              </button>
+              <button type="button" class="hover:text-ink inline-flex items-center gap-xs transition-colors" data-design-text-token="caption-sm">
+                <span>高级</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"></path></svg>
+              </button>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
 
   </div>
+  <script>
+    (() => {
+      const trigger = document.getElementById('acct-popover-trigger');
+      const menu = document.getElementById('acct-popover-menu');
+      trigger?.addEventListener('click', () => {
+        if (!menu) return;
+        const open = menu.classList.toggle('hidden') === false;
+        trigger.setAttribute('aria-expanded', String(open));
+      });
+      const bar = document.getElementById('update-confirm-bar');
+      document.getElementById('btn-update-later')?.addEventListener('click', () => bar?.classList.add('hidden'));
+      document.getElementById('topline-update-pill')?.addEventListener('click', () => bar?.classList.remove('hidden'));
+    })();
+  </script>
 
 
 </body></html>

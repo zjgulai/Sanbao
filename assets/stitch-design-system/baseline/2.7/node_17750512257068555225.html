@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-canvas overflow-hidden">
 
     <!-- 256px Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-md select-none">
@@ -715,7 +722,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span data-design-text-token="body-sm">自动化</span>
           </a>
           <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作区</div>
-          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
+          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm" data-design-text-token="body-sm">全部任务</a>
           <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">德国站 Listing 批量发布与同步</a>
           <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">吸奶器主图合规审核</a>
         </nav>
@@ -731,17 +738,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Settings Shell -->
-    <div class="flex-1 min-h-[900px] flex bg-canvas relative">
-      <!-- Narrow-screen Settings Nav Scrim -->
-      <div id="settings-nav-scrim" class="hidden fixed inset-0 z-30 bg-ink/25 xl:hidden" aria-hidden="true"></div>
-
-      <aside id="settings-nav-drawer" aria-label="设置分类" class="hidden xl:flex w-[240px] xl:w-[210px] shrink-0 border-r border-border-tertiary p-lg flex-col gap-xs bg-canvas">
-        <div class="flex items-center justify-between px-sm pb-sm">
-          <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">设置</h2>
-          <button id="settings-nav-close" type="button" aria-label="关闭设置目录" class="xl:hidden w-7 h-7 rounded-control bg-surface border border-border flex items-center justify-center text-muted hover:text-ink">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
-          </button>
-        </div>
+    <div class="flex-1 min-w-0 h-[900px] flex bg-canvas relative">
+      <!-- Inner Settings Nav (210px, strictly 12 items) -->
+      <nav id="settings-nav-drawer" aria-label="设置导航" class="w-[210px] h-[900px] shrink-0 border-r border-border-tertiary p-lg flex flex-col gap-xs bg-canvas overflow-y-auto">
+        <h2 class="px-sm pb-sm font-headline text-headline-section text-ink" data-design-text-token="headline-section">设置</h2>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">个人资料</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">用量与账单</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">外观与语言</a>
@@ -752,162 +752,115 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">工具目录</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">安全</a>
         <div class="my-xs border-t border-border-tertiary"></div>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业策略与审计</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业成员与角色</a>
-        <a href="#" class="px-sm py-xs rounded-control bg-raised text-ink font-body text-body-sm" data-design-text-token="body-sm">企业额度分配</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">成员离职交接</a>
+        <a href="#" class="px-sm py-xs rounded-control bg-raised text-ink font-body text-body-sm" data-design-text-token="body-sm">企业管理</a>
         <div class="my-xs border-t border-border-tertiary"></div>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">帮助与诊断</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">关于 Sage</a>
-      </aside>
+      </nav>
 
-      <!-- Enterprise Quota Pane -->
-      <main class="flex-1 p-xl xl:p-2xl flex flex-col gap-lg max-w-[860px]">
-        <header class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
-          <div class="flex flex-col gap-xs">
-            <div class="flex items-center gap-sm">
-              <button id="settings-nav-toggle" type="button" aria-expanded="false" aria-controls="settings-nav-drawer" class="xl:hidden px-md py-xs rounded-control bg-surface border border-border text-ink font-body text-body-sm whitespace-nowrap shrink-0" data-design-text-token="body-sm">设置目录</button>
-              <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">企业额度分配</h1>
+      <main class="flex-1 min-w-0 h-[900px] overflow-y-auto p-xl xl:p-2xl">
+        <div class="max-w-[840px] flex flex-col gap-xl">
+          <header class="flex flex-col gap-md border-b border-border-tertiary pb-lg">
+            <div class="flex items-center justify-between">
+              <div class="flex flex-col gap-xs">
+                <h1 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">企业管理</h1>
+                <p class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">仅企业管理员可见 · 众妙之门 · 企业（Teams 企业版）</p>
+              </div>
+              <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">本机只读同步</span>
             </div>
-            <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">按「公司 → 组织域（业务域）」设置月度 credits 上限与超额控制策略；权限统一落在原子层对象，运行时按交集校验并记入审计台账</p>
-          </div>
-          <button id="save-quota-btn" type="button" class="shrink-0 px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">保存分配策略</button>
-        </header>
 
-        <!-- Enterprise Pool Summary -->
-        <section class="bg-surface border border-border rounded-card p-xl flex flex-col gap-md">
-          <div class="flex items-center justify-between">
-            <div class="flex flex-col gap-xs">
-              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">2026-12 月度企业总额度池</span>
-              <span class="font-headline text-headline-page text-ink tabular-nums" data-design-text-token="headline-page">31,420 / 100,000 credits</span>
+            <div role="tablist" aria-label="企业管理分类" class="flex items-center gap-xl border-b border-border-tertiary -mb-lg">
+              <button type="button" role="tab" aria-selected="false" class="pb-md text-muted hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">策略与审计</button>
+              <button type="button" role="tab" aria-selected="false" class="pb-md text-muted hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">成员与角色</button>
+              <button type="button" role="tab" aria-selected="true" class="pb-md border-b-2 border-primary text-ink font-body text-body-sm" data-design-text-token="body-sm">额度分配</button>
+              <button type="button" role="tab" aria-selected="false" class="pb-md text-muted hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">离职交接</button>
             </div>
-            <span id="quota-summary-pill" class="px-md py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">已分配 82,000 · 公共缓冲 18,000</span>
-          </div>
-          <div class="w-full h-2 rounded-pill bg-raised overflow-hidden">
-            <div id="quota-progress-bar" class="h-2 w-1/3 rounded-pill bg-primary transition-all"></div>
-          </div>
-        </section>
+          </header>
 
-        <!-- Organization Domain Quotas -->
-        <section class="bg-surface border border-border rounded-card divide-y divide-border-tertiary">
-          <div class="p-lg flex items-center justify-between gap-md">
-            <div class="flex flex-col gap-xs">
-              <span class="font-body text-body-md text-ink" data-design-text-token="body-md">欧洲市场业务域 · 6 人</span>
-              <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本月已消耗 14,280 / 35,000 credits (40.8%)</span>
+          <!-- UD-29 Enterprise Shared Pool Summary + Console Jump -->
+          <section class="bg-surface border border-border rounded-card p-xl flex flex-col gap-md">
+            <div class="flex items-start justify-between gap-lg">
+              <div class="flex flex-col gap-xs">
+                <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">众妙之门 · 企业 · Teams 企业版（8,000 credits/席/月 · 组织共享池可用 6,820 credits，本期已用 1,180 credits）</span>
+                <div class="flex items-baseline gap-sm">
+                  <span class="font-headline text-headline-page text-ink tabular-nums" data-design-text-token="headline-page">1,180 / 8,000 credits</span>
+                  <span class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">组织共享池可用 6,820 credits（14.8% 已用）</span>
+                </div>
+              </div>
+              <button id="btn-quota-console" type="button" class="shrink-0 px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">前往官网管理共享额度 ↗</button>
             </div>
-            <div class="flex items-center gap-md shrink-0">
-              <select aria-label="欧洲市场业务域超额策略" class="quota-policy-select pl-md pr-2xl py-xs rounded-control bg-raised border border-border-tertiary font-caption text-caption-sm text-ink">
-                <option selected>超额需管理员审批</option>
-                <option>超额暂停自动化</option>
-                <option>仅提醒负责人</option>
-                <option>允许借用缓冲池</option>
-              </select>
-              <input type="text" aria-label="欧洲市场业务域月度额度" value="35,000" class="quota-amount-input w-[100px] px-md py-xs rounded-control bg-canvas border border-border text-right font-mono text-mono-code text-ink tabular-nums">
+            <div class="w-full h-2 rounded-pill bg-raised overflow-hidden">
+              <div class="h-2 w-[15%] rounded-pill bg-primary"></div>
             </div>
-          </div>
+            <p class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">共享额度池上限、增购包与超额熔断规则由官网企业账单控制台统一控制，桌面端实时只读同步。</p>
+          </section>
 
-          <div class="p-lg flex items-center justify-between gap-md">
-            <div class="flex flex-col gap-xs">
-              <span class="font-body text-body-md text-ink" data-design-text-token="body-md">北美运营业务域 · 5 人</span>
-              <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本月已消耗 11,640 / 28,000 credits (41.6%)</span>
+          <!-- Organization Domain Quotas (Read-only synced) -->
+          <section class="flex flex-col gap-md">
+            <div class="flex items-center justify-between">
+              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">各组织域月度额度分配（只读）</h2>
+              <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">当前计费周期：2026-12</span>
             </div>
-            <div class="flex items-center gap-md shrink-0">
-              <select aria-label="北美运营业务域超额策略" class="quota-policy-select pl-md pr-2xl py-xs rounded-control bg-raised border border-border-tertiary font-caption text-caption-sm text-ink">
-                <option>超额需管理员审批</option>
-                <option selected>超额暂停自动化</option>
-                <option>仅提醒负责人</option>
-                <option>允许借用缓冲池</option>
-              </select>
-              <input type="text" aria-label="北美运营业务域月度额度" value="28,000" class="quota-amount-input w-[100px] px-md py-xs rounded-control bg-canvas border border-border text-right font-mono text-mono-code text-ink tabular-nums">
-            </div>
-          </div>
+            <div class="bg-surface border border-border rounded-card divide-y divide-border-tertiary">
+              <div class="p-lg flex items-center justify-between gap-md">
+                <div class="flex flex-col gap-xs">
+                  <span class="font-body text-body-md text-ink tabular-nums" data-design-text-token="body-md">欧洲市场业务域 · 6 席</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已消耗 620 / 3,200 credits（19.4%）</span>
+                </div>
+                <div class="flex items-center gap-sm shrink-0">
+                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">超额需管理员审批</span>
+                  <span class="font-mono text-mono-code text-ink tabular-nums" data-design-text-token="mono-code">3,200 credits</span>
+                </div>
+              </div>
 
-          <div class="p-lg flex items-center justify-between gap-md">
-            <div class="flex flex-col gap-xs">
-              <span class="font-body text-body-md text-ink" data-design-text-token="body-md">供应链品控域 · 4 人</span>
-              <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本月已消耗 3,890 / 12,000 credits (32.4%)</span>
-            </div>
-            <div class="flex items-center gap-md shrink-0">
-              <select aria-label="供应链品控域超额策略" class="quota-policy-select pl-md pr-2xl py-xs rounded-control bg-raised border border-border-tertiary font-caption text-caption-sm text-ink">
-                <option>超额需管理员审批</option>
-                <option>超额暂停自动化</option>
-                <option selected>仅提醒负责人</option>
-                <option>允许借用缓冲池</option>
-              </select>
-              <input type="text" aria-label="供应链品控域月度额度" value="12,000" class="quota-amount-input w-[100px] px-md py-xs rounded-control bg-canvas border border-border text-right font-mono text-mono-code text-ink tabular-nums">
-            </div>
-          </div>
+              <div class="p-lg flex items-center justify-between gap-md">
+                <div class="flex flex-col gap-xs">
+                  <span class="font-body text-body-md text-ink tabular-nums" data-design-text-token="body-md">北美运营业务域 · 5 席</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已消耗 340 / 2,400 credits（14.2%）</span>
+                </div>
+                <div class="flex items-center gap-sm shrink-0">
+                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">超额暂停自动化</span>
+                  <span class="font-mono text-mono-code text-ink tabular-nums" data-design-text-token="mono-code">2,400 credits</span>
+                </div>
+              </div>
 
-          <div class="p-lg flex items-center justify-between gap-md">
-            <div class="flex flex-col gap-xs">
-              <span class="font-body text-body-md text-ink" data-design-text-token="body-md">品牌合规业务域 · 3 人</span>
-              <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本月已消耗 1,610 / 7,000 credits (23.0%)</span>
+              <div class="p-lg flex items-center justify-between gap-md">
+                <div class="flex flex-col gap-xs">
+                  <span class="font-body text-body-md text-ink tabular-nums" data-design-text-token="body-md">供应链品控域 · 4 席</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已消耗 140 / 1,400 credits（10.0%）</span>
+                </div>
+                <div class="flex items-center gap-sm shrink-0">
+                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">仅提醒负责人</span>
+                  <span class="font-mono text-mono-code text-ink tabular-nums" data-design-text-token="mono-code">1,400 credits</span>
+                </div>
+              </div>
+
+              <div class="p-lg flex items-center justify-between gap-md">
+                <div class="flex flex-col gap-xs">
+                  <span class="font-body text-body-md text-ink tabular-nums" data-design-text-token="body-md">品牌合规业务域 · 3 席</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已消耗 80 / 1,000 credits（8.0%）</span>
+                </div>
+                <div class="flex items-center gap-sm shrink-0">
+                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs" data-design-text-token="badge-xs">允许借用共享池</span>
+                  <span class="font-mono text-mono-code text-ink tabular-nums" data-design-text-token="mono-code">1,000 credits</span>
+                </div>
+              </div>
             </div>
-            <div class="flex items-center gap-md shrink-0">
-              <select aria-label="品牌合规业务域超额策略" class="quota-policy-select pl-md pr-2xl py-xs rounded-control bg-raised border border-border-tertiary font-caption text-caption-sm text-ink">
-                <option>超额需管理员审批</option>
-                <option>超额暂停自动化</option>
-                <option>仅提醒负责人</option>
-                <option selected>允许借用缓冲池</option>
-              </select>
-              <input type="text" aria-label="品牌合规业务域月度额度" value="7,000" class="quota-amount-input w-[100px] px-md py-xs rounded-control bg-canvas border border-border text-right font-mono text-mono-code text-ink tabular-nums">
-            </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
     </div>
 
   </div>
   <script>
     (function () {
-      var saveBtn = document.getElementById('save-quota-btn');
-      var summaryPill = document.getElementById('quota-summary-pill');
-      var totalPool = 100000;
-
-      function recalc() {
-        var allocated = 0;
-        document.querySelectorAll('.quota-amount-input').forEach(function (inp) {
-          var v = parseInt(inp.value.replace(/,/g, ''), 10);
-          if (!isNaN(v) && v > 0) allocated += v;
-        });
-        var buffer = totalPool - allocated;
-        if (summaryPill) {
-          summaryPill.textContent = '已分配 ' + allocated.toLocaleString() + ' · 公共缓冲 ' + buffer.toLocaleString();
-          summaryPill.classList.toggle('text-danger', buffer < 0);
-        }
-      }
-
-      document.querySelectorAll('.quota-amount-input').forEach(function (inp) {
-        inp.addEventListener('input', recalc);
-      });
-      if (saveBtn) {
-        saveBtn.addEventListener('click', function () {
-          saveBtn.textContent = '分配策略已保存';
-          setTimeout(function () { saveBtn.textContent = '保存分配策略'; }, 2000);
+      var consoleBtn = document.getElementById('btn-quota-console');
+      if (consoleBtn) {
+        consoleBtn.addEventListener('click', function () {
+          consoleBtn.textContent = '已触发系统浏览器打开账单控制台 ↗';
+          setTimeout(function () { consoleBtn.textContent = '前往官网管理共享额度 ↗'; }, 2400);
         });
       }
-
-      const navToggle = document.getElementById('settings-nav-toggle');
-      const navClose = document.getElementById('settings-nav-close');
-      const navDrawer = document.getElementById('settings-nav-drawer');
-      const navScrim = document.getElementById('settings-nav-scrim');
-      const setDrawerOpen = (open) => {
-        if (!navDrawer || !navScrim || !navToggle) return;
-        navToggle.setAttribute('aria-expanded', String(open));
-        navScrim.classList.toggle('hidden', !open);
-        navDrawer.classList.toggle('hidden', !open);
-        navDrawer.classList.toggle('flex', open);
-        navDrawer.classList.toggle('fixed', open);
-        navDrawer.classList.toggle('inset-y-0', open);
-        navDrawer.classList.toggle('left-0', open);
-        navDrawer.classList.toggle('z-40', open);
-      };
-      navToggle?.addEventListener('click', () => setDrawerOpen(true));
-      navClose?.addEventListener('click', () => setDrawerOpen(false));
-      navScrim?.addEventListener('click', () => setDrawerOpen(false));
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') setDrawerOpen(false);
-      });
     })();
   </script>
 

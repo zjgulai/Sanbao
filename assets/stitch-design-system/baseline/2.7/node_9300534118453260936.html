@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-CN"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App端 · 98d 深色模式 独立站经营诊断卡（查算分离）</title>
+  <title>App端 · 98-S2 深色 · 独立站经营诊断卡（查算分离）</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-dark-canvas text-dark-ink h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-dark-canvas">
+<body class="bg-dark-canvas text-dark-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-dark-canvas">
 
     <!-- 256px Dark Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-dark-sidebar border-r border-dark-raised h-full flex flex-col justify-between p-sm xl:p-md select-none">
@@ -740,13 +747,13 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <button type="button" class="px-md py-xs rounded-control bg-dark-surface border border-dark-overlay text-caption-sm text-dark-ink">连接器管理</button>
       </header>
 
-      <div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_300px] min-h-0">
-        <main class="p-xl flex flex-col gap-lg max-w-[780px] w-full mx-auto">
+      <div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_300px] min-h-0 overflow-hidden">
+        <main class="h-full overflow-y-auto p-xl flex flex-col gap-lg max-w-[780px] w-full mx-auto">
           <div class="flex items-start gap-md">
-            <span class="w-7 h-7 rounded-pill bg-dark-raised border border-dark-overlay text-dark-ink text-badge-xs flex items-center justify-center shrink-0">言</span>
+            <span class="w-7 h-7 rounded-pill bg-dark-raised border border-dark-overlay text-dark-ink text-badge-xs flex items-center justify-center shrink-0">明</span>
             <div class="flex-1 flex flex-col gap-md">
               <div class="flex items-center gap-sm text-caption-sm">
-                <span class="font-medium text-dark-ink">言觅</span>
+                <span class="font-medium text-dark-ink">明镜</span>
                 <span class="px-sm py-xs rounded-pill bg-dark-raised text-dark-muted text-badge-xs">经营诊断</span>
                 <span class="text-dark-muted tabular-nums">16:15</span>
               </div>
@@ -811,7 +818,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
                   <div class="pt-md border-t border-dark-raised flex flex-wrap items-center justify-between gap-sm text-caption-sm">
                     <span class="text-dark-muted">实测 ROAS / 净投产比：<span class="font-mono text-mono-code text-dark-ink font-medium">-</span></span>
-                    <span class="text-dark-muted">因 <span class="font-mono text-mono-code">spend.state === &#39;missing&#39;</span>，已熔断 ROI 渲染</span>
+                    <span class="text-dark-muted">广告花费未接入，暂不计算投产比（避免误导）</span>
                   </div>
                 </div>
 
@@ -845,7 +852,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </main>
 
         <!-- Right Rail -->
-        <aside class="border-l border-dark-raised bg-dark-canvas p-lg flex flex-col gap-lg">
+        <section aria-label="数据源与口径" class="h-full overflow-y-auto border-l border-dark-raised bg-dark-canvas p-lg flex flex-col gap-lg">
           <div class="flex items-center gap-lg border-b border-dark-raised pb-sm text-caption-sm">
             <span class="font-medium text-dark-ink border-b-2 border-dark-primary pb-sm -mb-sm">数据源</span>
             <span class="text-dark-muted">口径</span>
@@ -866,7 +873,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               </div>
             </div>
           </div>
-        </aside>
+        </section>
       </div>
     </div>
   </div>

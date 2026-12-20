@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A08c 独立站经营诊断卡（查算分离）</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,6 +107,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +662,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-full flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -722,7 +739,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
 
       <div class="pt-md border-t border-border-tertiary flex items-center gap-sm px-sm">
-        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0">L</div>
+        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0">李</div>
         <div class="flex flex-col min-w-0">
           <span class="font-body text-body-sm text-ink">账号与设置</span>
           <span class="font-caption text-caption-sm text-faint tabular-nums">本期已用 1,180 credits</span>
@@ -731,31 +748,31 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Session -->
-    <div class="flex-1 h-full min-h-0 overflow-y-auto flex flex-col bg-canvas">
-      <header class="sticky top-0 z-10 px-xl py-md border-b border-border-tertiary bg-canvas/90 backdrop-blur-md flex items-center justify-between">
+    <div class="flex-1 min-w-0 h-[900px] max-h-[900px] flex flex-col bg-canvas">
+      <header class="h-[42px] shrink-0 px-xl border-b border-border-tertiary bg-canvas flex items-center justify-between">
         <div class="flex items-center gap-md">
           <h1 class="font-headline text-headline-section text-ink">独立站北美站周度经营诊断</h1>
-          <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs">查算分离 · UI-T16</span>
+          <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs">查算分离 · 经营诊断</span>
         </div>
         <div class="flex items-center gap-sm">
           <button type="button" class="px-md py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised">连接器管理</button>
         </div>
       </header>
 
-      <div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_300px] min-h-0">
+      <div class="flex-1 min-h-0 grid grid-cols-[1fr_300px]">
         <!-- Session Stream -->
-        <main class="p-xl flex flex-col gap-lg max-w-[860px] w-full mx-auto">
+        <main class="h-full min-h-0 overflow-y-auto p-lg flex flex-col gap-md max-w-[860px] w-full mx-auto">
 
           <div class="flex items-start gap-md">
-            <span class="w-7 h-7 rounded-pill bg-raised border border-border text-ink text-badge-xs flex items-center justify-center shrink-0">言</span>
+            <span class="w-7 h-7 rounded-pill bg-raised border border-border text-ink text-badge-xs flex items-center justify-center shrink-0">明</span>
             <div class="flex-1 flex flex-col gap-md">
               <div class="flex items-center gap-sm text-caption-sm">
-                <span class="font-medium text-ink">言觅</span>
+                <span class="font-medium text-ink">明镜</span>
                 <span class="px-sm py-xs rounded-pill bg-raised text-muted text-badge-xs">经营诊断</span>
                 <span class="text-faint">16:15</span>
               </div>
 
-              <!-- Commerce Diagnostics Split Card (UI-T16 · Financial Editorial Polish) -->
+              <!-- Commerce Diagnostics Split Card (Financial Editorial Polish) -->
               <section aria-label="独立站经营诊断卡" class="bg-surface border border-border rounded-card overflow-hidden">
                 <!-- Header: Single aligned hairline metadata strip -->
                 <div class="px-lg py-md border-b border-border-tertiary flex flex-wrap items-baseline justify-between gap-md">
@@ -784,7 +801,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                     <!-- Traffic -->
                     <div class="pb-md md:pb-0 md:pr-lg flex flex-col gap-xs">
                       <div class="flex items-center justify-between text-caption-sm">
-                        <span class="text-faint">独立访客 (Traffic)</span>
+                        <span class="text-faint">独立访客</span>
                         <span class="text-success font-badge text-badge-xs">已接入</span>
                       </div>
                       <div class="flex items-baseline gap-sm">
@@ -797,7 +814,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                     <!-- Funnel -->
                     <div class="py-md md:py-0 md:px-lg flex flex-col gap-xs">
                       <div class="flex items-center justify-between text-caption-sm">
-                        <span class="text-faint">转化漏斗 (Funnel)</span>
+                        <span class="text-faint">转化漏斗</span>
                         <span class="text-success font-badge text-badge-xs">已接入</span>
                       </div>
                       <div class="flex items-baseline gap-sm">
@@ -810,7 +827,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                     <!-- Spend (Missing state: dignified neutral dash + honest 12px status) -->
                     <div class="pt-md md:pt-0 md:pl-lg flex flex-col gap-xs">
                       <div class="flex items-center justify-between text-caption-sm">
-                        <span class="text-faint">广告花费 (Spend)</span>
+                        <span class="text-faint">广告花费</span>
                         <span class="text-warning font-badge text-badge-xs">未接入</span>
                       </div>
                       <div class="flex items-baseline gap-sm">
@@ -827,7 +844,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                   <!-- ROI Guardrail Hairline Row -->
                   <div class="pt-md border-t border-border-tertiary flex flex-wrap items-baseline justify-between gap-sm text-caption-sm">
                     <span class="text-muted">实测 ROAS / 净投产比：<span class="font-mono text-mono-code text-ink font-medium ml-xs">-</span></span>
-                    <span class="text-faint">因 <span class="font-mono text-mono-code">spend.state === &#39;missing&#39;</span>，已熔断 ROI 渲染以防止虚假计算</span>
+                    <span class="text-faint">广告花费未接入，暂不计算投产比（避免误导）</span>
                   </div>
                 </div>
 
@@ -836,7 +853,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                   <div class="flex flex-wrap items-baseline justify-between gap-sm">
                     <div class="flex items-center gap-sm">
                       <span class="font-badge text-badge-xs text-warning">⚠️ 模型推断 · 仅供参考</span>
-                      <span class="font-body text-body-sm font-semibold text-ink">2. 推断诊断 (Derived Insights)</span>
+                      <span class="font-body text-body-sm font-semibold text-ink">2. 推断诊断</span>
                     </div>
                     <span class="text-caption-sm text-faint">非实测结论，需结合人工核实</span>
                   </div>
@@ -864,7 +881,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </main>
 
         <!-- Right Progress Rail -->
-        <aside class="border-l border-border-tertiary bg-surface/50 p-lg flex flex-col gap-lg">
+        <aside class="w-[300px] h-full overflow-y-auto border-l border-border-tertiary bg-surface/50 p-lg flex flex-col gap-lg">
           <div class="flex items-center gap-lg border-b border-border-tertiary pb-sm text-caption-sm">
             <span class="font-medium text-ink border-b-2 border-primary pb-sm -mb-sm">数据源</span>
             <span class="text-faint">口径</span>

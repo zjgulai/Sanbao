@@ -636,7 +636,12 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -645,8 +650,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] h-[900px] overflow-hidden antialiased">
-  <div class="min-h-[900px] h-[900px] w-full flex bg-canvas overflow-hidden">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="relative w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
@@ -757,9 +762,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <path d="M22 8.82a15 15 0 0 0-11.288-3.764"></path>
             <path d="m2 2 20 20"></path>
           </svg>
-          <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">连接中断 · 本地只读 — 这次没有连上云端 Store，已在本机的会话与交付仍可查看，恢复连接前无法发起新报价或运行。</span>
+          <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">网络连接暂时中断 · 当前展示本地缓存目录，在线安装与获取新报价暂不可用</span>
         </div>
-        <button id="banner-reconnect-btn" type="button" class="font-body text-body-sm font-medium text-warning hover:underline shrink-0 whitespace-nowrap" data-design-text-token="body-sm">重新连接</button>
+        <button id="banner-reconnect-btn" type="button" class="font-body text-body-sm font-medium text-warning hover:underline shrink-0 whitespace-nowrap" data-design-text-token="body-sm">立即重试</button>
       </div>
 
       <!-- Scrollable Session Content -->

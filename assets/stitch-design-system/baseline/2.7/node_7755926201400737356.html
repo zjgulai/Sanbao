@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-CN"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App端 · 98e 深色模式 市场洞察证据分级与来源高亮</title>
+  <title>App端 · 98-S3 深色 · 市场洞察证据分级与来源高亮</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-dark-canvas text-dark-ink h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-dark-canvas">
+<body class="bg-dark-canvas text-dark-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-dark-canvas">
 
     <!-- 256px Dark Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-dark-sidebar border-r border-dark-raised h-full flex flex-col justify-between p-sm xl:p-md select-none">
@@ -740,13 +747,19 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <span class="text-caption-sm text-dark-muted">点击洞察引用标签，右侧材料自动定位高亮</span>
       </header>
 
-      <div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_340px] min-h-0">
-        <main class="p-xl flex flex-col gap-md max-w-[780px] w-full mx-auto">
+      <div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_300px] min-h-0 overflow-hidden">
+        <main class="h-full overflow-y-auto p-xl flex flex-col gap-md max-w-[780px] w-full mx-auto">
+          <div class="flex items-center gap-sm text-caption-sm">
+            <span class="w-6 h-6 rounded-pill bg-dark-raised border border-dark-overlay text-dark-ink text-badge-xs flex items-center justify-center shrink-0">望</span>
+            <span class="font-medium text-dark-ink">望野</span>
+            <span class="px-sm py-xs rounded-pill bg-dark-raised text-dark-muted text-badge-xs">主责 · 市场洞察</span>
+            <span class="text-dark-muted tabular-nums">14:42</span>
+          </div>
           <!-- high_confidence -->
           <article class="bg-dark-surface border border-dark-overlay border-l-2 border-l-dark-success rounded-card p-lg flex flex-col gap-sm">
             <div class="flex flex-wrap items-center justify-between gap-sm">
               <span class="font-badge text-badge-xs text-dark-success">高置信 · 多渠道交叉印证</span>
-              <button type="button" class="px-sm py-xs rounded-control bg-dark-raised/60 border border-dark-overlay font-mono text-mono-code text-dark-ink hover:bg-dark-overlay tabular-nums">定位来源 ref#01</button>
+              <button type="button" class="px-sm py-xs rounded-control bg-dark-raised/60 border border-dark-overlay font-caption text-caption-sm text-dark-ink hover:bg-dark-overlay tabular-nums">定位来源 引用 1</button>
             </div>
             <h2 class="font-headline text-headline-section text-dark-ink">夜间静音档位 (≤24 dB) 是德国卧室场景核心决策点</h2>
             <p class="text-body-sm text-dark-muted text-pretty leading-relaxed max-w-[72ch]">在 Amazon.de Top 10 竞品的 1,420 条高赞评论与 Stiftung Warentest 评测中，睡眠模式噪音均排在购买考量前 2 位。</p>
@@ -756,7 +769,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <article class="bg-dark-surface border border-dark-overlay border-l-2 border-l-dark-primary rounded-card p-lg flex flex-col gap-sm">
             <div class="flex flex-wrap items-center justify-between gap-sm">
               <span class="font-badge text-badge-xs text-dark-ink tabular-nums">少量案例支撑 · N=4</span>
-              <button type="button" class="px-sm py-xs rounded-control bg-dark-raised/60 border border-dark-overlay font-mono text-mono-code text-dark-ink hover:bg-dark-overlay tabular-nums">定位来源 ref#02</button>
+              <button type="button" class="px-sm py-xs rounded-control bg-dark-raised/60 border border-dark-overlay font-caption text-caption-sm text-dark-ink hover:bg-dark-overlay tabular-nums">定位来源 引用 2</button>
             </div>
             <h2 class="font-headline text-headline-section text-dark-ink">替换滤芯订阅折扣可提升首年复购</h2>
             <p class="text-body-sm text-dark-muted text-pretty leading-relaxed max-w-[72ch]">目前仅在 4 个独立站公开案例中观测到 15% 订阅折扣带来复购提升，建议先小流量 A/B 验证。</p>
@@ -765,8 +778,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <!-- speculative -->
           <article class="bg-dark-surface border border-dark-overlay border-l-2 border-l-dark-warning rounded-card p-lg flex flex-col gap-sm">
             <div class="flex flex-wrap items-center justify-between gap-sm">
-              <span class="font-badge text-badge-xs text-dark-warning">⚠️ 纯推测 (speculative) · 尚无实证抓取支撑</span>
-              <span class="px-sm py-xs rounded-control bg-dark-raised border border-dark-raised font-mono text-mono-code text-dark-muted tabular-nums">ref#09 · 视窗外 · 查看原文档</span>
+              <span class="font-badge text-badge-xs text-dark-warning">⚠️ 经验推测 · 尚无实证抓取支撑</span>
+              <span class="px-sm py-xs rounded-control bg-dark-raised border border-dark-raised font-caption text-caption-sm text-dark-muted tabular-nums">引用 9 · 视窗外 · 查看原文档</span>
             </div>
             <h2 class="font-headline text-headline-section text-dark-ink">银色拉丝外观可能在慕尼黑高端家居渠道溢价更高</h2>
             <p class="text-body-sm text-dark-muted text-pretty leading-relaxed max-w-[72ch]">此条为模型基于品类趋势的纯推测，知识库中未检索到对应的区域销售对比数据。</p>
@@ -775,8 +788,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <!-- conflict -->
           <article class="bg-dark-surface border border-dark-overlay border-l-2 border-l-dark-danger rounded-card p-lg flex flex-col gap-md">
             <div class="flex flex-wrap items-center justify-between gap-sm">
-              <span class="font-badge text-badge-xs text-dark-danger">存在矛盾来源 (conflict) · 双栏对照</span>
-              <button type="button" class="px-sm py-xs rounded-control bg-dark-raised/60 border border-dark-overlay font-mono text-mono-code text-dark-ink hover:bg-dark-overlay tabular-nums">定位冲突来源 ref#03</button>
+              <span class="font-badge text-badge-xs text-dark-danger">来源结论冲突 · 双栏对照</span>
+              <button type="button" class="px-sm py-xs rounded-control bg-dark-raised/60 border border-dark-overlay font-caption text-caption-sm text-dark-ink hover:bg-dark-overlay tabular-nums">定位冲突来源 引用 3</button>
             </div>
             <h2 class="font-headline text-headline-section text-dark-ink">德国站 HEPA H13 与 H14 滤网退货率结论冲突</h2>
             <div class="pt-sm border-t border-dark-raised grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-dark-raised">
@@ -793,17 +806,17 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </main>
 
         <!-- Right Reference Sources Panel -->
-        <aside class="border-l border-dark-raised bg-dark-canvas p-lg flex flex-col gap-md">
+        <section aria-label="参考来源材料" class="h-full overflow-y-auto border-l border-dark-raised bg-dark-canvas p-lg flex flex-col gap-md">
           <div class="flex items-center justify-between border-b border-dark-raised pb-sm">
             <span class="font-headline text-headline-section text-dark-ink">参考来源材料</span>
             <span class="text-caption-sm text-dark-muted tabular-nums">已加载 3 份</span>
           </div>
-          <div class="text-caption-sm text-dark-muted">命中段落 · occurrenceRefs</div>
+          <div class="text-caption-sm text-dark-muted">命中原文段落</div>
           <div class="divide-y divide-dark-raised flex flex-col">
             <div class="pb-md">
               <div class="px-md py-sm rounded-control bg-dark-warning-soft/75 border-l-2 border-l-dark-warning flex flex-col gap-xs">
                 <div class="flex items-center justify-between text-caption-sm">
-                  <span class="font-mono text-mono-code text-dark-ink font-medium tabular-nums">ref#01</span>
+                  <span class="font-caption text-caption-sm text-dark-ink font-medium tabular-nums">引用 1</span>
                   <span class="text-dark-muted">Amazon.de 评论摘要</span>
                 </div>
                 <p class="text-caption-sm text-dark-ink text-pretty leading-relaxed">“Schlafmodus mit 22 dB kaum hörbar — 68% 的五星评价重点提及夜间静音表现。”</p>
@@ -811,20 +824,20 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
             <div class="py-md flex flex-col gap-xs">
               <div class="flex items-center justify-between text-caption-sm">
-                <span class="font-mono text-mono-code text-dark-muted tabular-nums">ref#02</span>
+                <span class="font-caption text-caption-sm text-dark-muted tabular-nums">引用 2</span>
                 <span class="text-dark-muted">DTC 案例库 (N=4)</span>
               </div>
               <p class="text-caption-sm text-dark-ink text-pretty leading-relaxed">“4 家欧洲小家电独立站上线自动订阅 85 折后，12 个月滤芯复购率提升 11%–16%。”</p>
             </div>
             <div class="pt-md flex flex-col gap-xs">
               <div class="flex items-center justify-between text-caption-sm">
-                <span class="font-mono text-mono-code text-dark-muted tabular-nums">ref#03</span>
+                <span class="font-caption text-caption-sm text-dark-muted tabular-nums">引用 3</span>
                 <span class="text-dark-muted">冲突抓取对照</span>
               </div>
               <p class="text-caption-sm text-dark-ink text-pretty leading-relaxed">“2026 Q3 简报样本含工业商用机，而店铺导出仅为家用桌面款，口径未对齐。”</p>
             </div>
           </div>
-        </aside>
+        </section>
       </div>
     </div>
   </div>

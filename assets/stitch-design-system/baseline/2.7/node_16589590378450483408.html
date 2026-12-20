@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1024px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1024px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1024px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-full overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -731,8 +738,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- 1024px Narrow Viewport Session (Right Rail Collapsed into Drawer Trigger) -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-canvas">
-      <header class="px-lg py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
+    <div class="flex-1 min-w-0 h-full overflow-hidden flex flex-col bg-canvas">
+      <header class="shrink-0 px-lg py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
         <div class="flex items-center gap-sm min-w-0">
           <h1 class="font-headline text-headline-section text-ink truncate" data-design-text-token="headline-section">德国站竞品格局调研</h1>
           <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">德国市场进入</span>
@@ -744,7 +751,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </header>
 
-      <main class="relative flex-1 flex flex-col justify-between p-xl gap-lg overflow-hidden">
+      <main class="relative flex-1 min-h-0 flex flex-col justify-between p-xl gap-lg overflow-y-auto">
         <div class="flex flex-col gap-lg">
           <!-- User Message -->
           <div class="flex flex-col items-end gap-xs">
@@ -772,7 +779,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               </p>
               <ol class="flex flex-col gap-xs font-body text-body-sm text-muted" data-design-text-token="body-sm">
                 <li>1. 头部竞品差评集中在插头规格和德语说明书，这是可切入的差异点。</li>
-                <li>2. 上架前必须取得 WEEE 注册号并完成 EPR 登记，安界已整理清单。</li>
+                <li>2. 上架前必须取得 WEEE 注册号并完成 EPR 登记，律衡已整理清单。</li>
                 <li>3. 要判断能不能进入，还需要估算竞品的月销量。</li>
               </ol>
               <div class="sage-tech-detail-flat border-l-2 border-border pl-md py-xs flex flex-col gap-xs">
@@ -831,7 +838,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </section>
 
         <!-- Collapsible Slide-Over Drawer for 1024px Narrow Viewport -->
-        <aside id="narrow-progress-drawer" aria-label="进度与成果抽屉" class="hidden absolute inset-y-0 right-0 w-[300px] bg-canvas border-l border-border shadow-lg p-lg flex flex-col gap-lg z-20">
+        <section id="narrow-progress-drawer" role="dialog" aria-label="进度与成果抽屉" class="hidden absolute inset-y-0 right-0 w-[300px] bg-canvas border-l border-border shadow-lg p-lg flex flex-col gap-lg z-20">
           <div class="flex items-center justify-between pb-sm border-b border-border-tertiary">
             <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">进度与成果</span>
             <button id="close-drawer-btn" type="button" aria-label="关闭抽屉" class="px-sm py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm">收起</button>
@@ -846,7 +853,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span class="font-badge text-badge-xs text-faint">产出草稿</span>
             <div class="px-md py-sm rounded-control bg-surface border border-border text-body-sm text-ink">德国站竞品格局报告 · 草稿 v1</div>
           </div>
-        </aside>
+        </section>
       </main>
     </div>
 
@@ -881,7 +888,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             badge.className = 'px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs';
           } else if (action === 'reject') {
             badge.setAttribute('data-reason', 'user_rejected');
-            badge.textContent = '已拒绝（E_USER_REJECTED）';
+            badge.textContent = '已拒绝';
             badge.className = 'px-sm py-xs rounded-pill bg-surface border border-danger/40 text-danger font-badge text-badge-xs';
           } else {
             badge.removeAttribute('data-reason');

@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A01c 市场工作流详情抽屉（多语言 Listing 本地化）</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,7 +107,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -645,8 +660,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-md select-none">
@@ -730,119 +745,128 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
     </aside>
 
-    <!-- Main Market List + 400px Docked Detail Drawer -->
-    <div class="flex-1 min-h-[900px] grid grid-cols-1 lg:grid-cols-[1fr_400px]">
-      <main class="p-2xl flex flex-col gap-lg">
-        <header class="pt-xs border-b border-border-tertiary">
-          <div class="flex items-center justify-between gap-md pb-lg">
-            <h1 class="font-headline text-headline-page text-ink">工作流</h1>
-            <div class="flex items-center gap-sm">
-              <input type="search" placeholder="搜索市场工作流" class="w-48 px-md py-xs rounded-control bg-surface border border-border-tertiary text-body-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-              <button type="button" class="px-md py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised whitespace-nowrap">刷新</button>
-            </div>
-          </div>
-          <div class="flex items-center gap-xl text-body-sm">
-            <span class="pb-md border-b-2 border-primary text-ink flex items-center gap-xs">
-              <span>市场 · 工作流</span>
-              <span class="px-xs py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs tabular-nums">4</span>
-            </span>
-            <span class="pb-md border-b-2 border-transparent text-muted flex items-center gap-xs">
-              <span>工作流</span>
-              <span class="px-xs py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs tabular-nums">6</span>
-            </span>
-          </div>
-        </header>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-md">
-          <div class="bg-surface border-2 border-ink rounded-card p-lg flex flex-col justify-between gap-md">
-            <div>
-              <div class="flex items-center justify-between gap-xs">
-                <div class="font-headline text-headline-section text-ink">多语言 Listing 本地化</div>
-                <span class="px-sm py-xs rounded-pill bg-raised text-muted text-badge-xs">认证供应商</span>
-              </div>
-              <div class="text-caption-sm text-faint mt-0.5">星桥跨境</div>
-              <p class="text-body-sm text-muted mt-sm text-balance">把英文 Listing 改写成德、法、西、意、日语版本</p>
-            </div>
-            <div class="text-caption-sm text-ink tabular-nums">20 credits / ASIN · 语言</div>
-          </div>
-
-          <div class="bg-surface border border-border-tertiary rounded-card p-lg flex flex-col justify-between gap-md">
-            <div>
-              <div class="flex items-center justify-between gap-xs">
-                <div class="font-headline text-headline-section text-ink">TikTok 达人建联</div>
-                <span class="px-sm py-xs rounded-pill bg-raised text-muted text-badge-xs">认证供应商</span>
-              </div>
-              <div class="text-caption-sm text-faint mt-0.5">海潮出海工作室</div>
-              <p class="text-body-sm text-muted mt-sm text-balance">按品类、粉丝量和预算筛选 TikTok 达人并发出邀约</p>
-            </div>
-            <div class="text-caption-sm text-ink tabular-nums">15 credits / 位回复的达人</div>
-          </div>
-
-          <div class="bg-surface border border-border-tertiary rounded-card p-lg flex flex-col justify-between gap-md">
-            <div>
-              <div class="flex items-center justify-between gap-xs">
-                <div class="font-headline text-headline-section text-ink">亚马逊 A+ 页面设计</div>
-                <span class="px-sm py-xs rounded-pill bg-raised text-muted text-badge-xs">认证供应商</span>
-              </div>
-              <div class="text-caption-sm text-faint mt-0.5">云帆电商设计</div>
-              <p class="text-body-sm text-muted mt-sm text-balance">根据商品资料和卖点出一套 A+ 页面模块设计稿</p>
-            </div>
-            <div class="text-caption-sm text-ink tabular-nums">400 credits / 套</div>
-          </div>
-
-          <div class="bg-surface border border-border-tertiary rounded-card p-lg flex flex-col justify-between gap-md">
-            <div>
-              <div class="flex items-center justify-between gap-xs">
-                <div class="font-headline text-headline-section text-ink">差评回复与申诉草稿</div>
-                <span class="px-sm py-xs rounded-pill bg-raised text-muted text-badge-xs">认证供应商</span>
-              </div>
-              <div class="text-caption-sm text-faint mt-0.5">北辰跨境客服</div>
-              <p class="text-body-sm text-muted mt-sm text-balance">读取近 30 天差评，写回复和移除申诉草稿</p>
-            </div>
-            <div class="text-caption-sm text-ink tabular-nums">3 credits / 条差评</div>
+    <!-- Main Market List (1184px) -->
+    <main class="flex-1 min-w-0 h-[900px] max-h-[900px] overflow-y-auto p-2xl flex flex-col gap-lg bg-canvas">
+      <header class="pt-xs border-b border-border-tertiary">
+        <div class="flex items-center justify-between gap-md pb-lg">
+          <h1 class="font-headline text-headline-page text-ink">工作流</h1>
+          <div class="flex items-center gap-sm">
+            <input type="search" placeholder="搜索市场工作流" class="w-48 px-md py-xs rounded-control bg-surface border border-border-tertiary text-body-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <button type="button" class="px-md py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised whitespace-nowrap">刷新</button>
+            <button type="button" title="查看帮助与诊断" class="shell-status px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink whitespace-nowrap">
+              <span class="w-1.5 h-1.5 rounded-pill bg-success shrink-0" aria-hidden="true"></span>
+              <span>已就绪</span>
+            </button>
+            <button type="button" aria-label="通知中心" class="relative w-8 h-8 rounded-control border border-border-tertiary bg-surface hover:bg-raised text-muted hover:text-ink flex items-center justify-center shrink-0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+              <span class="w-2 h-2 rounded-pill bg-unread absolute top-1.5 right-1.5" aria-hidden="true"></span>
+            </button>
           </div>
         </div>
-      </main>
+        <div class="flex items-center gap-xl text-body-sm">
+          <span class="pb-md border-b-2 border-primary text-ink flex items-center gap-xs">
+            <span>市场 · 工作流</span>
+            <span class="px-xs py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs tabular-nums">4</span>
+          </span>
+          <span class="pb-md border-b-2 border-transparent text-muted flex items-center gap-xs">
+            <span>工作流</span>
+            <span class="px-xs py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs tabular-nums">6</span>
+          </span>
+        </div>
+      </header>
 
-      <!-- Docked 400px Market Workflow Detail Drawer (A01c) -->
-      <aside class="w-[400px] shrink-0 border-l border-border bg-surface rounded-none shadow-none p-xl flex flex-col justify-between gap-lg">
-        <div class="flex flex-col gap-lg">
-          <div class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
-            <div class="min-w-0">
-              <h2 class="font-headline text-headline-page text-ink">多语言 Listing 本地化</h2>
-              <div class="flex items-center gap-xs mt-xs">
-                <span class="text-caption-sm text-faint">工作流 · 星桥跨境</span>
-                <span class="px-sm py-xs rounded-pill bg-raised text-muted text-badge-xs">认证供应商</span>
-              </div>
+      <div class="grid grid-cols-2 gap-lg">
+        <div class="bg-surface border-2 border-ink rounded-block p-lg flex flex-col justify-between gap-md">
+          <div>
+            <div class="flex items-center justify-between gap-xs">
+              <div class="font-headline text-headline-section text-ink">多语言 Listing 本地化</div>
+              <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success text-badge-xs">认证供应商</span>
             </div>
-            <button type="button" aria-label="关闭抽屉" class="w-8 h-8 rounded-control flex items-center justify-center text-muted hover:bg-raised hover:text-ink transition-colors shrink-0">×</button>
+            <div class="text-caption-sm text-faint mt-0.5">星桥跨境</div>
+            <p class="text-body-sm text-muted mt-sm text-balance">把英文 Listing 改写成德、法、西、意、日语版本</p>
           </div>
-
-          <p class="text-body-sm text-muted leading-relaxed">把一条英文 Listing 改写成德、法、西、意、日语版本，按当地搜索习惯重写标题和五点描述，不是逐句翻译。</p>
-
-          <dl class="bg-raised border border-border-tertiary rounded-block p-lg flex flex-col gap-md text-body-sm">
-            <div>
-              <dt class="text-caption-sm font-medium text-muted">价格</dt>
-              <dd class="text-ink font-medium mt-xs tabular-nums">20 credits / ASIN · 语言（占位价）</dd>
-            </div>
-            <div>
-              <dt class="text-caption-sm font-medium text-muted">交付物</dt>
-              <dd class="text-ink mt-xs">每种语言一份 Listing 文案，附关键词对照表</dd>
-            </div>
-            <div>
-              <dt class="text-caption-sm font-medium text-muted">需要的资料</dt>
-              <dd class="text-ink mt-xs">英文 Listing 或 ASIN、站点</dd>
-            </div>
-          </dl>
-
-          <p class="text-caption-sm text-faint tabular-nums">交付合格才扣 credits，交付后 3 天内可申诉。</p>
+          <div class="text-caption-sm text-ink tabular-nums">20 credits / ASIN · 语言</div>
         </div>
 
-        <div class="pt-xl border-t border-border-tertiary">
-          <button type="button" id="use-btn" class="h-9 w-full px-lg rounded-control bg-primary text-on-primary text-body-sm font-medium hover:bg-primary-hover transition-colors">使用</button>
+        <div class="bg-surface border border-border rounded-block p-lg flex flex-col justify-between gap-md">
+          <div>
+            <div class="flex items-center justify-between gap-xs">
+              <div class="font-headline text-headline-section text-ink">TikTok 达人建联</div>
+              <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success text-badge-xs">认证供应商</span>
+            </div>
+            <div class="text-caption-sm text-faint mt-0.5">海潮出海工作室</div>
+            <p class="text-body-sm text-muted mt-sm text-balance">按品类、粉丝量和预算筛选 TikTok 达人并发出邀约</p>
+          </div>
+          <div class="text-caption-sm text-ink tabular-nums">15 credits / 位回复的达人</div>
         </div>
-      </aside>
-    </div>
+
+        <div class="bg-surface border border-border rounded-block p-lg flex flex-col justify-between gap-md">
+          <div>
+            <div class="flex items-center justify-between gap-xs">
+              <div class="font-headline text-headline-section text-ink">亚马逊 A+ 页面设计</div>
+              <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success text-badge-xs">认证供应商</span>
+            </div>
+            <div class="text-caption-sm text-faint mt-0.5">云帆电商设计</div>
+            <p class="text-body-sm text-muted mt-sm text-balance">根据商品资料和卖点出一套 A+ 页面模块设计稿</p>
+          </div>
+          <div class="text-caption-sm text-ink tabular-nums">400 credits / 套</div>
+        </div>
+
+        <div class="bg-surface border border-border rounded-block p-lg flex flex-col justify-between gap-md">
+          <div>
+            <div class="flex items-center justify-between gap-xs">
+              <div class="font-headline text-headline-section text-ink">差评回复与申诉草稿</div>
+              <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success text-badge-xs">认证供应商</span>
+            </div>
+            <div class="text-caption-sm text-faint mt-0.5">北辰跨境客服</div>
+            <p class="text-body-sm text-muted mt-sm text-balance">读取近 30 天差评，写回复和移除申诉草稿</p>
+          </div>
+          <div class="text-caption-sm text-ink tabular-nums">3 credits / 条差评</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Full-Window 24% Scrim (Zero Blur) -->
+    <div class="fixed inset-0 z-30 bg-ink/25" aria-hidden="true"></div>
+
+    <!-- Docked 400px Market Workflow Detail Drawer (A01c: right-angle, zero shadow, 1px #EBE6DD flat sections) -->
+    <aside class="fixed top-0 right-0 z-40 w-[400px] h-[900px] overflow-y-auto border-l border-border bg-surface rounded-none shadow-none p-xl flex flex-col justify-between gap-lg">
+      <div class="flex flex-col gap-lg">
+        <div class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
+          <div class="min-w-0">
+            <h2 class="font-headline text-headline-page text-ink">多语言 Listing 本地化</h2>
+            <div class="flex items-center gap-xs mt-xs">
+              <span class="text-caption-sm text-faint">工作流 · 星桥跨境</span>
+              <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success text-badge-xs">认证供应商</span>
+            </div>
+          </div>
+          <button type="button" aria-label="关闭抽屉" class="w-8 h-8 rounded-control flex items-center justify-center text-muted hover:bg-raised hover:text-ink transition-colors shrink-0">×</button>
+        </div>
+
+        <p class="text-body-sm text-muted leading-relaxed">把一条英文 Listing 改写成德、法、西、意、日语版本，按当地搜索习惯重写标题和五点描述，不是逐句翻译。</p>
+
+        <dl class="pt-md border-t border-border-tertiary flex flex-col gap-md text-body-sm">
+          <div class="pb-md border-b border-border-tertiary">
+            <dt class="text-caption-sm font-medium text-muted">价格</dt>
+            <dd class="text-ink font-medium mt-xs tabular-nums">20 credits / ASIN · 语言（占位价）</dd>
+          </div>
+          <div class="pb-md border-b border-border-tertiary">
+            <dt class="text-caption-sm font-medium text-muted">交付物</dt>
+            <dd class="text-ink mt-xs">每种语言一份 Listing 文案，附关键词对照表</dd>
+          </div>
+          <div>
+            <dt class="text-caption-sm font-medium text-muted">需要的资料</dt>
+            <dd class="text-ink mt-xs">英文 Listing 或 ASIN、站点</dd>
+          </div>
+        </dl>
+
+        <p class="pt-md border-t border-border-tertiary text-caption-sm text-faint tabular-nums">交付合格才扣 credits，交付后 3 天内可申诉。</p>
+      </div>
+
+      <div class="pt-xl border-t border-border-tertiary">
+        <button type="button" id="use-btn" class="h-9 w-full px-lg rounded-control bg-primary text-on-primary text-body-sm font-medium hover:bg-primary-hover transition-colors">使用</button>
+      </div>
+    </aside>
   </div>
 
   <div id="toast" class="hidden fixed bottom-6 right-6 px-lg py-sm rounded-control bg-primary text-on-primary text-body-sm sage-shadow-floating z-50"></div>

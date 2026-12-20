@@ -97,7 +97,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -645,189 +650,174 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased p-2xl">
-  <div class="max-w-[1360px] mx-auto flex flex-col gap-xl">
+<body class="bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex flex-col bg-canvas">
 
-    <header class="flex items-end justify-between border-b border-border-tertiary pb-lg">
-      <div class="flex flex-col gap-xs">
-        <span class="font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">通用组件与状态规范</span>
-        <h1 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">四类异常态 · 空 / 加载 / 错误 / 无权限</h1>
-        <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">每类状态只写用户能看懂的原因，并给出唯一的下一步动作。空 ≠ 读不到——服务不可用时绝不显示“还没有…”。</p>
+    <!-- 42px Desktop Window Title / Drag Bar -->
+    <header class="h-[42px] shrink-0 px-md flex items-center justify-between border-b border-border-tertiary bg-canvas select-none">
+      <div class="flex items-center gap-sm">
+        <div class="flex items-center gap-[6px] mr-xs" aria-hidden="true">
+          <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
+          <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
+          <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
+        </div>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-4 h-4 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
+        <span class="font-caption text-caption-sm text-ink">Sage 桌面端 · 通用异常态规范</span>
       </div>
+      <span class="font-badge text-badge-xs text-faint">StatePanel 2×2 矩阵</span>
     </header>
 
-    <!-- Column Headers -->
-    <div class="grid grid-cols-[160px_1fr_1fr_1fr_1fr] gap-lg items-center px-sm">
-      <span class="font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">场景</span>
-      <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">空（Empty）</span>
-      <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">加载（Loading）</span>
-      <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">错误 / 不可用</span>
-      <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">无权限</span>
-    </div>
+    <!-- Main 1440×858 Content -->
+    <main class="flex-1 min-h-0 px-2xl py-lg flex flex-col gap-md overflow-hidden">
 
-    <!-- Row 1: 侧栏任务列表 -->
-    <section class="grid grid-cols-[160px_1fr_1fr_1fr_1fr] gap-lg items-stretch">
-      <div class="flex flex-col justify-center">
-        <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">侧栏任务列表</span>
+      <!-- Page Header -->
+      <div class="flex items-end justify-between border-b border-border-tertiary pb-md shrink-0">
+        <div class="flex flex-col gap-xs">
+          <span class="font-badge text-badge-xs text-faint">通用组件与状态规范</span>
+          <h1 class="font-headline text-[24px] leading-[32px] font-semibold text-ink">四类通用异常态 · 空 / 加载 / 错误 / 无权限</h1>
+          <p class="font-body text-body-sm text-muted">每类状态只写用户能看懂的原因，并给出唯一的下一步动作。空 ≠ 读不到——服务不可用时绝不显示“还没有…”。</p>
+        </div>
+        <span class="px-sm py-xs rounded-pill bg-raised border border-border-tertiary font-caption text-caption-sm text-muted shrink-0">10px 圆角 · 零阴影卡片</span>
       </div>
 
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-xs">
-          <span class="font-body text-body-md text-ink" data-design-text-token="body-md">还没有任务</span>
-          <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">试试在上方新建一个</span>
-        </div>
-        <button type="button" class="self-start px-md py-xs rounded-control bg-primary text-on-primary font-caption text-caption-sm" data-design-text-token="caption-sm">新任务</button>
-      </article>
+      <!-- 2×2 StatePanel Matrix (Strictly fits within 900px height) -->
+      <div class="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-md overflow-hidden">
 
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-sm">
-          <div class="h-3.5 w-3/4 rounded-control bg-raised"></div>
-          <div class="h-3 w-1/2 rounded-control bg-raised"></div>
-        </div>
-        <span class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">加载超过 300ms 才显示骨架；超过 10 秒显示“仍在加载…”与取消</span>
-      </article>
+        <!-- Quadrant 1: 空状态 (Empty) -->
+        <section class="bg-surface border border-border rounded-[10px] p-lg flex flex-col justify-between">
+          <div class="flex items-center justify-between border-b border-border-tertiary pb-sm">
+            <div class="flex items-center gap-sm">
+              <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs">01 · 空状态</span>
+              <h2 class="font-headline text-headline-section text-ink">还没有任务或成果</h2>
+            </div>
+            <span class="font-caption text-caption-sm text-faint">正常空态</span>
+          </div>
 
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-xs">
-          <span class="font-body text-body-md text-danger" data-design-text-token="body-md">任务列表暂时无法读取</span>
-          <span class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">已加载的内容保留，不清空；错误码只在“帮助与诊断”中</span>
-        </div>
-        <button type="button" class="self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">重试</button>
-      </article>
+          <div class="grid grid-cols-2 gap-sm my-auto">
+            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+              <div class="flex flex-col gap-xs">
+                <span class="font-body text-body-sm font-medium text-ink">工作区还没有任务</span>
+                <span class="font-caption text-caption-sm text-muted">在输入框描述目标，专家会开始工作</span>
+              </div>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-primary text-on-primary font-caption text-caption-sm">新建任务</button>
+            </div>
+            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+              <div class="flex flex-col gap-xs">
+                <span class="font-body text-body-sm font-medium text-ink">尚未登记外部知识库</span>
+                <span class="font-caption text-caption-sm text-muted">先在扩展中配置连接器，再按需登记</span>
+              </div>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm">接入外部库</button>
+            </div>
+          </div>
 
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-xs">
-          <span class="font-body text-body-md text-ink" data-design-text-token="body-md">失权的任务直接移出列表</span>
-          <span class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">不显示对象名称与内容，不泄露对象是否存在</span>
-        </div>
-      </article>
-    </section>
+          <p class="font-caption text-caption-sm text-faint border-t border-border-tertiary pt-sm">仅当接口明确返回为空时展示；给出单一明确的下一步行动。</p>
+        </section>
 
-    <!-- Row 2: 工作区 -->
-    <section class="grid grid-cols-[160px_1fr_1fr_1fr_1fr] gap-lg items-stretch">
-      <div class="flex flex-col justify-center">
-        <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">工作区</span>
+        <!-- Quadrant 2: 加载与 10 秒超时取消 (Loading & 10s Timeout) -->
+        <section class="bg-surface border border-border rounded-[10px] p-lg flex flex-col justify-between">
+          <div class="flex items-center justify-between border-b border-border-tertiary pb-sm">
+            <div class="flex items-center gap-sm">
+              <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs">02 · 加载与超时</span>
+              <h2 class="font-headline text-headline-section text-ink">300ms 骨架 · 10 秒超时可取消</h2>
+            </div>
+            <span class="font-caption text-caption-sm text-faint tabular-nums">10s 阈值</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-sm my-auto">
+            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+              <div class="flex flex-col gap-xs">
+                <div class="h-3 w-4/5 rounded-control bg-raised"></div>
+                <div class="h-3 w-3/5 rounded-control bg-raised"></div>
+                <span class="font-caption text-caption-sm text-muted mt-xs">加载超过 300ms 显示骨架</span>
+              </div>
+              <span class="font-caption text-caption-sm text-faint">避免瞬时闪烁</span>
+            </div>
+            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+              <div class="flex flex-col gap-xs">
+                <span class="font-body text-body-sm font-medium text-ink">仍在加载外部知识库…</span>
+                <span class="font-caption text-caption-sm text-muted">超过 10 秒提供取消，不缓存未完成结果</span>
+              </div>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm">取消加载</button>
+            </div>
+          </div>
+
+          <p class="font-caption text-caption-sm text-faint border-t border-border-tertiary pt-sm">超时后保留用户已输入上下文，支持随时中止并重试。</p>
+        </section>
+
+        <!-- Quadrant 3: 读取失败保留缓存 (Read Error Preserving Cache) -->
+        <section class="bg-surface border border-border rounded-[10px] p-lg flex flex-col justify-between">
+          <div class="flex items-center justify-between border-b border-border-tertiary pb-sm">
+            <div class="flex items-center gap-sm">
+              <span class="px-sm py-xs rounded-pill bg-danger-soft text-danger font-badge text-badge-xs">03 · 读取失败</span>
+              <h2 class="font-headline text-headline-section text-ink">保留已加载缓存，绝不清空</h2>
+            </div>
+            <span class="font-caption text-caption-sm text-faint">非阻塞重试</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-sm my-auto">
+            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+              <div class="flex flex-col gap-xs">
+                <span class="font-body text-body-sm font-medium text-danger">任务列表暂时无法读取</span>
+                <span class="font-caption text-caption-sm text-muted">已加载的内容保留在下方，错误码仅记入诊断包</span>
+              </div>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm">重试</button>
+            </div>
+            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+              <div class="flex flex-col gap-xs">
+                <span class="font-body text-body-sm font-medium text-danger">连接授权已过期，无法访问</span>
+                <span class="font-caption text-caption-sm text-muted">保留已选范围与阻塞原因，绝不静默回退全工作区</span>
+              </div>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm">重新授权</button>
+            </div>
+          </div>
+
+          <p class="font-caption text-caption-sm text-faint border-t border-border-tertiary pt-sm">服务不可用时绝不显示“还没有…”；用量读不到时显示“—”而非 0。</p>
+        </section>
+
+        <!-- Quadrant 4: 无权限隔离 (Permission Isolation) -->
+        <section class="bg-surface border border-border rounded-[10px] p-lg flex flex-col justify-between">
+          <div class="flex items-center justify-between border-b border-border-tertiary pb-sm">
+            <div class="flex items-center gap-sm">
+              <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs">04 · 无权限隔离</span>
+              <h2 class="font-headline text-headline-section text-ink">不泄露无权对象名称与存在性</h2>
+            </div>
+            <span class="font-caption text-caption-sm text-faint">最小暴露</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-sm my-auto">
+            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+              <div class="flex flex-col gap-xs">
+                <span class="font-body text-body-sm font-medium text-ink">你还不是这个工作区的成员</span>
+                <span class="font-caption text-caption-sm text-muted">失权任务直接移出列表，不显示对象内容</span>
+              </div>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm">申请加入</button>
+            </div>
+            <div class="p-md rounded-control bg-canvas border border-border-tertiary flex flex-col justify-between gap-sm">
+              <div class="flex flex-col gap-xs">
+                <span class="font-body text-body-sm font-medium text-ink">目标容器无读取权限</span>
+                <span class="font-caption text-caption-sm text-muted">仅标明覆盖缺口与部分结果，不泄露容器名称</span>
+              </div>
+              <button type="button" class="state-btn self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm">调整范围</button>
+            </div>
+          </div>
+
+          <p class="font-caption text-caption-sm text-faint border-t border-border-tertiary pt-sm">无权访问时提供“申请加入 / 调整范围 / 返回”，严禁暴露内部权限字段。</p>
+        </section>
+
       </div>
 
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-xs">
-          <span class="font-body text-body-md text-ink" data-design-text-token="body-md">这个工作区还没有任务</span>
-          <span class="font-caption text-caption-sm text-muted text-balance" data-design-text-token="caption-sm">在下方输入框描述目标，专家会开始工作</span>
-        </div>
-        <button type="button" class="self-start px-md py-xs rounded-control bg-primary text-on-primary font-caption text-caption-sm" data-design-text-token="caption-sm">聚焦输入框</button>
-      </article>
+      <!-- Bottom Rule Strip -->
+      <footer class="px-md py-sm rounded-[10px] bg-raised border border-border-tertiary font-caption text-caption-sm text-faint shrink-0">
+        统一准则：空 ≠ 读不到——服务不可用时绝不显示“还没有…”；数量读不到时显示“数量未知”或“—”而不是 0；外部连接失效时保留已选与阻塞原因，绝不静默扩大查询范围。
+      </footer>
 
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-sm">
-          <div class="h-3.5 w-4/5 rounded-control bg-raised"></div>
-          <div class="h-3 w-3/5 rounded-control bg-raised"></div>
-        </div>
-        <span class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">加载超过 300ms 才显示骨架；超过 10 秒显示“仍在加载…”与取消</span>
-      </article>
-
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-xs">
-          <span class="font-body text-body-md text-danger" data-design-text-token="body-md">无法访问本机目录</span>
-          <span class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">已加载的内容保留，不清空；错误码只在“帮助与诊断”中</span>
-        </div>
-        <button type="button" class="self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">重试</button>
-      </article>
-
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-xs">
-          <span class="font-body text-body-md text-ink" data-design-text-token="body-md">你还不是这个工作区的成员</span>
-          <span class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">不显示对象名称与内容，不泄露对象是否存在</span>
-        </div>
-        <button type="button" class="self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">申请加入</button>
-      </article>
-    </section>
-
-    <!-- Row 3: 成果 -->
-    <section class="grid grid-cols-[160px_1fr_1fr_1fr_1fr] gap-lg items-stretch">
-      <div class="flex flex-col justify-center">
-        <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">成果</span>
-      </div>
-
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-xs">
-          <span class="font-body text-body-md text-ink" data-design-text-token="body-md">还没有成果</span>
-          <span class="font-caption text-caption-sm text-muted text-balance" data-design-text-token="caption-sm">专家在任务中产出的文档、表格、网页会出现在这里</span>
-        </div>
-        <button type="button" class="self-start px-md py-xs rounded-control bg-primary text-on-primary font-caption text-caption-sm" data-design-text-token="caption-sm">新建任务</button>
-      </article>
-
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-sm">
-          <div class="h-3.5 w-2/3 rounded-control bg-raised"></div>
-          <div class="h-3 w-1/2 rounded-control bg-raised"></div>
-        </div>
-        <span class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">加载超过 300ms 才显示骨架；超过 10 秒显示“仍在加载…”与取消</span>
-      </article>
-
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-xs">
-          <span class="font-body text-body-md text-danger" data-design-text-token="body-md">成果暂时无法读取</span>
-          <span class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">已加载的内容保留，不清空；错误码只在“帮助与诊断”中</span>
-        </div>
-        <button type="button" class="self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">重试</button>
-      </article>
-
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-xs">
-          <span class="font-body text-body-md text-ink" data-design-text-token="body-md">你没有查看此成果的权限</span>
-          <span class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">不显示对象名称与内容，不泄露对象是否存在</span>
-        </div>
-        <button type="button" class="self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">返回</button>
-      </article>
-    </section>
-
-    <!-- Row 4: 外部连接与外部知识库 -->
-    <section class="grid grid-cols-[160px_1fr_1fr_1fr_1fr] gap-lg items-stretch">
-      <div class="flex flex-col justify-center">
-        <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">外部连接与知识库</span>
-      </div>
-
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-xs">
-          <span class="font-body text-body-md text-ink" data-design-text-token="body-md">尚未登记外部知识库</span>
-          <span class="font-caption text-caption-sm text-muted text-balance" data-design-text-token="caption-sm">先在扩展中配置连接器，再按需登记指定容器</span>
-        </div>
-        <button type="button" class="self-start px-md py-xs rounded-control bg-primary text-on-primary font-caption text-caption-sm" data-design-text-token="caption-sm">接入外部库</button>
-      </article>
-
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-sm">
-          <div class="h-3.5 w-3/4 rounded-control bg-raised"></div>
-          <div class="h-3 w-1/2 rounded-control bg-raised"></div>
-        </div>
-        <span class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">正在发起按需查询；超过 10 秒显示取消，不缓存未完成结果</span>
-      </article>
-
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-xs">
-          <span class="font-body text-body-md text-danger" data-design-text-token="body-md">连接授权已过期，当前无法访问</span>
-          <span class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">保留已选与阻塞原因，绝不静默回退全工作区</span>
-        </div>
-        <button type="button" class="self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">重新授权</button>
-      </article>
-
-      <article class="bg-surface border border-border rounded-card p-lg flex flex-col justify-between gap-md">
-        <div class="flex flex-col gap-xs">
-          <span class="font-body text-body-md text-ink" data-design-text-token="body-md">目标容器无读取权限</span>
-          <span class="font-caption text-caption-sm text-faint text-balance" data-design-text-token="caption-sm">仅标明覆盖缺口与部分结果，不泄露无权容器名称</span>
-        </div>
-        <button type="button" class="self-start px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">调整范围</button>
-      </article>
-    </section>
-
-    <footer class="p-md rounded-block bg-raised border border-border-tertiary font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">
-      规则：空 ≠ 读不到——服务不可用时绝不显示“还没有…”；数量/用量读不到时显示“数量未知”或“—”而不是 0；外部连接失效时保留已选与阻塞原因，绝不静默扩大查询范围。
-    </footer>
+    </main>
 
   </div>
+
   <script>
     (() => {
-      document.querySelectorAll('article button').forEach((btn) => {
+      document.querySelectorAll('.state-btn').forEach((btn) => {
         const original = btn.textContent.trim();
         btn.addEventListener('click', () => {
           if (original === '重试') {

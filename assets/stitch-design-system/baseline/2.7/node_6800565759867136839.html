@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A07c 会话 ActionDock 高危审批与澄清提问态</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,7 +107,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -648,11 +663,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -734,27 +749,28 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Session + Right Task Progress Rail -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-canvas">
+    <div class="flex-1 h-[900px] max-h-[900px] flex flex-col bg-canvas min-w-0">
       <!-- TaskHeaderBar -->
-      <header class="sticky top-0 z-10 px-lg xl:px-xl py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
-        <div class="flex items-center gap-sm xl:gap-md min-w-0">
+      <header class="h-[42px] shrink-0 px-lg border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
+        <div class="flex items-center gap-sm min-w-0">
           <h1 class="font-headline text-headline-section text-ink truncate" data-design-text-token="headline-section">德国站 Listing 批量发布与价格同步</h1>
           <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">欧洲 Q1 上新</span>
           <span id="header-status-pill" class="px-sm py-xs rounded-pill bg-surface border border-warning/40 text-warning font-badge text-badge-xs tabular-nums shrink-0" data-design-text-token="badge-xs">待我决定 · 高危审批</span>
         </div>
         <div class="flex items-center gap-sm shrink-0">
           <div class="flex items-center -space-x-1">
-            <span data-expert-avatar="linxi" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink border border-surface overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">林</text></svg></span>
-            <span data-expert-avatar="zhiliang" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink border border-surface overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">知</text></svg></span>
+            <span data-expert-avatar="lvheng" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink border border-surface overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">律</text></svg></span>
+            <span data-expert-avatar="mingjing" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink border border-surface overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">明</text></svg></span>
           </div>
           <span class="px-sm py-xs rounded-pill border border-border bg-surface text-muted font-caption text-caption-sm" data-design-text-token="caption-sm">编排</span>
         </div>
       </header>
 
-      <div class="flex-1 flex">
-        <!-- Conversation Column -->
-        <main class="flex-1 flex flex-col justify-between px-lg py-md xl:px-xl xl:py-lg min-w-0">
-          <div class="w-full max-w-[760px] mx-auto flex flex-col gap-lg">
+      <div class="flex-1 min-h-0 flex">
+        <!-- Conversation Column (884px) -->
+        <main class="flex-1 min-w-0 h-full flex flex-col justify-between">
+          <div class="flex-1 min-h-0 overflow-y-auto px-xl py-md">
+          <div class="w-full max-w-[760px] mx-auto flex flex-col gap-md">
 
             <!-- User Prompt -->
             <div class="flex justify-end">
@@ -766,10 +782,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <!-- Expert Execution Turn -->
             <div class="flex flex-col gap-sm">
               <div class="flex items-center gap-sm">
-                <span data-expert-avatar="linxi" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">林</text></svg></span>
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">林溪</span>
+                <span data-expert-avatar="lvheng" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">律</text></svg></span>
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">律衡</span>
                 <span class="px-xs py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">主责</span>
-                <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">欧洲跨境运营 · 05:31</span>
+                <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">内容与合规 · 05:31</span>
               </div>
               <p class="font-body text-body-md text-ink max-w-[72ch]" data-design-text-token="body-md">
                 已完成 48 个 SKU 的德语合规校验与 EUR 含税毛利复算。接下来需要调用外部连接器写入 Amazon.de 正式目录，已按企业策略暂停等待你的高危写入审批。
@@ -791,10 +807,12 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
 
           </div>
+          </div>
 
           <!-- ActionDock Replacement (Replaces Bottom Composer During Blocking Decision) -->
-          <div class="w-full max-w-[760px] mx-auto pt-lg">
-            <section id="action-dock-card" aria-label="高危操作审批" class="sage-action-dock bg-surface/95 backdrop-blur-md border border-border border-l-[3px] border-l-warning rounded-card p-lg sage-shadow-floating flex flex-col gap-md">
+          <div class="shrink-0 px-xl pb-md pt-xs">
+          <div class="w-full max-w-[760px] mx-auto">
+            <section id="action-dock-card" aria-label="高危操作审批" class="sage-action-dock bg-surface/95 backdrop-blur-md border border-border border-l-[3px] border-l-warning rounded-card p-md sage-shadow-floating flex flex-col gap-sm">
               <!-- Approval Gate Category Switcher (SOP 5.2) -->
               <div class="flex items-center justify-between gap-sm pb-xs border-b border-border-tertiary">
                 <div class="flex items-center gap-xs bg-raised p-xs rounded-control">
@@ -902,7 +920,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 </div>
 
                 <div class="bg-dark-canvas text-dark-ink rounded-block p-md font-mono text-mono-code flex flex-col gap-xs border border-dark-raised">
-                  <div class="text-dark-muted" data-design-text-token="mono-code"># 工作目录：/Users/lillian/Workspaces/europe-q1</div>
+                  <div class="text-dark-muted" data-design-text-token="mono-code"># 工作目录：~/Workspaces/europe-q1</div>
                   <div data-design-text-token="mono-code">$ npx sage-sync push --market DE --sku-batch batch_48.json --dry-run=false</div>
                 </div>
 
@@ -916,10 +934,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               </div>
             </section>
           </div>
+          </div>
         </main>
 
-        <!-- Right-Side Task Progress Rail (280px) -->
-        <aside class="w-[300px] shrink-0 border-l border-border-tertiary bg-canvas p-md xl:p-lg flex flex-col gap-xl">
+        <!-- Right-Side Task Progress Rail (300px) -->
+        <aside class="w-[300px] shrink-0 h-full border-l border-border-tertiary bg-canvas p-lg overflow-y-auto flex flex-col gap-xl">
           <div class="flex flex-col gap-md">
             <div class="flex items-center justify-between">
               <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">进度</h2>
@@ -933,7 +952,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 </span>
                 <div class="flex flex-col">
                   <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">德语文案合规校验</span>
-                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">林溪 · 48/48 通过</span>
+                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">律衡 · 48/48 通过</span>
                 </div>
               </div>
 
@@ -943,7 +962,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 </span>
                 <div class="flex flex-col">
                   <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">EUR 含税定价复算</span>
-                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">知量 · 毛利率 ≥ 24%</span>
+                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">明镜 · 毛利率 ≥ 24%</span>
                 </div>
               </div>
 
@@ -961,7 +980,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <span id="rail-step-4-icon" class="w-5 h-5 rounded-pill bg-raised border border-border flex items-center justify-center shrink-0"></span>
                 <div class="flex flex-col">
                   <span id="rail-step-4-title" class="font-body text-body-sm text-muted" data-design-text-token="body-sm">同步与回执归档</span>
-                  <span id="rail-step-4-sub" class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">林溪</span>
+                  <span id="rail-step-4-sub" class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">律衡</span>
                 </div>
               </div>
             </div>
@@ -970,16 +989,16 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <div class="pt-lg border-t border-border-tertiary flex flex-col gap-sm">
             <span class="font-badge text-badge-xs text-faint tabular-nums" data-design-text-token="badge-xs">参与者 · 2</span>
             <div class="flex items-center gap-sm">
-              <span data-expert-avatar="linxi" class="w-7 h-7 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">林</text></svg></span>
+              <span data-expert-avatar="lvheng" class="w-7 h-7 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">律</text></svg></span>
               <div class="flex flex-col">
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">林溪</span>
-                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主责专家 · 欧洲运营</span>
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">律衡</span>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主责专家 · 内容合规</span>
               </div>
             </div>
             <div class="flex items-center gap-sm">
-              <span data-expert-avatar="zhiliang" class="w-7 h-7 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">知</text></svg></span>
+              <span data-expert-avatar="mingjing" class="w-7 h-7 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">明</text></svg></span>
               <div class="flex flex-col">
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">知量</span>
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">明镜</span>
                 <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">协作者 · 定价财务</span>
               </div>
             </div>
@@ -1022,7 +1041,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         btnApprove.addEventListener('click', function () {
           headerPill.textContent = '执行中 · 第 4/5 步';
           headerPill.className = 'px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs tabular-nums';
-          dockCard.className = 'sage-action-dock bg-surface/95 backdrop-blur-md border border-border border-l-[3px] border-l-warning rounded-card p-lg sage-shadow-floating flex flex-col gap-md';
+          dockCard.className = 'sage-action-dock bg-surface/95 backdrop-blur-md border border-border border-l-[3px] border-l-warning rounded-card p-md sage-shadow-floating flex flex-col gap-sm';
           dockBadge.textContent = '状态待核定';
           dockBadge.className = 'px-sm py-xs rounded-pill bg-warning-soft border border-warning/40 text-warning font-badge text-badge-xs shrink-0';
           dockTitle.textContent = '已提交 Amazon.de 目录写入请求（等待远端回执）';
@@ -1038,7 +1057,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           step4Icon.className = 'w-5 h-5 rounded-pill bg-raised border border-primary text-primary flex items-center justify-center shrink-0';
           step4Icon.innerHTML = '<span class="w-2 h-2 rounded-pill bg-primary"></span>';
           step4Title.className = 'font-body text-body-sm text-ink';
-          step4Sub.textContent = '林溪 · 正在等待 SP-API revisionId';
+          step4Sub.textContent = '律衡 · 正在等待 SP-API revisionId';
           step4Sub.className = 'font-caption text-caption-sm text-muted';
         });
       }
@@ -1047,7 +1066,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         btnReject.addEventListener('click', function () {
           headerPill.textContent = '已暂停 · 等待补充指令';
           headerPill.className = 'px-sm py-xs rounded-pill bg-surface border border-danger/40 text-danger font-badge text-badge-xs tabular-nums';
-          dockCard.className = 'sage-action-dock bg-surface/95 backdrop-blur-md border border-border border-l-[3px] border-l-danger rounded-card p-lg sage-shadow-floating flex flex-col gap-md';
+          dockCard.className = 'sage-action-dock bg-surface/95 backdrop-blur-md border border-border border-l-[3px] border-l-danger rounded-card p-md sage-shadow-floating flex flex-col gap-sm';
           dockBadge.textContent = '已拒绝写入';
           dockBadge.className = 'px-sm py-xs rounded-pill bg-danger text-on-primary font-badge text-badge-xs shrink-0';
           dockTitle.textContent = '已拒绝向 Amazon.de 正式目录写入更新';
@@ -1066,7 +1085,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         btnReset.addEventListener('click', function () {
           headerPill.textContent = '待我决定 · 高危审批';
           headerPill.className = 'px-sm py-xs rounded-pill bg-surface border border-warning/40 text-warning font-badge text-badge-xs tabular-nums';
-          dockCard.className = 'sage-action-dock bg-surface/95 backdrop-blur-md border border-border border-l-[3px] border-l-warning rounded-card p-lg sage-shadow-floating flex flex-col gap-md';
+          dockCard.className = 'sage-action-dock bg-surface/95 backdrop-blur-md border border-border border-l-[3px] border-l-warning rounded-card p-md sage-shadow-floating flex flex-col gap-sm';
           dockBadge.textContent = '阻塞等待中';
           dockBadge.className = 'px-sm py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs shrink-0';
           dockTitle.textContent = '确认向 Amazon.de 正式目录写入 48 条 SKU 更新？';
@@ -1082,7 +1101,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           step4Icon.className = 'w-5 h-5 rounded-pill bg-raised border border-border flex items-center justify-center shrink-0';
           step4Icon.innerHTML = '';
           step4Title.className = 'font-body text-body-sm text-muted';
-          step4Sub.textContent = '林溪';
+          step4Sub.textContent = '律衡';
           step4Sub.className = 'font-caption text-caption-sm text-faint';
         });
       }
@@ -1116,11 +1135,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         'comfortable-legible': 'flat',
         'minimal-focus': 'line',
       };
-      const LABELS = { linxi: '林', chenmo: '陈' };
+      const LABELS = { lvheng: '律', mingjing: '明' };
       const renderPack = (styleId) => {
         const pack = PACK_BY_STYLE[styleId] || 'collage';
         document.querySelectorAll('[data-expert-avatar]').forEach((el, idx) => {
-          const key = el.getAttribute('data-expert-avatar') || 'linxi';
+          const key = el.getAttribute('data-expert-avatar') || 'lvheng';
           const ch = LABELS[key] || '专';
           if (pack === 'photo') {
             const c = idx % 2 === 0 ? '#396397' : '#1f6f50';

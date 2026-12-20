@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1024px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased pb-24">
-  <div class="min-h-[900px] w-full flex bg-canvas relative">
+<body class="bg-canvas text-ink w-[1024px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1024px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas relative">
 
     <!-- 256px Sidebar Rail (1024px Narrow Window) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-full overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -729,7 +736,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Market Area (Behind Floating Overlay Drawer) -->
-    <main class="flex-1 p-xl flex flex-col gap-lg">
+    <main class="flex-1 min-w-0 h-full overflow-y-auto p-xl flex flex-col gap-lg">
       <div class="flex items-center justify-between">
         <div>
           <h1 class="font-headline text-headline-page text-ink">工作流</h1>
@@ -742,30 +749,35 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <div class="bg-surface border-2 border-ink rounded-card p-lg flex flex-col gap-sm">
           <div class="flex items-center justify-between">
             <span class="font-headline text-headline-section text-ink">工业级内容审核</span>
-            <span class="px-sm py-xs rounded-pill bg-success-soft text-success text-badge-xs">已上架</span>
+            <span class="px-sm py-xs rounded-pill bg-success-soft text-success text-badge-xs">已就绪</span>
           </div>
           <p class="text-body-sm text-muted text-balance">按设计规范和合规规则逐张审核商品图，交付审核报告</p>
         </div>
-        <div class="bg-surface border border-border-tertiary rounded-card p-lg flex flex-col gap-sm">
-          <div class="flex items-center justify-between">
-            <span class="font-headline text-headline-section text-ink">商品分镜</span>
-            <span class="px-sm py-xs rounded-pill bg-raised text-muted text-badge-xs">筹备中</span>
+        <div class="bg-surface border border-border-tertiary rounded-card p-lg flex flex-col justify-between gap-sm">
+          <div class="flex flex-col gap-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-headline text-headline-section text-ink">商品分镜</span>
+              <span class="px-sm py-xs rounded-pill bg-raised text-muted text-badge-xs">筹备中</span>
+            </div>
+            <p class="text-body-sm text-muted text-balance">只给商品资料和卖点，交付故事板、六视图与 15s 视频</p>
           </div>
-          <p class="text-body-sm text-muted text-balance">只给商品资料和卖点，交付故事板、六视图与 15s 视频</p>
+          <div class="pt-xs">
+            <button type="button" class="h-8 px-md rounded-control bg-surface border border-border text-caption-sm text-ink hover:bg-raised transition-colors">登记需求</button>
+          </div>
         </div>
       </div>
     </main>
 
     <!-- Narrow-window Floating Overlay Drawer (<1100px rule: 400px right sheet over 24% scrim, zero blur) -->
-    <div id="overlay-scrim" class="fixed inset-0 z-30 bg-ink/25 flex justify-end">
-      <aside class="w-[400px] max-w-full h-full bg-surface border-l border-border rounded-none shadow-none p-xl flex flex-col justify-between gap-lg">
-        <div class="flex flex-col gap-lg">
+    <div id="overlay-scrim" class="fixed inset-0 z-30 bg-ink/24 flex justify-end">
+      <section role="dialog" aria-modal="true" aria-label="工业级内容审核详情" class="w-[400px] max-w-full h-full bg-surface border-l border-border rounded-none shadow-none flex flex-col overflow-hidden">
+        <div class="flex-1 overflow-y-auto p-xl flex flex-col gap-lg">
           <div class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
             <div class="min-w-0">
               <h2 class="font-headline text-headline-page text-ink">工业级内容审核</h2>
               <div class="flex items-center gap-xs mt-xs flex-wrap">
                 <span class="text-caption-sm text-faint">工作流</span>
-                <span class="px-sm py-xs rounded-pill bg-success-soft text-success text-badge-xs">已上架</span>
+                <span class="px-sm py-xs rounded-pill bg-success-soft text-success text-badge-xs">已就绪</span>
                 <span class="px-sm py-xs rounded-pill bg-surface border border-border text-muted text-badge-xs">隔离沙盒 · 合规可申诉</span>
               </div>
             </div>
@@ -779,18 +791,18 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <span class="font-headline text-headline-section text-ink tabular-nums">10 credits / 图</span>
               <span class="px-sm py-xs rounded-pill bg-surface border border-brand/25 text-brand text-badge-xs tabular-nums shrink-0">首次免费 5 张</span>
             </div>
-            <p class="text-caption-sm text-faint leading-relaxed tabular-nums">占位价 · 交付合格才扣 credits，交付后 3 天内可申诉（含 explainRefusal 审计追踪）</p>
+            <p class="text-caption-sm text-faint leading-relaxed tabular-nums">占位价 · 交付合格才扣 credits，交付后 3 天内可申诉（含拒付原因审计追踪）</p>
           </div>
         </div>
 
-        <div class="flex flex-col gap-sm pt-xl border-t border-border-tertiary">
+        <div class="shrink-0 p-xl pt-md border-t border-border-tertiary flex flex-col gap-sm">
           <button type="button" id="try-btn" class="h-9 w-full px-lg rounded-control bg-primary text-on-primary text-body-sm font-medium hover:bg-primary-hover transition-colors">免费试用</button>
           <div class="grid grid-cols-2 gap-sm">
             <button type="button" id="connect-btn" class="h-9 px-md rounded-control bg-surface border border-border text-caption-sm text-ink hover:bg-raised transition-colors whitespace-nowrap">接入其他 AI 工具</button>
             <a href="#" class="h-9 px-md rounded-control bg-surface border border-border text-caption-sm text-ink flex items-center justify-center hover:bg-raised transition-colors">官网详情</a>
           </div>
         </div>
-      </aside>
+      </section>
     </div>
   </div>
 
@@ -804,7 +816,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       toast._t = setTimeout(() => toast.classList.add('hidden'), 2400);
     }
     document.getElementById('try-btn').addEventListener('click', () => showToast('正在会话中发起免费试用…'));
-    document.getElementById('connect-btn').addEventListener('click', () => showToast('已复制 MCP 接入提示词'));
+    document.getElementById('connect-btn').addEventListener('click', () => showToast('已复制外部工具接入提示词'));
   </script>
 
 

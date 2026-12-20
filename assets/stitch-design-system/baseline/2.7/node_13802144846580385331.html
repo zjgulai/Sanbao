@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · 55 成果预览</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,6 +107,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +662,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -731,8 +748,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Deliverable Preview + Right Version/Citation Rail -->
-    <div class="flex-1 min-w-0 min-h-[900px] flex flex-col bg-canvas">
-      <header class="px-lg xl:px-xl py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-md flex-wrap">
+    <div class="flex-1 min-w-0 h-[900px] max-h-[900px] flex flex-col bg-canvas">
+      <header class="shrink-0 px-lg xl:px-xl py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-md flex-wrap">
         <div class="flex items-center gap-sm min-w-0">
           <span class="font-caption text-caption-sm text-faint shrink-0" data-design-text-token="caption-sm">德国站竞品格局调研 /</span>
           <h1 class="font-headline text-headline-section text-ink truncate" data-design-text-token="headline-section">德国站竞品格局报告</h1>
@@ -745,9 +762,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </header>
 
-      <div class="flex-1 flex min-w-0">
+      <div class="flex-1 min-h-0 flex min-w-0">
         <!-- Editorial Document Canvas -->
-        <main class="flex-1 min-w-0 p-lg xl:p-2xl flex flex-col items-center gap-xl">
+        <main class="flex-1 min-w-0 overflow-y-auto p-lg xl:p-2xl flex flex-col items-center gap-xl">
           <article class="w-full max-w-[680px] bg-surface border border-border rounded-card p-lg xl:p-2xl flex flex-col gap-xl">
             <header class="flex flex-col gap-xs pb-md border-b border-border-tertiary">
               <h2 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">德国站竞品格局报告</h2>
@@ -824,14 +841,14 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <div class="grid grid-cols-1 md:grid-cols-3 gap-md">
               <div class="bg-surface border border-border rounded-block p-md flex flex-col justify-between gap-sm">
                 <div class="flex flex-col gap-xs">
-                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs self-start" data-design-text-token="badge-xs">译境 · 德语本地化</span>
+                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs self-start" data-design-text-token="badge-xs">译 · 译境（德语本地化）</span>
                   <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">生成符合德国工程表达的 Listing 与说明书</span>
                 </div>
                 <button id="preview-next-de-btn" type="button" class="font-caption text-caption-sm text-brand hover:underline text-left" data-design-text-token="caption-sm">拉起译境 →</button>
               </div>
               <div class="bg-surface border border-border rounded-block p-md flex flex-col justify-between gap-sm">
                 <div class="flex flex-col gap-xs">
-                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs self-start" data-design-text-token="badge-xs">律衡 · EPR 核查</span>
+                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs self-start" data-design-text-token="badge-xs">律 · 律衡（EPR 核查）</span>
                   <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">梳理 WEEE 与德国 EPR 包装法注册清单</span>
                 </div>
                 <button id="preview-next-epr-btn" type="button" class="font-caption text-caption-sm text-brand hover:underline text-left" data-design-text-token="caption-sm">生成核查清单 →</button>
@@ -848,7 +865,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </main>
 
         <!-- Right Version & Citation Rail (300px) -->
-        <aside aria-label="版本与引用" class="w-[240px] xl:w-[300px] shrink-0 border-l border-border-tertiary bg-canvas p-md xl:p-lg flex flex-col gap-xl">
+        <aside aria-label="版本与引用" class="w-[240px] xl:w-[300px] shrink-0 overflow-y-auto border-l border-border-tertiary bg-canvas p-md xl:p-lg flex flex-col gap-xl">
           <div class="flex flex-col gap-md">
             <div class="flex items-center justify-between">
               <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">版本</h2>

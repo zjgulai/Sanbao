@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A10 会话 · 申诉中</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,7 +107,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -645,11 +660,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -731,8 +746,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Session + Right Rail -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-canvas">
-      <header class="sticky top-0 z-10 px-xl py-md border-b border-border-tertiary bg-canvas/90 backdrop-blur-md flex items-center justify-between">
+    <div class="flex-1 min-w-0 h-full flex flex-col bg-canvas">
+      <header class="h-[42px] shrink-0 px-lg border-b border-border-tertiary bg-canvas flex items-center justify-between">
         <div class="flex items-center gap-md">
           <h1 class="font-headline text-headline-section text-ink">吸奶器主图合规审核</h1>
           <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs">北美上新 Q1</span>
@@ -743,10 +758,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </header>
 
-      <div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_300px] min-h-0">
+      <div class="flex-1 min-h-0 grid grid-cols-[1fr_300px]">
         <!-- Session Stream (Scrolled to Bottom: Appeal Submitted) -->
-        <div class="p-xl flex flex-col justify-between gap-lg max-w-[860px] w-full mx-auto">
-          <div class="flex flex-col gap-lg">
+        <div class="h-full min-h-0 flex flex-col justify-between">
+          <div class="flex-1 min-h-0 overflow-y-auto px-xl py-lg">
+          <div class="w-full max-w-[760px] mx-auto flex flex-col gap-lg">
             <!-- Summary of Audit Report -->
             <div class="bg-surface border border-border-tertiary rounded-card p-lg flex flex-col gap-md">
               <div class="flex flex-wrap items-center justify-between gap-sm">
@@ -786,23 +802,26 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               </div>
             </div>
           </div>
+          </div>
 
           <!-- Composer -->
-          <div class="bg-surface border border-border-tertiary rounded-card p-md">
-            <div class="text-body-sm text-faint px-sm py-xs">回复林溪，或补充要求…</div>
-            <div class="flex items-center justify-between pt-sm border-t border-border-tertiary">
-              <div class="flex items-center gap-xs text-caption-sm text-muted">
-                <span class="px-sm py-0.5 rounded-control bg-raised">资料</span>
-                <span class="px-sm py-0.5 rounded-control bg-raised">专家</span>
-                <span class="px-sm py-0.5 rounded-control bg-raised">技能</span>
+          <div class="shrink-0 px-xl pb-md pt-xs">
+            <div class="w-full max-w-[760px] mx-auto bg-surface border border-border-tertiary rounded-card p-md">
+              <div class="text-body-sm text-faint px-sm py-xs">回复律衡，或补充要求…</div>
+              <div class="flex items-center justify-between pt-sm border-t border-border-tertiary">
+                <div class="flex items-center gap-xs text-caption-sm text-muted">
+                  <span class="px-sm py-0.5 rounded-control bg-raised">资料</span>
+                  <span class="px-sm py-0.5 rounded-control bg-raised">专家</span>
+                  <span class="px-sm py-0.5 rounded-control bg-raised">技能</span>
+                </div>
+                <span class="text-caption-sm text-faint">主责：律衡 · 模型：自动</span>
               </div>
-              <span class="text-caption-sm text-faint">主责：林溪 · 模型：自动</span>
             </div>
           </div>
         </div>
 
         <!-- Right Progress Rail -->
-        <aside class="border-l border-border-tertiary bg-surface/50 p-lg flex flex-col gap-lg">
+        <aside class="w-[300px] shrink-0 h-full overflow-y-auto border-l border-border-tertiary bg-surface/50 p-lg flex flex-col gap-lg">
           <div class="flex items-center gap-lg border-b border-border-tertiary pb-sm text-caption-sm">
             <span class="font-medium text-ink border-b-2 border-primary pb-sm -mb-sm">进度</span>
             <span class="text-faint">成果 <span class="tabular-nums">1</span></span>
@@ -820,7 +839,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
             <div class="flex items-start gap-sm">
               <span class="w-4 h-4 rounded-pill bg-success-soft text-success flex items-center justify-center text-badge-xs mt-0.5">✓</span>
-              <div><div class="text-ink">逐张审核</div><div class="text-caption-sm text-faint">林溪 · 1 分钟</div></div>
+              <div><div class="text-ink">逐张审核</div><div class="text-caption-sm text-faint">律衡 · 1 分钟</div></div>
             </div>
             <div class="flex items-start gap-sm">
               <span class="w-4 h-4 rounded-pill bg-warning-soft text-warning flex items-center justify-center text-badge-xs mt-0.5">•</span>
@@ -832,6 +851,13 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <div class="px-md py-sm rounded-block bg-surface border border-border-tertiary text-body-sm text-ink flex items-center justify-between">
               <span>内容审核汇总表</span>
               <span class="text-caption-sm text-faint font-mono">v1</span>
+            </div>
+          </div>
+          <div class="pt-md border-t border-border-tertiary flex flex-col gap-sm">
+            <div class="text-caption-sm text-faint">参与者 · 1</div>
+            <div class="flex items-center gap-sm text-caption-sm text-ink">
+              <span class="w-5 h-5 rounded-pill bg-overlay flex items-center justify-center text-badge-xs">律</span>
+              <span>律衡 · 合规与风险控制</span>
             </div>
           </div>
         </aside>

@@ -636,14 +636,21 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
   <style>
-    body { font-family: "Manrope", "Noto Sans SC", sans-serif; }
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+      font-family: "Manrope", "Noto Sans SC", sans-serif;
+    }
     .sage-shadow-floating { box-shadow: 0 12px 32px rgba(17, 17, 17, 0.08), 0 2px 6px rgba(17, 17, 17, 0.04); }
   </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -722,9 +729,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
     </aside>
 
-    <!-- Main Session -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-canvas">
-      <header class="sticky top-0 z-10 px-xl py-md border-b border-border-tertiary bg-canvas flex items-center justify-between">
+    <!-- Main Session + Right Rail -->
+    <div class="flex-1 min-w-0 h-full flex flex-col bg-canvas">
+      <header class="h-[42px] shrink-0 px-lg border-b border-border-tertiary bg-canvas flex items-center justify-between">
         <div class="flex items-center gap-md">
           <h1 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">德国站 Listing 批量发布与价格同步</h1>
           <span class="px-sm py-xs rounded-pill bg-raised border border-danger/40 text-danger font-badge text-badge-xs" data-design-text-token="badge-xs">连接中断 · 本地只读</span>
@@ -732,66 +739,92 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <button type="button" class="px-md py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm" data-design-text-token="body-sm">立即重连同步</button>
       </header>
 
-      <!-- Honest Offline Banner (stale-offline) -->
-      <div role="status" class="desktop-read mx-xl mt-md px-lg py-sm rounded-block bg-raised border border-warning/40 flex items-center justify-between gap-md" data-desktop-read="unavailable">
-        <div class="flex items-center gap-sm">
-          <span class="w-2 h-2 rounded-pill bg-warning shrink-0" aria-hidden="true"></span>
-          <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">网络暂时不可达，当前以本地缓存只读展示对话记录。未发送草稿与已生成内容均已安全保留，恢复连接后将自动同步。</span>
-        </div>
-        <span class="font-caption text-caption-sm text-faint tabular-nums shrink-0" data-design-text-token="caption-sm">自动重试倒计时 12s</span>
-      </div>
-
-      <main class="flex-1 px-xl py-lg">
-        <div class="w-full max-w-[760px] mx-auto flex flex-col gap-lg">
-
-          <!-- Preserved Streamed Reply in settling-stale state -->
-          <section aria-label="未落盘保底对话" class="sage-node-slot settling-stale rounded-card bg-surface border border-border p-lg flex flex-col gap-md">
-            <div class="flex items-center justify-between gap-sm">
-              <div class="flex items-center gap-sm">
-                <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">林</span>
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">林溪</span>
-                <span class="px-sm py-xs rounded-pill bg-raised text-warning font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">等待同步归档 · 已保底保留</span>
-              </div>
-              <button type="button" class="px-md py-xs rounded-control bg-surface border border-border text-ink font-body text-body-sm hover:bg-raised" data-design-text-token="body-sm">重新同步落盘</button>
+      <div class="flex-1 min-h-0 grid grid-cols-[1fr_300px]">
+        <div class="h-full min-h-0 flex flex-col overflow-y-auto">
+          <!-- Honest Offline Banner (stale-offline) -->
+          <div role="status" class="desktop-read mx-xl mt-md px-lg py-sm rounded-block bg-raised border border-warning/40 flex items-center justify-between gap-md" data-desktop-read="unavailable">
+            <div class="flex items-center gap-sm">
+              <span class="w-2 h-2 rounded-pill bg-warning shrink-0" aria-hidden="true"></span>
+              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">网络暂时不可达，当前以本地缓存只读展示对话记录。未发送草稿与已生成内容均已安全保留，恢复连接后将自动同步。</span>
             </div>
-            <p class="font-body text-body-md text-ink" data-design-text-token="body-md">
-              已完成 48 个德国站咖啡器具 SKU 的德语标题合规复核与 19% MwSt 含税毛利重算（平均毛利率 26.4%）。本段结果已在本地缓存保留，文本选中状态与滚动位置不会因重连而丢失。
-            </p>
-          </section>
-
-          <!-- High-Risk Action Retry / Refusal Card (explainRefusal) -->
-          <section aria-label="操作失败重试" class="rounded-card bg-surface border border-border border-l-[3px] border-l-danger p-lg sage-shadow-floating flex flex-col gap-md">
-            <div class="flex items-start justify-between gap-md">
-              <div class="flex flex-col gap-xs">
-                <span class="px-sm py-xs rounded-pill bg-raised border border-danger/40 text-danger font-badge text-badge-xs w-fit" data-design-text-token="badge-xs">写入未完成 · 已保护原目录</span>
-                <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">向 Amazon.de 同步 48 条 SKU 时连接超时，未改动线上商品</h2>
-                <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">
-                  原因：跨境连接器响应超时（未收到写入确认）。你可以直接重试本次幂等写入，或先导出本地差异清单。
-                </p>
-              </div>
-            </div>
-            <div class="flex items-center justify-between pt-sm border-t border-border-tertiary">
-              <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">幂等键已锁定 · 重试不会重复扣费或重复提交</span>
-              <div class="flex items-center gap-sm">
-                <button type="button" class="px-md py-xs rounded-control bg-surface border border-border text-ink font-body text-body-sm hover:bg-raised" data-design-text-token="body-sm">导出差异清单</button>
-                <button type="button" class="px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm" data-design-text-token="body-sm">重试安全写入</button>
-              </div>
-            </div>
-          </section>
-
-          <!-- Disabled Composer with Preserved Unsent Draft -->
-          <div class="rounded-card bg-surface border border-border p-md flex flex-col gap-sm">
-            <div class="flex items-center justify-between">
-              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">未发送草稿已自动保存 · 恢复连接后可继续发送</span>
-              <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">只读保护中</span>
-            </div>
-            <div class="px-md py-sm rounded-block bg-raised text-ink font-body text-body-sm" data-design-text-token="body-sm">
-              重连后请顺便把第 12–18 号 SKU 的德语副标题也同步更新。
-            </div>
+            <span class="font-caption text-caption-sm text-faint tabular-nums shrink-0" data-design-text-token="caption-sm">自动重试倒计时 12s</span>
           </div>
 
+          <main class="flex-1 px-xl py-lg">
+            <div class="w-full max-w-[760px] mx-auto flex flex-col gap-lg">
+
+              <!-- Preserved Streamed Reply in settling-stale state -->
+              <section aria-label="未落盘保底对话" class="sage-node-slot settling-stale rounded-card bg-surface border border-border p-lg flex flex-col gap-md">
+                <div class="flex items-center justify-between gap-sm">
+                  <div class="flex items-center gap-sm">
+                    <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">枢</span>
+                    <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">枢衡</span>
+                    <span class="px-sm py-xs rounded-pill bg-raised text-warning font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">等待同步归档 · 已保底保留</span>
+                  </div>
+                  <button type="button" class="px-md py-xs rounded-control bg-surface border border-border text-ink font-body text-body-sm hover:bg-raised" data-design-text-token="body-sm">重新同步落盘</button>
+                </div>
+                <p class="font-body text-body-md text-ink" data-design-text-token="body-md">
+                  已完成 48 个德国站咖啡器具 SKU 的德语标题合规复核与 19% MwSt 含税毛利重算（平均毛利率 26.4%）。本段结果已在本地缓存保留，文本选中状态与滚动位置不会因重连而丢失。
+                </p>
+              </section>
+
+              <!-- High-Risk Action Retry / Refusal Card (explainRefusal) -->
+              <section aria-label="操作失败重试" class="rounded-card bg-surface border border-border border-l-[3px] border-l-danger p-lg sage-shadow-floating flex flex-col gap-md">
+                <div class="flex items-start justify-between gap-md">
+                  <div class="flex flex-col gap-xs">
+                    <span class="px-sm py-xs rounded-pill bg-raised border border-danger/40 text-danger font-badge text-badge-xs w-fit" data-design-text-token="badge-xs">写入未完成 · 已保护原目录</span>
+                    <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">向 Amazon.de 同步 48 条 SKU 时连接超时，未改动线上商品</h2>
+                    <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">
+                      原因：跨境连接器响应超时（未收到写入确认）。你可以直接重试本次幂等写入，或先导出本地差异清单。
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between pt-sm border-t border-border-tertiary">
+                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">幂等键已锁定 · 重试不会重复扣费或重复提交</span>
+                  <div class="flex items-center gap-sm">
+                    <button type="button" class="px-md py-xs rounded-control bg-surface border border-border text-ink font-body text-body-sm hover:bg-raised" data-design-text-token="body-sm">导出差异清单</button>
+                    <button type="button" class="px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm" data-design-text-token="body-sm">重试安全写入</button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Disabled Composer with Preserved Unsent Draft -->
+              <div class="rounded-card bg-surface border border-border p-md flex flex-col gap-sm">
+                <div class="flex items-center justify-between">
+                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">未发送草稿已自动保存 · 恢复连接后可继续发送</span>
+                  <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">只读保护中</span>
+                </div>
+                <div class="px-md py-sm rounded-block bg-raised text-ink font-body text-body-sm" data-design-text-token="body-sm">
+                  重连后请顺便把第 12–18 号 SKU 的德语副标题也同步更新。
+                </div>
+              </div>
+
+            </div>
+          </main>
         </div>
-      </main>
+
+        <!-- Right Progress & Resilience Rail (300px) -->
+        <aside class="w-[300px] shrink-0 h-full overflow-y-auto border-l border-border-tertiary bg-canvas p-lg flex flex-col gap-xl">
+          <div class="flex flex-col gap-md">
+            <div class="flex items-center justify-between">
+              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">同步状态</h2>
+              <span class="font-caption text-caption-sm text-danger" data-design-text-token="caption-sm">离线只读</span>
+            </div>
+            <span class="px-sm py-xs rounded-control bg-surface border border-warning/40 text-warning font-caption text-caption-sm tabular-nums" data-design-text-token="caption-sm">已保底 1 段回复 · 1 条本地草稿</span>
+          </div>
+
+          <div class="pt-lg border-t border-border-tertiary flex flex-col gap-sm">
+            <span class="font-badge text-badge-xs text-faint tabular-nums" data-design-text-token="badge-xs">参与者 · 1</span>
+            <div class="flex items-center gap-sm">
+              <span class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">枢</span>
+              <div class="flex flex-col">
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">枢衡</span>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主责编排专家</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
     </div>
   </div>
 

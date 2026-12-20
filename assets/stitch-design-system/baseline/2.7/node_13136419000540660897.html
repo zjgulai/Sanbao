@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] h-[900px] overflow-hidden antialiased">
-  <div class="min-h-[900px] h-[900px] w-full flex bg-canvas overflow-hidden">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-canvas overflow-hidden">
 
-    <!-- 256px Sidebar Rail (Standard 2.7, Highlighting 工作流) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
+    <!-- 256px Sidebar Rail -->
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -675,7 +682,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">⌘K</span>
           </a>
           <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作</div>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control bg-overlay text-ink font-body text-body-sm">
+          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"></path><path d="M12 13v2"></path></svg>
             <span data-design-text-token="body-sm">工作流</span>
           </a>
@@ -721,90 +728,125 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </nav>
       </div>
 
-      <div class="pt-md border-t border-border-tertiary flex items-center gap-sm px-sm">
-        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">李</div>
+      <div class="pt-md border-t border-border-tertiary flex items-center gap-sm px-sm rounded-control bg-overlay py-xs">
+        <div class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">李</div>
         <div class="flex flex-col min-w-0">
           <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">账号与设置</span>
-          <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已用 1,180 credits</span>
+          <span class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">本期已用 1,180 credits</span>
         </div>
       </div>
     </aside>
 
-    <!-- Main Content: 工作流 -->
-    <main class="flex-1 min-w-0 h-[900px] flex flex-col bg-canvas overflow-hidden">
-      <header class="px-lg xl:px-2xl pt-lg xl:pt-xl pb-lg border-b border-border-tertiary bg-canvas">
-        <div class="flex items-center justify-between gap-md flex-wrap">
-          <div class="flex flex-col gap-xs min-w-0">
-            <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">工作流</h1>
-            <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">Sage Credits 计费账户不可用或尚未选择时的两种整块状态面板对照</p>
-          </div>
-          <div class="flex items-center gap-sm shrink-0">
-            <button type="button" class="h-9 px-md rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] whitespace-nowrap transition-colors" data-design-text-token="body-sm">刷新</button>
-            <button type="button" title="查看帮助与诊断" class="shell-status h-9 px-sm rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink whitespace-nowrap" data-design-text-token="caption-sm">
-              <span class="w-1.5 h-1.5 rounded-pill bg-success shrink-0" aria-hidden="true"></span>
-              <span>已就绪</span>
-            </button>
-          </div>
+    <!-- Settings Two-Column Shell (256 + 210 + 974[840px]) -->
+    <div class="flex-1 min-w-0 h-[900px] flex bg-canvas relative">
+      <!-- Inner Settings Nav (210px, 12 standard items) -->
+      <nav aria-label="设置导航" class="w-[210px] h-[900px] shrink-0 border-r border-border-tertiary p-lg flex flex-col gap-xs bg-canvas overflow-y-auto">
+        <div class="flex items-center justify-between px-sm pb-sm">
+          <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">设置</h2>
         </div>
-      </header>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">个人资料</a>
+        <a href="#" class="px-sm py-xs rounded-control bg-raised text-ink font-medium font-body text-body-sm" data-design-text-token="body-sm">用量与账单</a>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">外观与语言</a>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">通知</a>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">记忆</a>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">快捷键</a>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">模型</a>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">工具目录</a>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">安全</a>
+        <div class="my-xs border-t border-border-tertiary"></div>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业管理</a>
+        <div class="my-xs border-t border-border-tertiary"></div>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">帮助与诊断</a>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">关于 Sage</a>
+      </nav>
 
-      <!-- Dual State Panels -->
-      <div class="flex-1 p-lg xl:p-2xl grid grid-cols-1 xl:grid-cols-2 gap-xl items-stretch">
-
-        <!-- Left Main Panel: State ② Account Unavailable & No Personal Account -->
-        <section class="bg-surface border border-border rounded-card p-2xl flex flex-col justify-between gap-xl">
-          <div class="flex items-center justify-between">
-            <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">状态 ② · 当前账户失效需重选</span>
-            <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">无个人账户回退</span>
+      <!-- Main Content (974px × 900px) -->
+      <main class="flex-1 min-w-0 h-[900px] overflow-y-auto flex flex-col bg-canvas">
+        <header class="px-lg xl:px-2xl py-lg xl:py-xl border-b border-border-tertiary bg-canvas shrink-0">
+          <div class="max-w-[840px] flex items-center justify-between gap-md flex-wrap">
+            <div class="flex flex-col gap-xs">
+              <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">用量与账单</h1>
+              <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">账户信息、用量与账单；加购统一走 Sage 计费页</p>
+            </div>
+            <!-- Lightweight Preview Switch Capsule -->
+            <div role="group" aria-label="状态预览切换" class="inline-flex items-center p-xs rounded-pill bg-raised border border-border-tertiary gap-xs shrink-0">
+              <span class="pl-sm font-caption text-caption-sm text-faint">预览态：</span>
+              <button type="button" data-preview="unavailable" aria-pressed="true" class="preview-tab px-sm py-[3px] rounded-pill bg-surface text-ink font-caption text-caption-sm font-medium">所选计费账户暂不可用</button>
+              <button type="button" data-preview="unselected" aria-pressed="false" class="preview-tab px-sm py-[3px] rounded-pill text-muted hover:text-ink font-caption text-caption-sm">尚未指定计费账户</button>
+            </div>
           </div>
+        </header>
 
-          <div class="flex-1 flex flex-col items-center justify-center text-center gap-md py-xl">
-            <span class="w-11 h-11 rounded-card bg-raised border border-border text-ink flex items-center justify-center shrink-0">
+        <!-- Centered Single Honest StatePanel inside 840px column -->
+        <div class="flex-1 p-lg xl:p-2xl max-w-[840px] w-full flex items-center justify-center">
+          <section id="billing-state-panel" class="w-full bg-surface border border-border rounded-card p-2xl flex flex-col items-center justify-center text-center gap-lg min-h-[360px]">
+            <span id="state-icon-wrap" class="w-11 h-11 rounded-[14px] bg-warning-soft text-warning flex items-center justify-center shrink-0">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
                 <path d="M12 9v4"></path>
                 <path d="M12 17h.01"></path>
               </svg>
             </span>
-            <div class="flex flex-col items-center gap-xs">
-              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">这个账户已不可用，请重新选择账户。</h2>
-              <p class="font-body text-[13px] leading-[22px] text-muted max-w-md" data-design-text-token="body-sm">计费账户状态已变化；请刷新后重新选择账户。</p>
-            </div>
-            <div class="pt-xs">
-              <button type="button" class="h-8 px-lg rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-[13px] leading-[20px] font-medium transition-colors" data-design-text-token="body-sm">选择账户</button>
-            </div>
-          </div>
-        </section>
 
-        <!-- Right Reference Panel: State ④ Unselected After Clicking Later -->
-        <section class="bg-surface border border-border rounded-card p-2xl flex flex-col justify-between gap-xl">
-          <div class="flex items-center justify-between">
-            <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">状态 ④ · 未选择计费账户</span>
-            <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">首次引导点击「稍后」</span>
-          </div>
-
-          <div class="flex-1 flex flex-col items-center justify-center text-center gap-md py-xl">
-            <span class="w-11 h-11 rounded-card bg-raised border border-border-tertiary text-muted flex items-center justify-center shrink-0">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9"></circle>
-                <path d="M12 16v-4"></path>
-                <path d="M12 8h.01"></path>
-              </svg>
-            </span>
-            <div class="flex flex-col items-center gap-xs">
-              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">还没有选择计费账户</h2>
-              <p class="font-body text-[13px] leading-[22px] text-muted max-w-md" data-design-text-token="body-sm">请先选择一个计费账户，完成选择后即可查看可用 credits 并发起运行。</p>
+            <div class="flex flex-col items-center gap-xs max-w-[460px]">
+              <h2 id="state-title" class="font-headline text-[16px] leading-[24px] font-semibold text-ink">当前关联的企业计费账户已被冻结或停用，云端工作流报价已暂停</h2>
+              <p id="state-desc" class="font-body text-[13px] leading-[22px] text-muted">本机历史会话、53 位专家本地编排与本地知识库不受影响，仍可照常使用；切换为个人计费账户后即可恢复云端工作流报价。</p>
             </div>
-            <div class="pt-xs">
-              <button type="button" class="h-8 px-lg rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-[13px] leading-[20px] font-medium transition-colors" data-design-text-token="body-sm">选择账户</button>
-            </div>
-          </div>
-        </section>
 
-      </div>
-    </main>
+            <div class="flex items-center justify-center gap-sm pt-xs">
+              <button id="state-primary-btn" type="button" class="h-9 px-lg rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm font-medium transition-colors whitespace-nowrap">切换为个人计费账户</button>
+              <button id="state-secondary-btn" type="button" class="h-9 px-lg rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-body-sm transition-colors whitespace-nowrap">刷新状态</button>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
 
   </div>
+
+  <script>
+    (function () {
+      const tabs = document.querySelectorAll('.preview-tab');
+      const iconWrap = document.getElementById('state-icon-wrap');
+      const titleEl = document.getElementById('state-title');
+      const descEl = document.getElementById('state-desc');
+      const primaryBtn = document.getElementById('state-primary-btn');
+
+      const states = {
+        unavailable: {
+          iconClass: 'w-11 h-11 rounded-[14px] bg-warning-soft text-warning flex items-center justify-center shrink-0',
+          title: '当前关联的企业计费账户已被冻结或停用，云端工作流报价已暂停',
+          desc: '本机历史会话、53 位专家本地编排与本地知识库不受影响，仍可照常使用；切换为个人计费账户后即可恢复云端工作流报价。',
+          primary: '切换为个人计费账户'
+        },
+        unselected: {
+          iconClass: 'w-11 h-11 rounded-[14px] bg-raised text-ink flex items-center justify-center shrink-0',
+          title: '尚未指定默认计费账户',
+          desc: '请先选择个人或企业计费主体以启用云端工作流报价与额度统计；本机历史任务与本地能力不受影响。',
+          primary: '选择计费账户'
+        }
+      };
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const key = tab.getAttribute('data-preview') || 'unavailable';
+          const cfg = states[key];
+          if (!cfg) return;
+          tabs.forEach((t) => {
+            const on = t === tab;
+            t.setAttribute('aria-pressed', String(on));
+            t.className = on
+              ? 'preview-tab px-sm py-[3px] rounded-pill bg-surface text-ink font-caption text-caption-sm font-medium'
+              : 'preview-tab px-sm py-[3px] rounded-pill text-muted hover:text-ink font-caption text-caption-sm';
+          });
+          if (iconWrap) iconWrap.className = cfg.iconClass;
+          if (titleEl) titleEl.textContent = cfg.title;
+          if (descEl) descEl.textContent = cfg.desc;
+          if (primaryBtn) primaryBtn.textContent = cfg.primary;
+        });
+      });
+    })();
+  </script>
 
 
 </body></html>

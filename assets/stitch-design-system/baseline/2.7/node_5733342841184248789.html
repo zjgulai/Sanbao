@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -731,19 +738,27 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Knowledge Center › Authorization Scope -->
-    <main class="flex-1 min-h-[900px] flex flex-col bg-canvas">
+    <main class="flex-1 min-w-0 h-[900px] overflow-y-auto flex flex-col bg-canvas">
       <header class="px-2xl pt-xl pb-lg border-b border-border-tertiary flex flex-col gap-md">
         <div class="flex items-center justify-between gap-md">
           <div class="flex flex-col gap-xs">
             <h1 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">知识中心</h1>
             <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">权限绑定到原子对象（知识库 / 连接器 / 技能 / 内置工具），每次任务运行时自动计算「组织授权 ∩ 专家/工作流声明 ∩ 本次选库边界」并记入审计账本</p>
           </div>
-          <div class="flex items-center gap-sm">
+          <div class="flex items-center gap-sm shrink-0">
             <div class="w-[220px] px-md py-xs rounded-control bg-surface border border-border flex items-center gap-sm">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-faint shrink-0"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
               <input id="kp-search-input" type="search" placeholder="搜索分区或专家权限" class="w-full bg-transparent border-0 p-0 focus:ring-0 font-body text-body-sm text-ink placeholder:text-faint">
             </div>
             <button id="kp-add-btn" type="button" class="shrink-0 whitespace-nowrap px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">添加资料</button>
+            <button type="button" title="查看帮助与诊断" class="shell-status px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink whitespace-nowrap" data-design-text-token="caption-sm">
+              <span class="w-1.5 h-1.5 rounded-pill bg-success shrink-0" aria-hidden="true"></span>
+              <span>已就绪</span>
+            </button>
+            <button type="button" aria-label="通知中心" class="relative w-8 h-8 rounded-control border border-border-tertiary bg-surface hover:bg-raised text-muted hover:text-ink flex items-center justify-center shrink-0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+              <span class="w-2 h-2 rounded-pill bg-unread absolute top-1.5 right-1.5" aria-hidden="true"></span>
+            </button>
           </div>
         </div>
 
@@ -795,7 +810,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                   <button type="button" class="kp-cycle-btn px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">调整权限</button>
                 </td>
               </tr>
-              <tr class="kp-row" data-search="飞书 产品合规讨论区 外部连接 望野 林溪">
+              <tr class="kp-row" data-search="飞书 产品合规讨论区 外部连接 望野 律衡">
                 <td class="px-lg py-md">
                   <div class="flex items-center gap-xs flex-wrap">
                     <span class="font-body text-body-md text-ink" data-design-text-token="body-md">飞书 · 产品合规讨论区</span>
@@ -803,7 +818,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                   </div>
                 </td>
                 <td class="px-lg py-md font-body text-body-sm text-faint tabular-nums" data-design-text-token="body-sm">未知</td>
-                <td class="px-lg py-md font-body text-body-sm text-ink" data-design-text-token="body-sm">望野 · 林溪</td>
+                <td class="px-lg py-md font-body text-body-sm text-ink" data-design-text-token="body-sm">望野 · 律衡</td>
                 <td class="px-lg py-md">
                   <span class="kp-policy-pill px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">连接失效 · 无法访问</span>
                 </td>
@@ -884,14 +899,14 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <div class="pb-md flex items-center justify-between gap-md">
                 <div class="flex flex-col gap-xs">
                   <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">授予「译境」只读访问欧洲市场与竞品资料</span>
-                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">操作人：李明 · 用于德语说明书核对</span>
+                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">操作人：李琳 (Lillian Li) · 用于德语说明书核对</span>
                 </div>
                 <span class="font-caption text-caption-sm text-faint tabular-nums shrink-0" data-design-text-token="caption-sm">11月3日 14:20</span>
               </div>
               <div class="pt-md flex items-center justify-between gap-md">
                 <div class="flex flex-col gap-xs">
                   <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">隔离历史客服工单与敏感导出分区</span>
-                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">操作人：李明 · 已撤回全部专家访问权限</span>
+                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">操作人：李琳 (Lillian Li) · 已撤回全部专家访问权限</span>
                 </div>
                 <span class="font-caption text-caption-sm text-faint tabular-nums shrink-0" data-design-text-token="caption-sm">10月24日 09:15</span>
               </div>

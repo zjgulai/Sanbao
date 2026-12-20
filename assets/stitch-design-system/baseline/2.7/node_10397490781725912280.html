@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -731,8 +738,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Knowledge Graph + Right Node Inspector -->
-    <div class="flex-1 min-w-0 min-h-[900px] flex flex-col bg-canvas">
-      <header class="px-lg xl:px-2xl pt-lg xl:pt-xl pb-lg border-b border-border-tertiary flex flex-col gap-md">
+    <div class="flex-1 min-w-0 h-[900px] max-h-[900px] flex flex-col bg-canvas">
+      <header class="shrink-0 px-lg xl:px-2xl pt-lg xl:pt-xl pb-lg border-b border-border-tertiary flex flex-col gap-md">
         <div class="flex items-center justify-between gap-md flex-wrap">
           <div class="flex flex-col gap-xs">
             <h1 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">知识中心</h1>
@@ -744,6 +751,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <span class="font-body text-body-sm text-faint truncate" data-design-text-token="body-sm">搜索图谱节点或关系</span>
             </div>
             <button type="button" class="shrink-0 whitespace-nowrap px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">添加资料</button>
+            <button type="button" title="查看帮助与诊断" class="shell-status px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink whitespace-nowrap" data-design-text-token="caption-sm">
+              <span class="w-1.5 h-1.5 rounded-pill bg-success shrink-0" aria-hidden="true"></span>
+              <span>已就绪</span>
+            </button>
           </div>
         </div>
 
@@ -762,9 +773,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </header>
 
-      <div class="flex-1 flex min-w-0">
+      <div class="flex-1 min-h-0 flex min-w-0">
         <!-- Interactive Graph Canvas -->
-        <main class="flex-1 min-w-0 p-lg xl:p-xl flex flex-col gap-md">
+        <main class="flex-1 min-w-0 overflow-y-auto p-lg xl:p-xl flex flex-col gap-md">
           <div class="flex items-center justify-between gap-md flex-wrap">
             <div class="flex items-center gap-sm flex-wrap">
               <span class="px-md py-xs rounded-pill bg-raised border border-border text-ink font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">全部节点 18</span>
@@ -835,7 +846,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </main>
 
         <!-- Right Node Inspector -->
-        <aside class="w-[248px] xl:w-[320px] shrink-0 border-l border-border-tertiary bg-canvas p-lg xl:p-xl flex flex-col gap-lg">
+        <aside class="w-[248px] xl:w-[320px] shrink-0 overflow-y-auto border-l border-border-tertiary bg-canvas p-lg xl:p-xl flex flex-col gap-lg">
           <div class="flex flex-col gap-xs pb-md border-b border-border-tertiary">
             <div class="flex items-center justify-between gap-sm">
               <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已索引</span>

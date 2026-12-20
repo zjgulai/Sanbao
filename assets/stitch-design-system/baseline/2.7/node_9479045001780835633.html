@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A07d 会话多专家并行子运行态</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,7 +107,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -648,11 +663,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -718,8 +733,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span data-design-text-token="body-sm">自动化</span>
           </a>
           <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作区</div>
-          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
-          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate" data-design-text-token="caption-sm">德国站 Listing 批量发布与同步</a>
+          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
+          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate" data-design-text-token="caption-sm">Q1 德国站新品全链路准备</a>
           <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">吸奶器主图合规审核</a>
         </nav>
       </div>
@@ -734,39 +749,41 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Session + Right Task Progress Rail -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-canvas">
-      <header class="sticky top-0 z-10 px-lg xl:px-xl py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
-        <div class="flex items-center gap-sm xl:gap-md min-w-0">
+    <div class="flex-1 h-[900px] max-h-[900px] flex flex-col bg-canvas min-w-0">
+      <header class="h-[42px] shrink-0 px-lg border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
+        <div class="flex items-center gap-sm min-w-0">
           <h1 class="font-headline text-headline-section text-ink truncate" data-design-text-token="headline-section">Q1 德国站新品全链路准备</h1>
           <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">欧洲 Q1 上新</span>
           <span class="px-sm py-xs rounded-pill bg-surface border border-border text-ink font-badge text-badge-xs tabular-nums shrink-0" data-design-text-token="badge-xs">并行运行中 · 3 个子分支</span>
         </div>
         <div class="flex items-center gap-sm shrink-0">
           <div class="flex items-center -space-x-1">
-            <span data-expert-avatar="linxi" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink border border-surface overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">林</text></svg></span>
+            <span data-expert-avatar="shuheng" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink border border-surface overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">枢</text></svg></span>
             <span data-expert-avatar="wangye" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink border border-surface overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="22" cy="14" r="7" fill="#246e4f" opacity="0.88"></circle><rect x="7" y="15" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">望</text></svg></span>
-            <span data-expert-avatar="zhiliang" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink border border-surface overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">知</text></svg></span>
+            <span data-expert-avatar="lvheng" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink border border-surface overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">律</text></svg></span>
+            <span data-expert-avatar="mingjing" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink border border-surface overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">明</text></svg></span>
           </div>
           <span class="px-sm py-xs rounded-pill border border-border bg-surface text-muted font-caption text-caption-sm" data-design-text-token="caption-sm">编排</span>
         </div>
       </header>
 
-      <div class="flex-1 flex">
-        <!-- Conversation Column -->
-        <main class="flex-1 flex flex-col justify-between px-lg py-md xl:px-xl xl:py-lg min-w-0">
-          <div class="w-full max-w-[760px] mx-auto flex flex-col gap-lg">
+      <div class="flex-1 min-h-0 flex">
+        <!-- Conversation Column (884px) -->
+        <main class="flex-1 min-w-0 h-full flex flex-col justify-between">
+          <div class="flex-1 min-h-0 overflow-y-auto px-xl py-md">
+          <div class="w-full max-w-[760px] mx-auto flex flex-col gap-md">
 
             <!-- Master Orchestrator Banner -->
             <section class="bg-raised/60 border border-border-tertiary rounded-block px-md py-sm flex items-center justify-between gap-md">
               <div class="flex items-center gap-sm">
                 <span class="w-2 h-2 rounded-pill bg-brand shrink-0" aria-hidden="true"></span>
-                <span class="font-body text-body-sm text-ink tabular-nums" data-design-text-token="body-sm">主责林溪已拆分为 3 条并行子运行，预计 4 分钟汇合（较串行节省 7 分钟）</span>
+                <span class="font-body text-body-sm text-ink tabular-nums" data-design-text-token="body-sm">主责枢衡已拆分为 3 条并行子运行，预计 4 分钟汇合（较串行节省 7 分钟）</span>
               </div>
               <button type="button" class="shrink-0 px-md py-xs rounded-control border border-border bg-surface text-danger hover:bg-danger-soft font-caption text-caption-sm transition-colors" data-design-text-token="caption-sm">全部暂停</button>
             </section>
 
             <!-- 3 Parallel Sub-Run Cards -->
-            <section aria-label="并行子运行" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-md items-stretch">
+            <section aria-label="并行子运行" class="grid grid-cols-3 gap-md items-stretch">
               <!-- Sub-Run 1: Completed -->
               <article class="bg-surface border border-border-tertiary rounded-card p-md flex flex-col justify-between gap-md h-full">
                 <div class="flex flex-col gap-sm">
@@ -788,8 +805,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <div class="flex flex-col gap-sm">
                   <div class="flex items-center justify-between gap-xs">
                     <div class="flex items-center gap-xs">
-                      <span data-expert-avatar="linxi" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">林</text></svg></span>
-                      <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">林溪</span>
+                      <span data-expert-avatar="lvheng" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">律</text></svg></span>
+                      <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">律衡</span>
                     </div>
                     <span class="flex items-center gap-xs text-brand font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs"><span class="w-2 h-2 rounded-pill bg-brand animate-pulse" aria-hidden="true"></span>运行中 68%</span>
                   </div>
@@ -807,8 +824,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <div class="flex flex-col gap-sm">
                   <div class="flex items-center justify-between gap-xs">
                     <div class="flex items-center gap-xs">
-                      <span data-expert-avatar="zhiliang" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">知</text></svg></span>
-                      <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">知量</span>
+                      <span data-expert-avatar="mingjing" class="w-6 h-6 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">明</text></svg></span>
+                      <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">明镜</span>
                     </div>
                     <span class="flex items-center gap-xs text-muted font-badge text-badge-xs" data-design-text-token="badge-xs"><span class="w-2 h-2 rounded-pill bg-quaternary" aria-hidden="true"></span>待汇合</span>
                   </div>
@@ -825,11 +842,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <div class="flex flex-col gap-xs font-caption text-caption-sm">
                 <div class="flex items-baseline gap-md">
                   <span class="font-mono text-mono-code text-faint tabular-nums shrink-0" data-design-text-token="mono-code">05:49:18</span>
-                  <span class="text-ink" data-design-text-token="caption-sm">知量 预加载 2026 Q1 德国 19% MwSt 税率与头程物流系数</span>
+                  <span class="text-ink" data-design-text-token="caption-sm">明镜 预加载 2026 Q1 德国 19% MwSt 税率与头程物流系数</span>
                 </div>
                 <div class="flex items-baseline gap-md">
                   <span class="font-mono text-mono-code text-faint tabular-nums shrink-0" data-design-text-token="mono-code">05:49:04</span>
-                  <span class="text-ink" data-design-text-token="caption-sm">林溪 标记场景图-06 存在「医用级」宣称风险，已生成替换建议</span>
+                  <span class="text-ink" data-design-text-token="caption-sm">律衡 标记场景图-06 存在「医用级」宣称风险，已生成替换建议</span>
                 </div>
                 <div class="flex items-baseline gap-md">
                   <span class="font-mono text-mono-code text-faint tabular-nums shrink-0" data-design-text-token="mono-code">05:48:12</span>
@@ -838,29 +855,32 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               </div>
             </section>
 
+            </div>
           </div>
 
           <!-- Bottom 14px Composer -->
-          <div class="w-full max-w-[760px] mx-auto pt-lg">
-            <div class="bg-surface border border-border rounded-card px-lg py-md sage-shadow-floating flex flex-col gap-sm">
-              <textarea rows="2" placeholder="向指定专家补充指令，例如「@知量 调高目标毛利到 26%」…" class="w-full resize-none border-0 bg-transparent p-0 text-ink placeholder:text-faint font-body text-body-md focus:ring-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control"></textarea>
-              <div class="flex items-center justify-between pt-xs">
-                <div class="flex items-center gap-xs">
-                  <button type="button" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">资料</button>
-                  <button type="button" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">专家</button>
-                  <button type="button" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">技能</button>
-                  <span class="pl-sm font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">3 个分支并行中 · 预计 2 分钟后汇合</span>
+          <div class="shrink-0 px-xl pb-md pt-xs">
+            <div class="w-full max-w-[760px] mx-auto">
+              <div class="bg-surface border border-border rounded-card px-lg py-md sage-shadow-floating flex flex-col gap-sm">
+                <textarea rows="2" placeholder="向指定专家补充指令，例如「@明镜 调高目标毛利到 26%」…" class="w-full resize-none border-0 bg-transparent p-0 text-ink placeholder:text-faint font-body text-body-md focus:ring-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control"></textarea>
+                <div class="flex items-center justify-between pt-xs">
+                  <div class="flex items-center gap-xs">
+                    <button type="button" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">资料</button>
+                    <button type="button" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">专家</button>
+                    <button type="button" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">技能</button>
+                    <span class="pl-sm font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">3 个分支并行中 · 预计 2 分钟后汇合</span>
+                  </div>
+                  <button type="button" aria-label="发送" class="w-9 h-9 rounded-block bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center transition-colors">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>
+                  </button>
                 </div>
-                <button type="button" aria-label="发送" class="w-9 h-9 rounded-block bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center transition-colors">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>
-                </button>
               </div>
             </div>
           </div>
         </main>
 
-        <!-- Right-Side Task Progress Rail (280px) -->
-        <aside class="w-[300px] shrink-0 border-l border-border-tertiary bg-canvas p-md xl:p-lg flex flex-col gap-xl">
+        <!-- Right-Side Task Progress Rail (300px) -->
+        <aside class="w-[300px] shrink-0 h-full overflow-y-auto border-l border-border-tertiary bg-canvas p-md xl:p-lg flex flex-col gap-xl">
           <div class="flex flex-col gap-md">
             <div class="flex items-center justify-between">
               <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">进度</h2>
@@ -884,7 +904,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 </span>
                 <div class="flex flex-col">
                   <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">主图合规审核</span>
-                  <span class="font-caption text-caption-sm text-brand tabular-nums" data-design-text-token="caption-sm">林溪 · 8/12 张</span>
+                  <span class="font-caption text-caption-sm text-brand tabular-nums" data-design-text-token="caption-sm">律衡 · 8/12 张</span>
                 </div>
               </div>
 
@@ -892,19 +912,19 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <span class="w-5 h-5 rounded-pill bg-raised border border-border flex items-center justify-center shrink-0"></span>
                 <div class="flex flex-col">
                   <span class="font-body text-body-sm text-muted" data-design-text-token="body-sm">定价汇合与交付</span>
-                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">知量 · 林溪</span>
+                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">明镜 · 枢衡</span>
                 </div>
               </div>
             </div>
           </div>
 
           <div class="pt-lg border-t border-border-tertiary flex flex-col gap-sm">
-            <span class="font-badge text-badge-xs text-faint tabular-nums" data-design-text-token="badge-xs">参与者 · 3</span>
+            <span class="font-badge text-badge-xs text-faint tabular-nums" data-design-text-token="badge-xs">参与者 · 4</span>
             <div class="flex items-center gap-sm">
-              <span data-expert-avatar="linxi" class="w-7 h-7 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">林</text></svg></span>
+              <span data-expert-avatar="shuheng" class="w-7 h-7 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">枢</text></svg></span>
               <div class="flex flex-col">
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">林溪</span>
-                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主责调度 · 合规</span>
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">枢衡</span>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主责调度 · 并行编排</span>
               </div>
             </div>
             <div class="flex items-center gap-sm">
@@ -915,9 +935,16 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               </div>
             </div>
             <div class="flex items-center gap-sm">
-              <span data-expert-avatar="zhiliang" class="w-7 h-7 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">知</text></svg></span>
+              <span data-expert-avatar="lvheng" class="w-7 h-7 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">律</text></svg></span>
               <div class="flex flex-col">
-                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">知量</span>
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">律衡</span>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">合规审核 · 运行中</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-sm">
+              <span data-expert-avatar="mingjing" class="w-7 h-7 sage-expert-avatar rounded-pill bg-overlay text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">明</text></svg></span>
+              <div class="flex flex-col">
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">明镜</span>
                 <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">定价财务 · 待汇合</span>
               </div>
             </div>
@@ -937,14 +964,15 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         'minimal-focus': 'line',
       };
       const LABELS = {
-        linxi: '林',
+        shuheng: '枢',
         wangye: '望',
-        zhiliang: '知',
+        lvheng: '律',
+        mingjing: '明',
       };
       const renderPack = (styleId) => {
         const pack = PACK_BY_STYLE[styleId] || 'collage';
         document.querySelectorAll('[data-expert-avatar]').forEach((el, idx) => {
-          const key = el.getAttribute('data-expert-avatar') || 'linxi';
+          const key = el.getAttribute('data-expert-avatar') || 'shuheng';
           const ch = LABELS[key] || '专';
           if (pack === 'photo') {
             const c = idx % 2 === 0 ? '#396397' : '#1f6f50';

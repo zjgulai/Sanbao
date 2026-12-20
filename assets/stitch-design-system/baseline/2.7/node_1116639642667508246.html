@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 800px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[800px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[800px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 52px Compact Icon Rail -->
-    <aside aria-label="主导航" class="w-[52px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 flex flex-col items-center justify-between py-md select-none">
+    <aside aria-label="主导航" class="w-[52px] shrink-0 bg-sidebar border-r border-border-tertiary h-full overflow-y-auto flex flex-col items-center justify-between py-md select-none">
       <div class="flex flex-col items-center gap-md">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
         <nav class="flex flex-col items-center gap-xs">
@@ -707,72 +714,74 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- 800px Narrow Settings Content -->
-    <main class="flex-1 min-h-[900px] flex flex-col gap-lg p-lg bg-canvas">
-      <header class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
+    <main class="flex-1 min-w-0 h-full overflow-y-auto flex flex-col gap-lg p-lg bg-canvas">
+      <header class="shrink-0 flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
         <div class="flex flex-col gap-xs">
           <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">设置 · 企业额度分配</h1>
-          <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">窄窗口下分类导航折叠为顶部胶囊条</p>
+          <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">窄窗口下分类导航折叠为顶部横向滚动胶囊条</p>
         </div>
-        <button id="btn-save-narrow-policy" type="button" class="shrink-0 px-md py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm" data-design-text-token="body-sm">保存策略</button>
+        <span class="shrink-0 px-sm py-xs rounded-pill bg-surface border border-border text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">只读视图</span>
       </header>
 
-      <!-- Collapsed Horizontal Category Pills -->
-      <nav id="narrow-settings-tabs" aria-label="设置分类" class="flex flex-wrap gap-xs">
-        <a href="#" class="px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">个人资料</a>
-        <a href="#" class="px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">通知</a>
-        <a href="#" class="px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">工具目录</a>
-        <a href="#" class="px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">安全</a>
-        <a href="#" class="px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">成员角色</a>
-        <a href="#" aria-current="page" class="px-sm py-xs rounded-pill bg-primary text-on-primary font-caption text-caption-sm" data-design-text-token="caption-sm">额度分配</a>
-        <a href="#" class="px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">策略与审计</a>
-        <a href="#" class="px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">离职交接</a>
+      <!-- Collapsed Horizontal Scrollable Category Pills -->
+      <nav id="narrow-settings-tabs" aria-label="设置分类" class="flex items-center gap-xs overflow-x-auto whitespace-nowrap pb-xs shrink-0">
+        <a href="#" class="shrink-0 px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">个人资料</a>
+        <a href="#" class="shrink-0 px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">用量与账单</a>
+        <a href="#" class="shrink-0 px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">外观与语言</a>
+        <a href="#" class="shrink-0 px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">模型</a>
+        <a href="#" class="shrink-0 px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">工具目录</a>
+        <a href="#" class="shrink-0 px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">安全</a>
+        <a href="#" class="shrink-0 px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">策略与审计</a>
+        <a href="#" class="shrink-0 px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">成员角色</a>
+        <a href="#" aria-current="page" class="shrink-0 px-sm py-xs rounded-pill bg-primary text-on-primary font-caption text-caption-sm" data-design-text-token="caption-sm">额度分配</a>
+        <a href="#" class="shrink-0 px-sm py-xs rounded-pill bg-surface border border-border text-muted hover:text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">离职交接</a>
       </nav>
 
-      <!-- Pool Summary -->
+      <!-- Pool Summary (UD-29 Aligned) -->
       <section class="bg-surface border border-border rounded-card p-lg flex flex-col gap-sm">
-        <div class="flex items-center justify-between">
-          <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">本月企业总额度池</span>
-          <span id="narrow-buffer-pill" class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">缓冲 18,000</span>
+        <div class="flex items-center justify-between gap-sm">
+          <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">众妙之门 · 企业 · Teams 企业版</span>
+          <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs tabular-nums shrink-0" data-design-text-token="badge-xs">已用 1,180 credits</span>
         </div>
-        <span class="font-headline text-headline-page text-ink tabular-nums" data-design-text-token="headline-page">31,420 / 100,000 credits</span>
+        <span class="font-headline text-headline-page text-ink tabular-nums" data-design-text-token="headline-page">共享池可用 6,820 / 8,000 credits</span>
         <div class="w-full h-2 rounded-pill bg-raised overflow-hidden">
-          <div class="h-2 w-1/3 rounded-pill bg-primary"></div>
+          <div class="h-2 w-[15%] rounded-pill bg-primary"></div>
         </div>
       </section>
 
-      <!-- Single-Column Stacked Department Cards -->
-      <section class="bg-surface border border-border rounded-card divide-y divide-border-tertiary">
+      <!-- Single-Column Stacked Read-Only Department Distribution -->
+      <section aria-label="只读额度分布" class="bg-surface border border-border rounded-card divide-y divide-border-tertiary">
         <div class="p-md flex items-center justify-between gap-sm">
           <div class="flex flex-col">
             <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">欧洲增长业务部 · 6 人</span>
-            <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">已消耗 14,280 / 35,000 (40.8%)</span>
+            <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">已消耗 540 / 3,200 credits (16.9%)</span>
           </div>
-          <input type="text" value="35,000" aria-label="欧洲增长业务部额度" class="quota-input w-[96px] px-sm py-xs leading-normal rounded-control bg-canvas border border-border text-right font-mono text-mono-code text-ink tabular-nums">
+          <span class="font-mono text-mono-code text-ink tabular-nums shrink-0" data-design-text-token="mono-code">可用 2,660</span>
         </div>
         <div class="p-md flex items-center justify-between gap-sm">
           <div class="flex flex-col">
             <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">北美站运营组 · 5 人</span>
-            <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">已消耗 11,640 / 28,000 (41.6%)</span>
+            <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">已消耗 420 / 2,800 credits (15.0%)</span>
           </div>
-          <input type="text" value="28,000" aria-label="北美站运营组额度" class="quota-input w-[96px] px-sm py-xs leading-normal rounded-control bg-canvas border border-border text-right font-mono text-mono-code text-ink tabular-nums">
+          <span class="font-mono text-mono-code text-ink tabular-nums shrink-0" data-design-text-token="mono-code">可用 2,380</span>
         </div>
         <div class="p-md flex items-center justify-between gap-sm">
           <div class="flex flex-col">
             <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">供应链与品控 · 4 人</span>
-            <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">已消耗 3,890 / 12,000 (32.4%)</span>
+            <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">已消耗 220 / 2,000 credits (11.0%)</span>
           </div>
-          <input type="text" value="12,000" aria-label="供应链与品控额度" class="quota-input w-[96px] px-sm py-xs leading-normal rounded-control bg-canvas border border-border text-right font-mono text-mono-code text-ink tabular-nums">
+          <span class="font-mono text-mono-code text-ink tabular-nums shrink-0" data-design-text-token="mono-code">可用 1,780</span>
         </div>
       </section>
 
       <!-- Compact Data Root & Compliance Gate Summary -->
-      <section class="bg-surface border border-border rounded-card p-lg flex items-center justify-between gap-md" data-reason="none">
+      <section class="bg-surface border border-border rounded-card p-lg flex items-center justify-between gap-md">
         <div class="flex flex-col gap-xs min-w-0">
           <div class="flex items-center gap-sm flex-wrap">
             <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">数据根归属与安全合规门控</span>
             <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">0600 已封印</span>
           </div>
-          <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">safeStorage 钥匙串校验通过 · 已启用 explainRefusal 脱敏拒答与 data-reason 审计追踪</span>
+          <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">本地数据目录已加密封印（0600）· 系统钥匙串归属校验通过 · 越权请求拦截与审计留痕已启用</span>
         </div>
         <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">强制开启</span>
       </section>

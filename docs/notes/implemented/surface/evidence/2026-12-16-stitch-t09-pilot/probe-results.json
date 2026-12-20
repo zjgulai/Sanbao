@@ -1,0 +1,72 @@
+[
+  {
+    "id": "new-task-1440x900",
+    "screenId": "node_7122358522196340610",
+    "appPage": "新任务",
+    "file": "candidate-new-task-1440x900.png",
+    "pngBytes": 140040,
+    "innerWidth": 1440,
+    "innerHeight": 900,
+    "dpr": 1
+  },
+  {
+    "id": "control-app-newtask-800x900",
+    "screenId": null,
+    "appPage": "新任务",
+    "file": "candidate-control-app-newtask-800x900.png",
+    "pngBytes": 112740,
+    "innerWidth": 800,
+    "innerHeight": 900,
+    "dpr": 1
+  },
+  {
+    "id": "control-app-newtask-1440x900",
+    "screenId": null,
+    "appPage": "新任务",
+    "file": "candidate-control-app-newtask-1440x900.png",
+    "pngBytes": 140128,
+    "innerWidth": 1440,
+    "innerHeight": 900,
+    "dpr": 1
+  },
+  {
+    "id": "workflow-1440x900",
+    "screenId": "node_8551278938256812716",
+    "appPage": "工作流",
+    "file": "candidate-workflow-1440x900.png",
+    "pngBytes": 200858,
+    "innerWidth": 1440,
+    "innerHeight": 900,
+    "dpr": 1
+  },
+  {
+    "id": "conversation-canvas-1440x900",
+    "screenId": "node_15036800567861827009",
+    "appPage": "新任务",
+    "file": "candidate-conversation-canvas-1440x900.png",
+    "pngBytes": 140132,
+    "innerWidth": 1440,
+    "innerHeight": 900,
+    "dpr": 1
+  },
+  {
+    "id": "settings-narrow-800x900",
+    "screenId": "node_1116639642667508246",
+    "appPage": "账号与设置",
+    "file": "candidate-settings-narrow-800x900.png",
+    "pngBytes": 105936,
+    "innerWidth": 800,
+    "innerHeight": 900,
+    "dpr": 1
+  },
+  {
+    "id": "settings-billing-1440x900",
+    "screenId": "node_5121386754694372002",
+    "appPage": "账号与设置",
+    "file": "candidate-settings-billing-1440x900.png",
+    "pngBytes": 176889,
+    "innerWidth": 1440,
+    "innerHeight": 900,
+    "dpr": 1
+  }
+]

@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="w-[1440px] h-[900px] max-height-[900px] max-h-[900px] overflow-hidden bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -731,8 +738,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Orchestration View -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-canvas">
-      <header class="px-xl py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-md">
+    <div class="flex-1 min-w-0 h-[900px] max-h-[900px] flex flex-col bg-canvas">
+      <header class="px-xl py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-md shrink-0">
         <div class="flex items-center gap-md">
           <h1 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">德国站竞品格局调研</h1>
           <div class="p-xs rounded-control bg-raised flex items-center gap-xs">
@@ -745,9 +752,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <button type="button" class="px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">暂停</button>
       </header>
 
-      <div class="flex-1 flex">
+      <div class="flex-1 min-h-0 flex">
         <!-- 5-Stage Pipeline Columns -->
-        <main class="flex-1 p-xl flex flex-col justify-between gap-xl">
+        <main class="flex-1 min-w-0 overflow-y-auto p-xl flex flex-col justify-between gap-lg">
           <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-md items-start">
 
             <!-- Stage 1: 理解 -->
@@ -784,7 +791,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <article class="bg-surface border border-border rounded-block p-md flex flex-col gap-xs">
                 <div class="flex items-center justify-between gap-xs">
                   <span class="flex items-center gap-xs min-w-0">
-                    <span data-expert-avatar="yijing" class="w-4 h-4 sage-expert-avatar rounded-pill bg-overlay text-ink flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="currentColor" opacity="0.06"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="currentColor" opacity="0.82"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.85"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">译</text></svg></span>
+                    <span data-expert-avatar="miwei" class="w-4 h-4 sage-expert-avatar rounded-pill bg-overlay text-ink flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="currentColor" opacity="0.06"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="currentColor" opacity="0.82"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.85"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">觅</text></svg></span>
                     <span class="font-badge text-badge-xs text-faint truncate" data-design-text-token="badge-xs">关键词研究</span>
                   </span>
                   <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">34</span>
@@ -893,7 +900,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </main>
 
         <!-- Right Step Inspector Drawer (340px) -->
-        <aside aria-label="步骤详情检查器" class="w-[340px] shrink-0 bg-surface border-l border-border p-xl flex flex-col gap-lg">
+        <aside aria-label="步骤详情检查器" class="w-[340px] shrink-0 overflow-y-auto bg-surface border-l border-border p-xl flex flex-col gap-lg">
           <div class="flex flex-col gap-xs pb-md border-b border-border-tertiary">
             <div class="flex items-center gap-xs">
               <span data-expert-avatar="wangye" class="w-5 h-5 sage-expert-avatar rounded-pill bg-overlay text-ink flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="currentColor" opacity="0.06"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.85"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="currentColor" opacity="0.82"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">望</text></svg></span>
@@ -957,6 +964,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       const LABELS = {
         shuheng: '枢',
         wangye: '望',
+        miwei: '觅',
         yijing: '译',
         lvheng: '律',
         mingjing: '明',

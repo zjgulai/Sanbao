@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A02 详情抽屉（工业级内容审核）</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,16 +107,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
       -webkit-font-smoothing: antialiased;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
-    .sage-drawer-shadow {
-      box-shadow: -16px 0 40px rgba(17, 17, 17, 0.08), -2px 0 8px rgba(17, 17, 17, 0.04);
-    }
   </style>
   <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
@@ -648,8 +660,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] h-[900px] overflow-hidden antialiased">
-  <div class="min-h-[900px] h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] h-[900px] flex flex-col justify-between p-md select-none">
@@ -733,172 +745,176 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
     </aside>
 
-    <!-- Main Area + Docked Right Detail Drawer -->
-    <main class="flex-1 min-h-[900px] h-[900px] flex bg-canvas">
-      <!-- Left List Context -->
-      <div class="flex-1 flex flex-col">
-        <header class="px-2xl pt-xl pb-0 border-b border-border-tertiary">
-          <div class="flex items-center justify-between pb-lg">
-            <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">工作流</h1>
-            <div class="flex items-center gap-sm shrink-0">
-              <button id="refresh-workflows-btn" type="button" class="h-9 px-md rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">刷新</button>
-              <button type="button" title="查看帮助与诊断" class="shell-status px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink whitespace-nowrap" data-design-text-token="caption-sm">
-                <span class="w-1.5 h-1.5 rounded-pill bg-success shrink-0" aria-hidden="true"></span>
-                <span>已就绪</span>
-              </button>
+    <!-- Main Area (1184px) -->
+    <main class="flex-1 min-w-0 h-[900px] max-h-[900px] overflow-y-auto flex flex-col bg-canvas">
+      <header class="px-2xl pt-xl pb-0 border-b border-border-tertiary">
+        <div class="flex items-center justify-between pb-lg">
+          <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">工作流</h1>
+          <div class="flex items-center gap-sm shrink-0">
+            <button id="refresh-workflows-btn" type="button" class="h-9 px-md rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">刷新</button>
+            <button type="button" title="查看帮助与诊断" class="shell-status px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink whitespace-nowrap" data-design-text-token="caption-sm">
+              <span class="w-1.5 h-1.5 rounded-pill bg-success shrink-0" aria-hidden="true"></span>
+              <span>已就绪</span>
+            </button>
+            <button type="button" aria-label="通知中心" class="relative w-8 h-8 rounded-control border border-border-tertiary bg-surface hover:bg-raised text-muted hover:text-ink flex items-center justify-center shrink-0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+              <span class="w-2 h-2 rounded-pill bg-unread absolute top-1.5 right-1.5" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center gap-xl">
+          <span class="pb-md border-b-2 border-transparent text-muted font-body text-body-sm" data-design-text-token="body-sm">市场</span>
+          <span class="pb-md border-b-2 border-primary text-ink font-body text-body-sm flex items-center gap-xs">
+            <span data-design-text-token="body-sm">工作流</span>
+            <span class="px-xs py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">6</span>
+          </span>
+        </div>
+      </header>
+
+      <div class="p-2xl grid grid-cols-3 gap-lg">
+        <article data-wf="sentiment" class="wf-card bg-surface border border-border hover:border-ink rounded-block p-lg flex flex-col justify-between gap-lg cursor-pointer transition-colors">
+          <div class="flex flex-col gap-sm">
+            <div class="flex items-start justify-between gap-sm">
+              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">用户情绪分析</h2>
+              <span class="shrink-0 px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">免授权试跑</span>
+            </div>
+            <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">抓取近 90 天商品评论并聚类痛点，交付情绪与主题报告</p>
+          </div>
+          <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm">
+            <button type="button" class="px-sm py-xs rounded-control border border-border bg-canvas hover:bg-raised text-ink font-caption text-caption-sm whitespace-nowrap">示例试跑（免授权）</button>
+            <button type="button" class="wf-card-cta px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">使用</button>
+          </div>
+        </article>
+
+        <article data-wf="audit" class="wf-card bg-surface border border-ink rounded-block p-lg flex flex-col justify-between gap-lg cursor-pointer transition-colors">
+          <div class="flex flex-col gap-sm">
+            <div class="flex items-start justify-between gap-sm">
+              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">工业级内容审核</h2>
+              <span class="shrink-0 px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已上架</span>
+            </div>
+            <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">按设计规范和合规规则逐张审核商品图，交付审核报告</p>
+          </div>
+          <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
+            <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">查看详情</span>
+            <button type="button" class="wf-card-cta px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">免费试用</button>
+          </div>
+        </article>
+
+        <article data-wf="storyboard" class="wf-card bg-surface border border-border hover:border-ink rounded-block p-lg flex flex-col justify-between gap-lg cursor-pointer transition-colors">
+          <div class="flex flex-col gap-sm">
+            <div class="flex items-start justify-between gap-sm">
+              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">商品分镜</h2>
+              <span class="shrink-0 px-sm py-xs rounded-pill bg-raised text-faint font-badge text-badge-xs" data-design-text-token="badge-xs">筹备中</span>
+            </div>
+            <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">只给商品资料和卖点，交付故事板、六视图与 15s 视频</p>
+          </div>
+          <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
+            <span class="font-body text-body-sm text-muted" data-design-text-token="body-sm">查看详情</span>
+            <button type="button" class="wf-card-cta px-lg py-xs rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">登记需求</button>
+          </div>
+        </article>
+
+        <article data-wf="scraper" class="wf-card bg-surface border border-border hover:border-ink rounded-block p-lg flex flex-col justify-between gap-lg cursor-pointer transition-colors">
+          <div class="flex flex-col gap-sm">
+            <div class="flex items-start justify-between gap-sm">
+              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">外部数据采集</h2>
+              <span class="shrink-0 px-sm py-xs rounded-pill bg-raised text-faint font-badge text-badge-xs" data-design-text-token="badge-xs">筹备中</span>
+            </div>
+            <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">按你给的来源和条件采集公开数据，交付结构化数据集</p>
+          </div>
+          <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
+            <span class="font-body text-body-sm text-muted" data-design-text-token="body-sm">查看详情</span>
+            <button type="button" class="wf-card-cta px-lg py-xs rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">登记需求</button>
+          </div>
+        </article>
+
+        <article data-wf="ads" class="wf-card bg-surface border border-border hover:border-ink rounded-block p-lg flex flex-col justify-between gap-lg cursor-pointer transition-colors">
+          <div class="flex flex-col gap-sm">
+            <div class="flex items-start justify-between gap-sm">
+              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">广告诊断</h2>
+              <span class="shrink-0 px-sm py-xs rounded-pill bg-raised text-faint font-badge text-badge-xs" data-design-text-token="badge-xs">筹备中</span>
+            </div>
+            <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">读取广告报表，找出问题并给出调整建议</p>
+          </div>
+          <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
+            <span class="font-body text-body-sm text-muted" data-design-text-token="body-sm">查看详情</span>
+            <button type="button" class="wf-card-cta px-lg py-xs rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">登记需求</button>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <!-- Full-Window 24% Scrim (Zero Blur) -->
+    <div class="fixed inset-0 z-30 bg-ink/25" aria-hidden="true"></div>
+
+    <!-- Right-Edge Docked WorkflowDrawer (400px, right-angle, zero shadow, 1px #EBE6DD flat sections) -->
+    <aside id="wf-drawer" aria-label="工作流详情抽屉" class="fixed top-0 right-0 z-40 w-[400px] h-[900px] overflow-y-auto bg-surface border-l border-border rounded-none shadow-none p-xl flex flex-col justify-between gap-xl">
+      <div class="flex flex-col gap-lg">
+        <!-- Drawer Header -->
+        <div class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
+          <div class="flex flex-col gap-sm min-w-0">
+            <h2 id="wf-drawer-title" class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">工业级内容审核</h2>
+            <div class="flex items-center gap-xs">
+              <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">工作流</span>
+              <span id="wf-drawer-status" class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已上架</span>
             </div>
           </div>
-          <div class="flex items-center gap-xl">
-            <span class="pb-md border-b-2 border-transparent text-muted font-body text-body-sm" data-design-text-token="body-sm">市场</span>
-            <span class="pb-md border-b-2 border-primary text-ink font-body text-body-sm flex items-center gap-xs">
-              <span data-design-text-token="body-sm">工作流</span>
-              <span class="px-xs py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">6</span>
-            </span>
+          <button id="close-wf-drawer-btn" type="button" aria-label="关闭抽屉" class="w-8 h-8 rounded-control flex items-center justify-center text-muted hover:bg-raised hover:text-ink transition-colors shrink-0">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+          </button>
+        </div>
+
+        <!-- Description -->
+        <p id="wf-drawer-desc" class="font-body text-body-md text-ink text-pretty" data-design-text-token="body-md">
+          按设计规范和合规规则审核商品图：测安全距离，逐项判断法务合规、措辞、平台规则、设计常识是否符合
+        </p>
+
+        <!-- Pricing & Policy (Flat 1px #EBE6DD divider, zero box-in-box) -->
+        <div class="pt-md border-t border-border-tertiary flex flex-col gap-sm">
+          <div class="flex items-baseline justify-between gap-sm">
+            <span id="wf-drawer-price" class="font-headline text-headline-section text-ink tabular-nums" data-design-text-token="headline-section">10 credits / 张</span>
+            <span id="wf-drawer-badge" class="px-sm py-xs rounded-pill bg-surface border border-border text-ink font-badge text-badge-xs tabular-nums shrink-0" data-design-text-token="badge-xs">首次免费试用 5 张</span>
           </div>
-        </header>
+          <p id="wf-drawer-policy" class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">
+            占位价 · 交付合格才扣 credits，交付后 3 天内可申诉
+          </p>
+        </div>
 
-        <div class="p-2xl grid grid-cols-2 gap-lg">
-          <article data-wf="sentiment" class="wf-card bg-surface border border-border hover:border-ink rounded-block p-lg flex flex-col justify-between gap-lg cursor-pointer transition-colors">
-            <div class="flex flex-col gap-sm">
-              <div class="flex items-start justify-between gap-sm">
-                <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">用户情绪分析</h2>
-                <span class="shrink-0 px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">免授权试跑</span>
-              </div>
-              <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">抓取近 90 天商品评论并聚类痛点，交付情绪与主题报告</p>
-            </div>
-            <div class="pt-md border-t border-border-tertiary flex items-center justify-between gap-sm">
-              <button type="button" class="px-sm py-xs rounded-control border border-border bg-canvas hover:bg-raised text-ink font-caption text-caption-sm whitespace-nowrap">示例试跑（免授权）</button>
-              <button type="button" class="wf-card-cta px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">使用</button>
-            </div>
-          </article>
+        <!-- Action Buttons -->
+        <div class="pt-md border-t border-border-tertiary flex flex-col gap-sm">
+          <button id="wf-primary-btn" type="button" class="h-8 w-full px-lg rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">免费试用</button>
+          <div class="grid grid-cols-2 gap-sm">
+            <button id="wf-connect-btn" type="button" class="h-8 px-md rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">接入其他 AI 工具</button>
+            <button id="wf-docs-btn" type="button" class="h-8 px-md rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">官网详情</button>
+          </div>
+          <div id="wf-connect-hint" class="hidden p-md rounded-control bg-canvas border border-border font-mono text-mono-code text-muted break-all tabular-nums">
+            标准工具连接：sage://workflows/industrial-audit
+          </div>
+        </div>
 
-          <article data-wf="audit" class="wf-card bg-surface border border-ink rounded-block p-lg flex flex-col justify-between gap-lg cursor-pointer transition-colors">
-            <div class="flex flex-col gap-sm">
-              <div class="flex items-start justify-between gap-sm">
-                <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">工业级内容审核</h2>
-                <span class="shrink-0 px-sm py-xs rounded-pill bg-raised text-faint font-badge text-badge-xs" data-design-text-token="badge-xs">筹备中</span>
-              </div>
-              <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">按设计规范和合规规则逐张审核商品图，交付审核报告</p>
+        <!-- Disclosure Section -->
+        <div class="pt-xl border-t border-border-tertiary flex flex-col gap-md">
+          <button id="wf-disclosure-btn" type="button" aria-expanded="true" class="flex items-center justify-between w-full text-left">
+            <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">查看详情</span>
+            <svg id="wf-disclosure-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="text-muted transition-transform"><path d="m18 15-6-6-6 6"></path></svg>
+          </button>
+          <div id="wf-disclosure-body" class="flex flex-col gap-sm font-body text-body-sm text-muted">
+            <div class="flex items-start justify-between gap-md py-xs border-b border-border-tertiary">
+              <span class="shrink-0" data-design-text-token="body-sm">规则库版本</span>
+              <span id="wf-spec-ver" class="text-ink font-mono text-mono-code text-right tabular-nums" data-design-text-token="mono-code">v0.3 · 平台通用</span>
             </div>
-            <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
-              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">查看详情</span>
-              <button type="button" class="wf-card-cta px-lg py-xs rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">登记需求</button>
+            <div class="flex items-start justify-between gap-md py-xs border-b border-border-tertiary">
+              <span class="shrink-0" data-design-text-token="body-sm">支持输入</span>
+              <span id="wf-spec-in" class="text-ink text-right break-words" data-design-text-token="body-sm">JPG / PNG 商品主图与场景图</span>
             </div>
-          </article>
-
-          <article data-wf="storyboard" class="wf-card bg-surface border border-border hover:border-ink rounded-block p-lg flex flex-col justify-between gap-lg cursor-pointer transition-colors">
-            <div class="flex flex-col gap-sm">
-              <div class="flex items-start justify-between gap-sm">
-                <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">商品分镜</h2>
-                <span class="shrink-0 px-sm py-xs rounded-pill bg-raised text-faint font-badge text-badge-xs" data-design-text-token="badge-xs">筹备中</span>
-              </div>
-              <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">只给商品资料和卖点，交付故事板、六视图与 15s 视频</p>
+            <div class="flex items-start justify-between gap-md py-xs">
+              <span class="shrink-0" data-design-text-token="body-sm">交付产物</span>
+              <span id="wf-spec-out" class="text-ink text-right break-words" data-design-text-token="body-sm">逐图审核报告 + Excel 汇总表</span>
             </div>
-            <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
-              <span class="font-body text-body-sm text-muted" data-design-text-token="body-sm">查看详情</span>
-              <button type="button" class="wf-card-cta px-lg py-xs rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">登记需求</button>
-            </div>
-          </article>
-
-          <article data-wf="scraper" class="wf-card bg-surface border border-border hover:border-ink rounded-block p-lg flex flex-col justify-between gap-lg cursor-pointer transition-colors">
-            <div class="flex flex-col gap-sm">
-              <div class="flex items-start justify-between gap-sm">
-                <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">外部数据采集</h2>
-                <span class="shrink-0 px-sm py-xs rounded-pill bg-raised text-faint font-badge text-badge-xs" data-design-text-token="badge-xs">筹备中</span>
-              </div>
-              <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">按你给的来源和条件采集公开数据，交付结构化数据集</p>
-            </div>
-            <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
-              <span class="font-body text-body-sm text-muted" data-design-text-token="body-sm">查看详情</span>
-              <button type="button" class="wf-card-cta px-lg py-xs rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">登记需求</button>
-            </div>
-          </article>
-
-          <article data-wf="ads" class="wf-card bg-surface border border-border hover:border-ink rounded-block p-lg flex flex-col justify-between gap-lg cursor-pointer transition-colors">
-            <div class="flex flex-col gap-sm">
-              <div class="flex items-start justify-between gap-sm">
-                <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">广告诊断</h2>
-                <span class="shrink-0 px-sm py-xs rounded-pill bg-raised text-faint font-badge text-badge-xs" data-design-text-token="badge-xs">筹备中</span>
-              </div>
-              <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">读取广告报表，找出问题并给出调整建议</p>
-            </div>
-            <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
-              <span class="font-body text-body-sm text-muted" data-design-text-token="body-sm">查看详情</span>
-              <button type="button" class="wf-card-cta px-lg py-xs rounded-control border border-border bg-surface hover:bg-raised text-ink font-body text-body-sm transition-colors whitespace-nowrap" data-design-text-token="body-sm">登记需求</button>
-            </div>
-          </article>
+          </div>
         </div>
       </div>
-
-      <!-- Right-Edge Docked WorkflowDrawer (400px, LL 12-03 right-angle no-shadow) -->
-      <aside id="wf-drawer" aria-label="工作流详情抽屉" class="w-[400px] shrink-0 bg-surface border-l border-border min-h-[900px] h-[900px] rounded-none shadow-none p-xl flex flex-col justify-between gap-xl">
-        <div class="flex flex-col gap-lg">
-          <!-- Drawer Header -->
-          <div class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
-            <div class="flex flex-col gap-sm min-w-0">
-              <h2 id="wf-drawer-title" class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">工业级内容审核</h2>
-              <div class="flex items-center gap-xs">
-                <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">工作流</span>
-                <span id="wf-drawer-status" class="px-sm py-xs rounded-pill bg-raised text-faint font-badge text-badge-xs" data-design-text-token="badge-xs">筹备中</span>
-              </div>
-            </div>
-            <button id="close-wf-drawer-btn" type="button" aria-label="关闭抽屉" class="w-8 h-8 rounded-control flex items-center justify-center text-muted hover:bg-raised hover:text-ink transition-colors shrink-0">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
-            </button>
-          </div>
-
-          <!-- Description -->
-          <p id="wf-drawer-desc" class="font-body text-body-md text-ink text-pretty" data-design-text-token="body-md">
-            按设计规范和合规规则审核商品图：测安全距离，逐项判断法务合规、措辞、平台规则、设计常识是否符合
-          </p>
-
-          <!-- Pricing & Policy Card (10px rounded-block on #f4f0e8 raised surface) -->
-          <div class="bg-raised border border-border-tertiary rounded-block p-lg flex flex-col gap-sm">
-            <div class="flex items-baseline justify-between gap-sm">
-              <span id="wf-drawer-price" class="font-headline text-headline-section text-ink tabular-nums" data-design-text-token="headline-section">10 credits / 张</span>
-              <span id="wf-drawer-badge" class="px-sm py-xs rounded-pill bg-surface border border-border text-ink font-badge text-badge-xs tabular-nums shrink-0" data-design-text-token="badge-xs">首次免费试用 5 张</span>
-            </div>
-            <p id="wf-drawer-policy" class="font-caption text-caption-sm text-muted tabular-nums" data-design-text-token="caption-sm">
-              占位价 · 交付合格才扣 credits，交付后 3 天内可申诉
-            </p>
-          </div>
-
-          <!-- Action Buttons -->
-          <div class="flex flex-col gap-sm">
-            <button id="wf-primary-btn" type="button" class="h-8 w-full px-lg rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-[13px] leading-[20px] transition-colors" data-design-text-token="body-sm">登记需求</button>
-            <div class="grid grid-cols-2 gap-sm">
-              <button id="wf-connect-btn" type="button" class="h-8 px-md rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">接入其他 AI 工具</button>
-              <button id="wf-docs-btn" type="button" class="h-8 px-md rounded-control border border-border bg-surface text-ink hover:bg-raised font-body text-[13px] leading-[20px] transition-colors whitespace-nowrap" data-design-text-token="body-sm">官网详情</button>
-            </div>
-            <div id="wf-connect-hint" class="hidden p-md rounded-control bg-canvas border border-border font-mono text-mono-code text-muted break-all tabular-nums">
-              标准工具连接：sage://workflows/industrial-audit
-            </div>
-          </div>
-
-          <!-- Disclosure Section -->
-          <div class="pt-xl border-t border-border-tertiary flex flex-col gap-md">
-            <button id="wf-disclosure-btn" type="button" aria-expanded="true" class="flex items-center justify-between w-full text-left">
-              <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">查看详情</span>
-              <svg id="wf-disclosure-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="text-muted transition-transform"><path d="m18 15-6-6-6 6"></path></svg>
-            </button>
-            <div id="wf-disclosure-body" class="flex flex-col gap-sm font-body text-body-sm text-muted">
-              <div class="flex items-start justify-between gap-md py-xs border-b border-border-tertiary">
-                <span class="shrink-0" data-design-text-token="body-sm">规则库版本</span>
-                <span id="wf-spec-ver" class="text-ink font-mono text-mono-code text-right tabular-nums" data-design-text-token="mono-code">v0.3 · 平台通用</span>
-              </div>
-              <div class="flex items-start justify-between gap-md py-xs border-b border-border-tertiary">
-                <span class="shrink-0" data-design-text-token="body-sm">支持输入</span>
-                <span id="wf-spec-in" class="text-ink text-right break-words" data-design-text-token="body-sm">JPG / PNG 商品主图与场景图</span>
-              </div>
-              <div class="flex items-start justify-between gap-md py-xs">
-                <span class="shrink-0" data-design-text-token="body-sm">交付产物</span>
-                <span id="wf-spec-out" class="text-ink text-right break-words" data-design-text-token="body-sm">逐图审核报告 + Excel 汇总表</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </aside>
-    </main>
+    </aside>
 
   </div>
   <script>

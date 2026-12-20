@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A08d 市场洞察证据分级与来源高亮</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,7 +107,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -645,11 +660,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-canvas">
+<body class="bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-full flex flex-col justify-between p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -722,7 +737,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </div>
 
       <div class="pt-md border-t border-border-tertiary flex items-center gap-sm px-sm">
-        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0">L</div>
+        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0">李</div>
         <div class="flex flex-col min-w-0">
           <span class="font-body text-body-sm text-ink">账号与设置</span>
           <span class="font-caption text-caption-sm text-faint tabular-nums">本期已用 1,180 credits</span>
@@ -731,24 +746,32 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Session + Reference Source Drawer -->
-    <div class="flex-1 h-full min-h-0 overflow-y-auto flex flex-col bg-canvas">
-      <header class="sticky top-0 z-10 px-xl py-md border-b border-border-tertiary bg-canvas/90 backdrop-blur-md flex items-center justify-between">
+    <div class="flex-1 min-w-0 h-full flex flex-col bg-canvas">
+      <header class="h-[42px] shrink-0 px-lg border-b border-border-tertiary bg-canvas flex items-center justify-between">
         <div class="flex items-center gap-md">
           <h1 class="font-headline text-headline-section text-ink">德国站空气净化器市场洞察</h1>
-          <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs">证据隔离 · UI-T17</span>
+          <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs">证据分级 · 来源对照</span>
         </div>
         <span class="text-caption-sm text-faint">点击洞察引用标签，右侧材料自动定位高亮</span>
       </header>
 
-      <div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_360px] min-h-0">
+      <div class="flex-1 min-h-0 grid grid-cols-[1fr_300px]">
         <!-- Insights Stream -->
-        <main class="p-xl flex flex-col gap-md max-w-[820px] w-full mx-auto">
+        <main class="h-full min-h-0 overflow-y-auto px-xl py-lg">
+          <div class="w-full max-w-[760px] mx-auto flex flex-col gap-md">
+            <!-- Expert Attribution -->
+            <div class="flex items-center gap-sm pb-xs">
+              <span class="w-6 h-6 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs">望</span>
+              <span class="font-body text-body-sm text-ink">望野</span>
+              <span class="px-xs py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs">市场研究</span>
+              <span class="font-caption text-caption-sm text-faint tabular-nums">证据分级汇总</span>
+            </div>
 
           <!-- 1. high_confidence -->
           <article class="bg-surface border border-border-tertiary border-l-2 border-l-success rounded-card p-lg flex flex-col gap-sm">
             <div class="flex flex-wrap items-center justify-between gap-sm">
               <span class="font-badge text-badge-xs text-success">高置信 · 多渠道交叉印证</span>
-              <button type="button" class="ref-jump px-sm py-xs rounded-control bg-canvas border border-border-tertiary font-mono text-mono-code text-muted hover:text-ink hover:bg-raised transition-colors" data-ref="src-01">ref#01 · 定位来源</button>
+              <button type="button" class="ref-jump px-sm py-xs rounded-control bg-canvas border border-border-tertiary font-caption text-caption-sm text-muted hover:text-ink hover:bg-raised transition-colors tabular-nums" data-ref="src-01">引用 1 · 定位来源</button>
             </div>
             <h2 class="font-headline text-headline-section text-ink">夜间静音档位 (≤24 dB) 是德国卧室场景核心决策点</h2>
             <p class="max-w-[72ch] text-body-sm text-muted text-pretty">在 Amazon.de Top 10 竞品的 1,420 条高赞评论与 Stiftung Warentest 评测中，睡眠模式噪音均排在购买考量前 2 位。</p>
@@ -758,7 +781,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <article class="bg-surface border border-border-tertiary border-l-2 border-l-ink rounded-card p-lg flex flex-col gap-sm">
             <div class="flex flex-wrap items-center justify-between gap-sm">
               <span class="font-badge text-badge-xs text-ink tabular-nums">少量案例支撑 · N=4</span>
-              <button type="button" class="ref-jump px-sm py-xs rounded-control bg-canvas border border-border-tertiary font-mono text-mono-code text-muted hover:text-ink hover:bg-raised transition-colors" data-ref="src-02">ref#02 · 定位来源</button>
+              <button type="button" class="ref-jump px-sm py-xs rounded-control bg-canvas border border-border-tertiary font-caption text-caption-sm text-muted hover:text-ink hover:bg-raised transition-colors tabular-nums" data-ref="src-02">引用 2 · 定位来源</button>
             </div>
             <h2 class="font-headline text-headline-section text-ink">替换滤芯订阅折扣可提升首年复购</h2>
             <p class="max-w-[72ch] text-body-sm text-muted text-pretty">目前仅在 4 个独立站公开案例中观测到 15% 订阅折扣带来复购提升，建议先小流量 A/B 验证。</p>
@@ -767,8 +790,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <!-- 3. speculative -->
           <article class="bg-surface border border-border-tertiary border-l-2 border-l-warning rounded-card p-lg flex flex-col gap-sm">
             <div class="flex flex-wrap items-center justify-between gap-sm">
-              <span class="font-badge text-badge-xs text-warning">⚠️ 纯推测 (speculative) · 尚无实证抓取支撑</span>
-              <button type="button" class="ref-jump px-sm py-xs rounded-control bg-canvas border border-border-tertiary font-mono text-mono-code text-faint hover:text-ink hover:bg-raised transition-colors" data-ref="missing">ref#09 · 视窗外</button>
+              <span class="font-badge text-badge-xs text-warning">⚠️ 经验推测 · 尚无实证抓取支撑</span>
+              <button type="button" class="ref-jump px-sm py-xs rounded-control bg-canvas border border-border-tertiary font-caption text-caption-sm text-faint hover:text-ink hover:bg-raised transition-colors tabular-nums" data-ref="missing">引用 9 · 视窗外</button>
             </div>
             <h2 class="font-headline text-headline-section text-ink">银色拉丝外观可能在慕尼黑高端家居渠道溢价更高</h2>
             <p class="max-w-[72ch] text-body-sm text-muted text-pretty">此条为模型基于品类趋势的纯推测，知识库中未检索到对应的区域销售对比数据。</p>
@@ -777,8 +800,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <!-- 4. conflict -->
           <article class="bg-surface border border-border-tertiary border-l-2 border-l-danger rounded-card p-lg flex flex-col gap-md">
             <div class="flex flex-wrap items-center justify-between gap-sm">
-              <span class="font-badge text-badge-xs text-danger">存在矛盾来源 (conflict) · 双栏对照</span>
-              <button type="button" class="ref-jump px-sm py-xs rounded-control bg-canvas border border-border-tertiary font-mono text-mono-code text-muted hover:text-ink hover:bg-raised transition-colors" data-ref="src-03">ref#03 · 定位冲突来源</button>
+              <span class="font-badge text-badge-xs text-danger">来源结论冲突 · 双栏对照</span>
+              <button type="button" class="ref-jump px-sm py-xs rounded-control bg-canvas border border-border-tertiary font-caption text-caption-sm text-muted hover:text-ink hover:bg-raised transition-colors tabular-nums" data-ref="src-03">引用 3 · 定位冲突来源</button>
             </div>
             <h2 class="font-headline text-headline-section text-ink">德国站 HEPA H13 与 H14 滤网退货率结论冲突</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border-tertiary pt-sm border-t border-border-tertiary">
@@ -792,10 +815,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               </div>
             </div>
           </article>
+          </div>
         </main>
 
-        <!-- Right Reference Sources Panel (occurrenceRefs highlight target) -->
-        <aside class="border-l border-border-tertiary bg-surface/60 p-lg flex flex-col gap-md">
+        <!-- Right Reference Sources Panel (300px) -->
+        <aside class="w-[300px] shrink-0 h-full overflow-y-auto border-l border-border-tertiary bg-surface/60 p-lg flex flex-col gap-md">
           <div class="flex items-center justify-between border-b border-border-tertiary pb-sm">
             <span class="font-headline text-headline-section text-ink">参考来源材料</span>
             <span class="text-caption-sm text-faint tabular-nums">已加载 3 份</span>
@@ -803,7 +827,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
           <div id="src-01" class="ref-card p-md rounded-block bg-warning-soft/50 border border-border-tertiary border-l-2 border-l-warning flex flex-col gap-xs transition-colors">
             <div class="flex items-center justify-between text-caption-sm">
-              <span class="font-mono text-mono-code text-ink font-medium">ref#01</span>
+              <span class="font-caption text-caption-sm text-ink font-medium tabular-nums">引用 1</span>
               <span class="text-faint">Amazon.de 评论摘要</span>
             </div>
             <p class="text-caption-sm text-ink text-pretty">“Schlafmodus mit 22 dB kaum hörbar — 68% 的五星评价重点提及夜间静音表现。”</p>
@@ -811,7 +835,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
           <div id="src-02" class="ref-card p-md rounded-block bg-surface border border-border-tertiary flex flex-col gap-xs transition-colors">
             <div class="flex items-center justify-between text-caption-sm">
-              <span class="font-mono text-mono-code text-muted">ref#02</span>
+              <span class="font-caption text-caption-sm text-muted tabular-nums">引用 2</span>
               <span class="text-faint">DTC 案例库 (N=4)</span>
             </div>
             <p class="text-caption-sm text-ink text-pretty">“4 家欧洲小家电独立站上线自动订阅 85 折后，12 个月滤芯复购率提升 11%–16%。”</p>
@@ -819,7 +843,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
           <div id="src-03" class="ref-card p-md rounded-block bg-surface border border-border-tertiary flex flex-col gap-xs transition-colors">
             <div class="flex items-center justify-between text-caption-sm">
-              <span class="font-mono text-mono-code text-muted">ref#03</span>
+              <span class="font-caption text-caption-sm text-muted tabular-nums">引用 3</span>
               <span class="text-faint">冲突抓取对照</span>
             </div>
             <p class="text-caption-sm text-ink text-pretty">“2026 Q3 简报样本含工业商用机，而店铺导出仅为家用桌面款，口径未对齐。”</p>
@@ -855,7 +879,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           target.scrollIntoView({ behavior: 'smooth', block: 'center' });
           target.classList.remove('bg-surface');
           target.classList.add('bg-warning-soft/50', 'border-l-2', 'border-l-warning');
-          showToast('已定位并高亮对应来源文段 (' + targetId + ')');
+          showToast('已定位并高亮对应来源文段');
         }
       });
     });

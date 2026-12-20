@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-canvas overflow-hidden">
 
     <!-- 256px Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
@@ -731,11 +738,12 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Settings Shell -->
-    <div class="flex-1 min-w-0 min-h-[900px] flex bg-canvas relative">
+    <div class="flex-1 min-w-0 h-[900px] flex bg-canvas relative">
       <!-- Narrow-screen Settings Nav Scrim -->
       <div id="settings-nav-scrim" class="hidden fixed inset-0 z-30 bg-ink/25 xl:hidden" aria-hidden="true"></div>
 
-      <aside id="settings-nav-drawer" aria-label="设置分类" class="hidden xl:flex w-[240px] xl:w-[210px] shrink-0 border-r border-border-tertiary p-lg flex-col gap-xs bg-canvas">
+      <!-- Inner Settings Nav (210px, strictly 12 items) -->
+      <nav id="settings-nav-drawer" aria-label="设置导航" class="w-[210px] h-[900px] shrink-0 border-r border-border-tertiary p-lg flex flex-col gap-xs bg-canvas overflow-y-auto">
         <div class="flex items-center justify-between px-sm pb-sm">
           <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">设置</h2>
           <button id="settings-nav-close" type="button" aria-label="关闭设置目录" class="xl:hidden w-7 h-7 rounded-control bg-surface border border-border flex items-center justify-center text-muted hover:text-ink">
@@ -752,109 +760,135 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <a href="#" class="px-sm py-xs rounded-control bg-raised text-ink font-body text-body-sm" data-design-text-token="body-sm">工具目录</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">安全</a>
         <div class="my-xs border-t border-border-tertiary"></div>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业策略与审计</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业成员与角色</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业额度分配</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">成员离职交接</a>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业管理</a>
         <div class="my-xs border-t border-border-tertiary"></div>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">帮助与诊断</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">关于 Sage</a>
-      </aside>
+      </nav>
 
       <!-- Tools Directory Pane -->
-      <main class="flex-1 min-w-0 p-xl xl:p-2xl flex flex-col gap-lg max-w-[840px]">
+      <main class="flex-1 min-w-0 h-[900px] overflow-y-auto p-xl xl:p-2xl">
+        <div class="max-w-[840px] flex flex-col gap-lg">
         <header class="flex flex-wrap items-start justify-between gap-md pb-md border-b border-border-tertiary">
           <div class="flex flex-col gap-xs min-w-0">
             <div class="flex items-center gap-sm">
               <button id="settings-nav-toggle" type="button" aria-expanded="false" aria-controls="settings-nav-drawer" class="xl:hidden px-md py-xs rounded-control bg-surface border border-border text-ink font-body text-body-sm whitespace-nowrap shrink-0" data-design-text-token="body-sm">设置目录</button>
               <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">工具目录与权限策略</h1>
             </div>
-            <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">权限绑定到原子对象（知识库 / 连接器 / 技能 / 内置工具），每次任务按「组织授权 ∩ 专家/工作流声明 ∩ 本次选库边界」计算并记入审计账本；全局已注册 ≠ 当前任务可执行</p>
+            <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">权限绑定到原子对象（知识库 / 连接器 / 技能 / 内置工具），每次任务运行时取权限交集并记入审计账本；全局已注册 ≠ 当前任务可执行</p>
           </div>
-          <input id="tool-search-input" type="text" aria-label="搜索工具名称或 ID" placeholder="搜索工具名称或 ID…" class="w-[190px] xl:w-[220px] px-md py-xs rounded-control bg-surface border border-border font-body text-body-sm text-ink placeholder:text-faint focus:border-primary focus:ring-0 shrink-0">
+          <input id="tool-search-input" type="text" aria-label="搜索工具名称或来源" placeholder="搜索工具名称或来源…" class="w-[190px] xl:w-[220px] px-md py-xs rounded-control bg-surface border border-border font-body text-body-sm text-ink placeholder:text-faint focus:border-primary focus:ring-0 shrink-0">
         </header>
 
         <!-- Category Filter Chips -->
         <div role="group" aria-label="工具分类筛选" class="flex flex-wrap items-center gap-sm">
-          <button type="button" data-filter="all" aria-pressed="true" class="tool-chip px-md py-xs rounded-pill bg-primary text-on-primary font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">全部 14</button>
-          <button type="button" data-filter="readonly" aria-pressed="false" class="tool-chip px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-muted font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">只读检索 6</button>
-          <button type="button" data-filter="sandbox" aria-pressed="false" class="tool-chip px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-muted font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">沙盒与文件 4</button>
-          <button type="button" data-filter="write" aria-pressed="false" class="tool-chip px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-muted font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">外部写入 4</button>
+          <button type="button" data-filter="all" aria-pressed="true" class="tool-chip px-md py-xs rounded-pill bg-primary text-on-primary font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">全部 7</button>
+          <button type="button" data-filter="builtin" aria-pressed="false" class="tool-chip px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-muted font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">系统内置 4</button>
+          <button type="button" data-filter="external" aria-pressed="false" class="tool-chip px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-muted font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">外部工具 3</button>
+          <button type="button" data-filter="write" aria-pressed="false" class="tool-chip px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-muted font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">高危写入 2</button>
         </div>
 
-        <!-- Tool Catalog List -->
-        <section id="tool-catalog-list" class="bg-surface border border-border rounded-card divide-y divide-border-tertiary">
-          <!-- Tool 1 -->
-          <div data-cat="readonly" class="tool-row p-lg flex items-center justify-between gap-md">
-            <div class="flex flex-col gap-xs min-w-0">
-              <div class="flex items-center gap-sm flex-wrap">
-                <span class="font-body text-body-md text-ink" data-design-text-token="body-md">网页检索与竞品抓取</span>
-                <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">web_search_fetch</span>
-                <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">只读查询</span>
-              </div>
-              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">Sage 系统内置工具 · 联网搜索 · 读取公开电商页面、汇率与合规条文</span>
-            </div>
-            <span class="px-md py-xs rounded-control bg-raised border border-border-tertiary font-caption text-caption-sm text-ink shrink-0" data-design-text-token="caption-sm">完全信任自动执行</span>
+        <!-- Group 1: Sage Built-in Core Tools -->
+        <section class="flex flex-col gap-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">Sage 系统内置基础工具</h2>
+            <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">4 项内置能力 · 运行时按任务权限交集启用</span>
           </div>
-
-          <!-- Tool 2 -->
-          <div data-cat="write" class="tool-row p-lg flex items-center justify-between gap-md">
-            <div class="flex flex-col gap-xs min-w-0">
-              <div class="flex items-center gap-sm flex-wrap">
-                <span class="font-body text-body-md text-ink" data-design-text-token="body-md">Amazon 店铺接口目录写入</span>
-                <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">amazon_sp_api.update_listings</span>
-                <span class="px-sm py-xs rounded-pill bg-raised text-danger font-badge text-badge-xs" data-design-text-token="badge-xs">需人工审批写操作</span>
+          <div class="bg-surface border border-border rounded-card divide-y divide-border-tertiary">
+            <div data-cat="builtin" class="tool-row p-lg flex items-center justify-between gap-md">
+              <div class="flex flex-col gap-xs min-w-0">
+                <div class="flex items-center gap-sm flex-wrap">
+                  <span class="font-body text-body-md text-ink" data-design-text-token="body-md">本地文件读写与工作区管理</span>
+                  <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">只读 / 受控写入</span>
+                </div>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">读取当前工作区授权附件并保存交付成果，越界路径自动拦截</span>
               </div>
-              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">来自扩展包/连接器的外部工具 · Amazon Seller Central · 执行前强制触发审批</span>
+              <span class="px-md py-xs rounded-control bg-raised border border-border-tertiary font-caption text-caption-sm text-ink shrink-0" data-design-text-token="caption-sm">工作区内自动执行</span>
             </div>
-            <span class="px-md py-xs rounded-control bg-surface border border-warning/40 font-caption text-caption-sm text-warning shrink-0" data-design-text-token="caption-sm">需人工审批写操作</span>
-          </div>
 
-          <!-- Tool 3 -->
-          <div data-cat="sandbox" class="tool-row p-lg flex items-center justify-between gap-md">
-            <div class="flex flex-col gap-xs min-w-0">
-              <div class="flex items-center gap-sm flex-wrap">
-                <span class="font-body text-body-md text-ink" data-design-text-token="body-md">沙盒 Python 与表格生成</span>
-                <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">sandbox_python_exec</span>
-                <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">隔离沙盒</span>
+            <div data-cat="builtin" class="tool-row p-lg flex items-center justify-between gap-md">
+              <div class="flex flex-col gap-xs min-w-0">
+                <div class="flex items-center gap-sm flex-wrap">
+                  <span class="font-body text-body-md text-ink" data-design-text-token="body-md">四大跨境确定性核算器</span>
+                  <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">只读核算</span>
+                </div>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">内置 FBA 费用核算、关税与 VAT 核算、广告归因与汇率换算，结果可复算校验</span>
               </div>
-              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">Sage 系统内置工具 · 查文件 / 内置脚本与模板 · 运行 BOM 利润试算与 XLSX 导出</span>
+              <span class="px-md py-xs rounded-control bg-raised border border-border-tertiary font-caption text-caption-sm text-ink shrink-0" data-design-text-token="caption-sm">完全信任自动执行</span>
             </div>
-            <span class="px-md py-xs rounded-control bg-raised border border-border-tertiary font-caption text-caption-sm text-ink shrink-0" data-design-text-token="caption-sm">完全信任自动执行</span>
-          </div>
 
-          <!-- Tool 4 -->
-          <div data-cat="write" class="tool-row p-lg flex items-center justify-between gap-md">
-            <div class="flex flex-col gap-xs min-w-0">
-              <div class="flex items-center gap-sm flex-wrap">
-                <span class="font-body text-body-md text-ink" data-design-text-token="body-md">飞书多维表格同步</span>
-                <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">feishu_bitable.batch_write</span>
-                <span class="px-sm py-xs rounded-pill bg-raised text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">需人工审批写操作</span>
+            <div data-cat="builtin" class="tool-row p-lg flex items-center justify-between gap-md">
+              <div class="flex flex-col gap-xs min-w-0">
+                <div class="flex items-center gap-sm flex-wrap">
+                  <span class="font-body text-body-md text-ink" data-design-text-token="body-md">网页检索与公开页面读取</span>
+                  <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">只读检索</span>
+                </div>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">联网搜索公开电商页面、类目榜单与法规条文，不触达私有账号</span>
               </div>
-              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">来自扩展包/连接器的外部工具 · 飞书 · 支持同工作区 7 天免审记住规则</span>
+              <span class="px-md py-xs rounded-control bg-raised border border-border-tertiary font-caption text-caption-sm text-ink shrink-0" data-design-text-token="caption-sm">完全信任自动执行</span>
             </div>
-            <span class="px-md py-xs rounded-control bg-surface border border-border font-caption text-caption-sm text-ink shrink-0" data-design-text-token="caption-sm">首次确认免审</span>
-          </div>
 
-          <!-- Tool 5 -->
-          <div data-cat="readonly" data-reason="enterprise_policy_locked" class="tool-row p-lg flex items-center justify-between gap-md">
-            <div class="flex flex-col gap-xs min-w-0">
-              <div class="flex items-center gap-sm flex-wrap">
-                <span class="font-body text-body-md text-ink" data-design-text-token="body-md">财务 ERP 结算凭证导出</span>
-                <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">erp_ledger.export_csv</span>
-                <span class="px-sm py-xs rounded-pill bg-raised text-danger font-badge text-badge-xs" data-design-text-token="badge-xs">受控只读</span>
+            <div data-cat="builtin" class="tool-row p-lg flex items-center justify-between gap-md">
+              <div class="flex flex-col gap-xs min-w-0">
+                <div class="flex items-center gap-sm flex-wrap">
+                  <span class="font-body text-body-md text-ink" data-design-text-token="body-md">表格与报告导出</span>
+                  <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">隔离沙盒</span>
+                </div>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">在隔离环境中生成结构化 Excel 交付表、指标图表与 PDF 报告</span>
               </div>
-              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">来自扩展包/连接器的外部工具 · 企业 ERP · 拒绝说明：已由企业策略锁定（code: E_POLICY_ADMIN_ONLY）</span>
+              <span class="px-md py-xs rounded-control bg-raised border border-border-tertiary font-caption text-caption-sm text-ink shrink-0" data-design-text-token="caption-sm">完全信任自动执行</span>
             </div>
-            <span class="px-md py-xs rounded-control bg-surface border border-border font-caption text-caption-sm text-muted shrink-0" data-design-text-token="caption-sm">仅管理员可用</span>
-          </div>
-
-          <!-- Empty Search State -->
-          <div id="tool-empty-state" class="hidden p-xl flex flex-col items-center justify-center gap-sm text-center">
-            <span class="font-body text-body-md text-ink" data-design-text-token="body-md">没有找到匹配的工具</span>
-            <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">请尝试更换工具名称、工具 ID 或切换上方权限分类筛选</span>
           </div>
         </section>
+
+        <!-- Group 2: External Tools from Extension Packs & Connectors -->
+        <section class="flex flex-col gap-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">来自扩展包与连接器的外部工具</h2>
+            <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">3 项外部能力 · 高危写入前强制审批</span>
+          </div>
+          <div class="bg-surface border border-border rounded-card divide-y divide-border-tertiary">
+            <div data-cat="external write" class="tool-row p-lg flex items-center justify-between gap-md">
+              <div class="flex flex-col gap-xs min-w-0">
+                <div class="flex items-center gap-sm flex-wrap">
+                  <span class="font-body text-body-md text-ink" data-design-text-token="body-md">Amazon 店铺商品目录写入</span>
+                  <span class="px-sm py-xs rounded-pill bg-raised text-danger font-badge text-badge-xs" data-design-text-token="badge-xs">高危写入</span>
+                </div>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">来源：Amazon Seller Central 连接器 · 修改价格、库存或 Listing 前强制触发审批</span>
+              </div>
+              <span class="px-md py-xs rounded-control bg-surface border border-warning/40 font-caption text-caption-sm text-warning shrink-0" data-design-text-token="caption-sm">需人工审批写操作</span>
+            </div>
+
+            <div data-cat="external write" class="tool-row p-lg flex items-center justify-between gap-md">
+              <div class="flex flex-col gap-xs min-w-0">
+                <div class="flex items-center gap-sm flex-wrap">
+                  <span class="font-body text-body-md text-ink" data-design-text-token="body-md">飞书多维表格同步</span>
+                  <span class="px-sm py-xs rounded-pill bg-raised text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">高危写入</span>
+                </div>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">来源：飞书连接器 · 写入多维表格记录，支持同工作区 7 天免审记住规则</span>
+              </div>
+              <span class="px-md py-xs rounded-control bg-surface border border-border font-caption text-caption-sm text-ink shrink-0" data-design-text-token="caption-sm">首次确认免审</span>
+            </div>
+
+            <div data-cat="external" class="tool-row p-lg flex items-center justify-between gap-md">
+              <div class="flex flex-col gap-xs min-w-0">
+                <div class="flex items-center gap-sm flex-wrap">
+                  <span class="font-body text-body-md text-ink" data-design-text-token="body-md">企业 ERP 结算凭证导出</span>
+                  <span class="px-sm py-xs rounded-pill bg-raised text-danger font-badge text-badge-xs" data-design-text-token="badge-xs">受控只读</span>
+                </div>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">来源：企业 ERP 扩展包 · 当前已由企业管理员策略锁定，非财务角色不可调用</span>
+              </div>
+              <span class="px-md py-xs rounded-control bg-surface border border-border font-caption text-caption-sm text-muted shrink-0" data-design-text-token="caption-sm">仅管理员可用</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Empty Search State -->
+        <div id="tool-empty-state" class="hidden bg-surface border border-border rounded-card p-xl flex flex-col items-center justify-center gap-sm text-center">
+          <span class="font-body text-body-md text-ink" data-design-text-token="body-md">没有找到匹配的工具</span>
+          <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">请尝试更换工具名称、来源或切换上方权限分类筛选</span>
+        </div>
+        </div>
       </main>
     </div>
 
@@ -871,7 +905,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         const q = (searchInput?.value || '').trim().toLowerCase();
         let visibleCount = 0;
         rows.forEach((row) => {
-          const catMatch = activeCat === 'all' || row.getAttribute('data-cat') === activeCat;
+          const cats = (row.getAttribute('data-cat') || '').split(' ');
+          const catMatch = activeCat === 'all' || cats.includes(activeCat);
           const textMatch = !q || row.textContent.toLowerCase().includes(q);
           const show = catMatch && textMatch;
           row.classList.toggle('hidden', !show);

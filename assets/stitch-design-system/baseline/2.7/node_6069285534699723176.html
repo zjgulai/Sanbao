@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[900px] flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -731,7 +738,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Expert Teams Page -->
-    <main class="flex-1 px-lg py-lg xl:px-2xl xl:py-xl flex flex-col gap-lg bg-canvas min-w-0">
+    <main class="flex-1 h-[900px] max-h-[900px] overflow-y-auto px-lg py-lg xl:px-2xl xl:py-xl flex flex-col gap-lg bg-canvas min-w-0">
       <header class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
         <div class="flex flex-col gap-xs min-w-0">
           <div class="flex items-center gap-md flex-wrap">
@@ -757,9 +764,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
             <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">覆盖 DE/UK 选品、主图合规校验与 EUR 19% MwSt 含税毛利重估全流程。</p>
             <div class="flex flex-wrap items-center gap-sm pt-xs">
-              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised border border-border text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="linxi" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">林</text></svg></span>林溪 · 主责</span>
+              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised border border-border text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="lvheng" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">律</text></svg></span>律衡 · 主责</span>
               <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="wangye" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="22" cy="14" r="7" fill="#246e4f" opacity="0.88"></circle><rect x="7" y="15" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">望</text></svg></span>望野 · 竞品</span>
-              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="zhiliang" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">知</text></svg></span>知量 · 定价</span>
+              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="mingjing" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">明</text></svg></span>明镜 · 定价</span>
             </div>
           </div>
           <div class="pt-md border-t border-border-tertiary flex flex-wrap items-center justify-between gap-sm">
@@ -780,9 +787,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
             <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">专攻 FDA 宣称风险排查、Amazon.com 五点描述与 TikTok 短视频脚本生成。</p>
             <div class="flex flex-wrap items-center gap-sm pt-xs">
-              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised border border-border text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="linxi" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">林</text></svg></span>林溪 · 主责</span>
+              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised border border-border text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="lvheng" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">律</text></svg></span>律衡 · 主责</span>
               <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="yijing" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="6" y="8" width="15" height="20" rx="2" fill="#8d520e" opacity="0.85"></rect><circle cx="24" cy="21" r="7" fill="#1b1a18" opacity="0.88"></circle><text x="18" y="22" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">译</text></svg></span>译境 · 内容</span>
-              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="wangye" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="22" cy="14" r="7" fill="#246e4f" opacity="0.88"></circle><rect x="7" y="15" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">望</text></svg></span>望野 · 词库</span>
+              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="liyan" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="22" cy="14" r="7" fill="#246e4f" opacity="0.88"></circle><rect x="7" y="15" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">立</text></svg></span>立言 · 词库</span>
             </div>
           </div>
           <div class="pt-md border-t border-border-tertiary flex flex-wrap items-center justify-between gap-sm">
@@ -803,8 +810,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
             <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">负责差评聚类归因、BOM 降本核价与工厂交期异常预警。</p>
             <div class="flex flex-wrap items-center gap-sm pt-xs">
-              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised border border-border text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="shenzhe" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><polygon points="6,30 18,7 30,30" fill="#246e4f" opacity="0.88"></polygon><circle cx="24" cy="12" r="5" fill="#c81e34" opacity="0.88"></circle><text x="18" y="26" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">沈</text></svg></span>沈哲 · 主责</span>
-              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="zhiliang" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">知</text></svg></span>知量 · 成本</span>
+              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised border border-border text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="zhiliang" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><polygon points="6,30 18,7 30,30" fill="#246e4f" opacity="0.88"></polygon><circle cx="24" cy="12" r="5" fill="#c81e34" opacity="0.88"></circle><text x="18" y="26" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">知</text></svg></span>知量 · 主责</span>
+              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="tinglan" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="22" cy="14" r="7" fill="#246e4f" opacity="0.88"></circle><rect x="7" y="15" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">听</text></svg></span>听澜 · 差评</span>
+              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="mingjing" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><rect x="8" y="8" width="14" height="20" rx="2" fill="#1b1a18" opacity="0.88"></rect><circle cx="24" cy="14" r="6" fill="#c81e34" opacity="0.88"></circle><text x="18" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">明</text></svg></span>明镜 · 成本</span>
             </div>
           </div>
           <div class="pt-md border-t border-border-tertiary flex flex-wrap items-center justify-between gap-sm">
@@ -825,8 +833,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
             <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">定时执行 Buy Box 价格巡检、跟卖监控与飞书群日报自动推送。</p>
             <div class="flex flex-wrap items-center gap-sm pt-xs">
-              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised border border-border text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="wangye" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="22" cy="14" r="7" fill="#246e4f" opacity="0.88"></circle><rect x="7" y="15" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">望</text></svg></span>望野 · 主责</span>
-              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="linxi" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">林</text></svg></span>林溪 · 规则</span>
+              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised border border-border text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="shuheng" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><polygon points="8,29 18,8 28,29" fill="#c81e34" opacity="0.82"></polygon><circle cx="12" cy="12" r="5" fill="#8d520e" opacity="0.85"></circle><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">枢</text></svg></span>枢衡 · 主责</span>
+              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="wangye" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="22" cy="14" r="7" fill="#246e4f" opacity="0.88"></circle><rect x="7" y="15" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="24" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">望</text></svg></span>望野 · 巡检</span>
+              <span class="inline-flex items-center gap-xs pl-xs pr-sm py-xs rounded-pill bg-raised text-ink font-caption text-caption-sm" data-design-text-token="caption-sm"><span data-expert-avatar="lvheng" class="w-4 h-4 sage-expert-avatar rounded-pill bg-surface text-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#1b1a18" opacity="0.08"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.88"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.88"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">律</text></svg></span>律衡 · 规则</span>
             </div>
           </div>
           <div class="pt-md border-t border-border-tertiary flex flex-wrap items-center justify-between gap-sm">
@@ -851,16 +860,19 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         'minimal-focus': 'line',
       };
       const LABELS = {
-        linxi: '林',
+        lvheng: '律',
         wangye: '望',
-        zhiliang: '知',
+        mingjing: '明',
         yijing: '译',
-        shenzhe: '沈',
+        liyan: '立',
+        zhiliang: '知',
+        tinglan: '听',
+        shuheng: '枢',
       };
       const renderPack = (styleId) => {
         const pack = PACK_BY_STYLE[styleId] || 'collage';
         document.querySelectorAll('[data-expert-avatar]').forEach((el, idx) => {
-          const key = el.getAttribute('data-expert-avatar') || 'linxi';
+          const key = el.getAttribute('data-expert-avatar') || 'lvheng';
           const ch = LABELS[key] || '专';
           if (pack === 'photo') {
             const c = idx % 2 === 0 ? '#396397' : '#1f6f50';

@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +652,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -731,9 +738,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Deliverables Library -->
-    <div class="flex-1 min-w-0 min-h-[900px] flex bg-canvas">
+    <div class="flex-1 min-w-0 h-[900px] max-h-[900px] flex bg-canvas">
       <!-- Inner Category Rail (210px, SOP 6.3 5 Standard Deliverable Types) -->
-      <aside aria-label="成果分类" class="w-[172px] xl:w-[210px] shrink-0 border-r border-border-tertiary p-md xl:p-lg flex flex-col gap-lg bg-canvas">
+      <aside aria-label="成果分类" class="w-[172px] xl:w-[210px] shrink-0 h-[900px] overflow-y-auto border-r border-border-tertiary p-md xl:p-lg flex flex-col gap-lg bg-canvas">
         <div class="flex flex-col gap-xs">
           <span class="px-sm font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">5 类标准成果</span>
           <a href="#" class="px-sm py-xs rounded-control bg-raised text-ink font-body text-body-sm flex items-center justify-between">
@@ -771,7 +778,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </aside>
 
       <!-- Deliverables Table -->
-      <main class="flex-1 min-w-0 flex flex-col">
+      <main class="flex-1 min-w-0 h-[900px] max-h-[900px] overflow-y-auto flex flex-col">
         <header class="px-lg xl:px-2xl pt-lg xl:pt-xl pb-lg border-b border-border-tertiary flex flex-col gap-md">
           <div class="flex items-center justify-between gap-md flex-wrap">
             <div class="flex flex-col gap-xs">

@@ -97,6 +97,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body { width: 800px; height: 900px; max-height: 900px; margin: 0; overflow: hidden; }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +646,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased pb-24">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink antialiased">
+  <div class="w-[800px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 52px Compact Icon Rail -->
-    <aside aria-label="主导航" class="w-[52px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 flex flex-col items-center justify-between py-md select-none">
+    <aside aria-label="主导航" class="w-[52px] shrink-0 bg-sidebar border-r border-border-tertiary h-full overflow-y-auto flex flex-col items-center justify-between py-md select-none">
       <div class="flex flex-col items-center gap-md">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
         <nav class="flex flex-col items-center gap-xs">
@@ -690,21 +691,22 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </a>
         </nav>
       </div>
-      <div title="账号与设置" aria-label="账号与设置" class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs">L</div>
+      <div title="账号与设置" aria-label="账号与设置" class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs">李</div>
     </aside>
 
-    <!-- 800px Main Column -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-canvas">
-      <header class="px-lg py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
+    <!-- 748px Main Column -->
+    <div class="flex-1 min-w-0 h-full overflow-hidden flex flex-col bg-canvas">
+      <header class="shrink-0 px-lg py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
         <div class="flex items-center gap-sm min-w-0">
+          <span class="px-sm py-xs rounded-pill bg-overlay text-ink font-badge text-badge-xs shrink-0">律 · 律衡</span>
           <h1 class="font-headline text-headline-section text-ink truncate">X1 德语 Listing 上架前审核</h1>
           <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs shrink-0">800px · 防误报</span>
         </div>
         <span class="px-sm py-xs rounded-pill bg-surface border border-border text-muted font-badge text-badge-xs shrink-0">状态待核定</span>
       </header>
 
-      <main class="p-lg flex flex-col gap-md">
-        <section class="bg-surface border border-border rounded-card overflow-hidden">
+      <main class="flex-1 min-h-0 overflow-y-auto p-lg flex flex-col gap-md">
+        <section class="bg-surface border border-border rounded-card overflow-hidden shrink-0">
           <div class="px-md py-md border-b border-border-tertiary flex flex-wrap items-center justify-between gap-sm">
             <div class="flex flex-col gap-xs">
               <h2 class="font-headline text-headline-section text-ink">内容审核结果</h2>
@@ -715,29 +717,29 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <span class="text-faint" aria-hidden="true">·</span>
                 <span class="text-muted">状态待核定</span>
                 <span class="text-faint" aria-hidden="true">·</span>
-                <span class="text-muted">基线 <span class="font-mono text-mono-code">rev_882a</span></span>
+                <span class="text-muted">基线版本 v1</span>
               </div>
             </div>
             <button type="button" class="px-md py-xs rounded-control bg-primary text-on-primary text-caption-sm font-medium">采用全部</button>
           </div>
 
           <div class="px-md py-sm border-b border-border-tertiary bg-raised/60 border-l-2 border-l-warning text-caption-sm text-ink">
-            覆盖率提示：<span class="font-medium">德国本土文化语境</span> 未检查（部分覆盖仅显示“已检查范围内未发现”）；待写入 <span class="font-mono text-mono-code text-faint">newPackageRevisionId</span> → 待复核
+            覆盖率提示：<span class="font-medium">德国本土文化语境</span> 未检查（部分覆盖仅显示“已检查范围内未发现”）；等待新版本保存确认 → 待复核
           </div>
 
           <div class="divide-y divide-border-tertiary">
             <div class="p-md flex flex-col gap-sm">
               <div class="flex flex-wrap items-center justify-between gap-xs">
                 <span class="font-medium text-body-sm text-ink">健康功效宣称超出允许范围</span>
-                <span class="px-sm py-xs rounded-control bg-raised font-mono text-mono-code text-muted tabular-nums">title · L14 · rev_882a</span>
+                <span class="px-sm py-xs rounded-control bg-raised text-caption-sm text-muted tabular-nums">商品标题 · 第 14 行</span>
               </div>
               <div class="rounded-block border border-border-tertiary overflow-hidden text-caption-sm">
                 <div class="px-sm py-xs bg-danger-soft border-b border-border-tertiary flex items-baseline gap-sm">
-                  <span class="w-16 shrink-0 whitespace-nowrap font-mono text-mono-code text-danger text-right tabular-nums">- L14</span>
+                  <span class="w-16 shrink-0 whitespace-nowrap text-danger text-right tabular-nums">- 第14行</span>
                   <span class="text-ink line-through decoration-danger/50">Luftreiniger X1 - tötet 99,9 % aller Viren...</span>
                 </div>
                 <div class="px-sm py-xs bg-success-soft flex items-baseline gap-sm">
-                  <span class="w-16 shrink-0 whitespace-nowrap font-mono text-mono-code text-success text-right tabular-nums">+ L14</span>
+                  <span class="w-16 shrink-0 whitespace-nowrap text-success text-right tabular-nums">+ 第14行</span>
                   <span class="text-ink font-medium">Luftreiniger X1 - filtert bis zu 99,9 % der Partikel ab 0,3 µm</span>
                 </div>
               </div>
@@ -750,15 +752,15 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <div class="p-md flex flex-col gap-sm">
               <div class="flex flex-wrap items-center justify-between gap-xs">
                 <span class="font-medium text-body-sm text-ink">品牌规范：应使用正式称谓 &#34;Sie&#34;</span>
-                <span class="px-sm py-xs rounded-control bg-raised font-mono text-mono-code text-muted tabular-nums">bullets[1] · L42 · rev_882a</span>
+                <span class="px-sm py-xs rounded-control bg-raised text-caption-sm text-muted tabular-nums">五点描述第 2 条 · 第 42 行</span>
               </div>
               <div class="rounded-block border border-border-tertiary overflow-hidden text-caption-sm">
                 <div class="px-sm py-xs bg-danger-soft border-b border-border-tertiary flex items-baseline gap-sm">
-                  <span class="w-16 shrink-0 whitespace-nowrap font-mono text-mono-code text-danger text-right tabular-nums">- L42</span>
+                  <span class="w-16 shrink-0 whitespace-nowrap text-danger text-right tabular-nums">- 第42行</span>
                   <span class="text-ink line-through decoration-danger/50">Du wirst die frische Luft lieben...</span>
                 </div>
                 <div class="px-sm py-xs bg-success-soft flex items-baseline gap-sm">
-                  <span class="w-16 shrink-0 whitespace-nowrap font-mono text-mono-code text-success text-right tabular-nums">+ L42</span>
+                  <span class="w-16 shrink-0 whitespace-nowrap text-success text-right tabular-nums">+ 第42行</span>
                   <span class="text-ink font-medium">Sie werden die frische Luft lieben...</span>
                 </div>
               </div>

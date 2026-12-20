@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A08f 会话确定性业务核算卡（四大跨境核算器契约）</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,13 +107,21 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
       -webkit-font-smoothing: antialiased;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
+    .sage-shadow-floating {
+      box-shadow: 0 12px 32px rgba(17, 17, 17, 0.08), 0 2px 6px rgba(17, 17, 17, 0.04);
+    }
   </style>
   <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
@@ -645,259 +663,360 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[884px] antialiased">
-  <div class="min-h-[884px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
-    <!-- 256px Locked Left Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary min-h-[884px] sticky top-0 flex flex-col justify-between p-md select-none">
-      <div class="flex flex-col gap-md">
-        <div class="flex items-center justify-between px-sm py-xs">
-          <div class="flex items-center gap-sm">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
-            <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">Sage</span>
+    <!-- 256px Left Sidebar Rail -->
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] flex flex-col select-none">
+      <!-- 42px Desktop Window Title Bar -->
+      <div class="h-[42px] shrink-0 flex items-center justify-between px-md border-b border-border-tertiary">
+        <div class="flex items-center gap-sm">
+          <div class="flex items-center gap-1.5 mr-1" aria-hidden="true">
+            <span class="w-2.5 h-2.5 rounded-pill bg-border"></span>
+            <span class="w-2.5 h-2.5 rounded-pill bg-border"></span>
+            <span class="w-2.5 h-2.5 rounded-pill bg-border"></span>
           </div>
-          <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-5 h-5 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
+          <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">Sage</span>
         </div>
+        <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
+      </div>
 
-        <nav aria-label="主导航" class="flex flex-col gap-xs">
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+      <!-- Quick Actions & Nav -->
+      <div class="flex-1 min-h-0 flex flex-col p-sm gap-xs overflow-hidden">
+        <div class="flex flex-col gap-xs shrink-0">
+          <a href="#" class="h-[36px] flex items-center justify-between px-md rounded-[10px] text-muted hover:bg-overlay font-body text-body-sm">
             <span class="flex items-center gap-sm">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
               <span data-design-text-token="body-sm">新任务</span>
             </span>
             <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">⌘N</span>
           </a>
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="h-[32px] flex items-center justify-between px-md rounded-control text-muted hover:bg-overlay font-body text-body-sm">
             <span class="flex items-center gap-sm">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
               <span data-design-text-token="body-sm">搜索</span>
             </span>
             <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">⌘K</span>
           </a>
-          <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作</div>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+        </div>
+
+        <nav aria-label="主导航" class="flex-1 min-h-0 flex flex-col gap-xs overflow-y-auto pt-xs">
+          <div class="pt-xs px-md font-badge text-badge-xs text-faint shrink-0" data-design-text-token="badge-xs">工作</div>
+          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm shrink-0">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"></path><path d="M12 13v2"></path></svg>
             <span data-design-text-token="body-sm">工作流</span>
           </a>
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm shrink-0">
             <span class="flex items-center gap-sm">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
               <span data-design-text-token="body-sm">进行中</span>
             </span>
             <span class="px-sm py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">6</span>
           </a>
-          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="flex items-center justify-between px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm shrink-0">
             <span class="flex items-center gap-sm">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
               <span data-design-text-token="body-sm">收件</span>
             </span>
             <span class="px-sm py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">9</span>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm shrink-0">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
             <span data-design-text-token="body-sm">成果</span>
           </a>
-          <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">资源</div>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+
+          <div class="pt-sm px-md font-badge text-badge-xs text-faint shrink-0" data-design-text-token="badge-xs">资源</div>
+          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm shrink-0">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
             <span data-design-text-token="body-sm">专家</span>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm shrink-0">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
             <span data-design-text-token="body-sm">知识中心</span>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm shrink-0">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"></rect><path d="M7 11v4a2 2 0 0 0 2 2h4"></path><rect width="8" height="8" x="13" y="13" rx="2"></rect></svg>
             <span data-design-text-token="body-sm">扩展</span>
           </a>
-          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm">
+          <a href="#" class="flex items-center gap-sm px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm shrink-0">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
             <span data-design-text-token="body-sm">自动化</span>
           </a>
-          <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作区</div>
-          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
-          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate" data-design-text-token="caption-sm">德国站 Listing 批量发布与同步</a>
-          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">吸奶器主图合规审核</a>
+
+          <div class="pt-sm px-md font-badge text-badge-xs text-faint shrink-0" data-design-text-token="badge-xs">工作区</div>
+          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate shrink-0" data-design-text-token="caption-sm">全部任务</a>
+          <a href="#" class="px-md py-xs rounded-control bg-overlay text-ink font-caption text-caption-sm truncate shrink-0" data-design-text-token="caption-sm">德国站便携吸奶器新品测算 · SYN0000101</a>
+          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate shrink-0" data-design-text-token="caption-sm">吸奶器主图合规审核</a>
         </nav>
       </div>
 
-      <div class="pt-md border-t border-border-tertiary flex items-center gap-sm px-sm">
-        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">李</div>
-        <div class="flex flex-col min-w-0">
-          <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">账号与设置</span>
-          <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已用 1,180 credits</span>
+      <!-- Fixed 44px Bottom Account Footer -->
+      <div class="h-[44px] shrink-0 border-t border-border-tertiary flex items-center gap-sm px-md">
+        <div class="w-6 h-6 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">李</div>
+        <div class="flex items-center justify-between gap-xs min-w-0 flex-1">
+          <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">账号与设置</span>
+          <span class="font-caption text-caption-sm text-faint tabular-nums shrink-0" data-design-text-token="caption-sm">本期已用 1,180 credits</span>
         </div>
       </div>
     </aside>
 
-    <!-- Main Session Canvas -->
-    <div class="flex-1 min-w-0 min-h-[884px] flex flex-col bg-canvas">
-      <header class="px-xl py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-md">
-        <div class="flex items-center gap-md min-w-0">
+    <!-- 884px Center Session Main Column -->
+    <div class="w-[884px] shrink-0 h-[900px] flex flex-col min-w-0 overflow-hidden bg-canvas">
+      <!-- 42px Session Header Bar -->
+      <header class="h-[42px] shrink-0 px-xl border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
+        <div class="flex items-center gap-sm min-w-0">
           <h1 class="font-headline text-headline-section text-ink truncate" data-design-text-token="headline-section">德国站便携吸奶器新品测算 · SYN0000101</h1>
-          <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs whitespace-nowrap" data-design-text-token="badge-xs">四大确定性核算器契约</span>
+          <span class="px-sm py-[2px] rounded-pill bg-raised text-muted font-badge text-badge-xs whitespace-nowrap shrink-0" data-design-text-token="badge-xs">四大确定性核算器契约</span>
         </div>
         <div class="flex items-center gap-sm shrink-0">
+          <div class="flex items-center -space-x-1">
+            <span class="w-6 h-6 rounded-pill bg-primary text-on-primary border border-surface flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">明</span>
+            <span class="w-6 h-6 rounded-pill bg-overlay text-ink border border-surface flex items-center justify-center font-badge text-badge-xs" data-design-text-token="badge-xs">知</span>
+          </div>
           <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">后端直出十进制 · 禁前端自算</span>
         </div>
       </header>
 
-      <main class="p-xl flex flex-col gap-lg max-w-[820px] w-full mx-auto">
-        <!-- Expert Message Turn -->
-        <div class="flex items-start gap-md">
-          <span class="w-7 h-7 rounded-pill bg-raised border border-border text-ink text-badge-xs flex items-center justify-center shrink-0" data-design-text-token="badge-xs">知</span>
-          <div class="flex-1 flex flex-col gap-md min-w-0">
-            <div class="flex items-center gap-sm">
-              <span class="font-body text-body-sm font-medium text-ink" data-design-text-token="body-sm">知量</span>
-              <span class="px-sm py-xs rounded-pill bg-raised text-muted text-badge-xs" data-design-text-token="badge-xs">跨境利润与供应链核算</span>
-              <span class="text-faint text-caption-sm tabular-nums" data-design-text-token="caption-sm">15:42</span>
+      <!-- Scrollable Conversation Area -->
+      <main class="flex-1 min-h-0 overflow-y-auto px-xl py-md">
+        <div class="w-[760px] mx-auto flex flex-col gap-sm">
+          <!-- Expert Message Turn (Lead: 明 · 明镜) -->
+          <div class="flex items-start gap-sm">
+            <span class="w-6 h-6 rounded-pill bg-primary text-on-primary text-badge-xs flex items-center justify-center shrink-0 mt-0.5" data-design-text-token="badge-xs">明</span>
+            <div class="flex-1 flex flex-col gap-sm min-w-0">
+              <div class="flex items-center gap-sm">
+                <span class="font-body text-body-sm font-medium text-ink" data-design-text-token="body-sm">明镜</span>
+                <span class="px-xs py-[2px] rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">经营分析与利润核算</span>
+                <span class="text-faint text-caption-sm tabular-nums" data-design-text-token="caption-sm">协同：知量 · 15:42</span>
+              </div>
+
+              <!-- Deterministic Business Calculator Card (Zero Box-in-Box, 1px hairline divisions) -->
+              <section aria-label="确定性业务核算卡" class="bg-surface border border-border rounded-card overflow-hidden">
+                <div class="px-lg py-sm border-b border-border-tertiary flex flex-wrap items-baseline justify-between gap-sm">
+                  <div class="flex items-baseline gap-sm">
+                    <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">确定性业务核算回执</h2>
+                    <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">SKU: SYN0000101 · 3 项已计算 · 1 项缺参弃权</span>
+                  </div>
+                  <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">precision: decimal-exact</span>
+                </div>
+
+                <!-- 4 Deterministic Calculators List (Flat hairline dividers, no nested cards) -->
+                <div class="divide-y divide-border-tertiary">
+
+                  <!-- 1. Margin & Break-even ROAS -->
+                  <div class="px-lg py-sm flex flex-col gap-xs">
+                    <div class="flex items-center justify-between gap-sm">
+                      <div class="flex items-center gap-sm">
+                        <span class="font-body text-body-sm font-semibold text-ink" data-design-text-token="body-sm">1. 毛利与保本 ROAS 核算</span>
+                        <span class="px-sm py-[2px] rounded-pill bg-success-soft text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已核算</span>
+                      </div>
+                      <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">calc.margin_roas · v2.4.0</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-md text-caption-sm">
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">站点含税售价</span>
+                        <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">$39.90</span>
+                      </div>
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">FBA 配送 + 佣金</span>
+                        <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">$11.41</span>
+                      </div>
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">净毛利率</span>
+                        <span class="font-mono text-mono-code text-success font-semibold text-right tabular-nums" data-design-text-token="mono-code">28.42%</span>
+                      </div>
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">保本 ROAS</span>
+                        <span class="font-mono text-mono-code text-ink font-semibold text-right tabular-nums" data-design-text-token="mono-code">3.52</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 2. First-leg Volumetric Weight & Tiered Freight (Missing Required Params -> Honest Amber Abstention) -->
+                  <div class="px-lg py-sm bg-warning-soft border-l-[3px] border-l-warning flex flex-col gap-xs">
+                    <div class="flex items-center justify-between gap-sm">
+                      <div class="flex items-center gap-sm">
+                        <span class="font-body text-body-sm font-semibold text-ink" data-design-text-token="body-sm">2. 头程材积重与阶梯运费</span>
+                        <span class="px-sm py-[2px] rounded-pill bg-surface border border-border text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">无法计算 · 缺少必填依据</span>
+                      </div>
+                      <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">calc.freight_volumetric · v1.8.2</span>
+                    </div>
+                    <p class="font-caption text-caption-sm text-ink text-pretty" data-design-text-token="caption-sm">无法计算 · 缺少必填依据（不编造默认估算值）：缺少 <span class="font-mono text-mono-code">外箱长/宽/高 (cm)</span> 与 <span class="font-mono text-mono-code">起运港渠道</span>，已按契约熔断输出。</p>
+                    <div class="grid grid-cols-4 gap-md text-caption-sm">
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">实重 (kg)</span>
+                        <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">1.24</span>
+                      </div>
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">材积重 (kg)</span>
+                        <span class="font-mono text-mono-code text-muted text-right tabular-nums" data-design-text-token="mono-code">-</span>
+                      </div>
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">阶梯单价</span>
+                        <span class="font-mono text-mono-code text-muted text-right tabular-nums" data-design-text-token="mono-code">-</span>
+                      </div>
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">单件头程运费</span>
+                        <span class="font-mono text-mono-code text-muted text-right tabular-nums" data-design-text-token="mono-code">-</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 3. Listing Hard Compliance Size Threshold -->
+                  <div class="px-lg py-sm flex flex-col gap-xs">
+                    <div class="flex items-center justify-between gap-sm">
+                      <div class="flex items-center gap-sm">
+                        <span class="font-body text-body-sm font-semibold text-ink" data-design-text-token="body-sm">3. Listing 硬性合规尺寸阈值</span>
+                        <span class="px-sm py-[2px] rounded-pill bg-success-soft text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已核算</span>
+                      </div>
+                      <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">calc.listing_dimensions · v3.1.0</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-md text-caption-sm">
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">单品包装尺寸</span>
+                        <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">28.4×19.2×8.6 cm</span>
+                      </div>
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">分档判定</span>
+                        <span class="font-body text-caption-sm text-ink text-right" data-design-text-token="caption-sm">标准大件</span>
+                      </div>
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">最长边上限</span>
+                        <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">45.70 cm</span>
+                      </div>
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">合规余量</span>
+                        <span class="font-mono text-mono-code text-success font-semibold text-right tabular-nums" data-design-text-token="mono-code">+17.30 cm</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 4. 1688 Tiered Procurement Quote -->
+                  <div class="px-lg py-sm flex flex-col gap-xs">
+                    <div class="flex items-center justify-between gap-sm">
+                      <div class="flex items-center gap-sm">
+                        <span class="font-body text-body-sm font-semibold text-ink" data-design-text-token="body-sm">4. 1688 阶梯采购报价</span>
+                        <span class="px-sm py-[2px] rounded-pill bg-success-soft text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已核算</span>
+                      </div>
+                      <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">calc.1688_tiered_quote · v2.0.1</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-md text-caption-sm">
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">当前采购阶梯</span>
+                        <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">500–1,999 件</span>
+                      </div>
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">含税出厂单价</span>
+                        <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">¥24.80</span>
+                      </div>
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">下一阶梯 (≥2,000)</span>
+                        <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">¥22.40</span>
+                      </div>
+                      <div class="flex flex-col">
+                        <span class="text-faint" data-design-text-token="caption-sm">阶梯降幅</span>
+                        <span class="font-mono text-mono-code text-success font-semibold text-right tabular-nums" data-design-text-token="mono-code">-9.68%</span>
+                      </div>
+                    </div>
+                  </div>
+
+                </div>
+
+                <!-- Footer Action Bar -->
+                <div class="px-lg py-sm border-t border-border-tertiary bg-surface flex items-center justify-between gap-md">
+                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">所有数值由后端确定性引擎直出，缺参项不参与汇总净利推导</span>
+                  <div class="flex items-center gap-sm shrink-0">
+                    <button type="button" disabled aria-disabled="true" class="px-md py-xs rounded-control bg-raised border border-border-tertiary text-faint font-body text-body-sm cursor-not-allowed whitespace-nowrap" data-design-text-token="body-sm" title="缺少必填头程体积与采购单价依据，补齐后可生成">生成完整利润表</button>
+                    <button type="button" class="px-md py-xs rounded-control bg-primary text-on-primary hover:bg-primary-hover font-body text-body-sm whitespace-nowrap" data-design-text-token="body-sm">补充头程必填依据</button>
+                  </div>
+                </div>
+              </section>
             </div>
-
-            <!-- Deterministic Business Calculator Card (Zero Box-in-Box, 1px hairline divisions) -->
-            <section aria-label="确定性业务核算卡" class="bg-surface border border-border rounded-card overflow-hidden">
-              <div class="px-lg py-md border-b border-border-tertiary flex flex-wrap items-baseline justify-between gap-sm">
-                <div class="flex items-baseline gap-sm">
-                  <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">确定性业务核算回执</h2>
-                  <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">SKU: SYN0000101 · 3 项已计算 · 1 项缺参弃权</span>
-                </div>
-                <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">precision: decimal-exact</span>
-              </div>
-
-              <!-- 4 Deterministic Calculators List (Flat hairline dividers, no nested cards) -->
-              <div class="divide-y divide-border-tertiary">
-
-                <!-- 1. Margin & Break-even ROAS -->
-                <div class="p-lg flex flex-col gap-sm">
-                  <div class="flex items-center justify-between gap-sm">
-                    <div class="flex items-center gap-sm">
-                      <span class="font-body text-body-sm font-semibold text-ink" data-design-text-token="body-sm">1. 毛利与保本 ROAS 核算</span>
-                      <span class="px-sm py-xs rounded-pill bg-success-soft text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已核算</span>
-                    </div>
-                    <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">calc.margin_roas · v2.4.0</span>
-                  </div>
-                  <div class="grid grid-cols-4 gap-md text-caption-sm pt-xs">
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">站点含税售价</span>
-                      <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">$39.90</span>
-                    </div>
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">FBA 配送 + 佣金</span>
-                      <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">$11.41</span>
-                    </div>
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">净毛利率</span>
-                      <span class="font-mono text-mono-code text-success font-semibold text-right tabular-nums" data-design-text-token="mono-code">28.42%</span>
-                    </div>
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">保本 ROAS</span>
-                      <span class="font-mono text-mono-code text-ink font-semibold text-right tabular-nums" data-design-text-token="mono-code">3.52</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 2. First-leg Volumetric Weight & Tiered Freight (Missing Required Params -> Honest Amber Abstention) -->
-                <div class="p-lg bg-warning-soft border-l-[3px] border-l-warning flex flex-col gap-sm">
-                  <div class="flex items-center justify-between gap-sm">
-                    <div class="flex items-center gap-sm">
-                      <span class="font-body text-body-sm font-semibold text-ink" data-design-text-token="body-sm">2. 头程材积重与阶梯运费</span>
-                      <span class="px-sm py-xs rounded-pill bg-surface border border-border text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">无法计算 · 缺少必填依据</span>
-                    </div>
-                    <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">calc.freight_volumetric · v1.8.2</span>
-                  </div>
-                  <p class="font-caption text-caption-sm text-ink text-pretty" data-design-text-token="caption-sm">无法计算 · 缺少必填依据（不编造默认估算值）：缺少 <span class="font-mono text-mono-code">外箱长/宽/高 (cm)</span> 与 <span class="font-mono text-mono-code">起运港渠道</span>，已按契约熔断输出。</p>
-                  <div class="grid grid-cols-4 gap-md text-caption-sm pt-xs">
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">实重 (kg)</span>
-                      <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">1.24</span>
-                    </div>
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">材积重 (kg)</span>
-                      <span class="font-mono text-mono-code text-muted text-right tabular-nums" data-design-text-token="mono-code">-</span>
-                    </div>
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">阶梯单价</span>
-                      <span class="font-mono text-mono-code text-muted text-right tabular-nums" data-design-text-token="mono-code">-</span>
-                    </div>
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">单件头程运费</span>
-                      <span class="font-mono text-mono-code text-muted text-right tabular-nums" data-design-text-token="mono-code">-</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 3. Listing Hard Compliance Size Threshold -->
-                <div class="p-lg flex flex-col gap-sm">
-                  <div class="flex items-center justify-between gap-sm">
-                    <div class="flex items-center gap-sm">
-                      <span class="font-body text-body-sm font-semibold text-ink" data-design-text-token="body-sm">3. Listing 硬性合规尺寸阈值</span>
-                      <span class="px-sm py-xs rounded-pill bg-success-soft text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已核算</span>
-                    </div>
-                    <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">calc.listing_dimensions · v3.1.0</span>
-                  </div>
-                  <div class="grid grid-cols-4 gap-md text-caption-sm pt-xs">
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">单品包装尺寸</span>
-                      <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">28.4×19.2×8.6 cm</span>
-                    </div>
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">分档判定</span>
-                      <span class="font-body text-caption-sm text-ink text-right" data-design-text-token="caption-sm">标准大件</span>
-                    </div>
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">最长边上限</span>
-                      <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">45.70 cm</span>
-                    </div>
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">合规余量</span>
-                      <span class="font-mono text-mono-code text-success font-semibold text-right tabular-nums" data-design-text-token="mono-code">+17.30 cm</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 4. 1688 Tiered Procurement Quote -->
-                <div class="p-lg flex flex-col gap-sm">
-                  <div class="flex items-center justify-between gap-sm">
-                    <div class="flex items-center gap-sm">
-                      <span class="font-body text-body-sm font-semibold text-ink" data-design-text-token="body-sm">4. 1688 阶梯采购报价</span>
-                      <span class="px-sm py-xs rounded-pill bg-success-soft text-success font-badge text-badge-xs" data-design-text-token="badge-xs">已核算</span>
-                    </div>
-                    <span class="font-mono text-mono-code text-faint tabular-nums" data-design-text-token="mono-code">calc.1688_tiered_quote · v2.0.1</span>
-                  </div>
-                  <div class="grid grid-cols-4 gap-md text-caption-sm pt-xs">
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">当前采购阶梯</span>
-                      <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">500–1,999 件</span>
-                    </div>
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">含税出厂单价</span>
-                      <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">¥24.80</span>
-                    </div>
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">下一阶梯 (≥2,000)</span>
-                      <span class="font-mono text-mono-code text-ink text-right tabular-nums" data-design-text-token="mono-code">¥22.40</span>
-                    </div>
-                    <div class="flex flex-col gap-xs">
-                      <span class="text-faint" data-design-text-token="caption-sm">阶梯降幅</span>
-                      <span class="font-mono text-mono-code text-success font-semibold text-right tabular-nums" data-design-text-token="mono-code">-9.68%</span>
-                    </div>
-                  </div>
-                </div>
-
-              </div>
-
-              <!-- Footer Action Bar -->
-              <div class="px-lg py-md border-t border-border-tertiary bg-surface flex items-center justify-between gap-md">
-                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">所有数值由后端确定性引擎直出，缺参项不参与汇总净利推导</span>
-                <div class="flex items-center gap-sm shrink-0">
-                  <button type="button" disabled aria-disabled="true" class="px-md py-xs rounded-control bg-raised border border-border-tertiary text-faint font-body text-body-sm cursor-not-allowed whitespace-nowrap" data-design-text-token="body-sm" title="缺少必填头程体积与采购单价依据，补齐后可生成">生成完整利润表</button>
-                  <button type="button" class="px-md py-xs rounded-control bg-primary text-on-primary hover:bg-primary-hover font-body text-body-sm whitespace-nowrap" data-design-text-token="body-sm">补充头程必填依据</button>
-                </div>
-              </div>
-            </section>
           </div>
         </div>
       </main>
+
+      <!-- Fixed Bottom 14px Composer -->
+      <div class="shrink-0 px-xl pb-md pt-xs bg-canvas">
+        <div class="w-[760px] mx-auto bg-surface border border-border rounded-card px-lg py-sm sage-shadow-floating flex flex-col gap-xs">
+          <textarea rows="1" placeholder="补充外箱长宽高（cm）或起运港渠道，以触发头程运费重算…" class="w-full resize-none border-0 bg-transparent p-0 text-ink placeholder:text-faint font-body text-body-md focus:ring-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-control"></textarea>
+          <div class="flex items-center justify-between pt-xs">
+            <div class="flex items-center gap-xs">
+              <button type="button" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">资料</button>
+              <button type="button" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">专家</button>
+              <button type="button" class="px-md py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm" data-design-text-token="caption-sm">技能</button>
+              <span class="pl-sm font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主责：明镜 · 经营分析与利润核算</span>
+            </div>
+            <button type="button" aria-label="发送" class="w-8 h-8 rounded-block bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center transition-colors">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
+
+    <!-- 300px Right Progress & Participants Rail -->
+    <aside class="w-[300px] shrink-0 h-[900px] border-l border-border-tertiary bg-canvas p-lg overflow-y-auto flex flex-col gap-xl">
+      <div class="flex flex-col gap-md">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">核算进度</h2>
+          <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">3 / 4 已核算</span>
+        </div>
+
+        <div class="flex flex-col gap-md pt-xs">
+          <div class="flex items-center gap-sm">
+            <span class="w-5 h-5 rounded-pill bg-success-soft text-success flex items-center justify-center text-badge-xs shrink-0">✓</span>
+            <div class="flex flex-col">
+              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">毛利与保本 ROAS</span>
+              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">明镜 · 已完成</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-sm">
+            <span class="w-5 h-5 rounded-pill bg-warning-soft text-warning flex items-center justify-center text-badge-xs shrink-0">!</span>
+            <div class="flex flex-col">
+              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">头程材积重与运费</span>
+              <span class="font-caption text-caption-sm text-warning" data-design-text-token="caption-sm">缺少外箱尺寸与渠道</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-sm">
+            <span class="w-5 h-5 rounded-pill bg-success-soft text-success flex items-center justify-center text-badge-xs shrink-0">✓</span>
+            <div class="flex flex-col">
+              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">Listing 合规尺寸阈值</span>
+              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">明镜 · 已完成</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-sm">
+            <span class="w-5 h-5 rounded-pill bg-success-soft text-success flex items-center justify-center text-badge-xs shrink-0">✓</span>
+            <div class="flex flex-col">
+              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">1688 阶梯采购报价</span>
+              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">知量 · 已完成</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-lg border-t border-border-tertiary flex flex-col gap-sm">
+        <span class="font-badge text-badge-xs text-faint tabular-nums" data-design-text-token="badge-xs">参与者 · 2</span>
+        <div class="flex items-center gap-sm">
+          <span class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">明</span>
+          <div class="flex flex-col">
+            <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">明镜</span>
+            <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主责 · 经营分析与利润核算</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-sm">
+          <span class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">知</span>
+          <div class="flex flex-col">
+            <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">知量</span>
+            <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">供应链与采购核算</span>
+          </div>
+        </div>
+      </div>
+    </aside>
 
   </div>
 

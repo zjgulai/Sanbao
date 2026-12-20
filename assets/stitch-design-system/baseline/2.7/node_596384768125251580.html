@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>App端 · A08e 工作流三件交付、样本三档与律衡复核门禁页（用户情绪分析）</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+  <script id="tailwind-config" data-stitch-original-src="d8e8c97f0fb39332===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
   darkMode: 'class',
@@ -34,6 +34,11 @@ globalThis.tailwind.config = {
         'success-soft': 'rgb(var(--sage-success-soft-rgb) / <alpha-value>)',
         'warning-soft': 'rgb(var(--sage-warning-soft-rgb) / <alpha-value>)',
         'danger-soft': 'rgb(var(--sage-danger-soft-rgb) / <alpha-value>)',
+        'disabled': '#f4f0e8',
+        'disabled-text': '#656058',
+        'divider-hairline': '#f0ebe2',
+        'action-pressed': '#d2cbbe',
+        'tag-text': '#6b3f2e',
         'dark-canvas': '#0e0d0c',
         'dark-sidebar': '#161412',
         'dark-surface': '#1a1815',
@@ -51,6 +56,11 @@ globalThis.tailwind.config = {
         'dark-success-soft': '#17261f',
         'dark-warning-soft': '#282015',
         'dark-danger-soft': '#2a1919',
+        'dark-disabled': '#221f1b',
+        'dark-disabled-text': '#9c9589',
+        'dark-divider-hairline': '#25221d',
+        'dark-action-pressed': '#c8c0b4',
+        'dark-tag-text': '#e8b4bc',
       },
       borderRadius: {
         'control': 'var(--sage-radius-control, 6px)',
@@ -97,7 +107,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
@@ -645,11 +660,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -730,8 +745,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Delivery & Compliance Gate Page (Strictly NO ledger entry) -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-canvas">
-      <header class="sticky top-0 z-10 px-lg xl:px-xl py-md border-b border-border-tertiary bg-canvas/90 backdrop-blur-md flex items-center justify-between gap-md flex-wrap">
+    <div class="flex-1 min-w-0 h-full flex flex-col bg-canvas">
+      <header class="h-[42px] shrink-0 px-lg border-b border-border-tertiary bg-canvas flex items-center justify-between gap-md">
         <div class="flex items-center gap-sm min-w-0">
           <h1 class="font-headline text-headline-section text-ink truncate" data-design-text-token="headline-section">电动吸奶器用户情绪分析</h1>
           <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">已交付三件产物</span>
@@ -742,8 +757,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </header>
 
-      <main class="flex-1 px-lg xl:px-2xl py-lg xl:py-xl">
-        <div class="w-full max-w-[960px] mx-auto flex flex-col gap-xl">
+      <div class="flex-1 min-h-0 grid grid-cols-[1fr_300px]">
+      <main class="h-full min-h-0 overflow-y-auto px-xl py-lg">
+        <div class="w-full max-w-[760px] mx-auto flex flex-col gap-xl">
 
           <!-- Zero-Auth Sample Run Banner (Shown when launched via Sample Run entry) -->
           <section id="sample-run-banner" class="hidden bg-surface border border-brand/40 rounded-card p-md flex items-center justify-between gap-md flex-wrap">
@@ -904,6 +920,58 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
         </div>
       </main>
+
+      <!-- Right-Side Task Progress & Compliance Gate Rail (300px) -->
+      <aside class="w-[300px] shrink-0 h-full overflow-y-auto border-l border-border-tertiary bg-canvas p-lg flex flex-col gap-xl">
+        <div class="flex flex-col gap-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">进度</h2>
+            <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">产物 3 · 门禁 1</span>
+          </div>
+          <span class="px-sm py-xs rounded-control bg-surface border border-warning/40 text-warning font-caption text-caption-sm" data-design-text-token="caption-sm">待律衡合规复核放行</span>
+
+          <div class="flex flex-col gap-md pt-xs">
+            <div class="flex items-center gap-sm">
+              <span class="w-5 h-5 rounded-pill bg-success-soft text-success flex items-center justify-center shrink-0">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0"><path d="M20 6 9 17l-5-5"></path></svg>
+              </span>
+              <div class="flex flex-col">
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">情绪聚类与洞察</span>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">听澜 · 已交付三件套</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-sm">
+              <span class="w-5 h-5 rounded-pill bg-warning-soft text-warning flex items-center justify-center shrink-0">
+                <span class="w-2 h-2 rounded-pill bg-warning"></span>
+              </span>
+              <div class="flex flex-col">
+                <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">合规复核门禁</span>
+                <span class="font-caption text-caption-sm text-warning" data-design-text-token="caption-sm">律衡 · 拦截 1 处医疗宣称</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-lg border-t border-border-tertiary flex flex-col gap-sm">
+          <span class="font-badge text-badge-xs text-faint tabular-nums" data-design-text-token="badge-xs">参与者 · 2</span>
+          <div class="flex items-center gap-sm">
+            <span class="w-7 h-7 rounded-pill bg-primary text-on-primary flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">听</span>
+            <div class="flex flex-col">
+              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">听澜</span>
+              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">主责专家 · 用户洞察</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-sm">
+            <span class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">律</span>
+            <div class="flex flex-col">
+              <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">律衡</span>
+              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">合规复核门禁</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+      </div>
     </div>
   </div>
 

@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-canvas overflow-hidden">
 
     <!-- 256px Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-md select-none">
@@ -715,7 +722,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <span data-design-text-token="body-sm">自动化</span>
           </a>
           <div class="pt-sm px-md font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作区</div>
-          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">全部任务</a>
+          <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-body text-body-sm" data-design-text-token="body-sm">全部任务</a>
           <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">德国站 Listing 批量发布与同步</a>
           <a href="#" class="px-md py-xs rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate" data-design-text-token="caption-sm">吸奶器主图合规审核</a>
         </nav>
@@ -731,17 +738,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Settings Shell -->
-    <div class="flex-1 min-h-[900px] flex bg-canvas relative">
-      <!-- Narrow-screen Settings Nav Scrim -->
-      <div id="settings-nav-scrim" class="hidden fixed inset-0 z-30 bg-ink/25 xl:hidden" aria-hidden="true"></div>
-
-      <aside id="settings-nav-drawer" aria-label="设置分类" class="hidden xl:flex w-[240px] xl:w-[210px] shrink-0 border-r border-border-tertiary p-lg flex-col gap-xs bg-canvas">
-        <div class="flex items-center justify-between px-sm pb-sm">
-          <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">设置</h2>
-          <button id="settings-nav-close" type="button" aria-label="关闭设置目录" class="xl:hidden w-7 h-7 rounded-control bg-surface border border-border flex items-center justify-center text-muted hover:text-ink">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
-          </button>
-        </div>
+    <div class="flex-1 min-w-0 h-[900px] flex bg-canvas relative">
+      <!-- Inner Settings Nav (210px, strictly 12 items) -->
+      <nav id="settings-nav-drawer" aria-label="设置导航" class="w-[210px] h-[900px] shrink-0 border-r border-border-tertiary p-lg flex flex-col gap-xs bg-canvas overflow-y-auto">
+        <h2 class="px-sm pb-sm font-headline text-headline-section text-ink" data-design-text-token="headline-section">设置</h2>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">个人资料</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">用量与账单</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">外观与语言</a>
@@ -752,173 +752,129 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">工具目录</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">安全</a>
         <div class="my-xs border-t border-border-tertiary"></div>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业策略与审计</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业成员与角色</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业额度分配</a>
-        <a href="#" class="px-sm py-xs rounded-control bg-raised text-ink font-body text-body-sm" data-design-text-token="body-sm">成员离职交接</a>
+        <a href="#" class="px-sm py-xs rounded-control bg-raised text-ink font-body text-body-sm" data-design-text-token="body-sm">企业管理</a>
         <div class="my-xs border-t border-border-tertiary"></div>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">帮助与诊断</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">关于 Sage</a>
-      </aside>
+      </nav>
 
-      <!-- Enterprise Offboarding Pane -->
-      <main class="flex-1 p-xl xl:p-2xl flex flex-col gap-lg max-w-[820px]">
-        <header class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
-          <div class="flex flex-col gap-xs">
-            <div class="flex items-center gap-sm">
-              <button id="settings-nav-toggle" type="button" aria-expanded="false" aria-controls="settings-nav-drawer" class="xl:hidden px-md py-xs rounded-control bg-surface border border-border text-ink font-body text-body-sm whitespace-nowrap shrink-0" data-design-text-token="body-sm">设置目录</button>
-              <h1 class="font-headline text-headline-page text-ink" data-design-text-token="headline-page">成员离职与资产交接</h1>
+      <main class="flex-1 min-w-0 h-[900px] overflow-y-auto p-xl xl:p-2xl">
+        <div class="max-w-[840px] flex flex-col gap-xl">
+          <header class="flex flex-col gap-md border-b border-border-tertiary pb-lg">
+            <div class="flex items-center justify-between">
+              <div class="flex flex-col gap-xs">
+                <h1 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">企业管理</h1>
+                <p class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">仅企业管理员可见 · 众妙之门 · 企业（Teams 企业版）</p>
+              </div>
+              <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs" data-design-text-token="badge-xs">本机只读同步</span>
             </div>
-            <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">在成员离职或调岗时，安全吊销登录态并将名下自动化、知识库与成果移交接任人</p>
-          </div>
-        </header>
 
-        <!-- Target Member Card -->
-        <section class="bg-surface border border-border rounded-card p-xl flex items-center justify-between gap-md">
-          <div class="flex items-center gap-md">
-            <span id="offboard-avatar" class="w-12 h-12 rounded-pill bg-overlay text-ink flex items-center justify-center font-headline text-headline-section shrink-0" data-design-text-token="headline-section">周</span>
+            <div role="tablist" aria-label="企业管理分类" class="flex items-center gap-xl border-b border-border-tertiary -mb-lg">
+              <button type="button" role="tab" aria-selected="false" class="pb-md text-muted hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">策略与审计</button>
+              <button type="button" role="tab" aria-selected="false" class="pb-md text-muted hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">成员与角色</button>
+              <button type="button" role="tab" aria-selected="false" class="pb-md text-muted hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">额度分配</button>
+              <button type="button" role="tab" aria-selected="true" class="pb-md border-b-2 border-primary text-ink font-body text-body-sm" data-design-text-token="body-sm">离职交接</button>
+            </div>
+          </header>
+
+          <!-- Cloud Governance Execution Banner -->
+          <section class="bg-raised border border-border rounded-card p-lg flex items-center justify-between gap-lg">
             <div class="flex flex-col gap-xs">
-              <div class="flex items-center gap-sm">
-                <span id="offboard-name" class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">周宇</span>
-                <span id="offboard-status-pill" class="px-sm py-xs rounded-pill bg-raised text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">待办理离职交接</span>
-              </div>
-              <span id="offboard-meta" class="font-body text-body-sm text-muted" data-design-text-token="body-sm">zhouyu@sanbao-commerce.com · 原属部门：欧洲增长业务部</span>
+              <span class="font-body text-body-md text-ink" data-design-text-token="body-md">成员离职与席位收回统一在云端执行</span>
+              <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">席位收回、云端授权吊销与资产接续人指派统一通过官网企业控制台办理；桌面端将在下次同步时自动完成本地安全清理。</p>
             </div>
-          </div>
-          <button id="switch-member-btn" type="button" class="shrink-0 px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">切换成员</button>
-        </section>
+            <button id="btn-offboard-console" type="button" class="shrink-0 px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm transition-colors" data-design-text-token="body-sm">前往官网企业控制台办理交接 ↗</button>
+          </section>
 
-        <!-- Assets to Transfer -->
-        <section class="bg-surface border border-border rounded-card p-xl flex flex-col gap-md">
-          <div class="flex items-center justify-between">
-            <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">待交接资产清单</h2>
-            <span id="asset-selected-count" class="font-caption text-caption-sm text-faint tabular-nums">已选 3 / 3 项资产</span>
-          </div>
-          <div class="flex flex-col gap-sm">
-            <label class="flex items-center justify-between p-md rounded-block bg-canvas border border-border-tertiary cursor-pointer">
-              <div class="flex items-center gap-sm">
-                <input type="checkbox" checked class="offboard-asset-cb rounded-control border-border text-primary focus:ring-primary">
-                <div class="flex flex-col">
-                  <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">自动化规则 · 4 条</span>
-                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">含「德国站每日价格监控」「EUR 汇率波动预警」</span>
-                </div>
-              </div>
-              <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">移交并保持运行</span>
-            </label>
-
-            <label class="flex items-center justify-between p-md rounded-block bg-canvas border border-border-tertiary cursor-pointer">
-              <div class="flex items-center gap-sm">
-                <input type="checkbox" checked class="offboard-asset-cb rounded-control border-border text-primary focus:ring-primary">
-                <div class="flex flex-col">
-                  <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">私有知识库 · 2 个</span>
-                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">含「DE 站竞品售后词库」及 34 份历史文档</span>
-                </div>
-              </div>
-              <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">转移所有权</span>
-            </label>
-
-            <label class="flex items-center justify-between p-md rounded-block bg-canvas border border-border-tertiary cursor-pointer">
-              <div class="flex items-center gap-sm">
-                <input type="checkbox" checked class="offboard-asset-cb rounded-control border-border text-primary focus:ring-primary">
-                <div class="flex flex-col">
-                  <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">进行中会话 1 个 · 历史成果 23 份</span>
-                  <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">归档至工作区共享成果目录</span>
-                </div>
-              </div>
-              <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">归档移交</span>
-            </label>
-          </div>
-        </section>
-
-        <!-- Recipient & Destructive Execution -->
-        <section class="bg-surface border border-danger/40 rounded-card p-xl flex flex-col gap-md">
-          <div class="flex items-center justify-between gap-md">
-            <div class="flex flex-col gap-xs">
-              <span class="font-body text-body-md text-ink" data-design-text-token="body-md">指定资产接收人</span>
-              <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">移交完成后将立即吊销周宇全部客户端登录态与连接器授权</span>
+          <!-- 6-Step Asset Security Handoff Scope -->
+          <section class="flex flex-col gap-md">
+            <div class="flex items-center justify-between">
+              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">成员离职六步资产安全交接范围</h2>
+              <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">当前接续管理员默认指派：李琳 (Lillian Li)</span>
             </div>
-            <select aria-label="指定资产接收人" class="w-[260px] pl-md pr-2xl py-xs rounded-control bg-canvas border border-border font-body text-body-sm text-ink shrink-0">
-              <option selected>Lillian Li (李明) · 欧洲增长业务部</option>
-              <option>王磊 · 北美站运营组</option>
-              <option>张敏 · 供应链与品控</option>
-            </select>
-          </div>
-          <div class="pt-md border-t border-border-tertiary flex items-center justify-between">
-            <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">操作不可撤销，将在企业审计日志中留存完整记录</span>
-            <button id="execute-offboard-btn" type="button" class="px-lg py-xs rounded-control bg-danger text-on-brand font-body text-body-sm transition-colors" data-design-text-token="body-sm">冻结账号并移交全部资产</button>
-          </div>
-        </section>
+
+            <div class="bg-surface border border-border rounded-card divide-y divide-border-tertiary">
+              <div class="px-lg py-md flex items-start justify-between gap-md">
+                <div class="flex items-start gap-md">
+                  <span class="px-sm py-xs rounded-control bg-raised font-mono text-mono-code text-ink shrink-0 tabular-nums" data-design-text-token="mono-code">01</span>
+                  <div class="flex flex-col gap-xs">
+                    <span class="font-body text-body-md text-ink" data-design-text-token="body-md">云端席位收回与登录态冻结</span>
+                    <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">在官网企业控制台吊销离职成员席位，强制终止全部桌面端与网页端活跃会话</span>
+                  </div>
+                </div>
+                <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">云端控制台</span>
+              </div>
+
+              <div class="px-lg py-md flex items-start justify-between gap-md">
+                <div class="flex items-start gap-md">
+                  <span class="px-sm py-xs rounded-control bg-raised font-mono text-mono-code text-ink shrink-0 tabular-nums" data-design-text-token="mono-code">02</span>
+                  <div class="flex flex-col gap-xs">
+                    <span class="font-body text-body-md text-ink" data-design-text-token="body-md">本地工作区归属解绑</span>
+                    <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">自动解除本机工作区与离职账号的绑定关系，工作区历史成果与上下文保留在企业空间</span>
+                  </div>
+                </div>
+                <span class="px-sm py-xs rounded-pill bg-surface border border-border text-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">本机自动执行</span>
+              </div>
+
+              <div class="px-lg py-md flex items-start justify-between gap-md">
+                <div class="flex items-start gap-md">
+                  <span class="px-sm py-xs rounded-control bg-raised font-mono text-mono-code text-ink shrink-0 tabular-nums" data-design-text-token="mono-code">03</span>
+                  <div class="flex flex-col gap-xs">
+                    <span class="font-body text-body-md text-ink" data-design-text-token="body-md">外部店铺连接器凭证吊销</span>
+                    <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">立即吊销名下 Amazon、Shopify、ERP 等外部连接器授权令牌，阻断后续对外写入</span>
+                  </div>
+                </div>
+                <span class="px-sm py-xs rounded-pill bg-surface border border-border text-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">钥匙串清理</span>
+              </div>
+
+              <div class="px-lg py-md flex items-start justify-between gap-md">
+                <div class="flex items-start gap-md">
+                  <span class="px-sm py-xs rounded-control bg-raised font-mono text-mono-code text-ink shrink-0 tabular-nums" data-design-text-token="mono-code">04</span>
+                  <div class="flex flex-col gap-xs">
+                    <span class="font-body text-body-md text-ink" data-design-text-token="body-md">定时自动化接续人指派</span>
+                    <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">将名下「德国站每日价格监控」「EUR 汇率波动预警」等定时规则移交接续人或置为暂停</span>
+                  </div>
+                </div>
+                <span class="px-sm py-xs rounded-pill bg-surface border border-border text-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">平滑移交</span>
+              </div>
+
+              <div class="px-lg py-md flex items-start justify-between gap-md">
+                <div class="flex items-start gap-md">
+                  <span class="px-sm py-xs rounded-control bg-raised font-mono text-mono-code text-ink shrink-0 tabular-nums" data-design-text-token="mono-code">05</span>
+                  <div class="flex flex-col gap-xs">
+                    <span class="font-body text-body-md text-ink" data-design-text-token="body-md">共享知识库保留</span>
+                    <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">已沉淀至团队的知识库文档、专家配置与合规规则永久保留，不随个人账号注销丢失</span>
+                  </div>
+                </div>
+                <span class="px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">永久保留</span>
+              </div>
+
+              <div class="px-lg py-md flex items-start justify-between gap-md">
+                <div class="flex items-start gap-md">
+                  <span class="px-sm py-xs rounded-control bg-raised font-mono text-mono-code text-ink shrink-0 tabular-nums" data-design-text-token="mono-code">06</span>
+                  <div class="flex flex-col gap-xs">
+                    <span class="font-body text-body-md text-ink" data-design-text-token="body-md">交接审计台账留存</span>
+                    <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">交接范围、吊销时间戳与接续人确认记录统一写入企业合规审计台账，支持随时导出</span>
+                  </div>
+                </div>
+                <span class="px-sm py-xs rounded-pill bg-surface border border-border text-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">不可篡改</span>
+              </div>
+            </div>
+          </section>
+        </div>
       </main>
     </div>
 
   </div>
   <script>
     (function () {
-      var members = [
-        { avatar: '周', name: '周宇', meta: 'zhouyu@sanbao-commerce.com · 原属部门：欧洲增长业务部' },
-        { avatar: '陈', name: '陈敏', meta: 'chenmin@sanbao-commerce.com · 原属部门：北美站运营组' }
-      ];
-      var idx = 0;
-      var switchBtn = document.getElementById('switch-member-btn');
-      var avatarEl = document.getElementById('offboard-avatar');
-      var nameEl = document.getElementById('offboard-name');
-      var metaEl = document.getElementById('offboard-meta');
-      var statusPill = document.getElementById('offboard-status-pill');
-      var countEl = document.getElementById('asset-selected-count');
-      var execBtn = document.getElementById('execute-offboard-btn');
-      var checkboxes = document.querySelectorAll('.offboard-asset-cb');
-
-      function updateCounts() {
-        var checked = 0;
-        checkboxes.forEach(function (cb) { if (cb.checked) checked += 1; });
-        if (countEl) countEl.textContent = '已选 ' + checked + ' / ' + checkboxes.length + ' 项资产';
-      }
-      checkboxes.forEach(function (cb) { cb.addEventListener('change', updateCounts); });
-
-      if (switchBtn) {
-        switchBtn.addEventListener('click', function () {
-          idx = (idx + 1) % members.length;
-          var m = members[idx];
-          if (avatarEl) avatarEl.textContent = m.avatar;
-          if (nameEl) nameEl.textContent = m.name;
-          if (metaEl) metaEl.textContent = m.meta;
+      var consoleBtn = document.getElementById('btn-offboard-console');
+      if (consoleBtn) {
+        consoleBtn.addEventListener('click', function () {
+          consoleBtn.textContent = '已触发系统浏览器打开交接控制台 ↗';
+          setTimeout(function () { consoleBtn.textContent = '前往官网企业控制台办理交接 ↗'; }, 2400);
         });
       }
-
-      if (execBtn) {
-        execBtn.addEventListener('click', function () {
-          execBtn.textContent = '已冻结账号并完成资产移交';
-          execBtn.classList.remove('bg-danger');
-          execBtn.classList.add('bg-success');
-          if (statusPill) {
-            statusPill.textContent = '已完成离职交接';
-            statusPill.classList.remove('text-warning');
-            statusPill.classList.add('text-success');
-          }
-        });
-      }
-
-      const navToggle = document.getElementById('settings-nav-toggle');
-      const navClose = document.getElementById('settings-nav-close');
-      const navDrawer = document.getElementById('settings-nav-drawer');
-      const navScrim = document.getElementById('settings-nav-scrim');
-      const setDrawerOpen = (open) => {
-        if (!navDrawer || !navScrim || !navToggle) return;
-        navToggle.setAttribute('aria-expanded', String(open));
-        navScrim.classList.toggle('hidden', !open);
-        navDrawer.classList.toggle('hidden', !open);
-        navDrawer.classList.toggle('flex', open);
-        navDrawer.classList.toggle('fixed', open);
-        navDrawer.classList.toggle('inset-y-0', open);
-        navDrawer.classList.toggle('left-0', open);
-        navDrawer.classList.toggle('z-40', open);
-      };
-      navToggle?.addEventListener('click', () => setDrawerOpen(true));
-      navClose?.addEventListener('click', () => setDrawerOpen(false));
-      navScrim?.addEventListener('click', () => setDrawerOpen(false));
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') setDrawerOpen(false);
-      });
     })();
   </script>
 

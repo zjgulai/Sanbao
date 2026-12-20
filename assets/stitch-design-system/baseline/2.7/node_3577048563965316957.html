@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-CN"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App端 · 65 充值（跳转官网）</title>
+  <title>App端 · 65 加购（跳转官网）</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config" data-stitch-original-src="a3b0ef73a72e8197===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-canvas relative">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas relative">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
@@ -730,39 +737,62 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       </button>
     </aside>
 
-    <!-- Background Billing Page (aligned with A13) -->
-    <main class="flex-1 min-w-0 h-full min-h-0 overflow-y-auto p-lg xl:p-2xl pointer-events-none select-none flex flex-col gap-lg">
-      <div class="flex flex-wrap items-center justify-between gap-md">
-        <div>
-          <h1 class="font-headline text-headline-page text-ink">用量与账单</h1>
-          <p class="text-body-sm text-muted mt-1 tabular-nums">个人 Pro 套餐（支持 Pro / Pro+ / Ultra）· 实时同步云端账户</p>
+    <!-- Settings Two-Column Backdrop (aligned with A13: 256 + 210 + 974[840px]) -->
+    <div class="flex-1 min-w-0 h-[900px] flex bg-canvas pointer-events-none select-none" aria-hidden="true">
+      <nav aria-label="设置导航" class="w-[210px] h-[900px] shrink-0 border-r border-border-tertiary p-lg flex flex-col gap-xs bg-canvas">
+        <div class="flex items-center justify-between px-sm pb-sm">
+          <h2 class="font-headline text-headline-section text-ink">设置</h2>
         </div>
-        <div class="flex items-center gap-sm">
-          <span class="px-md py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm">当前计费账户：Lillian Li · 个人</span>
-          <span class="px-md py-xs rounded-control bg-primary text-on-primary text-caption-sm">加购 Credits</span>
+        <span class="px-sm py-xs rounded-control text-muted font-body text-body-sm">个人资料</span>
+        <span class="px-sm py-xs rounded-control bg-raised text-ink font-medium font-body text-body-sm">用量与账单</span>
+        <span class="px-sm py-xs rounded-control text-muted font-body text-body-sm">外观与语言</span>
+        <span class="px-sm py-xs rounded-control text-muted font-body text-body-sm">通知</span>
+        <span class="px-sm py-xs rounded-control text-muted font-body text-body-sm">记忆</span>
+        <span class="px-sm py-xs rounded-control text-muted font-body text-body-sm">快捷键</span>
+        <span class="px-sm py-xs rounded-control text-muted font-body text-body-sm">模型</span>
+        <span class="px-sm py-xs rounded-control text-muted font-body text-body-sm">工具目录</span>
+        <span class="px-sm py-xs rounded-control text-muted font-body text-body-sm">安全</span>
+        <div class="my-xs border-t border-border-tertiary"></div>
+        <span class="px-sm py-xs rounded-control text-muted font-body text-body-sm">企业管理</span>
+        <div class="my-xs border-t border-border-tertiary"></div>
+        <span class="px-sm py-xs rounded-control text-muted font-body text-body-sm">帮助与诊断</span>
+        <span class="px-sm py-xs rounded-control text-muted font-body text-body-sm">关于 Sage</span>
+      </nav>
+
+      <main class="flex-1 min-w-0 h-[900px] overflow-hidden flex flex-col bg-canvas">
+        <header class="px-lg xl:px-2xl py-lg xl:py-xl border-b border-border-tertiary bg-canvas shrink-0">
+          <div class="max-w-[840px] flex flex-col gap-xs">
+            <h1 class="font-headline text-headline-page text-ink">用量与账单</h1>
+            <p class="font-body text-body-sm text-muted">账户信息、用量与账单；加购统一走 Sage 计费页</p>
+          </div>
+        </header>
+        <div class="p-lg xl:p-2xl max-w-[840px] w-full flex flex-col gap-xl">
+          <div class="bg-surface border border-border rounded-block p-lg flex items-center justify-between">
+            <div class="flex flex-col gap-xs">
+              <span class="font-display text-display-lg text-ink tabular-nums">6,820</span>
+              <span class="font-caption text-caption-sm text-faint tabular-nums">池内可用余额（credits · Teams 企业版 · 8,000 credits/席/月）</span>
+            </div>
+            <span class="px-lg py-sm rounded-control bg-primary text-on-primary font-body text-body-sm">加购 Credits</span>
+          </div>
+          <div class="grid grid-cols-2 gap-md">
+            <div class="bg-raised border border-border-tertiary rounded-block p-md flex flex-col gap-xs">
+              <span class="font-caption text-caption-sm text-muted">本期已用（本地估算）</span>
+              <span class="font-headline text-headline-page text-ink tabular-nums">1,180 credits</span>
+            </div>
+            <div class="bg-raised border border-border-tertiary rounded-block p-md flex flex-col gap-xs">
+              <span class="font-caption text-caption-sm text-muted">预留中（进行中任务）</span>
+              <span class="font-headline text-headline-page text-ink tabular-nums">120 credits</span>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-lg">
-        <div class="bg-surface border border-border-tertiary rounded-card p-xl">
-          <div class="text-caption-sm text-faint">可用余额</div>
-          <div class="font-headline text-display-lg text-ink mt-1 tabular-nums">3,240 / 5,000 credits</div>
-        </div>
-        <div class="bg-surface border border-border-tertiary rounded-card p-xl flex flex-col justify-center gap-xs">
-          <div class="font-body text-body-sm text-ink">当前套餐 · Pro</div>
-          <div class="font-caption text-caption-sm text-faint tabular-nums">本期已用：1,180 credits · 预留中：120 credits</div>
-        </div>
-        <div class="bg-surface border border-border-tertiary rounded-card p-xl">
-          <div class="text-caption-sm text-faint">每日消耗 (14天)</div>
-          <div class="h-10 mt-2 bg-raised rounded-control"></div>
-        </div>
-      </div>
-    </main>
+      </main>
+    </div>
 
     <!-- Centered Top-up Modal (Screen 65) -->
-    <div class="fixed inset-0 z-40 bg-ink/25 backdrop-blur-[8px] flex items-center justify-center p-lg pb-[54px]">
-      <div class="bg-surface border border-border-tertiary rounded-card w-full max-w-[460px] sage-shadow-floating overflow-hidden">
+    <div class="fixed inset-0 z-40 bg-canvas/65 backdrop-blur-[8px] flex items-center justify-center p-lg">
+      <div role="dialog" aria-modal="true" aria-labelledby="topup-title" class="bg-surface border border-border rounded-[14px] w-full max-w-[460px] sage-shadow-floating overflow-hidden">
         <div class="px-xl py-lg border-b border-border-tertiary flex items-center justify-between">
-          <h2 class="font-headline text-headline-section text-ink">加购 Credits</h2>
+          <h2 id="topup-title" class="font-headline text-headline-section text-ink">加购 Credits</h2>
           <button type="button" aria-label="关闭弹窗" onclick="document.getElementById(&#39;cancel-btn&#39;).click()" class="w-8 h-8 rounded-control flex items-center justify-center text-muted hover:bg-raised hover:text-ink">×</button>
         </div>
 
@@ -770,16 +800,16 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <div class="bg-raised border border-border-tertiary rounded-block p-lg flex flex-col gap-sm text-body-sm">
             <div class="flex items-center justify-between">
               <span class="text-faint">当前计费账户</span>
-              <span class="text-ink font-medium">Lillian Li · 个人（Pro 套餐）</span>
+              <span class="text-ink font-medium">众妙之门 · 企业（Teams 企业版）</span>
             </div>
             <div class="flex items-center justify-between">
-              <span class="text-faint">可用余额</span>
-              <span class="text-ink font-medium font-mono tabular-nums">3,240 credits</span>
+              <span class="text-faint">池内可用余额</span>
+              <span class="text-ink font-medium font-mono tabular-nums">6,820 credits</span>
             </div>
           </div>
 
           <p class="text-body-sm text-muted leading-relaxed">
-            点击后将在浏览器中打开官网加购 Credits 页面，并自动带上当前账户（个人或众妙之门 · 企业），无需重新登录或选择。支付完成后，这里的额度会自动更新。
+            点击后将自动携带当前登录态打开官网计费页，无需重新登录或选择主体（支持众妙之门 · 企业或李琳 · 个人 Pro+）。支付完成后，这里的额度会自动同步更新。
           </p>
         </div>
 

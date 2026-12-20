@@ -374,7 +374,7 @@ describe('Wave M1: Stitch V2 (11167952065278097692) Baseline, CSS Slimming, Mono
       || !existsSync(join(repoBaselinePngDir, 'node_14815701862067649235.png'))) {
       syntheticPngDir = mkdtempSync(join(tmpdir(), 'sage-m1-synth-png-'))
       mkdirSync(syntheticPngDir, { recursive: true })
-      const samplePng = createSolidPng(1440, 1024)
+      const samplePng = createSolidPng(1440, 900)
       writeFileSync(join(syntheticPngDir, 'node_7122358522196340610.png'), samplePng)
       writeFileSync(join(syntheticPngDir, 'node_14815701862067649235.png'), samplePng)
       writeFileSync(join(syntheticPngDir, 'node_9285299055372859526.png'), samplePng)
@@ -444,7 +444,7 @@ describe('Wave M1: Stitch V2 (11167952065278097692) Baseline, CSS Slimming, Mono
         blendMode: 'normal',
         refScreen: 'node_7122358522196340610',
         naturalWidth: 1440,
-        naturalHeight: 1024,
+        naturalHeight: 900,
       })
 
       await chrome.evaluate<void>(

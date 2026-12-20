@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-dark-canvas text-dark-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-dark-canvas">
+<body class="bg-dark-canvas text-dark-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-dark-canvas overflow-hidden">
 
     <!-- 256px Dark Sidebar Rail -->
     <aside class="w-[256px] shrink-0 bg-dark-sidebar border-r border-dark-raised h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
@@ -731,8 +738,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Dark Session + Right Progress Rail -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-dark-canvas">
-      <header class="px-lg xl:px-xl py-md border-b border-dark-raised bg-dark-canvas flex items-center justify-between gap-sm">
+    <div class="flex-1 min-w-0 h-[900px] flex flex-col bg-dark-canvas overflow-hidden">
+      <header class="px-lg xl:px-xl py-md border-b border-dark-raised bg-dark-canvas flex items-center justify-between gap-sm shrink-0">
         <div class="flex items-center gap-sm xl:gap-md min-w-0">
           <h1 class="font-headline text-headline-section text-dark-ink truncate" data-design-text-token="headline-section">德国站 Listing 批量发布与价格同步</h1>
           <span class="px-sm py-xs rounded-pill bg-dark-raised text-dark-muted font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">欧洲 Q1 上新</span>
@@ -743,8 +750,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </div>
       </header>
 
-      <div class="flex-1 flex">
-        <main class="flex-1 flex flex-col justify-between px-lg py-md xl:px-xl xl:py-lg min-w-0">
+      <div class="flex-1 min-h-0 flex overflow-hidden">
+        <main class="flex-1 min-w-0 h-full overflow-y-auto flex flex-col justify-between px-lg py-md xl:px-xl xl:py-lg">
           <div class="w-full max-w-[780px] mx-auto flex flex-col gap-lg">
             <div class="flex justify-end">
               <span class="px-md py-sm rounded-card bg-dark-raised border border-dark-overlay text-dark-ink font-body text-body-md max-w-[560px]" data-design-text-token="body-md">
@@ -754,10 +761,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 
             <div class="flex flex-col gap-sm">
               <div class="flex items-center gap-sm">
-                <span data-expert-avatar="linxi" class="w-6 h-6 sage-expert-avatar rounded-pill bg-dark-overlay text-dark-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#fbfaf7" opacity="0.10"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.90"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.92"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">林</text></svg></span>
-                <span class="font-body text-body-sm text-dark-ink" data-design-text-token="body-sm">林溪</span>
+                <span data-expert-avatar="lvheng" class="w-6 h-6 sage-expert-avatar rounded-pill bg-dark-overlay text-dark-ink overflow-hidden flex items-center justify-center shrink-0"><svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="#fbfaf7" opacity="0.10"></rect><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.90"></circle><rect x="15" y="16" width="14" height="14" rx="2" fill="#1b1a18" opacity="0.92"></rect><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">律</text></svg></span>
+                <span class="font-body text-body-sm text-dark-ink" data-design-text-token="body-sm">律衡</span>
                 <span class="px-xs py-xs rounded-pill bg-dark-raised text-dark-muted font-badge text-badge-xs" data-design-text-token="badge-xs">主责</span>
-                <span class="font-caption text-caption-sm text-dark-muted tabular-nums" data-design-text-token="caption-sm">欧洲跨境运营 · 05:31</span>
+                <span class="font-caption text-caption-sm text-dark-muted tabular-nums" data-design-text-token="caption-sm">欧洲跨境合规 · 05:31</span>
               </div>
               <p class="font-body text-body-md text-dark-ink" data-design-text-token="body-md">
                 已完成 48 个 SKU 的德语合规校验与 EUR 含税毛利复算。接下来需要调用外部连接器写入 Amazon.de 正式目录，已暂停等待你的高危写入审批。
@@ -786,7 +793,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <div class="flex flex-col gap-xs">
                   <div class="flex items-center gap-sm flex-wrap">
                     <span class="px-sm py-xs rounded-pill bg-dark-warning-soft border border-dark-warning/40 text-dark-warning font-badge text-badge-xs" data-design-text-token="badge-xs">需人工审批写操作</span>
-                    <span class="font-mono text-mono-code text-dark-muted" data-design-text-token="mono-code">amazon_sp_api.update_listings</span>
+                    <span class="font-caption text-caption-sm text-dark-muted" data-design-text-token="caption-sm">Amazon.de 正式目录批量写入</span>
                   </div>
                   <h2 class="font-headline text-headline-section text-dark-ink" data-design-text-token="headline-section">确认向 Amazon.de 正式目录写入 48 条 SKU 更新？</h2>
                 </div>
@@ -840,8 +847,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </div>
         </main>
 
-        <!-- Dark Right Progress Rail (280px) -->
-        <aside class="w-[300px] shrink-0 border-l border-dark-raised bg-dark-canvas p-md xl:p-lg flex flex-col gap-xl">
+        <!-- Dark Right Progress Rail (300px) -->
+        <section aria-label="任务进度" class="w-[300px] shrink-0 h-full overflow-y-auto border-l border-dark-raised bg-dark-canvas p-md xl:p-lg flex flex-col gap-xl">
           <div class="flex flex-col gap-md">
             <div class="flex items-center justify-between">
               <h2 class="font-headline text-headline-section text-dark-ink" data-design-text-token="headline-section">进度</h2>
@@ -852,7 +859,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 <span class="w-5 h-5 rounded-pill bg-dark-surface border border-dark-success/40 text-dark-success flex items-center justify-center shrink-0">✓</span>
                 <div class="flex flex-col">
                   <span class="font-body text-body-sm text-dark-ink" data-design-text-token="body-sm">德语文案合规校验</span>
-                  <span class="font-caption text-caption-sm text-dark-muted tabular-nums" data-design-text-token="caption-sm">林溪 · 48/48 通过</span>
+                  <span class="font-caption text-caption-sm text-dark-muted tabular-nums" data-design-text-token="caption-sm">律衡 · 48/48 通过</span>
                 </div>
               </div>
               <div class="flex items-center gap-sm">
@@ -868,12 +875,12 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
                 </span>
                 <div class="flex flex-col">
                   <span class="font-body text-body-sm text-dark-ink" data-design-text-token="body-sm">高危写入审批</span>
-                  <span class="font-caption text-caption-sm text-dark-warning" data-design-text-token="caption-sm">等待 Lillian 确认</span>
+                  <span class="font-caption text-caption-sm text-dark-warning" data-design-text-token="caption-sm">等待李琳确认</span>
                 </div>
               </div>
             </div>
           </div>
-        </aside>
+        </section>
       </div>
     </div>
 
@@ -892,17 +899,15 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
       });
       document.getElementById('dark-dock-approve')?.addEventListener('click', () => {
         if (!status) return;
-        status.removeAttribute('data-reason');
         status.textContent = '状态待核定';
         status.className = 'px-sm py-xs rounded-pill bg-dark-warning-soft border border-dark-warning/40 text-dark-warning font-badge text-badge-xs shrink-0';
         if (hint) hint.textContent = '已提交写入请求，正等待版本回执（可继续浏览其他页面）';
       });
       document.getElementById('dark-dock-reject')?.addEventListener('click', () => {
         if (!status) return;
-        status.setAttribute('data-reason', 'user_rejected');
         status.textContent = '已拒绝写入';
         status.className = 'px-sm py-xs rounded-pill bg-dark-surface border border-dark-danger/40 text-dark-danger font-badge text-badge-xs shrink-0';
-        if (hint) hint.textContent = '已由用户拒绝（code: E_USER_REJECTED），保留本地草稿';
+        if (hint) hint.textContent = '已拒绝写入，保留本地草稿';
       });
       document.getElementById('dark-dock-orch')?.addEventListener('click', (e) => {
         const btn = e.currentTarget;
@@ -917,11 +922,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         'comfortable-legible': 'flat',
         'minimal-focus': 'line',
       };
-      const LABELS = { linxi: '林' };
+      const LABELS = { lvheng: '律' };
       const renderPack = (styleId) => {
         const pack = PACK_BY_STYLE[styleId] || 'collage';
         document.querySelectorAll('[data-expert-avatar]').forEach((el, idx) => {
-          const key = el.getAttribute('data-expert-avatar') || 'linxi';
+          const key = el.getAttribute('data-expert-avatar') || 'lvheng';
           const ch = LABELS[key] || '专';
           if (pack === 'photo') {
             const c = idx % 2 === 0 ? '#5c8bc4' : '#3d9973';

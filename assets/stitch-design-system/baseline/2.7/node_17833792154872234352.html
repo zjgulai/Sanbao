@@ -635,12 +635,21 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
   }
 }
 </style>
+  <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
+  </style>
 </head>
-<body class="bg-canvas text-ink h-[900px] overflow-hidden antialiased">
-  <div class="h-full overflow-hidden w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
-    <!-- 256px Sidebar Rail (185px on <=1279px narrow) -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-full overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
+    <!-- 256px Sidebar Rail -->
+    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
       <div class="flex flex-col gap-md">
         <div class="flex items-center justify-between px-sm py-xs">
           <div class="flex items-center gap-sm">
@@ -722,18 +731,18 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Settings & Appearance -->
-    <div class="flex-1 min-w-0 h-full min-h-0 overflow-y-auto flex bg-canvas relative">
+    <div class="flex-1 min-w-0 h-[900px] flex bg-canvas relative overflow-hidden">
       <!-- Theme Switched Toast -->
       <div role="status" aria-live="polite" class="absolute top-sm right-lg z-20 px-md py-xs rounded-block bg-surface border border-border text-ink sage-shadow-floating flex items-center gap-md">
-        <span class="font-body text-body-sm text-ink whitespace-nowrap" data-design-text-token="body-sm">已切换为「时尚 · 编辑」，所有页面立即生效。</span>
+        <span class="font-body text-body-sm text-ink whitespace-nowrap" data-design-text-token="body-sm">已切换至「时尚 · 编辑」，所有页面立即生效。</span>
         <button type="button" class="font-body text-body-sm text-brand hover:underline whitespace-nowrap shrink-0" data-design-text-token="body-sm">撤销</button>
       </div>
 
       <!-- Narrow-screen Settings Nav Scrim -->
       <div id="settings-nav-scrim" class="hidden fixed inset-0 z-30 bg-ink/25 xl:hidden" aria-hidden="true"></div>
 
-      <!-- Inner Settings Nav (210px on xl, slide-over drawer below xl) -->
-      <aside id="settings-nav-drawer" aria-label="设置分类" class="hidden xl:flex w-[240px] xl:w-[210px] shrink-0 border-r border-border-tertiary p-lg flex-col gap-xs bg-canvas">
+      <!-- Inner Settings Nav (210px on xl, 12 standard items) -->
+      <nav id="settings-nav-drawer" aria-label="设置导航" class="hidden xl:flex w-[210px] shrink-0 h-[900px] overflow-y-auto border-r border-border-tertiary p-lg flex-col gap-xs bg-canvas">
         <div class="flex items-center justify-between px-sm pb-sm">
           <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">设置</h2>
           <button id="settings-nav-close" type="button" aria-label="关闭设置目录" class="xl:hidden w-7 h-7 rounded-control bg-surface border border-border flex items-center justify-center text-muted hover:text-ink">
@@ -750,17 +759,15 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">工具目录</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">安全</a>
         <div class="my-xs border-t border-border-tertiary"></div>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业策略与审计</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业成员与角色</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业额度分配</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">成员离职交接</a>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业管理</a>
         <div class="my-xs border-t border-border-tertiary"></div>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">帮助与诊断</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">关于 Sage</a>
-      </aside>
+      </nav>
 
       <!-- Settings Detail Body -->
-      <main class="flex-1 min-w-0 p-xl xl:p-2xl flex flex-col gap-xl max-w-[820px]">
+      <main class="flex-1 min-w-0 h-[900px] overflow-y-auto p-xl">
+        <div class="max-w-[840px] w-full flex flex-col gap-xl">
         <header class="flex items-center justify-between border-b border-border-tertiary pb-md gap-sm">
           <div class="flex items-center gap-sm">
             <button id="settings-nav-toggle" type="button" aria-expanded="false" aria-controls="settings-nav-drawer" class="xl:hidden px-md py-xs rounded-control bg-surface border border-border text-ink font-body text-body-sm whitespace-nowrap shrink-0" data-design-text-token="body-sm">设置目录</button>
@@ -779,19 +786,16 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           <div role="radiogroup" aria-label="主题风格" class="flex flex-col gap-sm">
             <button type="button" role="radio" aria-checked="true" data-style-id="fashion-editorial" class="theme-card w-full text-left bg-surface border-2 border-ink rounded-block p-md flex items-center justify-between gap-md">
               <div class="flex flex-col gap-xs">
-                <span class="font-body text-body-md text-ink" data-design-text-token="body-md">时尚 · 编辑（Sage 2.7 默认）</span>
-                <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">墨黑 + 暖石白 + 朱砂 · Manrope · 编辑拼贴头像</span>
+                <span class="font-body text-body-md text-ink" data-design-text-token="body-md">时尚 · 编辑<span class="text-caption-sm text-faint font-normal ml-1">（默认）</span></span>
+                <span class="font-caption text-caption-sm text-muted" data-design-text-token="caption-sm">墨黑 + 暖石白 + 朱砂 · Manrope · 编辑拼贴头像 · 圆角 10px</span>
               </div>
               <span class="theme-badge px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">使用中</span>
             </button>
 
             <button type="button" role="radio" aria-checked="false" data-style-id="sage" class="theme-card w-full text-left bg-surface border border-border hover:border-ink/40 rounded-block p-md flex items-center justify-between gap-md">
               <div class="flex flex-col gap-xs">
-                <span class="flex items-center gap-xs">
-                  <span class="font-body text-body-md text-ink" data-design-text-token="body-md">标准 · 稳重</span>
-                  
-                </span>
-                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">Sage 蓝 · Manrope · 写实头像</span>
+                <span class="font-body text-body-md text-ink" data-design-text-token="body-md">标准 · 稳重</span>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">Sage 蓝 · Manrope · 写实头像 · 圆角 14px</span>
               </div>
               <span class="theme-badge hidden px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">使用中</span>
             </button>
@@ -799,7 +803,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <button type="button" role="radio" aria-checked="false" data-style-id="sharp-electric" class="theme-card w-full text-left bg-surface border border-border hover:border-ink/40 rounded-block p-md flex items-center justify-between gap-md">
               <div class="flex flex-col gap-xs">
                 <span class="font-body text-body-md text-ink" data-design-text-token="body-md">新锐 · 电光</span>
-                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">电光紫 + 青柠 · Space Grotesk · 等距体块头像</span>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">电光紫 + 青柠 · Space Grotesk · 等距体块头像 · 圆角 18px</span>
               </div>
               <span class="theme-badge hidden px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">使用中</span>
             </button>
@@ -807,7 +811,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <button type="button" role="radio" aria-checked="false" data-style-id="comfortable-legible" class="theme-card w-full text-left bg-surface border border-border hover:border-ink/40 rounded-block p-md flex items-center justify-between gap-md">
               <div class="flex flex-col gap-xs">
                 <span class="font-body text-body-md text-ink" data-design-text-token="body-md">舒适 · 易读</span>
-                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">深海青 + 暖纸 · Atkinson 易读体 · 平涂插画头像</span>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">深海青 + 暖纸 · Atkinson 易读体 · 平涂插画头像 · 圆角 12px</span>
               </div>
               <span class="theme-badge hidden px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">使用中</span>
             </button>
@@ -815,7 +819,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             <button type="button" role="radio" aria-checked="false" data-style-id="minimal-focus" class="theme-card w-full text-left bg-surface border border-border hover:border-ink/40 rounded-block p-md flex items-center justify-between gap-md">
               <div class="flex flex-col gap-xs">
                 <span class="font-body text-body-md text-ink" data-design-text-token="body-md">极简 · 专注</span>
-                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">黑白 + 电光橙 · Geist · 线性符号头像</span>
+                <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">黑白 + 电光橙 · Geist · 线性符号头像 · 圆角 7px</span>
               </div>
               <span class="theme-badge hidden px-sm py-xs rounded-pill bg-surface border border-success/40 text-success font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">使用中</span>
             </button>
@@ -842,22 +846,22 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
               <div class="bg-surface border border-border rounded-block p-md flex items-center gap-sm">
                 <div id="preview-avatar-0" class="sage-expert-avatar w-9 h-9 flex items-center justify-center shrink-0"></div>
                 <div class="flex flex-col min-w-0">
-                  <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">天时</span>
+                  <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">天 · 天时</span>
                   <span class="font-caption text-caption-sm text-faint truncate" data-design-text-token="caption-sm">首席执行官 CEO</span>
                 </div>
               </div>
               <div class="bg-surface border border-border rounded-block p-md flex items-center gap-sm">
                 <div id="preview-avatar-1" class="sage-expert-avatar w-9 h-9 flex items-center justify-center shrink-0"></div>
                 <div class="flex flex-col min-w-0">
-                  <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">地利</span>
+                  <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">地 · 地利</span>
                   <span class="font-caption text-caption-sm text-faint truncate" data-design-text-token="caption-sm">首席增长官 CGO</span>
                 </div>
               </div>
               <div class="bg-surface border border-border rounded-block p-md flex items-center gap-sm">
                 <div id="preview-avatar-2" class="sage-expert-avatar w-9 h-9 flex items-center justify-center shrink-0"></div>
                 <div class="flex flex-col min-w-0">
-                  <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">林溪</span>
-                  <span class="font-caption text-caption-sm text-faint truncate" data-design-text-token="caption-sm">欧洲跨境运营</span>
+                  <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">枢 · 枢衡</span>
+                  <span class="font-caption text-caption-sm text-faint truncate" data-design-text-token="caption-sm">场景自主编排</span>
                 </div>
               </div>
             </div>
@@ -898,16 +902,19 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
           </div>
 
-          <div class="flex items-center justify-between">
-            <label for="lang-select" class="font-body text-body-md text-ink" data-design-text-token="body-md">语言</label>
-            <select id="lang-select" class="pl-md pr-2xl py-xs rounded-control bg-surface border border-border text-ink font-body text-body-sm focus:border-primary focus:ring-0">
-              <option selected>跟随系统（简体中文）</option>
-              <option>简体中文</option>
-              <option>English (US)</option>
-              <option>Deutsch</option>
+          <div class="flex items-start justify-between gap-md">
+            <div class="flex flex-col gap-xs">
+              <label for="lang-select" class="font-body text-body-md text-ink" data-design-text-token="body-md">语言</label>
+              <span class="text-[12px] leading-[18px] text-faint">English (US) 与 Deutsch 界面语言包筹备中，启用前保持锁定以避免中英混排</span>
+            </div>
+            <select id="lang-select" class="h-8 pl-md pr-2xl rounded-control bg-surface border border-border text-ink text-[13px] leading-[20px] font-medium focus:border-primary focus:ring-0 shrink-0">
+              <option selected>简体中文（当前完整支持）</option>
+              <option disabled>English (US)（筹备中）</option>
+              <option disabled>Deutsch（筹备中）</option>
             </select>
           </div>
         </section>
+        </div>
       </main>
     </div>
 
@@ -923,7 +930,7 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           avatars: [
             '<svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="currentColor" opacity="0.06"/><circle cx="14" cy="14" r="7" fill="#c81e34" opacity="0.85"/><rect x="15" y="16" width="14" height="14" rx="2" fill="currentColor" opacity="0.82"/><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">天</text></svg>',
             '<svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="currentColor" opacity="0.06"/><polygon points="6,30 18,7 30,30" fill="#246e4f" opacity="0.85"/><circle cx="24" cy="12" r="5" fill="#c81e34" opacity="0.85"/><text x="18" y="26" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">地</text></svg>',
-            '<svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="currentColor" opacity="0.06"/><rect x="6" y="8" width="15" height="20" rx="2" fill="#8d520e" opacity="0.8"/><circle cx="24" cy="21" r="7" fill="currentColor" opacity="0.85"/><text x="18" y="22" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">林</text></svg>'
+            '<svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true"><rect width="36" height="36" fill="currentColor" opacity="0.06"/><rect x="6" y="8" width="15" height="20" rx="2" fill="#8d520e" opacity="0.8"/><circle cx="24" cy="21" r="7" fill="currentColor" opacity="0.85"/><text x="18" y="22" text-anchor="middle" font-size="10" font-weight="700" fill="#fbfaf7">枢</text></svg>'
           ]
         },
         'sage': {

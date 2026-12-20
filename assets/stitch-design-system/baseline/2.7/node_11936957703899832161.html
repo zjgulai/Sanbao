@@ -97,16 +97,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
       -webkit-font-smoothing: antialiased;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
-    .sage-shadow-floating {
-      box-shadow: 0 18px 48px rgba(17, 17, 17, 0.08), 0 2px 8px rgba(17, 17, 17, 0.04);
-    }
   </style>
   <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
@@ -648,77 +650,93 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased flex items-center justify-center p-2xl">
-  <main class="w-full max-w-[640px] bg-surface border border-border rounded-card p-2xl sage-shadow-floating flex flex-col gap-xl">
+<body class="bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex flex-col bg-canvas">
 
-    <!-- Step Indicator -->
-    <header class="flex flex-col gap-sm">
-      <div class="flex items-center justify-between">
-        <span class="font-badge text-badge-xs text-faint tabular-nums" data-design-text-token="badge-xs">第 2 步，共 3 步</span>
-        <div class="flex items-center gap-xs">
-          <span class="w-6 h-1.5 rounded-pill bg-primary"></span>
-          <span class="w-6 h-1.5 rounded-pill bg-primary"></span>
-          <span class="w-6 h-1.5 rounded-pill bg-raised"></span>
-        </div>
+    <!-- 42px Desktop Window Drag Bar with Skip -->
+    <header class="h-[42px] shrink-0 px-lg flex items-center justify-between select-none">
+      <div class="flex items-center gap-[6px]" aria-hidden="true">
+        <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
+        <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
+        <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
       </div>
-      <h1 class="font-headline text-display-lg text-ink" data-design-text-token="display-lg">你的业务主要在哪里？</h1>
-      <p class="font-body text-body-sm text-muted" data-design-text-token="body-sm">用于推荐专家和交办示例，之后可在“设置 › 个人资料”修改。可以跳过。</p>
+      <button type="button" class="font-caption text-caption-sm text-muted hover:text-ink transition-colors">跳过引导</button>
     </header>
 
-    <!-- Selection Groups (24px group spacing, refined pill states & optical centering) -->
-    <div class="flex flex-col gap-xl">
-      <!-- Target Market -->
-      <section class="flex flex-col gap-md">
-        <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">目标市场</h2>
-        <div class="flex flex-wrap gap-sm">
-          <button type="button" aria-pressed="true" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-primary text-on-primary border border-primary font-body text-body-sm font-medium transition-colors">美国</button>
-          <button type="button" aria-pressed="true" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-primary text-on-primary border border-primary font-body text-body-sm font-medium transition-colors">德国</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">英国</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">法国</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">日本</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">东南亚</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">中东</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">其他</button>
-        </div>
-      </section>
+    <!-- Centered 680px 3-Step Onboarding Container -->
+    <main class="flex-1 min-h-0 flex items-center justify-center pb-[3vh]">
+      <div class="w-[680px] bg-surface border border-border rounded-[14px] p-xl flex flex-col gap-lg">
 
-      <!-- Main Channels -->
-      <section class="flex flex-col gap-md">
-        <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">主要渠道</h2>
-        <div class="flex flex-wrap gap-sm">
-          <button type="button" aria-pressed="true" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-primary text-on-primary border border-primary font-body text-body-sm font-medium transition-colors">Amazon</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">独立站</button>
-          <button type="button" aria-pressed="true" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-primary text-on-primary border border-primary font-body text-body-sm font-medium transition-colors">TikTok Shop</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">Temu</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">线下零售</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">B2B 批发</button>
-        </div>
-      </section>
+        <!-- Compact 3-Step Progress Bar -->
+        <header class="flex flex-col gap-sm">
+          <div class="flex items-center gap-sm font-caption text-caption-sm tabular-nums">
+            <span class="text-muted">1. 角色职责</span>
+            <span class="text-border">→</span>
+            <span class="px-sm py-xs rounded-pill bg-raised border border-border text-ink font-medium">2. 经营范围（当前）</span>
+            <span class="text-border">→</span>
+            <span class="text-faint">3. 主题外观</span>
+          </div>
+          <h1 class="font-headline text-[20px] leading-[28px] font-semibold text-ink">你的业务主要在哪里？</h1>
+          <p class="font-body text-body-sm text-muted">用于推荐专家和交办示例，之后可在「账号与设置 › 个人资料」随时修改。</p>
+        </header>
 
-      <!-- Categories -->
-      <section class="flex flex-col gap-md">
-        <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">品类</h2>
-        <div class="flex flex-wrap gap-sm">
-          <button type="button" aria-pressed="true" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-primary text-on-primary border border-primary font-body text-body-sm font-medium transition-colors">家用小家电</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">个护美妆</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">母婴</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">户外运动</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">家居</button>
-          <button type="button" aria-pressed="false" class="inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">3C 配件</button>
-        </div>
-      </section>
-    </div>
+        <!-- Three High-Contrast Multi-Select Pill Groups -->
+        <div class="flex flex-col gap-md">
+          <!-- 目标市场 -->
+          <section class="flex flex-col gap-xs">
+            <h2 class="font-body text-body-sm font-semibold text-ink">目标市场</h2>
+            <div class="flex flex-wrap gap-sm">
+              <button type="button" aria-pressed="true" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-primary text-on-primary border border-primary font-body text-body-sm font-medium transition-colors">美国</button>
+              <button type="button" aria-pressed="true" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-primary text-on-primary border border-primary font-body text-body-sm font-medium transition-colors">德国</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">英国</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">法国</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">日本</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">东南亚</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">中东</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">其他</button>
+            </div>
+          </section>
 
-    <!-- Footer Actions (Clear weight hierarchy: Quiet Text -> Secondary Outlined -> Solid Primary) -->
-    <footer class="pt-lg border-t border-border-tertiary flex items-center justify-between">
-      <button type="button" class="px-sm py-xs rounded-control text-muted hover:text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">跳过</button>
-      <div class="flex items-center gap-sm">
-        <button type="button" class="px-lg py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors" data-design-text-token="body-sm">上一步</button>
-        <button type="button" class="px-xl py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm font-medium transition-colors" data-design-text-token="body-sm">下一步：选择主题风格</button>
+          <!-- 主要渠道 -->
+          <section class="flex flex-col gap-xs">
+            <h2 class="font-body text-body-sm font-semibold text-ink">主要渠道</h2>
+            <div class="flex flex-wrap gap-sm">
+              <button type="button" aria-pressed="true" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-primary text-on-primary border border-primary font-body text-body-sm font-medium transition-colors">Amazon</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">独立站</button>
+              <button type="button" aria-pressed="true" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-primary text-on-primary border border-primary font-body text-body-sm font-medium transition-colors">TikTok Shop</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">Temu</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">线下零售</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">B2B 批发</button>
+            </div>
+          </section>
+
+          <!-- 核心品类 -->
+          <section class="flex flex-col gap-xs">
+            <h2 class="font-body text-body-sm font-semibold text-ink">核心品类</h2>
+            <div class="flex flex-wrap gap-sm">
+              <button type="button" aria-pressed="true" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-primary text-on-primary border border-primary font-body text-body-sm font-medium transition-colors">家用小家电</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">个护美妆</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">母婴</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">户外运动</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">家居</button>
+              <button type="button" aria-pressed="false" class="inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">3C 配件</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- Bottom Divider Action Bar -->
+        <footer class="pt-md border-t border-border-tertiary flex items-center justify-between">
+          <button type="button" class="px-sm py-xs rounded-control text-muted hover:text-ink font-body text-body-sm transition-colors">跳过</button>
+          <div class="flex items-center gap-sm">
+            <button type="button" class="px-lg py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">上一步</button>
+            <button type="button" class="px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm font-medium transition-colors">下一步：选择主题风格</button>
+          </div>
+        </footer>
+
       </div>
-    </footer>
+    </main>
 
-  </main>
+  </div>
 
   <script>
     (function () {
@@ -727,9 +745,9 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           var isSelected = btn.getAttribute('aria-pressed') === 'true';
           btn.setAttribute('aria-pressed', isSelected ? 'false' : 'true');
           if (isSelected) {
-            btn.className = 'inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors';
+            btn.className = 'inline-flex items-center justify-center px-md py-xs rounded-pill bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors';
           } else {
-            btn.className = 'inline-flex items-center justify-center min-h-[32px] px-md py-xs rounded-pill bg-primary text-on-primary border border-primary font-body text-body-sm font-medium transition-colors';
+            btn.className = 'inline-flex items-center justify-center px-md py-xs rounded-pill bg-primary text-on-primary border border-primary font-body text-body-sm font-medium transition-colors';
           }
         });
       });

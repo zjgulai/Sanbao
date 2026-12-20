@@ -97,6 +97,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body { width: 800px; height: 900px; max-height: 900px; margin: 0; overflow: hidden; }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,11 +646,11 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased pb-24">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink antialiased">
+  <div class="w-[800px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
     <!-- 52px Compact Icon Rail -->
-    <aside aria-label="主导航" class="w-[52px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 flex flex-col items-center justify-between py-md select-none">
+    <aside aria-label="主导航" class="w-[52px] shrink-0 bg-sidebar border-r border-border-tertiary h-full overflow-y-auto flex flex-col items-center justify-between py-md select-none">
       <div class="flex flex-col items-center gap-md">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-fashion-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#D9D3C7"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-upper-fashion-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#111111"></stop><stop offset="1" stop-color="#6B665E"></stop></linearGradient><linearGradient id="ribbon-fold-fashion-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient><linearGradient id="ribbon-lower-fashion-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#6B665E"></stop><stop offset="1" stop-color="#111111"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-fashion-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-fashion-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-fashion-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-fashion-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#C8102E" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
         <nav class="flex flex-col items-center gap-xs">
@@ -690,32 +691,32 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           </a>
         </nav>
       </div>
-      <div title="账号与设置" aria-label="账号与设置" class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs">L</div>
+      <div title="账号与设置" aria-label="账号与设置" class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs">李</div>
     </aside>
 
-    <!-- 800px Main Column -->
-    <div class="flex-1 min-h-[900px] flex flex-col bg-canvas">
-      <header class="px-lg py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
+    <!-- 748px Main Column -->
+    <div class="flex-1 min-w-0 h-full overflow-hidden flex flex-col bg-canvas">
+      <header class="shrink-0 px-lg py-md border-b border-border-tertiary bg-canvas flex items-center justify-between gap-sm">
         <div class="flex items-center gap-sm min-w-0">
+          <span class="px-sm py-xs rounded-pill bg-overlay text-ink font-badge text-badge-xs shrink-0">明 · 明镜</span>
           <h1 class="font-headline text-headline-section text-ink truncate">北美独立站运费与库存巡检</h1>
-          <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs shrink-0">800px · Action Seam</span>
+          <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs shrink-0">800px · 受控行动接缝</span>
         </div>
         <button type="button" class="px-sm py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink shrink-0">契约 3</button>
       </header>
 
-      <main class="p-lg flex flex-col gap-md">
+      <main class="flex-1 min-h-0 overflow-y-auto p-lg flex flex-col gap-md">
         <!-- Markdown Action Link Circuit Breaker Notice -->
         <div class="bg-surface border border-border-tertiary rounded-block p-md flex flex-col gap-sm text-body-sm text-ink">
           <p class="text-pretty">建议将满包邮门槛从 <span class="font-mono text-mono-code tabular-nums">$49</span> 调整至 <span class="font-mono text-mono-code tabular-nums">$59</span>。</p>
           <div class="flex flex-wrap items-center gap-xs text-caption-sm text-muted bg-raised rounded-control px-md py-sm">
             <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs">操作链接已熔断</span>
-            <span class="font-mono text-mono-code text-faint line-through cursor-not-allowed">修改运费 (app://update-shipping)</span>
-            <span>已在 AST 阶段剥离为纯文本。</span>
+            <span>正文非受控跳转链接已在解析阶段剥离为纯文本。</span>
           </div>
         </div>
 
         <!-- Tolerant Table Card -->
-        <section class="bg-surface border border-border rounded-card overflow-hidden">
+        <section class="bg-surface border border-border rounded-card overflow-hidden shrink-0">
           <div class="px-md py-md border-b border-border-tertiary flex flex-wrap items-center justify-between gap-xs">
             <h2 class="font-headline text-headline-section text-ink">库存与运费影响明细</h2>
             <span class="text-caption-sm text-muted tabular-nums">2026-11-26 至 2026-12-09 · USD · 结构容错对齐</span>
@@ -754,10 +755,10 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         </section>
 
         <!-- Fallback Card -->
-        <section class="bg-surface border border-border border-l-[3px] border-l-warning rounded-card overflow-hidden">
+        <section class="bg-surface border border-border border-l-[3px] border-l-warning rounded-card overflow-hidden shrink-0">
           <div class="px-md py-sm border-b border-border-tertiary bg-raised/40 flex flex-wrap items-center justify-between gap-xs">
-            <span class="font-badge text-badge-xs text-warning">结构降级展示 (Fallback)</span>
-            <button type="button" class="px-sm py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised">展开 techDetail</button>
+            <span class="font-badge text-badge-xs text-warning">结构降级展示</span>
+            <button type="button" class="px-sm py-xs rounded-control bg-surface border border-border-tertiary text-caption-sm text-ink hover:bg-raised">展开原始诊断详情</button>
           </div>
           <div class="p-md text-caption-sm text-muted leading-relaxed">第三方 ERP 仓库回传结构与预期不匹配，已保留原始脱敏载荷。</div>
         </section>

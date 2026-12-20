@@ -97,6 +97,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
+    }
     body {
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
@@ -645,8 +652,8 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] antialiased">
-  <div class="min-h-[900px] w-full flex bg-canvas">
+<body class="bg-canvas text-ink w-[1440px] h-[900px] max-h-[900px] overflow-hidden antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] flex bg-canvas overflow-hidden">
 
     <!-- 256px Sidebar Rail (Current Project Standard) -->
     <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] sticky top-0 overflow-y-auto flex flex-col justify-between p-sm xl:p-md select-none">
@@ -731,12 +738,12 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
     </aside>
 
     <!-- Main Settings & Shortcuts -->
-    <div class="flex-1 min-w-0 min-h-[900px] flex bg-canvas relative">
+    <div class="flex-1 min-w-0 h-[900px] flex bg-canvas relative">
       <!-- Narrow-screen Settings Nav Scrim -->
       <div id="settings-nav-scrim" class="hidden fixed inset-0 z-30 bg-ink/25 xl:hidden" aria-hidden="true"></div>
 
-      <!-- Inner Settings Nav (210px on xl, slide-over drawer below xl) -->
-      <aside id="settings-nav-drawer" aria-label="设置分类" class="hidden xl:flex w-[240px] xl:w-[210px] shrink-0 border-r border-border-tertiary p-lg flex-col gap-xs bg-canvas">
+      <!-- Inner Settings Nav (210px, strictly 12 items) -->
+      <nav id="settings-nav-drawer" aria-label="设置导航" class="w-[210px] h-[900px] shrink-0 border-r border-border-tertiary p-lg flex flex-col gap-xs bg-canvas overflow-y-auto">
         <div class="flex items-center justify-between px-sm pb-sm">
           <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">设置</h2>
           <button id="settings-nav-close" type="button" aria-label="关闭设置目录" class="xl:hidden w-7 h-7 rounded-control bg-surface border border-border flex items-center justify-center text-muted hover:text-ink">
@@ -753,17 +760,15 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">工具目录</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">安全</a>
         <div class="my-xs border-t border-border-tertiary"></div>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业策略与审计</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业成员与角色</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业额度分配</a>
-        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">成员离职交接</a>
+        <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">企业管理</a>
         <div class="my-xs border-t border-border-tertiary"></div>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">帮助与诊断</a>
         <a href="#" class="px-sm py-xs rounded-control text-muted hover:bg-raised font-body text-body-sm" data-design-text-token="body-sm">关于 Sage</a>
-      </aside>
+      </nav>
 
       <!-- Shortcuts Settings Pane -->
-      <main class="flex-1 min-w-0 p-xl xl:p-2xl flex flex-col gap-lg max-w-[820px]">
+      <main class="flex-1 min-w-0 h-[900px] overflow-y-auto p-xl xl:p-2xl">
+        <div class="max-w-[840px] flex flex-col gap-lg">
         <header class="flex items-start justify-between gap-md pb-md border-b border-border-tertiary">
           <div class="flex flex-col gap-xs">
             <div class="flex items-center gap-sm">
@@ -836,16 +841,35 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
             </div>
             <div class="pt-sm flex items-center justify-between gap-md">
               <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">暂停或中止当前执行</span>
-              <kbd class="px-md py-xs rounded-control bg-raised border border-border font-mono text-mono-code text-ink" data-design-text-token="mono-code">Esc</kbd>
+              <kbd class="px-md py-xs rounded-control bg-raised border border-border font-mono text-mono-code text-ink cursor-pointer hover:border-ink/40" data-design-text-token="mono-code">Esc</kbd>
             </div>
           </div>
         </section>
+        </div>
       </main>
     </div>
 
   </div>
   <script>
     (() => {
+      document.querySelectorAll('kbd').forEach((kbd) => {
+        kbd.classList.add('cursor-pointer', 'hover:border-ink/40');
+        kbd.setAttribute('title', '点击重新录制快捷键');
+        kbd.addEventListener('click', () => {
+          const prev = kbd.dataset.prev || kbd.textContent;
+          if (kbd.dataset.recording === 'true') {
+            kbd.dataset.recording = 'false';
+            kbd.textContent = prev;
+            kbd.classList.remove('border-primary', 'text-primary');
+            return;
+          }
+          kbd.dataset.prev = prev;
+          kbd.dataset.recording = 'true';
+          kbd.textContent = '请按下快捷键…';
+          kbd.classList.add('border-primary', 'text-primary');
+        });
+      });
+
       document.querySelectorAll('.sage-switch').forEach((sw) => {
         sw.addEventListener('click', () => {
           const on = sw.getAttribute('aria-checked') === 'true';

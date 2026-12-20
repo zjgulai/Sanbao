@@ -97,16 +97,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cousine:wght@400;700&amp;family=Manrope:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style>
-    body {
+    html, body {
+      width: 1440px;
+      height: 900px;
+      max-height: 900px;
+      margin: 0;
+      overflow: hidden;
       font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       font-kerning: normal;
       font-optical-sizing: auto;
       -webkit-font-smoothing: antialiased;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
-    .sage-shadow-floating {
-      box-shadow: 0 12px 32px rgba(17, 17, 17, 0.08), 0 2px 6px rgba(17, 17, 17, 0.04);
-    }
   </style>
   <style data-stitch-original-href="fbd57a7cf0590e09===../../sage-craft.css">/* Sage Desktop 2.7 — Unified Craft, Theme Token Matrix, Optical Precision & WCAG 2.2 AA Layer */
 :root {
@@ -648,303 +650,287 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
 }
 </style>
 </head>
-<body class="bg-canvas text-ink min-h-[900px] h-[900px] overflow-hidden antialiased">
-  <div class="min-h-[900px] h-[900px] w-full flex bg-canvas overflow-hidden">
+<body class="bg-canvas text-ink antialiased">
+  <div class="w-[1440px] h-[900px] max-h-[900px] overflow-hidden flex bg-canvas">
 
-    <!-- 256px Sidebar Rail -->
-    <aside class="w-[256px] shrink-0 bg-sidebar border-r border-border-tertiary h-[900px] overflow-y-auto flex flex-col justify-between p-md select-none">
-      <div class="flex flex-col gap-md">
-        <div class="flex items-center justify-between px-sm py-xs">
-          <div class="flex items-center gap-sm">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-business-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#AEC8E2"></stop><stop offset="1" stop-color="#7396BC"></stop></linearGradient><linearGradient id="ribbon-upper-business-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#396397"></stop><stop offset="1" stop-color="#7396BC"></stop></linearGradient><linearGradient id="ribbon-fold-business-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#7396BC"></stop><stop offset="1" stop-color="#396397"></stop></linearGradient><linearGradient id="ribbon-lower-business-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#7396BC"></stop><stop offset="1" stop-color="#396397"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-business-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-business-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-business-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-business-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#7396BC" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
-            <span class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">Sage</span>
+    <!-- 256px × 900px Locked Left Sidebar Rail (标准 · 稳重 sage) -->
+    <aside class="w-[256px] h-[900px] shrink-0 bg-sidebar border-r border-border flex flex-col justify-between select-none">
+      <!-- Top 42px Desktop Window Title / Drag Bar -->
+      <div class="h-[42px] shrink-0 flex items-center justify-between px-md">
+        <div class="flex items-center gap-sm">
+          <div class="flex items-center gap-[6px] mr-xs" aria-hidden="true">
+            <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
+            <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
+            <span class="w-[10px] h-[10px] rounded-pill bg-border"></span>
           </div>
-          <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -5 225 230" class="w-5 h-5 shrink-0" fill="none" aria-hidden="true"><defs><linearGradient id="ribbon-body-business-light" x1="19" y1="55" x2="133" y2="193" gradientUnits="userSpaceOnUse"><stop stop-color="#AEC8E2"></stop><stop offset="1" stop-color="#7396BC"></stop></linearGradient><linearGradient id="ribbon-upper-business-light" x1="61" y1="89" x2="117" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#396397"></stop><stop offset="1" stop-color="#7396BC"></stop></linearGradient><linearGradient id="ribbon-fold-business-light" x1="68" y1="94" x2="96" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#7396BC"></stop><stop offset="1" stop-color="#396397"></stop></linearGradient><linearGradient id="ribbon-lower-business-light" x1="17" y1="207" x2="99" y2="151" gradientUnits="userSpaceOnUse"><stop stop-color="#7396BC"></stop><stop offset="1" stop-color="#396397"></stop></linearGradient></defs><g><path fill="url(#ribbon-body-business-light)" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-upper-business-light)" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z"></path><path fill="url(#ribbon-fold-business-light)" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z"></path><path fill="url(#ribbon-lower-business-light)" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z"></path><path fill="#7396BC" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z"></path></g></svg>
+          <span class="font-headline text-headline-section text-ink">Sage</span>
         </div>
+        <span class="w-2 h-2 rounded-pill bg-brand" aria-hidden="true"></span>
+      </div>
 
-        <nav aria-label="主导航" class="flex flex-col gap-xs">
-          <a href="#" class="h-9 flex items-center justify-between px-[10px] rounded-block bg-surface border border-border font-medium text-ink hover:bg-raised font-body text-body-md transition-colors">
+      <!-- Quick Actions & Primary Navigation -->
+      <div class="flex-1 min-h-0 flex flex-col px-md pt-xs pb-sm overflow-hidden">
+        <div class="flex flex-col gap-xs shrink-0">
+          <a href="#" class="h-[36px] flex items-center justify-between px-sm rounded-[10px] bg-surface border border-border text-ink font-body text-body-sm font-medium transition-colors">
             <span class="flex items-center gap-sm">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
-              <span data-design-text-token="body-md">新任务</span>
+              <span>新任务</span>
             </span>
-            <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">⌘N</span>
+            <span class="font-mono text-mono-code text-faint">⌘N</span>
           </a>
-          <a href="#" class="h-[34px] flex items-center justify-between px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
+          <a href="#" class="h-[32px] flex items-center justify-between px-sm rounded-control text-muted hover:bg-overlay font-body text-body-sm transition-colors">
             <span class="flex items-center gap-sm">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-              <span data-design-text-token="body-md">搜索</span>
+              <span>搜索</span>
             </span>
-            <span class="font-mono text-mono-code text-faint" data-design-text-token="mono-code">⌘K</span>
+            <span class="font-mono text-mono-code text-faint">⌘K</span>
           </a>
-          <div class="pt-sm px-[10px] font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作</div>
-          <a href="#" class="h-[34px] flex items-center gap-sm px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"></path><path d="M12 13v2"></path></svg>
-            <span data-design-text-token="body-md">工作流</span>
-          </a>
-          <a href="#" class="h-[34px] flex items-center justify-between px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
-            <span class="flex items-center gap-sm">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
-              <span data-design-text-token="body-md">进行中</span>
-            </span>
-            <span class="px-sm py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">6</span>
-          </a>
-          <a href="#" class="h-[34px] flex items-center justify-between px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
-            <span class="flex items-center gap-sm">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
-              <span data-design-text-token="body-md">收件</span>
-            </span>
-            <span class="px-sm py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">9</span>
-          </a>
-          <a href="#" class="h-[34px] flex items-center gap-sm px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
-            <span data-design-text-token="body-md">成果</span>
-          </a>
-          <div class="pt-sm px-[10px] font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">资源</div>
-          <a href="#" class="h-[34px] flex items-center gap-sm px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
-            <span data-design-text-token="body-md">专家</span>
-          </a>
-          <a href="#" class="h-[34px] flex items-center gap-sm px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
-            <span data-design-text-token="body-md">知识中心</span>
-          </a>
-          <a href="#" class="h-[34px] flex items-center gap-sm px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"></rect><path d="M7 11v4a2 2 0 0 0 2 2h4"></path><rect width="8" height="8" x="13" y="13" rx="2"></rect></svg>
-            <span data-design-text-token="body-md">扩展</span>
-          </a>
-          <a href="#" class="h-[34px] flex items-center gap-sm px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-md transition-colors">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
-            <span data-design-text-token="body-md">自动化</span>
-          </a>
-          <div class="pt-sm px-[10px] font-badge text-badge-xs text-faint" data-design-text-token="badge-xs">工作区</div>
-          <a href="#" class="h-[34px] flex items-center px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-sm truncate transition-colors" data-design-text-token="body-sm">全部任务</a>
-          <a href="#" class="h-[34px] flex items-center px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-sm truncate transition-colors" data-design-text-token="body-sm">德国站 Listing 批量发布与同步</a>
-          <a href="#" class="h-[34px] flex items-center px-[10px] rounded-control text-muted hover:bg-overlay font-body text-body-sm truncate transition-colors" data-design-text-token="body-sm">吸奶器主图合规审核</a>
+        </div>
+
+        <nav aria-label="主导航" class="flex-1 min-h-0 flex flex-col mt-sm overflow-hidden">
+          <!-- 工作分组 (严格 4 项) -->
+          <div class="shrink-0 flex flex-col gap-[2px]">
+            <div class="px-sm pt-xs pb-[2px] font-badge text-badge-xs text-faint">工作</div>
+            <a href="#" class="h-[32px] flex items-center gap-sm px-sm rounded-control text-muted hover:bg-overlay font-body text-body-sm transition-colors">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="12" cy="18" r="3"></circle><path d="M6 9v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"></path><path d="M12 13v2"></path></svg>
+              <span>工作流</span>
+            </a>
+            <a href="#" class="h-[32px] flex items-center justify-between px-sm rounded-control text-muted hover:bg-overlay font-body text-body-sm transition-colors">
+              <span class="flex items-center gap-sm">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+                <span>进行中</span>
+              </span>
+              <span class="px-sm py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums">6</span>
+            </a>
+            <a href="#" class="h-[32px] flex items-center justify-between px-sm rounded-control text-muted hover:bg-overlay font-body text-body-sm transition-colors">
+              <span class="flex items-center gap-sm">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
+                <span>收件</span>
+              </span>
+              <span class="px-sm py-xs rounded-pill bg-unread text-on-brand font-badge text-badge-xs tabular-nums">9</span>
+            </a>
+            <a href="#" class="h-[32px] flex items-center gap-sm px-sm rounded-control text-muted hover:bg-overlay font-body text-body-sm transition-colors">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
+              <span>成果</span>
+            </a>
+          </div>
+
+          <!-- 资源分组 (严格 4 项) -->
+          <div class="shrink-0 flex flex-col gap-[2px] mt-sm">
+            <div class="px-sm pt-xs pb-[2px] font-badge text-badge-xs text-faint">资源</div>
+            <a href="#" class="h-[32px] flex items-center gap-sm px-sm rounded-control text-muted hover:bg-overlay font-body text-body-sm transition-colors">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+              <span>专家</span>
+            </a>
+            <a href="#" class="h-[32px] flex items-center gap-sm px-sm rounded-control text-muted hover:bg-overlay font-body text-body-sm transition-colors">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
+              <span>知识中心</span>
+            </a>
+            <a href="#" class="h-[32px] flex items-center gap-sm px-sm rounded-control text-muted hover:bg-overlay font-body text-body-sm transition-colors">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"></rect><path d="M7 11v4a2 2 0 0 0 2 2h4"></path><rect width="8" height="8" x="13" y="13" rx="2"></rect></svg>
+              <span>扩展</span>
+            </a>
+            <a href="#" class="h-[32px] flex items-center gap-sm px-sm rounded-control text-muted hover:bg-overlay font-body text-body-sm transition-colors">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+              <span>自动化</span>
+            </a>
+          </div>
+
+          <!-- 工作区分组 (可独立滚动，不挤压底栏) -->
+          <div class="flex-1 min-h-0 flex flex-col mt-sm">
+            <div class="px-sm pt-xs pb-[2px] font-badge text-badge-xs text-faint shrink-0">工作区</div>
+            <div class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-[2px]">
+              <a href="#" class="h-[30px] shrink-0 flex items-center px-sm rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate transition-colors">全部任务</a>
+              <a href="#" class="h-[30px] shrink-0 flex items-center px-sm rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate transition-colors">德国站 Listing 批量发布与同步</a>
+              <a href="#" class="h-[30px] shrink-0 flex items-center px-sm rounded-control text-muted hover:bg-overlay font-caption text-caption-sm truncate transition-colors">吸奶器主图合规审核</a>
+            </div>
+          </div>
         </nav>
       </div>
 
-      <div class="pt-md border-t border-border-tertiary">
-        <button type="button" aria-haspopup="menu" aria-expanded="false" class="w-full h-11 flex items-center gap-sm px-sm rounded-control hover:bg-overlay transition-colors text-left">
-          <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0" data-design-text-token="badge-xs">李</div>
-          <div class="flex flex-col min-w-0">
-            <span class="font-body text-body-sm text-ink" data-design-text-token="body-sm">账号与设置</span>
-            <span class="font-caption text-caption-sm text-faint tabular-nums" data-design-text-token="caption-sm">本期已用 1,180 credits</span>
-          </div>
-        </button>
+      <!-- Fixed 44px Account Footer (y: 856px~900px) -->
+      <div class="h-[44px] shrink-0 border-t border-border-tertiary px-md flex items-center gap-sm bg-sidebar">
+        <div class="w-7 h-7 rounded-pill bg-overlay text-ink flex items-center justify-center font-badge text-badge-xs shrink-0">李</div>
+        <div class="flex flex-col min-w-0 leading-tight">
+          <span class="font-body text-body-sm text-ink truncate">账号与设置</span>
+          <span class="font-caption text-[11px] text-faint tabular-nums truncate">本期已用 1,180 credits</span>
+        </div>
       </div>
     </aside>
 
-    <!-- Main Centered New Task Canvas (Sanbao 760px column) -->
-    <div class="flex-1 min-w-0 h-[900px] overflow-y-auto flex flex-col bg-canvas relative">
-      <!-- Shell Topline -->
-      <div class="shell-topline px-md pt-md flex items-center justify-end gap-sm shrink-0">
-        <button type="button" title="查看帮助与诊断" class="shell-status px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink" data-design-text-token="caption-sm">
-          <span class="w-2 h-2 rounded-pill bg-success" aria-hidden="true"></span>
+    <!-- Right Main Workspace (1184px × 900px) -->
+    <div class="w-[1184px] h-[900px] shrink-0 flex flex-col bg-canvas overflow-hidden">
+      <!-- 42px Top Bar with Lightweight Status Capsule -->
+      <header class="h-[42px] shrink-0 px-lg flex items-center justify-end gap-sm">
+        <button type="button" title="查看帮助与诊断" class="px-sm py-xs rounded-pill bg-surface border border-border-tertiary flex items-center gap-xs font-caption text-caption-sm text-muted hover:text-ink whitespace-nowrap">
+          <span class="w-[6px] h-[6px] rounded-pill bg-success shrink-0" aria-hidden="true"></span>
           <span>已就绪</span>
         </button>
-        <button type="button" aria-label="通知中心" class="relative w-8 h-8 rounded-control border border-border-tertiary bg-surface hover:bg-raised text-muted hover:text-ink flex items-center justify-center transition-colors">
+        <button type="button" aria-label="通知中心" class="relative w-7 h-7 rounded-control border border-border-tertiary bg-surface hover:bg-raised text-muted hover:text-ink flex items-center justify-center transition-colors">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
-          <span class="w-2 h-2 rounded-pill bg-unread absolute top-1 right-1" aria-hidden="true"></span>
+          <span class="w-1.5 h-1.5 rounded-pill bg-unread absolute top-1 right-1" aria-hidden="true"></span>
         </button>
-      </div>
+      </header>
 
-      <main class="flex-1 flex flex-col justify-center items-center px-[28px] pt-md pb-lg bg-canvas">
-      <div class="w-full max-w-[760px] flex flex-col gap-md">
+      <!-- Centered 760px Main Content Column -->
+      <main class="flex-1 min-h-0 flex flex-col justify-center items-center px-[212px] pb-xl overflow-y-auto">
+        <div class="w-[760px] flex flex-col">
 
-        <!-- Centered Greeting (Sanbao welcome-heading) -->
-        <header class="flex flex-col items-center text-center gap-xs mb-xs">
-          <h1 class="font-headline text-display-lg font-semibold text-ink tracking-tight" data-design-text-token="display-lg">上午好</h1>
-          <p class="font-body text-body-md text-faint" data-design-text-token="body-md">今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。</p>
-        </header>
-
-        <!-- Primary Composer Box (14px fixed radius across themes) -->
-        <section class="bg-surface border border-border rounded-card-fixed px-md pt-md pb-sm sage-shadow-floating flex flex-col gap-sm">
-          <!-- Active Context Chips (ComposerChipStrip) -->
-          <div class="flex flex-wrap items-center gap-xs">
-            <span class="px-sm py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm inline-flex items-center gap-xs" data-design-text-token="caption-sm">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-muted shrink-0"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-              <span>德国市场进入</span>
-            </span>
-            <span class="px-sm py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm inline-flex items-center gap-xs" data-design-text-token="caption-sm">
-              <span>技能：/EUR 含税毛利试算</span>
-            </span>
-            <span class="px-sm py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm inline-flex items-center gap-xs" data-design-text-token="caption-sm">
-              <span class="w-1.5 h-1.5 rounded-pill bg-success shrink-0" aria-hidden="true"></span>
-              <span>德国市场法规库</span>
-            </span>
+          <!-- Greeting -->
+          <div class="flex flex-col items-center text-center gap-xs mb-lg">
+            <h1 class="font-headline text-[28px] leading-[36px] font-semibold text-ink tracking-tight">上午好</h1>
+            <p class="font-body text-[13px] leading-[20px] text-faint">今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。</p>
           </div>
 
-          <textarea id="home-composer-input" rows="2" placeholder="描述你想完成的任务…" class="w-full min-h-[52px] resize-none border-0 bg-transparent p-0 font-body text-body-md text-ink leading-[26px] placeholder:text-faint focus:ring-0 focus:outline-none">帮我评估家用小家电进入德国市场的机会，重点看 Amazon.de 的竞争格局和 EPR 合规要求，给出是否进入的建议。</textarea>
+          <!-- 14px Rounded Composer Box (Zero Shadow, 1px border, #FFFFFF) -->
+          <section class="bg-surface border border-border rounded-[14px] px-md pt-md pb-sm flex flex-col gap-sm">
+            <!-- Selected Context Chips -->
+            <div class="flex flex-wrap items-center gap-xs">
+              <span class="px-sm py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm inline-flex items-center gap-xs">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-muted shrink-0"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                <span>德国市场进入</span>
+              </span>
+              <span class="px-sm py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm inline-flex items-center gap-xs">
+                <span>技能：/EUR 含税毛利试算</span>
+              </span>
+              <span class="px-sm py-xs rounded-pill bg-raised border border-border-tertiary text-ink font-caption text-caption-sm inline-flex items-center gap-xs">
+                <span class="w-1.5 h-1.5 rounded-pill bg-success shrink-0" aria-hidden="true"></span>
+                <span>德国市场法规库</span>
+              </span>
+            </div>
 
-          <!-- Composer Footer Toolbar (资料 / 专家 / 技能 / 规划 + 发送) -->
-          <div class="flex items-center justify-between gap-sm min-h-[37px] pt-xs">
-            <div class="flex items-center gap-xs flex-wrap">
-              <button type="button" class="h-8 px-md rounded-control hover:bg-raised text-muted hover:text-ink font-body text-[13px] leading-[20px] font-medium inline-flex items-center gap-xs transition-colors">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
-                <span>资料</span>
-              </button>
-              <button type="button" class="h-8 px-md rounded-control hover:bg-raised text-muted hover:text-ink font-body text-[13px] leading-[20px] font-medium inline-flex items-center gap-xs transition-colors">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
-                <span>专家</span>
-              </button>
-              <button type="button" class="h-8 px-md rounded-control hover:bg-raised text-muted hover:text-ink font-body text-[13px] leading-[20px] font-medium inline-flex items-center gap-xs transition-colors">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
-                <span>技能</span>
-              </button>
-              <button type="button" id="composer-plan-toggle" aria-pressed="false" class="h-8 px-md rounded-control hover:bg-raised text-muted hover:text-ink font-body text-[13px] leading-[20px] font-medium inline-flex items-center gap-xs transition-colors">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
-                <span>规划</span>
+            <textarea id="home-composer-input" rows="3" placeholder="描述你想完成的任务…" class="w-full resize-none border-0 bg-transparent p-0 font-body text-body-md text-ink leading-[22px] placeholder:text-faint focus:ring-0 focus:outline-none">帮我评估家用小家电进入德国市场的机会，重点看 Amazon.de 的竞争格局与 EPR 合规要求，
+对照当地消费者高频差评与退货率风险，结合首单头程及退税口径试算毛利，
+最终给出是否进入的建议及首批试销行动清单。</textarea>
+
+            <!-- Toolbar -->
+            <div class="flex items-center justify-between gap-sm pt-xs">
+              <div class="flex items-center gap-xs">
+                <button type="button" class="px-sm py-xs rounded-control hover:bg-raised text-muted hover:text-ink font-body text-body-sm inline-flex items-center gap-xs transition-colors whitespace-nowrap">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                  <span>资料</span>
+                </button>
+                <button type="button" class="px-sm py-xs rounded-control hover:bg-raised text-muted hover:text-ink font-body text-body-sm inline-flex items-center gap-xs transition-colors whitespace-nowrap">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+                  <span>专家</span>
+                </button>
+                <button type="button" class="px-sm py-xs rounded-control hover:bg-raised text-muted hover:text-ink font-body text-body-sm inline-flex items-center gap-xs transition-colors whitespace-nowrap">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+                  <span>技能</span>
+                </button>
+                <button type="button" id="composer-plan-toggle" aria-pressed="false" class="px-sm py-xs rounded-control hover:bg-raised text-muted hover:text-ink font-body text-body-sm inline-flex items-center gap-xs transition-colors whitespace-nowrap">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
+                  <span>规划</span>
+                </button>
+              </div>
+
+              <button id="home-send-btn" type="button" aria-label="发送任务" class="w-8 h-8 rounded-control bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center shrink-0 transition-colors">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
               </button>
             </div>
 
-            <button id="home-send-btn" type="button" aria-label="发送任务" class="w-9 h-9 rounded-block bg-primary hover:bg-primary-hover text-on-primary flex items-center justify-center shrink-0 transition-colors">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
-            </button>
-          </div>
-
-          <!-- Composer Bindings Row (Sanbao ComposerBindingsRow: 主责 + 高级) -->
-          <div class="pt-sm border-t border-border-tertiary flex items-center justify-between gap-sm font-caption text-caption-sm text-muted">
-            <div class="flex items-center gap-sm">
-              <button type="button" class="hover:text-ink inline-flex items-center gap-xs transition-colors" data-design-text-token="caption-sm">
+            <!-- 1px Divider + 12px Bindings Row -->
+            <div class="pt-sm border-t border-border-tertiary flex items-center justify-between gap-sm font-caption text-caption-sm text-muted">
+              <button type="button" class="hover:text-ink inline-flex items-center gap-xs transition-colors">
                 <span>主责：Sage 助手（自动）</span>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"></path></svg>
               </button>
+              <button type="button" class="hover:text-ink inline-flex items-center gap-xs transition-colors">
+                <span>高级</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"></path></svg>
+              </button>
             </div>
-            <button type="button" class="hover:text-ink inline-flex items-center gap-xs transition-colors" data-design-text-token="caption-sm">
-              <span>高级</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"></path></svg>
-            </button>
-          </div>
-        </section>
+          </section>
 
-        <!-- Structural Kickoff Card (Hidden until Send is clicked; suggestions yield) -->
-        <section id="kickoff-card" class="hidden sg-kickoff-card bg-surface border border-border rounded-card p-md sage-shadow-floating flex flex-col gap-md">
-          <div class="flex items-center justify-between gap-md pb-sm border-b border-border-tertiary flex-wrap">
-            <div class="flex items-center gap-sm">
-              <span class="w-2 h-2 rounded-pill bg-brand shrink-0"></span>
-              <h2 class="font-headline text-headline-section text-ink" data-design-text-token="headline-section">开工确认卡</h2>
-              <span id="kickoff-status-pill" class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs" data-design-text-token="badge-xs">待确认立项</span>
-            </div>
-            <span class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">工作区：德国市场进入</span>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-md items-baseline">
-            <div class="flex flex-col gap-xs sm:col-span-2">
-              <p id="kickoff-goal-summary" class="font-body text-body-sm text-ink" data-design-text-token="body-sm">评估家用小家电进入德国市场机会与 EPR 合规要求</p>
-            </div>
-            <div class="flex flex-col gap-xs">
-              <label for="kickoff-deliverable-input" class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">交付物（必填）</label>
-              <input id="kickoff-deliverable-input" type="text" value="市场进入评估报告 (Markdown + 竞品对比表)" class="px-sm py-xs rounded-control bg-canvas border border-border font-body text-body-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary">
-            </div>
-            <div class="flex flex-col gap-xs">
-              <label for="kickoff-expert-select" class="font-caption text-caption-sm text-faint" data-design-text-token="caption-sm">责任方（必填）</label>
-              <select id="kickoff-expert-select" class="pl-md pr-2xl py-xs rounded-control bg-canvas border border-border font-body text-body-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary">
-                <option>望野 · 市场研究专家</option>
-                <option>林溪 · 内容与合规专家</option>
-                <option>译境 · 本地化专家</option>
-              </select>
-            </div>
-          </div>
-
-          <details class="sg-kickoff-plan-fold pt-xs border-t border-border-tertiary">
-            <summary class="cursor-pointer font-caption text-caption-sm text-muted hover:text-ink select-none py-xs">查看 AI 执行计划草案（7 项 · 可折叠）</summary>
-            <ol class="mt-sm pl-lg list-decimal font-caption text-caption-sm text-muted flex flex-col gap-xs">
-              <li>明确类目边界与客单价区间</li>
-              <li>检索 Amazon.de Top 20 竞品表现</li>
-              <li>核对 WEEE 与德国 EPR 注册前置要求</li>
-              <li>汇总差评高频痛点与本地化风险</li>
-              <li>测算首单物流与合规成本</li>
-              <li>形成进入 / 观望建议矩阵</li>
-              <li>输出可验收的结构化评估报告</li>
-            </ol>
-          </details>
-
-          <div class="pt-sm border-t border-border-tertiary flex items-center justify-end gap-sm">
-            <button id="kickoff-cancel-btn" type="button" class="h-8 px-md rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-[13px] leading-[20px] font-medium transition-colors">取消</button>
-            <button id="kickoff-start-btn" type="button" class="h-8 px-md rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-[13px] leading-[20px] font-medium transition-colors">开始执行</button>
-          </div>
-        </section>
-
-        <!-- Prompt Starter Suggestions (Sanbao Frame 03 「试试这些」: 2x2 grid, left icon + single-line title) -->
-        <section id="starter-section" class="mt-xs flex flex-col gap-xs">
-          <h2 class="font-caption text-caption-sm font-medium text-faint mb-xs" data-design-text-token="caption-sm">试试这些</h2>
-          <div id="starter-grid" class="grid grid-cols-2 gap-sm">
-            <button type="button" data-prompt="帮我评估一个新市场的进入机会，重点看竞争格局与合规要求，给出是否进入的建议。" class="text-left bg-surface border border-border-tertiary hover:border-border hover:bg-raised rounded-block p-sm transition-colors flex items-center gap-sm">
-              <span class="w-5 h-5 grid place-items-center text-faint shrink-0">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-              </span>
-              <span class="font-body text-body-sm font-medium text-ink truncate">评估一个新市场的进入机会</span>
-            </button>
-            <button type="button" data-prompt="帮我归纳竞品近 3 个月的差评，提炼高频问题与可改进点。" class="text-left bg-surface border border-border-tertiary hover:border-border hover:bg-raised rounded-block p-sm transition-colors flex items-center gap-sm">
-              <span class="w-5 h-5 grid place-items-center text-faint shrink-0">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-              </span>
-              <span class="font-body text-body-sm font-medium text-ink truncate">归纳竞品近 3 个月的差评</span>
-            </button>
-            <button type="button" data-prompt="帮我生成本周 Amazon 经营周报：销量、广告、库存与下周动作。" class="text-left bg-surface border border-border-tertiary hover:border-border hover:bg-raised rounded-block p-sm transition-colors flex items-center gap-sm">
-              <span class="w-5 h-5 grid place-items-center text-faint shrink-0">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-3 3"></path></svg>
-              </span>
-              <span class="font-body text-body-sm font-medium text-ink truncate">生成本周 Amazon 经营周报</span>
-            </button>
-            <button type="button" data-prompt="帮我为新品写一份达人合作 brief，包含卖点、受众、交付物与时间线。" class="text-left bg-surface border border-border-tertiary hover:border-border hover:bg-raised rounded-block p-sm transition-colors flex items-center gap-sm">
-              <span class="w-5 h-5 grid place-items-center text-faint shrink-0">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
-              </span>
-              <span class="font-body text-body-sm font-medium text-ink truncate">为新品写一份达人合作 brief</span>
-            </button>
-          </div>
-        </section>
-
-        <!-- HomeAttentionCard (Sanbao SUI-03: single capped card <= 4 rows) -->
-        <section class="mt-xs bg-surface border border-border rounded-card p-md flex flex-col gap-sm" aria-label="待关注事项">
-          <header class="flex items-center justify-between gap-sm flex-wrap">
-            <div class="flex items-center gap-xs">
-              <h2 class="font-body text-body-md font-semibold text-ink">待关注事项</h2>
-              <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs tabular-nums" data-design-text-token="badge-xs">3</span>
-            </div>
-            <div class="flex items-center gap-xs">
-              <button type="button" class="h-8 px-md rounded-control font-body text-[13px] leading-[20px] font-medium text-muted hover:text-ink hover:bg-raised transition-colors">查看待处理（1）</button>
-              <button type="button" class="h-8 px-md rounded-control font-body text-[13px] leading-[20px] font-medium text-muted hover:text-ink hover:bg-raised transition-colors">查看进行中（2）</button>
-            </div>
-          </header>
-          <ul class="divide-y divide-border-tertiary">
-            <li class="py-xs flex items-center justify-between gap-sm">
-              <div class="flex items-center gap-xs min-w-0">
-                <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">德国站 Listing 批量发布与价格同步</span>
-                <span class="font-caption text-caption-sm text-faint shrink-0" data-design-text-token="caption-sm">欧洲 Q1 上新</span>
+          <!-- Kickoff Card (Hidden until Send clicked) -->
+          <section id="kickoff-card" class="hidden mt-6 bg-surface border border-border rounded-[14px] p-md flex flex-col gap-md">
+            <div class="flex items-center justify-between gap-md pb-sm border-b border-border-tertiary">
+              <div class="flex items-center gap-sm">
+                <span class="w-2 h-2 rounded-pill bg-brand shrink-0"></span>
+                <h2 class="font-headline text-headline-section text-ink">开工确认卡</h2>
+                <span id="kickoff-status-pill" class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs">待确认立项</span>
               </div>
-              <div class="flex items-center gap-xs shrink-0">
-                <span class="px-xs py-xs rounded-pill bg-warning/10 text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">待我处理</span>
-                <span class="px-xs py-xs rounded-pill bg-warning/10 text-warning font-badge text-badge-xs" data-design-text-token="badge-xs">等待高危写入审批</span>
-                <span class="font-caption text-caption-sm text-faint tabular-nums ml-xs" data-design-text-token="caption-sm">10 分钟前</span>
-              </div>
-            </li>
-            <li class="py-xs flex items-center justify-between gap-sm">
-              <div class="flex items-center gap-xs min-w-0">
-                <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">吸奶器主图合规审核</span>
-                <span class="font-caption text-caption-sm text-faint shrink-0" data-design-text-token="caption-sm">北美上新 Q1</span>
-              </div>
-              <div class="flex items-center gap-xs shrink-0">
-                <span class="px-xs py-xs rounded-pill bg-brand/10 text-brand font-badge text-badge-xs" data-design-text-token="badge-xs">进行中</span>
-                <span class="font-caption text-caption-sm text-faint tabular-nums ml-xs" data-design-text-token="caption-sm">刚刚</span>
-              </div>
-            </li>
-            <li class="py-xs flex items-center justify-between gap-sm">
-              <div class="flex items-center gap-xs min-w-0">
-                <span class="font-body text-body-sm text-ink truncate" data-design-text-token="body-sm">首页文案 A/B 方案</span>
-                <span class="font-caption text-caption-sm text-faint shrink-0" data-design-text-token="caption-sm">品牌重塑 2026</span>
-              </div>
-              <div class="flex items-center gap-xs shrink-0">
-                <span class="px-xs py-xs rounded-pill bg-brand/10 text-brand font-badge text-badge-xs" data-design-text-token="badge-xs">进行中</span>
-                <span class="font-caption text-caption-sm text-faint tabular-nums ml-xs" data-design-text-token="caption-sm">24 分钟前</span>
-              </div>
-            </li>
-          </ul>
-        </section>
+              <span class="font-caption text-caption-sm text-faint">工作区：德国市场进入</span>
+            </div>
+            <p id="kickoff-goal-summary" class="font-body text-body-sm text-ink">评估家用小家电进入德国市场机会与 EPR 合规要求</p>
+            <div class="pt-sm border-t border-border-tertiary flex items-center justify-end gap-sm">
+              <button id="kickoff-cancel-btn" type="button" class="px-md py-xs rounded-control bg-surface border border-border hover:bg-raised text-ink font-body text-body-sm transition-colors">取消</button>
+              <button id="kickoff-start-btn" type="button" class="px-lg py-xs rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-body-sm font-medium transition-colors">开始执行</button>
+            </div>
+          </section>
 
-      </div>
+          <!-- 24px Gap -> 试试这些 (2×2 Grid, 14px card radius in sage theme, zero shadow, 1px border, 16px icon + single-line title) -->
+          <section id="starter-section" class="mt-[24px] flex flex-col gap-xs">
+            <h2 class="font-caption text-caption-sm font-medium text-faint">试试这些</h2>
+            <div id="starter-grid" class="grid grid-cols-2 gap-sm">
+              <button type="button" data-prompt="帮我评估一个新市场的进入机会，重点看竞争格局与合规要求，给出是否进入的建议。" class="text-left bg-surface border border-border hover:bg-raised rounded-[14px] px-md py-sm transition-colors flex items-center gap-sm">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="text-faint shrink-0"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                <span class="font-body text-body-sm font-medium text-ink truncate">评估一个新市场的进入机会</span>
+              </button>
+              <button type="button" data-prompt="帮我归纳竞品近 3 个月的差评，提炼高频问题与可改进点。" class="text-left bg-surface border border-border hover:bg-raised rounded-[14px] px-md py-sm transition-colors flex items-center gap-sm">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="text-faint shrink-0"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                <span class="font-body text-body-sm font-medium text-ink truncate">归纳竞品近 3 个月的差评</span>
+              </button>
+              <button type="button" data-prompt="帮我生成本周 Amazon 经营周报：销量、广告、库存与下周动作。" class="text-left bg-surface border border-border hover:bg-raised rounded-[14px] px-md py-sm transition-colors flex items-center gap-sm">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="text-faint shrink-0"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-3 3"></path></svg>
+                <span class="font-body text-body-sm font-medium text-ink truncate">生成本周 Amazon 经营周报</span>
+              </button>
+              <button type="button" data-prompt="帮我为新品写一份达人合作 brief，包含卖点、受众、交付物与时间线。" class="text-left bg-surface border border-border hover:bg-raised rounded-[14px] px-md py-sm transition-colors flex items-center gap-sm">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="text-faint shrink-0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
+                <span class="font-body text-body-sm font-medium text-ink truncate">为新品写一份达人合作 brief</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- 待关注事项 · 3 (14px card radius in sage theme, Zero Box-in-Box, tabular-nums) -->
+          <section class="mt-md bg-surface border border-border rounded-[14px] px-md py-sm flex flex-col gap-xs" aria-label="待关注事项">
+            <header class="flex items-center justify-between gap-sm py-xs">
+              <div class="flex items-center gap-xs">
+                <h2 class="font-body text-body-sm font-semibold text-ink">待关注事项</h2>
+                <span class="px-sm py-xs rounded-pill bg-raised text-muted font-badge text-badge-xs tabular-nums">3</span>
+              </div>
+              <div class="flex items-center gap-md">
+                <button type="button" class="font-caption text-caption-sm text-muted hover:text-ink transition-colors tabular-nums">查看待处理（1）</button>
+                <button type="button" class="font-caption text-caption-sm text-muted hover:text-ink transition-colors tabular-nums">查看进行中（2）</button>
+              </div>
+            </header>
+            <ul class="divide-y divide-border-tertiary border-t border-border-tertiary">
+              <li class="py-sm flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-xs min-w-0">
+                  <span class="font-body text-body-sm text-ink truncate">德国站 Listing 批量发布与价格同步</span>
+                  <span class="font-caption text-caption-sm text-faint shrink-0">欧洲 Q1 上新</span>
+                </div>
+                <div class="flex items-center gap-xs shrink-0">
+                  <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs">待我处理</span>
+                  <span class="px-sm py-xs rounded-pill bg-warning-soft text-warning font-badge text-badge-xs">等待高危写入审批</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums ml-xs">10 分钟前</span>
+                </div>
+              </li>
+              <li class="py-sm flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-xs min-w-0">
+                  <span class="font-body text-body-sm text-ink truncate">吸奶器主图合规审核</span>
+                  <span class="font-caption text-caption-sm text-faint shrink-0">北美上新 Q1</span>
+                </div>
+                <div class="flex items-center gap-xs shrink-0">
+                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs">进行中</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums ml-xs">刚刚</span>
+                </div>
+              </li>
+              <li class="py-sm flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-xs min-w-0">
+                  <span class="font-body text-body-sm text-ink truncate">首页文案 A/B 方案</span>
+                  <span class="font-caption text-caption-sm text-faint shrink-0">品牌重塑 2026</span>
+                </div>
+                <div class="flex items-center gap-xs shrink-0">
+                  <span class="px-sm py-xs rounded-pill bg-raised text-ink font-badge text-badge-xs">进行中</span>
+                  <span class="font-caption text-caption-sm text-faint tabular-nums ml-xs">24 分钟前</span>
+                </div>
+              </li>
+            </ul>
+          </section>
+
+        </div>
       </main>
     </div>
 
@@ -993,7 +979,6 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           if (startBtn) {
             startBtn.textContent = '开始执行';
             startBtn.disabled = false;
-            startBtn.className = 'h-8 px-md rounded-control bg-primary hover:bg-primary-hover text-on-primary font-body text-[13px] leading-[20px] font-medium transition-colors';
           }
         });
       }
@@ -1013,7 +998,6 @@ button:is(.w-6, .h-6, .w-7, .h-7)::before,
           }
           startBtn.textContent = '已启动执行';
           startBtn.disabled = true;
-          startBtn.className = 'h-8 px-md rounded-control bg-raised border border-border-tertiary text-faint cursor-not-allowed font-body text-[13px] leading-[20px] font-medium transition-colors';
         });
       }
     })();
