@@ -200,15 +200,45 @@ describe('Wave M5 Extensions (A14b, A14c, A20b, A21b, A01, A20, A01p, A16b, 45/9
       })
     }))
 
-    const marketHost = await mount(createElement(UnifiedMarketBoard, { assetKind: 'plugin', query: '' }))
+    const marketHost = await mount(createElement(UnifiedMarketBoard, {
+      assetKind: 'plugin',
+      query: '',
+      pluginProjection: {
+        preinstalled: [],
+        totalCount: 2,
+        activeCount: 0,
+        pendingRestartCount: 0,
+        community: [
+          {
+            id: 'browser-skill', packageName: '@wxg-prc-cpg/browser-skill-dsh-plugin', displayName: 'BrowserSkill',
+            tier: 'community', originLabel: '社区市场', category: '自动化', version: '2.1.0', summary: '', contributions: '',
+            permissions: '', lifecycleState: 'error', runtimeDetail: '安装失败', readOnly: false, generation: null,
+            errorCode: 'plugin-install-verification-failed', homepage: null, extensionPoints: [], declaredSkills: [],
+            declaredConnectors: [], declaredTools: [], capabilityCounts: { skills: null, connectors: null, builtinTools: null },
+          },
+          {
+            id: 'nexscope', packageName: '@nexscope/dsh-nexscope', displayName: 'Nexscope',
+            tier: 'community', originLabel: '社区市场', category: '数据分析', version: '2.1.0', summary: '', contributions: '',
+            permissions: '', lifecycleState: 'installing', runtimeDetail: '安装中', readOnly: false, generation: null,
+            errorCode: null, homepage: null, extensionPoints: [], declaredSkills: [],
+            declaredConnectors: [], declaredTools: [], capabilityCounts: { skills: null, connectors: null, builtinTools: null },
+          },
+        ],
+      },
+    }))
     await flush()
     expect(marketHost.textContent).not.toContain('Seller Protocol')
+    const bsInstallBtn = marketHost.querySelector<HTMLButtonElement>('button[aria-label="安装 BrowserSkill"]')!
+    expect(bsInstallBtn).not.toBeNull()
+    expect(bsInstallBtn.disabled).toBe(false)
+    expect(bsInstallBtn.textContent).toBe('安装')
     await act(async () => {
       marketHost.querySelector<HTMLButtonElement>('#market-view-tab-installable')!.click()
     })
     await flush()
     expect(marketHost.textContent).toContain('仅展示 Sage 官方源的未安装扩展包')
     expect(marketHost.textContent).toContain('Nexscope')
+    expect(marketHost.textContent).toContain('BrowserSkill')
     expect(marketHost.textContent).not.toContain('@nexscope/dsh-nexscope')
 
     const prelaunchHost = await mount(createElement(ExtensionsPage, { initialTab: '市场', marketPrelaunch: true }))

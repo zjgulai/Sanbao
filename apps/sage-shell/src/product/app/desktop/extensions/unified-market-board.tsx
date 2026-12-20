@@ -266,11 +266,14 @@ export function UnifiedMarketBoard({
         : {})} />
   }
 
+  const settledCommunity = (pluginProjection?.community ?? []).filter(
+    (p) => p.lifecycleState !== 'error' && p.lifecycleState !== 'installing',
+  )
   const installedIds = new Set<string>([
     ...(pluginProjection?.preinstalled.map((p) => p.packageName) ?? []),
     ...(pluginProjection?.preinstalled.map((p) => p.id) ?? []),
-    ...(pluginProjection?.community.map((p) => p.packageName) ?? []),
-    ...(pluginProjection?.community.map((p) => p.id) ?? []),
+    ...settledCommunity.map((p) => p.packageName),
+    ...settledCommunity.map((p) => p.id),
     ...(installedSkills?.map((s) => s.id) ?? []),
   ])
 
