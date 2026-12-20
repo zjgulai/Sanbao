@@ -8,8 +8,10 @@ export function buildDesktopStateEnvelope(options: {
   readonly urlState: HarnessUrlState
   readonly streamingSettled: boolean
   readonly customMessages: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[]
+  readonly resolvedApprovals?: ReadonlySet<string>
+  readonly resolvedAcceptances?: ReadonlySet<string>
 }): Record<string, unknown> {
-  const { urlState, streamingSettled, customMessages } = options
+  const { urlState, streamingSettled, customMessages, resolvedApprovals, resolvedAcceptances } = options
   const scenario = buildScenarioWireState(urlState.scenario, streamingSettled, customMessages)
   const matterId = `matter:${urlState.scenario}`
   const workspaceId = 'workspace:demo'
@@ -111,14 +113,23 @@ export function buildDesktopStateEnvelope(options: {
         pinned: true,
         unread: false,
       }]
-      const allItems = [...(scenario.extraMatterListItems ?? []), ...baseItems]
+      const rawItems = [...(scenario.extraMatterListItems ?? []), ...baseItems]
+      const allItems = rawItems.filter((item) => {
+        const ref = typeof item.matterRef === 'string' ? item.matterRef : ''
+        if (resolvedAcceptances?.has(ref) === true) return false
+        if (urlState.scenario === 'm5-48-inbox-inline' && item.partition === 'action' && resolvedApprovals?.has('req-m5-48-1') === true) {
+          return false
+        }
+        return true
+      })
       const actionCount = allItems.filter((item) => item.partition === 'action').length
       const inProgressCount = allItems.filter((item) => item.partition === 'in-progress').length
+      const acceptanceCount = allItems.filter((item) => item.partition === 'acceptance').length
       return {
         state: 'read',
         code: null,
         items: allItems,
-        counts: { all: allItems.length, action: actionCount, inProgress: inProgressCount, acceptance: 0, completed: 0, cancelled: 0 },
+        counts: { all: allItems.length, action: actionCount, inProgress: inProgressCount, acceptance: acceptanceCount, completed: 0, cancelled: 0 },
       }
     })(),
     sessionChannel: {
@@ -160,7 +171,15 @@ export function buildDesktopStateEnvelope(options: {
       pairingCode: null,
       pairingExpiresAt: null,
     },
-    sessionApprovals: scenario.sessionApprovals,
+    sessionApprovals: (() => {
+      const pending = Array.isArray(scenario.sessionApprovals.pending)
+        ? scenario.sessionApprovals.pending.filter((entry) => {
+            const id = typeof entry === 'object' && entry !== null && 'requestId' in entry ? String((entry as { requestId: unknown }).requestId) : ''
+            return !(resolvedApprovals?.has(id) === true)
+          })
+        : []
+      return { ...scenario.sessionApprovals, pending }
+    })(),
     sessionClarifications: { state: 'read', pending: [], deferred: [], receipts: [], code: null },
     toolResults: scenario.toolResults,
     ...(urlState.scenario === '25b-usage-context-popover' || urlState.scenario === 'a13-context-warning-75' || urlState.scenario === '25-updater-ready-account'

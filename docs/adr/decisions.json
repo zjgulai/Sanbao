@@ -27635,6 +27635,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0696",
+      "title": "ADR-0696 · Wave M5：高频工作台闭环、扩展四位失败反馈、专家向导第 6 步沙箱与知识中心双模五态对齐",
+      "status": "accepted（2026-12-20）",
+      "date": "2026-12-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Complete workbenches 54, 55, 55b, 48, and A08d: keep deliverables shell visible at zero items, replace hardcoded #111a18 preview background with semantic theming and 3-card relay strip, render 5-column Excel diff with backend-computed deltaText and pre-writeback UndoWritebackStack snapshots, handle inbox approvals/acceptances inline with zero-queue feedback, and wire A08d source locator while scrubbing internal jargon.",
+          "constraints": [
+            "frontend must not compute Excel diff deltaText",
+            "keep zero visible leaks of techDetail, speculative, conflict, occurrenceRefs, newPackageRevisionId, or CoT"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Implement 4-position extension failure surfaces (A14b StatePanel, A14c cached-list banner, A20b persistent 44px/14px bottom-right FloatingToast, A21b inline 400px drawer error without toast) plus A01/A20/A01p/A16b/45/A18b card and copy alignment while keeping extensions-page.tsx <= 395 lines.",
+          "constraints": [
+            "keep extensions-page.tsx <= 395 lines",
+            "keep zero visible leaks of Seller Protocol, 言觅, or /mcp/ example URLs"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Align expert wizard 32b (7 steps, uiSession draft persistence without localStorage, Step 6 sandbox test), profile 33 (flat 3 boundaries and 53-seat network), and knowledge center 39/39b/41/42 (640px/14px Mode A/B 5-state modal, graph node detail sync, honest restricted-evidence notice) while keeping observed-pages.tsx <= 420 lines.",
+          "constraints": [
+            "keep observed-pages.tsx <= 420 lines and zero localStorage usage",
+            "keep zero visible leaks of FTS5, RRF, BM25, or Repo Wiki"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Register 16 canonical m5-* Web Harness presets (< 360 lines) and 1:1 stitch-27-app125-coverage-map.json anchors (moving A16b to 扩展), preserve src/main/index.ts < 1680L with zero net lines and 106-route denominator unchanged, and conditionally authorize calibrating wave-m1-v2-baseline-and-onionskin.spec.ts bundle ceiling from 3,180,000 B up to <= 3,240,000 B only if needed after build.",
+          "constraints": [
+            "keep harness-scenario-presets-m5.ts < 360 lines and 106 route authority matrix denominator unchanged",
+            "keep desktop-bundle.js <= 3,240,000 bytes (still > 360 KB below 3.60 MB hard cap); calibrate wave-m1 ceiling only if build exceeds 3,180,000 bytes"
+          ]
+        }
+      ]
     }
   ]
 }

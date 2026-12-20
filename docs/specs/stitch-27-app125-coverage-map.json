@@ -130,8 +130,10 @@
       "title": "App端 · 48 收件（待我决定）",
       "appPage": "收件",
       "surfaceAnchor": ".inbox-decision-pane, .inbox-channels-drawer",
-      "harnessScenario": "48-48b-inbox-triage-and-channels",
-      "status": "covered"
+      "harnessScenario": "m5-48-inbox-inline",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "48 页内跨任务审批与成果验收及清零反馈"
     },
     {
       "screenId": "node_5737321475447876505",
@@ -161,9 +163,11 @@
       "screenId": "node_9455389801435077729",
       "title": "App端 · 54 成果",
       "appPage": "成果",
-      "surfaceAnchor": ".partition-page",
-      "harnessScenario": "55b-excel-cell-diff",
-      "status": "covered"
+      "surfaceAnchor": ".partition-page, .deliverables-library",
+      "harnessScenario": "m5-54-empty-deliverables",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "54 零成果保留完整壳层与跨任务全部切换"
     },
     {
       "screenId": "node_15732003075981349621",
@@ -281,25 +285,31 @@
       "screenId": "node_13802144846580385331",
       "title": "App端 · 55 成果预览",
       "appPage": "成果",
-      "surfaceAnchor": ".partition-page",
-      "harnessScenario": "55b-excel-cell-diff",
-      "status": "covered"
+      "surfaceAnchor": ".partition-page, .deliverable-preview-panel",
+      "harnessScenario": "m5-55-preview-relay",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "55 语义主题 Markdown 预览与译境/律衡/自动化三卡接力"
     },
     {
       "screenId": "node_5472343927034845842",
       "title": "App端 · 33 专家资料与协作网络",
       "appPage": "专家",
-      "surfaceAnchor": ".experts-page",
-      "harnessScenario": "streaming-chat",
-      "status": "covered"
+      "surfaceAnchor": ".experts-page, .sg-profile-page",
+      "harnessScenario": "m5-33-expert-profile",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "33 三部分扁平装配边界与 53 席协作网络"
     },
     {
       "screenId": "node_10397490781725912280",
       "title": "App端 · 41 知识图谱",
       "appPage": "知识中心",
       "surfaceAnchor": ".knowledge-page",
-      "harnessScenario": "39b-external-kb-6layer",
-      "status": "covered"
+      "harnessScenario": "m5-41-kb-graph",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "41 知识图谱节点点击联动右侧详情面板"
     },
     {
       "screenId": "node_1862025252193715826",
@@ -314,8 +324,10 @@
       "title": "App端 · 42 知识中心 › 授权范围",
       "appPage": "知识中心",
       "surfaceAnchor": ".knowledge-page",
-      "harnessScenario": "39b-external-kb-6layer",
-      "status": "covered"
+      "harnessScenario": "m5-42-kb-auth-scope",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "42 六层归属隔离、53 席专家名与无权依据提示"
     },
     {
       "screenId": "node_13323467976136845628",
@@ -746,8 +758,10 @@
       "title": "App端 · A01p 扩展管理 › 市场空态占位（四期前）",
       "appPage": "扩展",
       "surfaceAnchor": ".extensions-page",
-      "harnessScenario": "a20c-store-access-plan",
-      "status": "covered"
+      "harnessScenario": "m5-a01p-market-prelaunch",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "A01p 四期前市场静默留白（完整扩展顶栏，无 StatePanel）"
     },
     {
       "screenId": "node_2747812994944858937",
@@ -818,8 +832,10 @@
       "title": "App端 · A08d 市场洞察证据分级与来源高亮",
       "appPage": "新任务",
       "surfaceAnchor": ".market-insights-card",
-      "harnessScenario": "a08d-market-insights-evidence",
-      "status": "covered"
+      "harnessScenario": "m5-a08d-source-locate",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "A08d 引用定位联动右侧命中原文与可见术语净化"
     },
     {
       "screenId": "node_10599607239555614605",
@@ -930,16 +946,20 @@
       "title": "App端 · 39b 外部知识库创建与资料范围编辑弹窗（UI-05 完整态）",
       "appPage": "知识中心",
       "surfaceAnchor": ".knowledge-page",
-      "harnessScenario": "39b-external-kb-6layer",
-      "status": "covered"
+      "harnessScenario": "m5-39b-kb-dualmode-5state",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "39b 640px/14px 弹窗、模式 A/B 双通道与五态徽标"
     },
     {
       "screenId": "node_15820989902671042435",
       "title": "App端 · A16b 扩展包卸载影响确认与对象内单步操作恢复（UI-11）",
-      "appPage": "工作区",
-      "surfaceAnchor": ".ws-undo-stack, .ws-files-panel",
-      "harnessScenario": "16c-workspace-undo-stack",
-      "status": "covered"
+      "appPage": "扩展",
+      "surfaceAnchor": ".extensions-page, .plugin-drawer",
+      "harnessScenario": "m5-a16b-uninstall-impact",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "A16b 内置包实色禁用卸载与 400px 抽屉单步重试/核对结果"
     },
     {
       "screenId": "node_7974395619070671668",
@@ -954,8 +974,10 @@
       "title": "App端 · 32b 新建专家向导（能力组装与第 6 步测试验证）",
       "appPage": "专家",
       "surfaceAnchor": ".experts-page",
-      "harnessScenario": "streaming-chat",
-      "status": "covered"
+      "harnessScenario": "m5-32b-wizard-step6-sandbox",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "32b 七步进度条、草稿持久化与第 6 步沙箱试检"
     },
     {
       "screenId": "node_17938895866999323449",
@@ -986,18 +1008,20 @@
       "title": "App端 · 55b 内置表格交付隔离审查窗（单元格级 Diff 与红线核验）",
       "appPage": "成果",
       "surfaceAnchor": "[data-surface=\"55b\"].excel-diff-window",
-      "harnessScenario": "55b-excel-cell-diff",
-      "status": "covered"
+      "harnessScenario": "m5-55b-excel-diff-5col",
+      "status": "covered",
+      "targetWave": "Wave M5",
+      "wavePlanNote": "55b 五列含后端计算变动差值与写回前快照入栈"
     },
     {
       "screenId": "node_7b6dfb33-d41b-4ef2-8303-99793d9065f3",
       "title": "App端 · A14b 扩展管理 › 扩展包 · 读取失败",
       "appPage": "扩展",
-      "surfaceAnchor": ".extensions-page",
-      "harnessScenario": "s83-honest-errors",
+      "surfaceAnchor": ".extensions-page, .state-panel",
+      "harnessScenario": "m5-a14b-ext-read-failed",
       "status": "covered",
-      "targetWave": "Wave M3",
-      "wavePlanNote": "A14b 整板 StatePanel 读取失败态"
+      "targetWave": "Wave M5",
+      "wavePlanNote": "A14b 整板 StatePanel 读取失败态（重试与查看诊断）"
     },
     {
       "screenId": "node_14815701862067649235",
@@ -1024,30 +1048,30 @@
       "title": "App端 · A14c 扩展管理 › 扩展包 · 刷新失败",
       "appPage": "扩展",
       "surfaceAnchor": ".extensions-page",
-      "harnessScenario": "a20c-store-access-plan",
+      "harnessScenario": "m5-a14c-ext-refresh-failed",
       "status": "covered",
-      "targetWave": "Wave M3",
-      "wavePlanNote": "A14c 顶条告警保留已安装列表刷新失败态"
+      "targetWave": "Wave M5",
+      "wavePlanNote": "A14c 顶条告警保留上次已安装列表刷新失败态"
     },
     {
       "screenId": "node_13399113581861811938",
       "title": "App端 · A20b 扩展管理 › 市场 › 扩展包 · 安装失败",
       "appPage": "扩展",
       "surfaceAnchor": ".extensions-page",
-      "harnessScenario": "a20c-store-access-plan",
+      "harnessScenario": "m5-a20b-market-install-toast",
       "status": "covered",
-      "targetWave": "Wave M3",
-      "wavePlanNote": "A20b 市场扩展包安装失败右下 44px 持久危险 Toast"
+      "targetWave": "Wave M5",
+      "wavePlanNote": "A20b 市场扩展包安装失败右下 44px/14px 持久危险 Toast"
     },
     {
       "screenId": "node_16001313776044792327",
       "title": "App端 · A21b 市场扩展包详情抽屉 · 安装失败",
       "appPage": "扩展",
-      "surfaceAnchor": ".extensions-page",
-      "harnessScenario": "a20c-store-access-plan",
+      "surfaceAnchor": ".extensions-page, .plugin-drawer",
+      "harnessScenario": "m5-a21b-drawer-install-inline",
       "status": "covered",
-      "targetWave": "Wave M3",
-      "wavePlanNote": "A21b 市场扩展包详情抽屉按钮下行内红字失败反馈"
+      "targetWave": "Wave M5",
+      "wavePlanNote": "A21b 400px 抽屉重试按钮下行内红字失败反馈（无 Toast）"
     },
     {
       "screenId": "node_3413191178452574397",

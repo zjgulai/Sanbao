@@ -11,6 +11,7 @@ import { HarnessOnionSkinLayer } from './HarnessOnionSkinOverlay.js'
 import { M4_SETTINGS_INITIAL_PANE, type M4ScenarioId } from './harness-scenario-presets-m4.js'
 import { createHarnessFixtureStore } from './harness-fixtures.js'
 import { H2_EXCEL_DIFF_REVIEW_FIXTURE } from './harness-scenario-presets-h2.js'
+import { M5_EXCEL_DIFF_REVIEW_FIXTURE } from './harness-scenario-presets-m5.js'
 import { HARNESS_STYLES_CSS } from './harness-styles.js'
 import { installHarnessTransport } from './harness-transport.js'
 import {
@@ -185,6 +186,113 @@ function HarnessShell(): ReactNode {
         }
       }
       timers.push(setTimeout(poll, 40))
+    } else if (urlState.scenario === 'm5-41-kb-graph') {
+      timers.push(setTimeout(() => {
+        const tab = document.querySelector<HTMLButtonElement>('button[role="tab"][aria-label="知识图谱"]')
+        if (tab !== null) tab.click()
+      }, 60))
+    } else if (urlState.scenario === 'm5-42-kb-auth-scope') {
+      timers.push(setTimeout(() => {
+        const tab = document.querySelector<HTMLButtonElement>('button[role="tab"][aria-label="授权范围"]')
+        if (tab !== null) tab.click()
+      }, 60))
+    } else if (urlState.scenario === 'm5-39b-kb-dualmode-5state') {
+      timers.push(setTimeout(() => {
+        const btn = document.querySelector<HTMLButtonElement>('button[aria-label="创建外部连接知识库"]')
+        if (btn !== null) btn.click()
+      }, 60))
+    } else if (urlState.scenario === 'm5-32b-wizard-step6-sandbox') {
+      let step = 0
+      let attempts = 0
+      const poll = (): void => {
+        attempts += 1
+        if (step === 0) {
+          const btn = document.querySelector<HTMLButtonElement>('button[aria-label="新建专家"]')
+          if (btn !== null) {
+            btn.click()
+            step = 1
+          }
+        } else {
+          const stepBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+            .find((el) => el.textContent?.includes('测试验证') === true)
+          if (stepBtn !== undefined) {
+            stepBtn.click()
+            return
+          }
+        }
+        if (attempts < 15) timers.push(setTimeout(poll, 40))
+      }
+      timers.push(setTimeout(poll, 40))
+    } else if (urlState.scenario === 'm5-33-expert-profile') {
+      let attempts = 0
+      const poll = (): void => {
+        attempts += 1
+        const cards = Array.from(document.querySelectorAll<HTMLButtonElement>('.experts-page button'))
+        const target = cards.find((el) => el.textContent?.includes('律衡') === true)
+          ?? cards.find((el) => el.getAttribute('aria-label')?.startsWith('查看专家 ') === true)
+        if (target !== undefined) {
+          target.click()
+          return
+        }
+        if (attempts < 15) timers.push(setTimeout(poll, 40))
+      }
+      timers.push(setTimeout(poll, 40))
+    } else if (urlState.scenario === 'm5-a14c-ext-refresh-failed') {
+      let attempts = 0
+      const poll = (): void => {
+        attempts += 1
+        if (document.body.innerText.includes('PPT 生成')) {
+          const refreshBtn = document.querySelector<HTMLButtonElement>('button[aria-label="刷新扩展"]')
+            ?? Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((el) => el.textContent?.trim() === '刷新')
+          if (refreshBtn !== undefined) {
+            refreshBtn.click()
+            return
+          }
+        }
+        if (attempts < 15) timers.push(setTimeout(poll, 40))
+      }
+      timers.push(setTimeout(poll, 40))
+    } else if (urlState.scenario === 'm5-a16b-uninstall-impact') {
+      let attempts = 0
+      const poll = (): void => {
+        attempts += 1
+        const target = Array.from(document.querySelectorAll<HTMLButtonElement>('.extensions-page button'))
+          .find((el) => el.textContent?.includes('Nexscope') === true)
+        if (target !== undefined) {
+          target.click()
+          return
+        }
+        if (attempts < 15) timers.push(setTimeout(poll, 40))
+      }
+      timers.push(setTimeout(poll, 40))
+    } else if (urlState.scenario === 'm5-a01p-market-prelaunch' || urlState.scenario === 'm5-a20b-market-install-toast' || urlState.scenario === 'm5-a21b-drawer-install-inline') {
+      let step = 0
+      let attempts = 0
+      const poll = (): void => {
+        attempts += 1
+        if (step === 0) {
+          const tab = document.getElementById('extensions-management-tab-市场')
+          if (tab instanceof HTMLElement) {
+            tab.click()
+            step = 1
+            if (urlState.scenario !== 'm5-a21b-drawer-install-inline') return
+          }
+        } else {
+          const cardBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('.extensions-page button'))
+            .find((el) => el.textContent?.includes('BrowserSkill') === true || el.textContent?.trim() === '查看详情')
+          if (cardBtn !== undefined) {
+            cardBtn.click()
+            return
+          }
+        }
+        if (attempts < 15) timers.push(setTimeout(poll, 40))
+      }
+      timers.push(setTimeout(poll, 40))
+    } else if (urlState.scenario === 'm5-55-preview-relay') {
+      timers.push(setTimeout(() => {
+        const btn = document.querySelector<HTMLButtonElement>('button[aria-label^="查看成果详情 "]')
+        if (btn !== null) btn.click()
+      }, 60))
     }
     return () => {
       for (const timer of timers) clearTimeout(timer)
@@ -227,13 +335,14 @@ function HarnessShell(): ReactNode {
   }
 
   const renderCanvasSurface = () => {
-    if (urlState.scenario === '55b-excel-cell-diff' && urlState.page === '成果') {
+    if ((urlState.scenario === '55b-excel-cell-diff' || urlState.scenario === 'm5-55b-excel-diff-5col') && urlState.page === '成果') {
+      const review = urlState.scenario === 'm5-55b-excel-diff-5col' ? M5_EXCEL_DIFF_REVIEW_FIXTURE : H2_EXCEL_DIFF_REVIEW_FIXTURE
       return (
         <div className="sage-wh-55b-wrap">
           <ExcelDiffPanel
             key={desktopKey}
-            reviewId={H2_EXCEL_DIFF_REVIEW_FIXTURE.reviewId}
-            initialReview={H2_EXCEL_DIFF_REVIEW_FIXTURE}
+            reviewId={review.reviewId}
+            initialReview={review}
             embedded={true}
             onClose={() => applyPatch({ scenario: 'streaming-chat', page: '新任务' })}
           />

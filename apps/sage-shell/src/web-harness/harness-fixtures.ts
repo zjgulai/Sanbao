@@ -18,6 +18,17 @@ import {
   H2_SUBRUNS_FIXTURE,
   H2_WORKSPACE_FILES_FIXTURE,
 } from './harness-scenario-presets-h2.js'
+import {
+  M5_ALL_ARTIFACTS_FIXTURE,
+  M5_EXCEL_DIFF_REVIEW_FIXTURE,
+  M5_EXTENSIONS_CACHED_RESPONSE,
+  M5_EXTENSIONS_INSTALL_STATUS,
+  M5_EXTENSIONS_UNAVAILABLE_RESPONSE,
+  M5_KNOWLEDGE_GRAPH_FIXTURE,
+  M5_MARKET_INSTALL_FAILED_STATUS,
+  M5_MARKET_V2_PLUGIN_PAGE,
+  M5_MARKET_V2_SOURCES,
+} from './harness-scenario-presets-m5.js'
 import { buildScenarioWireState, createScenarioSseResponse } from './harness-sse-scenarios.js'
 import type { HarnessColorMode, HarnessThemeStyle, HarnessUrlState } from './url-state.js'
 
@@ -46,6 +57,9 @@ export function createHarnessFixtureStore(options: {
   let pendingPrompt: string | null = null
   let customMessages: Array<{ readonly role: 'user' | 'assistant'; readonly text: string }> = []
   let mountedPlan: StoreAccessPlanConfirmRead | null = null
+  let m5ExtReadCount = 0
+  let resolvedApprovals = new Set<string>()
+  let resolvedAcceptances = new Set<string>()
   let savedUsageSettings: Record<string, unknown> = { contextWarningPercent: 75 }
   let savedGeneralSettings: Record<string, unknown> = { promptSuggestions: true, foldReplyProcess: true }
   let savedUiSessionSettings: Record<string, unknown> = { draftsByMatter: {}, commandRecents: [], sidebarCollapsed: false, expandedSidebarGroups: [] }
@@ -80,6 +94,9 @@ export function createHarnessFixtureStore(options: {
         streamingSettled = false
         pendingPrompt = null
         customMessages = []
+        m5ExtReadCount = 0
+        resolvedApprovals = new Set<string>()
+        resolvedAcceptances = new Set<string>()
       }
       urlState = next
     },
@@ -87,6 +104,9 @@ export function createHarnessFixtureStore(options: {
       streamingSettled = false
       pendingPrompt = null
       customMessages = []
+      m5ExtReadCount = 0
+      resolvedApprovals = new Set<string>()
+      resolvedAcceptances = new Set<string>()
     },
     handleRequest: async (url, init) => {
       const path = url.pathname
@@ -193,7 +213,7 @@ export function createHarnessFixtureStore(options: {
       }
 
       if (path === '/.sage/state') {
-        return jsonResponse(buildDesktopStateEnvelope({ urlState, streamingSettled, customMessages }))
+        return jsonResponse(buildDesktopStateEnvelope({ urlState, streamingSettled, customMessages, resolvedApprovals, resolvedAcceptances }))
       }
 
       if (path === '/.sage/session/stream') {
@@ -343,6 +363,18 @@ export function createHarnessFixtureStore(options: {
       }
 
       if (path === '/.sage/extensions') {
+        if (urlState.scenario === 'm5-a14b-ext-read-failed') {
+          return jsonResponse(M5_EXTENSIONS_UNAVAILABLE_RESPONSE, 503)
+        }
+        if (urlState.scenario === 'm5-a14c-ext-refresh-failed') {
+          m5ExtReadCount += 1
+          return m5ExtReadCount === 1
+            ? jsonResponse(M5_EXTENSIONS_CACHED_RESPONSE)
+            : jsonResponse(M5_EXTENSIONS_UNAVAILABLE_RESPONSE, 503)
+        }
+        if (urlState.scenario === 'm5-a16b-uninstall-impact') {
+          return jsonResponse(M5_EXTENSIONS_CACHED_RESPONSE)
+        }
         return jsonResponse({
           state: 'read',
           capturedAt: FIXED_HARNESS_ISO,
@@ -356,7 +388,42 @@ export function createHarnessFixtureStore(options: {
         })
       }
 
+      if (path === '/.sage/extensions/install') {
+        if (init.method === 'GET') {
+          if (urlState.scenario === 'm5-a20b-market-install-toast') {
+            return jsonResponse(M5_MARKET_INSTALL_FAILED_STATUS)
+          }
+          return jsonResponse(
+            urlState.scenario === 'm5-a14c-ext-refresh-failed' || urlState.scenario === 'm5-a16b-uninstall-impact'
+              ? M5_EXTENSIONS_INSTALL_STATUS
+              : { state: 'read', job: null, installs: [] },
+          )
+        }
+        if (urlState.scenario === 'm5-a16b-uninstall-impact' && body?.action === 'uninstall') {
+          return jsonResponse({
+            state: 'partial_success',
+            code: 'partial-uninstall',
+            operationSteps: [
+              { operationId: 'op-m5-a16b', stepKey: 'verify_runtime', state: 'succeeded', retryableSingleStep: false, retainedObjectSummary: '已停用运行挂载' },
+              { operationId: 'op-m5-a16b', stepKey: 'register_kb', state: 'failed', retryableSingleStep: true, reasonCode: 'kb-unbind-timeout' },
+              { operationId: 'op-m5-a16b', stepKey: 'bind_expert', state: 'unknown_timeout', retryableSingleStep: false, reasonCode: 'timeout' },
+            ],
+          })
+        }
+        if (urlState.scenario === 'm5-a20b-market-install-toast' || urlState.scenario === 'm5-a21b-drawer-install-inline') {
+          return jsonResponse({ state: 'refused', code: 'plugin-install-unavailable' })
+        }
+        return jsonResponse({ state: 'saved' })
+      }
+
       if (path === '/.sage/extensions/catalog') {
+        if (url.searchParams.get('v') === '2') {
+          if (url.searchParams.get('mode') === 'sources') return jsonResponse(M5_MARKET_V2_SOURCES)
+          if (urlState.scenario === 'm5-a01p-market-prelaunch') {
+            return jsonResponse({ ...M5_MARKET_V2_PLUGIN_PAGE, items: [], total: 0 })
+          }
+          return jsonResponse(M5_MARKET_V2_PLUGIN_PAGE)
+        }
         return jsonResponse({
           state: 'read',
           capturedAt: FIXED_HARNESS_ISO,
@@ -380,6 +447,15 @@ export function createHarnessFixtureStore(options: {
           }
           if (resource === 'store-access-plan-preview') return jsonResponse(createDemoAccessPlanPreview(code))
           if (resource === 'store-access-plan-receipts') return jsonResponse(createDemoAccessPlanReceipts(mountedPlan?.planCode ?? code))
+          if (resource === 'knowledge-resource-tree') {
+            return jsonResponse({
+              state: 'read',
+              nodes: [
+                { externalId: 'de-voc-bucket', label: 'DE 站点售后文档桶', isDynamicContainer: true },
+                { externalId: 'eu-compliance-folder', label: '欧盟法规与 EPR 文件夹', isDynamicContainer: false },
+              ],
+            })
+          }
           if (resource === 'account') return jsonResponse({ state: 'read', data: { id: 'acct-demo-01', displayName: '示例卖家账户', email: 'seller@example.invalid' } })
           if (resource === 'store-runs') return jsonResponse({ state: 'read', data: [] })
           return jsonResponse({ state: 'read', data: null })
@@ -393,6 +469,19 @@ export function createHarnessFixtureStore(options: {
         if (action === 'store-access-plan-receipt-flush') {
           const code = typeof body?.code === 'string' ? body.code : 'AP-20261219-DEMO1'
           return jsonResponse(createDemoAccessPlanReceipts(code))
+        }
+        if (action === 'knowledge-validate-range') {
+          const refs = Array.isArray(body?.containerRefs) ? body.containerRefs : []
+          return jsonResponse({ validationState: refs.length > 0 ? 'verified' : 'pending' })
+        }
+        if (action === 'operation-retry' || action === 'operation-reconcile') {
+          return jsonResponse({
+            operationSteps: [
+              { operationId: typeof body?.operationId === 'string' ? body.operationId : 'op-m5-a16b', stepKey: 'verify_runtime', state: 'succeeded', retryableSingleStep: false },
+              { operationId: typeof body?.operationId === 'string' ? body.operationId : 'op-m5-a16b', stepKey: 'register_kb', state: 'succeeded', retryableSingleStep: false },
+              { operationId: typeof body?.operationId === 'string' ? body.operationId : 'op-m5-a16b', stepKey: 'bind_expert', state: 'succeeded', retryableSingleStep: false },
+            ],
+          })
         }
         if (action === 'open-website') {
           return jsonResponse({ state: 'opened', url: 'https://sagegogo.com/pages/billing.html#credits' })
@@ -410,16 +499,39 @@ export function createHarnessFixtureStore(options: {
       }
 
       if (path === '/.sage/session/approval-answer') {
+        if (typeof body?.requestId === 'string' && body.requestId !== '') {
+          resolvedApprovals.add(body.requestId)
+        }
         return jsonResponse({ state: 'recorded', ok: true, code: null, receiptState: 'accepted' })
       }
 
       if (path === '/.sage/excel-diff') {
+        const activeReview = urlState.scenario === 'm5-55b-excel-diff-5col' ? M5_EXCEL_DIFF_REVIEW_FIXTURE : H2_EXCEL_DIFF_REVIEW_FIXTURE
         const action = typeof body?.action === 'string' ? body.action : 'read'
         if (action === 'open' || action === 'open-artifact') {
-          return jsonResponse({ state: 'opened', review: H2_EXCEL_DIFF_REVIEW_FIXTURE })
+          return jsonResponse({ state: 'opened', review: activeReview })
         }
         if (action === 'discard') return jsonResponse({ state: 'discarded' })
-        return jsonResponse({ state: 'read', review: H2_EXCEL_DIFF_REVIEW_FIXTURE })
+        return jsonResponse({ state: 'read', review: activeReview })
+      }
+
+      if (path === '/.sage/artifacts/versions' && url.searchParams.get('scope') === 'all') {
+        return jsonResponse(M5_ALL_ARTIFACTS_FIXTURE)
+      }
+
+      if (path === '/.sage/knowledge/graph') {
+        return jsonResponse(M5_KNOWLEDGE_GRAPH_FIXTURE)
+      }
+
+      if (path === '/.sage/acceptance/decide') {
+        if (typeof body?.matterRef === 'string' && body.matterRef !== '') {
+          resolvedAcceptances.add(body.matterRef)
+        }
+        return jsonResponse({
+          state: 'saved',
+          decision: { outcome: body?.outcome === 'returned' ? 'returned' : 'accepted' },
+          lock: { lockedAt: FIXED_HARNESS_ISO },
+        })
       }
 
       if (path === '/.sage/excel-diff/confirm') {
