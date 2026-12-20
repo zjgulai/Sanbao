@@ -75,7 +75,7 @@ export const SAGE_DESKTOP_WORKSPACE_CSS: string = [
   `.sage-desktop .ws-undo-state-pill[data-state="conflict"] { border-color: var(--sage-warning); color: var(--sage-warning); background: color-mix(in oklab, var(--sage-warning) 10%, var(--sage-surface)); }`,
   `.sage-desktop .ws-undo-conflict { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border: 1px solid var(--sage-warning); border-radius: 10px; background: color-mix(in oklab, var(--sage-warning) 8%, var(--sage-surface)); min-width: 0; }`,
   `.sage-desktop .ws-undo-diff { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-surface); min-width: 0; }`,
-  `.sage-desktop .ws-xlsx-sheet-wrap { display: flex; flex-direction: column; gap: 6px; overflow-x: auto; min-width: 0; }`,
+  `.sage-desktop .ws-xlsx-sheet-wrap { display: flex; flex-direction: column; gap: 8px; overflow-x: auto; min-width: 0; }`,
   `.sage-desktop .ws-xlsx-preview-table { width: 100%; border-collapse: collapse; font-size: var(--sage-fs-xs); font-variant-numeric: tabular-nums; }`,
   `.sage-desktop .ws-xlsx-preview-table th, .sage-desktop .ws-xlsx-preview-table td { padding: 4px 8px; border: 1px solid var(--sage-border-tertiary); text-align: left; white-space: nowrap; }`,
   `.sage-desktop .sg-dialog > h2 { margin: 0; font-size: var(--sage-fs-section); line-height: 24px; font-weight: 600; color: var(--sage-ink); }`,

@@ -73,6 +73,7 @@ export const SAGE_V2_DS1_CSS: string = `
 .sage-desktop .sage-store-cancel-settlement { gap: 8px; }
 .sage-desktop .sage-store-appeal__categories { display: flex; flex-wrap: wrap; gap: 6px; }
 .sage-desktop .sage-store-appeal-timeline { gap: 10px; }
+.sage-desktop .sage-store-content-audit { gap: 10px; }
 .sage-desktop .sage-store-appeal-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
 .sage-desktop .wf-signup-cta { white-space: nowrap; }
 @media (max-width: 860px) {

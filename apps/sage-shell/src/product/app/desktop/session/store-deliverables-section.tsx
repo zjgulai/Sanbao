@@ -116,6 +116,15 @@ export function StoreDeliverablesSection(): ReactNode {
                 : <a className="text-button" href={item.url} download={item.filename} target="_blank" rel="noreferrer">打开</a>}
             </li>
           })}
+          {(run.workspaceFiles ?? []).filter((f) => f.kind === 'reviewed_draft').map((draftFile) => (
+            <li key={draftFile.artifactId} className="settings-observed-row" data-kind="reviewed_draft">
+              <span className="settings-row-text">
+                <strong>已复核对外草稿</strong>
+                <small>{`${draftFile.filename} · ${String(draftFile.size)} B · 已落入工作区 ${draftFile.relativePath}`}</small>
+              </span>
+              <span className="control-item-badge" data-state="workspace">{draftFile.relativePath}</span>
+            </li>
+          ))}
         </ul>
       </li>)}
     </ul>

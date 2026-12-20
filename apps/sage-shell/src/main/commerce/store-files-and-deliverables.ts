@@ -696,7 +696,10 @@ export function createStoreFilesAndDeliverablesRuntime(deps: StoreFilesAndDelive
   }
 
   function enrichRunWithMaterialized(run: DesktopStoreRunSummary) {
-    const matching = readDeliverablesLedger().filter((entry) => entry.runId === run.run_id && existsSync(entry.localPath))
+    const matching = readDeliverablesLedger().filter((entry) =>
+      (entry.runId === run.run_id || (entry.runId === 'R000000000' && entry.kind === 'reviewed_draft' && run.workflow === 'user-sentiment-analysis'))
+      && existsSync(entry.localPath),
+    )
     if (matching.length === 0) return run
     const workspaceFiles = matching.map((e) => ({ artifact_id: e.artifactId, kind: e.kind, filename: e.filename, relative_path: e.relativePath, size: e.bytes, sha256: e.sha256 }))
     const audit = matching.find((e) => e.kind === 'audit_xlsx')
@@ -735,8 +738,11 @@ export function createStoreFilesAndDeliverablesRuntime(deps: StoreFilesAndDelive
       return { ...exported, draft: exported, workspaceFile: null }
     }
     const sha = sha256Hex(bytes)
+    const linkedRunId = [...readDeliverablesLedger()]
+      .reverse()
+      .find((r) => r.workflow === 'user-sentiment-analysis' && r.runId !== 'R000000000')?.runId ?? 'R000000000'
     upsertLedgerRecords([{
-      artifactId: `store-draft-${shortId}`, runId: 'R000000000', workflow: 'user-sentiment-analysis', workflowNameZh: '律衡合规复核草稿',
+      artifactId: `store-draft-${shortId}`, runId: linkedRunId, workflow: 'user-sentiment-analysis', workflowNameZh: '律衡合规复核草稿',
       kind: 'reviewed_draft', filename, relativePath: `deliverables/drafts/${filename}`, localPath: targetPath,
       bytes: bytes.byteLength, sha256: sha, materializedAt: now(),
       preflight: inspectArtifactPreflight({ name: filename, kind: 'markdown', bytes: bytes.byteLength, rawBytes: bytes }),
