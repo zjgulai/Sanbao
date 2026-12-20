@@ -99,7 +99,7 @@ export function SessionAppealModal({
         }
       }}
     >
-      <div className="sg-dialog" role="dialog" aria-modal="true" aria-label="申诉这次交付">
+      <div className="sg-dialog appeal-dialog" role="dialog" aria-modal="true" aria-label="申诉这次交付">
         <div className="sage-chat-card-head">
           <h3><Icon name="info" size={14} /> 申诉这次交付</h3>
           <button type="button" className="icon-button" aria-label="关闭申诉弹窗" disabled={busy} onClick={onClose}>

@@ -273,7 +273,7 @@ export const SLASH_COMMAND_REGISTRY: readonly SlashCommandSpec[] = [
   { command: '/quote', syntax: '/quote [商品名称] [出厂价CNY]', category: '跨境确定性算子', summary: '生成 1688 供应商 100/500/2000 pcs 阶梯 MOQ 与 FOB 美元报价单 CSV' },
   { command: '/relay', syntax: '/relay [1~6]', category: '多专家协同与治理', summary: '启动工作实录 01～06 的 3-专家跨境接力计划（含 3 个人工决策闸口）' },
   { command: '/outcome', syntax: '/outcome [交付物摘要]', category: '多专家协同与治理', summary: '运行 Outcome 5 类确定性交付验收表（联动当前事项真实产物数与计划步数）' },
-  { command: '/harness', syntax: '/harness [任务文本]', category: '多专家协同与治理', summary: '运行 Better Harness 五维可靠性自检（上下文/算子/闸口/受控回写/合规安全）' },
+  { command: '/selfcheck', syntax: '/selfcheck [任务文本]', category: '多专家协同与治理', summary: '运行五维可靠性自检（上下文/算子/闸口/受控回写/合规安全）' },
   { command: '/rules', syntax: '/rules', category: '多专家协同与治理', summary: '经受保护准入探测并读取工作区 AGENTS.md / CLAUDE.md / .sage/rules/ 规则文件' },
   { command: '/review', syntax: '/review [方案或Listing文本]', category: '多专家协同与治理', summary: '启动 Ultra Review 三视角跨境互审（合规风控 + 财务毛利 + 转化与退货视角）' },
   { command: '/dream', syntax: '/dream [会话或业务笔记]', category: '多专家协同与治理', summary: '执行 Dreams 记忆睡眠整合，去重提炼 3 张可复用跨境知识卡片' },

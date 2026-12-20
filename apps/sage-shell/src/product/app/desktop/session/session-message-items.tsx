@@ -63,7 +63,7 @@ export function stripInjectedUserContext(raw: string): {
   const ecMatch = current.match(/^【EffectiveContext sha256:([a-f0-9]{12}) · sources:([^|】]*)(?: \| omitted:[^】]*)?】\n?/u)
   const afterEc = ecMatch !== null ? current.slice(ecMatch[0].length) : current
   const strippedLines = ecMatch !== null
-    ? afterEc.split('\n').filter((line) => !/^【(?:EffectiveContext|已启用扩展技能|岗位专家 Preset|已挂载|工作区规则 |记忆召回|Listing v1\.1 返工归因账本实况|Sage 跨境|Sage 头程|Sage 欧美站点|Sage 1688|Sage Outcome|Sage Better Harness|Sage Ultra Review|Sage Dreams|Sage Goal|Sage WakerFlow|Sage Insights|Sage Magpie|Sage 跨中转站|知识库「)/u.test(line.trim()))
+    ? afterEc.split('\n').filter((line) => !/^【(?:EffectiveContext|已启用扩展技能|岗位专家 Preset|已挂载|工作区规则 |记忆召回|Listing v1\.1 返工归因账本实况|Sage 跨境|Sage 头程|Sage 欧美站点|Sage 1688|Sage Outcome|Sage 五维可靠性自检|Sage Better Harness|Sage Ultra Review|Sage Dreams|Sage Goal|Sage WakerFlow|Sage Insights|Sage Magpie|Sage 跨中转站|知识库「)/u.test(line.trim()))
     : []
   const displayUserText = ecMatch === null
     ? (tailBlock !== null ? current : (current !== '' ? current : raw))

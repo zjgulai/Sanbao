@@ -1700,5 +1700,5 @@ source: human+ai
 
 #### 12.12.1 手册—代码双向锁定的 20 条斜杠快捷指令全集（`SLASH_COMMAND_REGISTRY`）
 
-- `/help`、`/plan`、`/spec`、`/optimize`、`/margin`、`/shipping`、`/compliance`、`/quote`、`/relay`、`/outcome`、`/harness`、`/rules`、`/review`、`/dream`、`/goal`、`/loop`、`/flow`、`/insights`、`/usage`、`/model`（共 20 条，由 `test/paper-tiger-census.spec.ts` 自动对账守卫）。
+- `/help`、`/plan`、`/spec`、`/optimize`、`/margin`、`/shipping`、`/compliance`、`/quote`、`/relay`、`/outcome`、`/selfcheck`（兼容旧别名 `/harness`）、`/rules`、`/review`、`/dream`、`/goal`、`/loop`、`/flow`、`/insights`、`/usage`、`/model`（共 20 条，由 `test/paper-tiger-census.spec.ts` 自动对账守卫）。
 - 6 条多专家跨境接力工作实录（`ALL_CROSS_BORDER_RELAY_STORIES`）：`story-01`、`story-02`、`story-03`、`story-04`、`story-05`、`story-06`。

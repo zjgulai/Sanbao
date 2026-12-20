@@ -353,7 +353,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     const helpMd = formatSlashCommandHelpMarkdown()
     expect(helpMd).toContain('/help')
     expect(helpMd).toContain('/spec')
-    expect(helpMd).toContain('/harness')
+    expect(helpMd).toContain('/selfcheck')
 
     const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed === '/help'")

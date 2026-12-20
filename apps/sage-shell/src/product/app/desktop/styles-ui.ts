@@ -70,7 +70,7 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .sg-count-badge-accent { background: var(--sage-brand); color: var(--sage-action-text); }
 .sage-desktop .sg-kbd-group { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .sage-desktop .sg-kbd { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 22px; height: 22px; padding: 0 4px; border: 1px solid var(--sage-border); border-bottom-width: 2px; border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-sm); }
-.sage-desktop .search-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; padding: 20px; }
+.sage-desktop .search-dialog { width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; padding: 20px; }
 .sage-desktop .sg-feature-gate { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); color: var(--sage-ink); }
 .sage-desktop .sg-feature-gate.is-compact { padding: 8px 12px; gap: 4px; }
 .sage-desktop .sg-feature-gate-inline { flex-direction: row; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: 6px; }

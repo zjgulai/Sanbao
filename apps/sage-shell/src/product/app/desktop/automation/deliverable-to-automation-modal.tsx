@@ -234,6 +234,7 @@ export function DeliverableToAutomationModal({
         </button>
       </header>
 
+      <div className="deliverable-auto-body">
       <FormField label="自动化规则名称" variant="mcp">
         <input
           aria-label="自动化规则名称"
@@ -498,6 +499,7 @@ export function DeliverableToAutomationModal({
 
       {notice !== '' ? <p className="page-note knowledge-dialog-notice" role="status">{notice}</p> : null}
       {blocked !== null ? <p className="page-note" role="note">{blocked}</p> : null}
+      </div>
 
       <footer className="mcp-form-footer">
         {onOpenAutomationPage !== undefined ? (
