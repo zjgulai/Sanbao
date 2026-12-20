@@ -10,6 +10,10 @@ import type { BillingAccountProjection } from '../../../../domain/billing-accoun
 import {
   CONTENT_REVIEW_CATEGORIES,
   DELIVERABLE_LABELS,
+  DRAFT_LOCKED_TOOLTIP,
+  STORE_IMAGE_MAX_BATCH,
+  SYNTHETIC_BENCHMARK_ASIN,
+  SYNTHETIC_BENCHMARK_PRODUCT_URL,
   appealOpen,
   canonicalStoreWorkflowSlug,
   chargeText,
@@ -18,19 +22,24 @@ import {
   isContentReviewWorkflow,
   isSentimentWorkflow,
   sampleNotice,
+  validateSelectedImageHeader,
   type StoreDraftView,
   type StoreEstimate,
   type StoreHandoffView,
+  type StoreOccurrenceReplacementView,
   type StoreQuoteFormInput,
   type StoreQuoteView,
   type StoreRunView,
 } from './store-run-contract.js'
+import type { StoreUploadableImageBlob } from './store-run-client.js'
 import {
   StoreAppealDialog,
   StoreAppealTimelineCard,
   StoreCancelSettlementCard,
+  StoreContentReviewAuditCard,
   StoreQuoteBillingSwitcher,
   StoreQuoteConfirmCard,
+  type StoreOccurrenceReplacementRequest,
 } from './store-run-lifecycle-cards.js'
 
 export interface StoreRunnableWorkflowOption {
@@ -67,11 +76,23 @@ export interface StoreRunPanelProps {
   readonly onOpenWebsite?: (section: 'billing-credits' | 'enterprise-console') => void
   readonly drafts?: readonly StoreDraftView[]
   readonly handoffs?: readonly StoreHandoffView[]
+  readonly lockedDraftIds?: ReadonlySet<string>
+  readonly onRefreshDrafts?: (runId: string) => void
   readonly onHandoff?: (key: string, expertId: string) => void
   readonly onCopyDraft?: (draftId: string) => void
   readonly onExportDraft?: (draftId: string, title: string) => void
   readonly onReplaceSafeDraft?: (draftId: string) => void
   readonly onOpenDeliverables?: () => void
+  readonly onUploadAndQuoteContentReview?: (input: {
+    readonly category: string
+    readonly files: readonly StoreUploadableImageBlob[]
+  }) => void
+  readonly onParseReviewSample?: (file: StoreUploadableImageBlob, days: 30 | 90) => void
+  readonly onMaterializeDeliverables?: (runId: string) => void
+  readonly onExportAuditXlsx?: (runId: string) => void
+  readonly occurrenceReplacements?: Readonly<Record<string, StoreOccurrenceReplacementView>>
+  readonly onApplyOccurrenceReplacement?: (input: StoreOccurrenceReplacementRequest) => void
+  readonly onConfirmOccurrenceReplacement?: (draftId: string, expectedRevisionId: string) => void
 }
 
 const ESTIMATE_STATE_TEXT: Record<StoreEstimate['state'], string> = {
@@ -155,6 +176,8 @@ function QuoteSteps(props: StoreRunPanelProps): ReactNode {
     billingAccounts,
     onSelectBillingAccount,
     onOpenWebsite,
+    onUploadAndQuoteContentReview,
+    onParseReviewSample,
   } = props
 
   const [productRef, setProductRef] = useState(initialProductRef)
@@ -162,9 +185,38 @@ function QuoteSteps(props: StoreRunPanelProps): ReactNode {
   const [category, setCategory] = useState<string>(CONTENT_REVIEW_CATEGORIES[0])
   const [imageCount, setImageCount] = useState<number>(5)
   const [fileIdsText, setFileIdsText] = useState('')
+  const [selectedImages, setSelectedImages] = useState<readonly StoreUploadableImageBlob[]>([])
+  const [imageValidationError, setImageValidationError] = useState<string | null>(null)
+  const [sampleFilename, setSampleFilename] = useState<string | null>(null)
   const [platform, setPlatform] = useState<string>('amazon')
   const [queryText, setQueryText] = useState('')
   const [maxRecords, setMaxRecords] = useState<number>(50)
+
+  const handleSelectImageFiles = async (fileList: FileList | null): Promise<void> => {
+    if (fileList === null || fileList.length === 0) {
+      setSelectedImages([])
+      setImageValidationError(null)
+      return
+    }
+    const files = Array.from(fileList)
+    if (files.length < 1 || files.length > STORE_IMAGE_MAX_BATCH) {
+      setSelectedImages([])
+      setImageValidationError(`单次仅支持上传 1–${String(STORE_IMAGE_MAX_BATCH)} 张图片（当前选择 ${String(files.length)} 张）。`)
+      return
+    }
+    for (const f of files) {
+      const headSlice = typeof f.slice === 'function' ? await f.slice(0, 16).arrayBuffer() : await f.arrayBuffer()
+      const check = validateSelectedImageHeader(f.name, f.size, new Uint8Array(headSlice).subarray(0, 16))
+      if (!check.ok) {
+        setSelectedImages([])
+        setImageValidationError(check.message)
+        return
+      }
+    }
+    setSelectedImages(files)
+    setImageCount(files.length)
+    setImageValidationError(null)
+  }
 
   const canonical = canonicalStoreWorkflowSlug(workflowSlug)
   const sentimentMode = isSentimentWorkflow(workflowSlug)
@@ -261,9 +313,30 @@ function QuoteSteps(props: StoreRunPanelProps): ReactNode {
                 </select>
               </label>
             </li>
-            <li data-step="images" data-complete="true">
+            <li data-step="images" data-complete={imageValidationError === null ? 'true' : 'false'}>
               <label>
-                <span>第 2 步 · 待审图片张数（1–20 张）与已上传文件编号</span>
+                <span>第 2 步 · 上传待审本地图片（1–20 张，PNG / JPG / WEBP，单张 &lt; 20 MB）</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+                  aria-label="上传待审图片文件"
+                  disabled={busy}
+                  onChange={(event) => { void handleSelectImageFiles(event.target.files) }}
+                />
+              </label>
+              {selectedImages.length > 0 ? (
+                <p className="control-note ds1-num" data-testid="store-selected-images-summary">
+                  {`已选择 ${String(selectedImages.length)} 张本地图片：${selectedImages.map((f) => f.name).join('、')}`}
+                </p>
+              ) : null}
+              {imageValidationError !== null ? (
+                <p className="control-note" role="alert" data-testid="store-upload-validation">
+                  {imageValidationError}
+                </p>
+              ) : null}
+              <label>
+                <span>待审图片张数（1–20 张）与已上传文件编号</span>
                 <input
                   type="number"
                   min={1}
@@ -348,10 +421,23 @@ function QuoteSteps(props: StoreRunPanelProps): ReactNode {
                 <input
                   value={productRef}
                   onChange={(event) => { setProductRef(event.target.value) }}
-                  placeholder="https://www.amazon.de/dp/SYN0000204 或 10 位编码"
+                  placeholder={`${SYNTHETIC_BENCHMARK_PRODUCT_URL} 或 10 位编码`}
                   aria-label={sentimentMode ? 'Amazon 商品链接或编码' : '目标商品或诊断范围'}
                 />
               </label>
+              {sentimentMode ? (
+                <div className="page-tools">
+                  <button
+                    type="button"
+                    className="text-button"
+                    data-testid="store-fill-benchmark-btn"
+                    disabled={busy}
+                    onClick={() => { setProductRef(SYNTHETIC_BENCHMARK_PRODUCT_URL) }}
+                  >
+                    {`填入示例 ${SYNTHETIC_BENCHMARK_ASIN}`}
+                  </button>
+                </div>
+              ) : null}
             </li>
             <li data-step="window" data-complete="true">
               <span>第 2 步 · 评论时间窗</span>
@@ -369,6 +455,25 @@ function QuoteSteps(props: StoreRunPanelProps): ReactNode {
                   </button>
                 ))}
               </div>
+              {sentimentMode && onParseReviewSample !== undefined ? (
+                <label>
+                  <span>可选：导入本地评论样本（CSV / XLSX）</span>
+                  <input
+                    type="file"
+                    accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    aria-label="上传本地评论样本文件"
+                    disabled={busy}
+                    onChange={(event) => {
+                      const picked = event.target.files?.[0]
+                      if (picked === undefined) return
+                      setSampleFilename(picked.name)
+                      if (productRef.trim() === '') setProductRef(SYNTHETIC_BENCHMARK_PRODUCT_URL)
+                      onParseReviewSample(picked, days)
+                    }}
+                  />
+                  {sampleFilename !== null ? <small className="control-note">{`已载入样本文件：${sampleFilename}`}</small> : null}
+                </label>
+              ) : null}
               {sentimentMode ? (
                 <>
                   <button
@@ -412,6 +517,17 @@ function QuoteSteps(props: StoreRunPanelProps): ReactNode {
               onSelectAccount={onSelectBillingAccount}
             />
           ) : null}
+          {contentReviewMode && onUploadAndQuoteContentReview !== undefined ? (
+            <button
+              type="button"
+              className="primary-button"
+              data-testid="store-upload-and-quote-btn"
+              disabled={busy || category.trim() === '' || selectedImages.length === 0 || imageValidationError !== null}
+              onClick={() => { onUploadAndQuoteContentReview({ category, files: selectedImages }) }}
+            >
+              提交资料并生成报价
+            </button>
+          ) : null}
           <button type="button" disabled={!canQuote} onClick={triggerQuote}>
             生成报价
           </button>
@@ -446,11 +562,18 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
     onSubmitAppeal,
     drafts = [],
     handoffs = [],
+    lockedDraftIds,
+    onRefreshDrafts,
     onHandoff,
     onCopyDraft,
     onExportDraft,
     onReplaceSafeDraft,
     onOpenDeliverables,
+    onMaterializeDeliverables,
+    onExportAuditXlsx,
+    occurrenceReplacements,
+    onApplyOccurrenceReplacement,
+    onConfirmOccurrenceReplacement,
   } = props
 
   const [appealDialogOpen, setAppealDialogOpen] = useState(false)
@@ -507,6 +630,15 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
           ) : (
             <p>{run.cancelRequested === true ? '正在取消运行并结算已完成部分…' : '工作流正在执行中…'}</p>
           )}
+          {run.unitRows !== undefined && run.unitRows.length > 0 ? (
+            <ul className="workspace-list" aria-label="逐图审核进度">
+              {run.unitRows.map((unit) => (
+                <li key={unit.unitId} className="ds1-num">
+                  {`#${String(unit.position)} · ${unit.filename} · ${unit.state}`}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {canCancelNow && onCancelRun !== undefined ? (
             <div className="page-tools">
               <button
@@ -540,19 +672,45 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
 
       {(run.state === 'delivered' || (run.state === 'cancelled' && run.deliverables.length > 0)) && run.deliverables.length > 0 ? (
         <ul className="sage-store-result__deliverables" aria-label="交付文件">
-          {run.deliverables.map((item) => (
-            <li key={item.kind} data-kind={item.kind}>
-              <span>{DELIVERABLE_LABELS[item.kind]}</span>
-              <span className="sage-store-result__filename">{item.filename}</span>
-              {item.url === null
-                ? <span>下载链接待核对</span>
-                : <a href={item.url} download={item.filename}>打开</a>}
-            </li>
-          ))}
+          {run.deliverables.map((item) => {
+            const wsFile = run.workspaceFiles?.find((f) => f.kind === item.kind || f.filename === item.filename)
+            return (
+              <li key={item.kind} data-kind={item.kind}>
+                <span>{DELIVERABLE_LABELS[item.kind]}</span>
+                <span className="sage-store-result__filename">{item.filename}</span>
+                {wsFile !== undefined ? (
+                  <small className="ds1-num" data-workspace-path={wsFile.relativePath}>
+                    {`已落入工作区：${wsFile.relativePath}`}
+                  </small>
+                ) : null}
+                {item.url === null
+                  ? (wsFile === undefined ? <span>下载链接待核对</span> : null)
+                  : <a href={item.url} download={item.filename}>打开</a>}
+              </li>
+            )
+          })}
         </ul>
       ) : null}
 
-      {run.state === 'delivered' && (onOpenDeliverables !== undefined || canAcceptNow || isAccepted) ? (
+      {run.state === 'delivered' && run.workspaceFiles !== undefined && run.workspaceFiles.length > 0 ? (
+        <p className="control-note ds1-num" data-testid="store-workspace-landed-files">
+          {`已同步至绑定工作区（${String(run.workspaceFiles.length)} 份）：${run.workspaceFiles.map((f) => f.relativePath).join('、')}`}
+        </p>
+      ) : null}
+
+      {(isContentReviewWorkflow(run.workflow ?? '') || (run.unitRows !== undefined && run.unitRows.length > 0))
+        && (run.state === 'delivered' || run.state === 'cancelled') ? (
+        <StoreContentReviewAuditCard
+          run={run}
+          busy={busy}
+          {...(occurrenceReplacements !== undefined ? { replacements: occurrenceReplacements } : {})}
+          {...(onExportAuditXlsx !== undefined ? { onExportAuditXlsx } : {})}
+          {...(onApplyOccurrenceReplacement !== undefined ? { onApplyReplacement: onApplyOccurrenceReplacement } : {})}
+          {...(onConfirmOccurrenceReplacement !== undefined ? { onConfirmReplacement: onConfirmOccurrenceReplacement } : {})}
+        />
+      ) : null}
+
+      {run.state === 'delivered' && (onOpenDeliverables !== undefined || onMaterializeDeliverables !== undefined || canAcceptNow || isAccepted) ? (
         <div className="page-tools">
           {isAccepted ? (
             <span className="wf-status-pill" data-status="live" data-testid="store-run-accepted-badge">
@@ -567,6 +725,17 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
               onClick={() => onAcceptRun(run.runId)}
             >
               确认验收
+            </button>
+          ) : null}
+          {onMaterializeDeliverables !== undefined ? (
+            <button
+              type="button"
+              className="text-button"
+              data-testid="store-sync-workspace-btn"
+              disabled={busy}
+              onClick={() => onMaterializeDeliverables(run.runId)}
+            >
+              同步至工作区
             </button>
           ) : null}
           {onOpenDeliverables !== undefined ? (
@@ -614,10 +783,22 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
 
       {handoffs.length === 0 ? null : (
         <div className="sage-store-result__handoffs">
-          <p>5 条后续动作 · 交给对应专家开新会话（本期只出草稿，不发店铺）</p>
+          <div className="ds1-quote-row">
+            <p>5 条后续动作 · 交给对应专家开新会话（本期只出草稿，不发店铺）</p>
+            <button
+              type="button"
+              className="text-button"
+              data-testid="store-refresh-drafts-btn"
+              disabled={busy}
+              onClick={() => { onRefreshDrafts?.(run.runId) }}
+            >
+              刷新复核状态
+            </button>
+          </div>
           <ul>
             {handoffs.map((handoff) => {
               const draft = drafts.find((item) => item.insightKey === handoff.key)
+              const unlocked = draft !== undefined && copyUnlocked(draft) && !(lockedDraftIds?.has(draft.draftId) ?? false)
               return (
                 <li key={handoff.key} className="sage-store-handoff" data-key={handoff.key}>
                   <span>{handoff.label}</span>
@@ -627,26 +808,31 @@ function RunResult(props: StoreRunPanelProps & { readonly run: StoreRunView }): 
                   {draft === undefined ? <span className="sage-store-handoff__state">{handoff.gated ? '尚未生成草稿' : '专家接力 · 免复核'}</span> : (
                     <>
                       <span className="sage-store-handoff__state" data-state={draft.state}>
-                        {draft.title} · {draft.state === 'reviewed_ready' ? '已通过律衡复核' : draft.state === 'lvh_reviewing' ? '律衡复核中' : '待律衡复核'}
+                        {draft.title} · {draft.state === 'reviewed_ready' && unlocked ? '已通过律衡复核' : draft.state === 'lvh_reviewing' ? '律衡复核中' : '待律衡复核'}
                       </span>
-                      <button type="button"
-                        className={copyUnlocked(draft) ? 'text-button' : 'plugin-uninstall-locked'}
-                        disabled={busy || !copyUnlocked(draft)}
-                        title={copyUnlocked(draft) ? undefined : '需合规专家「律衡」复核通过或替换为安全表达后方可复制'}
-                        onClick={() => { onCopyDraft?.(draft.draftId) }}>
+                      <button
+                        type="button"
+                        className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'}
+                        style={unlocked ? undefined : { opacity: 1 }}
+                        disabled={busy || !unlocked}
+                        title={unlocked ? undefined : DRAFT_LOCKED_TOOLTIP}
+                        aria-label={`复制草稿 ${draft.title}`}
+                        onClick={() => { onCopyDraft?.(draft.draftId) }}
+                      >
                         复制
                       </button>
                       <button
                         type="button"
-                        className={copyUnlocked(draft) ? 'text-button' : 'plugin-uninstall-locked'}
-                        disabled={busy || !copyUnlocked(draft)}
-                        title={copyUnlocked(draft) ? undefined : '需合规专家「律衡」复核通过或替换为安全表达后方可导出'}
+                        className={unlocked ? 'text-button' : 'ds1-solid-disabled plugin-uninstall-locked'}
+                        style={unlocked ? undefined : { opacity: 1 }}
+                        disabled={busy || !unlocked}
+                        title={unlocked ? undefined : DRAFT_LOCKED_TOOLTIP}
                         aria-label={`导出文件 ${draft.title}`}
                         onClick={() => { onExportDraft?.(draft.draftId, draft.title) }}
                       >
                         导出文件
                       </button>
-                      {!copyUnlocked(draft) && onReplaceSafeDraft !== undefined
+                      {!unlocked && onReplaceSafeDraft !== undefined
                         ? <button type="button" className="text-button" disabled={busy}
                           onClick={() => { onReplaceSafeDraft(draft.draftId) }}>一键替换为安全表达</button>
                         : null}

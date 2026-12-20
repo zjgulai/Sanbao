@@ -42,9 +42,32 @@ import {
   validateAccessReceiptReportRequest,
   verifyAndParsePulledAccessPlan,
 } from './desktop-store-access-plan.js'
+import {
+  buildStoreMultipartBody,
+  parseAccessPlanArtifactResponse,
+  parseStoreSummaryCsvLinks,
+  parseStoreUnitRows,
+  parseUploadedStoreFile,
+  validateStoreUploadBatch,
+  validateStoreUploadFile,
+  type DesktopStoreReviewItem,
+  type DesktopStoreSummaryCsvLinks,
+  type DesktopStoreUnitRow,
+  type DesktopStoreUploadFileInput,
+  type DesktopStoreUploadedFile,
+} from './store-files-and-deliverables.js'
+
+export type {
+  DesktopStoreReviewItem,
+  DesktopStoreSummaryCsvLinks,
+  DesktopStoreUnitRow,
+  DesktopStoreUploadFileInput,
+  DesktopStoreUploadedFile,
+}
 
 export const DESKTOP_STORE_TIMEOUT_MS = 10_000
 export const DESKTOP_STORE_MAX_BODY_BYTES = 256 * 1024
+const DESKTOP_STORE_MAX_ARTIFACT_BYTES = 4 * 1024 * 1024
 /** 55 成果 needs deliverable links; the list route has none, so at most this many recent
  *  delivered runs are re-read one by one. A bound keeps one page from becoming a fan-out. */
 const MAX_DELIVERABLE_RUNS = 5
@@ -82,6 +105,8 @@ export interface DesktopStoreRunSummary {
   readonly cancel_requested?: boolean; readonly accepted_at?: string | null
   readonly can_cancel?: boolean; readonly can_accept?: boolean; readonly can_appeal?: boolean
   readonly unit_rows_summary?: DesktopStoreUnitRowsSummary
+  readonly unit_rows?: readonly DesktopStoreUnitRow[]
+  readonly summary_csv?: DesktopStoreSummaryCsvLinks | null
   readonly appeal?: DesktopStoreAppealDetail | null
   readonly appeal_status?: DesktopStoreAppealStatus | null
 }
@@ -193,16 +218,31 @@ export interface DesktopStoreClient {
   readonly run: (runId: string) => Promise<DesktopStoreResult<DesktopStoreRunSummary>>
   readonly drafts: (runId: string) => Promise<DesktopStoreResult<DesktopStoreDrafts>>
   readonly act: (action: DesktopStoreAction) => Promise<DesktopStoreResult<unknown>>
+  readonly uploadFile: (input: DesktopStoreUploadFileInput) => Promise<DesktopStoreResult<DesktopStoreUploadedFile>>
+  readonly uploadFiles: (
+    files: readonly DesktopStoreUploadFileInput[],
+  ) => Promise<DesktopStoreResult<{ readonly files: readonly DesktopStoreUploadedFile[]; readonly fileIds: readonly string[] }>>
   readonly getAccessPlan: (
     planCode: string,
     options?: DesktopStoreAccessPlanCallOptions,
   ) => Promise<DesktopStoreResult<DesktopStoreAccessPlanPullResponse>>
+  readonly getAccessPlanArtifact: (
+    planCode: string,
+    slug: string,
+    options?: DesktopStoreAccessPlanCallOptions,
+  ) => Promise<DesktopStoreResult<{
+    readonly plan_code: string
+    readonly artifact_delivery: Readonly<Record<string, unknown>> | null
+    readonly bundle: Readonly<Record<string, unknown>>
+  }>>
   readonly reportAccessPlanReceipt: (
     planCode: string,
     receipt: AccessReceiptReportRequestWire,
     options?: { readonly billingAccountId?: string },
   ) => Promise<DesktopStoreResult<DesktopStoreAccessReceiptReportResponse>>
 }
+
+const ACCESS_PLAN_ARTIFACT_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u
 
 const RUN_ID = /^R[0-9A-Z]{9}$/u
 const QUOTE_ID = /^[0-9A-Z]{2,8}$/u
@@ -257,24 +297,13 @@ function parseAppealDetail(value: unknown): {
   }
 
   const appeal: DesktopStoreAppealDetail = {
-    number: value.number,
-    state: value.state,
-    units: value.units as readonly string[],
-    item: value.item,
-    reason: value.reason,
-    created_at: value.created_at as string | null,
-    decisions,
-    decision_reason: value.decision_reason,
-    decided_at: value.decided_at as string | null,
+    number: value.number, state: value.state, units: value.units as readonly string[],
+    item: value.item, reason: value.reason, created_at: value.created_at as string | null,
+    decisions, decision_reason: value.decision_reason, decided_at: value.decided_at as string | null,
     refund_credits: value.refund_credits,
   }
-  const hasUpheld = appeal.refund_credits > 0
-    || (decisions !== null && Object.values(decisions).some((verdict) => verdict === 'upheld'))
-  const status: DesktopStoreAppealStatus = appeal.state === 'open'
-    ? 'appealing'
-    : hasUpheld
-      ? 'appeal_approved'
-      : 'appeal_rejected'
+  const hasUpheld = appeal.refund_credits > 0 || (decisions !== null && Object.values(decisions).some((v) => v === 'upheld'))
+  const status: DesktopStoreAppealStatus = appeal.state === 'open' ? 'appealing' : hasUpheld ? 'appeal_approved' : 'appeal_rejected'
   return { appeal, status }
 }
 
@@ -340,11 +369,17 @@ function parseRun(value: unknown): DesktopStoreRunSummary | null {
   if (value.can_appeal !== undefined && typeof value.can_appeal !== 'boolean') return null
 
   let unitRowsSummary: DesktopStoreUnitRowsSummary | undefined
+  let unitRows: readonly DesktopStoreUnitRow[] | undefined
   if (value.unit_rows !== undefined) {
     const summary = parseUnitRowsSummary(value.unit_rows)
-    if (summary === null) return null
+    const rows = parseStoreUnitRows(value.unit_rows)
+    if (summary === null || rows === null) return null
     unitRowsSummary = summary
+    unitRows = rows
   }
+  const summaryCsv = value.summary_csv !== undefined && value.summary_csv !== null
+    ? parseStoreSummaryCsvLinks(value.summary_csv)
+    : undefined
 
   let hasAppealKey = false
   let appeal: DesktopStoreAppealDetail | null = null
@@ -365,22 +400,14 @@ function parseRun(value: unknown): DesktopStoreRunSummary | null {
   const releasedCredits = isTerminal && maxCredits !== undefined && reserved !== undefined
     ? Math.max(0, maxCredits - reserved - value.charged)
     : undefined
-  const deliveredUnits = unitRowsSummary !== undefined
-    ? unitRowsSummary.delivered
-    : (value.billable_units as number | undefined)
+  const deliveredUnits = unitRowsSummary !== undefined ? unitRowsSummary.delivered : (value.billable_units as number | undefined)
 
   return {
-    run_id: value.run_id,
-    workflow: value.workflow,
-    workflow_name_zh: value.workflow_name_zh,
-    state: value.state,
-    sample_size: value.sample_size as number | null,
+    run_id: value.run_id, workflow: value.workflow, workflow_name_zh: value.workflow_name_zh,
+    state: value.state, sample_size: value.sample_size as number | null,
     sample_tier: sampleTier as (typeof TIERS)[number] | null,
-    failure_code: value.failure_code,
-    charged: value.charged,
-    beta: value.beta,
-    appeal_deadline: value.appeal_deadline as string | null,
-    finished_at: value.finished_at as string | null,
+    failure_code: value.failure_code, charged: value.charged, beta: value.beta,
+    appeal_deadline: value.appeal_deadline as string | null, finished_at: value.finished_at as string | null,
     deliverables,
     ...(progress === undefined ? {} : { progress }),
     ...(value.units === undefined ? {} : { units: value.units }),
@@ -400,6 +427,8 @@ function parseRun(value: unknown): DesktopStoreRunSummary | null {
     ...(value.can_accept === undefined ? {} : { can_accept: value.can_accept }),
     ...(value.can_appeal === undefined ? {} : { can_appeal: value.can_appeal }),
     ...(unitRowsSummary === undefined ? {} : { unit_rows_summary: unitRowsSummary }),
+    ...(unitRows === undefined ? {} : { unit_rows: unitRows }),
+    ...(summaryCsv === undefined ? {} : { summary_csv: summaryCsv }),
     ...(hasAppealKey ? { appeal, appeal_status: appealStatus } : {}),
   }
 }
@@ -474,8 +503,7 @@ function parseQuote(value: unknown): DesktopStoreQuote | null {
   }
 
   return {
-    quote_id: value.quote_id,
-    workflow: value.workflow,
+    quote_id: value.quote_id, workflow: value.workflow,
     ...(value.category === undefined ? {} : { category: value.category }),
     ...(value.units === undefined ? {} : { units: value.units }),
     unit_price: value.unit_price,
@@ -491,8 +519,7 @@ function parseQuote(value: unknown): DesktopStoreQuote | null {
     ...(value.needs_confirm === undefined ? {} : { needs_confirm: value.needs_confirm }),
     ...(value.confirm_url === undefined ? {} : { confirm_url: value.confirm_url as string | null }),
     ...(funding === undefined ? {} : { funding }),
-    summary: value.summary,
-    blocked,
+    summary: value.summary, blocked,
     ...(blockReason === null ? {} : { block_reason: blockReason }),
   }
 }
@@ -525,16 +552,13 @@ export function parseDesktopStoreAccounts(value: unknown): DesktopStoreAccounts 
     if (!isRecord(raw) || !text(raw.id) || !UUID.test(raw.id)) return null
     if (typeof raw.name !== 'string' || typeof raw.role !== 'string') return null
     if (raw.kind !== undefined && typeof raw.kind !== 'string') return null
-    const status = raw.status === 'active' || raw.status === 'disabled' || raw.status === 'expired' || raw.status === 'frozen'
-      ? raw.status
-      : undefined
+    const status = raw.status === 'active' || raw.status === 'disabled' || raw.status === 'expired' || raw.status === 'frozen' ? raw.status : undefined
+    const displayName = typeof raw.display_name === 'string' ? raw.display_name : typeof raw.displayName === 'string' ? raw.displayName : undefined
+    const planLabel = typeof raw.plan_label === 'string' ? raw.plan_label : typeof raw.planLabel === 'string' ? raw.planLabel : undefined
     accounts.push({
-      id: raw.id,
-      name: raw.name,
-      kind: raw.kind ?? '',
-      role: raw.role,
-      ...(typeof raw.display_name === 'string' ? { displayName: raw.display_name } : typeof raw.displayName === 'string' ? { displayName: raw.displayName } : {}),
-      ...(typeof raw.plan_label === 'string' ? { planLabel: raw.plan_label } : typeof raw.planLabel === 'string' ? { planLabel: raw.planLabel } : {}),
+      id: raw.id, name: raw.name, kind: raw.kind ?? '', role: raw.role,
+      ...(displayName === undefined ? {} : { displayName }),
+      ...(planLabel === undefined ? {} : { planLabel }),
       ...(typeof raw.available_credits === 'number' || raw.available_credits === null ? { availableCredits: raw.available_credits } : {}),
       ...(typeof raw.cycle_quota_credits === 'number' || raw.cycle_quota_credits === null ? { cycleQuotaCredits: raw.cycle_quota_credits } : {}),
       ...(status === undefined ? {} : { status }),
@@ -550,8 +574,7 @@ function parseWorkflowCatalog(value: unknown): DesktopStoreWorkflowCatalog | nul
   if (value.product_updates !== null && value.product_updates !== undefined && typeof value.product_updates !== 'boolean') return null
   const items: DesktopStoreWorkflowCatalogWireItem[] = []
   for (const raw of value.items) {
-    if (!isRecord(raw) || !text(raw.slug) || !WORKFLOW_SLUG.test(raw.slug)) return null
-    if (!oneOf(raw.status, ['listed', 'preparing'] as const)) return null
+    if (!isRecord(raw) || !text(raw.slug) || !WORKFLOW_SLUG.test(raw.slug) || !oneOf(raw.status, ['listed', 'preparing'] as const)) return null
     if (typeof raw.name_zh !== 'string' || typeof raw.name_en !== 'string' || typeof raw.runnable !== 'boolean') return null
     if (raw.unit_price !== null && !nonNegInt(raw.unit_price)) return null
     if (raw.trial_available !== undefined && typeof raw.trial_available !== 'boolean') return null
@@ -561,36 +584,23 @@ function parseWorkflowCatalog(value: unknown): DesktopStoreWorkflowCatalog | nul
       signup = { notify: raw.signup.notify, created_at: raw.signup.created_at }
     }
     items.push({
-      slug: raw.slug,
-      uiSlug: toDesktopCatalogWorkflowSlug(raw.slug),
-      status: raw.status,
-      name_zh: raw.name_zh,
-      name_en: raw.name_en,
-      runnable: raw.runnable,
+      slug: raw.slug, uiSlug: toDesktopCatalogWorkflowSlug(raw.slug), status: raw.status,
+      name_zh: raw.name_zh, name_en: raw.name_en, runnable: raw.runnable,
       unit_price: raw.unit_price as number | null,
       ...(raw.trial_available === undefined ? {} : { trial_available: raw.trial_available }),
       signup,
     })
   }
   return {
-    authenticated: value.authenticated,
-    account_id: value.account_id as string | null,
+    authenticated: value.authenticated, account_id: value.account_id as string | null,
     product_updates: value.product_updates === undefined ? null : (value.product_updates as boolean | null),
     items,
   }
 }
 
 function parseSignupReceipt(value: unknown): DesktopStoreSignupWireReceipt | null {
-  if (!isRecord(value) || !text(value.workflow) || typeof value.notify !== 'boolean' || !text(value.created_at) || typeof value.created !== 'boolean') {
-    return null
-  }
-  return {
-    workflow: value.workflow,
-    uiSlug: toDesktopCatalogWorkflowSlug(value.workflow),
-    notify: value.notify,
-    created_at: value.created_at,
-    created: value.created,
-  }
+  if (!isRecord(value) || !text(value.workflow) || typeof value.notify !== 'boolean' || !text(value.created_at) || typeof value.created !== 'boolean') return null
+  return { workflow: value.workflow, uiSlug: toDesktopCatalogWorkflowSlug(value.workflow), notify: value.notify, created_at: value.created_at, created: value.created }
 }
 
 function parseDraftExport(value: unknown): DesktopStoreDraftExport | null {
@@ -641,49 +651,39 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
 
   async function send<T>(
     path: string,
-    init: { readonly method: 'GET' | 'POST'; readonly body?: unknown; readonly extraHeaders?: Readonly<Record<string, string>> },
+    init: {
+      readonly method: 'GET' | 'POST'
+      readonly body?: unknown
+      readonly rawBody?: Uint8Array
+      readonly extraHeaders?: Readonly<Record<string, string>>
+      readonly maxBodyBytes?: number
+    },
     parse: (body: unknown) => T | null,
     token: string,
     generation: number,
     account: string | null,
   ): Promise<DesktopStoreResult<T>> {
-    const headers: Record<string, string> = {
-      accept: 'application/json',
-      authorization: `Bearer ${token}`,
-      ...(init.extraHeaders ?? {}),
-    }
+    const headers: Record<string, string> = { accept: 'application/json', authorization: `Bearer ${token}`, ...(init.extraHeaders ?? {}) }
     if (account !== null) headers['x-billing-account'] = account
-    if (init.body !== undefined) headers['content-type'] = 'application/json'
+    if (init.body !== undefined && init.rawBody === undefined) headers['content-type'] = 'application/json'
     let response: Response
     let raw: string | 'too-large'
     try {
+      const wireBody = init.rawBody !== undefined ? init.rawBody : init.body !== undefined ? JSON.stringify(init.body) : undefined
+      const signal = deps.signal === undefined ? AbortSignal.timeout(timeoutMs) : AbortSignal.any([deps.signal, AbortSignal.timeout(timeoutMs)])
       response = await fetchImpl(`${base}${path}`, {
-        method: init.method,
-        redirect: 'manual',
-        credentials: 'omit',
-        headers,
-        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-        signal: deps.signal === undefined
-          ? AbortSignal.timeout(timeoutMs)
-          : AbortSignal.any([deps.signal, AbortSignal.timeout(timeoutMs)]),
+        method: init.method, redirect: 'manual', credentials: 'omit', headers,
+        ...(wireBody === undefined ? {} : { body: wireBody as BodyInit }), signal,
       })
-      raw = await readBoundedCloudBody(response, DESKTOP_STORE_MAX_BODY_BYTES)
-    } catch {
-      return refused('cloud-unreachable')
-    }
+      raw = await readBoundedCloudBody(response, init.maxBodyBytes ?? DESKTOP_STORE_MAX_BODY_BYTES)
+    } catch { return refused('cloud-unreachable') }
     if (deps.rootGeneration() !== generation) return refused('cloud-generation-stale')
     if (raw === 'too-large') return refused('cloud-response-too-large')
-    const retryAfter = response.status === 429
-      ? parseRetryAfterSeconds(response.headers.get('retry-after'), deps.nowMs?.())
-      : null
+    const retryAfter = response.status === 429 ? parseRetryAfterSeconds(response.headers.get('retry-after'), deps.nowMs?.()) : null
     let body: unknown
-    try {
-      body = JSON.parse(raw)
-    } catch {
+    try { body = JSON.parse(raw) } catch {
       if (response.status >= 500 || response.status === 429) {
-        return retryAfter === null
-          ? refused(`store-http-${String(response.status)}`)
-          : refused(`store-http-${String(response.status)}`, retryAfter)
+        return retryAfter === null ? refused(`store-http-${String(response.status)}`) : refused(`store-http-${String(response.status)}`, retryAfter)
       }
       return refused('cloud-response-invalid')
     }
@@ -724,121 +724,129 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
     return resolveAccount()
   }
 
+  async function prepareScopedTarget(overrideAccountId?: string): Promise<
+    | { readonly ok: true; readonly token: string; readonly generation: number; readonly accountId: string }
+    | { readonly ok: false; readonly code: string }
+  > {
+    const originCheck = assertControlledStoreOrigin(base)
+    if (!originCheck.ok) return { ok: false, code: originCheck.code }
+    const token = deps.accessToken()
+    if (token === null || token === '') return { ok: false, code: 'cloud-signed-out' }
+    if (!bearerTokenAllowsDesktopStoreScope(token)) return { ok: false, code: 'desktop-token-scope-denied' }
+    const generation = deps.rootGeneration()
+    if (generation === null) return { ok: false, code: 'cloud-root-closed' }
+    const account = await resolveTargetAccount(overrideAccountId)
+    return 'code' in account ? { ok: false, code: account.code } : { ok: true, token, generation, accountId: account.id }
+  }
+
+  const parseEnvelopeRun = (body: unknown): DesktopStoreRunSummary | null => (isRecord(body) ? parseRun(body.run) : null)
+
   return {
     accounts: () => call('/api/desktop/store/accounts', { method: 'GET' }, parseDesktopStoreAccounts, 'none'),
     workflows: () => call('/api/desktop/store/workflows', { method: 'GET' }, parseWorkflowCatalog, 'optional'),
     signup: (input) => {
       const canonical = canonicalizeStoreWorkflowSlug(input.workflow)
       if (!WORKFLOW_SLUG.test(canonical)) return Promise.resolve(refused('cloud-request-invalid'))
-      return call(
-        '/api/desktop/store/signups',
-        { method: 'POST', body: { workflow: canonical, notify: input.notify ?? true } },
-        parseSignupReceipt,
-        'required',
-      )
+      return call('/api/desktop/store/signups', { method: 'POST', body: { workflow: canonical, notify: input.notify ?? true } }, parseSignupReceipt, 'required')
     },
     runs: async () => {
-      const listed = await call(
-        '/api/desktop/store/runs?offset=0',
-        { method: 'GET' },
-        (body) => {
-          if (!isRecord(body) || !Array.isArray(body.items)) return null
-          const runs: DesktopStoreRunSummary[] = []
-          for (const raw of body.items) {
-            const run = parseRun(raw)
-            if (run === null) return null
-            runs.push(run)
-          }
-          return runs
-        },
-        'required',
-      )
+      const listed = await call('/api/desktop/store/runs?offset=0', { method: 'GET' }, (body) => {
+        if (!isRecord(body) || !Array.isArray(body.items)) return null
+        const runs: DesktopStoreRunSummary[] = []
+        for (const raw of body.items) {
+          const run = parseRun(raw)
+          if (run === null) return null
+          runs.push(run)
+        }
+        return runs
+      }, 'required')
       if (listed.state !== 'read') return listed
-      const targets = listed.data
-        .filter((run) => run.state === 'delivered' && run.workflow === 'user-sentiment-analysis')
-        .slice(0, MAX_DELIVERABLE_RUNS)
+      const targets = new Set(
+        listed.data
+          .filter((r) => r.state === 'delivered' && (r.workflow === 'user-sentiment-analysis' || r.workflow === 'content-review'))
+          .slice(0, MAX_DELIVERABLE_RUNS)
+          .map((r) => r.run_id),
+      )
       const detailed: DesktopStoreRunSummary[] = []
       for (const run of listed.data) {
-        const target = targets.find((item) => item.run_id === run.run_id)
-        if (target === undefined) { detailed.push(run); continue }
-        const detail = await call(`/api/desktop/store/runs/${run.run_id}`, { method: 'GET' }, (body) => {
-          if (!isRecord(body)) return null
-          return parseRun(body.run)
-        }, 'required')
+        if (!targets.has(run.run_id)) { detailed.push(run); continue }
+        const detail = await call(`/api/desktop/store/runs/${run.run_id}`, { method: 'GET' }, parseEnvelopeRun, 'required')
         detailed.push(detail.state === 'read' ? detail.data : run)
       }
       return { state: 'read', data: detailed }
     },
     run: (runId) => RUN_ID.test(runId)
-      ? call(`/api/desktop/store/runs/${runId}`, { method: 'GET' }, (body) => {
-          if (!isRecord(body)) return null
-          return parseRun(body.run)
-        }, 'required')
+      ? call(`/api/desktop/store/runs/${runId}`, { method: 'GET' }, parseEnvelopeRun, 'required')
       : Promise.resolve(refused('cloud-request-invalid')),
     drafts: (runId) => RUN_ID.test(runId)
       ? call(`/api/desktop/store/runs/${runId}/drafts`, { method: 'GET' }, parseDrafts, 'required')
       : Promise.resolve(refused('cloud-request-invalid')),
     act: (action) => {
       const target = actionBinding(action)
-      if (target === null) return Promise.resolve(refused('cloud-request-invalid'))
-      return call(target.path, { method: 'POST', body: target.body }, target.parse, 'required')
+      return target === null ? Promise.resolve(refused('cloud-request-invalid')) : call(target.path, { method: 'POST', body: target.body }, target.parse, 'required')
+    },
+    uploadFile: async (input) => {
+      const checked = validateStoreUploadFile(input)
+      if (!checked.ok) return refused(checked.code)
+      const token = deps.accessToken()
+      if (token === null || token === '') return refused('cloud-signed-out')
+      const generation = deps.rootGeneration()
+      if (generation === null) return refused('cloud-root-closed')
+      const account = await resolveAccount()
+      if ('code' in account) return refused(account.code)
+      const mp = buildStoreMultipartBody(checked)
+      return send('/api/desktop/store/files', { method: 'POST', rawBody: mp.body, extraHeaders: { 'content-type': mp.contentTypeHeader } }, parseUploadedStoreFile, token, generation, account.id)
+    },
+    uploadFiles: async (files) => {
+      const batch = validateStoreUploadBatch(files)
+      if (!batch.ok) return refused(batch.code)
+      const token = deps.accessToken()
+      if (token === null || token === '') return refused('cloud-signed-out')
+      const generation = deps.rootGeneration()
+      if (generation === null) return refused('cloud-root-closed')
+      const account = await resolveAccount()
+      if ('code' in account) return refused(account.code)
+      const uploaded: DesktopStoreUploadedFile[] = []
+      for (const item of batch.items) {
+        const mp = buildStoreMultipartBody(item)
+        const outcome = await send('/api/desktop/store/files', { method: 'POST', rawBody: mp.body, extraHeaders: { 'content-type': mp.contentTypeHeader } }, parseUploadedStoreFile, token, generation, account.id)
+        if (outcome.state !== 'read') return outcome
+        uploaded.push(outcome.data)
+      }
+      return { state: 'read', data: { files: uploaded, fileIds: uploaded.map((f) => f.id) } }
     },
     getAccessPlan: async (planCode, options) => {
       if (!ACCESS_PLAN_CODE_RE.test(planCode)) return refused('cloud-request-invalid')
-      const originCheck = assertControlledStoreOrigin(base)
-      if (!originCheck.ok) return refused(originCheck.code)
-      const token = deps.accessToken()
-      if (token === null || token === '') return refused('cloud-signed-out')
-      if (!bearerTokenAllowsDesktopStoreScope(token)) return refused('desktop-token-scope-denied')
-      const generation = deps.rootGeneration()
-      if (generation === null) return refused('cloud-root-closed')
-      const account = await resolveTargetAccount(options?.billingAccountId)
-      if ('code' in account) return refused(account.code)
-      const rawOutcome = await send(
-        `/api/desktop/store/access-plans/${planCode}`,
-        { method: 'GET' },
-        (body) => (isRecord(body) ? body : null),
-        token,
-        generation,
-        account.id,
-      )
+      const auth = await prepareScopedTarget(options?.billingAccountId)
+      if (!auth.ok) return refused(auth.code)
+      const rawOutcome = await send(`/api/desktop/store/access-plans/${planCode}`, { method: 'GET' }, (b) => (isRecord(b) ? b : null), auth.token, auth.generation, auth.accountId)
       if (rawOutcome.state !== 'read') return rawOutcome
       const now = options?.nowMs ?? deps.nowMs?.()
-      return verifyAndParsePulledAccessPlan(rawOutcome.data, {
-        requestedPlanCode: planCode,
-        expectedAccountId: account.id,
-        ...(now === undefined ? {} : { nowMs: now }),
-      })
+      return verifyAndParsePulledAccessPlan(rawOutcome.data, { requestedPlanCode: planCode, expectedAccountId: auth.accountId, ...(now === undefined ? {} : { nowMs: now }) })
+    },
+    getAccessPlanArtifact: async (planCode, slug, options) => {
+      if (!ACCESS_PLAN_CODE_RE.test(planCode) || !ACCESS_PLAN_ARTIFACT_SLUG_RE.test(slug)) return refused('cloud-request-invalid')
+      const auth = await prepareScopedTarget(options?.billingAccountId)
+      if (!auth.ok) return refused(auth.code)
+      return send(
+        `/api/desktop/store/access-plans/${planCode}/artifacts/${encodeURIComponent(slug)}`,
+        { method: 'GET', maxBodyBytes: DESKTOP_STORE_MAX_ARTIFACT_BYTES },
+        (body) => parseAccessPlanArtifactResponse(planCode, body),
+        auth.token, auth.generation, auth.accountId,
+      )
     },
     reportAccessPlanReceipt: async (planCode, receipt, options) => {
       if (!ACCESS_PLAN_CODE_RE.test(planCode)) return refused('cloud-request-invalid')
-      const originCheck = assertControlledStoreOrigin(base)
-      if (!originCheck.ok) return refused(originCheck.code)
       const validated = validateAccessReceiptReportRequest(receipt)
       if (validated === null) return refused('cloud-request-invalid')
-      const token = deps.accessToken()
-      if (token === null || token === '') return refused('cloud-signed-out')
-      if (!bearerTokenAllowsDesktopStoreScope(token)) return refused('desktop-token-scope-denied')
-      const generation = deps.rootGeneration()
-      if (generation === null) return refused('cloud-root-closed')
-      const account = await resolveTargetAccount(options?.billingAccountId)
-      if ('code' in account) return refused(account.code)
+      const auth = await prepareScopedTarget(options?.billingAccountId)
+      if (!auth.ok) return refused(auth.code)
       const outcome = await send(
         `/api/desktop/store/access-plans/${planCode}/receipt`,
-        {
-          method: 'POST',
-          body: validated,
-          extraHeaders: { 'idempotency-key': validated.idempotency_key },
-        },
-        parseDesktopAccessReceiptReportResponse,
-        token,
-        generation,
-        account.id,
+        { method: 'POST', body: validated, extraHeaders: { 'idempotency-key': validated.idempotency_key } },
+        parseDesktopAccessReceiptReportResponse, auth.token, auth.generation, auth.accountId,
       )
-      if (outcome.state === 'read' && outcome.data.plan_code !== planCode) {
-        return refused('cloud-response-invalid')
-      }
-      return outcome
+      return outcome.state === 'read' && outcome.data.plan_code !== planCode ? refused('cloud-response-invalid') : outcome
     },
   }
 }
@@ -847,9 +855,7 @@ export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopS
 function buildQuoteWirePayload(action: CloudCommerceStoreQuoteAction): Record<string, unknown> | null {
   const workflow = canonicalizeStoreWorkflowSlug(action.workflow ?? 'user-sentiment-analysis')
   if (!WORKFLOW_SLUG.test(workflow)) return null
-  const lang = action.lang === 'en' ? 'en' : 'zh'
-  const wire: Record<string, unknown> = { workflow, lang }
-
+  const wire: Record<string, unknown> = { workflow, lang: action.lang === 'en' ? 'en' : 'zh' }
   if (action.productRef !== undefined) {
     const ref = action.productRef.trim()
     if (ref === '' || ref.length > 512) return null
@@ -857,120 +863,75 @@ function buildQuoteWirePayload(action: CloudCommerceStoreQuoteAction): Record<st
   } else if (workflow === 'user-sentiment-analysis' || workflow === 'voc-nps-estimation') {
     return null
   }
-
   if (action.days !== undefined) {
     if (action.days !== 30 && action.days !== 90) return null
-    if (workflow === 'data-collect') {
-      wire.days = action.days
-    } else {
-      wire.review_window_days = action.days
-    }
+    wire[workflow === 'data-collect' ? 'days' : 'review_window_days'] = action.days
   }
-
   if (action.category !== undefined) {
     const category = action.category.trim()
     if (category === '' || category.length > 120) return null
     wire.category = category
   }
-
   if (action.fileIds !== undefined) {
     if (action.fileIds.length === 0 || action.fileIds.length > MAX_UNITS) return null
     wire.file_ids = action.fileIds.map((id) => id.trim())
   }
-
   if (action.diagnosisInput !== undefined) {
     if (!isRecord(action.diagnosisInput)) return null
     wire.diagnosis_input = action.diagnosisInput
   }
-
   if (action.maxRecords !== undefined) {
     if (!Number.isSafeInteger(action.maxRecords) || action.maxRecords < 1 || action.maxRecords > 500) return null
     wire.max_records = action.maxRecords
   }
-
   if (action.query !== undefined) {
     const query = action.query.trim()
     if (query === '' || query.length > 200) return null
     wire.query = query
   }
-
   if (action.platform !== undefined) {
     const platform = action.platform.trim()
     if (platform === '' || platform.length > 40) return null
     wire.platform = platform
   }
-
   if (action.categoryScope !== undefined) {
     const categoryScope = action.categoryScope.trim()
     if (categoryScope === '' || categoryScope.length > 200) return null
     wire.category_scope = categoryScope
   }
-
   if (action.competitorRefs !== undefined) {
     if (action.competitorRefs.length > 5) return null
     wire.competitor_refs = action.competitorRefs.map((ref) => ref.trim())
   }
-
   return wire
 }
 
 /** A typed action never carries a URL, token or account selector; account stays in main memory. */
-function actionBinding(action: DesktopStoreAction): {
-  readonly path: string
-  readonly body: unknown
-  readonly parse: (body: unknown) => unknown
-} | null {
+function actionBinding(action: DesktopStoreAction): { readonly path: string; readonly body: unknown; readonly parse: (body: unknown) => unknown } | null {
   if (action.action === 'store-estimate') {
     if (action.productRef.trim() === '' || action.productRef.length > 512) return null
-    return {
-      path: '/api/desktop/store/sentiment/estimate',
-      body: { product_ref: action.productRef.trim(), review_window_days: action.days },
-      parse: (body) => (isRecord(body) ? parseEstimate(body.estimate) : null),
-    }
+    return { path: '/api/desktop/store/sentiment/estimate', body: { product_ref: action.productRef.trim(), review_window_days: action.days }, parse: (b) => (isRecord(b) ? parseEstimate(b.estimate) : null) }
   }
   if (action.action === 'store-quote') {
     const wire = buildQuoteWirePayload(action)
-    if (wire === null) return null
-    return {
-      path: '/api/desktop/store/quotes',
-      body: wire,
-      parse: (body) => (isRecord(body) ? parseQuote(body.quote) : null),
-    }
+    return wire === null ? null : { path: '/api/desktop/store/quotes', body: wire, parse: (b) => (isRecord(b) ? parseQuote(b.quote) : null) }
   }
   if (action.action === 'store-start') {
-    if (!QUOTE_ID.test(action.quoteId)) return null
-    return {
-      path: '/api/desktop/store/runs',
-      body: { quote_id: action.quoteId },
-      parse: (body) => (isRecord(body) ? parseRun(body.run) : null),
-    }
+    return QUOTE_ID.test(action.quoteId) ? { path: '/api/desktop/store/runs', body: { quote_id: action.quoteId }, parse: (b) => (isRecord(b) ? parseRun(b.run) : null) } : null
   }
   if (action.action === 'store-cancel') {
-    if (!RUN_ID.test(action.runId)) return null
-    return {
-      path: `/api/desktop/store/runs/${action.runId}/cancel`,
-      body: {},
-      parse: (body) => (isRecord(body) ? parseRun(body.run) : null),
-    }
+    return RUN_ID.test(action.runId) ? { path: `/api/desktop/store/runs/${action.runId}/cancel`, body: {}, parse: (b) => (isRecord(b) ? parseRun(b.run) : null) } : null
   }
   if (action.action === 'store-accept') {
-    if (!RUN_ID.test(action.runId)) return null
-    return {
-      path: `/api/desktop/store/runs/${action.runId}/accept`,
-      body: {},
-      parse: (body) => (isRecord(body) ? parseRun(body.run) : null),
-    }
+    return RUN_ID.test(action.runId) ? { path: `/api/desktop/store/runs/${action.runId}/accept`, body: {}, parse: (b) => (isRecord(b) ? parseRun(b.run) : null) } : null
   }
   if (action.action === 'store-appeal') {
     const reason = action.reason.trim()
-    if (!RUN_ID.test(action.runId) || reason === '' || reason.length > STORE_APPEAL_MAX_REASON_LENGTH) return null
-    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(reason)) return null
+    if (!RUN_ID.test(action.runId) || reason === '' || reason.length > STORE_APPEAL_MAX_REASON_LENGTH || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(reason)) return null
     let item: string | undefined
     if (action.item !== undefined) {
       const trimmedItem = action.item.trim()
-      if (trimmedItem.length > STORE_APPEAL_MAX_ITEM_LENGTH || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(trimmedItem)) {
-        return null
-      }
+      if (trimmedItem.length > STORE_APPEAL_MAX_ITEM_LENGTH || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(trimmedItem)) return null
       if (trimmedItem !== '') item = trimmedItem
     }
     let units: readonly string[] | undefined
@@ -981,18 +942,10 @@ function actionBinding(action: DesktopStoreAction): {
     }
     return {
       path: `/api/desktop/store/runs/${action.runId}/appeal`,
-      body: {
-        reason,
-        ...(item === undefined ? {} : { item }),
-        ...(units === undefined ? {} : { units }),
-      },
-      parse: (body) => (isRecord(body) ? parseRun(body.run) : null),
+      body: { reason, ...(item === undefined ? {} : { item }), ...(units === undefined ? {} : { units }) },
+      parse: (b) => (isRecord(b) ? parseRun(b.run) : null),
     }
   }
   if (!UUID.test(action.draftId)) return null
-  return {
-    path: `/api/desktop/store/drafts/${action.draftId}/${action.format}`,
-    body: {},
-    parse: parseDraftExport,
-  }
+  return { path: `/api/desktop/store/drafts/${action.draftId}/${action.format}`, body: {}, parse: parseDraftExport }
 }

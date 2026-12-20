@@ -80,4 +80,30 @@ describe('T-W4-02-WIRE 55 成果 cloud deliverables', () => {
     expect(container.textContent).toContain('还没有云端工作流交付')
     expect(container.querySelector('[data-reason]')).toBeNull()
   })
+
+  it('projects materialized workspace paths and audit_xlsx deliverables in 54 成果', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      state: 'read',
+      data: [{
+        run_id: 'R987654321',
+        workflow: 'content-review',
+        workflow_name_zh: '商品内容合规预审',
+        state: 'delivered',
+        finished_at: '2026-12-21T02:00:00Z',
+        deliverables: [{ kind: 'audit_xlsx', filename: 'audit-summary-R987654321.xlsx', size: 3096, url: null }],
+        workspace_files: [{
+          artifact_id: 'store-R987654321-audit-xlsx',
+          kind: 'audit_xlsx',
+          filename: 'audit-summary-R987654321.xlsx',
+          relative_path: 'deliverables/R987654321/audit-summary-R987654321.xlsx',
+          size: 3096,
+          sha256: 'b'.repeat(64),
+        }],
+      }],
+    })))
+    const container = await render()
+    expect(container.textContent).toContain('Excel 审核汇总表')
+    expect(container.textContent).toContain('deliverables/R987654321/audit-summary-R987654321.xlsx')
+    expect(container.textContent).not.toContain('查看执行台账')
+  })
 })

@@ -64,6 +64,22 @@ describe('cloud commerce sealed route', () => {
       { action: 'store-accept', runId: 'R123456789' },
       { action: 'store-appeal', runId: 'R123456789', reason: '样本与报告不一致', item: '结果偏差', units: ['1'] },
       { action: 'store-draft-export', draftId: '12345678-1234-1234-1234-123456789abc', format: 'copy' },
+      { action: 'store-upload-file', filename: 'item-1.png', base64Data: 'iVBORw0KGgo=', purpose: 'input' },
+      { action: 'store-upload-chunk', transferId: 'up-1001', filename: 'item-1.png', chunkIndex: 0, totalChunks: 2, base64Chunk: 'iVBORw0KGgo=', purpose: 'input' },
+      { action: 'store-upload-files', filePaths: ['/tmp/item-1.png'] },
+      { action: 'store-parse-review-sample', filename: 'reviews.csv', days: 90, base64Data: 'cmV2aWV3X2lkLHRleHQK' },
+      { action: 'store-materialize-deliverables', runId: 'R123456789' },
+      { action: 'store-export-audit-xlsx', runId: 'R123456789' },
+      {
+        action: 'store-apply-review-replacement',
+        runId: 'R123456789',
+        proposalId: 'u1-1',
+        filePath: 'listing.md',
+        revisionId: 'rev-112233445566',
+        replacementText: '支持日常清洁护理',
+        occurrenceRefs: [{ filePath: 'listing.md', revisionId: 'rev-112233445566', startLine: 1, endLine: 1, exactQuote: '100% 医疗级无菌' }],
+      },
+      { action: 'store-confirm-review-replacement', draftId: 'ed-1234567890abcdef', expectedRevisionId: 'rev-112233445566' },
       { action: 'knowledge-validate-range', baseId: '12345678-1234-1234-1234-123456789abc',
         connectionId: '12345678-1234-1234-1234-123456789abc', rangeMode: 'entire_connection', containerRefs: [] },
       { action: 'knowledge-query-preview', baseId: '12345678-1234-1234-1234-123456789abc', query: '退货' },
@@ -91,6 +107,9 @@ describe('cloud commerce sealed route', () => {
       { action: 'store-appeal', runId: 'R123456789', reason: '原因', item: '字'.repeat(21) },
       { action: 'store-draft-export', draftId: '../../x', format: 'copy' },
       { action: 'store-draft-export', draftId: '12345678-1234-1234-1234-123456789abc', format: 'delete' },
+      { action: 'store-upload-files', filePaths: [] },
+      { action: 'store-upload-files', filePaths: Array.from({ length: 21 }, (_, idx) => `/tmp/p-${String(idx)}.png`) },
+      { action: 'store-apply-review-replacement', runId: 'R123456789', proposalId: 'p1', filePath: 'a.md', revisionId: 'rev-1', replacementText: 'x', occurrenceRefs: [] },
       { action: 'knowledge-validate-range', baseId: '12345678-1234-1234-1234-123456789abc',
         connectionId: '12345678-1234-1234-1234-123456789abc', rangeMode: 'scoped_containers', containerRefs: [] },
       { action: 'knowledge-query-preview', baseId: '12345678-1234-1234-1234-123456789abc', query: '' },
@@ -109,7 +128,7 @@ describe('cloud commerce sealed route', () => {
     for (const [query, method, body] of [
       ['?resource=account', 'GET', undefined],
       ['', 'POST', { action: 'open-website' }],
-      ['', 'POST', { action: 'store-estimate', productRef: 'B08C1W5N87', days: 90 }],
+      ['', 'POST', { action: 'store-estimate', productRef: 'SYN0000101', days: 90 }],
     ] as const) {
       expect(await (await call(query, method, body, false)).json()).toEqual({ state: 'refused', code: 'cloud-not-configured' })
     }

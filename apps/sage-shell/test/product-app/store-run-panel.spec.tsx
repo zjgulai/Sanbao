@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { StoreRunPanel, type StoreRunPanelProps } from '../../src/product/app/desktop/extensions/store-run-panel.js'
 import {
+  DRAFT_LOCKED_TOOLTIP,
+  SYNTHETIC_BENCHMARK_PRODUCT_URL,
   appealOpen,
   chargeText,
   copyUnlocked,
@@ -94,6 +96,7 @@ describe('T-W4-02 quote and result surface', () => {
     act(() => { widen?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     expect(handlers.onEstimate).not.toHaveBeenCalled()
     const input = container.querySelector('input') as HTMLInputElement
+    expect(input.placeholder).toBe(`${SYNTHETIC_BENCHMARK_PRODUCT_URL} 或 10 位编码`)
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
       setter?.call(input, 'SYN0000101')
@@ -119,6 +122,7 @@ describe('T-W4-02 quote and result surface', () => {
     expect(low.textContent).not.toContain('未计费')
     const insufficient = render({ run: runView({ state: 'failed', sampleSize: 29, sampleTier: 'insufficient', failureCode: 'SAMPLE_INSUFFICIENT', charged: 0, deliverables: [] }) }).container
     expect(insufficient.textContent).toContain('样本不足 · 未计费')
+    expect(insufficient.textContent).toContain('实扣 0 credits')
     expect(insufficient.textContent).toContain('一键放宽近 90 天重试')
     expect(insufficient.querySelector('.sage-store-result__deliverables')).toBeNull()
   })
@@ -169,9 +173,161 @@ describe('T-W4-03 five handoffs and the review gate', () => {
     expect(container.textContent).toContain('专家接力 · 免复核')
     const copyButtons = Array.from(container.querySelectorAll('.sage-store-handoff button')).filter((button) => button.textContent === '复制')
     expect(copyButtons.filter((button) => !(button as HTMLButtonElement).disabled)).toHaveLength(1)
+    const lockedCopy = copyButtons.find((button) => (button as HTMLButtonElement).disabled) as HTMLButtonElement
+    expect(lockedCopy.getAttribute('title')).toBe(DRAFT_LOCKED_TOOLTIP)
+    expect(lockedCopy.style.opacity).toBe('1')
+    const refreshBtn = container.querySelector('[data-testid="store-refresh-drafts-btn"]')
+    expect(refreshBtn).not.toBeNull()
     const ready = copyButtons.find((button) => !(button as HTMLButtonElement).disabled)
     act(() => { ready?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     expect(copied).toHaveBeenCalledWith('d-3')
     expect(container.textContent).not.toContain('查看执行台账')
+  })
+
+  it('renders content-review verdicts, Excel export action, and amber 状态待核定 until revisionId is confirmed', () => {
+    const onApply = vi.fn()
+    const onConfirm = vi.fn()
+    const onExportXlsx = vi.fn()
+    const auditRun = parseRun({
+      run_id: 'R987654321',
+      workflow: 'content-review',
+      workflow_name_zh: '商品内容合规预审',
+      state: 'delivered',
+      sample_size: null,
+      sample_tier: '',
+      failure_code: '',
+      charged: 20,
+      beta: false,
+      appeal_deadline: '2026-12-25T00:00:00Z',
+      deliverables: [{ kind: 'audit_xlsx', filename: 'audit-summary-R987654321.xlsx', size: 2048, url: null }],
+      workspace_files: [{
+        artifact_id: 'store-R987654321-audit-xlsx',
+        kind: 'audit_xlsx',
+        filename: 'audit-summary-R987654321.xlsx',
+        relative_path: 'deliverables/R987654321/audit-summary-R987654321.xlsx',
+        size: 2048,
+        sha256: 'a'.repeat(64),
+      }],
+      unit_rows: [
+        {
+          position: 1,
+          unit_id: 'u1',
+          filename: 'hero-1.png',
+          state: 'reviewed',
+          billable: true,
+          free: false,
+          items: [{
+            item_no: '1',
+            category: 'legal',
+            verdict: 'not_compliant',
+            rule_ref: { control_code: 'FDA-CLAIM-01' },
+            explanation: { zh: '禁止出现医疗级无菌绝对化宣称' },
+            suggestion: { zh: '改为日常清洁护理配件' },
+            location: {
+              kind: 'text_span',
+              quote: '100% 医疗级无菌',
+              file_path: 'listing.md',
+              start_line: 2,
+              end_line: 2,
+              revision_id: 'rev-111122223333',
+            },
+          }],
+        },
+        {
+          position: 2,
+          unit_id: 'u2',
+          filename: 'blank-2.png',
+          state: 'no_content',
+          billable: false,
+          free: false,
+          reason: '图片无文字内容',
+          items: [],
+        },
+        {
+          position: 3,
+          unit_id: 'u3',
+          filename: 'clean-3.png',
+          state: 'reviewed',
+          billable: true,
+          free: true,
+          items: [],
+        },
+      ],
+    })!
+
+    const { container } = render({
+      run: auditRun,
+      onExportAuditXlsx: onExportXlsx,
+      onApplyOccurrenceReplacement: onApply,
+      onConfirmOccurrenceReplacement: onConfirm,
+      occurrenceReplacements: {
+        'u1-1': {
+          draftId: 'ed-001',
+          runId: 'R987654321',
+          proposalId: 'u1-1',
+          filePath: 'listing.md',
+          basedRevisionId: 'rev-111122223333',
+          newRevisionId: null,
+          status: 'awaiting_revision_receipt',
+        },
+      },
+    })
+
+    expect(container.textContent).toContain('不符合')
+    expect(container.textContent).toContain('无法判断·未计费')
+    expect(container.textContent).toContain('符合')
+    expect(container.textContent).toContain('deliverables/R987654321/audit-summary-R987654321.xlsx')
+
+    const statusBadge = container.querySelector('[data-testid="store-replacement-status-u1-1"]')
+    expect(statusBadge?.getAttribute('data-replacement-state')).toBe('awaiting_revision_receipt')
+    expect(statusBadge?.getAttribute('data-tone')).toBe('warning')
+    expect(statusBadge?.textContent).toContain('状态待核定')
+
+    const replaceBtn = container.querySelector('[data-testid="store-submit-occurrence-replace-u1-1"]')
+    act(() => { replaceBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({
+      runId: 'R987654321',
+      proposalId: 'u1-1',
+      filePath: 'listing.md',
+      revisionId: 'rev-111122223333',
+    }))
+
+    const exportXlsxBtn = container.querySelector('[data-testid="store-export-audit-xlsx-btn"]')
+    act(() => { exportXlsxBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(onExportXlsx).toHaveBeenCalledWith('R987654321')
+  })
+
+  it('validates PNG magic bytes on A06b file selection and triggers [提交资料并生成报价]', async () => {
+    const onUploadAndQuote = vi.fn()
+    const { container } = render({
+      workflowSlug: 'content-review',
+      workflowTitle: '商品内容合规预审',
+      onUploadAndQuoteContentReview: onUploadAndQuote,
+    })
+
+    const submitBtn = container.querySelector('[data-testid="store-upload-and-quote-btn"]') as HTMLButtonElement
+    expect(submitBtn).not.toBeNull()
+    expect(submitBtn.disabled).toBe(true)
+
+    const fileInput = container.querySelector('input[aria-label="上传待审图片文件"]') as HTMLInputElement
+    expect(fileInput).not.toBeNull()
+
+    const validPng = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])], 'pump-1.png', {
+      type: 'image/png',
+    })
+    Object.defineProperty(fileInput, 'files', { value: [validPng], configurable: true })
+    await act(async () => {
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(container.textContent).toContain('已选择 1 张本地图片：pump-1.png')
+    expect(submitBtn.disabled).toBe(false)
+    act(() => { submitBtn.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(onUploadAndQuote).toHaveBeenCalledWith({
+      category: '吸奶器',
+      files: [validPng],
+    })
   })
 })

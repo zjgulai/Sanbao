@@ -31,14 +31,14 @@ describe('desktop store main transport', () => {
     const { client, requests } = clientWith(accountsThen(Response.json({
       estimate: { state: 'ok', estimated_reviews: 42, tier: 'low', suggest_90_days: false },
     })))
-    const result = await client.act({ action: 'store-estimate', productRef: 'B08C1W5N87', days: 90 })
+    const result = await client.act({ action: 'store-estimate', productRef: 'SYN0000101', days: 90 })
     expect(result).toEqual({ state: 'read', data: { state: 'ok', estimated_reviews: 42, tier: 'low', suggest_90_days: false } })
     expect(requests).toHaveLength(2)
     expect(requests[1]?.url).toBe('https://store.example.test/api/desktop/store/sentiment/estimate')
     const headers = requests[1]?.init.headers as Record<string, string>
     expect(headers.authorization).toBe('Bearer test-token')
     expect(headers['x-billing-account']).toBe(ACCOUNT)
-    expect(JSON.parse(String(requests[1]?.init.body))).toEqual({ product_ref: 'B08C1W5N87', review_window_days: 90 })
+    expect(JSON.parse(String(requests[1]?.init.body))).toEqual({ product_ref: 'SYN0000101', review_window_days: 90 })
   })
 
   it('passes the 403 REVIEW_REQUIRED gate through unchanged', async () => {
@@ -226,7 +226,7 @@ describe('desktop store main transport', () => {
     const seenBodies: Array<{ url: string; body: Record<string, unknown> }> = []
     const client = createDesktopStoreClient({
       baseUrl: 'https://sagegogo.com',
-      accessToken: () => 'tok',
+      accessToken: () => `${Buffer.from('{"alg":"EdDSA"}').toString('base64url')}.${Buffer.from('{"scope":"openid desktop.store"}').toString('base64url')}.sig`,
       billingAccountId: () => ACCOUNT,
       rootGeneration: () => 1,
       fetchImpl: async (url, init) => {
@@ -404,5 +404,71 @@ describe('desktop store main transport', () => {
         appeal: { number: 'A123456789', state: 'open', item: '误判违规', units: ['1', '2'] },
       },
     })
+  })
+
+  it('uploads PNG/JPEG/WEBP binary files via multipart/form-data and fetches AccessPlan artifacts', async () => {
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01])
+    const seen: Array<{ url: string; headers: Record<string, string>; rawText: string }> = []
+    const client = createDesktopStoreClient({
+      baseUrl: 'https://sagegogo.com',
+      accessToken: () => `${Buffer.from('{"alg":"EdDSA"}').toString('base64url')}.${Buffer.from('{"scope":"openid desktop.store"}').toString('base64url')}.sig`,
+      billingAccountId: () => ACCOUNT,
+      rootGeneration: () => 1,
+      fetchImpl: async (url, init) => {
+        const headers = (init.headers ?? {}) as Record<string, string>
+        const rawText = init.body instanceof Uint8Array ? Buffer.from(init.body).toString('latin1') : String(init.body ?? '')
+        seen.push({ url, headers, rawText })
+        if (url.endsWith('/api/desktop/store/files')) {
+          return Response.json({
+            file: {
+              id: '22222222-2222-4222-8222-000000000099',
+              filename: 'hero.png',
+              size: pngBytes.byteLength,
+              content_type: 'image/png',
+              expires_at: '2026-12-22T00:00:00Z',
+            },
+          }, { status: 201 })
+        }
+        return Response.json({
+          plan_code: 'AP-20261221-ABCD12',
+          artifact_delivery: { mode: 'bundle_json', sha256: 'a'.repeat(64) },
+          bundle: { slug: 'voc-sentiment-cluster', kind: 'skill' },
+        })
+      },
+    })
+
+    expect(await client.uploadFiles([])).toEqual({ state: 'refused', code: 'INPUT_INVALID' })
+    expect(await client.uploadFile({ filename: 'fake.png', bytes: new Uint8Array([1, 2, 3, 4]) }))
+      .toEqual({ state: 'refused', code: 'INPUT_INVALID' })
+
+    const uploaded = await client.uploadFiles([{ filename: 'hero.png', bytes: pngBytes }])
+    expect(uploaded).toEqual({
+      state: 'read',
+      data: {
+        files: [{
+          id: '22222222-2222-4222-8222-000000000099',
+          filename: 'hero.png',
+          size: pngBytes.byteLength,
+          content_type: 'image/png',
+          expires_at: '2026-12-22T00:00:00Z',
+        }],
+        fileIds: ['22222222-2222-4222-8222-000000000099'],
+      },
+    })
+    expect(seen[0]?.headers['content-type']).toMatch(/^multipart\/form-data; boundary=/u)
+    expect(seen[0]?.headers['x-billing-account']).toBe(ACCOUNT)
+    expect(seen[0]?.rawText).toContain('name="purpose"\r\n\r\ninput')
+    expect(seen[0]?.rawText).toContain('name="file"; filename="hero.png"')
+
+    const artifact = await client.getAccessPlanArtifact('AP-20261221-ABCD12', 'voc-sentiment-cluster')
+    expect(artifact).toEqual({
+      state: 'read',
+      data: {
+        plan_code: 'AP-20261221-ABCD12',
+        artifact_delivery: { mode: 'bundle_json', sha256: 'a'.repeat(64) },
+        bundle: { slug: 'voc-sentiment-cluster', kind: 'skill' },
+      },
+    })
+    expect(seen[1]?.url).toBe('https://sagegogo.com/api/desktop/store/access-plans/AP-20261221-ABCD12/artifacts/voc-sentiment-cluster')
   })
 })

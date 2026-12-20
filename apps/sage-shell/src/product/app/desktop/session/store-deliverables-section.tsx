@@ -9,7 +9,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { DELIVERABLE_LABELS, type StoreDeliverableKind } from '../extensions/store-run-contract.js'
-import { readStoreDeliverables, type StoreLibraryRun } from '../extensions/store-run-client.js'
+import {
+  materializeStoreRunDeliverables,
+  readStoreDeliverables,
+  type StoreLibraryRun,
+} from '../extensions/store-run-client.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -20,6 +24,7 @@ type LibraryState =
 
 export function StoreDeliverablesSection(): ReactNode {
   const [state, setState] = useState<LibraryState>({ state: 'loading' })
+  const [syncingRunId, setSyncingRunId] = useState<string | null>(null)
 
   const load = (): void => {
     setState({ state: 'loading' })
@@ -27,6 +32,14 @@ export function StoreDeliverablesSection(): ReactNode {
       setState(result.state === 'read'
         ? { state: 'read', runs: result.data }
         : { state: 'refused', code: result.code })
+    })
+  }
+
+  const syncToWorkspace = (runId: string): void => {
+    setSyncingRunId(runId)
+    void materializeStoreRunDeliverables(runId).then(() => {
+      setSyncingRunId(null)
+      load()
     })
   }
 
@@ -75,17 +88,34 @@ export function StoreDeliverablesSection(): ReactNode {
             <small>{[`运行 ${run.runId}`, run.finishedAt === null ? null : `完成于 ${run.finishedAt}`]
               .filter((part): part is string => part !== null).join(' · ')}</small>
           </span>
+          <button
+            type="button"
+            className="text-button"
+            aria-label={`同步运行 ${run.runId} 交付至工作区`}
+            disabled={syncingRunId === run.runId}
+            onClick={() => syncToWorkspace(run.runId)}
+          >
+            同步至工作区
+          </button>
         </div>
         <ul className="workspace-list" aria-label={`运行 ${run.runId} 的交付文件`}>
-          {run.deliverables.map((item) => <li key={item.kind} className="settings-observed-row" data-kind={item.kind}>
-            <span className="settings-row-text">
-              <strong>{DELIVERABLE_LABELS[item.kind as StoreDeliverableKind] ?? item.kind}</strong>
-              <small>{`${item.filename} · ${String(item.size)} B`}</small>
-            </span>
-            {item.url === null
-              ? <span className="control-item-badge" data-state="pending">下载链接待核对</span>
-              : <a className="text-button" href={item.url} download={item.filename} target="_blank" rel="noreferrer">打开</a>}
-          </li>)}
+          {run.deliverables.map((item) => {
+            const wsFile = run.workspaceFiles?.find((f) => f.kind === item.kind || f.filename === item.filename)
+            return <li key={item.kind} className="settings-observed-row" data-kind={item.kind}>
+              <span className="settings-row-text">
+                <strong>{DELIVERABLE_LABELS[item.kind as StoreDeliverableKind] ?? item.kind}</strong>
+                <small>
+                  {`${item.filename} · ${String(item.size)} B`}
+                  {wsFile !== undefined ? ` · 已落入工作区 ${wsFile.relativePath}` : ''}
+                </small>
+              </span>
+              {item.url === null
+                ? (wsFile !== undefined
+                    ? <span className="control-item-badge" data-state="workspace">{wsFile.relativePath}</span>
+                    : <span className="control-item-badge" data-state="pending">下载链接待核对</span>)
+                : <a className="text-button" href={item.url} download={item.filename} target="_blank" rel="noreferrer">打开</a>}
+            </li>
+          })}
         </ul>
       </li>)}
     </ul>

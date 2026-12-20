@@ -199,7 +199,7 @@ const PRESENTATION_BY_SLUG: Readonly<Record<string, WorkflowCatalogPresentation>
     priceBadge: '内测白名单免扣费',
     policyNote: '先确认商品与时间窗生成报价，交付合格后按规则结算，交付后 3 天内可申诉。',
     ruleVersion: 'v1.0 · Amazon 有效评论规则',
-    supportedInputs: 'Amazon 商品链接或 10 位 ASIN（近 30 / 90 天）',
+    supportedInputs: 'Amazon 商品链接（示例 https://www.amazon.com/dp/SYN0000101）、10 位编码或本地评论 CSV/XLSX（近 30 / 90 天）',
     used: true,
   },
   'industrial-content-audit': {
@@ -211,7 +211,7 @@ const PRESENTATION_BY_SLUG: Readonly<Record<string, WorkflowCatalogPresentation>
     priceBadge: '准备中',
     policyNote: '执行器联调中，开放后需先确认报价再执行。',
     ruleVersion: 'v0.9 · 准备中',
-    supportedInputs: '商品文案包 + 目标销售站点',
+    supportedInputs: '商品审核品类 + 1–20 张本地商品图片（PNG / JPG / WEBP，单张 < 20 MB）',
   },
   'external-data-collection': {
     status: 'coming-soon',

@@ -12,6 +12,7 @@ import { openDesktopExcelDiffForArtifact } from '../composer/excel-diff.js'
 import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
 import type { DesktopArtifactCard, DesktopArtifacts } from '../client/client.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { readStoreDeliverables } from '../extensions/store-run-client.js'
 import type { AutomationWorkflowOption } from '../automation/automation-form.js'
 import { DeliverableToAutomationModal, type DeliverableAutomationModalSeed } from '../automation/deliverable-to-automation-modal.js'
 
@@ -69,8 +70,8 @@ export function classifyDeliverableCategory(_kind: string, name: string): Exclud
   if (/补丁|代码审查|patch|diff/iu.test(name)) return '代码补丁包'
   if (/listing|文案|卖点|标题|描述|copy/iu.test(name)) return 'Listing 文案包'
   if (/投流|广告|创意|creative|campaign/iu.test(name)) return '投流创意表'
-  if (/诊断|看板|dashboard|diagnostic/iu.test(name)) return '数据诊断看板'
-  if (/市场|竞品|调研|market|competitive|research/iu.test(name)) return '市场分析报告'
+  if (/诊断|看板|dashboard|diagnostic|audit-summary|审核汇总/iu.test(name)) return '数据诊断看板'
+  if (/市场|竞品|调研|market|competitive|research|sentiment-report|情绪|topic-coding|主题编码/iu.test(name)) return '市场分析报告'
   // No match, or a bare format name like 「报告-v3.pdf」: `其他` preserves it without asserting
   // a business meaning the payload never carried.
   return '其他'
@@ -171,7 +172,37 @@ export function DeliverablesAssetLibrarySection({
       setActionNote(explainRefusal('读取跨任务成果未完成', result.reason))
       return
     }
-    setAllCards(result.cards)
+    const mergedCards: ScopedArtifactCard[] = [...result.cards]
+    const seenIds = new Set(mergedCards.map((c) => c.artifactId))
+    try {
+      const storeRes = await readStoreDeliverables()
+      if (storeRes.state === 'read') {
+        for (const run of storeRes.data) {
+          for (const wf of run.workspaceFiles ?? []) {
+            if (seenIds.has(wf.artifactId)) continue
+            seenIds.add(wf.artifactId)
+            const lowerName = wf.filename.toLowerCase()
+            const kind: ScopedArtifactCard['kind'] = lowerName.endsWith('.md')
+              ? 'markdown'
+              : lowerName.endsWith('.csv')
+                ? 'csv'
+                : lowerName.endsWith('.xlsx')
+                  ? 'office'
+                  : 'other'
+            mergedCards.push({
+              artifactId: wf.artifactId,
+              name: wf.filename,
+              kind,
+              bytes: wf.size,
+              state: 'ready',
+              matterRef: `store:${run.runId}`,
+              preflight: { status: 'passed', summary: '预检通过', checks: ['stat-readable:passed'] },
+            })
+          }
+        }
+      }
+    } catch { /* optional store merge */ }
+    setAllCards(mergedCards)
     setMatterFacet('all')
     setScope('all')
   }

@@ -18,7 +18,10 @@ import {
   validateAppealInput,
   type StoreAppealIssueCategory,
   type StoreAppealStatus,
+  type StoreOccurrenceRefInput,
+  type StoreOccurrenceReplacementView,
   type StoreQuoteView,
+  type StoreRunUnitRowView,
   type StoreRunView,
 } from './store-run-contract.js'
 
@@ -495,6 +498,216 @@ export function StoreAppealTimelineCard({ run }: { readonly run: StoreRunView })
           {appeal?.decidedAt ? <small className="ds1-num">{appeal.decidedAt}</small> : null}
         </li>
       </ol>
+    </section>
+  )
+}
+
+const VERDICT_BADGE_LABEL: Readonly<Record<StoreRunUnitRowView['verdictBadge'], string>> = {
+  not_compliant: '不符合',
+  cannot_judge: '无法判断·未计费',
+  compliant: '符合',
+  in_progress: '审核中',
+}
+
+export interface StoreOccurrenceReplacementRequest {
+  readonly runId: string
+  readonly proposalId: string
+  readonly filePath: string
+  readonly revisionId: string
+  readonly replacementText: string
+  readonly ruleCitation?: string
+  readonly occurrenceRefs: readonly StoreOccurrenceRefInput[]
+}
+
+export function StoreContentReviewAuditCard({
+  run,
+  busy,
+  replacements,
+  onExportAuditXlsx,
+  onApplyReplacement,
+  onConfirmReplacement,
+}: {
+  readonly run: StoreRunView
+  readonly busy: boolean
+  readonly replacements?: Readonly<Record<string, StoreOccurrenceReplacementView>>
+  readonly onExportAuditXlsx?: (runId: string) => void
+  readonly onApplyReplacement?: (input: StoreOccurrenceReplacementRequest) => void
+  readonly onConfirmReplacement?: (draftId: string, expectedRevisionId: string) => void
+}): ReactNode {
+  const unitRows = run.unitRows ?? []
+  const auditWorkspaceFile = run.workspaceFiles?.find((f) => f.kind === 'audit_xlsx') ?? null
+  const notCompliantTotal = unitRows.reduce((acc, row) => acc + row.counts.notCompliant, 0)
+  const cannotJudgeUnits = unitRows.filter((row) => !row.billable || row.verdictBadge === 'cannot_judge').length
+  const compliantUnits = unitRows.filter((row) => row.verdictBadge === 'compliant').length
+
+  return (
+    <section
+      className="ds1-quote-meta sage-store-content-audit"
+      aria-label="内容合规审核结论"
+      data-testid="store-content-review-audit"
+      data-ds1-screen="23-a08"
+    >
+      <div className="ds1-quote-row">
+        <strong>审核结论明细</strong>
+        <span className="ds1-num">
+          {`共 ${String(unitRows.length)} 张 · 不符合 ${String(notCompliantTotal)} 条 · 无法判断·未计费 ${String(cannotJudgeUnits)} 张 · 符合 ${String(compliantUnits)} 张`}
+        </span>
+      </div>
+      <div className="page-tools">
+        {onExportAuditXlsx !== undefined ? (
+          <button
+            type="button"
+            className="primary-button"
+            data-testid="store-export-audit-xlsx-btn"
+            disabled={busy}
+            onClick={() => onExportAuditXlsx(run.runId)}
+          >
+            导出 Excel 审核汇总 (.xlsx)
+          </button>
+        ) : null}
+        {run.summaryCsv?.zh ? (
+          <a className="text-button" href={run.summaryCsv.zh} download={`audit-summary-${run.runId}.csv`}>
+            下载云端汇总 CSV
+          </a>
+        ) : null}
+        {auditWorkspaceFile !== null ? (
+          <small className="ds1-num" data-testid="store-audit-xlsx-workspace-path">
+            {`工作区文件：${auditWorkspaceFile.relativePath}`}
+          </small>
+        ) : null}
+      </div>
+
+      {unitRows.length > 0 ? (
+        <ul className="workspace-list" aria-label="逐图审核结论列表">
+          {unitRows.map((unit) => (
+            <li
+              key={unit.unitId}
+              className="matter-row"
+              data-testid={`store-audit-unit-${String(unit.position)}`}
+              data-verdict={unit.verdictBadge}
+            >
+              <div className="ds1-quote-row">
+                <strong>{`#${String(unit.position)} · ${unit.filename}`}</strong>
+                <span className="ds1-quote-badge" data-verdict={unit.verdictBadge}>
+                  {VERDICT_BADGE_LABEL[unit.verdictBadge]}
+                  {unit.free ? ' · 免费试用' : ''}
+                </span>
+              </div>
+              {unit.items.length === 0 ? (
+                <p className="control-note">
+                  {!unit.billable || unit.verdictBadge === 'cannot_judge'
+                    ? (unit.reason || '画面无有效可审文字或主体，本次按无法判断·未计费结算。')
+                    : '未检出违规风险条目。'}
+                </p>
+              ) : (
+                <ul className="workspace-list" aria-label={`${unit.filename} 审核条目`}>
+                  {unit.items.map((item) => {
+                    const proposalId = `${unit.unitId}-${item.itemNo}`
+                    const itemVerdictLabel = item.verdict === 'not_compliant'
+                      ? '不符合'
+                      : item.verdict === 'cannot_judge' || !unit.billable
+                        ? '无法判断·未计费'
+                        : '符合'
+                    const canReplace = item.location.kind === 'text_span'
+                      && item.location.filePath !== ''
+                      && item.location.revisionId !== ''
+                      && item.location.startLine !== null
+                      && item.location.quote !== ''
+                      && onApplyReplacement !== undefined
+                    const replacement = replacements?.[proposalId]
+                    const isConfirmed = replacement !== undefined
+                      && replacement.status === 'confirmed'
+                      && replacement.newRevisionId !== null
+                      && replacement.newRevisionId !== replacement.basedRevisionId
+
+                    return (
+                      <li key={proposalId} data-testid={`store-audit-item-${proposalId}`} data-verdict={item.verdict}>
+                        <div className="ds1-quote-row">
+                          <span>
+                            <strong>{`[${itemVerdictLabel}] ${item.categoryLabelZh}`}</strong>
+                            {item.ruleCode !== '' ? ` · ${item.ruleCode}` : ''}
+                          </span>
+                          {item.location.quote !== '' ? (
+                            <small>{`原文：${item.location.quote}`}</small>
+                          ) : item.location.region !== '' ? (
+                            <small>{`画面：${item.location.region}`}</small>
+                          ) : null}
+                        </div>
+                        {item.explanationZh !== '' ? <p>{item.explanationZh}</p> : null}
+                        {item.suggestionZh !== '' ? <p className="control-note">{`建议：${item.suggestionZh}`}</p> : null}
+                        {canReplace ? (
+                          <div className="page-tools">
+                            <button
+                              type="button"
+                              className="sg-button"
+                              data-testid={`store-submit-occurrence-replace-${proposalId}`}
+                              disabled={busy || isConfirmed}
+                              onClick={() => {
+                                const startLine = item.location.startLine!
+                                onApplyReplacement({
+                                  runId: run.runId,
+                                  proposalId,
+                                  filePath: item.location.filePath,
+                                  revisionId: item.location.revisionId,
+                                  replacementText: item.suggestionZh || '合规表述',
+                                  ...(item.ruleCode !== '' ? { ruleCitation: item.ruleCode } : {}),
+                                  occurrenceRefs: [{
+                                    filePath: item.location.filePath,
+                                    revisionId: item.location.revisionId,
+                                    startLine,
+                                    endLine: item.location.endLine ?? startLine,
+                                    exactQuote: item.location.quote,
+                                  }],
+                                })
+                              }}
+                            >
+                              提交定位替换
+                            </button>
+                            {replacement !== undefined ? (
+                              isConfirmed ? (
+                                <span
+                                  className="wf-status-pill"
+                                  data-tone="ok"
+                                  data-replacement-state="confirmed"
+                                  data-testid={`store-replacement-status-${proposalId}`}
+                                >
+                                  {`已核定写回 · ${replacement.newRevisionId}`}
+                                </span>
+                              ) : (
+                                <>
+                                  <span
+                                    className="ds1-quote-badge"
+                                    data-tone="warning"
+                                    data-replacement-state="awaiting_revision_receipt"
+                                    data-testid={`store-replacement-status-${proposalId}`}
+                                  >
+                                    {`状态待核定（基线 ${replacement.basedRevisionId}）`}
+                                  </span>
+                                  {onConfirmReplacement !== undefined ? (
+                                    <button
+                                      type="button"
+                                      className="text-button"
+                                      data-testid={`store-confirm-occurrence-replace-${proposalId}`}
+                                      disabled={busy}
+                                      onClick={() => onConfirmReplacement(replacement.draftId, replacement.basedRevisionId)}
+                                    >
+                                      确认核定写回
+                                    </button>
+                                  ) : null}
+                                </>
+                              )
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   )
 }

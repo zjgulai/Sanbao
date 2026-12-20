@@ -25,12 +25,15 @@ import {
   createDesktopStoreClient,
   type DesktopStoreAction,
   type DesktopStoreClient,
+  type DesktopStoreDraftExport,
+  type DesktopStoreRunSummary,
 } from './desktop-store-client.js'
 import {
   SIGNUP_SYNCED_RECEIPT_TEXT,
   createStoreWorkflowCatalogStore,
   type StoreWorkflowCatalogStore,
 } from './store-catalog-and-signups.js'
+import { createStoreFilesAndDeliverablesRuntime } from './store-files-and-deliverables.js'
 
 export const cloudRefusal = (code: string): Response => Response.json({ state: 'refused', code })
 
@@ -59,6 +62,7 @@ export interface CloudCommerceSessionDeps {
   readonly accessPlanHandlers?: AccessPlanSessionHandlers
   readonly billingAccountStore?: BillingAccountPersistenceStore
   readonly storeCatalogStore?: StoreWorkflowCatalogStore
+  readonly resolveWorkspaceRoot?: () => string | null
 }
 
 function isRateLimitedRefusal(code: string): boolean {
@@ -79,6 +83,11 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
     ?? (deps.sageRoot !== undefined ? createBillingAccountStore({ sageRoot: deps.sageRoot }) : undefined)
   const catalogStore = deps.storeCatalogStore
     ?? (deps.sageRoot !== undefined ? createStoreWorkflowCatalogStore({ sageRoot: deps.sageRoot }) : undefined)
+  const storeFilesHelper = createStoreFilesAndDeliverablesRuntime({
+    ...(deps.sageRoot === undefined ? {} : { sageRoot: deps.sageRoot }),
+    ...(deps.resolveWorkspaceRoot === undefined ? {} : { resolveWorkspaceRoot: deps.resolveWorkspaceRoot }),
+    ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+  })
 
   const readStamp = () => {
     if (!deps.isPackaged) return null
@@ -209,8 +218,16 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         } else if (request.resource === 'store-workflows') {
           result = await readStoreWorkflows(store, billingStore, catalogStore)
         } else if (request.resource === 'store-runs') {
-          result = await readStore(store, billingStore, request)
-        } else if (request.resource === 'store-run' || request.resource === 'store-drafts') {
+          result = await storeFilesHelper.autoSyncRunReadOutcome(
+            await readStore(store, billingStore, request) as Awaited<ReturnType<DesktopStoreClient['runs']>>,
+            controller.signal,
+          )
+        } else if (request.resource === 'store-run') {
+          result = await storeFilesHelper.autoSyncRunReadOutcome(
+            await readStore(store, billingStore, request) as Awaited<ReturnType<DesktopStoreClient['run']>>,
+            controller.signal,
+          )
+        } else if (request.resource === 'store-drafts') {
           result = await readStore(store, billingStore, request)
         } else if (request.resource === 'account') {
           result = await client.account()
@@ -323,7 +340,7 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         } else if (action.action === 'store-signup') {
           result = await performStoreSignup(store, billingStore, catalogStore, action)
         } else {
-          result = await performStoreAction(store, billingStore, action)
+          result = await performCustomOrStoreAction(store, billingStore, storeFilesHelper, action, controller.signal)
         }
         if (deps.rootEligibility.admit(root.generation).state !== 'admitted') return cloudRefusal('cloud-generation-stale')
         if (!sameLease(lease) || controller.signal.aborted) return cloudRefusal('cloud-session-stale')
@@ -576,6 +593,46 @@ async function performStoreSignup(
       ...(action.notify === undefined ? {} : { notify: action.notify }),
     })
     return { state: 'read' as const, data: queued }
+  }
+  return outcome
+}
+
+async function performCustomOrStoreAction(
+  store: DesktopStoreClient,
+  billingStore: BillingAccountPersistenceStore | undefined,
+  storeFilesHelper: ReturnType<typeof createStoreFilesAndDeliverablesRuntime>,
+  action: CloudCommerceAction,
+  signal: AbortSignal,
+) {
+  const attempted = billingStore?.activeAccountId() ?? null
+  const custom = await storeFilesHelper.handleCustomStoreAction(store, action, signal)
+  if (custom !== null) {
+    if (
+      custom.state === 'refused'
+      && (custom.code === 'ACCOUNT_UNAVAILABLE' || custom.code === 'ACCOUNT_MISMATCH')
+      && billingStore !== undefined
+    ) {
+      const fallback = billingStore.handleAccountRefusalFallback(attempted, custom.code)
+      if (fallback !== null && fallback.activeBillingAccountId !== attempted) {
+        const retried = await storeFilesHelper.handleCustomStoreAction(store, action, signal)
+        if (retried !== null) return retried
+      }
+    }
+    return custom
+  }
+  const outcome = await performStoreAction(store, billingStore, action as DesktopStoreAction)
+  if (outcome.state !== 'read') return outcome
+  if (action.action === 'store-start') {
+    return storeFilesHelper.autoSyncRunReadOutcome(
+      outcome as { readonly state: 'read'; readonly data: DesktopStoreRunSummary },
+      signal,
+    )
+  }
+  if (action.action === 'store-draft-export' && action.format === 'export') {
+    return {
+      state: 'read' as const,
+      data: storeFilesHelper.materializeReviewedDraftExport(outcome.data as DesktopStoreDraftExport),
+    }
   }
   return outcome
 }

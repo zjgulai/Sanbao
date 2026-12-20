@@ -55,6 +55,14 @@ export type CloudCommerceContainerRef = {
   readonly label?: string
 }
 
+export interface CloudCommerceOccurrenceRefInput {
+  readonly filePath: string
+  readonly revisionId: string
+  readonly startLine: number
+  readonly endLine: number
+  readonly exactQuote: string
+}
+
 export type CloudCommerceStoreQuoteAction = {
   readonly action: 'store-quote'
   readonly workflow?: string
@@ -91,6 +99,51 @@ export type CloudCommerceAction =
     readonly units?: readonly string[]
   }
   | { readonly action: 'store-draft-export'; readonly draftId: string; readonly format: 'copy' | 'export' }
+  | {
+    readonly action: 'store-upload-file'
+    readonly filename: string
+    readonly base64Data: string
+    readonly purpose?: 'input' | 'appeal'
+  }
+  | {
+    readonly action: 'store-upload-chunk'
+    readonly transferId: string
+    readonly filename: string
+    readonly chunkIndex: number
+    readonly totalChunks: number
+    readonly base64Chunk: string
+    readonly purpose?: 'input' | 'appeal' | 'sample'
+  }
+  | {
+    readonly action: 'store-upload-files'
+    readonly filePaths: readonly string[]
+    readonly purpose?: 'input' | 'appeal'
+  }
+  | {
+    readonly action: 'store-parse-review-sample'
+    readonly filename: string
+    readonly days: 30 | 90
+    readonly filePath?: string
+    readonly base64Data?: string
+    readonly transferId?: string
+  }
+  | { readonly action: 'store-materialize-deliverables'; readonly runId: string }
+  | { readonly action: 'store-export-audit-xlsx'; readonly runId: string }
+  | {
+    readonly action: 'store-apply-review-replacement'
+    readonly runId: string
+    readonly proposalId: string
+    readonly filePath: string
+    readonly revisionId: string
+    readonly replacementText: string
+    readonly ruleCitation?: string
+    readonly occurrenceRefs: readonly CloudCommerceOccurrenceRefInput[]
+  }
+  | {
+    readonly action: 'store-confirm-review-replacement'
+    readonly draftId: string
+    readonly expectedRevisionId: string
+  }
   | {
     readonly action: 'knowledge-validate-range'
     readonly baseId: string
@@ -458,6 +511,122 @@ export function parseCloudCommerceAction(body: string): CloudCommerceAction | un
     if (keys.length !== 3 || typeof record.draftId !== 'string' || !UUID.test(record.draftId)) return undefined
     if (record.format !== 'copy' && record.format !== 'export') return undefined
     return { action: 'store-draft-export', draftId: record.draftId, format: record.format }
+  }
+  if (record.action === 'store-upload-file') {
+    if (!keys.every((k) => k === 'action' || k === 'filename' || k === 'base64Data' || k === 'purpose')) return undefined
+    if (typeof record.filename !== 'string' || record.filename.trim() === '' || record.filename.length > 120) return undefined
+    if (typeof record.base64Data !== 'string' || record.base64Data === '' || !/^[A-Za-z0-9+/=]+$/u.test(record.base64Data)) return undefined
+    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal') return undefined
+    return {
+      action: 'store-upload-file',
+      filename: record.filename.trim(),
+      base64Data: record.base64Data,
+      ...(record.purpose === undefined ? {} : { purpose: record.purpose }),
+    }
+  }
+  if (record.action === 'store-upload-chunk') {
+    if (!keys.every((k) => k === 'action' || k === 'transferId' || k === 'filename' || k === 'chunkIndex' || k === 'totalChunks' || k === 'base64Chunk' || k === 'purpose')) {
+      return undefined
+    }
+    if (typeof record.transferId !== 'string' || !SAFE_FILE_ID.test(record.transferId)) return undefined
+    if (typeof record.filename !== 'string' || record.filename.trim() === '' || record.filename.length > 120) return undefined
+    if (typeof record.totalChunks !== 'number' || !Number.isSafeInteger(record.totalChunks) || record.totalChunks < 1 || record.totalChunks > 12_000) return undefined
+    if (typeof record.chunkIndex !== 'number' || !Number.isSafeInteger(record.chunkIndex) || record.chunkIndex < 0 || record.chunkIndex >= record.totalChunks) return undefined
+    if (typeof record.base64Chunk !== 'string' || record.base64Chunk === '' || record.base64Chunk.length > 3600 || !/^[A-Za-z0-9+/=]+$/u.test(record.base64Chunk)) return undefined
+    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal' && record.purpose !== 'sample') return undefined
+    return {
+      action: 'store-upload-chunk',
+      transferId: record.transferId,
+      filename: record.filename.trim(),
+      chunkIndex: record.chunkIndex,
+      totalChunks: record.totalChunks,
+      base64Chunk: record.base64Chunk,
+      ...(record.purpose === undefined ? {} : { purpose: record.purpose }),
+    }
+  }
+  if (record.action === 'store-upload-files') {
+    if (!keys.every((k) => k === 'action' || k === 'filePaths' || k === 'purpose')) return undefined
+    if (!Array.isArray(record.filePaths) || record.filePaths.length < 1 || record.filePaths.length > 20) return undefined
+    const paths: string[] = []
+    for (const entry of record.filePaths) {
+      if (typeof entry !== 'string' || entry.trim() === '' || entry.length > 512 || entry.includes('\u0000')) return undefined
+      paths.push(entry.trim())
+    }
+    if (record.purpose !== undefined && record.purpose !== 'input' && record.purpose !== 'appeal') return undefined
+    return {
+      action: 'store-upload-files',
+      filePaths: paths,
+      ...(record.purpose === undefined ? {} : { purpose: record.purpose }),
+    }
+  }
+  if (record.action === 'store-parse-review-sample') {
+    if (!keys.every((k) => k === 'action' || k === 'filename' || k === 'days' || k === 'filePath' || k === 'base64Data' || k === 'transferId')) return undefined
+    if (typeof record.filename !== 'string' || record.filename.trim() === '' || record.filename.length > 120) return undefined
+    if (record.days !== 30 && record.days !== 90) return undefined
+    if (record.filePath !== undefined && (typeof record.filePath !== 'string' || record.filePath.trim() === '' || record.filePath.length > 512)) return undefined
+    if (record.base64Data !== undefined && (typeof record.base64Data !== 'string' || record.base64Data === '' || !/^[A-Za-z0-9+/=]+$/u.test(record.base64Data))) return undefined
+    if (record.transferId !== undefined && (typeof record.transferId !== 'string' || !SAFE_FILE_ID.test(record.transferId))) return undefined
+    return {
+      action: 'store-parse-review-sample',
+      filename: record.filename.trim(),
+      days: record.days,
+      ...(record.filePath === undefined ? {} : { filePath: record.filePath.trim() }),
+      ...(record.base64Data === undefined ? {} : { base64Data: record.base64Data }),
+      ...(record.transferId === undefined ? {} : { transferId: record.transferId }),
+    }
+  }
+  if (record.action === 'store-materialize-deliverables' || record.action === 'store-export-audit-xlsx') {
+    if (keys.length !== 2 || typeof record.runId !== 'string' || !RUN_ID.test(record.runId)) return undefined
+    return { action: record.action, runId: record.runId }
+  }
+  if (record.action === 'store-apply-review-replacement') {
+    if (!keys.every((k) => k === 'action' || k === 'runId' || k === 'proposalId' || k === 'filePath' || k === 'revisionId' || k === 'replacementText' || k === 'ruleCitation' || k === 'occurrenceRefs')) {
+      return undefined
+    }
+    if (typeof record.runId !== 'string' || !RUN_ID.test(record.runId)) return undefined
+    if (typeof record.proposalId !== 'string' || record.proposalId.trim() === '' || record.proposalId.length > 120) return undefined
+    if (typeof record.filePath !== 'string' || record.filePath.trim() === '' || record.filePath.length > 260 || record.filePath.includes('\u0000')) return undefined
+    if (typeof record.revisionId !== 'string' || record.revisionId.trim() === '' || record.revisionId.length > 120) return undefined
+    if (typeof record.replacementText !== 'string' || record.replacementText.length > 1200) return undefined
+    if (record.ruleCitation !== undefined && (typeof record.ruleCitation !== 'string' || record.ruleCitation.length > 160)) return undefined
+    if (!Array.isArray(record.occurrenceRefs) || record.occurrenceRefs.length === 0 || record.occurrenceRefs.length > 16) return undefined
+    const refs: CloudCommerceOccurrenceRefInput[] = []
+    for (const rawRef of record.occurrenceRefs) {
+      if (!isRecord(rawRef)) return undefined
+      if (!Object.keys(rawRef).every((k) => k === 'filePath' || k === 'revisionId' || k === 'startLine' || k === 'endLine' || k === 'exactQuote')) return undefined
+      if (typeof rawRef.filePath !== 'string' || rawRef.filePath.trim() === '' || rawRef.filePath.length > 260) return undefined
+      if (typeof rawRef.revisionId !== 'string' || rawRef.revisionId.trim() === '' || rawRef.revisionId.length > 120) return undefined
+      if (typeof rawRef.startLine !== 'number' || !Number.isSafeInteger(rawRef.startLine) || rawRef.startLine < 1) return undefined
+      if (typeof rawRef.endLine !== 'number' || !Number.isSafeInteger(rawRef.endLine) || rawRef.endLine < rawRef.startLine) return undefined
+      if (typeof rawRef.exactQuote !== 'string' || rawRef.exactQuote.length > 1200) return undefined
+      refs.push({
+        filePath: rawRef.filePath.trim(),
+        revisionId: rawRef.revisionId.trim(),
+        startLine: rawRef.startLine,
+        endLine: rawRef.endLine,
+        exactQuote: rawRef.exactQuote,
+      })
+    }
+    return {
+      action: 'store-apply-review-replacement',
+      runId: record.runId,
+      proposalId: record.proposalId.trim(),
+      filePath: record.filePath.trim(),
+      revisionId: record.revisionId.trim(),
+      replacementText: record.replacementText,
+      ...(record.ruleCitation === undefined ? {} : { ruleCitation: record.ruleCitation }),
+      occurrenceRefs: refs,
+    }
+  }
+  if (record.action === 'store-confirm-review-replacement') {
+    if (keys.length !== 3) return undefined
+    if (typeof record.draftId !== 'string' || !SAFE_FILE_ID.test(record.draftId.trim())) return undefined
+    if (typeof record.expectedRevisionId !== 'string' || record.expectedRevisionId.trim() === '' || record.expectedRevisionId.length > 120) return undefined
+    return {
+      action: 'store-confirm-review-replacement',
+      draftId: record.draftId.trim(),
+      expectedRevisionId: record.expectedRevisionId.trim(),
+    }
   }
   if (record.action === 'knowledge-validate-range') {
     if (keys.length !== 5) return undefined

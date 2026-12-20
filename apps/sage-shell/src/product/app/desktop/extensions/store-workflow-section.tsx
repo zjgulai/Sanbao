@@ -12,10 +12,15 @@ import type { BillingAccountProjection } from '../../../../domain/billing-accoun
 import {
   acceptRun,
   appealStoreRun,
+  applyStoreReviewReplacement,
   cancelRun,
+  confirmStoreReviewReplacement,
   estimateStoreSentiment,
+  exportStoreAuditXlsx,
   exportStoreDraft,
+  materializeStoreRunDeliverables,
   openStoreWebsite,
+  parseLocalSentimentReviewSample,
   quoteStoreWorkflow,
   readStoreBillingAccounts,
   readStoreDeliverables,
@@ -23,17 +28,23 @@ import {
   readStoreRun,
   selectStoreBillingAccount,
   startStoreRun,
+  uploadAndQuoteContentReview,
+  type StoreUploadableImageBlob,
 } from './store-run-client.js'
 import {
+  DRAFT_LOCKED_TOOLTIP,
   canonicalStoreWorkflowSlug,
+  copyUnlocked,
   validateAppealInput,
   type StoreDraftView,
   type StoreEstimate,
   type StoreHandoffView,
+  type StoreOccurrenceReplacementView,
   type StoreQuoteFormInput,
   type StoreQuoteView,
   type StoreRunView,
 } from './store-run-contract.js'
+import type { StoreOccurrenceReplacementRequest } from './store-run-lifecycle-cards.js'
 import { StoreRunPanel, type StoreRunnableWorkflowOption } from './store-run-panel.js'
 import { explainRefusal, recordRefusal } from '../ui/reason-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
@@ -111,6 +122,8 @@ export function StoreWorkflowSection({
   const [run, setRun] = useState<StoreRunView | null>(null)
   const [drafts, setDrafts] = useState<readonly StoreDraftView[]>([])
   const [handoffs, setHandoffs] = useState<readonly StoreHandoffView[]>([])
+  const [lockedDraftIds, setLockedDraftIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [occurrenceReplacements, setOccurrenceReplacements] = useState<Readonly<Record<string, StoreOccurrenceReplacementView>>>({})
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const lastSentimentRequest = useRef<{ readonly productRef: string; readonly days: 30 | 90 } | null>(null)
@@ -169,11 +182,20 @@ export function StoreWorkflowSection({
     return () => { clearTimeout(timer) }
   }, [run])
 
-  const loadDrafts = async (runId: string): Promise<void> => {
+  const loadDrafts = async (runId: string): Promise<boolean> => {
     const result = await readStoreDrafts(runId)
-    if (result.state !== 'read') return
+    if (result.state !== 'read') return false
     setDrafts(result.data.drafts)
     setHandoffs(result.data.handoffs)
+    setLockedDraftIds((prev) => {
+      if (prev.size === 0) return prev
+      const next = new Set(prev)
+      for (const d of result.data.drafts) {
+        if (copyUnlocked(d)) next.delete(d.draftId)
+      }
+      return next
+    })
+    return true
   }
 
   const refusal = (what: string, code: string): string => {
@@ -352,7 +374,15 @@ export function StoreWorkflowSection({
     setBusy(true); setMessage(null)
     void exportStoreDraft(draftId, 'copy').then(async (result) => {
       setBusy(false)
-      if (result.state !== 'read') { setMessage(refusal('草稿还不能复制', result.code)); return }
+      if (result.state !== 'read') {
+        if (result.code === 'REVIEW_REQUIRED') {
+          setLockedDraftIds((prev) => new Set([...prev, draftId]))
+          setMessage(`${DRAFT_LOCKED_TOOLTIP}。`)
+          return
+        }
+        setMessage(refusal('草稿还不能复制', result.code))
+        return
+      }
       try {
         await navigator.clipboard.writeText(result.data.body)
         setMessage('已复制到剪贴板。')
@@ -366,7 +396,15 @@ export function StoreWorkflowSection({
     setBusy(true); setMessage(null)
     void exportStoreDraft(draftId, 'export').then((result) => {
       setBusy(false)
-      if (result.state !== 'read') { setMessage(refusal('草稿还不能导出', result.code)); return }
+      if (result.state !== 'read') {
+        if (result.code === 'REVIEW_REQUIRED') {
+          setLockedDraftIds((prev) => new Set([...prev, draftId]))
+          setMessage(`${DRAFT_LOCKED_TOOLTIP}。`)
+          return
+        }
+        setMessage(refusal('草稿还不能导出', result.code))
+        return
+      }
       const safeName = title.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/gu, '').slice(0, 48) || draftId
       if (typeof URL.createObjectURL === 'function' && typeof Blob !== 'undefined') {
         const blob = new Blob([result.data.body], { type: 'text/markdown;charset=utf-8' })
@@ -377,7 +415,126 @@ export function StoreWorkflowSection({
         anchor.click()
         if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(href)
       }
-      setMessage('已导出草稿文件。')
+      const landed = result.data.workspaceFile?.relativePath
+      setMessage(landed ? `已导出草稿文件（已落入工作区 ${landed}）。` : '已导出草稿文件。')
+    })
+  }
+
+  const handleRefreshDrafts = (runId: string): void => {
+    setBusy(true); setMessage(null)
+    void loadDrafts(runId).then((ok) => {
+      setBusy(false)
+      setMessage(ok ? '已刷新律衡合规复核状态。' : '刷新复核状态未完成，请稍后重试。')
+    })
+  }
+
+  const handleUploadAndQuote = (input: { readonly category: string; readonly files: readonly StoreUploadableImageBlob[] }): void => {
+    setBusy(true); setMessage(null)
+    void uploadAndQuoteContentReview(input).then((result) => {
+      setBusy(false)
+      if (result.state !== 'read') {
+        setMessage(refusal('上传待审图片并生成报价未完成', result.code))
+        return
+      }
+      lastQuoteInput.current = { workflow: 'content-review', category: input.category, fileIds: result.data.fileIds }
+      setQuote(result.data.quote)
+      setMessage(`已上传 ${String(result.data.fileIds.length)} 张图片并生成报价。`)
+    })
+  }
+
+  const handleParseReviewSample = (file: StoreUploadableImageBlob, days: 30 | 90): void => {
+    setBusy(true); setMessage(null)
+    void parseLocalSentimentReviewSample(file, days).then((result) => {
+      setBusy(false)
+      if (result.state !== 'read') {
+        setMessage(refusal('解析本地评论样本未完成', result.code))
+        return
+      }
+      lastSentimentRequest.current = { productRef: result.data.productRef, days }
+      setEstimate({
+        state: 'ok',
+        estimatedReviews: result.data.validReviews,
+        tier: result.data.tier,
+        suggest90Days: result.data.suggest90Days,
+      })
+      const tierText = result.data.tier === 'insufficient'
+        ? '少于 30 条有效评论（按未计费并 100% 退回预留额度处理）'
+        : result.data.tier === 'low'
+          ? '30–49 条有效评论（样本偏少）'
+          : '样本充足（>= 50 条）'
+      setMessage(`已解析本地样本：有效评论 ${String(result.data.validReviews)} 条 · ${tierText}。`)
+    })
+  }
+
+  const handleMaterializeDeliverables = (runId: string): void => {
+    setBusy(true); setMessage(null)
+    void materializeStoreRunDeliverables(runId).then(async (result) => {
+      if (result.state !== 'read') {
+        setBusy(false)
+        setMessage(refusal('同步交付物至工作区未完成', result.code))
+        return
+      }
+      const refreshed = await readStoreRun(runId)
+      setBusy(false)
+      if (refreshed.state === 'read') setRun(refreshed.data)
+      setMessage(`已将 ${String(result.data.files.length)} 份交付文件同步至绑定工作区。`)
+    })
+  }
+
+  const handleExportAuditXlsx = (runId: string): void => {
+    setBusy(true); setMessage(null)
+    void exportStoreAuditXlsx(runId).then(async (result) => {
+      if (result.state !== 'read') {
+        setBusy(false)
+        setMessage(refusal('导出 Excel 审核汇总表未完成', result.code))
+        return
+      }
+      if (typeof atob === 'function' && typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        const raw = atob(result.data.base64Xlsx)
+        const bytes = new Uint8Array(new ArrayBuffer(raw.length))
+        for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i)
+        const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+        const href = URL.createObjectURL(blob)
+        const anchor = document.createElement('a')
+        anchor.href = href
+        anchor.download = result.data.filename
+        anchor.click()
+        if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(href)
+      }
+      const refreshed = await readStoreRun(runId)
+      setBusy(false)
+      if (refreshed.state === 'read') setRun(refreshed.data)
+      setMessage(
+        result.data.relativePath
+          ? `已生成并落盘 Excel 审核汇总表（${result.data.relativePath}）。`
+          : `已导出 ${result.data.filename}。`,
+      )
+    })
+  }
+
+  const handleApplyReplacement = (req: StoreOccurrenceReplacementRequest): void => {
+    setBusy(true); setMessage(null)
+    void applyStoreReviewReplacement(req).then((result) => {
+      setBusy(false)
+      if (result.state !== 'read') {
+        setMessage(refusal('提交定位替换未完成', result.code))
+        return
+      }
+      setOccurrenceReplacements((prev) => ({ ...prev, [req.proposalId]: result.data }))
+      setMessage('已写入本地编辑草稿，当前为「状态待核定」，确认新版本后生效。')
+    })
+  }
+
+  const handleConfirmReplacement = (draftId: string, expectedRevisionId: string): void => {
+    setBusy(true); setMessage(null)
+    void confirmStoreReviewReplacement(draftId, expectedRevisionId).then((result) => {
+      setBusy(false)
+      if (result.state !== 'read') {
+        setMessage(refusal('确认核定写回未完成', result.code))
+        return
+      }
+      setOccurrenceReplacements((prev) => ({ ...prev, [result.data.proposalId]: result.data }))
+      setMessage(`已完成定位替换写回（新版本 ${result.data.newRevisionId ?? ''}）。`)
     })
   }
 
@@ -431,9 +588,18 @@ export function StoreWorkflowSection({
       onOpenWebsite={handleOpenWebsite}
       drafts={drafts}
       handoffs={handoffs}
+      lockedDraftIds={lockedDraftIds}
+      onRefreshDrafts={handleRefreshDrafts}
       onHandoff={(_key, expertId) => { onOpenExpert?.(expertId) }}
       onCopyDraft={copyDraft}
       onExportDraft={exportDraft}
+      onUploadAndQuoteContentReview={handleUploadAndQuote}
+      onParseReviewSample={handleParseReviewSample}
+      onMaterializeDeliverables={handleMaterializeDeliverables}
+      onExportAuditXlsx={handleExportAuditXlsx}
+      occurrenceReplacements={occurrenceReplacements}
+      onApplyOccurrenceReplacement={handleApplyReplacement}
+      onConfirmOccurrenceReplacement={handleConfirmReplacement}
       {...(onOpenDeliverables === undefined ? {} : { onOpenDeliverables })}
     />
   </section>
