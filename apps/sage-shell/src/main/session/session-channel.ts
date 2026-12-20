@@ -19,7 +19,6 @@ export { foldSessionFrames, liveChunkDeltaOf, turnEndError, turnEndKind, turnPro
  * - **Reopening never re-sends.** The matter's session binding is persisted; a read reuses the
  *   session and only reads. Sending is a separate, explicit act with its own client-minted id.
  */
-import { existsSync, readFileSync } from 'node:fs'
 import { writeAtomicJson0600, writeAtomicJson0600Fsync } from '../../persistence/atomic-json-store.js'
 
 import type { QueueItemOutcome, SessionChannelEntry, SessionChannelStatus, SessionControlOutcome, SessionReplyView, SessionSendOutcome } from '../../appservice/contracts.js'
@@ -27,6 +26,9 @@ import { PendingStoreUnreadableError, type PendingInputsStore } from './pending-
 import type { RuntimeEffectiveObservation } from '../../protocol.js'
 import type { SessionContextBindingsStore } from './context-bindings-store.js'
 import { readSessionBindings } from './session-bindings.js'
+import { createPendingBindingsJournalTracker, pendingSessionBindingsJournalPath, readPendingSessionBindingsJournal, reconcilePendingSessionBindingsWith } from './session-bindings-journal.js'
+export { pendingSessionBindingsJournalPath, readPendingSessionBindingsJournal }
+export const reconcilePendingSessionBindings = (bindingsFile: string, options?: { readonly now?: () => string }) => reconcilePendingSessionBindingsWith(bindingsFile, writeAtomicJson0600Fsync, options)
 
 const MAX_TEXT = 65_536
 const MAX_ENTRIES = 64
@@ -217,66 +219,6 @@ export interface SessionChannel {
   readonly rename: (input: { readonly matterRef: string, readonly title: string }) => Promise<SessionRenameOutcome>
 }
 
-export function pendingSessionBindingsJournalPath(bindingsFile: string): string {
-  return `${bindingsFile}.journal`
-}
-
-export function readPendingSessionBindingsJournal(bindingsFile: string): Record<string, string> {
-  const journalFile = pendingSessionBindingsJournalPath(bindingsFile)
-  if (!existsSync(journalFile)) return {}
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(journalFile, 'utf8'))
-    if (!isRecord(parsed)) return {}
-    const entries: Record<string, string> = {}
-    for (const [matterRef, sessionId] of Object.entries(parsed)) {
-      if (matterRef !== '' && typeof sessionId === 'string' && sessionId !== '') {
-        entries[matterRef] = sessionId
-      }
-    }
-    return entries
-  } catch {
-    return {}
-  }
-}
-
-/**
- * Replays any pre-bind journaled `matterRef -> sessionId` mappings written immediately after
- * `session/create` before `bindings.json` finished committing. Safe across process crashes:
- * only writes when `bindings.json` is readable or absent (never clobbers an unreadable table).
- */
-export function reconcilePendingSessionBindings(
-  bindingsFile: string,
-  options?: { readonly now?: () => string },
-): { readonly recoveredBindings: Readonly<Record<string, string>>; readonly pendingCount: number } {
-  const journal = readPendingSessionBindingsJournal(bindingsFile)
-  const journalKeys = Object.keys(journal)
-  if (journalKeys.length === 0) return { recoveredBindings: {}, pendingCount: 0 }
-  const read = readSessionBindings({
-    bindingsFile,
-    ...(options?.now === undefined ? {} : { archive: { now: options.now } }),
-  })
-  if (read.state === 'unreadable') {
-    return { recoveredBindings: {}, pendingCount: journalKeys.length }
-  }
-  const current = read.state === 'read' ? read.bindings : {}
-  const recovered: Record<string, string> = {}
-  const merged: Record<string, string> = { ...current }
-  for (const [matterRef, sessionId] of Object.entries(journal)) {
-    if (merged[matterRef] === undefined) {
-      merged[matterRef] = sessionId
-      recovered[matterRef] = sessionId
-    }
-  }
-  if (Object.keys(recovered).length > 0) {
-    const written = writeAtomicJson0600Fsync(bindingsFile, merged)
-    if (!written.ok) {
-      return { recoveredBindings: {}, pendingCount: journalKeys.length }
-    }
-  }
-  writeAtomicJson0600Fsync(pendingSessionBindingsJournalPath(bindingsFile), {})
-  return { recoveredBindings: recovered, pendingCount: 0 }
-}
-
 export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChannelDeps): SessionChannel {
   // ADR-0670 T1: real Host `session/select-model` failover with in-memory route cooldowns.
   const routeFailover = createSessionRouteFailover({
@@ -341,51 +283,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
     readonly accepted: boolean
     readonly attachments: readonly { readonly attachmentId: string, readonly name: string, readonly bytes: number }[]
   }> = []
-
-  // Pre-binding durability journal (`bindings.json.journal`): as soon as `session/create` yields
-  // a Host `sessionId`, we persist `matterRef -> sessionId` atomically via fsync BEFORE committing
-  // `bindings.json`. If `bindings.json` fails to write or the process crashes in that window, both
-  // startup orphan recovery and the next `createSessionChannel` hydrate from the durable journal
-  // instead of losing the session binding or minting a duplicate Host session.
-  const journalFile = pendingSessionBindingsJournalPath(deps.bindingsFile)
-  const unrecordedSessions = new Set<string>()
-  /** Host-created sessions whose `bindings.json` commit has not settled yet (hydrated from journal on boot). */
-  const unrecordedSessionIds = new Map<string, string>()
-  const hydratePendingJournal = (): void => {
-    const journal = readPendingSessionBindingsJournal(deps.bindingsFile)
-    const keys = Object.keys(journal)
-    if (keys.length === 0) return
-    const existing = readSessionBindings({ bindingsFile: deps.bindingsFile })
-    const committed = existing.state === 'read' ? existing.bindings : {}
-    let dirty = false
-    const remaining: Record<string, string> = {}
-    for (const [matterRef, sessionId] of Object.entries(journal)) {
-      if (committed[matterRef] !== undefined) {
-        dirty = true
-        continue
-      }
-      remaining[matterRef] = sessionId
-      unrecordedSessionIds.set(matterRef, sessionId)
-      unrecordedSessions.add(matterRef)
-    }
-    if (dirty) {
-      writeAtomicJson0600Fsync(journalFile, remaining)
-    }
-  }
-  const persistPendingJournalEntry = (matterRef: string, sessionId: string): void => {
-    const next = { ...readPendingSessionBindingsJournal(deps.bindingsFile), [matterRef]: sessionId }
-    writeAtomicJson0600Fsync(journalFile, next)
-  }
-  const clearPendingJournalEntry = (matterRef: string): void => {
-    const current = readPendingSessionBindingsJournal(deps.bindingsFile)
-    if (!(matterRef in current)) return
-    const next: Record<string, string> = {}
-    for (const [key, val] of Object.entries(current)) {
-      if (key !== matterRef) next[key] = val
-    }
-    writeAtomicJson0600Fsync(journalFile, next)
-  }
-  hydratePendingJournal()
+  const { unrecordedSessions, unrecordedSessionIds, persistEntry: persistPendingJournalEntry, clearEntry: clearPendingJournalEntry } = createPendingBindingsJournalTracker(deps.bindingsFile, writeAtomicJson0600Fsync)
   /**
    * One creation per matter at a time (ADR-0392 follow-up).
    *
@@ -444,8 +342,6 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       ? answer.result.sessionId
       : undefined
     if (sessionId === undefined) return { ok: false, code: 'bridge-answer-unrecognised' }
-    // Durably journal `matterRef -> sessionId` before `bindings.json` write so a crash in this
-    // window never loses the Host session identity.
     persistPendingJournalEntry(matterRef, sessionId)
     try {
       const written = writeBinding(matterRef, sessionId, { requireExistingFile: read.hadFile })

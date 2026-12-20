@@ -246,6 +246,11 @@ export function resolveExplicitlySelectedSkills(input: {
   }
 
   const titleIndex = buildTitleToSkillIdIndex(input.userSkillMap)
+  for (const [title, skillId] of titleIndex.entries()) {
+    if (title.includes(' ') && input.combinedText.includes(`/${title}`)) {
+      pushUnique(skillId)
+    }
+  }
   for (const m of input.combinedText.matchAll(/(?:^|[\s，。；：、（）()【】])\/([^\s/，。；：、（）()【】[\]]{2,64})/gu)) {
     const token = m[1]?.trim() ?? ''
     if (token === '' || RESERVED_SLASH_DIRECTIVES.has(token.toLowerCase())) continue

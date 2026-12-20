@@ -752,7 +752,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       queryVector = await runtimeEmbed.embed(combinedRaw).catch(() => null)
     }
     const trustedRoot = trustedDefaultWorkspaceRoot(request.matterRef) ?? request.workspaceRoot
-    const effectiveActivePresetId = boundPreset ?? request.agentPreset ?? targetSeat?.presetId ?? null
+    const effectiveActivePresetId = request.agentPreset ?? targetSeat?.presetId ?? boundPreset ?? null
     const enrichmentOptions: Parameters<typeof buildCommercePromptEnrichment>[2] & {
       readonly excludeMemoryForTurn?: boolean
       readonly acceptedPlanContext?: string | null

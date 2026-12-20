@@ -98,7 +98,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const repoRoot = join(desktopDir, '../../../../../..')
     const mainIdxSrc = (readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-session-satellites.ts'), 'utf8'))
     const deferMatches = mainIdxSrc.match(/deferPersist:\s*true/gu) ?? []
-    expect(deferMatches.length).toBe(4)
+    expect(deferMatches.length).toBe(5) // 4 main send boundaries + 1 TKT-F2-02 isolated sub-branch fan-out send boundary
   })
 
   it('Wave 115 (MERGE-03 Stop Automation-to-Knowledge Pollution, AUD-07 mtimeMs:size Cache & C-Class Dead Export Excision): verifies storage isolation and dead code removal', () => {
