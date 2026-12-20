@@ -32,7 +32,7 @@ function StepRow({ step }: { readonly step: StepItem }): ReactNode {
     <span className="session-step-state">{step.state === 'running' ? '进行中' : step.state === 'done' ? '完成' : '没成功'}</span>
     {(step.techDetail !== undefined && step.techDetail !== '') || hunks.length > 0
       ? <details className="sage-tech-detail" data-tech-detail="true">
-        <summary>查看技术详情</summary>
+        <summary>展开原始诊断详情</summary>
         {step.techDetail !== undefined && step.techDetail !== '' ? <span>{step.techDetail}</span> : null}
         {hunks.map((hunk, hunkIdx) => <div className="diff-hunk" key={hunkIdx}>
           {hunk.old !== null

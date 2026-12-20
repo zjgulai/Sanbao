@@ -49,7 +49,7 @@ export function SessionFailureCard({ node, onAction, onRecoverPrompt }: {
       : null}
     {node.techDetail !== undefined && node.techDetail !== null && node.techDetail !== ''
       ? <details className="sage-tech-detail" data-tech-detail="true">
-        <summary>查看技术详情</summary>
+        <summary>展开原始诊断详情</summary>
         <span>{node.techDetail}</span>
       </details>
       : null}

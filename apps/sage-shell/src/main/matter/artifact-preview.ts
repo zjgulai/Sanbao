@@ -238,33 +238,35 @@ export function buildTextDocument(input: {
 <html lang="zh-CN"><head><meta charset="utf-8"><title>${escapeHtml(input.name)}</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
 <style>
-body { margin: 0; padding: 1.5rem 2rem; background: #111a18; color: #f2f4ef; font: 13px/1.65 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
-header { display: flex; gap: 1rem; align-items: baseline; padding-bottom: .75rem; border-bottom: 1px solid rgb(160 185 173 / 18%); margin-bottom: 1.1rem; color: #9ba8a2; font-size: .78rem; }
-header h1 { font-size: 1rem; font-weight: 600; color: #f2f4ef; margin: 0; }
+:root { color-scheme: light dark; --pv-canvas: #fbfaf7; --pv-surface: #ffffff; --pv-raised: #f4f0e8; --pv-ink: #111111; --pv-muted: #4f4a43; --pv-border: #dfd9ce; --pv-accent: #c81e34; --pv-accent-soft: #faeded; }
+@media (prefers-color-scheme: dark) { :root { --pv-canvas: #0e0d0c; --pv-surface: #1a1815; --pv-raised: #221f1b; --pv-ink: #f3f0ea; --pv-muted: #bdb6aa; --pv-border: #342f29; --pv-accent: #f25f71; --pv-accent-soft: #2a1919; } }
+body { margin: 0; padding: 1.5rem 2rem; background: var(--pv-canvas); color: var(--pv-ink); font: 14px/1.68 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans SC", sans-serif; }
+header { display: flex; gap: 1rem; align-items: baseline; padding-bottom: .75rem; border-bottom: 1px solid var(--pv-border); margin-bottom: 1.1rem; color: var(--pv-muted); font-size: .78rem; }
+header h1 { font-size: 1rem; font-weight: 600; color: var(--pv-ink); margin: 0; }
 input[name="md-view"] { position: absolute; opacity: 0; pointer-events: none; }
 .md-tabs { display: flex; gap: .5rem; margin-bottom: 1rem; }
-.md-tabs label { padding: .25rem .75rem; border: 1px solid rgb(160 185 173 / 28%); border-radius: 6px; color: #9ba8a2; font-size: .78rem; cursor: pointer; }
-#md-rendered:checked ~ .md-tabs label[for="md-rendered"], #md-source:checked ~ .md-tabs label[for="md-source"] { border-color: #9ec9b6; color: #f2f4ef; background: rgb(158 201 182 / 12%); }
+.md-tabs label { padding: .25rem .75rem; border: 1px solid var(--pv-border); border-radius: 6px; color: var(--pv-muted); background: var(--pv-surface); font-size: .78rem; cursor: pointer; }
+#md-rendered:checked ~ .md-tabs label[for="md-rendered"], #md-source:checked ~ .md-tabs label[for="md-source"] { border-color: var(--pv-ink); color: var(--pv-ink); background: var(--pv-raised); font-weight: 600; }
 #md-rendered:checked ~ .md-source { display: none; }
 #md-source:checked ~ .md-rendered { display: none; }
 .md-rendered { max-width: 74ch; }
-.md-rendered h1, .md-rendered h2, .md-rendered h3, .md-rendered h4 { margin: 1.2rem 0 .5rem; color: #f2f4ef; line-height: 1.35; }
-.md-rendered h1 { font-size: 1.25rem; }
-.md-rendered h2 { font-size: 1.08rem; }
-.md-rendered h3 { font-size: .96rem; }
+.md-rendered h1, .md-rendered h2, .md-rendered h3, .md-rendered h4 { margin: 1.25rem 0 .5rem; color: var(--pv-ink); line-height: 1.35; font-weight: 600; }
+.md-rendered h1 { font-size: 1.3rem; padding-bottom: .35rem; border-bottom: 1px solid var(--pv-border); }
+.md-rendered h2 { font-size: 1.1rem; }
+.md-rendered h3 { font-size: .98rem; }
 .md-rendered p { margin: .55rem 0; }
 .md-rendered ul, .md-rendered ol { margin: .5rem 0; padding-left: 1.4rem; }
-.md-rendered blockquote { margin: .7rem 0; padding: .35rem .8rem; border-left: 3px solid #9ec9b6; background: rgb(160 185 173 / 8%); color: #d8e1dc; }
-.md-rendered pre.md-code { margin: .7rem 0; padding: .75rem .9rem; border-radius: 6px; background: rgb(0 0 0 / 28%); overflow: auto; }
-.md-rendered figure.md-mermaid { margin: .7rem 0; padding: .6rem; border-radius: 6px; border: 1px solid rgb(160 185 173 / 22%); background: rgb(0 0 0 / 18%); overflow: auto; }
+.md-rendered blockquote { margin: .75rem 0; padding: .5rem .9rem; border-left: 3px solid var(--pv-accent); border-radius: 0 6px 6px 0; background: var(--pv-raised); color: var(--pv-muted); }
+.md-rendered pre.md-code { margin: .7rem 0; padding: .75rem .9rem; border: 1px solid var(--pv-border); border-radius: 10px; background: var(--pv-raised); overflow: auto; }
+.md-rendered figure.md-mermaid { margin: .7rem 0; padding: .6rem; border-radius: 10px; border: 1px solid var(--pv-border); background: var(--pv-surface); overflow: auto; }
 .md-rendered code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-.md-rendered table { width: 100%; border-collapse: collapse; margin: .8rem 0; font-size: 12px; }
-.md-rendered th, .md-rendered td { padding: .4rem .6rem; border: 1px solid rgb(160 185 173 / 22%); text-align: left; }
-.md-rendered th { background: rgb(160 185 173 / 10%); font-weight: 600; }
-.md-rendered a { color: #9ec9b6; text-decoration: underline; }
-.md-rendered hr { border: 0; border-top: 1px solid rgb(160 185 173 / 20%); margin: 1rem 0; }
+.md-rendered table { width: 100%; border-collapse: collapse; margin: .9rem 0; font-size: 13px; background: var(--pv-surface); font-variant-numeric: tabular-nums; }
+.md-rendered th, .md-rendered td { padding: .48rem .7rem; border: 1px solid var(--pv-border); text-align: left; }
+.md-rendered th { background: var(--pv-raised); font-weight: 600; color: var(--pv-ink); }
+.md-rendered a { color: var(--pv-accent); text-decoration: underline; }
+.md-rendered hr { border: 0; border-top: 1px solid var(--pv-border); margin: 1rem 0; }
 pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; }
-.note { margin-top: 1.2rem; color: #9ba8a2; font-size: .78rem; }
+.note { margin-top: 1.2rem; color: var(--pv-muted); font-size: .78rem; }
 </style></head>
 <body>
 ${metaHeader}
@@ -288,19 +290,21 @@ export function buildImageDocument(input: {
 <html lang="zh-CN"><head><meta charset="utf-8"><title>${escapeHtml(input.name)}</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
 <style>
-body { margin: 0; padding: 1.2rem; background: #111a18; color: #f2f4ef; font: 12px/1.6 -apple-system, sans-serif; display: grid; gap: .8rem; }
-header { color: #9ba8a2; }
-.zoom { display: flex; gap: .5rem; align-items: center; color: #9ba8a2; }
+:root { color-scheme: light dark; --pv-canvas: #fbfaf7; --pv-surface: #ffffff; --pv-raised: #f4f0e8; --pv-ink: #111111; --pv-muted: #4f4a43; --pv-border: #dfd9ce; }
+@media (prefers-color-scheme: dark) { :root { --pv-canvas: #0e0d0c; --pv-surface: #1a1815; --pv-raised: #221f1b; --pv-ink: #f3f0ea; --pv-muted: #bdb6aa; --pv-border: #342f29; } }
+body { margin: 0; padding: 1.2rem; background: var(--pv-canvas); color: var(--pv-ink); font: 12px/1.6 -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif; display: grid; gap: .8rem; }
+header { color: var(--pv-muted); }
+.zoom { display: flex; gap: .5rem; align-items: center; color: var(--pv-muted); }
 .zoom input { position: absolute; opacity: 0; pointer-events: none; }
-.zoom label { padding: .25rem .7rem; border: 1px solid rgb(160 185 173 / 30%); border-radius: 6px; cursor: pointer; }
-.zoom input:checked + label { border-color: #9ec9b6; color: #f2f4ef; }
-.zoom input:focus-visible + label { outline: 2px solid #9ec9b6; outline-offset: 1px; }
-.stage { overflow: auto; max-height: calc(100vh - 9rem); border: 1px solid rgb(160 185 173 / 24%); border-radius: 6px; }
+.zoom label { padding: .25rem .7rem; border: 1px solid var(--pv-border); border-radius: 6px; background: var(--pv-surface); cursor: pointer; }
+.zoom input:checked + label { border-color: var(--pv-ink); color: var(--pv-ink); background: var(--pv-raised); font-weight: 600; }
+.zoom input:focus-visible + label { outline: 2px solid var(--pv-ink); outline-offset: 1px; }
+.stage { overflow: auto; max-height: calc(100vh - 9rem); border: 1px solid var(--pv-border); border-radius: 10px; background: var(--pv-surface); }
 .stage img { display: block; width: 100%; height: auto; }
 #zi100:checked ~ .stage img { width: 100%; }
 #zi150:checked ~ .stage img { width: 150%; max-width: none; }
 #zi200:checked ~ .stage img { width: 200%; max-width: none; }
-.note { color: #9ba8a2; font-size: .72rem; }
+.note { color: var(--pv-muted); font-size: .72rem; }
 </style></head>
 <body>
 <header>${escapeHtml(input.name)} · 图像 · ${String(input.bytes)} 字节 · 按卡片版本读取</header>

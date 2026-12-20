@@ -65,6 +65,12 @@ export function buildContentReviewMarkdown(title: string, report: ContentReviewR
   return `${lines.join('\n')}\n`
 }
 
+function visibleRevisionTag(raw: string): string {
+  const trimmed = raw.trim()
+  if (/^v\d+(?:\.\d+)?$/iu.test(trimmed)) return trimmed
+  return 'v1'
+}
+
 function downloadMarkdownReport(title: string, report: ContentReviewReportDTO): boolean {
   if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
     return false
@@ -199,7 +205,9 @@ export function ContentReviewCard({ report, onApplyAll, baselineDocument, title 
       <span className={fullyClear ? 'content-review-risk content-review-risk-clear' : partialClear ? 'content-review-risk content-review-risk-warning' : 'content-review-risk'}
         data-tone={fullyClear ? 'success' : partialClear ? 'warning' : 'neutral'}
         data-risk-summary={effective.riskSummary} data-risk-clear={fullyClear ? 'true' : 'false'}>{riskLabel}</span>
-      <span className="content-review-baseline">{`基线版本 ${effective.baselinePackageRevisionId.slice(0, 12)}`}</span>
+      <span className="content-review-baseline" data-baseline-revision={effective.baselinePackageRevisionId}>
+        {`基线版本 ${visibleRevisionTag(effective.baselinePackageRevisionId)}`}
+      </span>
     </div>
     <div className="content-review-body">
       <div className="content-review-head">
@@ -236,11 +244,11 @@ export function ContentReviewCard({ report, onApplyAll, baselineDocument, title 
           </p>
           : null}
       {operation === 'awaiting_revision_receipt'
-        ? <p className="content-review-note" role="status" data-revision-pending="true">已提交，等待远端版本回执；未取得版本号前保持「状态待核定」，不标记为已保存。</p>
+        ? <p className="content-review-note" role="status" data-revision-pending="true">等待新版本保存确认；未取得新版本编号前保持「状态待核定」，不标记为已保存。</p>
         : null}
       {operation === 'saved_pending_recheck'
         ? <details className="sage-tech-detail-flat" data-tech-detail="true">
-          <summary>查看版本回执</summary>
+          <summary>展开原始诊断详情</summary>
           <span>{effective.newPackageRevisionId}</span>
         </details>
         : null}
@@ -281,7 +289,7 @@ export function ContentReviewCard({ report, onApplyAll, baselineDocument, title 
               >
                 <div className="content-review-location">
                   <span>{proposal.occurrenceRef.filePath}</span>
-                  <span>{`修订 ${proposal.occurrenceRef.revisionId.slice(0, 10)}`}</span>
+                  <span data-revision-id={proposal.occurrenceRef.revisionId}>{`修订 ${visibleRevisionTag(proposal.occurrenceRef.revisionId)}`}</span>
                   <span>{`第 ${String(proposal.occurrenceRef.startLine)}–${String(proposal.occurrenceRef.endLine)} 行`}</span>
                   <span className="sage-tone-badge" data-tone="brand">{categoryLabel}</span>
                 </div>

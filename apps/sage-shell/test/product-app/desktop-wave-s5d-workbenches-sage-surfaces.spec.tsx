@@ -35,7 +35,8 @@ import { ShortcutsPane } from '../../src/product/app/desktop/settings/settings-s
 import { ToolsCatalogPane } from '../../src/product/app/desktop/settings/settings-tools-pane.js'
 import { DESKTOP_COPY_EN } from '../../src/product/app/desktop/ui/copy-catalog-en.js'
 import { DesktopLocaleProvider } from '../../src/product/app/desktop/ui/i18n.js'
-import { computeExcelCellDelta, ExcelDiffPanel } from '../../src/product/app/desktop/windows/excel-diff-panel.js'
+import { deterministicCellDeltaText } from '../../src/main/files/excel-diff-engine.js'
+import { ExcelDiffPanel } from '../../src/product/app/desktop/windows/excel-diff-panel.js'
 import { WorkspaceDetailView } from '../../src/product/app/desktop/workspace/workspace-detail-view.js'
 
 const cleanups: Array<() => void> = []
@@ -142,11 +143,12 @@ describe('Wave S5D: workbench micro-gaps, feature gates, useDesktopCopy & Sage-u
     expect(doc).toContain('本页到第 9 行')
   })
 
-  it('Gap 55b: computes numeric Excel diff delta and renders pre-writeback snapshot badge in EditDraftsSection', async () => {
-    expect(computeExcelCellDelta('100', '125')).toEqual({ label: '+25 (+25.0%)', direction: 'up' })
-    expect(computeExcelCellDelta('15%', '12%')).toEqual({ label: '−3pp (−20.0%)', direction: 'down' })
-    expect(computeExcelCellDelta('42', '42')).toEqual({ label: '0', direction: 'flat' })
-    expect(computeExcelCellDelta('USD', '100')).toEqual({ label: '—', direction: 'none' })
+  it('Gap 55b: renders 5-column Excel diff with backend deltaText (no frontend math) and pre-writeback snapshot badge', async () => {
+    expect(deterministicCellDeltaText('€54.99', '€59.99')).toBe('+€5.00')
+    expect(deterministicCellDeltaText('21.4%', '24.8%')).toBe('+3.4%')
+    expect(deterministicCellDeltaText('4.67', '4.03')).toBe('-0.64')
+    expect(deterministicCellDeltaText('42', '42')).toBe('0')
+    expect(deterministicCellDeltaText('USD', '100')).toBeUndefined()
 
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({
       state: 'read',
@@ -154,17 +156,23 @@ describe('Wave S5D: workbench micro-gaps, feature gates, useDesktopCopy & Sage-u
         reviewId: 'rev-1', matterRef: 'm-1', fileName: 'de_margin.xlsx', path: 'calc/de_margin.xlsx',
         originalSha256: 'sha256:111111111111', draftSha256: 'sha256:222222222222',
         originalBytes: 1200, draftBytes: 1300, preparedAt: '2026-12-13T10:00:00.000Z',
-        changes: [{ sheetName: 'DE', cellRef: 'C4', changeType: 'value-changed', oldValue: '100', newValue: '125', oldFormula: null, newFormula: null }],
-        changeCounts: { total: 1, valueChanged: 1, formulaChanged: 0, added: 0, removed: 0 },
+        changes: [
+          { sheetName: 'DE', cellRef: 'D4', changeType: 'value-changed', oldValue: '€54.99', newValue: '€59.99', oldFormula: null, newFormula: null, deltaText: '+€5.00' },
+          { sheetName: 'DE', cellRef: 'E4', changeType: 'value-changed', oldValue: '100', newValue: '125', oldFormula: null, newFormula: null },
+        ],
+        changeCounts: { total: 2, valueChanged: 2, formulaChanged: 0, added: 0, removed: 0 },
         redlines: [], truncated: false,
       },
     })))
 
     const excelDom = await mount(createElement(ExcelDiffPanel, { reviewId: 'rev-1' }))
-    expect(excelDom.textContent).toContain('差值 Δ')
-    const deltaCell = excelDom.querySelector('.excel-diff-delta')
-    expect(deltaCell?.getAttribute('data-delta-dir')).toBe('up')
-    expect(deltaCell?.textContent).toBe('+25 (+25.0%)')
+    const headers = Array.from(excelDom.querySelectorAll('.excel-diff-table th')).map((th) => th.textContent)
+    expect(headers).toEqual(['单元格', '字段说明', '修改前（原值 / 公式）', '修改后（新值 / 公式）', '变动差值'])
+    const deltaCells = excelDom.querySelectorAll('.excel-diff-delta')
+    expect(deltaCells[0]?.getAttribute('data-delta-dir')).toBe('up')
+    expect(deltaCells[0]?.textContent).toBe('+€5.00')
+    expect(deltaCells[1]?.getAttribute('data-delta-dir')).toBe('none')
+    expect(deltaCells[1]?.textContent).toBe('—')
 
     const draftSlot: DesktopEditDraftSlot = {
       state: 'read',
@@ -224,6 +232,41 @@ describe('Wave S5D: workbench micro-gaps, feature gates, useDesktopCopy & Sage-u
       inboxDom.querySelector<HTMLButtonElement>('button[aria-label="下一条收件"]')!.click()
     })
     expect(inboxDom.querySelector('.inbox-decision-approval')).toBeNull()
+
+    const onDecideAcceptance = vi.fn(async () => ({ kind: 'saved' as const, outcome: 'accepted' as const, locked: true }))
+    const drainList: DesktopMatterList = {
+      state: 'read', code: null, counts: { action: 2, inProgress: 0, acceptance: 0 },
+      items: [
+        {
+          itemId: 'd-1', matterRef: 'm-approve', title: '审批项', workspaceRef: 'ws-1', workspaceTitle: '德国站',
+          partition: 'action', triggers: [{ kind: 'pending-inputs', ref: 't-1', count: 1 }],
+          acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: '2026-12-13T10:00:00.000Z', pinned: false, unread: false,
+        },
+        {
+          itemId: 'd-2', matterRef: 'm-accept', title: '验收项', workspaceRef: 'ws-1', workspaceTitle: '德国站',
+          partition: 'action', triggers: [],
+          acceptanceCandidateCount: 1, lifecycle: 'active', updatedAt: '2026-12-13T09:00:00.000Z', pinned: false, unread: false,
+        },
+      ],
+    }
+    const drainDom = await mount(createElement(MatterPartitionPage, {
+      page: 'action', title: '收件', note: '收件工作台', list: drainList, navigate: vi.fn(),
+      pendingApprovalsByMatter: { 'm-approve': [approval] },
+      onAnswerApproval,
+      onDecideAcceptance,
+    }))
+    await act(async () => {
+      drainDom.querySelector<HTMLButtonElement>('button[aria-label="批准并下一条 shopify_price_update"]')!.click()
+    })
+    expect(drainDom.querySelector('.inbox-decision-acceptance')).not.toBeNull()
+    await act(async () => {
+      drainDom.querySelector<HTMLButtonElement>('button[aria-label="验收通过并下一条 验收项"]')!.click()
+    })
+    expect(onDecideAcceptance).toHaveBeenCalledWith({
+      matterRef: 'm-accept', outcome: 'accepted', reason: '收件台快捷验收通过', artifactVersion: null, lock: true,
+    })
+    expect(drainDom.textContent).toContain('今日待拍板已清零')
+    expect(drainDom.textContent).toContain('已为你节省约')
 
     const onOpenDocument = vi.fn()
     const insightsDom = await mount(createElement(MarketInsightsCard, {

@@ -26,18 +26,34 @@ function isWritebackSnapshot(draft: DesktopEditDraft): draft is WritebackSnapsho
   return draft.writeback.state === 'written' || draft.writeback.state === 'undone'
 }
 
+export interface ExcelWritebackSnapshotView {
+  readonly reviewId: string
+  readonly path: string
+  readonly writtenAt: string
+  readonly originalSha256: string
+  readonly draftSha256: string
+  readonly undoState: 'available' | 'restored'
+  readonly diffLines: readonly string[]
+}
+
 export function UndoWritebackStack({
   slot,
+  excelSnapshots = [],
   defaultOpen = false,
   onChanged,
+  onRollbackExcelSnapshot,
 }: {
   readonly slot?: DesktopEditDraftSlot
+  readonly excelSnapshots?: readonly ExcelWritebackSnapshotView[] | undefined
   readonly defaultOpen?: boolean | undefined
   readonly onChanged?: () => void
+  readonly onRollbackExcelSnapshot?: ((reviewId: string) => Promise<{ readonly ok: boolean; readonly receiptRef?: string; readonly code?: string }>) | undefined
 }): ReactNode {
   const [open, setOpen] = useState(defaultOpen)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [note, setNote] = useState('')
+  const [openExcelDiffId, setOpenExcelDiffId] = useState<string | null>(null)
+  const [restoredExcelIds, setRestoredExcelIds] = useState<ReadonlySet<string>>(() => new Set())
   const [openDiff, setOpenDiff] = useState<{
     readonly draftId: string
     readonly diff: DesktopEditDraftDiff
@@ -46,17 +62,39 @@ export function UndoWritebackStack({
   const snapshots: readonly WritebackSnapshotDraft[] = slot?.state === 'read'
     ? [...slot.drafts.filter(isWritebackSnapshot)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     : []
-  const rollbackableCount = snapshots.filter((draft) => draft.writeback.state === 'written').length
+  const excelRows = [...excelSnapshots].sort((a, b) => b.writtenAt.localeCompare(a.writtenAt))
+  const effectiveExcelRollbackable = excelRows.filter((snap) => snap.undoState === 'available' && !restoredExcelIds.has(snap.reviewId)).length
+  const totalSnapshots = snapshots.length + excelRows.length
+  const rollbackableCount = snapshots.filter((draft) => draft.writeback.state === 'written').length + effectiveExcelRollbackable
 
-  const statusBadgeText = slot === undefined
+  const statusBadgeText = slot === undefined && excelRows.length === 0
     ? '未读取'
-    : slot.state !== 'read'
+    : slot !== undefined && slot.state !== 'read' && excelRows.length === 0
       ? '未关联事项'
       : rollbackableCount > 0
         ? `${String(rollbackableCount)} 条可回滚`
-        : snapshots.length > 0
-          ? `已全部回滚（${String(snapshots.length)}）`
+        : totalSnapshots > 0
+          ? `已全部回滚（${String(totalSnapshots)}）`
           : '暂无写回快照'
+
+  const runExcelRollback = async (snapshot: ExcelWritebackSnapshotView): Promise<void> => {
+    if (busyId !== null || onRollbackExcelSnapshot === undefined) return
+    setBusyId(`excel-undo:${snapshot.reviewId}`)
+    setNote('')
+    try {
+      const outcome = await onRollbackExcelSnapshot(snapshot.reviewId)
+      if (outcome.ok) {
+        setRestoredExcelIds((prev) => new Set(prev).add(snapshot.reviewId))
+        setOpenExcelDiffId((prev) => (prev === snapshot.reviewId ? null : prev))
+        setNote(`已回滚「${snapshot.path}」至写前备份${outcome.receiptRef ? `（记录 ${outcome.receiptRef}）` : ''}。`)
+        onChanged?.()
+      } else {
+        setNote(explainRefusal('一键回滚没成功', outcome.code ?? 'excel-rollback-failed', '原文件没有改动。'))
+      }
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   const toggleDiff = async (draft: WritebackSnapshotDraft): Promise<void> => {
     if (busyId !== null) return
@@ -132,14 +170,62 @@ export function UndoWritebackStack({
 
       {open ? (
         <div className="ws-undo-panel" role="region" aria-label="撤销写回堆栈详情">
-          {slot === undefined ? (
+          {slot === undefined && excelRows.length === 0 ? (
             <p className="workspace-note" role="status">写回堆栈尚未读取。这不代表没有写回记录。</p>
-          ) : slot.state !== 'read' ? (
+          ) : slot !== undefined && slot.state !== 'read' && excelRows.length === 0 ? (
             <p className="workspace-note" role="status">先选中一个进行中的事项，再查看对应的写回快照堆栈。</p>
-          ) : snapshots.length === 0 ? (
+          ) : totalSnapshots === 0 ? (
             <p className="workspace-note" role="status">当前事项还没有已落盘的写回快照。完成一次确认回写后，可在这里预览差异或一键回滚。</p>
           ) : (
             <ul className="ws-undo-list" aria-label="写回快照列表">
+              {excelRows.map((snapshot) => {
+                const isRestored = snapshot.undoState === 'restored' || restoredExcelIds.has(snapshot.reviewId)
+                const showingExcelDiff = openExcelDiffId === snapshot.reviewId
+                return (
+                  <li key={`xlsx:${snapshot.reviewId}`} className="ws-undo-row" data-writeback-state={isRestored ? 'undone' : 'written'} data-writeback-source="excel">
+                    <div className="ws-undo-row-main">
+                      <div>
+                        <strong>{snapshot.path}</strong>
+                        <span className="ws-undo-state-pill" data-state={isRestored ? 'undone' : 'written'}>
+                          {isRestored ? '已恢复写前备份' : '可回滚'}
+                        </span>
+                      </div>
+                      <small className="page-note ws-undo-meta">
+                        {`${snapshot.path} · 表格隔离审查写前快照 · 原指纹 ${snapshot.originalSha256.replace(/^sha256:/u, '').slice(0, 12)} → ${snapshot.draftSha256.replace(/^sha256:/u, '').slice(0, 12)} · ${snapshot.writtenAt}`}
+                      </small>
+                    </div>
+                    <div className="ws-undo-row-actions">
+                      <button
+                        type="button"
+                        className="text-button"
+                        aria-label={`预览写回差异 ${snapshot.path}`}
+                        disabled={busyId !== null}
+                        onClick={() => setOpenExcelDiffId(showingExcelDiff ? null : snapshot.reviewId)}
+                      >
+                        {showingExcelDiff ? '收起差异' : '预览差异'}
+                      </button>
+                      {!isRestored && onRollbackExcelSnapshot !== undefined ? (
+                        <button
+                          type="button"
+                          className="text-button"
+                          aria-label={`一键回滚 ${snapshot.path}`}
+                          disabled={busyId !== null}
+                          onClick={() => { void runExcelRollback(snapshot) }}
+                        >
+                          {busyId === `excel-undo:${snapshot.reviewId}` ? '回滚中…' : '一键回滚此版本'}
+                        </button>
+                      ) : null}
+                    </div>
+                    {showingExcelDiff ? (
+                      <div className="ws-undo-diff" role="region" aria-label={`写回差异预览 ${snapshot.path}`}>
+                        <pre className="edit-draft-diff-body">
+                          {snapshot.diffLines.length > 0 ? snapshot.diffLines.join('\n') : '（无单元格差异摘要）'}
+                        </pre>
+                      </div>
+                    ) : null}
+                  </li>
+                )
+              })}
               {snapshots.map((draft) => {
                 const isWritten = draft.writeback.state === 'written'
                 const showingDiff = openDiff !== null && openDiff.draftId === draft.draftId
@@ -174,7 +260,7 @@ export function UndoWritebackStack({
                           disabled={busyId !== null}
                           onClick={() => { void runRollback(draft) }}
                         >
-                          {busyId === `undo:${draft.draftId}` ? '回滚中…' : '一键回滚至上一快照'}
+                          {busyId === `undo:${draft.draftId}` ? '回滚中…' : '一键回滚此版本'}
                         </button>
                       ) : null}
                     </div>

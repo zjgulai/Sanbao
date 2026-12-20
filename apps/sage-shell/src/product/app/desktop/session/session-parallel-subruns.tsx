@@ -180,7 +180,7 @@ export function SessionParallelSubRunsCard({
                 <pre className="knowledge-entry-full">{item.excerpt}</pre>
               ) : null}
               <details className="sage-tech-detail" data-tech-detail="true">
-                <summary>查看技术详情</summary>
+                <summary>展开原始诊断详情</summary>
                 <span>{item.toolCallId !== '' ? `${item.toolCallId} · ${item.sessionId}` : item.sessionId}</span>
               </details>
             </li>

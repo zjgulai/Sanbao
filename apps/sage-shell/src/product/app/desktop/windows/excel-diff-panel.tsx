@@ -46,55 +46,27 @@ function valueText(value: string | null): string {
   return value === '' ? '（空）' : value
 }
 
-function parseExcelNumeric(value: string | null): { readonly num: number; readonly isPercent: boolean } | null {
-  if (value === null) return null
-  const trimmed = value.trim()
-  if (trimmed === '') return null
-  const isPercent = trimmed.endsWith('%')
-  const raw = (isPercent ? trimmed.slice(0, -1) : trimmed).replace(/,/gu, '').trim()
-  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/u.test(raw)) return null
-  const parsed = Number(raw)
-  return Number.isFinite(parsed) ? { num: parsed, isPercent } : null
-}
-
-function formatDeltaMagnitude(diff: number, isPercent: boolean): string {
-  const abs = Math.abs(diff)
-  const rounded = Number.isInteger(abs) ? String(abs) : abs.toFixed(2).replace(/\.?0+$/u, '')
-  const sign = diff > 0 ? '+' : '−'
-  return isPercent ? `${sign}${rounded}pp` : `${sign}${rounded}`
-}
-
-export function computeExcelCellDelta(
-  oldValue: string | null,
-  newValue: string | null,
-): { readonly label: string; readonly direction: 'up' | 'down' | 'flat' | 'none' } {
-  const prev = parseExcelNumeric(oldValue)
-  const next = parseExcelNumeric(newValue)
-  if (prev === null || next === null || prev.isPercent !== next.isPercent) {
-    return { label: '—', direction: 'none' }
-  }
-  const diff = next.num - prev.num
-  if (Math.abs(diff) < 1e-9) return { label: '0', direction: 'flat' }
-  const direction = diff > 0 ? 'up' : 'down'
-  const mag = formatDeltaMagnitude(diff, prev.isPercent)
-  if (prev.num === 0) return { label: mag, direction }
-  const pct = (diff / Math.abs(prev.num)) * 100
-  const pctText = `${pct > 0 ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`
-  return { label: `${mag} (${pctText})`, direction }
+function cellValueWithFormula(value: string | null, formula: string | null): ReactNode {
+  if (value === null && formula === null) return '—'
+  return <>
+    <span>{valueText(value)}</span>
+    {formula !== null ? <span className="excel-diff-formula-inline">{` (${formulaText(formula)})`}</span> : null}
+  </>
 }
 
 function deltaFromChange(change: ExcelCellChange): { readonly label: string; readonly direction: 'up' | 'down' | 'flat' | 'none' } {
-  if (change.deltaText !== undefined && change.deltaText !== '') {
-    const dir = change.deltaText.startsWith('+')
-      ? 'up'
-      : change.deltaText.startsWith('−') || change.deltaText.startsWith('-')
-        ? 'down'
-        : change.deltaText === '0'
-          ? 'flat'
-          : 'none'
-    return { label: change.deltaText, direction: dir }
+  const raw = change.deltaText?.trim() ?? ''
+  if (raw === '' || raw === '—') {
+    return { label: '—', direction: 'none' }
   }
-  return computeExcelCellDelta(change.oldValue, change.newValue)
+  const direction = raw.startsWith('+')
+    ? 'up'
+    : raw.startsWith('−') || raw.startsWith('-')
+      ? 'down'
+      : raw === '0'
+        ? 'flat'
+        : 'none'
+  return { label: raw, direction }
 }
 
 function observedText(row: ExcelRedlineRow): string {
@@ -131,11 +103,13 @@ export function ExcelDiffPanel({
   reviewId,
   initialReview = null,
   embedded = false,
+  fieldLabels,
   onClose,
 }: {
   readonly reviewId: string
   readonly initialReview?: ExcelDiffReviewView | null | undefined
   readonly embedded?: boolean | undefined
+  readonly fieldLabels?: Readonly<Record<string, string>> | undefined
   readonly onClose?: (() => void) | undefined
 }): ReactNode {
   const [phase, setPhase] = useState<Phase>(initialReview !== null ? 'ready' : 'loading')
@@ -284,32 +258,33 @@ export function ExcelDiffPanel({
       <table className="excel-diff-table">
         <thead>
           <tr>
-            <th scope="col">工作表</th>
             <th scope="col">单元格</th>
-            <th scope="col">变更</th>
-            <th scope="col" className="excel-diff-num-col">原值</th>
-            <th scope="col" className="excel-diff-num-col">新值</th>
-            <th scope="col" className="excel-diff-num-col">差值 Δ</th>
-            <th scope="col">原公式</th>
-            <th scope="col">新公式</th>
+            <th scope="col">字段说明</th>
+            <th scope="col">修改前（原值 / 公式）</th>
+            <th scope="col">修改后（新值 / 公式）</th>
+            <th scope="col" className="excel-diff-num-col">变动差值</th>
           </tr>
         </thead>
         <tbody>
           {review.changes.length === 0
-            ? <tr><td colSpan={8} className="excel-diff-value is-empty">两个工作簿的单元格值和公式没有差异。</td></tr>
+            ? <tr><td colSpan={5} className="excel-diff-value is-empty">两个工作簿的单元格值和公式没有差异。</td></tr>
             : review.changes.map((change) => {
               const delta = deltaFromChange(change)
               const hasOldDiff = change.oldValue !== null && (change.changeType === 'removed' || change.changeType === 'value-changed' || change.changeType === 'value-and-formula-changed')
               const hasNewDiff = change.newValue !== null && (change.changeType === 'added' || change.changeType === 'value-changed' || change.changeType === 'value-and-formula-changed')
+              const fieldDesc = fieldLabels?.[`${change.sheetName}:${change.cellRef}`]
+                ?? fieldLabels?.[change.cellRef]
+                ?? `${change.sheetName} · ${CHANGE_LABEL[change.changeType]}`
               return <tr key={`${change.sheetName}:${change.cellRef}`} data-change-type={change.changeType}>
-                <td className="excel-diff-sheet">{change.sheetName}</td>
                 <td className="excel-diff-cell-ref">{change.cellRef}</td>
-                <td><span className="excel-diff-kind" data-kind={change.changeType}>{CHANGE_LABEL[change.changeType]}</span></td>
-                <td className={`excel-diff-value${change.oldValue === null ? ' is-empty' : ''}${hasOldDiff ? ' excel-diff-cell-old' : ''}`}>{valueText(change.oldValue)}</td>
-                <td className={`excel-diff-value${change.newValue === null ? ' is-empty' : ''}${hasNewDiff ? ' excel-diff-cell-new' : ''}`}>{valueText(change.newValue)}</td>
+                <td className="excel-diff-field">{fieldDesc}</td>
+                <td className={`excel-diff-value${change.oldValue === null && change.oldFormula === null ? ' is-empty' : ''}${hasOldDiff ? ' excel-diff-cell-old' : ''}`}>
+                  {cellValueWithFormula(change.oldValue, change.oldFormula)}
+                </td>
+                <td className={`excel-diff-value${change.newValue === null && change.newFormula === null ? ' is-empty' : ''}${hasNewDiff ? ' excel-diff-cell-new' : ''}`}>
+                  {cellValueWithFormula(change.newValue, change.newFormula)}
+                </td>
                 <td className="excel-diff-delta" data-delta-dir={delta.direction}>{delta.label}</td>
-                <td className="excel-diff-formula">{formulaText(change.oldFormula)}</td>
-                <td className="excel-diff-formula">{formulaText(change.newFormula)}</td>
               </tr>
             })}
         </tbody>
@@ -320,7 +295,7 @@ export function ExcelDiffPanel({
 
     <footer className="excel-diff-footer">
       <p>
-        确认前原文件不会被修改。确认时会再次校验修改稿与原文件的 SHA-256；任一不一致即拒绝写回。{redlineWarnings > 0 ? ` 当前有 ${String(redlineWarnings)} 条红线告警，请先核对。` : ''}
+        确认前原文件不会被修改；写回后自动保留上一版撤销快照，可在工作区文件下钻中一键回滚。{redlineWarnings > 0 ? ` 当前有 ${String(redlineWarnings)} 条红线告警，请先核对。` : ''}
       </p>
       <div className="excel-diff-footer-actions">
         {canReopen ? <button type="button" className="text-button" onClick={() => { void reopen() }}>重新打开对比</button> : null}

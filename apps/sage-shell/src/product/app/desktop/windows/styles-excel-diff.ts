@@ -31,21 +31,15 @@ export const SAGE_EXCEL_DIFF_CSS = `
 .sage-desktop .excel-diff-table td { padding: 8px; border-bottom: 1px solid var(--sage-divider-hairline); vertical-align: top; }
 .sage-desktop .excel-diff-table tbody tr:last-child td { border-bottom: 0; }
 .sage-desktop .excel-diff-cell-ref { font-weight: 600; color: var(--sage-ink); white-space: nowrap; }
-.sage-desktop .excel-diff-sheet { color: var(--sage-muted); white-space: nowrap; }
-.sage-desktop .excel-diff-value { color: var(--sage-ink); overflow-wrap: anywhere; max-width: 220px; text-align: end; font-variant-numeric: tabular-nums; }
+.sage-desktop .excel-diff-field { color: var(--sage-muted); overflow-wrap: anywhere; }
+.sage-desktop .excel-diff-value { color: var(--sage-ink); overflow-wrap: anywhere; max-width: 280px; text-align: start; font-variant-numeric: tabular-nums; }
 .sage-desktop .excel-diff-value.is-empty { color: var(--sage-faint); text-align: start; }
-.sage-desktop .excel-diff-cell-old { background: color-mix(in oklab, var(--sage-danger) 10%, var(--sage-surface)); border-left: 2px solid var(--sage-danger); color: var(--sage-ink); }
-.sage-desktop .excel-diff-cell-new { background: color-mix(in oklab, var(--sage-success) 10%, var(--sage-surface)); border-left: 2px solid var(--sage-success); color: var(--sage-ink); }
-.sage-desktop .excel-diff-delta { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 500; color: var(--sage-muted); }
+.sage-desktop .excel-diff-cell-old { background: var(--sage-danger-soft); background: color-mix(in oklab, var(--sage-danger) 10%, var(--sage-surface)); border-left: 2px solid var(--sage-danger); color: var(--sage-ink); }
+.sage-desktop .excel-diff-cell-new { background: var(--sage-success-soft); background: color-mix(in oklab, var(--sage-success) 10%, var(--sage-surface)); border-left: 2px solid var(--sage-success); color: var(--sage-ink); }
+.sage-desktop .excel-diff-delta { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; color: var(--sage-muted); }
 .sage-desktop .excel-diff-delta[data-delta-dir="up"] { color: var(--sage-success); }
 .sage-desktop .excel-diff-delta[data-delta-dir="down"] { color: var(--sage-danger); }
-.sage-desktop .excel-diff-formula { color: var(--sage-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--sage-fs-xs); overflow-wrap: anywhere; max-width: 260px; }
-.sage-desktop .excel-diff-kind { font-size: var(--sage-fs-xs); white-space: nowrap; }
-.sage-desktop .excel-diff-kind[data-kind="added"] { color: var(--sage-success); }
-.sage-desktop .excel-diff-kind[data-kind="removed"] { color: var(--sage-danger); }
-.sage-desktop .excel-diff-kind[data-kind="value-changed"] { color: var(--sage-warning); }
-.sage-desktop .excel-diff-kind[data-kind="formula-changed"] { color: var(--sage-brand); }
-.sage-desktop .excel-diff-kind[data-kind="value-and-formula-changed"] { color: var(--sage-warning); }
+.sage-desktop .excel-diff-formula-inline { color: var(--sage-faint); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--sage-fs-xs); overflow-wrap: anywhere; }
 .sage-desktop .excel-diff-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--sage-border); background: var(--sage-surface); }
 .sage-desktop .excel-diff-footer p { font-size: var(--sage-fs-sm); color: var(--sage-muted); max-width: 60ch; }
 .sage-desktop .excel-diff-footer-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 12px; flex-shrink: 0; margin-left: auto; }

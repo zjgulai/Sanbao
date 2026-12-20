@@ -14,7 +14,7 @@ import { explainRefusal } from '../ui/reason-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { openDesktopExcelDiff } from '../composer/excel-diff.js'
 import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
-import { UndoWritebackStack } from './undo-writeback-stack.js'
+import { UndoWritebackStack, type ExcelWritebackSnapshotView } from './undo-writeback-stack.js'
 import { StorefrontDraftSection } from './storefront-draft-section.js'
 
 export interface WorkspaceFilesTabProps {
@@ -22,6 +22,8 @@ export interface WorkspaceFilesTabProps {
   readonly workspaceId?: string
   readonly listFiles?: typeof listDesktopFileCandidates
   readonly editDrafts?: DesktopEditDraftSlot
+  readonly excelSnapshots?: readonly ExcelWritebackSnapshotView[]
+  readonly onRollbackExcelSnapshot?: (reviewId: string) => Promise<{ readonly ok: boolean; readonly receiptRef?: string; readonly code?: string }>
   readonly matterSelected?: boolean
   readonly matterRef?: string
   readonly defaultUndoStackOpen?: boolean
@@ -66,6 +68,8 @@ export function WorkspaceFilesTab({
   workspaceId,
   listFiles = listDesktopFileCandidates,
   editDrafts,
+  excelSnapshots,
+  onRollbackExcelSnapshot,
   matterSelected = false,
   matterRef,
   defaultUndoStackOpen = false,
@@ -249,6 +253,8 @@ export function WorkspaceFilesTab({
       <UndoWritebackStack
         defaultOpen={defaultUndoStackOpen}
         {...(editDrafts === undefined ? {} : { slot: editDrafts })}
+        {...(excelSnapshots === undefined ? {} : { excelSnapshots })}
+        {...(onRollbackExcelSnapshot === undefined ? {} : { onRollbackExcelSnapshot })}
         {...(onDraftsChanged === undefined ? {} : { onChanged: onDraftsChanged })}
       />
       {workspaceId === undefined ? null : <StorefrontDraftSection workspaceId={workspaceId} />}

@@ -184,6 +184,16 @@ export interface ArtifactRailParticipant {
   readonly role: string
 }
 
+export interface ArtifactRailSourceHighlight {
+  readonly key: string
+  readonly ordinal: number
+  readonly docTitle: string
+  readonly excerpt: string
+  readonly inViewport: boolean
+  readonly docId?: string
+  readonly lineRange?: readonly [number, number]
+}
+
 /** A session-owned panel that has no Figma context tab of its own (side chats, terminal,
  *  archive, orchestration entry). It renders as a collapsible section inside 进度 instead of
  *  occupying a tab, so the strip stays inside Figma's six-tab contract. */
@@ -211,7 +221,7 @@ function ArtifactVersionsEntry({ artifactId, name }: { readonly artifactId: stri
 }
 
 /** ADR-0300 + WP-3e: the right rail — task thread, artifacts, materials, and caller-supplied panels. */
-export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts, materialsContent, materialsCount, participants, companionBrowser, threadSections, techDetailSections, techDetailDefaultOpen = false, techDetailOpenTick = 0, previewControlsInToolbar = false, inert = false, sideChatDrawer, onOpenSideChatDrawer, sideChatCount, workflowProgress, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
+export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts, materialsContent, materialsCount, sourceHighlights, activeSourceKey, onOpenSourceDocument, participants, companionBrowser, threadSections, techDetailSections, techDetailDefaultOpen = false, techDetailOpenTick = 0, previewControlsInToolbar = false, inert = false, sideChatDrawer, onOpenSideChatDrawer, sideChatCount, workflowProgress, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
   readonly title: string
   readonly turnProcess?: DesktopTurnProcess
   /** CUX-07: cross-turn summary synced with main-column TurnStatus in the 进度 header. */
@@ -224,6 +234,10 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
   readonly materialsContent?: ReactNode
   /** Real attachment count — shown on the 资料 tab only when the projection was read. */
   readonly materialsCount?: number
+  /** A08d: hit paragraphs synced with MarketInsightsCard source locator clicks. */
+  readonly sourceHighlights?: readonly ArtifactRailSourceHighlight[]
+  readonly activeSourceKey?: string | null
+  readonly onOpenSourceDocument?: (docId: string) => void
   /** Real session participants — the 参与者 tab exists only when this list is non-empty. */
   readonly participants?: readonly ArtifactRailParticipant[]
   /** B03b+ (ADR-0528): opt-in controlled sandboxed companion browser panel; absent when disabled. */
@@ -274,10 +288,16 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
     ...(previewTab === null ? [] : [previewTab]),
   ].slice(0, ARTIFACT_RAIL_TAB_LIMIT)
   const [activeTab, setActiveTab] = useState<string>('thread')
+  const sourceCardRefs = useRef(new Map<string, HTMLElement>())
   const previewTabId = previewTab?.id ?? null
   useEffect(() => {
     if (previewTabId !== null && !previewControlsInToolbar) setActiveTab(previewTabId)
   }, [previewTabId, previewControlsInToolbar])
+  useEffect(() => {
+    if (activeSourceKey == null || activeSourceKey === '' || sourceHighlights === undefined || sourceHighlights.length === 0) return
+    setActiveTab('materials')
+    sourceCardRefs.current.get(activeSourceKey)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }, [activeSourceKey, sourceHighlights])
   // A panel can disappear when its backing slot goes unread; never leave the strip pointing
   // at a tab that no longer exists.
   const shownTab = tabs.some((tab) => tab.id === activeTab) ? activeTab : 'thread'
@@ -397,6 +417,35 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
     <section className="rail-section rail-materials" role="tabpanel"
       id="artifact-rail-panel-materials" aria-labelledby="artifact-rail-tab-materials" hidden={shownTab !== 'materials'}>
       {materialsContent}
+      {sourceHighlights !== undefined && sourceHighlights.length > 0
+        ? <div className="rail-source-highlights" aria-label="命中原文段落">
+          <strong>命中原文段落</strong>
+          {sourceHighlights.map((item) => {
+            const active = activeSourceKey === item.key
+            return <article
+              key={item.key}
+              className="rail-source-card"
+              data-source-key={item.key}
+              data-active={active ? 'true' : undefined}
+              ref={(node) => {
+                if (node === null) sourceCardRefs.current.delete(item.key)
+                else sourceCardRefs.current.set(item.key, node)
+              }}
+            >
+              <div className="rail-source-card-head">
+                <span className="sage-tone-badge" data-tone={active ? 'warning' : 'neutral'}>{`引用 ${String(item.ordinal)}`}</span>
+                <span>{item.docTitle}</span>
+                {item.inViewport ? null : <span className="sage-tone-badge" data-tone="warning">视窗外</span>}
+              </div>
+              {item.lineRange === undefined ? null : <small className="page-note">{`第 ${String(item.lineRange[0])}–${String(item.lineRange[1])} 行`}</small>}
+              <p className="rail-source-excerpt">{item.excerpt}</p>
+              {!item.inViewport && item.docId !== undefined && onOpenSourceDocument !== undefined
+                ? <button type="button" className="text-button" onClick={() => onOpenSourceDocument(item.docId!)}>视窗外 · 查看原文档</button>
+                : null}
+            </article>
+          })}
+        </div>
+        : null}
     </section>
     {participantRows.length > 0
       ? <section className="rail-section rail-participants" aria-label="参与者" role="tabpanel"

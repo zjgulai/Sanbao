@@ -89,7 +89,7 @@ function DeliveryAcceptanceSummaryCard({ node }: { readonly node: DeliveryAccept
       : null}
     {node.view.techDetail !== undefined && node.view.techDetail !== null && node.view.techDetail !== ''
       ? <details className="sage-tech-detail" data-tech-detail="true">
-        <summary>查看技术详情</summary>
+        <summary>展开原始诊断详情</summary>
         <span>{node.view.techDetail}</span>
       </details>
       : null}
@@ -119,7 +119,7 @@ function ReviewReportSummaryCard({ node }: { readonly node: ReviewReportNode }):
     </p>
     {node.view.techDetail !== undefined && node.view.techDetail !== null && node.view.techDetail !== ''
       ? <details className="sage-tech-detail" data-tech-detail="true">
-        <summary>查看技术详情</summary>
+        <summary>展开原始诊断详情</summary>
         <span>{node.view.techDetail}</span>
       </details>
       : null}
@@ -134,7 +134,7 @@ function CommandResultCard({ node }: { readonly node: CommandResultNode }): Reac
     <p className="control-note">{node.body}</p>
     {node.techDetail !== undefined && node.techDetail !== null && node.techDetail !== ''
       ? <details className="sage-tech-detail" data-tech-detail="true">
-        <summary>查看技术详情</summary>
+        <summary>展开原始诊断详情</summary>
         <span>{node.techDetail}</span>
       </details>
       : null}

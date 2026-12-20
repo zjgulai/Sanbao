@@ -457,7 +457,7 @@ export function ModelQueueCard({ queue, onVerify }: {
       return <div className="queue-retry" key={retry.retryId}>
         <p>{copy.summary}</p>
         <details className="sage-tech-detail" data-tech-detail="true">
-          <summary>查看技术详情</summary>
+          <summary>展开原始诊断详情</summary>
           <span>{copy.techDetail}</span>
         </details>
       </div>
@@ -465,7 +465,7 @@ export function ModelQueueCard({ queue, onVerify }: {
     {queue.reason !== null ? <>
       <p className="queue-reason">排队状态暂时无法完整确认，请点击核对刷新。</p>
       <details className="sage-tech-detail" data-tech-detail="true">
-        <summary>查看技术详情</summary>
+        <summary>展开原始诊断详情</summary>
         <span>{queue.reason}</span>
       </details>
     </> : null}
@@ -646,7 +646,7 @@ export function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal, onS
     return <div className="tool-result-fallback" data-result-kind="fallback">
       <p className="tool-result-note" role="status" data-reason={field.code}>这部分结果结构与预期不符，已降级展示（内容未丢弃）。</p>
       <details className="sage-tech-detail-flat" data-tech-detail="true">
-        <summary>查看结构诊断</summary>
+        <summary>展开原始诊断详情</summary>
         <pre className="tool-result-text">{field.techDetail}</pre>
       </details>
     </div>

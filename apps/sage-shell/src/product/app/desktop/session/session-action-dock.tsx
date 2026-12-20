@@ -267,7 +267,7 @@ export function SessionActionDock({
         <p className="control-note" data-business-awaiting="true">未获批准与回执前不会执行，也不会提前标记为已生效。</p>
       </div>
       <details className="sage-tech-detail" data-tech-detail="true">
-        <summary>查看技术详情</summary>
+        <summary>展开原始诊断详情</summary>
         <span>{`requestId:${card.requestId} · intent:${action.intent}`}</span>
       </details>
       {notice !== null ? <p className="control-note" role="status">{notice}</p> : null}
@@ -495,7 +495,7 @@ export function SessionActionDock({
         </details>
         : null}
       <details className="sage-tech-detail" data-tech-detail="true">
-        <summary>查看技术详情</summary>
+        <summary>展开原始诊断详情</summary>
         <span>{techLines.join(' · ')}</span>
       </details>
       {notice !== null ? <p className="control-note" role="status">{notice}</p> : null}
@@ -681,7 +681,7 @@ export function SessionActionDock({
         </div>
       })}
       <details className="sage-tech-detail" data-tech-detail="true">
-        <summary>查看技术详情</summary>
+        <summary>展开原始诊断详情</summary>
         <span>{`requestId:${card.requestId}`}</span>
       </details>
       {notice !== null ? <p className="control-note" role="status">{notice}</p> : null}
@@ -722,7 +722,7 @@ export function SessionActionDock({
         {item.lapse === 'stopped' ? '当前执行已停止，该确认请求已自动失效，无需继续处理。' : '会话状态已更新，该确认请求已过期，不会再产生效果。'}
       </p>
       <details className="sage-tech-detail" data-tech-detail="true">
-        <summary>查看技术详情</summary>
+        <summary>展开原始诊断详情</summary>
         <span>{`requestId:${item.requestId} · tool:${item.toolName}`}</span>
       </details>
       <div className="control-actions">

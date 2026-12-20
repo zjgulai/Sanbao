@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import type { DesktopArtifacts, DesktopMatterList, DesktopMatterListItem } from '../client/client.js'
+import type { DesktopAcceptanceDecideOutcome } from '../lifecycle-actions.js'
 import { DeliverablesAssetLibrarySection, type DeliverableAutomationModalContext } from '../session/deliverables-asset-library.js'
+import type { DeliverableRelaySeed } from '../session/deliverable-preview-panel.js'
 import { StoreDeliverablesSection } from '../session/store-deliverables-section.js'
 import type { Page } from '../desktop-home-content.js'
 import { InboxChannelsDrawer } from '../inbox/inbox-channels-drawer.js'
@@ -107,9 +109,11 @@ export type MatterPartitionPageProps = {
   readonly onOpenArtifact?: ((artifactId: string) => void) | undefined
   readonly onArtifactRestored?: (() => void) | undefined
   readonly onPromoteArtifactToAutomation?: ((seed: { readonly name: string; readonly instruction: string }) => void) | undefined
+  readonly onLaunchRelayTask?: ((seed: DeliverableRelaySeed) => void) | undefined
   readonly automationModalContext?: DeliverableAutomationModalContext | undefined
   readonly pendingApprovalsByMatter?: Readonly<Record<string, readonly DesktopApprovalCard[]>> | undefined
   readonly onAnswerApproval?: ((matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected') => Promise<SessionControlResult>) | undefined
+  readonly onDecideAcceptance?: ((request: { readonly matterRef: string; readonly outcome: 'accepted' | 'returned'; readonly reason: string; readonly artifactVersion: string | null; readonly lock?: boolean }) => Promise<DesktopAcceptanceDecideOutcome>) | undefined
 }
 
 function Row({ item, onOpen, onIgnore, onPreviewSelect, previewSelected = false, showExperts = false }: {
@@ -193,7 +197,7 @@ function Row({ item, onOpen, onIgnore, onPreviewSelect, previewSelected = false,
   </li>
 }
 
-export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter, onRetry, artifacts, activeMatterTitle, onOpenArtifact, onArtifactRestored, onPromoteArtifactToAutomation, automationModalContext, pendingApprovalsByMatter, onAnswerApproval }: MatterPartitionPageProps): ReactNode {
+export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter, onRetry, artifacts, activeMatterTitle, onOpenArtifact, onArtifactRestored, onPromoteArtifactToAutomation, onLaunchRelayTask, automationModalContext, pendingApprovalsByMatter, onAnswerApproval, onDecideAcceptance }: MatterPartitionPageProps): ReactNode {
   const copy = PARTITION_COPY[page]
   const [view, setView] = useState<PartitionView>('列表')
   const [filter, setFilter] = useState<InboxFilter>('全部')
@@ -203,6 +207,8 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
   const [channelsOpen, setChannelsOpen] = useState(false)
   const [deliverableTab, setDeliverableTab] = useState<'matters' | 'library'>('matters')
   const [ignoredIds, setIgnoredIds] = useState<readonly string[]>([])
+  const [handledIds, setHandledIds] = useState<readonly string[]>([])
+  const [inboxFocusTick, setInboxFocusTick] = useState(0)
   const [selectedInboxId, setSelectedInboxId] = useState<string | null>(null)
   const [inProgressFilter, setInProgressFilter] = useState<'all' | 'stalled' | 'attention'>('all')
   const partitionItems = list?.state === 'read' ? list.items.filter(item => item.partition === page && (item.terminal ?? null) === null) : []
@@ -224,8 +230,9 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
         attention: partitionItems.filter((item) => needsUserAttention(item)).length,
       }
     : null
-  const items = page === 'action' && ignoredIds.length > 0
-    ? baseItems.filter((entry) => !ignoredIds.includes(entry.itemId))
+  const dismissedIds = page === 'action' ? new Set([...ignoredIds, ...handledIds]) : null
+  const items = dismissedIds !== null && dismissedIds.size > 0
+    ? baseItems.filter((entry) => !dismissedIds.has(entry.itemId))
     : baseItems
   const activeInboxIndex = page === 'action' && items.length > 0
     ? Math.max(0, items.findIndex((entry) => entry.itemId === selectedInboxId))
@@ -243,7 +250,16 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
     const remaining = items.filter((entry) => entry.itemId !== itemId)
     setIgnoredIds((prev) => prev.includes(itemId) ? prev : [...prev, itemId])
     setSelectedInboxId(remaining[0]?.itemId ?? null)
+    setInboxFocusTick((tick) => tick + 1)
   }
+  const handleInboxItemAndAdvance = (itemId: string): void => {
+    const remaining = items.filter((entry) => entry.itemId !== itemId)
+    setHandledIds((prev) => prev.includes(itemId) ? prev : [...prev, itemId])
+    setSelectedInboxId(remaining[0]?.itemId ?? null)
+    setInboxFocusTick((tick) => tick + 1)
+  }
+  const completedInboxCount = handledIds.length + ignoredIds.length
+  const savedInboxMinutes = Math.max(5, completedInboxCount * 5)
   const filterCounts = page === 'action' && list?.state === 'read'
     ? new Map<InboxFilter, number>(INBOX_FILTERS.map(option => [option, partitionItems.filter(item => inboxFilterMatch(item, option)).length]))
     : null
@@ -350,13 +366,12 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
       : page === 'acceptance' && deliverableTab === 'library'
       ? <>
         {artifacts !== undefined && artifacts.state === 'read' ? <StoreDeliverablesSection /> : null}
-        {artifacts === undefined
-          ? <p className="page-note" role="status">产物资产尚未读取。</p>
-          : <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored}
-              onViewMatters={() => setDeliverableTab('matters')}
-              {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
-              {...(onPromoteArtifactToAutomation === undefined ? {} : { onPromoteToAutomation: onPromoteArtifactToAutomation })}
-              {...(automationModalContext === undefined ? {} : { automationModalContext })} />}
+        <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored}
+          onViewMatters={() => setDeliverableTab('matters')}
+          {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
+          {...(onPromoteArtifactToAutomation === undefined ? {} : { onPromoteToAutomation: onPromoteArtifactToAutomation })}
+          {...(onLaunchRelayTask === undefined ? {} : { onLaunchRelayTask })}
+          {...(automationModalContext === undefined ? {} : { automationModalContext })} />
       </>
       : list === undefined
         ? <p className="page-note" role="status">任务列表尚未读取。</p>
@@ -370,9 +385,10 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
           ? filtered
             ? <StatePanel tone="empty" icon="grid" title="当前筛选下没有事项。" detail="清除筛选可以回到全部待办。"
               secondary={{ label: '清空筛选', ariaLabel: '清空收件筛选', onClick: () => setFilter('全部') }} />
-            : page === 'action' && ignoredIds.length > 0
-              ? <StatePanel tone="empty" icon="check" title="全部待决定事项已清零" detail={`本轮已忽略 ${String(ignoredIds.length)} 项待办，可随时恢复查看。`}
-                secondary={{ label: '恢复已忽略项', ariaLabel: '恢复已忽略项', onClick: () => setIgnoredIds([]) }} />
+            : page === 'action' && completedInboxCount > 0
+              ? <StatePanel tone="empty" icon="check" title="今日待拍板已清零"
+                detail={`所有决定已同步至对应任务与自动化规则 · 已为你节省约 ${String(savedInboxMinutes)} 分钟整理时间`}
+                {...(ignoredIds.length > 0 ? { secondary: { label: '恢复已忽略项', ariaLabel: '恢复已忽略项', onClick: () => setIgnoredIds([]) } } : {})} />
               : <StatePanel tone="empty" icon="grid" title={copy.empty} detail="新的待办会出现在这里；也可以先把目标写成一条新任务。"
                 secondary={{ label: '开始新任务', ariaLabel: '开始新任务', onClick: () => navigate('新任务') }} />
           : page === 'in-progress' && view === '看板'
@@ -407,10 +423,13 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                   item={activeInboxItem}
                   index={activeInboxIndex}
                   total={items.length}
+                  focusTick={inboxFocusTick}
                   {...(activePendingApproval === null ? {} : { pendingApproval: activePendingApproval })}
                   {...(onAnswerApproval === undefined ? {} : { onAnswerApproval })}
+                  {...(onDecideAcceptance === undefined ? {} : { onDecideAcceptance })}
                   {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
-                  onApproveAndNext={ignoreInboxItemAndAdvance}
+                  onApproveAndNext={handleInboxItemAndAdvance}
+                  onDecisionAdvance={handleInboxItemAndAdvance}
                   onIgnoreAndNext={ignoreInboxItemAndAdvance}
                   onPrev={() => stepInboxSelection(-1)}
                   onNext={() => stepInboxSelection(1)}

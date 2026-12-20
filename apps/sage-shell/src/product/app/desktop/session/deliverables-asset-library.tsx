@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { ArtifactVersionBrowser } from './artifact-version-browser.js'
-import { DeliverablePreviewPanel } from './deliverable-preview-panel.js'
+import { DeliverablePreviewPanel, type DeliverableRelaySeed } from './deliverable-preview-panel.js'
 import { exportDesktopArtifact, fetchAllDesktopArtifacts } from './artifact-versions.js'
 import { openDesktopExcelDiffForArtifact } from '../composer/excel-diff.js'
 import { excelDiffRefusalText } from '../composer/excel-diff-copy.js'
@@ -126,6 +126,7 @@ export function DeliverablesAssetLibrarySection({
   onOpenMatter,
   onRestored,
   onPromoteToAutomation,
+  onLaunchRelayTask,
   automationModalContext,
   onViewMatters,
 }: {
@@ -135,6 +136,7 @@ export function DeliverablesAssetLibrarySection({
   readonly onOpenMatter?: ((matterRef: string) => void) | undefined
   readonly onRestored?: (() => void) | undefined
   readonly onPromoteToAutomation?: ((seed: DeliverableAutomationSeed) => void) | undefined
+  readonly onLaunchRelayTask?: ((seed: DeliverableRelaySeed) => void) | undefined
   readonly automationModalContext?: DeliverableAutomationModalContext | undefined
   readonly onViewMatters?: (() => void) | undefined
 }): ReactNode {
@@ -153,17 +155,11 @@ export function DeliverablesAssetLibrarySection({
   const [batchBusy, setBatchBusy] = useState(false)
   const [modalSeed, setModalSeed] = useState<DeliverableAutomationModalSeed | null>(null)
 
-  if (artifacts === undefined) return null
-  if (artifacts.state === 'unavailable') {
-    return <section className="usage-card deliverables-library" aria-label="成果资产库">
-      <p className="page-note" role="status">当前成果列表暂时无法读取。</p>
-    </section>
-  }
+  const currentCards: readonly ScopedArtifactCard[] = artifacts?.state === 'read' ? artifacts.cards : []
+  const cards: readonly ScopedArtifactCard[] = scope === 'all' && allCards !== null ? allCards : currentCards
 
-  const cards: readonly ScopedArtifactCard[] = scope === 'all' && allCards !== null ? allCards : artifacts.cards
-
-  const toggleAllScope = async (): Promise<void> => {
-    if (scope === 'all') {
+  const selectScope = async (next: 'current' | 'all'): Promise<void> => {
+    if (next === 'current') {
       setScope('current')
       setMatterFacet('all')
       setActionNote(null)
@@ -178,20 +174,6 @@ export function DeliverablesAssetLibrarySection({
     setAllCards(result.cards)
     setMatterFacet('all')
     setScope('all')
-  }
-
-  if (scope === 'current' && cards.length === 0) {
-    return <section className="usage-card deliverables-library" aria-label="成果资产库">
-      <StatePanel
-        tone="empty"
-        icon="grid"
-        title="还没有产物资产。"
-        detail="事项产出的报告、表格与简报会汇总在这里；云端工作流交付见上方。"
-        primary={{ label: '查看跨任务全部', ariaLabel: '切换跨任务成果', onClick: () => { void toggleAllScope() } }}
-        {...(onViewMatters === undefined ? {} : { secondary: { label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: onViewMatters } })}
-      />
-      {actionNote === null ? null : <p className="page-note" role="status">{actionNote}</p>}
-    </section>
   }
 
   const exportCard = async (card: ScopedArtifactCard): Promise<void> => {
@@ -310,8 +292,47 @@ export function DeliverablesAssetLibrarySection({
   }
 
 
-  return <section className="usage-card deliverables-library" aria-label="成果资产库">
-    <div className="settings-observed-row">
+  const showCurrentUnread = scope === 'current' && artifacts === undefined
+  const showCurrentUnavailable = scope === 'current' && artifacts?.state === 'unavailable'
+  const showCurrentEmpty = scope === 'current' && artifacts?.state === 'read' && cards.length === 0
+
+  return <section className="usage-card deliverables-library" aria-label="成果资产库" data-surface="54">
+    <div className="deliverables-scope-bar">
+      <div className="page-tabs deliverables-scope-tabs" role="tablist" aria-label="成果范围" onKeyDown={handleTablistKeyDown}>
+        <button
+          type="button"
+          role="tab"
+          aria-label="切换当前任务成果"
+          aria-selected={scope === 'current'}
+          tabIndex={scope === 'current' ? 0 : -1}
+          className={scope === 'current' ? 'active' : ''}
+          onClick={() => { void selectScope('current') }}
+        >
+          当前任务
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-label="切换跨任务成果"
+          aria-selected={scope === 'all'}
+          tabIndex={scope === 'all' ? 0 : -1}
+          className={scope === 'all' ? 'active' : ''}
+          onClick={() => { void selectScope('all') }}
+        >
+          跨任务全部
+        </button>
+      </div>
+      <div className="deliverables-scope-actions">
+        <button type="button" className="text-button" aria-label={`批量下载已选 ${String(selectedIds.size)} 项`}
+          disabled={selectedIds.size === 0 || batchBusy}
+          onClick={() => { void exportSelected() }}>
+          {batchBusy ? '批量导出中…' : `批量下载 ${String(selectedIds.size)}`}
+        </button>
+        <input aria-label="搜索成果资产" placeholder="搜索成果文件名…" value={query}
+          onChange={(e) => setQuery(e.currentTarget.value)} />
+      </div>
+    </div>
+    <div className="settings-observed-row deliverables-filter-bar">
       <div className="page-tabs" role="tablist" aria-label="成果资产分类" onKeyDown={handleTablistKeyDown}>
         {DELIVERABLE_CATEGORIES.map((tab) => {
           const count = tab === '全部'
@@ -324,18 +345,6 @@ export function DeliverablesAssetLibrarySection({
           </button>
         })}
       </div>
-      <button type="button" className="text-button" aria-label="切换跨任务成果"
-        aria-pressed={scope === 'all'}
-        onClick={() => { void toggleAllScope() }}>
-        {scope === 'all' ? '跨任务全部' : '当前任务'}
-      </button>
-      <button type="button" className="text-button" aria-label={`批量下载已选 ${String(selectedIds.size)} 项`}
-        disabled={selectedIds.size === 0 || batchBusy}
-        onClick={() => { void exportSelected() }}>
-        {batchBusy ? '批量导出中…' : `批量下载 ${String(selectedIds.size)}`}
-      </button>
-      <input aria-label="搜索成果资产" placeholder="搜索成果文件名…" value={query}
-        onChange={(e) => setQuery(e.currentTarget.value)} />
     </div>
     <div className="sg-facet-row" role="group" aria-label="成果预检筛选">
       {([['all', '全部预检'], ['passed', '已通过'], ['review', '需复核']] as const).map(([key, label]) => (
@@ -363,7 +372,27 @@ export function DeliverablesAssetLibrarySection({
     {actionNote === null ? null : <p className="page-note" role="status">{actionNote}</p>}
     <div className={previewCard === null ? undefined : 'deliverables-workbench'}>
       <div>
-        {filtered.length === 0
+        {showCurrentUnread ? (
+          <p className="page-note" role="status">产物资产尚未读取。</p>
+        ) : showCurrentUnavailable ? (
+          <StatePanel
+            tone="unavailable"
+            icon="refresh"
+            title="当前成果列表暂时无法读取。"
+            detail="可以切换到跨任务全部查看已沉淀成果，或稍后重试。"
+            primary={{ label: '查看跨任务全部', ariaLabel: '查看跨任务全部', onClick: () => { void selectScope('all') } }}
+            {...(onViewMatters === undefined ? {} : { secondary: { label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: onViewMatters } })}
+          />
+        ) : showCurrentEmpty ? (
+          <StatePanel
+            tone="empty"
+            icon="grid"
+            title="还没有产物资产。"
+            detail="事项产出的报告、表格与简报会汇总在这里；云端工作流交付见上方。"
+            primary={{ label: '查看跨任务全部', ariaLabel: '查看跨任务全部', onClick: () => { void selectScope('all') } }}
+            {...(onViewMatters === undefined ? {} : { secondary: { label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: onViewMatters } })}
+          />
+        ) : filtered.length === 0
           ? <p className="page-note" role="status">{scope === 'all' && cards.length === 0 ? '跨任务范围内暂无产物资产。' : '当前分类或搜索条件下没有匹配的成果文件。'}</p>
           : <ul className="workspace-list" aria-label="成果资产列表">
               {filtered.map((card) => {
@@ -452,6 +481,7 @@ export function DeliverablesAssetLibrarySection({
           onExport={() => { void exportCard(previewCard) }}
           onOpenExcelDiff={() => { void openExcelDiff(previewCard) }}
           onPromote={onPromoteToAutomation !== undefined || automationModalContext !== undefined ? () => triggerPromote(previewCard, previewCat) : undefined}
+          onLaunchRelayTask={onLaunchRelayTask}
           onOpenMatter={onOpenMatter}
           onRestored={onRestored}
         />

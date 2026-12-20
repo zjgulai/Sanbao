@@ -137,8 +137,15 @@ describe('the isolated review and its atomic writeback', () => {
       expect((await stat(originalPath)).mode & 0o777).toBe(0o600)
       const ledger = await readFile(join(fixture.dataRoot, 'matters/excel-writeback.json'), 'utf8')
       const record = (JSON.parse(ledger) as { readonly records: readonly Record<string, unknown>[] }).records[0]!
-      expect(record).toMatchObject({ matterRef: 'matter:1', path: 'quote.xlsx', mode: '0600' })
+      expect(record).toMatchObject({ matterRef: 'matter:1', path: 'quote.xlsx', mode: '0600', undoState: 'available' })
       expect(record.draftSha256).toBe(prepared.review.draftSha256)
+      const snaps = engine.listSnapshots('matter:1')
+      expect(snaps).toHaveLength(1)
+      expect(snaps[0]).toMatchObject({ reviewId: prepared.review.reviewId, path: 'quote.xlsx', undoState: 'available' })
+      const undone = engine.rollback(prepared.review.reviewId, 'matter:1')
+      expect(undone).toMatchObject({ state: 'undone', reviewId: prepared.review.reviewId })
+      expect(await readFile(originalPath)).toEqual(before)
+      expect(engine.listSnapshots('matter:1')[0]?.undoState).toBe('restored')
     } finally {
       await fixture.cleanup()
     }

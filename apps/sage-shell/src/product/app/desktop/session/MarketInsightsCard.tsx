@@ -28,8 +28,8 @@ function evidenceLabel(item: MarketInsightItemDTO): string {
   if (item.evidenceLevel === 'supported_by_cases') {
     return item.caseCount === undefined ? '少量案例支撑 · N 未注明' : `少量案例支撑 · N=${String(item.caseCount)}`
   }
-  if (item.evidenceLevel === 'speculative') return '纯推测 · 尚无实证抓取支撑'
-  return '存在矛盾来源 · 双栏对照'
+  if (item.evidenceLevel === 'speculative') return '经验推测 · 尚无实证抓取支撑'
+  return '来源结论冲突 · 双栏对照'
 }
 
 function refKey(ref: EvidenceOccurrenceRef): string {
@@ -37,7 +37,7 @@ function refKey(ref: EvidenceOccurrenceRef): string {
 }
 
 function refOrdinal(n: number): string {
-  return `ref#${String(n).padStart(2, '0')}`
+  return `引用 ${String(n)}`
 }
 
 export interface MarketInsightsCardProps {
@@ -46,10 +46,11 @@ export interface MarketInsightsCardProps {
   readonly visibleDocIds?: ReadonlySet<string>
   readonly onOpenDocument?: (docId: string) => void
   readonly onOpenDocumentRef?: (ref: EvidenceOccurrenceRef) => void
+  readonly onLocateSource?: (ref: EvidenceOccurrenceRef, ordinal: number) => void
   readonly title?: string
 }
 
-export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, onOpenDocumentRef, title = '市场洞察' }: MarketInsightsCardProps): ReactNode {
+export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, onOpenDocumentRef, onLocateSource, title = '市场洞察' }: MarketInsightsCardProps): ReactNode {
   const [highlighted, setHighlighted] = useState<string | null>(null)
   const refNodes = useRef(new Map<string, HTMLElement>())
 
@@ -69,10 +70,11 @@ export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, onOpe
 
   const isLocatable = (docId: string): boolean => visibleDocIds === undefined || visibleDocIds.has(docId)
 
-  const focusRef = (key: string): void => {
+  const focusRef = (key: string, ref: EvidenceOccurrenceRef, n: number): void => {
     setHighlighted(key)
     const node = refNodes.current.get(key)
-    node?.scrollIntoView?.({ block: 'nearest' })
+    node?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+    onLocateSource?.(ref, n)
   }
 
   return <section className="market-insights-card" data-node-kind="market-insights" aria-label="市场洞察">
@@ -93,11 +95,11 @@ export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, onOpe
             </div>
             <p className="market-insight-claim">{item.claimText}</p>
             {item.evidenceLevel === 'speculative'
-              ? <p className="market-insight-speculative" role="note">此条为模型基于品类趋势的推断，尚无实证抓取支撑，请先核实再采用。</p>
+              ? <p className="market-insight-speculative" role="note">此条为经验推测，知识库中尚无实证抓取支撑，请先核实再采用。</p>
               : null}
             {item.evidenceLevel === 'conflict'
               ? item.conflictingClaims === undefined
-                ? <p className="market-conflict-missing">矛盾结论尚未载入。</p>
+                ? <p className="market-conflict-missing">来源结论冲突内容尚未载入。</p>
                 : <div className="market-conflict" data-conflict-gutter="1px">
                   <div className="market-conflict-side" data-conflict-side="a">{item.conflictingClaims[0]}</div>
                   <div className="market-conflict-side" data-conflict-side="b">{item.conflictingClaims[1]}</div>
@@ -112,9 +114,9 @@ export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, onOpe
                   if (isLocatable(ref.docId)) {
                     return <button type="button" className="market-ref-chip" key={key}
                       data-ref-key={key}
-                      aria-label={`定位来源 ${ref.docTitle}`}
-                      onClick={() => { focusRef(key) }}>
-                      {refOrdinal(n)} · 定位来源
+                      aria-label={`定位来源 ${refOrdinal(n)} ${ref.docTitle}`}
+                      onClick={() => { focusRef(key, ref, n) }}>
+                      {`定位来源 ${refOrdinal(n)}`}
                     </button>
                   }
                   const canOpen = onOpenDocumentRef !== undefined || onOpenDocument !== undefined
@@ -126,7 +128,7 @@ export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, onOpe
                     title={!canOpen ? '原文档入口尚未接入' : `打开原文档 ${ref.docTitle}${lineSuffix}`}
                     aria-label={`查看原文档 ${ref.docTitle}`}
                     {...(canOpen ? { onClick: () => { if (onOpenDocumentRef !== undefined) onOpenDocumentRef(ref); else onOpenDocument?.(ref.docId) } } : {})}>
-                    {`${refOrdinal(n)} · 查看原文档${shortLineTag}`}
+                    {`${refOrdinal(n)} · 视窗外 · 查看原文档${shortLineTag}`}
                   </button>
                 })}
               </div>}
@@ -134,9 +136,9 @@ export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, onOpe
         })}
       </div>
 
-      <aside className="market-ref-panel" aria-label="参考来源材料">
+      <aside className="market-ref-panel" aria-label="命中原文段落">
         <div className="market-ref-panel-head">
-          <span>参考来源材料</span>
+          <span>命中原文段落</span>
           <span className="market-ref-panel-count">{`已加载 ${String(references.filter((entry) => isLocatable(entry.ref.docId)).length)} 份`}</span>
         </div>
         {references.map(({ key, ref, n }) => <div className="market-ref-card" key={key}
@@ -148,7 +150,7 @@ export function MarketInsightsCard({ items, visibleDocIds, onOpenDocument, onOpe
           <div className="market-ref-card-head">
             <span className="market-ref-ordinal">{refOrdinal(n)}</span>
             <span className="market-ref-doc">{ref.docTitle}</span>
-            {isLocatable(ref.docId) ? null : <span className="market-ref-outside-badge">不在当前视窗</span>}
+            {isLocatable(ref.docId) ? null : <span className="market-ref-outside-badge">视窗外</span>}
           </div>
           {ref.lineRange === undefined ? null : <span className="market-ref-lines">{`第 ${String(ref.lineRange[0])}–${String(ref.lineRange[1])} 行`}</span>}
           <p className="market-ref-excerpt">{ref.excerpt}</p>

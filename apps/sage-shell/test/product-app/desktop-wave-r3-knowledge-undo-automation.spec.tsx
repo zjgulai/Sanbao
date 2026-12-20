@@ -215,10 +215,21 @@ describe('Wave R3 · Stitch 2.7 知识授权范围(39/39b/42)、工作区撤销�
     }))
 
     const onDraftsChanged = vi.fn()
+    const onRollbackExcelSnapshot = vi.fn(async () => ({ ok: true, receiptRef: 'xlsx-undo-1' }))
     const host = await mount(createElement(WorkspaceFilesTab, {
       workspaceRoot: '/Users/demo/amazon-de',
       listFiles: async () => ({ state: 'read', truncated: false, entries: [] }),
       matterSelected: true,
+      excelSnapshots: [{
+        reviewId: 'xlsx-rev-1',
+        path: 'pricing/de-margin.xlsx',
+        writtenAt: '2026-12-20T10:00:00Z',
+        originalSha256: 'sha256:aaaa11112222',
+        draftSha256: 'sha256:bbbb33334444',
+        undoState: 'available',
+        diffLines: ['DE!D4: €54.99 → €59.99 (+€5.00)'],
+      }],
+      onRollbackExcelSnapshot,
       editDrafts: {
         state: 'read',
         drafts: [
@@ -259,7 +270,7 @@ describe('Wave R3 · Stitch 2.7 知识授权范围(39/39b/42)、工作区撤销�
     await flush()
 
     const stack = host.querySelector('section[aria-label="撤销写回堆栈"]')!
-    expect(stack.textContent).toContain('1 条可回滚')
+    expect(stack.textContent).toContain('2 条可回滚')
     // Distinct aria-labels from EditDraftsSection's 撤销写回 note.md
     expect(host.querySelector('button[aria-label="撤销写回 note.md"]')).not.toBeNull()
 
@@ -268,6 +279,16 @@ describe('Wave R3 · Stitch 2.7 知识授权范围(39/39b/42)、工作区撤销�
     })
     expect(stack.querySelector('[data-writeback-state="undone"] button[aria-label^="一键回滚"]')).toBeNull()
     expect(stack.querySelector('[data-writeback-state="undone"]')?.textContent).toContain('已恢复写前备份')
+
+    await act(async () => {
+      stack.querySelector<HTMLButtonElement>('button[aria-label="预览写回差异 pricing/de-margin.xlsx"]')?.click()
+    })
+    expect(stack.querySelector('[aria-label="写回差异预览 pricing/de-margin.xlsx"]')?.textContent).toContain('+€5.00')
+    await act(async () => {
+      stack.querySelector<HTMLButtonElement>('button[aria-label="一键回滚 pricing/de-margin.xlsx"]')?.click()
+    })
+    await flush()
+    expect(onRollbackExcelSnapshot).toHaveBeenCalledWith('xlsx-rev-1')
 
     await act(async () => {
       stack.querySelector<HTMLButtonElement>('button[aria-label="预览写回差异 note.md"]')?.click()
@@ -280,7 +301,7 @@ describe('Wave R3 · Stitch 2.7 知识授权范围(39/39b/42)、工作区撤销�
     })
     await flush()
     expect(postCalls.some((c) => c.url === '/.sage/edit-drafts/writeback' && JSON.stringify(c.body).includes('"action":"undo"'))).toBe(true)
-    expect(onDraftsChanged).toHaveBeenCalledTimes(1)
+    expect(onDraftsChanged).toHaveBeenCalledTimes(2)
   })
 
   it('app_56: opens DeliverableToAutomationModal in place, defaults to monthly, shows gentle hint + advanced Cron, and saves', async () => {

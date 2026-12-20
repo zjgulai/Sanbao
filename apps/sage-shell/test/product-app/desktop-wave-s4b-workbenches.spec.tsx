@@ -363,6 +363,7 @@ describe('Wave S4B Workbenches: Workspace KPI/Rollback, Scoped Search/Highlight,
     }))
 
     const openedMatters: string[] = []
+    const relaySeeds: Array<{ expertId: string; deliverableName: string; prompt: string }> = []
     const artifacts: DesktopArtifacts = {
       state: 'read',
       preview: { state: 'closed' },
@@ -373,6 +374,7 @@ describe('Wave S4B Workbenches: Workspace KPI/Rollback, Scoped Search/Highlight,
       artifacts,
       matterTitle: '德国市场调研',
       onOpenMatter: (ref) => openedMatters.push(ref),
+      onLaunchRelayTask: (seed) => relaySeeds.push({ expertId: seed.expertId, deliverableName: seed.deliverableName, prompt: seed.prompt }),
       onPromoteToAutomation: vi.fn(),
     }))
 
@@ -407,5 +409,12 @@ describe('Wave S4B Workbenches: Workspace KPI/Rollback, Scoped Search/Highlight,
       panel.querySelector<HTMLButtonElement>('button[aria-label="回到来源事项 m-de-1"]')?.click()
     })
     expect(openedMatters).toEqual(['m-de-1'])
+    expect(panel.querySelector('[data-relay-strip="true"]')?.textContent).toContain('基于这份报告 · 下一轮动作')
+    await act(async () => {
+      panel.querySelector<HTMLButtonElement>('button[aria-label="拉起译境"]')?.click()
+      panel.querySelector<HTMLButtonElement>('button[aria-label="生成核查清单"]')?.click()
+    })
+    expect(relaySeeds.map((seed) => seed.expertId)).toEqual(['AGT-028', 'AGT-043'])
+    expect(relaySeeds[0]?.prompt).toContain('德国市场报告.md')
   })
 })

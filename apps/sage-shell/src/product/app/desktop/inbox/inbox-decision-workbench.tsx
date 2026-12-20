@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { DesktopMatterListItem } from '../client/client.js'
+import { decideDesktopAcceptance, type DesktopAcceptanceDecideOutcome } from '../lifecycle-actions.js'
 import { MATTER_TRIGGER_LABEL } from '../matter/matter-trigger-copy.js'
 import type { DesktopApprovalCard } from '../session/session.js'
-import { describeControlRefusal, type SessionControlResult } from '../session/session-controls.js'
+import { answerDesktopApproval, describeControlRefusal, type SessionControlResult } from '../session/session-controls.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -26,9 +27,12 @@ export interface InboxDecisionPaneProps {
   readonly total: number
   readonly pendingApproval?: DesktopApprovalCard | null | undefined
   readonly onAnswerApproval?: ((matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected') => Promise<SessionControlResult>) | undefined
+  readonly onDecideAcceptance?: ((request: { readonly matterRef: string; readonly outcome: 'accepted' | 'returned'; readonly reason: string; readonly artifactVersion: string | null; readonly lock?: boolean }) => Promise<DesktopAcceptanceDecideOutcome>) | undefined
   readonly onOpenMatter?: (matterRef: string) => void
   readonly onIgnoreAndNext: (itemId: string) => void
   readonly onApproveAndNext?: ((itemId: string) => void) | undefined
+  readonly onDecisionAdvance?: ((itemId: string) => void) | undefined
+  readonly focusTick?: number | undefined
   readonly onPrev: () => void
   readonly onNext: () => void
 }
@@ -39,44 +43,108 @@ export function InboxDecisionPane({
   total,
   pendingApproval,
   onAnswerApproval,
+  onDecideAcceptance,
   onOpenMatter,
   onIgnoreAndNext,
   onApproveAndNext,
+  onDecisionAdvance,
+  focusTick = 0,
   onPrev,
   onNext,
 }: InboxDecisionPaneProps): ReactNode {
-  const [busyOutcome, setBusyOutcome] = useState<'allowed-once' | 'rejected' | null>(null)
+  const paneRef = useRef<HTMLElement | null>(null)
+  const [busyOutcome, setBusyOutcome] = useState<'allowed-once' | 'rejected' | 'accepted' | 'returned' | null>(null)
+  const [returnOpen, setReturnOpen] = useState(false)
+  const [returnReason, setReturnReason] = useState('')
   const [approvalStatus, setApprovalStatus] = useState<{ readonly itemId: string; readonly requestId: string; readonly text: string } | null>(null)
+  const [acceptanceStatus, setAcceptanceStatus] = useState<{ readonly itemId: string; readonly text: string } | null>(null)
+  useEffect(() => {
+    if (focusTick > 0) paneRef.current?.focus({ preventScroll: true })
+  }, [focusTick, item.itemId])
+  useEffect(() => {
+    setReturnOpen(false)
+    setReturnReason('')
+  }, [item.itemId])
+
   const badge = urgencyBadgeFor(item)
   const openable = onOpenMatter !== undefined && item.matterRef !== null && item.lifecycle === 'active'
   const updated = formatRelativeTime(item.updatedAt)
-  const activeApproval = pendingApproval !== null && pendingApproval !== undefined && item.matterRef !== null && onAnswerApproval !== undefined
+  const activeApproval = pendingApproval !== null && pendingApproval !== undefined && item.matterRef !== null
     ? pendingApproval
     : null
+  const answerApprovalFn = onAnswerApproval ?? answerDesktopApproval
+  const decideAcceptanceFn = onDecideAcceptance ?? decideDesktopAcceptance
+  const hasAcceptanceCandidate = item.matterRef !== null && item.acceptanceCandidateCount > 0
   const currentApprovalStatus = activeApproval !== null && approvalStatus !== null && approvalStatus.itemId === item.itemId && approvalStatus.requestId === activeApproval.requestId
     ? approvalStatus.text
     : null
+  const currentAcceptanceStatus = acceptanceStatus !== null && acceptanceStatus.itemId === item.itemId
+    ? acceptanceStatus.text
+    : null
+
+  const advanceAfterDecision = (): void => {
+    if (onDecisionAdvance !== undefined) onDecisionAdvance(item.itemId)
+    else if (onApproveAndNext !== undefined) onApproveAndNext(item.itemId)
+    else onIgnoreAndNext(item.itemId)
+  }
 
   const submitInlineApproval = async (outcome: 'allowed-once' | 'rejected', advanceAfter = false): Promise<void> => {
-    if (activeApproval === null || item.matterRef === null || onAnswerApproval === undefined || busyOutcome !== null) return
+    if (activeApproval === null || item.matterRef === null || busyOutcome !== null) return
     setBusyOutcome(outcome)
     try {
-      const res = await onAnswerApproval(item.matterRef, activeApproval.requestId, outcome)
+      const res = await answerApprovalFn(item.matterRef, activeApproval.requestId, outcome)
       if (res.ok) {
         setApprovalStatus({
           itemId: item.itemId,
           requestId: activeApproval.requestId,
           text: outcome === 'allowed-once' ? '已记录批准执行，待后续核对回执。' : '已拒绝该动作，不会执行。',
         })
-        if (advanceAfter && outcome === 'allowed-once') {
-          if (onApproveAndNext !== undefined) onApproveAndNext(item.itemId)
-          else onIgnoreAndNext(item.itemId)
-        }
+        if (advanceAfter) advanceAfterDecision()
       } else {
         setApprovalStatus({
           itemId: item.itemId,
           requestId: activeApproval.requestId,
           text: describeControlRefusal(res.code) ?? explainRefusal('审批提交未生效', res.code ?? 'approval-refused'),
+        })
+      }
+    } finally {
+      setBusyOutcome(null)
+    }
+  }
+
+  const submitInlineAcceptance = async (outcome: 'accepted' | 'returned'): Promise<void> => {
+    if (!hasAcceptanceCandidate || item.matterRef === null || busyOutcome !== null) return
+    const reasonText = outcome === 'accepted' ? '收件台快捷验收通过' : returnReason.trim()
+    if (outcome === 'returned' && reasonText === '') {
+      setAcceptanceStatus({ itemId: item.itemId, text: '请先填写退回修改原因。' })
+      return
+    }
+    setBusyOutcome(outcome)
+    try {
+      const result = await decideAcceptanceFn({
+        matterRef: item.matterRef,
+        outcome,
+        reason: reasonText,
+        artifactVersion: null,
+        ...(outcome === 'accepted' ? { lock: true } : {}),
+      })
+      if (result.kind === 'saved') {
+        setAcceptanceStatus({
+          itemId: item.itemId,
+          text: outcome === 'accepted' ? '已验收通过并锁定版本。' : '已退回修改并记录原因。',
+        })
+        setReturnOpen(false)
+        setReturnReason('')
+        advanceAfterDecision()
+      } else if (result.kind === 'refused') {
+        setAcceptanceStatus({
+          itemId: item.itemId,
+          text: explainRefusal('验收提交未生效', result.code, '；未写入任何决定。'),
+        })
+      } else {
+        setAcceptanceStatus({
+          itemId: item.itemId,
+          text: '验收服务暂时不可用，未写入任何决定。',
         })
       }
     } finally {
@@ -96,7 +164,7 @@ export function InboxDecisionPane({
       : 'Sage 默认建议：若暂无需人工干预，可忽略并推进下一条待决事项。'
 
   return (
-    <aside className="inbox-decision-pane" aria-label="收件决策详情" data-selected-item={item.itemId}>
+    <aside ref={paneRef} tabIndex={-1} className="inbox-decision-pane" aria-label="收件决策详情" data-selected-item={item.itemId}>
       <div className="sage-chat-card-head">
         <span className="sage-tone-badge" data-tone={badge.tone}>{badge.label}</span>
         <div className="inbox-decision-meta">
@@ -178,27 +246,27 @@ export function InboxDecisionPane({
             <button
               type="button"
               className="primary-button"
-              aria-label={`批准执行 ${activeApproval.toolName}`}
-              disabled={busyOutcome !== null}
-              onClick={() => { void submitInlineApproval('allowed-once') }}
-            >
-              {busyOutcome === 'allowed-once' ? '提交中…' : '批准执行'}
-            </button>
-            <button
-              type="button"
-              className="primary-button"
               aria-label={`批准并下一条 ${activeApproval.toolName}`}
               disabled={busyOutcome !== null}
               onClick={() => { void submitInlineApproval('allowed-once', true) }}
             >
-              批准并下一条
+              {busyOutcome === 'allowed-once' ? '提交中…' : '批准并下一条'}
+            </button>
+            <button
+              type="button"
+              className="text-button"
+              aria-label={`批准执行 ${activeApproval.toolName}`}
+              disabled={busyOutcome !== null}
+              onClick={() => { void submitInlineApproval('allowed-once', false) }}
+            >
+              批准执行
             </button>
             <button
               type="button"
               className="text-button"
               aria-label={`拒绝执行 ${activeApproval.toolName}`}
               disabled={busyOutcome !== null}
-              onClick={() => { void submitInlineApproval('rejected') }}
+              onClick={() => { void submitInlineApproval('rejected', true) }}
             >
               {busyOutcome === 'rejected' ? '提交中…' : '拒绝'}
             </button>
@@ -207,10 +275,60 @@ export function InboxDecisionPane({
         </div>
         : null}
 
+      {hasAcceptanceCandidate
+        ? <div className="inbox-decision-acceptance" aria-label="待验收交付物">
+          <strong>{`待验收成果（${String(item.acceptanceCandidateCount)} 项）`}</strong>
+          <p className="control-note">可在收件台直接完成验收并推进下一条；不会离开当前队列。</p>
+          <div className="control-actions">
+            <button
+              type="button"
+              className={activeApproval === null ? 'primary-button' : 'text-button'}
+              aria-label={`验收通过并下一条 ${item.title}`}
+              disabled={busyOutcome !== null}
+              onClick={() => { void submitInlineAcceptance('accepted') }}
+            >
+              {busyOutcome === 'accepted' ? '提交中…' : '验收通过并下一条'}
+            </button>
+            <button
+              type="button"
+              className="text-button"
+              aria-expanded={returnOpen}
+              aria-label={`退回修改 ${item.title}`}
+              disabled={busyOutcome !== null}
+              onClick={() => setReturnOpen((open) => !open)}
+            >
+              退回修改
+            </button>
+          </div>
+          {returnOpen ? (
+            <div className="inbox-return-form">
+              <input
+                type="text"
+                aria-label="退回修改原因"
+                placeholder="填写需要修改的地方…"
+                value={returnReason}
+                disabled={busyOutcome !== null}
+                onChange={(event) => setReturnReason(event.currentTarget.value)}
+              />
+              <button
+                type="button"
+                className="text-button"
+                aria-label="确认退回并下一条"
+                disabled={busyOutcome !== null}
+                onClick={() => { void submitInlineAcceptance('returned') }}
+              >
+                {busyOutcome === 'returned' ? '提交中…' : '确认退回并下一条'}
+              </button>
+            </div>
+          ) : null}
+          {currentAcceptanceStatus !== null ? <p className="control-note" role="status">{currentAcceptanceStatus}</p> : null}
+        </div>
+        : null}
+
       <div className="control-actions">
         <button
           type="button"
-          className="primary-button"
+          className={activeApproval === null && !hasAcceptanceCandidate ? 'primary-button' : 'text-button'}
           aria-label={`在决策台进入事项 ${item.title}`}
           disabled={!openable}
           onClick={() => {

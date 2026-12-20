@@ -41,7 +41,7 @@ import type {
   ExcelRedlineState,
 } from '../../appservice/contracts.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
-import { loadPersistedArray, savePersistedArray } from '../../persistence/atomic-json-store.js'
+import { loadPersistedArray, savePersistedArray, writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { assertSafePath, PathJailError } from '../security/path-jail.js'
 import { patchSpreadsheetBytes, type SpreadsheetPatchOp } from './formula-preserving-patcher.js'
 import { colRefToIndex, indexToColRef, readXlsxWorkbook, type XlsxCell, type XlsxSheet } from './ooxml.js'
@@ -82,17 +82,39 @@ interface PreparedReview {
   readonly view: ExcelDiffReviewView
 }
 
+export interface ExcelWritebackSnapshot {
+  readonly reviewId: string
+  readonly matterRef: string
+  readonly path: string
+  readonly originalSha256: string
+  readonly draftSha256: string
+  readonly originalBytes: number
+  readonly draftBytes: number
+  readonly writtenAt: string
+  readonly backupFileName: string
+  readonly undoState: 'available' | 'restored'
+  readonly restoredAt: string | null
+  readonly diffLines: readonly string[]
+}
+
+export type ExcelRollbackOutcome =
+  | { readonly state: 'undone'; readonly reviewId: string; readonly receiptRef: string; readonly restoredAt: string }
+  | { readonly state: 'refused'; readonly code: string }
+
 export interface ExcelDiffEngine {
   readonly prepare: (request: ExcelDiffPrepareRequest) => ExcelDiffOpenOutcome
   readonly read: (reviewId: string) => ExcelDiffReadOutcome
   readonly confirm: (reviewId: string, admittedMatterRef?: string) => ExcelDiffConfirmOutcome
   readonly discard: (reviewId: string) => ExcelDiffDiscardOutcome
+  readonly listSnapshots: (matterRef?: string) => readonly ExcelWritebackSnapshot[]
+  readonly rollback: (reviewId: string, admittedMatterRef?: string) => ExcelRollbackOutcome
 }
 
 export interface ExcelDiffEngineOptions {
   readonly dataRoot: string
   readonly now?: () => string
   readonly ledgerPath?: string
+  readonly onWritebackSnapshot?: (snapshot: ExcelWritebackSnapshot) => void
 }
 
 function safeRelativePath(raw: string): string | null {
@@ -173,23 +195,38 @@ function formatDeterministicRedlineStrings(
   return { observedText, thresholdText }
 }
 
-function deterministicCellDeltaText(oldValue: string | null, newValue: string | null): string | undefined {
-  if (oldValue === null || newValue === null) return undefined
-  const prevPct = oldValue.trim().endsWith('%')
-  const nextPct = newValue.trim().endsWith('%')
-  if (prevPct !== nextPct) return undefined
-  const prev = numericValue(oldValue)
-  const next = numericValue(newValue)
+function parseDeltaOperand(value: string | null): { readonly num: number; readonly currency: string; readonly isPercent: boolean; readonly decimals: number } | null {
+  if (value === null) return null
+  const trimmed = value.trim()
+  if (trimmed === '') return null
+  const isPercent = trimmed.endsWith('%')
+  const withoutPct = isPercent ? trimmed.slice(0, -1).trim() : trimmed
+  const match = /^([+-]?)\s*([¥$€£]?)\s*([\d,]+(?:\.\d+)?|\.\d+)$/u.exec(withoutPct)
+  if (match === null) return null
+  const sign = match[1] === '-' ? -1 : 1
+  const currency = match[2] ?? ''
+  if (isPercent && currency !== '') return null
+  const numericText = match[3]!.replaceAll(',', '')
+  const parsed = Number(numericText) * sign
+  if (!Number.isFinite(parsed)) return null
+  const dot = numericText.indexOf('.')
+  const decimals = dot === -1 ? 0 : Math.min(4, numericText.length - dot - 1)
+  return { num: parsed, currency, isPercent, decimals }
+}
+
+/** Deterministic backend cell delta string (e.g. `+€5.00`, `+3.4%`, `-0.64`). Returns undefined for non-numeric cells. */
+export function deterministicCellDeltaText(oldValue: string | null, newValue: string | null): string | undefined {
+  const prev = parseDeltaOperand(oldValue)
+  const next = parseDeltaOperand(newValue)
   if (prev === null || next === null) return undefined
-  const diff = next - prev
+  if (prev.isPercent !== next.isPercent || prev.currency !== next.currency) return undefined
+  const diff = next.num - prev.num
   if (Math.abs(diff) < 1e-9) return '0'
-  const sign = diff > 0 ? '+' : '−'
-  const magNum = Math.abs(diff)
-  const magStr = Number.isInteger(magNum) ? String(magNum) : magNum.toFixed(2).replace(/\.?0+$/u, '')
-  const mag = prevPct ? `${sign}${magStr}pp` : `${sign}${magStr}`
-  if (prev === 0) return mag
-  const pct = (diff / Math.abs(prev)) * 100
-  return `${mag} (${pct > 0 ? '+' : '−'}${Math.abs(pct).toFixed(1)}%)`
+  const sign = diff > 0 ? '+' : '-'
+  const decimals = Math.max(prev.decimals, next.decimals)
+  const absNum = Math.abs(diff)
+  const magStr = decimals > 0 ? absNum.toFixed(decimals) : String(Math.round(absNum))
+  return `${sign}${prev.currency}${magStr}${prev.isPercent ? '%' : ''}`
 }
 
 function redlineState(rule: ExcelRedlineRow['rule'], observed: number, regression: boolean): ExcelRedlineState {
@@ -380,16 +417,64 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
   }
 
   const ledgerPath = options.ledgerPath ?? join(options.dataRoot, DATA_FILES.mattersExcelWriteback)
+  const backupDir = join(dirname(ledgerPath), 'excel-writeback-backups')
+  const originalTargets = new Map<string, { readonly workspaceRoot: string; readonly originalPath: string }>()
 
-  const appendLedger = (record: Readonly<Record<string, unknown>>): 'recorded' | 'unavailable' => {
+  const readLedgerRecords = (): Record<string, unknown>[] => {
+    try {
+      const safe = assertSafePath(ledgerPath, { allowedRoots: [options.dataRoot] })
+      return loadPersistedArray<Record<string, unknown>>(safe, 'records')
+    } catch {
+      return []
+    }
+  }
+
+  const writeLedgerRecords = (records: readonly Record<string, unknown>[]): 'recorded' | 'unavailable' => {
     try {
       mkdirSync(dirname(ledgerPath), { recursive: true, mode: 0o700 })
       const safe = assertSafePath(ledgerPath, { allowedRoots: [options.dataRoot] })
-      const records = loadPersistedArray<Record<string, unknown>>(safe, 'records')
-      records.push(record)
       return savePersistedArray(safe, 'records', records.slice(-MAX_LEDGER_RECORDS)).ok ? 'recorded' : 'unavailable'
     } catch {
       return 'unavailable'
+    }
+  }
+
+  const appendLedger = (record: Readonly<Record<string, unknown>>): 'recorded' | 'unavailable' => {
+    const records = readLedgerRecords()
+    records.push({ ...record })
+    return writeLedgerRecords(records)
+  }
+
+  const formatDiffLines = (changes: readonly ExcelCellChange[]): readonly string[] => (
+    changes.slice(0, 24).map((change) => {
+      const before = `${change.oldValue ?? '—'}${change.oldFormula !== null ? ` (=${change.oldFormula})` : ''}`
+      const after = `${change.newValue ?? '—'}${change.newFormula !== null ? ` (=${change.newFormula})` : ''}`
+      const delta = change.deltaText ?? '—'
+      return `${change.sheetName}!${change.cellRef}: ${before} → ${after} (${delta})`
+    })
+  )
+
+  const recordToSnapshot = (record: Record<string, unknown>): ExcelWritebackSnapshot | null => {
+    if (typeof record.reviewId !== 'string' || typeof record.matterRef !== 'string' || typeof record.path !== 'string') return null
+    if (typeof record.backupFileName !== 'string' || typeof record.originalSha256 !== 'string' || typeof record.draftSha256 !== 'string') return null
+    if (typeof record.at !== 'string') return null
+    const undoState = record.undoState === 'restored' ? 'restored' : 'available'
+    const diffLines = Array.isArray(record.diffLines)
+      ? record.diffLines.filter((line): line is string => typeof line === 'string')
+      : []
+    return {
+      reviewId: record.reviewId,
+      matterRef: record.matterRef,
+      path: record.path,
+      originalSha256: record.originalSha256,
+      draftSha256: record.draftSha256,
+      originalBytes: typeof record.originalBytes === 'number' ? record.originalBytes : 0,
+      draftBytes: typeof record.bytes === 'number' ? record.bytes : 0,
+      writtenAt: record.at,
+      backupFileName: record.backupFileName,
+      undoState,
+      restoredAt: typeof record.restoredAt === 'string' ? record.restoredAt : null,
+      diffLines,
     }
   }
 
@@ -524,6 +609,17 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
       }
     }
 
+    const backupFileName = `${reviewId}.xlsx`
+    try {
+      mkdirSync(backupDir, { recursive: true, mode: 0o700 })
+      const backupPath = assertSafePath(join(backupDir, backupFileName), { allowedRoots: [options.dataRoot] })
+      if (!writeAtomicBytes0600(backupPath, originalBytes).ok) {
+        return { state: 'refused', code: 'excel-backup-failed' }
+      }
+    } catch {
+      return { state: 'refused', code: 'excel-backup-failed' }
+    }
+
     const tempPath = `${originalPath}.${randomUUID()}.tmp`
     try {
       const fd = openSync(tempPath, 'wx', 0o600)
@@ -552,13 +648,16 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
     } catch { /* platform may not allow opening a directory */ }
 
     const writtenAt = now()
+    const diffLines = formatDiffLines(review.view.changes)
     const ledger = appendLedger({
       at: writtenAt,
       reviewId,
       matterRef: review.matterRef,
+      workspaceRoot: review.workspaceRoot,
       path: review.view.path,
       originalSha256: review.originalSha256,
       draftSha256: review.draftSha256,
+      originalBytes: review.originalBytes,
       bytes: review.draftBytes,
       changes: review.view.changes.length,
       redlineWarnings: review.view.redlines.filter((row) => row.state === 'warn' || row.state === 'danger').length,
@@ -566,7 +665,29 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
       formulaGuard: formulaGuard === null ? 'no-static-write' : 'passed',
       recalculatedFormulas: formulaGuard === null ? 0 : formulaGuard.recalculatedFormulas.length,
       mode,
+      backupFileName,
+      backupSha256: review.originalSha256,
+      undoState: 'available',
+      restoredAt: null,
+      diffLines,
     })
+    originalTargets.set(reviewId, { workspaceRoot: review.workspaceRoot, originalPath })
+    if (ledger === 'recorded') {
+      options.onWritebackSnapshot?.({
+        reviewId,
+        matterRef: review.matterRef,
+        path: review.view.path,
+        originalSha256: review.originalSha256,
+        draftSha256: review.draftSha256,
+        originalBytes: review.originalBytes,
+        draftBytes: review.draftBytes,
+        writtenAt,
+        backupFileName,
+        undoState: 'available',
+        restoredAt: null,
+        diffLines,
+      })
+    }
     return {
       state: 'written',
       receiptRef: `xlsx-${randomUUID()}`,
@@ -577,7 +698,54 @@ export function createExcelDiffEngine(options: ExcelDiffEngineOptions): ExcelDif
     }
   }
 
-  return { prepare, read, confirm, discard }
+  const listSnapshots = (matterRef?: string): readonly ExcelWritebackSnapshot[] => (
+    readLedgerRecords()
+      .map(recordToSnapshot)
+      .filter((entry): entry is ExcelWritebackSnapshot => entry !== null && (matterRef === undefined || entry.matterRef === matterRef))
+      .reverse()
+  )
+
+  const rollback = (reviewId: string, admittedMatterRef?: string): ExcelRollbackOutcome => {
+    const records = readLedgerRecords()
+    const index = records.findIndex((entry) => entry.reviewId === reviewId)
+    if (index === -1) return { state: 'refused', code: 'excel-snapshot-missing' }
+    const record = records[index]!
+    const snapshot = recordToSnapshot(record)
+    if (snapshot === null) return { state: 'refused', code: 'excel-snapshot-invalid' }
+    if (admittedMatterRef !== undefined && snapshot.matterRef !== admittedMatterRef) {
+      return { state: 'refused', code: 'excel-matter-mismatch' }
+    }
+    if (snapshot.undoState === 'restored') return { state: 'refused', code: 'excel-snapshot-already-restored' }
+
+    const storedRoot = typeof record.workspaceRoot === 'string' && isAbsolute(record.workspaceRoot)
+      ? record.workspaceRoot
+      : originalTargets.get(reviewId)?.workspaceRoot
+    if (storedRoot === undefined) return { state: 'refused', code: 'excel-workspace-untrusted' }
+
+    let backupPath: string
+    let targetPath: string
+    try {
+      backupPath = assertSafePath(join(backupDir, snapshot.backupFileName), { allowedRoots: [options.dataRoot] })
+      targetPath = assertSafePath(join(storedRoot, snapshot.path), { allowedRoots: [storedRoot] })
+    } catch {
+      return { state: 'refused', code: 'excel-source-outside-workspace' }
+    }
+
+    const backupBytes = readBoundedFile(backupPath)
+    if (backupBytes === null || sha256OfBytes(backupBytes) !== snapshot.originalSha256) {
+      return { state: 'refused', code: 'excel-backup-tampered' }
+    }
+    if (!writeAtomicBytes0600(targetPath, backupBytes).ok) {
+      return { state: 'refused', code: 'excel-rollback-failed' }
+    }
+
+    const restoredAt = now()
+    records[index] = { ...record, undoState: 'restored', restoredAt }
+    writeLedgerRecords(records)
+    return { state: 'undone', reviewId, receiptRef: `xlsx-undo-${randomUUID()}`, restoredAt }
+  }
+
+  return { prepare, read, confirm, discard, listSnapshots, rollback }
 }
 
 /** ADR-style witness used by the receipt and tests: the original file's bytes before a confirm

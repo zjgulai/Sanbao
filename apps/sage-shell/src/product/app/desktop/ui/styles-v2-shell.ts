@@ -66,6 +66,25 @@ export const SAGE_V2_SHELL_CSS: string = `
 .sage-desktop .topup-confirm-modal { width: min(460px, calc(100vw - 32px)); border-radius: 14px; }
 .sage-desktop .sidebar-credits-num { font-variant-numeric: tabular-nums; }
 .sage-desktop .usage-metric-val-pct { font-variant-numeric: tabular-nums; font-size: var(--sage-fs-xs); color: var(--sage-faint); }
+.sage-desktop .deliverables-scope-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .deliverables-scope-tabs { flex-shrink: 0; }
+.sage-desktop .deliverables-scope-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .deliverables-filter-bar { padding-top: 4px; }
+.sage-desktop .deliverable-relay-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline); display: grid; gap: 10px; }
+.sage-desktop .deliverable-relay-head { display: flex; flex-direction: column; gap: 2px; }
+.sage-desktop .deliverable-relay-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.sage-desktop .deliverable-relay-card { padding: 12px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); display: flex; flex-direction: column; gap: 6px; }
+.sage-desktop .deliverable-relay-title { font-size: var(--sage-fs-body-sm); font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .deliverable-relay-desc { margin: 0; font-size: var(--sage-fs-sm); color: var(--sage-muted); line-height: 1.45; }
+.sage-desktop .deliverable-relay-cta { align-self: flex-start; margin-top: auto; }
+.sage-desktop .inbox-decision-acceptance { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .inbox-return-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .inbox-return-form input { flex: 1 1 180px; min-height: 32px; padding: 0 10px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); }
+.sage-desktop .rail-source-highlights { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline); display: grid; gap: 8px; }
+.sage-desktop .rail-source-card { padding: 10px; border-left: 2px solid var(--sage-border); background: var(--sage-raised); border-radius: 6px; display: grid; gap: 4px; }
+.sage-desktop .rail-source-card[data-active="true"] { border-left-color: var(--sage-warning); background: var(--sage-warning-soft); }
+.sage-desktop .rail-source-card-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--sage-fs-sm); font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .rail-source-excerpt { margin: 0; font-size: var(--sage-fs-sm); color: var(--sage-muted); line-height: 1.45; }
 @media (max-width: 1100px) {
   .sage-desktop .session-page[data-rail="open"] .artifact-rail { position: fixed; top: 42px; right: 0; bottom: 0; z-index: 38; background: var(--sage-surface); border-left: 1px solid var(--sage-border); }
 }

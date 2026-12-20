@@ -22,7 +22,7 @@ const METRIC_ROWS: readonly {
   { key: 'sessions', label: '独立访客', format: 'count' },
   { key: 'conversionRatePct', label: '转化率', format: 'percent' },
   { key: 'adSpend', label: '广告花费', format: 'money' },
-  { key: 'roas', label: 'ROAS（后端直出）', format: 'ratio' },
+  { key: 'roas', label: '实测 ROAS（净投产比）', format: 'ratio' },
 ]
 
 const NUMBER_FORMAT = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
@@ -67,6 +67,9 @@ export function CommerceDiagnosticsCard({ diagnostics, onInvoke, title = '独立
         <span className="commerce-metric-meta">{metricMeta(cell)}</span>
       </div>)}
     </div>
+    {diagnostics.coreMetrics.adSpend.state === 'missing'
+      ? <p className="commerce-diagnostics-note" role="note">广告花费未接入，暂不计算投产比（避免误导）</p>
+      : null}
 
     <div className="commerce-derived" data-model-inference="true">
       <div className="commerce-derived-head">
