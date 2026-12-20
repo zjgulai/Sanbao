@@ -322,7 +322,7 @@ describe('safeStorage sealed instance credentials + .credentials.yaml scrubbing'
     }
   })
 
-  it('falls back cleanly to host credentials/set when safeStorage is unavailable', async () => {
+  it('fails closed with safe-storage-unavailable when sealedStore is wired and safeStorage is unavailable (zero plaintext fallback)', async () => {
     const root = mkdtempSync(join(tmpdir(), 'sage-unsealed-fallback-'))
     const callBridge = vi.fn(async () => ({ ok: true, result: { saved: true } }))
     try {
@@ -332,8 +332,8 @@ describe('safeStorage sealed instance credentials + .credentials.yaml scrubbing'
       })
       const port = createCredentials(callBridge, signedIn().identitySession, { sealedStore: store })
       await expect(port({ action: 'set', name: 'DEEPSEEK_API_KEY', value: SECRET }))
-        .resolves.toEqual({ state: 'saved', name: 'DEEPSEEK_API_KEY' })
-      expect(callBridge).toHaveBeenCalledWith('credentials/set', [{ name: 'DEEPSEEK_API_KEY', value: SECRET }])
+        .resolves.toEqual({ state: 'refused', code: 'safe-storage-unavailable', retryable: false })
+      expect(callBridge).not.toHaveBeenCalledWith('credentials/set', expect.anything())
       expect(existsSync(store.filePath)).toBe(false)
     } finally {
       rmSync(root, { recursive: true, force: true })

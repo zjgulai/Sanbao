@@ -23,7 +23,7 @@ export interface ModelRouteCredentialRead {
 }
 
 export interface ModelRouteTestRead {
-  readonly state: 'ok' | 'failed' | 'unknown' | 'credential-missing' | 'unsupported' | 'builtin'
+  readonly state: 'ok' | 'auth_failed' | 'failed' | 'unknown' | 'unreachable' | 'credential-missing' | 'unsupported' | 'builtin'
   readonly latencyMs?: number
   readonly host?: string
   readonly modelIds?: readonly string[]
@@ -136,7 +136,7 @@ function postJson(path: string, body: unknown, fetcher: ModelRoutesFetch, timeou
 function readTest(value: unknown): ModelRouteTestRead | null {
   if (!isRecord(value)) return null
   const state = value.state
-  if (state !== 'ok' && state !== 'failed' && state !== 'unknown' && state !== 'credential-missing' && state !== 'unsupported' && state !== 'builtin') return null
+  if (state !== 'ok' && state !== 'auth_failed' && state !== 'failed' && state !== 'unknown' && state !== 'unreachable' && state !== 'credential-missing' && state !== 'unsupported' && state !== 'builtin') return null
   if (typeof value.testedAt !== 'string') return null
   return {
     state,

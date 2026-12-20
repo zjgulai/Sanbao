@@ -66,7 +66,7 @@ export interface ServiceOptions {
   readonly matterIntakeWrite?: (request: import('./contracts.js').MatterIntakeWriteRequest) => Promise<Response>
 
   readonly authSnapshot?: () => { readonly status: 'signed-out' | 'signed-in' | 'pending'; readonly displayName: string | null }
-  readonly login?: (mode?: 'local-byok') => Promise<Response>
+  readonly login?: (mode?: 'local-byok' | 'trial') => Promise<Response>
   readonly logout?: () => Promise<Response>
   /** CTX-01B: read-only public projection of the main-owned selection kernel. */
   readonly activeMatterContext?: () => ActiveMatterContextStatus
@@ -2508,11 +2508,11 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const state = await options.admitMatterLink?.(request)
       return serviceJson(state ?? { state: 'unavailable', code: 'matter-link-unavailable', links: [], trail: [] }, 200)
     },
-    async login(mode?: 'local-byok'): Promise<Response> {
+    async login(mode?: 'local-byok' | 'trial'): Promise<Response> {
       const blocked = await precheckAuthLifecycleRoute(options, 'auth.login')
       if (blocked !== undefined) return blocked
       if (options.login !== undefined) {
-        return mode === 'local-byok' ? options.login('local-byok') : options.login()
+        return mode === 'local-byok' || mode === 'trial' ? options.login(mode) : options.login()
       }
       return serviceJson({ auth: 'signed-out' }, 200)
     },

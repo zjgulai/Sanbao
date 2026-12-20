@@ -2262,7 +2262,7 @@ export interface ModelProviderView {
  *  means the record's binding revision and credential presence still hold now. `builtin` is
  *  the ADR-0343 catalog verdict: the resolved models with NO probe performed. */
 export interface ModelTestView {
-  readonly state: 'ok' | 'failed' | 'unknown' | 'credential-missing' | 'unsupported' | 'builtin'
+  readonly state: 'ok' | 'auth_failed' | 'failed' | 'unknown' | 'unreachable' | 'credential-missing' | 'unsupported' | 'builtin'
   readonly latencyMs?: number
   readonly host?: string
   readonly modelIds?: readonly string[]
@@ -5421,7 +5421,7 @@ export interface ServiceProviders {
   readonly artifactWindowClose: () => Promise<Response>
   /** The business dispatch; ticket 025 added the one-time credential the gate consumes. */
   readonly dispatch: (intent: SageDispatchIntent, confirmationId?: string) => Promise<Response>
-  readonly login: (mode?: 'local-byok') => Promise<Response>
+  readonly login: (mode?: 'local-byok' | 'trial') => Promise<Response>
   readonly logout: () => Promise<Response>
 }
 

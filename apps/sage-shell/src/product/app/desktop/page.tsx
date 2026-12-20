@@ -424,11 +424,12 @@ export function DesktopPage({
     </div></DesktopLocaleProvider>
   }
   if (shellGate === 'login') {
+    const usesLiveBootstrap = readBootstrap === readDesktopBootstrapState
     return <DesktopLocaleProvider locale={locale}><LoginPage busy={accountBusy || loginConverging} notice={notice}
       onLogin={() => { void actOnAccount('login') }}
       onLocalByok={() => { void actOnAccount('local-byok') }}
       trialAvailable={accountRead.kind === 'read' && accountRead.state.trialActive}
-      onTrial={() => setTrialEntry(true)} /></DesktopLocaleProvider>
+      onTrial={() => { setTrialEntry(true); if (usesLiveBootstrap) void actOnAccount('trial') }} /></DesktopLocaleProvider>
   }
   if (shellGate === 'onboarding') {
     return <DesktopLocaleProvider locale={locale}><OnboardingPage controller={settingsController} preferences={preferencesController} credential={credentialController}

@@ -1,16 +1,19 @@
 import { createCloudCommerceSessionService } from './commerce/cloud-commerce-session-service.js'; import { adaptPlaybookWiringToStore, createAccessPlanSessionHandlers, dispatchStoreAccessPlanDeepLink } from './commerce/access-plan-session-handlers.js'
-import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'; import { ensureRuntimeCapabilitiesPatchInitializedSync, readRuntimeCapabilities } from './runtime/runtime-capabilities-store.js'; import { createStorefrontDraftRuntime } from './commerce/storefront-draft-runtime.js'
-import { createSessionAttemptAdjudication, createSessionSatellitesWiring } from './main-session-satellites.js'
+import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'; import { ensureRuntimeCapabilitiesPatchInitializedSync } from './runtime/runtime-capabilities-store.js'; import { createStorefrontDraftRuntime } from './commerce/storefront-draft-runtime.js'
+import { createSessionAttemptAdjudication, createSessionSatellitesWiring, createMainSessionUxAndTurnDelivery } from './main-session-satellites.js'
+import { createMainSafeStorageCipher, prepareBootAuthorityAndCredentials, reconcileBootPolicyOrTrial, runGatedBootHydrationAndHostStart } from './runtime/boot-host-hydration.js'
+import { adoptInitialDefaultBusinessWorkspace, createMainPreferencesAndSettingsWiring, ensureInitialDefaultWorkspace } from './settings/onboarding-workspace-init.js'
+import { createMainMatterAndInboxProjectionWiring } from './matter/matter-projection-wiring.js'
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, readFileSync } from 'node:fs'
-import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts, undoGovernedEditDraftWriteback } from './commerce/commerce-session-bridge.js'
+import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, undoGovernedEditDraftWriteback } from './commerce/commerce-session-bridge.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './authority/projection-read-policy.js'
 import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'; import { homedir } from 'node:os'; import { dirname, join } from 'node:path'
-import { app, BrowserWindow, dialog, nativeTheme, powerMonitor, powerSaveBlocker, protocol, safeStorage, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, powerMonitor, protocol, safeStorage, session, shell, systemPreferences } from 'electron'
 import { installW4MainWiring } from './commerce/w4-main-wiring.js'
-import { createReadQuitActivity } from './shell/quit-activity.js'; import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'; import { createMainAutoUpdater } from './shell/auto-updater.js'
+import { createReadQuitActivity } from './shell/quit-activity.js'; import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
 import { createRootLifecycleController, handleBootFailureShutdown } from './shell/root-lifecycle.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
 import { enterOfflineSovereignSession } from './authority/offline-sovereignty.js'
 import { ensureSageDirectoriesSync, prepareSageRootForLockSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
@@ -21,7 +24,7 @@ import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './shell/startup-failure.js'
 import { claimAndProvisionTrialRootSync, toSageViewState } from './shell/sage-boot-state.js'
 import { resolveRequestedSageRoot, revealSageDataRoot } from './shell/startup-data-root.js'; import { createStoreDeepLinkIntake } from './shell/store-deeplink-intake.js'
-import type { AttachmentAdoptRequest, DraftConversionRequest, ForkSource, InputSelectionKind, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
+import type { AttachmentAdoptRequest, DraftConversionRequest, ForkSource, InputSelectionKind, WorkspaceListStatus } from '../appservice/contracts.js'
 import { toDraftStatus } from './matter/draft-view.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
 import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'
@@ -42,7 +45,6 @@ import { createWorkspaceAdoptionController, pickUnassignedWorkspace } from './wo
 import { createSageAuthorityRuntime } from './authority/authority-runtime.js'
 import { assembleSessionCoreAuthorizationRequest } from './authority/authorization-assembly.js'
 import { loadOrganizationPolicy } from './authority/organization-policy.js'
-import { reconcileOrganizationPolicyGrants } from './authority/organization-policy-reconcile.js'
 import { ACTION_AUTHORITY_TABLE } from './authority/action-authority-table.js'
 import { createWorkspaceMetaWiring, createWorkspaceMutations } from './workspace/workspace-mutations.js'
 import { createFileCandidates, createFileReferences } from './workspace/workspace-files.js'
@@ -51,43 +53,30 @@ import { kickoffDraftPorts } from './session/kickoff-planner.js'
 import { createSessionChannel } from './session/session-channel.js'
 import { createAttachments } from './session/attachments.js'
 import { createArtifacts } from './matter/artifacts.js'
-import { createMatterList, matterExpertIdsOf, matterWorkspaceOf } from './matter/matter-list.js'
-import { readInboxChannels } from './inbox/inbox-channel-store.js'; import { mutateInboxMessages, readInboxMessages } from './inbox/inbox-message-store.js'
 import type { InboxCredentialPresence } from './inbox/inbox-poller.js'
 import { createInboxWiring, createRemoteApprovalWiring } from './main-inbox-wiring.js'
 import { createActionConfirmationStore } from '../appservice/action-confirmations.js'; import { createLocalCostEstimator } from './commerce/cost-estimator.js'
-import { createEditDrafts } from './session/edit-drafts.js'; import { createMatterAdmin, matterTerminalOf } from './matter/matter-admin.js'
-import { shapeRunMonitor } from './observability/run-monitor.js'
-import { createRunLogs } from './observability/run-logs.js'; import { createRunTelemetry } from './observability/run-telemetry.js'; import { createTokenLimitStore } from './observability/token-limit-store.js'
+import { createEditDrafts } from './session/edit-drafts.js'
+import { createRunLogs } from './observability/run-logs.js'; import { createRunTelemetry } from './observability/run-telemetry.js'
 import { createPlans } from './session/plans.js'; import { createArtifactPreview } from './matter/artifact-preview.js'
-import { createPreviewContainer, createPreviewWindowContainer } from './shell/preview-window.js'; import { createExcelDiffWiring } from './files/excel-diff-wiring.js'; import { createScopedCapabilityLeaseStore, capabilityLeaseStorePath } from './authority/scoped-capability-lease.js'
-import { createCompanionBrowserController } from './shell/companion-browser.js'
-import { createExternalLinks } from './shell/external-links.js'; import { createSessionHistory } from './session/session-history.js'
-import { createClarifications } from './session/clarifications.js'
-import { createSessionAnchors } from './session/session-anchors.js'
+import { createMainArtifactAndExternalWiring, createPreviewContainer, createPreviewWindowContainer } from './shell/preview-window.js'; import { createCompanionBrowserController } from './shell/companion-browser.js'; import { createExcelDiffWiring } from './files/excel-diff-wiring.js'; import { createScopedCapabilityLeaseStore, capabilityLeaseStorePath } from './authority/scoped-capability-lease.js'
 import { createSessionEdits } from './session/session-edits.js'
-import { createMessageFlags } from './session/message-flags.js'
 import { createToolResults } from './session/tool-results.js'; import { createPendingInputs } from './session/pending-inputs.js'
-import { createPreferences } from './settings/preferences.js'
-import { createPlaybookWiring } from './main-playbook-wiring.js'; import { createSessionUxWiring, dispatchAttentionDeepLink } from './session/session-ux-wiring.js'; import { readSubRuns, stopMatterSubRun } from './session/session-sub-runs.js'; import { readRoutingPolicy, resolveStrategyAwareRouteChain, writeRoutingPolicy } from './settings/model-routing.js'
-import { attachMainIdleAutoLock, buildM4DiagnosticsExtras, createBiometricGuard } from './settings/desktop-security-guards.js'
-import { createSettings } from './settings/settings.js'
+import { createPlaybookWiring } from './main-playbook-wiring.js'; import { dispatchAttentionDeepLink } from './session/session-ux-wiring.js'; import { readSubRuns, stopMatterSubRun } from './session/session-sub-runs.js'; import { readRoutingPolicy, resolveStrategyAwareRouteChain, writeRoutingPolicy } from './settings/model-routing.js'
+import { attachMainIdleAutoLock, createBiometricGuard } from './settings/desktop-security-guards.js'
 import { readExtensionsUserLayer } from './extensions/extensions.js'
-import type { PreferenceValues } from './settings/preferences.js'
-import { createDisplayThemeAdapter } from './shell/display-theme.js'
 import { createMatterLinkStore } from './matter/matter-workspace-links.js'; import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js'
-import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
+import { createMainReadoutAndCapabilitiesPorts } from './settings/sage-readout.js'
 import { readWorkspaceList, verifyWorkspacePathRealpath } from './workspace/workspace-list.js'; import { resolveSageElectronPaths } from './runtime/runtime.js'
-import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, configurePreLockElectronPaths, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, installElectronStartupQuitGuard, prepareResilientHostEnvironment, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, requireUpdateDrainReleased, resolveResilientHostRuntime, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type ElectronStartupQuitGuard } from './main-boot-resilience.js'
+import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowGeometry, bindMainWindowResilience, canOfferSafeMode, configurePreLockElectronPaths, createDiagnosticsWiring, enforceElectronStartupRootGate, initMainObservability, installElectronStartupQuitGuard, prepareResilientHostEnvironment, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, resolveResilientHostRuntime, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type ElectronStartupQuitGuard } from './main-boot-resilience.js'
 import { routeSchemeRequest } from './route.js'; import { FramePolicy } from './shell/frame-policy.js'; import { verifySageServiceCaller } from './appservice-binding.js'; import { installSageCallerGate } from './shell/caller-gate.js'
 import { createSageWindow, loadTrustedUrl } from './shell/window.js'; import { randomBytes, randomUUID } from 'node:crypto'; import { resolveOidcConfigForLaunch } from './authority/oidc-config.js'
 import { createProductionAdapter } from './authority/oidc-runtime.js'
-import { createMainAuthorityVault } from './authority/token-vault-persistence.js'
 import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, readTrialRootFacts, readArtifactTrialBuild, decideTrialWorkspace, resolveTrialScope, type TrialScope } from './authority/trial-mode.js'
 import { shouldGateIdentity } from '../appservice/identity-route-gate.js'
 import type { SageAppServiceOptions } from './app-service.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from './app-service.js'
-import { createCredentials } from './authority/instance-credential.js'; import { createMainSealedCredentialWiring } from './authority/sealed-credential-store.js'; import { registerSavedEmbeddingFallback } from './knowledge/embedding-client.js'; import { readEmbeddingConfigView, resolveSavedEmbeddingRuntimeConfig, setActiveEmbeddingContext } from './knowledge/embedding-config-store.js'
+import { createCredentials } from './authority/instance-credential.js'
 import { createModelConfig } from './settings/model-config.js'
 import { createHostLiveInventoryProjectionProvider } from './runtime/runtime-inventory.js'
 import { createRuntimeInventoryProvider } from './runtime/runtime-inventory-provider.js'
@@ -96,8 +85,6 @@ import { createActiveMatterContext } from './matter/active-matter-context.js'
 import { selectActiveMatter as selectActiveMatterContext } from './matter/active-matter-selection.js'
 import { projectionReadScope } from './authority/projection-read-scope.js'
 import { applyDesktopDocumentTextScale, assertDesktopBundleAvailable, serveDesktopDocument } from './shell/desktop-document.js'
-import { readKnowledgeBases } from './knowledge/knowledge-store.js'
-import { resolveAllExpertKnowledgeBindings } from './knowledge/expert-kb-bindings.js'
 import { createAcceptanceWiring, createKnowledgeReadWiring } from './matter/acceptance-wiring.js'
 import { createArtifactVersions } from './matter/artifact-versions.js'
 import { createAutomationPlaybookExecutor, createDomainAutomationWiring, runtimeEffectiveReader } from './main-domain-wiring.js'
@@ -106,7 +93,6 @@ import { createApprovalGrantHooks, createApprovalGrantStore } from './authority/
 import { createSessionContextBindingsStore } from './session/context-bindings-store.js'
 import { normalizeMcpServerKey, readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
 import { readMcpMetadata } from './extensions/mcp-metadata-store.js'
-import { readCollaboration } from '../persistence/collaboration-store.js'
 import { DATA_FILES } from '../persistence/data-files.js'
 
 const SCHEME = 'dsh-app'
@@ -131,15 +117,8 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
   if (trialScope.mode === 'active') {
     claimAndProvisionTrialRootSync(paths, trialStartedAt)
   } else {
-    // ADR-0540: heal grant drift in the operator-provisioned policy before any protected
-    // effect can resolve. Add-only; absent/invalid files are left for the kernel's named codes.
-    const policyReconcile = reconcileOrganizationPolicyGrants({ policyPath: paths.organizationPolicyFile })
-    const reconcileDetail = policyReconcile.state === 'reconciled'
-      ? `+${policyReconcile.added?.length ?? 0} grants`
-      : 'reason' in policyReconcile ? policyReconcile.reason : ''
-    process.stdout.write(`sage shell: organization policy reconcile ${policyReconcile.state}${reconcileDetail === '' ? '' : ` (${reconcileDetail})`}\n`)
+    reconcileBootPolicyOrTrial({ paths, trialScope, trialStartedAt })
   }
-  // Start the bounded login-shell/proxy probe alongside whole-tree verification:
   const hostEnvironmentPromise = prepareResilientHostEnvironment({ env: process.env }).catch(() => null)
   const activeProfile = await readActiveProfile(paths); if (startup.isQuitRequested()) return
   if (activeProfile === null) throw new Error('sage shell: no active Sage profile — run pnpm run materialize before launching')
@@ -149,13 +128,30 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     : resolveResilientHostRuntime({ execPath: process.execPath, paths, activeProfile, env: process.env, environment: hostEnv }); if (startup.isQuitRequested()) return
   const host = new ShellHostProcess(runtime)
   activeHostForShutdown = host
+  const mainSafeStorageCipher = createMainSafeStorageCipher(safeStorage)
+  const connectorSecretCipher = mainSafeStorageCipher
+  const { vault, identityRegistry, hydratedFromDisk, sealedStore, credentialResolver, hydrateHostOnBoot } = prepareBootAuthorityAndCredentials({
+    paths, isPackaged: app.isPackaged, trialScope, trialStartedAt, cipher: mainSafeStorageCipher,
+    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
+    stageBootCredentials: (entries) => host.stageBootCredentials(entries),
+    isHostActive: () => host.readSnapshot().kind === 'active',
+  })
+  const credentialsPort = createCredentials((endpoint, payload) => host.bridgeCall(endpoint, payload), () => vault.identitySession(), { sealedStore, harnessHome: paths.harnessHome })
   const modelRoutesPort = createModelConfig(
     (endpoint, payload) => host.bridgeCall(endpoint, payload),
     () => vault.identitySession(),
     () => new Date().toISOString(),
-    { save: (rules) => writeRoutingPolicy(paths.root, rules as never) },
+    { save: (rules) => writeRoutingPolicy(paths.root, rules as never), sealedStore },
   )
-  const ready = await host.start(); if (startup.isQuitRequested()) return
+  // B-02 (P0): Decrypt safeStorage secrets & stage IPC hydration strictly BEFORE host.start().
+  const bootHost = await runGatedBootHydrationAndHostStart({
+    runRootGate: async () => true,
+    hydrateHostOnBoot,
+    startHost: async () => await host.start(),
+    isQuitRequested: () => startup.isQuitRequested(),
+  })
+  if (bootHost.state !== 'started') return
+  const ready = bootHost.ready
   process.stdout.write(`sage shell: host ready, dsh ${ready.dshVersion}\n`)
 
   const matterRehydrate = createMatterRehydratePort({ sagePaths: paths })
@@ -331,100 +327,33 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     const defaults = links.links.filter((entry) => entry.matterRef === matterRef && entry.isDefault && entry.workspacePath !== '')
     return defaults.length === 1 ? defaults[0]?.workspacePath : undefined
   }
-  const preferences = createPreferences({
-    file: join(paths.root, DATA_FILES.preferencesDisplayPrefs),
-    now: () => new Date().toISOString(),
-    randomKey: () => randomBytes(32),
-  })
-  const observedSystemDark = (): boolean | null => nativeTheme.shouldUseDarkColors === undefined ? null : nativeTheme.shouldUseDarkColors
-  const displayTheme = createDisplayThemeAdapter(nativeTheme)
-  const restoredTheme = displayTheme.apply(preferences.snapshot(observedSystemDark()).requested.theme)
-  if (restoredTheme.state !== 'applied') {
-    throw new Error(`sage shell: display theme unavailable (${restoredTheme.code})`)
-  }
-  const preferenceWiring = {
-    preferences: () => preferences.snapshot(observedSystemDark()),
-    preferencesSave: (request: Partial<PreferenceValues>) => {
-      const saved = preferences.save(request, observedSystemDark())
-      if (saved === undefined) return undefined
-      const applied = displayTheme.apply(saved.requested.theme)
-      if (applied.state !== 'applied') return undefined
-      return preferences.snapshot(observedSystemDark())
-    },
-  }
-
-  const telemetry = createRunTelemetry(paths.root); const tokenLimits = createTokenLimitStore({ root: paths.root })
-  const playbookWiring = createPlaybookWiring(paths, { send: (req) => sessionChannel.send(req), stop: (req) => sessionChannel.stop(req), readStatus: (req) => sessionChannel.read(req), tokenLimits, resolveWorkspaceRoot: () => (selectedMatterRef() !== undefined ? trustedDefaultWorkspaceRoot(selectedMatterRef()!) : undefined) ?? (lastWorkspaceFold?.state === 'read' ? lastWorkspaceFold.entries[0]?.path : undefined), onTurnEnd: (m, s, meta) => { telemetry.recordTurnEnd(m, s, meta) } })
-
-  const settings = createSettings({
-    file: join(paths.root, DATA_FILES.preferencesSettings),
-    now: () => new Date().toISOString(),
-    randomKey: () => randomBytes(32),
-  })
   let rebindQuickLaunchImpl: ((shortcut: string | undefined) => void) | undefined
-  const settingsWiring = {
-    settings: () => settings.snapshot(),
-    settingsSave: (request: SettingsWriteRequest) => {
-      if (request.family !== 'tokenLimits') { const next = settings.save(request); if (next !== undefined && request.family === 'uiSession' && Object.hasOwn(request.patch, 'globalQuickLaunchShortcut')) rebindQuickLaunchImpl?.(next.families.uiSession.globalQuickLaunchShortcut); return next }
-      const saved = tokenLimits.saveConfig(request.patch)
-      return saved.state === 'saved' ? { ...settings.snapshot(), savedAt: saved.updatedAt } : undefined
-    },
-    // S002: the state-poll gate fact. `absent` is a fresh install — defaults say not completed,
-    // which is the truth; only `unreadable` may answer unavailable (never a half-read family).
-    onboarding: () => {
-      const snapshot = settings.snapshot()
-      return snapshot.readState === 'unreadable'
-        ? { state: 'unavailable' as const, code: snapshot.code ?? 'settings-unavailable' }
-        : { state: 'read' as const, completed: snapshot.families.onboarding.completed }
-    },
-  }
+  const { preferenceWiring, settings, tokenLimits, settingsWiring } = createMainPreferencesAndSettingsWiring({
+    paths,
+    nativeTheme,
+    onRebindQuickLaunch: (shortcut) => { rebindQuickLaunchImpl?.(shortcut) },
+    onOnboardingCompleted: () => ensureInitialDefaultWorkspace({
+      readWorkspaces: () => foldWorkspaces(),
+      adoptDefaultWorkspace: () => adoptInitialDefaultBusinessWorkspace({
+        documentsDir: app.getPath('documents'),
+        paths,
+        trialActive: trialScope.mode === 'active',
+        env: process.env,
+        protectedRoots,
+        callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
+        readWorkspaces: () => foldWorkspaces(),
+      }),
+    }),
+  })
+  const playbookWiring = createPlaybookWiring(paths, { send: (req) => sessionChannel.send(req), stop: (req) => sessionChannel.stop(req), readStatus: (req) => sessionChannel.read(req), tokenLimits, resolveWorkspaceRoot: () => (selectedMatterRef() !== undefined ? trustedDefaultWorkspaceRoot(selectedMatterRef()!) : undefined) ?? (lastWorkspaceFold?.state === 'read' ? lastWorkspaceFold.entries[0]?.path : undefined), onTurnEnd: (m, s, meta) => { telemetry.recordTurnEnd(m, s, meta) } })
+  const telemetry = createRunTelemetry(paths.root)
   const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge, readMobileBridgeStatus, readRepoWikiProjects, createRepoWikiGenerate } = createKnowledgeAndCollaborationWiring(paths, { resolveActiveWorkspaceDir: () => { const m = selectedMatterRef(); return m ? trustedDefaultWorkspaceRoot(m) : undefined } }); startup.registerOwner('mobile-bridge', revokeMobileBridge)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths); const acceptanceWiring = createAcceptanceWiring(paths)
   const { wiring: notificationWiring, delivery: notificationDelivery } = createNotificationRuntime({
-    paths,
-    settings: () => settings.snapshot(),
-    billingWiring,
+    paths, settings: () => settings.snapshot(), billingWiring,
     onNotificationClick: (deepLink) => { dispatchAttentionDeepLink(() => sagePrimaryWindow, deepLink) },
   })
-  const clipNoticeText = (text: string): string => (text.length > 200 ? `${text.slice(0, 200)}…` : text)
-  deliverTurnAdjudicated = (event) => {
-    const goal = clipNoticeText(event.goal)
-    sessionUxWiring.recordAttentionTurnEnd(event.matterRef, event.endKind)
-    if (event.endKind === 'completed') {
-      void memoryWiring.memoryDistillOnTurnCompleteAsync({ matterRef: event.matterRef, goal: event.goal, readReply: async () => { const s = await sessionChannel.read({ matterRef: event.matterRef }); return s.state === 'read' ? s.reply.text : null } }, (ep, pl) => host.bridgeCall(ep, pl)).catch(() => undefined)
-      notificationDelivery.deliver({ category: 'taskDone', kind: 'task', title: '回复已完成', body: goal === '' ? '会话回合已完成' : goal })
-      return
-    }
-    // `aborted` is the user's own stop — no news to deliver. The rest are real turn failures
-    // the user must see; needsAction also survives DND by matrix design.
-    if (event.endKind === 'aborted') return
-    const title = event.endKind === 'interrupted' ? '回合被中断' : event.endKind === 'max-tokens' ? '回复超出长度上限' : '回复失败'
-    notificationDelivery.deliver({
-      category: 'needsAction',
-      kind: 'task',
-      title,
-      body: goal === '' ? '本次回合未完成' : goal,
-      deepLink: { matterRef: event.matterRef, requestId: null },
-    })
-  }
-  // R11 + T9 + BC-15: domain engine, automation scheduler, and macOS LaunchAgent wake wiring.
-  const automationWiring = createDomainAutomationWiring({
-    paths, ledgerStore: wave2Runtime.ledger, listWorkspaces: () => foldWorkspaces(), notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request), stop: (req) => sessionChannel.stop(req), tokenLimits,
-    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload), runtimeEffective: runtimeEffectiveReader(host),
-    execute: createAutomationPlaybookExecutor((request) => Promise.resolve(playbookWiring.playbookRun(request))),
-    readStatus: (req) => sessionChannel.read(req),
-    onTurnEnd: (m, s, meta) => { telemetry.recordTurnEnd(m, s, meta) },
-    launchAgentHost: { enabled: app.isPackaged && process.platform === 'darwin', homeDir: homedir(), executablePath: process.execPath },
-    // SAGE-W5-01: a local patrol run reads verified business facts only for the ACTIVE matter, and
-    // only after the same fresh read-policy check the projection routes use. No scope or no policy
-    // answers false, which keeps the workflow executor fail-closed.
-    authorizePatrolMatter: async (matterId) => {
-      const snap = activeMatterContext.snapshot()
-      if (snap === null || snap.matterId !== matterId) return false
-      return readPolicyFor().checkMatterRead({ sessionRef: snap.sessionRef ?? '', matterId })?.state === 'allowed'
-    },
-  })
-  app.on('will-quit', () => automationWiring.stop()); startup.registerOwner('automation', () => automationWiring.stop())
+  let automationWiringRef: ReturnType<typeof createDomainAutomationWiring> | undefined
   const pendingInputs = createPendingInputs({
     pendingDir: join(paths.root, 'pending-inputs'),
     now: () => new Date().toISOString(),
@@ -449,40 +378,15 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     return scope.matterRef
   }
   const rootEligibility = createRootEligibility(); rootEligibility.activate(paths.root)
-  const mainSafeStorageCipher = {
-    isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
-    encryptString: (plain: string) => safeStorage.encryptString(plain),
-    decryptString: (buf: Buffer) => safeStorage.decryptString(buf),
-  }
-  const connectorSecretCipher = trialScope.mode !== 'active' && (app.isPackaged || app.commandLine.hasSwitch('use-mock-keychain')) ? mainSafeStorageCipher : null
-  const sessionUxWiring = createSessionUxWiring({
-    scopedMatterRef,
-    sessionChannel,
-    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    scratchDir: join(paths.root, 'session-suggestions'),
-    readPromptSuggestionsEnabled: () => settings.snapshot().families.general.promptSuggestions !== false,
-    recordUsage: (matterRef, status, meta) => { telemetry.recordTurnEnd(matterRef, status, meta) },
-    nextId: () => randomUUID(),
-    rootEligibility, powerBlockerPort: { start: (type) => powerSaveBlocker.start(type), stop: (id) => powerSaveBlocker.stop(id), isStarted: (id) => powerSaveBlocker.isStarted(id) },
-    attention: {
-      bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
-      listActiveMatters: () => {
-        const list = matterList.derive()
-        const active = selectedMatterRef()
-        return list.state === 'read'
-          ? list.items.filter((i) => i.lifecycle === 'active' && i.matterRef !== null).map((i) => ({ matterRef: i.matterRef!, title: i.title, updatedAt: i.updatedAt, active: i.matterRef === active }))
-          : []
-      },
-      readApprovals: (req) => approvals.read(req),
-      readClarifications: (req) => clarifications.read(req),
-      now: () => new Date().toISOString(),
-    },
-    titleSync: {
-      renameSession: (req) => sessionChannel.rename(req),
-      renameMatter: (req) => matterAdmin.rename(req),
-    },
-  }); startup.registerOwner('session-streams', () => sessionUxWiring.abortAllStreams())
   const selectedMatterRef = (): string | undefined => activeMatterContext.snapshot()?.matterId
+  const { sessionUxWiring, sessionHistory, clarifications, sessionAnchors, messageFlags, deliverTurnAdjudicated: deliverTurnAdjudicatedImpl } = createMainSessionUxAndTurnDelivery({
+    paths, host, scopedMatterRef, selectedMatterRef, sessionChannel, pendingInputs, settings, telemetry, rootEligibility,
+    matterList: () => matterList, matterAdmin: () => matterAdmin, approvals: () => approvals,
+    deliverNotification: (notice) => notificationDelivery.deliver(notice),
+    distillMemory: (input, callBridge) => memoryWiring.memoryDistillOnTurnCompleteAsync(input, callBridge),
+  })
+  deliverTurnAdjudicated = deliverTurnAdjudicatedImpl
+  startup.registerOwner('session-streams', () => sessionUxWiring.abortAllStreams())
   const attachments = createAttachments({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     pickFiles: async () => {
@@ -496,35 +400,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     },
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
-    // Composer drop/paste lands renderer bytes here; the dir is swept at construction and
-    // every file in it is main-owned, so no machine path ever crosses the projection.
     adoptTempDir: join(paths.root, 'attachments', 'adopt'),
-  })
-  const sessionHistory = createSessionHistory({
-    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
-    now: () => new Date().toISOString(),
-  })
-  const clarifications = createClarifications({
-    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
-    now: () => new Date().toISOString(),
-    pending: pendingInputs,
-    onNewPending: (event) => {
-      notificationDelivery.deliver({
-        category: 'needsAction', kind: 'task', title: '需要你补充', body: clipNoticeText(event.question),
-        deepLink: { matterRef: event.matterRef, requestId: event.requestId },
-      })
-    },
-  })
-  const sessionAnchors = createSessionAnchors({
-    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
-    now: () => new Date().toISOString(),
-  })
-  const messageFlags = createMessageFlags({
-    filePath: join(paths.root, DATA_FILES.sessionsMessageFlags),
-    now: () => new Date().toISOString(),
   })
   const sessionEdits = createSessionEdits({
     filePath: join(paths.root, DATA_FILES.sessionsEdits),
@@ -588,7 +464,8 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     onApprovalGrantScopes: approvalGrantHooks.onApprovalGrantScopes,
     scheduleHostRestart: () => { if (scheduleHostRestartImpl === null) return false; scheduleHostRestartImpl(); return true },
     saveAutomationDraft: async (name, playbookRef) => {
-      const saved = await Promise.resolve(automationWiring.providers.automationWrite({ operation: 'save', definition: { name, schedule: { kind: 'manual' }, playbookRef, enabled: false } }))
+      if (automationWiringRef === undefined) return { ok: false, code: 'automation-store-unavailable' }
+      const saved = await Promise.resolve(automationWiringRef.providers.automationWrite({ operation: 'save', definition: { name, schedule: { kind: 'manual' }, playbookRef, enabled: false } }))
       return saved.state === 'saved' ? { ok: true, receiptId: saved.definition.definitionId } : { ok: false, code: saved.state === 'refused' ? saved.code : 'automation-store-unavailable' }
     },
     observeMatterArtifacts: (matterRef, workspaceRoot) => observeMatterArtifactsImpl !== null ? observeMatterArtifactsImpl(matterRef, workspaceRoot) : Promise.resolve([]),
@@ -596,89 +473,19 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     mcpLogto: { readSession: () => { const material = vault.refreshMaterial(); const session = vault.identitySession(); return material !== null && session !== null && material.verifiedClaims !== null ? { accessToken: material.accessToken, issuer: session.issuer, subject: material.verifiedClaims.subject, expiresAtIso: material.expiresAt } : null }, refreshSession: async () => (await identitySessions.ensureFresh()).state === 'fresh', expectedOrganizationId: () => { const load = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) }); return load.kind === 'loaded' ? load.policy.organizationId : null } }, connectorSecretCipher: () => connectorSecretCipher, wave2Storage: wave2Runtime,
   })
   bindMobileApprovalPorts({ listPendingApprovals: async () => { const m = selectedMatterRef(); if (m === undefined) return []; const s = await approvals.read({ matterRef: m }); return s.state === 'read' ? s.pending.map((p) => ({ requestId: p.requestId, toolName: p.toolName, reason: p.reason })) : [] }, answerApproval: async ({ requestId, outcome }) => { const m = selectedMatterRef(); if (m === undefined) return { ok: false, code: 'no-active-matter' }; const r = await approvals.answer({ matterRef: m, requestId, outcome }); return r.state === 'recorded' ? { ok: true } : { ok: false, code: r.code } } })
-  const matterAdmin = createMatterAdmin({
-    filePath: join(paths.root, DATA_FILES.mattersAdmin),
-    now: () => new Date().toISOString(),
-    knownMatter: (matterRef) => matterList.derive().items.some((item) => item.matterRef === matterRef),
-    renameMatter: ({ matterRef, title }) => drafts.renameConvertedMatter(matterRef, title, signedIn()),
-  })
-  const matterList = createMatterList({
-    activeMatterRef: () => activeMatterContext.snapshot()?.matterId ?? null,
-    listDraftFacts: () => {
-      const gate = drafts.list(signedIn())
-      if (gate.state !== 'ready') return { state: 'unavailable' as const, code: gate.state === 'locked' ? 'matter-list-locked' : 'matter-list-unreadable' }
-      const facts = []
-      for (const draft of gate.drafts) {
-        const attempt = draft.attempt ?? null
-        if (draft.status !== 'converted' && attempt === null) continue
-        facts.push({
-          draftId: draft.draftId,
-          matterRef: draft.matterRef,
-          title: draft.fields.goal,
-          attempt: attempt === null ? null : { correlation: attempt.correlation, state: attempt.state },
-          updatedAt: draft.updatedAt,
-        })
-      }
-      return { state: 'ready' as const, facts }
-    },
-    workspaceOf: matterWorkspaceOf((matterRef) => matterLinks.defaultOf(matterRef), () => lastWorkspaceFold),
+  let inboxReplyRunner: ReturnType<typeof createInboxWiring>['replyMessage'] | undefined
+  const runLogs = createRunLogs((endpoint, payload) => host.bridgeCall(endpoint, payload))
+  const { matterAdmin, matterList, matterListWiring, inboxMessageDeps, inboxMessagesWiring, monitorWiring, matterAdminWiring } = createMainMatterAndInboxProjectionWiring({
+    paths, drafts, signedIn, activeMatterId: () => activeMatterContext.snapshot()?.matterId ?? null,
+    matterLinks, lastWorkspaceFold: () => lastWorkspaceFold,
     pendingCount: (matterRef) => pendingInputs.snapshot(matterRef).items.filter((item) => item.state === 'pending').length,
     acceptanceCandidateCount: (matterRef) => acceptanceWiring.pendingCandidateCount(matterRef, artifacts.cardsFor(matterRef).length),
-    archivedOf: (matterRef) => matterAdmin.isArchived(matterRef),
-    pinnedOf: (matterRef) => matterAdmin.isPinned(matterRef),
-    readAtOf: (matterRef) => matterAdmin.readAtOf(matterRef),
-    expertIdsOf: (matterRef) => matterExpertIdsOf(paths.root, sessionContextBindings, matterRef),
-    terminalOf: (matterRef) => matterTerminalOf(matterAdmin, matterRef),
-    // S047–S053 (DB-7): the newest channel message bound to this matter projects the
-    // inbox link (source/assignee/delegate). Read lazily per derive — a message write
-    // moves the row on the next state poll, no cache pins it.
-    inboxOf: (matterRef) => {
-      const read = readInboxMessages(paths.root)
-      if (read.state !== 'read') return null
-      const linked = read.messages
-        .filter((message) => message.matterRef === matterRef)
-        .sort((left, right) => (left.receivedAt < right.receivedAt ? 1 : left.receivedAt > right.receivedAt ? -1 : 0))[0]
-      if (linked === undefined) return null
-      return {
-        source: { channelType: linked.channelType, channelId: linked.channelId, senderName: linked.senderName },
-        assignee: linked.assignee,
-        delegate: linked.delegatedFrom,
-        handoverNote: linked.handoverNote,
-      }
-    },
+    sessionContextBindings,
+    refreshBadge: (count) => notificationDelivery.refreshBadge(count),
+    replyMessage: (request) => request.kind === 'message-reply' ? inboxReplyRunner?.(request) : undefined,
+    scopedMatterRef, sessionChannel, telemetry, runLogs,
+    renameMatterSession: sessionUxWiring.matterAdminRename,
   })
-  const matterListWiring = {
-    // S069/ADR-0467: every state projection re-derives the matter list — the same read
-    // refreshes the dock badge, so badgeNeedsAction × counts.action has exactly one path.
-    matterList: () => {
-      const state = matterList.derive()
-      notificationDelivery.refreshBadge(state.state === 'read' ? state.counts.action : null)
-      return state
-    },
-  }
-  // S047–S053: the inbound message ledger. Deps close over the sibling stores — the
-  // channel type comes from channels.json (the record's own claim is checked against
-  // it), and a linked matterRef must name a real matter in this same projection. The
-  // poll runner's recordMessage rides the same deps — one fact, one home.
-  const inboxMessageDeps = {
-    knownChannel: (channelId: string) => {
-      const channels = readInboxChannels(paths.root)
-      if (channels.state !== 'read') return null
-      return channels.channels.find((channel) => channel.channelId === channelId)?.type ?? null
-    },
-    knownMatter: (matterRef: string) => matterList.derive().items.some((item) => item.matterRef === matterRef),
-  }
-  const inboxMessagesWiring = {
-    inboxMessagesStoreRead: () => {
-      const store = readInboxMessages(paths.root)
-      return store.state === 'read' ? store : undefined
-    },
-    inboxMessagesStoreWrite: (request: Parameters<typeof mutateInboxMessages>[1]) => {
-      if (request.kind === 'message-reply' && inboxReplyRunner !== undefined) return inboxReplyRunner(request)
-      const outcome = mutateInboxMessages(paths.root, request, inboxMessageDeps)
-      return outcome.state === 'unavailable' ? undefined : outcome
-    },
-  }; let inboxReplyRunner: ReturnType<typeof createInboxWiring>['replyMessage'] | undefined
   const attachmentWiring = {
     attachments: () => attachments.snapshot(scopedMatterRef()),
     attachmentsPick: () => attachments.pick(),
@@ -742,21 +549,14 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
       if (res.state === 'observed') artifactEdgeSeen.set(matterRef, edge)
     }).catch(() => undefined)
   }
-  const artifactWiring = {
-    artifacts: () => ({ state: 'read' as const, cards: artifacts.cardsFor(scopedMatterRef()), preview: artifactPreview.state() }),
-    artifactsObserve: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => artifacts.observe(request),
-    artifactOpen: async (request: { readonly artifactId: string }) => {
-      const record = artifacts.recordFor(request.artifactId)
-      if (record === undefined) return { state: 'refused' as const, code: 'artifact-unknown' }
-      return artifactPreview.open(record)
-    },
-    artifactClose: async () => artifactPreview.close(),
-    artifactRetry: () => artifactPreview.retry(),
-    artifactWindowOpen: () => artifactPreview.openWindow(),
-    artifactWindowClose: () => artifactPreview.closeWindow(),
-    artifactFullscreen: (request: { readonly on: boolean }) => artifactPreview.setExpanded(request.on),
-  }
-  const artifactVersionPorts = createArtifactVersions((artifactId) => artifacts.recordFor(artifactId), () => artifacts.listAllCards?.() ?? [])
+  let drainForUpdateImpl: (() => Promise<unknown>) | null = null
+  const { artifactWiring, companionBrowser, appUpdater, externalLinkWiring } = createMainArtifactAndExternalWiring({
+    artifacts, artifactPreview, scopedMatterRef, sageRoot: paths.root,
+    getParentWindow: () => sageWindow, openExternal: (url) => shell.openExternal(url), createCompanionBrowser: createCompanionBrowserController,
+    isPackaged: app.isPackaged, currentVersion: app.getVersion(), resourcesPath: process.resourcesPath,
+    getDrainForUpdate: () => drainForUpdateImpl,
+  })
+  startup.registerOwner('companion-browser', () => companionBrowser.dispose())
   const excelDiffWiring = createExcelDiffWiring({ dataRoot: paths.root, parentWindow: () => sageWindow, trustedWorkspaceRoot: trustedDefaultWorkspaceRoot, artifactOf: (artifactId) => artifacts.recordFor(artifactId) })
   // R12 / NA-06: the bundle is built per request and paths stay scrubbed; opening crash-dumps dir delegates to shell.openPath.
   const diagnosticsWiring = createDiagnosticsWiring({ appVersion: () => app.getVersion(), platform: process.platform, readSnapshot: () => host.readSnapshot(), paths, openPath: (dir) => shell.openPath(dir) })
@@ -769,18 +569,6 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     },
     artifactRecord: (artifactId) => artifacts.recordFor(artifactId),
   })
-  const externalLinks = createExternalLinks({
-    openExternal: (url) => shell.openExternal(url),
-    now: () => new Date().toISOString(),
-  })
-  const companionBrowser = createCompanionBrowserController({ isEnabled: () => readRuntimeCapabilities(paths.root).companionBrowserEnabled, getParentWindow: () => sageWindow }); startup.registerOwner('companion-browser', () => companionBrowser.dispose())
-  let drainForUpdateImpl: (() => Promise<unknown>) | null = null
-  const appUpdater = createMainAutoUpdater({ isPackaged: app.isPackaged, currentVersion: app.getVersion(), resourcesPath: process.resourcesPath, beforeQuitAndInstall: async () => { await requireUpdateDrainReleased(drainForUpdateImpl) } })
-  const externalLinkWiring = {
-    externalLinkOpen: (raw: string) => externalLinks.open(raw),
-    companionBrowserAction: companionBrowser.handle,
-    appUpdaterAction: appUpdater.handle,
-  }
   const sessionWiring = {
     sessionChannel: async () => {
       const matterRef = scopedMatterRef()
@@ -1054,7 +842,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     editDraftScope: editDrafts.scopeOf,
   }
 
-  const runLogs = createRunLogs((endpoint, payload) => host.bridgeCall(endpoint, payload))
+  const artifactVersionPorts = createArtifactVersions((artifactId) => artifacts.recordFor(artifactId), () => artifacts.listAllCards?.() ?? [])
   const plans = createPlans({
     filePath: join(paths.root, DATA_FILES.mattersPlans),
     now: () => new Date().toISOString(),
@@ -1101,36 +889,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     planPrepareStep: plans.prepareStep,
     planExecuteStep: plans.executeStep,
   }
-  const monitorWiring = {
-    runMonitor: async () => { const matterRef = scopedMatterRef(); const status = await sessionChannel.read({ matterRef }); return shapeRunMonitor(matterRef, status, telemetry.factsFor(matterRef, status)) },
-    runLogRead: runLogs,
-  }
-  const matterAdminWiring = {
-    matterAdmin: matterAdmin.list,
-    matterAdminArchive: matterAdmin.archive,
-    matterAdminRestore: matterAdmin.restore,
-    matterAdminBatch: matterAdmin.batch,
-    matterAdminRename: sessionUxWiring.matterAdminRename,
-  }
-  const { vault, identityRegistry, hydratedFromDisk } = createMainAuthorityVault({
-    sageRoot: paths.root,
-    isPackaged: app.isPackaged,
-    trialActive: trialScope.mode === 'active',
-    ...(trialScope.mode === 'active' ? { trialReason: trialScope.reason } : {}),
-    trialStartedAt,
-    cipher: mainSafeStorageCipher,
-    randomBase64Url: () => randomBytes(32).toString('base64url'),
-  })
-  const { sealedStore, credentialResolver, hydrateHostOnBoot } = createMainSealedCredentialWiring({
-    sageRoot: paths.root, harnessHome: paths.harnessHome, cipher: connectorSecretCipher,
-    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload), identitySession: () => vault.identitySession(),
-  })
-  const credentialsPort = createCredentials((endpoint, payload) => host.bridgeCall(endpoint, payload), () => vault.identitySession(), { sealedStore, harnessHome: paths.harnessHome })
-  setActiveEmbeddingContext({ sageRoot: paths.root, sealedStore }); registerSavedEmbeddingFallback(resolveSavedEmbeddingRuntimeConfig)
-  await hydrateHostOnBoot().catch(() => undefined); if (startup.isQuitRequested()) return
-  // S047–S053 (Q-H3) + A13: the local-first wake runner. Each channel polls at its own
-  // wakePolicy.intervalSec with exponential backoff; the provider is chosen by the channel's
-  // source — file drop by default, platform still the named not-wired answer.
+  // S047–S053 (Q-H3) + A13: the local-first wake runner.
   const inboxPoller = createInboxWiring({
     root: paths.root,
     credentialPresence: async (name): Promise<InboxCredentialPresence> => {
@@ -1141,7 +900,6 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     resolveCredential: credentialResolver,
     deliver: notificationDelivery.deliver,
     messageDeps: inboxMessageDeps,
-    // S054: production remote approval uses the SAME approvals store; arming stays explicit (memory-only).
     remoteApproval: createRemoteApprovalWiring({ selectedMatterRef, approvals }),
   })
   inboxPoller.start(); startup.registerOwner('inbox', () => inboxPoller.stopAsync()); inboxReplyRunner = (req) => req.kind === 'message-reply' ? inboxPoller.replyMessage(req) : Promise.resolve({ state: 'unavailable' as const })
@@ -1174,6 +932,26 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     }
     return readPolicy
   }
+  // B-05 (P0): Construct domain/automation scheduler AFTER all sibling closures exist (zero TDZ),
+  // bind event-driven `powerMonitor.on('resume')` catch-up (0 idle timers), then run cold-boot catch-up once.
+  const automationWiring = createDomainAutomationWiring({
+    paths, ledgerStore: wave2Runtime.ledger, listWorkspaces: () => foldWorkspaces(), notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request), stop: (req) => sessionChannel.stop(req), tokenLimits,
+    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload), runtimeEffective: runtimeEffectiveReader(host),
+    execute: createAutomationPlaybookExecutor((request) => Promise.resolve(playbookWiring.playbookRun(request))),
+    readStatus: (req) => sessionChannel.read(req),
+    onTurnEnd: (m, s, meta) => { telemetry.recordTurnEnd(m, s, meta) },
+    launchAgentHost: { enabled: app.isPackaged && process.platform === 'darwin', homeDir: homedir(), executablePath: process.execPath },
+    authorizePatrolMatter: async (matterId) => {
+      const snap = activeMatterContext.snapshot()
+      if (snap === null || snap.matterId !== matterId) return false
+      return readPolicyFor().checkMatterRead({ sessionRef: snap.sessionRef ?? '', matterId })?.state === 'allowed'
+    },
+    deferInitialCatchUp: true,
+    powerMonitor,
+  })
+  automationWiringRef = automationWiring
+  automationWiring.runWakeCatchUp()
+  app.on('will-quit', () => automationWiring.stop()); startup.registerOwner('automation', () => automationWiring.stop())
   const resolvedOidcConfig = resolveOidcConfigForLaunch({ isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, env: process.env })
   if (!resolvedOidcConfig.ok) {
     console.error('oidc config missing: ' + resolvedOidcConfig.missing.join(','))
@@ -1244,6 +1022,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     vault,
     adapter,
     trialActive: trialScope.mode === 'active',
+    provisionTrialRoot: (now) => claimAndProvisionTrialRootSync(paths, now),
     cloudCommerceRead: cloudCommerce.read,
     cloudCommerceAction: cloudCommerce.action,
     identityFreshness: () => identitySessions.ensureFresh(),
@@ -1405,27 +1184,17 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
       ) invalidateActiveMatterContext()
       return outcome
     },
-    runtimeCapabilities: () => {
-      const caps = readRuntimeCapabilities(paths.root)
-      const bridge = readMobileBridgeStatus()
-      return {
-        state: 'read' as const,
-        sandboxMode: caps.sandboxMode,
-        agentTeamEnabled: caps.agentTeamEnabled,
-        worktreeIsolationEnabled: caps.worktreeIsolationEnabled,
-        sessionSearchEnabled: caps.sessionSearchEnabled,
-        commerceOperatorsMcpEnabled: caps.commerceOperatorsMcpEnabled,
-        knowledgeRecallMcpEnabled: caps.knowledgeRecallMcpEnabled,
-        companionBrowserEnabled: caps.companionBrowserEnabled,
-        pairingCode: caps.mobilePairing.pairingCode,
-        pairingExpiresAt: caps.mobilePairing.expiresAt,
-        pairingAllowLan: caps.mobilePairing.allowLan === true,
-        pairingUrl: bridge.running ? bridge.url : null,
-        pairingLanEnabled: bridge.running && bridge.lanEnabled === true,
-        pairingQrSvg: bridge.running ? (bridge.qrSvg ?? null) : null,
-        embeddingConfig: readEmbeddingConfigView(paths.root, sealedStore),
-      }
-    },
+    ...createMainReadoutAndCapabilitiesPorts({
+      paths, sealedStore, activePolicyPath,
+      readHostSnapshot: () => host.readSnapshot(),
+      readInventoryReadiness: () => runtimeInventoryReadiness.snapshot(),
+      readMobileBridgeStatus, readRepoWikiProjects,
+      ...(fixtureProjection === undefined ? {} : { fixtureProjection }),
+      appVersion: () => app.getVersion(),
+      updaterStatus: () => appUpdater.status(),
+      keychainAvailable: () => mainSafeStorageCipher.isEncryptionAvailable(),
+      biometricSupported: () => biometricGuard.isSupported(),
+    }),
     ...preferenceWiring,
     ...playbookWiring,
     ...settingsWiring,
@@ -1471,26 +1240,6 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     ...createFileReferenceWiring,
     ...draftWiring,
     createMatter: (request) => matterCustody.createMatter(request),
-    readout: (context) => {
-      const snapshot = host.readSnapshot()
-      const readiness = runtimeInventoryReadiness.snapshot()
-      const policy = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) })
-      const knowledge = readKnowledgeBases(paths.root)
-      const collaboration = readCollaboration(paths.root)
-      const ds = readQoderDomainStoreCounts(paths)
-      return {
-        domainStores: { briefs: ds.briefs ?? 0, specs: ds.specs ?? 0, outcomes: ds.outcomes ?? 0, goals: ds.goals ?? 0, schedules: ds.schedules ?? 0, flowRuns: ds.flowRuns ?? 0, reviews: ds.reviews ?? 0, dreams: ds.dreams ?? 0, auditEvents: ds.auditEvents ?? 0, metricsIndicators: ds.metricsIndicators ?? 0 },
-        visibility: classifyVisibility({ policy: policy.kind === 'loaded' ? { kind: 'loaded', organizationId: policy.policy.organizationId } : { kind: policy.kind }, matterProjection: fixtureProjection?.() }),
-        plugins: classifyPlugins(readiness.state === 'settled' ? readiness.result : undefined, snapshot.kind === 'active' ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase } : { kind: 'unavailable' }),
-        knowledge: knowledge.state === 'read' ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: readRepoWikiProjects() }, expertKnowledgeBindings: resolveAllExpertKnowledgeBindings(paths.root, knowledge.bases) } : knowledge,
-        collaboration: collaboration.state === 'read' ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues, discussions: collaboration.discussions, workItems: collaboration.workItems } : collaboration,
-        diagnostics: classifyDiagnostics({
-          snapshot: snapshot.kind === 'active' ? { kind: 'active', harnessVersion: snapshot.harnessVersion, hostProtocolVersion: snapshot.hostProtocolVersion, activeGeneration: snapshot.activeGeneration, manifestSha256: snapshot.manifestSha256, bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration } : { kind: 'unavailable' },
-          dataRoot: paths.root, appVersion: app.getVersion(), lastCommand: context.lastCommand, updater: appUpdater.status(),
-          ...buildM4DiagnosticsExtras({ rootPath: paths.root, keychainAvailable: mainSafeStorageCipher.isEncryptionAvailable(), biometricSupported: biometricGuard.isSupported(), manifestSha256: snapshot.kind === 'active' ? snapshot.manifestSha256 : undefined, policy }),
-        }),
-      }
-    },
     modelConfig: () => host.bridgeCall('settings/describe').then(classifySettingsDescribeAnswer, classifySettingsDescribeFailure),
     runtimeEffective: runtimeEffectiveReader(host),
     authority: { policyPath: activePolicyPath, readFileBytes: (path: string) => readFileSync(path), now: () => new Date().toISOString() },
@@ -1648,7 +1397,8 @@ async function bootstrap(): Promise<void> {
   if (trialScope.mode === 'active') {
     claimAndProvisionTrialRootSync(paths, new Date())
   }
-  if (trialScope.mode !== 'active') ensureRuntimeCapabilitiesPatchInitializedSync(paths)
+  // Wave F1: Enable A08f deterministic commerce operators & knowledge recall in Trial mode as well.
+  ensureRuntimeCapabilitiesPatchInitializedSync(paths)
   await reconcileGenerationPairingAtBoot({
     paths,
     templateRoot: profileTemplateRoot,

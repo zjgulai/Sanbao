@@ -77,14 +77,20 @@ export function useHomeGuideFacts(options: {
   useEffect(() => {
     if (!guideVisible) { setCredentialRead(null); return }
     if (catalogDefaultProvider === undefined) return
-    if (catalogDefaultProvider !== null && catalogDefaultProvider !== DEEPSEEK_OFFICIAL_PROVIDER) {
-      setCredentialRead(null)
-      return
-    }
     let active = true
+    if (catalogDefaultProvider !== null && catalogDefaultProvider !== DEEPSEEK_OFFICIAL_PROVIDER) {
+      void modelRoutes.list().then((listed) => {
+        if (!active) return
+        if (listed.kind !== 'read') { setCredentialRead(null); return }
+        const row = listed.routes.find((entry) => entry.route === catalogDefaultProvider)
+        if (row?.credential === null || row?.credential === undefined) { setCredentialRead(null); return }
+        setCredentialRead({ kind: 'read', configured: row.credential.configured, source: row.credential.configured ? 'file' : null, writable: true })
+      })
+      return () => { active = false }
+    }
     void credential.read().then((next) => { if (active) setCredentialRead(next) })
     return () => { active = false }
-  }, [guideVisible, catalogDefaultProvider, credential])
+  }, [guideVisible, catalogDefaultProvider, credential, modelRoutes])
 
   const [settingsSnapshot, setSettingsSnapshot] = useState(() => settings.snapshot())
   useEffect(() => settings.subscribe(setSettingsSnapshot), [settings])
@@ -98,6 +104,9 @@ export function useHomeGuideFacts(options: {
   const credentialGuideDismissed = settingsSnapshot.read.kind === 'read'
     && settingsSnapshot.read.value.onboarding.credentialPromptDismissed === true
 
+  const activeTestRoute = catalogDefaultProvider !== undefined && catalogDefaultProvider !== null && catalogDefaultProvider !== ''
+    ? catalogDefaultProvider
+    : DEEPSEEK_OFFICIAL_PROVIDER
   const credentialGuide = guideVisible && credentialMissing && !credentialGuideDismissed
     && settings.saveOnboarding !== undefined
     ? {
@@ -113,7 +122,7 @@ export function useHomeGuideFacts(options: {
           }
           return outcome
         },
-        onTest: () => modelRoutes.testConnection(DEEPSEEK_OFFICIAL_PROVIDER),
+        onTest: () => modelRoutes.testConnection(activeTestRoute),
         onVerified: async () => {
           setCredentialRead(await credential.read())
         },

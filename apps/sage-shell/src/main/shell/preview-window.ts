@@ -19,7 +19,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { ArtifactPreview, PreviewContainer, PreviewLoad } from '../matter/artifact-preview.js'
 import type { ArtifactsStore } from '../matter/artifacts.js'
-import { createCompanionBrowserController } from './companion-browser.js'
+import type { createCompanionBrowserController } from './companion-browser.js'
 import { createExternalLinks } from './external-links.js'
 import { createMainAutoUpdater } from './auto-updater.js'
 import { readRuntimeCapabilities } from '../runtime/runtime-capabilities-store.js'
@@ -293,6 +293,7 @@ export function createMainArtifactAndExternalWiring(input: {
   readonly isPackaged: boolean
   readonly currentVersion: string
   readonly resourcesPath: string
+  readonly createCompanionBrowser: typeof createCompanionBrowserController
   readonly getDrainForUpdate: () => (() => Promise<unknown>) | null
 }) {
   const artifactWiring = {
@@ -313,7 +314,7 @@ export function createMainArtifactAndExternalWiring(input: {
     openExternal: input.openExternal,
     now: () => new Date().toISOString(),
   })
-  const companionBrowser = createCompanionBrowserController({
+  const companionBrowser = input.createCompanionBrowser({
     isEnabled: () => readRuntimeCapabilities(input.sageRoot).companionBrowserEnabled,
     getParentWindow: input.getParentWindow,
   })

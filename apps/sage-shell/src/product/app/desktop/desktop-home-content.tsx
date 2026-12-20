@@ -196,7 +196,7 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
 /** The API-key card. It used to send the user to 设置 › 模型 and back; the key is now pasted and
  *  saved here, through the same credential port the settings pane uses. The value is sent once
  *  and never kept: the field clears on any outcome. */
-function CredentialGuideCard({ guide, onSaved }: {
+export function CredentialGuideCard({ guide, onSaved }: {
   readonly guide: {
     readonly onConfigure: () => void
     readonly onDismiss: () => void
@@ -208,9 +208,55 @@ function CredentialGuideCard({ guide, onSaved }: {
 }): ReactNode {
   const copy = useDesktopCopy()
   const [value, setValue] = useState('')
-  const [phase, setPhase] = useState<'idle' | 'saving' | 'verifying' | 'verified' | 'auth_failed' | 'save_failed'>('idle')
+  const [phase, setPhase] = useState<'idle' | 'saving' | 'verifying' | 'verified' | 'auth_failed' | 'network_unreachable' | 'save_failed'>('idle')
   const [failure, setFailure] = useState<{ readonly text: string, readonly reason: string } | null>(null)
   const busy = phase === 'saving' || phase === 'verifying'
+  const runProbe = async (): Promise<void> => {
+    if (guide.onTest === undefined) {
+      setPhase('verified')
+      onSaved()
+      await guide.onVerified?.()
+      return
+    }
+    setPhase('verifying')
+    setFailure(null)
+    let testOutcome: ModelRouteTestOutcome
+    try {
+      testOutcome = await guide.onTest()
+    } catch {
+      testOutcome = { kind: 'unreachable' }
+    }
+    if (testOutcome.kind === 'tested' && testOutcome.test.state === 'ok') {
+      setPhase('verified')
+      onSaved()
+      await guide.onVerified?.()
+      return
+    }
+    if (testOutcome.kind === 'unreachable'
+      || (testOutcome.kind === 'tested' && (testOutcome.test.state === 'unreachable' || testOutcome.test.state === 'unknown'))) {
+      const reason = testOutcome.kind === 'tested' ? testOutcome.test.state : 'unreachable'
+      setPhase('network_unreachable')
+      setFailure({
+        text: reason === 'unknown'
+          ? '连接服务商超时（8 秒未响应），请检查网络或代理后重试。'
+          : '当前网络无法连接至模型服务商，请检查网络后重试。',
+        reason,
+      })
+      return
+    }
+    const reason = testOutcome.kind === 'tested'
+      ? testOutcome.test.state
+      : testOutcome.kind === 'refused'
+        ? testOutcome.code
+        : 'failed'
+    setPhase('auth_failed')
+    setFailure({
+      text: reason === 'auth_failed'
+        ? '密钥鉴权未通过（401/403：API Key 无效或无权限），请核对密钥后重新保存校验。'
+        : '密钥已保存，但模型连通性探测未通过，请核对 Key 或前往模型设置排查。',
+      reason,
+    })
+  }
   const save = async (): Promise<void> => {
     const key = value.trim()
     if (busy || key === '') return
@@ -220,37 +266,15 @@ function CredentialGuideCard({ guide, onSaved }: {
     setValue('')
     if (outcome.kind !== 'saved') {
       setPhase('save_failed')
-      setFailure({ text: describeCredentialSaveFailure(outcome.kind), reason: outcome.kind === 'refused' ? outcome.code : 'unreachable' })
+      const text = outcome.kind === 'refused' && outcome.code === 'safe-storage-unavailable'
+        ? '系统钥匙串安全存储不可用，已阻止明文保存密钥。'
+        : describeCredentialSaveFailure(outcome.kind)
+      setFailure({ text, reason: outcome.kind === 'refused' ? outcome.code : 'unreachable' })
       return
     }
-    if (guide.onTest === undefined) {
-      setPhase('verified')
-      onSaved()
-      await guide.onVerified?.()
-      return
-    }
-    setPhase('verifying')
-    let testOutcome: ModelRouteTestOutcome
-    try {
-      testOutcome = await guide.onTest()
-    } catch {
-      testOutcome = { kind: 'unreachable' }
-    }
-    if (testOutcome.kind === 'tested' && (testOutcome.test.state === 'ok' || testOutcome.test.state === 'builtin')) {
-      setPhase('verified')
-      onSaved()
-      await guide.onVerified?.()
-      return
-    }
-    const reason = testOutcome.kind === 'tested'
-      ? testOutcome.test.state
-      : testOutcome.kind === 'refused'
-        ? testOutcome.code
-        : 'unreachable'
-    setPhase('auth_failed')
-    setFailure({ text: '密钥已保存，但模型连通性探测未通过，请核对 Key 或前往模型设置排查。', reason })
+    await runProbe()
   }
-  return <section className="sg-credential-guide" aria-label="API Key 配置引导">
+  return <section className="sg-credential-guide" data-phase={phase} aria-label="API Key 配置引导">
     <div className="sg-credential-guide-head">
       <div className="sg-credential-guide-title">
         <h2>{copy.home.credentialGuideTitle}</h2>
@@ -287,7 +311,10 @@ function CredentialGuideCard({ guide, onSaved }: {
               <span className="sg-credential-dot" data-tone="danger" aria-hidden="true" />
               <span>{failure.text}</span>
             </span>
-            <span className="sg-credential-badge" data-tone="danger">{phase === 'auth_failed' ? '验证失败' : failure.reason === 'unreachable' ? '连接失败' : '保存失败'}</span>
+            <span className="sg-credential-badge" data-tone="danger">{phase === 'auth_failed' ? '验证失败' : phase === 'network_unreachable' ? '网络不可达' : failure.reason === 'unreachable' ? '连接失败' : '保存失败'}</span>
+            {phase === 'network_unreachable' && guide.onTest !== undefined ? (
+              <button type="button" className="text-button" aria-label="重新探测" onClick={() => { void runProbe() }}>重新探测</button>
+            ) : null}
           </div>}
     <div className="sg-credential-guide-footer">
       <div className="sg-credential-trust">

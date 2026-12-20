@@ -103,6 +103,7 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
   const copy = useDesktopCopy()
   const [hydrated, setHydrated] = useState<OnboardingSettingsValues | null>(null)
   const [step, setStep] = useState(1)
+  const [roleTitle, setRoleTitle] = useState('')
   const [markets, setMarkets] = useState<readonly string[]>([])
   const [channels, setChannels] = useState<readonly string[]>([])
   const [categories, setCategories] = useState<readonly string[]>([])
@@ -119,6 +120,7 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
         const saved = read.value.onboarding
         setHydrated(saved)
         setStep(Math.min(Math.max(saved.step, 1), TOTAL_STEPS))
+        setRoleTitle(saved.roleTitle ?? '')
         setMarkets(saved.markets)
         setChannels(saved.channels)
         setCategories(saved.categories)
@@ -149,7 +151,12 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
     }
   }
 
-  const selections = { markets, channels, categories }
+  const selections = {
+    ...(roleTitle.trim() === '' ? {} : { roleTitle: roleTitle.trim() }),
+    markets,
+    channels,
+    categories,
+  }
 
   const goNext = async () => {
     const next = Math.min(step + 1, TOTAL_STEPS)
@@ -247,6 +254,14 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
       {step === 3 ? <section className="onboarding-step">
         <h1 className="onboarding-title">{copy.firstRun.onboardingBusinessTitle}</h1>
         <p className="onboarding-lede">{copy.firstRun.onboardingBusinessLead}</p>
+        <div className="onboarding-group">
+          <label className="settings-inline-field">
+            <span>角色职责</span>
+            <input type="text" aria-label="角色职责" maxLength={60}
+              placeholder="例如：亚马逊北美运营负责人" value={roleTitle}
+              disabled={saving} onChange={(event) => setRoleTitle(event.currentTarget.value)} />
+          </label>
+        </div>
         <fieldset className="onboarding-group onboarding-presets">
           <legend>常用起点</legend>
           <p className="page-note">点一项自动填入下方选项，之后仍可逐项调整。</p>

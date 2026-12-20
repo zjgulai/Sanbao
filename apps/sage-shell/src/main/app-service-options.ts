@@ -60,6 +60,7 @@ export interface SageAppServiceOptions {
   readonly adapter: OidcAdapter
   /** ADR-0371: build-scoped trial identity fact exposed through the device bootstrap DTO. */
   readonly trialActive?: boolean
+  readonly provisionTrialRoot?: (now: Date) => void
   /** AUTH-02A: request-local caller and main-owned active context. Neither may be reconstructed
    * from renderer fields, draft recency, Host state, or an earlier request. */
   readonly callerBinding?: CallerBinding | null
@@ -221,7 +222,7 @@ export interface SageAppServiceOptions {
   readonly playbookRun?: (request: unknown) => PlaybookOutcome | Promise<PlaybookOutcome>
   /** The local settings store halves behind `/.sage/settings`. */
   readonly settings?: () => SettingsStatus
-  readonly settingsSave?: (request: SettingsWriteRequest) => SettingsStatus | undefined
+  readonly settingsSave?: (request: SettingsWriteRequest) => Promise<SettingsStatus | undefined> | SettingsStatus | undefined
   /** NA-03: local device token limits & current consumption / exceed status. */
   readonly localTokenLimits?: () => LocalTokenLimitStatus
   /** T12: the local knowledge-base create port; absent keeps the named store denial. */

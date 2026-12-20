@@ -763,8 +763,9 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
 
   if (url.pathname === SAGE_LOGIN_PATH) {
     if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
-    return url.searchParams.get('mode') === 'local-byok'
-      ? deps.providers.login('local-byok')
+    const mode = url.searchParams.get('mode')
+    return mode === 'local-byok' || mode === 'trial'
+      ? deps.providers.login(mode)
       : deps.providers.login()
   }
   if (url.pathname === SAGE_LOGOUT_PATH) {

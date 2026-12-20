@@ -65,6 +65,7 @@ function credentialSaveLabel(outcome: InstanceCredentialSaveOutcome): string {
     case 'credentials-unavailable': return '密钥服务暂不可用，没保存成功。'
     case 'bridge-credential-readonly-source': return '当前密钥来自系统环境变量，请先从环境变量移除后再保存。'
     case 'bridge-credential-value-refused': return '密钥格式不对：需 8–512 个字符，不能有首尾空格。'
+    case 'safe-storage-unavailable': return '系统钥匙串安全存储不可用，已阻止明文保存密钥。'
     case 'bridge-provider-unavailable': return '密钥服务暂不可用，没保存成功。'
     default: return explainRefusal('保存没完成', outcome.code)
   }
@@ -222,8 +223,10 @@ export function routeTestLabel(test: ModelRouteRead['test'], configured: boolean
       return test.current
         ? { label: `连接正常 · ${String(test.latencyMs ?? '?')}ms · ${test.host ?? ''}`, tone: 'ok' }
         : { label: '上次测试已过期（配置已改）', tone: 'warn' }
+    case 'auth_failed': return { label: '鉴权失败：API Key 无效或无权限，请核对密钥', tone: 'bad' }
     case 'failed': return { label: '连接失败：服务商未接受请求', tone: 'bad' }
-    case 'unknown': return { label: '连接超时，没拿到结果', tone: 'warn' }
+    case 'unknown': return { label: '连接超时（8 秒未响应），请检查网络后重试', tone: 'warn' }
+    case 'unreachable': return { label: '网络不可达：无法连接模型服务商，可稍后重试', tone: 'warn' }
     case 'credential-missing': return { label: '连接失败：缺少密钥', tone: 'bad' }
     case 'unsupported': return { label: '该接口暂不查模型列表', tone: 'warn' }
     case 'builtin': {

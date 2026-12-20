@@ -25,6 +25,7 @@ import { assembleSessionCoreAuthorizationRequest } from './authority/authorizati
 import { ACTION_AUTHORITY_TABLE } from './authority/action-authority-table.js'
 import { loadOrganizationPolicy } from './authority/organization-policy.js'
 import { ensureLocalByokOrganizationPolicy } from './authority/organization-policy-reconcile.js'
+import { trialSessionFacts } from './authority/trial-mode.js'
 import type { ActiveMatterContextStatus, CollaborationWriteRequest, ExpertDirectoryWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, BillingWriteRequest, GraphWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
 import { projectionReadScope } from './authority/projection-read-scope.js'
 import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './extensions/expert-directory-store.js'
@@ -544,10 +545,11 @@ function createSettingsWriteRunner(options: SageAppServiceOptions): (request: Se
         write: async () => {
           const beforeStatus = options.vault.status()
           const saved = options.settingsSave?.(request)
-          if (saved === undefined || options.vault.status() !== beforeStatus) {
+          const resolved = await saved
+          if (resolved === undefined || options.vault.status() !== beforeStatus) {
             return { state: 'unavailable' as const }
           }
-          return { state: 'allowed' as const, value: { state: 'saved' as const, family: request.family, savedAt: saved.savedAt } }
+          return { state: 'allowed' as const, value: { state: 'saved' as const, family: request.family, savedAt: resolved.savedAt } }
         },
         checkPostWriteFreshness: async (frameGeneration) => {
           const frame = options.framePolicySnapshot?.()
@@ -1448,7 +1450,59 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.authority === undefined
       ? {}
       : { commandPorts: createAuthorizationCommandPorts({ ...options, authority: options.authority }) }),
-    login: async (mode?: 'local-byok') => {
+    login: async (mode?: 'local-byok' | 'trial') => {
+      if (mode === 'trial') {
+        if (options.trialActive !== true) {
+          return serviceJson({
+            code: 'trial-mode-unavailable',
+            stage: 'login',
+            retryable: false,
+            correlation: randomUUID(),
+          }, 200)
+        }
+        const nowDate = new Date()
+        if (options.provisionTrialRoot !== undefined) {
+          try {
+            options.provisionTrialRoot(nowDate)
+          } catch {
+            return serviceJson({
+              code: 'policy-provisioning-failed',
+              stage: 'login',
+              retryable: false,
+              correlation: randomUUID(),
+            }, 200)
+          }
+        }
+        const existingSession = vault.identitySession()
+        if (existingSession !== null) {
+          options.onSessionStarted?.()
+          return serviceJson({ auth: 'signed-in', displayName: vault.snapshot().displayName, authMode: 'trial' }, 202)
+        }
+        if (vault.status() === 'pending') vault.signOut()
+        const flow = vault.beginPending()
+        if (flow !== null) {
+          const facts = trialSessionFacts(nowDate)
+          const applied = vault.signIn(flow, {
+            accessToken: '',
+            idToken: '',
+            displayName: facts.displayName,
+            identityHandle: facts.identityHandle,
+            issuer: facts.issuer,
+            authenticatedAt: facts.authenticatedAt,
+            expiresAt: facts.expiresAt,
+          })
+          if (applied) {
+            options.onSessionStarted?.()
+            return serviceJson({ auth: 'signed-in', displayName: facts.displayName, authMode: 'trial' }, 202)
+          }
+        }
+        return serviceJson({
+          code: 'login-in-progress',
+          stage: 'login',
+          retryable: true,
+          correlation: randomUUID(),
+        }, 200)
+      }
       if (mode === 'local-byok') {
         if (options.authority?.policyPath !== undefined) {
           const policyOutcome = ensureLocalByokOrganizationPolicy({

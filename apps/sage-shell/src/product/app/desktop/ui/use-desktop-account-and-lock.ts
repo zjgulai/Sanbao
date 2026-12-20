@@ -77,7 +77,7 @@ export function useDesktopAccountAndLock({
     return () => window.removeEventListener('sage-idle-lock', onIdleLock)
   }, [])
 
-  const actOnAccount = async (action: 'login' | 'logout' | 'local-byok') => {
+  const actOnAccount = async (action: 'login' | 'logout' | 'local-byok' | 'trial') => {
     if (accountBusy) return
     await runDesktopAccountAction({ action, setAccountBusy, setLoginConverging, setNotice, withdraw, refreshAccount })
   }

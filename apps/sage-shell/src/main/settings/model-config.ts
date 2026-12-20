@@ -9,6 +9,7 @@
 import type { ModelCatalogRead, ModelConfigOutcome, ModelConfigRouteRead, ModelProviderView, ModelTestView } from '../../appservice/contracts.js'
 import { admitDeviceInstanceConfig } from '../../appservice/device-instance-config-admission.js'
 import { asBridgeAnswer, type BridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
+import { probeModelProviderHttpAuth, resolveProviderProbeTarget } from './model-http-probe.js'
 
 async function callBridgeAnswer(callBridge: BridgeCaller, endpoint: string, payload: readonly unknown[]): Promise<BridgeAnswer> {
   try {
@@ -157,7 +158,7 @@ function readCatalog(value: unknown): ModelCatalogRead | undefined {
 function readTestVerdict(result: unknown): Omit<TestRecord, 'testedAt'> | undefined {
   if (!isPlainRecord(result)) return undefined
   const state = result.state
-  if (state !== 'ok' && state !== 'failed' && state !== 'unknown' && state !== 'credential-missing' && state !== 'unsupported' && state !== 'builtin') return undefined
+  if (state !== 'ok' && state !== 'auth_failed' && state !== 'failed' && state !== 'unknown' && state !== 'unreachable' && state !== 'credential-missing' && state !== 'unsupported' && state !== 'builtin') return undefined
   return {
     state,
     ...(typeof result.latencyMs === 'number' ? { latencyMs: result.latencyMs } : {}),
@@ -173,7 +174,16 @@ export function createModelConfig(
   identitySession: () => unknown | null,
   now: () => string = () => new Date().toISOString(),
   /** A17 ①: the routing policy's own read/write, injected so this port never touches the fs. */
-  routing?: { readonly save: (rules: readonly unknown[]) => { readonly ok: true } | { readonly ok: false, readonly code: string } },
+  routing?: {
+    readonly save?: (rules: readonly unknown[]) => { readonly ok: true } | { readonly ok: false, readonly code: string }
+    readonly sealedStore?: {
+      readonly getSecret: (name: string) => string | null
+      readonly hasSecret: (name: string) => boolean
+    }
+    readonly baseUrlOverrides?: Readonly<Record<string, string>>
+    readonly probeTimeoutMs?: number
+    readonly fetchImpl?: typeof fetch
+  },
 ) {
   // One in-flight test per route; latest result per route only (a rerun supersedes its record).
   const inFlight = new Set<string>()
@@ -247,7 +257,7 @@ export function createModelConfig(
     }
 
     if (request.action === 'routing-save') {
-      if (routing === undefined) return { state: 'refused', code: 'model-config-unavailable', retryable: false }
+      if (routing?.save === undefined) return { state: 'refused', code: 'model-config-unavailable', retryable: false }
       const rules = request.rules ?? []
       const saved = routing.save(rules)
       if (!saved.ok) return { state: 'refused', code: saved.code, retryable: false }
@@ -297,6 +307,59 @@ export function createModelConfig(
     if (inFlight.has(route)) return { state: 'refused', code: 'model-test-in-flight', retryable: true }
     inFlight.add(route)
     try {
+      if (routing?.sealedStore !== undefined) {
+        const described = await callBridgeAnswer(callBridge, 'settings/describe', []).catch(() => ({ ok: false as const, code: 'bridge-unreachable' }))
+        const listed = described.ok ? savedRoutes(described.result) : undefined
+        const matched = listed?.routes.find((entry) => entry.route === route)
+        const target = resolveProviderProbeTarget(route, matched, routing.baseUrlOverrides)
+        if (target === null) {
+          return { state: 'refused', code: 'bridge-model-route-unknown', retryable: false }
+        }
+        const secret = routing.sealedStore.getSecret(target.apiKeyEnv)
+        if (secret === null || secret === '') {
+          const record: TestRecord = {
+            state: 'credential-missing',
+            ...(listed?.revision === undefined ? {} : { revision: listed.revision }),
+            credentialConfigured: false,
+            testedAt: now(),
+          }
+          results.set(route, record)
+          return {
+            state: 'tested',
+            route,
+            test: { state: 'credential-missing', testedAt: record.testedAt, current: true },
+          }
+        }
+        const verdict = await probeModelProviderHttpAuth({
+          baseURL: target.baseURL,
+          api: target.api,
+          apiKey: secret,
+          ...(routing.probeTimeoutMs === undefined ? {} : { timeoutMs: routing.probeTimeoutMs }),
+          ...(routing.fetchImpl === undefined ? {} : { fetchImpl: routing.fetchImpl }),
+        })
+        const record: TestRecord = {
+          state: verdict.state,
+          latencyMs: verdict.latencyMs,
+          ...(verdict.host === undefined ? {} : { host: verdict.host }),
+          ...(verdict.modelIds === undefined ? {} : { modelIds: verdict.modelIds }),
+          ...(listed?.revision === undefined ? {} : { revision: listed.revision }),
+          credentialConfigured: true,
+          testedAt: now(),
+        }
+        results.set(route, record)
+        return {
+          state: 'tested',
+          route,
+          test: {
+            state: record.state,
+            ...(record.latencyMs === undefined ? {} : { latencyMs: record.latencyMs }),
+            ...(record.host === undefined ? {} : { host: record.host }),
+            ...(record.modelIds === undefined ? {} : { modelIds: record.modelIds }),
+            testedAt: record.testedAt,
+            current: true,
+          },
+        }
+      }
       const answer = await callBridgeAnswer(callBridge, 'modelConfig/test', [{ route }])
       if (!answer.ok) return { state: 'refused', code: answer.code, retryable: true }
       const verdict = readTestVerdict(answer.result)

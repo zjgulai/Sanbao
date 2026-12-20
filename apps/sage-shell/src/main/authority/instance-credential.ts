@@ -98,7 +98,10 @@ export function createCredentials(
       return { state: 'read', entries: [describeEntry(request.name, answer.result)] }
     }
     if (request.action === 'unset') {
-      if (options?.sealedStore?.isAvailable()) {
+      if (options?.sealedStore !== undefined) {
+        if (!options.sealedStore.isAvailable()) {
+          return { state: 'refused', code: 'safe-storage-unavailable', retryable: false }
+        }
         const answer = await callBridgeAnswer(callBridge, 'credentials/unsetSealed', [{ name: request.name }])
         if (!answer.ok) return { state: 'refused', code: answer.code, retryable: true }
         options.sealedStore.deleteSecret(request.name)
@@ -109,7 +112,11 @@ export function createCredentials(
       return { state: 'removed', name: request.name }
     }
     // The value never leaves this call frame: no local state, no log line, no echo.
-    if (options?.sealedStore?.isAvailable()) {
+    // Wave F1: when `sealedStore` is wired, NEVER fall back to plaintext `credentials/set` if OS keychain is unavailable.
+    if (options?.sealedStore !== undefined) {
+      if (!options.sealedStore.isAvailable()) {
+        return { state: 'refused', code: 'safe-storage-unavailable', retryable: false }
+      }
       const answer = await callBridgeAnswer(callBridge, 'credentials/setSealed', [{ name: request.name, value: request.value ?? '' }])
       if (!answer.ok) return { state: 'refused', code: answer.code, retryable: true }
       const sealed = options.sealedStore.setSecret(request.name, request.value ?? '')

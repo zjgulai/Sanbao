@@ -27724,6 +27724,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0698",
+      "title": "ADR-0698 · Wave F1：冷启动先注水后启动、调度器 TDZ 与唤醒补跑、试用对等能力及 8s 真 HTTP 探活",
+      "status": "accepted（2026-12-20）",
+      "date": "2026-12-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Extract boot authority/hydration orchestration, preferences and default workspace init, matter/inbox projection wiring, session UX delivery, artifact/external/updater wiring, and readout/capabilities ports into existing MODULE_ROSTERS subdirectories to slim apps/sage-shell/src/main/index.ts from 1674 lines to 1425 lines (<= 1460L).",
+          "constraints": [
+            "keep MODULE_ROSTERS, DATA_FILE_WRITERS, route-skeleton 106/106 denominator, and frozen manifests unchanged",
+            "keep apps/sage-shell/src/main/index.ts <= 1460 lines and avoid cross-module value import cycles"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Enforce strict serial cold-boot order (01b root-gate admission -> hydrateHostOnBoot -> host.start()) using private FD 5 Node IPC frame credentials/hydrate via stageBootCredentials before installHardenedMcpConnectors runs, and trigger HardenedMcpInstaller.reconcile() after runtime credential mutations.",
+          "constraints": [
+            "never pass decrypted secrets through child process env or persist them to plaintext disk",
+            "defer both hydration and host.start() while 01b root-gate confirmation is pending or refused"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Normalize catchUpPolicy run_once_on_wake to misfirePolicy run-once, construct automation wiring only after all sibling dependencies are initialized to eliminate cold-boot TDZ ReferenceError, and trigger idempotent single catch-up via runWakeCatchUp() and event-driven powerMonitor resume listener with zero new polling timers.",
+          "constraints": [
+            "preserve sage-idle-render productFrames=0 in a 60s idle window",
+            "deduplicate missed-run catch-ups by idempotent period key (${definitionId}::${nextRunAt})"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Close 01 -> 02 -> 03b without web-harness by reusing GET /.sage/login?mode=trial, enabling all 4 A08f deterministic calculators and safeStorage-only encryption (fail-closed safe-storage-unavailable, zero plaintext fallback) in Trial mode, persisting onboarding roleTitle and auto-adopting a default business workspace, and replacing CredentialGuideCard builtin false-green with an 8s AbortSignal.timeout GET /v1/models HTTP auth probe distinguishing verified, auth_failed, and network_unreachable.",
+          "constraints": [
+            "never fall back to plaintext credentials/set when safeStorage is unavailable",
+            "never mark an unprobed or 401/403 API key as verified"
+          ]
+        }
+      ]
     }
   ]
 }

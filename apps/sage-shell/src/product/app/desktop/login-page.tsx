@@ -16,7 +16,7 @@ import { Icon } from './ui/icons.js'
 import { explainRefusal } from './ui/reason-copy.js'
 
 export async function runDesktopAccountAction(input: {
-  readonly action: 'login' | 'logout' | 'local-byok'
+  readonly action: 'login' | 'logout' | 'local-byok' | 'trial'
   readonly setAccountBusy: (busy: boolean) => void
   readonly setLoginConverging: (converging: boolean) => void
   readonly setNotice: (message: string) => void
@@ -24,6 +24,31 @@ export async function runDesktopAccountAction(input: {
   readonly refreshAccount: () => Promise<unknown> | void
 }): Promise<void> {
   const { action, setAccountBusy, setLoginConverging, setNotice, withdraw, refreshAccount } = input
+  if (action === 'trial') {
+    setAccountBusy(true)
+    try {
+      const response = await fetch(`${SAGE_LOGIN_PATH}?mode=trial`, {
+        method: 'GET',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+      })
+      const receipt: unknown = await response.json().catch(() => undefined)
+      const code = receiptCode(receipt)
+      if (code === 'w2-unrouted') return
+      if (code !== null) {
+        setNotice(explainRefusal('本机试用未受理', code, '当前以本地界面进入。'))
+      } else if (receipt !== null && typeof receipt === 'object'
+        && (receipt as { readonly auth?: unknown }).auth === 'signed-in') {
+        withdraw()
+      }
+    } catch {
+      // Keep local trial entry usable when the stub/transport is absent in offline mounts.
+    } finally {
+      setAccountBusy(false)
+      void refreshAccount()
+    }
+    return
+  }
   setAccountBusy(true)
   if (action === 'login') setLoginConverging(true)
   if (action === 'login') setNotice('已打开系统浏览器授权页。完成授权后会自动返回；若浏览器没有打开，请检查默认浏览器。')
