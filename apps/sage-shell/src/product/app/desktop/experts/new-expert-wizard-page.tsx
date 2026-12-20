@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { nonEmpty } from '../../../../base/non-empty.js'
+import { isRecord } from '../../../../base/record.js'
 import { SAGE_SETTINGS_PATH } from '../../../contracts.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { presetSkillHasBody } from '../../../experts/preset-skill-bodies.js'
@@ -195,10 +196,6 @@ const BOUNDARY_BLOCK_STYLE: CSSProperties = {
 
 function toggle(list: readonly string[], value: string): readonly string[] {
   return list.includes(value) ? list.filter(item => item !== value) : [...list, value]
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function parseSavedWizardPayload(raw: string | undefined): { readonly step: number; readonly draft: ExpertWizardDraft; readonly savedAt: string | null } | null {
