@@ -96,7 +96,7 @@ export async function checkSageIdleRender({ repoRoot }) {
     // exits 0 with no output. `nodeCommand()` carries the ELECTRON_RUN_AS_NODE half with it — which
     // is exactly why the pair must travel together and `node-interpreter` checks that it does.
     const { command, env } = nodeCommand()
-    previewChild = spawn(command, [preview], {
+    previewChild = spawn(command, [preview, '--use-mock-keychain'], {
       cwd: repoRoot,
       detached: process.platform !== 'win32',
       stdio: 'ignore',
@@ -114,7 +114,7 @@ export async function checkSageIdleRender({ repoRoot }) {
         passed: false,
         violations: [
           `空闲渲染无法测量：产品窗口在 ${String(BOOT_TIMEOUT_MS / 1000)} 秒内没有出现在端口 ${String(port)} 上。`
-          + '手工复现：SAGE_TRIAL_MODE=1 SAGE_ROOT=<tmp> SAGE_CDP_PORT=<port> node apps/sage-shell/scripts/preview.mjs',
+          + '手工复现：SAGE_TRIAL_MODE=1 SAGE_ROOT=<tmp> SAGE_CDP_PORT=<port> node apps/sage-shell/scripts/preview.mjs --use-mock-keychain',
         ],
       }
     }
