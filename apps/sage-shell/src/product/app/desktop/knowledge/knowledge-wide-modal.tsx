@@ -12,11 +12,27 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
 const MODAL_STACK: object[] = []
 
 const WIDE_MODAL_STYLE: CSSProperties = {
-  width: 'min(640px, calc(100vw - 32px))',
+  boxSizing: 'border-box',
+  width: 'min(640px, calc(100vw - 48px))',
   maxWidth: 640,
   borderRadius: 14,
+  padding: 0,
+  overflow: 'hidden',
+  display: 'flex',
+  flexDirection: 'column',
+  flexShrink: 0,
   maxHeight: 'calc(100dvh - 48px)',
+}
+
+const WIDE_MODAL_BODY_STYLE: CSSProperties = {
+  boxSizing: 'border-box',
+  flex: '1 1 auto',
+  minHeight: 0,
   overflowY: 'auto',
+  padding: 'var(--sage-density-card-padding)',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
 }
 
 export function WideKnowledgeModal({
@@ -84,7 +100,9 @@ export function WideKnowledgeModal({
   }}>
     <div ref={boxRef} role="dialog" aria-modal="true" tabIndex={-1} aria-label={label}
       className="sg-dialog knowledge-dialog" data-modal-size="640" style={WIDE_MODAL_STYLE}>
-      {children}
+      <div data-modal-body="true" style={WIDE_MODAL_BODY_STYLE}>
+        {children}
+      </div>
     </div>
   </div>
 }

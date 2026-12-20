@@ -138,7 +138,14 @@ describe('T-W2-03: 39b ownership and range are physically separate', () => {
     mountDialog({ readResourceTree })
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!
     expect(dialog.getAttribute('data-modal-size')).toBe('640')
+    expect(dialog.style.boxSizing).toBe('border-box')
+    expect(dialog.style.maxWidth).toBe('640px')
+    expect(dialog.style.overflow).toBe('hidden')
+    expect(dialog.style.padding).toBe('0px')
     expect(dialog.style.borderRadius).toBe('14px')
+    const modalBody = dialog.querySelector<HTMLElement>('[data-modal-body="true"]')!
+    expect(modalBody).not.toBeNull()
+    expect(modalBody.style.overflowY).toBe('auto')
     act(() => { (document.querySelector<HTMLInputElement>('input[aria-label="指定文档或容器"]')!).click() })
     await act(async () => { control('从资源树选择').click(); await Promise.resolve() })
     expect(readResourceTree).toHaveBeenCalledWith(CONNECTION_ID)
