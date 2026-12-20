@@ -1,14 +1,16 @@
 /** Wave M4 (ADR-0695): Extracted desktop shell overlays (`SearchOverlay`, `FirstAccountModal`,
  *  and `WorkspaceLockModal`) to keep `page.tsx` comfortably under 670 lines. */
-import type { RefObject, ReactNode } from 'react'
+import { useEffect, useState, type RefObject, type ReactNode } from 'react'
 
 import type { SageRuntimeStatus } from '../../../contracts.js'
 import type { BillingAccountProjection } from '../../../../domain/billing-account-state.js'
+import { dismissDesktopBillingFallback, selectDesktopBillingAccount } from '../client/client.js'
 import type { DesktopReadState } from '../session/session-controller.js'
 import type { Page } from '../desktop-home-content.js'
 import { SearchOverlay } from '../knowledge/monitor-and-search-pages.js'
-import { FirstAccountModal } from '../settings/billing-account-modals.js'
+import { BillingFallbackNoticeBanner, FirstAccountModal } from '../settings/billing-account-modals.js'
 import { Icon } from './icons.js'
+import { explainRefusal } from './reason-copy.js'
 import { ToplineUpdaterPill } from './topline-updater-pill.js'
 
 export function Zone0ToplineControls({
@@ -82,6 +84,7 @@ export function Zone0ToplineControls({
 
 export interface DesktopShellOverlaysProps {
   readonly state: DesktopReadState
+  readonly currentPage?: Page
   readonly searchOpen: boolean
   readonly setSearchOpen: (next: boolean) => void
   readonly searchTrigger: RefObject<HTMLButtonElement | null>
@@ -135,6 +138,7 @@ export function WorkspaceLockModal({
 export function DesktopShellOverlays(props: DesktopShellOverlaysProps): ReactNode {
   const {
     state,
+    currentPage,
     searchOpen,
     setSearchOpen,
     searchTrigger,
@@ -155,6 +159,53 @@ export function DesktopShellOverlays(props: DesktopShellOverlaysProps): ReactNod
     workspaceLockReason,
     onUnlockWorkspace,
   } = props
+
+  const [firstSelectBusy, setFirstSelectBusy] = useState(false)
+  const [firstSelectError, setFirstSelectError] = useState<{ readonly text: string; readonly reason: string } | null>(null)
+  const [fallbackBusy, setFallbackBusy] = useState(false)
+  const [fallbackDismissed, setFallbackDismissed] = useState(false)
+
+  useEffect(() => {
+    if (billingAccounts?.fallbackNotice != null) setFallbackDismissed(false)
+  }, [billingAccounts?.fallbackNotice])
+
+  const confirmInitialBillingAccount = async (selectedAccountId: string): Promise<void> => {
+    if (firstSelectBusy) return
+    setFirstSelectBusy(true)
+    setFirstSelectError(null)
+    try {
+      const outcome = await selectDesktopBillingAccount({ accountId: selectedAccountId, confirmInitial: true })
+      if (!outcome.ok) {
+        const text = explainRefusal('默认计费账户保存未完成', outcome.code)
+        setFirstSelectError({ text, reason: outcome.code })
+        setNotice(text)
+        return
+      }
+      onConfirmFirstAccount()
+      refreshNow()
+      setNotice('已设置默认计费账户，可随时在「用量与账单」更改。')
+    } finally {
+      setFirstSelectBusy(false)
+    }
+  }
+
+  const dismissOverlayFallback = async (): Promise<void> => {
+    if (fallbackBusy) return
+    setFallbackBusy(true)
+    try {
+      const outcome = await dismissDesktopBillingFallback()
+      if (!outcome.ok) {
+        setNotice(explainRefusal('回退提示未能确认清除', outcome.code))
+        return
+      }
+      setFallbackDismissed(true)
+      refreshNow()
+    } finally {
+      setFallbackBusy(false)
+    }
+  }
+
+  const pageOwnsFallbackBanner = currentPage === '工作流' || currentPage === '用量与账单' || currentPage === '账号与设置'
 
   return (
     <>
@@ -178,11 +229,21 @@ export function DesktopShellOverlays(props: DesktopShellOverlaysProps): ReactNod
           }}
         />
       ) : null}
+      {state.kind === 'read' && !pageOwnsFallbackBanner && billingAccounts?.fallbackNotice != null && !fallbackDismissed ? (
+        <BillingFallbackNoticeBanner
+          notice={billingAccounts.fallbackNotice}
+          busy={fallbackBusy}
+          onDismiss={() => { void dismissOverlayFallback() }}
+        />
+      ) : null}
       {state.kind === 'read' && billingAccounts !== undefined && (billingAccounts.needsInitialSelection || billingAccounts.initialModal === 'first-select') && !firstAccountConfirmed ? (
         <FirstAccountModal
           accounts={billingAccounts.accounts}
           initialSelectedId={billingAccounts.activeBillingAccountId}
-          onConfirm={() => { onConfirmFirstAccount(); setNotice('已设置默认计费账户，可随时在「用量与账单」更改。') }}
+          busy={firstSelectBusy}
+          errorText={firstSelectError?.text ?? null}
+          errorReason={firstSelectError?.reason ?? null}
+          onConfirm={(selectedAccountId) => { void confirmInitialBillingAccount(selectedAccountId) }}
         />
       ) : null}
       {workspaceLocked ? (

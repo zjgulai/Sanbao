@@ -4,7 +4,12 @@ import type { ReactNode } from 'react'
 
 import type { BillingAccountProjection } from '../../../../domain/billing-account-state.js'
 import { sanitizeDisplayDataRoot } from '../../../../domain/security-display.js'
-import type { DesktopMatterList, DesktopReadoutDiagnostics, DesktopReadoutKnowledge } from '../client/client.js'
+import type {
+  DesktopCloudWebsiteSection,
+  DesktopMatterList,
+  DesktopReadoutDiagnostics,
+  DesktopReadoutKnowledge,
+} from '../client/client.js'
 import type { DesktopAutomation } from '../lifecycle-actions.js'
 
 const OFFBOARDING_STEPS: readonly { readonly step: string; readonly title: string; readonly detail: string }[] = [
@@ -23,6 +28,7 @@ export function EnterpriseGovernanceView({
   automation,
   readoutKnowledge,
   matterList,
+  openingSection = null,
   onOpenExternalUrl,
 }: {
   readonly id: 'members' | 'quota' | 'offboarding'
@@ -31,7 +37,8 @@ export function EnterpriseGovernanceView({
   readonly automation?: DesktopAutomation
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly matterList?: DesktopMatterList
-  readonly onOpenExternalUrl?: (section: string) => void
+  readonly openingSection?: DesktopCloudWebsiteSection | null
+  readonly onOpenExternalUrl?: (section: DesktopCloudWebsiteSection) => void
 }): ReactNode {
   const enterpriseAccount = billingAccounts?.accounts.find((entry) => entry.kind === 'enterprise') ?? null
   const currentAccount = billingAccounts?.accounts.find((entry) => entry.accountId === billingAccounts.activeBillingAccountId) ?? enterpriseAccount ?? null
@@ -67,9 +74,10 @@ export function EnterpriseGovernanceView({
             type="button"
             className="primary-button"
             aria-label="前往官网企业控制台"
+            disabled={openingSection === 'enterprise-members'}
             onClick={() => onOpenExternalUrl?.('enterprise-members')}
           >
-            前往官网企业控制台 ↗
+            {openingSection === 'enterprise-members' ? '正在打开…' : '前往官网企业控制台 ↗'}
           </button>
         </div>
       </section>
@@ -110,9 +118,10 @@ export function EnterpriseGovernanceView({
             type="button"
             className="primary-button"
             aria-label="前往官网管理共享额度"
+            disabled={openingSection === 'enterprise-quota'}
             onClick={() => onOpenExternalUrl?.('enterprise-quota')}
           >
-            前往官网管理共享额度 ↗
+            {openingSection === 'enterprise-quota' ? '正在打开…' : '前往官网管理共享额度 ↗'}
           </button>
         </div>
       </section>
@@ -148,9 +157,10 @@ export function EnterpriseGovernanceView({
           type="button"
           className="primary-button"
           aria-label="前往官网企业控制台办理交接"
+          disabled={openingSection === 'enterprise-offboarding'}
           onClick={() => onOpenExternalUrl?.('enterprise-offboarding')}
         >
-          前往官网企业控制台办理交接 ↗
+          {openingSection === 'enterprise-offboarding' ? '正在打开…' : '前往官网企业控制台办理交接 ↗'}
         </button>
       </div>
     </section>

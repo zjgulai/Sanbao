@@ -9,8 +9,17 @@ import {
 } from '../../../../appservice/contracts.js'
 import type { BillingAccountProjection } from '../../../../domain/billing-account-state.js'
 import { sanitizeDisplayDataRoot } from '../../../../domain/security-display.js'
-import type { DesktopReadoutDiagnostics } from '../client/client.js'
+import {
+  fetchDesktopBillingAccounts,
+  fetchDesktopCloudBilling,
+  formatDesktopCreditDisplay,
+  selectDesktopBillingAccount,
+  type DesktopCloudBillingSnapshot,
+  type DesktopReadoutDiagnostics,
+} from '../client/client.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
+import { explainRefusal } from '../ui/reason-copy.js'
+import { BILLING_ROLE_LABEL, BILLING_STATUS_LABEL } from './billing-account-modals.js'
 import { CloudAccountSection } from './cloud-account-section.js'
 import type { SettingsController } from './settings-controller.js'
 
@@ -30,12 +39,16 @@ export function ProfilePane({
   settings,
   diagnostics,
   billingAccounts,
+  cloudBilling,
+  onRefreshState,
   onOpenUsage,
 }: {
   readonly account: SettingsProfileAccountProps | undefined
   readonly settings?: SettingsController
   readonly diagnostics?: DesktopReadoutDiagnostics
   readonly billingAccounts?: BillingAccountProjection | null
+  readonly cloudBilling?: DesktopCloudBillingSnapshot | null
+  readonly onRefreshState?: () => void
   readonly onOpenUsage?: () => void
 }): ReactNode {
   const [settingsSnap, setSettingsSnap] = useState(() => settings?.snapshot() ?? null)
@@ -112,7 +125,74 @@ export function ProfilePane({
     }
     clear()
   }
-  const activeAccount = billingAccounts?.accounts.find((entry) => entry.accountId === billingAccounts.activeBillingAccountId) ?? null
+  const [liveProjection, setLiveProjection] = useState<BillingAccountProjection | null>(null)
+  const [liveBilling, setLiveBilling] = useState<DesktopCloudBillingSnapshot | null>(() => cloudBilling ?? null)
+  const [rateLimitHint, setRateLimitHint] = useState<string | null>(null)
+  const [switchingAccountId, setSwitchingAccountId] = useState<string | null>(null)
+  const [accountSwitchNote, setAccountSwitchNote] = useState<{ readonly text: string; readonly reason?: string } | null>(null)
+
+  useEffect(() => {
+    if (cloudBilling !== undefined && cloudBilling !== null) setLiveBilling(cloudBilling)
+  }, [cloudBilling])
+
+  useEffect(() => {
+    if (account?.auth !== 'signed-in' || account.busy) return
+    const controller = new AbortController()
+    void (async () => {
+      const [acctRes, billRes] = await Promise.all([
+        fetchDesktopBillingAccounts(controller.signal),
+        fetchDesktopCloudBilling(controller.signal),
+      ])
+      if (controller.signal.aborted) return
+      let rlHint: string | null = null
+      if (acctRes.kind === 'read') {
+        setLiveProjection(acctRes.projection)
+        if (acctRes.rateLimited) {
+          rlHint = acctRes.retryAfterSeconds !== null ? `请求频繁，请 ${String(acctRes.retryAfterSeconds)} 秒后重试` : '请求频繁，请稍后重试'
+        }
+      } else if (acctRes.kind === 'rate-limited') {
+        if (acctRes.cachedProjection !== null) setLiveProjection(acctRes.cachedProjection)
+        rlHint = acctRes.retryAfterSeconds !== null ? `请求频繁，请 ${String(acctRes.retryAfterSeconds)} 秒后重试` : '请求频繁，请稍后重试'
+      }
+      if (billRes.kind === 'read') {
+        setLiveBilling(billRes.snapshot)
+      } else if (billRes.kind === 'rate-limited') {
+        if (billRes.cachedSnapshot !== null) setLiveBilling(billRes.cachedSnapshot)
+        rlHint = billRes.retryAfterSeconds !== null ? `请求频繁，请 ${String(billRes.retryAfterSeconds)} 秒后重试` : '请求频繁，请稍后重试'
+      }
+      setRateLimitHint(rlHint)
+    })()
+    return () => { controller.abort() }
+  }, [account?.auth, account?.busy])
+
+  const effectiveProjection = liveProjection ?? billingAccounts ?? null
+  const activeAccount = effectiveProjection?.accounts.find((entry) => entry.accountId === effectiveProjection.activeBillingAccountId) ?? null
+  const matchedBilling = liveBilling !== null && (activeAccount === null || liveBilling.accountId === activeAccount.accountId)
+    ? liveBilling
+    : null
+
+  const switchBillingAccountFromProfile = async (targetAccountId: string): Promise<void> => {
+    if (switchingAccountId !== null || targetAccountId === effectiveProjection?.activeBillingAccountId) return
+    setSwitchingAccountId(targetAccountId)
+    setAccountSwitchNote(null)
+    try {
+      const outcome = await selectDesktopBillingAccount({ accountId: targetAccountId, confirmInitial: true })
+      if (!outcome.ok) {
+        setAccountSwitchNote({ text: explainRefusal('切换计费账户未完成', outcome.code), reason: outcome.code })
+        return
+      }
+      if (outcome.projection !== null) setLiveProjection(outcome.projection)
+      const [acctRes, billRes] = await Promise.all([fetchDesktopBillingAccounts(), fetchDesktopCloudBilling()])
+      if (acctRes.kind === 'read') setLiveProjection(acctRes.projection)
+      if (billRes.kind === 'read') setLiveBilling(billRes.snapshot)
+      else if (billRes.kind === 'rate-limited') setLiveBilling(billRes.cachedSnapshot)
+      else setLiveBilling(null)
+      setAccountSwitchNote({ text: '已更新默认计费账户。' })
+      onRefreshState?.()
+    } finally {
+      setSwitchingAccountId(null)
+    }
+  }
 
   return (
     <section className="settings-observed settings-profile" aria-label="个人资料">
@@ -372,18 +452,69 @@ export function ProfilePane({
             ? <button type="button" className="text-button" aria-label="查看用量与账单" onClick={onOpenUsage}>查看用量与账单</button>
             : null}
         </div>
-        {activeAccount !== null
-          ? <div className="settings-profile-row">
+        {activeAccount !== null || matchedBilling !== null
+          ? <>
+            <div className="settings-profile-row">
               <span className="settings-row-text">
-                <strong>{`${activeAccount.displayName} · ${activeAccount.planLabel}`}</strong>
+                <strong>
+                  {`${matchedBilling?.accountContext?.tenantName ?? activeAccount?.displayName ?? (matchedBilling?.displayName || '当前计费主体')} · ${matchedBilling?.planLabel ?? activeAccount?.planLabel ?? '云端计划'}`}
+                </strong>
                 <small className="ds1-num">
-                  {activeAccount.availableCredits === null
-                    ? '当前可用余额：—（待云端同步）'
-                    : `当前可用余额：${activeAccount.availableCredits.toLocaleString('en-US')} credits`}
+                  {(() => {
+                    const availText = matchedBilling !== null
+                      ? formatDesktopCreditDisplay(matchedBilling.credits.available)
+                      : rateLimitHint !== null
+                        ? '—'
+                        : formatDesktopCreditDisplay(activeAccount?.availableCredits ?? null)
+                    const roleKey = matchedBilling?.accountContext?.role ?? activeAccount?.role ?? null
+                    const statusKey = activeAccount?.status ?? matchedBilling?.accountStatus ?? null
+                    return [
+                      availText === '—' ? '当前可用余额：—（待云端同步）' : `当前可用余额：${availText} credits`,
+                      matchedBilling === null ? null : `已消耗 ${formatDesktopCreditDisplay(matchedBilling.credits.consumed)} · 预留 ${formatDesktopCreditDisplay(matchedBilling.credits.reserved)}`,
+                      roleKey === null ? null : `角色：${BILLING_ROLE_LABEL[roleKey]}`,
+                      statusKey === null ? null : `状态：${BILLING_STATUS_LABEL[statusKey]}`,
+                    ].filter((x): x is string => x !== null).join(' · ')
+                  })()}
                 </small>
               </span>
-              <span className="settings-policy-badge">{activeAccount.kind === 'enterprise' ? '企业共享' : '个人主力'}</span>
+              <span className="settings-policy-badge">
+                {(matchedBilling?.accountContext?.kind ?? activeAccount?.kind) === 'enterprise' ? '企业共享' : '个人主力'}
+              </span>
             </div>
+            {rateLimitHint !== null ? (
+              <p className="settings-observed-note ds1-num" role="status" data-rate-limited="true">{rateLimitHint}</p>
+            ) : null}
+            {effectiveProjection !== null && effectiveProjection.accounts.length > 1 ? (
+              <div className="settings-chip-group" role="group" aria-label="快捷切换计费账户">
+                {effectiveProjection.accounts.map((entry) => {
+                  const isCurrent = entry.accountId === effectiveProjection.activeBillingAccountId
+                  const isUnavailable = entry.status !== 'active'
+                  return (
+                    <button
+                      key={entry.accountId}
+                      type="button"
+                      className={`settings-chip${isCurrent ? ' is-selected' : ''}${isUnavailable ? ' ds1-solid-disabled' : ''}`}
+                      aria-pressed={isCurrent}
+                      disabled={isUnavailable || switchingAccountId !== null}
+                      title={isUnavailable ? (entry.disabledReason ?? BILLING_STATUS_LABEL[entry.status]) : undefined}
+                      onClick={() => { void switchBillingAccountFromProfile(entry.accountId) }}
+                    >
+                      {`${entry.displayName}（${BILLING_ROLE_LABEL[entry.role]}）`}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : null}
+            {accountSwitchNote !== null ? (
+              <p
+                className="settings-observed-note"
+                role="status"
+                {...(accountSwitchNote.reason === undefined ? {} : { 'data-reason': accountSwitchNote.reason })}
+              >
+                {accountSwitchNote.text}
+              </p>
+            ) : null}
+          </>
           : <FeatureGateNotice gateId="billing.cloud-quota" variant="inline" />}
       </section>
 

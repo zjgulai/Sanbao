@@ -20,7 +20,7 @@ import { useComposerWorkspacePick } from './composer/composer-workspace-pick.js'
 import { createSidebarMatterAction, createSidebarMatterBatch } from './matter/sidebar-matter-actions.js'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { SageRuntimeStatus } from '../../contracts.js'
-import { readDesktopBootstrapState, readDesktopState, type DesktopBootstrapRead, type DesktopRead } from './client/client.js'
+import { openDesktopCloudWebsite, readDesktopBootstrapState, readDesktopState, selectDesktopBillingAccount, type DesktopBootstrapRead, type DesktopCloudWebsiteSection, type DesktopRead } from './client/client.js'
 import { selectDesktopMatter } from './matter/matter-selection.js'
 import { restoreDesktopMatter } from './matter/matter-admin-actions.js'
 import { mutateDesktopWorkspace } from './workspace/workspace-mutations.js'
@@ -459,8 +459,24 @@ export function DesktopPage({
       onOpenNotifications={() => navigate('通知中心')}
     />
   )
+  const signedInOnline = accountRead.kind === 'read' && accountRead.state.auth === 'signed-in' && !accountBusy
+  const sidebarMonitor = state.kind === 'read' && state.monitor !== undefined
+    ? {
+        ...state.monitor,
+        cloudOnline: signedInOnline,
+        ...(state.billingAccounts === undefined ? {} : { billingAccounts: state.billingAccounts }),
+        ...(state.cloudBilling === undefined ? {} : { cloudBilling: state.cloudBilling }),
+        onRefreshState: refreshNow,
+      }
+    : {
+        state: 'unverified' as const,
+        cloudOnline: signedInOnline,
+        ...(state.kind === 'read' && state.billingAccounts !== undefined ? { billingAccounts: state.billingAccounts } : {}),
+        ...(state.kind === 'read' && state.cloudBilling !== undefined ? { cloudBilling: state.cloudBilling } : {}),
+        onRefreshState: refreshNow,
+      }
   return <DesktopLocaleProvider locale={locale}><div className="sage-desktop product-window" data-desktop-read={state.kind} data-network-online={online ? 'true' : 'false'} data-stale-offline={staleOffline ? 'true' : undefined} data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'} data-terminal-theme={prefVals?.terminalTheme ?? 'follow'} data-icon-appearance={prefVals?.iconAppearance ?? 'system'} data-file-icons={prefVals?.fileIcons ?? 'product'} data-sage-language={prefVals?.language ?? 'zh'}>
-    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspace.bound ? { workspaceId: boundWorkspace.workspaceId } : {})} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} onOpenSettingsPane={(pane) => { setSettingsInitialPane(pane); setPage('账号与设置') }} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} attention={attention} onSelectAttention={onSelectAttention} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })} onOpenWorkspace={(workspaceId) => { setSelectedWorkspaceId(workspaceId); setSearchOpen(false); setPage('工作区') }}
+    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspace.bound ? { workspaceId: boundWorkspace.workspaceId } : {})} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} monitor={sidebarMonitor} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} onOpenSettingsPane={(pane) => { setSettingsInitialPane(pane); setPage('账号与设置') }} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} attention={attention} onSelectAttention={onSelectAttention} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })} onOpenWorkspace={(workspaceId) => { setSelectedWorkspaceId(workspaceId); setSearchOpen(false); setPage('工作区') }}
       onWorkspaceMutate={async (request) => { const outcome = await mutateDesktopWorkspace(request); if (outcome.state === 'settled') refreshNow(); return outcome }}
       onNewInWorkspace={(_wsKey, label) => { setComposeNew(true); setNotice(`已定位工作区「${label}」，输入目标后即可开始。`); setPage('新任务') }}
       onMatterAction={createSidebarMatterAction(refreshNow)} onMatterBatch={createSidebarMatterBatch(refreshNow)} />
@@ -563,13 +579,25 @@ export function DesktopPage({
               contextWarningPercent={contextWarningPercent}
               contextUsageRatio={contextUsageRatio}
               billingQuoteBlock={state.kind === 'read' ? (state.billingAccounts?.activeQuoteBlock ?? null) : null}
-              onSwitchPersonalAccount={() => navigate('用量与账单')}
+              onSwitchPersonalAccount={() => {
+                const personal = state.kind === 'read'
+                  ? state.billingAccounts?.accounts.find((a) => a.kind === 'personal' && a.status === 'active')
+                  : undefined
+                if (personal === undefined) { navigate('用量与账单'); return }
+                void selectDesktopBillingAccount({ accountId: personal.accountId, confirmInitial: true }).then((outcome) => {
+                  if (outcome.ok) { refreshNow(); setNotice('已切换为个人计费账户。') }
+                  else setNotice(explainRefusal('切换个人计费账户未完成', outcome.code))
+                })
+              }}
               onOpenWebsiteCredits={() => {
-                void fetch('/.sage/cloud-commerce', {
-                  method: 'POST',
-                  headers: { 'content-type': 'application/json' },
-                  body: JSON.stringify({ action: 'open-website', section: 'billing-credits' }),
-                }).catch(() => undefined)
+                const section: DesktopCloudWebsiteSection = state.kind === 'read' && state.billingAccounts?.activeQuoteBlock?.reason === 'enterprise_no_shared_seat'
+                  ? 'enterprise-console'
+                  : 'billing-credits'
+                const label = section === 'enterprise-console' ? '官网企业控制台未能打开' : '官网加购页未能打开'
+                void openDesktopCloudWebsite(section).then((outcome) => {
+                  if (outcome.ok) setNotice('已请求在默认浏览器打开官网页面。')
+                  else setNotice(explainRefusal(label, outcome.code))
+                })
               }}
               {...archive} />)
           : renderSecondaryDesktopPage({
@@ -641,6 +669,7 @@ export function DesktopPage({
       </div>
       <DesktopShellOverlays
         state={state}
+        currentPage={page}
         searchOpen={searchOpen}
         setSearchOpen={setSearchOpen}
         searchTrigger={searchTrigger}

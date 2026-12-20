@@ -2,11 +2,18 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react'
 
 import type { BillingAccountProjection } from '../../../../domain/billing-account-state.js'
 import { formatAuditCsv, sanitizeDisplayDataRoot, type ExportableAuditRow } from '../../../../domain/security-display.js'
-import type { DesktopMatterList, DesktopReadoutDiagnostics, DesktopReadoutKnowledge, DesktopRuntimeCapabilities } from '../client/client.js'
+import {
+  openDesktopCloudWebsite,
+  type DesktopCloudWebsiteSection,
+  type DesktopMatterList,
+  type DesktopReadoutDiagnostics,
+  type DesktopReadoutKnowledge,
+  type DesktopRuntimeCapabilities,
+} from '../client/client.js'
 import type { DesktopAutomation } from '../lifecycle-actions.js'
 import type { DesktopApprovalGrant } from '../session/session.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
-import { recentRefusals, subscribeRefusals } from '../ui/reason-copy.js'
+import { explainRefusal, recentRefusals, subscribeRefusals } from '../ui/reason-copy.js'
 import { EnterpriseGovernanceView } from './enterprise-governance-views.js'
 import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
 
@@ -77,12 +84,39 @@ export function EnterprisePane({
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly matterList?: DesktopMatterList
   readonly billingAccounts?: BillingAccountProjection | null
-  readonly onOpenExternalUrl?: (section: string) => void
+  readonly onOpenExternalUrl?: (section: DesktopCloudWebsiteSection) => void
 }): ReactNode {
   const pane = ENTERPRISE_PANES.find((entry) => entry.id === id) ?? ENTERPRISE_PANES[0]
   const [auditFilter, setAuditFilter] = useState<AuditFilter>('all')
   const [auditQuery, setAuditQuery] = useState('')
   const [exportNote, setExportNote] = useState('')
+  const [openingSection, setOpeningSection] = useState<DesktopCloudWebsiteSection | null>(null)
+  const [websiteNotice, setWebsiteNotice] = useState<{
+    readonly text: string
+    readonly reason?: string
+    readonly tone: 'warning' | 'info'
+  } | null>(null)
+
+  const handleOpenEnterpriseWebsite = async (section: DesktopCloudWebsiteSection): Promise<void> => {
+    if (openingSection !== null) return
+    onOpenExternalUrl?.(section)
+    setOpeningSection(section)
+    setWebsiteNotice(null)
+    try {
+      const outcome = await openDesktopCloudWebsite(section)
+      if (outcome.ok) {
+        setWebsiteNotice({ text: '已请求在默认浏览器打开官网企业控制台。', tone: 'info' })
+        return
+      }
+      setWebsiteNotice({
+        text: explainRefusal('官网企业控制台未能打开', outcome.code),
+        reason: outcome.code,
+        tone: 'warning',
+      })
+    } finally {
+      setOpeningSection(null)
+    }
+  }
   const refusalCount = useSyncExternalStore(subscribeRefusals, () => recentRefusals().length)
   const refusals = recentRefusals()
   const grants = activeApprovalGrants ?? []
@@ -162,6 +196,19 @@ export function EnterprisePane({
         </div>
       ) : null}
       <FeatureGateNotice gateId="enterprise.admin-panes" variant="banner" />
+      {websiteNotice !== null ? (
+        <div
+          className="ds1-banner"
+          data-tone={websiteNotice.tone === 'warning' ? 'warning' : undefined}
+          role={websiteNotice.tone === 'warning' ? 'alert' : 'status'}
+          {...(websiteNotice.reason === undefined ? {} : { 'data-reason': websiteNotice.reason })}
+        >
+          <span className="ds1-banner-copy">{websiteNotice.text}</span>
+          <div className="ds1-banner-actions">
+            <button type="button" className="text-button" onClick={() => setWebsiteNotice(null)}>关闭</button>
+          </div>
+        </div>
+      ) : null}
       <section className="usage-card" aria-label="功能说明">
         <h2>规划范围</h2>
         <p className="page-note">{pane.needs}</p>
@@ -175,7 +222,8 @@ export function EnterprisePane({
             {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
             {...(matterList === undefined ? {} : { matterList })}
             {...(diagnostics === undefined ? {} : { diagnostics })}
-            {...(onOpenExternalUrl === undefined ? {} : { onOpenExternalUrl })}
+            openingSection={openingSection}
+            onOpenExternalUrl={(section) => { void handleOpenEnterpriseWebsite(section) }}
           />
         : null}
       {pane.id === 'policy'

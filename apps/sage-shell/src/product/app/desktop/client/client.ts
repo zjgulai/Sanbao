@@ -9,7 +9,7 @@ import { parseRuntimeCapabilities, type DesktopRuntimeCapabilities } from './cli
 import { parseAcceptance, parseAutomation, parseDomain, parseNotifications, parseScheduleCatalog, type DesktopAcceptance, type DesktopAutomation, type DesktopDomain, type DesktopNotifications, type DesktopScheduleCatalog } from '../lifecycle-actions.js'
 import { parseModelConfigAgentPresetMetrics, parseModelConfigRouteMetrics, parseRoutingPolicy } from '../settings/route-metrics-parsers.js'
 import { parseToolsCatalog, type DesktopToolsCatalog } from '../settings/tools-catalog-parser.js'
-import { parseArtifacts, parseLocalTokenLimits, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybookRuns, parsePlaybooks, parseReadoutDomainStores, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopLocalTokenLimits, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutDomainStores, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
+import { parseArtifacts, parseDesktopBillingAccountsSlot, parseDesktopCloudBillingSlot, parseLocalTokenLimits, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybookRuns, parsePlaybooks, parseReadoutDomainStores, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopCloudBillingSnapshot, type DesktopLocalTokenLimits, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutDomainStores, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { parseActiveContext, parseExpertRoster, parseInputSelections, parseMatterLinks, parseSessionPlanMode, parseWorkspaces, type DesktopActiveContext, type DesktopInputSelections, type DesktopMatterLinks, type DesktopSessionPlanMode, type DesktopWorkspaceList } from './client-workspace-and-inputs.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../../contracts.js'
 import type { InboxChannelType } from '../../../../appservice/contracts.js'
@@ -17,7 +17,7 @@ import { parseDesktopSession, type DesktopSession } from '../session/session.js'
 import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from '../composer/edit-drafts.js'
 import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from '../composer/attachments.js'
-import { parseBillingAccountProjection, parseStoreResilience, type BillingAccountProjection, type StoreResilienceState } from '../../../../domain/billing-account-state.js'
+import { parseStoreResilience, type BillingAccountProjection, type StoreResilienceState } from '../../../../domain/billing-account-state.js'
 import { isRecord } from '../../../../base/record.js'
 import { beginStateRead, commitStateRead, failStateRead, finishStateReadNotModified, isCurrentStateRead } from './read-guard.js'
 
@@ -50,6 +50,7 @@ export type DesktopRead =
       readonly usage?: DesktopUsage
       readonly usageTokens?: DesktopUsageTokens
       readonly billingAccounts?: BillingAccountProjection
+      readonly cloudBilling?: DesktopCloudBillingSnapshot
       readonly storeResilience?: StoreResilienceState
       readonly localTokenLimits?: DesktopLocalTokenLimits
       readonly acceptance?: DesktopAcceptance
@@ -300,7 +301,8 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const onboarding = parseOnboarding(input.onboarding)
   const usage = parseUsage(input.usage)
   const usageTokens = parseUsageTokens(input.usageTokens)
-  const billingAccounts = parseBillingAccountProjection(input.billingAccounts)
+  const billingAccounts = parseDesktopBillingAccountsSlot(input)
+  const cloudBilling = parseDesktopCloudBillingSlot(input)
   const storeResilience = parseStoreResilience(input.storeResilience)
   const acceptance = parseAcceptance(input.acceptance)
   const notifications = parseNotifications(input.notifications)
@@ -362,6 +364,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(usage === null ? {} : { usage }),
     ...(usageTokens === null ? {} : { usageTokens }),
     ...(billingAccounts === null ? {} : { billingAccounts }),
+    ...(cloudBilling === null ? {} : { cloudBilling }),
     ...(storeResilience === null ? {} : { storeResilience }),
     ...(() => { const v = parseLocalTokenLimits(input.localTokenLimits); return v === null ? {} : { localTokenLimits: v } })(),
     ...(acceptance === null ? {} : { acceptance }),

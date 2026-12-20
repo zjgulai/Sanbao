@@ -5,19 +5,26 @@
  * than assembling external URLs inside the renderer.
  */
 import { useState, type ReactNode } from 'react'
-import { isRecord } from '../../../../base/record.js'
-import type { DesktopUsage } from '../client/client.js'
+import type { BillingAccountEntry } from '../../../../domain/billing-account-state.js'
+import {
+  formatDesktopCreditDisplay,
+  openDesktopCloudWebsite,
+  type DesktopCloudBillingSnapshot,
+  type DesktopUsage,
+} from '../client/client.js'
 import { Modal } from '../ui/dialog.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
-const ROUTE = '/.sage/cloud-commerce'
-
 export function TopupConfirmModal({
   usage,
+  cloudBilling,
+  activeAccount,
   onClose,
 }: {
   readonly usage?: DesktopUsage | undefined
+  readonly cloudBilling?: DesktopCloudBillingSnapshot | null
+  readonly activeAccount?: BillingAccountEntry | null
   readonly onClose: () => void
 }): ReactNode {
   const [opening, setOpening] = useState(false)
@@ -28,23 +35,12 @@ export function TopupConfirmModal({
     setOpening(true)
     setNotice(null)
     try {
-      const response = await fetch(ROUTE, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'open-website', section: 'billing-credits' }),
-        cache: 'no-store',
-      })
-      const body: unknown = await response.json().catch(() => undefined)
-      if (response.ok && isRecord(body) && body.state === 'opened') {
+      const outcome = await openDesktopCloudWebsite('billing-credits')
+      if (outcome.ok) {
         setNotice({ text: '已请求打开官网加购页面，请在浏览器完成操作。' })
         return
       }
-      const code = isRecord(body) && typeof body.code === 'string' && body.code !== ''
-        ? body.code
-        : 'cloud-response-invalid'
-      setNotice({ text: explainRefusal('官网加购页未能打开', code), reason: code })
-    } catch {
-      setNotice({ text: explainRefusal('官网加购页未能打开', 'cloud-unreachable'), reason: 'cloud-unreachable' })
+      setNotice({ text: explainRefusal('官网加购页未能打开', outcome.code), reason: outcome.code })
     } finally {
       setOpening(false)
     }
@@ -65,12 +61,23 @@ export function TopupConfirmModal({
         </button>
       </header>
       <div className="empty-card">
-        {usage !== undefined && usage.state === 'read'
-          ? <dl className="market-card-facts">
-            <div><dt>当前套餐剩余</dt><dd>{`${String(usage.plan.remaining)} / ${String(usage.plan.total)}`}</dd></div>
-            <div><dt>资源包剩余</dt><dd>{`${String(usage.resources.remaining)} / ${String(usage.resources.total)}`}</dd></div>
+        {cloudBilling !== undefined && cloudBilling !== null
+          ? <dl className="market-card-facts ds1-num">
+            <div><dt>当前计费主体</dt><dd>{activeAccount?.displayName ?? (cloudBilling.displayName || '当前云端账户')}</dd></div>
+            <div><dt>可用 Credits</dt><dd>{formatDesktopCreditDisplay(cloudBilling.credits.available)}</dd></div>
+            <div><dt>本期已消耗 / 预留</dt><dd>{`${formatDesktopCreditDisplay(cloudBilling.credits.consumed)} / ${formatDesktopCreditDisplay(cloudBilling.credits.reserved)}`}</dd></div>
           </dl>
-          : <p className="page-note">当前未读到云端套餐余额，充值与扣费以 Sage 官网账户为准。</p>}
+          : usage !== undefined && usage.state === 'read'
+            ? <dl className="market-card-facts ds1-num">
+              <div><dt>当前套餐剩余</dt><dd>{`${String(usage.plan.remaining)} / ${String(usage.plan.total)}`}</dd></div>
+              <div><dt>资源包剩余</dt><dd>{`${String(usage.resources.remaining)} / ${String(usage.resources.total)}`}</dd></div>
+            </dl>
+            : activeAccount !== undefined && activeAccount !== null
+              ? <dl className="market-card-facts ds1-num">
+                <div><dt>当前计费主体</dt><dd>{`${activeAccount.displayName} · ${activeAccount.planLabel}`}</dd></div>
+                <div><dt>当前可用 Credits</dt><dd>{formatDesktopCreditDisplay(activeAccount.availableCredits)}</dd></div>
+              </dl>
+              : <p className="page-note">当前未读到云端套餐余额，充值与扣费以 Sage 官网账户为准。</p>}
         <p className="page-note">将打开本机默认浏览器前往 Sage 官网账户完成额度加购；实际扣费与结算以云端账户为准。</p>
       </div>
       {notice !== null

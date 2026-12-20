@@ -437,6 +437,8 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
           onRefreshState: () => { void refreshNow() },
           navigate,
           ...(state.kind === 'read' && state.billingAccounts !== undefined ? { billingAccounts: state.billingAccounts } : {}),
+          ...(state.kind === 'read' && state.cloudBilling !== undefined ? { cloudBilling: state.cloudBilling } : {}),
+          cloudSyncEnabled: state.kind === 'read' && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in' && !accountBusy,
           onRelogin: () => { void actOnAccount('login') },
         }}
         {...(state.kind === 'read' && state.toolsCatalog !== undefined ? { toolsCatalog: state.toolsCatalog } : {})}
@@ -525,6 +527,8 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
           onRefreshState: () => { void refreshNow() },
           navigate,
           ...(state.kind === 'read' && state.billingAccounts !== undefined ? { billingAccounts: state.billingAccounts } : {}),
+          ...(state.kind === 'read' && state.cloudBilling !== undefined ? { cloudBilling: state.cloudBilling } : {}),
+          cloudSyncEnabled: state.kind === 'read' && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in' && !accountBusy,
           onRelogin: () => { void actOnAccount('login') },
         }}
         {...(accountRead.kind === 'read' ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } } : {})}

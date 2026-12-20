@@ -1,6 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BillingEstimateSection } from './billing-estimate-section.js'
-import type { DesktopLocalTokenLimits, DesktopReadoutDomainStores, DesktopUsage, DesktopUsageTokens } from '../client/client.js'
+import {
+  dismissDesktopBillingFallback,
+  fetchDesktopBillingAccounts,
+  fetchDesktopCloudBilling,
+  openDesktopCloudWebsite,
+  selectDesktopBillingAccount,
+  type DesktopCloudBillingSnapshot,
+  type DesktopLocalTokenLimits,
+  type DesktopReadoutDomainStores,
+  type DesktopUsage,
+  type DesktopUsageTokens,
+} from '../client/client.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES } from '../../../experts/expert-skill-bundles.js'
 import type { Page } from '../desktop-home-content.js'
@@ -9,11 +20,21 @@ import type { DesktopAgentPresetMetrics, DesktopRouteMetrics } from './route-met
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { PageHeader } from '../ui/page-header.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 import { decideUsageAlert, usageAlertSentence } from './usage-alert.js'
 import { UsageCompactStatus } from './usage-compact-status.js'
 import { TopupConfirmModal } from './topup-confirm-modal.js'
 import type { BillingAccountProjection } from '../../../../domain/billing-account-state.js'
-import { BillingAccountSelector, BillingAccountStatusView, BillingSyncOfflineBanner, SwitchAccountConfirmModal } from './billing-account-modals.js'
+import {
+  BillingAccountSelector,
+  BillingAccountStatusView,
+  BillingActionNoticeBanner,
+  BillingFallbackNoticeBanner,
+  BillingRateLimitBanner,
+  BillingSyncOfflineBanner,
+  CloudLedgerKpiCard,
+  SwitchAccountConfirmModal,
+} from './billing-account-modals.js'
 
 function formatCompactCount(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
@@ -241,7 +262,7 @@ function expertLabelForPreset(presetId: string): string {
   return match === undefined ? presetId : `${match.alias} · ${match.title}`
 }
 
-export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics, agentPresetMetrics, domainStores, contextUsage, onRefreshState, settings, billingAccounts, onRelogin }: {
+export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics, agentPresetMetrics, domainStores, contextUsage, onRefreshState, settings, billingAccounts, cloudBilling, cloudSyncEnabled = true, onRelogin }: {
   readonly usage: DesktopUsage | undefined
   readonly tokens?: DesktopUsageTokens
   readonly localTokenLimits?: DesktopLocalTokenLimits
@@ -259,43 +280,198 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
   readonly navigate?: (page: Page) => void
   readonly settings?: SettingsController
   readonly billingAccounts?: BillingAccountProjection | null
+  readonly cloudBilling?: DesktopCloudBillingSnapshot | null
+  readonly cloudSyncEnabled?: boolean
   readonly onRelogin?: () => void
 }): ReactNode {
   const copy = useDesktopCopy()
   const [topupOpen, setTopupOpen] = useState(false)
-  const [activeAcctId, setActiveAcctId] = useState<string | null>(() => billingAccounts?.activeBillingAccountId ?? null)
+  const [liveProjection, setLiveProjection] = useState<BillingAccountProjection | null>(null)
+  const [cachedBilling, setCachedBilling] = useState<DesktopCloudBillingSnapshot | null>(() => cloudBilling ?? null)
+  const cachedBillingRef = useRef<DesktopCloudBillingSnapshot | null>(cloudBilling ?? null)
+  const [rateLimitNotice, setRateLimitNotice] = useState<{ readonly code: string; readonly retryAfterSeconds: number | null } | null>(null)
+  const [actionNotice, setActionNotice] = useState<{ readonly text: string; readonly reason?: string; readonly tone: 'warning' | 'info' } | null>(null)
   const [pendingSwitchId, setPendingSwitchId] = useState<string | null>(() => (
     billingAccounts?.initialModal === 'switch-confirm' ? (billingAccounts.pendingSwitchAccountId ?? null) : null
   ))
+  const [switchingBusy, setSwitchingBusy] = useState(false)
+  const [switchError, setSwitchError] = useState<{ readonly text: string; readonly reason: string } | null>(null)
+  const [dismissingFallback, setDismissingFallback] = useState(false)
+  const [fallbackCleared, setFallbackCleared] = useState(false)
+  const [reloadTick, setReloadTick] = useState(0)
+
   useEffect(() => {
-    setActiveAcctId(billingAccounts?.activeBillingAccountId ?? null)
+    if (cloudBilling !== undefined && cloudBilling !== null) {
+      cachedBillingRef.current = cloudBilling
+      setCachedBilling(cloudBilling)
+    }
+  }, [cloudBilling])
+
+  useEffect(() => {
     setPendingSwitchId(billingAccounts?.initialModal === 'switch-confirm' ? (billingAccounts.pendingSwitchAccountId ?? null) : null)
-  }, [billingAccounts?.activeBillingAccountId, billingAccounts?.initialModal, billingAccounts?.pendingSwitchAccountId])
-  const effectiveProjection: BillingAccountProjection | null = billingAccounts == null
+    if (billingAccounts?.fallbackNotice != null) setFallbackCleared(false)
+  }, [billingAccounts?.initialModal, billingAccounts?.pendingSwitchAccountId, billingAccounts?.fallbackNotice])
+
+  const loadCloudLedger = useCallback(async (signal?: AbortSignal, expectedAccountId?: string | null) => {
+    const [accountsOutcome, billingOutcome] = await Promise.all([
+      fetchDesktopBillingAccounts(signal),
+      fetchDesktopCloudBilling(signal),
+    ])
+    if (signal?.aborted) return
+
+    let nextRateLimit: { readonly code: string; readonly retryAfterSeconds: number | null } | null = null
+
+    if (accountsOutcome.kind === 'read') {
+      setLiveProjection(accountsOutcome.projection)
+      if (accountsOutcome.projection.fallbackNotice !== null) setFallbackCleared(false)
+      if (accountsOutcome.rateLimited) {
+        nextRateLimit = { code: 'PROVISIONING_RATE_LIMITED', retryAfterSeconds: accountsOutcome.retryAfterSeconds }
+      }
+    } else if (accountsOutcome.kind === 'rate-limited') {
+      if (accountsOutcome.cachedProjection !== null) setLiveProjection(accountsOutcome.cachedProjection)
+      nextRateLimit = { code: accountsOutcome.code, retryAfterSeconds: accountsOutcome.retryAfterSeconds }
+    }
+
+    if (billingOutcome.kind === 'read') {
+      cachedBillingRef.current = billingOutcome.snapshot
+      setCachedBilling(billingOutcome.snapshot)
+    } else if (billingOutcome.kind === 'rate-limited') {
+      nextRateLimit = { code: billingOutcome.code, retryAfterSeconds: billingOutcome.retryAfterSeconds }
+      if (billingOutcome.cachedSnapshot !== null) {
+        cachedBillingRef.current = billingOutcome.cachedSnapshot
+        setCachedBilling(billingOutcome.cachedSnapshot)
+      } else if (
+        expectedAccountId !== undefined
+        && expectedAccountId !== null
+        && cachedBillingRef.current !== null
+        && cachedBillingRef.current.accountId !== expectedAccountId
+      ) {
+        cachedBillingRef.current = null
+        setCachedBilling(null)
+      }
+    }
+
+    setRateLimitNotice(nextRateLimit)
+  }, [])
+
+  useEffect(() => {
+    if (!cloudSyncEnabled) return
+    const controller = new AbortController()
+    void loadCloudLedger(controller.signal)
+    return () => { controller.abort() }
+  }, [cloudSyncEnabled, loadCloudLedger, reloadTick])
+
+  const baseProjection: BillingAccountProjection | null = liveProjection ?? billingAccounts ?? null
+  const effectiveProjection: BillingAccountProjection | null = baseProjection === null
     ? null
-    : { ...billingAccounts, activeBillingAccountId: activeAcctId }
-  const syncOffline = effectiveProjection?.syncState === 'failed'
+    : {
+        ...baseProjection,
+        ...(billingAccounts?.initialModal !== undefined && liveProjection !== null && baseProjection.initialModal === 'none'
+          ? { initialModal: billingAccounts.initialModal }
+          : {}),
+        ...(fallbackCleared ? { fallbackNotice: null } : {}),
+        accounts: baseProjection.accounts.map((entry) => {
+          if (cachedBilling !== null && cachedBilling.accountId === entry.accountId) {
+            const parsedAvail = Number(cachedBilling.credits.available)
+            if (Number.isFinite(parsedAvail)) {
+              return { ...entry, availableCredits: parsedAvail }
+            }
+          }
+          return entry
+        }),
+      }
+
+  const activeAcctId = effectiveProjection?.activeBillingAccountId ?? cachedBilling?.accountId ?? null
+  const syncOffline = effectiveProjection?.syncState === 'failed' && rateLimitNotice === null
   const statusBlocksKpi = effectiveProjection !== null && (
     effectiveProjection.syncState === 'auth_error'
     || effectiveProjection.accountState === 'none_available'
     || effectiveProjection.accountState === 'unavailable'
     || effectiveProjection.accountState === 'unselected'
   )
-  const openWebsiteBilling = (): void => {
-    void fetch('/.sage/cloud-commerce', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'open-website', section: 'billing-credits' }),
-    }).catch(() => undefined)
+
+  const openWebsiteBilling = async (): Promise<void> => {
+    setActionNotice(null)
+    const outcome = await openDesktopCloudWebsite('billing-credits')
+    if (outcome.ok) {
+      setActionNotice({ text: '已请求在默认浏览器打开官网计费页面。', tone: 'info' })
+      return
+    }
+    setActionNotice({
+      text: explainRefusal('官网计费页面未能打开', outcome.code),
+      reason: outcome.code,
+      tone: 'warning',
+    })
   }
+
+  const commitAccountSelection = async (nextAccountId: string): Promise<void> => {
+    if (switchingBusy) return
+    setSwitchingBusy(true)
+    setSwitchError(null)
+    setActionNotice(null)
+    try {
+      const outcome = await selectDesktopBillingAccount({ accountId: nextAccountId, confirmInitial: true })
+      if (!outcome.ok) {
+        const text = explainRefusal('切换计费账户未完成', outcome.code)
+        setSwitchError({ text, reason: outcome.code })
+        setActionNotice({ text, reason: outcome.code, tone: 'warning' })
+        return
+      }
+      if (outcome.projection !== null) setLiveProjection(outcome.projection)
+      if (cachedBillingRef.current !== null && cachedBillingRef.current.accountId !== nextAccountId) {
+        cachedBillingRef.current = null
+        setCachedBilling(null)
+      }
+      setPendingSwitchId(null)
+      await loadCloudLedger(undefined, nextAccountId)
+      onRefreshState?.()
+    } finally {
+      setSwitchingBusy(false)
+    }
+  }
+
   const switchToPersonal = (): void => {
     const personal = effectiveProjection?.accounts.find((a) => a.kind === 'personal' && a.status === 'active')
-    if (personal !== undefined) setActiveAcctId(personal.accountId)
+    if (personal !== undefined) void commitAccountSelection(personal.accountId)
   }
+
+  const dismissFallback = async (): Promise<void> => {
+    if (dismissingFallback) return
+    setDismissingFallback(true)
+    setActionNotice(null)
+    try {
+      const outcome = await dismissDesktopBillingFallback()
+      if (!outcome.ok) {
+        setActionNotice({
+          text: explainRefusal('回退提示未能确认清除', outcome.code),
+          reason: outcome.code,
+          tone: 'warning',
+        })
+        return
+      }
+      setFallbackCleared(true)
+      if (outcome.projection !== null) setLiveProjection(outcome.projection)
+      onRefreshState?.()
+    } finally {
+      setDismissingFallback(false)
+    }
+  }
+
+  const retryCloudSync = (): void => {
+    setReloadTick((n) => n + 1)
+    onRefreshState?.()
+  }
+
   const currentAcct = effectiveProjection?.accounts.find((a) => a.accountId === activeAcctId) ?? null
   const targetAcct = pendingSwitchId === null
     ? null
     : effectiveProjection?.accounts.find((a) => a.accountId === pendingSwitchId) ?? null
+
+  const activeLedgerBilling = cachedBilling !== null && (activeAcctId === null || cachedBilling.accountId === activeAcctId)
+    ? cachedBilling
+    : null
+  const showCloudLedgerCard = activeLedgerBilling !== null || rateLimitNotice !== null || (effectiveProjection !== null && !statusBlocksKpi)
+  const ledgerSyncedAt = activeLedgerBilling?.syncedAt ?? effectiveProjection?.lastSyncedAt ?? null
   const [settingsSnap, setSettingsSnap] = useState<SettingsControllerSnapshot | undefined>(() => settings?.snapshot())
   useEffect(() => {
     if (settings === undefined) return undefined
@@ -338,21 +514,40 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
         </button>
       }
     />
-    {syncOffline ? <BillingSyncOfflineBanner lastSyncedAt={effectiveProjection.lastSyncedAt} onRetry={() => onRefreshState?.()} /> : null}
+    {rateLimitNotice !== null ? (
+      <BillingRateLimitBanner
+        code={rateLimitNotice.code}
+        retryAfterSeconds={rateLimitNotice.retryAfterSeconds}
+        hasCachedSnapshot={activeLedgerBilling !== null}
+        lastSyncedAt={ledgerSyncedAt}
+        onRetry={retryCloudSync}
+      />
+    ) : null}
+    {syncOffline ? <BillingSyncOfflineBanner lastSyncedAt={effectiveProjection?.lastSyncedAt} onRetry={retryCloudSync} /> : null}
+    {effectiveProjection?.fallbackNotice != null ? (
+      <BillingFallbackNoticeBanner
+        notice={effectiveProjection.fallbackNotice}
+        busy={dismissingFallback}
+        onDismiss={() => { void dismissFallback() }}
+      />
+    ) : null}
+    {actionNotice !== null ? (
+      <BillingActionNoticeBanner notice={actionNotice} onClose={() => setActionNotice(null)} />
+    ) : null}
     {effectiveProjection !== null && !statusBlocksKpi ? (
       <BillingAccountSelector
         projection={effectiveProjection}
         defaultOpen={effectiveProjection.initialModal === 'switcher'}
-        disabled={syncOffline}
-        onRequestSwitch={(targetId) => setPendingSwitchId(targetId)}
+        disabled={syncOffline || switchingBusy}
+        onRequestSwitch={(targetId) => { setSwitchError(null); setPendingSwitchId(targetId) }}
       />
     ) : null}
     {statusBlocksKpi ? (
       <BillingAccountStatusView
         projection={effectiveProjection}
         onSwitchPersonal={switchToPersonal}
-        onRefresh={() => onRefreshState?.()}
-        onOpenWebsite={openWebsiteBilling}
+        onRefresh={retryCloudSync}
+        onOpenWebsite={() => { void openWebsiteBilling() }}
         {...(onRelogin === undefined ? {} : { onRelogin })}
       />
     ) : <>
@@ -360,25 +555,33 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
         the cloud account is the only billing truth, so the page must say so before any number. */}
     <p className="page-note usage-scope-note">本地参考估算 · 实际扣费以云端账户为准</p>
     <div className="usage-kpi-grid">
-      {usage !== undefined && usage.state === 'read'
-        ? <section className="usage-kpi-card" aria-label="本期额度">
-          <h2>本期剩余额度</h2>
-          <p className="usage-kpi-value">
-            <strong>{String(usage.plan.remaining)}</strong>
-            <span>{`/ ${String(usage.plan.total)} 套餐`}</span>
-          </p>
-          {planPct === null ? null : <div className="usage-bar" role="img" aria-label={`套餐剩余 ${String(planPct)}%`}><span style={{ width: `${String(planPct)}%` }} /></div>}
-          <p className="usage-kpi-sub">{`资源包 ${String(usage.resources.remaining)} / ${String(usage.resources.total)}${resourcePct === null ? '' : ` · 更新 ${usage.readAt}`}`}</p>
-        </section>
-        : <section className="usage-kpi-card" aria-label="今日用量">
-          <h2>今日用量</h2>
-          <p className="usage-kpi-value">
-            <strong>{localTokenLimits?.state === 'read' ? formatCompactCount(localTokenLimits.dailyTokens) : '—'}</strong>
-            <span>{localTokenLimits?.state === 'read' && localTokenLimits.dailyTokenLimit !== null ? `/ ${formatCompactCount(localTokenLimits.dailyTokenLimit)}` : '今日累计'}</span>
-          </p>
-          {localDailyPct === null ? null : <div className="usage-bar" role="img" aria-label="今日用量进度"><span style={{ width: `${String(localDailyPct)}%` }} /></div>}
-          <p className="usage-kpi-sub">{localTokenLimits?.state === 'read' ? '统计来自本机对话记录' : '尚未读取今日用量'}</p>
-        </section>}
+      {showCloudLedgerCard
+        ? <CloudLedgerKpiCard
+            billing={activeLedgerBilling}
+            account={currentAcct}
+            rateLimited={rateLimitNotice !== null}
+            syncOffline={syncOffline}
+            fallbackSyncedAt={effectiveProjection?.lastSyncedAt}
+          />
+        : usage !== undefined && usage.state === 'read'
+          ? <section className="usage-kpi-card" aria-label="本期额度">
+            <h2>本期剩余额度</h2>
+            <p className="usage-kpi-value">
+              <strong>{String(usage.plan.remaining)}</strong>
+              <span>{`/ ${String(usage.plan.total)} 套餐`}</span>
+            </p>
+            {planPct === null ? null : <div className="usage-bar" role="img" aria-label={`套餐剩余 ${String(planPct)}%`}><span style={{ width: `${String(planPct)}%` }} /></div>}
+            <p className="usage-kpi-sub">{`资源包 ${String(usage.resources.remaining)} / ${String(usage.resources.total)}${resourcePct === null ? '' : ` · 更新 ${usage.readAt}`}`}</p>
+          </section>
+          : <section className="usage-kpi-card" aria-label="今日用量">
+            <h2>今日用量</h2>
+            <p className="usage-kpi-value">
+              <strong>{localTokenLimits?.state === 'read' ? formatCompactCount(localTokenLimits.dailyTokens) : '—'}</strong>
+              <span>{localTokenLimits?.state === 'read' && localTokenLimits.dailyTokenLimit !== null ? `/ ${formatCompactCount(localTokenLimits.dailyTokenLimit)}` : '今日累计'}</span>
+            </p>
+            {localDailyPct === null ? null : <div className="usage-bar" role="img" aria-label="今日用量进度"><span style={{ width: `${String(localDailyPct)}%` }} /></div>}
+            <p className="usage-kpi-sub">{localTokenLimits?.state === 'read' ? '统计来自本机对话记录' : '尚未读取今日用量'}</p>
+          </section>}
       <section className="usage-kpi-card" aria-label="本轮对话用量">
         <h2>本轮对话用量</h2>
         {tokens === undefined
@@ -538,16 +741,23 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
     <BillingEstimateSection />
     <UsageCompactStatus usage={usage} />
     </>}
-    {topupOpen ? <TopupConfirmModal usage={usage} onClose={() => setTopupOpen(false)} /> : null}
+    {topupOpen ? (
+      <TopupConfirmModal
+        usage={usage}
+        cloudBilling={activeLedgerBilling}
+        activeAccount={currentAcct}
+        onClose={() => setTopupOpen(false)}
+      />
+    ) : null}
     {targetAcct !== null ? (
       <SwitchAccountConfirmModal
         currentAccount={currentAcct}
         targetAccount={targetAcct}
-        onCancel={() => setPendingSwitchId(null)}
-        onConfirm={(nextId) => {
-          setActiveAcctId(nextId)
-          setPendingSwitchId(null)
-        }}
+        busy={switchingBusy}
+        errorText={switchError?.text ?? null}
+        errorReason={switchError?.reason ?? null}
+        onCancel={() => { if (!switchingBusy) { setSwitchError(null); setPendingSwitchId(null) } }}
+        onConfirm={(nextId) => { void commitAccountSelection(nextId) }}
       />
     ) : null}
   </section>

@@ -1,8 +1,17 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import type { DesktopBootstrapRead } from '../client/client.js'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { BillingAccountProjection } from '../../../../domain/billing-account-state.js'
+import {
+  fetchDesktopBillingAccounts,
+  fetchDesktopCloudBilling,
+  formatDesktopCreditDisplay,
+  selectDesktopBillingAccount,
+  type DesktopBootstrapRead,
+  type DesktopCloudBillingSnapshot,
+} from '../client/client.js'
 import type { DesktopAppUpdaterStatus } from '../client/client-readout-parsers.js'
 import type { Page } from '../desktop-home-content.js'
 import { runDesktopUpdaterAction } from '../session/governance.js'
+import { BILLING_ROLE_LABEL, BILLING_STATUS_LABEL } from '../settings/billing-account-modals.js'
 import {
   DEVICE_PREFERENCE_OPTIONS,
   DEVICE_PREFERENCE_OPTION_LABELS,
@@ -13,6 +22,7 @@ import type { SettingsNavPaneId } from '../settings/settings-nav-schema.js'
 import { Modal } from './dialog.js'
 import { useDesktopCopy, useDesktopLocale } from './i18n.js'
 import { Icon, SageBrandMark } from './icons.js'
+import { explainRefusal } from './reason-copy.js'
 import type { DesktopMonitorSummary } from './sidebar-usage-entry.js'
 
 export interface DesktopAccountState {
@@ -36,6 +46,8 @@ export function AccountEntry({
   diagnostics,
   currentPage,
   monitor,
+  billingAccounts,
+  cloudBilling,
   onOpenSettingsPane,
 }: {
   readonly account: DesktopAccountState
@@ -53,6 +65,8 @@ export function AccountEntry({
     readonly updater?: DesktopAppUpdaterStatus | undefined
   }
   readonly monitor?: DesktopMonitorSummary
+  readonly billingAccounts?: BillingAccountProjection | null
+  readonly cloudBilling?: DesktopCloudBillingSnapshot | null
   readonly onOpenSettingsPane?: (pane: SettingsNavPaneId) => void
 }): ReactNode {
   const [open, setOpen] = useState(false)
@@ -61,8 +75,49 @@ export function AccountEntry({
   const copy = useDesktopCopy()
   const [aboutOpen, setAboutOpen] = useState(false)
   const [updateNote, setUpdateNote] = useState<string | null>(null)
+  const [liveProjection, setLiveProjection] = useState<BillingAccountProjection | null>(null)
+  const [liveBilling, setLiveBilling] = useState<DesktopCloudBillingSnapshot | null>(() => cloudBilling ?? monitor?.cloudBilling ?? null)
+  const [switchingAccountId, setSwitchingAccountId] = useState<string | null>(null)
+  const [accountSwitchNote, setAccountSwitchNote] = useState<{ readonly text: string; readonly reason?: string } | null>(null)
   const [preferenceState, setPreferenceState] = useState(() => preferences.snapshot())
   useEffect(() => preferences.subscribe(setPreferenceState), [preferences])
+  useEffect(() => {
+    const nextBilling = cloudBilling ?? monitor?.cloudBilling ?? null
+    if (nextBilling !== null) setLiveBilling(nextBilling)
+  }, [cloudBilling, monitor?.cloudBilling])
+
+  const loadMenuBilling = useCallback(async (signal?: AbortSignal) => {
+    const [acctRes, billRes] = await Promise.all([
+      fetchDesktopBillingAccounts(signal),
+      fetchDesktopCloudBilling(signal),
+    ])
+    if (signal?.aborted) return
+    if (acctRes.kind === 'read') setLiveProjection(acctRes.projection)
+    else if (acctRes.kind === 'rate-limited' && acctRes.cachedProjection !== null) setLiveProjection(acctRes.cachedProjection)
+    if (billRes.kind === 'read') setLiveBilling(billRes.snapshot)
+    else if (billRes.kind === 'rate-limited' && billRes.cachedSnapshot !== null) setLiveBilling(billRes.cachedSnapshot)
+  }, [])
+
+  const handleSelectBillingAccount = async (targetAccountId: string): Promise<void> => {
+    const currentId = (liveProjection ?? billingAccounts ?? monitor?.billingAccounts)?.activeBillingAccountId ?? null
+    if (switchingAccountId !== null || targetAccountId === currentId) return
+    setSwitchingAccountId(targetAccountId)
+    setAccountSwitchNote(null)
+    try {
+      const outcome = await selectDesktopBillingAccount({ accountId: targetAccountId, confirmInitial: true })
+      if (!outcome.ok) {
+        setAccountSwitchNote({ text: explainRefusal('切换计费账户未完成', outcome.code), reason: outcome.code })
+        return
+      }
+      if (outcome.projection !== null) setLiveProjection(outcome.projection)
+      await loadMenuBilling()
+      monitor?.onRefreshState?.()
+      await account.onRefresh()
+      setAccountSwitchNote({ text: '已切换默认计费账户。' })
+    } finally {
+      setSwitchingAccountId(null)
+    }
+  }
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
@@ -107,6 +162,21 @@ export function AccountEntry({
   const footerSummary = roundUsage !== null && roundUsage > 0
     ? `${identity} · 本期 ${roundUsage.toLocaleString('en-US')}`
     : identity
+  const effectiveProjection = liveProjection ?? billingAccounts ?? monitor?.billingAccounts ?? null
+  const activeBillingAccount = effectiveProjection?.accounts.find((a) => a.accountId === effectiveProjection.activeBillingAccountId) ?? null
+  const matchedBilling = liveBilling !== null && (activeBillingAccount === null || liveBilling.accountId === activeBillingAccount.accountId)
+    ? liveBilling
+    : null
+  const activePlanLine = matchedBilling !== null || activeBillingAccount !== null
+    ? (() => {
+        const plan = matchedBilling?.planLabel ?? activeBillingAccount?.planLabel ?? copy.shell.accountPlanHint
+        const role = matchedBilling?.accountContext?.role ?? activeBillingAccount?.role ?? null
+        const avail = matchedBilling !== null
+          ? formatDesktopCreditDisplay(matchedBilling.credits.available)
+          : formatDesktopCreditDisplay(activeBillingAccount?.availableCredits ?? null)
+        return `${plan}${role === null ? '' : ` · ${BILLING_ROLE_LABEL[role]}`} · 可用 ${avail}`
+      })()
+    : copy.shell.accountPlanHint
   const versionSuffix = diagnostics?.appVersion ? ` v${diagnostics.appVersion}` : ''
   return <div className="account-root" ref={root} onKeyDown={open ? keys : undefined}
     onBlur={event => { if (event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
@@ -124,7 +194,38 @@ export function AccountEntry({
           <small className="account-menu-status">账号：{identity}{runtime === null ? '' : ` · 服务：${runtime}`}</small>
         </div>
       </div>
-      <small className="account-menu-status">套餐状态：{copy.shell.accountPlanHint}</small>
+      <small className="account-menu-status ds1-num">{`套餐状态：${activePlanLine}`}</small>
+      {effectiveProjection !== null && effectiveProjection.accounts.length > 1 ? (
+        <div role="group" aria-label="切换计费账户" data-sidebar-account-switcher="true">
+          {effectiveProjection.accounts.map((entry) => {
+            const isCurrent = entry.accountId === effectiveProjection.activeBillingAccountId
+            const isUnavailable = entry.status !== 'active'
+            return (
+              <button
+                key={entry.accountId}
+                type="button"
+                className={`sg-menu-item ds1-num${isUnavailable ? ' ds1-solid-disabled' : ''}`}
+                aria-pressed={isCurrent}
+                disabled={isUnavailable || switchingAccountId !== null}
+                title={isUnavailable ? (entry.disabledReason ?? BILLING_STATUS_LABEL[entry.status]) : undefined}
+                onClick={() => { void handleSelectBillingAccount(entry.accountId) }}
+              >
+                <Icon name="user" size={16} />
+                <span>{`${entry.displayName}（${BILLING_ROLE_LABEL[entry.role]}）${isCurrent ? ' · 当前' : ''}`}</span>
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+      {accountSwitchNote !== null ? (
+        <p
+          className="account-menu-status"
+          role="status"
+          {...(accountSwitchNote.reason === undefined ? {} : { 'data-reason': accountSwitchNote.reason })}
+        >
+          {accountSwitchNote.text}
+        </p>
+      ) : null}
       {account.read.kind === 'read' && (account.read.state.identityFailure === 'identity-refresh-unavailable'
         || account.read.state.identityFailure === 'identity-refresh-rejected')
         ? <p className="account-menu-status" role="status">会话自动续期失败，请重新登录。</p>

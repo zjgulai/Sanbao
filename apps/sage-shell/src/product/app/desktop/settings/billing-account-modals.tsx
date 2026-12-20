@@ -1,16 +1,30 @@
 /** Wave M3 (ADR-0694): DS1-A2/A3/A4/A5b/A5c/B3a/B5 billing account selector, modals & state panels. */
 import { useState, type ReactNode } from 'react'
-import type { BillingAccountEntry, BillingAccountProjection } from '../../../../domain/billing-account-state.js'
+import type {
+  BillingAccountEntry,
+  BillingAccountProjection,
+  BillingAccountStatus,
+  BillingFallbackNotice,
+} from '../../../../domain/billing-account-state.js'
+import { formatDesktopCreditDisplay, type DesktopCloudBillingSnapshot } from '../client/client-commerce-settings-parsers.js'
 import { StatePanel } from '../ui/state-panel.js'
 
-const ROLE_LABEL: Readonly<Record<BillingAccountEntry['role'], string>> = {
+export const BILLING_ROLE_LABEL: Readonly<Record<BillingAccountEntry['role'], string>> = {
   owner: '所有者',
   admin: '计费管理员',
   member: '成员',
 }
 
-function formatCredits(value: number | null): string {
-  return value === null ? '—' : `${value.toLocaleString('en-US')} credits`
+export const BILLING_STATUS_LABEL: Readonly<Record<BillingAccountStatus, string>> = {
+  active: '正常',
+  disabled: '已停用',
+  expired: '已过期',
+  frozen: '已冻结',
+}
+
+function formatCredits(value: number | string | null): string {
+  const formatted = formatDesktopCreditDisplay(value)
+  return formatted === '—' ? '—' : `${formatted} credits`
 }
 
 export function BillingAccountSelector({
@@ -45,7 +59,7 @@ export function BillingAccountSelector({
           <small>
             {active === null
               ? '请选择默认计费主体'
-              : `本人角色：${ROLE_LABEL[active.role]} · 可用 ${formatCredits(active.availableCredits)}`}
+              : `本人角色：${BILLING_ROLE_LABEL[active.role]} · 可用 ${formatCredits(active.availableCredits)}`}
           </small>
         </span>
         <span>{open ? '收起' : '切换'}</span>
@@ -81,7 +95,7 @@ export function BillingAccountSelector({
               >
                 <span className="ds1-account-option-copy">
                   <strong>{`${acc.displayName} · ${acc.planLabel}`}</strong>
-                  <small>{`${ROLE_LABEL[acc.role]} · 可用 ${formatCredits(acc.availableCredits)}`}</small>
+                  <small>{`${BILLING_ROLE_LABEL[acc.role]} · 可用 ${formatCredits(acc.availableCredits)}`}</small>
                 </span>
                 <span className="ds1-num">{statusText}</span>
               </button>
@@ -96,10 +110,16 @@ export function BillingAccountSelector({
 export function FirstAccountModal({
   accounts,
   initialSelectedId,
+  busy = false,
+  errorText = null,
+  errorReason,
   onConfirm,
 }: {
   readonly accounts: readonly BillingAccountEntry[]
   readonly initialSelectedId?: string | null
+  readonly busy?: boolean
+  readonly errorText?: string | null
+  readonly errorReason?: string | null
   readonly onConfirm: (accountId: string) => void
 }): ReactNode {
   const activeAccounts = accounts.filter((a) => a.status === 'active')
@@ -122,6 +142,7 @@ export function FirstAccountModal({
                 type="button"
                 role="radio"
                 aria-checked={isSelected}
+                disabled={busy}
                 className={`ds1-modal-option${isSelected ? ' is-selected' : ''}`}
                 onClick={() => setSelected(acc.accountId)}
               >
@@ -134,14 +155,19 @@ export function FirstAccountModal({
             )
           })}
         </div>
+        {errorText !== null && errorText !== '' ? (
+          <p role="alert" {...(errorReason === undefined || errorReason === null ? {} : { 'data-reason': errorReason })}>
+            {errorText}
+          </p>
+        ) : null}
         <div className="ds1-modal-actions">
           <button
             type="button"
             className="primary-button"
-            disabled={selected === ''}
+            disabled={selected === '' || busy}
             onClick={() => onConfirm(selected)}
           >
-            确认并进入工作台
+            {busy ? '正在确认…' : '确认并进入工作台'}
           </button>
         </div>
       </div>
@@ -152,11 +178,17 @@ export function FirstAccountModal({
 export function SwitchAccountConfirmModal({
   currentAccount,
   targetAccount,
+  busy = false,
+  errorText = null,
+  errorReason,
   onCancel,
   onConfirm,
 }: {
   readonly currentAccount: BillingAccountEntry | null
   readonly targetAccount: BillingAccountEntry
+  readonly busy?: boolean
+  readonly errorText?: string | null
+  readonly errorReason?: string | null
   readonly onCancel: () => void
   readonly onConfirm: (targetAccountId: string) => void
 }): ReactNode {
@@ -177,9 +209,16 @@ export function SwitchAccountConfirmModal({
           </div>
         </div>
         <p>仅对后续新发起的任务与工作流报价生效，已在运行中的任务继续沿用启动时锁定的原计费账户。</p>
+        {errorText !== null && errorText !== '' ? (
+          <p role="alert" {...(errorReason === undefined || errorReason === null ? {} : { 'data-reason': errorReason })}>
+            {errorText}
+          </p>
+        ) : null}
         <div className="ds1-modal-actions">
-          <button type="button" className="text-button" onClick={onCancel}>取消</button>
-          <button type="button" className="primary-button" onClick={() => onConfirm(targetAccount.accountId)}>确认切换账户</button>
+          <button type="button" className="text-button" disabled={busy} onClick={onCancel}>取消</button>
+          <button type="button" className="primary-button" disabled={busy} onClick={() => onConfirm(targetAccount.accountId)}>
+            {busy ? '正在切换…' : '确认切换账户'}
+          </button>
         </div>
       </div>
     </div>
@@ -269,5 +308,143 @@ export function BillingSyncOfflineBanner({
         <button type="button" className="text-button" onClick={onRetry}>重试</button>
       </div>
     </div>
+  )
+}
+
+export function BillingRateLimitBanner({
+  code,
+  retryAfterSeconds,
+  hasCachedSnapshot,
+  lastSyncedAt,
+  onRetry,
+}: {
+  readonly code: string
+  readonly retryAfterSeconds: number | null
+  readonly hasCachedSnapshot: boolean
+  readonly lastSyncedAt?: string | null | undefined
+  readonly onRetry: () => void
+}): ReactNode {
+  const retryClause = retryAfterSeconds !== null && retryAfterSeconds > 0
+    ? `请于 ${String(retryAfterSeconds)} 秒后重试`
+    : '请稍后重试'
+  const cacheClause = hasCachedSnapshot
+    ? `已保留上次同步余额快照${lastSyncedAt ? `（${lastSyncedAt}）` : ''}`
+    : '暂无历史余额快照，当前显示 —'
+  return (
+    <div
+      className="ds1-banner"
+      data-tone="warning"
+      role="status"
+      data-rate-limited="true"
+      data-reason={code}
+      data-ds1-screen="ds1-b5"
+    >
+      <div className="ds1-banner-copy ds1-num">
+        <strong>请求过于频繁 · 稍后重试</strong>
+        <span>{` — ${retryClause}；${cacheClause}。`}</span>
+      </div>
+      <div className="ds1-banner-actions">
+        <button type="button" className="text-button" onClick={onRetry}>稍后重试</button>
+      </div>
+    </div>
+  )
+}
+
+export function BillingFallbackNoticeBanner({
+  notice,
+  busy = false,
+  onDismiss,
+}: {
+  readonly notice: BillingFallbackNotice
+  readonly busy?: boolean
+  readonly onDismiss: () => void
+}): ReactNode {
+  return (
+    <div className="ds1-banner" data-tone="warning" role="status" data-ds1-screen="ds1-a5a">
+      <span className="ds1-banner-copy">
+        {`原企业计费账户「${notice.previousAccountName}」${notice.reason}，已自动切换至「${notice.fallbackAccountName}」以免中断工作`}
+      </span>
+      <div className="ds1-banner-actions">
+        <button type="button" className="text-button" disabled={busy} onClick={onDismiss}>知道了</button>
+      </div>
+    </div>
+  )
+}
+
+export function BillingActionNoticeBanner({
+  notice,
+  onClose,
+}: {
+  readonly notice: { readonly text: string; readonly reason?: string; readonly tone: 'warning' | 'info' }
+  readonly onClose: () => void
+}): ReactNode {
+  return (
+    <div
+      className="ds1-banner"
+      data-tone={notice.tone === 'warning' ? 'warning' : undefined}
+      role={notice.tone === 'warning' ? 'alert' : 'status'}
+      {...(notice.reason === undefined ? {} : { 'data-reason': notice.reason })}
+    >
+      <span className="ds1-banner-copy">{notice.text}</span>
+      <div className="ds1-banner-actions">
+        <button type="button" className="text-button" onClick={onClose}>关闭</button>
+      </div>
+    </div>
+  )
+}
+
+export function CloudLedgerKpiCard({
+  billing,
+  account,
+  rateLimited,
+  syncOffline,
+  fallbackSyncedAt,
+}: {
+  readonly billing: DesktopCloudBillingSnapshot | null
+  readonly account: BillingAccountEntry | null
+  readonly rateLimited: boolean
+  readonly syncOffline: boolean
+  readonly fallbackSyncedAt?: string | null | undefined
+}): ReactNode {
+  const ctx = billing?.accountContext ?? null
+  const kind = ctx?.kind ?? account?.kind ?? null
+  const role = ctx?.role ?? account?.role ?? null
+  const name = ctx?.tenantName ?? account?.displayName ?? (billing?.displayName || null)
+  const plan = billing?.planLabel ?? account?.planLabel ?? null
+  const status = account?.status ?? billing?.accountStatus ?? null
+  const syncedAt = billing?.syncedAt ?? fallbackSyncedAt ?? null
+  const available = billing !== null
+    ? formatDesktopCreditDisplay(billing.credits.available)
+    : rateLimited || syncOffline
+      ? '—'
+      : formatDesktopCreditDisplay(account?.availableCredits ?? null)
+  const consumed = billing !== null ? formatDesktopCreditDisplay(billing.credits.consumed) : '—'
+  const reserved = billing !== null ? formatDesktopCreditDisplay(billing.credits.reserved) : '—'
+  const sharedQuota = billing !== null && billing.credits.sharedPoolQuota !== null
+    ? formatDesktopCreditDisplay(billing.credits.sharedPoolQuota)
+    : rateLimited && billing === null
+      ? '—'
+      : formatDesktopCreditDisplay(account?.cycleQuotaCredits ?? null)
+  const summary = [
+    name,
+    kind === 'enterprise' ? '企业账户' : kind === 'personal' ? '个人账户' : null,
+    plan,
+    role === null ? null : `角色：${BILLING_ROLE_LABEL[role]}`,
+    status === null ? null : `状态：${BILLING_STATUS_LABEL[status]}`,
+    syncedAt === null ? null : `同步：${syncedAt}`,
+  ].filter((part): part is string => part !== null && part !== '').join(' · ')
+
+  return (
+    <section className="usage-kpi-card ds1-num" aria-label="云端计费账本" data-cloud-ledger-card="true">
+      <h2>云端可用余额</h2>
+      <p className="usage-kpi-value ds1-num">
+        <strong data-ledger-available="true">{available}</strong>
+        <span>Credits</span>
+      </p>
+      <p className="usage-kpi-sub ds1-num" data-ledger-breakdown="true">
+        {`本期已消耗 ${consumed} · 预留冻结 ${reserved}${sharedQuota === '—' ? '' : ` · 共享池配额 ${sharedQuota}`}`}
+      </p>
+      {summary !== '' ? <p className="usage-kpi-sub ds1-num" data-ledger-context="true">{summary}</p> : null}
+    </section>
   )
 }

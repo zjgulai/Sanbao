@@ -6,7 +6,7 @@ import { ProfilePane } from './settings-profile-pane.js'
 import { DiagnosticsPane } from './settings-diagnostics-pane.js'
 import { useEffect, useState, type ReactNode } from 'react'
 
-import type { DesktopLocalTokenLimits, DesktopMatterList, DesktopReadoutDiagnostics, DesktopReadoutDomainStores, DesktopReadoutKnowledge, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from '../client/client.js'
+import type { DesktopCloudBillingSnapshot, DesktopLocalTokenLimits, DesktopMatterList, DesktopReadoutDiagnostics, DesktopReadoutDomainStores, DesktopReadoutKnowledge, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from '../client/client.js'
 import type { DesktopAutomation } from '../lifecycle-actions.js'
 import { EnterprisePane } from './enterprise-pane.js'
 import { UsageBillingPage } from './usage-billing-page.js'
@@ -88,6 +88,8 @@ export interface DesktopSettingsViewProps {
     readonly onRefreshState?: () => void
     readonly navigate?: (page: Page) => void
     readonly billingAccounts?: import('../../../../domain/billing-account-state.js').BillingAccountProjection | null
+    readonly cloudBilling?: DesktopCloudBillingSnapshot | null
+    readonly cloudSyncEnabled?: boolean
     readonly onRelogin?: () => void
   }
   readonly diagnostics?: DesktopReadoutDiagnostics
@@ -180,6 +182,8 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
               {...(usageBilling?.onRefreshState === undefined ? {} : { onRefreshState: usageBilling.onRefreshState })}
               {...(usageBilling?.navigate === undefined ? {} : { navigate: usageBilling.navigate })}
               {...(usageBilling?.billingAccounts === undefined ? {} : { billingAccounts: usageBilling.billingAccounts })}
+              {...(usageBilling?.cloudBilling === undefined ? {} : { cloudBilling: usageBilling.cloudBilling })}
+              {...(usageBilling?.cloudSyncEnabled === undefined ? {} : { cloudSyncEnabled: usageBilling.cloudSyncEnabled })}
               {...(usageBilling?.onRelogin === undefined ? {} : { onRelogin: usageBilling.onRelogin })}
               {...(settings === undefined ? {} : { settings })}
             />
@@ -189,6 +193,8 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
               {...(settings === undefined ? {} : { settings })}
               {...(diagnostics === undefined ? {} : { diagnostics })}
               {...(usageBilling?.billingAccounts === undefined ? {} : { billingAccounts: usageBilling.billingAccounts })}
+              {...(usageBilling?.cloudBilling === undefined ? {} : { cloudBilling: usageBilling.cloudBilling })}
+              {...(usageBilling?.onRefreshState === undefined ? {} : { onRefreshState: usageBilling.onRefreshState })}
               onOpenUsage={() => { setPane('usage'); onOpenUsage?.() }}
             />
           : pane === 'shortcuts'
@@ -220,7 +226,6 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                           {...(activeApprovalGrants === undefined ? {} : { activeApprovalGrants })}
                           {...(toolsCatalog === undefined ? {} : { toolsCatalog })}
                           {...(usageBilling?.billingAccounts === undefined ? {} : { billingAccounts: usageBilling.billingAccounts })}
-                          {...(usageBilling?.navigate === undefined ? {} : { onOpenExternalUrl: (url: string) => { void fetch('/.sage/cloud-commerce', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'open-website', section: url }) }).catch(() => undefined) } })}
                         />
                       : pane === 'about'
                         ? <AboutPane {...(diagnostics === undefined ? {} : { diagnostics })} {...(settings === undefined ? {} : { settings })} />

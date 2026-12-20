@@ -1,3 +1,4 @@
+import { isRecord } from '../../../../base/record.js'
 import { explainRefusal, recordRefusal } from '../ui/reason-copy.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
@@ -7,17 +8,14 @@ type AccountRead =
 
 const ROUTE = '/.sage/cloud-commerce'
 const refused = (code: string): AccountRead => ({ state: 'refused', code })
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 function refusalCode(body: unknown): string | null {
-  return record(body) && typeof body.code === 'string'
+  return isRecord(body) && typeof body.code === 'string'
     && (body.state === 'refused' || body.stage === 'identity') ? body.code : null
 }
 function parseRead(body: unknown, ok: boolean): AccountRead {
   const code = refusalCode(body)
   if (code !== null) return refused(code)
-  if (ok && record(body) && body.state === 'read' && record(body.data)
+  if (ok && isRecord(body) && body.state === 'read' && isRecord(body.data)
     && typeof body.data.id === 'string' && body.data.id.trim() !== ''
     && typeof body.data.displayName === 'string' && typeof body.data.email === 'string') {
     return { state: 'read', data: { displayName: body.data.displayName, email: body.data.email } }
@@ -78,7 +76,7 @@ export function CloudAccountSection({ auth, busy }: {
       })
       const body: unknown = await response.json()
       if (controller.signal.aborted) return
-      setNotice(response.ok && record(body) && body.state === 'opened'
+      setNotice(response.ok && isRecord(body) && body.state === 'opened'
         ? '已请求打开网站。请在浏览器完成登录后重新读取。'
         : explainRefusal('网站未能打开', refusalCode(body) ?? 'cloud-response-invalid'))
     } catch {
