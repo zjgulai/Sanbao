@@ -48,6 +48,29 @@ const COLLAB_EDGE_LABELS: Readonly<Record<GraphComputedEdgeKind, string>> = {
   'executed-collaborates': '实测协同',
 }
 
+/** 33: canonical 53-seat collaborator partner IDs matching Stitch 2.7 (`律·律衡 / 听·听澜 / 译·译境 / 知·知量`). */
+const CANONICAL_PARTNER_IDS = ['AGT-043', 'AGT-006', 'AGT-028', 'AGT-016'] as const
+
+const FLAT_SECTION_STYLE = {
+  borderTop: '1px solid var(--sage-border-tertiary)',
+  paddingTop: 14,
+  marginTop: 14,
+} as const
+
+const AVATAR_CHAR_STYLE = {
+  width: 28,
+  height: 28,
+  borderRadius: '50%',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  background: 'var(--sage-overlay)',
+  color: 'var(--sage-ink)',
+  fontSize: 'var(--sage-fs-sm)',
+  fontWeight: 600,
+  flexShrink: 0,
+} as const
+
 const PARTITION_LABELS: Readonly<Record<'action' | 'in-progress' | 'acceptance', string>> = {
   action: '收件待办',
   'in-progress': '进行中',
@@ -169,6 +192,10 @@ export function ExpertProfileView({
     : []
   const peers = directoryExperts.filter(peer => peer.id !== expert.id
     && (expert.group === null ? peer.roleKind === 'MGT' : peer.group === expert.group))
+  const canonicalPartners = CANONICAL_PARTNER_IDS
+    .filter((id) => id !== expert.id)
+    .map((id) => directoryExperts.find((entry) => entry.id === id))
+    .filter((entry): entry is ExpertRecord => entry !== undefined)
 
   return <section className="experts-page sg-profile-page" aria-label="专家">
     <header className="sg-pagehead">
@@ -226,9 +253,9 @@ export function ExpertProfileView({
             <p>同组关系来自注册表的分组字段；这不代表运行时协作，也不代表已交办任务。</p>
             <div className="sg-divider" />
             <ul className="sg-profile-list" aria-label="协作网络同事">
-              {peers.map((peer, position) => <li key={peer.id}>
-                <span>{String(position + 1).padStart(2, '0')}</span>
-                <div><strong>{peer.title}</strong><p>{`${peer.alias} · ${KIND_LABEL[peer.roleKind]}`}</p></div>
+              {peers.map((peer) => <li key={peer.id} data-collaborator-id={peer.id}>
+                <span className="expert-avatar-initial" style={AVATAR_CHAR_STYLE} aria-hidden="true">{peer.alias.slice(0, 1)}</span>
+                <div><strong>{`${peer.alias} · ${peer.title}`}</strong><p>{KIND_LABEL[peer.roleKind]}</p></div>
                 <button type="button" className="text-button" aria-label={`切换到 ${peer.alias} 的资料`}
                   onClick={() => onSelectPeer(peer.id)}>资料</button>
               </li>)}
@@ -325,7 +352,6 @@ export function ExpertProfileView({
         : null}
       <div className="sg-profile-layout">
         <div className="sg-mcp-v2">
-        <p className="sg-help" data-expert-assembly="three-part">专家三元组装：岗位 SOP 职责 + 岗位默认知识库 + 声明取用的扩展能力。三者是资料与能力声明，不等于权限授予。</p>
         <section className="expert-metrics-strip" aria-label="专家能力与实绩概览">
           <h2>能力与实绩概览</h2>
           <dl className="expert-metrics-grid">
@@ -335,9 +361,8 @@ export function ExpertProfileView({
             <div><dt>关联事项</dt><dd>{matterList?.state === 'read' ? `${String(relatedMatters.length)} 项` : '未读取'}</dd></div>
           </dl>
         </section>
-        <div className="sg-divider" />
         {presetMetric !== null && presetMetric.turns > 0
-          ? <><section className="expert-metrics-strip" aria-label="运行指标">
+          ? <section className="expert-metrics-strip" aria-label="运行指标" style={FLAT_SECTION_STYLE}>
             <h2>运行指标</h2>
             <dl className="expert-metrics-grid">
               <div><dt>运行轮次</dt><dd>{String(presetMetric.turns)}</dd></div>
@@ -346,89 +371,94 @@ export function ExpertProfileView({
               <div><dt>累计输出</dt><dd>{presetMetric.outputTokens.toLocaleString('zh-CN')}</dd></div>
               <div><dt>缓存命中</dt><dd>{presetMetric.cacheReadTokens.toLocaleString('zh-CN')}</dd></div>
             </dl>
-          </section><div className="sg-divider" /></>
+          </section>
           : null}
-        <section aria-label="负责事项与工作方式">
-          <h2>负责事项</h2>
-          <p>{expert.mission}</p>
-          {EXPERT_PRESET_BUNDLES[expert.id] !== undefined
-            ? <>
-              <div className="sg-divider" />
-              <h2>岗位 Preset 与专属垂类技能包（{EXPERT_PRESET_BUNDLES[expert.id]!.presetId}）</h2>
-              <p className="sg-help">声明取用的扩展能力（技能 / 连接器 / 内置工具）；关联技能名不等于已加载；技能 {String(coreSkillCount)} 项，其中有正文 {String(coreSkillBodyCount)} 项。</p>
-              <div className="sg-traits" aria-label="专属技能包">
-                {EXPERT_PRESET_BUNDLES[expert.id]!.coreSkills.map((sk) => {
-                  const hasBody = presetSkillHasBody(sk)
-                  return <button key={sk} type="button" className="sg-tag text-button"
-                    data-skill-body={hasBody ? 'body' : 'declaration-only'}
-                    aria-label={hasBody ? `选用专家技能 ${sk}` : `${sk} 仅声明，无正文，不能使用`}
-                    title={hasBody ? undefined : '该技能只有声明与 SOP 简报，没有可加载的正文'}
-                    disabled={onStartChat === undefined || !hasBody}
-                    onClick={() => onStartChat?.(expert, `[/skill:${sk}] ${promptText}`, EXPERT_PRESET_BUNDLES[expert.id]?.presetId, ...(selectedBoundKbIds.length === 0 ? [] : [selectedBoundKbIds]))}>{hasBody ? sk : `${sk} · 仅声明`}</button>
-                })}
-              </div>
-              <div className="sg-divider" />
-              <h2>汇总所需连接</h2>
-              {expertConnectorBindings.length === 0
-                ? <p className="sg-help">未声明外部连接；运行时只使用本次任务指定的资料与内置工具。</p>
-                : <ul className="sg-list" aria-label="汇总所需连接">
-                  {expertConnectorBindings.map((binding) => {
-                    const connected = binding.configured && binding.mountState === 'mounted'
-                    return <li key={binding.baseId} className="matter-row" data-connector-state={connected ? 'connected' : 'disconnected'}>
-                      <span className="sg-count-badge sg-count-badge-brand">{connected ? '已连' : '未连'}</span>
-                      <div><strong>{binding.name}</strong><p>{connected ? `${String(binding.toolCount ?? 0)} 个工具可用` : '尚未授权或未挂载，使用前需连接'}</p></div>
-                      {!connected && onOpenConnectorSetup !== undefined
-                        ? <button type="button" className="sg-inline-notice-action" aria-label={`去连接器处理 ${binding.name}`}
-                          onClick={() => onOpenConnectorSetup(binding.baseId)}>去连接器</button>
-                        : null}
-                    </li>
+        <section aria-label="专家三元组装边界" data-expert-assembly="three-part" style={FLAT_SECTION_STYLE}>
+          <p className="sg-help">专家三元组装边界：岗位 SOP 职责 + 岗位默认知识库（解绑不删库）+ 声明取用的扩展能力（已选择 ≠ 已加载）。</p>
+          <div data-assembly-boundary="sop" style={FLAT_SECTION_STYLE}>
+            <h2>1. 岗位 SOP 职责</h2>
+            <p>{expert.mission}</p>
+            <ul className="sg-profile-list">
+              <li><span>01</span><div><strong>先明确目标与边界</strong><p>先确认目标、约束与可用资料，再组织需要讨论的事项。</p></div></li>
+              <li><span>02</span><div><strong>让依据与取舍清晰可见</strong><p>保留关键信息来源，将假设、依据与待确认内容分开呈现。</p></div></li>
+              <li><span>03</span><div><strong>形成便于继续推进的结果</strong><p>用结论、备选方案和下一步清单组织交付内容。</p></div></li>
+            </ul>
+          </div>
+          <div data-assembly-boundary="kb" style={FLAT_SECTION_STYLE}>
+            <h2>2. 岗位默认知识库</h2>
+            <p className="sg-help">解绑不删库 · 运行时与组织授权取交集；支持按角色持续沉淀。</p>
+            {EXPERT_PRESET_BUNDLES[expert.id] !== undefined
+              ? <p className="sg-help">推荐未接入 {String(kbStateCounts.recommended_unconnected)} · 已绑定不可用 {String(kbStateCounts.bound_unavailable)} · 已绑定可查询 {String(kbStateCounts.bound_queryable)}</p>
+              : null}
+            {customIds.has(expert.id) && (customEntry?.knowledge ?? '').trim() !== ''
+              ? <p>{customEntry?.knowledge}</p>
+              : null}
+          </div>
+          <div data-assembly-boundary="ext" style={FLAT_SECTION_STYLE}>
+            <h2>3. 声明取用的扩展能力</h2>
+            <p className="sg-help">已选择 ≠ 已加载（按需加载）{EXPERT_PRESET_BUNDLES[expert.id] !== undefined ? ` · Preset ${EXPERT_PRESET_BUNDLES[expert.id]!.presetId} · 技能 ${String(coreSkillCount)} 项（有正文 ${String(coreSkillBodyCount)} 项）` : ''}</p>
+            {EXPERT_PRESET_BUNDLES[expert.id] !== undefined
+              ? <>
+                <div className="sg-traits" aria-label="专属技能包">
+                  {EXPERT_PRESET_BUNDLES[expert.id]!.coreSkills.map((sk) => {
+                    const hasBody = presetSkillHasBody(sk)
+                    return <button key={sk} type="button" className="sg-tag text-button"
+                      data-skill-body={hasBody ? 'body' : 'declaration-only'}
+                      aria-label={hasBody ? `选用专家技能 ${sk}` : `${sk} 仅声明，无正文，不能使用`}
+                      title={hasBody ? undefined : '该技能只有声明与 SOP 简报，没有可加载的正文'}
+                      disabled={onStartChat === undefined || !hasBody}
+                      onClick={() => onStartChat?.(expert, `[/skill:${sk}] ${promptText}`, EXPERT_PRESET_BUNDLES[expert.id]?.presetId, ...(selectedBoundKbIds.length === 0 ? [] : [selectedBoundKbIds]))}>{hasBody ? sk : `${sk} · 仅声明`}</button>
                   })}
-                </ul>}
-              <div className="sg-divider" />
-              <h2>岗位默认知识库</h2>
-              <p className="sg-help">推荐未接入 {String(kbStateCounts.recommended_unconnected)} · 已绑定不可用 {String(kbStateCounts.bound_unavailable)} · 已绑定可查询 {String(kbStateCounts.bound_queryable)}；解绑仅解除关联，不删除知识库。</p>
-            </>
+                </div>
+                <h3 style={{ marginTop: 12, fontSize: 'var(--sage-fs-body-sm)' }}>汇总所需连接</h3>
+                {expertConnectorBindings.length === 0
+                  ? <p className="sg-help">未声明外部连接；运行时只使用本次任务指定的资料与内置工具。</p>
+                  : <ul className="sg-list" aria-label="汇总所需连接">
+                    {expertConnectorBindings.map((binding) => {
+                      const connected = binding.configured && binding.mountState === 'mounted'
+                      return <li key={binding.baseId} className="matter-row" data-connector-state={connected ? 'connected' : 'disconnected'}>
+                        <span className="sg-count-badge sg-count-badge-brand">{connected ? '已连' : '未连'}</span>
+                        <div><strong>{binding.name}</strong><p>{connected ? `${String(binding.toolCount ?? 0)} 个工具可用` : '尚未授权或未挂载，使用前需连接'}</p></div>
+                        {!connected && onOpenConnectorSetup !== undefined
+                          ? <button type="button" className="sg-inline-notice-action" aria-label={`去连接器处理 ${binding.name}`}
+                            onClick={() => onOpenConnectorSetup(binding.baseId)}>去连接器</button>
+                          : null}
+                      </li>
+                    })}
+                  </ul>}
+              </>
+              : null}
+            {customIds.has(expert.id)
+              ? (() => {
+                  const skills = customEntry?.skills ?? []
+                  const tools = customEntry?.tools ?? []
+                  const knowledge = customEntry?.knowledge ?? ''
+                  if (skills.length === 0 && tools.length === 0 && knowledge.trim() === '') return null
+                  const runtimePolicy = customEntry === undefined ? null : resolveExpertToolPolicy({ declaredCategories: tools.map(toolCategoryOf).filter((category): category is string => category !== null) })
+                  return <>
+                    {skills.length === 0 ? null : <div className="sg-traits" aria-label="自建技能">{skills.map((sk) => <span key={sk} className="sg-tag">{sk}</span>)}</div>}
+                    {tools.length === 0 ? null : <div className="sg-traits" aria-label="工具与连接">{tools.map((tool) => <span key={tool} className="sg-tag">{tool}</span>)}</div>}
+                    <small className="sg-help">{`运行时已接入上下文：技能 ${String(skills.length)} 项${runtimePolicy === null ? '' : ` · 工具权限档「${runtimePolicy.label}」`}${knowledge.trim() === '' ? '' : ' · 知识范围已按隔离引用注入'}`}</small>
+                  </>
+                })()
+              : null}
+          </div>
+          {canonicalPartners.length > 0
+            ? <div data-collaborator-network="overview" style={FLAT_SECTION_STYLE}>
+              <h2>协作网络</h2>
+              <p className="sg-help">常驻协同专家（来自 53 席注册表）；实测交接记录请切换至「协作网络」页签查看。</p>
+              <ul className="sg-profile-list" aria-label="常驻协作专家">
+                {canonicalPartners.map((partner) => (
+                  <li key={partner.id} data-collaborator-id={partner.id}>
+                    <span className="expert-avatar-initial" style={AVATAR_CHAR_STYLE} aria-hidden="true">{partner.alias.slice(0, 1)}</span>
+                    <div><strong>{`${partner.alias} · ${partner.title}`}</strong><p>{partner.group ?? KIND_LABEL[partner.roleKind]}</p></div>
+                    <button type="button" className="text-button" aria-label={`切换到 ${partner.alias} 的资料`}
+                      onClick={() => onSelectPeer(partner.id)}>资料</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
             : null}
-          {customIds.has(expert.id)
-            ? (() => {
-                const entry = customExperts.find((item) => item.expertId === expert.id)
-                const skills = entry?.skills ?? []
-                const tools = entry?.tools ?? []
-                const knowledge = entry?.knowledge ?? ''
-                const hasAny = skills.length > 0 || tools.length > 0 || knowledge.trim() !== ''
-                const runtimePolicy = entry === undefined ? null : resolveExpertToolPolicy({ declaredCategories: tools.map(toolCategoryOf).filter((category): category is string => category !== null) })
-                return !hasAny ? null : <>
-                  {skills.length === 0 ? null : <>
-                    <div className="sg-divider" />
-                    <h2>自建技能</h2>
-                    <div className="sg-traits" aria-label="自建技能">
-                      {skills.map((sk) => <span key={sk} className="sg-tag">{sk}</span>)}
-                    </div>
-                  </>}
-                  {tools.length === 0 ? null : <>
-                    <div className="sg-divider" />
-                    <h2>工具与连接</h2>
-                    <div className="sg-traits" aria-label="工具与连接">
-                      {tools.map((tool) => <span key={tool} className="sg-tag">{tool}</span>)}
-                    </div>
-                  </>}
-                  {knowledge.trim() === '' ? null : <>
-                    <div className="sg-divider" />
-                    <h2>知识范围</h2>
-                    <p>{knowledge}</p>
-                  </>}
-                  <small className="sg-help">{`运行时已接入上下文：技能 ${String(skills.length)} 项${runtimePolicy === null ? '' : ` · 工具权限档「${runtimePolicy.label}」`}${knowledge.trim() === '' ? '' : ' · 知识范围已按隔离引用注入'}`}</small>
-                </>
-              })()
-            : null}
-          <div className="sg-divider" />
-          <h2>工作方式</h2>
-          <ul className="sg-profile-list">
-            <li><span>01</span><div><strong>先明确目标与边界</strong><p>先确认目标、约束与可用资料，再组织需要讨论的事项。</p></div></li>
-            <li><span>02</span><div><strong>让依据与取舍清晰可见</strong><p>保留关键信息来源，将假设、依据与待确认内容分开呈现。</p></div></li>
-            <li><span>03</span><div><strong>形成便于继续推进的结果</strong><p>用结论、备选方案和下一步清单组织交付内容。</p></div></li>
-          </ul>
-          <small className="sg-help">工作方式为资料页内容设计说明，实际进展以任务和交付物为准。</small>
         </section>
         {scenarioBindings.length > 0
           ? <section className="sg-card" aria-label={copy.scenarios.frequentScenariosLabel}>

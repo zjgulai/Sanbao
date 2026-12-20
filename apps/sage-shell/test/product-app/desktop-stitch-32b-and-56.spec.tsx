@@ -40,53 +40,85 @@ function setFieldValue(node: HTMLInputElement | HTMLTextAreaElement, value: stri
 }
 
 describe('Stitch 2.7 Wave 2 · app_32b_6 专家组装沙盒与 app_56 成果沉淀自动化', () => {
-  it('app_32b_6: hides design_only, exposes 3-part assembly boundaries, validates sandbox deterministically, and submits', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      json: async () => ({ state: 'saved', id: 'USR-NEW00032' }),
+  it('app_32b_6: renders 7-step V2 bar, persists draft via uiSession, runs Step 6 sandbox test, and submits at Step 7', async () => {
+    let savedUiSession: Record<string, unknown> = { draftsByMatter: { 'MAT-EXISTING': 'keep-me' }, commandRecents: [], sidebarCollapsed: false, expandedSidebarGroups: [] }
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/.sage/settings' && (init?.method ?? 'GET') === 'GET') {
+        return { ok: true, json: async () => ({ state: 'read', savedAt: '2026-12-20T00:00:00Z', families: { uiSession: savedUiSession } }) }
+      }
+      if (url === '/.sage/settings' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { patch?: Record<string, unknown> }
+        savedUiSession = { ...savedUiSession, ...(body.patch ?? {}) }
+        return { ok: true, json: async () => ({ state: 'saved', family: 'uiSession', savedAt: '2026-12-20T00:00:00Z' }) }
+      }
+      return { ok: true, json: async () => ({ state: 'saved', id: 'USR-NEW00032' }) }
     })
     vi.stubGlobal('fetch', fetchMock)
 
     const host = mount(createElement(NewExpertWizardPage, { onBack: () => {} }))
     const pageText = host.textContent ?? ''
     expect(pageText).not.toContain('design_only')
+    expect(pageText).toContain('1. 身份')
+    expect(pageText).toContain('2. 职责')
+    expect(pageText).toContain('3. 语气')
+    expect(pageText).toContain('4. 知识库')
+    expect(pageText).toContain('5. 能力组装')
+    expect(pageText).toContain('6. 测试验证')
+    expect(pageText).toContain('7. 发布')
     expect(pageText).toContain('1. 岗位 SOP 职责')
     expect(pageText).toContain('支持按角色沉淀')
     expect(pageText).toContain('已声明 ≠ 已加载')
+    expect(pageText).toContain('已自动保存本地草稿 · 断点可恢复')
 
-    // Walk straight to step 7 with empty required fields -> sandbox fails deterministically
-    for (let step = 1; step < 7; step += 1) {
+    // Jump straight to step 6 (index 5) with empty required fields -> sandbox fails deterministically
+    for (let step = 1; step < 6; step += 1) {
       act(() => { host.querySelector<HTMLButtonElement>('button[aria-label="下一步"]')!.click() })
     }
-    act(() => { host.querySelector<HTMLButtonElement>('button[aria-label="执行配置试检"]')!.click() })
-    const failedSandbox = host.querySelector('[aria-label="发布前沙盒试检"]')
+    act(() => { host.querySelector<HTMLButtonElement>('button[aria-label="发送沙箱测试"]')!.click() })
+    const failedSandbox = host.querySelector('[aria-label="沙盒测试回复"]')
     expect(failedSandbox?.textContent).toContain('沙盒试检未通过')
     expect(failedSandbox?.textContent).toContain('待补全')
+    expect(failedSandbox?.querySelector('[aria-label="规则命中回执"]')).not.toBeNull()
 
-    // Walk back to step 2 (身份与职责), fill required fields, confirm sandbox passes and submit works
-    for (let step = 7; step > 2; step -= 1) {
+    // Walk back to Step 1 (身份) & Step 2 (职责), fill required fields
+    for (let step = 6; step > 1; step -= 1) {
       act(() => { host.querySelector<HTMLButtonElement>('button[aria-label="上一步"]')!.click() })
     }
     setFieldValue(host.querySelector<HTMLInputElement>('input[aria-label="专家名称"]')!, '立夏')
     setFieldValue(host.querySelector<HTMLInputElement>('input[aria-label="岗位名称"]')!, '欧洲站定价专席')
+    act(() => { host.querySelector<HTMLButtonElement>('button[aria-label="下一步"]')!.click() })
     setFieldValue(host.querySelector<HTMLTextAreaElement>('textarea[aria-label="职责描述"]')!, '核算欧站 FBA 毛利与 VAT 价格带')
 
-    // Changing draft clears stale sandbox result until re-checked
-    expect(host.querySelector('[aria-label="发布前沙盒试检"]')).toBeNull()
+    // Unmount flushes uiSession draft; remount restores it without wiping MAT-EXISTING
+    const dispose = cleanups.pop()!
+    dispose()
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect((savedUiSession.draftsByMatter as Record<string, string>)['MAT-EXISTING']).toBe('keep-me')
+    const remounted = mount(createElement(NewExpertWizardPage, { onBack: () => {} }))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(remounted.querySelector<HTMLTextAreaElement>('textarea[aria-label="职责描述"]')?.value).toBe('核算欧站 FBA 毛利与 VAT 价格带')
 
-    for (let step = 2; step < 7; step += 1) {
-      act(() => { host.querySelector<HTMLButtonElement>('button[aria-label="下一步"]')!.click() })
+    // Step to Step 6 (测试验证) and run sandbox test
+    for (let step = 2; step < 6; step += 1) {
+      act(() => { remounted.querySelector<HTMLButtonElement>('button[aria-label="下一步"]')!.click() })
     }
-    act(() => { host.querySelector<HTMLButtonElement>('button[aria-label="执行配置试检"]')!.click() })
-    const passedSandbox = host.querySelector('[aria-label="发布前沙盒试检"]')
+    setFieldValue(remounted.querySelector<HTMLInputElement>('input[aria-label="沙盒测试输入"]')!, '核查德国站包装法宣称')
+    act(() => { remounted.querySelector<HTMLButtonElement>('button[aria-label="发送沙箱测试"]')!.click() })
+    const passedSandbox = remounted.querySelector('[aria-label="沙盒测试回复"]')
     expect(passedSandbox?.textContent).toContain('沙盒试检通过（仅本地配置校验）')
+    expect(passedSandbox?.textContent).toContain('已声明 ≠ 已加载')
+    expect(passedSandbox?.textContent).toContain('合规宣称核查规则命中')
     expect(passedSandbox?.textContent).not.toContain('待补全')
 
+    // Advance to Step 7 (发布) and submit
+    act(() => { remounted.querySelector<HTMLButtonElement>('button[aria-label="下一步"]')!.click() })
     await act(async () => {
-      host.querySelector<HTMLButtonElement>('button[aria-label="创建专家"]')!.click()
+      remounted.querySelector<HTMLButtonElement>('button[aria-label="创建专家"]')!.click()
     })
     expect(fetchMock).toHaveBeenCalledWith('/.sage/experts', expect.objectContaining({ method: 'POST' }))
-    expect(host.textContent).toContain('专家已保存到本地目录：USR-NEW00032')
-    expect(host.textContent).not.toContain('design_only')
+    expect(remounted.textContent).toContain('专家已保存到本地目录：USR-NEW00032')
+    expect(remounted.textContent).not.toContain('design_only')
   })
 
   it('app_56: promotes a deliverable card to AutomationPage with prefilled instruction, monthly default, optional threshold, and zero cost cap', () => {

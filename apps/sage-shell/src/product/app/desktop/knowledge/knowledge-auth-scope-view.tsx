@@ -27,7 +27,7 @@ const OWNERSHIP_LAYERS: readonly KnowledgeOwnershipScope[] = [
 ]
 
 function expertDisplayLabel(expertId: string, fallbackDisplay: string): string {
-  const expert = EXPERT_REGISTRY.experts.find((entry) => entry.id === expertId)
+  const expert = EXPERT_REGISTRY.experts.find((entry) => entry.id === expertId || entry.alias === expertId)
   if (expert !== undefined) return `${expert.alias} · ${expert.title}`
   return fallbackDisplay !== '' ? fallbackDisplay : expertId
 }
@@ -101,7 +101,7 @@ export function KnowledgeAuthScopeView({
   return <div className="kb-auth-view" aria-label="知识库授权范围">
     <div className="kb-auth-notice" role="region" aria-label="权限隔离规则提示">
       <p className="kb-auth-notice-text">
-        六层归属权限不向上冒：每座知识库仅归属单一层级，组织成员不会自动继承业务域或经营场景权限；命中无权查看的依据时，对话仅提示「有 N 条你无权查看的依据」，绝不透出正文片段。
+        六层归属权限不向上冒：每座知识库仅归属单一层级，组织成员不会自动继承业务域或经营场景权限；交集命中无权资料时仅提示「有 1 条你无权查看的依据」，绝不透出正文片段。
       </p>
       {bases.length > 0 && onToggleAllCitations !== undefined
         ? <button type="button" className="text-button"

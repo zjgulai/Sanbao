@@ -120,8 +120,10 @@ describe('Wave R3 · Stitch 2.7 知识授权范围(39/39b/42)、工作区撤销�
       onKnowledgeChanged,
     }))
 
-    expect(host.querySelector('.kb-engine-bar')?.textContent).toContain('Schema v4 · FTS5 + 向量 RRF')
-    expect(host.querySelector('.knowledge-wiki')?.textContent).toContain('结构感知分块')
+    expect(host.querySelector('.kb-engine-bar')?.textContent).toContain('全文与语义混合检索（离线可用）')
+    expect(host.querySelector('.kb-engine-bar')?.textContent).not.toMatch(/Schema v4|FTS5|RRF|BM25/u)
+    expect(host.querySelector('.knowledge-wiki')?.textContent).toContain('章节结构智能索引')
+    expect(host.querySelector('.knowledge-wiki')?.textContent).toContain('更新资料结构索引')
     expect(host.querySelectorAll('[data-ownership-layer]')).toHaveLength(6)
 
     // Filter down to 业务域, then back to 全部层级

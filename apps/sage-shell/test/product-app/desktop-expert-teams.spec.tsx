@@ -255,11 +255,11 @@ describe('new expert wizard (frames 32-38)', () => {
     const page = section(container, '新建专家')!
     expect(page.textContent).toContain('第 1 / 7 步')
 
-    await click(button(container, '下一步'))
     const identity = section(container, '新建专家')!
     expect(identity.querySelector('input[aria-label="专家名称"]')?.getAttribute('aria-required')).toBe('true')
     expect(identity.querySelector('input[aria-label="岗位名称"]')?.getAttribute('aria-required')).toBe('true')
-    expect(identity.querySelector('textarea[aria-label="职责描述"]')?.getAttribute('aria-required')).toBe('true')
+    await click(button(container, '下一步'))
+    expect(section(container, '新建专家')?.querySelector('textarea[aria-label="职责描述"]')?.getAttribute('aria-required')).toBe('true')
     for (let step = 2; step < 7; step += 1) await click(button(container, '下一步'))
     expect(section(container, '新建专家')?.textContent).toContain('第 7 / 7 步')
 
@@ -268,7 +268,7 @@ describe('new expert wizard (frames 32-38)', () => {
     expect(submit.getAttribute('aria-describedby')).toBe('new-expert-required-note')
     const requiredNote = section(container, '新建专家')?.querySelector('#new-expert-required-note')
     expect(requiredNote?.textContent).toContain('专家名称、岗位名称、职责描述')
-    expect(requiredNote?.textContent).toContain('身份与职责')
+    expect(requiredNote?.textContent).toContain('「身份」与「职责」')
     // 文案收口后：页头 role=status 是唯一说明，同时写清「能做什么」与「为什么不能保存」。
     const note = section(container, '新建专家')?.querySelector('[role="status"]')?.textContent ?? ''
     expect(note).toContain('走完七步')
@@ -295,9 +295,9 @@ describe('new expert wizard (frames 32-38)', () => {
     await click(button(container, '专家'))
     await click(button(container, '新建专家'))
     const page = section(container, '新建专家')!
-    await click(button(container, '下一步'))
     typeInto(page.querySelector<HTMLInputElement>('input[aria-label="专家名称"]')!, '小满')
     typeInto(page.querySelector<HTMLInputElement>('input[aria-label="岗位名称"]')!, '私域运营')
+    await click(button(container, '下一步'))
     typeInto(page.querySelector<HTMLTextAreaElement>('textarea[aria-label="职责描述"]')!, '负责社群与复购')
     for (let step = 2; step < 7; step += 1) await click(button(container, '下一步'))
     const submit = button(container, '创建专家')

@@ -91,7 +91,7 @@ describe('T-W6-02 — external base ownership and range edit', () => {
     const saved = vi.fn()
     mount({ onSaved: saved })
 
-    setValue(document.querySelector<HTMLSelectElement>('select[aria-label="资料归属"]')!, 'business_domain')
+    act(() => { document.querySelector<HTMLInputElement>('input[type="radio"][name="edit-kb-ownership"][value="business_domain"]')!.click() })
     setValue(document.querySelector<HTMLInputElement>('input[aria-label="外部文档或容器 ID"]')!, 'doc-new')
     act(() => { control('添加外部范围').click() })
     expect(document.body.textContent).toContain('已加入范围')
@@ -139,7 +139,7 @@ describe('T-W6-02 — external base ownership and range edit', () => {
     const binding = withoutRange.mcpBinding!
     mount({ base: { ...withoutRange, mcpBinding: { ...binding, sourceRange: undefined } } })
     expect(document.body.textContent).toContain('该连接尚未生成实例标识，暂不能声明资料范围')
-    setValue(document.querySelector<HTMLSelectElement>('select[aria-label="资料归属"]')!, 'company')
+    act(() => { document.querySelector<HTMLInputElement>('input[type="radio"][name="edit-kb-ownership"][value="company"]')!.click() })
     await act(async () => { control('保存归属与范围').click(); await Promise.resolve() })
     expect(posts[0]).toEqual({ kind: 'mcp-base-update', baseId: 'kb-1', ownershipScope: 'company' })
   })

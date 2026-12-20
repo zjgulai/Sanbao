@@ -16,6 +16,7 @@ const TYPE_LABEL: Record<GraphEntityType, string> = {
 
 export interface RelatedGraphEdgeRow {
   readonly edgeId: string
+  readonly otherId?: string
   readonly kind: string
   readonly other: string
 }
@@ -28,6 +29,7 @@ export function KnowledgeGraphDetailPanel({
   onReload,
   onDeleted,
   onStartAddEdge,
+  onSelectNode,
 }: {
   readonly entity: DesktopGraphEntity
   readonly facts: readonly DesktopGraphFact[]
@@ -36,6 +38,7 @@ export function KnowledgeGraphDetailPanel({
   readonly onReload: () => void
   readonly onDeleted: () => void
   readonly onStartAddEdge: (fromId: string) => void
+  readonly onSelectNode?: (nodeId: string) => void
 }): ReactNode {
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -183,15 +186,21 @@ export function KnowledgeGraphDetailPanel({
           </ul>
           : <p className="page-note">暂无事实记录。</p>}
       </>}
-    {related.length > 0
-      ? <div><h4>关联关系</h4><ul>{related.map((row) => <li key={row.edgeId}>
-        <span>{row.kind} → {row.other}</span>{' '}
-        <button type="button" className="text-button" aria-label={`解除关系 ${row.kind} ${row.other}`}
-          disabled={busy} onClick={() => removeEdge(row.edgeId)}>解除关系</button>
-      </li>)}</ul></div>
-      : null}
+    <div style={{ borderTop: '1px solid var(--sage-border-tertiary)', paddingTop: 10 }}>
+      <h4>{`关联节点 · ${String(related.length)}`}</h4>
+      {related.length > 0
+        ? <ul>{related.map((row) => <li key={row.edgeId}>
+          {row.otherId !== undefined && onSelectNode !== undefined
+            ? <button type="button" className="text-button" aria-label={`查看关联节点 ${row.other}`}
+              onClick={() => onSelectNode(row.otherId!)}>{row.kind} → {row.other}</button>
+            : <span>{row.kind} → {row.other}</span>}{' '}
+          <button type="button" className="text-button" aria-label={`解除关系 ${row.kind} ${row.other}`}
+            disabled={busy} onClick={() => removeEdge(row.edgeId)}>解除关系</button>
+        </li>)}</ul>
+        : <p className="page-note">暂无关联关系。</p>}
+    </div>
     {sources.length > 0
-      ? <div><h4>来源</h4><ul>{sources.map((source) => <li key={source}>{source}</li>)}</ul></div>
+      ? <div style={{ borderTop: '1px solid var(--sage-border-tertiary)', paddingTop: 10 }}><h4>来源</h4><ul>{sources.map((source) => <li key={source}>{source}</li>)}</ul></div>
       : null}
   </>
 }

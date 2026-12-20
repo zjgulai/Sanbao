@@ -87,10 +87,15 @@ describe('knowledge graph view (S042)', () => {
       .find((candidate) => candidate.getAttribute('aria-label')?.includes('WEEE 注册'))
     expect(node).not.toBeUndefined()
     await act(async () => { node!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(container.querySelector('.knowledge-graph-detail')?.getAttribute('data-selected-node-id')).toBe('GENT-AAAAAAAA')
+    expect(container.textContent).toContain('关联节点 · 1')
     expect(container.textContent).toContain('注册周期 4–6 周')
     expect(container.textContent).toContain('官网公告 2026-01')
     expect(container.textContent).toContain('旧口径约 8 周')
     expect(container.textContent).toContain('属于 → 德国市场')
+    // Clicking the related link in the right-hand detail panel syncs selection to the target node.
+    await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="查看关联节点 德国市场"]')!.click() })
+    expect(container.querySelector('.knowledge-graph-detail')?.getAttribute('data-selected-node-id')).toBe('GENT-BBBBBBBB')
   })
 
   it('shows the expert detail with computed collaboration links', async () => {

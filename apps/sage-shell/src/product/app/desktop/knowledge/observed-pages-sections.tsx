@@ -202,7 +202,7 @@ export function KnowledgeToolbarAndFacets({
 }): ReactNode {
   return <>
     <div className="kb-engine-bar" aria-label="知识检索引擎概览">
-      <span className="kb-engine-pill">Schema v4 · FTS5 + 向量 RRF</span>
+      <span className="kb-engine-pill">全文与语义混合检索（离线可用）</span>
       <span className="kb-engine-pill">范围：本地库 + 外部按需查询</span>
       {engineTotalCount !== null && engineEnabledCount !== null
         ? <span className="kb-engine-pill kb-engine-pill-num">{`共 ${String(engineTotalCount)} 座 · 已开启引用 ${String(engineEnabledCount)} 座`}</span>

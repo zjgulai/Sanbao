@@ -94,8 +94,8 @@ describe('T-W2-03: 39b ownership and range are physically separate', () => {
     const validateRange = vi.fn(async () => ({ state: 'verified' as const }))
     mountDialog({ validateRange })
 
-    const owner = document.querySelector<HTMLSelectElement>('select[aria-label="资料归属"]')!
-    setValue(owner, 'business_domain')
+    const ownerRadio = document.querySelector<HTMLInputElement>('input[type="radio"][name="mcp-kb-ownership"][value="business_domain"]')!
+    act(() => { ownerRadio.click() })
     act(() => { (document.querySelector<HTMLInputElement>('input[aria-label="指定文档或容器"]')!).click() })
     expect(control('确认创建外部知识库').disabled).toBe(true)
     expect(document.body.textContent).toContain('至少填写一个外部文档或容器 ID')
@@ -127,16 +127,25 @@ describe('T-W2-03: 39b ownership and range are physically separate', () => {
     })
   })
 
-  it('selects a resource-tree node without inventing a successful tree read', async () => {
+  it('multi-selects resource-tree nodes in Mode A and exposes 640px/14px modal geometry', async () => {
     const readResourceTree = vi.fn(async () => ({
       state: 'read' as const,
-      nodes: [{ externalId: 'doc-policy', label: '政策文档', isDynamicContainer: false }],
+      nodes: [
+        { externalId: 'doc-policy', label: '政策文档', isDynamicContainer: false },
+        { externalId: 'dir-epr', label: 'EPR 目录', isDynamicContainer: true },
+      ],
     }))
     mountDialog({ readResourceTree })
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(dialog.getAttribute('data-modal-size')).toBe('640')
+    expect(dialog.style.borderRadius).toBe('14px')
     act(() => { (document.querySelector<HTMLInputElement>('input[aria-label="指定文档或容器"]')!).click() })
     await act(async () => { control('从资源树选择').click(); await Promise.resolve() })
     expect(readResourceTree).toHaveBeenCalledWith(CONNECTION_ID)
-    await act(async () => { control('选择资源 政策文档').click(); await Promise.resolve() })
-    expect(document.querySelector('ul[aria-label="已选外部范围"]')?.textContent).toContain('政策文档')
+    act(() => { document.querySelector<HTMLInputElement>('input[type="checkbox"][aria-label="选择资源 政策文档"]')!.click() })
+    act(() => { document.querySelector<HTMLInputElement>('input[type="checkbox"][aria-label="选择资源 EPR 目录"]')!.click() })
+    const selectedText = document.querySelector('ul[aria-label="已选外部范围"]')?.textContent ?? ''
+    expect(selectedText).toContain('政策文档')
+    expect(selectedText).toContain('EPR 目录')
   })
 })
