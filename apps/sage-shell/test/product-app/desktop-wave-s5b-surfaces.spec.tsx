@@ -181,9 +181,9 @@ describe('Wave S5B Pillar 1: Extensions parity & C9 jargon removal', () => {
 
     await click(container.querySelector('button[aria-label="卸载"]'))
     const impact = container.querySelector('[aria-label="卸载影响面"]')
-    expect(impact?.textContent).toContain('受影响知识库')
+    expect(impact?.textContent).toContain('受影响的知识库')
     expect(impact?.textContent).toContain('Amazon 广告投放库')
-    expect(impact?.textContent).toContain('远端业务资料不受影响 · 修改将在重启后生效')
+    expect(impact?.textContent).toContain('远端业务资料不受影响，已生成的任务成果与本地知识快照保留；修改将在重启后生效。')
   })
 
   it('renders pending-restart banner (without status role), 6 connector categories, pinned saved connections, and truth badges', async () => {
