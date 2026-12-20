@@ -128,6 +128,7 @@ export const SAGE_V2_SHELL_CSS: string = `
 .sage-desktop .sg-dialog.automation-dialog { box-sizing: border-box; width: min(580px, calc(100vw - 32px)); max-width: 580px; max-height: calc(100dvh - 48px); display: flex; flex-direction: column; overflow: hidden; }
 .sage-desktop .sg-dialog.automation-dialog:not(.deliverable-auto-modal) { overflow-y: auto; }
 .sage-desktop .deliverable-auto-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; }
+.sage-desktop .sage-side-chat-drawer { position: fixed; top: 0; right: 0; bottom: 0; left: auto; width: min(400px, 100vw); z-index: 40; box-sizing: border-box; }
 @media (max-width: 1100px) {
   .sage-desktop .session-page[data-rail="open"] .artifact-rail { position: fixed; top: 42px; right: 0; bottom: 0; z-index: 38; background: var(--sage-surface); border-left: 1px solid var(--sage-border); }
 }
