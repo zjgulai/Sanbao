@@ -27764,6 +27764,47 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0699",
+      "title": "ADR-0699 · Wave F2：94 项内置净室技能按需装载与 53 席 SOP 记忆织入、A06 计划驱动有界并发 Fan-out 及主发送幂等去重与启动孤儿对账",
+      "status": "accepted（2026-12-20）",
+      "date": "2026-12-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Materialize all 94 builtin clean-room SKILL.md files into $SAGE_ROOT/harness/skills/ across runtime and packaging flows, enforce strict declared/selected != loaded on-demand SKILL.md body injection with A07 load receipts, weave 53-seat (MGT-001..003 and AGT-001..050) DutySlot SOPs, 16b workspace rules, and 71 long-term memory with physical prompt stripping when [本次不用] (excludeMemoryForTurn) is active, and project honest extension states (已启用 / 待重启生效 / 已卸载).",
+          "constraints": [
+            "never inject unselected or uninvoked SKILL.md bodies eagerly or retain stub not-loaded placeholder copy",
+            "physically strip 71 long-term memory segments from outbound LLM prompts whenever excludeMemoryForTurn is set"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Drive Host execution directly from A06 user-edited plan steps, constraints, and assigned experts, execute independent multi-expert Fan-out branches with bounded concurrency (concurrency = 3) via Promise.allSettled and per-branch AbortController isolation, and dynamically recompute the runtime tools and knowledge intersection (organization policy ∩ expert declared capabilities ∩ selected library scope) on expert switch with c07-ledger audit logging.",
+          "constraints": [
+            "cap parallel multi-expert Fan-out at concurrency = 3 with independent single-branch pause/cancel and failure isolation",
+            "refresh active LLM tool whitelists and append a c07-ledger audit record whenever the active expert or library boundary changes"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Enforce persistent and concurrent in-flight idempotent deduplication on main send via x-sage-client-request-id (backed by pre-bind session-channel durability) so duplicate requests trigger zero duplicate LLM calls or credit reservations, and run post-root-gate startup orphan dispatch reconciliation converging pre-boot read-only turns to interrupted and dispatches with unknown external side effects to timeout_unknown (结果待核对) without automatic resend.",
+          "constraints": [
+            "guarantee zero duplicate LLM calls and zero double credit reservation or deduction for identical x-sage-client-request-id values",
+            "never auto-resend pre-boot orphan dispatches with unknown external side effects; converge them deterministically to timeout_unknown"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Preserve 106/106 route authority conservation (zero new IPC or HTTP endpoints), keep apps/sage-shell/src/main/index.ts <= 1460 lines, keep 2026-11-26 frozen manifests, packaging-sage/product.json, and apps/sage-shell/DESIGN.md untouched, enforce D-78 clean-room hygiene using synthetic identifiers such as SYN0000101 and dynamic paths, and authorize calibrating the wave-m1 desktop-bundle.js regression ceiling up to <= 3,240,000 B (under the 3,600,000 B formal cap) if minor renderer state or copy fixes add small bytes.",
+          "constraints": [
+            "keep 106/106 route authority denominator unchanged and apps/sage-shell/src/main/index.ts <= 1460 lines",
+            "maintain zero D-78 clean-room forbidden terms, zero real retail item codes, and zero machine user absolute paths across sources and docs",
+            "keep desktop-bundle.js <= 3,240,000 B regression ceiling and well below the 3,600,000 B hard cap"
+          ]
+        }
+      ]
     }
   ]
 }
