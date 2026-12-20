@@ -171,7 +171,8 @@ describe('Wave S4A: core workbenches (automation detail, split inbox, billing no
     act(() => {
       dom.querySelector<HTMLButtonElement>('button[aria-label="忽略并看下一项 DE_Q1_BOM_v2.xlsx 到件核对"]')!.click()
     })
-    expect(dom.textContent).toContain('全部待决定事项已清零')
+    expect(dom.textContent).toContain('今日待拍板已清零')
+    expect(dom.textContent).toContain('已为你节省约')
     act(() => {
       dom.querySelector<HTMLButtonElement>('button[aria-label="恢复已忽略项"]')!.click()
     })
