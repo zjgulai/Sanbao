@@ -965,6 +965,9 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
 
       try {
         await cdp.waitFor(readinessPredicates.join(' && '), 8_000)
+        if (DRAWER_CODES.has(screen.code) || MODAL_CODES.has(screen.code)) {
+          await cdp.evalJson('Promise.race([Promise.all((document.getAnimations ? document.getAnimations({ subtree: true }) : []).map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 800))]).then(() => true)')
+        }
       } catch (err) {
         screenErrors.push(`ready-timeout: ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
       }

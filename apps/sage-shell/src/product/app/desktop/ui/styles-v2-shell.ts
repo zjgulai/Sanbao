@@ -63,7 +63,8 @@ export const SAGE_V2_SHELL_CSS: string = `
 .sage-desktop .enterprise-tabs { display: flex; align-items: center; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--sage-divider-hairline); flex-wrap: wrap; }
 .sage-desktop .enterprise-tab { padding: 6px 12px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-muted); font-size: var(--sage-fs-body-sm); font-weight: 500; }
 .sage-desktop .enterprise-tab[aria-selected="true"] { background: var(--sage-overlay); color: var(--sage-ink); border-color: var(--sage-ink); font-weight: 600; }
-.sage-desktop .topup-confirm-modal { width: min(460px, calc(100vw - 32px)); border-radius: 14px; }
+.sage-desktop .topup-confirm-modal { width: min(460px, calc(100vw - 32px)); max-width: 460px; border-radius: 14px; }
+.sage-desktop .sg-dialog.sg-confirm-dialog { width: min(460px, calc(100vw - 32px)); max-width: 460px; }
 .sage-desktop .sidebar-credits-num { font-variant-numeric: tabular-nums; }
 .sage-desktop .usage-metric-val-pct { font-variant-numeric: tabular-nums; font-size: var(--sage-fs-xs); color: var(--sage-faint); }
 .sage-desktop .deliverables-scope-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--sage-divider-hairline); }
