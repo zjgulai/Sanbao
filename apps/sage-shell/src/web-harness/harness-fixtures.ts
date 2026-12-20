@@ -29,6 +29,10 @@ import {
   M5_MARKET_V2_PLUGIN_PAGE,
   M5_MARKET_V2_SOURCES,
 } from './harness-scenario-presets-m5.js'
+import {
+  M61_MARKET_V2_5_OFFICIAL_PLUGIN_PAGE,
+  M61_MARKET_V2_5_OFFICIAL_SOURCES,
+} from './harness-scenario-presets-m61.js'
 import { buildScenarioWireState, createScenarioSseResponse } from './harness-sse-scenarios.js'
 import type { HarnessColorMode, HarnessThemeStyle, HarnessUrlState } from './url-state.js'
 
@@ -152,7 +156,9 @@ export function createHarnessFixtureStore(options: {
             families: {
               general: savedGeneralSettings,
               accessibility: { textScale: urlState.scale },
-              onboarding: savedOnboardingSettings,
+              onboarding: urlState.scenario === 'm61-02-onboarding'
+                ? { ...savedOnboardingSettings, completed: false, step: 3 }
+                : savedOnboardingSettings,
               shortcuts: { bindings: savedShortcutsBindings },
               usage: savedUsageSettings,
               notifications: savedNotificationsSettings,
@@ -372,11 +378,16 @@ export function createHarnessFixtureStore(options: {
             ? jsonResponse(M5_EXTENSIONS_CACHED_RESPONSE)
             : jsonResponse(M5_EXTENSIONS_UNAVAILABLE_RESPONSE, 503)
         }
-        if (urlState.scenario === 'm5-a16b-uninstall-impact') {
+        if (urlState.scenario === 'm5-a16b-uninstall-impact'
+          || urlState.scenario === 'm61-a14-ext-plugins'
+          || urlState.scenario === 'm61-a16-ext-plugin-drawer'
+          || urlState.scenario === 'm61-98-e2-dark-plugin-drawer') {
           return jsonResponse(M5_EXTENSIONS_CACHED_RESPONSE)
         }
         const omitBrowserSkill = urlState.scenario === 'm5-a20b-market-install-toast'
           || urlState.scenario === 'm5-a21b-drawer-install-inline'
+          || urlState.scenario === 'm61-a20-ext-market-plugins'
+          || urlState.scenario === 'm61-a21-ext-market-drawer'
         return jsonResponse({
           state: 'read',
           capturedAt: FIXED_HARNESS_ISO,
@@ -401,7 +412,11 @@ export function createHarnessFixtureStore(options: {
             return jsonResponse(M5_MARKET_INSTALL_FAILED_STATUS)
           }
           return jsonResponse(
-            urlState.scenario === 'm5-a14c-ext-refresh-failed' || urlState.scenario === 'm5-a16b-uninstall-impact'
+            urlState.scenario === 'm5-a14c-ext-refresh-failed'
+              || urlState.scenario === 'm5-a16b-uninstall-impact'
+              || urlState.scenario === 'm61-a14-ext-plugins'
+              || urlState.scenario === 'm61-a16-ext-plugin-drawer'
+              || urlState.scenario === 'm61-98-e2-dark-plugin-drawer'
               ? M5_EXTENSIONS_INSTALL_STATUS
               : { state: 'read', job: null, installs: [] },
           )
@@ -425,11 +440,15 @@ export function createHarnessFixtureStore(options: {
 
       if (path === '/.sage/extensions/catalog') {
         if (url.searchParams.get('v') === '2') {
-          if (url.searchParams.get('mode') === 'sources') return jsonResponse(M5_MARKET_V2_SOURCES)
+          const isFiveOfficial = urlState.scenario === 'm61-a20-ext-market-plugins'
+            || urlState.scenario === 'm61-a21-ext-market-drawer'
+          if (url.searchParams.get('mode') === 'sources') {
+            return jsonResponse(isFiveOfficial ? M61_MARKET_V2_5_OFFICIAL_SOURCES : M5_MARKET_V2_SOURCES)
+          }
           if (urlState.scenario === 'm5-a01p-market-prelaunch') {
             return jsonResponse({ ...M5_MARKET_V2_PLUGIN_PAGE, items: [], total: 0 })
           }
-          return jsonResponse(M5_MARKET_V2_PLUGIN_PAGE)
+          return jsonResponse(isFiveOfficial ? M61_MARKET_V2_5_OFFICIAL_PLUGIN_PAGE : M5_MARKET_V2_PLUGIN_PAGE)
         }
         return jsonResponse({
           state: 'read',

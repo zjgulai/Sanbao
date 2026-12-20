@@ -101,10 +101,61 @@ html, body, #sage-desktop-root {
   max-width: none;
   pointer-events: none;
 }
-.sage-wh-canvas > .sage-desktop {
+.sage-wh-canvas > .sage-desktop:not(.sage-wh-overlay-host) {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
+}
+.sage-wh-overlay-host {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background: transparent;
+}
+.sage-wh-overlay-host .sg-dialog-backdrop,
+.sage-wh-overlay-host .sg-toast {
+  pointer-events: auto;
+}
+.sage-wh-intake-portal {
+  margin: 12px 0;
+}
+.s83-matrix {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  overflow: auto;
+  background: var(--sage-canvas);
+  color: var(--sage-ink);
+}
+.s83-matrix-main {
+  width: min(960px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.s83-matrix-head {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.s83-matrix-head h1 {
+  margin: 0;
+  font-size: var(--sage-fs-title, 20px);
+}
+.s83-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 820px) {
+  .s83-matrix-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .sage-wh-stage {
   flex: 1 1 auto;

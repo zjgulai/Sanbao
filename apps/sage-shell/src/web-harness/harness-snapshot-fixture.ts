@@ -1,5 +1,6 @@
 import { buildScenarioWireState } from './harness-sse-scenarios.js'
 import { M4_DIAGNOSTICS_FIXTURE, M4_ENTERPRISE_ACCOUNTS, M4_TOOLS_CATALOG_FIXTURE } from './harness-scenario-presets-m4.js'
+import { M61_HOME_INACTIVE_SCENARIOS, M61_NOTIFICATIONS_FIXTURE } from './harness-scenario-presets-m61.js'
 import type { HarnessUrlState } from './url-state.js'
 
 export const FIXED_HARNESS_ISO = '2026-12-19T00:00:00.000Z'
@@ -31,8 +32,11 @@ export function buildDesktopStateEnvelope(options: {
       retryable: true,
     },
     capability: { observed: true, agentPresets: [{ id: 'amazon-ops', state: 'enabled' }] },
-    onboarding: { state: 'read', completed: true },
-    activeContext: urlState.scenario === '03b-credential-guide' || urlState.scenario === '03c-home-sage' || urlState.scenario === 'ds1-a3-first-account-modal'
+    onboarding: { state: 'read', completed: urlState.scenario !== 'm61-02-onboarding' },
+    activeContext: urlState.scenario === '03b-credential-guide'
+      || urlState.scenario === '03c-home-sage'
+      || urlState.scenario === 'ds1-a3-first-account-modal'
+      || M61_HOME_INACTIVE_SCENARIOS.has(urlState.scenario)
       ? { state: 'inactive', contextGeneration: 3 }
       : {
           state: 'active',
@@ -228,7 +232,9 @@ export function buildDesktopStateEnvelope(options: {
       updatedAt: FIXED_HARNESS_ISO,
       alerts: [],
     },
-    notifications: { state: 'read', unread: 1, items: [] },
+    notifications: urlState.scenario === 'm61-61-notifications'
+      ? M61_NOTIFICATIONS_FIXTURE
+      : { state: 'read', unread: 1, items: [] },
     automation: {
       state: 'read',
       schedulerState: 'running',

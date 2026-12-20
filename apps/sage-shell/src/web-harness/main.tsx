@@ -13,6 +13,8 @@ import { createHarnessFixtureStore } from './harness-fixtures.js'
 import { H2_EXCEL_DIFF_REVIEW_FIXTURE } from './harness-scenario-presets-h2.js'
 import { M5_EXCEL_DIFF_REVIEW_FIXTURE } from './harness-scenario-presets-m5.js'
 import { scheduleM5ScenarioAutoDrive } from './harness-m5-autodrive.js'
+import { scheduleM61ScenarioAutoDrive } from './harness-m61-autodrive.js'
+import { renderM61HarnessSurface } from './harness-m61-surfaces.js'
 import { HARNESS_STYLES_CSS } from './harness-styles.js'
 import { installHarnessTransport } from './harness-transport.js'
 import {
@@ -187,8 +189,8 @@ function HarnessShell(): ReactNode {
         }
       }
       timers.push(setTimeout(poll, 40))
-    } else {
-      scheduleM5ScenarioAutoDrive(urlState.scenario, timers)
+    } else if (!scheduleM5ScenarioAutoDrive(urlState.scenario, timers)) {
+      scheduleM61ScenarioAutoDrive(urlState.scenario, timers)
     }
     return () => {
       for (const timer of timers) clearTimeout(timer)
@@ -216,17 +218,8 @@ function HarnessShell(): ReactNode {
   const h1PageProps = {
     ...(m4InitialPane !== undefined ? { initialSettingsPane: m4InitialPane } : {}),
     ...(urlState.scenario === '81-enterprise-offboarding' ? { initialSettingsPane: 'enterprise-offboarding' as const } : {}),
-    ...(urlState.scenario === '68b-appearance-switched' ? { initialSettingsPane: 'appearance' as const } : {}),
-    ...(urlState.scenario === '01b-startup-gate'
-      ? {
-          startupSecurityGate: {
-            code: 'non-empty-unbound-dir' as const,
-            rootPath: '~/Library/Application Support/Sage',
-            onConfirmBind: () => undefined,
-            onPickEmptyDir: () => undefined,
-            onExit: () => undefined,
-          },
-        }
+    ...(urlState.scenario === '68b-appearance-switched' || urlState.scenario === 'm61-68-settings-appearance'
+      ? { initialSettingsPane: 'appearance' as const }
       : {}),
   }
 
@@ -245,13 +238,14 @@ function HarnessShell(): ReactNode {
         </div>
       )
     }
-    return (
+    return renderM61HarnessSurface(
+      urlState.scenario,
       <DesktopPage
         key={desktopKey}
         initialPage={urlState.page}
         onPageChange={handleDesktopPageChange}
         {...h1PageProps}
-      />
+      />,
     )
   }
 
