@@ -224,8 +224,8 @@ export const M5_KNOWLEDGE_GRAPH_FIXTURE = {
 } as const
 
 export const M5_EXPERT_KB_BINDINGS = [
-  { expertId: 'AGT-043', baseId: 'kb-eu-rules', serverName: null, displayName: '欧盟站合规准则库', role: 'primary', enabled: true, origin: 'manual', configured: true },
-  { expertId: 'AGT-022', baseId: 'kb-scn-1', serverName: null, displayName: '旺季推广定价场景库', role: 'primary', enabled: true, origin: 'manual', configured: true },
+  { expertId: 'AGT-043', baseId: 'kb-eu-rules', serverName: null, displayName: '欧盟站合规准则库', role: 'primary', enabled: true, origin: 'user', configured: true },
+  { expertId: 'AGT-022', baseId: 'kb-scn-1', serverName: null, displayName: '旺季推广定价场景库', role: 'primary', enabled: true, origin: 'user', configured: true },
 ] as const
 
 export function buildM5ScenarioWireState(scenarioId: M5ScenarioId): HarnessScenarioWireOverrides {
@@ -281,7 +281,7 @@ export function buildM5ScenarioWireState(scenarioId: M5ScenarioId): HarnessScena
           {
             itemId: 'matter:m5-48-accept-2', matterRef: 'matter:m5-48-accept-2', title: '验收德语五点卖点安全改写稿',
             workspaceRef: 'workspace:demo', workspaceTitle: '德国站新品项目工作区', partition: 'acceptance',
-            triggers: [{ kind: 'acceptance', ref: 'trig-m5-48-2', count: 1 }], acceptanceCandidateCount: 1,
+            triggers: [{ kind: 'pending-inputs', ref: 'trig-m5-48-2', count: 1 }], acceptanceCandidateCount: 1,
             lifecycle: 'active', updatedAt: AT_1, pinned: false, unread: false,
           },
         ],
