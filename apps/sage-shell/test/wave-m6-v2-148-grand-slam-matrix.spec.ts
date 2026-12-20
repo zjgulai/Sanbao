@@ -761,6 +761,8 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
     let swept = 0
 
     for (const scenario of HARNESS_SCENARIO_IDS) {
+      await cdp.send('Page.navigate', { url: 'about:blank' })
+      await cdp.waitFor('window.location.href === "about:blank"', 2_000)
       await cdp.send('Page.navigate', {
         url: `${baseUrl}/?hud=hidden&mode=fixture&theme=fashion-editorial&colorMode=light&scenario=${encodeURIComponent(scenario)}`,
       })
@@ -908,6 +910,9 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
         colorMode: screen.colorMode,
         scale: screen.scale,
       })
+      // Reset document first so prior screen's autodrive timers/popovers cannot leak across screens.
+      await cdp.send('Page.navigate', { url: 'about:blank' })
+      await cdp.waitFor('window.location.href === "about:blank"', 2_000)
       // Keep viewport out of top-level URL so Emulation.setDeviceMetricsOverride drives real viewport geometry.
       await cdp.send('Page.navigate', {
         url: `${baseUrl}/?${params.toString()}`,
@@ -935,9 +940,11 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
           `Array.from(document.querySelectorAll(${JSON.stringify(DETAIL_DRAWER_CODES.has(screen.code) ? DETAIL_DRAWER_SELECTOR : '.sage-side-chat-drawer')})).some((el) => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0; })`,
         )
       }
+      const modalRoleSelector = screen.code === '82' ? '[role="dialog"], [role="alertdialog"]' : '[role="dialog"]'
+      const modalAllowedRoles = screen.code === '82' ? ['dialog', 'alertdialog'] : ['dialog']
       if (MODAL_CODES.has(screen.code)) {
         readinessPredicates.push(
-          `Array.from(document.querySelectorAll(${JSON.stringify(`${MODAL_SELECTOR}, [role="dialog"]`)})).some((el) => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return el.getAttribute("role") === "dialog" && cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0; })`,
+          `Array.from(document.querySelectorAll(${JSON.stringify(`${MODAL_SELECTOR}, ${modalRoleSelector}`)})).some((el) => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return ${JSON.stringify(modalAllowedRoles)}.includes(el.getAttribute("role") || "") && cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0; })`,
         )
       }
       if (screen.code === '21') {
@@ -1015,8 +1022,8 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
           const drawerEl = Array.from(document.querySelectorAll(drawerSel)).find(isVisible) || null;
           const drawerCs = drawerEl ? getComputedStyle(drawerEl) : null;
           const drawerR = drawerEl ? drawerEl.getBoundingClientRect() : null;
-          const modalCandidates = Array.from(document.querySelectorAll(${JSON.stringify(`${MODAL_SELECTOR}, [role="dialog"]`)}))
-            .filter((el) => el.getAttribute('role') === 'dialog' && isVisible(el))
+          const modalCandidates = Array.from(document.querySelectorAll(${JSON.stringify(`${MODAL_SELECTOR}, ${modalRoleSelector}`)}))
+            .filter((el) => ${JSON.stringify(modalAllowedRoles)}.includes(el.getAttribute('role') || '') && isVisible(el))
             .filter((el) => !el.matches('.sage-side-chat-drawer, .composer-advanced-popover, .small-menu, .settings-nav-panel, .wf-detail-drawer, .plugin-drawer, .connector-drawer, .inbox-channels-drawer'));
           const modalEl = modalCandidates.find((el) => el.matches(${JSON.stringify(MODAL_SELECTOR)})) || modalCandidates[0] || null;
           const modalCs = modalEl ? getComputedStyle(modalEl) : null;
