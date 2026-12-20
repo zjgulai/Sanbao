@@ -27805,6 +27805,47 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0700",
+      "title": "ADR-0700 · Wave F3：云端五路商务账本真消费、多计费主体持久化与回退韧性及 Store 报价/取消/验收/申诉核心闭环",
+      "status": "accepted（2026-12-21）",
+      "date": "2026-12-21",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Propagate X-Billing-Account end-to-end across all 5 desktop commerce ledger endpoints (/api/desktop/{billing,subscriptions,usage,orders,orders/<uuid>}) and account-bound Store endpoints, replace brittle exact() DTO rejection with forward-compatible account_context and additive field parsing, preserve cached balance snapshots on HTTP 429 (Retry-After) while rendering '—' when uncached (never fake 0), normalize https://store.sagegogo.com to https://sagegogo.com for REST calls to prevent 301 header/body drop (keeping loopback test hosts intact), and wire real A13 and 25b ledger consumption.",
+          "constraints": [
+            "never render a fabricated 0 balance on HTTP 429 or uncached ledger states; preserve cached snapshot or render '—'",
+            "send X-Billing-Account consistently across all 5 desktop billing endpoints and normalize store.sagegogo.com REST origin without breaking localhost/127.0.0.1 loopback tests"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Persist multi-billing-account selection (activeBillingAccountId, initialAccountConfirmed) across DS1-A2..A5c, A13, 25, and A05 without filtering out enterprise accounts, automatically fall back to the personal account with a [知道了] dismissible fallbackNotice when a selected enterprise account is disabled or expired, drive dynamic Store workflow catalog from GET /api/desktop/store/workflows with disk snapshot caching (DS1-B2a / DS1-B2b), wire [登记需求] via POST /api/desktop/store/signups and store-signups.v1 online/offline idempotent queue, and enforce the open-website enterprise/store section allowlist with explicit UI error surfacing.",
+          "constraints": [
+            "never silently discard enterprise billing accounts or drop fallbackNotice before explicit user dismissal",
+            "persist store-signups.v1 idempotently across online and offline demand registration attempts"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Generalize store-quote across user-sentiment-analysis, content-review, and catalog workflows while sending strictly Sage-2.0 store_web.py allowed payload keys (deferring /api/desktop/store/files multipart image upload to Wave F4 TKT-F4-02), wire running /cancel (A07b partial delivery settlement and unreviewed hold release), wire delivery /accept (A08 / 55 closing the appeal window with can_appeal: false), and enforce the A09 / A10b 1000-character appeal limit ('其他' requiring reason) with appealing / appeal_approved / appeal_rejected tri-state timeline projection.",
+          "constraints": [
+            "never send unallowed payload keys to store-quote that would trigger 400 INVALID_REQUEST in Sage-2.0 store_web.py",
+            "keep /api/desktop/store/files multipart binary upload isolated to Wave F4 TKT-F4-02 and enforce <= 1000 characters on store-appeal"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Conserve 106/106 sage-route-authority routes (zero new routes) and preserve exact cloud-commerce-session-service.ts rootEligibility.admit, sameLease, and openExternal literal guards, keep frozen 2026-11-26-billing-accounts-*.json manifests, packaging-sage/product.json, and apps/sage-shell/DESIGN.md byte-identical, enforce src/main/index.ts <= 1460 lines and client-readout-parsers.ts <= 620 lines with zero D-78 clean-room or machine user path violations, and authorize calibrating the wave-m1 desktop-bundle.js regression ceiling up to <= 3,240,000 B (under the 3.60 MB formal cap).",
+          "constraints": [
+            "keep 106/106 route authority denominator unchanged, src/main/index.ts <= 1460 lines, and client-readout-parsers.ts <= 620 lines",
+            "maintain zero byte changes to frozen 2026-11-26 manifests, product.json, and DESIGN.md, and zero D-78 clean-room or machine user path hits",
+            "keep desktop-bundle.js <= 3,240,000 B regression ceiling and below the 3,600,000 B formal cap"
+          ]
+        }
+      ]
     }
   ]
 }
