@@ -9,7 +9,7 @@ import { FormField } from '../ui/form-field.js'
 import { Button } from '../ui/button.js'
 import { PageHeader } from '../ui/page-header.js'
 
-/** 32/32b: reserved key inside existing `uiSession.draftsByMatter` (zero localStorage, zero new routes). */
+/** 32/32b: reserved key inside existing `uiSession.draftsByMatter` (no browser storage, zero new routes). */
 export const WIZARD_DRAFT_STORAGE_KEY = '__sage_new_expert_wizard_draft__'
 const MAX_DRAFT_RECORD_KEYS = 16
 const MAX_DRAFT_VALUE_CHARS = 8_000
@@ -553,7 +553,7 @@ export function NewExpertWizardPage({
     }, 120)
   }, [persistDraftNow])
 
-  // Load persisted draft & existing draftsByMatter keys from settings uiSession slot (zero localStorage).
+  // Load persisted draft & existing draftsByMatter keys from settings uiSession slot (no browser storage).
   useEffect(() => {
     mountedRef.current = true
     if (typeof fetch === 'function') {
