@@ -122,7 +122,7 @@ export function scheduleM5ScenarioAutoDrive(
           return false
         }
         const installBtn = document.querySelector<HTMLButtonElement>('button[aria-label="安装 BrowserSkill"]')
-        if (installBtn === null) return false
+        if (installBtn === null || installBtn.disabled) return false
         installBtn.click()
         return true
       })
@@ -151,7 +151,7 @@ export function scheduleM5ScenarioAutoDrive(
           return false
         }
         const drawerInstallBtn = document.querySelector<HTMLButtonElement>('button[aria-label="抽屉安装 BrowserSkill"]')
-        if (drawerInstallBtn === null) return false
+        if (drawerInstallBtn === null || drawerInstallBtn.disabled) return false
         drawerInstallBtn.click()
         return true
       }, 25)
