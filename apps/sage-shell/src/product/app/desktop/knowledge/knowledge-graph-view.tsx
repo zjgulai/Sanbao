@@ -186,7 +186,7 @@ export function KnowledgeGraphView(): ReactNode {
         .map((edge) => {
           const otherId = edge.fromId === entity.entityId ? edge.toId : edge.fromId
           const other = entityById.get(otherId)
-          return { edgeId: edge.edgeId, kind: EDGE_LABEL[edge.kind], other: other?.title ?? otherId }
+          return { edgeId: edge.edgeId, otherId, kind: EDGE_LABEL[edge.kind], other: other?.title ?? otherId }
         })
       const sources = [...new Set(facts.map((fact) => fact.source).filter((s): s is string => s !== null))]
       return { kind: 'business' as const, entity, facts, related, sources }
@@ -196,7 +196,7 @@ export function KnowledgeGraphView(): ReactNode {
       .map((edge) => {
         const otherId = edge.fromId === node.nodeId ? edge.toId : edge.fromId
         const other = graph.expertNodes.find((candidate) => candidate.nodeId === otherId)
-        return { kind: COMPUTED_LABEL[edge.kind], other: other?.alias ?? otherId, count: edge.count }
+        return { otherId, kind: COMPUTED_LABEL[edge.kind], other: other?.alias ?? otherId, count: edge.count }
       })
     return { kind: 'expert' as const, node, links }
   }, [selected, graph, entityById, expertCollab])
@@ -228,6 +228,21 @@ export function KnowledgeGraphView(): ReactNode {
   const viewH = Math.round(H / zoom)
   const viewX = Math.round((W - viewW) / 2)
   const viewY = Math.round((H - viewH) / 2)
+
+  const selectedNodeId = selectedDetail === null
+    ? ''
+    : selectedDetail.kind === 'business'
+      ? selectedDetail.entity.entityId
+      : selectedDetail.node.nodeId
+  const focusNodeById = (targetId: string) => {
+    const entity = entityById.get(targetId)
+    if (entity !== undefined) {
+      setSelected({ family: 'business', entity })
+      return
+    }
+    const expert = graph.expertNodes.find((candidate) => candidate.nodeId === targetId)
+    if (expert !== undefined) setSelected({ family: 'expert', node: expert })
+  }
 
   return <section className="knowledge-graph" aria-label="知识图谱">
     <div className="knowledge-graph-toolbar">
@@ -364,22 +379,25 @@ export function KnowledgeGraphView(): ReactNode {
               x1={from.x} y1={from.y} x2={to.x} y2={to.y}
               className={isHandoff ? 'kg-edge kg-edge-handoff' : 'kg-edge kg-edge-collab'} />
           })}
-          {placed.filter((node) => node.family === 'business' ? visibleIds.has(node.id) : true).map((node) => (
-            <g key={node.id} className="kg-node" role="button" tabIndex={0}
+          {placed.filter((node) => node.family === 'business' ? visibleIds.has(node.id) : true).map((node) => {
+            const isSelected = selected?.family === node.family && (selected.family === 'business' ? selected.entity.entityId === node.id : selected.node.nodeId === node.id)
+            return <g key={node.id} className="kg-node" role="button" tabIndex={0}
+              aria-pressed={isSelected}
+              data-node-id={node.id}
               aria-label={`${node.label}（${node.sub}）`}
               onClick={() => pickNode(node)}
-              onKeyDown={(event) => { if (event.key === 'Enter') pickNode(node) }}>
+              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pickNode(node) } }}>
               <circle cx={node.x} cy={node.y} r={node.family === 'expert' ? 13 : 17}
-                className={`kg-node-circle kg-node-${node.family === 'expert' ? 'expert' : node.type}${node.status === 'superseded' ? ' kg-node-superseded' : ''}${selected?.family === node.family && (selected.family === 'business' ? selected.entity.entityId === node.id : selected.node.nodeId === node.id) ? ' kg-node-selected' : ''}`} />
+                className={`kg-node-circle kg-node-${node.family === 'expert' ? 'expert' : node.type}${node.status === 'superseded' ? ' kg-node-superseded' : ''}${isSelected ? ' kg-node-selected' : ''}`} />
               <text x={node.x} y={node.y + (node.family === 'expert' ? 4 : 5)} className="kg-node-label" textAnchor="middle">
                 {node.family === 'expert' ? node.label.slice(0, 2) : node.label.slice(0, 4)}
               </text>
               <text x={node.x} y={node.y + 30} className="kg-node-sub" textAnchor="middle">{node.label.length > 8 ? `${node.label.slice(0, 8)}…` : node.label}</text>
             </g>
-          ))}
+          })}
         </svg>
       </div>
-      <aside className="knowledge-graph-detail" aria-label="实体详情">
+      <aside className="knowledge-graph-detail" aria-label="实体详情" data-selected-node-id={selectedNodeId}>
         {selectedDetail === null
           ? <p className="page-note">选择一个实体查看事实、来源与关联任务。</p>
           : selectedDetail.kind === 'business'
@@ -391,6 +409,7 @@ export function KnowledgeGraphView(): ReactNode {
               sources={selectedDetail.sources}
               onReload={load}
               onDeleted={() => setSelected(null)}
+              onSelectNode={focusNodeById}
               onStartAddEdge={(fromId) => {
                 setEdgeFromId(fromId)
                 const other = graph.entities.find((item) => item.entityId !== fromId)?.entityId ?? ''
@@ -402,9 +421,17 @@ export function KnowledgeGraphView(): ReactNode {
               <h3>{selectedDetail.node.alias}</h3>
               <p className="kg-detail-meta">{selectedDetail.node.title} · {selectedDetail.node.origin === 'builtin' ? '内置专家' : '自建专家'}</p>
               <p className="page-note">专家节点由注册表与自建目录物化；协作关系按 flow runs 与审核报告在 90 天窗口内读时计算。</p>
-              {selectedDetail.links.length > 0
-                ? <div><h4>协作关系</h4><ul>{selectedDetail.links.map((row, index) => <li key={index}>{row.kind} → {row.other}{row.count > 1 ? `（${row.count} 次）` : ''}</li>)}</ul></div>
-                : <p className="page-note">90 天内暂无协作记录。</p>}
+              <div style={{ borderTop: '1px solid var(--sage-border-tertiary)', paddingTop: 10 }}>
+                <h4>{`关联节点 · ${String(selectedDetail.links.length)}`}</h4>
+                {selectedDetail.links.length > 0
+                  ? <ul>{selectedDetail.links.map((row, index) => <li key={index}>
+                    <button type="button" className="text-button" aria-label={`查看关联节点 ${row.other}`}
+                      onClick={() => focusNodeById(row.otherId)}>
+                      {row.kind} → {row.other}{row.count > 1 ? `（${row.count} 次）` : ''}
+                    </button>
+                  </li>)}</ul>
+                  : <p className="page-note">90 天内暂无协作记录。</p>}
+              </div>
             </>}
       </aside>
     </div>

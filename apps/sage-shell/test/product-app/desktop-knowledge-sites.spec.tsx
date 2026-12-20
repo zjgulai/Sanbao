@@ -129,7 +129,7 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     }))
     await click(control(container, '知识中心'))
     const page = section(container, '知识中心')
-    const wiki = page.querySelector('[aria-label="仓库 Wiki"]')
+    const wiki = page.querySelector('[aria-label="章节结构智能索引"]')
     expect(wiki).not.toBeNull()
     expect(wiki?.textContent).toContain('欧洲仓')
     expect(wiki?.textContent).toContain('已生成')
@@ -137,8 +137,8 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(wiki?.textContent).toContain('美东仓')
     expect(wiki?.textContent).toContain('未生成')
     // E2E-12 (A07): each workspace offers only an explicit on-demand scan trigger (never auto-scans on read).
-    expect(wiki?.querySelector('[aria-label="重新生成 Wiki 欧洲仓"]')).not.toBeNull()
-    expect(wiki?.querySelector('[aria-label="生成 Wiki 美东仓"]')).not.toBeNull()
+    expect(wiki?.querySelector('[aria-label="更新资料结构索引 欧洲仓"]')).not.toBeNull()
+    expect(wiki?.querySelector('[aria-label="更新资料结构索引 美东仓"]')).not.toBeNull()
     // The empty bases StatePanel still renders beside the wiki section.
     expect(page.textContent).toContain('还没有知识库')
   })

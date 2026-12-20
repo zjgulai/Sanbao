@@ -422,14 +422,15 @@ describe('Wave S5B Pillar 3: Expert sandbox context & real KPI / collaboration g
     expect(report.checks[2]?.detail).toContain('当前尚未挂载可用连接器')
 
     const wizard = await mount(createElement(NewExpertWizardPage, { readoutKnowledge: READOUT_KB }))
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       await click(wizard.querySelector('button[aria-label="下一步"]'))
     }
-    setInputValue(wizard.querySelector<HTMLInputElement>('input[aria-label="沙盒试跑示例问题"]')!, '核查德国包装法')
-    await click(wizard.querySelector('button[aria-label="本地试跑装配预览"]'))
-    const preview = wizard.querySelector('[aria-label="本地装配预览结果"]')
-    expect(preview?.textContent).toContain('仅本地装配试检，不触发模型推理或远端调用')
+    setInputValue(wizard.querySelector<HTMLInputElement>('input[aria-label="沙盒测试输入"]')!, '核查德国包装法')
+    await click(wizard.querySelector('button[aria-label="发送沙箱测试"]'))
+    const preview = wizard.querySelector('[aria-label="沙盒测试回复"]')
+    expect(preview?.textContent).toContain('仅本地确定性校验')
     expect(preview?.textContent).toContain('核查德国包装法')
+    expect(preview?.textContent).toContain('已声明 ≠ 已加载')
   })
 
   it('renders ExpertProfileView real KPI overview, related matters, and live 90-day collaboration edges from /.sage/knowledge/graph', async () => {
@@ -498,6 +499,16 @@ describe('Wave S5B Pillar 3: Expert sandbox context & real KPI / collaboration g
       onOpenMatter,
       onCustomExpertsChanged: () => undefined,
     }))
+
+    const assembly = container.querySelector('[data-expert-assembly="three-part"]')!
+    expect(assembly.textContent).toContain('解绑不删库')
+    expect(assembly.textContent).toContain('已选择 ≠ 已加载')
+    const partners = container.querySelector('[data-collaborator-network="overview"]')!
+    expect(partners.textContent).toContain('律衡')
+    expect(partners.textContent).toContain('听澜')
+    expect(partners.textContent).toContain('译境')
+    expect(partners.textContent).toContain('知量')
+    expect(container.querySelector('[data-redacted-count]')).toBeNull()
 
     const kpi = container.querySelector('[aria-label="专家能力与实绩概览"]')!
     expect(kpi.textContent).toContain('关联事项')

@@ -1,9 +1,12 @@
 /**
- * MKB-09 (ADR-0588): Dialog to create an external MCP-backed knowledge base (`kind: 'mcp-base-create'`)
- * without modifying the 800-line `observed-pages.tsx` file beyond a single mount point.
+ * MKB-09 (ADR-0588) + Wave M5 (Stitch 2.7 `39b`): 640px/14px modal to create an external
+ * MCP-backed knowledge base (`kind: 'mcp-base-create'`) with orthogonal 2A six-layer single-select
+ * ownership, 2B range mode (Mode A enumerable tree multi-select / Mode B manual container ID +
+ * server verify), 5-state validation badges, and non-retroactive expansion notice.
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 
+import { nonEmpty } from '../../../../base/non-empty.js'
 import { createDesktopKnowledgeBase } from '../client/client.js'
 import { readDesktopResourceTree, validateDesktopExternalRange } from '../client/external-governance.js'
 import type { ExternalSourceRange, KnowledgeOwnershipScope } from '../../../../domain/evo-contracts.js'
@@ -13,9 +16,13 @@ import {
   type DesktopMcpServer,
 } from '../extensions/mcp-actions.js'
 import { Icon } from '../ui/icons.js'
-import { Modal } from '../ui/dialog.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { WideKnowledgeModal } from './knowledge-wide-modal.js'
+import {
+  OWNERSHIP_OPTIONS,
+  RANGE_VALIDATION_LABELS as VALIDATION_LABELS,
+} from './knowledge-scope-copy.js'
 
 export interface McpKbWorkspaceOption {
   readonly workspaceId: string
@@ -37,10 +44,75 @@ export type ExternalResourceTreeRead =
   | { readonly state: 'read'; readonly nodes: readonly ExternalResourceNode[] }
   | { readonly state: 'unavailable'; readonly reason: string }
 
-import {
-  OWNERSHIP_OPTIONS,
-  RANGE_VALIDATION_LABELS as VALIDATION_LABELS,
-} from './knowledge-scope-copy.js'
+const VALIDATION_STATES = ['pending', 'verified', 'inaccessible', 'unsupported', 'stale'] as const
+
+const SECTION_RULE_STYLE: CSSProperties = {
+  borderTop: '1px solid var(--sage-border-tertiary)',
+  paddingTop: 12,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+}
+
+const RADIO_PILL_ROW_STYLE: CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 8,
+  border: 0,
+  margin: 0,
+  padding: 0,
+}
+
+function radioPillStyle(active: boolean): CSSProperties {
+  return {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
+    padding: '5px 10px',
+    borderRadius: 999,
+    border: active ? '1px solid var(--sage-primary)' : '1px solid var(--sage-border-tertiary)',
+    background: active ? 'var(--sage-overlay)' : 'var(--sage-surface)',
+    color: active ? 'var(--sage-ink)' : 'var(--sage-muted)',
+    fontSize: 'var(--sage-fs-sm)',
+    cursor: 'pointer',
+  }
+}
+
+export function validationBadgeStyle(
+  state: ExternalSourceRange['validationState'],
+  active: boolean,
+): CSSProperties {
+  if (!active) {
+    return {
+      display: 'inline-flex',
+      alignItems: 'center',
+      padding: '3px 9px',
+      borderRadius: 999,
+      border: '1px solid var(--sage-border-tertiary)',
+      background: 'var(--sage-surface)',
+      color: 'var(--sage-muted)',
+      fontSize: 'var(--sage-fs-xs)',
+    }
+  }
+  const palette = state === 'verified'
+    ? { bg: 'var(--sage-success-soft)', fg: 'var(--sage-success)', bd: 'var(--sage-success)' }
+    : state === 'inaccessible' || state === 'stale'
+      ? { bg: 'var(--sage-danger-soft)', fg: 'var(--sage-danger)', bd: 'var(--sage-danger)' }
+      : state === 'unsupported'
+        ? { bg: 'var(--sage-warning-soft)', fg: 'var(--sage-warning)', bd: 'var(--sage-warning)' }
+        : { bg: 'var(--sage-overlay)', fg: 'var(--sage-ink)', bd: 'var(--sage-ink)' }
+  return {
+    display: 'inline-flex',
+    alignItems: 'center',
+    padding: '3px 9px',
+    borderRadius: 999,
+    border: `1px solid ${palette.bd}`,
+    background: palette.bg,
+    color: palette.fg,
+    fontSize: 'var(--sage-fs-xs)',
+    fontWeight: 600,
+  }
+}
 
 export function CreateMcpKnowledgeDialog({
   workspaces,
@@ -136,9 +208,20 @@ export function CreateMcpKnowledgeDialog({
                   ? '指定范围尚未通过服务端校验；请先校验或改用整个连接。'
                   : null
 
+  const toggleTreeNode = (node: ExternalResourceNode): void => {
+    const exists = containerRefs.some((ref) => ref.externalId === node.externalId)
+    const next = exists
+      ? containerRefs.filter((ref) => ref.externalId !== node.externalId)
+      : [...containerRefs, { externalId: node.externalId, label: node.label, isDynamicContainer: node.isDynamicContainer }]
+    setContainerRefs(next)
+    setValidationState('pending')
+    setRangeReason(null)
+    setRangeNotice(exists ? `已移除「${node.label}」，请重新校验范围。` : `已加入「${node.label}」；可继续多选后点「校验范围」。`)
+  }
+
   const addExternalRef = (): void => {
     const externalId = externalIdDraft.trim()
-    if (externalId === '') { setRangeNotice('请填写外部文档或容器 ID。'); return }
+    if (!nonEmpty(externalId)) { setRangeNotice('请填写外部文档或容器 ID。'); return }
     if (containerRefs.some((ref) => ref.externalId === externalId)) { setRangeNotice('这个外部 ID 已在范围里。'); return }
     setContainerRefs([...containerRefs, { externalId, isDynamicContainer: dynamicDraft }])
     setExternalIdDraft('')
@@ -213,12 +296,13 @@ export function CreateMcpKnowledgeDialog({
     })
   }
 
-  return <Modal onClose={onClose} closeOnBackdrop={false} closeOnEsc={!busy}
-    label={copy.knowledge.createMcpButton} className="knowledge-dialog"
-    backdropClassName="settings-modal-backdrop"
-    initialFocus='input[aria-label="外部知识库名称"]'>
+  return <WideKnowledgeModal onClose={onClose} closeOnBackdrop={false} closeOnEsc={!busy}
+    label={copy.knowledge.createMcpButton} initialFocus='input[aria-label="外部知识库名称"]'>
     <header className="knowledge-dialog-header">
-      <strong>{copy.knowledge.createMcpButton}</strong>
+      <div>
+        <strong>{copy.knowledge.createMcpButton}</strong>
+        <p className="page-note">动态容器 · 按需查询，不自动同步；未知文档数统一显示「未知」。</p>
+      </div>
       <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}>
         <Icon name="close" size={16} />
       </button>
@@ -231,7 +315,7 @@ export function CreateMcpKnowledgeDialog({
           ? <button type="button" className="text-button" onClick={() => { onClose(); onOpenConnectors() }}>前往连接器配置</button>
           : null}
       </div>
-      : <label className="mcp-field">绑定外部连接器
+      : <label className="mcp-field">1. 绑定已有稳定连接实例
         <select className="sg-select" aria-label="选择连接" value={selectedServer}
           onChange={(event) => {
             const nextServer = event.target.value
@@ -254,57 +338,82 @@ export function CreateMcpKnowledgeDialog({
         onChange={(event) => { setNameEdited(true); setName(event.target.value) }} />
     </label>
 
-    <p className="kb-modal-section-kicker">2A · 资料归属（六层单选 · 权限不向上冒）</p>
-    <label className="mcp-field">资料归属
-      <select className="sg-select" aria-label="资料归属" value={ownershipScope}
-        onChange={(event) => setOwnershipScope(event.target.value as KnowledgeOwnershipScope)}>
-        {OWNERSHIP_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
-    </label>
+    <div style={SECTION_RULE_STYLE}>
+      <p className="kb-modal-section-kicker">2A · 资料归属（六层单选 · 权限不向上冒）</p>
+      <fieldset role="radiogroup" aria-label="资料归属" style={RADIO_PILL_ROW_STYLE}>
+        {OWNERSHIP_OPTIONS.map((option) => {
+          const active = ownershipScope === option.value
+          return <label key={option.value} style={radioPillStyle(active)} data-ownership-option={option.value}>
+            <input type="radio" name="mcp-kb-ownership" value={option.value} aria-label={`资料归属 ${option.label}`}
+              checked={active} onChange={() => setOwnershipScope(option.value)} />
+            <span>{option.label}</span>
+          </label>
+        })}
+      </fieldset>
+      <p className="page-note">六层归属互斥单选，权限不向上冒；Sage 知识包（官方只读）仅提供定稿只读知识。</p>
+    </div>
 
-    <p className="kb-modal-section-kicker">2B · 外部资料范围（与归属正交）</p>
-    <fieldset className="knowledge-scope" aria-label="资料范围">
-      <label><input type="radio" name="mcp-kb-range" aria-label="整个连接" checked={rangeMode === 'entire_connection'}
-        onChange={() => { setRangeMode('entire_connection'); setRangeReason(null); setRangeNotice('') }} />整个连接</label>
-      <label><input type="radio" name="mcp-kb-range" aria-label="指定文档或容器" checked={rangeMode === 'scoped_containers'}
-        onChange={() => { setRangeMode('scoped_containers'); setRangeReason(null); setRangeNotice('') }} />指定文档或容器</label>
-    </fieldset>
+    <div style={SECTION_RULE_STYLE}>
+      <p className="kb-modal-section-kicker">2B · 外部资料范围（与归属正交）</p>
+      <fieldset className="knowledge-scope" aria-label="资料范围">
+        <label><input type="radio" name="mcp-kb-range" aria-label="整个连接" checked={rangeMode === 'entire_connection'}
+          onChange={() => { setRangeMode('entire_connection'); setRangeReason(null); setRangeNotice('') }} />整个连接</label>
+        <label><input type="radio" name="mcp-kb-range" aria-label="指定文档或容器" checked={rangeMode === 'scoped_containers'}
+          onChange={() => { setRangeMode('scoped_containers'); setRangeReason(null); setRangeNotice('') }} />指定文档或容器</label>
+      </fieldset>
+      {rangeMode === 'entire_connection'
+        ? <p className="page-note">修改范围差异确认：若将范围从「指定文档或容器」扩大为「整个连接」，仅对后续新发起任务生效，扩大范围不影响进行中任务。</p>
+        : null}
+    </div>
 
     {rangeMode === 'scoped_containers'
-      ? <div className="usage-card" aria-label="指定外部范围">
-        <p className="page-note">从资源树选择，或手动填写稳定的外部文档/容器 ID。动态容器按需查询，不自动同步。</p>
-        <div className="page-tools">
-          <button type="button" className="text-button" aria-label="从资源树选择" onClick={openResourceTree}>从资源树选择</button>
-          <input className="sg-field" aria-label="外部文档或容器 ID" placeholder="外部稳定 ID" value={externalIdDraft}
-            onChange={(event) => setExternalIdDraft(event.currentTarget.value)} />
-          <label className="sg-checkbox">
-            <input type="checkbox" aria-label="动态容器" checked={dynamicDraft}
-              onChange={(event) => setDynamicDraft(event.currentTarget.checked)} />
-            <span className="sg-checkbox-box" /><span className="sg-checkbox-label">动态容器</span>
-          </label>
-          <button type="button" className="text-button" aria-label="添加外部范围" onClick={addExternalRef}>添加</button>
+      ? <div aria-label="指定外部范围" style={SECTION_RULE_STYLE}>
+        <div data-range-input-mode="tree" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div className="page-tools">
+            <strong style={{ fontSize: 'var(--sage-fs-body-sm)' }}>模式 A · 资源树多选</strong>
+            <button type="button" className="text-button" aria-label="从资源树选择" onClick={openResourceTree}>
+              {treeOpen ? '刷新资源树' : '从资源树选择'}
+            </button>
+          </div>
+          {treeOpen
+            ? treeState === null
+              ? <p className="page-note" role="status">正在读取资源树…</p>
+              : treeState.state === 'unavailable'
+                ? <p className="page-note" data-reason={treeState.reason}>
+                  {`${explainRefusal('资源树暂不可用', treeState.reason)} 请改用模式 B 手动填写容器 ID，或改用「整个连接」。`}
+                </p>
+                : <ul className="settings-list" aria-label="资源树">
+                  {treeState.nodes.map((node) => {
+                    const checked = containerRefs.some((ref) => ref.externalId === node.externalId)
+                    return <li key={node.externalId} className="settings-observed-row">
+                      <label className="settings-row-text" style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                        <input type="checkbox" aria-label={`选择资源 ${node.label}`} checked={checked}
+                          onChange={() => toggleTreeNode(node)} />
+                        <span>
+                          <strong>{node.label}</strong>
+                          <small>{` ${node.externalId}${node.isDynamicContainer ? ' · 动态容器' : ''}`}</small>
+                        </span>
+                      </label>
+                    </li>
+                  })}
+                </ul>
+            : <p className="page-note">连接器支持目录枚举时，可多选动态容器或文档。</p>}
         </div>
-        {treeOpen
-          ? treeState === null
-            ? <p className="page-note" role="status">正在读取资源树…</p>
-            : treeState.state === 'unavailable'
-              ? <p className="page-note" data-reason={treeState.reason}>
-                {`${explainRefusal('资源树暂不可用', treeState.reason)} 可继续手动填写外部 ID，或改用「整个连接」。`}
-              </p>
-              : <ul className="settings-list" aria-label="资源树">
-                {treeState.nodes.map((node) => <li key={node.externalId} className="settings-observed-row">
-                  <span className="settings-row-text"><strong>{node.label}</strong><small>{node.externalId}{node.isDynamicContainer ? ' · 动态容器' : ''}</small></span>
-                  <button type="button" className="text-button" aria-label={`选择资源 ${node.label}`}
-                    onClick={() => {
-                      setContainerRefs([...containerRefs.filter((ref) => ref.externalId !== node.externalId), {
-                        externalId: node.externalId, label: node.label, isDynamicContainer: node.isDynamicContainer,
-                      }])
-                      setValidationState('pending')
-                      setTreeOpen(false)
-                    }}>选择</button>
-                </li>)}
-              </ul>
-          : null}
+
+        <div data-range-input-mode="manual" style={SECTION_RULE_STYLE}>
+          <strong style={{ fontSize: 'var(--sage-fs-body-sm)' }}>模式 B · 手动输入容器 ID（不支持浏览时降级）</strong>
+          <div className="page-tools">
+            <input className="sg-field" aria-label="外部文档或容器 ID" placeholder="外部稳定 ID" value={externalIdDraft}
+              onChange={(event) => setExternalIdDraft(event.currentTarget.value)} />
+            <label className="sg-checkbox">
+              <input type="checkbox" aria-label="动态容器" checked={dynamicDraft}
+                onChange={(event) => setDynamicDraft(event.currentTarget.checked)} />
+              <span className="sg-checkbox-box" /><span className="sg-checkbox-label">动态容器</span>
+            </label>
+            <button type="button" className="text-button" aria-label="添加外部范围" onClick={addExternalRef}>添加</button>
+          </div>
+        </div>
+
         {containerRefs.length > 0
           ? <ul className="settings-list" aria-label="已选外部范围">
             {containerRefs.map((ref) => <li key={ref.externalId} className="settings-observed-row">
@@ -314,9 +423,12 @@ export function CreateMcpKnowledgeDialog({
             </li>)}
           </ul>
           : null}
-        <div className="kb-validation-states" role="group" aria-label="范围五态校验契约">
-          {(['pending', 'verified', 'inaccessible', 'unsupported', 'stale'] as const).map((state) => (
-            <span key={state} className="kb-validation-pill" data-validation-option={state} data-active={validationState === state ? 'true' : 'false'}>
+
+        <div className="kb-validation-states" role="group" aria-label="范围五态校验契约" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {VALIDATION_STATES.map((state) => (
+            <span key={state} className="kb-validation-pill" data-validation-option={state}
+              data-active={validationState === state ? 'true' : 'false'}
+              style={validationBadgeStyle(state, validationState === state)}>
               {VALIDATION_LABELS[state]}
             </span>
           ))}
@@ -342,7 +454,7 @@ export function CreateMcpKnowledgeDialog({
       </div>
       : null}
 
-    <fieldset className="knowledge-scope" aria-label="外部知识库生效范围">
+    <fieldset className="knowledge-scope" aria-label="外部知识库生效范围" style={{ borderTop: '1px solid var(--sage-border-tertiary)', paddingTop: 12 }}>
       <label><input type="radio" name="mcp-kb-scope" aria-label="用户" checked={scope === 'user'}
         onChange={() => setScope('user')} />用户</label>
       <label><input type="radio" name="mcp-kb-scope" aria-label="工作区" checked={scope === 'workspace'}
@@ -370,7 +482,7 @@ export function CreateMcpKnowledgeDialog({
       : null}
 
     <label className="mcp-field">检索使用规程（可选）
-      <textarea className="sg-field sg-field-multiline" aria-label="检索使用规程" rows={3} value={usageProtocol}
+      <textarea className="sg-field sg-field-multiline" aria-label="检索使用规程" rows={2} value={usageProtocol}
         placeholder="留空将使用对应连接器的默认检索规程"
         onChange={(event) => setUsageProtocol(event.target.value)} />
     </label>
@@ -388,5 +500,5 @@ export function CreateMcpKnowledgeDialog({
       <button type="button" className="primary-button" aria-label="确认创建外部知识库" disabled={blocked !== null}
         title={blocked ?? undefined} onClick={submit}>创建外部知识库</button>
     </footer>
-  </Modal>
+  </WideKnowledgeModal>
 }

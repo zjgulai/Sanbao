@@ -10,7 +10,7 @@ const WIKI_STATUS_LABEL: Record<string, string> = {
   failed: '生成失败',
 }
 
-/** A07 / E2E-12: on-demand bounded Repo Wiki list + inline documentation drawer. */
+/** A07 / E2E-12: on-demand bounded section-structure smart index + inline documentation drawer. */
 export function RepoWikiSection({ projects, onGenerated }: {
   readonly projects: readonly DesktopRepoWikiProject[]
   readonly onGenerated?: (() => void) | undefined
@@ -37,24 +37,24 @@ export function RepoWikiSection({ projects, onGenerated }: {
     if (outcome.ok) {
       setOverrideByWorkspace((prev) => ({ ...prev, [project.workspaceId]: outcome.project }))
       if (outcome.state === 'generated') {
-        setNotice(`已为「${project.title}」生成 Repo Wiki（${String(outcome.project.pageCount)} 页 · ${String(outcome.project.cardCount)} 张卡）。`)
+        setNotice(`已为「${project.title}」更新资料结构索引（${String(outcome.project.pageCount)} 页 · ${String(outcome.project.cardCount)} 张卡）。`)
         setOpenWorkspaceId(project.workspaceId)
         setActivePageKind('overview')
       } else {
-        setNotice(explainRefusal('生成失败', outcome.code ?? 'repo-wiki-root-invalid'))
+        setNotice(explainRefusal('更新失败', outcome.code ?? 'repo-wiki-root-invalid'))
       }
       onGenerated?.()
       return
     }
-    setNotice(explainRefusal('仓库 Wiki 生成未完成', outcome.code))
+    setNotice(explainRefusal('资料结构索引更新未完成', outcome.code))
   }
 
-  return <section className="usage-card knowledge-wiki" aria-label="仓库 Wiki">
+  return <section className="usage-card knowledge-wiki" aria-label="章节结构智能索引">
     <header className="automation-runs-head">
-      <h2 className="knowledge-wiki-title">仓库 Wiki</h2>
-      <span className="sage-tone-badge" data-tone="neutral">结构感知分块 · 按需只读扫描</span>
+      <h2 className="knowledge-wiki-title">章节结构智能索引</h2>
+      <span className="sage-tone-badge" data-tone="neutral">按标题层级智能分段 · 按需只读扫描</span>
     </header>
-    <p className="page-note">按工作区按需只读扫描生成；严禁读路径自动扫盘，跳过依赖目录与符号链接。</p>
+    <p className="page-note">按工作区按需只读扫描生成；严禁读路径自动扫盘，跳过依赖目录与符号链接；离线时自动切换本地关键词检索。</p>
     {notice !== '' ? <p className="page-note" role="status">{notice}</p> : null}
     <ul className="knowledge-wiki-list">
       {resolvedProjects.map((project) => {
@@ -78,14 +78,14 @@ export function RepoWikiSection({ projects, onGenerated }: {
           </div>
           <div className="page-tools">
             <button type="button" className="text-button"
-              aria-label={`${project.status === 'ungenerated' ? '生成 Wiki' : '重新生成 Wiki'} ${project.title}`}
+              aria-label={`更新资料结构索引 ${project.title}`}
               disabled={busyWorkspaceId !== null}
               onClick={() => void triggerGenerate(project)}>
-              {busy ? '正在生成…' : project.status === 'ungenerated' ? '生成 Wiki' : '重新生成'}
+              {busy ? '正在更新…' : '更新资料结构索引'}
             </button>
             {hasPages
               ? <button type="button" className="text-button"
-                aria-label={`查看 Wiki 文档 ${project.title}`}
+                aria-label={`查看结构索引文档 ${project.title}`}
                 onClick={() => {
                   if (openWorkspaceId === project.workspaceId) setOpenWorkspaceId(null)
                   else { setOpenWorkspaceId(project.workspaceId); setActivePageKind(project.pages![0]!.kind) }
@@ -98,13 +98,13 @@ export function RepoWikiSection({ projects, onGenerated }: {
       })}
     </ul>
     {openProject !== null && openProject.pages !== undefined && openProject.pages.length > 0
-      ? <div className="usage-card knowledge-wiki-drawer" role="region" aria-label={`Repo Wiki 阅读 ${openProject.title}`}>
+      ? <div className="usage-card knowledge-wiki-drawer" role="region" aria-label={`资料结构索引阅读 ${openProject.title}`}>
         <header className="automation-runs-head">
-          <h3>{`${openProject.title} · Repo Wiki`}</h3>
-          <button type="button" className="text-button" aria-label={`关闭 Wiki 文档 ${openProject.title}`}
+          <h3>{`${openProject.title} · 章节结构智能索引`}</h3>
+          <button type="button" className="text-button" aria-label={`关闭资料结构索引 ${openProject.title}`}
             onClick={() => setOpenWorkspaceId(null)}>关闭</button>
         </header>
-        <div className="page-tabs" role="tablist" aria-label="Wiki 页面" onKeyDown={handleTablistKeyDown}>
+        <div className="page-tabs" role="tablist" aria-label="结构索引页面" onKeyDown={handleTablistKeyDown}>
           {openProject.pages.map((page) => <button key={page.kind} type="button" role="tab"
             id={`repo-wiki-tab-${page.kind}`}
             aria-controls="repo-wiki-page-panel"
