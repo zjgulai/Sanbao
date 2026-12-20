@@ -29,7 +29,7 @@ export function buildDesktopStateEnvelope(options: {
     },
     capability: { observed: true, agentPresets: [{ id: 'amazon-ops', state: 'enabled' }] },
     onboarding: { state: 'read', completed: true },
-    activeContext: urlState.scenario === '03b-credential-guide'
+    activeContext: urlState.scenario === '03b-credential-guide' || urlState.scenario === '03c-home-sage'
       ? { state: 'inactive', contextGeneration: 3 }
       : {
           state: 'active',
@@ -134,7 +134,11 @@ export function buildDesktopStateEnvelope(options: {
       records: scenario.transcript.length,
       unapplied: 0,
       turnProcess: { durationMs: 820, endedAt: 1766102464000, iterations: 1, fileWrites: [] },
-      contextUsage: { pressureTokens: 14200, contextWindow: 128000 },
+      contextUsage: urlState.scenario === 'a13-context-warning-75'
+        ? { pressureTokens: 78000, contextWindow: 100000 }
+        : urlState.scenario === '65-topup-credits-modal'
+          ? { pressureTokens: 82000, contextWindow: 100000 }
+          : { pressureTokens: 14200, contextWindow: 128000 },
       paused: false,
       pending: [],
       queue: { state: 'read', occurrences: [], reason: null },
@@ -158,6 +162,31 @@ export function buildDesktopStateEnvelope(options: {
     sessionApprovals: scenario.sessionApprovals,
     sessionClarifications: { state: 'read', pending: [], deferred: [], receipts: [], code: null },
     toolResults: scenario.toolResults,
+    ...(urlState.scenario === '25b-usage-context-popover' || urlState.scenario === 'a13-context-warning-75' || urlState.scenario === '25-updater-ready-account'
+      ? {
+          runMonitor: {
+            state: 'read',
+            steps: { state: 'idle', lastTurnEnd: 'completed', observedRecords: 4, reason: null },
+            budget: {
+              state: 'read',
+              reason: 'local-estimate',
+              consumed: {
+                state: 'read',
+                at: FIXED_HARNESS_ISO,
+                tokens: { uncachedInputTokens: 4280, outputTokens: 1120, cacheReadTokens: 18600, cacheWriteTokens: 640 },
+              },
+            },
+            device: { state: 'read', reason: 'local-device' },
+            background: { state: 'idle', reason: 'local-host' },
+            context: {
+              state: 'read',
+              reason: 'local-context',
+              at: FIXED_HARNESS_ISO,
+              breakdown: { systemTokens: 14000, toolsTokens: 12000, messageTokens: 52000 },
+            },
+          },
+        }
+      : {}),
     usage: scenario.usage ?? { state: 'read', plan: { remaining: 820, total: 1000 }, resources: { remaining: 140, total: 200 }, readAt: FIXED_HARNESS_ISO },
     usageTokens: scenario.usageTokens ?? { state: 'read', pressureTokens: 14200, contextWindow: 128000, readAt: FIXED_HARNESS_ISO },
     localTokenLimits: {
@@ -245,6 +274,17 @@ export function buildDesktopStateEnvelope(options: {
         manifestSha256Short: 'fa0da963',
         manifestVerified: true,
         dataRoot: '/sandbox/sage-web-harness',
+        ...(urlState.scenario === '25-updater-ready-account'
+          ? {
+              updater: {
+                state: 'downloaded',
+                currentVersion: '0.2.11',
+                availableVersion: '0.2.12',
+                downloadPercent: 100,
+                message: '新版本 v0.2.12 已下载就绪，重启后完成安装。',
+              },
+            }
+          : {}),
       },
     },
   }

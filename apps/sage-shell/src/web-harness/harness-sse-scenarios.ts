@@ -10,6 +10,13 @@ import {
   H2_SCENARIO_META,
   H2_STREAM_FRAMES,
 } from './harness-scenario-presets-h2.js'
+import {
+  buildM2ScenarioWireState,
+  M2_SCENARIO_IDS,
+  M2_SCENARIO_META,
+  M2_STREAM_FRAMES,
+  type M2ScenarioId,
+} from './harness-scenario-presets-m2.js'
 import type { HarnessScenarioId } from './url-state.js'
 
 export interface HarnessScenarioMeta {
@@ -31,11 +38,13 @@ export const HARNESS_SCENARIOS: readonly HarnessScenarioMeta[] = [
   { id: 's83-honest-errors', label: '09 · 83 断连只读与异常诊断', defaultPage: '新任务', summary: 'streamBroken + replyError 诚实异常与可重试恢复' },
   ...H1_SCENARIO_META,
   ...H2_SCENARIO_META,
+  ...M2_SCENARIO_META,
 ]
 
 const STREAM_FRAMES_BY_SCENARIO: Readonly<Record<HarnessScenarioId, readonly Record<string, unknown>[]>> = {
   ...H1_STREAM_FRAMES,
   ...H2_STREAM_FRAMES,
+  ...M2_STREAM_FRAMES,
   'streaming-chat': [
     { reasoning: '正在检索德国站点 90 天退货记录与头程材积基准，避免经验值估算。', block: 0 },
     { event: 'tool', callId: 'call-calc-01', name: 'gross_margin_breakeven_roas', state: 'running' },
@@ -154,6 +163,9 @@ export function buildScenarioWireState(
       sessionApprovals: { state: 'read', pending: [], lapsed: [], receipts: [], activeGrants: [], code: null },
       suggestions: ['继续核对合规阈值', '导出只读摘要'],
     }
+  }
+  if ((M2_SCENARIO_IDS as readonly string[]).includes(scenarioId)) {
+    return buildM2ScenarioWireState(scenarioId as M2ScenarioId)
   }
   const h2 = buildH2ScenarioWireState(scenarioId, streamingSettled)
   if (h2 !== null) return h2

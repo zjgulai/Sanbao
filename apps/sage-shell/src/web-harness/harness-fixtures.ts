@@ -46,6 +46,7 @@ export function createHarnessFixtureStore(options: {
   let pendingPrompt: string | null = null
   let customMessages: Array<{ readonly role: 'user' | 'assistant'; readonly text: string }> = []
   let mountedPlan: StoreAccessPlanConfirmRead | null = null
+  let savedUsageSettings: Record<string, unknown> = { contextWarningPercent: 75 }
 
   const prefState = () => ({
     effectiveTheme: urlState.colorMode,
@@ -123,11 +124,16 @@ export function createHarnessFixtureStore(options: {
               accessibility: { textScale: urlState.scale },
               onboarding: { completed: true, step: 3, markets: ['德国'], channels: ['Amazon'], categories: ['家用小家电'], credentialPromptDismissed: urlState.scenario !== '03b-credential-guide' },
               shortcuts: { bindings: [] },
-              usage: {},
+              usage: savedUsageSettings,
               notifications: {},
               uiSession: { draftsByMatter: {}, commandRecents: [], sidebarCollapsed: false, expandedSidebarGroups: [] },
             },
           })
+        }
+        if (isRecord(body?.usage)) {
+          savedUsageSettings = { ...savedUsageSettings, ...body.usage }
+        } else if (body?.family === 'usage' && isRecord(body?.patch)) {
+          savedUsageSettings = { ...savedUsageSettings, ...body.patch }
         }
         return jsonResponse({ state: 'saved' })
       }
@@ -333,6 +339,9 @@ export function createHarnessFixtureStore(options: {
         if (action === 'store-access-plan-receipt-flush') {
           const code = typeof body?.code === 'string' ? body.code : 'AP-20261219-DEMO1'
           return jsonResponse(createDemoAccessPlanReceipts(code))
+        }
+        if (action === 'open-website') {
+          return jsonResponse({ state: 'opened', url: 'https://sagegogo.com/pages/billing.html#credits' })
         }
         return jsonResponse({ state: 'read', data: {} })
       }

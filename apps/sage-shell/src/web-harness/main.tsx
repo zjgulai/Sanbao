@@ -14,8 +14,8 @@ import { HARNESS_STYLES_CSS } from './harness-styles.js'
 import { installHarnessTransport } from './harness-transport.js'
 import {
   applyHarnessDocumentAttrs,
-  HARNESS_VIEWPORTS,
   readHarnessUrlState,
+  resolveHarnessViewportSpec,
   serializeHarnessUrlState,
   syncHarnessUrlState,
   type HarnessUrlState,
@@ -194,6 +194,7 @@ function HarnessShell(): ReactNode {
 
   const h1PageProps = {
     ...(urlState.scenario === '81-enterprise-offboarding' ? { initialSettingsPane: 'enterprise-offboarding' as const } : {}),
+    ...(urlState.scenario === '68b-appearance-switched' ? { initialSettingsPane: 'appearance' as const } : {}),
     ...(urlState.scenario === '01b-startup-gate'
       ? {
           startupSecurityGate: {
@@ -242,8 +243,8 @@ function HarnessShell(): ReactNode {
     )
   }
 
-  const viewportSpec = HARNESS_VIEWPORTS.find((item) => item.id === urlState.viewport)
-  const iframeSrc = viewportSpec !== undefined && viewportSpec.width !== null && typeof window !== 'undefined'
+  const viewportSpec = resolveHarnessViewportSpec(urlState.viewport)
+  const iframeSrc = viewportSpec.width !== null && typeof window !== 'undefined'
     ? serializeHarnessUrlState({ ...urlState, embedded: true, hud: 'hidden' }, window.location.href)
     : null
 

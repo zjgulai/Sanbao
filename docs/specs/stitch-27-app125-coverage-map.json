@@ -57,8 +57,8 @@
       "screenId": "node_13479630322728804461",
       "title": "App端 · A13 账号与设置 › 用量与账单",
       "appPage": "用量与账单",
-      "surfaceAnchor": ".usage-page",
-      "harnessScenario": "a05-quote-low-balance",
+      "surfaceAnchor": ".settings-shell, .usage-page",
+      "harnessScenario": "a13-context-warning-75",
       "status": "covered"
     },
     {
@@ -138,7 +138,7 @@
       "title": "App端 · 25 侧栏账号浮层与菜单",
       "appPage": "新任务",
       "surfaceAnchor": ".sage-desktop.product-window",
-      "harnessScenario": "streaming-chat",
+      "harnessScenario": "25-updater-ready-account",
       "status": "covered"
     },
     {
@@ -384,9 +384,9 @@
     {
       "screenId": "node_3419772837765231388",
       "title": "App端 · 25b 侧栏左下角实时用量浮层",
-      "appPage": "用量与账单",
+      "appPage": "新任务",
       "surfaceAnchor": ".usage-page",
-      "harnessScenario": "a05-quote-low-balance",
+      "harnessScenario": "25b-usage-context-popover",
       "status": "covered"
     },
     {
@@ -674,7 +674,7 @@
       "title": "App端 · 65 加购（跳转官网）",
       "appPage": "用量与账单",
       "surfaceAnchor": ".usage-page",
-      "harnessScenario": "a05-quote-low-balance",
+      "harnessScenario": "65-topup-credits-modal",
       "status": "covered"
     },
     {
@@ -1004,7 +1004,7 @@
       "title": "App端 · 03c 新建任务（标准 · 稳重主题对照）",
       "appPage": "新任务",
       "surfaceAnchor": ".sage-desktop.product-window",
-      "harnessScenario": "streaming-chat",
+      "harnessScenario": "03c-home-sage",
       "status": "covered",
       "targetWave": "Wave M2",
       "wavePlanNote": "03c 标准·稳重主题对照（默认主题锁定 fashion-editorial）"
@@ -1014,7 +1014,7 @@
       "title": "App端 · 68b 切换主题页（已切换为 时尚 · 编辑）",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell, .settings-appearance",
-      "harnessScenario": "81-enterprise-offboarding",
+      "harnessScenario": "68b-appearance-switched",
       "status": "covered",
       "targetWave": "Wave M2",
       "wavePlanNote": "68b 切换主题页（时尚·编辑默认 210px+840px 对齐）"

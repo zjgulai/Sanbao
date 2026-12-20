@@ -2,6 +2,7 @@ import { resolveEffectiveDensity, SAGE_TEXT_SCALES, type SageTextScale } from '.
 import type { Page } from '../product/app/desktop/desktop-home-content.js'
 import { H1_SCENARIO_IDS, type H1ScenarioId } from './harness-scenario-presets-h1.js'
 import { H2_SCENARIO_DEFAULT_PAGE, H2_SCENARIO_IDS, type H2ScenarioId } from './harness-scenario-presets-h2.js'
+import { M2_SCENARIO_DEFAULT_PAGE, M2_SCENARIO_IDS, type M2ScenarioId } from './harness-scenario-presets-m2.js'
 
 declare const __SAGE_HARNESS_LOCK_OFFLINE__: boolean | undefined
 
@@ -18,7 +19,14 @@ export type HarnessThemeStyle =
 
 export type HarnessColorMode = 'light' | 'dark'
 
-export type HarnessViewportPreset = 'full' | '1280x840' | '1024x840' | '800x840'
+export type HarnessViewportPreset =
+  | 'full'
+  | '1440x900'
+  | '1024x900'
+  | '800x900'
+  | '1280x840'
+  | '1024x840'
+  | '800x840'
 
 export type HarnessHudState = 'open' | 'hidden'
 
@@ -40,6 +48,7 @@ export type HarnessScenarioId =
   | 's83-honest-errors'
   | H1ScenarioId
   | H2ScenarioId
+  | M2ScenarioId
 
 export interface HarnessUrlState {
   readonly mode: HarnessMode
@@ -79,10 +88,22 @@ export const HARNESS_VIEWPORTS: ReadonlyArray<{
   readonly height: number | null
 }> = [
   { id: 'full', label: '全宽', width: null, height: null },
-  { id: '1280x840', label: '1280×840', width: 1280, height: 840 },
-  { id: '1024x840', label: '1024×840', width: 1024, height: 840 },
-  { id: '800x840', label: '800×840', width: 800, height: 840 },
+  { id: '1440x900', label: '1440×900', width: 1440, height: 900 },
+  { id: '1024x900', label: '1024×900', width: 1024, height: 900 },
+  { id: '800x900', label: '800×900', width: 800, height: 900 },
 ]
+
+const LEGACY_VIEWPORT_SPECS: Readonly<Partial<Record<HarnessViewportPreset, { readonly id: HarnessViewportPreset; readonly label: string; readonly width: number; readonly height: number }>>> = {
+  '1280x840': { id: '1280x840', label: '1280×840', width: 1280, height: 840 },
+  '1024x840': { id: '1024x840', label: '1024×840', width: 1024, height: 840 },
+  '800x840': { id: '800x840', label: '800×840', width: 800, height: 840 },
+}
+
+export function resolveHarnessViewportSpec(preset: HarnessViewportPreset): { readonly id: HarnessViewportPreset; readonly label: string; readonly width: number | null; readonly height: number | null } {
+  return HARNESS_VIEWPORTS.find((item) => item.id === preset) ?? LEGACY_VIEWPORT_SPECS[preset] ?? HARNESS_VIEWPORTS[0]!
+}
+
+const LEGACY_VIEWPORT_IDS = new Set<string>(['1280x840', '1024x840', '800x840'])
 
 export const HARNESS_PAGES: readonly Page[] = [
   '新任务',
@@ -114,6 +135,7 @@ export const HARNESS_SCENARIO_IDS: readonly HarnessScenarioId[] = [
   's83-honest-errors',
   ...H1_SCENARIO_IDS,
   ...H2_SCENARIO_IDS,
+  ...M2_SCENARIO_IDS,
 ]
 
 const SCENARIO_DEFAULT_PAGE: Readonly<Partial<Record<HarnessScenarioId, Page>>> = {
@@ -123,6 +145,7 @@ const SCENARIO_DEFAULT_PAGE: Readonly<Partial<Record<HarnessScenarioId, Page>>> 
   '56-58-automation-3way': '自动化',
   '81-enterprise-offboarding': '账号与设置',
   ...H2_SCENARIO_DEFAULT_PAGE,
+  ...M2_SCENARIO_DEFAULT_PAGE,
 }
 
 export const DEFAULT_HARNESS_URL_STATE: HarnessUrlState = {
@@ -197,7 +220,7 @@ export function readHarnessUrlState(search: string): HarnessUrlState {
     scale: scaleRaw !== null && SCALE_SET.has(scaleRaw)
       ? (scaleRaw as SageTextScale)
       : DEFAULT_HARNESS_URL_STATE.scale,
-    viewport: viewportRaw !== null && VIEWPORT_SET.has(viewportRaw)
+    viewport: viewportRaw !== null && (VIEWPORT_SET.has(viewportRaw) || LEGACY_VIEWPORT_IDS.has(viewportRaw))
       ? (viewportRaw as HarnessViewportPreset)
       : DEFAULT_HARNESS_URL_STATE.viewport,
     page: pageRaw !== null && PAGE_SET.has(pageRaw)
