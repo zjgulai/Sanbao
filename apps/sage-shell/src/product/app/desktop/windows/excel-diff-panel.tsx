@@ -274,10 +274,14 @@ export function ExcelDiffPanel({
               const hasNewDiff = change.newValue !== null && (change.changeType === 'added' || change.changeType === 'value-changed' || change.changeType === 'value-and-formula-changed')
               const fieldDesc = fieldLabels?.[`${change.sheetName}:${change.cellRef}`]
                 ?? fieldLabels?.[change.cellRef]
-                ?? `${change.sheetName} · ${CHANGE_LABEL[change.changeType]}`
+                ?? change.sheetName
               return <tr key={`${change.sheetName}:${change.cellRef}`} data-change-type={change.changeType}>
                 <td className="excel-diff-cell-ref">{change.cellRef}</td>
-                <td className="excel-diff-field">{fieldDesc}</td>
+                <td className="excel-diff-field">
+                  <span>{fieldDesc}</span>
+                  {' · '}
+                  <span className="excel-diff-kind" data-kind={change.changeType}>{CHANGE_LABEL[change.changeType]}</span>
+                </td>
                 <td className={`excel-diff-value${change.oldValue === null && change.oldFormula === null ? ' is-empty' : ''}${hasOldDiff ? ' excel-diff-cell-old' : ''}`}>
                   {cellValueWithFormula(change.oldValue, change.oldFormula)}
                 </td>

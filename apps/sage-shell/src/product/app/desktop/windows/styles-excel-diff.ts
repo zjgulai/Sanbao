@@ -40,6 +40,12 @@ export const SAGE_EXCEL_DIFF_CSS = `
 .sage-desktop .excel-diff-delta[data-delta-dir="up"] { color: var(--sage-success); }
 .sage-desktop .excel-diff-delta[data-delta-dir="down"] { color: var(--sage-danger); }
 .sage-desktop .excel-diff-formula-inline { color: var(--sage-faint); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--sage-fs-xs); overflow-wrap: anywhere; }
+.sage-desktop .excel-diff-kind { font-size: var(--sage-fs-xs); white-space: nowrap; }
+.sage-desktop .excel-diff-kind[data-kind="added"] { color: var(--sage-success); }
+.sage-desktop .excel-diff-kind[data-kind="removed"] { color: var(--sage-danger); }
+.sage-desktop .excel-diff-kind[data-kind="value-changed"] { color: var(--sage-warning); }
+.sage-desktop .excel-diff-kind[data-kind="formula-changed"] { color: var(--sage-brand); }
+.sage-desktop .excel-diff-kind[data-kind="value-and-formula-changed"] { color: var(--sage-warning); }
 .sage-desktop .excel-diff-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--sage-border); background: var(--sage-surface); }
 .sage-desktop .excel-diff-footer p { font-size: var(--sage-fs-sm); color: var(--sage-muted); max-width: 60ch; }
 .sage-desktop .excel-diff-footer-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 12px; flex-shrink: 0; margin-left: auto; }
