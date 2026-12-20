@@ -363,10 +363,10 @@ describe('Wave H1: 5 DTO closures + A08f + UI-T17/T18 + 01b + Zone 0 + static su
     expect(ruleDetail.textContent).toContain('已完成')
 
     const offboardNode = mountUi(createElement(EnterprisePane, { id: 'offboarding' }))
-    expect(offboardNode.querySelectorAll('input[type="checkbox"]').length).toBeGreaterThanOrEqual(3)
-    const confirmOffboard = [...offboardNode.querySelectorAll('button')].find((b) => b.textContent === '确认离职交接')!
-    await act(async () => { confirmOffboard.click() })
-    expect(offboardNode.querySelector('[data-offboarding-audit="true"]')).not.toBeNull()
+    expect(offboardNode.querySelectorAll('[data-offboarding-step]').length).toBe(6)
+    expect(offboardNode.textContent).not.toContain('林安')
+    expect(offboardNode.textContent).not.toContain('陈默')
+    expect(offboardNode.textContent).toContain('前往官网企业控制台办理交接')
   })
 })
 

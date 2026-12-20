@@ -506,7 +506,7 @@ describe('Zero-Fork Web Harness (ADR-0689)', () => {
       await chrome.waitFor('document.body.innerText.includes("德站月度评论与退货巡检")')
 
       await chrome.navigate(`${harness.url}?scenario=81-enterprise-offboarding`)
-      await chrome.waitFor('document.querySelector(\'[aria-label="离职资产交接清单"]\') !== null && document.body.innerText.includes("确认离职交接")')
+      await chrome.waitFor('document.querySelector(\'[aria-label="成员离职与资产交接核对清单"]\') !== null && document.body.innerText.includes("前往官网企业控制台办理交接")')
       const overflowCheck = await chrome.evaluate<boolean>('document.documentElement.scrollWidth <= window.innerWidth + 1')
       expect(overflowCheck).toBe(true)
 

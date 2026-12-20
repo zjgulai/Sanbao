@@ -258,7 +258,7 @@ describe('Wave H2 (ADR-0691 / ADR-0692): 148 App Screens, Craft 2.7 Inline-Style
 
     const validPages = new Set<string>(HARNESS_PAGES)
     const validScenarios = new Set<string>(HARNESS_SCENARIO_IDS)
-    expect(HARNESS_SCENARIO_IDS).toHaveLength(50)
+    expect(HARNESS_SCENARIO_IDS).toHaveLength(66)
 
     const baselineIds = appBaseline.map((s) => s.screenId)
     const coverageIds = coverage.screens.map((s) => s.screenId)
