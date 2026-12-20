@@ -27,7 +27,7 @@ import { resolveRequestedSageRoot, revealSageDataRoot } from './shell/startup-da
 import type { AttachmentAdoptRequest, DraftConversionRequest, ForkSource, InputSelectionKind, WorkspaceListStatus } from '../appservice/contracts.js'
 import { toDraftStatus } from './matter/draft-view.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
-import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'
+import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'; import { createSessionSendIdempotencyLedger } from '../appservice/session-send-idempotency.js'; import { runStartupOrphanRecovery } from './session/startup-orphan-recovery.js'
 import { ShellHostProcess } from './runtime/host-process.js'
 import { MATTER_STORE_BUSY_TIMEOUT_MS, MATTER_STORE_MAX_PAYLOAD_BYTES, MATTER_STORE_MAX_STREAM_EVENTS, createMatterRehydratePort } from './matter/matter-rehydrate-port.js'
 import { createSessionPromptAttemptStore } from './session/session-prompt-attempt-store.js'; import { projectBusinessMatter } from '../domain/business-matter.js'; import { sessionRequestIdForAttempt } from './session/session-prompt-dispatch.js'
@@ -156,7 +156,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
 
   const matterRehydrate = createMatterRehydratePort({ sagePaths: paths })
   const matterCustody = createMatterCustody({ sagePaths: paths }); const wave2Runtime = createWave2StorageRuntime({ sageRoot: paths.root })
-  const sessionPromptAttempts = createSessionPromptAttemptStore({ sagePaths: paths })
+  const sessionPromptAttempts = createSessionPromptAttemptStore({ sagePaths: paths }); const sessionSendIdempotency = createSessionSendIdempotencyLedger({ storageDir: join(paths.root, 'sessions') })
   // Notification delivery is composed below (notificationRuntime); the turn-close observer
   // resolves it lazily so a proven adjudication can still notify without reordering wiring.
   let deliverTurnAdjudicated: ((event: { matterRef: string; endKind: string; goal: string; attemptId: string }) => void) | undefined
@@ -171,7 +171,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     try { matterRehydrate.close() } catch { /* best-effort */ }
     try { matterCustody.close() } catch { /* best-effort */ }
     try { sessionPromptAttempts.close() } catch { /* best-effort */ }
-    try { revisionDigestStore?.close() } catch { /* best-effort */ }; try { wave2Runtime.close() } catch { /* best-effort */ }
+    try { revisionDigestStore?.close() } catch { /* best-effort */ }; try { wave2Runtime.close() } catch { /* best-effort */ }; try { sessionSendIdempotency.close() } catch { /* best-effort */ }
   }
   app.on('will-quit', closePersistenceStores); startup.registerPersistenceClose(closePersistenceStores)
 
@@ -372,6 +372,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
       contextBindings: sessionContextBindings, compact: (input) => wave2Runtime.compactSession(input),
     },
   )
+  await runStartupOrphanRecovery({ paths, attempts: sessionPromptAttempts, ledger: wave2Runtime.ledger, drafts, signedIn, pendingInputs, sessionTurnClose, callBridge: (endpoint, args) => host.bridgeCall(endpoint, args), writeLog: writeMainBootLog }); if (startup.isQuitRequested()) return
   const scopedMatterRef = (): string => {
     const scope = projectionReadScope.current()
     if (scope === undefined) throw new Error('projection read scope unavailable')
@@ -576,7 +577,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
       if (status.state === 'read') observePostTurn(matterRef, status.lastTurnEndEdge, status.lastTurnEnd)
       return status
     },
-    sessionSend: async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly requestId?: string, readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent }) => {
+    sessionSend: async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly requestId?: string, readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent, readonly excludeMemoryForTurn?: boolean }) => {
       const stored = attachments.storedFor(request.matterRef)
       const outcome = await sendWithSelections({
         ...request,
@@ -1277,7 +1278,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
           }), { status: 200, headers: { 'content-type': 'application/json' } })
         }
       }
-      return wrapStateResponseWithEtag(request, url.pathname, await handleSageServiceRequest(request, { callerBinding, providers, businessAvailability }), rootLifecycle.currentRootGeneration())
+      return wrapStateResponseWithEtag(request, url.pathname, await handleSageServiceRequest(request, { callerBinding, providers, businessAvailability, sessionSendIdempotency }), rootLifecycle.currentRootGeneration())
     }
     const bootSettings = settings.snapshot().families
     return (await applyDesktopDocumentTextScale(serveDesktopDocument(request), request, bootSettings.accessibility.textScale, bootSettings.uiSession)) ?? new Response(null, { status: 404 })

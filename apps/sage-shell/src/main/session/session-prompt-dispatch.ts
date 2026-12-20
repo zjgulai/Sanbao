@@ -42,6 +42,7 @@ export type SessionSendPort = (
     readonly requestId?: string
     readonly agentPreset?: string
     readonly knowledgeSelection?: KnowledgeSelectionIntent
+    readonly excludeMemoryForTurn?: boolean
   },
 ) => Promise<SessionSendOutcome>
 
@@ -194,7 +195,7 @@ function isRefString(value: unknown): value is string {
 /** The per-operation guards, evaluated before any re-verification cost. Returns the validated
  *  facts or undefined: every undefined answer becomes not-dispatched at the call site. */
 type PreparedDispatch =
-  | { readonly op: 'session.send', readonly text: string, readonly mode: 'queue' | 'steer' | undefined, readonly agentPreset: string | undefined, readonly knowledgeSelection?: KnowledgeSelectionIntent }
+  | { readonly op: 'session.send', readonly text: string, readonly mode: 'queue' | 'steer' | undefined, readonly agentPreset: string | undefined, readonly knowledgeSelection?: KnowledgeSelectionIntent, readonly excludeMemoryForTurn?: boolean }
   | { readonly op: 'session.approval.answer', readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly ApprovalGrantScope[], readonly capabilityLease?: boolean }
   | { readonly op: 'session.approval.withdraw', readonly requestId: string }
   | { readonly op: 'session.pending.edit', readonly itemId: string, readonly text: string }
@@ -220,7 +221,15 @@ function prepareDispatch(
         ? undefined
         : parseKnowledgeSelectionIntent(payload.knowledgeSelection)
       if (payload.knowledgeSelection !== undefined && knowledgeSelection === null) return undefined
-      return { op: 'session.send', text, mode, agentPreset, ...(knowledgeSelection === undefined || knowledgeSelection === null ? {} : { knowledgeSelection }) }
+      if (payload.excludeMemoryForTurn !== undefined && typeof payload.excludeMemoryForTurn !== 'boolean') return undefined
+      return {
+        op: 'session.send',
+        text,
+        mode,
+        agentPreset,
+        ...(knowledgeSelection === undefined || knowledgeSelection === null ? {} : { knowledgeSelection }),
+        ...(payload.excludeMemoryForTurn === undefined ? {} : { excludeMemoryForTurn: payload.excludeMemoryForTurn }),
+      }
     }
     case 'session.approval.answer': {
       const requestId = payload.requestId
@@ -434,6 +443,7 @@ export function createSessionPromptDispatchPort(
           ...(prepared.mode === undefined ? {} : { mode: prepared.mode }),
           ...(prepared.agentPreset === undefined ? {} : { agentPreset: prepared.agentPreset }),
           ...(prepared.knowledgeSelection === undefined ? {} : { knowledgeSelection: prepared.knowledgeSelection }),
+          ...(prepared.excludeMemoryForTurn === undefined ? {} : { excludeMemoryForTurn: prepared.excludeMemoryForTurn }),
           requestId: sessionRequestIdForAttempt(evidence.attemptId),
         })
       } catch (error) {

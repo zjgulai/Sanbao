@@ -1,8 +1,8 @@
 /** The closure recorder for an attempt that no turn end can adjudicate.
  *
- *  Its one caller is the send-path reconcile (`session-send-reconcile.ts`, TODO-D01): an
- *  attempt left open by a previous process, or marked dispatch-unknown, is closed with the
- *  outcome the reconcile proves.
+ *  Consumed by startup orphan recovery (`startup-orphan-recovery.ts`) and the send-path
+ *  reconcile fallback (`session-send-reconcile.ts`): an attempt left open by a previous
+ *  process, or marked dispatch-unknown, is closed with the outcome the reconciliation proves.
  *
  *  History: ADR-0317 D4 also used it to close a control operation's own attempt inside its
  *  request. ADR-0548 removed that use — a control operation (approval answer/withdraw, pending,

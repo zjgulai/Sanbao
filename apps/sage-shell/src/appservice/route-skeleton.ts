@@ -33,6 +33,7 @@ import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
 import { MAX_SAGE_ACTION_BYTES, MAX_SAGE_SESSION_SEND_BYTES, MAX_SAGE_SESSION_TEXT_CHARS, serviceJson } from './errors.js'
+import { normalizeSessionClientRequestId } from './session-send-idempotency.js'
 import type { ProjectionReadOperation, ProjectionReadScope } from './projection-read-admission.js'
 import { isIso } from '../base/time.js'
 import { isValidAutomationSchedule } from '../base/automation-schedule.js'
@@ -1196,11 +1197,13 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (contentType !== 'application/json') return transportDenial(415)
     const body = await readActionBodyWithinLimit(request, MAX_SAGE_SESSION_SEND_BYTES)
     if (body === undefined) return transportDenial(413)
-    const parsed = parseSessionSendRequest(body)
+    const parsed = parseSessionSendRequest(body, request.headers.get('x-sage-client-request-id'))
     if (parsed === undefined) {
       return serviceJson({ code: 'invalid-session-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
-    return deps.providers.sendSessionPrompt(parsed)
+    return deps.sessionSendIdempotency === undefined
+      ? deps.providers.sendSessionPrompt(parsed)
+      : deps.providers.sendSessionPrompt(parsed, deps.sessionSendIdempotency)
   }
 
   if (url.pathname === SAGE_ATTACHMENT_PICK_PATH || url.pathname === SAGE_ATTACHMENT_UPLOAD_PATH || url.pathname === SAGE_ATTACHMENT_CANCEL_PATH) {
@@ -3436,20 +3439,49 @@ function parseClarificationAnswerRequest(body: string): { readonly matterRef: st
   return { matterRef: record.matterRef, requestId: record.requestId, answers: record.answers }
 }
 
-/** `{matterRef, workspaceRoot, text[, mode]}` — exactly the declared members (008 adds mode). */
-function parseSessionSendRequest(body: string): { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string } | undefined {
+/** `{matterRef, workspaceRoot, text[, mode, agentPreset, knowledgeSelection, clientRequestId, idempotencyKey, excludeMemoryForTurn]}` */
+function parseSessionSendRequest(
+  body: string,
+  headerClientRequestId?: string | null,
+): {
+  readonly matterRef: string
+  readonly workspaceRoot: string
+  readonly text: string
+  readonly mode?: 'queue' | 'steer'
+  readonly agentPreset?: string
+  readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent
+  readonly clientRequestId?: string
+  readonly excludeMemoryForTurn?: boolean
+} | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
-  const allowed = ['matterRef', 'workspaceRoot', 'text', 'mode', 'agentPreset', 'knowledgeSelection']
-  if (keys.length < 3 || keys.length > 6 || !keys.every((key) => allowed.includes(key))) return undefined
+  const allowed = [
+    'matterRef',
+    'workspaceRoot',
+    'text',
+    'mode',
+    'agentPreset',
+    'knowledgeSelection',
+    'clientRequestId',
+    'idempotencyKey',
+    'excludeMemoryForTurn',
+  ]
+  if (keys.length < 3 || keys.length > allowed.length || !keys.every((key) => allowed.includes(key))) return undefined
   if (typeof record.matterRef !== 'string' || record.matterRef === '' || record.matterRef.length > 256) return undefined
   if (typeof record.workspaceRoot !== 'string' || record.workspaceRoot === '' || record.workspaceRoot.length > 4096) return undefined
   if (typeof record.text !== 'string' || record.text.trim() === '' || record.text.length > MAX_SAGE_SESSION_TEXT_CHARS) return undefined
   if (record.mode !== undefined && record.mode !== 'queue' && record.mode !== 'steer') return undefined
   if (record.agentPreset !== undefined && (typeof record.agentPreset !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/u.test(record.agentPreset))) return undefined
+  if (record.excludeMemoryForTurn !== undefined && typeof record.excludeMemoryForTurn !== 'boolean') return undefined
+  const normalizedId = normalizeSessionClientRequestId({
+    headerValue: headerClientRequestId,
+    bodyClientRequestId: record.clientRequestId,
+    bodyIdempotencyKey: record.idempotencyKey,
+  })
+  if (!normalizedId.ok) return undefined
   const knowledgeSelection = record.knowledgeSelection === undefined
     ? undefined
     : parseKnowledgeSelectionIntent(record.knowledgeSelection)
@@ -3461,6 +3493,8 @@ function parseSessionSendRequest(body: string): { readonly matterRef: string, re
     ...(record.mode === undefined ? {} : { mode: record.mode }),
     ...(record.agentPreset === undefined ? {} : { agentPreset: record.agentPreset }),
     ...(knowledgeSelection === undefined || knowledgeSelection === null ? {} : { knowledgeSelection }),
+    ...(normalizedId.clientRequestId === undefined ? {} : { clientRequestId: normalizedId.clientRequestId }),
+    ...(record.excludeMemoryForTurn === undefined ? {} : { excludeMemoryForTurn: record.excludeMemoryForTurn }),
   }
 }
 

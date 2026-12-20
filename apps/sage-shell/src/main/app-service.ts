@@ -1249,6 +1249,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
             readonly mode: 'queue' | 'steer'
             readonly agentPreset?: string
             readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent
+            readonly excludeMemoryForTurn?: boolean
           }) => {
             const links = options.matterLinks?.()
             const defaults = links === undefined || links.state !== 'read'
@@ -1263,6 +1264,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
               mode: request.mode,
               ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }),
               ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }),
+              ...(request.excludeMemoryForTurn === undefined ? {} : { excludeMemoryForTurn: request.excludeMemoryForTurn }),
             })
             if (outcome.state === 'accepted') {
               return {

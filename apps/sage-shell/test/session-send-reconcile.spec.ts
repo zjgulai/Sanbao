@@ -229,7 +229,7 @@ describe('the send-path reconcile fallback (ADR-0293 alternative C)', () => {
     expect(projectBusinessMatter(loadedMatter(store)).activeAttemptId).toBe('attempt:sage.reconcile-1')
   })
 
-  it('fails a pre-boot orphan attempt the fold cannot close (TODO-D01 crash window)', async () => {
+  it('fails a pre-boot orphan attempt the fold cannot close (crash window recovery)', async () => {
     // The seeded attempt started 2026-10-10T10:02:00Z; this "process" began 2026-10-12 — the
     // dispatch outcome died with the previous process before any session event persisted.
     // The fold still shows the baseline edge, so the turn-close runner refuses; the orphan

@@ -1760,8 +1760,8 @@ function sessionSendReconcileViolations(input) {
   if (reconcileText.includes('succeedAttempt(') || reconcileText.includes('failAttempt(')) {
     violations.push('the reconcile must not reimplement the closure writes')
   }
-  // TODO-D01: an attempt that predates this process cannot have a live dispatch — the fold
-  // may show no newer edge, so the orphan adjudication must fail it, never leave it open.
+  // Pre-boot orphan fallback: an attempt that predates this process cannot have a live dispatch —
+  // the fold may show no newer edge, so the orphan adjudication must fail it, never leave it open.
   if (!reconcileText.includes('attemptStartedAt < options.processStartedAt')
     || !reconcileText.includes("code: 'orphan-process-restart'")
     || !indexText.includes('processStartedAt: new Date().toISOString()')) {

@@ -17,6 +17,7 @@ import type {
 } from './contracts.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
 import { serviceJson } from './errors.js'
+import { createSessionSendIdempotencyLedger, type SessionSendIdempotencyLedger } from './session-send-idempotency.js'
 import { runCommand } from './command-pipeline.js'
 import type { CommandDenied, CommandPipelinePorts, CommandResult, SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
 import type { ActionConfirmationsWiring } from './action-confirmations.js'
@@ -177,6 +178,8 @@ export interface ServiceOptions {
    *  a stuck active attempt from a turn the observer never saw ends, self-healed before this
    *  send's admission. Never denies the send; failures are swallowed on the reconcile side too. */
   readonly reconcileSessionAttempt?: (request: { readonly matterRef: string }) => Promise<void>
+  /** TKT-F2-03: persistent + in-flight `x-sage-client-request-id` idempotency deduplication ledger. */
+  readonly sessionSendIdempotency?: SessionSendIdempotencyLedger
   /** ADR-0401 D1: a mid-turn followup never creates an attempt. When the channel is executing and
    *  the caller asked for `queue`, this port answers the channel fact that decides the branch —
    *  the send then rides the base's own `agent.followup` instead of the attempt-building chain.
@@ -197,6 +200,7 @@ export interface ServiceOptions {
     readonly mode: 'queue' | 'steer'
     readonly agentPreset?: string
     readonly knowledgeSelection?: KnowledgeSelectionIntent
+    readonly excludeMemoryForTurn?: boolean
   }) => Promise<
     | { readonly state: 'accepted'; readonly sessionId: string, readonly requestId: string, readonly mode: 'queue' | 'steer', readonly agentPreset?: string | null }
     | { readonly state: 'refused'; readonly code: string }
@@ -278,7 +282,7 @@ export interface ServiceOptions {
   readonly draftSettleAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) => boolean
   /** Ticket 005: the session channel's two verbs — read the projection, send one prompt. */
   readonly sessionChannel?: () => Promise<SessionChannelStatus>
-  readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly knowledgeSelection?: KnowledgeSelectionIntent }) => Promise<SessionSendOutcome>
+  readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly knowledgeSelection?: KnowledgeSelectionIntent, readonly excludeMemoryForTurn?: boolean }) => Promise<SessionSendOutcome>
   /** Ticket 014: the attachment chain — this run's items, and the pick/upload/cancel acts. */
   readonly attachments?: () => AttachmentStatus
   readonly attachmentsPick?: () => Promise<AttachmentPickOutcome>
@@ -904,6 +908,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       ? { kind: 'matter', matterRef: active.matterId }
       : { kind: 'no-matter' }
   }
+  const defaultSendIdempotency = options.sessionSendIdempotency ?? createSessionSendIdempotencyLedger()
   return {
     ...(options.runProjectionRead === undefined ? {} : { runProjectionRead: options.runProjectionRead }),
     // T02: without the main-assembled runner the local-system route answers its stable denial —
@@ -1442,20 +1447,39 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         refuse: (code) => ({ state: 'refused', code }),
       })
     },
-    async sendSessionPrompt(request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly knowledgeSelection?: KnowledgeSelectionIntent }): Promise<Response> {
+    async sendSessionPrompt(
+      request: {
+        readonly matterRef: string
+        readonly workspaceRoot: string
+        readonly text: string
+        readonly mode?: 'queue' | 'steer'
+        readonly agentPreset?: string
+        readonly knowledgeSelection?: KnowledgeSelectionIntent
+        readonly clientRequestId?: string
+        readonly excludeMemoryForTurn?: boolean
+      },
+      overrideIdempotency?: SessionSendIdempotencyLedger,
+    ): Promise<Response> {
       // P0-5-T2b: run the front ports BEFORE the two pre-admission repairs below. Both repairs
       // read the Sage-owned matter store, and opening that store creates
       // `data/business-matter/business-matter-v1.sqlite3` when it is absent — so a send on a
       // fresh root with no organization policy used to write a database before any authority
       // step could refuse it, and P0-5-T2's "零写" could not hold. The precheck answers with the
       // same named, staged refusal the full admission would have produced, having touched nothing.
+      const sendPayload = {
+        text: request.text,
+        ...(request.mode === undefined ? {} : { mode: request.mode }),
+        ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }),
+        ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }),
+        ...(request.excludeMemoryForTurn === undefined ? {} : { excludeMemoryForTurn: request.excludeMemoryForTurn }),
+      }
       const precheck = await admitSessionCorePrecheck({
         intent: {
           family: 'session-core',
           requestId: randomUUID(),
           operation: 'session.send',
           candidate: { kind: 'matter', matterRef: request.matterRef },
-          payload: { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }), ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }), ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }) },
+          payload: sendPayload,
         },
         correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
         ports: options.protectedEffectPorts ?? {},
@@ -1463,105 +1487,117 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       if (precheck.state !== 'allowed') {
         return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies SessionSendOutcome, 200)
       }
-      // ADR-0293 (alternative C): before this send's admission, give a stuck active attempt one
-      // chance to self-heal from the observable fold. Best-effort — a failure never denies the send.
-      if (options.reconcileSessionAttempt !== undefined) {
-        try {
-          await options.reconcileSessionAttempt({ matterRef: request.matterRef })
-        } catch {
-          // The reconcile is a repair step, not a gate: the honest downstream refusals stand.
-        }
-      }
-      // ADR-0401 D1: a mid-turn followup rides the base's own `agent.followup` and never builds an
-      // attempt. The domain forbids two open attempts (`startAttempt` answers `active-attempt`), so
-      // routing this send into the attempt-building chain could only fail further down — and it
-      // used to fail at persist behind `protected-effect-unavailable`, a code that names no cause.
-      // The branch is taken only while the channel is executing; every other case keeps the pre-ADR
-      // path unchanged, including the first send. `steer` rides the same branch because the base owns
-      // that difference (`agent.steer` vs `agent.followup`), and the channel already exposes both.
-      if (options.readMidTurnSendState !== undefined && options.midTurnFollowup !== undefined) {
-        const midTurn = await options.readMidTurnSendState({ matterRef: request.matterRef })
-        if (midTurn.state === 'executing') {
-          if (!midTurn.queueAccepting) {
-            return serviceJson({ state: 'refused', code: 'session-queue-full' } satisfies SessionSendOutcome, 200)
-          }
-          let followed
+      const executeAdmittedSend = async (): Promise<SessionSendOutcome> => {
+        // ADR-0293 (alternative C): before this send's admission, give a stuck active attempt one
+        // chance to self-heal from the observable fold. Best-effort — a failure never denies the send.
+        if (options.reconcileSessionAttempt !== undefined) {
           try {
-            followed = await options.midTurnFollowup({
-              matterRef: request.matterRef,
-              text: request.text,
-              mode: request.mode === 'steer' ? 'steer' : 'queue',
-              ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }),
-              ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }),
-            })
-          } catch (error) {
-            // The channel outcome is uncertain: the base may or may not have admitted the text.
-            // ADR-0401 D5 keeps that its own named answer rather than a generic collapse.
-            if (isProbeEnabled('SAGE_DISPATCH_PROBE')) {
-              writeProbeStderr('FOLLOWUP-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
+            await options.reconcileSessionAttempt({ matterRef: request.matterRef })
+          } catch {
+            // The reconcile is a repair step, not a gate: the honest downstream refusals stand.
+          }
+        }
+        // ADR-0401 D1: a mid-turn followup rides the base's own `agent.followup` and never builds an
+        // attempt. The domain forbids two open attempts (`startAttempt` answers `active-attempt`), so
+        // routing this send into the attempt-building chain could only fail further down — and it
+        // used to fail at persist behind `protected-effect-unavailable`, a code that names no cause.
+        // The branch is taken only while the channel is executing; every other case keeps the pre-ADR
+        // path unchanged, including the first send. `steer` rides the same branch because the base owns
+        // that difference (`agent.steer` vs `agent.followup`), and the channel already exposes both.
+        if (options.readMidTurnSendState !== undefined && options.midTurnFollowup !== undefined) {
+          const midTurn = await options.readMidTurnSendState({ matterRef: request.matterRef })
+          if (midTurn.state === 'executing') {
+            if (!midTurn.queueAccepting) {
+              return { state: 'refused', code: 'session-queue-full' }
             }
-            return serviceJson({ state: 'unknown', code: 'session-followup-outcome-unknown' } satisfies SessionSendOutcome, 200)
-          }
-          if (followed.state !== 'accepted') {
-            return serviceJson({ state: 'refused', code: followed.code } satisfies SessionSendOutcome, 200)
-          }
-          return serviceJson({
-            state: 'accepted',
-            sessionId: followed.sessionId,
-            requestId: followed.requestId,
-            mode: followed.mode,
-            ...(followed.agentPreset === undefined ? {} : { agentPreset: followed.agentPreset }),
-          } satisfies SessionSendOutcome, 200)
-        }
-        if (midTurn.state === 'unavailable') {
-          return serviceJson({ state: 'refused', code: midTurn.code } satisfies SessionSendOutcome, 200)
-        }
-      }
-      // ADR-0290: the first send on a fresh matter enters its working revision first. The runner
-      // answers not-needed when a revision exists; a refusal stops the send before admission.
-      if (options.prepareSessionPrompt !== undefined) {
-        let prepared
-        try {
-          prepared = await options.prepareSessionPrompt({ matterRef: request.matterRef, text: request.text })
-        } catch (error) {
-          // A bare `catch` here used to collapse every prepare failure into
-          // `protected-effect-unavailable`, which is a FALLBACK code — it names no cause. On
-          // 2026-10-28 a second send on a prepared matter was refused with exactly that code and
-          // the real reason was unreadable. Keep the refusal (the send must still fail closed) but
-          // make the cause retrievable under the same probe switch the admission probe uses.
-          if (isProbeEnabled('SAGE_DISPATCH_PROBE')) {
-            writeProbeStderr('PREPARE-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
-          }
-          prepared = { state: 'refused' as const, code: 'protected-effect-unavailable' }
-        }
-        if (prepared.state === 'refused') {
-          return serviceJson({ state: 'refused', code: prepared.code } satisfies SessionSendOutcome, 200)
-        }
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'session.send',
-        { kind: 'matter', matterRef: request.matterRef },
-        { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }), ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }), ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }) },
-      )
-      // ADR-0289: a dispatched receipt speaks with the channel's own outcome detail. A receipt
-      // without detail (or any pre-dispatch failure) stays on the conservative refusal path; the
-      // renderer's no-retry rule for protected-effect-outcome-unknown remains the last resort.
-      if (isProbeEnabled('SAGE_DISPATCH_PROBE')) writeProbeStderr('ADMISSION-PROBE', JSON.stringify(admission))
-      const outcome: SessionSendOutcome = admission.state === 'dispatched'
-        ? admission.detail?.kind === 'session-send-accepted'
-          ? {
+            let followed
+            try {
+              followed = await options.midTurnFollowup({
+                matterRef: request.matterRef,
+                text: request.text,
+                mode: request.mode === 'steer' ? 'steer' : 'queue',
+                ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }),
+                ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }),
+                ...(request.excludeMemoryForTurn === undefined ? {} : { excludeMemoryForTurn: request.excludeMemoryForTurn }),
+              })
+            } catch (error) {
+              // The channel outcome is uncertain: the base may or may not have admitted the text.
+              // ADR-0401 D5 keeps that its own named answer rather than a generic collapse.
+              if (isProbeEnabled('SAGE_DISPATCH_PROBE')) {
+                writeProbeStderr('FOLLOWUP-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
+              }
+              return { state: 'unknown', code: 'session-followup-outcome-unknown' }
+            }
+            if (followed.state !== 'accepted') {
+              return { state: 'refused', code: followed.code }
+            }
+            return {
               state: 'accepted',
-              sessionId: admission.detail.sessionId,
-              requestId: admission.detail.requestId,
-              mode: admission.detail.mode,
-              ...(admission.detail.agentPreset === undefined ? {} : { agentPreset: admission.detail.agentPreset }),
+              sessionId: followed.sessionId,
+              requestId: followed.requestId,
+              mode: followed.mode,
+              ...(followed.agentPreset === undefined ? {} : { agentPreset: followed.agentPreset }),
             }
-          : admission.detail?.kind === 'session-send-deferred'
-            ? { state: 'deferred', itemId: admission.detail.itemId }
-            : { state: 'refused', code: 'protected-effect-outcome-unknown' }
-        : { state: 'refused', code: protectedEffectFailureCode(admission) }
-      return serviceJson(outcome, 200)
+          }
+          if (midTurn.state === 'unavailable') {
+            return { state: 'refused', code: midTurn.code }
+          }
+        }
+        // ADR-0290: the first send on a fresh matter enters its working revision first. The runner
+        // answers not-needed when a revision exists; a refusal stops the send before admission.
+        if (options.prepareSessionPrompt !== undefined) {
+          let prepared
+          try {
+            prepared = await options.prepareSessionPrompt({ matterRef: request.matterRef, text: request.text })
+          } catch (error) {
+            if (isProbeEnabled('SAGE_DISPATCH_PROBE')) {
+              writeProbeStderr('PREPARE-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
+            }
+            prepared = { state: 'refused' as const, code: 'protected-effect-unavailable' }
+          }
+          if (prepared.state === 'refused') {
+            return { state: 'refused', code: prepared.code }
+          }
+        }
+        const admission = await admitSessionCoreProtectedEffect(
+          options,
+          'session.send',
+          { kind: 'matter', matterRef: request.matterRef },
+          sendPayload,
+        )
+        // ADR-0289: a dispatched receipt speaks with the channel's own outcome detail. A receipt
+        // without detail (or any pre-dispatch failure) stays on the conservative refusal path; the
+        // renderer's no-retry rule for protected-effect-outcome-unknown remains the last resort.
+        if (isProbeEnabled('SAGE_DISPATCH_PROBE')) writeProbeStderr('ADMISSION-PROBE', JSON.stringify(admission))
+        return admission.state === 'dispatched'
+          ? admission.detail?.kind === 'session-send-accepted'
+            ? {
+                state: 'accepted',
+                sessionId: admission.detail.sessionId,
+                requestId: admission.detail.requestId,
+                mode: admission.detail.mode,
+                ...(admission.detail.agentPreset === undefined ? {} : { agentPreset: admission.detail.agentPreset }),
+              }
+            : admission.detail?.kind === 'session-send-deferred'
+              ? { state: 'deferred', itemId: admission.detail.itemId }
+              : { state: 'refused', code: 'protected-effect-outcome-unknown' }
+          : { state: 'refused', code: protectedEffectFailureCode(admission) }
+      }
+      if (request.clientRequestId === undefined) {
+        return serviceJson(await executeAdmittedSend(), 200)
+      }
+      const idempotency = overrideIdempotency ?? defaultSendIdempotency
+      const settled = await idempotency.execute(
+        {
+          clientRequestId: request.clientRequestId,
+          matterRef: request.matterRef,
+          text: request.text,
+          ...(request.mode === undefined ? {} : { mode: request.mode }),
+          ...(request.excludeMemoryForTurn === undefined ? {} : { excludeMemoryForTurn: request.excludeMemoryForTurn }),
+        },
+        executeAdmittedSend,
+      )
+      return serviceJson(settled.outcome, 200)
     },
     async savePreferences(request): Promise<Response> {
       const save = options.preferencesSave

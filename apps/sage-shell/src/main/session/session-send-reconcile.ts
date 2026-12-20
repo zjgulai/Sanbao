@@ -43,9 +43,9 @@ export interface SessionSendReconcileOptions {
   readonly closeOrphanUnknown?: SessionControlCloseRecorder
   /** ADR-0576: closes a `/`-command attempt on its own durable `command/done`. */
   readonly closeCommand?: SessionCommandClose
-  /** ISO instant this process began dispatching. An attempt that started before it cannot have
-   *  a live dispatch — whatever its outcome was died with the previous process, so the same
-   *  orphan adjudication as a recorded dispatch-unknown applies (TODO-D01). */
+  /** ISO instant this process began dispatching. Startup orphan recovery (`startup-orphan-recovery.ts`)
+   *  scans and converges pre-boot orphans at boot; any residual attempt older than this timestamp
+   *  predates the process and is deterministically adjudicated without blind auto-resend. */
   readonly processStartedAt?: string
 }
 
@@ -81,12 +81,18 @@ export function createSessionSendReconcile(options: SessionSendReconcileOptions)
         && attemptStartedAt !== undefined
         && attemptStartedAt < options.processStartedAt
       const orphanOutcome = dispatchUnknown
-        ? { state: 'failed' as const, code: 'orphan-dispatch-unknown' as const }
+        ? {
+            state: 'failed' as const,
+            code: 'orphan-dispatch-unknown' as const,
+            source: 'tool' as const,
+            reason: '结果待核对（timeout_unknown）：外部派发在持久化终态前随进程终止，真实执行结果未知',
+            impact: '结果待核对：已禁止自动重发，请先核对真实状态。',
+          }
         : {
             state: 'failed' as const,
             code: 'orphan-process-restart' as const,
             source: 'runtime' as const,
-            reason: '操作在持久化终态前随进程终止，结果无法证实',
+            reason: '对话生成在持久化终态前随进程终止而中断（interrupted），结果未完成落盘',
             impact: '本次操作未完成；同一事项可重新发起。',
           }
       if (fold.state !== 'read' || fold.lastTurnEnd === null || fold.lastTurnEndEdge === null) {

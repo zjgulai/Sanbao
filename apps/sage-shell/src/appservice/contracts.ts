@@ -5265,7 +5265,19 @@ export interface ServiceProviders {
   /** Ticket 003: reconcile the open creation attempt of one draft (same request, no replay). */
   readonly reconcileDraft: (request: { readonly draftId: string }) => Promise<Response>
   /** Ticket 005 (US-012): admit one prompt; the answer is an acknowledgement, nothing more. */
-  readonly sendSessionPrompt: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent }) => Promise<Response>
+  readonly sendSessionPrompt: (
+    request: {
+      readonly matterRef: string
+      readonly workspaceRoot: string
+      readonly text: string
+      readonly mode?: 'queue' | 'steer'
+      readonly agentPreset?: string
+      readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent
+      readonly clientRequestId?: string
+      readonly excludeMemoryForTurn?: boolean
+    },
+    idempotency?: import('./session-send-idempotency.js').SessionSendIdempotencyLedger,
+  ) => Promise<Response>
   /** Ticket 006: stop (cancel + drain into 待继续) and resume (dispatch in order). */
   readonly stopSession: (request: { readonly matterRef: string, readonly subSessionId?: string }) => Promise<Response>
   readonly resumeSession: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<Response>
@@ -5430,6 +5442,8 @@ export interface ServiceDeps {
   readonly providers: ServiceProviders
   /** BR-71/78: one device-level availability answer for business routes. Absent means no gate. */
   readonly businessAvailability?: () => { readonly available: true } | { readonly available: false; readonly code: string }
+  /** TKT-F2-03: persistent + in-flight `x-sage-client-request-id` idempotency deduplication ledger. */
+  readonly sessionSendIdempotency?: import('./session-send-idempotency.js').SessionSendIdempotencyLedger
 }
 
 /** Domain wire types shared by main stores and renderer directories — single home

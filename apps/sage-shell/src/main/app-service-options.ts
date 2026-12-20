@@ -204,7 +204,7 @@ export interface SageAppServiceOptions {
   readonly draftSettleAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) => boolean
   /** Ticket 005: the session channel read + send halves. */
   readonly sessionChannel?: () => Promise<SessionChannelStatus>
-  readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string }) => Promise<SessionSendOutcome>
+  readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent, readonly excludeMemoryForTurn?: boolean }) => Promise<SessionSendOutcome>
   /** Ticket 046: the eleven leaf rows. */
   readonly settingsLeaves?: () => readonly SettingsLeaf[]
   /** B03 (ADR-0526): the runtime-capabilities state-poll read; absent answers the named
