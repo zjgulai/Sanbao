@@ -27,13 +27,6 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
   // Sidebar groups (ADR-0491 D4): a quiet label per group; hidden when the rail is icon-only.
   `.sage-desktop .sidebar-group-label { margin: 16px 0 4px 12px; font-size: var(--sage-fs-xs); line-height: 16px; font-weight: 500; color: var(--sage-faint); }
 @media (max-width: 860px) { .sage-desktop .product-sidebar:not(.mobile-expanded) .sidebar-group-label { display: none; } }`,
-  // Settings nav: the folded 企业管理 group (ADR-0491 B4).
-  `.sage-desktop .settings-nav-fold > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; border-radius: 6px; }
-.sage-desktop .settings-nav-fold > summary::-webkit-details-marker { display: none; }
-.sage-desktop .settings-nav-fold > summary::after { content: ""; width: 6px; height: 6px; margin-left: auto; margin-right: 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform var(--sage-motion); }
-.sage-desktop .settings-nav-fold[open] > summary::after { transform: rotate(45deg); }
-.sage-desktop .settings-nav-fold > summary small { font-size: var(--sage-fs-xs); font-weight: 400; color: var(--sage-faint); }
-.sage-desktop .settings-nav-fold > summary:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--sage-focus); }`,
   // Expert cards: the whole card opens the profile, so 对话 is a quiet secondary control that
   // fills only on the card being pointed at — 53 solid buttons no longer compete (ADR-0491 B4).
   `.sage-desktop .expert-card .expert-actions .sg-button { background: var(--sage-surface); color: var(--sage-ink); box-shadow: inset 0 0 0 1px var(--sage-border); transition: background-color var(--sage-motion), color var(--sage-motion), transform var(--sage-motion); }
@@ -195,7 +188,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
   // card per message, the header carries the authoritative stage rail, and the composer
   // narrows to the same column while a session is on screen.
   `.sage-desktop .assistant-message { width: 100%; min-width: 0; max-width: 100%; margin-bottom: 24px; padding: 0; border: 0; border-radius: var(--sage-radius); background: transparent; }
-.sage-desktop .home-composer--session { width: min(780px, calc(100% - 48px)); }`,
+.sage-desktop .home-composer--session { width: min(760px, calc(100% - 48px)); }`,
   // Shell + home (W2, 2026-11-20): the topline carries a glanceable connection chip beside
   // the bell, the search page's page-hits show their keyboard shortcut, and the home's
   // needs-action section mirrors the in-progress list with a warning-tinted head.
@@ -258,7 +251,6 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
   SAGE_DESKTOP_MCP_CSS,
   SAGE_DESKTOP_PLUGIN_DRAWER_CSS,
   SAGE_DESKTOP_STATIC_SURFACE_CSS,
-  `.sage-desktop .settings-appearance .style-card-mini.style-card-preview { height: auto; min-height: 68px; overflow: visible; }`,
   SAGE_DESKTOP_CRAFT_CSS,
   `
 .sage-desktop .sage-store-quote, .sage-desktop .sage-store-result { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-canvas); }

@@ -61,6 +61,9 @@ function parseUpdaterStatus(value: unknown): DesktopAppUpdaterStatus | undefined
     feedUrl: nonEmptyOrNull(value.feedUrl),
     checkedAt: nonEmptyOrNull(value.checkedAt),
     reason: nonEmptyOrNull(value.reason),
+    ...(typeof value.downloadPercent === 'number' && Number.isFinite(value.downloadPercent)
+      ? { downloadPercent: Math.max(0, Math.min(100, Math.round(value.downloadPercent))) }
+      : {}),
   }
 }
 

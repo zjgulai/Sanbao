@@ -6,6 +6,7 @@ import { SAGE_DESKTOP_UI_CSS } from './styles-ui.js'
 import { SAGE_WAVE_H1_CSS } from './ui/styles-wave-h1.js'
 import { SAGE_WAVE_H2_CSS } from './ui/styles-wave-h2.js'
 import { SAGE_V2_FOUNDATION_CSS } from './ui/styles-v2-foundation.js'
+import { SAGE_V2_SHELL_CSS } from './ui/styles-v2-shell.js'
 import { SAGE_DESKTOP_WORKSPACE_CSS } from './workspace/styles-workspace.js'
 import { SAGE_EXCEL_DIFF_CSS } from './windows/styles-excel-diff.js'
 import { SAGE_MATTER_CLIPPER_CSS } from './windows/styles-matter-clipper.js'
@@ -202,7 +203,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .settings-appearance .style-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; min-width: 0; }
 .sage-desktop .settings-appearance .style-card { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); text-align: left; }
 .sage-desktop .settings-appearance .style-card.is-selected { border-color: var(--sage-brand); box-shadow: inset 0 0 0 1px var(--sage-brand); }
-.sage-desktop .settings-appearance .style-card-preview { height: 36px; border-radius: 6px; border-top: 3px solid var(--sage-action); background: var(--sage-raised); }
 .sage-desktop .settings-appearance .style-card-name { font-size: var(--sage-fs-body); font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .settings-appearance .style-card-description { font-size: var(--sage-fs-sm); color: var(--sage-muted); overflow-wrap: anywhere; }
 .sage-desktop .settings-appearance .appearance-inline-row { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 1fr); align-items: center; gap: var(--sage-density-row-gap); padding: 12px 0; border-bottom: 1px solid var(--sage-divider-hairline); font-size: var(--sage-fs-body); }
@@ -451,7 +451,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
   .sage-desktop, .sage-desktop *, .sage-desktop *::before, .sage-desktop *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 .sage-desktop .session-page { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
-.sage-desktop .session-header { min-height: 56px; border-bottom: 1px solid var(--sage-border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 16px 32px; gap: 12px; flex-shrink: 0; }
+.sage-desktop .session-header { min-height: 42px; border-bottom: 1px solid var(--sage-border); display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; padding: 0 16px; gap: 10px; flex-shrink: 0; }
 .sage-desktop .session-header strong { flex: 1; min-width: 0; font-size: var(--sage-fs-section); font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sage-desktop .session-state { font-size: var(--sage-fs-sm); color: var(--sage-muted); overflow-wrap: anywhere; }
 .sage-desktop .session-state[data-session-state="paused"] { color: var(--sage-warning); }
@@ -473,3 +473,4 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 + `\n` + SAGE_DOWNLOADS_PILL_CSS
 + `\n` + SAGE_WAVE_H1_CSS
 + `\n` + SAGE_WAVE_H2_CSS
++ `\n` + SAGE_V2_SHELL_CSS

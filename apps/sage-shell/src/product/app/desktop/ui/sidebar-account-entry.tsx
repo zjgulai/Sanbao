@@ -101,11 +101,11 @@ export function AccountEntry({
   const runtime = account.read.kind === 'read'
     ? ({ ready: '已连接', recovering: '恢复中', unavailable: '未连接' } as const)[account.read.state.runtime]
     : null
-  const roundTokens = monitor?.usage !== undefined && monitor.usage !== null
+  const roundUsage = monitor?.usage !== undefined && monitor.usage !== null
     ? monitor.usage.uncachedInputTokens + monitor.usage.outputTokens
     : null
-  const footerSummary = roundTokens !== null && roundTokens > 0
-    ? `${identity} · 本轮 ${roundTokens.toLocaleString('en-US')} tokens`
+  const footerSummary = roundUsage !== null && roundUsage > 0
+    ? `${identity} · 本期 ${roundUsage.toLocaleString('en-US')}`
     : identity
   const versionSuffix = diagnostics?.appVersion ? ` v${diagnostics.appVersion}` : ''
   return <div className="account-root" ref={root} onKeyDown={open ? keys : undefined}
@@ -114,7 +114,7 @@ export function AccountEntry({
       aria-current={currentPage === '账号与设置' ? 'page' : undefined}
       aria-expanded={open} aria-controls={open ? 'sage-account-menu' : undefined}
       onClick={() => { if (open) close(); else setOpen(true) }}>
-      <span className="avatar" aria-hidden="true">S</span><span><strong>账号与设置</strong><small>{footerSummary}</small></span><Icon name="down" size={16} />
+      <span className="avatar" aria-hidden="true">账</span><span><strong>账号与设置</strong><small className="sidebar-credits-num">{footerSummary}</small></span><Icon name="down" size={16} />
     </button>
     {open && <div className="small-menu account-menu sg-account-menu" id="sage-account-menu" ref={menu} role="dialog" aria-label="账号菜单" tabIndex={-1}>
       <div className="sg-account-profile">
@@ -201,6 +201,12 @@ export function AccountEntry({
           })
         }}><Icon name="refresh" size={18} />{locale === 'en' ? `Check for Updates${versionSuffix}` : `检查更新${versionSuffix}`}</button>
       {updateNote !== null && <p className="account-menu-status" role="status">{updateNote}</p>}
+      <button type="button" className="sg-menu-item" aria-label="局域网手机扫码审批"
+        onClick={() => {
+          close()
+          if (onOpenSettingsPane !== undefined) onOpenSettingsPane('security')
+          else navigate('账号与设置')
+        }}><Icon name="monitor" size={18} />局域网手机扫码审批</button>
       <button type="button" className="sg-menu-item" aria-label="帮助与诊断"
         onClick={() => {
           close()

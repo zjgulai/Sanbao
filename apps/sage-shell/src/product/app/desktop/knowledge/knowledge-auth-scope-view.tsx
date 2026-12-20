@@ -231,7 +231,7 @@ export function KnowledgeAuthScopeView({
           : <ul className="kb-auth-attention-list">
             {attentionBases.map((base) => (
               <li key={base.baseId}>
-                <span>{`${base.name}（${externalRangeStatusText(base) ?? '待核查'}）`}</span>
+                <span>{`${base.name}（${externalRangeStatusText(base, copy) ?? '待核查'}）`}</span>
                 <button type="button" className="text-button" aria-label={`核查异常知识库 ${base.name}`}
                   onClick={() => onOpenBase(base.baseId)}>去核查</button>
               </li>

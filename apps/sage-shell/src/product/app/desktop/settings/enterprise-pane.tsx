@@ -35,10 +35,19 @@ const ENTERPRISE_PANES = [
   },
 ] as const
 
+const ENTERPRISE_TABS: ReadonlyArray<{ readonly id: (typeof ENTERPRISE_PANES)[number]['id']; readonly label: string }> = [
+  { id: 'policy', label: '策略与审计' },
+  { id: 'members', label: '成员与角色' },
+  { id: 'quota', label: '额度分配' },
+  { id: 'offboarding', label: '离职交接' },
+]
+
 type AuditFilter = 'all' | 'refusal' | 'grant'
 
 export function EnterprisePane({
   id,
+  showTabs = false,
+  onSelectTab,
   diagnostics,
   runtimeCapabilities,
   activeApprovalGrants,
@@ -48,6 +57,8 @@ export function EnterprisePane({
   matterList,
 }: {
   readonly id: (typeof ENTERPRISE_PANES)[number]['id']
+  readonly showTabs?: boolean
+  readonly onSelectTab?: (next: (typeof ENTERPRISE_PANES)[number]['id']) => void
   readonly diagnostics?: DesktopReadoutDiagnostics
   readonly runtimeCapabilities?: DesktopRuntimeCapabilities
   readonly activeApprovalGrants?: readonly DesktopApprovalGrant[]
@@ -113,7 +124,23 @@ export function EnterprisePane({
 
   return (
     <section className="settings-pane" aria-label={pane.title}>
-      <h1>{pane.title}</h1>
+      <h1>{showTabs ? '企业管理' : pane.title}</h1>
+      {showTabs ? (
+        <div className="enterprise-tabs" role="tablist" aria-label="企业管理分类">
+          {ENTERPRISE_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={pane.id === tab.id}
+              className="enterprise-tab"
+              onClick={() => onSelectTab?.(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <FeatureGateNotice gateId="enterprise.admin-panes" variant="banner" />
       <section className="usage-card" aria-label="功能说明">
         <h2>规划范围</h2>

@@ -125,7 +125,7 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
         setNote('写回超时了，请先刷新查看原文件是否已更新。')
       } else if (outcome.kind === 'refused') {
         setCard(null)
-        setNote(writebackRefusalNote(outcome.code))
+        setNote(writebackRefusalNote(outcome.code, copy))
       }
     } finally { setBusy(null) }
   }

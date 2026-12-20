@@ -10,18 +10,18 @@ import { ExpertPortrait, SAGE_STYLE_AVATAR_PACK } from '../ui/expert-avatar.js'
 import type { DevicePreferenceValues } from './device-preferences.js'
 
 const STYLE_PREVIEW_META: Readonly<Record<SageStyleName, string>> = {
-  'fashion-editorial': '编辑拼贴头像 · Manrope · 圆角 14px',
-  sage: '写实头像 · Manrope · 圆角 14px',
-  'sharp-electric': '等距体块头像 · Space Grotesk · 圆角 18px',
-  'comfortable-legible': '平涂插画头像 · 易读字体 · 圆角 12px',
-  'minimal-focus': '线性符号头像 · Geist · 圆角 7px',
-  dark: '写实头像 · 深色 · 圆角 14px',
+  'fashion-editorial': '编辑拼贴头像 · Manrope · 卡片圆角 10px（对话框 14px）',
+  sage: '写实头像 · Manrope · 卡片圆角 14px（对话框 14px）',
+  'sharp-electric': '等距体块头像 · Space Grotesk · 卡片圆角 18px',
+  'comfortable-legible': '平涂插画头像 · Atkinson Hyperlegible · 卡片圆角 12px',
+  'minimal-focus': '线性符号头像 · Geist · 卡片圆角 7px',
+  dark: '写实头像 · 深色 · 卡片圆角 14px',
 }
 
 const PREVIEW_EXPERTS = [
-  { id: 'MGT-001', alias: '天時', role: '首席执行官 CEO' },
-  { id: 'MGT-002', alias: '地利', role: '首席增长官 CGO' },
-  { id: 'MGT-003', alias: '人和', role: '首席治理官 CGOv' },
+  { id: 'MGT-001', display: '天 · 天时', alias: '天時', role: '首席执行官 CEO' },
+  { id: 'MGT-002', display: '地 · 地利', alias: '地利', role: '首席增长官 CGO' },
+  { id: 'AGT-002', display: '枢 · 枢衡', alias: '枢衡', role: '场景自主编排' },
 ] as const
 
 /** Stitch 2.7 (`app_68`) live theme and themed expert avatar pack preview stage. */
@@ -77,7 +77,7 @@ export function AppearanceLivePreview({ style, effectiveTheme }: {
             className="appearance-preview-avatar"
           />
           <div className="appearance-preview-expert-meta">
-            <strong>{expert.alias}</strong>
+            <strong>{expert.display}</strong>
             <span style={{ color: tokens.faint }}>{expert.role}</span>
           </div>
         </div>)}

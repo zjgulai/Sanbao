@@ -1,0 +1,88 @@
+/** Wave M2 (ADR-0693): pixel-handshake overrides locking global shell geometry to V2 900px baselines.
+ *  All colors consume var(--sage-*); all font sizes consume var(--sage-fs-*). Zero gradients or bare hex. */
+export const SAGE_V2_SHELL_CSS: string = `
+.sage-desktop.product-window { overflow: hidden; }
+.sage-desktop .product-sidebar { width: 256px; height: 100%; overflow: hidden; }
+.sage-desktop .sidebar-top { height: 42px; min-height: 42px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; }
+.sage-desktop .sidebar-content { padding: 4px 10px 0; }
+.sage-desktop .sidebar-row { height: 34px; min-height: 34px; padding: 0 10px; border-radius: 6px; margin-bottom: 2px; gap: 10px; font-size: var(--sage-fs-body-sm); }
+.sage-desktop .sidebar-row.new-task { height: 36px; min-height: 36px; border-radius: 10px; border: 1px solid var(--sage-border); background: var(--sage-surface); color: var(--sage-ink); padding: 0 10px; margin-bottom: 8px; }
+.sage-desktop .product-sidebar .sidebar-bottom { margin-top: 0; flex-shrink: 0; padding: 0; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .account-row { height: 44px; min-height: 44px; padding: 0 10px; border-radius: 0; gap: 10px; }
+.sage-desktop .account-row small { margin-top: 2px; line-height: 1.2; }
+.sage-desktop .product-surface { display: flex; flex-direction: column; overflow: hidden; }
+.sage-desktop .home-page { flex: 1 1 auto; min-height: 0; height: 100%; overflow-y: auto; position: relative; }
+.sage-desktop .shell-topline { height: 42px; min-height: 42px; max-height: 42px; padding: 0 16px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; border-bottom: 1px solid var(--sage-divider-hairline); background: var(--sage-canvas); }
+.sage-desktop .home-page:not(:has(.welcome-content.sg-home)) > .shell-topline { height: 42px; min-height: 42px; padding: 0 16px; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) { justify-content: center; gap: 12px; padding: 42px 0 20px; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) > .shell-topline { position: absolute; top: 0; left: 0; right: 0; height: 42px; min-height: 42px; padding: 0 16px; border-bottom: 0; background: transparent; }
+.sage-desktop .home-page:has(.settings-shell) { overflow: hidden; }
+.sage-desktop .home-page:not(:has(.welcome-content.sg-home)):has(.settings-shell) > .shell-topline { position: absolute; top: 0; right: 0; left: auto; z-index: 12; border-bottom: 0; background: transparent; padding: 0 16px; }
+.sage-desktop .shell-topline .shell-status { height: 26px; min-height: 26px; padding: 0 10px; border-radius: 999px; font-size: var(--sage-fs-xs); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; -webkit-app-region: no-drag; }
+.sage-desktop .shell-topline .shell-status-dot { width: 6px; height: 6px; border-radius: 999px; flex: none; }
+.sage-desktop .shell-topline .icon-button { width: 28px; height: 28px; min-height: 28px; border-radius: 6px; }
+.sage-desktop .updater-popover-wrap { position: relative; display: inline-flex; align-items: center; -webkit-app-region: no-drag; }
+.sage-desktop .updater-popover { position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; width: 288px; padding: 14px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); color: var(--sage-ink); display: flex; flex-direction: column; gap: 10px; }
+.sage-desktop .updater-popover p { margin: 0; font-size: var(--sage-fs-body-sm); line-height: 1.45; color: var(--sage-muted); }
+.sage-desktop .updater-popover-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sage-desktop .welcome-content.sg-home > *, .sage-desktop .home-page:has(.welcome-content.sg-home) > .home-composer { width: min(760px, calc(100% - 48px)); max-width: 760px; }
+.sage-desktop .session-page { flex: 1 1 auto; min-height: 0; height: 100%; overflow: hidden; }
+.sage-desktop .session-header { height: 42px; min-height: 42px; max-height: 42px; flex-wrap: nowrap; padding: 0 12px 0 16px; gap: 10px; border-bottom: 1px solid var(--sage-border); background: var(--sage-canvas); }
+.sage-desktop .session-header strong { font-size: var(--sage-fs-body); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sage-desktop .session-header-zone0 { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; -webkit-app-region: no-drag; }
+.sage-desktop .session-header-zone0 .shell-status { height: 26px; min-height: 26px; padding: 0 10px; border-radius: 999px; font-size: var(--sage-fs-xs); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; }
+.sage-desktop .session-header-zone0 .shell-status-dot { width: 6px; height: 6px; border-radius: 999px; flex: none; }
+.sage-desktop .session-header-zone0 .icon-button { width: 28px; height: 28px; min-height: 28px; border-radius: 6px; }
+.sage-desktop .session-context-warning { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 16px; border-bottom: 1px solid var(--sage-border); background: var(--sage-warning-soft); color: var(--sage-warning); font-size: var(--sage-fs-sm); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.sage-desktop .conversation-tail, .sage-desktop .message-scroll { width: min(100%, 760px); }
+.sage-desktop .home-composer--session { width: min(760px, calc(100% - 48px)); }
+.sage-desktop .artifact-rail { width: 300px; flex: 0 0 300px; }
+.sage-desktop[data-content-width] .settings-shell, .sage-desktop .settings-shell { display: flex; gap: 0; width: 100%; max-width: none; height: 100%; min-height: 0; margin: 0; padding: 0; align-items: stretch; overflow: hidden; }
+.sage-desktop .settings-nav-slot { width: 210px; flex: 0 0 210px; height: 100%; min-height: 0; border-right: 1px solid var(--sage-border); background: var(--sage-canvas); overflow-y: auto; }
+.sage-desktop .settings-nav-panel { display: block; height: 100%; }
+.sage-desktop .settings-nav { width: 100%; padding: 12px 10px; border: 0; border-radius: 0; background: transparent; gap: 2px; }
+.sage-desktop .settings-nav ul { gap: 2px; margin: 0; }
+.sage-desktop .settings-nav ul button { min-height: 32px; padding: 6px 10px; border-radius: 6px; font-size: var(--sage-fs-body-sm); line-height: 1.3; color: var(--sage-muted); font-weight: 500; }
+.sage-desktop .settings-nav button[aria-current="page"] { background: var(--sage-overlay); color: var(--sage-ink); font-weight: 600; }
+.sage-desktop .settings-shell > .settings-pane { flex: 1 1 auto; min-width: 0; max-width: none; height: 100%; min-height: 0; overflow-y: auto; padding: 24px 24px 48px; }
+.sage-desktop .settings-pane > * { width: 100%; max-width: 840px; margin-inline: 0; }
+.sage-desktop .settings-pane > .settings-pane { padding: 0; height: auto; overflow: visible; }
+.sage-desktop .settings-shell > .settings-pane .welcome-content.partition-page.usage-page, .sage-desktop[data-content-width] .settings-pane .welcome-content.partition-page.usage-page { width: 100%; max-width: 840px; margin: 0; padding: 0; }
+.sage-desktop .settings-switch-toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-success-soft); color: var(--sage-success); font-size: var(--sage-fs-body-sm); }
+.sage-desktop .settings-appearance .style-card-grid { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.sage-desktop .settings-appearance .style-card { display: flex; flex-direction: row; align-items: center; gap: 14px; width: 100%; min-height: 68px; max-height: 76px; padding: 10px 16px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); text-align: left; }
+.sage-desktop .settings-appearance .style-card.is-selected { border-color: var(--sage-primary); box-shadow: 0 0 0 1px var(--sage-primary); }
+.sage-desktop .settings-appearance .style-card-swatch-chip { width: 52px; height: 40px; flex: 0 0 52px; display: flex; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--sage-border); overflow: hidden; }
+.sage-desktop .settings-appearance .style-card-swatch-bar { width: 10px; height: 22px; flex: none; }
+.sage-desktop .settings-appearance .style-card-swatch-dot { width: 10px; height: 10px; border-radius: 999px; flex: none; }
+.sage-desktop .settings-appearance .style-card-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sage-desktop .settings-appearance .style-card-head { display: flex; align-items: center; gap: 8px; }
+.sage-desktop .settings-appearance .style-card-name { font-size: var(--sage-fs-body); font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .settings-appearance .style-card-description { font-size: var(--sage-fs-sm); color: var(--sage-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sage-desktop .settings-appearance .style-card-status { margin-left: auto; flex: 0 0 auto; padding: 2px 10px; border-radius: 999px; background: var(--sage-primary); color: var(--sage-primary-text); font-size: var(--sage-fs-xs); font-weight: 600; }
+.sage-desktop .enterprise-tabs { display: flex; align-items: center; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--sage-divider-hairline); flex-wrap: wrap; }
+.sage-desktop .enterprise-tab { padding: 6px 12px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-muted); font-size: var(--sage-fs-body-sm); font-weight: 500; }
+.sage-desktop .enterprise-tab[aria-selected="true"] { background: var(--sage-overlay); color: var(--sage-ink); border-color: var(--sage-ink); font-weight: 600; }
+.sage-desktop .topup-confirm-modal { width: min(460px, calc(100vw - 32px)); border-radius: 14px; }
+.sage-desktop .sidebar-credits-num { font-variant-numeric: tabular-nums; }
+.sage-desktop .usage-metric-val-pct { font-variant-numeric: tabular-nums; font-size: var(--sage-fs-xs); color: var(--sage-faint); }
+@media (max-width: 1100px) {
+  .sage-desktop .session-page[data-rail="open"] .artifact-rail { position: fixed; top: 42px; right: 0; bottom: 0; z-index: 38; background: var(--sage-surface); border-left: 1px solid var(--sage-border); }
+}
+@media (max-width: 860px) {
+  .sage-desktop .product-sidebar:not(.mobile-expanded) { width: 52px; }
+  .sage-desktop .product-sidebar:not(.mobile-expanded) .sidebar-content { padding: 4px 4px 8px; }
+  .sage-desktop .settings-shell { flex-direction: column; }
+  .sage-desktop .settings-nav-slot { width: 100%; flex: 0 0 auto; height: auto; border-right: 0; border-bottom: 1px solid var(--sage-divider-hairline); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; }
+  .sage-desktop .settings-nav-trigger, .sage-desktop .settings-nav-close, .sage-desktop .settings-nav-scrim { display: none; }
+  .sage-desktop .settings-nav-panel { display: block; height: auto; }
+  .sage-desktop .settings-nav { flex-direction: row; align-items: center; gap: 6px; padding: 4px 12px; overflow-x: auto; }
+  .sage-desktop .settings-nav > .text-button, .sage-desktop .settings-nav .settings-search, .sage-desktop .settings-nav-group-label { display: none; }
+  .sage-desktop .settings-nav-group { display: flex; flex-direction: row; gap: 6px; }
+  .sage-desktop .settings-nav ul { display: flex; flex-direction: row; gap: 6px; }
+  .sage-desktop .settings-nav ul button { white-space: nowrap; scroll-snap-align: start; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; min-height: 28px; padding: 4px 10px; font-size: var(--sage-fs-xs); }
+  .sage-desktop .settings-shell > .settings-pane { padding: 8px 16px 32px; }
+  .sage-desktop .settings-appearance .style-card { max-height: none; }
+  .sage-desktop .settings-appearance .style-card-description { white-space: normal; }
+}
+`

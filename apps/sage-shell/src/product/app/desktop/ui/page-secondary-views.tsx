@@ -36,7 +36,6 @@ import type { InstanceCredentialController } from '../settings/instance-credenti
 import type { ModelRoutesController } from '../settings/model-routes.js'
 import type { SettingsController } from '../settings/settings-controller.js'
 import { DesktopSettingsView, type SettingsPane } from '../settings/settings-view.js'
-import { UsageBillingPage } from '../settings/usage-billing-page.js'
 import { WorkspacePage } from '../workspace/workspace-and-matter-pages.js'
 import { useDesktopCopy } from './i18n.js'
 import { explainRefusal } from './reason-copy.js'
@@ -412,17 +411,38 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
           : {})}
       />
     case '用量与账单':
-      return <UsageBillingPage
-        usage={state.kind === 'read' ? state.usage : undefined}
-        {...(state.kind === 'read' && state.usageTokens !== undefined ? { tokens: state.usageTokens } : {})}
-        {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})}
-        routeMetrics={state.kind === 'read' ? state.modelConfig?.routeMetrics ?? null : null}
-        agentPresetMetrics={agentPresetMetrics}
-        domainStores={state.kind === 'read' ? state.readoutDomainStores ?? null : null}
-        contextUsage={buildUsageContextSnapshot(state, session)}
-        onRefreshState={() => { void refreshNow() }}
-        navigate={navigate}
+      return <DesktopSettingsView
+        controller={preferencesController}
+        credential={credentialController}
+        modelRoutes={modelRoutesController}
         settings={settingsController}
+        routeMetrics={state.kind === 'read' ? state.modelConfig?.routeMetrics ?? null : null}
+        {...(state.kind === 'read' && state.modelConfig?.routing !== undefined ? { routing: state.modelConfig.routing } : {})}
+        initialPane="usage"
+        usageBilling={{
+          usage: state.kind === 'read' ? state.usage : undefined,
+          ...(state.kind === 'read' && state.usageTokens !== undefined ? { tokens: state.usageTokens } : {}),
+          ...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {}),
+          agentPresetMetrics,
+          domainStores: state.kind === 'read' ? state.readoutDomainStores ?? null : null,
+          contextUsage: buildUsageContextSnapshot(state, session),
+          onRefreshState: () => { void refreshNow() },
+          navigate,
+        }}
+        {...(state.kind === 'read' && state.toolsCatalog !== undefined ? { toolsCatalog: state.toolsCatalog } : {})}
+        {...(state.kind === 'read' && state.automation !== undefined ? { automation: state.automation } : {})}
+        {...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {})}
+        {...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {})}
+        {...(state.kind === 'read' && state.settingsLeaves !== undefined ? { leaves: state.settingsLeaves } : {})}
+        {...(state.kind === 'read' && state.runtimeCapabilities !== undefined ? { runtimeCapabilities: state.runtimeCapabilities } : {})}
+        {...(session?.approvals?.state === 'read' ? { activeApprovalGrants: session.approvals.activeGrants ?? [] } : {})}
+        {...(onRevokeApprovalGrant === undefined ? {} : { onRevokeApprovalGrant })}
+        {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})}
+        activeSession={activeSession}
+        onBack={() => navigate('新任务')}
+        onNavigatePage={(target) => navigate(target)}
+        onOpenUsage={() => navigate('用量与账单')}
+        {...(accountRead.kind === 'read' ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } } : {})}
       />
     case '自动化':
       return <AutomationPage

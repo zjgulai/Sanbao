@@ -73,6 +73,72 @@ export const SETTINGS_PANE_KEYWORDS: Readonly<Record<SettingsNavPaneId, string>>
   'enterprise-offboarding': '企业 办理离职 移交 停用 交接 enterprise offboarding',
 }
 
+export type SettingsV2NavItemId =
+  | 'profile'
+  | 'usage'
+  | 'appearance'
+  | 'notifications'
+  | 'memory'
+  | 'shortcuts'
+  | 'models'
+  | 'tools'
+  | 'security'
+  | 'enterprise'
+  | 'diagnostics'
+  | 'about'
+
+export interface SettingsV2NavItemSpec {
+  readonly id: SettingsV2NavItemId
+  readonly label: string
+  readonly group: '个人与外观' | '能力与安全' | '系统与支持'
+  readonly keywords: string
+}
+
+/** Wave M2 (ADR-0693 / Stitch 68): strictly 12 visible settings nav items in V2 order.
+ *  Legacy `SETTINGS_PANES` (15 keys) stays intact above for deep-link and unit-test compatibility. */
+export const SETTINGS_V2_VISIBLE_NAV: readonly SettingsV2NavItemSpec[] = [
+  { id: 'profile', label: '个人资料', group: '个人与外观', keywords: '个人资料 账号 登录 profile account' },
+  { id: 'usage', label: '用量与账单', group: '个人与外观', keywords: '用量 账单 额度 加购 credits usage billing' },
+  { id: 'appearance', label: '外观与语言', group: '个人与外观', keywords: '主题 深色 浅色 密度 字体 语言 外观 appearance language theme' },
+  { id: 'notifications', label: '通知', group: '个人与外观', keywords: '通知 提醒 推送 勿扰 notification' },
+  { id: 'memory', label: '记忆', group: '能力与安全', keywords: '记忆 提炼 忘掉 memory' },
+  { id: 'shortcuts', label: '快捷键', group: '能力与安全', keywords: '快捷键 发送 键盘 热键 shortcut' },
+  { id: 'models', label: '模型', group: '能力与安全', keywords: 'api key deepseek 路由 endpoint 模型 model route' },
+  { id: 'tools', label: '工具目录', group: '能力与安全', keywords: '工具 工具目录 参数 授权 catalog tool' },
+  { id: 'security', label: '安全', group: '能力与安全', keywords: '权限 策略 审计 沙箱 安全 security' },
+  { id: 'enterprise', label: '企业管理', group: '系统与支持', keywords: '企业 成员 角色 额度 策略 审计 离职交接 enterprise admin' },
+  { id: 'diagnostics', label: '帮助与诊断', group: '系统与支持', keywords: '诊断 帮助 崩溃 日志 导出 diagnostics log' },
+  { id: 'about', label: '关于 Sage', group: '系统与支持', keywords: '关于 版本 更新 数据目录 about version' },
+]
+
+export type EnterpriseTabId = 'policy' | 'members' | 'quota' | 'offboarding'
+
+export function resolveV2NavId(pane: SettingsNavPaneId | SettingsV2NavItemId): SettingsV2NavItemId {
+  if (pane === 'extensions') return 'tools'
+  if (pane === 'enterprise-members' || pane === 'enterprise-quota' || pane === 'enterprise-policy' || pane === 'enterprise-offboarding') {
+    return 'enterprise'
+  }
+  return pane
+}
+
+export function resolveEnterpriseTab(pane: SettingsNavPaneId | SettingsV2NavItemId): EnterpriseTabId {
+  switch (pane) {
+    case 'enterprise-members': return 'members'
+    case 'enterprise-quota': return 'quota'
+    case 'enterprise-offboarding': return 'offboarding'
+    default: return 'policy'
+  }
+}
+
+export function filterSettingsV2Nav(query: string): readonly SettingsV2NavItemSpec[] {
+  const normalized = query.trim().toLowerCase()
+  if (normalized === '') return SETTINGS_V2_VISIBLE_NAV
+  return SETTINGS_V2_VISIBLE_NAV.filter((entry) => (
+    entry.label.toLowerCase().includes(normalized)
+    || entry.keywords.toLowerCase().includes(normalized)
+  ))
+}
+
 export function filterSettingsPanes(query: string): readonly SettingsNavPaneSpec[] {
   const normalized = query.trim().toLowerCase()
   if (normalized === '') return SETTINGS_PANES

@@ -663,14 +663,6 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .archive-tool-audit { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border-radius: 6px; background: var(--sage-raised); font-size: var(--sage-fs-sm); }
 .sage-desktop .expert-avatar-mini { width: 20px; height: 20px; border-radius: 999px; object-fit: cover; flex-shrink: 0; border: 1px solid var(--sage-border-tertiary); background: var(--sage-raised); }
 .sage-desktop .expert-avatar-mini.is-fallback { display: inline-flex; align-items: center; justify-content: center; font-size: var(--sage-fs-xs); font-weight: 600; color: var(--sage-muted); }
-.sage-desktop .settings-appearance .style-card-mini-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
-.sage-desktop .settings-appearance .style-card-mini-avatars { display: inline-flex; align-items: center; gap: 4px; }
-.sage-desktop .settings-appearance .style-card-mini-avatar { width: 20px; height: 20px; border-radius: 6px; object-fit: cover; border: 1px solid var(--sage-border-tertiary); }
-.sage-desktop .settings-appearance .style-card-font-sample { font-size: var(--sage-fs-xs); font-weight: 600; letter-spacing: 0.01em; opacity: 0.85; }
-.sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="sharp-electric"] { font-family: "Space Grotesk", "Noto Sans SC", sans-serif; }
-.sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="comfortable-legible"] { font-family: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif; }
-.sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="minimal-focus"] { font-family: "Geist", "Noto Sans SC", sans-serif; }
-.sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="sage"], .sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="fashion-editorial"] { font-family: "Manrope", "Noto Sans SC", sans-serif; }
 .sage-desktop:not([data-font-style="serif"]) .sg-page-title, .sage-desktop:not([data-font-style="serif"]) .page-header h1, .sage-desktop:not([data-font-style="serif"]) .expert-name, .sage-desktop:not([data-font-style="serif"]) .sg-metric-card-value, .sage-desktop:not([data-font-style="serif"]) .sage-assistant-h2, .sage-desktop:not([data-font-style="serif"]) .sage-assistant-h3 { font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-variant-numeric: tabular-nums; }
 .sage-desktop[data-font-style="serif"] :is(.sg-page-title, .page-header h1, .home-hero-title, .first-run-tagline, .expert-name, .sg-metric-card-value, .sage-assistant-h2, .sage-assistant-h3, .expert-metrics-grid dd, .usage-domain-cell dd) { font-family: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif; font-variant-numeric: tabular-nums; }
 .sage-desktop .sg-row-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }

@@ -62,14 +62,21 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
   const monitorStatus = monitor?.state === 'read' ? `运行监控已读（记录 ${String(monitor.steps.observedRecords)} 条）` : null
-  // ADR-0493 D13 (A02): real token counts and context composition, shown only when recorded.
+  // ADR-0493 D13 / Wave M2 (`app_25b`): real usage and context share without raw `token` jargon.
   const usageLine = monitor?.usage === undefined || monitor.usage === null ? null
-    : `本轮 tokens：输入 ${String(monitor.usage.uncachedInputTokens)} · 输出 ${String(monitor.usage.outputTokens)}${monitor.usage.cacheReadTokens === null ? '' : ` · 缓存读 ${String(monitor.usage.cacheReadTokens)}`}`
+    : `本轮用量：输入 ${String(monitor.usage.uncachedInputTokens)} · 输出 ${String(monitor.usage.outputTokens)}${monitor.usage.cacheReadTokens === null ? '' : ` · 缓存读 ${String(monitor.usage.cacheReadTokens)}`}`
   const contextLine = monitor?.contextUsage === undefined || monitor.contextUsage === null ? null
     : `上下文构成：系统 ${String(monitor.contextUsage.systemTokens)} · 工具 ${String(monitor.contextUsage.toolsTokens)} · 消息 ${String(monitor.contextUsage.messageTokens)}`
   const contextTotal = monitor?.contextUsage === undefined || monitor.contextUsage === null
     ? null
     : monitor.contextUsage.systemTokens + monitor.contextUsage.toolsTokens + monitor.contextUsage.messageTokens
+  const contextPct = contextTotal !== null && contextTotal > 0
+    ? {
+        sys: Math.round((monitor!.contextUsage!.systemTokens / contextTotal) * 100),
+        tools: Math.round((monitor!.contextUsage!.toolsTokens / contextTotal) * 100),
+        msg: Math.round((monitor!.contextUsage!.messageTokens / contextTotal) * 100),
+      }
+    : null
   const hasFacts = usageLine !== null || contextLine !== null
   return <div className="usage-root" ref={root}>
     <button type="button" ref={opener} className="sidebar-row" aria-label="用量" title="用量" aria-haspopup="dialog" aria-expanded={open}
@@ -112,16 +119,21 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
             </>}
             {contextTotal === null ? null : <div className="usage-metric-cell">
               <span className="usage-metric-label">上下文占用</span>
-              <span className="usage-metric-val">{contextTotal.toLocaleString('en-US')}</span>
+              <span className="usage-metric-val">
+                {contextTotal.toLocaleString('en-US')}
+                {contextPct !== null ? <span className="usage-metric-val-pct">{` · 系统 ${String(contextPct.sys)}% / 工具 ${String(contextPct.tools)}%`}</span> : null}
+              </span>
             </div>}
           </div>
         </div>}
-      {usageLine !== null ? <p className="usage-menu-kv" aria-label="本轮 tokens">{usageLine}</p> : null}
+      {usageLine !== null ? <p className="usage-menu-kv" aria-label="本轮用量">{usageLine}</p> : null}
       {contextLine !== null ? <p className="usage-menu-kv" aria-label="上下文构成">{contextLine}</p> : null}
       <div className="usage-actions">
+        <button type="button" className="text-button" aria-label="刷新状态"
+          onClick={() => setNote('已触发状态刷新。')}>刷新状态</button>
         <button type="button" className="primary-button" aria-label="用量与账单"
           disabled={onOpenUsage === undefined}
-          onClick={() => { if (onOpenUsage === undefined) { setNote(copy.shell.usageDetailUnavailable); return } close(); onOpenUsage() }}>用量与账单</button>
+          onClick={() => { if (onOpenUsage === undefined) { setNote(copy.shell.usageDetailUnavailable); return } close(); onOpenUsage() }}>打开用量与账单</button>
       </div>
       {note !== '' ? <p className="usage-row" role="status">{note}</p> : null}
     </div> : null}

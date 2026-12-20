@@ -13,7 +13,7 @@ import { useAttentionDeepLink } from './session/use-attention-deeplink.js'
 import { useStoreAccessPlanDeepLink, type AccessPlanDeepLinkTrigger } from './extensions/use-access-plan-deeplink.js'
 export type { DesktopAccountState }
 import { HomeContent } from './desktop-home-content.js'
-import { DesktopLocaleProvider } from './ui/i18n.js'
+import { DesktopLocaleProvider, getDesktopCopy } from './ui/i18n.js'
 import { isFeatureWired } from '../../feature-gate.js'
 import { useQuickStart } from './composer/use-quick-start.js'
 import { useComposerWorkspacePick } from './composer/composer-workspace-pick.js'
@@ -519,6 +519,54 @@ export function DesktopPage({
       onFinished={() => { setOnboardingFinished(true); setOnboardingGate('hide') }} onConfigureModels={() => navigate('账号与设置', 'models')} /></DesktopLocaleProvider>
   }
   const readOnlyOffline = !online || staleOffline
+  const sessionActiveView = taskSurface && session !== undefined && !composing
+  const settingsReadSnap = settingsController.snapshot().read
+  const contextWarningPercent: 75 | 90 = settingsReadSnap.kind === 'read'
+    ? (settingsReadSnap.value.usage.contextWarningPercent ?? 75)
+    : 75
+  const liveCtx = session?.contextUsage ?? (state.kind === 'read' && state.usageTokens?.state === 'read' ? state.usageTokens : null)
+  const contextUsageRatio = liveCtx !== null && liveCtx.pressureTokens !== null && liveCtx.contextWindow !== null && liveCtx.contextWindow > 0
+    ? Math.max(0, Math.min(100, Math.round((liveCtx.pressureTokens / liveCtx.contextWindow) * 100)))
+    : null
+  const zone0Controls = <>
+    <ToplineUpdaterPill {...(state.kind === 'read' && state.readoutDiagnostics?.updater !== undefined ? { updater: state.readoutDiagnostics.updater } : {})} onOpenAbout={() => { setSettingsInitialPane('about'); setPage('账号与设置') }} />
+    {readOnlyOffline
+      ? <button type="button" className="shell-status" data-runtime="unavailable" data-stale-offline="true"
+          aria-label={!online ? '运行状态：离线只读' : '运行状态：连接中断（只读快照）'}
+          title="已保留上次同步的只读快照，点击重试恢复连接"
+          disabled={busy}
+          onClick={retry}>
+          <span className="shell-status-dot" aria-hidden="true" />
+          {!online ? '离线只读' : '连接中断（只读）'}
+        </button>
+      : state.kind === 'read'
+      ? <button type="button" className="shell-status" data-runtime={state.runtime.status}
+          aria-label={`运行状态：${SHELL_RUNTIME_LABEL[state.runtime.status]}`}
+          title={state.runtime.message}
+          onClick={() => { setSettingsInitialPane('diagnostics'); setPage('账号与设置') }}>
+          <span className="shell-status-dot" aria-hidden="true" />
+          {SHELL_RUNTIME_LABEL[state.runtime.status]}
+        </button>
+      : <button type="button" className="shell-status"
+          data-runtime={state.kind === 'loading' ? 'recovering' : 'unavailable'}
+          aria-label={state.kind === 'loading' ? '运行状态：连接中' : state.kind === 'blocked' ? '运行状态：连接受限' : '运行状态：未连接'}
+          title={state.kind === 'blocked' ? '本机连接异常，点击打开帮助与诊断' : '点击重新连接本机服务'}
+          disabled={state.kind === 'loading' && busy}
+          onClick={() => {
+            if (state.kind === 'blocked') { setSettingsInitialPane('diagnostics'); setPage('账号与设置') }
+            else retry()
+          }}>
+          <span className="shell-status-dot" aria-hidden="true" />
+          {state.kind === 'loading' ? '连接中…' : state.kind === 'blocked' ? '连接受限' : '未连接'}
+        </button>}
+    <button type="button" className="icon-button" aria-label="通知中心"
+      aria-current={page === '通知中心' ? 'page' : undefined}
+      onClick={() => navigate('通知中心')}><Icon name="bell" size={16} />
+      {state.kind === 'read' && state.notifications?.state === 'read' && state.notifications.unread > 0
+        ? <span className="sidebar-badge" aria-label={`未读通知 ${String(state.notifications.unread)}`}>{state.notifications.unread}</span>
+        : null}
+    </button>
+  </>
   return <DesktopLocaleProvider locale={locale}><div className="sage-desktop product-window" data-desktop-read={state.kind} data-network-online={online ? 'true' : 'false'} data-stale-offline={staleOffline ? 'true' : undefined} data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'} data-terminal-theme={prefVals?.terminalTheme ?? 'follow'} data-icon-appearance={prefVals?.iconAppearance ?? 'system'} data-file-icons={prefVals?.fileIcons ?? 'product'} data-sage-language={prefVals?.language ?? 'zh'}>
     <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspace.bound ? { workspaceId: boundWorkspace.workspaceId } : {})} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} onOpenSettingsPane={(pane) => { setSettingsInitialPane(pane); setPage('账号与设置') }} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} attention={attention} onSelectAttention={onSelectAttention} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })} onOpenWorkspace={(workspaceId) => { setSelectedWorkspaceId(workspaceId); setSearchOpen(false); setPage('工作区') }}
       onWorkspaceMutate={async (request) => { const outcome = await mutateDesktopWorkspace(request); if (outcome.state === 'settled') refreshNow(); return outcome }}
@@ -526,48 +574,8 @@ export function DesktopPage({
       onMatterAction={createSidebarMatterAction(refreshNow)} onMatterBatch={createSidebarMatterBatch(refreshNow)} />
     <main className="product-surface" aria-label="Sage 桌面">
       <div className="home-page">
-        {/* Frame 61: top-right global status & notification bell across every page. */}
-        <div className="shell-topline" data-zone0-status="true">
-          <ToplineUpdaterPill {...(state.kind === 'read' && state.readoutDiagnostics?.updater !== undefined ? { updater: state.readoutDiagnostics.updater } : {})} onOpenAbout={() => { setSettingsInitialPane('about'); setPage('账号与设置') }} />
-          {readOnlyOffline
-            ? <button type="button" className="shell-status" data-runtime="unavailable" data-stale-offline="true"
-                aria-label={!online ? '运行状态：离线只读' : '运行状态：连接中断（只读快照）'}
-                title="已保留上次同步的只读快照，点击重试恢复连接"
-                disabled={busy}
-                onClick={retry}>
-                <span className="shell-status-dot" aria-hidden="true" />
-                {!online ? '离线只读' : '连接中断（只读）'}
-              </button>
-            : state.kind === 'read'
-            ? <button type="button" className="shell-status" data-runtime={state.runtime.status}
-                aria-label={`运行状态：${SHELL_RUNTIME_LABEL[state.runtime.status]}`}
-                title={state.runtime.message}
-                onClick={() => { setSettingsInitialPane('diagnostics'); setPage('账号与设置') }}>
-                <span className="shell-status-dot" aria-hidden="true" />
-                {SHELL_RUNTIME_LABEL[state.runtime.status]}
-              </button>
-            : <button type="button" className="shell-status"
-                data-runtime={state.kind === 'loading' ? 'recovering' : 'unavailable'}
-                aria-label={state.kind === 'loading' ? '运行状态：连接中' : state.kind === 'blocked' ? '运行状态：连接受限' : '运行状态：未连接'}
-                title={state.kind === 'blocked' ? '本机连接异常，点击打开帮助与诊断' : '点击重新连接本机服务'}
-                disabled={state.kind === 'loading' && busy}
-                onClick={() => {
-                  if (state.kind === 'blocked') { setSettingsInitialPane('diagnostics'); setPage('账号与设置') }
-                  else retry()
-                }}>
-                <span className="shell-status-dot" aria-hidden="true" />
-                {state.kind === 'loading' ? '连接中…' : state.kind === 'blocked' ? '连接受限' : '未连接'}
-              </button>}
-          <button type="button" className="icon-button" aria-label="通知中心"
-            aria-current={page === '通知中心' ? 'page' : undefined}
-            onClick={() => navigate('通知中心')}><Icon name="bell" size={16} />
-            {/* R10: the badge is a projection of the same items the page lists — zero unread
-                renders nothing, so the red dot can never promise a notification that is not there. */}
-            {state.kind === 'read' && state.notifications?.state === 'read' && state.notifications.unread > 0
-              ? <span className="sidebar-badge" aria-label={`未读通知 ${String(state.notifications.unread)}`}>{state.notifications.unread}</span>
-              : null}
-          </button>
-        </div>
+        {/* Frame 61 / Wave M2: single 42px Zone 0 bar; embedded inline inside session-header when in a session. */}
+        {sessionActiveView ? null : <div className="shell-topline" data-zone0-status="true">{zone0Controls}</div>}
         {composerSurface ? <ReadStatus state={state} retry={retry} busy={busy} /> : null}
         {!composerSurface && notice !== ''
           ? <div className="sg-global-notice" role="status" aria-live="polite">
@@ -591,7 +599,7 @@ export function DesktopPage({
               onMessageFlagsChanged={() => refreshNow()}
               {...(session.replyError === undefined ? {} : { replyError: session.replyError })}
               {...(session.lastCommand === null ? {} : { lastCommand: session.lastCommand })}
-              streaming={streamingText} streamPhase={streamPhase} streamingReasoning={streamingReasoning} pendingSend={pendingSend} settlingStale={settlingStale} dockInComposer={true} openRailOrchestrationTick={openRailOrchestrationTick} currentDraft={draft} localTokenWarning={state.kind === 'read' ? tokenLimitHintOf(state.localTokenLimits) : null} {...((r) => r.kind === 'read' ? { promptSuggestionsEnabled: r.value.general.promptSuggestions !== false } : {})(settingsController.snapshot().read)}
+              streaming={streamingText} streamPhase={streamPhase} streamingReasoning={streamingReasoning} pendingSend={pendingSend} settlingStale={settlingStale} dockInComposer={true} openRailOrchestrationTick={openRailOrchestrationTick} currentDraft={draft} localTokenWarning={state.kind === 'read' ? tokenLimitHintOf(state.localTokenLimits, getDesktopCopy(locale)) : null} {...((r) => r.kind === 'read' ? { promptSuggestionsEnabled: r.value.general.promptSuggestions !== false } : {})(settingsController.snapshot().read)}
               turnProcess={session.turnProcess}
               approvals={session.approvals}
               clarifications={session.clarifications}
@@ -654,6 +662,9 @@ export function DesktopPage({
               {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
               onOpenConnectors={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }}
               {...(state.kind === 'read' && state.usage !== undefined ? { usage: state.usage } : {})} onOpenBilling={() => navigate('用量与账单')}
+              headerZone0={zone0Controls}
+              contextWarningPercent={contextWarningPercent}
+              contextUsageRatio={contextUsageRatio}
               {...archive} />)
           : renderSecondaryDesktopPage({
             page,

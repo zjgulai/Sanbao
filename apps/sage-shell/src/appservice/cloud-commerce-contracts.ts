@@ -28,7 +28,7 @@ export type CloudCommerceContainerRef = {
 }
 
 export type CloudCommerceAction =
-  | { readonly action: 'open-website' }
+  | { readonly action: 'open-website'; readonly section?: 'billing-credits' }
   | { readonly action: 'store-estimate' | 'store-quote'; readonly productRef: string; readonly days: 30 | 90 }
   | { readonly action: 'store-start'; readonly quoteId: string }
   | { readonly action: 'store-appeal'; readonly runId: string; readonly reason: string }
@@ -137,7 +137,11 @@ export function parseCloudCommerceAction(body: string): CloudCommerceAction | un
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
-  if (keys.length === 1 && record.action === 'open-website') return { action: 'open-website' }
+  if (record.action === 'open-website') {
+    if (keys.length === 1) return { action: 'open-website' }
+    if (keys.length === 2 && record.section === 'billing-credits') return { action: 'open-website', section: 'billing-credits' }
+    return undefined
+  }
   if (record.action === 'store-estimate' || record.action === 'store-quote') {
     if (keys.length !== 3) return undefined
     const productRef = record.productRef

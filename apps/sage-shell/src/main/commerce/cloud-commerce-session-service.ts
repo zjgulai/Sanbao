@@ -133,7 +133,14 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
       if (action.action === 'open-website') {
         const config = resolveWebsiteConfig()
         if (!config.ok) return cloudRefusal(config.code === 'cloud-not-configured' ? 'cloud-website-not-configured' : 'cloud-website-url-invalid')
-        try { await deps.openExternal(config.baseUrl); return Response.json({ state: 'opened' }) }
+        try {
+          if (action.section === 'billing-credits') {
+            await deps.openExternal(new URL('/pages/billing.html#credits', config.baseUrl).toString())
+          } else {
+            await deps.openExternal(config.baseUrl)
+          }
+          return Response.json({ state: 'opened' })
+        }
         catch { return cloudRefusal('cloud-website-open-failed') }
       }
       const config = resolveApiConfig()

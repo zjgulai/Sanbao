@@ -873,6 +873,7 @@ export interface AppUpdaterStatus {
   readonly feedUrl: string | null
   readonly checkedAt: string | null
   readonly reason: string | null
+  readonly downloadPercent?: number | null
 }
 
 export type AppUpdaterActionRequest =

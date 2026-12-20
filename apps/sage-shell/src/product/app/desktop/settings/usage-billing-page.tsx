@@ -284,11 +284,11 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
   const hasCtxBreakdown = sysTok !== null || toolTok !== null || msgTok !== null
   const ctxSum = (sysTok ?? 0) + (toolTok ?? 0) + (msgTok ?? 0)
 
-  return <section className="welcome-content partition-page" aria-label={copy.settings.usageTitle}>
+  return <section className="welcome-content partition-page usage-page" aria-label={copy.settings.usageTitle}>
     <PageHeader
       title={copy.settings.usageTitle}
       subtitle={copy.settings.usageSubtitle}
-      secondaryActions={<button type="button" className="text-button" aria-label="前往官网加购额度" onClick={() => setTopupOpen(true)}>去加购</button>}
+      secondaryActions={<button type="button" className="primary-button" aria-label="前往官网加购额度" onClick={() => setTopupOpen(true)}>加购 Credits</button>}
     />
     {/* T-W1-04 A2 (Stitch A13): the board's one scope sentence. Local ledgers are an estimate —
         the cloud account is the only billing truth, so the page must say so before any number. */}

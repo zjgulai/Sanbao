@@ -153,6 +153,9 @@ export interface DesktopSessionViewProps {
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly onOpenConnectors?: () => void
   readonly companionInitialUrl?: string
+  readonly headerZone0?: ReactNode
+  readonly contextWarningPercent?: 75 | 90
+  readonly contextUsageRatio?: number | null
 }
 
 export { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection }
@@ -168,9 +171,21 @@ export function DesktopSessionView({
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onApplyContentReview, onRetryTurn, onConfigureModels, onOpenOrchestration, onStopExecution, initialWorkflowIntakeTitle = null, usage, onOpenBilling,
   readoutKnowledge, onOpenConnectors, companionInitialUrl,
-  dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft,
+  dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft, headerZone0, contextWarningPercent = 75, contextUsageRatio = null,
 }: DesktopSessionViewProps): ReactNode {
-  const [railClosed, setRailClosed] = useState(() => consumeUiChromeRecoveryField('rightRailClosed') ?? true)
+  const hasDesktopRailContent = (artifacts?.state === 'read' && artifacts.cards.length > 0)
+    || (attachments?.state === 'read' && attachments.items.length > 0)
+    || (plans?.state === 'read' && plans.plans.length > 0)
+    || (participants !== undefined && participants.length > 0)
+    || messages.length > 0
+    || (turns !== undefined && turns.length > 0)
+    || execution === 'executing'
+  const [railClosed, setRailClosed] = useState(() => {
+    const saved = consumeUiChromeRecoveryField('rightRailClosed')
+    if (saved !== undefined && saved !== null) return saved
+    if (typeof window !== 'undefined' && window.innerWidth >= 1100 && hasDesktopRailContent) return false
+    return true
+  })
   const railClosedRef = useRef(railClosed)
   railClosedRef.current = railClosed
   useEffect(() => {
@@ -524,7 +539,16 @@ export function DesktopSessionView({
             return next
           })
         }}>侧面板{railAttention ? <span className="rail-attention-dot" aria-hidden="true" /> : null}</button>
+      {headerZone0 !== undefined ? <div className="session-header-zone0" data-zone0-status="true">{headerZone0}</div> : null}
     </header>
+    {contextUsageRatio !== null && contextUsageRatio >= contextWarningPercent ? (
+      <div className="session-context-warning" role="status" aria-live="polite" data-context-warning-pct={String(contextWarningPercent)}>
+        <span>{`当前会话上下文占用已达 ${String(contextUsageRatio)}%（预警水位 ${String(contextWarningPercent)}%），建议压缩历史摘要或开启新任务以降低额度消耗。`}</span>
+        {onOpenBilling !== undefined
+          ? <button type="button" className="text-button" onClick={onOpenBilling}>调整预警水位</button>
+          : null}
+      </div>
+    ) : null}
     {previewActive ? <div ref={previewToolbar} className="session-preview-toolbar">
       <ArtifactPreviewControls artifacts={artifacts} onArtifactClose={onArtifactClose} onArtifactFullscreen={onArtifactFullscreen} onArtifactWindow={onArtifactWindow} />
     </div> : null}

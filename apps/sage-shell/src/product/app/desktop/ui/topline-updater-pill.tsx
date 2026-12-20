@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { DesktopAppUpdaterStatus } from '../client/client-readout-parsers.js'
+import { runDesktopUpdaterAction } from '../session/governance.js'
 
-/** Stitch 2.7 (`app_25b`): honest topline updater status pill when an update is actionable. */
+/** Wave M2 (`app_25` / ADR-0693): 4-state topline updater pill with inline restart confirmation. */
 export function ToplineUpdaterPill({
   updater,
   onOpenAbout,
@@ -9,6 +10,8 @@ export function ToplineUpdaterPill({
   readonly updater?: DesktopAppUpdaterStatus | undefined
   readonly onOpenAbout: () => void
 }): ReactNode {
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
   if (updater === undefined) return null
   if (
     updater.state !== 'available'
@@ -19,23 +22,65 @@ export function ToplineUpdaterPill({
     return null
   }
   const suffix = updater.availableVersion ? ` v${updater.availableVersion}` : ''
+  const pct = typeof updater.downloadPercent === 'number' ? updater.downloadPercent : null
   const label = updater.state === 'available'
     ? `发现更新${suffix}`
     : updater.state === 'downloading'
-      ? `下载更新中${suffix}`
+      ? `下载中 ${pct !== null ? `${String(pct)}%` : '…'}`
       : updater.state === 'downloaded'
-        ? '更新就绪 · 重启安装'
-        : '更新检查异常'
+        ? `更新已就绪${suffix}`
+        : '更新失败 · 重试'
+
+  const handleClick = (): void => {
+    if (updater.state === 'downloaded') {
+      setConfirmOpen((prev) => !prev)
+      return
+    }
+    if (updater.state === 'error') {
+      setBusy(true)
+      void runDesktopUpdaterAction({ action: 'check' }).finally(() => setBusy(false))
+      return
+    }
+    onOpenAbout()
+  }
+
   return (
-    <button
-      type="button"
-      className="shell-status"
-      data-updater-pill={updater.state}
-      aria-label={label}
-      onClick={onOpenAbout}
-    >
-      <span className="shell-status-dot" aria-hidden="true" />
-      {label}
-    </button>
+    <span className="updater-popover-wrap">
+      <button
+        type="button"
+        className="shell-status"
+        data-updater-pill={updater.state}
+        aria-label={label}
+        aria-expanded={updater.state === 'downloaded' ? confirmOpen : undefined}
+        disabled={busy}
+        onClick={handleClick}
+      >
+        <span className="shell-status-dot" aria-hidden="true" />
+        {label}
+      </button>
+      {updater.state === 'downloaded' && confirmOpen ? (
+        <div className="updater-popover" role="dialog" aria-label="确认重启更新">
+          <strong>重启 Sage 以完成更新？</strong>
+          <p>运行中任务将在重启后恢复。</p>
+          <div className="updater-popover-actions">
+            <button type="button" className="text-button" onClick={() => setConfirmOpen(false)}>稍后</button>
+            <button
+              type="button"
+              className="primary-button"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true)
+                void runDesktopUpdaterAction({ action: 'install' }).finally(() => {
+                  setBusy(false)
+                  setConfirmOpen(false)
+                })
+              }}
+            >
+              立即重启更新
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </span>
   )
 }

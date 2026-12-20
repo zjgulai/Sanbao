@@ -31,7 +31,7 @@ export function TopupConfirmModal({
       const response = await fetch(ROUTE, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'open-website' }),
+        body: JSON.stringify({ action: 'open-website', section: 'billing-credits' }),
         cache: 'no-store',
       })
       const body: unknown = await response.json().catch(() => undefined)
@@ -54,7 +54,7 @@ export function TopupConfirmModal({
     <Modal
       label="加购与充值确认"
       onClose={onClose}
-      className="knowledge-dialog"
+      className="knowledge-dialog topup-confirm-modal"
       backdropClassName="settings-modal-backdrop"
       closeOnEsc={!opening}
     >

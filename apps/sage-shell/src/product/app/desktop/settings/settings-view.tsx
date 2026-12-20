@@ -6,9 +6,12 @@ import { ProfilePane } from './settings-profile-pane.js'
 import { DiagnosticsPane } from './settings-diagnostics-pane.js'
 import { useEffect, useState, type ReactNode } from 'react'
 
-import type { DesktopMatterList, DesktopReadoutDiagnostics, DesktopReadoutKnowledge, DesktopSettingsLeaf } from '../client/client.js'
+import type { DesktopLocalTokenLimits, DesktopMatterList, DesktopReadoutDiagnostics, DesktopReadoutDomainStores, DesktopReadoutKnowledge, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from '../client/client.js'
 import type { DesktopAutomation } from '../lifecycle-actions.js'
 import { EnterprisePane } from './enterprise-pane.js'
+import { UsageBillingPage } from './usage-billing-page.js'
+import type { DesktopAgentPresetMetrics } from './route-metrics-parsers.js'
+import type { Page } from '../desktop-home-content.js'
 import type { DevicePreferencesController } from './device-preferences.js'
 import type { SettingsController } from './settings-controller.js'
 import type { InstanceCredentialController } from './instance-credential.js'
@@ -21,7 +24,15 @@ import { ModelsPane } from './settings-models-pane.js'
 import { MemoryPane } from './settings-memory-pane.js'
 import { ToolsCatalogPane } from './settings-tools-pane.js'
 import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
-import { SETTINGS_FOLDED_GROUPS, SETTINGS_NAV_GROUPS, SETTINGS_PANES, filterSettingsPanes, type SettingsNavPaneId } from './settings-nav-schema.js'
+import {
+  SETTINGS_V2_VISIBLE_NAV,
+  filterSettingsV2Nav,
+  resolveEnterpriseTab,
+  resolveV2NavId,
+  type EnterpriseTabId,
+  type SettingsNavPaneId,
+  type SettingsV2NavItemId,
+} from './settings-nav-schema.js'
 import { SettingsNavDrawer } from './settings-nav-drawer.js'
 import { NotificationsPane } from './settings-notifications-pane.js'
 
@@ -65,7 +76,17 @@ export interface DesktopSettingsViewProps {
   readonly onOpenUsage?: () => void
   /** Deep-link pane: the ModelSelector's 前往模型设置 entry opens Settings directly on 模型;
    *  absent keeps the observed default landing pane (外观与显示). */
-  readonly initialPane?: SettingsPane
+  readonly initialPane?: SettingsPane | SettingsV2NavItemId
+  readonly usageBilling?: {
+    readonly usage?: DesktopUsage | undefined
+    readonly tokens?: DesktopUsageTokens | undefined
+    readonly localTokenLimits?: DesktopLocalTokenLimits | undefined
+    readonly agentPresetMetrics?: DesktopAgentPresetMetrics | null
+    readonly domainStores?: DesktopReadoutDomainStores | null
+    readonly contextUsage?: Parameters<typeof UsageBillingPage>[0]['contextUsage']
+    readonly onRefreshState?: () => void
+    readonly navigate?: (page: Page) => void
+  }
   readonly diagnostics?: DesktopReadoutDiagnostics
   readonly activeSession?: DiagnosticsTrajectoryInput | null
   /** B03 (ADR-0526): the state-poll runtime-capabilities slot; the 安全 pane seeds its
@@ -90,23 +111,27 @@ export {
 
 const APPEARANCE_UNAVAILABLE_NOTE = '暂时没加载到本机显示设置。'
 
-type SettingsPane = SettingsNavPaneId
+type SettingsPane = SettingsNavPaneId | SettingsV2NavItemId
 
 export type { SettingsPane }
 
-/** R17-A (wave 1, QDR.P06) + SUI-09 (ADR-0589): the settings surface — 3+1 seller-semantic
- *  navigation schema covering all 15 SettingsPane keys, deep-link initialPane, and bilingual
- *  keyword filtering; default pane remains 外观与显示. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, onOpenUsage, initialPane, diagnostics, activeSession, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant, automation, readoutKnowledge, matterList }: DesktopSettingsViewProps): ReactNode {
+const V2_NAV_GROUPS = ['个人与外观', '能力与安全', '系统与支持'] as const
+
+/** Wave M2 (ADR-0693 / Stitch 68): 210px flush directory showing strictly 12 V2 items,
+ *  folding enterprise sub-views into segmented tabs and embedding Usage & Billing inline. */
+export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, onOpenUsage, initialPane, usageBilling, diagnostics, activeSession, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant, automation, readoutKnowledge, matterList }: DesktopSettingsViewProps): ReactNode {
   const copy = useDesktopCopy()
-  const [pane, setPane] = useState<SettingsPane>('appearance')
-  const [enterpriseOpen, setEnterpriseOpen] = useState(false)
-  useEffect(() => { if (initialPane !== undefined) setPane(initialPane) }, [initialPane])
+  const [pane, setPane] = useState<SettingsV2NavItemId>(() => (initialPane === undefined ? 'appearance' : resolveV2NavId(initialPane)))
+  const [enterpriseTab, setEnterpriseTab] = useState<EnterpriseTabId>(() => (initialPane === undefined ? 'policy' : resolveEnterpriseTab(initialPane)))
+  useEffect(() => {
+    if (initialPane === undefined) return
+    setPane(resolveV2NavId(initialPane))
+    if (initialPane.startsWith('enterprise')) setEnterpriseTab(resolveEnterpriseTab(initialPane))
+  }, [initialPane])
   const [query, setQuery] = useState('')
-  const qTrim = query.trim().toLowerCase()
-  const visible = filterSettingsPanes(query)
+  const visible = filterSettingsV2Nav(query)
   const extraPage = SETTINGS_MISSING_PAGES.find((item) => item.pane === pane)
-  const currentPaneLabel = SETTINGS_PANES.find((entry) => entry.pane === pane)?.label ?? '设置'
+  const currentPaneLabel = SETTINGS_V2_VISIBLE_NAV.find((entry) => entry.id === pane)?.label ?? '设置'
   return <div className="settings-shell">
     <SettingsNavDrawer currentLabel={currentPaneLabel}>
     <nav className="settings-nav" aria-label="设置导航">
@@ -121,38 +146,43 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
       {visible.length === 0
         ? <p className="settings-nav-empty">没有匹配的设置项。<button type="button" className="text-button"
           aria-label="清空搜索" onClick={() => setQuery('')}>清空搜索</button></p>
-        : SETTINGS_NAV_GROUPS.map((group) => {
+        : V2_NAV_GROUPS.map((group) => {
           const items = visible.filter((entry) => entry.group === group)
           if (items.length === 0) return null
-          const list = <ul>
-              {items.map((entry) => <li key={entry.pane}>
-                <button type="button" className="text-button" aria-current={pane === entry.pane ? 'page' : undefined}
-                  aria-label={`设置项 ${entry.label}`} onClick={() => setPane(entry.pane)}>{entry.label}</button>
+          return <div className="settings-nav-group" key={group}>
+            <p className="settings-nav-group-label">{group}</p>
+            <ul>
+              {items.map((entry) => <li key={entry.id}>
+                <button type="button" className="text-button" aria-current={pane === entry.id ? 'page' : undefined}
+                  aria-label={`设置项 ${entry.label}`} onClick={() => setPane(entry.id)}>{entry.label}</button>
               </li>)}
             </ul>
-          return SETTINGS_FOLDED_GROUPS.has(group)
-            ? <details className="settings-nav-group settings-nav-fold" key={group}
-              open={enterpriseOpen || qTrim !== '' || pane.startsWith('enterprise-')}
-              onToggle={(event) => setEnterpriseOpen(event.currentTarget.open)}>
-              <summary className="settings-nav-group-label">{group}<small>即将支持</small></summary>
-              {list}
-            </details>
-            : <div className="settings-nav-group" key={group}>
-              <p className="settings-nav-group-label">{group}</p>
-              {list}
-            </div>
+          </div>
         })}
     </nav>
     </SettingsNavDrawer>
     <div className="settings-pane">
       {pane === 'appearance'
         ? <AppearancePane unavailableNote={APPEARANCE_UNAVAILABLE_NOTE} {...(controller === undefined ? {} : { controller })} {...(leaves === undefined ? {} : { leaves })} {...(settings === undefined ? {} : { settings })} />
+        : pane === 'usage'
+          ? <UsageBillingPage
+              usage={usageBilling?.usage}
+              {...(usageBilling?.tokens === undefined ? {} : { tokens: usageBilling.tokens })}
+              {...(usageBilling?.localTokenLimits === undefined ? {} : { localTokenLimits: usageBilling.localTokenLimits })}
+              routeMetrics={routeMetrics ?? null}
+              agentPresetMetrics={usageBilling?.agentPresetMetrics ?? null}
+              domainStores={usageBilling?.domainStores ?? null}
+              contextUsage={usageBilling?.contextUsage ?? null}
+              {...(usageBilling?.onRefreshState === undefined ? {} : { onRefreshState: usageBilling.onRefreshState })}
+              {...(usageBilling?.navigate === undefined ? {} : { navigate: usageBilling.navigate })}
+              {...(settings === undefined ? {} : { settings })}
+            />
         : pane === 'profile'
           ? <ProfilePane
               account={account}
               {...(settings === undefined ? {} : { settings })}
               {...(diagnostics === undefined ? {} : { diagnostics })}
-              {...(onOpenUsage === undefined ? {} : { onOpenUsage })}
+              onOpenUsage={() => { setPane('usage'); onOpenUsage?.() }}
             />
           : pane === 'shortcuts'
             ? <ShortcutsPane {...(settings === undefined ? {} : { settings })} />
@@ -170,20 +200,19 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                   ? <MemoryPane />
                   : pane === 'tools'
                     ? <ToolsCatalogPane {...(toolsCatalog === undefined ? {} : { toolsCatalog })} />
-              : pane === 'enterprise-members'
-                ? <EnterprisePane id="members" {...(automation === undefined ? {} : { automation })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} {...(matterList === undefined ? {} : { matterList })} {...(diagnostics === undefined ? {} : { diagnostics })} />
-                : pane === 'enterprise-quota'
-                  ? <EnterprisePane id="quota" {...(automation === undefined ? {} : { automation })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} {...(matterList === undefined ? {} : { matterList })} {...(diagnostics === undefined ? {} : { diagnostics })} />
-                  : pane === 'enterprise-policy'
-                    ? <EnterprisePane
-                        id="policy"
-                        {...(diagnostics === undefined ? {} : { diagnostics })}
-                        {...(runtimeCapabilities === undefined ? {} : { runtimeCapabilities })}
-                        {...(activeApprovalGrants === undefined ? {} : { activeApprovalGrants })}
-                        {...(toolsCatalog === undefined ? {} : { toolsCatalog })}
-                      />
-                    : pane === 'enterprise-offboarding'
-                      ? <EnterprisePane id="offboarding" {...(automation === undefined ? {} : { automation })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} {...(matterList === undefined ? {} : { matterList })} {...(diagnostics === undefined ? {} : { diagnostics })} />
+                    : pane === 'enterprise'
+                      ? <EnterprisePane
+                          id={enterpriseTab}
+                          showTabs={true}
+                          onSelectTab={setEnterpriseTab}
+                          {...(automation === undefined ? {} : { automation })}
+                          {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
+                          {...(matterList === undefined ? {} : { matterList })}
+                          {...(diagnostics === undefined ? {} : { diagnostics })}
+                          {...(runtimeCapabilities === undefined ? {} : { runtimeCapabilities })}
+                          {...(activeApprovalGrants === undefined ? {} : { activeApprovalGrants })}
+                          {...(toolsCatalog === undefined ? {} : { toolsCatalog })}
+                        />
                       : pane === 'about'
                         ? <AboutPane {...(diagnostics === undefined ? {} : { diagnostics })} {...(settings === undefined ? {} : { settings })} />
                         : pane === 'diagnostics'

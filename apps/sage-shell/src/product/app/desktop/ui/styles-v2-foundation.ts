@@ -270,8 +270,8 @@ export const SAGE_V2_FOUNDATION_CSS = `
 .sage-desktop .artifact-preview-status { display: flex; flex-direction: column; gap: 8px; padding: 12px 12px; border: 1px dashed var(--sage-border); border-radius: 10px; font-size: var(--sage-fs-sm); color: var(--sage-muted); }
 .sage-desktop .artifact-preview-status p { margin: 0; }
 .sage-desktop .conversation { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
-.sage-desktop .conversation-tail { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; width: min(100%, 780px); margin-inline: auto; }
-.sage-desktop .message-scroll { min-width: 0; padding: 28px 32px; width: min(100%, 780px); margin-inline: auto; }
+.sage-desktop .conversation-tail { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; width: min(100%, 760px); margin-inline: auto; }
+.sage-desktop .message-scroll { min-width: 0; padding: 28px 32px; width: min(100%, 760px); margin-inline: auto; }
 .sage-desktop .conversation:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--sage-focus); }
 .sage-desktop .user-message { display: flex; justify-content: flex-end; margin-bottom: 24px; font-size: var(--sage-fs-body); line-height: 24px; }
 .sage-desktop .user-message > span { min-width: 0; max-width: 85%; padding: 16px 20px; background: var(--sage-action); color: var(--sage-action-text); border: 0; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
