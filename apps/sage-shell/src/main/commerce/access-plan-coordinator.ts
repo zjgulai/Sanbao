@@ -29,8 +29,10 @@ import type { AutomationStore } from '../domain/automation-store.js'
 import { removeExtensionsCategoryEntry } from '../extensions/extensions.js'
 import { uninstallSkillFiles } from '../extensions/skill-install.js'
 import {
+  ensurePendingConnectorPreRegistered,
   inspectExistingAccessPlanComponent,
   isAccessPlanItemCompatible,
+  isConnectorAuthorizedAndActive,
   mapAssetKindToCategory,
   mountSingleAccessPlanItem,
   type AccessPlanAutomationBundleInput,
@@ -189,6 +191,9 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
       const existing = inspectExistingAccessPlanComponent(deps, item, specs)
       const compatible = isAccessPlanItemCompatible(item)
       const regState = specs?.capabilityStatesBySlug?.[item.slug]
+      const preflightConnectorsReady = item.required_connectors.every((connSlug) =>
+        isConnectorAuthorizedAndActive(deps.connectorRegistry, connSlug, specs?.connectors?.[connSlug]),
+      )
       const evalResult = evaluateSevenDim(
         {
           mounted: existing.reused,
@@ -197,7 +202,7 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
           approved: false,
           compatible,
           authorized: item.permission_tier === 'read_only' && pulledPlan.envelope.payload.max_permission_tier === 'read_only',
-          available: planNotExpired && digestIntact && existing.activeInRuntime,
+          available: planNotExpired && digestIntact && existing.activeInRuntime && preflightConnectorsReady,
           ...(regState === undefined ? {} : { registryState: regState }),
         },
         specs?.sevenDimOverridesBySlug?.[item.slug],
@@ -339,9 +344,29 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
 
     const mountedOutcomesBySlug = new Map<string, AccessPlanMountedItemOutcome>()
     const knowledgeBaseIdBySlug = new Map<string, string>()
+    const mountedExpertIdsBySlug = new Map<string, string>()
     const playbookRefByWorkflowSlug = new Map<string, string>()
     const newlyInstalledSkills: string[] = []
     const newlyCreatedPlaybookRefs: string[] = []
+    const planItemSlugs = new Set(sortedItems.map((it) => it.slug))
+
+    if (deps.connectorRegistry !== undefined) {
+      const preRegConnectors = new Set<string>()
+      for (const item of sortedItems) {
+        for (const connSlug of item.required_connectors) {
+          const trimmed = connSlug.trim()
+          if (trimmed !== '' && !planItemSlugs.has(trimmed) && !preRegConnectors.has(trimmed)) {
+            preRegConnectors.add(trimmed)
+            ensurePendingConnectorPreRegistered(
+              deps,
+              trimmed,
+              item.pinned_version,
+              input.specs?.connectors?.[trimmed],
+            )
+          }
+        }
+      }
+    }
 
     for (const item of sortedItems) {
       const category = mapAssetKindToCategory(item.asset_kind)
@@ -357,20 +382,26 @@ export function createAccessPlanCoordinator(deps: AccessPlanCoordinatorDeps) {
         baseAuthorized,
         ...(input.specs === undefined ? {} : { specs: input.specs }),
         knowledgeBaseIdBySlug,
+        mountedExpertIdsBySlug,
+        planItems: input.pulledPlan.envelope.payload.items,
+        operatingScope: input.pulledPlan.envelope.payload.operating_scope,
+        nowIso: tsIso,
       })
 
       if (exec.newlyInstalledSkillSlug !== undefined) newlyInstalledSkills.push(exec.newlyInstalledSkillSlug)
       if (exec.newlyCreatedPlaybookRef !== undefined) newlyCreatedPlaybookRefs.push(exec.newlyCreatedPlaybookRef)
       if (exec.mountedKnowledgeBaseId !== undefined) knowledgeBaseIdBySlug.set(item.slug, exec.mountedKnowledgeBaseId)
+      if (exec.mountedExpertId !== undefined) mountedExpertIdsBySlug.set(item.slug, exec.mountedExpertId)
       if (exec.mountedPlaybookRef !== undefined) playbookRefByWorkflowSlug.set(item.slug, exec.mountedPlaybookRef)
 
       const requiredConnectorsReady = item.required_connectors.every((connSlug) => {
         const mountedConn = mountedOutcomesBySlug.get(connSlug)
         if (mountedConn !== undefined) return mountedConn.state === 'succeeded' && mountedConn.sevenDimPassed
-        const liveConn = deps.connectorRegistry
-          ?.getAllRecords()
-          .find((c) => c.id === connSlug || c.sage.productSlug === connSlug)
-        return liveConn !== undefined
+        return isConnectorAuthorizedAndActive(
+          deps.connectorRegistry,
+          connSlug,
+          input.specs?.connectors?.[connSlug],
+        )
       })
 
       const regState = input.specs?.capabilityStatesBySlug?.[item.slug]

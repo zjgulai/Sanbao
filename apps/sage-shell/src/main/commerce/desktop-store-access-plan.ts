@@ -37,6 +37,7 @@ import {
   type AccessReceiptOverallState,
   type AccessReceiptReportRequestWire,
   type AccessReceiptSerializedWire,
+  type DesktopStoreAccessPlanArtifactResponse,
   type DesktopStoreAccessPlanPullResponse,
   type DesktopStoreAccessReceiptReportResponse,
 } from '../../domain/access-plan-contracts.js'
@@ -624,5 +625,170 @@ export function parseDesktopAccessReceiptReportResponse(
     plan_state: body.plan_state,
     receipt,
     idempotent_replay: body.idempotent_replay,
+  }
+}
+
+export function parseDesktopAccessPlanArtifactResponse(
+  body: unknown,
+  expectedPlanCode: string,
+): DesktopStoreAccessPlanArtifactResponse | null {
+  if (!isRecord(body)) return null
+  if (typeof body.plan_code !== 'string' || body.plan_code !== expectedPlanCode || !ACCESS_PLAN_CODE_RE.test(body.plan_code)) {
+    return null
+  }
+  if (body.artifact_delivery !== null && body.artifact_delivery !== undefined && !isRecord(body.artifact_delivery)) {
+    return null
+  }
+  if (!isRecord(body.bundle)) return null
+  return {
+    plan_code: body.plan_code,
+    artifact_delivery: isRecord(body.artifact_delivery) ? body.artifact_delivery : null,
+    bundle: body.bundle,
+  }
+}
+
+function computeCanonicalTreeSha256(value: unknown): string | null {
+  if (value === undefined || !isPlainJsonTree(value)) return null
+  try {
+    return sha256Hex(Buffer.from(canonicalJson(value), 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+function decodeBase64Sha256(rawBase64: unknown): string | null {
+  if (typeof rawBase64 !== 'string' || rawBase64.trim() === '') return null
+  const trimmed = rawBase64.trim()
+  if (!/^[A-Za-z0-9+/]*={0,2}$/u.test(trimmed) || trimmed.length % 4 !== 0) return null
+  try {
+    return sha256Hex(Buffer.from(trimmed, 'base64'))
+  } catch {
+    return null
+  }
+}
+
+export type AccessPlanArtifactVerifyOutcome =
+  | {
+    readonly ok: true
+    readonly verifiedSha256: string | null
+    readonly delivery: AccessPlanArtifactDeliveryWire | null
+    readonly bundle: Readonly<Record<string, unknown>>
+  }
+  | {
+    readonly ok: false
+    readonly code: string
+    readonly message: string
+  }
+
+/**
+ * Wave F4 (`TKT-F4-03` / `B-04`): Verifies a downloaded `/artifacts/<slug>` payload against
+ * the frozen `AccessPlan` item's `artifact_delivery` (`store_v2_wave2_bundles.py:481,497`):
+ * - `knowledge_base` (`signed_sagepack_archive`): SHA-256 of canonical JSON of `bundle.sagepackBundle`
+ *   (or canonical `bundle` / raw archive base64 bytes).
+ * - `skill` (`atomic_skill_bundle`): SHA-256 of canonical JSON of `bundle.files`
+ *   (or canonical `bundle`).
+ * - `extension_package` (`host_extension_bundle`) & other bundles: SHA-256 of canonical
+ *   `bundle.sagepackBundle` / `bundle.files` / `bundle` or raw `archiveBase64` bytes.
+ */
+export function verifyDownloadedAccessPlanArtifact(input: {
+  readonly expectedPlanCode: string
+  readonly item: AccessPlanItemWire
+  readonly pulled: DesktopStoreAccessPlanArtifactResponse
+}): AccessPlanArtifactVerifyOutcome {
+  if (input.pulled.plan_code !== input.expectedPlanCode) {
+    return {
+      ok: false,
+      code: 'artifact-plan-code-mismatch',
+      message: 'Downloaded artifact plan_code did not match confirmed AccessPlan.',
+    }
+  }
+  const bundle = input.pulled.bundle
+  if (!isRecord(bundle)) {
+    return {
+      ok: false,
+      code: 'artifact-bundle-invalid',
+      message: 'Downloaded artifact bundle must be a JSON object.',
+    }
+  }
+  if (bundle.slug !== undefined && bundle.slug !== input.item.slug) {
+    return {
+      ok: false,
+      code: 'artifact-slug-mismatch',
+      message: 'Downloaded artifact slug did not match requested AccessPlan item.',
+    }
+  }
+  if (bundle.asset_kind !== undefined && bundle.asset_kind !== input.item.asset_kind) {
+    return {
+      ok: false,
+      code: 'artifact-kind-mismatch',
+      message: 'Downloaded artifact asset_kind did not match requested AccessPlan item.',
+    }
+  }
+
+  let responseDelivery: AccessPlanArtifactDeliveryWire | null = null
+  if (input.pulled.artifact_delivery !== null) {
+    responseDelivery = parseArtifactDelivery(input.pulled.artifact_delivery)
+    if (responseDelivery === null) {
+      return {
+        ok: false,
+        code: 'artifact-delivery-invalid',
+        message: 'Downloaded artifact_delivery descriptor failed schema check.',
+      }
+    }
+  }
+
+  const lockedSha = input.item.artifact_delivery?.artifact_sha256
+  const wireSha = responseDelivery?.artifact_sha256
+  if (lockedSha !== undefined && wireSha !== undefined && !constantTimeHex64Equal(lockedSha, wireSha)) {
+    return {
+      ok: false,
+      code: 'artifact-sha256-mismatch',
+      message: 'Server artifact_delivery SHA-256 diverged from frozen AccessPlan digest.',
+    }
+  }
+  const expectedSha = lockedSha ?? wireSha ?? null
+  const deliveryMode = input.item.artifact_delivery?.delivery_mode ?? responseDelivery?.delivery_mode
+
+  const candidateDigests: string[] = []
+  const pushDigest = (d: string | null): void => {
+    if (d !== null && !candidateDigests.includes(d)) candidateDigests.push(d)
+  }
+
+  if (input.item.asset_kind === 'knowledge_base' || deliveryMode === 'signed_sagepack_archive') {
+    pushDigest(computeCanonicalTreeSha256(bundle.sagepackBundle))
+    pushDigest(decodeBase64Sha256(bundle.archiveBase64))
+    pushDigest(computeCanonicalTreeSha256(bundle))
+  } else if (input.item.asset_kind === 'skill' || deliveryMode === 'atomic_skill_bundle') {
+    pushDigest(computeCanonicalTreeSha256(bundle.files))
+    pushDigest(computeCanonicalTreeSha256(bundle))
+  } else {
+    pushDigest(computeCanonicalTreeSha256(bundle.sagepackBundle))
+    pushDigest(computeCanonicalTreeSha256(bundle.files))
+    pushDigest(decodeBase64Sha256(bundle.archiveBase64))
+    pushDigest(computeCanonicalTreeSha256(bundle))
+  }
+
+  if (expectedSha !== null) {
+    const matched = candidateDigests.find((digest) => constantTimeHex64Equal(digest, expectedSha))
+    if (matched === undefined) {
+      return {
+        ok: false,
+        code: 'artifact-sha256-mismatch',
+        message: `Downloaded artifact content SHA-256 did not match expected ${expectedSha.slice(0, 12)}…`,
+      }
+    }
+    return {
+      ok: true,
+      verifiedSha256: matched,
+      delivery: input.item.artifact_delivery ?? responseDelivery,
+      bundle,
+    }
+  }
+
+  return {
+    ok: true,
+    verifiedSha256: candidateDigests[0] ?? null,
+    delivery: input.item.artifact_delivery ?? responseDelivery,
+    bundle,
   }
 }

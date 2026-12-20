@@ -95,9 +95,12 @@ export function normalizeKnowledgeOwnershipScope(value: unknown): KnowledgeOwner
 }
 
 export function normalizeAccessReceiptItemState(
-  rawState: AccessReceiptItemState | 'unknown_timeout',
+  rawState: AccessReceiptItemState | 'unknown_timeout' | 'pending_restart' | 'success',
 ): AccessReceiptItemState {
-  return rawState === 'unknown_timeout' ? 'unknown' : rawState
+  if (rawState === 'unknown_timeout') return 'unknown'
+  if (rawState === 'pending_restart') return 'pending'
+  if (rawState === 'success') return 'succeeded'
+  return rawState
 }
 
 export type AccessPlanDeliveryMode =
@@ -130,7 +133,26 @@ export interface AccessPlanItemWire {
   readonly sanbao_bucket: AccessPlanSanbaoBucketLabel
   readonly required_connectors: readonly string[]
   readonly seat_id?: string
+  readonly seatId?: string
+  readonly _internal_seat_id?: string
   readonly artifact_delivery?: AccessPlanArtifactDeliveryWire
+}
+
+export function resolveAccessPlanItemSeatId(
+  item: Pick<AccessPlanItemWire, 'seat_id' | 'seatId' | '_internal_seat_id'>,
+): string | undefined {
+  for (const candidate of [item.seat_id, item.seatId, item._internal_seat_id]) {
+    if (typeof candidate === 'string' && ACCESS_PLAN_SEAT_ID_RE.test(candidate.trim())) {
+      return candidate.trim()
+    }
+  }
+  return undefined
+}
+
+export interface DesktopStoreAccessPlanArtifactResponse {
+  readonly plan_code: string
+  readonly artifact_delivery: Readonly<Record<string, unknown>> | null
+  readonly bundle: Readonly<Record<string, unknown>>
 }
 
 export interface AccessPlanSanbaoResourceMappingWire {
