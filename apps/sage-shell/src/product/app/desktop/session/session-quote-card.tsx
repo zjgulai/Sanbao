@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import type { DesktopUsage } from '../client/client.js'
+import type { BillingQuoteBlockContext } from '../../../../domain/billing-account-state.js'
 import { Icon } from '../ui/icons.js'
 
 /**
@@ -81,6 +82,10 @@ export interface SessionQuoteCardProps {
   readonly onAccept?: () => void
   readonly onReject?: () => void
   readonly onOpenBilling?: () => void
+  readonly quoteBlockContext?: BillingQuoteBlockContext | null
+  readonly onSwitchPersonal?: () => void
+  readonly onNotifyAdmin?: () => void
+  readonly onOpenWebsiteCredits?: () => void
 }
 
 export function SessionQuoteCard({
@@ -95,8 +100,84 @@ export function SessionQuoteCard({
   onAccept,
   onReject,
   onOpenBilling,
+  quoteBlockContext,
+  onSwitchPersonal,
+  onNotifyAdmin,
+  onOpenWebsiteCredits,
 }: SessionQuoteCardProps): ReactNode {
   const [detailsOpen, setDetailsOpen] = useState(false)
+  if (quoteBlockContext !== undefined && quoteBlockContext !== null) {
+    const r = quoteBlockContext.reason
+    const isCap = r === 'member_shared_cap_reached'
+    const isMemberLow = r === 'member_enterprise_balance_insufficient'
+    const isNoSeat = r === 'enterprise_no_shared_seat'
+    const badgeText = isCap ? '共享额度用完' : isNoSeat ? '未分配席位' : '企业余额不足'
+    const headingText = isCap
+      ? '企业共享额度已用完，暂无法开始审核'
+      : `credits 不足，需要 ${String(quoteBlockContext.requiredCredits)} credits，当前可用 ${quoteBlockContext.availableCredits === null ? '—' : String(quoteBlockContext.availableCredits)} credits。`
+    const lead = quoteBlockContext.leadExpertAlias ?? '律衡'
+    const bodyText = isCap
+      ? '你本周期的企业共享额度已用完，请联系企业管理员调高你的上限。'
+      : isMemberLow
+        ? '请联系企业管理员为企业账户充值，或切换其他可用账户。'
+        : isNoSeat
+          ? '当前管理员账号尚未分配企业共享席位，请前往官网企业控制台指派席位后刷新。'
+          : '请前往网站为企业账户充值，充值完成后回到当前会话刷新余额即可运行。'
+    return (
+      <section
+        className="sage-chat-card-l2 sage-quote-card"
+        data-quote-state={r}
+        data-tone="warning"
+        data-ds1-quote-lead={lead}
+        aria-label={`企业工作流报价 · ${badgeText}`}
+      >
+        <div className="sage-chat-card-head">
+          <strong><Icon name="clock" size={14} />{` ${lead} · 工作流报价`}</strong>
+          <span className="ds1-quote-badge">{badgeText}</span>
+        </div>
+        <p className="control-note" role="status">{headingText}</p>
+        <p className="control-note">{bodyText}</p>
+        <div className="ds1-quote-meta">
+          <div className="ds1-quote-row">
+            <span>当前计费账户</span>
+            <strong>{quoteBlockContext.billingAccountName ?? '众妙之门 · 企业'}</strong>
+          </div>
+          <div className="ds1-quote-row">
+            <span>本人角色</span>
+            <span>{quoteBlockContext.roleLabel ?? (isCap || isMemberLow ? '成员' : isNoSeat ? '计费管理员（无席位）' : '计费管理员')}</span>
+          </div>
+          <div className="ds1-quote-row">
+            <span>扣费来源</span>
+            <span>{quoteBlockContext.billingSource ?? (isCap || isMemberLow ? '优先席位 credits，超出用企业共享 credits' : '从企业共享 credits 扣')}</span>
+          </div>
+          <div className="ds1-quote-row">
+            <span>工作流与本次预计</span>
+            <span>{`${quoteBlockContext.workflowTitle} · 需 ${String(quoteBlockContext.requiredCredits)} credits`}</span>
+          </div>
+          {quoteBlockContext.sharedCapUsed !== undefined && quoteBlockContext.sharedCapTotal !== undefined
+            ? <div className="ds1-quote-row">
+              <span>本周期企业共享上限</span>
+              <span>{`已用 ${String(quoteBlockContext.sharedCapUsed)} / ${String(quoteBlockContext.sharedCapTotal)}`}</span>
+            </div>
+            : null}
+        </div>
+        <div className="ds1-quote-actions">
+          {isCap || isMemberLow ? (
+            <>
+              {isMemberLow
+                ? <button type="button" className="text-button" onClick={() => onNotifyAdmin?.()}>提醒管理员加购</button>
+                : null}
+              <button type="button" className="primary-button" onClick={() => onSwitchPersonal?.()}>切换为个人计费账户</button>
+            </>
+          ) : (
+            <button type="button" className="primary-button" onClick={() => (onOpenWebsiteCredits ?? onOpenBilling)?.()}>
+              {isNoSeat ? '前往官网企业控制台 ↗' : '前往官网加购 Credits ↗'}
+            </button>
+          )}
+        </div>
+      </section>
+    )
+  }
   const balance = evaluateQuoteBalance(usage, estimatedCredits)
 
   if (balance.kind === 'insufficient') {

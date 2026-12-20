@@ -12,6 +12,8 @@ import { PageHeader } from '../ui/page-header.js'
 import { decideUsageAlert, usageAlertSentence } from './usage-alert.js'
 import { UsageCompactStatus } from './usage-compact-status.js'
 import { TopupConfirmModal } from './topup-confirm-modal.js'
+import type { BillingAccountProjection } from '../../../../domain/billing-account-state.js'
+import { BillingAccountSelector, BillingAccountStatusView, BillingSyncOfflineBanner, SwitchAccountConfirmModal } from './billing-account-modals.js'
 
 function formatCompactCount(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
@@ -239,7 +241,7 @@ function expertLabelForPreset(presetId: string): string {
   return match === undefined ? presetId : `${match.alias} · ${match.title}`
 }
 
-export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics, agentPresetMetrics, domainStores, contextUsage, onRefreshState, settings }: {
+export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics, agentPresetMetrics, domainStores, contextUsage, onRefreshState, settings, billingAccounts, onRelogin }: {
   readonly usage: DesktopUsage | undefined
   readonly tokens?: DesktopUsageTokens
   readonly localTokenLimits?: DesktopLocalTokenLimits
@@ -256,9 +258,44 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
   readonly onRefreshState?: () => void
   readonly navigate?: (page: Page) => void
   readonly settings?: SettingsController
+  readonly billingAccounts?: BillingAccountProjection | null
+  readonly onRelogin?: () => void
 }): ReactNode {
   const copy = useDesktopCopy()
   const [topupOpen, setTopupOpen] = useState(false)
+  const [activeAcctId, setActiveAcctId] = useState<string | null>(() => billingAccounts?.activeBillingAccountId ?? null)
+  const [pendingSwitchId, setPendingSwitchId] = useState<string | null>(() => (
+    billingAccounts?.initialModal === 'switch-confirm' ? (billingAccounts.pendingSwitchAccountId ?? null) : null
+  ))
+  useEffect(() => {
+    setActiveAcctId(billingAccounts?.activeBillingAccountId ?? null)
+    setPendingSwitchId(billingAccounts?.initialModal === 'switch-confirm' ? (billingAccounts.pendingSwitchAccountId ?? null) : null)
+  }, [billingAccounts?.activeBillingAccountId, billingAccounts?.initialModal, billingAccounts?.pendingSwitchAccountId])
+  const effectiveProjection: BillingAccountProjection | null = billingAccounts == null
+    ? null
+    : { ...billingAccounts, activeBillingAccountId: activeAcctId }
+  const syncOffline = effectiveProjection?.syncState === 'failed'
+  const statusBlocksKpi = effectiveProjection !== null && (
+    effectiveProjection.syncState === 'auth_error'
+    || effectiveProjection.accountState === 'none_available'
+    || effectiveProjection.accountState === 'unavailable'
+    || effectiveProjection.accountState === 'unselected'
+  )
+  const openWebsiteBilling = (): void => {
+    void fetch('/.sage/cloud-commerce', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'open-website', section: 'billing-credits' }),
+    }).catch(() => undefined)
+  }
+  const switchToPersonal = (): void => {
+    const personal = effectiveProjection?.accounts.find((a) => a.kind === 'personal' && a.status === 'active')
+    if (personal !== undefined) setActiveAcctId(personal.accountId)
+  }
+  const currentAcct = effectiveProjection?.accounts.find((a) => a.accountId === activeAcctId) ?? null
+  const targetAcct = pendingSwitchId === null
+    ? null
+    : effectiveProjection?.accounts.find((a) => a.accountId === pendingSwitchId) ?? null
   const [settingsSnap, setSettingsSnap] = useState<SettingsControllerSnapshot | undefined>(() => settings?.snapshot())
   useEffect(() => {
     if (settings === undefined) return undefined
@@ -288,8 +325,37 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
     <PageHeader
       title={copy.settings.usageTitle}
       subtitle={copy.settings.usageSubtitle}
-      secondaryActions={<button type="button" className="primary-button" aria-label="前往官网加购额度" onClick={() => setTopupOpen(true)}>加购 Credits</button>}
+      secondaryActions={
+        <button
+          type="button"
+          className={`primary-button${syncOffline ? ' ds1-solid-disabled' : ''}`}
+          aria-label="前往官网加购额度"
+          disabled={syncOffline}
+          title={syncOffline ? '余额同步恢复后可加购 Credits' : undefined}
+          onClick={() => setTopupOpen(true)}
+        >
+          加购 Credits
+        </button>
+      }
     />
+    {syncOffline ? <BillingSyncOfflineBanner lastSyncedAt={effectiveProjection.lastSyncedAt} onRetry={() => onRefreshState?.()} /> : null}
+    {effectiveProjection !== null && !statusBlocksKpi ? (
+      <BillingAccountSelector
+        projection={effectiveProjection}
+        defaultOpen={effectiveProjection.initialModal === 'switcher'}
+        disabled={syncOffline}
+        onRequestSwitch={(targetId) => setPendingSwitchId(targetId)}
+      />
+    ) : null}
+    {statusBlocksKpi ? (
+      <BillingAccountStatusView
+        projection={effectiveProjection}
+        onSwitchPersonal={switchToPersonal}
+        onRefresh={() => onRefreshState?.()}
+        onOpenWebsite={openWebsiteBilling}
+        {...(onRelogin === undefined ? {} : { onRelogin })}
+      />
+    ) : <>
     {/* T-W1-04 A2 (Stitch A13): the board's one scope sentence. Local ledgers are an estimate —
         the cloud account is the only billing truth, so the page must say so before any number. */}
     <p className="page-note usage-scope-note">本地参考估算 · 实际扣费以云端账户为准</p>
@@ -471,6 +537,18 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
 
     <BillingEstimateSection />
     <UsageCompactStatus usage={usage} />
+    </>}
     {topupOpen ? <TopupConfirmModal usage={usage} onClose={() => setTopupOpen(false)} /> : null}
+    {targetAcct !== null ? (
+      <SwitchAccountConfirmModal
+        currentAccount={currentAcct}
+        targetAccount={targetAcct}
+        onCancel={() => setPendingSwitchId(null)}
+        onConfirm={(nextId) => {
+          setActiveAcctId(nextId)
+          setPendingSwitchId(null)
+        }}
+      />
+    ) : null}
   </section>
 }

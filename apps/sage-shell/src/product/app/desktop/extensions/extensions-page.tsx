@@ -5,6 +5,8 @@ import type { DesktopReadoutKnowledge } from '../client/client.js'
 import { reconcileDesktopOperation, retryDesktopOperation } from '../client/external-governance.js'
 import { readPluginInstallStatus, type ExtensionsController } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
+import { isMarketResilienceMode } from './store-resilience-views.js'
+import type { StoreResilienceState } from '../../../../domain/billing-account-state.js'
 import type { AccessPlanDeepLinkTrigger } from './use-access-plan-deeplink.js'
 import { buildPluginInventoryProjection } from '../../../plugin-inventory-projection.js'
 import type { PluginLifecycleAction } from './installed-plugins-section.js'
@@ -50,9 +52,10 @@ export type ExtensionTab = (typeof EXTENSION_TABS)[number]
 const EXTENSION_KINDS = ['扩展包', '连接器', '技能'] as const
 export type ExtensionKind = (typeof EXTENSION_KINDS)[number]
 
-export function ExtensionsPage({ controller, initialTab, accessPlanTrigger, onRequestDesktopLogin, onKnowledgeChanged, onUseSkill, onCreateViaChat, readoutKnowledge, onOpenConnectorSetup, onReturnToSession }: { readonly controller?: ExtensionsController; readonly initialTab?: ExtensionTab; readonly accessPlanTrigger?: AccessPlanDeepLinkTrigger | null; readonly onRequestDesktopLogin?: () => void; readonly onKnowledgeChanged?: () => void; readonly onUseSkill?: (skill: PresetSkill) => void; readonly onCreateViaChat?: (kind: '扩展包' | '技能') => void; readonly readoutKnowledge?: DesktopReadoutKnowledge; readonly onOpenConnectorSetup?: () => void; readonly onReturnToSession?: () => void } = {}): ReactNode {
-  const [tab, setTab] = useState<ExtensionTab>(() => accessPlanTrigger != null ? '市场' : (initialTab ?? '扩展包'))
+export function ExtensionsPage({ controller, initialTab, accessPlanTrigger, onRequestDesktopLogin, onKnowledgeChanged, onUseSkill, onCreateViaChat, readoutKnowledge, onOpenConnectorSetup, onReturnToSession, storeResilience, onRetryStore }: { readonly controller?: ExtensionsController; readonly initialTab?: ExtensionTab; readonly accessPlanTrigger?: AccessPlanDeepLinkTrigger | null; readonly onRequestDesktopLogin?: () => void; readonly onKnowledgeChanged?: () => void; readonly onUseSkill?: (skill: PresetSkill) => void; readonly onCreateViaChat?: (kind: '扩展包' | '技能') => void; readonly readoutKnowledge?: DesktopReadoutKnowledge; readonly onOpenConnectorSetup?: () => void; readonly onReturnToSession?: () => void; readonly storeResilience?: StoreResilienceState | null; readonly onRetryStore?: () => void } = {}): ReactNode {
+  const [tab, setTab] = useState<ExtensionTab>(() => accessPlanTrigger != null || isMarketResilienceMode(storeResilience) ? '市场' : (initialTab ?? '扩展包'))
   const market = tab === '市场'
+  useEffect(() => { if (isMarketResilienceMode(storeResilience)) setTab('市场') }, [storeResilience?.mode])
   const [marketKind, setMarketKindState] = useState<ExtensionKind>('扩展包')
   const kind: ExtensionKind = market ? marketKind : tab
   const [adding, setAdding] = useState(false)
@@ -315,7 +318,7 @@ export function ExtensionsPage({ controller, initialTab, accessPlanTrigger, onRe
           installedPluginsCount={pluginsCount} installedConnectorsCount={mcpCatalog?.state === 'read' ? mcpCatalog.servers.length : null}
           pluginRuntime={snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.runtime : undefined}
           pluginProjection={pluginProjection} installedSkills={installedSkills}
-          {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} accessPlanTrigger={accessPlanTrigger}
+          {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} accessPlanTrigger={accessPlanTrigger} {...(storeResilience === undefined ? {} : { storeResilience })} {...(onRetryStore === undefined ? {} : { onRetryStore })}
           {...(onRequestDesktopLogin === undefined ? {} : { onRequestDesktopLogin })}
           onMarketInstalled={() => { void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus); onKnowledgeChanged?.() }}
           onAddConnector={() => { setTab('连接器'); setAdding(true) }}

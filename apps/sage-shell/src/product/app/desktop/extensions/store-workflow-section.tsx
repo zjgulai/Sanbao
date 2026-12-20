@@ -80,10 +80,21 @@ export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: Store
   const [appealReason, setAppealReason] = useState('')
   const lastRequest = useRef<{ readonly productRef: string; readonly days: 30 | 90 } | null>(null)
 
+  const probeReadyRef = useRef(false)
   const loadLibrary = useCallback(async () => {
-    setProbe('loading')
+    const keepReady = probeReadyRef.current
+    if (!keepReady) setProbe('loading')
     const result = await readStoreDeliverables()
-    setProbe(result.state === 'read' || !isConnectionRefusal(result.code) ? 'ready' : { code: result.code })
+    if (result.state === 'read' || !isConnectionRefusal(result.code)) {
+      probeReadyRef.current = true
+      setProbe('ready')
+      return
+    }
+    if (keepReady) {
+      setMessage(refusal('刷新云端目录未成功，已保留当前页面内容', result.code))
+      return
+    }
+    setProbe({ code: result.code })
   }, [])
 
   useEffect(() => { void loadLibrary() }, [loadLibrary])

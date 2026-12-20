@@ -17,6 +17,7 @@ import { parseDesktopSession, type DesktopSession } from '../session/session.js'
 import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from '../composer/edit-drafts.js'
 import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from '../composer/attachments.js'
+import { parseBillingAccountProjection, parseStoreResilience, type BillingAccountProjection, type StoreResilienceState } from '../../../../domain/billing-account-state.js'
 import { isRecord } from '../../../../base/record.js'
 import { beginStateRead, commitStateRead, failStateRead, finishStateReadNotModified, isCurrentStateRead } from './read-guard.js'
 
@@ -48,6 +49,8 @@ export type DesktopRead =
       readonly onboarding?: DesktopOnboarding
       readonly usage?: DesktopUsage
       readonly usageTokens?: DesktopUsageTokens
+      readonly billingAccounts?: BillingAccountProjection
+      readonly storeResilience?: StoreResilienceState
       readonly localTokenLimits?: DesktopLocalTokenLimits
       readonly acceptance?: DesktopAcceptance
       readonly notifications?: DesktopNotifications
@@ -297,6 +300,8 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const onboarding = parseOnboarding(input.onboarding)
   const usage = parseUsage(input.usage)
   const usageTokens = parseUsageTokens(input.usageTokens)
+  const billingAccounts = parseBillingAccountProjection(input.billingAccounts)
+  const storeResilience = parseStoreResilience(input.storeResilience)
   const acceptance = parseAcceptance(input.acceptance)
   const notifications = parseNotifications(input.notifications)
   const automation = parseAutomation(input.automation)
@@ -356,6 +361,8 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(onboarding === null ? {} : { onboarding }),
     ...(usage === null ? {} : { usage }),
     ...(usageTokens === null ? {} : { usageTokens }),
+    ...(billingAccounts === null ? {} : { billingAccounts }),
+    ...(storeResilience === null ? {} : { storeResilience }),
     ...(() => { const v = parseLocalTokenLimits(input.localTokenLimits); return v === null ? {} : { localTokenLimits: v } })(),
     ...(acceptance === null ? {} : { acceptance }),
     ...(notifications === null ? {} : { notifications }),

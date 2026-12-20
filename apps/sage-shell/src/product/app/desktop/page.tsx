@@ -9,6 +9,7 @@ import { SearchOverlay } from './knowledge/monitor-and-search-pages.js'
 import { ReadStatus, Sidebar, sidebarMatterGroups, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
 import { useDesktopAttention } from './ui/sidebar-attention.js'
 import { ToplineUpdaterPill } from './ui/topline-updater-pill.js'
+import { FirstAccountModal } from './settings/billing-account-modals.js'
 import { useAttentionDeepLink } from './session/use-attention-deeplink.js'
 import { useStoreAccessPlanDeepLink, type AccessPlanDeepLinkTrigger } from './extensions/use-access-plan-deeplink.js'
 export type { DesktopAccountState }
@@ -283,6 +284,7 @@ export function DesktopPage({
   // pre-save poll cannot re-open the wizard after the user completed it.
   const [onboardingGate, setOnboardingGate] = useState<'loading' | 'show' | 'hide'>('loading')
   const [onboardingFinished, setOnboardingFinished] = useState(false)
+  const [firstAccountConfirmed, setFirstAccountConfirmed] = useState(false)
   const shellGate = deriveDesktopShellGate({ accountRead, trialEntry, onboardingGate })
   const shellGateRef = useRef<DesktopShellGate>(shellGate)
   shellGateRef.current = shellGate
@@ -665,6 +667,15 @@ export function DesktopPage({
               headerZone0={zone0Controls}
               contextWarningPercent={contextWarningPercent}
               contextUsageRatio={contextUsageRatio}
+              billingQuoteBlock={state.kind === 'read' ? (state.billingAccounts?.activeQuoteBlock ?? null) : null}
+              onSwitchPersonalAccount={() => navigate('用量与账单')}
+              onOpenWebsiteCredits={() => {
+                void fetch('/.sage/cloud-commerce', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ action: 'open-website', section: 'billing-credits' }),
+                }).catch(() => undefined)
+              }}
               {...archive} />)
           : renderSecondaryDesktopPage({
             page,
@@ -733,6 +744,13 @@ export function DesktopPage({
           {...(session !== undefined && !composing ? { onForkWithSummary: () => { const summary = `【承接任务：${session.title}】\n${draft.trim()}`; setActiveExpert(null); setComposeNew(true); setPage('新任务'); changeDraft(summary); setNotice('已带摘要新建任务，可重新选择专家与工作区。'); setFocusTaskInput((n) => n + 1) } } : {})} /> : null}
       </div>
       {searchOpen ? <SearchOverlay navigate={(next) => { setSearchOpen(false); navigate(next) }} onClose={() => { setSearchOpen(false); searchTrigger.current?.focus() }} onReturnToTask={() => { setSearchOpen(false); setPage('新任务'); setComposeNew(true); setFocusTaskInput(n => n + 1) }} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => { setSearchOpen(false); openMatterFromRoster(targetMatterRef) }} federated={{ ...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {}), ...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {}), ...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {}), ...(state.kind === 'read' && state.workspaces?.state === 'read' ? { workspaces: state.workspaces.entries } : {}), onOpenWorkspace: (workspaceId) => { setSearchOpen(false); setSelectedWorkspaceId(workspaceId); setPage('工作区') }, onOpenExpert: (expertId) => { setSearchOpen(false); setInitialExpertId(expertId); setPage('专家') }, onOpenKnowledgeBase: (_baseId) => { setSearchOpen(false); setPage('知识中心') }, onOpenArtifact: (artifactId) => { setSearchOpen(false); void runArtifactAction(() => openDesktopArtifact(artifactId)); setPage('新任务') }, onRetrySource: () => refreshNow() }} /> : null}
+      {state.kind === 'read' && state.billingAccounts !== undefined && (state.billingAccounts.needsInitialSelection || state.billingAccounts.initialModal === 'first-select') && !firstAccountConfirmed ? (
+        <FirstAccountModal
+          accounts={state.billingAccounts.accounts}
+          initialSelectedId={state.billingAccounts.activeBillingAccountId}
+          onConfirm={() => { setFirstAccountConfirmed(true); setNotice('已设置默认计费账户，可随时在「用量与账单」更改。') }}
+        />
+      ) : null}
     </main>
   </div></DesktopLocaleProvider>
 }

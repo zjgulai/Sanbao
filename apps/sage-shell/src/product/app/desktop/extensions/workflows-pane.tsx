@@ -18,6 +18,14 @@ import { STORE_CANONICAL_WORKFLOWS } from './store-workflow-catalog.js'
 import { StoreWorkflowSection } from './store-workflow-section.js'
 import { WorkflowCadenceSection } from './workflow-cadence-section.js'
 import { WorkflowDetailDrawer, type WorkflowCatalogItem } from './workflow-detail-drawer.js'
+import type { BillingAccountProjection, StoreResilienceState } from '../../../../domain/billing-account-state.js'
+import {
+  WorkflowsAccessDeniedPanel,
+  WorkflowsFallbackBanner,
+  WorkflowsReadFailedPanel,
+  WorkflowsRefreshFailedBanner,
+  WorkflowsSlowLoadingPanel,
+} from './store-resilience-views.js'
 
 export type { WorkflowCatalogItem }
 
@@ -43,6 +51,10 @@ export interface WorkflowsPaneProps {
   readonly onOpenDeliverables?: () => void
   readonly initialWorkflowSlug?: string | null
   readonly onConsumedWorkflowSlug?: () => void
+  readonly billingAccounts?: BillingAccountProjection | null
+  readonly storeResilience?: StoreResilienceState | null
+  readonly onOpenAccountSettings?: () => void
+  readonly onCreateFreeTask?: () => void
 }
 
 const UNAVAILABLE_COPY: Readonly<Record<WorkflowsPaneUnavailableReason, string>> = {
@@ -68,8 +80,22 @@ export function WorkflowsPane({
   onOpenDeliverables,
   initialWorkflowSlug,
   onConsumedWorkflowSlug,
+  billingAccounts,
+  storeResilience,
+  onOpenAccountSettings,
+  onCreateFreeTask,
 }: WorkflowsPaneProps): ReactNode {
   const locale = useDesktopLocale()
+  const [fallbackDismissed, setFallbackDismissed] = useState(false)
+  const [slowCancelled, setSlowCancelled] = useState(false)
+  const slowAbortRef = useRef<AbortController | null>(null)
+  useEffect(() => {
+    setSlowCancelled(false)
+    if (storeResilience?.mode === 'workflows_slow_loading') {
+      slowAbortRef.current = new AbortController()
+    }
+    return () => { slowAbortRef.current?.abort(); slowAbortRef.current = null }
+  }, [storeResilience?.mode])
   const [query, setQuery] = useState('')
   const [scenarioFilter, setScenarioFilter] = useState<string>('all')
   const [focusFilter, setFocusFilter] = useState<string>('all')
@@ -215,7 +241,39 @@ export function WorkflowsPane({
         工作流入口：内置与市场工作流在此统一管理；“已启用 / 已保存”不等于“运行已验证”，仅在各自详情中执行验证与授权。
       </p>
 
-      {unavailableReason !== undefined
+      {billingAccounts?.fallbackNotice != null && !fallbackDismissed ? (
+        <WorkflowsFallbackBanner
+          notice={billingAccounts.fallbackNotice}
+          onOpenAccountSettings={() => onOpenAccountSettings?.()}
+          onDismiss={() => setFallbackDismissed(true)}
+        />
+      ) : null}
+      {storeResilience?.mode === 'workflows_refresh_failed' ? (
+        <WorkflowsRefreshFailedBanner onRetry={() => onRefresh?.()} />
+      ) : null}
+
+      {storeResilience?.mode === 'workflows_read_failed' ? (
+        <WorkflowsReadFailedPanel
+          onRetry={() => onRefresh?.()}
+          onCreateFreeTask={() => (onCreateFreeTask ?? onOpenInProgress)?.()}
+        />
+      ) : storeResilience?.mode === 'workflows_access_denied' ? (
+        <WorkflowsAccessDeniedPanel
+          subVariant={storeResilience.subVariant}
+          onApplyBeta={() => onOpenExternal?.('https://sagegogo.com/pages/billing.html#credits')}
+          onTryDemo={() => onOpenMarket?.()}
+        />
+      ) : storeResilience?.mode === 'workflows_slow_loading' ? (
+        <WorkflowsSlowLoadingPanel
+          waitedSeconds={storeResilience.waitedSeconds ?? 12}
+          cancelled={slowCancelled}
+          onCancel={() => {
+            slowAbortRef.current?.abort()
+            setSlowCancelled(true)
+          }}
+          onViewLocal={() => onOpenInProgress?.()}
+        />
+      ) : unavailableReason !== undefined
         ? <div className="empty-card">
           <p className="page-note" role="status" data-reason={unavailableReason}>
             {UNAVAILABLE_COPY[unavailableReason]}
@@ -374,7 +432,7 @@ export function WorkflowsPane({
                     </button>
                     {item.status === 'live'
                       ? <button type="button" className="primary-button" onClick={() => activateWorkflow(item)}>使用</button>
-                      : <button type="button" className="wf-disabled-cta" disabled>{item.badgeLabel}</button>}
+                      : <button type="button" className="wf-disabled-cta ds1-solid-disabled" disabled title="该工作流筹备中，开放后即可启用">登记需求</button>}
                   </div>
                 </article>)}
               </div>}

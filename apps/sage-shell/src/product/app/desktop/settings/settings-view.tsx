@@ -86,6 +86,8 @@ export interface DesktopSettingsViewProps {
     readonly contextUsage?: Parameters<typeof UsageBillingPage>[0]['contextUsage']
     readonly onRefreshState?: () => void
     readonly navigate?: (page: Page) => void
+    readonly billingAccounts?: import('../../../../domain/billing-account-state.js').BillingAccountProjection | null
+    readonly onRelogin?: () => void
   }
   readonly diagnostics?: DesktopReadoutDiagnostics
   readonly activeSession?: DiagnosticsTrajectoryInput | null
@@ -175,6 +177,8 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
               contextUsage={usageBilling?.contextUsage ?? null}
               {...(usageBilling?.onRefreshState === undefined ? {} : { onRefreshState: usageBilling.onRefreshState })}
               {...(usageBilling?.navigate === undefined ? {} : { navigate: usageBilling.navigate })}
+              {...(usageBilling?.billingAccounts === undefined ? {} : { billingAccounts: usageBilling.billingAccounts })}
+              {...(usageBilling?.onRelogin === undefined ? {} : { onRelogin: usageBilling.onRelogin })}
               {...(settings === undefined ? {} : { settings })}
             />
         : pane === 'profile'

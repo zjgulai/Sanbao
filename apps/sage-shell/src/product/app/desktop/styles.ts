@@ -7,6 +7,7 @@ import { SAGE_WAVE_H1_CSS } from './ui/styles-wave-h1.js'
 import { SAGE_WAVE_H2_CSS } from './ui/styles-wave-h2.js'
 import { SAGE_V2_FOUNDATION_CSS } from './ui/styles-v2-foundation.js'
 import { SAGE_V2_SHELL_CSS } from './ui/styles-v2-shell.js'
+import { SAGE_V2_DS1_CSS } from './ui/styles-v2-ds1.js'
 import { SAGE_DESKTOP_WORKSPACE_CSS } from './workspace/styles-workspace.js'
 import { SAGE_EXCEL_DIFF_CSS } from './windows/styles-excel-diff.js'
 import { SAGE_MATTER_CLIPPER_CSS } from './windows/styles-matter-clipper.js'
@@ -474,3 +475,4 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 + `\n` + SAGE_WAVE_H1_CSS
 + `\n` + SAGE_WAVE_H2_CSS
 + `\n` + SAGE_V2_SHELL_CSS
++ `\n` + SAGE_V2_DS1_CSS

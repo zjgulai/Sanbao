@@ -1,0 +1,60 @@
+/** Wave M3 (ADR-0694): Token-pure CSS for all 17 DS1-* multi-billing & cloud Store resilience screens.
+ *  Zero bare hex/rgb, zero bare font-size, zero gradients, zero disabled opacity, zero idle @keyframes. */
+export const SAGE_V2_DS1_CSS: string = `
+.sage-desktop .ds1-num { font-variant-numeric: tabular-nums; }
+.sage-desktop .ds1-solid-disabled, .sage-desktop .ds1-solid-disabled:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text); border: 1px solid var(--sage-border); opacity: 1; cursor: not-allowed; }
+.sage-desktop .ds1-account-selector { position: relative; display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; max-width: 840px; }
+.sage-desktop .ds1-account-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); color: var(--sage-ink); text-align: left; }
+.sage-desktop .ds1-account-trigger-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sage-desktop .ds1-account-trigger-meta strong { font-size: var(--sage-fs-body); font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .ds1-account-trigger-meta small { font-size: var(--sage-fs-sm); color: var(--sage-muted); font-variant-numeric: tabular-nums; }
+.sage-desktop .ds1-account-popover { position: absolute; top: calc(100% + 4px); left: 0; z-index: 44; width: min(440px, 100%); padding: 6px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); display: flex; flex-direction: column; gap: 4px; }
+.sage-desktop .ds1-account-option { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); text-align: left; }
+.sage-desktop .ds1-account-option.is-active { background: var(--sage-overlay); border-color: var(--sage-primary); }
+.sage-desktop .ds1-account-option.is-disabled, .sage-desktop .ds1-account-option.is-disabled:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text); border-color: var(--sage-border); opacity: 1; cursor: not-allowed; }
+.sage-desktop .ds1-account-option-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sage-desktop .ds1-account-option-copy strong { font-size: var(--sage-fs-body-sm); font-weight: 600; }
+.sage-desktop .ds1-account-option-copy small { font-size: var(--sage-fs-xs); color: var(--sage-muted); font-variant-numeric: tabular-nums; }
+.sage-desktop .ds1-account-option.is-disabled .ds1-account-option-copy small { color: var(--sage-disabled-text); }
+.sage-desktop .ds1-modal-backdrop { position: fixed; inset: 0; z-index: 64; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--sage-overlay); }
+.sage-desktop .ds1-modal-card { width: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); color: var(--sage-ink); display: flex; flex-direction: column; gap: 14px; }
+.sage-desktop .ds1-modal-card.is-first-select { width: min(560px, calc(100vw - 32px)); }
+.sage-desktop .ds1-modal-card.is-switch-confirm { width: min(480px, calc(100vw - 32px)); }
+.sage-desktop .ds1-modal-card h2 { font-size: var(--sage-fs-section); font-weight: 600; margin: 0; }
+.sage-desktop .ds1-modal-card p { font-size: var(--sage-fs-body-sm); color: var(--sage-muted); margin: 0; line-height: 1.5; }
+.sage-desktop .ds1-modal-options { display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .ds1-modal-option { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); color: var(--sage-ink); text-align: left; }
+.sage-desktop .ds1-modal-option.is-selected { border-color: var(--sage-primary); box-shadow: 0 0 0 1px var(--sage-primary); background: var(--sage-raised); }
+.sage-desktop .ds1-modal-option-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sage-desktop .ds1-modal-option-copy strong { font-size: var(--sage-fs-body); font-weight: 600; }
+.sage-desktop .ds1-modal-option-copy small { font-size: var(--sage-fs-xs); color: var(--sage-muted); line-height: 1.4; }
+.sage-desktop .ds1-modal-option-credits { flex: 0 0 auto; font-size: var(--sage-fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--sage-ink); }
+.sage-desktop .ds1-compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sage-desktop .ds1-compare-cell { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .ds1-compare-cell span { font-size: var(--sage-fs-xs); color: var(--sage-faint); }
+.sage-desktop .ds1-compare-cell strong { font-size: var(--sage-fs-body-sm); font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .ds1-compare-cell small { font-size: var(--sage-fs-xs); color: var(--sage-muted); font-variant-numeric: tabular-nums; }
+.sage-desktop .ds1-modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .ds1-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-body-sm); margin-bottom: 12px; flex-wrap: wrap; }
+.sage-desktop .ds1-banner[data-tone="warning"] { background: var(--sage-warning-soft); color: var(--sage-warning); }
+.sage-desktop .ds1-banner[data-tone="danger"] { background: var(--sage-danger-soft); color: var(--sage-danger); }
+.sage-desktop .ds1-banner-copy { flex: 1 1 280px; min-width: 0; line-height: 1.45; }
+.sage-desktop .ds1-banner-actions { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.sage-desktop .ds1-state-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 260px; padding: 28px 20px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); text-align: center; }
+.sage-desktop .ds1-state-card { max-width: 520px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); }
+.sage-desktop .ds1-state-card h2 { font-size: var(--sage-fs-section); font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .ds1-state-card p { font-size: var(--sage-fs-body-sm); color: var(--sage-muted); line-height: 1.5; }
+.sage-desktop .ds1-skeleton-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; }
+.sage-desktop .ds1-skeleton-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .ds1-skeleton-line { height: 12px; border-radius: 6px; background: var(--sage-divider-hairline); width: 100%; }
+.sage-desktop .ds1-skeleton-line.is-short { width: 58%; }
+.sage-desktop .ds1-quote-meta { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--sage-divider-hairline); border-radius: 8px; background: var(--sage-raised); }
+.sage-desktop .ds1-quote-row { display: flex; justify-content: space-between; gap: 12px; font-size: var(--sage-fs-body-sm); font-variant-numeric: tabular-nums; }
+.sage-desktop .ds1-quote-badge { padding: 2px 8px; border-radius: 999px; background: var(--sage-warning-soft); color: var(--sage-warning); font-size: var(--sage-fs-xs); font-weight: 600; }
+.sage-desktop .ds1-quote-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .ds1-quote-banner { width: min(760px, calc(100% - 48px)); margin: 12px auto 0; }
+@media (max-width: 860px) {
+  .sage-desktop .ds1-compare-grid { grid-template-columns: 1fr; }
+  .sage-desktop .ds1-skeleton-grid { grid-template-columns: 1fr; }
+}
+`

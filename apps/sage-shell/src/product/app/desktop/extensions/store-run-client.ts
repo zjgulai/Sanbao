@@ -87,10 +87,13 @@ async function action<T>(payload: CloudCommerceAction, parse: (input: unknown) =
 
 function parseQuote(input: unknown): StoreQuoteView | null {
   if (!record(input)) return null
-  const { quote_id: quoteId, workflow, summary, unit_price: unitPrice, max_credits: maxCredits, beta, blocked } = input
+  const { quote_id: quoteId, workflow, summary, unit_price: unitPrice, max_credits: maxCredits, beta, blocked, block_reason: blockReason } = input
   if (typeof quoteId !== 'string' || quoteId === '' || typeof workflow !== 'string' || typeof summary !== 'string') return null
   if (typeof unitPrice !== 'number' || typeof maxCredits !== 'number' || typeof beta !== 'boolean' || typeof blocked !== 'boolean') return null
-  return { quoteId, workflow, summary, unitPrice, maxCredits, beta, blocked }
+  return {
+    quoteId, workflow, summary, unitPrice, maxCredits, beta, blocked,
+    ...(typeof blockReason === 'string' && blockReason !== '' ? { blockReason } : {}),
+  }
 }
 
 function parseRunEnvelope(input: unknown): StoreRunView | null {

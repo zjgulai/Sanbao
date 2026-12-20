@@ -5,6 +5,8 @@ import { AccessPlanPairingDrawer } from './access-plan-pairing-drawer.js'
 import type { AccessPlanDeepLinkTrigger } from './use-access-plan-deeplink.js'
 import { PluginMarketBoard } from './plugin-market.js'
 import { UnifiedMarketBoard } from './unified-market-board.js'
+import type { StoreResilienceState } from '../../../../domain/billing-account-state.js'
+import { StoreMarketOfflineBanner, StoreMarketUnreachablePanel } from './store-resilience-views.js'
 import { fetchMarketV2Sources } from '../market/market-v2-client.js'
 import type { PluginInventoryProjection } from '../../../plugin-inventory-projection.js'
 import type { ExtensionEntryView, ExtensionsRuntimeRead } from './extensions-controller.js'
@@ -227,7 +229,7 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
   </section>
 }
 
-export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, installedConnectorsCount, onInstallExtension, pluginRuntime, pluginProjection, installedSkills, readoutKnowledge, onMarketInstalled, accessPlanTrigger, onRequestDesktopLogin }: {
+export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, installedConnectorsCount, onInstallExtension, pluginRuntime, pluginProjection, installedSkills, readoutKnowledge, onMarketInstalled, accessPlanTrigger, onRequestDesktopLogin, storeResilience, onRetryStore }: {
   readonly kind: MarketKind
   readonly onKind: (next: MarketKind) => void
   readonly onBack: () => void
@@ -246,6 +248,8 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   readonly onMarketInstalled?: (() => void) | undefined
   readonly accessPlanTrigger?: AccessPlanDeepLinkTrigger | null | undefined
   readonly onRequestDesktopLogin?: (() => void) | undefined
+  readonly storeResilience?: StoreResilienceState | null | undefined
+  readonly onRetryStore?: (() => void) | undefined
 }): ReactNode {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'热门' | '最新'>('热门')
@@ -314,6 +318,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
     ? baseCatalog
     : baseCatalog.filter((entry) => entry.name.toLowerCase().includes(q) || entry.summary.toLowerCase().includes(q))
 
+  const storeOffline = storeResilience?.mode === 'market_offline_readonly'
   return <>
     <div className="page-tools market-topbar" aria-label="市场工具"
       data-installed-plugins-count={!storeVerified ? 'unverified' : String(installedPluginsCount)}>
@@ -353,6 +358,10 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
       </div>
     </div>
     <TabPanel id="extensions-kind-panel" labelledBy={`extensions-kind-tab-${kind}`}>
+    {storeResilience?.mode === 'market_unreachable'
+      ? <StoreMarketUnreachablePanel onRetry={() => onRetryStore?.()} onViewInstalled={onBack} />
+      : <>
+    {storeOffline ? <StoreMarketOfflineBanner onRetry={() => onRetryStore?.()} /> : null}
     <h1>发现 <span className="market-kind">{enKind}</span></h1>
     <p className="page-note">{subtitle}</p>
     <div className="market-filter-row">
@@ -378,7 +387,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
           onInstalled={onMarketInstalled} />
       : kind === '扩展包'
-      ? <PluginMarketBoard query={q} category={category} pluginRuntime={pluginRuntime} />
+      ? <PluginMarketBoard query={q} category={category} pluginRuntime={pluginRuntime} offlineReadonly={storeOffline} />
       : kind === '连接器'
       ? <>
         <section className="usage-card" aria-label="我的连接">
@@ -398,8 +407,11 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
                 <strong>{entry.name}</strong>
                 <span className="page-note">{entry.summary}</span>
                 {entry.detail !== undefined
-                  ? <button type="button" className="text-button" aria-label={`查看 ${entry.name} 详情`}
-                    onClick={() => setDetailEntry(entry)}>查看详情</button>
+                  ? <button type="button" className={storeOffline ? 'text-button ds1-solid-disabled' : 'text-button'}
+                    disabled={storeOffline}
+                    title={storeOffline ? '网络恢复后可在线安装或查看详情' : undefined}
+                    aria-label={`查看 ${entry.name} 详情`}
+                    onClick={() => setDetailEntry(entry)}>{storeOffline ? '离线只读' : '查看详情'}</button>
                   : null}
               </article>
             ))}
@@ -429,6 +441,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
             </div>)
           : null}
       </>}
+    </>}
     </TabPanel>
     {accessPlanDrawerOpen ? (
       <AccessPlanPairingDrawer

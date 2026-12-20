@@ -12,6 +12,8 @@ import { SessionHeaderState } from './session-header-actions.js'
 import { deriveWorkflowProgressSteps, SessionWorkflowProgressRail } from './session-workflow-progress-rail.js'
 import { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
 import { SessionActionDock } from './session-action-dock.js'
+import { SessionQuoteCard } from './session-quote-card.js'
+import type { BillingQuoteBlockContext } from '../../../../domain/billing-account-state.js'
 import { MAX_VISIBLE_TURNS, SessionMainColumn } from './session-main-column.js'
 import { assembleConversation, type FailureAction } from './session-assembly.js'
 import {
@@ -156,6 +158,9 @@ export interface DesktopSessionViewProps {
   readonly headerZone0?: ReactNode
   readonly contextWarningPercent?: 75 | 90
   readonly contextUsageRatio?: number | null
+  readonly billingQuoteBlock?: BillingQuoteBlockContext | null
+  readonly onSwitchPersonalAccount?: () => void
+  readonly onOpenWebsiteCredits?: () => void
 }
 
 export { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection }
@@ -171,7 +176,7 @@ export function DesktopSessionView({
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onApplyContentReview, onRetryTurn, onConfigureModels, onOpenOrchestration, onStopExecution, initialWorkflowIntakeTitle = null, usage, onOpenBilling,
   readoutKnowledge, onOpenConnectors, companionInitialUrl,
-  dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft, headerZone0, contextWarningPercent = 75, contextUsageRatio = null,
+  dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft, headerZone0, contextWarningPercent = 75, contextUsageRatio = null, billingQuoteBlock = null, onSwitchPersonalAccount, onOpenWebsiteCredits,
 }: DesktopSessionViewProps): ReactNode {
   const hasDesktopRailContent = (artifacts?.state === 'read' && artifacts.cards.length > 0)
     || (attachments?.state === 'read' && attachments.items.length > 0)
@@ -547,6 +552,19 @@ export function DesktopSessionView({
         {onOpenBilling !== undefined
           ? <button type="button" className="text-button" onClick={onOpenBilling}>调整预警水位</button>
           : null}
+      </div>
+    ) : null}
+    {billingQuoteBlock !== null ? (
+      <div className="ds1-quote-banner">
+        <SessionQuoteCard
+          title={billingQuoteBlock.workflowTitle}
+          deliverableSummary={billingQuoteBlock.workflowTitle}
+          basisSummary="企业账户报价校验"
+          quoteBlockContext={billingQuoteBlock}
+          {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
+          {...(onSwitchPersonalAccount === undefined ? {} : { onSwitchPersonal: onSwitchPersonalAccount })}
+          {...(onOpenWebsiteCredits === undefined ? {} : { onOpenWebsiteCredits })}
+        />
       </div>
     ) : null}
     {previewActive ? <div ref={previewToolbar} className="session-preview-toolbar">

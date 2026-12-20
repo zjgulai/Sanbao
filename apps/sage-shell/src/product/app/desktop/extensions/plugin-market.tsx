@@ -67,7 +67,7 @@ function registryEntryMatches(entry: PluginMarketEntry, query: string, category:
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((term) => haystack.includes(term))
 }
 
-function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntime, installState, submitError, onInstall }: {
+function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntime, installState, submitError, onInstall, offlineReadonly = false }: {
   readonly entry: PluginMarketEntry
   readonly expanded: boolean
   readonly onToggle: () => void
@@ -76,6 +76,7 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
   readonly installState: CardInstallState
   readonly submitError: string | null
   readonly onInstall: () => void
+  readonly offlineReadonly?: boolean
 }): ReactNode {
   // A preinstalled plugin that the runtime fold reports as enabled is already live — the
   // install affordance is replaced by a disabled 已装载 state instead of offering a fake action.
@@ -83,10 +84,11 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
   const busy = installState.kind === 'running'
   const installed = installState.kind === 'installed' || installState.kind === 'staged'
   const failure = installState.kind === 'failed' ? installState.code : submitError
-  const disabled = mounted || busy || installed
+  const disabled = mounted || busy || installed || offlineReadonly
   const label = mounted ? '已装载'
     : busy ? '安装中'
     : installed ? '已安装'
+    : offlineReadonly ? '离线只读'
     : '安装'
   return <article className="market-snapshot-card" data-market-entry={entry.name}
     data-tier={entry.tier} data-trust={entry.trust} data-peer-status={entry.peerOk}
@@ -117,7 +119,9 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
       {entry.peerNote !== null ? <p className="page-note">{entry.peerNote}</p> : null}
     </details>
     <div className="market-card-actions">
-      <button type="button" className="text-button" aria-label={mounted ? `${entry.displayName} 已装载` : `安装 ${entry.displayName}`}
+      <button type="button" className={offlineReadonly ? 'text-button ds1-solid-disabled' : 'text-button'}
+        aria-label={mounted ? `${entry.displayName} 已装载` : `安装 ${entry.displayName}`}
+        title={offlineReadonly ? '网络连接暂时中断，恢复后可在线安装' : undefined}
         onClick={onInstall} disabled={disabled} data-install-action={entry.name}>{label}</button>
       <button type="button" className="text-button" aria-label={`查看 ${entry.displayName} 详情`}
         onClick={onInspect}>查看详情</button>
@@ -142,13 +146,14 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
   </article>
 }
 
-export function PluginMarketBoard({ query, category, pluginRuntime, installReader, installWriter }: {
+export function PluginMarketBoard({ query, category, pluginRuntime, installReader, installWriter, offlineReadonly = false }: {
   readonly query: string
   readonly category: string
   readonly pluginRuntime?: ExtensionsRuntimeRead | undefined
   /** T17 (ADR-0486): injectable so specs never hit the wire; defaults ride the real route. */
   readonly installReader?: () => Promise<PluginInstallStatusRead>
   readonly installWriter?: (request: { readonly name: string, readonly spec: string, readonly mountId: string, readonly peerRange?: string | null }) => Promise<PluginInstallWriteResult>
+  readonly offlineReadonly?: boolean
 }): ReactNode {
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null)
@@ -220,6 +225,7 @@ export function PluginMarketBoard({ query, category, pluginRuntime, installReade
             pluginRuntime={pluginRuntime}
             installState={cardInstallState(entry, install, pendingId === entry.id)}
             submitError={submitErrors[entry.id] === '' ? null : (submitErrors[entry.id] ?? null)}
+            offlineReadonly={offlineReadonly}
             onInstall={() => submitInstall(entry)}
             onInspect={() => setSelectedEntryId(entry.id)}
             onToggle={() => setExpandedId((current) => (current === entry.id ? null : entry.id))} />)}
@@ -235,6 +241,7 @@ export function PluginMarketBoard({ query, category, pluginRuntime, installReade
             expanded={expandedId === entry.id}
             installState={cardInstallState(entry, install, pendingId === entry.id)}
             submitError={submitErrors[entry.id] === '' ? null : (submitErrors[entry.id] ?? null)}
+            offlineReadonly={offlineReadonly}
             onInstall={() => submitInstall(entry)}
             onInspect={() => setSelectedEntryId(entry.id)}
             onToggle={() => setExpandedId((current) => (current === entry.id ? null : entry.id))} />)}

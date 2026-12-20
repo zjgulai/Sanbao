@@ -226,6 +226,10 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
       // fabricated page-level reason. 进行中 tracks running instances.
       return <WorkflowsPane
         onRefresh={refreshNow}
+        {...(state.kind === 'read' && state.billingAccounts !== undefined ? { billingAccounts: state.billingAccounts } : {})}
+        {...(state.kind === 'read' && state.storeResilience !== undefined ? { storeResilience: state.storeResilience } : {})}
+        onOpenAccountSettings={() => navigate('用量与账单')}
+        onCreateFreeTask={() => { setComposeNew(true); setPage('新任务') }}
         onOpenMarket={() => { setExtensionsInitialTab('市场'); setPage('扩展') }}
         onOpenInProgress={() => navigate('进行中')}
         onOpenDeliverables={() => navigate('成果')}
@@ -241,6 +245,8 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         controller={extensionsController}
         initialTab={extensionsInitialTab}
         {...(accessPlanTrigger === undefined ? {} : { accessPlanTrigger })}
+        {...(state.kind === 'read' && state.storeResilience !== undefined ? { storeResilience: state.storeResilience } : {})}
+        onRetryStore={refreshNow}
         onRequestDesktopLogin={() => { void actOnAccount('login') }}
         onKnowledgeChanged={refreshNow}
         onCreateViaChat={(extKind) => {
@@ -428,6 +434,8 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
           contextUsage: buildUsageContextSnapshot(state, session),
           onRefreshState: () => { void refreshNow() },
           navigate,
+          ...(state.kind === 'read' && state.billingAccounts !== undefined ? { billingAccounts: state.billingAccounts } : {}),
+          onRelogin: () => { void actOnAccount('login') },
         }}
         {...(state.kind === 'read' && state.toolsCatalog !== undefined ? { toolsCatalog: state.toolsCatalog } : {})}
         {...(state.kind === 'read' && state.automation !== undefined ? { automation: state.automation } : {})}
@@ -503,6 +511,18 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         onBack={() => navigate('新任务')}
         onNavigatePage={(target) => navigate(target)}
         onOpenUsage={() => navigate('用量与账单')}
+        usageBilling={{
+          usage: state.kind === 'read' ? state.usage : undefined,
+          ...(state.kind === 'read' && state.usageTokens !== undefined ? { tokens: state.usageTokens } : {}),
+          ...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {}),
+          agentPresetMetrics,
+          domainStores: state.kind === 'read' ? state.readoutDomainStores ?? null : null,
+          contextUsage: buildUsageContextSnapshot(state, session),
+          onRefreshState: () => { void refreshNow() },
+          navigate,
+          ...(state.kind === 'read' && state.billingAccounts !== undefined ? { billingAccounts: state.billingAccounts } : {}),
+          onRelogin: () => { void actOnAccount('login') },
+        }}
         {...(accountRead.kind === 'read' ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } } : {})}
       />
     default:

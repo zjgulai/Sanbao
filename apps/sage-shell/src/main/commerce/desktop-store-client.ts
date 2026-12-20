@@ -20,6 +20,14 @@
  */
 import { isRecord } from '../../base/record.js'
 import {
+  normalizeQuoteBlockReason,
+  resolveBillingAccountState,
+  type BillingAccountEntry,
+  type BillingAccountStatus,
+  type QuoteBlockReason,
+} from '../../domain/billing-account-state.js'
+export { resolveBillingAccountState, normalizeQuoteBlockReason, type BillingAccountEntry, type QuoteBlockReason }
+import {
   ACCESS_PLAN_CODE_RE,
   type AccessReceiptReportRequestWire,
   type DesktopStoreAccessPlanPullResponse,
@@ -81,6 +89,7 @@ export interface DesktopStoreQuote {
   readonly max_credits: number
   readonly beta: boolean
   readonly blocked: boolean
+  readonly block_reason?: QuoteBlockReason | string
 }
 
 export interface DesktopStoreDraft {
@@ -106,7 +115,18 @@ export interface DesktopStoreDrafts {
 }
 
 export interface DesktopStoreAccounts {
-  readonly accounts: readonly { readonly id: string; readonly name: string; readonly kind: string; readonly role: string }[]
+  readonly accounts: readonly {
+    readonly id: string
+    readonly name: string
+    readonly kind: string
+    readonly role: string
+    readonly displayName?: string
+    readonly planLabel?: string
+    readonly availableCredits?: number | null
+    readonly cycleQuotaCredits?: number | null
+    readonly status?: BillingAccountStatus
+    readonly disabledReason?: string | null
+  }[]
 }
 
 export interface DesktopStoreDraftExport {
@@ -237,10 +257,16 @@ function parseQuote(value: unknown): DesktopStoreQuote | null {
   if (!nonNegInt(value.unit_price) || !nonNegInt(value.max_credits)) return null
   if (typeof value.beta !== 'boolean') return null
   // Sage-2.0's web Store returns `null` when affordable and a named reason string when
-  // blocked (`MEMBER_SHARED_CAP_REACHED` / `INSUFFICIENT_CREDITS`). The desktop contract
-  // only carries the boolean gate; an absent field is still a contract failure.
+  // blocked (`MEMBER_SHARED_CAP_REACHED` / `INSUFFICIENT_CREDITS` / enterprise role variants).
+  // Wave M3 (ADR-0694): preserve structured `block_reason` alongside `blocked: boolean`.
   const blocked = value.blocked === null ? false : typeof value.blocked === 'string' ? true : value.blocked
   if (typeof blocked !== 'boolean') return null
+  const rawReason = typeof value.blocked === 'string'
+    ? value.blocked
+    : typeof value.block_reason === 'string'
+      ? value.block_reason
+      : null
+  const blockReason = rawReason === null ? null : (normalizeQuoteBlockReason(rawReason) ?? rawReason)
   return {
     quote_id: value.quote_id,
     workflow: value.workflow,
@@ -249,6 +275,7 @@ function parseQuote(value: unknown): DesktopStoreQuote | null {
     max_credits: value.max_credits,
     beta: value.beta,
     blocked,
+    ...(blockReason === null ? {} : { block_reason: blockReason }),
   }
 }
 
@@ -280,7 +307,21 @@ function parseAccounts(value: unknown): DesktopStoreAccounts | null {
     if (!isRecord(raw) || !text(raw.id) || !UUID.test(raw.id)) return null
     if (typeof raw.name !== 'string' || typeof raw.role !== 'string') return null
     if (raw.kind !== undefined && typeof raw.kind !== 'string') return null
-    accounts.push({ id: raw.id, name: raw.name, kind: raw.kind ?? '', role: raw.role })
+    const status = raw.status === 'active' || raw.status === 'disabled' || raw.status === 'expired' || raw.status === 'frozen'
+      ? raw.status
+      : undefined
+    accounts.push({
+      id: raw.id,
+      name: raw.name,
+      kind: raw.kind ?? '',
+      role: raw.role,
+      ...(typeof raw.display_name === 'string' ? { displayName: raw.display_name } : typeof raw.displayName === 'string' ? { displayName: raw.displayName } : {}),
+      ...(typeof raw.plan_label === 'string' ? { planLabel: raw.plan_label } : typeof raw.planLabel === 'string' ? { planLabel: raw.planLabel } : {}),
+      ...(typeof raw.available_credits === 'number' || raw.available_credits === null ? { availableCredits: raw.available_credits } : {}),
+      ...(typeof raw.cycle_quota_credits === 'number' || raw.cycle_quota_credits === null ? { cycleQuotaCredits: raw.cycle_quota_credits } : {}),
+      ...(status === undefined ? {} : { status }),
+      ...(typeof raw.disabled_reason === 'string' || raw.disabled_reason === null ? { disabledReason: raw.disabled_reason } : {}),
+    })
   }
   return { accounts }
 }

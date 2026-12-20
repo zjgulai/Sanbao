@@ -7,6 +7,7 @@
  */
 
 import { isRecord } from '../../../../base/record.js'
+import type { QuoteBlockReason } from '../../../../domain/billing-account-state.js'
 
 export type StoreSampleTier = 'ok' | 'low' | 'insufficient'
 
@@ -24,6 +25,7 @@ export interface StoreQuoteView {
   readonly maxCredits: number
   readonly beta: boolean
   readonly blocked: boolean
+  readonly blockReason?: QuoteBlockReason | string | null
 }
 
 export interface StoreDeliverableView {
