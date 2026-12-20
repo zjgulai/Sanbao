@@ -66,8 +66,9 @@ describe('A16/A16b extension-package drawer', () => {
     }))
     const uninstall = container.querySelector<HTMLButtonElement>('button[aria-label="卸载"]')!
     await act(async () => { uninstall.click() })
-    expect(container.textContent).toContain('卸载影响面')
-    expect(container.textContent).toContain('远端业务资料不受影响 · 修改将在重启后生效')
+    expect(container.querySelector('[aria-label="卸载影响面"]')).not.toBeNull()
+    expect(container.textContent).toContain('停用并卸载「示例扩展包」？')
+    expect(container.textContent).toContain('远端业务资料不受影响，已生成的任务成果与本地知识快照保留；修改将在重启后生效。')
     expect(container.querySelector('[data-operation-receipt="not-provided"]')).not.toBeNull()
     const confirm = container.querySelector<HTMLButtonElement>('button[aria-label="确认卸载 示例扩展包"]')!
     await act(async () => { confirm.click() })

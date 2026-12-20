@@ -100,7 +100,7 @@ describe('Wave S5A: Stitch 2.7 Soft Tokens, 10-Surface Palette & C9 Residual Cop
   })
 
   it('cleans Plugin / Skill / 世代 / attestation terms from extensions menus and market cards', async () => {
-    const firstEntry = PLUGIN_MARKET_REGISTRY[0]!
+    const firstEntry = PLUGIN_MARKET_REGISTRY.find((entry) => entry.id !== 'seller-protocol')!
     const root = mount(createElement('div', null,
       createElement(ExtensionsPage),
       createElement(PluginMarketBoard, {
