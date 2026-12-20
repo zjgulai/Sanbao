@@ -121,18 +121,31 @@ export function ToolsCatalogPane({ toolsCatalog }: { readonly toolsCatalog?: Des
         : null}
       {entries.length === 0
         ? <p className="settings-observed-note">没有找到匹配的工具。</p>
-        : <ul className="settings-observed-note" aria-label="工具列表">
-          {entries.map(({ entry, risk }) => <li className="settings-observed-row" key={entry.name} data-tool-source={entry.source} data-tool-risk={risk} data-tool-executability="task-scoped">
-            <span className="settings-row-text">
-              <strong>{entry.name}</strong>
-              {entry.description === '' ? null : <small>{entry.description}</small>}
-              <small>{parameterText(entry)}</small>
-              <small>{approvalText(entry)}</small>
-            </span>
-            <span className="settings-policy-badge">{RISK_BADGE_LABELS[risk]}</span>
-            <span className="settings-observed-state">{entry.source === 'mcp' ? '外部连接' : '系统内置'}</span>
-          </li>)}
-        </ul>}
+        : (() => {
+            const builtin = entries.filter(({ entry }) => entry.source !== 'mcp')
+            const external = entries.filter(({ entry }) => entry.source === 'mcp')
+            const renderList = (title: string, rows: typeof entries) => rows.length === 0 ? null : (
+              <section className="m4-tools-group" aria-label={title}>
+                <h3>{`${title}（${String(rows.length)}）`}</h3>
+                <ul className="settings-observed-note" aria-label={`${title}列表`}>
+                  {rows.map(({ entry, risk }) => <li className="settings-observed-row" key={entry.name} data-tool-source={entry.source} data-tool-risk={risk} data-tool-executability="task-scoped">
+                    <span className="settings-row-text">
+                      <strong>{entry.name}</strong>
+                      {entry.description === '' ? null : <small>{entry.description}</small>}
+                      <small>{parameterText(entry)}</small>
+                      <small>{approvalText(entry)}</small>
+                    </span>
+                    <span className="settings-policy-badge m4-risk-badge">{RISK_BADGE_LABELS[risk]}</span>
+                    <span className="settings-observed-state">{entry.source === 'mcp' ? '外部连接' : '系统内置'}</span>
+                  </li>)}
+                </ul>
+              </section>
+            )
+            return <>
+              {renderList('Sage 系统内置基础工具', builtin)}
+              {renderList('来自扩展包与连接器的外部工具', external)}
+            </>
+          })()}
     </div>
   </section>
 }

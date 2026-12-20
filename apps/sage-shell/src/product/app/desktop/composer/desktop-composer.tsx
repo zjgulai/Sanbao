@@ -429,6 +429,12 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
         onKeyDown={event => {
           const ime = isImeComposing(event) || composing.current
+          if (!ime && event.key === 'Tab' && event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
+            event.preventDefault()
+            if (mode === 'plan') closeMode()
+            else pickMode('plan')
+            return
+          }
           if (!ime && !event.metaKey && !event.ctrlKey && !event.altKey) {
             const pos = event.currentTarget.selectionStart ?? draft.length
             const atBoundary = pos === 0 || /\s/u.test(draft[pos - 1] ?? '')

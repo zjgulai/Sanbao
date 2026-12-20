@@ -227,7 +227,7 @@ export function SettingsUpdaterSection({
         </details>
         <details className="matter-admin-details">
           <summary>隐私政策</summary>
-          <p className="page-note">API Key 由主进程 safeStorage 单向加密托管，诊断包与轨迹导出自动剥离本机路径与密钥片段。</p>
+          <p className="page-note">API Key 由系统安全钥匙串单向加密托管，诊断包与轨迹导出自动剥离本机路径与密钥片段。</p>
         </details>
         <details className="matter-admin-details">
           <summary>第三方开源许可声明</summary>

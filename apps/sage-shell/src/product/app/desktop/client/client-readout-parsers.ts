@@ -11,6 +11,7 @@ const nonEmptyOrNull = (value: unknown): string | null => (isNonEmptyString(valu
 const parseUnavailableReason = (input: Record<string, unknown>): { readonly state: 'unavailable'; readonly reason: string } | null =>
   isNonEmptyString(input.reason) ? { state: 'unavailable', reason: input.reason } : null
 
+import { parseM4DiagnosticsExtras, type C07AuditSummaryRow, type OrgPolicySummary, type RootSealReceiptSummary } from '../../../../domain/security-display.js'
 import type { AppUpdaterState, AppUpdaterStatus } from '../../../../appservice/contracts.js'
 
 export interface DesktopReadoutBuildStamp {
@@ -33,6 +34,10 @@ export interface DesktopReadoutDiagnostics {
   readonly manifestSha256Short: string | null
   readonly manifestVerified: boolean
   readonly updater?: DesktopAppUpdaterStatus
+  readonly biometricSupported?: boolean
+  readonly rootSealSummary?: RootSealReceiptSummary
+  readonly orgPolicySummary?: OrgPolicySummary
+  readonly c07AuditRows?: readonly C07AuditSummaryRow[]
 }
 
 const VALID_UPDATER_STATES = new Set<AppUpdaterState>([
@@ -88,6 +93,7 @@ export function parseReadoutDiagnostics(value: unknown): DesktopReadoutDiagnosti
   const manifestSha256Short = nonEmptyOrNull(value.manifestSha256Short)
   const manifestVerified = value.manifestVerified === true
   const updater = parseUpdaterStatus(value.updater)
+  const m4Extras = parseM4DiagnosticsExtras(value)
   if (appVersion === null && build === null && dataRoot === null
     && harnessVersion === null && protocolVersion === null && profileGeneration === null && manifestSha256Short === null && !manifestVerified && updater === undefined) {
     return null
@@ -102,6 +108,7 @@ export function parseReadoutDiagnostics(value: unknown): DesktopReadoutDiagnosti
     manifestSha256Short,
     manifestVerified,
     ...(updater === undefined ? {} : { updater }),
+    ...m4Extras,
   }
 }
 

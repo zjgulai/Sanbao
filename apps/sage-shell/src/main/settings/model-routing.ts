@@ -103,6 +103,62 @@ export function resolveFailoverChain(
   return ordered
 }
 
+export type RoutingStrategyPreference = 'balanced' | 'deep' | 'fast'
+export type RoutingStageKey = 'primary' | 'deepAnalysis' | 'structuredData'
+
+const DEEP_MODEL_HINT = /(?:opus|reasoner|o1|o3|o4|r1|gpt-5\.4(?!-mini)|pro\b|sonnet-4)/iu
+const ULTRA_FAST_MODEL_HINT = /(?:mini|flash|haiku|lite|nano|fast|turbo)/iu
+const CHAT_MODEL_HINT = /chat\b/iu
+
+function parseStageOverride(value: string | undefined): RouteChoice | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  const slash = trimmed.indexOf('/')
+  if (slash <= 0 || slash === trimmed.length - 1) return null
+  const provider = trimmed.slice(0, slash)
+  const model = trimmed.slice(slash + 1)
+  return parseChoice({ provider, model })
+}
+
+/** Wave M4 (ADR-0695 / Stitch 70): apply persisted `modelRoutingStrategy` and `stageModelPrefs`
+ *  when resolving a task stage's failover chain. Unset preferences keep the exact rule order. */
+export function resolveStrategyAwareRouteChain(
+  rules: readonly RoutingRule[],
+  preset: string,
+  options?: {
+    readonly localRoutes?: readonly RouteChoice[]
+    readonly strategy?: RoutingStrategyPreference
+    readonly stageKey?: RoutingStageKey
+    readonly stageModelPrefs?: Readonly<Partial<Record<RoutingStageKey, string>>>
+  },
+): readonly RouteChoice[] {
+  const baseChain = resolveFailoverChain(rules, preset, options?.localRoutes === undefined ? undefined : { localRoutes: options.localRoutes })
+  const stageChoice = options?.stageKey === undefined
+    ? null
+    : parseStageOverride(options.stageModelPrefs?.[options.stageKey])
+
+  let ordered = baseChain
+  if (options?.strategy === 'deep') {
+    const deep = baseChain.filter((choice) => DEEP_MODEL_HINT.test(choice.model))
+    const rest = baseChain.filter((choice) => !DEEP_MODEL_HINT.test(choice.model))
+    ordered = [...deep, ...rest]
+  } else if (options?.strategy === 'fast') {
+    const rank = (m: string) => ULTRA_FAST_MODEL_HINT.test(m) ? 0 : CHAT_MODEL_HINT.test(m) ? 1 : 2
+    ordered = [...baseChain].sort((a, b) => rank(a.model) - rank(b.model))
+  }
+
+  if (stageChoice === null) return ordered
+  const seen = new Set<string>([routeKey(stageChoice)])
+  const deduped = [stageChoice]
+  for (const choice of ordered) {
+    const key = routeKey(choice)
+    if (seen.has(key)) continue
+    seen.add(key)
+    deduped.push(choice)
+  }
+  return deduped
+}
+
 /** Runtime failure classes that justify trying the next route (401/403/429/5xx, transport,
  *  timeout, quota, missing/invalid credential). A caller mistake (invalid payload, aborted
  *  turn, context overflow, unknown model) is never masked by another provider. */

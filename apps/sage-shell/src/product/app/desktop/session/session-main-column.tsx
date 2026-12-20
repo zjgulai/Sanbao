@@ -22,6 +22,7 @@ import { useDesktopCopy } from '../ui/i18n.js'
 import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
 import { DeliveryAcceptanceCard } from './delivery-acceptance-card.js'
+import { SessionMemoryReceiptBar, type NewMemoryReceipt } from './session-memory-receipt-bar.js'
 import { ReviewReportsSection } from './review-reports-section.js'
 import {
   assembleConversation,
@@ -151,6 +152,9 @@ export interface SessionMainColumnProps {
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly onOpenConnectors?: () => void
   readonly replyErrorCode?: string
+  readonly foldReplyProcess?: boolean
+  readonly memoryHints?: readonly string[]
+  readonly newMemoryReceipt?: NewMemoryReceipt | null
 }
 
 export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
@@ -235,15 +239,19 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     readoutKnowledge,
     onOpenConnectors,
     replyErrorCode,
+    foldReplyProcess = true,
+    memoryHints,
+    newMemoryReceipt = null,
   } = props
 
   const copy = useDesktopCopy()
   const [expandedOlderKeys, setExpandedOlderKeys] = useState<ReadonlySet<string>>(() => new Set())
-  const [expandedReasoningIndices, setExpandedReasoningIndices] = useState<ReadonlySet<number>>(() => new Set())
+  const [toggledReasoningIndices, setToggledReasoningIndices] = useState<ReadonlySet<number>>(() => new Set())
+  const isReasoningExpanded = (idx: number): boolean => foldReplyProcess ? toggledReasoningIndices.has(idx) : !toggledReasoningIndices.has(idx)
   const [selectedBranchPosByRef, setSelectedBranchPosByRef] = useState<Readonly<Record<string, number>>>({})
   useEffect(() => {
     setExpandedOlderKeys(new Set())
-    setExpandedReasoningIndices(new Set())
+    setToggledReasoningIndices(new Set())
     setSelectedBranchPosByRef({})
   }, [matterRef])
   const projectedNodes = useMemo(
@@ -251,7 +259,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     [nodes, sessionEdits, selectedBranchPosByRef],
   )
   const toggleReasoningBlock = (blockIndex: number) => {
-    setExpandedReasoningIndices((prev) => {
+    setToggledReasoningIndices((prev) => {
       const next = new Set(prev)
       if (next.has(blockIndex)) next.delete(blockIndex)
       else next.add(blockIndex)
@@ -411,7 +419,8 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     return {
     renderUser,
     renderAnswer: (node: Extract<ConversationNode, { kind: 'answer' }>) => renderAnswer(node, allowActions),
-    renderDeliveryAcceptance: () => <DeliveryAcceptanceCard
+    renderDeliveryAcceptance: () => <>
+      <DeliveryAcceptanceCard
       {...(artifacts === undefined ? {} : { artifacts })}
       {...(matterRef === undefined ? {} : { matterRef })}
       {...(acceptance === undefined ? {} : { acceptance })}
@@ -420,7 +429,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
       {...(knowledgeCoverage === undefined ? {} : { verifiedSourceCount: knowledgeCoverage.sources.length })}
       {...(onSuggest === undefined ? {} : { onNextStep: (prompt) => onSuggest(prompt, false) })}
       {...(onAcceptanceChanged === undefined ? {} : { onDecided: onAcceptanceChanged })}
-    />,
+      />
+      {newMemoryReceipt !== null ? <SessionMemoryReceiptBar receipt={newMemoryReceipt} /> : null}
+    </>,
     renderReviewReport: () => <ReviewReportsSection
       {...(matterRef === undefined ? {} : { matterRef })}
       {...(reviews === undefined ? {} : { reviews })}
@@ -534,7 +545,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
                 </div>
                 {streamingReasoning.map((block, position) => <ReasoningDisclosure
                   key={block.index} block={block}
-                  expanded={expandedReasoningIndices.has(block.index)}
+                  expanded={isReasoningExpanded(block.index)}
                   onToggle={() => toggleReasoningBlock(block.index)}
                   running={execution === 'executing' && streamPhase !== 'settling' && position === streamingReasoning.length - 1} />)}
                 {streaming !== null && streaming !== ''
@@ -559,7 +570,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
                 </div>
                 {settlingStale.reasoning.map((block) => <ReasoningDisclosure
                   key={block.index} block={block}
-                  expanded={expandedReasoningIndices.has(block.index)}
+                  expanded={isReasoningExpanded(block.index)}
                   onToggle={() => toggleReasoningBlock(block.index)}
                   running={false} />)}
                 {settlingStale.text !== ''
@@ -687,10 +698,12 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
         {...(matterRef === undefined ? {} : { matterRef })}
         {...(usage === undefined ? {} : { usage })}
         {...(knowledgeCoverage === undefined || knowledgeCoverage.sources.length === 0 ? {} : { knowledgeBasisSummary: `已挂载 ${String(knowledgeCoverage.sources.length)} 条知识来源 · 按平台规则核对` })}
+        {...(memoryHints === undefined ? {} : { memoryHints })}
         {...(onOpenBilling === undefined ? {} : { onOpenBilling })}
         {...(onPlansChanged === undefined ? {} : { onPlansChanged })}
         {...(onSuggest === undefined ? {} : { onReplan: (prompt: string) => onSuggest(prompt, false) })}
       />
+      {newMemoryReceipt !== null && artifacts?.state !== 'read' ? <SessionMemoryReceiptBar receipt={newMemoryReceipt} /> : null}
       <div ref={transcriptEndRef} aria-hidden="true" data-transcript-end="true" />
     </div>
   </div>

@@ -93,6 +93,7 @@ export interface SecondaryDesktopPageContext {
   readonly actOnAccount: (action: 'login' | 'logout') => Promise<void>
   readonly refreshAccount: () => Promise<void>
   readonly onRevokeApprovalGrant?: (grantId: string) => Promise<SessionControlResult>
+  readonly onLockWorkspace?: () => void
 }
 
 function readSessionRedactedCount(session: DesktopSession | undefined): number | null {
@@ -166,6 +167,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
     actOnAccount,
     refreshAccount,
     onRevokeApprovalGrant,
+    onLockWorkspace,
   } = ctx
 
   const agentPresetMetrics = state.kind === 'read' ? state.modelConfig?.agentPresetMetrics ?? null : null
@@ -445,6 +447,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         {...(state.kind === 'read' && state.runtimeCapabilities !== undefined ? { runtimeCapabilities: state.runtimeCapabilities } : {})}
         {...(session?.approvals?.state === 'read' ? { activeApprovalGrants: session.approvals.activeGrants ?? [] } : {})}
         {...(onRevokeApprovalGrant === undefined ? {} : { onRevokeApprovalGrant })}
+        {...(onLockWorkspace === undefined ? {} : { onLockWorkspace })}
         {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})}
         activeSession={activeSession}
         onBack={() => navigate('新任务')}
@@ -506,6 +509,7 @@ export function renderSecondaryDesktopPage(ctx: SecondaryDesktopPageContext): Re
         {...(state.kind === 'read' && state.runtimeCapabilities !== undefined ? { runtimeCapabilities: state.runtimeCapabilities } : {})}
         {...(session?.approvals?.state === 'read' ? { activeApprovalGrants: session.approvals.activeGrants ?? [] } : {})}
         {...(onRevokeApprovalGrant === undefined ? {} : { onRevokeApprovalGrant })}
+        {...(onLockWorkspace === undefined ? {} : { onLockWorkspace })}
         {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})}
         activeSession={activeSession}
         onBack={() => navigate('新任务')}

@@ -198,7 +198,18 @@ export function ModelStrategySection({
               <strong>禁止将业务对话与知识资料用于模型训练</strong>
               <small>模型调用与知识库检索走直连通道，凭证与资料不出本地数据根控制域。</small>
             </span>
-            <span className="settings-policy-badge">策略已锁定</span>
+            <div className="ds1-banner-actions">
+              <span className="settings-policy-badge">企业策略已锁定</span>
+              <button
+                type="button"
+                role="switch"
+                aria-label="禁止将业务对话与知识资料用于模型训练"
+                aria-checked="true"
+                disabled
+                className="switch-pill active ds1-solid-disabled"
+                title="企业安全策略强制锁定开启，禁止更改"
+              />
+            </div>
           </li>
         </ul>
         {settings === undefined

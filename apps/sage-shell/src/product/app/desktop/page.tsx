@@ -5,11 +5,10 @@ import { homeMatterSections } from './matter/home-matter-sections.js'
 export { MatterSection, WorkspacePage } from './workspace/workspace-and-matter-pages.js'
 export { ExtensionsPage, SearchPage } from './knowledge/monitor-and-search-pages.js'
 import type { ExtensionTab } from './knowledge/monitor-and-search-pages.js'
-import { SearchOverlay } from './knowledge/monitor-and-search-pages.js'
 import { ReadStatus, Sidebar, sidebarMatterGroups, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
 import { useDesktopAttention } from './ui/sidebar-attention.js'
-import { ToplineUpdaterPill } from './ui/topline-updater-pill.js'
-import { FirstAccountModal } from './settings/billing-account-modals.js'
+import { DesktopShellOverlays, Zone0ToplineControls } from './ui/desktop-shell-overlays.js'
+import { useDesktopAccountAndLock } from './ui/use-desktop-account-and-lock.js'
 import { useAttentionDeepLink } from './session/use-attention-deeplink.js'
 import { useStoreAccessPlanDeepLink, type AccessPlanDeepLinkTrigger } from './extensions/use-access-plan-deeplink.js'
 export type { DesktopAccountState }
@@ -21,12 +20,10 @@ import { useComposerWorkspacePick } from './composer/composer-workspace-pick.js'
 import { createSidebarMatterAction, createSidebarMatterBatch } from './matter/sidebar-matter-actions.js'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { SageRuntimeStatus } from '../../contracts.js'
-import { runDesktopAccountAction } from './login-page.js'
 import { readDesktopBootstrapState, readDesktopState, type DesktopBootstrapRead, type DesktopRead } from './client/client.js'
 import { selectDesktopMatter } from './matter/matter-selection.js'
 import { restoreDesktopMatter } from './matter/matter-admin-actions.js'
 import { mutateDesktopWorkspace } from './workspace/workspace-mutations.js'
-import { Icon } from './ui/icons.js'
 import { createDevicePreferencesController, type DevicePreferencesController } from './settings/device-preferences.js'
 import { createInstanceCredentialController } from './settings/instance-credential.js'
 import { createModelRoutesController } from './settings/model-routes.js'
@@ -66,13 +63,7 @@ import {
   type DesktopSelectedRef,
 } from './session/session-family.js'
 
-// P7-O1: how long the desktop keeps re-reading the account after a login click, and how often.
-// Bound mirrors the OIDC consent window (main-side OIDC_LOGIN_TIMEOUT_MS = 5 min); the poll only
-// reads bootstrap, never fires login (ADR-0266 D4).
-const ACCOUNT_CONVERGENCE_INTERVAL_MS = 2_000
-const ACCOUNT_CONVERGENCE_MAX_ATTEMPTS = 150
-// W2c (2026-11-20): the topline status chip's short labels. `runtime.message` stays the long
-// form for state panels; a 11px chip needs the three-word answer, same terms.
+// W2c (2026-11-20): the topline status chip's short labels.
 export const SHELL_RUNTIME_LABEL: Record<SageRuntimeStatus, string> = {
   ready: '已就绪', recovering: '恢复中', unavailable: '未连接',
 }
@@ -131,20 +122,11 @@ export function DesktopPage({
   // ADR-0300: one action path for the artifact rail — the route answers, then the projection
   // is re-read; a refusal leaves the surface as-is (the card state still tells the truth).
   const runArtifactAction = (action: () => Promise<boolean>): Promise<boolean> => action().then((ok) => { refreshNow(); return ok })
-  // ADR-0313: one session-control path — the route answers, the panel shows the outcome verbatim,
-  // and every answer (recorded or refused) pulls the fresh projection so the lists reflect the
-  // authoritative fold (a consumed item vanishes even when its own edit was refused).
   const runSessionControl = (action: () => Promise<SessionControlResult>): Promise<SessionControlResult> =>
     action().then((result) => { refreshNow(); return result })
-  // Cold-archive reads. These are user-initiated only: no effect fetches history on mount,
-  // because an unasked question must not look answered. The page holds the last answer so the
-  // section survives a rail toggle; the section owns its own busy keys.
   const [runs, setRuns] = useState<DesktopRunOutcome | null>(null)
   const [anchors, setAnchors] = useState<DesktopAnchorOutcome | null>(null)
   const [selectedInputs] = useState<readonly DesktopSelectedRef[]>([])
-  // Observing file changes is a fire-and-refresh: the route answers counts, and the cards
-  // themselves arrive on the next state read. So the note reports the counts, then the
-  // projection is re-read — the rail never invents a card the service did not confirm.
   const [observeBusy, setObserveBusy] = useState(false)
   const [observeNote, setObserveNote] = useState<string | null>(null)
   const activeMatterId = session?.context.matterRef ?? (state.kind === 'read' && state.activeContext?.state === 'active' ? state.activeContext.matterId : null)
@@ -188,25 +170,15 @@ export function DesktopPage({
     },
     onMoreRuns: async (beforeSeq: number) => {
       const outcome = await readDesktopRuns(beforeSeq)
-      // Append the older page only when both sides are real reads; any other answer replaces
-      // the list so the surface never mixes a refusal with previously loaded rows.
-      setRuns((previous) => outcome.kind === 'read' && previous !== null && previous.kind === 'read'
-        ? { ...outcome, runs: [...previous.runs, ...outcome.runs] }
-        : outcome)
+      setRuns((prev) => outcome.kind === 'read' && prev !== null && prev.kind === 'read' ? { ...outcome, runs: [...prev.runs, ...outcome.runs] } : outcome)
       return outcome
     },
     onReadRunDetail: (runSeq: number) => readDesktopRunDetail(runSeq),
-    onReadAnchors: async () => {
-      const outcome = await readDesktopAnchors()
-      setAnchors(outcome)
-      return outcome
-    },
+    onReadAnchors: async () => { const outcome = await readDesktopAnchors(); setAnchors(outcome); return outcome },
     onLocateAnchor: (runSeq: number) => locateDesktopAnchor(runSeq),
     onSelectInput: (kind: 'skill' | 'plugin', ref: string) => selectDesktopInput({ kind, ref }),
     onClearInput: (kind: 'skill' | 'plugin', ref?: string) => clearDesktopInput(kind, ref),
   }
-  // W2b: one home-row opener for 需要你处理 / 进行中 / 继续已有事项 — same select-then-refresh
-  // contract they already shared by copy-paste; a non-read state simply has no generation.
   const matterOpenSeqRef = useRef(0)
   const pageScrollMemoryRef = useRef<Map<Page, number>>(new Map())
   const openMatterFromHome = (matterRef: string): void => {
@@ -232,11 +204,17 @@ export function DesktopPage({
       else setNotice(explainRefusal('打不开这个链接', outcome.code))
     })
   }
-  const [accountRead, setAccountRead] = useState<DesktopBootstrapRead | { readonly kind: 'loading' }>({ kind: 'loading' })
-  // ADR-0449: quick start only when the account is signed in and there is genuinely no active matter;
-  // blocked / malformed / signed-out reads keep the session controller's own named refusals.
-  // F-002 (2026-11-10 desktop audit): the sidebar「新任务」must always open the task composer, even when a
-  // matter is active. `composeNew` holds that intent until a (new) session is selected.
+  const {
+    accountRead,
+    accountBusy,
+    loginConverging,
+    refreshAccount,
+    actOnAccount,
+    workspaceLocked,
+    workspaceLockReason,
+    lockWorkspace,
+    unlockWorkspace,
+  } = useDesktopAccountAndLock({ readBootstrap, withdraw, refreshNow, setNotice })
   const [composeNew, setComposeNew] = useState(false)
   const [pendingKbIds, setPendingKbIds] = useState<readonly string[]>([])
   const [pendingKbExcludedIds, setPendingKbExcludedIds] = useState<readonly string[]>([])
@@ -272,10 +250,7 @@ export function DesktopPage({
   })
   const sessionKey = session?.context.matterRef ?? null
   useEffect(() => { setComposeNew(false) }, [sessionKey])
-  const [accountBusy, setAccountBusy] = useState(false)
-  const [loginConverging, setLoginConverging] = useState(false)
-  // S001: signed-out opens the designed login surface; 「以本机试用身份进入」 dismisses it for
-  // this session only — the next cold start asks again, matching the Figma entry rule.
+  // S001: signed-out opens the designed login surface; trial enters for this session only.
   const [trialEntry, setTrialEntry] = useState(false)
   // S002: the first-run guide gate rides the state poll — no extra request. 'loading' renders
   // the shell (the app must not blank on a state read); only a confirmed `completed:false`
@@ -308,16 +283,6 @@ export function DesktopPage({
   const injectedStartupGate = suppliedStartupGate !== undefined
     ? suppliedStartupGate
     : (globalThis as { readonly __SAGE_STARTUP_SECURITY_GATE__?: StartupSecurityGateState | null }).__SAGE_STARTUP_SECURITY_GATE__ ?? null
-  // BUG-6.3a: monotonic sequence prevents a stale signed-out bootstrap read from overwriting a newer signed-in read.
-  const accountReadSeqRef = useRef(0)
-  const refreshAccount = async () => {
-    const seq = ++accountReadSeqRef.current
-    setAccountRead({ kind: 'loading' })
-    const next = await readBootstrap().catch((): DesktopBootstrapRead => ({ kind: 'unavailable', code: null }))
-    if (seq !== accountReadSeqRef.current) return
-    setAccountRead(next)
-  }
-  useEffect(() => { void refreshAccount() }, [readBootstrap])
   useDesktopGlobalShortcuts({
     settingsController,
     shellGateRef,
@@ -328,36 +293,6 @@ export function DesktopPage({
     setSettingsInitialPane,
     setOpenRailOrchestrationTick,
   })
-  // P7-O1: main's login route blocks on the whole browser consent flow, so the renderer's login
-  // fetch is still in flight while the user is in the system browser — the account projection never
-  // reaches `pending` in that window. The convergence poll therefore keys on INTENT (a login was
-  // fired and has not resolved), not on an observed pending state: it re-reads the bootstrap
-  // (read-only — never triggers login, ADR-0266 D4) until it flips to signed-in, then pulls the
-  // authoritative state once. Bounded by a max attempt count; unmount or resolution stops it.
-  useEffect(() => {
-    if (!loginConverging) return undefined
-    let attempts = 0
-    const timer = setInterval(() => {
-      attempts += 1
-      if (attempts > ACCOUNT_CONVERGENCE_MAX_ATTEMPTS) {
-        clearInterval(timer)
-        setLoginConverging(false)
-        setNotice('登录未完成：没有收到授权结果，请重试。')
-        return
-      }
-      const pollSeq = ++accountReadSeqRef.current
-      void readBootstrap()
-        .then((next) => {
-          if (pollSeq !== accountReadSeqRef.current) return
-          if (next.kind === 'read') {
-            setAccountRead(next)
-            if (next.state.auth === 'signed-in') { clearInterval(timer); setLoginConverging(false); refreshNow() }
-          }
-        })
-        .catch(() => undefined)
-    }, ACCOUNT_CONVERGENCE_INTERVAL_MS)
-    return () => clearInterval(timer)
-  }, [loginConverging, readBootstrap, refreshNow])
   // Display facts apply to the whole desktop, not only the Settings route. Reading at mount keeps
   // root theme/density tokens authoritative even when Settings has not been opened yet.
   useEffect(() => {
@@ -381,12 +316,6 @@ export function DesktopPage({
       writeSessionWindowBag({ textScale: scale })
     })
   }, [settingsController])
-  // The two auth acts fire only from an explicit menu click. Login never changes what the
-  // desktop already shows until the bootstrap re-read says so; logout withdraws immediately.
-  const actOnAccount = async (action: 'login' | 'logout' | 'local-byok') => {
-    if (accountBusy) return
-    await runDesktopAccountAction({ action, setAccountBusy, setLoginConverging, setNotice, withdraw, refreshAccount })
-  }
   useLayoutEffect(() => {
     if (typeof document === 'undefined') return
     const surface = document.querySelector<HTMLElement>('.product-surface')
@@ -409,24 +338,9 @@ export function DesktopPage({
       if (surface !== null) pageScrollMemoryRef.current.set(page, surface.scrollTop)
     }
     setSearchOpen(false); setPage(next)
-    // A page that renders device-local data must not paint the PREVIOUS read forever: background
-    // polling deliberately keeps the last projection so the session view is not unmounted every
-    // couple of seconds (session-controller comment), which also means a switch into such a page
-    // shows stale rows — measured 2026-10-26: after the collaboration store became unreadable,
-    // switching to 协作 still showed the old count.
-    //
-    // Scoped to those pages on purpose. A blanket refresh-on-navigate would add a read to every
-    // navigation, and several existing specs pin the exact read count around a navigate-then-act
-    // sequence; widening the seam to satisfy them would be changing the instrument to fit the
-    // measurement. Only the pages whose whole content is a device-local read pay for it.
     if (next === '协作' || next === '知识中心') refreshNow()
     if (next === '新任务' && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in') refreshCatalog()
   }
-  // The three lifecycle pages (收件 / 进行中 / 成果) share the search page's select-then-navigate
-  // path: a roster row has to become the active matter before the session view can open it. The
-  // generation is the CAS guard — a stale value is refused by the service rather than retried here.
-  // F-018 (2026-11-10 desktop audit): selecting alone left the roster page unchanged, so「打开事项」
-  // looked dead. A successful select now opens the task surface, which renders the session.
   const openMatterFromRoster = (matterRef: string): void => {
     const cas = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
     if (cas === null) { setNotice('事项上下文尚未就绪，暂不能打开该事项。'); return }
@@ -530,45 +444,20 @@ export function DesktopPage({
   const contextUsageRatio = liveCtx !== null && liveCtx.pressureTokens !== null && liveCtx.contextWindow !== null && liveCtx.contextWindow > 0
     ? Math.max(0, Math.min(100, Math.round((liveCtx.pressureTokens / liveCtx.contextWindow) * 100)))
     : null
-  const zone0Controls = <>
-    <ToplineUpdaterPill {...(state.kind === 'read' && state.readoutDiagnostics?.updater !== undefined ? { updater: state.readoutDiagnostics.updater } : {})} onOpenAbout={() => { setSettingsInitialPane('about'); setPage('账号与设置') }} />
-    {readOnlyOffline
-      ? <button type="button" className="shell-status" data-runtime="unavailable" data-stale-offline="true"
-          aria-label={!online ? '运行状态：离线只读' : '运行状态：连接中断（只读快照）'}
-          title="已保留上次同步的只读快照，点击重试恢复连接"
-          disabled={busy}
-          onClick={retry}>
-          <span className="shell-status-dot" aria-hidden="true" />
-          {!online ? '离线只读' : '连接中断（只读）'}
-        </button>
-      : state.kind === 'read'
-      ? <button type="button" className="shell-status" data-runtime={state.runtime.status}
-          aria-label={`运行状态：${SHELL_RUNTIME_LABEL[state.runtime.status]}`}
-          title={state.runtime.message}
-          onClick={() => { setSettingsInitialPane('diagnostics'); setPage('账号与设置') }}>
-          <span className="shell-status-dot" aria-hidden="true" />
-          {SHELL_RUNTIME_LABEL[state.runtime.status]}
-        </button>
-      : <button type="button" className="shell-status"
-          data-runtime={state.kind === 'loading' ? 'recovering' : 'unavailable'}
-          aria-label={state.kind === 'loading' ? '运行状态：连接中' : state.kind === 'blocked' ? '运行状态：连接受限' : '运行状态：未连接'}
-          title={state.kind === 'blocked' ? '本机连接异常，点击打开帮助与诊断' : '点击重新连接本机服务'}
-          disabled={state.kind === 'loading' && busy}
-          onClick={() => {
-            if (state.kind === 'blocked') { setSettingsInitialPane('diagnostics'); setPage('账号与设置') }
-            else retry()
-          }}>
-          <span className="shell-status-dot" aria-hidden="true" />
-          {state.kind === 'loading' ? '连接中…' : state.kind === 'blocked' ? '连接受限' : '未连接'}
-        </button>}
-    <button type="button" className="icon-button" aria-label="通知中心"
-      aria-current={page === '通知中心' ? 'page' : undefined}
-      onClick={() => navigate('通知中心')}><Icon name="bell" size={16} />
-      {state.kind === 'read' && state.notifications?.state === 'read' && state.notifications.unread > 0
-        ? <span className="sidebar-badge" aria-label={`未读通知 ${String(state.notifications.unread)}`}>{state.notifications.unread}</span>
-        : null}
-    </button>
-  </>
+  const zone0Controls = (
+    <Zone0ToplineControls
+      state={state}
+      page={page}
+      readOnlyOffline={readOnlyOffline}
+      online={online}
+      busy={busy}
+      runtimeLabels={SHELL_RUNTIME_LABEL}
+      retry={retry}
+      onOpenAbout={() => { setSettingsInitialPane('about'); setPage('账号与设置') }}
+      onOpenDiagnostics={() => { setSettingsInitialPane('diagnostics'); setPage('账号与设置') }}
+      onOpenNotifications={() => navigate('通知中心')}
+    />
+  )
   return <DesktopLocaleProvider locale={locale}><div className="sage-desktop product-window" data-desktop-read={state.kind} data-network-online={online ? 'true' : 'false'} data-stale-offline={staleOffline ? 'true' : undefined} data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'} data-terminal-theme={prefVals?.terminalTheme ?? 'follow'} data-icon-appearance={prefVals?.iconAppearance ?? 'system'} data-file-icons={prefVals?.fileIcons ?? 'product'} data-sage-language={prefVals?.language ?? 'zh'}>
     <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspace.bound ? { workspaceId: boundWorkspace.workspaceId } : {})} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} onOpenSettingsPane={(pane) => { setSettingsInitialPane(pane); setPage('账号与设置') }} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} attention={attention} onSelectAttention={onSelectAttention} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })} onOpenWorkspace={(workspaceId) => { setSelectedWorkspaceId(workspaceId); setSearchOpen(false); setPage('工作区') }}
       onWorkspaceMutate={async (request) => { const outcome = await mutateDesktopWorkspace(request); if (outcome.state === 'settled') refreshNow(); return outcome }}
@@ -601,7 +490,12 @@ export function DesktopPage({
               onMessageFlagsChanged={() => refreshNow()}
               {...(session.replyError === undefined ? {} : { replyError: session.replyError })}
               {...(session.lastCommand === null ? {} : { lastCommand: session.lastCommand })}
-              streaming={streamingText} streamPhase={streamPhase} streamingReasoning={streamingReasoning} pendingSend={pendingSend} settlingStale={settlingStale} dockInComposer={true} openRailOrchestrationTick={openRailOrchestrationTick} currentDraft={draft} localTokenWarning={state.kind === 'read' ? tokenLimitHintOf(state.localTokenLimits, getDesktopCopy(locale)) : null} {...((r) => r.kind === 'read' ? { promptSuggestionsEnabled: r.value.general.promptSuggestions !== false } : {})(settingsController.snapshot().read)}
+              streaming={streamingText} streamPhase={streamPhase} streamingReasoning={streamingReasoning} pendingSend={pendingSend} settlingStale={settlingStale} dockInComposer={true} openRailOrchestrationTick={openRailOrchestrationTick} currentDraft={draft} localTokenWarning={state.kind === 'read' ? tokenLimitHintOf(state.localTokenLimits, getDesktopCopy(locale)) : null} {...((r) => r.kind === 'read' ? { promptSuggestionsEnabled: r.value.general.promptSuggestions !== false, foldReplyProcess: r.value.general.foldReplyProcess !== false } : {})(settingsController.snapshot().read)}
+              {...((() => {
+                const mem = (globalThis as { readonly __SAGE_SESSION_MEMORY_HINTS__?: readonly string[] }).__SAGE_SESSION_MEMORY_HINTS__
+                const rcpt = (globalThis as { readonly __SAGE_SESSION_NEW_MEMORY_RECEIPT__?: import('./session/session-memory-receipt-bar.js').NewMemoryReceipt | null }).__SAGE_SESSION_NEW_MEMORY_RECEIPT__
+                return { ...(mem === undefined ? {} : { memoryHints: mem }), ...(rcpt === undefined ? {} : { newMemoryReceipt: rcpt }) }
+              })())}
               turnProcess={session.turnProcess}
               approvals={session.approvals}
               clarifications={session.clarifications}
@@ -718,6 +612,7 @@ export function DesktopPage({
             accountBusy,
             actOnAccount,
             refreshAccount,
+            onLockWorkspace: () => lockWorkspace('manual'),
             ...(session === undefined ? {} : {
               onRevokeApprovalGrant: (grantId: string) => runSessionControl(() => revokeDesktopApprovalGrant(session.context.matterRef, grantId)),
             }),
@@ -743,14 +638,28 @@ export function DesktopPage({
           onOpenConnectors={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }}
           {...(session !== undefined && !composing ? { onForkWithSummary: () => { const summary = `【承接任务：${session.title}】\n${draft.trim()}`; setActiveExpert(null); setComposeNew(true); setPage('新任务'); changeDraft(summary); setNotice('已带摘要新建任务，可重新选择专家与工作区。'); setFocusTaskInput((n) => n + 1) } } : {})} /> : null}
       </div>
-      {searchOpen ? <SearchOverlay navigate={(next) => { setSearchOpen(false); navigate(next) }} onClose={() => { setSearchOpen(false); searchTrigger.current?.focus() }} onReturnToTask={() => { setSearchOpen(false); setPage('新任务'); setComposeNew(true); setFocusTaskInput(n => n + 1) }} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => { setSearchOpen(false); openMatterFromRoster(targetMatterRef) }} federated={{ ...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {}), ...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {}), ...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {}), ...(state.kind === 'read' && state.workspaces?.state === 'read' ? { workspaces: state.workspaces.entries } : {}), onOpenWorkspace: (workspaceId) => { setSearchOpen(false); setSelectedWorkspaceId(workspaceId); setPage('工作区') }, onOpenExpert: (expertId) => { setSearchOpen(false); setInitialExpertId(expertId); setPage('专家') }, onOpenKnowledgeBase: (_baseId) => { setSearchOpen(false); setPage('知识中心') }, onOpenArtifact: (artifactId) => { setSearchOpen(false); void runArtifactAction(() => openDesktopArtifact(artifactId)); setPage('新任务') }, onRetrySource: () => refreshNow() }} /> : null}
-      {state.kind === 'read' && state.billingAccounts !== undefined && (state.billingAccounts.needsInitialSelection || state.billingAccounts.initialModal === 'first-select') && !firstAccountConfirmed ? (
-        <FirstAccountModal
-          accounts={state.billingAccounts.accounts}
-          initialSelectedId={state.billingAccounts.activeBillingAccountId}
-          onConfirm={() => { setFirstAccountConfirmed(true); setNotice('已设置默认计费账户，可随时在「用量与账单」更改。') }}
-        />
-      ) : null}
+      <DesktopShellOverlays
+        state={state}
+        searchOpen={searchOpen}
+        setSearchOpen={setSearchOpen}
+        searchTrigger={searchTrigger}
+        navigate={navigate}
+        setPage={setPage}
+        setComposeNew={setComposeNew}
+        setSelectedWorkspaceId={setSelectedWorkspaceId}
+        setInitialExpertId={setInitialExpertId}
+        setFocusTaskInput={setFocusTaskInput}
+        setNotice={setNotice}
+        openMatterFromRoster={openMatterFromRoster}
+        openArtifactById={(artifactId) => { void runArtifactAction(() => openDesktopArtifact(artifactId)) }}
+        refreshNow={refreshNow}
+        {...(state.kind === 'read' && state.billingAccounts !== undefined ? { billingAccounts: state.billingAccounts } : {})}
+        firstAccountConfirmed={firstAccountConfirmed}
+        onConfirmFirstAccount={() => setFirstAccountConfirmed(true)}
+        workspaceLocked={workspaceLocked}
+        workspaceLockReason={workspaceLockReason}
+        onUnlockWorkspace={unlockWorkspace}
+      />
     </main>
   </div></DesktopLocaleProvider>
 }

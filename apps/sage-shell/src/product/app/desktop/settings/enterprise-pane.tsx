@@ -1,5 +1,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 
+import type { BillingAccountProjection } from '../../../../domain/billing-account-state.js'
+import { formatAuditCsv, sanitizeDisplayDataRoot, type ExportableAuditRow } from '../../../../domain/security-display.js'
 import type { DesktopMatterList, DesktopReadoutDiagnostics, DesktopReadoutKnowledge, DesktopRuntimeCapabilities } from '../client/client.js'
 import type { DesktopAutomation } from '../lifecycle-actions.js'
 import type { DesktopApprovalGrant } from '../session/session.js'
@@ -42,7 +44,13 @@ const ENTERPRISE_TABS: ReadonlyArray<{ readonly id: (typeof ENTERPRISE_PANES)[nu
   { id: 'offboarding', label: '离职交接' },
 ]
 
-type AuditFilter = 'all' | 'refusal' | 'grant'
+type AuditFilter = 'all' | 'c07' | 'refusal' | 'grant'
+
+const C07_DECISION_LABEL = {
+  allow: '放行',
+  ask: '询问审批',
+  deny: '拒绝',
+} as const
 
 export function EnterprisePane({
   id,
@@ -55,6 +63,8 @@ export function EnterprisePane({
   automation,
   readoutKnowledge,
   matterList,
+  billingAccounts,
+  onOpenExternalUrl,
 }: {
   readonly id: (typeof ENTERPRISE_PANES)[number]['id']
   readonly showTabs?: boolean
@@ -66,60 +76,70 @@ export function EnterprisePane({
   readonly automation?: DesktopAutomation
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly matterList?: DesktopMatterList
+  readonly billingAccounts?: BillingAccountProjection | null
+  readonly onOpenExternalUrl?: (section: string) => void
 }): ReactNode {
   const pane = ENTERPRISE_PANES.find((entry) => entry.id === id) ?? ENTERPRISE_PANES[0]
   const [auditFilter, setAuditFilter] = useState<AuditFilter>('all')
+  const [auditQuery, setAuditQuery] = useState('')
   const [exportNote, setExportNote] = useState('')
   const refusalCount = useSyncExternalStore(subscribeRefusals, () => recentRefusals().length)
   const refusals = recentRefusals()
   const grants = activeApprovalGrants ?? []
+  const c07Rows = diagnostics?.c07AuditRows ?? []
 
-  const auditRows = [
-    ...(auditFilter === 'grant' ? [] : refusals.map((item) => ({
+  const allAuditRows: ReadonlyArray<ExportableAuditRow & { readonly id: string; readonly kind: 'c07' | 'refusal' | 'grant' }> = [
+    ...c07Rows.map((row, idx) => ({
+      id: `c07:${row.at}:${row.toolName}:${String(idx)}`,
+      kind: 'c07' as const,
+      kindLabel: '工具授权账本',
+      at: row.at,
+      title: row.toolName,
+      decisionLabel: C07_DECISION_LABEL[row.decision],
+      detail: `${sanitizeDisplayDataRoot(row.reason)}${row.matterRef ? ` · 任务 ${row.matterRef}` : ''}`,
+    })),
+    ...refusals.map((item) => ({
       id: `refusal:${item.at}:${item.code}`,
       kind: 'refusal' as const,
       kindLabel: '操作拒答',
       at: item.at,
       title: item.what,
-      detail: `code: ${item.code}`,
-    }))),
-    ...(auditFilter === 'refusal' ? [] : grants.map((grant) => ({
+      decisionLabel: '已拒答',
+      detail: `原因码：${item.code}`,
+    })),
+    ...grants.map((grant) => ({
       id: `grant:${grant.grantId}`,
       kind: 'grant' as const,
       kindLabel: '自动放行授权',
       at: grant.createdAt,
       title: `${grant.scope} · ${grant.ref}`,
+      decisionLabel: '生效中',
       detail: grant.expiresAt === null ? '长期有效（直至手动撤销）' : `有效期至 ${grant.expiresAt}`,
-    }))),
+    })),
   ]
 
-  const exportLocalAudit = (): void => {
-    const payload = JSON.stringify({
-      exportedAt: new Date().toISOString(),
-      scope: 'local-device-only',
-      refusals: refusals.map(({ at, what, code }) => ({ at, what, code })),
-      activeGrants: grants.map(({ grantId, scope, ref, expiresAt, createdAt }) => ({
-        grantId,
-        scope,
-        ref,
-        expiresAt,
-        createdAt,
-      })),
-    }, null, 2)
+  const normalizedQuery = auditQuery.trim().toLowerCase()
+  const auditRows = allAuditRows.filter((row) => (
+    (auditFilter === 'all' || row.kind === auditFilter)
+    && (normalizedQuery === '' || `${row.kindLabel} ${row.title} ${row.decisionLabel} ${row.detail}`.toLowerCase().includes(normalizedQuery))
+  ))
+
+  const exportLocalAuditCsv = (): void => {
+    const csv = formatAuditCsv(auditRows)
     if (typeof document !== 'undefined' && typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
       try {
-        const blob = new Blob([payload], { type: 'application/json;charset=utf-8' })
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
         const href = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = href
-        a.download = 'sage-local-audit.json'
+        a.download = 'sage-local-audit-90d.csv'
         a.click()
         URL.revokeObjectURL(href)
       } catch {
         // Non-browser DOM test environments omit blob downloads cleanly.
       }
     }
-    setExportNote(`已导出本机审计记录（${String(refusals.length)} 条拒答 + ${String(grants.length)} 条授权）。`)
+    setExportNote(`已导出审计记录 CSV（共 ${String(auditRows.length)} 条，已自动脱敏本机路径）。`)
   }
 
   return (
@@ -150,10 +170,12 @@ export function EnterprisePane({
       {pane.id === 'members' || pane.id === 'quota' || pane.id === 'offboarding'
         ? <EnterpriseGovernanceView
             id={pane.id}
+            {...(billingAccounts === undefined ? {} : { billingAccounts })}
             {...(automation === undefined ? {} : { automation })}
             {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
             {...(matterList === undefined ? {} : { matterList })}
             {...(diagnostics === undefined ? {} : { diagnostics })}
+            {...(onOpenExternalUrl === undefined ? {} : { onOpenExternalUrl })}
           />
         : null}
       {pane.id === 'policy'
@@ -172,8 +194,18 @@ export function EnterprisePane({
               </li>
               <li className="matter-row partition-row">
                 <div className="partition-row-main">
+                  <strong>组织只读合规策略</strong>
+                  <small>
+                    {diagnostics?.orgPolicySummary?.state === 'loaded'
+                      ? `组织 ${diagnostics.orgPolicySummary.organizationId ?? '已绑定'} · 版本 ${diagnostics.orgPolicySummary.policyVersion ?? 'v1'} · 授权规则 ${String(diagnostics.orgPolicySummary.grantsCount)} 条 · 零留存已锁定`
+                      : '按本机最小权限策略执行 · 业务对话零留存已锁定'}
+                  </small>
+                </div>
+              </li>
+              <li className="matter-row partition-row">
+                <div className="partition-row-main">
                   <strong>数据根归属与权限封印</strong>
-                  <small>{diagnostics?.dataRoot ? `0600 已封印 · ${diagnostics.dataRoot}` : '数据根路径待核验'}</small>
+                  <small>{diagnostics?.dataRoot ? `0600 已封印 · ${sanitizeDisplayDataRoot(diagnostics.dataRoot)}` : '数据根路径待核验'}</small>
                 </div>
               </li>
               <li className="matter-row partition-row">
@@ -185,7 +217,7 @@ export function EnterprisePane({
               <li className="matter-row partition-row">
                 <div className="partition-row-main">
                   <strong>脱敏拒答与审计追踪</strong>
-                  <small>主进程统一剥离密钥与未授权路径，结构化 `data-reason` 留痕</small>
+                  <small>主进程统一剥离密钥与未授权路径，以结构化原因码留痕</small>
                 </div>
               </li>
             </ul>
@@ -193,12 +225,13 @@ export function EnterprisePane({
 
           <section className="usage-card" aria-label="本机审计与拒答记录" data-refusal-count={refusalCount}>
             <div className="models-section-head">
-              <h2>本机审计与拒答记录</h2>
-              <button type="button" className="text-button" aria-label="导出本机审计记录" onClick={exportLocalAudit}>导出本机审计记录</button>
+              <h2>90 天本地审计与拒答记录</h2>
+              <button type="button" className="text-button" aria-label="导出审计记录 CSV" onClick={exportLocalAuditCsv}>导出审计记录 CSV</button>
             </div>
             <div className="settings-audit-controls" role="group" aria-label="审计类型筛选">
               {([
                 { id: 'all', label: '全部' },
+                { id: 'c07', label: '工具授权账本' },
                 { id: 'refusal', label: '操作拒答' },
                 { id: 'grant', label: '自动放行授权' },
               ] as const).map((tab) => (
@@ -212,17 +245,26 @@ export function EnterprisePane({
                   {tab.label}
                 </button>
               ))}
+              <input
+                type="search"
+                className="m4-audit-search"
+                aria-label="筛选审计记录"
+                placeholder="按工具、状态或关键词筛选"
+                value={auditQuery}
+                onChange={(event) => setAuditQuery(event.currentTarget.value)}
+              />
             </div>
             {exportNote !== '' ? <p className="page-note" role="status">{exportNote}</p> : null}
             {auditRows.length === 0
-              ? <p className="page-note">当前会话暂无本机拒答或自动放行授权记录。</p>
+              ? <p className="page-note">当前筛选条件下暂无本地审计记录。</p>
               : <ul className="workspace-list" aria-label="本机审计明细列表">
                 {auditRows.map((row) => (
                   <li key={row.id} className="matter-row partition-row" data-audit-kind={row.kind}>
                     <div className="partition-row-main">
                       <strong>{`${row.kindLabel} · ${row.title}`}</strong>
-                      <small>{`${row.detail} · ${row.at}`}</small>
+                      <small className="ds1-num">{`${row.detail} · ${row.at}`}</small>
                     </div>
+                    <span className="settings-policy-badge">{row.decisionLabel}</span>
                   </li>
                 ))}
               </ul>}

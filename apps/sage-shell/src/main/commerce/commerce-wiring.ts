@@ -112,30 +112,42 @@ export function registerClipperShortcut(input: {
   readonly unregister: (accelerator: string) => void
   readonly open: () => void
   readonly accelerator?: string
+  readonly disabled?: () => boolean
 }): {
   readonly accelerator: string
+  readonly currentAccelerator: () => string
   readonly activate: () => 'registered' | 'unavailable'
+  readonly rebind: (nextAccelerator: string) => 'registered' | 'unavailable'
   readonly status: () => 'registered' | 'unavailable'
   readonly dispose: () => void
 } {
-  const accelerator = input.accelerator ?? 'Alt+Space'
+  let activeAccelerator = input.accelerator ?? 'Alt+Space'
   let owned = false
+  const bind = (target: string): 'registered' | 'unavailable' => {
+    if (input.disabled?.() === true) return 'unavailable'
+    if (owned && activeAccelerator === target) return 'registered'
+    if (owned) {
+      owned = false
+      try { input.unregister(activeAccelerator) } catch { /* best effort on rebind */ }
+    }
+    activeAccelerator = target
+    try {
+      owned = input.register(activeAccelerator, () => { input.open() }) === true
+    } catch {
+      owned = false
+    }
+    return owned ? 'registered' : 'unavailable'
+  }
   return {
-    accelerator,
-    activate: () => {
-      if (owned) return 'registered'
-      try {
-        owned = input.register(accelerator, () => { input.open() }) === true
-      } catch {
-        owned = false
-      }
-      return owned ? 'registered' : 'unavailable'
-    },
+    accelerator: activeAccelerator,
+    currentAccelerator: () => activeAccelerator,
+    activate: () => bind(activeAccelerator),
+    rebind: (nextAccelerator: string) => bind(nextAccelerator.trim() === '' ? 'Alt+Space' : nextAccelerator.trim()),
     status: () => (owned ? 'registered' : 'unavailable'),
     dispose: () => {
       if (!owned) return
       owned = false
-      try { input.unregister(accelerator) } catch { /* best effort on quit */ }
+      try { input.unregister(activeAccelerator) } catch { /* best effort on quit */ }
     },
   }
 }

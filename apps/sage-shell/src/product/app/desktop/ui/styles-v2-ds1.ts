@@ -53,6 +53,13 @@ export const SAGE_V2_DS1_CSS: string = `
 .sage-desktop .ds1-quote-badge { padding: 2px 8px; border-radius: 999px; background: var(--sage-warning-soft); color: var(--sage-warning); font-size: var(--sage-fs-xs); font-weight: 600; }
 .sage-desktop .ds1-quote-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .sage-desktop .ds1-quote-banner { width: min(760px, calc(100% - 48px)); margin: 12px auto 0; }
+.sage-desktop .m4-tag-input { width: 132px; height: 28px; padding: 0 10px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-xs); }
+.sage-desktop .m4-risk-badge { padding-block: 4px; }
+.sage-desktop .m4-tools-group { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.sage-desktop .m4-memory-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; border: 1px solid var(--sage-divider-hairline); border-radius: 8px; background: var(--sage-raised); color: var(--sage-muted); font-size: var(--sage-fs-xs); margin-bottom: 8px; flex-wrap: wrap; }
+.sage-desktop .m4-memory-bar.is-retracted { background: var(--sage-surface); color: var(--sage-faint); }
+.sage-desktop .m4-checklist { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+.sage-desktop .m4-audit-search { flex: 1 1 200px; min-width: 160px; height: 30px; padding: 0 10px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-xs); }
 @media (max-width: 860px) {
   .sage-desktop .ds1-compare-grid { grid-template-columns: 1fr; }
   .sage-desktop .ds1-skeleton-grid { grid-template-columns: 1fr; }

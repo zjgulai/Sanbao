@@ -101,6 +101,10 @@ export interface DiagnosticsInput {
   readonly dataRoot: string
   readonly lastCommand: { readonly code: string | null, readonly correlation: string } | null
   readonly updater?: AppUpdaterStatus
+  readonly biometricSupported?: boolean
+  readonly rootSealSummary?: import('../../domain/security-display.js').RootSealReceiptSummary
+  readonly orgPolicySummary?: import('../../domain/security-display.js').OrgPolicySummary
+  readonly c07AuditRows?: readonly import('../../domain/security-display.js').C07AuditSummaryRow[]
 }
 
 export function classifyDiagnostics(input: DiagnosticsInput): ReadoutDiagnostics {
@@ -121,5 +125,9 @@ export function classifyDiagnostics(input: DiagnosticsInput): ReadoutDiagnostics
     dataRoot: input.dataRoot,
     lastError,
     ...(input.updater === undefined ? {} : { updater: input.updater }),
+    ...(input.biometricSupported === undefined ? {} : { biometricSupported: input.biometricSupported }),
+    ...(input.rootSealSummary === undefined ? {} : { rootSealSummary: input.rootSealSummary }),
+    ...(input.orgPolicySummary === undefined ? {} : { orgPolicySummary: input.orgPolicySummary }),
+    ...(input.c07AuditRows === undefined ? {} : { c07AuditRows: input.c07AuditRows }),
   }
 }

@@ -17,6 +17,7 @@ import type { SettingsController } from './settings-controller.js'
 import type { InstanceCredentialController } from './instance-credential.js'
 import { useDesktopCopy } from '../ui/i18n.js'
 import { PRODUCT_CLAIMS } from '../product-claims.js'
+import { sanitizeDisplayDataRoot } from '../../../../domain/security-display.js'
 import { SettingsUpdaterSection } from './settings-updater-section.js'
 import type { ModelRoutesController } from './model-routes.js'
 import { SETTINGS_MISSING_PAGES } from './settings-observed.js'
@@ -97,6 +98,7 @@ export interface DesktopSettingsViewProps {
   /** Wave 1 P0: active approval grants and real revoke handler surfaced in Settings -> 安全. */
   readonly activeApprovalGrants?: readonly import('../session/session.js').DesktopApprovalGrant[]
   readonly onRevokeApprovalGrant?: (grantId: string) => Promise<import('../session/session-controls.js').SessionControlResult>
+  readonly onLockWorkspace?: () => void
   readonly automation?: DesktopAutomation
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly matterList?: DesktopMatterList
@@ -121,7 +123,7 @@ const V2_NAV_GROUPS = ['个人与外观', '能力与安全', '系统与支持'] 
 
 /** Wave M2 (ADR-0693 / Stitch 68): 210px flush directory showing strictly 12 V2 items,
  *  folding enterprise sub-views into segmented tabs and embedding Usage & Billing inline. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, onOpenUsage, initialPane, usageBilling, diagnostics, activeSession, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant, automation, readoutKnowledge, matterList }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, onOpenUsage, initialPane, usageBilling, diagnostics, activeSession, runtimeCapabilities, activeApprovalGrants, onRevokeApprovalGrant, onLockWorkspace, automation, readoutKnowledge, matterList }: DesktopSettingsViewProps): ReactNode {
   const copy = useDesktopCopy()
   const [pane, setPane] = useState<SettingsV2NavItemId>(() => (initialPane === undefined ? 'appearance' : resolveV2NavId(initialPane)))
   const [enterpriseTab, setEnterpriseTab] = useState<EnterpriseTabId>(() => (initialPane === undefined ? 'policy' : resolveEnterpriseTab(initialPane)))
@@ -186,6 +188,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
               account={account}
               {...(settings === undefined ? {} : { settings })}
               {...(diagnostics === undefined ? {} : { diagnostics })}
+              {...(usageBilling?.billingAccounts === undefined ? {} : { billingAccounts: usageBilling.billingAccounts })}
               onOpenUsage={() => { setPane('usage'); onOpenUsage?.() }}
             />
           : pane === 'shortcuts'
@@ -216,6 +219,8 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                           {...(runtimeCapabilities === undefined ? {} : { runtimeCapabilities })}
                           {...(activeApprovalGrants === undefined ? {} : { activeApprovalGrants })}
                           {...(toolsCatalog === undefined ? {} : { toolsCatalog })}
+                          {...(usageBilling?.billingAccounts === undefined ? {} : { billingAccounts: usageBilling.billingAccounts })}
+                          {...(usageBilling?.navigate === undefined ? {} : { onOpenExternalUrl: (url: string) => { void fetch('/.sage/cloud-commerce', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'open-website', section: url }) }).catch(() => undefined) } })}
                         />
                       : pane === 'about'
                         ? <AboutPane {...(diagnostics === undefined ? {} : { diagnostics })} {...(settings === undefined ? {} : { settings })} />
@@ -233,6 +238,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                               {...(diagnostics === undefined ? {} : { diagnostics })}
                               {...(activeApprovalGrants === undefined ? {} : { activeApprovalGrants })}
                               {...(onRevokeApprovalGrant === undefined ? {} : { onRevokeApprovalGrant })}
+                              {...(onLockWorkspace === undefined ? {} : { onLockWorkspace })}
                               note={extraPage.note} />
                             : <section className="settings-pane" aria-label={copy.common.featureUnavailable}><p>{copy.common.featureUnavailable}</p></section>}
     </div>
@@ -295,7 +301,7 @@ function AboutPane({ diagnostics, settings }: {
       {signingLabel === null ? null : (
         <li className="matter-row partition-row"><div className="partition-row-main"><strong>签名</strong><small>{signingLabel}</small></div></li>
       )}
-      <li className="matter-row partition-row"><div className="partition-row-main"><strong>数据位置</strong><small>{diagnostics?.dataRoot || '未读到'}</small></div></li>
+      <li className="matter-row partition-row"><div className="partition-row-main"><strong>数据位置</strong><small>{sanitizeDisplayDataRoot(diagnostics?.dataRoot)}</small></div></li>
     </ul>
     {build !== null && !build.notarized ? (
       <p className="page-note">{build.distribution === 'internal'

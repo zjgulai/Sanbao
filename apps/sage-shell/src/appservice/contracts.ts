@@ -900,6 +900,11 @@ export interface ReadoutDiagnostics {
   readonly dataRoot: string
   readonly lastError: { readonly code: string, readonly correlation: string } | null
   readonly updater?: AppUpdaterStatus
+  /** Wave M4 (ADR-0695): optional hardware/security/audit projections riding the existing diagnostics readout. */
+  readonly biometricSupported?: boolean
+  readonly rootSealSummary?: import('../domain/security-display.js').RootSealReceiptSummary
+  readonly orgPolicySummary?: import('../domain/security-display.js').OrgPolicySummary
+  readonly c07AuditRows?: readonly import('../domain/security-display.js').C07AuditSummaryRow[]
 }
 
 /** Ticket 026 / T09 knowledge family: a real local readout or a named unavailable state.

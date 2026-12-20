@@ -54,17 +54,19 @@ function isPlanDraftModified(plan: DesktopPlan, steps: readonly EditablePlanStep
   return steps.some((step, idx) => step.sourceStepNo !== plan.steps[idx]?.stepNo || step.title !== plan.steps[idx]?.title)
 }
 
-export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary, onOpenBilling, onPlansChanged, onReplan }: {
+export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary, memoryHints, onOpenBilling, onPlansChanged, onReplan }: {
   readonly plans?: DesktopPlans | null
   readonly matterRef?: string
   readonly usage?: DesktopUsage
   readonly knowledgeBasisSummary?: string
+  readonly memoryHints?: readonly string[]
   readonly onOpenBilling?: () => void
   readonly onPlansChanged?: () => void
   readonly onReplan?: (prompt: string) => void
 }): ReactNode {
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [note, setNote] = useState('')
+  const [memoryDisabledForTask, setMemoryDisabledForTask] = useState(false)
   const [dismissedQuoteIds, setDismissedQuoteIds] = useState<ReadonlySet<string>>(() => new Set())
   const [prepared, setPrepared] = useState<{
     readonly planId: string
@@ -272,6 +274,23 @@ export function SessionPlanCard({ plans, matterRef, usage, knowledgeBasisSummary
         }[plans.lastStepRun.state] ?? '已更新'}</span>
         : null}
     </div>
+    {memoryHints !== undefined && memoryHints.length > 0 ? (
+      <div className={`m4-memory-bar${memoryDisabledForTask ? ' is-retracted' : ''}`} role="status" data-memory-plan-bar={memoryDisabledForTask ? 'disabled' : 'active'}>
+        <span>
+          {memoryDisabledForTask
+            ? '本次任务已停用长期记忆'
+            : `已沿用 ${String(memoryHints.length)} 条长期记忆（${memoryHints.slice(0, 2).join('、')}）`}
+        </span>
+        <button
+          type="button"
+          className="text-button"
+          aria-label={memoryDisabledForTask ? '恢复沿用长期记忆' : '本次不用长期记忆'}
+          onClick={() => setMemoryDisabledForTask((prev) => !prev)}
+        >
+          {memoryDisabledForTask ? '恢复沿用' : '本次不用'}
+        </button>
+      </div>
+    ) : null}
     {plans.plans.map((plan) => {
       const steps = stepsFor(plan)
       const modified = isPlanDraftModified(plan, steps)

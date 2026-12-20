@@ -7,14 +7,10 @@ import { existsSync, readFileSync } from 'node:fs'
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts, undoGovernedEditDraftWriteback } from './commerce/commerce-session-bridge.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './authority/projection-read-policy.js'
 import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promises'
-import { constants as fsConstants } from 'node:fs'
-import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { app, BrowserWindow, dialog, nativeTheme, powerSaveBlocker, protocol, safeStorage, session, shell } from 'electron'
+import { constants as fsConstants } from 'node:fs'; import { homedir } from 'node:os'; import { dirname, join } from 'node:path'
+import { app, BrowserWindow, dialog, nativeTheme, powerMonitor, powerSaveBlocker, protocol, safeStorage, session, shell, systemPreferences } from 'electron'
 import { installW4MainWiring } from './commerce/w4-main-wiring.js'
-import { createReadQuitActivity } from './shell/quit-activity.js'
-import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
-import { createMainAutoUpdater } from './shell/auto-updater.js'
+import { createReadQuitActivity } from './shell/quit-activity.js'; import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'; import { createMainAutoUpdater } from './shell/auto-updater.js'
 import { createRootLifecycleController, handleBootFailureShutdown } from './shell/root-lifecycle.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
 import { enterOfflineSovereignSession } from './authority/offline-sovereignty.js'
 import { ensureSageDirectoriesSync, prepareSageRootForLockSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
@@ -31,9 +27,7 @@ import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/comma
 import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'
 import { ShellHostProcess } from './runtime/host-process.js'
 import { MATTER_STORE_BUSY_TIMEOUT_MS, MATTER_STORE_MAX_PAYLOAD_BYTES, MATTER_STORE_MAX_STREAM_EVENTS, createMatterRehydratePort } from './matter/matter-rehydrate-port.js'
-import { createSessionPromptAttemptStore } from './session/session-prompt-attempt-store.js'
-import { projectBusinessMatter } from '../domain/business-matter.js'
-import { sessionRequestIdForAttempt } from './session/session-prompt-dispatch.js'
+import { createSessionPromptAttemptStore } from './session/session-prompt-attempt-store.js'; import { projectBusinessMatter } from '../domain/business-matter.js'; import { sessionRequestIdForAttempt } from './session/session-prompt-dispatch.js'
 import type { SessionAttemptStatus } from '../appservice/contracts.js'
 import { isInventoryObservationCurrent } from './runtime/runtime-inventory-currency.js'
 import { createSessionPromptPrepareEnsure } from './session/session-prompt-prepare.js'
@@ -75,7 +69,8 @@ import { createSessionEdits } from './session/session-edits.js'
 import { createMessageFlags } from './session/message-flags.js'
 import { createToolResults } from './session/tool-results.js'; import { createPendingInputs } from './session/pending-inputs.js'
 import { createPreferences } from './settings/preferences.js'
-import { createPlaybookWiring } from './main-playbook-wiring.js'; import { createSessionUxWiring, dispatchAttentionDeepLink } from './session/session-ux-wiring.js'; import { readSubRuns, stopMatterSubRun } from './session/session-sub-runs.js'; import { readRoutingPolicy, resolveFailoverChain, writeRoutingPolicy } from './settings/model-routing.js'
+import { createPlaybookWiring } from './main-playbook-wiring.js'; import { createSessionUxWiring, dispatchAttentionDeepLink } from './session/session-ux-wiring.js'; import { readSubRuns, stopMatterSubRun } from './session/session-sub-runs.js'; import { readRoutingPolicy, resolveStrategyAwareRouteChain, writeRoutingPolicy } from './settings/model-routing.js'
+import { attachMainIdleAutoLock, buildM4DiagnosticsExtras, createBiometricGuard } from './settings/desktop-security-guards.js'
 import { createSettings } from './settings/settings.js'
 import { readExtensionsUserLayer } from './extensions/extensions.js'
 import type { PreferenceValues } from './settings/preferences.js'
@@ -366,10 +361,11 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     now: () => new Date().toISOString(),
     randomKey: () => randomBytes(32),
   })
+  let rebindQuickLaunchImpl: ((shortcut: string | undefined) => void) | undefined
   const settingsWiring = {
     settings: () => settings.snapshot(),
     settingsSave: (request: SettingsWriteRequest) => {
-      if (request.family !== 'tokenLimits') return settings.save(request)
+      if (request.family !== 'tokenLimits') { const next = settings.save(request); if (next !== undefined && request.family === 'uiSession' && Object.hasOwn(request.patch, 'globalQuickLaunchShortcut')) rebindQuickLaunchImpl?.(next.families.uiSession.globalQuickLaunchShortcut); return next }
       const saved = tokenLimits.saveConfig(request.patch)
       return saved.state === 'saved' ? { ...settings.snapshot(), savedAt: saved.updatedAt } : undefined
     },
@@ -443,7 +439,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
       now: () => new Date().toISOString(),
       nextId: () => randomUUID(),
       streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
-      pending: pendingInputs, readRuntimeEffective: runtimeEffectiveReader(host), routingChain: (preset) => { const policy = readRoutingPolicy(paths.root); return policy.state === 'read' ? resolveFailoverChain(policy.rules, preset) : [] },
+      pending: pendingInputs, readRuntimeEffective: runtimeEffectiveReader(host), routingChain: (preset) => { const policy = readRoutingPolicy(paths.root); if (policy.state !== 'read') return []; const ui = settings.snapshot().families.uiSession; return resolveStrategyAwareRouteChain(policy.rules, preset, { ...(ui.modelRoutingStrategy === undefined ? {} : { strategy: ui.modelRoutingStrategy }), ...(ui.stageModelPrefs === undefined ? {} : { stageModelPrefs: ui.stageModelPrefs }), stageKey: 'primary' }) },
       contextBindings: sessionContextBindings, compact: (input) => wave2Runtime.compactSession(input),
     },
   )
@@ -1237,7 +1233,9 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
     },
     getActiveWorkspaceRoot: () => { const m = selectedMatterRef(); return m ? trustedDefaultWorkspaceRoot(m) : undefined },
     isForeground: () => { const w = sagePrimaryWindow; return w !== null && !w.isDestroyed() && w.isFocused() },
-  }); startup.registerOwner('w4-main', () => w4Main.dispose())
+    getQuickLaunchShortcut: () => settings.snapshot().families.uiSession.globalQuickLaunchShortcut ?? 'Option + Space',
+  }); rebindQuickLaunchImpl = (next) => { w4Main.rebindShortcut(next) }; startup.registerOwner('w4-main', () => w4Main.dispose())
+  const biometricGuard = createBiometricGuard({ canPromptTouchID: () => typeof systemPreferences.canPromptTouchID === 'function' && systemPreferences.canPromptTouchID(), promptTouchID: (reason) => systemPreferences.promptTouchID(reason) })
   const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow, { getAdditionalWindows: () => [...excelDiffWiring.windows(), ...w4Main.additionalWindows()] })
 
   // Hoist all request-invariant provider closures and factory outputs out of protocol.handle()
@@ -1489,6 +1487,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
         diagnostics: classifyDiagnostics({
           snapshot: snapshot.kind === 'active' ? { kind: 'active', harnessVersion: snapshot.harnessVersion, hostProtocolVersion: snapshot.hostProtocolVersion, activeGeneration: snapshot.activeGeneration, manifestSha256: snapshot.manifestSha256, bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration } : { kind: 'unavailable' },
           dataRoot: paths.root, appVersion: app.getVersion(), lastCommand: context.lastCommand, updater: appUpdater.status(),
+          ...buildM4DiagnosticsExtras({ rootPath: paths.root, keychainAvailable: mainSafeStorageCipher.isEncryptionAvailable(), biometricSupported: biometricGuard.isSupported(), manifestSha256: snapshot.kind === 'active' ? snapshot.manifestSha256 : undefined, policy }),
         }),
       }
     },
@@ -1557,6 +1556,7 @@ async function main(paths: SagePaths, trialScope: TrialScope, startup: ElectronS
   sagePrimaryWindow = window
   await loadTrustedUrl(window, framePolicy, `${SCHEME}://app/index.html`)
   schedulePostBootV8Compaction(5_000); w4Main.activateShortcut()
+  attachMainIdleAutoLock({ window, powerMonitor, isEnabled: () => settings.snapshot().families.uiSession.securityIdleLock15m === true, onDispose: (fn) => app.on('will-quit', fn) })
   bindMainWindowResilience({ window, framePolicy, url: `${SCHEME}://app/index.html`, paths, requestRestart: quitLifecycle.requestRecoveryRestart, requestQuit: quitLifecycle.requestRecoveryQuit })
   if (trialScope.mode === 'active') {
     const injectBanner = (): void => {

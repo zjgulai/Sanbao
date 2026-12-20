@@ -7,6 +7,8 @@ import {
   ONBOARDING_MARKETS,
   type OnboardingCurrency,
 } from '../../../../appservice/contracts.js'
+import type { BillingAccountProjection } from '../../../../domain/billing-account-state.js'
+import { sanitizeDisplayDataRoot } from '../../../../domain/security-display.js'
 import type { DesktopReadoutDiagnostics } from '../client/client.js'
 import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 import { CloudAccountSection } from './cloud-account-section.js'
@@ -27,11 +29,13 @@ export function ProfilePane({
   account,
   settings,
   diagnostics,
+  billingAccounts,
   onOpenUsage,
 }: {
   readonly account: SettingsProfileAccountProps | undefined
   readonly settings?: SettingsController
   readonly diagnostics?: DesktopReadoutDiagnostics
+  readonly billingAccounts?: BillingAccountProjection | null
   readonly onOpenUsage?: () => void
 }): ReactNode {
   const [settingsSnap, setSettingsSnap] = useState(() => settings?.snapshot() ?? null)
@@ -41,6 +45,8 @@ export function ProfilePane({
   const [markets, setMarkets] = useState<readonly string[]>([])
   const [channels, setChannels] = useState<readonly string[]>([])
   const [categories, setCategories] = useState<readonly string[]>([])
+  const [newMarket, setNewMarket] = useState('')
+  const [newCategory, setNewCategory] = useState('')
   const [busy, setBusy] = useState(false)
   const [saveNote, setSaveNote] = useState('')
 
@@ -96,12 +102,35 @@ export function ProfilePane({
     })
   }
 
+  const addTag = (raw: string, list: readonly string[], setter: (next: readonly string[]) => void, clear: () => void): void => {
+    const trimmed = raw.trim()
+    if (trimmed === '') return
+    if (!list.includes(trimmed)) {
+      setDirty(true)
+      setSaveNote('')
+      setter([...list, trimmed])
+    }
+    clear()
+  }
+  const activeAccount = billingAccounts?.accounts.find((entry) => entry.accountId === billingAccounts.activeBillingAccountId) ?? null
+
   return (
-    <section className="settings-observed settings-profile" aria-label="个人资料">
+    <section className="settings-observed settings-profile" aria-label="个人资料与账户">
       <header>
         <div className="settings-pane-head">
-          <h2>个人资料</h2>
-          {saveNote === '资料已保存。' ? <span className="settings-saved-pill" role="status">✓ 已保存</span> : null}
+          <h2>个人资料与账户</h2>
+          <div className="ds1-banner-actions">
+            {saveNote === '资料已保存。' ? <span className="settings-saved-pill" role="status">✓ 已保存</span> : null}
+            <button
+              type="button"
+              className="primary-button"
+              aria-label="保存资料"
+              disabled={!canSave}
+              onClick={handleSave}
+            >
+              {busy ? '正在保存…' : '保存资料'}
+            </button>
+          </div>
         </div>
         <p>管理当前登录身份与跨境业务经营范围，不会显示密码或密钥。</p>
       </header>
@@ -134,15 +163,6 @@ export function ProfilePane({
       <section className="settings-observed-group settings-observed-card" aria-label="经营范围与默认业务上下文">
         <div className="models-section-head">
           <h3>经营范围与默认业务上下文</h3>
-          <button
-            type="button"
-            className="primary-button"
-            aria-label="保存资料"
-            disabled={!canSave}
-            onClick={handleSave}
-          >
-            {busy ? '正在保存…' : '保存资料'}
-          </button>
         </div>
         <div className="settings-profile-fields">
           <label className="settings-inline-field">
@@ -182,6 +202,45 @@ export function ProfilePane({
         </div>
         <div className="settings-chip-block">
           <span className="settings-chip-label">主营目标市场</span>
+          <div className="settings-chip-group" role="group" aria-label="已选目标市场">
+            {markets.map((item) => (
+              <button
+                key={`sel-mkt-${item}`}
+                type="button"
+                className="settings-chip is-selected"
+                aria-label={`移除市场 ${item}`}
+                disabled={!canSave}
+                onClick={() => { setDirty(true); setSaveNote(''); setMarkets((prev) => prev.filter((x) => x !== item)) }}
+              >
+                {`${item} ×`}
+              </button>
+            ))}
+            <input
+              type="text"
+              className="m4-tag-input"
+              aria-label="添加市场"
+              placeholder="+ 添加市场"
+              maxLength={24}
+              value={newMarket}
+              disabled={!canSave}
+              onChange={(event) => setNewMarket(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  addTag(newMarket, markets, setMarkets, () => setNewMarket(''))
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="text-button"
+              aria-label="确认添加市场"
+              disabled={!canSave || newMarket.trim() === ''}
+              onClick={() => addTag(newMarket, markets, setMarkets, () => setNewMarket(''))}
+            >
+              + 添加市场
+            </button>
+          </div>
           <div className="settings-chip-group" role="group" aria-label="主营目标市场">
             {ONBOARDING_MARKETS.map((item) => {
               const selected = markets.includes(item)
@@ -230,6 +289,45 @@ export function ProfilePane({
         </div>
         <div className="settings-chip-block">
           <span className="settings-chip-label">核心品类</span>
+          <div className="settings-chip-group" role="group" aria-label="已选核心品类">
+            {categories.map((item) => (
+              <button
+                key={`sel-cat-${item}`}
+                type="button"
+                className="settings-chip is-selected"
+                aria-label={`移除品类 ${item}`}
+                disabled={!canSave}
+                onClick={() => { setDirty(true); setSaveNote(''); setCategories((prev) => prev.filter((x) => x !== item)) }}
+              >
+                {`${item} ×`}
+              </button>
+            ))}
+            <input
+              type="text"
+              className="m4-tag-input"
+              aria-label="添加品类"
+              placeholder="+ 添加品类"
+              maxLength={24}
+              value={newCategory}
+              disabled={!canSave}
+              onChange={(event) => setNewCategory(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  addTag(newCategory, categories, setCategories, () => setNewCategory(''))
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="text-button"
+              aria-label="确认添加品类"
+              disabled={!canSave || newCategory.trim() === ''}
+              onClick={() => addTag(newCategory, categories, setCategories, () => setNewCategory(''))}
+            >
+              + 添加品类
+            </button>
+          </div>
           <div className="settings-chip-group" role="group" aria-label="核心品类">
             {ONBOARDING_CATEGORIES.map((item) => {
               const selected = categories.includes(item)
@@ -269,12 +367,24 @@ export function ProfilePane({
 
       <section className="settings-observed-group settings-observed-card" aria-label="订阅">
         <div className="models-section-head">
-          <h3>套餐与用量</h3>
+          <h3>当前计费主体摘要</h3>
           {onOpenUsage !== undefined
             ? <button type="button" className="text-button" aria-label="查看用量与账单" onClick={onOpenUsage}>查看用量与账单</button>
             : null}
         </div>
-        <FeatureGateNotice gateId="billing.cloud-quota" variant="inline" />
+        {activeAccount !== null
+          ? <div className="settings-profile-row">
+              <span className="settings-row-text">
+                <strong>{`${activeAccount.displayName} · ${activeAccount.planLabel}`}</strong>
+                <small className="ds1-num">
+                  {activeAccount.availableCredits === null
+                    ? '当前可用余额：—（待云端同步）'
+                    : `当前可用余额：${activeAccount.availableCredits.toLocaleString('en-US')} credits`}
+                </small>
+              </span>
+              <span className="settings-policy-badge">{activeAccount.kind === 'enterprise' ? '企业共享' : '个人主力'}</span>
+            </div>
+          : <FeatureGateNotice gateId="billing.cloud-quota" variant="inline" />}
       </section>
 
       {diagnostics !== undefined
@@ -282,15 +392,15 @@ export function ProfilePane({
           <div className="models-section-head">
             <h3>数据根归属门控与客户端公证</h3>
             <span className="settings-policy-badge" data-seal-state={diagnostics.dataRoot !== '' ? 'sealed' : 'pending'}>
-              {diagnostics.dataRoot !== '' ? '0600 已封印' : '待核验'}
+              {diagnostics.dataRoot !== '' ? `0600 已封印 · Sage v${diagnostics.appVersion ?? '0.2.11'}` : '待核验'}
             </span>
           </div>
           <p className="settings-observed-note">
-            {`Sage ${diagnostics.appVersion} · ${diagnostics.build?.notarized === true ? '已公证正式发行版' : '本机权限与安全启动保护已启用'}`}
+            {`Sage v${diagnostics.appVersion ?? '0.2.11'} · ${diagnostics.build?.notarized === true ? '已公证正式发行版' : '本机权限与安全启动保护已启用'}`}
           </p>
           <details className="matter-admin-details">
             <summary>查看归属回执</summary>
-            <p className="settings-observed-note">{`数据位置：${diagnostics.dataRoot || '未读到'} · 清单校验：${diagnostics.manifestSha256Short ?? '未读到'}`}</p>
+            <p className="settings-observed-note ds1-num">{`数据位置：${sanitizeDisplayDataRoot(diagnostics.rootSealSummary?.displayRootPath ?? diagnostics.dataRoot)} · 清单校验：${diagnostics.manifestSha256Short ?? '未读到'}`}</p>
           </details>
         </section>
         : null}

@@ -161,6 +161,9 @@ export interface DesktopSessionViewProps {
   readonly billingQuoteBlock?: BillingQuoteBlockContext | null
   readonly onSwitchPersonalAccount?: () => void
   readonly onOpenWebsiteCredits?: () => void
+  readonly foldReplyProcess?: boolean
+  readonly memoryHints?: readonly string[]
+  readonly newMemoryReceipt?: import('./session-memory-receipt-bar.js').NewMemoryReceipt | null
 }
 
 export { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection }
@@ -176,7 +179,7 @@ export function DesktopSessionView({
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onBusinessAction, onApplyContentReview, onRetryTurn, onConfigureModels, onOpenOrchestration, onStopExecution, initialWorkflowIntakeTitle = null, usage, onOpenBilling,
   readoutKnowledge, onOpenConnectors, companionInitialUrl,
-  dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft, headerZone0, contextWarningPercent = 75, contextUsageRatio = null, billingQuoteBlock = null, onSwitchPersonalAccount, onOpenWebsiteCredits,
+  dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft, headerZone0, contextWarningPercent = 75, contextUsageRatio = null, billingQuoteBlock = null, onSwitchPersonalAccount, onOpenWebsiteCredits, foldReplyProcess = true, memoryHints, newMemoryReceipt = null,
 }: DesktopSessionViewProps): ReactNode {
   const hasDesktopRailContent = (artifacts?.state === 'read' && artifacts.cards.length > 0)
     || (attachments?.state === 'read' && attachments.items.length > 0)
@@ -597,6 +600,9 @@ export function DesktopSessionView({
           streaming={streaming === null ? streaming : stabilizeInFlightMarkdownTable(streaming)}
           streamingReasoning={streamingReasoning}
           streamPhase={streamPhase}
+          foldReplyProcess={foldReplyProcess}
+          {...(memoryHints === undefined ? {} : { memoryHints })}
+          newMemoryReceipt={newMemoryReceipt}
           pendingSend={pendingSend}
           settlingStale={settlingStale}
           approvals={approvals}

@@ -46,7 +46,7 @@ export const SAGE_V2_SHELL_CSS: string = `
 .sage-desktop .settings-nav button[aria-current="page"] { background: var(--sage-overlay); color: var(--sage-ink); font-weight: 600; }
 .sage-desktop .settings-shell > .settings-pane { flex: 1 1 auto; min-width: 0; max-width: none; height: 100%; min-height: 0; overflow-y: auto; padding: 24px 24px 48px; }
 .sage-desktop .settings-pane > * { width: 100%; max-width: 840px; margin-inline: 0; }
-.sage-desktop .settings-pane > .settings-pane { padding: 0; height: auto; overflow: visible; }
+.sage-desktop .settings-shell > .settings-pane > .settings-pane { width: 100%; max-width: 840px; margin-inline: 0; padding: 0; height: auto; overflow: visible; }
 .sage-desktop .settings-shell > .settings-pane .welcome-content.partition-page.usage-page, .sage-desktop[data-content-width] .settings-pane .welcome-content.partition-page.usage-page { width: 100%; max-width: 840px; margin: 0; padding: 0; }
 .sage-desktop .settings-switch-toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-success-soft); color: var(--sage-success); font-size: var(--sage-fs-body-sm); }
 .sage-desktop .settings-appearance .style-card-grid { display: flex; flex-direction: column; gap: 8px; width: 100%; }

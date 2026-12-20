@@ -12,7 +12,7 @@ import { SettingsSandboxCompanionsSection } from './settings-sandbox-companions-
  *  label and description verbatim; a row with no wired control answers the honest featureUnavailable state.
  *  ADR-0474 removed the 常规 toggles, so no row in this pane exposes a switch anymore; the only
  *  surviving action is the 扩展管理 → 前往扩展页 cross-page jump. */
-export function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, runtimeCapabilities, diagnostics, activeApprovalGrants, onRevokeApprovalGrant }: {
+export function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, runtimeCapabilities, diagnostics, activeApprovalGrants, onRevokeApprovalGrant, onLockWorkspace }: {
   readonly heading: string
   readonly note: string
   readonly groups: readonly SettingsObservedGroup[]
@@ -22,6 +22,7 @@ export function ObservedGroupsPane({ heading, note, groups, settings, onNavigate
   readonly diagnostics?: DesktopReadoutDiagnostics
   readonly activeApprovalGrants?: readonly import('../session/session.js').DesktopApprovalGrant[]
   readonly onRevokeApprovalGrant?: (grantId: string) => Promise<import('../session/session-controls.js').SessionControlResult>
+  readonly onLockWorkspace?: () => void
   readonly automation?: DesktopAutomation
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly matterList?: DesktopMatterList
@@ -82,6 +83,7 @@ export function ObservedGroupsPane({ heading, note, groups, settings, onNavigate
       {...(diagnostics === undefined ? {} : { diagnostics })}
       {...(activeApprovalGrants === undefined ? {} : { activeApprovalGrants })}
       {...(onRevokeApprovalGrant === undefined ? {} : { onRevokeApprovalGrant })}
+      {...(onLockWorkspace === undefined ? {} : { onLockWorkspace })}
     /> : null}
   </section>
 }

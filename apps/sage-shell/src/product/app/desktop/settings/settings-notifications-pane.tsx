@@ -144,6 +144,8 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
                   <input
                     type="checkbox"
                     className="sg-toggle-input"
+                    role="switch"
+                    aria-checked={checked}
                     aria-label={`${row.label} · ${channel.label}`}
                     data-pending={pending ? 'true' : undefined}
                     aria-busy={pending || undefined}
@@ -166,6 +168,8 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
         <input
           type="checkbox"
           className="sg-toggle-input"
+          role="switch"
+          aria-checked={values?.dndEnabled ?? false}
           aria-label="启用勿扰时段"
           data-pending={isFieldPending('dndEnabled') ? 'true' : undefined}
           aria-busy={isFieldPending('dndEnabled') || undefined}
@@ -196,6 +200,8 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
         <input
           type="checkbox"
           className="sg-toggle-input"
+          role="switch"
+          aria-checked={values?.feishuForwardAfter3m === true}
           aria-label="飞书机器人审批同步"
           data-pending={isFieldPending('feishuForwardAfter3m') ? 'true' : undefined}
           aria-busy={isFieldPending('feishuForwardAfter3m') || undefined}
@@ -213,6 +219,8 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
         <input
           type="checkbox"
           className="sg-toggle-input"
+          role="switch"
+          aria-checked={values?.badgeNeedsAction ?? false}
           aria-label="显示需要我处理的数量"
           data-pending={isFieldPending('badgeNeedsAction') ? 'true' : undefined}
           aria-busy={isFieldPending('badgeNeedsAction') || undefined}

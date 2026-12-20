@@ -8,6 +8,7 @@
  * and re-seals the active generation (`ADR-0518`).
  */
 import { useEffect, useState, type ReactNode } from 'react'
+import { sanitizeDisplayDataRoot } from '../../../../domain/security-display.js'
 import { encodeQrMatrix, encodeQrPathData } from '../../../qr-encoder.js'
 import { createDesktopKnowledgeBase, type DesktopReadoutDiagnostics } from '../client/client.js'
 import type { SessionControlResult } from '../session/session-controls.js'
@@ -79,12 +80,14 @@ export function SettingsSandboxCompanionsSection({
   diagnostics,
   activeApprovalGrants,
   onRevokeApprovalGrant,
+  onLockWorkspace,
 }: {
   readonly initialState?: Partial<SandboxCapabilitiesViewState> | undefined
   readonly settings?: SettingsController | undefined
   readonly diagnostics?: DesktopReadoutDiagnostics | undefined
   readonly activeApprovalGrants?: readonly DesktopApprovalGrant[] | undefined
   readonly onRevokeApprovalGrant?: ((grantId: string) => Promise<SessionControlResult>) | undefined
+  readonly onLockWorkspace?: (() => void) | undefined
 }): ReactNode {
   const copy = useDesktopCopy()
   const [state, setState] = useState<SandboxCapabilitiesViewState>(() => ({
@@ -347,28 +350,47 @@ export function SettingsSandboxCompanionsSection({
       <section className="settings-observed-group settings-observed-card" aria-label="数据根归属与安全启动门控">
         <div className="models-section-head">
           <h3>数据根归属与安全启动门控</h3>
-          <span className="settings-policy-badge" data-seal-state={diagnostics?.dataRoot ? 'sealed' : 'pending'}>
-            {diagnostics?.dataRoot ? '0600 已封印' : '待核验'}
+          <span className="settings-policy-badge" data-seal-state={diagnostics?.rootSealSummary?.state ?? (diagnostics?.dataRoot ? 'sealed' : 'pending')}>
+            {diagnostics?.rootSealSummary?.modeLabel ?? (diagnostics?.dataRoot ? '0600 已封印' : '待核验')}
           </span>
         </div>
         <p className="page-note">
-          当前数据目录绑定本机 hardware/safeStorage 钥匙串与当前账号，跨账号或越权文件写入会被启动门控拦截。
+          当前数据目录绑定本机系统安全钥匙串与当前账号，跨账号或越权文件写入会被启动门控拦截。
         </p>
-        <details className="matter-admin-details">
+        <details className="matter-admin-details" data-owner-receipt="true">
           <summary>查看归属回执</summary>
           <p className="page-note">
-            {`数据目录：${diagnostics?.dataRoot || '未读到'} · 清单摘要：${diagnostics?.manifestSha256Short ?? '未读到'}`}
+            {`封印权限：${diagnostics?.rootSealSummary?.modeLabel ?? (diagnostics?.dataRoot ? '0600 已封印' : '待核验')} · 钥匙串：${diagnostics?.rootSealSummary?.keychainStatus ?? '已绑定本机系统钥匙串'}`}
+          </p>
+          <p className="page-note ds1-num">
+            {`数据目录：${sanitizeDisplayDataRoot(diagnostics?.rootSealSummary?.displayRootPath ?? diagnostics?.dataRoot)} · 清单摘要：${diagnostics?.rootSealSummary?.manifestSha256Short ?? diagnostics?.manifestSha256Short ?? '未读到'}${diagnostics?.rootSealSummary?.lastVerifiedAt ? ` · 最近校验：${diagnostics.rootSealSummary.lastVerifiedAt.slice(0, 19).replace('T', ' ')}` : ''}`}
           </p>
         </details>
       </section>
 
       <section className="settings-observed-group settings-observed-card" aria-label="高风险操作与会话保护">
-        <h3>高风险操作与会话保护</h3>
+        <div className="models-section-head">
+          <h3>高风险操作与会话保护</h3>
+          <button
+            type="button"
+            className="text-button"
+            aria-label="立即锁定工作台"
+            disabled={onLockWorkspace === undefined}
+            title={onLockWorkspace === undefined ? '当前仅预览，接入主窗口后可锁定工作台' : '立即锁定工作台，后台自动化继续运行'}
+            onClick={() => onLockWorkspace?.()}
+          >
+            立即锁定工作台
+          </button>
+        </div>
         <ul>
           <li className="settings-observed-row">
             <span className="settings-row-text">
               <strong>外部发布与付费动作需生物识别复核</strong>
-              <small>包含发送对外邮件、变更账单限额与授权新连接器前进行本机身份复核。</small>
+              <small>
+                {diagnostics?.biometricSupported === false
+                  ? '当前设备不支持 Touch ID，已自动降级为二次显式确认。'
+                  : '包含发送对外邮件、变更账单限额与授权新连接器前进行本机身份复核。'}
+              </small>
             </span>
             <Switch
               label="外部发布与付费动作需生物识别复核"

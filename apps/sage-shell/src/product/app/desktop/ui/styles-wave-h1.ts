@@ -27,8 +27,4 @@ export const SAGE_WAVE_H1_CSS: string = [
   `.sage-desktop .sg-credential-dot[data-tone="success"] { background: var(--sage-success); }`,
   `.sage-desktop .sg-credential-dot[data-tone="brand"] { background: var(--sage-brand); }`,
   `.sage-desktop .enterprise-num { font-variant-numeric: tabular-nums; }`,
-  `.sage-desktop .enterprise-offboard-group { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--sage-divider-hairline); font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }`,
-  `.sage-desktop .enterprise-offboard-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }`,
-  `.sage-desktop .enterprise-offboard-controls { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--sage-divider-hairline); }`,
-  `.sage-desktop .enterprise-offboard-assignee { display: flex; flex-direction: column; gap: 4px; font-size: var(--sage-fs-sm); color: var(--sage-muted); }`,
 ].join('\n')

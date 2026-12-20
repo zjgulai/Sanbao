@@ -67,6 +67,10 @@ export function useDesktopGlobalShortcuts({
         ev.preventDefault()
         setSettingsInitialPane('diagnostics')
         setPage('账号与设置')
+      } else if (ev.key === '2' && !ev.shiftKey && !ev.altKey) {
+        if (shellGateRef.current !== 'shell') return
+        ev.preventDefault()
+        setPage('收件')
       } else if (ev.key === '/') {
         ev.preventDefault()
         setSettingsInitialPane('shortcuts')

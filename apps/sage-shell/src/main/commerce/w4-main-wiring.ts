@@ -4,6 +4,7 @@ import type { BrowserWindow } from 'electron'
 import { globalShortcut } from 'electron'
 
 import type { ProjectionReadScope } from '../../appservice/projection-read-admission.js'
+import { formatGlobalAccelerator, shouldDisableSystemHooks } from '../settings/desktop-security-guards.js'
 import type { StoreSecretVaultPort } from './store-partition-vault.js'
 import { createCommerceWiring, registerClipperShortcut } from './commerce-wiring.js'
 import { createMatterClipperWindow } from '../shell/matter-clipper-window.js'
@@ -17,15 +18,19 @@ export interface W4MainWiringInput {
   readonly getActiveScope: () => { readonly scope: ProjectionReadScope; readonly rootGeneration: number } | null
   readonly getActiveWorkspaceRoot: () => string | undefined
   readonly isForeground: () => boolean
+  /** Wave M4 (ADR-0695): dynamic persisted global quick-launch shortcut reader. */
+  readonly getQuickLaunchShortcut?: () => string
 }
 
 export function installW4MainWiring(input: W4MainWiringInput) {
   const clipperWindow = createMatterClipperWindow({ parent: input.getParentWindow })
+  const resolveAccel = (): string => formatGlobalAccelerator(input.getQuickLaunchShortcut?.())
   const clipperShortcut = registerClipperShortcut({
     register: (accelerator, handler) => globalShortcut.register(accelerator, handler),
     unregister: (accelerator) => globalShortcut.unregister(accelerator),
     open: () => { clipperWindow.open() },
-    accelerator: 'Alt+Space',
+    accelerator: resolveAccel(),
+    disabled: () => shouldDisableSystemHooks(),
   })
   const commerce = createCommerceWiring({
     sageRoot: input.sageRoot,
@@ -51,7 +56,10 @@ export function installW4MainWiring(input: W4MainWiringInput) {
       const current = clipperWindow.current()
       return current === null ? [] : [current]
     },
-    activateShortcut: (): 'registered' | 'unavailable' => clipperShortcut.activate(),
+    activateShortcut: (): 'registered' | 'unavailable' => clipperShortcut.rebind(resolveAccel()),
+    rebindShortcut: (uiShortcut?: string): 'registered' | 'unavailable' => (
+      clipperShortcut.rebind(formatGlobalAccelerator(uiShortcut ?? input.getQuickLaunchShortcut?.()))
+    ),
     dispose: (): void => {
       commerce.stop()
       clipperShortcut.dispose()
