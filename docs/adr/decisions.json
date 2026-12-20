@@ -27675,6 +27675,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0697",
+      "title": "ADR-0697 · Wave M6：`SageOS_APP_V2.0`（`148` App 屏）全矩阵终审闭环、`82` 剧本脱敏扫频与离线众测包导出契约",
+      "status": "accepted（2026-12-20；终跑读数与众测包 SHA-256 待 `verifier` 验收后回填）",
+      "date": "2026-12-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Add standalone headless Chrome spec apps/sage-shell/test/wave-m6-v2-148-grand-slam-matrix.spec.ts verifying 148/148 Stitch V2 coverage anchors, zero dangling HARNESS_SCENARIO_IDS (82 presets) or stitch-v2-screens.ts entries, local baseline PNG completeness, and HTTP 200 responses for all 148 live Web Harness baseline PNG routes.",
+          "constraints": [
+            "do not modify production runtime files during Wave M6 verification",
+            "keep 148/148 Stitch V2 coverage index and 82 scenario preset denominator aligned"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Execute a single-Chrome-instance 10x4x3 (5 themes x 2 color modes x 4 text scales x 3 viewports = 120 combinations) geometry/opacity/overflow matrix and an 82-preset sweep (hud=hidden, 1440x900) enforcing zero console/page errors, zero external network requests, and zero hits against all 18 D04_05_FORBIDDEN_RULES, A3 FORBIDDEN_TERMS, internal identifiers, user absolute paths, and ghost names.",
+          "constraints": [
+            "keep zero visible leaks of D04-05 codes, A3 forbidden terms, internal identifiers, or retired ghost names",
+            "keep zero horizontal overflow, solid opacity:1 disabled buttons, and 800px Chinese title/aria-label coverage across all 120 combos"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Export the offline crowdtest bundle via build-web-harness.mjs --lock-offline (zero .map files, no external links, baseline PNGs excluded unless --with-baselines is passed) with a signoff checklist, and record exact test counts and tarball SHA-256 only after verifier runs them.",
+          "constraints": [
+            "never fabricate test counts, gate totals, or crowdtest tarball SHA-256 prior to actual verifier execution",
+            "keep localStorage and sessionStorage unused in src/web-harness/"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Freeze packaging-sage/product.json, apps/sage-shell/DESIGN.md, both 2026-11-26 billing-accounts manifests, src/main/index.ts, and the 106-route authority matrix denominator unchanged, and never execute git push.",
+          "constraints": [
+            "keep 106 route authority matrix denominator and frozen manifests byte-identical",
+            "do not push to remote repositories"
+          ]
+        }
+      ]
     }
   ]
 }
