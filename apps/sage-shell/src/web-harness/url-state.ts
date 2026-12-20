@@ -3,6 +3,7 @@ import type { Page } from '../product/app/desktop/desktop-home-content.js'
 import { H1_SCENARIO_IDS, type H1ScenarioId } from './harness-scenario-presets-h1.js'
 import { H2_SCENARIO_DEFAULT_PAGE, H2_SCENARIO_IDS, type H2ScenarioId } from './harness-scenario-presets-h2.js'
 import { M2_SCENARIO_DEFAULT_PAGE, M2_SCENARIO_IDS, type M2ScenarioId } from './harness-scenario-presets-m2.js'
+import { M3_SCENARIO_DEFAULT_PAGE, M3_SCENARIO_IDS, type M3ScenarioId } from './harness-scenario-presets-m3.js'
 
 declare const __SAGE_HARNESS_LOCK_OFFLINE__: boolean | undefined
 
@@ -49,6 +50,7 @@ export type HarnessScenarioId =
   | H1ScenarioId
   | H2ScenarioId
   | M2ScenarioId
+  | M3ScenarioId
 
 export interface HarnessUrlState {
   readonly mode: HarnessMode
@@ -136,6 +138,7 @@ export const HARNESS_SCENARIO_IDS: readonly HarnessScenarioId[] = [
   ...H1_SCENARIO_IDS,
   ...H2_SCENARIO_IDS,
   ...M2_SCENARIO_IDS,
+  ...M3_SCENARIO_IDS,
 ]
 
 const SCENARIO_DEFAULT_PAGE: Readonly<Partial<Record<HarnessScenarioId, Page>>> = {
@@ -146,6 +149,7 @@ const SCENARIO_DEFAULT_PAGE: Readonly<Partial<Record<HarnessScenarioId, Page>>> 
   '81-enterprise-offboarding': '账号与设置',
   ...H2_SCENARIO_DEFAULT_PAGE,
   ...M2_SCENARIO_DEFAULT_PAGE,
+  ...M3_SCENARIO_DEFAULT_PAGE,
 }
 
 export const DEFAULT_HARNESS_URL_STATE: HarnessUrlState = {

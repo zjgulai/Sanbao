@@ -29,7 +29,7 @@ export function buildDesktopStateEnvelope(options: {
     },
     capability: { observed: true, agentPresets: [{ id: 'amazon-ops', state: 'enabled' }] },
     onboarding: { state: 'read', completed: true },
-    activeContext: urlState.scenario === '03b-credential-guide' || urlState.scenario === '03c-home-sage'
+    activeContext: urlState.scenario === '03b-credential-guide' || urlState.scenario === '03c-home-sage' || urlState.scenario === 'ds1-a3-first-account-modal'
       ? { state: 'inactive', contextGeneration: 3 }
       : {
           state: 'active',
@@ -189,6 +189,8 @@ export function buildDesktopStateEnvelope(options: {
       : {}),
     usage: scenario.usage ?? { state: 'read', plan: { remaining: 820, total: 1000 }, resources: { remaining: 140, total: 200 }, readAt: FIXED_HARNESS_ISO },
     usageTokens: scenario.usageTokens ?? { state: 'read', pressureTokens: 14200, contextWindow: 128000, readAt: FIXED_HARNESS_ISO },
+    ...(scenario.billingAccounts === undefined ? {} : { billingAccounts: scenario.billingAccounts }),
+    ...(scenario.storeResilience === undefined ? {} : { storeResilience: scenario.storeResilience }),
     localTokenLimits: {
       state: 'read',
       status: 'ok',
