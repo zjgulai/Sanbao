@@ -300,7 +300,7 @@ describe('AP-T01: sage:// Deep Link Firewall, OIDC desktop.store Alignment & fro
       expect(pulled.state).toBe('read')
       if (pulled.state !== 'read') return
       expect(capturedRequests).toHaveLength(1)
-      expect(capturedRequests[0]?.url).toBe(`https://store.sagegogo.com/api/desktop/store/access-plans/${PLAN_CODE}`)
+      expect(capturedRequests[0]?.url).toBe(`https://sagegogo.com/api/desktop/store/access-plans/${PLAN_CODE}`)
       expect(capturedRequests[0]?.headers.authorization).toBe(`Bearer ${validJwt}`)
       expect(capturedRequests[0]?.headers['x-billing-account']).toBe(ACCOUNT_ID)
       expect(pulled.data.frozenPlanDigest).toBe(wireBody.envelope.payload_sha256)

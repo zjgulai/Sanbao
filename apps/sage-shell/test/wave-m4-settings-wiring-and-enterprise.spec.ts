@@ -262,7 +262,7 @@ describe('Wave M4 (ADR-0695): settings wiring, main guards, memory bars, and hon
 
       // Interactive check on 74 (add/remove target market tag)
       await chrome.send('Page.navigate', { url: `${baseUrl}/?hud=hidden&mode=fixture&scenario=m4-74-profile` })
-      await chrome.waitFor('document.querySelector(\'input[aria-label="添加市场"]\') !== null')
+      await chrome.waitFor('document.querySelector(\'input[aria-label="添加市场"]:not(:disabled)\') !== null')
       await chrome.evalJson(`(() => {
         const input = document.querySelector('input[aria-label="添加市场"]');
         const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;

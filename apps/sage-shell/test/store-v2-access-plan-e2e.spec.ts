@@ -418,7 +418,7 @@ describe('AP-T03 + AP-T04: Store V2 AccessPlan full closed-loop over Mock Store 
         openExternal: async () => {},
         accessPlanHandlers,
         fetchImpl: (url, init) => {
-          const localUrl = url.replace('https://store.sagegogo.com', `http://127.0.0.1:${String(port)}`)
+          const localUrl = url.replace(/^https:\/\/(?:store\.)?sagegogo\.com/u, `http://127.0.0.1:${String(port)}`)
           return fetch(localUrl, init)
         },
       })

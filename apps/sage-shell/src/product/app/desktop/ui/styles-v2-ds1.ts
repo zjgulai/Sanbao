@@ -70,6 +70,11 @@ export const SAGE_V2_DS1_CSS: string = `
 .sage-desktop .m5-diagnostics-panel code { font-size: var(--sage-fs-xs); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sage-desktop .m5-prelaunch-blank { min-height: 240px; padding: 16px 0; display: flex; flex-direction: column; gap: 8px; }
 .sage-desktop .m5-market-count { margin-left: 6px; font-size: var(--sage-fs-sm); color: var(--sage-faint); font-variant-numeric: tabular-nums; }
+.sage-desktop .sage-store-cancel-settlement { gap: 8px; }
+.sage-desktop .sage-store-appeal__categories { display: flex; flex-wrap: wrap; gap: 6px; }
+.sage-desktop .sage-store-appeal-timeline { gap: 10px; }
+.sage-desktop .sage-store-appeal-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
+.sage-desktop .wf-signup-cta { white-space: nowrap; }
 @media (max-width: 860px) {
   .sage-desktop .ds1-compare-grid { grid-template-columns: 1fr; }
   .sage-desktop .ds1-skeleton-grid { grid-template-columns: 1fr; }

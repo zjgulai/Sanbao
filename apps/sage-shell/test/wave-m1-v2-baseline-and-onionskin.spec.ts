@@ -290,11 +290,11 @@ describe('Wave M1: Stitch V2 (11167952065278097692) Baseline, CSS Slimming, Mono
     expect(DEFAULT_HARNESS_URL_STATE.theme).toBe('fashion-editorial')
   })
 
-  it('keeps desktop-bundle.js <= 3.07 MB after chrome136 CSS minification with modern CSS tokens intact and zero web-harness leak', async () => {
+  it('keeps desktop-bundle.js <= 3.09 MB after chrome136 CSS minification with modern CSS tokens intact and zero web-harness leak', async () => {
     const bundlePath = join(SHELL_ROOT, 'lib/main/desktop-bundle.js')
     const bundleBytes = statSync(bundlePath).size
-    // ADR-0697 M6.1 calibrated M1 snapshot (3,159,509 B) to <= 3,180,000 B after real 01/01b/02/83/26/56/A09/A10a fixes (~438 KB under 3.60 MB cap).
-    expect(bundleBytes).toBeLessThanOrEqual(3_180_000)
+    // ADR-0700 D4 calibrated M1 snapshot (3,236,071 B) to <= 3,240,000 B after Wave F3 cloud ledger, billing accounts & Store lifecycle (~355 KB under 3.60 MB cap).
+    expect(bundleBytes).toBeLessThanOrEqual(3_240_000)
 
     const bundleText = readFileSync(bundlePath, 'utf8')
     for (const forbidden of [
