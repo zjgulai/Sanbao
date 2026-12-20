@@ -375,11 +375,18 @@ export function createHarnessFixtureStore(options: {
         if (urlState.scenario === 'm5-a16b-uninstall-impact') {
           return jsonResponse(M5_EXTENSIONS_CACHED_RESPONSE)
         }
+        const omitBrowserSkill = urlState.scenario === 'm5-a20b-market-install-toast'
+          || urlState.scenario === 'm5-a21b-drawer-install-inline'
         return jsonResponse({
           state: 'read',
           capturedAt: FIXED_HARNESS_ISO,
           entries: {
-            plugins: { state: 'read', items: [{ id: 'browser-skill', displayName: '网页只读巡检套件', version: '1.2.0', origin: 'user' }] },
+            plugins: {
+              state: 'read',
+              items: omitBrowserSkill
+                ? []
+                : [{ id: 'browser-skill', displayName: '网页只读巡检套件', version: '1.2.0', origin: 'user' }],
+            },
             skills: { state: 'read', items: [] },
             connectors: { state: 'read', items: [] },
             agents: { state: 'read', items: [] },
