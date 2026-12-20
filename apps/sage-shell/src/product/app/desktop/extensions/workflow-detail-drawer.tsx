@@ -139,7 +139,7 @@ export function WorkflowDetailDrawer({
           </div>
           <p>该工作流正在筹备中，暂不能在会话内调用或接入外部 AI 工具。</p>
         </div>
-        <button type="button" className="wf-disabled-cta" disabled>筹备中 · 暂未开放</button>
+        <button type="button" className="wf-disabled-cta ds1-solid-disabled" disabled title="该工作流筹备中，开放后即可启用">筹备中 · 暂未开放</button>
         {item.docsUrl !== undefined && onOpenDocs !== undefined
           ? <button type="button" className="sg-button" onClick={() => onOpenDocs(item.docsUrl!)}>官网详情</button>
           : null}

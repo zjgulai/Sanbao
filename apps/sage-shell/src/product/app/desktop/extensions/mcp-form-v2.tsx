@@ -468,7 +468,7 @@ export function McpFormV2({
           </>
           : <>
             <FormField label="服务端点 URL">
-              <input className="sg-field" value={url} placeholder="https://example.com/kb/mcp/"
+              <input className="sg-field" value={url} placeholder="https://example.com/kb/connect"
                 onChange={(e) => setUrl(e.target.value)} />
             </FormField>
             <div className="sg-mcp-kv-row">

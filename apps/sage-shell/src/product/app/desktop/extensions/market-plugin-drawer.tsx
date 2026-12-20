@@ -16,7 +16,7 @@ import {
   runtimeFactLine,
   type CardInstallState,
 } from './plugin-market-runtime.js'
-import { describeReasonFamily } from '../ui/reason-copy.js'
+import { describeMarketInstallFailure } from './extensions-failure-surfaces.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
 
 export function MarketPluginDrawer({
@@ -24,6 +24,7 @@ export function MarketPluginDrawer({
   pluginRuntime,
   installState,
   submitError,
+  errorDetail,
   onInstall,
   onClose,
 }: {
@@ -31,6 +32,7 @@ export function MarketPluginDrawer({
   readonly pluginRuntime?: ExtensionsRuntimeRead | undefined
   readonly installState: CardInstallState
   readonly submitError: string | null
+  readonly errorDetail?: string | null
   readonly onInstall: () => void
   readonly onClose: () => void
 }): ReactNode {
@@ -57,7 +59,9 @@ export function MarketPluginDrawer({
       ? '物化中'
       : installed
         ? '已安装'
-        : '安装'
+        : failure !== null
+          ? '重试安装'
+          : '安装'
 
   return (
     <aside
@@ -138,6 +142,16 @@ export function MarketPluginDrawer({
                 {buttonLabel}
               </button>
             </div>
+            {!mounted && !busy && !installed && failure !== null ? (
+              <p
+                className="m5-drawer-inline-error"
+                role="alert"
+                data-install-error-inline="true"
+                data-reason={failure}
+              >
+                {`安装失败：${describeMarketInstallFailure(failure, errorDetail)}`}
+              </p>
+            ) : null}
             <p className="page-note">点击直接安装，不弹二次确认框；安装后按受控扩展点注册能力。</p>
           </div>
           <div className="plugin-drawer-step">
@@ -153,7 +167,7 @@ export function MarketPluginDrawer({
           <h2>安装规格</h2>
           <p className="page-note"><code>{entry.installSpec}</code></p>
           <p className="page-note">安装后会写入本地扩展清单并在重载后生效；安装失败会自动回滚。</p>
-          {installState.kind !== 'none' || failure !== null ? (
+          {installState.kind !== 'none' && (mounted || busy || installed || failure === null) ? (
             <p
               className="page-note"
               role="status"
@@ -161,13 +175,15 @@ export function MarketPluginDrawer({
               {...(failure === null ? {} : { 'data-reason': failure })}
             >
               {INSTALL_STATE_LABEL[installState.kind]}
-              {failure === null ? '' : `${installState.kind !== 'none' ? '：' : ''}${describeReasonFamily(failure)}`}
+              {failure === null ? '' : `：${describeMarketInstallFailure(failure, errorDetail)}`}
             </p>
           ) : null}
         </section>
 
         <footer className="plugin-drawer-foot">
-          <span className="page-note">{disabled ? buttonLabel : '未安装 · 可插拔一键卸载'}</span>
+          <span className="page-note">
+            {disabled ? buttonLabel : failure !== null ? '未安装 · 可插拔一键卸载 · 安装失败' : '未安装 · 可插拔一键卸载'}
+          </span>
         </footer>
       </section>
     </aside>

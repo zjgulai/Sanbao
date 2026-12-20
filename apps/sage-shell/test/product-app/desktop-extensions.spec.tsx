@@ -319,10 +319,11 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     expect(tab(container, '扩展包').textContent).toContain('—')
     expect(container.textContent).not.toContain('暂无已安装扩展')
     expect(container.textContent).not.toContain('从市场安装或本地上传的扩展会显示在这里')
-    expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
-    // A refused store read without its own code keeps the same generic sentence.
+    expect(statusNote(container).textContent).toContain('扩展暂时无法读取')
+    expect(statusNote(container).textContent).toContain('本机扩展目录读取失败，已安装的扩展仍在运行。可以重试，或查看诊断信息。')
+    // A refused store read without its own code keeps the same StatePanel sentence.
     const nullCode = await mount(createElement(ExtensionsPage, { controller: stubController({ kind: 'unavailable', code: null }).controller }))
-    expect(statusNote(nullCode).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
+    expect(statusNote(nullCode).textContent).toContain('扩展暂时无法读取')
   })
 
   it('speaks each wire code on its own tab: a broken declaration file is a file to fix, not a feature to wait for', async () => {
@@ -405,7 +406,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     // the service sentence and the honest dash — never the plugins empty copy.
     wire = { code: 'extensions-store-unavailable', stage: 'local-system', retryable: true, correlation: 'corr:w1-as-reearn' }
     const refused = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
-    expect(statusNote(refused).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
+    expect(statusNote(refused).textContent).toContain('扩展暂时无法读取')
     expect(refused.textContent).not.toContain('暂无已安装扩展')
     expect(tab(refused, '扩展包').textContent).toContain('—')
   })
@@ -556,29 +557,23 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     const container = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
     await click(control(container, '市场'))
 
-    // 1. T16 market.plugins.registry: two layers projected from the generated registry.
+    // 1. T16 market.plugins.registry: Sage official source market omits retired Seller Protocol (A20).
     const board = container.querySelector('section[aria-label="插件市场"]') as HTMLElement
     expect(board).not.toBeNull()
     const preinstalledSection = board.querySelector('section[aria-label="预装插件"]') as HTMLElement
-    expect(preinstalledSection.querySelectorAll('.market-snapshot-card')).toHaveLength(2)
+    expect(preinstalledSection.querySelectorAll('.market-snapshot-card')).toHaveLength(1)
     const recommendedSection = board.querySelector('section[aria-label="推荐插件"]') as HTMLElement
     expect(recommendedSection.querySelectorAll('.market-snapshot-card')).toHaveLength(2)
+    expect(board.textContent).not.toContain('Seller Protocol')
 
     // 2. Card facts: tier/trust badges, peer compatibility, credentials and permissions are
     // all visible — no safety fact hides behind a detail page.
-    const sellerCard = preinstalledSection.querySelector('[data-market-entry="dsh-plugin-seller-protocol"]') as HTMLElement
-    expect(sellerCard.getAttribute('data-trust')).toBe('verified')
-    expect(sellerCard.textContent).toContain('兼容 0.2.2-rc.5')
-    expect(sellerCard.textContent).toContain('凭据')
-    // T16 runtime fold: observed Loader rows render as mount evidence — never an install claim.
-    expect(sellerCard.textContent).toContain('运行时在位')
     const translatorCard = preinstalledSection.querySelector('[data-market-entry="dsh-experimental-translator"]') as HTMLElement
     expect(translatorCard.getAttribute('data-trust')).toBe('official')
     // Pin 0.2.1 unblocked translator: the npm train package mounts and its exact-pinned
     // peers satisfy — the card must now say compatible and mounted instead of blocked.
     expect(translatorCard.textContent).toContain('兼容 0.2.2-rc.5')
     expect(translatorCard.textContent).toContain('运行时在位')
-    expect(sellerCard.textContent).toContain('属于专家 觅位（Amazon商品与搜索运营）')
     const browserCard = recommendedSection.querySelector('[data-market-entry="@wxg-prc-cpg/browser-skill-dsh-plugin"]') as HTMLElement
     expect(browserCard.textContent).toContain('兼容 0.2.2-rc.5')
     const modlensCard = recommendedSection.querySelector('[data-market-entry="modlens"]') as HTMLElement
@@ -587,8 +582,6 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
 
     // 3. Honest install disclosure: mounted preinstalled cards disable the install
     // affordance (已装载) — never a fake success either direction.
-    expect(control(sellerCard as HTMLElement, 'Seller Protocol 已装载').disabled).toBe(true)
-    expect(sellerCard.textContent).not.toContain('安装动作未接线')
     expect(control(translatorCard as HTMLElement, 'Translator 已装载').disabled).toBe(true)
     expect(translatorCard.textContent).not.toContain('安装动作未接线')
 

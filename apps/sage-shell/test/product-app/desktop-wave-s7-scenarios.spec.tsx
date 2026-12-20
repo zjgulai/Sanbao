@@ -200,8 +200,10 @@ describe('Wave S7B: 5 App Business Scenario entries + 8 Store canonical workflow
       category: '全部',
       installReader: async () => ({ kind: 'unavailable', code: 'plugin-install-status-unavailable' }),
     }))
-    const sellerCard = plugins.querySelector('[data-market-entry="dsh-plugin-seller-protocol"]')!
-    const visibleNotes = [...sellerCard.children].filter((el) => el.classList.contains('page-note')).map((el) => el.textContent)
-    expect(visibleNotes.join(' ')).not.toContain('dsh-plugin-seller-protocol')
+    expect(plugins.querySelector('[data-market-entry="dsh-plugin-seller-protocol"]')).toBeNull()
+    expect(plugins.textContent).not.toContain('Seller Protocol')
+    const translatorCard = plugins.querySelector('[data-market-entry="dsh-experimental-translator"]')!
+    const visibleNotes = [...translatorCard.children].filter((el) => el.classList.contains('page-note')).map((el) => el.textContent)
+    expect(visibleNotes.join(' ')).not.toContain('dsh-experimental-translator')
   })
 })

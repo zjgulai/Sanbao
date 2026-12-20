@@ -60,6 +60,16 @@ export const SAGE_V2_DS1_CSS: string = `
 .sage-desktop .m4-memory-bar.is-retracted { background: var(--sage-surface); color: var(--sage-faint); }
 .sage-desktop .m4-checklist { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
 .sage-desktop .m4-audit-search { flex: 1 1 200px; min-width: 160px; height: 30px; padding: 0 10px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-size: var(--sage-fs-xs); }
+.sage-desktop .sg-toast { border-radius: 14px; min-height: 44px; }
+.sage-desktop .sg-toast[data-toast-tone="danger"] { background: var(--sage-danger); color: var(--sage-primary-text); }
+.sage-desktop .plugin-uninstall-locked, .sage-desktop .plugin-uninstall-locked:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text); border: 1px solid var(--sage-border); opacity: 1; cursor: not-allowed; }
+.sage-desktop .m5-refresh-banner { flex-wrap: nowrap; }
+.sage-desktop .m5-refresh-banner .ds1-banner-copy { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sage-desktop .m5-drawer-inline-error { margin: 4px 0 0; font-size: var(--sage-fs-sm); line-height: 18px; color: var(--sage-danger); }
+.sage-desktop .m5-diagnostics-panel { margin-top: 8px; width: min(520px, 100%); padding: 12px 14px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); color: var(--sage-muted); font-size: var(--sage-fs-sm); line-height: 18px; text-align: left; }
+.sage-desktop .m5-diagnostics-panel code { font-size: var(--sage-fs-xs); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sage-desktop .m5-prelaunch-blank { min-height: 240px; padding: 16px 0; display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .m5-market-count { margin-left: 6px; font-size: var(--sage-fs-sm); color: var(--sage-faint); font-variant-numeric: tabular-nums; }
 @media (max-width: 860px) {
   .sage-desktop .ds1-compare-grid { grid-template-columns: 1fr; }
   .sage-desktop .ds1-skeleton-grid { grid-template-columns: 1fr; }
