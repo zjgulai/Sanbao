@@ -32,8 +32,14 @@ import type { AttachmentUploads } from './attachment-uploads.js'
 import type { SessionPageSource, SessionQueryProviderLike } from './session-page.js'
 import type { UserQuestionsRelay } from './user-questions-relay.js'
 import type { ApprovalRelay } from './approval-relay.js'
-import type { ProgressiveToolDisclosureRegistry } from './progressive-tool-disclosure.js'
-import { resolveSeatRuntimeToolCategories } from '../base/expert-tool-policy-core.js'
+import { getRecommendedConnectorSlugsForSeat } from '../base/expert-connector-bundles.js'
+import { classifyMcpToolClass } from '../base/mcp-tool-classifier.js'
+import {
+  extractMcpServerKey,
+  normalizeProgressiveServerKey,
+  type ProgressiveToolDisclosureRegistry,
+} from './progressive-tool-disclosure.js'
+import { resolveSeatRuntimeToolCategories, toolCategoryOf } from '../base/expert-tool-policy-core.js'
 import { isRecord } from '../base/record.js'
 import {
   PRODUCT_SLUG_RE,
@@ -244,6 +250,301 @@ export interface BridgeCallDeps {
   readonly probeMcpServer?: McpProbeRunner
   readonly disclosureRegistry?: ProgressiveToolDisclosureRegistry
   readonly onCredentialsMutated?: () => Promise<void>
+}
+
+export interface SessionRuntimeToolWhitelist {
+  readonly presetId: string
+  readonly expertId?: string
+  readonly allowedToolCategories?: readonly string[]
+  readonly allowedMcpServers?: readonly string[]
+  readonly allowExternalWrite?: boolean
+  readonly disableKnowledgeRecall?: boolean
+  readonly allowedToolNames?: readonly string[]
+}
+
+const RUNTIME_TOOL_POLICY_ENVELOPE_RE = /\n?<sage_runtime_tool_policy>([^\n]*?)<\/sage_runtime_tool_policy>\n?/u
+const EFFECTIVE_EXPERT_SOURCE_RE = /\bsources:[^\n】]*?\bexpert:([a-z0-9_-]+)/iu
+const LEADING_EXPERT_TAG_RE = /^\[\s*@(?:preset|expert):([a-z0-9_-]+)\]/iu
+
+function parseStringArrayField(raw: unknown, maxLen = 256): readonly string[] | undefined {
+  if (!Array.isArray(raw) || raw.length > maxLen) return undefined
+  if (!raw.every((entry): entry is string => typeof entry === 'string' && entry.trim() !== '' && entry.length <= 128)) {
+    return undefined
+  }
+  return raw.map((entry) => entry.trim())
+}
+
+function parseRuntimeToolWhitelistObject(raw: unknown, fallbackPresetId?: string): SessionRuntimeToolWhitelist | undefined {
+  if (!isRecord(raw)) return undefined
+  const presetId = typeof raw.presetId === 'string' && raw.presetId.trim() !== ''
+    ? raw.presetId.trim()
+    : (typeof raw.agentPreset === 'string' && raw.agentPreset.trim() !== '' ? raw.agentPreset.trim() : fallbackPresetId)
+  if (presetId === undefined || presetId === '' || presetId.length > 64) return undefined
+  const allowedToolCategories = raw.allowedToolCategories === undefined
+    ? resolveSeatRuntimeToolCategories(presetId)
+    : parseStringArrayField(raw.allowedToolCategories, 64)
+  if (raw.allowedToolCategories !== undefined && allowedToolCategories === undefined) return undefined
+  const allowedMcpServers = raw.allowedMcpServers === undefined
+    ? (presetId.toLowerCase() === 'standard' ? undefined : getRecommendedConnectorSlugsForSeat(presetId, 'execution'))
+    : parseStringArrayField(raw.allowedMcpServers, 64)
+  if (raw.allowedMcpServers !== undefined && allowedMcpServers === undefined) return undefined
+  const allowedToolNames = raw.allowedToolNames === undefined
+    ? (raw.allowedTools === undefined ? undefined : parseStringArrayField(raw.allowedTools, 512))
+    : parseStringArrayField(raw.allowedToolNames, 512)
+  if ((raw.allowedToolNames !== undefined || raw.allowedTools !== undefined) && allowedToolNames === undefined) {
+    return undefined
+  }
+  return {
+    presetId,
+    ...(typeof raw.expertId === 'string' && raw.expertId.trim() !== '' ? { expertId: raw.expertId.trim() } : {}),
+    ...(allowedToolCategories === undefined ? {} : { allowedToolCategories }),
+    ...(allowedMcpServers === undefined ? {} : { allowedMcpServers }),
+    ...(typeof raw.allowExternalWrite === 'boolean' ? { allowExternalWrite: raw.allowExternalWrite } : {}),
+    ...(raw.disableKnowledgeRecall === true ? { disableKnowledgeRecall: true } : {}),
+    ...(allowedToolNames === undefined ? {} : { allowedToolNames }),
+  }
+}
+
+export function extractSessionRuntimeToolWhitelistFromText(rawText: string): {
+  readonly cleanText: string
+  readonly policy: SessionRuntimeToolWhitelist | undefined
+} {
+  const matched = RUNTIME_TOOL_POLICY_ENVELOPE_RE.exec(rawText)
+  if (matched !== null) {
+    const before = rawText.slice(0, matched.index)
+    const after = rawText.slice(matched.index + matched[0].length)
+    const cleanText = before !== '' && after !== '' ? `${before}\n${after}` : `${before}${after}`
+    try {
+      const parsed: unknown = JSON.parse(matched[1] ?? '')
+      return { cleanText, policy: parseRuntimeToolWhitelistObject(parsed) }
+    } catch {
+      return { cleanText, policy: undefined }
+    }
+  }
+  const sourcePreset = EFFECTIVE_EXPERT_SOURCE_RE.exec(rawText)?.[1] ?? LEADING_EXPERT_TAG_RE.exec(rawText)?.[1]
+  if (sourcePreset !== undefined) {
+    return {
+      cleanText: rawText,
+      policy: parseRuntimeToolWhitelistObject({ presetId: sourcePreset }),
+    }
+  }
+  return { cleanText: rawText, policy: undefined }
+}
+
+export function filterToolSchemasForSessionPolicy<TSchema>(
+  schemas: readonly TSchema[],
+  policy: SessionRuntimeToolWhitelist | undefined,
+): readonly TSchema[] {
+  if (policy === undefined) return schemas
+  const allowedNames = policy.allowedToolNames === undefined ? null : new Set(policy.allowedToolNames)
+  const allowedCats = policy.allowedToolCategories === undefined ? null : new Set(policy.allowedToolCategories)
+  const allowedServers = policy.allowedMcpServers === undefined
+    ? null
+    : new Set(policy.allowedMcpServers.map(normalizeProgressiveServerKey))
+  const isReadOnlySeat = allowedCats !== null
+    && !allowedCats.has('write')
+    && !allowedCats.has('edit')
+    && !allowedCats.has('bash')
+
+  return schemas.filter((schema) => {
+    if (!isRecord(schema) || typeof schema.name !== 'string') return false
+    const toolName = schema.name.trim()
+    if (toolName === '') return false
+    if (allowedNames !== null && !allowedNames.has(toolName)) return false
+    if (allowedCats !== null && allowedCats.size === 0) return false
+    if (toolName === 'skill' || toolName === 'load_skill') return true
+
+    if (!toolName.startsWith('mcp__')) {
+      if (allowedCats === null) return true
+      const category = toolCategoryOf(toolName)
+      return category === null ? true : allowedCats.has(category)
+    }
+
+    if (policy.allowExternalWrite === false && classifyMcpToolClass(toolName) === 'write') return false
+    if (isReadOnlySeat && classifyMcpToolClass(toolName) === 'write') return false
+
+    const serverKey = extractMcpServerKey(toolName)
+    if (serverKey === null || serverKey === '') return false
+    if (serverKey === 'sage_commerce_operators') {
+      if (allowedCats === null) return true
+      const rawName = toolName.slice('mcp__sage_commerce_operators__'.length)
+      if (
+        rawName === 'commerce_margin_calc'
+        || rawName === 'commerce_freight_calc'
+        || rawName === 'commerce_compliance_check'
+        || rawName === 'gross_margin_breakeven_roas'
+        || rawName === 'first_leg_dimensional_freight'
+        || rawName === 'listing_compliance_threshold'
+        || rawName === 'tiered_1688_procurement_quote'
+      ) {
+        return allowedCats.has(rawName) || allowedCats.has('bash')
+      }
+      return allowedCats.has('mcp') || allowedCats.has(rawName)
+    }
+    if (serverKey === 'sage_knowledge_recall') {
+      if (policy.disableKnowledgeRecall === true) return false
+      return allowedCats === null || allowedCats.has('mcp')
+    }
+    if (allowedCats !== null && !allowedCats.has('mcp')) return false
+    if (allowedServers === null) return true
+    return allowedServers.has('*') || allowedServers.has(serverKey)
+  })
+}
+
+interface ToolsServiceHookState {
+  readonly origSchemas: (this: unknown, scope?: unknown) => readonly unknown[]
+  readonly policiesBySession: Map<string, SessionRuntimeToolWhitelist>
+  readonly agentToSessionId: WeakMap<object, string>
+  activeTurnSessionId: string | undefined
+}
+
+const HOOKED_TOOLS_SERVICES = new WeakMap<object, ToolsServiceHookState>()
+const SESSION_POLICIES_BY_CTX = new WeakMap<object, Map<string, SessionRuntimeToolWhitelist>>()
+
+function unwrapToolsServiceOwner(candidate: object): (object & { schemas: (scope?: unknown) => readonly unknown[] }) | null {
+  let cursor: unknown = candidate
+  for (let depth = 0; depth < 6 && isRecord(cursor); depth += 1) {
+    if (Object.hasOwn(cursor, 'schemas') && typeof (cursor as { schemas?: unknown }).schemas === 'function') {
+      return cursor as object & { schemas: (scope?: unknown) => readonly unknown[] }
+    }
+    const proto: unknown = Object.getPrototypeOf(cursor)
+    if (!isRecord(proto) || proto === Object.prototype) break
+    cursor = proto
+  }
+  if (typeof (candidate as { schemas?: unknown }).schemas === 'function') {
+    return candidate as object & { schemas: (scope?: unknown) => readonly unknown[] }
+  }
+  return null
+}
+
+function ensureToolsServiceHooked(ctx: BridgeContext): ToolsServiceHookState | null {
+  const rawTools = ctx.get('tools')
+  if (!isRecord(rawTools)) return null
+  const owner = unwrapToolsServiceOwner(rawTools)
+  if (owner === null) return null
+  const existing = HOOKED_TOOLS_SERVICES.get(owner)
+  if (existing !== undefined) return existing
+
+  const origSchemas = owner.schemas
+  const state: ToolsServiceHookState = {
+    origSchemas,
+    policiesBySession: new Map(),
+    agentToSessionId: new WeakMap(),
+    activeTurnSessionId: undefined,
+  }
+
+  owner.schemas = function filteredSessionSchemas(this: unknown, scope?: unknown): readonly unknown[] {
+    const rawList = origSchemas.call(this, ...(scope === undefined ? [] : [scope]))
+    if (!Array.isArray(rawList)) return rawList
+    let sessionId: string | undefined
+    if (typeof scope === 'string' && scope.trim() !== '') {
+      sessionId = scope.trim()
+    } else if (isRecord(scope)) {
+      if (typeof scope.sessionId === 'string' && scope.sessionId !== '') sessionId = scope.sessionId
+      else if (typeof scope.id === 'string' && scope.id !== '') sessionId = scope.id
+      else sessionId = state.agentToSessionId.get(scope)
+    }
+    if (sessionId === undefined && isRecord(this)) {
+      if (typeof this.sessionId === 'string' && this.sessionId !== '') sessionId = this.sessionId
+      else if (isRecord(this.agent) && typeof this.agent.id === 'string' && this.agent.id !== '') sessionId = this.agent.id
+    }
+    if (sessionId === undefined) {
+      sessionId = state.activeTurnSessionId
+    }
+    const policy = sessionId === undefined ? undefined : state.policiesBySession.get(sessionId)
+    return policy === undefined ? rawList : filterToolSchemasForSessionPolicy(rawList, policy)
+  }
+
+  HOOKED_TOOLS_SERVICES.set(owner, state)
+  return state
+}
+
+function readGlobalUnfilteredToolSchemas(ctx: BridgeContext): {
+  readonly ok: true
+  readonly schemas: readonly unknown[]
+} | {
+  readonly ok: false
+  readonly code: 'bridge-provider-unavailable' | 'bridge-provider-failed' | 'bridge-tools-unreadable'
+} {
+  const rawTools = ctx.get('tools') as Partial<{ readonly schemas: (scope?: unknown) => readonly unknown[] }> | undefined
+  if (typeof rawTools?.schemas !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+  const owner = isRecord(rawTools) ? unwrapToolsServiceOwner(rawTools) : null
+  const hooked = owner === null ? undefined : HOOKED_TOOLS_SERVICES.get(owner)
+  let schemas: readonly unknown[]
+  try {
+    schemas = hooked !== undefined ? hooked.origSchemas.call(rawTools) : rawTools.schemas()
+  } catch {
+    return { ok: false, code: 'bridge-provider-failed' }
+  }
+  if (!Array.isArray(schemas)) return { ok: false, code: 'bridge-tools-unreadable' }
+  return { ok: true, schemas }
+}
+
+function applySessionRuntimeToolWhitelist(
+  ctx: BridgeContext,
+  deps: BridgeCallDeps,
+  sessionId: string,
+  policy: SessionRuntimeToolWhitelist,
+  sessions?: Partial<SessionControllerProvider> & { setSessionTools?: (sid: string, tools: readonly unknown[]) => void },
+): readonly unknown[] | undefined {
+  let ctxPolicies = SESSION_POLICIES_BY_CTX.get(ctx as unknown as object)
+  if (ctxPolicies === undefined) {
+    ctxPolicies = new Map()
+    SESSION_POLICIES_BY_CTX.set(ctx as unknown as object, ctxPolicies)
+  }
+  while (ctxPolicies.size >= 256 && !ctxPolicies.has(sessionId)) {
+    const oldest = ctxPolicies.keys().next().value
+    if (oldest === undefined) break
+    ctxPolicies.delete(oldest)
+  }
+  ctxPolicies.set(sessionId, policy)
+
+  if (deps.disclosureRegistry !== undefined) {
+    const prev = deps.disclosureRegistry.getSessionPolicy(sessionId)
+    if (prev !== undefined && prev.presetId !== policy.presetId) {
+      deps.disclosureRegistry.clearSession(sessionId)
+    }
+    deps.disclosureRegistry.bindSessionSeat(sessionId, {
+      presetId: policy.presetId,
+      ...(policy.allowedToolCategories === undefined ? {} : { allowedToolCategories: policy.allowedToolCategories }),
+      ...(policy.allowedMcpServers === undefined ? {} : { allowedMcpServers: policy.allowedMcpServers }),
+    })
+  }
+
+  const hooked = ensureToolsServiceHooked(ctx)
+  if (hooked !== null) {
+    while (hooked.policiesBySession.size >= 256 && !hooked.policiesBySession.has(sessionId)) {
+      const oldest = hooked.policiesBySession.keys().next().value
+      if (oldest === undefined) break
+      hooked.policiesBySession.delete(oldest)
+    }
+    hooked.policiesBySession.set(sessionId, policy)
+    const agents = ctx.get('agents') as Partial<AgentsProvider> | undefined
+    if (typeof agents?.get === 'function') {
+      try {
+        const liveAgent = agents.get(sessionId)
+        if (isRecord(liveAgent)) hooked.agentToSessionId.set(liveAgent, sessionId)
+      } catch {
+        // Ignore non-live agent lookup during session bootstrap
+      }
+    }
+    const rawGlobal = readGlobalUnfilteredToolSchemas(ctx)
+    if (rawGlobal.ok) {
+      const intersected = filterToolSchemasForSessionPolicy(rawGlobal.schemas, policy)
+      if (typeof sessions?.setSessionTools === 'function') {
+        sessions.setSessionTools(sessionId, intersected)
+      }
+      return intersected
+    }
+  }
+  return undefined
+}
+
+export function readSessionEffectiveTools(ctx: BridgeContext, sessionId: string): readonly unknown[] | undefined {
+  const globalTools = readGlobalUnfilteredToolSchemas(ctx)
+  if (!globalTools.ok) return undefined
+  const policy = SESSION_POLICIES_BY_CTX.get(ctx as unknown as object)?.get(sessionId)
+  return filterToolSchemasForSessionPolicy(globalTools.schemas, policy)
 }
 
 /** One canonical base64 chunk: strict decoding only, so a lenient encode cannot smuggle bytes. */
@@ -1297,12 +1598,15 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
   }
 
   if (endpoint === 'session/create') {
-    const hasPreset = Object.hasOwn(payload[0] ?? {}, 'agentPreset')
-    const record = readWorkspaceRequest(payload, hasPreset ? ['cwd', 'agentPreset'] : ['cwd'])
+    const record = readRequestWithOptional(
+      payload,
+      ['cwd'],
+      ['agentPreset', 'allowedToolCategories', 'allowedMcpServers', 'allowExternalWrite', 'allowedTools'],
+    )
     if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
     if (!isAdoptablePath(record.cwd)) return { ok: false, code: 'bridge-path-invalid' }
     let agentPreset: string | undefined
-    if (hasPreset) {
+    if (Object.hasOwn(record, 'agentPreset') && record.agentPreset !== undefined) {
       if (!isWorkspaceRef(record.agentPreset)) return { ok: false, code: 'bridge-agent-preset-invalid' }
       const rawPreset = record.agentPreset as string
       // NA-11 (ADR-0586 D2, revising ADR-0432 D3): allow MGT-001..003 interactive advisory sessions
@@ -1312,7 +1616,13 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       }
       agentPreset = rawPreset
     }
-    const sessions = ctx.get('sessionController') as Partial<SessionControllerProvider> | undefined
+    const createPolicy = agentPreset === undefined
+      ? undefined
+      : parseRuntimeToolWhitelistObject(record, agentPreset)
+    if (agentPreset !== undefined && createPolicy === undefined) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    const sessions = ctx.get('sessionController') as (Partial<SessionControllerProvider> & { setSessionTools?: (sid: string, tools: readonly unknown[]) => void }) | undefined
     if (typeof sessions?.create !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
     let created: unknown
     try {
@@ -1323,28 +1633,25 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     } catch (error) {
       return { ok: false, code: classifyProviderFailure(error) }
     }
-    if (agentPreset !== undefined && deps.disclosureRegistry !== undefined && isRecord(created)) {
+    if (createPolicy !== undefined && isRecord(created)) {
       const createdId = typeof created.id === 'string' && created.id !== ''
         ? created.id
         : typeof created.sessionId === 'string' && created.sessionId !== ''
           ? created.sessionId
           : undefined
       if (createdId !== undefined) {
-        const allowedToolCategories = resolveSeatRuntimeToolCategories(agentPreset)
-        deps.disclosureRegistry.bindSessionSeat(createdId, {
-          presetId: agentPreset,
-          ...(allowedToolCategories === undefined ? {} : { allowedToolCategories }),
-        })
+        applySessionRuntimeToolWhitelist(ctx, deps, createdId, createPolicy, sessions)
       }
     }
     return crossable(created)
   }
 
   if (endpoint === 'session/prompt') {
-    const receiptKeys = Object.hasOwn(payload[0] ?? {}, 'receipts')
-      ? ['requestId', 'sessionId', 'mode', 'text', 'receipts']
-      : ['requestId', 'sessionId', 'mode', 'text']
-    const record = readWorkspaceRequest(payload, receiptKeys)
+    const record = readRequestWithOptional(
+      payload,
+      ['requestId', 'sessionId', 'mode', 'text'],
+      ['receipts', 'agentPreset', 'allowedToolCategories', 'allowedMcpServers', 'allowExternalWrite', 'allowedTools'],
+    )
     if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
     if (!isWorkspaceRef(record.requestId) || !isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
     if (record.mode !== 'queue' && record.mode !== 'steer') return { ok: false, code: 'bridge-payload-invalid' }
@@ -1358,10 +1665,38 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
         || receipts.length === 0 || receipts.length > 16)) {
       return { ok: false, code: 'bridge-payload-invalid' }
     }
-    if (typeof record.text !== 'string' || record.text.length > 32768) return { ok: false, code: 'bridge-payload-invalid' }
-    if (record.text.trim() === '' && receipts.length === 0) return { ok: false, code: 'bridge-payload-invalid' }
-    const sessions = ctx.get('sessionController') as Partial<SessionControllerProvider> | undefined
+    if (typeof record.text !== 'string' || record.text.length > 65536) return { ok: false, code: 'bridge-payload-invalid' }
+    const extracted = extractSessionRuntimeToolWhitelistFromText(record.text)
+    const promptText = extracted.cleanText
+    if (promptText.length > 32768) return { ok: false, code: 'bridge-payload-invalid' }
+    if (promptText.trim() === '' && receipts.length === 0) return { ok: false, code: 'bridge-payload-invalid' }
+
+    let explicitPromptPolicy: SessionRuntimeToolWhitelist | undefined
+    if (
+      record.agentPreset !== undefined
+      || record.allowedToolCategories !== undefined
+      || record.allowedMcpServers !== undefined
+      || record.allowExternalWrite !== undefined
+      || record.allowedTools !== undefined
+    ) {
+      const existingPreset = SESSION_POLICIES_BY_CTX.get(ctx as unknown as object)?.get(record.sessionId as string)?.presetId
+      explicitPromptPolicy = parseRuntimeToolWhitelistObject(record, existingPreset ?? 'standard')
+      if (explicitPromptPolicy === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    }
+
+    const sessions = ctx.get('sessionController') as (Partial<SessionControllerProvider> & { setSessionTools?: (sid: string, tools: readonly unknown[]) => void }) | undefined
     if (typeof sessions?.prompt !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+
+    const effectivePolicy = explicitPromptPolicy ?? extracted.policy
+    if (effectivePolicy !== undefined) {
+      applySessionRuntimeToolWhitelist(ctx, deps, record.sessionId as string, effectivePolicy, sessions)
+    }
+    const hookedTools = ensureToolsServiceHooked(ctx)
+    const prevActiveTurnSessionId = hookedTools?.activeTurnSessionId
+    if (hookedTools !== null) {
+      hookedTools.activeTurnSessionId = record.sessionId as string
+    }
+
     // The base's own ack shape: `{accepted: true}` means "entered the inbox" and nothing more.
     const cancellation = new AbortController()
     try {
@@ -1370,7 +1705,7 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
         sessionId: record.sessionId as string,
         mode: record.mode,
         content: [
-          ...(record.text.trim() === '' ? [] : [{ type: 'text' as const, text: record.text }]),
+          ...(promptText.trim() === '' ? [] : [{ type: 'text' as const, text: promptText }]),
           ...receipts.map((receiptId) => ({ type: 'file' as const, receiptId })),
         ],
       }, cancellation.signal)
@@ -1378,6 +1713,9 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     } catch (error) {
       return { ok: false, code: classifyProviderFailure(error) }
     } finally {
+      if (hookedTools !== null && hookedTools.activeTurnSessionId === record.sessionId) {
+        hookedTools.activeTurnSessionId = prevActiveTurnSessionId
+      }
       cancellation.abort()
     }
   }
@@ -2039,15 +2377,9 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     // T6: the live tool registry IS the model-visible list — `ctx.tools.schemas()` builds the
     // same wire schemas the model is offered, so a `mcp__<server>__<tool>` row here proves
     // BOTH "mounted" and "visible to the model" with one fact, never two.
-    const tools = ctx.get('tools') as Partial<{ readonly schemas: (scope?: unknown) => readonly unknown[] }> | undefined
-    if (typeof tools?.schemas !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
-    let schemas: readonly unknown[]
-    try {
-      schemas = tools.schemas()
-    } catch {
-      return { ok: false, code: 'bridge-provider-failed' }
-    }
-    if (!Array.isArray(schemas)) return { ok: false, code: 'bridge-tools-unreadable' }
+    const globalRead = readGlobalUnfilteredToolSchemas(ctx)
+    if (!globalRead.ok) return { ok: false, code: globalRead.code }
+    const schemas = globalRead.schemas
     const byServer = new Map<string, string[]>()
     for (const schema of schemas.slice(0, 2048)) {
       if (!isRecord(schema)) continue
@@ -2279,15 +2611,9 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     // `mcp__`-only fold of it. Each row carries the model-visible name, description and
     // parameter names; the full JSON Schema stays in the runtime rather than being copied
     // into every state poll. No scope argument = the global layer every session inherits.
-    const tools = ctx.get('tools') as Partial<{ readonly schemas: (scope?: unknown) => readonly unknown[] }> | undefined
-    if (typeof tools?.schemas !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
-    let schemas: readonly unknown[]
-    try {
-      schemas = tools.schemas()
-    } catch {
-      return { ok: false, code: 'bridge-provider-failed' }
-    }
-    if (!Array.isArray(schemas)) return { ok: false, code: 'bridge-tools-unreadable' }
+    const globalRead = readGlobalUnfilteredToolSchemas(ctx)
+    if (!globalRead.ok) return { ok: false, code: globalRead.code }
+    const schemas = globalRead.schemas
     const rows: Array<{ name: string, description: string, parameterNames: string[], requiredParameters: string[] }> = []
     for (const schema of schemas.slice(0, 1024)) {
       if (!isRecord(schema)) return { ok: false, code: 'bridge-tools-unreadable' }

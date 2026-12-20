@@ -86,6 +86,7 @@ export interface ExpertDagRunReport {
   readonly mergeResult: DeterministicMergeResult
   readonly laneConnectorPlans: Readonly<Record<string, ResolvedExpertConnectorPlan>>
   readonly laneDurationsMs: Readonly<Record<string, number>>
+  readonly failedLanes?: Readonly<Record<string, string>>
   readonly wallClockMs: number
   readonly serialSumMs: number
   readonly strippedToolChatterCount: number
@@ -172,6 +173,8 @@ function buildLaneSignal(parentSignal: AbortSignal | undefined, timeoutMs: numbe
 export async function runExpertDagFanOut<TShared = Readonly<Record<string, unknown>>>(input: {
   readonly lanes: readonly ExpertFanOutLane<TShared>[]
   readonly sharedContext: TShared
+  readonly concurrency?: number
+  readonly maxLanes?: number
   readonly stage?: ExpertMatterStage
   readonly registeredConnectors?: readonly RegisteredConnectorCandidate[]
   readonly allowedArtifactRoots?: readonly string[]
@@ -179,10 +182,11 @@ export async function runExpertDagFanOut<TShared = Readonly<Record<string, unkno
   readonly mergeThresholds?: DeterministicMergeThresholds
   readonly signal?: AbortSignal
 }): Promise<ExpertDagRunReport> {
-  if (input.lanes.length === 0 || input.lanes.length > MAX_EXPERT_DAG_LANES) {
+  const maxLanes = input.maxLanes ?? MAX_EXPERT_DAG_LANES
+  if (input.lanes.length === 0 || input.lanes.length > maxLanes) {
     throw new ExpertDagError(
       'ERR_EXPERT_DAG_LANE_LIMIT_EXCEEDED',
-      `expected 1..${String(MAX_EXPERT_DAG_LANES)} lanes, received ${String(input.lanes.length)}`,
+      `expected 1..${String(maxLanes)} lanes, received ${String(input.lanes.length)}`,
     )
   }
   if (input.signal?.aborted) {
@@ -193,98 +197,132 @@ export async function runExpertDagFanOut<TShared = Readonly<Record<string, unkno
   const completedById = new Map<string, ExpertLaneDeliverable>()
   const laneConnectorPlans: Record<string, ResolvedExpertConnectorPlan> = {}
   const laneDurationsMs: Record<string, number> = {}
+  const failedLanes: Record<string, string> = {}
   let strippedToolChatterCount = 0
+  const concurrency = Math.max(1, Math.floor(input.concurrency ?? MAX_EXPERT_DAG_LANES))
 
   const dagStart = performance.now()
 
   for (const wave of waves) {
-    const waveDeliverables = await Promise.all(
-      wave.map(async (lane): Promise<ExpertLaneDeliverable> => {
-        const connectorPlan = resolveActiveConnectorsForExpert({
+    const settledResults: Array<PromiseSettledResult<ExpertLaneDeliverable>> = new Array(wave.length)
+    let nextIdx = 0
+    const workerCount = Math.min(concurrency, wave.length)
+    const runSingleLane = async (lane: ExpertFanOutLane<TShared>): Promise<ExpertLaneDeliverable> => {
+      const missingDep = (lane.dependsOnLaneIds ?? []).find((id) => !completedById.has(id))
+      if (missingDep !== undefined) {
+        throw new ExpertDagError('ERR_EXPERT_DAG_ABORTED', `lane ${lane.laneId} blocked by failed predecessor ${missingDep}`)
+      }
+      const connectorPlan = resolveActiveConnectorsForExpert({
+        seatId: lane.seatId,
+        stage: input.stage ?? 'execution',
+        registeredConnectors: input.registeredConnectors ?? [],
+      })
+      laneConnectorPlans[lane.laneId] = connectorPlan
+
+      const { signal, cleanup } = buildLaneSignal(input.signal, lane.timeoutMs)
+      const laneStart = performance.now()
+      try {
+        if (signal.aborted) {
+          throw new ExpertDagError('ERR_EXPERT_DAG_ABORTED', `lane ${lane.laneId} aborted`)
+        }
+        const depDeliverables = (lane.dependsOnLaneIds ?? []).map((id) => completedById.get(id)!)
+        const rawOut = await lane.execute({
+          laneId: lane.laneId,
           seatId: lane.seatId,
-          stage: input.stage ?? 'execution',
-          registeredConnectors: input.registeredConnectors ?? [],
+          domain: lane.domain,
+          objective: lane.objective,
+          sharedSnapshot: deepFreezeSnapshot(input.sharedContext),
+          connectorPlan,
+          dependencyDeliverables: depDeliverables,
+          signal,
         })
-        laneConnectorPlans[lane.laneId] = connectorPlan
 
-        const { signal, cleanup } = buildLaneSignal(input.signal, lane.timeoutMs)
-        const laneStart = performance.now()
-        try {
-          if (signal.aborted) {
-            throw new ExpertDagError('ERR_EXPERT_DAG_ABORTED', `lane ${lane.laneId} aborted`)
+        strippedToolChatterCount += (rawOut.intermediateToolChatter?.length ?? 0) + (rawOut.rawScratchpad ? 1 : 0)
+
+        const receipts: SignedArtifactReceipt[] = []
+        for (const existingReceipt of rawOut.artifactReceipts ?? []) {
+          if (input.allowedArtifactRoots !== undefined && input.allowedArtifactRoots.length > 0) {
+            verifySignedArtifactReceipt({
+              filePath: existingReceipt.canonicalPath,
+              expectedSha256: existingReceipt.sha256,
+              ...(input.receiptSecretKey === undefined
+                ? {}
+                : { signature: existingReceipt.signature, secretKey: input.receiptSecretKey }),
+              allowedRoots: input.allowedArtifactRoots,
+            })
           }
-          const depDeliverables = (lane.dependsOnLaneIds ?? []).map((id) => completedById.get(id)!)
-          const rawOut = await lane.execute({
-            laneId: lane.laneId,
-            seatId: lane.seatId,
-            domain: lane.domain,
-            objective: lane.objective,
-            sharedSnapshot: deepFreezeSnapshot(input.sharedContext),
-            connectorPlan,
-            dependencyDeliverables: depDeliverables,
-            signal,
-          })
-
-          strippedToolChatterCount += (rawOut.intermediateToolChatter?.length ?? 0) + (rawOut.rawScratchpad ? 1 : 0)
-
-          const receipts: SignedArtifactReceipt[] = []
-          for (const existingReceipt of rawOut.artifactReceipts ?? []) {
-            if (input.allowedArtifactRoots !== undefined && input.allowedArtifactRoots.length > 0) {
-              verifySignedArtifactReceipt({
-                filePath: existingReceipt.canonicalPath,
-                expectedSha256: existingReceipt.sha256,
-                ...(input.receiptSecretKey === undefined
-                  ? {}
-                  : { signature: existingReceipt.signature, secretKey: input.receiptSecretKey }),
+          receipts.push(existingReceipt)
+        }
+        if (
+          rawOut.artifactPaths !== undefined
+          && rawOut.artifactPaths.length > 0
+          && input.allowedArtifactRoots !== undefined
+          && input.receiptSecretKey !== undefined
+        ) {
+          for (const filePath of rawOut.artifactPaths) {
+            receipts.push(
+              issueSignedArtifactReceipt({
+                filePath,
                 allowedRoots: input.allowedArtifactRoots,
-              })
-            }
-            receipts.push(existingReceipt)
+                secretKey: input.receiptSecretKey,
+              }),
+            )
           }
-          if (
-            rawOut.artifactPaths !== undefined
-            && rawOut.artifactPaths.length > 0
-            && input.allowedArtifactRoots !== undefined
-            && input.receiptSecretKey !== undefined
-          ) {
-            for (const filePath of rawOut.artifactPaths) {
-              receipts.push(
-                issueSignedArtifactReceipt({
-                  filePath,
-                  allowedRoots: input.allowedArtifactRoots,
-                  secretKey: input.receiptSecretKey,
-                }),
-              )
-            }
-          }
+        }
 
-          return {
-            laneId: lane.laneId,
-            seatId: lane.seatId,
-            domain: lane.domain,
-            summary: rawOut.summary,
-            recommendation: rawOut.recommendation,
-            ...(rawOut.proposedBudgetDeltaPct === undefined ? {} : { proposedBudgetDeltaPct: rawOut.proposedBudgetDeltaPct }),
-            ...(rawOut.inventoryCoveragePct === undefined ? {} : { inventoryCoveragePct: rawOut.inventoryCoveragePct }),
-            ...(rawOut.dosDays === undefined ? {} : { dosDays: rawOut.dosDays }),
-            ...(rawOut.minSafeDosDays === undefined ? {} : { minSafeDosDays: rawOut.minSafeDosDays }),
-            ...(rawOut.p0ComplianceVeto === undefined ? {} : { p0ComplianceVeto: rawOut.p0ComplianceVeto }),
-            ...(rawOut.complianceReasons === undefined ? {} : { complianceReasons: [...rawOut.complianceReasons] }),
-            ...(rawOut.netMarginPct === undefined ? {} : { netMarginPct: rawOut.netMarginPct }),
-            ...(rawOut.marginFloorPct === undefined ? {} : { marginFloorPct: rawOut.marginFloorPct }),
-            ...(rawOut.metrics === undefined ? {} : { metrics: { ...rawOut.metrics } }),
-            artifactReceipts: receipts,
-          }
-        } finally {
-          laneDurationsMs[lane.laneId] = Number((performance.now() - laneStart).toFixed(2))
-          cleanup()
+        return {
+          laneId: lane.laneId,
+          seatId: lane.seatId,
+          domain: lane.domain,
+          summary: rawOut.summary,
+          recommendation: rawOut.recommendation,
+          ...(rawOut.proposedBudgetDeltaPct === undefined ? {} : { proposedBudgetDeltaPct: rawOut.proposedBudgetDeltaPct }),
+          ...(rawOut.inventoryCoveragePct === undefined ? {} : { inventoryCoveragePct: rawOut.inventoryCoveragePct }),
+          ...(rawOut.dosDays === undefined ? {} : { dosDays: rawOut.dosDays }),
+          ...(rawOut.minSafeDosDays === undefined ? {} : { minSafeDosDays: rawOut.minSafeDosDays }),
+          ...(rawOut.p0ComplianceVeto === undefined ? {} : { p0ComplianceVeto: rawOut.p0ComplianceVeto }),
+          ...(rawOut.complianceReasons === undefined ? {} : { complianceReasons: [...rawOut.complianceReasons] }),
+          ...(rawOut.netMarginPct === undefined ? {} : { netMarginPct: rawOut.netMarginPct }),
+          ...(rawOut.marginFloorPct === undefined ? {} : { marginFloorPct: rawOut.marginFloorPct }),
+          ...(rawOut.metrics === undefined ? {} : { metrics: { ...rawOut.metrics } }),
+          artifactReceipts: receipts,
+        }
+      } finally {
+        laneDurationsMs[lane.laneId] = Number((performance.now() - laneStart).toFixed(2))
+        cleanup()
+      }
+    }
+
+    await Promise.allSettled(
+      Array.from({ length: workerCount }, async () => {
+        for (;;) {
+          const idx = nextIdx
+          nextIdx += 1
+          if (idx >= wave.length) return
+          const settled = await Promise.allSettled([runSingleLane(wave[idx]!)])
+          settledResults[idx] = settled[0]!
         }
       }),
     )
 
-    for (const deliv of waveDeliverables) {
-      completedById.set(deliv.laneId, deliv)
+    for (let idx = 0; idx < wave.length; idx += 1) {
+      const res = settledResults[idx]!
+      const lane = wave[idx]!
+      if (res.status === 'fulfilled') {
+        completedById.set(res.value.laneId, res.value)
+      } else {
+        failedLanes[lane.laneId] = res.reason instanceof Error ? res.reason.message : String(res.reason)
+      }
     }
+
+    if (input.signal?.aborted) {
+      throw new ExpertDagError('ERR_EXPERT_DAG_ABORTED', 'expert DAG aborted by parent signal')
+    }
+  }
+
+  if (completedById.size === 0) {
+    const firstErr = Object.values(failedLanes)[0] ?? 'all lanes failed'
+    throw new ExpertDagError('ERR_EXPERT_DAG_ABORTED', firstErr)
   }
 
   const wallClockMs = Number((performance.now() - dagStart).toFixed(2))
@@ -296,6 +334,7 @@ export async function runExpertDagFanOut<TShared = Readonly<Record<string, unkno
     mergeResult: mergeExpertLaneDeliverables([...completedById.values()], input.mergeThresholds),
     laneConnectorPlans,
     laneDurationsMs,
+    ...(Object.keys(failedLanes).length === 0 ? {} : { failedLanes }),
     wallClockMs,
     serialSumMs,
     strippedToolChatterCount,

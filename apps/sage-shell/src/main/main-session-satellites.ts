@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { app, shell } from 'electron'
 
 import { isRuntimeEffectiveObservation } from '../protocol.js'
+import { isRecord } from '../base/record.js'
 
 import { materializeWorkspaceWritebackDraft } from './commerce/workspace-writeback-materialize.js'
 import { buildCommercePromptEnrichment } from './commerce/commerce-session-bridge.js'
@@ -46,11 +47,25 @@ import { readExpertDirectory } from './extensions/expert-directory-store.js'
 import { readInboxMessages } from './inbox/inbox-message-store.js'
 import { searchRecallUnified } from './memory/memory-recall.js'
 import type { SessionAttachmentInput, SessionChannel } from './session/session-channel.js'
+import { foldSessionFrames, foldSessionRecords } from './session/session-channel-fold.js'
+import {
+  formatAcceptedPlanForHost,
+  readActiveExecutionPlanFromFile,
+  type PlansStore,
+} from './session/plans.js'
+import {
+  attachHostRuntimeToolPolicyEnvelope,
+  recordExpertWhitelistAuditIfNeeded,
+  resolveCanonicalSeatIdentity,
+  resolveDynamicExpertCapabilityWhitelist,
+  type OrganizationCapabilityBoundary,
+} from './session/expert-capability-whitelist.js'
 import { createSideChats } from './session/side-chats.js'
 import {
   createExpertFanOutRuntime,
   expertPresetIdOf,
   parseExpertFanOutLanes,
+  parseExpertSubRunCompletionOutput,
   type ExpertFanOutLaneInput,
 } from './session/expert-fanout-runtime.js'
 import type { Wave2StorageRuntime } from './runtime/wave2-storage-runtime.js'
@@ -146,6 +161,13 @@ export interface SessionSatellitesDeps {
   readonly connectorSecretCipher?: () => SafeStorageCipherPort | null
   /** ADR-0670 T5: startup-owned ledger/recall/lineage/thumbnail runtime. */
   readonly wave2Storage?: Wave2StorageRuntime
+  /** TKT-F2-02: optional direct PlansStore port (falls back to reading persisted `matters/plans.json`). */
+  readonly plans?: Pick<PlansStore, 'readActiveExecutionPlan' | 'serializeAcceptedPlanForHost'>
+  /** TKT-F2-02: optional organization capability boundary override for 3-way tool/KB whitelist intersection. */
+  readonly organizationCapabilityPolicy?: OrganizationCapabilityBoundary | (() => OrganizationCapabilityBoundary | undefined)
+  /** TKT-F2-02: poll interval & wall-clock timeout for isolated sub-run completion waiting. */
+  readonly subRunPollMs?: number
+  readonly subRunTimeoutMs?: number
   /** ADR-0670 T2: Logto fleet token source for controlled internal MCP connector passthrough. */
   readonly mcpLogto?: {
     readonly readSession: () => {
@@ -441,7 +463,7 @@ export function createSessionAttemptAdjudication(deps: {
     close: sessionTurnClose,
     closeOrphanUnknown: createSessionControlCloseRecorder({ attempts: deps.attempts, now: () => new Date().toISOString() }),
     // Captured once at wiring (bootstrap): any attempt older than this predates the process
-    // and cannot have a live dispatch — TODO-D01 crash-window orphan adjudication.
+    // and cannot have a live dispatch — pre-boot crash-window orphan adjudication.
     processStartedAt: new Date().toISOString(),
   })
   return { readSendState, sessionTurnClose, sessionSendReconcile }
@@ -512,7 +534,125 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       return resolveExpertKnowledgeBases(paths.root, expertId).some((b) => b.baseId === baseId && b.enabled)
     },
   })
-  const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string, readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent }) => {
+  const lastAuditedExpertByMatter = new Map<string, { readonly expertId: string; readonly signature: string }>()
+  const resolveOrgCapabilityPolicy = (): OrganizationCapabilityBoundary | undefined =>
+    typeof deps.organizationCapabilityPolicy === 'function'
+      ? deps.organizationCapabilityPolicy()
+      : deps.organizationCapabilityPolicy
+
+  const readLiveCatalogToolNames = async (): Promise<readonly string[] | undefined> => {
+    try {
+      const answer = await host.bridgeCall('tools/catalog', [{}])
+      if (!isRecord(answer) || answer.ok !== true || !isRecord(answer.result) || !Array.isArray(answer.result.tools)) {
+        return undefined
+      }
+      const names = answer.result.tools
+        .map((row) => (isRecord(row) && typeof row.name === 'string' ? row.name.trim() : ''))
+        .filter((name) => name !== '')
+      return names.length > 0 ? names : undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  const stripPhysicalLongTermMemoryBlocks = (text: string): string =>
+    text
+      .replace(/<untrusted_reference source="(?:workspace-)?memory">[\s\S]*?<\/untrusted_reference>\n?/gu, '')
+      .replace(/【记忆召回失败：[^】]*】\n?/gu, '')
+
+  const abortableSleep = (ms: number, signal: AbortSignal): Promise<void> =>
+    new Promise((resolveSleep) => {
+      if (signal.aborted) {
+        resolveSleep()
+        return
+      }
+      const onAbort = (): void => {
+        clearTimeout(timer)
+        resolveSleep()
+      }
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', onAbort)
+        resolveSleep()
+      }, ms)
+      signal.addEventListener('abort', onAbort, { once: true })
+    })
+
+  const waitForIsolatedSubRunCompletion = async (
+    subSessionId: string,
+    signal: AbortSignal,
+  ): Promise<
+    | { readonly ok: true; readonly assistantText: string }
+    | { readonly ok: false; readonly code: string }
+  > => {
+    const pollMs = deps.subRunPollMs ?? 25
+    const timeoutMs = deps.subRunTimeoutMs ?? 90_000
+    const deadline = performance.now() + timeoutMs
+    let pageUnsupported = false
+
+    for (;;) {
+      if (signal.aborted) {
+        return { ok: false, code: 'expert-branch-aborted' }
+      }
+      if (!pageUnsupported) {
+        try {
+          const pageAns = await host.bridgeCall('session/page', [{ sessionId: subSessionId, maxMessages: 200 }])
+          if (isRecord(pageAns) && pageAns.ok === true && isRecord(pageAns.result) && Array.isArray(pageAns.result.records)) {
+            const fold = foldSessionRecords(pageAns.result.records)
+            if (fold.executingTurn === null && fold.lastTurnEnd !== null) {
+              const completedOk = fold.lastTurnEnd === 'completed'
+                || (fold.lastTurnEnd === 'ended' && (fold.assistantText ?? '').trim() !== '')
+              if (!completedOk) {
+                return { ok: false, code: `expert-subrun-${fold.lastTurnEnd}` }
+              }
+              return { ok: true, assistantText: fold.assistantText ?? '' }
+            }
+          } else if (isRecord(pageAns) && pageAns.ok === false && pageAns.code === 'bridge-endpoint-unsupported') {
+            pageUnsupported = true
+          }
+        } catch {
+          // Retry until timeout or abort
+        }
+      }
+      if (pageUnsupported) {
+        const frames: unknown[] = []
+        try {
+          const followAns = await host.bridgeStream('session/follow', [{ sessionId: subSessionId }], (frame) => {
+            frames.push(frame)
+            return frames.length < 256
+          })
+          if (isRecord(followAns) && followAns.ok === true) {
+            const fold = foldSessionFrames(frames)
+            if (fold.executingTurn === null && fold.lastTurnEnd !== null) {
+              const completedOk = fold.lastTurnEnd === 'completed'
+                || (fold.lastTurnEnd === 'ended' && (fold.assistantText ?? '').trim() !== '')
+              if (!completedOk) {
+                return { ok: false, code: `expert-subrun-${fold.lastTurnEnd}` }
+              }
+              return { ok: true, assistantText: fold.assistantText ?? '' }
+            }
+          }
+        } catch {
+          // Retry until timeout or abort
+        }
+      }
+      if (performance.now() >= deadline) {
+        return { ok: false, code: 'expert-subrun-timeout' }
+      }
+      await abortableSleep(pollMs, signal)
+    }
+  }
+
+  const sendWithSelections = async (request: {
+    readonly matterRef: string
+    readonly workspaceRoot: string
+    readonly text: string
+    readonly mode?: 'queue' | 'steer'
+    readonly agentPreset?: string
+    readonly attachments?: readonly SessionAttachmentInput[]
+    readonly requestId?: string
+    readonly knowledgeSelection?: import('../domain/evo-contracts.js').KnowledgeSelectionIntent
+    readonly excludeMemoryForTurn?: boolean
+  }) => {
     if (deps.tokenLimits !== undefined) {
       const check = deps.tokenLimits.evaluate({ matterRef: request.matterRef })
       if (check.status === 'exceeded') {
@@ -538,26 +678,121 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       if (applied.state !== 'saved') return { state: 'refused' as const, code: applied.code }
     }
     const prefix = inputSelections.carryPrefix(request.matterRef)
+    const combinedRaw = prefix + request.text
+    const isSlashCommand = combinedRaw.replace(/^\[\s*@(?:preset|expert):[a-z0-9-]+\]\s*/iu, '').trimStart().startsWith('/')
+    const activePlan = isSlashCommand
+      ? null
+      : (deps.plans !== undefined
+        ? deps.plans.readActiveExecutionPlan(request.matterRef)
+        : readActiveExecutionPlanFromFile(join(paths.root, DATA_FILES.mattersPlans), request.matterRef))
+    const acceptedPlanContext = activePlan === null
+      ? null
+      : (deps.plans?.serializeAcceptedPlanForHost(request.matterRef) ?? formatAcceptedPlanForHost(activePlan))
+    const excludeMemoryForTurn = request.excludeMemoryForTurn === true
+      || activePlan?.excludeMemoryForTurn === true
+      || combinedRaw.includes('[memory:skip-turn]')
+
     const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
-    const boundPreset = deps.sessionContextBindings?.get(request.matterRef)?.activePresetId ?? null
+    const persistedContextBinding = deps.sessionContextBindings?.get(request.matterRef) ?? null
+    const boundPreset = persistedContextBinding?.activePresetId ?? null
+    const planLeadExpertId = activePlan?.steps.find((s) => s.expertId !== null)?.expertId ?? null
+    const previousSeat = resolveCanonicalSeatIdentity({ paths, boundPresetId: boundPreset })
+    const targetSeat = isSlashCommand
+      ? null
+      : resolveCanonicalSeatIdentity({
+        paths,
+        explicitPresetOrExpert: request.agentPreset ?? null,
+        boundPresetId: boundPreset,
+        planLeadExpertId,
+        rawText: combinedRaw,
+      })
+
+    const orgBoundary = resolveOrgCapabilityPolicy()
+    let whitelist: ReturnType<typeof resolveDynamicExpertCapabilityWhitelist> | undefined
+    if (targetSeat !== null) {
+      const catalogToolNames = await readLiveCatalogToolNames()
+      whitelist = resolveDynamicExpertCapabilityWhitelist({
+        paths,
+        expertId: targetSeat.expertId,
+        presetId: targetSeat.presetId,
+        ...(targetSeat.customTools === undefined ? {} : { customDeclaredTools: targetSeat.customTools }),
+        persistedBinding: persistedContextBinding,
+        ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }),
+        liveMcpTools,
+        ...(catalogToolNames === undefined ? {} : { catalogToolNames }),
+        ...(orgBoundary === undefined ? {} : { organizationPolicy: orgBoundary }),
+      })
+      const prevTracked = lastAuditedExpertByMatter.get(request.matterRef)
+      const fromExpertId = prevTracked?.expertId
+        ?? (previousSeat !== null && previousSeat.expertId !== targetSeat.expertId ? previousSeat.expertId : null)
+      const signature = JSON.stringify([
+        whitelist.expertId,
+        whitelist.allowedCategories,
+        whitelist.allowedMcpServers,
+        whitelist.allowedKnowledgeBaseIds,
+        whitelist.allowExternalWrite,
+      ])
+      if (prevTracked === undefined || prevTracked.expertId !== whitelist.expertId || prevTracked.signature !== signature) {
+        const trigger = prevTracked === undefined && fromExpertId === null ? 'initial-bind' : 'lead-switch'
+        recordExpertWhitelistAuditIfNeeded({
+          paths,
+          matterRef: request.matterRef,
+          fromExpertId,
+          trigger,
+          resolution: whitelist,
+        })
+        lastAuditedExpertByMatter.set(request.matterRef, { expertId: whitelist.expertId, signature })
+      }
+    }
+
     const runtimeEmbed = resolveRuntimeEmbeddingClient(process.env, undefined, paths.root)
     let queryVector: readonly number[] | null = null
-    if (runtimeEmbed !== null) {
+    if (runtimeEmbed !== null && !excludeMemoryForTurn) {
       await syncMissingRecallVectorsAsync(paths.root, runtimeEmbed, 16).catch(() => 0)
-      queryVector = await runtimeEmbed.embed(prefix + request.text).catch(() => null)
+      queryVector = await runtimeEmbed.embed(combinedRaw).catch(() => null)
     }
     const trustedRoot = trustedDefaultWorkspaceRoot(request.matterRef) ?? request.workspaceRoot
-    const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, {
+    const effectiveActivePresetId = boundPreset ?? request.agentPreset ?? targetSeat?.presetId ?? null
+    const enrichmentOptions: Parameters<typeof buildCommercePromptEnrichment>[2] & {
+      readonly excludeMemoryForTurn?: boolean
+      readonly acceptedPlanContext?: string | null
+    } = {
       deferPersist: true,
       matterRef: request.matterRef,
       workspaceRef: deps.workspaceRefOf?.(request.matterRef) ?? null,
       workspaceRoot: trustedRoot,
-      activePresetId: boundPreset ?? request.agentPreset ?? null,
+      activePresetId: effectiveActivePresetId,
       ...(request.knowledgeSelection === undefined ? {} : { knowledgeSelection: request.knowledgeSelection }),
       liveMcpTools,
-      ...(runtimeEmbed === null ? {} : { queryVector, embedModel: runtimeEmbed.model }),
+      ...(runtimeEmbed === null || excludeMemoryForTurn ? {} : { queryVector, embedModel: runtimeEmbed.model }),
+      ...(excludeMemoryForTurn ? { excludeMemoryForTurn: true } : {}),
+      ...(acceptedPlanContext === null ? {} : { acceptedPlanContext }),
+    }
+    const enriched = buildCommercePromptEnrichment(paths, combinedRaw, enrichmentOptions)
+    let outboundText = enriched.enrichedText
+    if (!isSlashCommand) {
+      if (excludeMemoryForTurn) {
+        outboundText = stripPhysicalLongTermMemoryBlocks(outboundText)
+      }
+      if (acceptedPlanContext !== null && !outboundText.includes('<sage_accepted_plan')) {
+        outboundText = `${outboundText}\n${acceptedPlanContext}`
+      }
+      if (whitelist !== undefined) {
+        outboundText = attachHostRuntimeToolPolicyEnvelope(outboundText, whitelist.hostEnvelope)
+      }
+    }
+    const planAssignedHostPreset = request.agentPreset === undefined
+      && boundPreset === null
+      && targetSeat !== null
+      && /^(?:agt-(?:00[1-9]|0[1-4][0-9]|050)|mgt-00[1-3])$/u.test(targetSeat.presetId)
+      ? targetSeat.presetId
+      : undefined
+    const outcome = await sessionChannel.send({
+      ...request,
+      ...(planAssignedHostPreset === undefined ? {} : { agentPreset: planAssignedHostPreset }),
+      workspaceRoot: trustedRoot,
+      text: outboundText,
     })
-    const outcome = await sessionChannel.send({ ...request, workspaceRoot: trustedRoot, text: enriched.enrichedText })
     if (outcome.state === 'accepted' || outcome.state === 'deferred') {
       enriched.commit(request.matterRef)
       inputSelections.consume(request.matterRef)
@@ -570,6 +805,173 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
+
+  const expertFanOut = createExpertFanOutRuntime({
+    onBranchAborted: ({ subSessionId }) => {
+      if (subSessionId !== null && subSessionId !== '') {
+        void host.bridgeCall('session/cancel', [{ sessionId: subSessionId }]).catch(() => undefined)
+      }
+    },
+    dispatchLane: async (lane) => {
+      if (lane.signal.aborted) {
+        return { ok: false, code: 'expert-branch-aborted' }
+      }
+      const matterRef = typeof lane.sharedSnapshot.matterRef === 'string' ? lane.sharedSnapshot.matterRef : scopedMatterRef()
+      const rawWorkspaceRoot = typeof lane.sharedSnapshot.workspaceRoot === 'string' ? lane.sharedSnapshot.workspaceRoot : matterRef
+      const trustedRoot = trustedDefaultWorkspaceRoot(matterRef) ?? rawWorkspaceRoot
+      const persistedBinding = deps.sessionContextBindings?.get(matterRef) ?? null
+      const leadSeat = resolveCanonicalSeatIdentity({ paths, boundPresetId: persistedBinding?.activePresetId ?? null })
+      const branchSeat = resolveCanonicalSeatIdentity({ paths, explicitPresetOrExpert: lane.seatId }) ?? {
+        expertId: lane.seatId.trim().toUpperCase(),
+        presetId: expertPresetIdOf(lane.seatId) ?? 'standard',
+      }
+      const [liveMcpTools, catalogToolNames] = await Promise.all([
+        readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload)),
+        readLiveCatalogToolNames(),
+      ])
+      const orgBoundary = resolveOrgCapabilityPolicy()
+      const branchWhitelist = resolveDynamicExpertCapabilityWhitelist({
+        paths,
+        expertId: branchSeat.expertId,
+        presetId: branchSeat.presetId,
+        ...('customTools' in branchSeat && branchSeat.customTools !== undefined ? { customDeclaredTools: branchSeat.customTools } : {}),
+        persistedBinding,
+        liveMcpTools,
+        ...(catalogToolNames === undefined ? {} : { catalogToolNames }),
+        ...(orgBoundary === undefined ? {} : { organizationPolicy: orgBoundary }),
+      })
+      recordExpertWhitelistAuditIfNeeded({
+        paths,
+        matterRef,
+        fromExpertId: leadSeat?.expertId ?? null,
+        trigger: 'branch-delegation',
+        resolution: branchWhitelist,
+      })
+
+      const hostPresetId = /^(?:agt-(?:00[1-9]|0[1-4][0-9]|050)|mgt-00[1-3])$/u.test(branchSeat.presetId)
+        ? branchSeat.presetId
+        : expertPresetIdOf(lane.seatId)
+      const created = await host.bridgeCall('session/create', [{
+        cwd: trustedRoot,
+        ...(hostPresetId === undefined ? {} : {
+          agentPreset: hostPresetId,
+          allowedToolCategories: branchWhitelist.allowedCategories,
+          allowedMcpServers: branchWhitelist.allowedMcpServers,
+          allowExternalWrite: branchWhitelist.allowExternalWrite,
+          ...(branchWhitelist.hostEnvelope.allowedToolNames === undefined
+            ? {}
+            : { allowedTools: branchWhitelist.hostEnvelope.allowedToolNames }),
+        }),
+      }])
+      if (!isRecord(created) || created.ok !== true || !isRecord(created.result)) {
+        const code = isRecord(created) && typeof created.code === 'string' && created.code !== ''
+          ? created.code
+          : 'expert-fanout-subsession-create-failed'
+        return { ok: false, code }
+      }
+      const subSessionId = typeof created.result.sessionId === 'string' && created.result.sessionId !== ''
+        ? created.result.sessionId
+        : (typeof created.result.id === 'string' && created.result.id !== '' ? created.result.id : undefined)
+      if (subSessionId === undefined) {
+        return { ok: false, code: 'bridge-answer-unrecognised' }
+      }
+      lane.bindSubSession(subSessionId)
+
+      const parentBindings = readSessionBindings({ bindingsFile: join(paths.root, DATA_FILES.sessionsBindings) })
+      const parentSessionId = parentBindings.state === 'read' ? parentBindings.bindings[matterRef] : undefined
+      if (parentSessionId !== undefined && parentSessionId !== '') {
+        deps.wave2Storage?.recordSessionFork({ matterRef, parentSessionId, childSessionId: subSessionId })
+      }
+
+      if (lane.signal.aborted) {
+        await host.bridgeCall('session/cancel', [{ sessionId: subSessionId }]).catch(() => undefined)
+        return { ok: false, code: 'expert-branch-aborted', subSessionId }
+      }
+
+      const activePlan = deps.plans !== undefined
+        ? deps.plans.readActiveExecutionPlan(matterRef)
+        : readActiveExecutionPlanFromFile(join(paths.root, DATA_FILES.mattersPlans), matterRef)
+      const acceptedPlanContext = activePlan === null
+        ? null
+        : (deps.plans?.serializeAcceptedPlanForHost(matterRef) ?? formatAcceptedPlanForHost(activePlan))
+      const excludeMemoryForTurn = activePlan?.excludeMemoryForTurn === true
+      const depContext = lane.dependencyDeliverables.length > 0
+        ? `\n【前置阶段交付摘要】\n${lane.dependencyDeliverables.map((d) => `- ${d.seatId}（${d.domain}）：${d.summary}`).join('\n')}`
+        : ''
+      const rawBranchPrompt = `[fan-out:${lane.seatId}] ${lane.objective}${depContext}`
+      const branchEnrichmentOptions: Parameters<typeof buildCommercePromptEnrichment>[2] & {
+        readonly excludeMemoryForTurn?: boolean
+        readonly acceptedPlanContext?: string | null
+      } = {
+        deferPersist: true,
+        matterRef,
+        workspaceRef: deps.workspaceRefOf?.(matterRef) ?? null,
+        workspaceRoot: trustedRoot,
+        activePresetId: hostPresetId ?? branchSeat.presetId,
+        liveMcpTools,
+        ...(excludeMemoryForTurn ? { excludeMemoryForTurn: true } : {}),
+        ...(acceptedPlanContext === null ? {} : { acceptedPlanContext }),
+      }
+      const enriched = buildCommercePromptEnrichment(paths, rawBranchPrompt, branchEnrichmentOptions)
+      let branchOutboundText = enriched.enrichedText
+      if (excludeMemoryForTurn) {
+        branchOutboundText = stripPhysicalLongTermMemoryBlocks(branchOutboundText)
+      }
+      if (acceptedPlanContext !== null && !branchOutboundText.includes('<sage_accepted_plan')) {
+        branchOutboundText = `${branchOutboundText}\n${acceptedPlanContext}`
+      }
+      branchOutboundText = attachHostRuntimeToolPolicyEnvelope(branchOutboundText, branchWhitelist.hostEnvelope)
+
+      const branchRequestId = `fanout-${lane.branchId}-${randomUUID().slice(0, 8)}`
+      let settled = false
+      const onSignalAbort = (): void => {
+        if (!settled) {
+          void host.bridgeCall('session/cancel', [{ sessionId: subSessionId }]).catch(() => undefined)
+        }
+      }
+      lane.signal.addEventListener('abort', onSignalAbort, { once: true })
+      try {
+        const prompted = await host.bridgeCall('session/prompt', [{
+          requestId: branchRequestId,
+          sessionId: subSessionId,
+          mode: 'queue',
+          text: branchOutboundText,
+          ...(hostPresetId === undefined ? {} : { agentPreset: hostPresetId }),
+          allowedToolCategories: branchWhitelist.allowedCategories,
+          allowedMcpServers: branchWhitelist.allowedMcpServers,
+          allowExternalWrite: branchWhitelist.allowExternalWrite,
+          ...(branchWhitelist.hostEnvelope.allowedToolNames === undefined
+            ? {}
+            : { allowedTools: branchWhitelist.hostEnvelope.allowedToolNames }),
+        }])
+        if (!isRecord(prompted) || prompted.ok !== true || !isRecord(prompted.result) || prompted.result.accepted !== true) {
+          const code = isRecord(prompted) && typeof prompted.code === 'string' && prompted.code !== ''
+            ? prompted.code
+            : 'expert-fanout-dispatch-failed'
+          return { ok: false, code, subSessionId }
+        }
+        enriched.commit(matterRef)
+
+        const completion = await waitForIsolatedSubRunCompletion(subSessionId, lane.signal)
+        settled = completion.ok
+        if (!completion.ok) {
+          return { ok: false, code: completion.code, subSessionId }
+        }
+        const parsed = parseExpertSubRunCompletionOutput(completion.assistantText, lane.domain, lane.seatId)
+        return {
+          ok: true,
+          subSessionId,
+          ...parsed,
+        }
+      } finally {
+        lane.signal.removeEventListener('abort', onSignalAbort)
+        if (!settled) {
+          await host.bridgeCall('session/cancel', [{ sessionId: subSessionId }]).catch(() => undefined)
+        }
+      }
+    },
+  })
+
   const invokeBusinessAction = createBusinessActionExecutor({
     sendWithSelections,
     trustedDefaultWorkspaceRoot,
@@ -581,25 +983,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     ...(deps.openWorkspacePath === undefined ? {} : { openWorkspacePath: deps.openWorkspacePath }),
     ...(deps.invokeLocalBusinessAction === undefined ? {} : { invokeLocalBusinessAction: deps.invokeLocalBusinessAction }),
     runExpertFanOut: async ({ matterRef, workspaceRoot, lanes }) => {
-      const runtime = createExpertFanOutRuntime({
-        dispatchLane: async (lane) => {
-          const presetId = expertPresetIdOf(lane.seatId)
-          const outcome = await sendWithSelections({
-            matterRef,
-            workspaceRoot,
-            text: `[fan-out:${lane.seatId}] ${lane.objective}`,
-            ...(presetId === undefined ? {} : { agentPreset: presetId }),
-          })
-          if (outcome.state === 'accepted' && typeof outcome.requestId === 'string') {
-            return { ok: true, summary: `accepted:${outcome.requestId}` }
-          }
-          if (outcome.state === 'deferred' && typeof outcome.itemId === 'string') {
-            return { ok: true, summary: `deferred:${outcome.itemId}` }
-          }
-          return { ok: false, code: 'code' in outcome ? sendFailureCode(outcome) : 'expert-fanout-dispatch-failed' }
-        },
-      })
-      const result = await runtime.run({ matterRef, workspaceRoot, lanes })
+      const result = await expertFanOut.run({ matterRef, workspaceRoot, lanes })
       return result.ok ? { ok: true, receiptId: result.receiptId } : { ok: false, code: result.code }
     },
     nextReceiptSuffix: () => randomUUID(),
@@ -1095,7 +1479,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     pluginInstall: (request: import('../appservice/contracts.js').PluginInstallLegacyRequest) => pluginInstallStore.install(request),
     pluginInstallStatus: () => pluginInstallStore.status(),
   }
-  return { inputSelections, sendWithSelections, planMode, approvals, businessActions, modelQueue, terminal, jobs, schedule, feedback, searchWiring, sideChatWiring, capabilityWiring, localOperationRecovery }
+  return { inputSelections, sendWithSelections, planMode, approvals, businessActions, expertFanOut, modelQueue, terminal, jobs, schedule, feedback, searchWiring, sideChatWiring, capabilityWiring, localOperationRecovery }
 }
 
 /** Wave F1 (ADR-0698): session UX wiring, turn-adjudicated notification delivery, and per-matter
