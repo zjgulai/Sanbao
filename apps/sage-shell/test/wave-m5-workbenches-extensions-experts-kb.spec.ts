@@ -276,10 +276,17 @@ describe('Wave M5 (ADR-0696): workbenches, extension failures, experts, and know
       expect(diffCheck.hasTabularNums).toBe(true)
       expect(diffCheck.hasDeltas).toBe(true)
 
-      // 48: inline approve stays in inbox; draining queue shows completion banner
+      // 48: inline approve stays in inbox; left card title stays horizontal; draining queue shows completion banner
       await nav('m5-48-inbox-inline')
       await chrome.waitFor('document.querySelector(\'.inbox-decision-pane\') !== null && document.querySelector(\'button[aria-label^="批准并下一条 "]\') !== null')
       await scanShell('48')
+      const titleGeom48 = await chrome.evalJson<{ w: number; h: number }>(`(() => {
+        const title = document.querySelector('.inbox-split-layout .sg-task-row-title') || document.querySelector('.sg-task-row-title');
+        const r = title ? title.getBoundingClientRect() : { width: 0, height: 999 };
+        return { w: r.width, h: r.height };
+      })()`)
+      expect(titleGeom48.w, '48 left card title width').toBeGreaterThanOrEqual(200)
+      expect(titleGeom48.h, '48 left card title height').toBeLessThanOrEqual(46)
       await chrome.evalJson('document.querySelector(\'button[aria-label^="批准并下一条 "]\').click()')
       await chrome.waitFor('document.querySelector(\'[aria-current="page"]\')?.textContent?.includes("收件") && document.body.innerText.includes("今日待拍板已清零") && document.body.innerText.includes("分钟整理时间")')
 
@@ -321,6 +328,23 @@ describe('Wave M5 (ADR-0696): workbenches, extension failures, experts, and know
       expect(toastGeom.h).toBeGreaterThanOrEqual(44)
       expect(toastGeom.radius).toBe('14px')
       expect(toastGeom.text).toContain('BrowserSkill')
+      const toastHit = await chrome.evalJson<{ retryOk: boolean; closeOk: boolean; retryTag: string; closeTag: string }>(`(() => {
+        const toast = document.querySelector('.sg-toast[data-toast-tone="danger"]');
+        const btns = [...toast.querySelectorAll('button')];
+        const retryBtn = btns.find((b) => b.textContent?.trim() === '重试');
+        const closeBtn = btns.find((b) => b.getAttribute('aria-label')?.includes('关闭') || b.textContent?.trim() === '×');
+        const checkBtn = (btn) => {
+          if (!btn) return { ok: false, tag: 'missing' };
+          const r = btn.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return { ok: hit !== null && (hit === btn || btn.contains(hit)), tag: hit ? hit.tagName + '.' + (hit.className?.toString?.() || '') : 'null' };
+        };
+        const rt = checkBtn(retryBtn);
+        const cl = checkBtn(closeBtn);
+        return { retryOk: rt.ok, closeOk: cl.ok, retryTag: rt.tag, closeTag: cl.tag };
+      })()`)
+      expect(toastHit.retryOk, `A20b toast retry uncovered (${toastHit.retryTag})`).toBe(true)
+      expect(toastHit.closeOk, `A20b toast close uncovered (${toastHit.closeTag})`).toBe(true)
       await new Promise((r) => setTimeout(r, 1_200))
       expect(await chrome.evalJson<boolean>('document.querySelector(\'.sg-toast[data-toast-tone="danger"]\') !== null')).toBe(true)
 
@@ -408,7 +432,7 @@ describe('Wave M5 (ADR-0696): workbenches, extension failures, experts, and know
       await nav('m5-39b-kb-dualmode-5state')
       await chrome.waitFor('document.querySelector(\'[data-modal-size="640"]\') !== null && document.querySelector(\'input[aria-label="指定文档或容器"]\') !== null')
       await chrome.evalJson('document.querySelector(\'input[aria-label="指定文档或容器"]\').click()')
-      await chrome.waitFor('document.querySelector(\'[data-range-input-mode="tree"]\') !== null && document.querySelector(\'[data-range-input-mode="manual"]\') !== null')
+      await chrome.waitFor('document.querySelector(\'[data-range-input-mode="tree"]\') !== null && document.querySelector(\'[data-range-input-mode="manual"]\') !== null && getComputedStyle(document.querySelector(\'[data-modal-size="640"]\')).transform === "none"')
       await scanShell('39b')
       const m39b = await chrome.evalJson<{ w: number; maxW: string; radius: string; hasTree: boolean; hasManual: boolean; hasVerifyBtn: boolean; states: number }>(`(() => {
         const d = document.querySelector('[data-modal-size="640"]');
@@ -425,8 +449,8 @@ describe('Wave M5 (ADR-0696): workbenches, extension failures, experts, and know
         };
       })()`)
       expect(m39b.maxW).toBe('640px')
-      expect(m39b.w).toBeGreaterThanOrEqual(625)
-      expect(m39b.w).toBeLessThanOrEqual(642)
+      expect(m39b.w, '39b modal outer width').toBeGreaterThanOrEqual(639)
+      expect(m39b.w, '39b modal outer width').toBeLessThanOrEqual(641)
       expect(m39b.radius).toBe('14px')
       expect(m39b.hasTree).toBe(true)
       expect(m39b.hasManual).toBe(true)
