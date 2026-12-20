@@ -39,7 +39,7 @@ import {
   type HostEvent,
   type HostRequestFrame,
 } from '../protocol.js'
-import { resolveBridgeCall, resolveBridgeStreamCall, type BridgeOutcome, type BridgeStreamEmitter, type ObservedWorkspaceClue } from './bridge-endpoints.js'
+import { hydrateSealedCredentialOverlay, resolveBridgeCall, resolveBridgeStreamCall, type BridgeOutcome, type BridgeStreamEmitter, type ObservedWorkspaceClue } from './bridge-endpoints.js'
 import { createAttachmentUploads } from './attachment-uploads.js'
 import { createSessionPageSource } from './session-page.js'
 import { createUserQuestionsRelay, installUserQuestionsRelay } from './user-questions-relay.js'
@@ -139,6 +139,8 @@ export async function runShellHost(input: {
   sageRoot: string
   writeResponse: (frame: Buffer) => Promise<void>
   onRuntimeInvalidated?: () => void
+  /** B-02 (P0): Decrypted secrets staged over private IPC prior to MCP connector mount. */
+  initialCredentials?: Readonly<Record<string, string>> | (() => Readonly<Record<string, string>>)
   /** ADR-0670 T4: loopback-only test seam; production leaves private-network SSRF blocking on. */
   hardenedMcp?: {
     readonly allowPrivateNetwork?: boolean
@@ -243,6 +245,15 @@ export async function runShellHost(input: {
   const disclosureRegistry = installProgressiveToolDisclosure(ctx as unknown as ProgressiveToolDisclosureHostContext)
   // DEF-MCP-01: MCP write tools ask through the same pipeline; the relay above is the answerer.
   installMcpToolApproval(ctx as unknown as McpToolApprovalHostContext, { taintRegistry: approvalTaintRegistry })
+  // B-02 (P0): yield one check tick so any FD 5 pre-ready `credentials/hydrate` IPC frame drains,
+  // then populate the in-memory credential overlay strictly BEFORE mounting MCP connectors.
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  const initialCredentials = typeof input.initialCredentials === 'function'
+    ? input.initialCredentials()
+    : input.initialCredentials
+  if (initialCredentials !== undefined && Object.keys(initialCredentials).length > 0) {
+    hydrateSealedCredentialOverlay(ctx, initialCredentials)
+  }
   // SAGE-W1-03: upstream mcp-client rows removed from boot patches load through the hardened
   // transports + governance bridge with the same mcp__ names and tools/pre-execute approval.
   const hardenedMcp = await installHardenedMcpConnectors(ctx as unknown as HardenedMcpHostContext, {
@@ -357,6 +368,7 @@ export async function runShellHost(input: {
       observedFiles,
       profileDir,
       disclosureRegistry,
+      onCredentialsMutated: () => hardenedMcp.reconcile(),
     }),
     bridgeStream: (endpoint, payload, emit) => resolveBridgeStreamCall(ctx, endpoint, payload, emit, undefined, {
       uploads: attachmentUploads,
@@ -416,15 +428,8 @@ export async function startHostProcess(argv: readonly string[]): Promise<void> {
   // BUG-1.2: capture shutdown/signals arriving before runShellHost() finishes booting so stop()
   // never hangs waiting for the 10s SIGTERM fallback.
   let earlyShutdownRequested = false
+  const earlyHydratedCredentials: Record<string, string> = {}
   const onEarlyShutdown = (): void => { earlyShutdownRequested = true }
-  const onEarlyMessage = (message: unknown): void => {
-    if (isHostCommand(message) && message.type === 'shutdown') earlyShutdownRequested = true
-  }
-  process.on('message', onEarlyMessage)
-  process.once('disconnect', onEarlyShutdown)
-  process.once('SIGTERM', onEarlyShutdown)
-  process.once('SIGINT', onEarlyShutdown)
-  requestPipe.once('end', onEarlyShutdown)
   const send = (event: HostEvent): void => {
     if (process.send === undefined || !process.connected) return
     try {
@@ -435,6 +440,33 @@ export async function startHostProcess(argv: readonly string[]): Promise<void> {
       if ((error as NodeJS.ErrnoException).code !== 'ERR_IPC_CHANNEL_CLOSED') throw error
     }
   }
+  const onEarlyMessage = (message: unknown): void => {
+    if (!isHostCommand(message)) return
+    if (message.type === 'shutdown') {
+      earlyShutdownRequested = true
+      return
+    }
+    if (message.type === 'bridge-call' && message.endpoint === 'credentials/hydrate') {
+      const first = message.payload[0]
+      const entries = first !== null && typeof first === 'object' && !Array.isArray(first)
+        ? (first as { readonly entries?: unknown }).entries
+        : undefined
+      let hydrated = 0
+      if (entries !== null && typeof entries === 'object' && !Array.isArray(entries)) {
+        for (const [name, value] of Object.entries(entries as Record<string, unknown>)) {
+          if (name === '' || typeof value !== 'string' || value === '') continue
+          earlyHydratedCredentials[name] = value
+          hydrated += 1
+        }
+      }
+      send({ type: 'bridge-result', callId: message.callId, ok: true, result: { hydrated } })
+    }
+  }
+  process.on('message', onEarlyMessage)
+  process.once('disconnect', onEarlyShutdown)
+  process.once('SIGTERM', onEarlyShutdown)
+  process.once('SIGINT', onEarlyShutdown)
+  requestPipe.once('end', onEarlyShutdown)
   const controller = await runShellHost({
     profileDir,
     overlayPatchPath,
@@ -445,7 +477,9 @@ export async function startHostProcess(argv: readonly string[]): Promise<void> {
     sageRoot: paths.root,
     writeResponse,
     onRuntimeInvalidated: () => { send({ type: 'runtime-invalidated' }) },
+    initialCredentials: () => earlyHydratedCredentials,
   })
+  for (const key of Object.keys(earlyHydratedCredentials)) delete earlyHydratedCredentials[key]
   process.off('message', onEarlyMessage)
   process.off('disconnect', onEarlyShutdown)
   process.off('SIGTERM', onEarlyShutdown)

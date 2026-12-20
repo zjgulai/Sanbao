@@ -139,6 +139,7 @@ export class ShellHostProcess {
   private runtimeEffective: RuntimeEffectiveObservation | undefined
   private started = false
   private terminal = false
+  private stagedBootCredentials: Record<string, string> | null = null
   private readyState: 'pending' | 'resolved' | 'rejected' = 'pending'
   private lastExit: { exited: boolean; exitCode: number | null; signal: NodeJS.Signals | null } = {
     exited: false,
@@ -166,6 +167,22 @@ export class ShellHostProcess {
   /** Read the runtime-effective observation of the live Host epoch; undefined once the epoch is gone. */
   readRuntimeEffective(): unknown {
     return this.runtimeEffective
+  }
+
+  /**
+   * B-02 (P0): Stage decrypted safeStorage entries in memory to be delivered over the private
+   * FD 5 Node IPC channel immediately upon spawn (never via disk or child process `env`).
+   */
+  stageBootCredentials(entries: Readonly<Record<string, string>>): number {
+    const valid: Record<string, string> = {}
+    let count = 0
+    for (const [name, value] of Object.entries(entries)) {
+      if (name === '' || typeof value !== 'string' || value === '') continue
+      valid[name] = value
+      count += 1
+    }
+    this.stagedBootCredentials = count > 0 ? valid : null
+    return count
   }
 
   /** Start the child once and resolve only after its complete composition is active. */
@@ -197,6 +214,20 @@ export class ShellHostProcess {
     this.child = child
     this.requestPipe = requestPipe
     this.responsePipe = responsePipe
+    if (this.stagedBootCredentials !== null && child.connected) {
+      const entries = this.stagedBootCredentials
+      this.stagedBootCredentials = null
+      try {
+        child.send({
+          type: 'bridge-call',
+          callId: `boot-hydrate-${randomUUID()}`,
+          endpoint: 'credentials/hydrate',
+          payload: [{ entries }],
+        } satisfies HostCommand)
+      } catch {
+        // Post-ready hydration fallback or child-exit listener owns any send error.
+      }
+    }
     child.stderr?.setEncoding('utf8')
     child.stderr?.on('data', (chunk: string) => {
       // Bound captured stderr to a 64 KiB rolling tail to prevent unbounded memory growth.

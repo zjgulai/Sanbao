@@ -120,8 +120,17 @@ function parseDefinition(value: unknown): AutomationDefinition | null {
   if (contentKind === 'workflow_ref' ? (workflow === undefined || playbookRef !== null) : workflow !== undefined) return null
   const executor = parseExecutor(value.executor)
   if (executor === 'invalid') return null
-  const misfirePolicy = value.misfirePolicy
-  if (misfirePolicy !== undefined && misfirePolicy !== 'skip' && misfirePolicy !== 'run-once') return null
+  const rawMisfire = value.misfirePolicy
+  const rawCatchUp = value.catchUpPolicy
+  if (rawMisfire !== undefined && rawMisfire !== 'skip' && rawMisfire !== 'run-once') return null
+  if (rawCatchUp !== undefined && rawCatchUp !== 'skip' && rawCatchUp !== 'run_once_on_wake') return null
+  const misfirePolicy = rawMisfire !== undefined
+    ? rawMisfire
+    : rawCatchUp === 'run_once_on_wake'
+      ? 'run-once'
+      : rawCatchUp === 'skip'
+        ? 'skip'
+        : undefined
   const wakeWhenClosed = value.wakeWhenClosed
   if (wakeWhenClosed !== undefined && typeof wakeWhenClosed !== 'boolean') return null
   return {

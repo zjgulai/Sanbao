@@ -243,6 +243,7 @@ export interface BridgeCallDeps {
   readonly profileDir?: string
   readonly probeMcpServer?: McpProbeRunner
   readonly disclosureRegistry?: ProgressiveToolDisclosureRegistry
+  readonly onCredentialsMutated?: () => Promise<void>
 }
 
 /** One canonical base64 chunk: strict decoding only, so a lenient encode cannot smuggle bytes. */
@@ -586,6 +587,24 @@ function ensureSealedCredentialOverlay(ctx: { get: (name: string) => unknown }):
     }
   }
   return sealedMap
+}
+
+/**
+ * B-02 (P0): Hydrate validated decrypted secrets into the Host's in-memory credential overlay.
+ * Shared by cold-boot pre-connector hydration and the `credentials/hydrate` bridge endpoint.
+ */
+export function hydrateSealedCredentialOverlay(
+  ctx: { get: (name: string) => unknown },
+  entries: Readonly<Record<string, unknown>>,
+): number {
+  const sealedMap = ensureSealedCredentialOverlay(ctx)
+  let hydrated = 0
+  for (const [name, value] of Object.entries(entries)) {
+    if (!CREDENTIAL_REF_NAME.test(name) || !isValidSecretValue(value)) continue
+    sealedMap.set(name, value)
+    hydrated += 1
+  }
+  return hydrated
 }
 
 /** ADR-0339: the model-config seam. Hand-declared custom model routes are llm-pi-ai provider
@@ -2683,13 +2702,8 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     if (entries === undefined || !isRecord(entries)) {
       return { ok: false, code: 'bridge-payload-invalid' }
     }
-    const sealedMap = ensureSealedCredentialOverlay(ctx)
-    let hydrated = 0
-    for (const [name, value] of Object.entries(entries)) {
-      if (!CREDENTIAL_REF_NAME.test(name) || !isValidSecretValue(value)) continue
-      sealedMap.set(name, value)
-      hydrated += 1
-    }
+    const hydrated = hydrateSealedCredentialOverlay(ctx, entries)
+    if (hydrated > 0) await deps.onCredentialsMutated?.().catch(() => undefined)
     return { ok: true, result: { hydrated } }
   }
 
@@ -2722,6 +2736,7 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
         return { ok: false, code: 'bridge-credential-value-refused' }
       }
       sealedMap.set(name, value)
+      await deps.onCredentialsMutated?.().catch(() => undefined)
       return { ok: true, result: { saved: true } }
     } catch (error) {
       return { ok: false, code: classifyProviderFailure(error) }

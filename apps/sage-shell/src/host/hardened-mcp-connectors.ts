@@ -45,6 +45,7 @@ export interface HardenedMcpFailure {
 export interface HardenedMcpInstaller {
   readonly installed: readonly HardenedMcpInstallSummary[]
   readonly failures: readonly HardenedMcpFailure[]
+  reconcile(): Promise<void>
   dispose(): Promise<void>
 }
 
@@ -159,7 +160,7 @@ export async function installHardenedMcpConnectors(
     for (const row of options.rows) {
       failures.push({ id: row.id, serverName: row.config.serverName, code: 'mcp-tools-registry-unavailable', message: 'Host tools registry is unavailable' })
     }
-    return { installed, failures, dispose: async () => undefined }
+    return { installed, failures, reconcile: async () => undefined, dispose: async () => undefined }
   }
   let ledger: McpAuditLedger
   try {
@@ -168,7 +169,7 @@ export async function installHardenedMcpConnectors(
     const code = errorCodeOf(error)
     const message = errorMessageOf(error)
     for (const row of options.rows) failures.push({ id: row.id, serverName: row.config.serverName, code, message })
-    return { installed, failures, dispose: async () => undefined }
+    return { installed, failures, reconcile: async () => undefined, dispose: async () => undefined }
   }
   const factory = options.toolDefinitionFactory ?? await loadToolDefinitionFactory(options.profileDir)
   const credentials = ctx.get('credentials') as CredentialProviderLike | undefined
@@ -184,15 +185,17 @@ export async function installHardenedMcpConnectors(
   ctx.provide?.('sageMcpGovernanceBridge', {
     isTurnTainted: (sessionId: string, turnId: string) => bridge.isTurnTainted(sessionId, turnId),
   })
-  const seenServerNames = new Set<string>()
-  const signal = connectSignal(options)
-  for (const row of options.rows) {
+  const installedIds = new Set<string>()
+  const mountedServerNames = new Set<string>()
+  const duplicateIds = new Set<string>()
+  const installRow = async (row: HardenedMcpRow, signal: AbortSignal): Promise<void> => {
     const serverName = row.config.serverName
-    if (seenServerNames.has(serverName)) {
+    if (installedIds.has(row.id) || duplicateIds.has(row.id)) return
+    if (mountedServerNames.has(serverName)) {
+      duplicateIds.add(row.id)
       failures.push({ id: row.id, serverName, code: 'mcp-server-name-duplicate', message: `duplicate serverName ${serverName}` })
-      continue
+      return
     }
-    seenServerNames.add(serverName)
     let connected: ConnectedMcp | null = null
     const connectorDisposers: Array<() => void> = []
     try {
@@ -235,16 +238,43 @@ export async function installHardenedMcpConnectors(
       toolDisposers.push(...connectorDisposers)
       closers.push(connected.close)
       connected = null
+      installedIds.add(row.id)
+      mountedServerNames.add(serverName)
+      const prevFailureIdx = failures.findIndex((item) => item.id === row.id)
+      if (prevFailureIdx >= 0) failures.splice(prevFailureIdx, 1)
       installed.push({ id: row.id, serverName, toolCount: publicNames.length, tools: publicNames })
     } catch (error) {
       if (connected !== null) await connected.close().catch(() => undefined)
-      failures.push({ id: row.id, serverName, code: errorCodeOf(error), message: errorMessageOf(error) })
+      const failure: HardenedMcpFailure = { id: row.id, serverName, code: errorCodeOf(error), message: errorMessageOf(error) }
+      const prevFailureIdx = failures.findIndex((item) => item.id === row.id)
+      if (prevFailureIdx >= 0) failures[prevFailureIdx] = failure
+      else failures.push(failure)
     }
   }
+  const initialSignal = connectSignal(options)
+  for (const row of options.rows) {
+    await installRow(row, initialSignal)
+  }
+  let reconciling: Promise<void> | null = null
+  let disposed = false
   return {
     installed,
     failures,
+    reconcile: async () => {
+      if (disposed) return
+      if (reconciling !== null) return reconciling
+      reconciling = (async () => {
+        const { signal: _ignoredSignal, ...retryOptions } = options
+        const retrySignal = connectSignal(retryOptions)
+        for (const row of options.rows) {
+          if (disposed) break
+          await installRow(row, retrySignal)
+        }
+      })().finally(() => { reconciling = null })
+      return reconciling
+    },
     dispose: async () => {
+      disposed = true
       for (const dispose of toolDisposers.splice(0).reverse()) {
         try { dispose() } catch { /* best-effort */ }
       }

@@ -68,6 +68,14 @@ export interface DomainAutomationDeps {
   readonly turnTimeoutMs?: number
   /** ADR-0670 T5-2: startup-opened shared ledger store for local patrol reads. */
   readonly ledgerStore?: import('../persistence/ledger-sqlite-store.js').LedgerSqliteStore
+  /** B-05 (P0): defer cold-boot overdue catch-up until after sibling wiring completes (eliminates TDZ). */
+  readonly deferInitialCatchUp?: boolean
+  /** B-05 (P0): optional event-driven OS sleep/wake port (0 idle polling timers). */
+  readonly powerMonitor?: {
+    on(event: 'resume', listener: () => void): unknown
+    removeListener?(event: 'resume', listener: () => void): unknown
+  }
+  readonly now?: () => string
 }
 
 /**
@@ -388,7 +396,15 @@ export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>
         : parseStoreMcpCredential(getActiveSealedCredentialStore()?.getSecret('STORE_MCP_API_KEY') ?? null) !== null,
       executeWorkflow: localPatrol.execute,
     },
+    {
+      ...(deps.deferInitialCatchUp === undefined ? {} : { deferInitialCatchUp: deps.deferInitialCatchUp }),
+      ...(deps.now === undefined ? {} : { now: deps.now }),
+    },
   )
+  const onPowerResume = (): void => {
+    if (!stopped) automationWiring.runWakeCatchUp()
+  }
+  deps.powerMonitor?.on('resume', onPowerResume)
   const writeWithLaunchAgentSync = async (request: AutomationWriteRequest): Promise<AutomationWriteOutcome> => {
     const hostCfg = deps.launchAgentHost
     if (hostCfg === undefined || !hostCfg.enabled || request.operation === 'run-now') {
@@ -504,9 +520,11 @@ export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>
      *  drives one poll cycle instead of waiting on the interval. */
     domainSources: { schedule: scheduleSource, watch: watchSource, webhook: webhookSource },
     automationStore: automationWiring.store,
+    runWakeCatchUp: (nowIso?: string) => automationWiring.runWakeCatchUp(nowIso),
     dispatchWakeArgv,
     stop: () => {
       stopped = true
+      deps.powerMonitor?.removeListener?.('resume', onPowerResume)
       for (const timer of activeTimers) clearTimeout(timer)
       activeTimers.clear()
       webhookSource.stop()

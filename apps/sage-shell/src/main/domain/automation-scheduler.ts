@@ -396,6 +396,10 @@ export function createAutomationWiring(
     readonly canExecuteWorkflow?: (workflow?: AutomationWorkflowRef) => boolean
     readonly executeWorkflow?: AutomationSchedulerDeps['executeWorkflow']
   },
+  lifecycleOptions?: {
+    readonly deferInitialCatchUp?: boolean
+    readonly now?: () => string
+  },
 ) {
   const checkDailyLimit = tokenLimits === undefined
     ? undefined
@@ -409,10 +413,11 @@ export function createAutomationWiring(
     sageRoot: paths.root,
     reportReceipt: async () => ({ state: 'refused', code: 'cloud-unreachable' }),
   })
+  const nowClock = lifecycleOptions?.now ?? (() => new Date().toISOString())
   const store = createAutomationStore({
     definitionsFile: join(paths.root, DATA_FILES.automationDefinitions),
     runsFile: join(paths.root, DATA_FILES.automationRuns),
-    now: () => new Date().toISOString(),
+    now: nowClock,
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),
     checkAccessPlanBlock: (definition) => receiptQueue.isAutomationBlocked(definition),
@@ -436,7 +441,7 @@ export function createAutomationWiring(
   }
   const scheduler = createAutomationScheduler({
     ledger: store,
-    now: () => new Date().toISOString(),
+    now: nowClock,
     runId: () => randomUUID(),
     ...(checkDailyLimit === undefined ? {} : { checkTokenLimit: () => checkDailyLimit('automation:scheduler') }),
     ...(execute === undefined ? {} : { execute }),
@@ -445,40 +450,57 @@ export function createAutomationWiring(
     ...(domain === undefined ? {} : { onRun: ingestRun }),
   })
   scheduler.start()
-  // Cold-boot catch-up: any enabled `run-once` definition whose persisted `nextRunAt`
-  // fell overdue while the app was closed executes immediately on startup instead of
-  // waiting for the next 30s poll interval (already-processed or future runs are untouched).
-  if (bootLedger !== null && bootLedger.definitions.some((def) =>
-    def.enabled
-    && def.misfirePolicy === 'run-once'
-    && def.nextRunAt !== null
-    && Number.isFinite(Date.parse(def.nextRunAt))
-    && Date.parse(def.nextRunAt) <= Date.now())) {
-    scheduler.tick()
-  }
-  // Boot reconcile (bounded): the only un-offered runs a crash can leave are
-  // run rows committed between the ledger commit and the synchronous ingest
-  // offer — a microsecond-scale window, but the run row is durable while the
-  // Trigger is not. Re-offering the recent tail is safe because the engine's
-  // processedKeys dedupe makes already-ingested rows cheap no-ops, and the
-  // 24h bound keeps firings that predate the domain layer from minting Tickets
-  // on every upgrade boot. Definitions that no longer exist are skipped — a
-  // deleted automation's firing has no Mandate scope to carry.
-  if (domain !== undefined) {
+  const caughtUpPeriodKeys = new Set<string>()
+  const reconcileRecentRuns = (): void => {
+    if (domain === undefined) return
     const ledger = store.read()
-    if (ledger !== null) {
-      const cutoff = Date.now() - RECONCILE_WINDOW_MS
-      const definitions = ledger.definitions
-      for (const run of ledger.runs) {
-        const startedMs = Date.parse(run.startedAt)
-        if (Number.isNaN(startedMs) || startedMs < cutoff) continue
-        const definition = definitions.find(entry => entry.definitionId === run.definitionId)
-        if (definition !== undefined) ingestRun(run, definition)
+    if (ledger === null) return
+    const cutoff = Date.parse(nowClock()) - RECONCILE_WINDOW_MS
+    const definitions = ledger.definitions
+    for (const run of ledger.runs) {
+      const startedMs = Date.parse(run.startedAt)
+      if (Number.isNaN(startedMs) || startedMs < cutoff) continue
+      const definition = definitions.find(entry => entry.definitionId === run.definitionId)
+      if (definition !== undefined) ingestRun(run, definition)
+    }
+  }
+  const runWakeCatchUp = (nowIso = nowClock()): number => {
+    const nowMs = Date.parse(nowIso)
+    if (!Number.isFinite(nowMs)) return 0
+    const ledger = store.read()
+    if (ledger === null) return 0
+    const dueKeys: string[] = []
+    for (const def of ledger.definitions) {
+      if (!def.enabled || def.misfirePolicy !== 'run-once' || def.nextRunAt === null) continue
+      const nextMs = Date.parse(def.nextRunAt)
+      if (!Number.isFinite(nextMs) || nextMs > nowMs) continue
+      const periodKey = `${def.definitionId}::${def.nextRunAt}`
+      if (caughtUpPeriodKeys.has(periodKey)) continue
+      dueKeys.push(periodKey)
+    }
+    if (dueKeys.length === 0) return 0
+    for (const key of dueKeys) {
+      caughtUpPeriodKeys.add(key)
+      while (caughtUpPeriodKeys.size > 512) {
+        const oldest = caughtUpPeriodKeys.values().next().value
+        if (oldest === undefined) break
+        caughtUpPeriodKeys.delete(oldest)
       }
     }
+    scheduler.tick()
+    reconcileRecentRuns()
+    return dueKeys.length
+  }
+  // B-05 (P0): Caller may defer initial catch-up until after sibling wiring initializes,
+  // eliminating Temporal Dead Zone ReferenceErrors on overdue cold-boot rules.
+  if (lifecycleOptions?.deferInitialCatchUp !== true) {
+    runWakeCatchUp()
+  } else {
+    reconcileRecentRuns()
   }
   return {
     store,
+    runWakeCatchUp,
     providers: {
       automation: () => store.snapshot(scheduler.state()),
       automationWrite: (request: AutomationWriteRequest) => {

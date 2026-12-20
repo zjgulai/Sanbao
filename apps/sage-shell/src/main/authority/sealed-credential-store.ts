@@ -285,6 +285,8 @@ export function createMainSealedCredentialWiring(input: {
   readonly cipher: SafeStorageCipherPort | null
   readonly callBridge: BridgeCaller
   readonly identitySession: () => unknown | null
+  readonly stageBootCredentials?: (entries: Readonly<Record<string, string>>) => number
+  readonly isHostActive?: () => boolean
 }): {
   readonly sealedStore: SealedCredentialStore
   readonly credentialsPort: (request: { readonly action: 'describe' | 'set' | 'unset'; readonly name: string; readonly value?: string }) => Promise<CredentialOutcome>
@@ -307,6 +309,10 @@ export function createMainSealedCredentialWiring(input: {
       const entries = sealedStore.exportDecryptedEntries()
       const count = Object.keys(entries).length
       if (count > 0) {
+        if (input.stageBootCredentials !== undefined && (input.isHostActive === undefined || !input.isHostActive())) {
+          const staged = input.stageBootCredentials(entries)
+          return { hydrated: staged, migrated, scrubbed }
+        }
         const answer = (await input.callBridge('credentials/hydrate', [{ entries }])) as BridgeAnswer
         if (!answer.ok) return { hydrated: 0, migrated, scrubbed }
       }
