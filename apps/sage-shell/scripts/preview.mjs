@@ -37,11 +37,16 @@ const environment = Object.fromEntries(
     && name !== 'ELECTRON_RUN_AS_NODE'),
 )
 
-const child = spawn(resolve(shellRoot, 'node_modules/.bin/electron'), [
+// Forward `--use-mock-keychain` only when explicitly requested by isolated probe runs so
+// interactive `pnpm run preview` keeps normal OS keychain behavior.
+const electronArgs = [
   '.',
   '--remote-debugging-address=127.0.0.1',
   `--remote-debugging-port=${port}`,
-], {
+  ...(process.argv.includes('--use-mock-keychain') ? ['--use-mock-keychain'] : []),
+]
+
+const child = spawn(resolve(shellRoot, 'node_modules/.bin/electron'), electronArgs, {
   cwd: shellRoot,
   stdio: 'inherit',
   env: {
