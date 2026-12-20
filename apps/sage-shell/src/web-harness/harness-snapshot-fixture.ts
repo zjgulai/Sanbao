@@ -1,4 +1,5 @@
 import { buildScenarioWireState } from './harness-sse-scenarios.js'
+import { M4_DIAGNOSTICS_FIXTURE, M4_ENTERPRISE_ACCOUNTS, M4_TOOLS_CATALOG_FIXTURE } from './harness-scenario-presets-m4.js'
 import type { HarnessUrlState } from './url-state.js'
 
 export const FIXED_HARNESS_ISO = '2026-12-19T00:00:00.000Z'
@@ -189,7 +190,12 @@ export function buildDesktopStateEnvelope(options: {
       : {}),
     usage: scenario.usage ?? { state: 'read', plan: { remaining: 820, total: 1000 }, resources: { remaining: 140, total: 200 }, readAt: FIXED_HARNESS_ISO },
     usageTokens: scenario.usageTokens ?? { state: 'read', pressureTokens: 14200, contextWindow: 128000, readAt: FIXED_HARNESS_ISO },
-    ...(scenario.billingAccounts === undefined ? {} : { billingAccounts: scenario.billingAccounts }),
+    ...(scenario.billingAccounts !== undefined
+      ? { billingAccounts: scenario.billingAccounts }
+      : urlState.scenario.startsWith('m4-')
+        ? { billingAccounts: M4_ENTERPRISE_ACCOUNTS }
+        : {}),
+    ...(urlState.scenario.startsWith('m4-') ? { toolsCatalog: M4_TOOLS_CATALOG_FIXTURE } : {}),
     ...(scenario.storeResilience === undefined ? {} : { storeResilience: scenario.storeResilience }),
     localTokenLimits: {
       state: 'read',
@@ -230,6 +236,8 @@ export function buildDesktopStateEnvelope(options: {
     },
     reviews: { state: 'read', capturedAt: FIXED_HARNESS_ISO, reports: [], findings: [] },
     artifacts: scenario.artifacts ?? { state: 'read', cards: [], preview: { state: 'closed' } },
+    ...(scenario.plans === undefined ? {} : { plans: scenario.plans }),
+    ...(scenario.acceptance === undefined ? {} : { acceptance: scenario.acceptance }),
     readout: {
       knowledge: {
         state: 'read',
@@ -267,27 +275,29 @@ export function buildDesktopStateEnvelope(options: {
         ],
         repoWiki: { projects: [] },
       },
-      diagnostics: {
-        appVersion: '0.2.11',
-        build: { distribution: 'internal', trialBuild: false, signingMode: 'adhoc', notarized: false },
-        harnessVersion: '1.0.0',
-        protocolVersion: '2026-12',
-        profileGeneration: 'gen-demo',
-        manifestSha256Short: 'fa0da963',
-        manifestVerified: true,
-        dataRoot: '/sandbox/sage-web-harness',
-        ...(urlState.scenario === '25-updater-ready-account'
-          ? {
-              updater: {
-                state: 'downloaded',
-                currentVersion: '0.2.11',
-                availableVersion: '0.2.12',
-                downloadPercent: 100,
-                message: '新版本 v0.2.12 已下载就绪，重启后完成安装。',
-              },
-            }
-          : {}),
-      },
+      diagnostics: urlState.scenario.startsWith('m4-')
+        ? M4_DIAGNOSTICS_FIXTURE
+        : {
+            appVersion: '0.2.11',
+            build: { distribution: 'internal', trialBuild: false, signingMode: 'adhoc', notarized: false },
+            harnessVersion: '1.0.0',
+            protocolVersion: '2026-12',
+            profileGeneration: 'gen-demo',
+            manifestSha256Short: 'fa0da963',
+            manifestVerified: true,
+            dataRoot: '/sandbox/sage-web-harness',
+            ...(urlState.scenario === '25-updater-ready-account'
+              ? {
+                  updater: {
+                    state: 'downloaded',
+                    currentVersion: '0.2.11',
+                    availableVersion: '0.2.12',
+                    downloadPercent: 100,
+                    message: '新版本 v0.2.12 已下载就绪，重启后完成安装。',
+                  },
+                }
+              : {}),
+          },
     },
   }
 }

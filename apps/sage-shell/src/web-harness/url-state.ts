@@ -4,6 +4,7 @@ import { H1_SCENARIO_IDS, type H1ScenarioId } from './harness-scenario-presets-h
 import { H2_SCENARIO_DEFAULT_PAGE, H2_SCENARIO_IDS, type H2ScenarioId } from './harness-scenario-presets-h2.js'
 import { M2_SCENARIO_DEFAULT_PAGE, M2_SCENARIO_IDS, type M2ScenarioId } from './harness-scenario-presets-m2.js'
 import { M3_SCENARIO_DEFAULT_PAGE, M3_SCENARIO_IDS, type M3ScenarioId } from './harness-scenario-presets-m3.js'
+import { M4_SCENARIO_DEFAULT_PAGE, M4_SCENARIO_IDS, type M4ScenarioId } from './harness-scenario-presets-m4.js'
 
 declare const __SAGE_HARNESS_LOCK_OFFLINE__: boolean | undefined
 
@@ -51,6 +52,7 @@ export type HarnessScenarioId =
   | H2ScenarioId
   | M2ScenarioId
   | M3ScenarioId
+  | M4ScenarioId
 
 export interface HarnessUrlState {
   readonly mode: HarnessMode
@@ -139,6 +141,7 @@ export const HARNESS_SCENARIO_IDS: readonly HarnessScenarioId[] = [
   ...H2_SCENARIO_IDS,
   ...M2_SCENARIO_IDS,
   ...M3_SCENARIO_IDS,
+  ...M4_SCENARIO_IDS,
 ]
 
 const SCENARIO_DEFAULT_PAGE: Readonly<Partial<Record<HarnessScenarioId, Page>>> = {
@@ -150,6 +153,7 @@ const SCENARIO_DEFAULT_PAGE: Readonly<Partial<Record<HarnessScenarioId, Page>>> 
   ...H2_SCENARIO_DEFAULT_PAGE,
   ...M2_SCENARIO_DEFAULT_PAGE,
   ...M3_SCENARIO_DEFAULT_PAGE,
+  ...M4_SCENARIO_DEFAULT_PAGE,
 }
 
 export const DEFAULT_HARNESS_URL_STATE: HarnessUrlState = {

@@ -8,6 +8,7 @@ import { SAGE_DESKTOP_CSS } from '../product/app/desktop/styles.js'
 import { DesktopErrorBoundary } from '../product/app/desktop/ui/error-boundary.js'
 import { HarnessInspectorBar } from './HarnessInspectorBar.js'
 import { HarnessOnionSkinLayer } from './HarnessOnionSkinOverlay.js'
+import { M4_SETTINGS_INITIAL_PANE, type M4ScenarioId } from './harness-scenario-presets-m4.js'
 import { createHarnessFixtureStore } from './harness-fixtures.js'
 import { H2_EXCEL_DIFF_REVIEW_FIXTURE } from './harness-scenario-presets-h2.js'
 import { HARNESS_STYLES_CSS } from './harness-styles.js'
@@ -192,7 +193,24 @@ function HarnessShell(): ReactNode {
 
   const desktopKey = `${urlState.scenario}:${String(navResetNonce)}:${String(replayNonce)}`
 
+  const g = globalThis as {
+    __SAGE_SESSION_MEMORY_HINTS__?: readonly string[]
+    __SAGE_SESSION_NEW_MEMORY_RECEIPT__?: { readonly memoryId: string; readonly summary: string } | null
+  }
+  if (urlState.scenario === 'm4-a06-memory-plan') {
+    g.__SAGE_SESSION_MEMORY_HINTS__ = ['欧盟 EUR 结算并预留 19% VAT', '主图优先过律衡合规复核']
+  } else {
+    delete g.__SAGE_SESSION_MEMORY_HINTS__
+  }
+  if (urlState.scenario === 'm4-a08-memory-receipt') {
+    g.__SAGE_SESSION_NEW_MEMORY_RECEIPT__ = { memoryId: 'mem-m4-1', summary: '默认按 EUR 结算并预留 19% VAT' }
+  } else {
+    delete g.__SAGE_SESSION_NEW_MEMORY_RECEIPT__
+  }
+
+  const m4InitialPane = M4_SETTINGS_INITIAL_PANE[urlState.scenario as M4ScenarioId]
   const h1PageProps = {
+    ...(m4InitialPane !== undefined ? { initialSettingsPane: m4InitialPane } : {}),
     ...(urlState.scenario === '81-enterprise-offboarding' ? { initialSettingsPane: 'enterprise-offboarding' as const } : {}),
     ...(urlState.scenario === '68b-appearance-switched' ? { initialSettingsPane: 'appearance' as const } : {}),
     ...(urlState.scenario === '01b-startup-gate'

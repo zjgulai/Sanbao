@@ -47,6 +47,16 @@ export function createHarnessFixtureStore(options: {
   let customMessages: Array<{ readonly role: 'user' | 'assistant'; readonly text: string }> = []
   let mountedPlan: StoreAccessPlanConfirmRead | null = null
   let savedUsageSettings: Record<string, unknown> = { contextWarningPercent: 75 }
+  let savedGeneralSettings: Record<string, unknown> = { promptSuggestions: true, foldReplyProcess: true }
+  let savedUiSessionSettings: Record<string, unknown> = { draftsByMatter: {}, commandRecents: [], sidebarCollapsed: false, expandedSidebarGroups: [] }
+  let savedOnboardingSettings: Record<string, unknown> = { completed: true, step: 3, roleTitle: '欧洲跨境运营负责人', defaultCurrency: 'EUR', markets: ['德国', '美国'], channels: ['Amazon'], categories: ['家用小家电'], credentialPromptDismissed: urlState.scenario !== '03b-credential-guide' }
+  let savedNotificationsSettings: Record<string, unknown> = { needsActionInApp: true, needsActionPush: true, needsActionEmail: false, taskDoneInApp: true, taskDonePush: false, taskDoneEmail: false, mentionInApp: true, mentionPush: true, mentionEmail: false, billingInApp: true, billingPush: true, billingEmail: false, dndEnabled: true, dndStart: '22:00', dndEnd: '08:00', badgeNeedsAction: true, feishuForwardAfter3m: false }
+  let savedShortcutsBindings: unknown[] = []
+  let savedMemorySettings: Record<string, unknown> = { autoMemory: true, distillModel: 'sage-standard', recallEnabled: true, promptOnNewMemory: true }
+  let savedMemoryItems: Array<Record<string, unknown>> = [
+    { memoryId: 'mem-m4-1', category: 'about-me', content: '所有欧洲站利润测算默认按 EUR 结算并预留 19% VAT', source: { kind: 'manual', label: '德国站复盘' }, status: 'active', createdAt: FIXED_HARNESS_ISO, updatedAt: FIXED_HARNESS_ISO },
+    { memoryId: 'mem-m4-2', category: 'lessons', content: '涉及婴儿护理类主图必须先过律衡 FDA/CE 风险词复核', source: { kind: 'session', label: '吸奶器合规审校' }, status: 'active', createdAt: FIXED_HARNESS_ISO, updatedAt: FIXED_HARNESS_ISO },
+  ]
 
   const prefState = () => ({
     effectiveTheme: urlState.colorMode,
@@ -120,22 +130,66 @@ export function createHarnessFixtureStore(options: {
             state: 'read',
             savedAt: FIXED_HARNESS_ISO,
             families: {
-              general: { promptSuggestions: true },
+              general: savedGeneralSettings,
               accessibility: { textScale: urlState.scale },
-              onboarding: { completed: true, step: 3, markets: ['德国'], channels: ['Amazon'], categories: ['家用小家电'], credentialPromptDismissed: urlState.scenario !== '03b-credential-guide' },
-              shortcuts: { bindings: [] },
+              onboarding: savedOnboardingSettings,
+              shortcuts: { bindings: savedShortcutsBindings },
               usage: savedUsageSettings,
-              notifications: {},
-              uiSession: { draftsByMatter: {}, commandRecents: [], sidebarCollapsed: false, expandedSidebarGroups: [] },
+              notifications: savedNotificationsSettings,
+              uiSession: savedUiSessionSettings,
             },
           })
         }
-        if (isRecord(body?.usage)) {
-          savedUsageSettings = { ...savedUsageSettings, ...body.usage }
-        } else if (body?.family === 'usage' && isRecord(body?.patch)) {
-          savedUsageSettings = { ...savedUsageSettings, ...body.patch }
+        if (body?.family === 'usage' && isRecord(body?.patch)) savedUsageSettings = { ...savedUsageSettings, ...body.patch }
+        else if (isRecord(body?.usage)) savedUsageSettings = { ...savedUsageSettings, ...body.usage }
+        else if (body?.family === 'general' && isRecord(body?.patch)) savedGeneralSettings = { ...savedGeneralSettings, ...body.patch }
+        else if (body?.family === 'uiSession' && isRecord(body?.patch)) savedUiSessionSettings = { ...savedUiSessionSettings, ...body.patch }
+        else if (body?.family === 'onboarding' && isRecord(body?.patch)) savedOnboardingSettings = { ...savedOnboardingSettings, ...body.patch }
+        else if (body?.family === 'notifications' && isRecord(body?.patch)) savedNotificationsSettings = { ...savedNotificationsSettings, ...body.patch }
+        else if (body?.family === 'shortcuts' && isRecord(body?.patch) && Array.isArray(body.patch.bindings)) savedShortcutsBindings = body.patch.bindings
+        return jsonResponse({ state: 'saved', family: typeof body?.family === 'string' ? body.family : 'uiSession', savedAt: FIXED_HARNESS_ISO })
+      }
+
+      if (path === '/.sage/memory') {
+        if (init.method === 'GET') {
+          return jsonResponse({ state: 'read', items: savedMemoryItems, settings: savedMemorySettings, proposals: [], candidates: [], capturedAt: FIXED_HARNESS_ISO })
+        }
+        const action = typeof body?.action === 'string' ? body.action : ''
+        if (action === 'settings-update') {
+          if (typeof body?.autoMemory === 'boolean') savedMemorySettings = { ...savedMemorySettings, autoMemory: body.autoMemory }
+          if (typeof body?.recallEnabled === 'boolean') savedMemorySettings = { ...savedMemorySettings, recallEnabled: body.recallEnabled }
+          if (typeof body?.promptOnNewMemory === 'boolean') savedMemorySettings = { ...savedMemorySettings, promptOnNewMemory: body.promptOnNewMemory }
+          if (typeof body?.distillModel === 'string') savedMemorySettings = { ...savedMemorySettings, distillModel: body.distillModel }
+          return jsonResponse({ state: 'saved' })
+        }
+        if (action === 'item-create' && typeof body?.content === 'string') {
+          const id = `mem-m4-${String(savedMemoryItems.length + 1)}`
+          savedMemoryItems = [...savedMemoryItems, { memoryId: id, category: typeof body?.category === 'string' ? body.category : 'about-me', content: body.content, source: { kind: 'manual', label: '本机添加' }, status: 'active', createdAt: FIXED_HARNESS_ISO, updatedAt: FIXED_HARNESS_ISO }]
+          return jsonResponse({ state: 'saved', id })
+        }
+        if (action === 'item-remove' && typeof body?.memoryId === 'string') {
+          savedMemoryItems = savedMemoryItems.filter((item) => item.memoryId !== body.memoryId)
+          return jsonResponse({ state: 'saved' })
+        }
+        if (action === 'items-clear-all') {
+          savedMemoryItems = []
+          return jsonResponse({ state: 'saved' })
         }
         return jsonResponse({ state: 'saved' })
+      }
+
+      if (path === '/.sage/diagnostics/export') {
+        return jsonResponse({
+          generatedAt: FIXED_HARNESS_ISO,
+          appVersion: '0.2.11',
+          platform: 'darwin-arm64',
+          checks: [
+            { checkId: 'db', label: '本地数据库', state: 'pass', detail: '0600 已封印' },
+            { checkId: 'keychain', label: '系统钥匙串', state: 'pass', detail: '已绑定' },
+            { checkId: 'cloud', label: '云端目录连通性', state: 'pass', detail: '正常' },
+            { checkId: 'calc', label: '离线核算引擎', state: 'pass', detail: '四大核算器就绪' },
+          ],
+        })
       }
 
       if (path === '/.sage/state') {

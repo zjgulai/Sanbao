@@ -34,7 +34,7 @@
       "title": "App端 · A08 会话审核报告与交付",
       "appPage": "新任务",
       "surfaceAnchor": ".sage-delivery-acceptance, .sage-sentiment-compliance-bar",
-      "harnessScenario": "a08e-compliance-gate",
+      "harnessScenario": "m4-a08-memory-receipt",
       "status": "covered"
     },
     {
@@ -242,7 +242,7 @@
       "title": "App端 · 77 企业策略与审计",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "81-enterprise-offboarding",
+      "harnessScenario": "m4-77-enterprise-policy",
       "status": "covered"
     },
     {
@@ -338,7 +338,7 @@
       "title": "App端 · 69 多端登录与权限安全设置",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "streaming-chat",
+      "harnessScenario": "m4-69-security",
       "status": "covered"
     },
     {
@@ -346,7 +346,7 @@
       "title": "App端 · 70 设置 › 模型与推理偏好",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "streaming-chat",
+      "harnessScenario": "m4-70-models",
       "status": "covered"
     },
     {
@@ -354,7 +354,7 @@
       "title": "App端 · 71 设置 › 长期记忆管理",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "streaming-chat",
+      "harnessScenario": "m4-71-memory",
       "status": "covered"
     },
     {
@@ -362,7 +362,7 @@
       "title": "App端 · 72 设置 › 快捷键配置",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "streaming-chat",
+      "harnessScenario": "m4-72-shortcuts",
       "status": "covered"
     },
     {
@@ -370,7 +370,7 @@
       "title": "App端 · 73 设置 › 帮助与诊断",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "streaming-chat",
+      "harnessScenario": "m4-73-diagnostics",
       "status": "covered"
     },
     {
@@ -378,7 +378,7 @@
       "title": "App端 · 74 设置 › 个人资料（左下角账号直达）",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "streaming-chat",
+      "harnessScenario": "m4-74-profile",
       "status": "covered"
     },
     {
@@ -394,7 +394,7 @@
       "title": "App端 · 75 设置 › 通知与勿扰",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "streaming-chat",
+      "harnessScenario": "m4-75-notifications",
       "status": "covered"
     },
     {
@@ -410,7 +410,7 @@
       "title": "App端 · A06 会话 Plan Card 计划与步骤编辑态",
       "appPage": "新任务",
       "surfaceAnchor": ".sage-desktop.product-window",
-      "harnessScenario": "streaming-chat",
+      "harnessScenario": "m4-a06-memory-plan",
       "status": "covered"
     },
     {
@@ -426,7 +426,7 @@
       "title": "App端 · 76 设置 › 工具目录",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "streaming-chat",
+      "harnessScenario": "m4-76-tools",
       "status": "covered"
     },
     {
@@ -434,7 +434,7 @@
       "title": "App端 · 78 设置 › 关于 Sage 与更新",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "streaming-chat",
+      "harnessScenario": "m4-78-about",
       "status": "covered"
     },
     {
@@ -442,7 +442,7 @@
       "title": "App端 · 79 设置 › 企业成员与角色",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "81-enterprise-offboarding",
+      "harnessScenario": "m4-79-enterprise-members",
       "status": "covered"
     },
     {
@@ -450,7 +450,7 @@
       "title": "App端 · 80 设置 › 企业额度分配",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "81-enterprise-offboarding",
+      "harnessScenario": "m4-80-enterprise-quota",
       "status": "covered"
     },
     {
@@ -458,7 +458,7 @@
       "title": "App端 · 81 设置 › 成员离职与资产交接",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "81-enterprise-offboarding",
+      "harnessScenario": "m4-81-enterprise-offboarding",
       "status": "covered"
     },
     {
@@ -530,7 +530,7 @@
       "title": "App端 · 99 深色模式设置 › 个人资料与用量",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "streaming-chat",
+      "harnessScenario": "m4-99-dark-profile",
       "status": "covered"
     },
     {
@@ -546,7 +546,7 @@
       "title": "App端 · 106 极窄窗口 800 设置与企业管理",
       "appPage": "账号与设置",
       "surfaceAnchor": ".settings-shell",
-      "harnessScenario": "81-enterprise-offboarding",
+      "harnessScenario": "m4-77-enterprise-policy",
       "status": "covered"
     },
     {
