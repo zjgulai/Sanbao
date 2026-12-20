@@ -452,6 +452,36 @@ export const SAGE_ENV_REGISTRY = Object.freeze({
     scrubbed: true,
     owner: 'main/runtime/runtime.ts',
   },
+  SAGE_DISABLE_GLOBAL_SHORTCUTS: {
+    layer: 'main',
+    category: 'direct',
+    defaultValue: null,
+    parser: "flag === '1'",
+    secret: false,
+    passedToHost: false,
+    scrubbed: true,
+    owner: 'main/settings/desktop-security-guards.ts',
+  },
+  VITEST: {
+    layer: 'main',
+    category: 'direct',
+    defaultValue: null,
+    parser: "flag === 'true'",
+    secret: false,
+    passedToHost: false,
+    scrubbed: false,
+    owner: 'main/settings/desktop-security-guards.ts',
+  },
+  CI: {
+    layer: 'main',
+    category: 'direct',
+    defaultValue: null,
+    parser: "flag === 'true'",
+    secret: false,
+    passedToHost: false,
+    scrubbed: false,
+    owner: 'main/settings/desktop-security-guards.ts',
+  },
 } as const satisfies Readonly<Record<string, SageEnvSpec>>)
 
 export type SageEnvName = keyof typeof SAGE_ENV_REGISTRY

@@ -1,3 +1,4 @@
+import { SAGE_DSH_PEER_VERSION } from '../base/dsh-peer-version.js'
 import type { Page } from '../product/app/desktop/desktop-home-content.js'
 import type { SettingsPane } from '../product/app/desktop/settings/settings-view.js'
 import type { HarnessScenarioWireOverrides } from './harness-scenario-presets.js'
@@ -145,7 +146,7 @@ export const M4_DIAGNOSTICS_FIXTURE = {
     notarized: true,
   },
   dataRoot: '~/Library/Application Support/Sage/data-root',
-  harnessVersion: '0.2.2-rc.5',
+  harnessVersion: SAGE_DSH_PEER_VERSION,
   protocolVersion: '2.0',
   profileGeneration: 'gen-20261220-01',
   manifestSha256Short: '9f8e7d6c5b4a',

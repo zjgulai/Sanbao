@@ -1,6 +1,7 @@
 /** Wave M4 (ADR-0695): Shared domain helpers for seller-readable security display,
  *  path redaction (zero `/Users/<name>` leak), and RFC-4180 audit CSV export.
  *  Lives in `src/domain/` so both `src/main` and `src/product` can import it safely. */
+import { nonEmpty } from '../base/non-empty.js'
 
 export interface C07AuditSummaryRow {
   readonly at: string
@@ -76,21 +77,21 @@ export interface M4DiagnosticsExtras {
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const nonEmpty = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null)
+const trimmedOrNull = (v: unknown): string | null => (nonEmpty(v) && v.trim() !== '' ? v : null)
 
 /** Parse optional Wave M4 security/audit diagnostics fields cleanly outside `client-readout-parsers.ts`. */
 export function parseM4DiagnosticsExtras(value: Record<string, unknown>): M4DiagnosticsExtras {
   const biometricSupported = typeof value.biometricSupported === 'boolean' ? value.biometricSupported : undefined
   const rs = value.rootSealSummary
   const rootSealSummary: RootSealReceiptSummary | undefined = isObj(rs) && (rs.state === 'sealed' || rs.state === 'pending')
-    && nonEmpty(rs.modeLabel) !== null && nonEmpty(rs.keychainStatus) !== null && nonEmpty(rs.displayRootPath) !== null
+    && trimmedOrNull(rs.modeLabel) !== null && trimmedOrNull(rs.keychainStatus) !== null && trimmedOrNull(rs.displayRootPath) !== null
     ? {
         state: rs.state,
         modeLabel: rs.modeLabel as string,
         keychainStatus: rs.keychainStatus as string,
         displayRootPath: rs.displayRootPath as string,
-        manifestSha256Short: nonEmpty(rs.manifestSha256Short),
-        lastVerifiedAt: nonEmpty(rs.lastVerifiedAt),
+        manifestSha256Short: trimmedOrNull(rs.manifestSha256Short),
+        lastVerifiedAt: trimmedOrNull(rs.lastVerifiedAt),
       }
     : undefined
   const op = value.orgPolicySummary
@@ -99,18 +100,18 @@ export function parseM4DiagnosticsExtras(value: Record<string, unknown>): M4Diag
     && typeof op.grantsCount === 'number' && Number.isInteger(op.grantsCount) && op.grantsCount >= 0
     ? {
         state: op.state,
-        organizationId: nonEmpty(op.organizationId),
-        policyVersion: nonEmpty(op.policyVersion),
+        organizationId: trimmedOrNull(op.organizationId),
+        policyVersion: trimmedOrNull(op.policyVersion),
         grantsCount: op.grantsCount,
         zeroRetentionLocked: true,
       }
     : undefined
   const c07AuditRows: readonly C07AuditSummaryRow[] | undefined = Array.isArray(value.c07AuditRows)
     ? value.c07AuditRows.flatMap((row): C07AuditSummaryRow[] => {
-        if (!isObj(row) || nonEmpty(row.at) === null || nonEmpty(row.toolName) === null || nonEmpty(row.reason) === null) return []
+        if (!isObj(row) || trimmedOrNull(row.at) === null || trimmedOrNull(row.toolName) === null || trimmedOrNull(row.reason) === null) return []
         const effect: C07AuditSummaryRow['effect'] = row.effect === 'read_only' || row.effect === 'destructive' ? row.effect : 'unknown'
         const decision: C07AuditSummaryRow['decision'] = row.decision === 'allow' || row.decision === 'ask' ? row.decision : 'deny'
-        return [{ at: row.at as string, toolName: row.toolName as string, matterRef: nonEmpty(row.matterRef), effect, decision, reason: row.reason as string }]
+        return [{ at: row.at as string, toolName: row.toolName as string, matterRef: trimmedOrNull(row.matterRef), effect, decision, reason: row.reason as string }]
       })
     : undefined
   return {
