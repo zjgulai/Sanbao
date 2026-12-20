@@ -4,9 +4,10 @@ import { SageBrandLogo } from './ui/icons.js'
 
 /** Stitch 2.7 (`app_01` / `app_02`, DESIGN.md §first-run): centered single-card first-run frame
  *  shared by 登录 (S001) and 首次引导 (S002), with zero left `<aside>` rail. */
-export function FirstRunFrame({ screen, className, children }: {
+export function FirstRunFrame({ screen, className, footer, children }: {
   readonly screen: 'S001' | 'S002'
   readonly className: string
+  readonly footer?: ReactNode
   readonly children: ReactNode
 }): ReactNode {
   const copy = useDesktopCopy()
@@ -19,5 +20,6 @@ export function FirstRunFrame({ screen, className, children }: {
       </header>
       {children}
     </main>
+    {footer === undefined ? null : <footer className="first-run-footer">{footer}</footer>}
   </div>
 }

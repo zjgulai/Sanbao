@@ -74,9 +74,11 @@ export async function runDesktopAccountAction(input: {
   }
 }
 
-export function LoginPage({ busy, notice, onLogin, onLocalByok, onTrial, trialAvailable = false }: {
+export function LoginPage({ busy, notice, appVersion, onLogin, onLocalByok, onTrial, trialAvailable = false }: {
   readonly busy: boolean
   readonly notice: string | null
+  /** Optional runtime app version; falls back to the shipped release version matching settings-profile-pane. */
+  readonly appVersion?: string | null
   readonly onLogin: () => void
   readonly onLocalByok?: () => void
   readonly onTrial?: () => void
@@ -84,7 +86,12 @@ export function LoginPage({ busy, notice, onLogin, onLocalByok, onTrial, trialAv
   readonly trialAvailable?: boolean
 }): ReactNode {
   const copy = useDesktopCopy()
-  return <FirstRunFrame screen="S001" className="login-page">
+  const displayVersion = (appVersion ?? '').trim() !== '' ? (appVersion ?? '').trim() : '0.2.11'
+  return <FirstRunFrame
+    screen="S001"
+    className="login-page"
+    footer={<span className="first-run-version">{`Sage v${displayVersion} · ${PRODUCT_CLAIMS.dataLocality}`}</span>}
+  >
     <div className="first-run-panel">
       <h1>{copy.firstRun.loginTitle}</h1>
       <p className="first-run-lede">{trialAvailable ? copy.firstRun.loginSubtitle : copy.firstRun.loginSubtitleSignInOnly}</p>

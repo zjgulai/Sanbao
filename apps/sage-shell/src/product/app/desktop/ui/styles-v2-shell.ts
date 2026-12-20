@@ -91,6 +91,39 @@ export const SAGE_V2_SHELL_CSS: string = `
 .sage-desktop .rail-source-card[data-active="true"] { border-left-color: var(--sage-warning); background: var(--sage-warning-soft); }
 .sage-desktop .rail-source-card-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--sage-fs-sm); font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .rail-source-excerpt { margin: 0; font-size: var(--sage-fs-sm); color: var(--sage-muted); line-height: 1.45; }
+.sage-desktop.first-run { justify-content: space-between; overflow: hidden; }
+.sage-desktop .first-run-main { flex: 1 1 auto; min-height: 0; justify-content: safe center; padding: 32px 24px 24px; overflow-y: auto; }
+.sage-desktop .first-run-brand { gap: 8px; margin-bottom: 16px; }
+.sage-desktop.onboarding-page .first-run-brand { width: min(680px, 100%); }
+.sage-desktop .first-run-panel { width: min(420px, 100%); padding: 28px 32px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); }
+.sage-desktop .first-run-panel .login-primary { margin-top: 24px; }
+.sage-desktop .first-run-panel .login-divider { margin: 20px 0; }
+.sage-desktop .first-run-panel .login-terms { margin-top: 20px; text-align: center; }
+.sage-desktop .first-run-footer { height: 40px; min-height: 40px; flex-shrink: 0; width: 100%; display: flex; align-items: center; justify-content: center; padding: 0 24px; }
+.sage-desktop .first-run-version { font-size: var(--sage-fs-sm); color: var(--sage-faint); font-variant-numeric: tabular-nums; }
+.sage-desktop .sg-dialog.knowledge-dialog.startup-gate-dialog { width: min(560px, calc(100vw - 32px)); max-width: min(560px, calc(100vw - 32px)); padding: 28px; border-radius: 14px; background: var(--sage-surface); border: 1px solid var(--sage-border); }
+.sage-desktop .sg-dialog.knowledge-dialog.startup-gate-dialog:has(.startup-gate-body:not([data-gate-code="non-empty-unbound-dir"])) { border-left: 3px solid var(--sage-danger); }
+.sage-desktop .startup-gate-body { display: flex; flex-direction: column; gap: 16px; }
+.sage-desktop .startup-gate-header { flex-direction: column; align-items: flex-start; gap: 8px; }
+.sage-desktop .startup-gate-header strong { font-size: var(--sage-fs-section); line-height: 1.35; color: var(--sage-ink); }
+.sage-desktop .startup-gate-badge { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: var(--sage-fs-xs); font-weight: 600; white-space: nowrap; }
+.sage-desktop .startup-gate-badge[data-tone="warning"] { background: var(--sage-warning-soft); color: var(--sage-warning); border: 1px solid var(--sage-warning); }
+.sage-desktop .startup-gate-badge[data-tone="danger"] { background: var(--sage-danger-soft); color: var(--sage-danger); border: 1px solid var(--sage-danger); }
+.sage-desktop .startup-gate-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .onboarding-card { width: min(680px, 100%); padding: 28px 32px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); }
+.sage-desktop .onboarding-progress { margin-bottom: 16px; }
+.sage-desktop .onboarding-presets { margin-top: 16px; }
+.sage-desktop .onboarding-presets .page-note { margin: 0 0 8px; }
+.sage-desktop .onboarding-groups { gap: 16px; margin-top: 18px; }
+.sage-desktop .onboarding-group { gap: 8px; }
+.sage-desktop .onboarding-group legend { margin-bottom: 6px; }
+.sage-desktop .onboarding-chip.is-selected { border-color: var(--sage-primary); background: var(--sage-primary); color: var(--sage-primary-text); }
+.sage-desktop .onboarding-chip.is-selected:hover:not(:disabled) { border-color: var(--sage-action-hover); background: var(--sage-action-hover); color: var(--sage-action-text); }
+.sage-desktop .onboarding-actions { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .state-panel-icon { border-radius: 10px; }
+.sage-desktop .state-panel[data-tone="unavailable"] .state-panel-icon { background: var(--sage-warning-soft); color: var(--sage-warning); }
+.sage-desktop .state-panel[data-tone="denied"] .state-panel-icon { background: var(--sage-danger-soft); color: var(--sage-danger); }
+.sage-desktop .state-panel[data-variant="card"] { padding: 24px 20px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); box-shadow: none; justify-content: center; height: 100%; }
 @media (max-width: 1100px) {
   .sage-desktop .session-page[data-rail="open"] .artifact-rail { position: fixed; top: 42px; right: 0; bottom: 0; z-index: 38; background: var(--sage-surface); border-left: 1px solid var(--sage-border); }
 }

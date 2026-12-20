@@ -76,17 +76,21 @@ export function StartupSecurityGateModal({
 }: StartupSecurityGateModalProps): ReactNode {
   const copy = GATE_COPY[code]
   const pickDir = onPickEmptyDir ?? onSwitchDataDir
+  const isBindChoice = code === 'non-empty-unbound-dir'
   return (
     <Modal
       labelledBy="startup-gate-title"
-      className="knowledge-dialog"
+      className="knowledge-dialog startup-gate-dialog"
       backdropClassName="settings-modal-backdrop"
       closeOnBackdrop={false}
       closeOnEsc={false}
       onClose={onExit}
     >
-      <div data-gate-code={code} data-startup-gate="01b">
-        <header className="knowledge-dialog-header">
+      <div className="startup-gate-body" data-gate-code={code} data-startup-gate="01b">
+        <header className="knowledge-dialog-header startup-gate-header">
+          <span className="startup-gate-badge" data-tone={isBindChoice ? 'warning' : 'danger'}>
+            {isBindChoice ? '首次绑定确认 · 三选一' : '硬拒绝 · 已阻止静默接管'}
+          </span>
           <strong id="startup-gate-title">{copy.title}</strong>
         </header>
         <p className="page-note">{copy.summary}</p>
@@ -98,13 +102,13 @@ export function StartupSecurityGateModal({
             <div><dt>数据目录</dt><dd><code>{rootPath ?? '未提供'}</code></dd></div>
           </dl>
         </details>
-        {code === 'non-empty-unbound-dir'
-          ? <footer className="mcp-form-footer">
+        {isBindChoice
+          ? <footer className="mcp-form-footer startup-gate-footer">
             <button type="button" className="text-button" aria-label="取消并退出" disabled={busy} onClick={onExit}>取消并退出</button>
             <button type="button" className="text-button" aria-label="选择空目录" disabled={busy || pickDir === undefined} onClick={() => { pickDir?.() }}>选择空目录</button>
             <button type="button" className="primary-button" aria-label="确认认领此目录" disabled={busy || onConfirmBind === undefined} onClick={() => { onConfirmBind?.() }}>确认认领此目录</button>
           </footer>
-          : <footer className="mcp-form-footer">
+          : <footer className="mcp-form-footer startup-gate-footer">
             <button type="button" className="text-button" aria-label="退出" disabled={busy} onClick={onExit}>退出</button>
             <button
               type="button"

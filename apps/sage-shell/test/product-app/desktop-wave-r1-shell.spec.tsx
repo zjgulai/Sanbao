@@ -158,7 +158,7 @@ describe('Wave R1 shell alignment (Stitch 2.7)', () => {
     const allTab = [...dialog!.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent?.includes('全部 6'))
     await click(allTab!)
     const searchInput = dialog!.querySelector<HTMLInputElement>('input[aria-label="搜索模板名称或专家"]')!
-    setInputValue(searchInput, '青崖')
+    setInputValue(searchInput, '听澜')
     expect(dialog!.querySelectorAll('.task-template-card').length).toBe(2)
 
     const useButtons = [...dialog!.querySelectorAll('button')].filter((btn) => btn.textContent === '使用模板')
