@@ -51,6 +51,7 @@ export const HOST_LIB_FILES = [
   'host/sage-fs.js',
   'host/sage-subprocess.js',
   'host/handler.js',
+  'host/builtin-skills-materializer.js',
   'host/lazy-expert-presets.js',
   'host/runtime-effective.js',
   'host/sage-sandbox.js',

@@ -287,6 +287,7 @@ export function createPluginInstallStore(deps: PluginInstallStoreDeps) {
     entry: PluginInstallEntry,
     undo: () => Promise<void>,
     retiredLedgerNames: ReadonlySet<string>,
+    operation: 'install' | 'update' | 'uninstall' = 'install',
   ): Promise<void> => {
     try {
       // The generation is built from the WHOLE ledger at materialize time — an install
@@ -338,10 +339,14 @@ export function createPluginInstallStore(deps: PluginInstallStoreDeps) {
       }
       const pairDrift = deps.pairDriftOf?.(profile.artifactSetDigest) ?? null
       settle({
-        phase: 'installed', generation: profile.generation, code: null, detail: null,
-        artifactSetDigest: profile.artifactSetDigest, pairDrift,
+        phase: 'installed',
+        generation: profile.generation,
+        code: null,
+        detail: operation === 'uninstall' ? 'uninstalled' : null,
+        artifactSetDigest: profile.artifactSetDigest,
+        pairDrift,
       })
-      void appendPluginInstallLog(deps.paths, `installed ${entry.name}@${entry.spec} generation=${profile.generation}`)
+      void appendPluginInstallLog(deps.paths, `${operation === 'uninstall' ? 'uninstalled' : 'installed'} ${entry.name}@${entry.spec} generation=${profile.generation}`)
     } catch (error) {
       const code = error instanceof PluginInstallError ? error.code : 'materialize-failed'
       const detail = error instanceof Error ? error.message.slice(0, 512) : String(error).slice(0, 512)
@@ -533,7 +538,7 @@ export function createPluginInstallStore(deps: PluginInstallStoreDeps) {
       job = {
         id: randomUUID(), name: entry.name, spec: entry.spec, mountId: entry.mountId,
         phase: 'running', startedAt: now(), finishedAt: null, generation: null, code: null,
-        detail: null, artifactSetDigest: null, pairDrift: null,
+        detail: 'uninstalling', artifactSetDigest: null, pairDrift: null,
       }
       let operationSteps: readonly OperationStepReceipt[] | undefined
       if (deps.operationReceipts !== undefined) {
@@ -571,7 +576,7 @@ export function createPluginInstallStore(deps: PluginInstallStoreDeps) {
           await writeLocalPatchRows(root, [...current, ...removedRows])
         }
         await writePluginInstallLedger(root, ledgerBefore)
-      }, retired)
+      }, retired, 'uninstall')
       return {
         state: 'accepted',
         job,

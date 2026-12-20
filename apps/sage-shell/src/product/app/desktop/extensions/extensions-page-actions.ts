@@ -102,6 +102,11 @@ export function useExtensionsLocalActions({
         ...(entry.catalogRef === undefined ? {} : { catalogRef: entry.catalogRef }),
       }).then((outcome) => {
         if (!outcome.ok) {
+          setLocalItems((prev) => {
+            const rolledBack = { ...prev, [targetKind]: prev[targetKind].filter((x) => x.id !== entry.id) }
+            writeSessionWindowBag({ sageLocalExtensions: rolledBack })
+            return rolledBack
+          })
           setAddNote(explainRefusal('扩展声明未写入', outcome.code ?? 'knowledge-store-unavailable'))
         }
         onRecorded?.(outcome.ok, outcome.code ?? null)

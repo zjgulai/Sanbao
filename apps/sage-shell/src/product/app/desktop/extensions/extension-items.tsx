@@ -253,7 +253,7 @@ export function InstalledEntriesGrid({ entries, query, kindLabel, onOpen, onRemo
       const displayName = normalizeExtensionDisplayName(entry.id, entry.displayName)
       return <ExtensionCard key={entry.id} id={entry.id}
         title={displayName}
-        badges={[{ label: originLabel(entry.origin), badge: 'origin' }]}
+        badges={[{ label: originLabel(entry.origin), badge: 'origin' }, { label: '已启用', badge: 'state' }]}
         note={`${entry.id} · ${formatPluginVersion(entry.version)}`}
         onOpen={() => onOpen(entry, removable)}>
         {removable

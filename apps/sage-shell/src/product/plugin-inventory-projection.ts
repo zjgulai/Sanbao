@@ -31,11 +31,20 @@ export type PluginInventoryTier = 'preinstalled' | 'community'
 export type PluginLifecycleState =
   | 'active'
   | 'installed-pending-restart'
+  | 'disabled-pending-restart'
+  | 'uninstalled-pending-restart'
+  | 'uninstalled'
   | 'installing'
   | 'disabled'
   | 'error'
   | 'builtin-ready'
   | 'unobserved'
+
+export function isPendingRestartPluginState(state: PluginLifecycleState): boolean {
+  return state === 'installed-pending-restart'
+    || state === 'disabled-pending-restart'
+    || state === 'uninstalled-pending-restart'
+}
 
 export interface InstalledPluginView {
   readonly id: string
@@ -72,6 +81,7 @@ export interface PluginCapabilityCounts {
 export interface PluginInventoryProjection {
   readonly preinstalled: readonly InstalledPluginView[]
   readonly community: readonly InstalledPluginView[]
+  readonly uninstalled?: readonly InstalledPluginView[]
   readonly totalCount: number
   readonly activeCount: number
   readonly pendingRestartCount: number
@@ -270,6 +280,7 @@ export function buildPluginInventoryProjection(input: {
   )
 
   const communityById = new Map<string, InstalledPluginView>()
+  const uninstalledById = new Map<string, InstalledPluginView>()
 
   // 1. Durable community installs from `<root>/plugin-installs.json`
   if (input.installStatus?.kind === 'read') {
@@ -280,14 +291,25 @@ export function buildPluginInventoryProjection(input: {
       let lifecycleState: PluginLifecycleState
       let runtimeDetail: string
       if (liveRow !== undefined) {
-        lifecycleState = liveRow.enabled ? 'active' : 'disabled'
-        runtimeDetail = liveRow.enabled ? '运行时已激活' : '已装载但已停用'
+        if (liveRow.enabled && item.mountDeclared) {
+          lifecycleState = 'active'
+          runtimeDetail = '运行时已激活'
+        } else if (liveRow.enabled && !item.mountDeclared) {
+          lifecycleState = 'disabled-pending-restart'
+          runtimeDetail = '已停用挂载 · 待重启生效'
+        } else if (!liveRow.enabled && item.mountDeclared) {
+          lifecycleState = 'installed-pending-restart'
+          runtimeDetail = '已启用挂载 · 待重启生效'
+        } else {
+          lifecycleState = 'disabled'
+          runtimeDetail = '已装载但已停用'
+        }
       } else if (!item.mountDeclared) {
         lifecycleState = 'disabled'
         runtimeDetail = '已安装，当前未启用挂载'
       } else {
         lifecycleState = 'installed-pending-restart'
-        runtimeDetail = item.state === 'installed' ? '已安装至新世代，重启应用后生效' : '已登记，等待物化生效'
+        runtimeDetail = item.state === 'installed' ? '已安装至新版本批次，待重启生效' : '已登记，待重启生效'
       }
       communityById.set(item.mountId, {
         id: item.mountId,
@@ -310,45 +332,97 @@ export function buildPluginInventoryProjection(input: {
       })
     }
 
-    // 2. Overlay live in-flight or failed install job so market installs appear immediately!
+    // 2. Overlay live in-flight, failed, or uninstall job truthfully!
     const job = input.installStatus.job
     if (job !== null && !preinstalledKeys.has(job.mountId) && !isSystemPatchId(job.mountId)) {
       const existing = communityById.get(job.mountId)
       const meta = registryMetaOf(job.mountId) ?? registryMetaOf(job.name)
       const liveRow = findRuntimeRow(input.runtime, [job.name, job.mountId])
-      const lifecycleState: PluginLifecycleState = job.phase === 'running'
-        ? 'installing'
-        : job.phase === 'failed'
+      const inLedger = input.installStatus.installs.some((row) => row.mountId === job.mountId || row.name === job.name)
+      const inDeclared = (input.declaredPlugins ?? []).some((row) => row.id === job.mountId || row.displayName === job.name)
+      const isUninstallJob = job.detail === 'uninstalled'
+        || job.detail === 'uninstalling'
+        || (job.phase === 'installed' && !inLedger && !inDeclared)
+
+      if (isUninstallJob) {
+        const uninstallState: PluginLifecycleState = job.phase === 'failed'
           ? 'error'
-          : liveRow?.enabled === true
-            ? 'active'
-            : 'installed-pending-restart'
-      const runtimeDetail = job.phase === 'running'
-        ? '正在构建新世代并校验依赖…'
-        : job.phase === 'failed'
-          ? `安装失败（${job.code ?? 'materialize-failed'}）`
-          : liveRow?.enabled === true
-            ? '运行时已激活'
-            : '已安装至新世代，重启应用后生效'
-      communityById.set(job.mountId, {
-        id: job.mountId,
-        packageName: job.name,
-        displayName: existing?.displayName ?? meta?.displayName ?? job.name,
-        tier: 'community',
-        originLabel: '社区市场',
-        category: existing?.category ?? meta?.category ?? '社区扩展',
-        version: job.spec,
-        summary: existing?.summary ?? meta?.summary ?? `通过扩展市场安装的社区插件（${job.name}）。`,
-        contributions: existing?.contributions ?? meta?.ecomReason ?? '由插件自身注册的工具与技能',
-        permissions: existing?.permissions ?? meta?.permissions ?? '第三方包以当前用户权限运行。',
-        lifecycleState,
-        runtimeDetail,
-        readOnly: false,
-        generation: job.generation,
-        errorCode: job.code,
-        homepage: existing?.homepage ?? meta?.homepage ?? null,
-        ...capabilityView(existing ?? {}),
-      })
+          : (job.phase === 'running' || liveRow !== undefined)
+            ? 'uninstalled-pending-restart'
+            : 'uninstalled'
+        const uninstallDetail = job.phase === 'running'
+          ? '正在卸载，待重启生效…'
+          : job.phase === 'failed'
+            ? `卸载失败（${job.code ?? 'materialize-failed'}）`
+            : liveRow !== undefined
+              ? '已卸载 · 待重启生效'
+              : '已卸载'
+        const uninstallView: InstalledPluginView = {
+          id: job.mountId,
+          packageName: job.name,
+          displayName: existing?.displayName ?? meta?.displayName ?? job.name,
+          tier: 'community',
+          originLabel: '社区市场',
+          category: existing?.category ?? meta?.category ?? '社区扩展',
+          version: job.spec,
+          summary: existing?.summary ?? meta?.summary ?? `通过扩展市场安装的社区插件（${job.name}）。`,
+          contributions: existing?.contributions ?? meta?.ecomReason ?? '由插件自身注册的工具与技能',
+          permissions: existing?.permissions ?? meta?.permissions ?? '第三方包以当前用户权限运行。',
+          lifecycleState: uninstallState,
+          runtimeDetail: uninstallDetail,
+          readOnly: false,
+          generation: job.generation,
+          errorCode: job.code,
+          homepage: existing?.homepage ?? meta?.homepage ?? null,
+          ...capabilityView(existing ?? {}),
+        }
+        if (uninstallState === 'uninstalled') {
+          communityById.delete(job.mountId)
+          uninstalledById.set(job.mountId, uninstallView)
+        } else {
+          communityById.set(job.mountId, uninstallView)
+        }
+      } else {
+        const ledgerItem = input.installStatus.installs.find((row) => row.mountId === job.mountId || row.name === job.name)
+        const mountDeclared = ledgerItem?.mountDeclared ?? true
+        const lifecycleState: PluginLifecycleState = job.phase === 'running'
+          ? 'installing'
+          : job.phase === 'failed'
+            ? 'error'
+            : liveRow?.enabled === true
+              ? (mountDeclared ? 'active' : 'disabled-pending-restart')
+              : (mountDeclared ? 'installed-pending-restart' : 'disabled')
+        const runtimeDetail = job.phase === 'running'
+          ? '正在构建新版本批次并校验依赖…'
+          : job.phase === 'failed'
+            ? `安装失败（${job.code ?? 'materialize-failed'}）`
+            : lifecycleState === 'active'
+              ? '运行时已激活'
+              : lifecycleState === 'disabled-pending-restart'
+                ? '已停用挂载 · 待重启生效'
+                : lifecycleState === 'disabled'
+                  ? '已安装，当前未启用挂载'
+                  : '已安装至新版本批次，待重启生效'
+        communityById.set(job.mountId, {
+          id: job.mountId,
+          packageName: job.name,
+          displayName: existing?.displayName ?? meta?.displayName ?? job.name,
+          tier: 'community',
+          originLabel: '社区市场',
+          category: existing?.category ?? meta?.category ?? '社区扩展',
+          version: job.spec,
+          summary: existing?.summary ?? meta?.summary ?? `通过扩展市场安装的社区插件（${job.name}）。`,
+          contributions: existing?.contributions ?? meta?.ecomReason ?? '由插件自身注册的工具与技能',
+          permissions: existing?.permissions ?? meta?.permissions ?? '第三方包以当前用户权限运行。',
+          lifecycleState,
+          runtimeDetail,
+          readOnly: false,
+          generation: job.generation,
+          errorCode: job.code,
+          homepage: existing?.homepage ?? meta?.homepage ?? null,
+          ...capabilityView(existing ?? {}),
+        })
+      }
     }
   }
 
@@ -382,14 +456,58 @@ export function buildPluginInventoryProjection(input: {
     })
   }
 
+  // 4. Live runtime rows whose durable install & local patch declaration were both removed
+  // during the current boot: still loaded in the old process until restart (`待重启生效`).
+  if (input.runtime?.state === 'read' && input.installStatus?.kind === 'read' && input.declaredPlugins !== undefined) {
+    const coveredKeys = new Set<string>([
+      ...preinstalledKeys,
+      ...[...communityById.values()].flatMap((p) => [p.id, p.packageName]),
+      ...[...uninstalledById.values()].flatMap((p) => [p.id, p.packageName]),
+    ])
+    for (const live of input.runtime.entries) {
+      const candidateId = live.patchId ?? live.entryId ?? live.moduleName
+      if (
+        isSystemPatchId(candidateId)
+        || isSystemPatchId(live.moduleName)
+        || coveredKeys.has(candidateId)
+        || coveredKeys.has(live.moduleName)
+        || [...preinstalledKeys].some((k) => live.moduleName.endsWith(`/${k}`))
+      ) {
+        continue
+      }
+      const meta = registryMetaOf(candidateId) ?? registryMetaOf(live.moduleName)
+      communityById.set(candidateId, {
+        id: candidateId,
+        packageName: live.moduleName,
+        displayName: meta?.displayName ?? live.moduleName,
+        tier: 'community',
+        originLabel: '社区市场',
+        category: meta?.category ?? '社区扩展',
+        version: 'local',
+        summary: meta?.summary ?? `已标记卸载的扩展包（${live.moduleName}）。`,
+        contributions: meta?.ecomReason ?? '待重启释放的已装载能力',
+        permissions: meta?.permissions ?? '将在重启应用后完全卸载。',
+        lifecycleState: 'uninstalled-pending-restart',
+        runtimeDetail: '已卸载 · 待重启生效',
+        readOnly: false,
+        generation: null,
+        errorCode: null,
+        homepage: meta?.homepage ?? null,
+        ...capabilityView({}),
+      })
+    }
+  }
+
   const community = [...communityById.values()]
+  const uninstalled = [...uninstalledById.values()]
   const all = [...preinstalled, ...community]
   const activeCount = all.filter((p) => p.lifecycleState === 'active' || p.lifecycleState === 'builtin-ready').length
-  const pendingRestartCount = community.filter((p) => p.lifecycleState === 'installed-pending-restart').length
+  const pendingRestartCount = community.filter((p) => isPendingRestartPluginState(p.lifecycleState)).length
 
   return {
     preinstalled,
     community,
+    uninstalled,
     totalCount: all.length,
     activeCount,
     pendingRestartCount,

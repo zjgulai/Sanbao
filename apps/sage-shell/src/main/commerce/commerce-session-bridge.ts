@@ -9,7 +9,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto'
 import { lstatSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { MAX_EDIT_DRAFT_BACKUP_BYTES, markEditDraftBackupRestored, readEditDraftBackup, writeEditDraftBackup } from '../session/edit-draft-backups.js'
 
 import { appendBoundedJsonArray0600, readJsonArrayWithCorruptBackup, readJsonObjectWithCorruptBackup, writeAtomicJson0600, type WriteResult } from '../../persistence/atomic-json-store.js'
@@ -37,6 +37,7 @@ import { forgetRecallIndex, recallHybridWithQueryVector, recallMemory, recallPro
 import { boundWorkspaceMemoryForPrompt, readWorkspaceMemoryMd } from '../memory/workspace-memory-md.js'
 import { readMemoryStore } from '../memory/memory-store.js'
 import { readWorkspaceRules } from '../workspace/workspace-rules-store.js'
+import { createMatterLinkStore } from '../matter/matter-workspace-links.js'
 import type { SagePaths } from '../../profile/paths.js'
 import {
   BUILTIN_MCP_TOOL_SCHEMAS,
@@ -45,10 +46,18 @@ import {
   summarizeListingRework,
 } from '../../product/commerce/overseas-commerce-engine.js'
 import { buildCommerceDiagnosticsDTO, buildListingContentReviewReport } from '../../product/commerce/overseas-commerce-diagnostics.js'
-import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../product/experts/expert-skill-bundles.js'
+import { SKILL_SOP_BRIEFS } from '../../product/experts/expert-skill-bundles.js'
 import { redactOutboundSecrets } from '../../product/models/relay-hub-engine.js'
 import { resolveExpertToolPolicy, toolCategoryOf } from '../../product/experts/expert-tool-policy.js'
 import { executeCommerceOperatorCall } from './commerce-operator-service.js'
+import {
+  buildBuiltinSeatPromptAssembly,
+  loadOnDemandSkillBody,
+  resolveActiveBuiltinSeat,
+  resolveExplicitlySelectedSkills,
+  resolveSkillTitle,
+  type OnDemandSkillBodyLoad,
+} from './expert-sop-skill-loader.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
 
 export interface CommerceToolResultsStore {
@@ -133,6 +142,65 @@ export interface EffectiveContextOptions {
   readonly liveMcpTools?: LiveMcpToolsSnapshot
   readonly queryVector?: readonly number[] | null
   readonly embedModel?: string
+  /** TKT-F2-01: explicit skill IDs selected/invoked for this turn (`已声明/已选择 ≠ 已加载`). */
+  readonly selectedSkillIds?: readonly string[] | null
+  /** TKT-F2-01: single-turn `[本次不用]` physical strip of all long-term memory (`MEMORY.md` + recalled memories). */
+  readonly excludeMemoryForTurn?: boolean
+  /** TKT-F2-01 / TKT-F2-02: serialized accepted `A06` execution plan context injected into Host prompt. */
+  readonly acceptedPlanContext?: string | null
+}
+
+export type CommercePromptEnrichmentOptions = EffectiveContextOptions
+
+const INLINE_MEMORY_SKIP_PATTERN = /(?:\[memory:(?:skip|exclude)-turn\]|\[本次不用(?:长期)?记忆\])\s*/gu
+const armedSingleTurnMemorySkipMatters = new Set<string>()
+
+/** Arm a single-turn `[本次不用]` memory exclusion for `matterRef`; consumed on the next prompt enrichment. */
+export function armSingleTurnMemorySkip(matterRef: string): void {
+  const clean = matterRef.trim()
+  if (clean !== '') armedSingleTurnMemorySkipMatters.add(clean)
+}
+
+/** Consume an armed single-turn memory exclusion for `matterRef`, returning true when armed. */
+export function consumeSingleTurnMemorySkip(matterRef: string | null | undefined): boolean {
+  if (typeof matterRef !== 'string' || matterRef.trim() === '') return false
+  return armedSingleTurnMemorySkipMatters.delete(matterRef.trim())
+}
+
+function resolveBoundWorkspaceRef(paths: SagePaths, options?: EffectiveContextOptions): string | null {
+  if (typeof options?.workspaceRef === 'string' && options.workspaceRef.trim() !== '') {
+    return options.workspaceRef.trim()
+  }
+  const cleanMatter = typeof options?.matterRef === 'string' && options.matterRef.trim() !== '' ? options.matterRef.trim() : null
+  const cleanRoot = typeof options?.workspaceRoot === 'string' && options.workspaceRoot.trim() !== '' ? options.workspaceRoot.trim() : null
+  if (cleanMatter === null && cleanRoot === null) return null
+  try {
+    const linksStore = createMatterLinkStore({
+      linksDir: join(paths.root, dirname(DATA_FILES.matterLinksWorkspacePaths)),
+      now: () => '',
+      nextId: () => '',
+    })
+    if (cleanMatter !== null) {
+      const def = linksStore.defaultOf(cleanMatter)
+      if (def.state === 'read' && typeof def.workspaceRef === 'string' && def.workspaceRef !== '') {
+        return def.workspaceRef
+      }
+    }
+    const snap = linksStore.snapshot()
+    if (snap.state === 'read') {
+      if (cleanMatter !== null) {
+        const byMatter = snap.links.find((entry) => entry.matterRef === cleanMatter)
+        if (byMatter !== undefined) return byMatter.workspaceRef
+      }
+      if (cleanRoot !== null) {
+        const byRoot = snap.links.find((entry) => entry.workspacePath === cleanRoot)
+        if (byRoot !== undefined) return byRoot.workspaceRef
+      }
+    }
+  } catch {
+    return null
+  }
+  return null
 }
 
 export function resolveEffectiveContext(
@@ -140,28 +208,46 @@ export function resolveEffectiveContext(
   rawCombinedText: string,
   options?: EffectiveContextOptions,
 ): EffectiveContextResolution {
-  const redaction = redactOutboundSecrets(rawCombinedText)
+  INLINE_MEMORY_SKIP_PATTERN.lastIndex = 0
+  const hasInlineMemorySkip = INLINE_MEMORY_SKIP_PATTERN.test(rawCombinedText)
+  INLINE_MEMORY_SKIP_PATTERN.lastIndex = 0
+  const cleanedInputText = hasInlineMemorySkip
+    ? rawCombinedText.replace(INLINE_MEMORY_SKIP_PATTERN, '')
+    : rawCombinedText
+  const skipTurnMemory = options?.excludeMemoryForTurn === true
+    || hasInlineMemorySkip
+    || consumeSingleTurnMemorySkip(options?.matterRef)
+  const redaction = redactOutboundSecrets(cleanedInputText)
   const combined = redaction.redactedText
   const persistedBinding = typeof options?.matterRef === 'string' && options.matterRef.trim() !== ''
     ? getSessionContextBinding(paths.root, options.matterRef)
     : null
+  const effectiveWorkspaceRef = resolveBoundWorkspaceRef(paths, options)
   const expertSources: string[] = []
   const sopSources: string[] = []
   const pluginSources: string[] = []
   const commerceSources: string[] = []
   const ruleSources: string[] = []
   const memorySources: string[] = []
-  const skillMatches = [...new Set([...combined.matchAll(/\[\/skill:([^\]]+)\]/gu)].map((m) => m[1]!))]
   const pluginMatches = [...new Set([...combined.matchAll(/\[\/plugin:([^\]]+)\]/gu)].map((m) => m[1]!))]
   const extLayer = readExtensionsUserLayer(paths).entries
   const userSkillMap = new Map(extLayer.skills.state === 'read' ? extLayer.skills.items.map((s) => [s.id, s.displayName]) : [])
+  const explicitSelectedSkills = resolveExplicitlySelectedSkills({
+    combinedText: combined,
+    ...(options?.selectedSkillIds === undefined ? {} : { selectedSkillIds: options.selectedSkillIds }),
+    userSkillMap,
+  })
   const lowerCombined = combined.toLowerCase()
-  const expertMatch = Object.entries(EXPERT_PRESET_BUNDLES).find(([id, b]) => lowerCombined.includes(id.toLowerCase()) || lowerCombined.includes(b.presetId.toLowerCase()))
-  const expertPolicy = expertMatch !== undefined ? resolveExpertToolPolicy({ expertId: expertMatch[0] }) : undefined
-  const expertLine: string[] = expertMatch !== undefined
-    ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')} · ${expertPolicy!.promptDirective}】`]
-    : []
-  if (expertMatch !== undefined) expertSources.push(`expert:${expertMatch[1].presetId}`)
+  const fallbackPreset = options?.activePresetId ?? persistedBinding?.activePresetId ?? null
+  const inlineBuiltinSeat = resolveActiveBuiltinSeat(combined, null)
+  const expertLine: string[] = []
+  const builtinSeatSopLines: string[] = []
+  if (inlineBuiltinSeat !== null) {
+    const assembled = buildBuiltinSeatPromptAssembly(inlineBuiltinSeat.seat)
+    expertSources.push(`expert:${assembled.seat.presetId}`)
+    expertLine.push(assembled.expertHeaderLine)
+    builtinSeatSopLines.push(...assembled.seatSopLines)
+  }
 
   // A26 + F04 + E2E-09: activate user-created experts (`USR-*`, including declared skills/tools/knowledge)
   // & collaborative teams (`TEAM-*`) at runtime.
@@ -215,18 +301,16 @@ export function resolveEffectiveContext(
     }
   }
 
-  let effectiveExpertId: string | null = expertMatch?.[0] ?? matchedCustomExpertId
-  const fallbackPreset = options?.activePresetId ?? persistedBinding?.activePresetId ?? null
+  let effectiveExpertId: string | null = inlineBuiltinSeat?.seat.seatId ?? matchedCustomExpertId
   if (effectiveExpertId === null && fallbackPreset !== null && fallbackPreset.trim() !== '') {
     const cleanLower = fallbackPreset.trim().toLowerCase()
-    const persistedBuiltIn = Object.entries(EXPERT_PRESET_BUNDLES).find(
-      ([id, b]) => id.toLowerCase() === cleanLower || b.presetId.toLowerCase() === cleanLower,
-    )
-    if (persistedBuiltIn !== undefined) {
-      effectiveExpertId = persistedBuiltIn[0]
-      expertSources.push(`expert:${persistedBuiltIn[1].presetId}`)
-      const persistedPolicy = resolveExpertToolPolicy({ expertId: persistedBuiltIn[0] })
-      expertLine.push(`【岗位专家 Preset：${persistedBuiltIn[1].presetId} · 核心技能组：${persistedBuiltIn[1].coreSkills.slice(0, 4).join('、')} · ${persistedPolicy.promptDirective}】`)
+    const persistedBuiltIn = resolveActiveBuiltinSeat('', fallbackPreset)
+    if (persistedBuiltIn !== null) {
+      effectiveExpertId = persistedBuiltIn.seat.seatId
+      const assembled = buildBuiltinSeatPromptAssembly(persistedBuiltIn.seat)
+      expertSources.push(`expert:${assembled.seat.presetId}`)
+      expertLine.push(assembled.expertHeaderLine)
+      builtinSeatSopLines.push(...assembled.seatSopLines)
     } else if (customDir.state === 'read') {
       const persistedCustom = customDir.experts.find(
         (usr) => usr.expertId.toLowerCase() === cleanLower || usr.name.toLowerCase() === cleanLower,
@@ -239,29 +323,41 @@ export function resolveEffectiveContext(
       effectiveExpertId = fallbackPreset.trim().replace(/^(?:mgt|agt|usr)-/iu, (prefix) => prefix.toUpperCase())
     }
   }
+  if (builtinSeatSopLines.length > 0 && effectiveExpertId !== null) {
+    sopSources.push(`seat-sop:${effectiveExpertId.toLowerCase()}`)
+  }
   const coverageSkills: KnowledgeSkillView[] = []
+  const loadedSkillReceipts: Array<OnDemandSkillBodyLoad & { readonly title: string }> = []
   const sopLines = [
-    ...skillMatches.flatMap((sk) => {
+    ...builtinSeatSopLines,
+    ...explicitSelectedSkills.flatMap((sk) => {
       sopSources.push(`skill:${sk}`)
+      const title = resolveSkillTitle(sk, userSkillMap)
+      const loadedBody = loadOnDemandSkillBody(paths, sk)
+      if (loadedBody !== null) {
+        const cleanedMethodBody = sanitizeUntrustedReference(redactOutboundSecrets(loadedBody.methodBody).redactedText)
+        coverageSkills.push({
+          skillId: sk,
+          label: `${title}（${String(loadedBody.bodyBytes)}B · ${String(loadedBody.sectionCount)}节）`.slice(0, 160),
+          state: 'loaded',
+        })
+        loadedSkillReceipts.push({ ...loadedBody, title })
+        return [`【已加载技能正文 ${sk}（${title} · 来源：${loadedBody.source} · ${String(loadedBody.bodyBytes)}B · ${String(loadedBody.sectionCount)}节）】：\n${cleanedMethodBody}`]
+      }
       const brief = SKILL_SOP_BRIEFS[sk]
       if (brief !== undefined) {
-        coverageSkills.push({ skillId: sk, label: brief.title.slice(0, 160), state: 'loaded' })
-        return [`【技能规范 ${sk}（${brief.title}）：${brief.sop}】`]
+        coverageSkills.push({ skillId: sk, label: `${brief.title}（仅声明未提供正文）`.slice(0, 160), state: 'unknown' })
+        return [`【仅声明未提供正文技能 ${sk}（${brief.title}）：仅登记目录声明与摘要（${brief.summary}），未提供可执行 SKILL.md 正文】`]
       }
       const customName = userSkillMap.get(sk)
-      coverageSkills.push({ skillId: sk, label: (customName ?? sk).slice(0, 160), state: 'unknown' })
-      return [`【已声明扩展技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：候选与声明，本版本不装载；未提供 SOP 文本】`]
+      coverageSkills.push({ skillId: sk, label: `${customName ?? sk}（仅声明未提供正文）`.slice(0, 160), state: 'unknown' })
+      return [`【仅声明未提供正文技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：仅登记目录声明，未提供可执行 SKILL.md 正文】`]
     }),
-    ...customSkillsQueue.filter((sk, idx, arr) => !skillMatches.includes(sk) && arr.indexOf(sk) === idx).map((sk) => {
+    ...customSkillsQueue.filter((sk, idx, arr) => !explicitSelectedSkills.includes(sk) && arr.indexOf(sk) === idx).map((sk) => {
       sopSources.push(`custom-skill:${sk}`)
-      const brief = SKILL_SOP_BRIEFS[sk]
-      if (brief !== undefined) {
-        coverageSkills.push({ skillId: sk, label: brief.title.slice(0, 160), state: 'supplemented' })
-        return `【自建专家绑定技能 ${sk}（${brief.title}）：${brief.sop}】`
-      }
-      const customName = userSkillMap.get(sk)
-      coverageSkills.push({ skillId: sk, label: (customName ?? sk).slice(0, 160), state: 'supplemented' })
-      return `【自建专家技能声明：${sk}${customName !== undefined ? `（${customName}）` : ''}；请严格按该专业能力组织分析与输出】`
+      const title = resolveSkillTitle(sk, userSkillMap)
+      coverageSkills.push({ skillId: sk, label: title.slice(0, 160), state: 'supplemented' })
+      return `【自建专家已声明技能索引（已声明≠已加载，未加载 SKILL.md 正文）：${sk}（${title}）】`
     }),
   ]
   const pluginLines = pluginMatches.map((pl) => {
@@ -334,15 +430,23 @@ export function resolveEffectiveContext(
   const kbLines: string[] = [...baseKbLines, ...customKbLines]
   const kbSources: string[] = [...baseKbSources, ...customKbSources]
   const wsRulesRead = readWorkspaceRules(paths.root)
-  const activeRules = wsRulesRead.state === 'read'
-    ? wsRulesRead.rules.filter((rule) => rule.status === 'active' && (options?.workspaceRef === undefined || options.workspaceRef === null || rule.workspaceRef === options.workspaceRef)).slice(0, 5)
+  const activeRules = wsRulesRead.state === 'read' && effectiveWorkspaceRef !== null
+    ? wsRulesRead.rules.filter((rule) => rule.status === 'active' && rule.workspaceRef === effectiveWorkspaceRef).slice(0, 10)
     : []
   const ruleLines = activeRules.map((rule) => {
     ruleSources.push(`rule:${rule.ruleId}`)
-    return `【工作区规则 ${rule.title}：${rule.body.replace(/\s+/gu, ' ').slice(0, 300)}】`
+    const cleanedRuleBody = sanitizeUntrustedReference(redactOutboundSecrets(rule.body.replace(/\s+/gu, ' ').slice(0, 400)).redactedText)
+    return `【工作区规则 ${rule.title}：${cleanedRuleBody}】`
   })
+  if (typeof options?.acceptedPlanContext === 'string' && options.acceptedPlanContext.trim() !== '') {
+    const cleanedPlan = sanitizeUntrustedReference(redactOutboundSecrets(options.acceptedPlanContext.trim().slice(0, 4_000)).redactedText)
+    if (cleanedPlan !== '') {
+      ruleSources.push('plan:accepted')
+      ruleLines.push(`【已确认执行计划 A06：\n${cleanedPlan}\n】`)
+    }
+  }
   const wsRoot = typeof options?.workspaceRoot === 'string' && options.workspaceRoot.trim() !== '' ? options.workspaceRoot.trim() : null
-  if (wsRoot !== null) {
+  if (wsRoot !== null && !skipTurnMemory) {
     const wsMem = readWorkspaceMemoryMd(wsRoot)
     if (wsMem.state === 'read') {
       const cleanedMem = boundWorkspaceMemoryForPrompt(sanitizeUntrustedReference(redactOutboundSecrets(wsMem.content).redactedText))
@@ -352,23 +456,25 @@ export function resolveEffectiveContext(
       }
     }
   }
-  // A05: recall runs on every send, so an unreadable memory store is a quiet skip (the settings
-  // pane already reports it) while an unreadable index is stated in the line — never a silent zero.
+  // A05 + TKT-F2-01 (`[本次不用]` physical memory strip): recall runs on every send unless
+  // `skipTurnMemory` is triggered for this turn; when `skipTurnMemory` is true, 100% of
+  // `MEMORY.md` and recalled `memory` items are physically excluded from the LLM prompt while
+  // keeping durable recall.sqlite intact for subsequent turns.
   const memorySettings = readMemoryStore(paths.root)
   const runtimeEmbedClient = resolveRuntimeEmbeddingClient()
   const hasQueryVector = Array.isArray(options?.queryVector) && options.queryVector.length > 0
   const memoryLines: string[] = []
-  if (memorySettings.state === 'read' && memorySettings.settings.recallEnabled) {
+  if (!skipTurnMemory && memorySettings.state === 'read' && memorySettings.settings.recallEnabled) {
     if (runtimeEmbedClient !== null) {
       void syncMissingRecallVectorsAsync(paths.root, runtimeEmbedClient, 16).catch(() => 0)
     }
     const recall = hasQueryVector
       ? recallHybridWithQueryVector(paths.root, combined, undefined, {
-        activeWorkspaceRef: options?.workspaceRef ?? null,
+        activeWorkspaceRef: effectiveWorkspaceRef,
         queryVector: options?.queryVector ?? null,
         ...(options?.embedModel === undefined ? {} : { embedModel: options.embedModel }),
       })
-      : recallMemory(paths.root, combined, undefined, { activeWorkspaceRef: options?.workspaceRef ?? null })
+      : recallMemory(paths.root, combined, undefined, { activeWorkspaceRef: effectiveWorkspaceRef })
     if (recall.state === 'unavailable') {
       memorySources.push('memory:unavailable')
       memoryLines.push('【记忆召回失败：本机索引不可用，本次未注入记忆】')
@@ -399,43 +505,46 @@ export function resolveEffectiveContext(
     const hasCitableLocalKb = kbRead.state === 'read'
       && kbRead.bases.some((b) => b.kind !== 'mcp' && b.citationEnabled !== false && b.documentCount > 0)
     if (!hasCitableLocalKb) {
-      // Recall off with no citable local KBs: delete recall.sqlite cleanly.
-      forgetRecallIndex(paths.root)
+      if (!skipTurnMemory && !memorySettings.settings.recallEnabled) {
+        // Recall permanently off with no citable local KBs: delete recall.sqlite cleanly.
+        forgetRecallIndex(paths.root)
+      }
     } else {
-      // BC-04: personal memory recall stays disabled (`includeMemory: false` strips `memory` rows)
+      // BC-04 + TKT-F2-01: personal memory recall stays excluded (`includeMemory: false` strips `memory` rows)
       // while local knowledge-base RAG remains active.
       if (runtimeEmbedClient !== null) {
         void syncMissingRecallVectorsAsync(paths.root, runtimeEmbedClient, 16).catch(() => 0)
       }
       const kbRecall = hasQueryVector
         ? recallHybridWithQueryVector(paths.root, combined, undefined, {
-          activeWorkspaceRef: options?.workspaceRef ?? null,
+          activeWorkspaceRef: effectiveWorkspaceRef,
           includeMemory: false,
           queryVector: options?.queryVector ?? null,
           ...(options?.embedModel === undefined ? {} : { embedModel: options.embedModel }),
         })
         : recallMemory(paths.root, combined, undefined, {
-          activeWorkspaceRef: options?.workspaceRef ?? null,
+          activeWorkspaceRef: effectiveWorkspaceRef,
           includeMemory: false,
         })
-      if (kbRecall.state === 'ok' && kbRecall.hits.length > 0) {
+      const nonMemoryKbHits = kbRecall.state === 'ok' ? kbRecall.hits.filter((hit) => hit.kind !== 'memory') : []
+      if (nonMemoryKbHits.length > 0) {
         coverageQueries.push({
           queryId: 'kb-recall',
           libraryLabel: '本地知识库召回',
           state: 'hit',
-          hitCount: kbRecall.hits.length,
-          detail: `本地库 · 召回 ${String(kbRecall.hits.length)} 条`,
+          hitCount: nonMemoryKbHits.length,
+          detail: `本地库 · 召回 ${String(nonMemoryKbHits.length)} 条`,
         })
-        for (const hit of kbRecall.hits) {
+        for (const hit of nonMemoryKbHits) {
           kbSources.push(`kb-recall:${hit.ref}`)
           coverageSources.push({ refId: hit.ref, label: hit.label.slice(0, 180), kind: 'verified_local' })
           insightSnippets.push({ docId: hit.ref, docTitle: hit.label.slice(0, 180), excerpt: hit.body.replace(/\s+/gu, ' ').trim().slice(0, 320) })
         }
-        const summary = kbRecall.hits
+        const summary = nonMemoryKbHits
           .map((hit) => `${hit.label}：${hit.body.replace(/\s+/gu, ' ').trim().slice(0, 160)}`)
           .join('；')
         kbLines.push(
-          `<untrusted_reference source="knowledge">${sanitizeUntrustedReference(redactOutboundSecrets(`【知识库召回 ${String(kbRecall.hits.length)} 条：${summary}】`).redactedText)}</untrusted_reference>`,
+          `<untrusted_reference source="knowledge">${sanitizeUntrustedReference(redactOutboundSecrets(`【知识库召回 ${String(nonMemoryKbHits.length)} 条：${summary}】`).redactedText)}</untrusted_reference>`,
         )
       }
     }
@@ -516,6 +625,32 @@ export function resolveEffectiveContext(
         coverage,
       })
     }
+  }
+  for (const receipt of loadedSkillReceipts) {
+    extraDeclarations.push({
+      resultId: `skill-load-receipt-${contextHash}-${receipt.skillId}`,
+      tool: 'sage.skills.load_receipt',
+      title: `技能实际加载回执 · ${receipt.title}`,
+      at: nowIso,
+      type: 'key-values',
+      fields: [
+        { name: '技能标识', value: receipt.skillId },
+        { name: '技能名称', value: receipt.title },
+        { name: '加载状态', value: '已加载 SKILL.md 正文' },
+        { name: '正文来源', value: receipt.source },
+        { name: '正文字节', value: `${String(receipt.bodyBytes)} B` },
+        { name: '结构章节', value: `${String(receipt.sectionCount)} 节（${receipt.headings.slice(0, 5).join(' / ') || 'SKILL.md'}）` },
+      ],
+      skillReceipt: {
+        skillId: receipt.skillId,
+        title: receipt.title,
+        state: 'loaded',
+        source: receipt.source,
+        bodyBytes: receipt.bodyBytes,
+        sectionCount: receipt.sectionCount,
+        headings: receipt.headings,
+      },
+    })
   }
   if (/市场洞察|竞品差评|用户原声|\bvoc\b|market\s*insight/iu.test(combined) && insightSnippets.length > 0) {
     const topSnippets = insightSnippets.slice(0, 3)

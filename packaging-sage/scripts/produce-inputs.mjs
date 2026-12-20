@@ -296,6 +296,24 @@ async function produce() {
     for (const name of readdirSync(join(shellRoot, 'publications'))) {
       copyRegularFile(join(shellRoot, 'publications', name), join(appRuntime, 'publications', name))
     }
+    // TKT-F2-01 (ADR-0699): stage the 94 audited clean-room builtin SKILL.md bodies as a JSON
+    // publication inside appRuntime/config/ so packaged Sage.app materializes `$SAGE_ROOT/harness/skills/`
+    // offline at Host boot without carrying raw .md development artifacts in app-runtime.
+    const pilotSkillsRoot = directory(join(repoRoot, 'assets', 'experts', 'pilot-skills'), 'builtin pilot skills root')
+    const builtinPilotSkills = {}
+    for (const entry of readdirSync(pilotSkillsRoot, { withFileTypes: true }).filter(item => item.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+      const skillMdPath = join(pilotSkillsRoot, entry.name, 'SKILL.md')
+      if (!existsSync(skillMdPath)) continue
+      regularFile(skillMdPath, `builtin pilot skill ${entry.name}`)
+      builtinPilotSkills[entry.name] = readFileSync(skillMdPath, 'utf8')
+    }
+    if (Object.keys(builtinPilotSkills).length === 0) {
+      throw new Error('builtin pilot skills catalog is empty; expected audited SKILL.md bodies under assets/experts/pilot-skills')
+    }
+    writeJsonAtomic(join(appRuntime, 'config', 'builtin-pilot-skills.json'), {
+      schemaVersion: 'sage.builtin-pilot-skills.v1',
+      skills: builtinPilotSkills,
+    })
     // PM10 (ADR-0534): packaged plugin installs resolve dependencies through the pinned
     // pnpm dist bundled at `pnpm-runtime/` — the main process runs `bin/pnpm.mjs` under
     // ELECTRON_RUN_AS_NODE, so the whole package (bin + dist) must ship verbatim.

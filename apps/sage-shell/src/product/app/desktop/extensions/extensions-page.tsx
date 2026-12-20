@@ -128,11 +128,40 @@ export function ExtensionsPage(props: ExtensionsPageProps = {}): ReactNode {
   const hasPluginProjection = pluginProjection !== null
   useEffect(() => {
     if (initialPluginId == null || pluginProjection === null) return
-    const target = [...pluginProjection.preinstalled, ...pluginProjection.community]
+    const target = [...pluginProjection.preinstalled, ...pluginProjection.community, ...(pluginProjection.uninstalled ?? [])]
       .find((p) => p.id === initialPluginId || p.packageName === initialPluginId)
     if (target !== undefined) setDetail({ kind: 'plugin', plugin: target })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open once projection resolves
   }, [initialPluginId, hasPluginProjection])
+  useEffect(() => {
+    if (pluginProjection === null) return
+    setDetail((prev) => {
+      if (prev === null || prev.kind !== 'plugin') return prev
+      const next = [...pluginProjection.preinstalled, ...pluginProjection.community, ...(pluginProjection.uninstalled ?? [])]
+        .find((p) => p.id === prev.plugin.id || p.packageName === prev.plugin.packageName)
+      if (next === undefined) return prev
+      return next.lifecycleState === prev.plugin.lifecycleState && next.runtimeDetail === prev.plugin.runtimeDetail
+        ? prev
+        : { kind: 'plugin', plugin: next }
+    })
+  }, [pluginProjection])
+  useEffect(() => {
+    if (effectiveRead === null) return
+    setLocalItems((prev) => {
+      const skillsCat = effectiveRead.categories.skills
+      const connectorsCat = effectiveRead.categories.connectors
+      const nextSkills = skillsCat.state === 'read'
+        ? prev.技能.filter((item) => skillsCat.items.some((b) => b.id === item.id))
+        : prev.技能
+      const nextConnectors = connectorsCat.state === 'read'
+        ? prev.连接器.filter((item) => connectorsCat.items.some((b) => b.id === item.id))
+        : prev.连接器
+      if (nextSkills.length === prev.技能.length && nextConnectors.length === prev.连接器.length) return prev
+      const next = { ...prev, 技能: nextSkills, 连接器: nextConnectors }
+      writeSessionWindowBag({ sageLocalExtensions: next })
+      return next
+    })
+  }, [effectiveRead])
 
   const pluginsCount = pluginProjection !== null
     ? pluginProjection.totalCount
@@ -143,8 +172,7 @@ export function ExtensionsPage(props: ExtensionsPageProps = {}): ReactNode {
     const locals = localItems[label]
     const preset = label === '技能' ? presetSkillCatalog().total : label === '连接器' ? Object.keys(BUILTIN_MCP_TOOL_SCHEMAS).length : 0
     if (cat?.state === 'read') {
-      const extra = locals.filter((l) => !cat.items.some((b) => b.id === l.id)).length
-      return String((cat.count ?? cat.items.length) + extra + preset)
+      return String((cat.count ?? cat.items.length) + preset)
     }
     if (locals.length > 0 || preset > 0) return String(locals.length + preset)
     return '—'

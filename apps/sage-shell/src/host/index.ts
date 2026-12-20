@@ -52,6 +52,7 @@ import { installSageFsGuard } from './sage-fs.js'
 import { installSageSubprocessGuard } from './sage-subprocess.js'
 import { ROOT_CONFIG_CONTENT, SHELL_LABEL, composeShellPatches, rootConfigPath } from './composition.js'
 import { installLazyExpertPresets } from './lazy-expert-presets.js'
+import { materializeBuiltinPilotSkills } from './builtin-skills-materializer.js'
 import { extractHardenedMcpRows, installHardenedMcpConnectors, type HardenedMcpHostContext } from './hardened-mcp-connectors.js'
 import { observeRuntimeEffective } from './runtime-effective.js'
 import type { FetchHandler } from './handler.js'
@@ -172,6 +173,10 @@ export async function runShellHost(input: {
   // BR-63: canonicalize once — Seatbelt matches physical paths, and a root that cannot
   // be resolved fails the boot rather than silently narrowing the read-deny set.
   const sandboxProtectedRoots = [realpathSync(input.sageRoot)]
+  // TKT-F2-01 (ADR-0699): idempotently materialize the 94 clean-room builtin SKILL.md bundles
+  // into <DSH_HOME>/skills/<skillId>/SKILL.md ($SAGE_ROOT/harness/skills/) prior to Cordis mount,
+  // without clobbering user-created custom skills.
+  materializeBuiltinPilotSkills({ harnessHome: input.home })
   let current: Context | undefined
   let loaderSettled = false
   let runtimeInvalidationArmed = false

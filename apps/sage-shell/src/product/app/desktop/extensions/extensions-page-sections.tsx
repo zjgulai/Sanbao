@@ -294,9 +294,12 @@ export function ExtensionsInstalledTabBody({
         {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
         {activeCategory?.state === 'read' || localItemsForKind.length > 0
           ? (() => {
-            const baseItems = activeCategory?.state === 'read' ? activeCategory.items : []
-            const merged = [...baseItems, ...localItemsForKind.filter((c) => !baseItems.some((b) => b.id === c.id))]
-              .map((entry) => ({ entry, removable: localItemsForKind.some((l) => l.id === entry.id) }))
+            const storeAuthoritative = activeCategory?.state === 'read'
+            const baseItems = storeAuthoritative ? activeCategory.items : localItemsForKind
+            const merged = baseItems.map((entry) => ({
+              entry,
+              removable: entry.origin === 'user' || entry.origin === 'local-upload',
+            }))
             const q = query.trim().toLowerCase()
             const visibleCount = merged.filter(({ entry }) => q === '' || entry.displayName.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q)).length
             return visibleCount === 0

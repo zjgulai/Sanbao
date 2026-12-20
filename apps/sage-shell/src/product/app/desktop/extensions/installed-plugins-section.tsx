@@ -26,10 +26,13 @@ import { ExtensionCard } from './extension-items.js'
  *  uninstall are destructive enough to arm a second click before they fire. */
 export type PluginLifecycleAction = 'toggle' | 'check-update' | 'update' | 'uninstall'
 
-const LIFECYCLE_LABEL: Readonly<Record<PluginLifecycleState, string>> = {
-  active: '运行中',
+export const LIFECYCLE_LABEL: Readonly<Record<PluginLifecycleState, string>> = {
+  active: '已启用',
   'builtin-ready': '内置就绪',
   'installed-pending-restart': '已安装 · 重启后生效',
+  'disabled-pending-restart': '待重启生效',
+  'uninstalled-pending-restart': '待重启生效',
+  uninstalled: '已卸载',
   installing: '安装中',
   disabled: '已停用',
   error: '安装失败',
@@ -163,19 +166,23 @@ export function InstalledPluginDetail({
           ? <button type="button" className="plugin-uninstall-locked" disabled
               title="随内核集成，不可卸载"
               aria-label={`${displayName} 随内核集成，不可卸载`}>随内核集成 · 不可卸载</button>
-          : actionable
-            ? <div className="market-card-actions" role="group" aria-label="扩展包生命周期操作">
-              <button type="button" className="text-button" disabled={actionBusy}
-                onClick={() => fire('toggle')}>{plugin.lifecycleState === 'disabled' ? '启用' : '停用'}</button>
-              <button type="button" className="text-button" disabled={actionBusy}
-                onClick={() => fire('check-update')}>检查更新</button>
-              <button type="button" className="text-button" disabled={actionBusy}
-                onClick={() => fire('update')}>{armed === 'update' ? '确认更新' : '更新'}</button>
-              <button type="button" className="text-button" disabled={actionBusy}
-                aria-label={armed === 'uninstall' ? '查看卸载影响面' : '卸载'}
-                onClick={() => fire('uninstall')}>{armed === 'uninstall' ? '查看影响面' : '卸载'}</button>
-            </div>
-            : <p className="page-note">当前安装清单没有提供可执行的生命周期入口。</p>}
+          : plugin.lifecycleState === 'uninstalled' || plugin.lifecycleState === 'uninstalled-pending-restart'
+            ? <p className="page-note" role="status" data-plugin-uninstalled={plugin.lifecycleState}>
+                {plugin.lifecycleState === 'uninstalled' ? '该扩展包已卸载。' : '该扩展包已卸载，待重启生效。'}
+              </p>
+            : actionable
+              ? <div className="market-card-actions" role="group" aria-label="扩展包生命周期操作">
+                <button type="button" className="text-button" disabled={actionBusy}
+                  onClick={() => fire('toggle')}>{(plugin.lifecycleState === 'disabled' || plugin.lifecycleState === 'disabled-pending-restart') ? '启用' : '停用'}</button>
+                <button type="button" className="text-button" disabled={actionBusy}
+                  onClick={() => fire('check-update')}>检查更新</button>
+                <button type="button" className="text-button" disabled={actionBusy}
+                  onClick={() => fire('update')}>{armed === 'update' ? '确认更新' : '更新'}</button>
+                <button type="button" className="text-button" disabled={actionBusy}
+                  aria-label={armed === 'uninstall' ? '查看卸载影响面' : '卸载'}
+                  onClick={() => fire('uninstall')}>{armed === 'uninstall' ? '查看影响面' : '卸载'}</button>
+              </div>
+              : <p className="page-note">当前安装清单没有提供可执行的生命周期入口。</p>}
         {armed === 'uninstall' && !plugin.readOnly
           ? <div className="plugin-uninstall-impact" role="region" aria-label="卸载影响面" data-m5-screen="a16b">
             <h3>{`停用并卸载「${displayName}」？`}</h3>
@@ -230,6 +237,7 @@ export function InstalledPluginsSection({ projection, query, onOpen, onOpenMarke
 }): ReactNode {
   const preinstalled = projection.preinstalled.filter((item) => matchesQuery(item, query))
   const community = projection.community.filter((item) => matchesQuery(item, query))
+  const uninstalled = (projection.uninstalled ?? []).filter((item) => matchesQuery(item, query))
 
   return <>
     <section className="preset-skills" aria-label="预装与官方插件">
@@ -290,6 +298,11 @@ export function InstalledPluginsSection({ projection, query, onOpen, onOpenMarke
             ? '当前筛选条件下没有匹配的已安装扩展。'
             : '尚未安装第三方扩展包；在「市场」官方目录完成安装后会立即显示在这里。'}
         </p>}
+      {uninstalled.length > 0
+        ? <p className="page-note" role="status" data-uninstalled-plugins="true">
+            {`本次会话已卸载：${uninstalled.map((item) => `${normalizeExtensionDisplayName(item.id, item.displayName)}（${LIFECYCLE_LABEL[item.lifecycleState]}）`).join('、')}`}
+          </p>
+        : null}
     </section>
   </>
 }
