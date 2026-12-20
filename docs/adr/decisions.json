@@ -27572,6 +27572,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0694",
+      "title": "ADR-0694 · Wave M3：17 张 `DS1-*` 多计费主体与云端 Store 连接韧性全量复刻",
+      "status": "accepted（2026-12-20）",
+      "date": "2026-12-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Place pure multi-billing account state machine and granular quoteBlockReason normalization in src/domain/billing-account-state.ts and wire through desktop-store-client.ts, store-run-client.ts, and client.ts without adding any new route.",
+          "constraints": [
+            "keep 106 route authority matrix denominator unchanged and zero reverse main->desktop imports",
+            "keep 2026-11-26 billing-accounts JSON manifests byte-identical"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Implement all 17 DS1-* views via ui/styles-v2-ds1.ts, settings/billing-account-modals.tsx, and extensions/store-resilience-views.tsx with solid opacity:1 disabled states and zero infinite CSS @keyframes animations.",
+          "constraints": [
+            "keep sage-idle-render productFrames = 0 and all desktop/ files < 800 lines",
+            "render 登记需求 (never 使用) on coming-soon workflow cards"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Mount 17 dedicated Web Harness scenarios in harness-scenario-presets-m3.ts, bind 1:1 in stitch-v2-screens.ts and coverage map, and calibrate Wave M1 desktop-bundle.js tight threshold to <= 3,180,000 bytes.",
+          "constraints": [
+            "keep desktop-bundle.js <= 3,180,000 bytes (below 3.60 MB hard cap)"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -183,7 +183,7 @@ describe('desktop store main transport', () => {
       .toEqual({ state: 'read', data: { ...baseQuote, blocked: false } })
     const blocked = clientWith(accountsThen(Response.json({ quote: { ...baseQuote, blocked: 'INSUFFICIENT_CREDITS' } })))
     expect(await blocked.client.act({ action: 'store-quote', productRef: 'amazon-ref', days: 90 }))
-      .toEqual({ state: 'read', data: { ...baseQuote, blocked: true } })
+      .toEqual({ state: 'read', data: { ...baseQuote, blocked: true, block_reason: 'personal_balance_insufficient' } })
   })
 
   it('still refuses a quote without the blocked field', async () => {
