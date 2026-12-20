@@ -37,3 +37,11 @@ adr: ADR-0697
 - `ADR-0692..0697` 与 `docs/plans/2026-12-19-sageos-app-v2-mece-6wave-master-plan.md` 口径完全统一，无悬空链接、无本机绝对路径、无虚构读数。
 - 冻结清单 `2026-11-26-billing-accounts-*.json`、`packaging-sage/product.json`、`apps/sage-shell/DESIGN.md`、`src/main/index.ts` 与 `106` 路由分母零变更，且未执行 `git push`。
 - 后续待 `verifier` 合并执行 `wave-m6-v2-148-grand-slam-matrix.spec.ts`、`pnpm run test:gate`、`pnpm run gate:strict` 及 `--lock-offline` 离线众测包导出后，在终局回执中回填精确测试计数与压缩包 SHA-256。
+
+## Wave M6.1 补遗：148/148 零借壳真态映射与五大地标实测
+
+- 契约与实现（分支 `feat/m6-1-true-148-screen-state-and-landmark-parity`，基线 `a35ac6d39`）：
+  1. `docs/specs/stitch-27-app125-coverage-map.json` 与 `apps/sage-shell/src/web-harness/stitch-v2-screen-states.ts` 实现 `148/148` 唯一 `(scenario, page, theme, colorMode, scale, viewport)` 元组（`0` 借壳占位，`146` 套剧本，`01b`/`A01b` 解耦，`A16` 归位 `扩展`，`A04`/`98-S5`/`101` 锁定 `1024×900`，`104–110` 锁定 `800×900`）；`HarnessOnionSkinControls` 下拉选择 `refScreen` 时自动同步全部 6 项状态字段。
+  2. 真实产品组件精修：`01` 登录卡 `420px/14px` 与 `Sage v0.2.11` 落款、`01b` 安全门控 `560px/14px`、`02` 首次引导 `680px/14px`、`83` 四态 `StatePanel` 卡片、`26` 全局搜索 `680px`、`56` 自动化弹窗 `580px` 内部滚动、`A09` 申诉弹窗 `460px`、`65` 加购弹窗 `460px`、`82` 确认弹窗 `460px`、`A10a` 侧聊抽屉 `400px` 贴右；同步清除 `A04b` 斜杠菜单 `A3:Harness`（主命令改为 `/selfcheck`，兼容旧 `/harness`）与 `task-templates-modal.tsx` 最后 6 处幽灵人名，并修复 `T05` `writeSessionWindowBag` `x-large` 保持。
+  3. `wave-m1` 包体积基线由 M1 快照 `3,159,509` B 校准至 `<= 3,180,000` B（实编文件 `3,162,858` B，bundle `3,151,470` B，仍低于 `3.60 MB` 硬顶约 `437 KB`）。
+- 实测读数（`671228ae8`）：`wave-m1` `4/4`、`wave-m6` `4/4`（`coverage=148/148 pngRoutes=148/148 matrix=120/120 disabledChecked=1 presets=146/146`；`M61_LANDMARK_SUMMARY total=148/148 noSidebar=4/4 drawers=19/19 modals=10/10 dark=16/16 themeRadius=10/10 settings=23/23`）。终审 4 门禁与重打包离线众测包将在本补遗提交后由 `m61-verifier` 实跑盖章。
