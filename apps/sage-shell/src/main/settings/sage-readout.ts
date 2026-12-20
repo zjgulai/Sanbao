@@ -14,9 +14,22 @@
  *   the pin — and never a value the renderer supplied.
  */
 import type { AppUpdaterStatus, ReadoutBuildStamp, ReadoutDiagnostics, ReadoutPlugins, ReadoutVisibility } from '../../appservice/contracts.js'
+import { readFileSync } from 'node:fs'
 import type { RuntimeInventoryResult } from '../runtime/runtime-inventory-provider.js'
 import { isInventoryObservationCurrent } from '../runtime/runtime-inventory-currency.js'
 import { readArtifactBuildStamp } from '../shell/build-stamp.js'
+import { readRuntimeCapabilities } from '../runtime/runtime-capabilities-store.js'
+import { readEmbeddingConfigView } from '../knowledge/embedding-config-store.js'
+import type { SealedCredentialStore } from '../authority/sealed-credential-store.js'
+import { loadOrganizationPolicy } from '../authority/organization-policy.js'
+import { readKnowledgeBases } from '../knowledge/knowledge-store.js'
+import { resolveAllExpertKnowledgeBindings } from '../knowledge/expert-kb-bindings.js'
+import { readCollaboration } from '../../persistence/collaboration-store.js'
+import { readQoderDomainStoreCounts } from '../commerce/commerce-session-bridge.js'
+import { buildM4DiagnosticsExtras } from './desktop-security-guards.js'
+import type { ShellHostRuntimeSnapshot } from '../runtime/host-process.js'
+import type { SagePaths } from '../../profile/paths.js'
+import type { SageMatterViewState } from '../../product/view-state.js'
 
 const SHORT_DIGEST_LENGTH = 12
 
@@ -129,5 +142,65 @@ export function classifyDiagnostics(input: DiagnosticsInput): ReadoutDiagnostics
     ...(input.rootSealSummary === undefined ? {} : { rootSealSummary: input.rootSealSummary }),
     ...(input.orgPolicySummary === undefined ? {} : { orgPolicySummary: input.orgPolicySummary }),
     ...(input.c07AuditRows === undefined ? {} : { c07AuditRows: input.c07AuditRows }),
+  }
+}
+
+/** Wave F1 (ADR-0698): hoisted `runtimeCapabilities` and `readout` builders extracted from `main/index.ts`. */
+export function createMainReadoutAndCapabilitiesPorts<TRepoWiki extends readonly unknown[]>(input: {
+  readonly paths: SagePaths
+  readonly sealedStore: SealedCredentialStore
+  readonly activePolicyPath: string
+  readonly readHostSnapshot: () => ShellHostRuntimeSnapshot
+  readonly readInventoryReadiness: () => { readonly state: 'pending' | 'settled'; readonly result?: RuntimeInventoryResult }
+  readonly readMobileBridgeStatus: () => { readonly running: boolean; readonly url: string | null; readonly lanEnabled?: boolean; readonly qrSvg?: string | null }
+  readonly readRepoWikiProjects: () => TRepoWiki
+  readonly fixtureProjection?: () => SageMatterViewState
+  readonly appVersion: () => string
+  readonly updaterStatus: () => AppUpdaterStatus
+  readonly keychainAvailable: () => boolean
+  readonly biometricSupported: () => boolean
+}) {
+  return {
+    runtimeCapabilities: () => {
+      const caps = readRuntimeCapabilities(input.paths.root)
+      const bridge = input.readMobileBridgeStatus()
+      return {
+        state: 'read' as const,
+        sandboxMode: caps.sandboxMode,
+        agentTeamEnabled: caps.agentTeamEnabled,
+        worktreeIsolationEnabled: caps.worktreeIsolationEnabled,
+        sessionSearchEnabled: caps.sessionSearchEnabled,
+        commerceOperatorsMcpEnabled: caps.commerceOperatorsMcpEnabled,
+        knowledgeRecallMcpEnabled: caps.knowledgeRecallMcpEnabled,
+        companionBrowserEnabled: caps.companionBrowserEnabled,
+        pairingCode: caps.mobilePairing.pairingCode,
+        pairingExpiresAt: caps.mobilePairing.expiresAt,
+        pairingAllowLan: caps.mobilePairing.allowLan === true,
+        pairingUrl: bridge.running ? bridge.url : null,
+        pairingLanEnabled: bridge.running && bridge.lanEnabled === true,
+        pairingQrSvg: bridge.running ? (bridge.qrSvg ?? null) : null,
+        embeddingConfig: readEmbeddingConfigView(input.paths.root, input.sealedStore),
+      }
+    },
+    readout: (context: { readonly lastCommand: { readonly code: string | null; readonly correlation: string } | null }) => {
+      const snapshot = input.readHostSnapshot()
+      const readiness = input.readInventoryReadiness()
+      const policy = loadOrganizationPolicy({ policyPath: input.activePolicyPath, readFileBytes: (path) => readFileSync(path) })
+      const knowledge = readKnowledgeBases(input.paths.root)
+      const collaboration = readCollaboration(input.paths.root)
+      const ds = readQoderDomainStoreCounts(input.paths)
+      return {
+        domainStores: { briefs: ds.briefs ?? 0, specs: ds.specs ?? 0, outcomes: ds.outcomes ?? 0, goals: ds.goals ?? 0, schedules: ds.schedules ?? 0, flowRuns: ds.flowRuns ?? 0, reviews: ds.reviews ?? 0, dreams: ds.dreams ?? 0, auditEvents: ds.auditEvents ?? 0, metricsIndicators: ds.metricsIndicators ?? 0 },
+        visibility: classifyVisibility({ policy: policy.kind === 'loaded' ? { kind: 'loaded', organizationId: policy.policy.organizationId } : { kind: policy.kind }, matterProjection: input.fixtureProjection?.() }),
+        plugins: classifyPlugins(readiness.state === 'settled' ? readiness.result : undefined, snapshot.kind === 'active' ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase } : { kind: 'unavailable' }),
+        knowledge: knowledge.state === 'read' ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: input.readRepoWikiProjects() }, expertKnowledgeBindings: resolveAllExpertKnowledgeBindings(input.paths.root, knowledge.bases) } : knowledge,
+        collaboration: collaboration.state === 'read' ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues, discussions: collaboration.discussions, workItems: collaboration.workItems } : collaboration,
+        diagnostics: classifyDiagnostics({
+          snapshot: snapshot.kind === 'active' ? { kind: 'active', harnessVersion: snapshot.harnessVersion, hostProtocolVersion: snapshot.hostProtocolVersion, activeGeneration: snapshot.activeGeneration, manifestSha256: snapshot.manifestSha256, bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration } : { kind: 'unavailable' },
+          dataRoot: input.paths.root, appVersion: input.appVersion(), lastCommand: context.lastCommand, updater: input.updaterStatus(),
+          ...buildM4DiagnosticsExtras({ rootPath: input.paths.root, keychainAvailable: input.keychainAvailable(), biometricSupported: input.biometricSupported(), manifestSha256: snapshot.kind === 'active' ? snapshot.manifestSha256 : undefined, policy }),
+        }),
+      }
+    },
   }
 }

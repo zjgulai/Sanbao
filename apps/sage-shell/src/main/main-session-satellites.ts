@@ -58,6 +58,17 @@ import { createTerminal } from './shell/terminal.js'
 import { createJobs } from './session/jobs.js'
 import { createSchedule, type ScheduleSelector } from './session/schedule.js'
 import { createMcpStore, type McpProbeRequest, type McpSaveRequest } from './extensions/mcp.js'
+import { createSessionUxWiring } from './session/session-ux-wiring.js'
+import { createSessionHistory } from './session/session-history.js'
+import { createClarifications } from './session/clarifications.js'
+import { createSessionAnchors } from './session/session-anchors.js'
+import { createMessageFlags } from './session/message-flags.js'
+import { powerSaveBlocker } from 'electron'
+import type { RootEligibility } from '../base/root-eligibility.js'
+import type { RunTelemetry } from './observability/run-telemetry.js'
+import type { SettingsStore } from './settings/settings.js'
+import type { MatterList } from './matter/matter-list.js'
+import type { MatterAdminStore } from './matter/matter-admin.js'
 import { createConnectorRegistry, type ConnectorRegistry } from './extensions/connector-registry.js'
 import { createConnectorSecretVault } from './extensions/connector-secret-vault.js'
 import type { SafeStorageCipherPort } from './authority/token-vault-persistence.js'
@@ -1085,4 +1096,118 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     pluginInstallStatus: () => pluginInstallStore.status(),
   }
   return { inputSelections, sendWithSelections, planMode, approvals, businessActions, modelQueue, terminal, jobs, schedule, feedback, searchWiring, sideChatWiring, capabilityWiring, localOperationRecovery }
+}
+
+/** Wave F1 (ADR-0698): session UX wiring, turn-adjudicated notification delivery, and per-matter
+ *  history/clarification/anchor/flag stores extracted from `main/index.ts`. */
+export function createMainSessionUxAndTurnDelivery(input: {
+  readonly paths: import('../profile/paths.js').SagePaths
+  readonly host: ShellHostProcess
+  readonly scopedMatterRef: () => string
+  readonly selectedMatterRef: () => string | undefined
+  readonly sessionChannel: SessionChannel
+  readonly pendingInputs: ReturnType<typeof createPendingInputs>
+  readonly settings: SettingsStore
+  readonly telemetry: RunTelemetry
+  readonly rootEligibility: RootEligibility
+  readonly matterList: () => Pick<MatterList, 'derive'>
+  readonly matterAdmin: () => Pick<MatterAdminStore, 'rename'>
+  readonly approvals: () => { readonly read: NonNullable<Parameters<typeof createSessionUxWiring>[0]['attention']>['readApprovals'] }
+  readonly deliverNotification: (notice: {
+    readonly category: 'taskDone' | 'needsAction'
+    readonly kind: 'task'
+    readonly title: string
+    readonly body: string
+    readonly deepLink?: { readonly matterRef: string; readonly requestId: string | null }
+  }) => void
+  readonly distillMemory: (input: { readonly matterRef: string; readonly goal: string; readonly readReply: () => Promise<string | null> }, callBridge: import('./runtime/bridge-answer.js').BridgeCaller) => Promise<unknown>
+}) {
+  const clipNoticeText = (text: string): string => (text.length > 200 ? `${text.slice(0, 200)}…` : text)
+  const clarifications = createClarifications({
+    callBridge: (endpoint, payload) => input.host.bridgeCall(endpoint, payload),
+    bindingsFile: join(input.paths.root, DATA_FILES.sessionsBindings),
+    now: () => new Date().toISOString(),
+    pending: input.pendingInputs,
+    onNewPending: (event) => {
+      input.deliverNotification({
+        category: 'needsAction',
+        kind: 'task',
+        title: '需要你补充',
+        body: clipNoticeText(event.question),
+        deepLink: { matterRef: event.matterRef, requestId: event.requestId },
+      })
+    },
+  })
+  const sessionUxWiring = createSessionUxWiring({
+    scopedMatterRef: input.scopedMatterRef,
+    sessionChannel: input.sessionChannel,
+    callBridge: (endpoint, payload) => input.host.bridgeCall(endpoint, payload),
+    scratchDir: join(input.paths.root, 'session-suggestions'),
+    readPromptSuggestionsEnabled: () => input.settings.snapshot().families.general.promptSuggestions !== false,
+    recordUsage: (matterRef, status, meta) => { input.telemetry.recordTurnEnd(matterRef, status, meta) },
+    nextId: () => randomUUID(),
+    rootEligibility: input.rootEligibility,
+    powerBlockerPort: {
+      start: (type) => powerSaveBlocker.start(type),
+      stop: (id) => powerSaveBlocker.stop(id),
+      isStarted: (id) => powerSaveBlocker.isStarted(id),
+    },
+    attention: {
+      bindingsFile: join(input.paths.root, DATA_FILES.sessionsBindings),
+      listActiveMatters: () => {
+        const list = input.matterList().derive()
+        const active = input.selectedMatterRef()
+        return list.state === 'read'
+          ? list.items.filter((i) => i.lifecycle === 'active' && i.matterRef !== null).map((i) => ({ matterRef: i.matterRef!, title: i.title, updatedAt: i.updatedAt, active: i.matterRef === active }))
+          : []
+      },
+      readApprovals: (req) => input.approvals().read(req),
+      readClarifications: (req) => clarifications.read(req),
+      now: () => new Date().toISOString(),
+    },
+    titleSync: {
+      renameSession: (req) => input.sessionChannel.rename(req),
+      renameMatter: (req) => input.matterAdmin().rename(req),
+    },
+  })
+  const sessionHistory = createSessionHistory({
+    callBridge: (endpoint, payload) => input.host.bridgeCall(endpoint, payload),
+    bindingsFile: join(input.paths.root, DATA_FILES.sessionsBindings),
+    now: () => new Date().toISOString(),
+  })
+  const sessionAnchors = createSessionAnchors({
+    callBridge: (endpoint, payload) => input.host.bridgeCall(endpoint, payload),
+    bindingsFile: join(input.paths.root, DATA_FILES.sessionsBindings),
+    now: () => new Date().toISOString(),
+  })
+  const messageFlags = createMessageFlags({
+    filePath: join(input.paths.root, DATA_FILES.sessionsMessageFlags),
+    now: () => new Date().toISOString(),
+  })
+  const deliverTurnAdjudicated = (event: { readonly matterRef: string; readonly endKind: string; readonly goal: string; readonly attemptId: string }): void => {
+    const goal = clipNoticeText(event.goal)
+    sessionUxWiring.recordAttentionTurnEnd(event.matterRef, event.endKind)
+    if (event.endKind === 'completed') {
+      void input.distillMemory({
+        matterRef: event.matterRef,
+        goal: event.goal,
+        readReply: async () => {
+          const s = await input.sessionChannel.read({ matterRef: event.matterRef })
+          return s.state === 'read' ? s.reply.text : null
+        },
+      }, (ep, pl) => input.host.bridgeCall(ep, pl)).catch(() => undefined)
+      input.deliverNotification({ category: 'taskDone', kind: 'task', title: '回复已完成', body: goal === '' ? '会话回合已完成' : goal })
+      return
+    }
+    if (event.endKind === 'aborted') return
+    const title = event.endKind === 'interrupted' ? '回合被中断' : event.endKind === 'max-tokens' ? '回复超出长度上限' : '回复失败'
+    input.deliverNotification({
+      category: 'needsAction',
+      kind: 'task',
+      title,
+      body: goal === '' ? '本次回合未完成' : goal,
+      deepLink: { matterRef: event.matterRef, requestId: null },
+    })
+  }
+  return { sessionUxWiring, sessionHistory, clarifications, sessionAnchors, messageFlags, deliverTurnAdjudicated }
 }

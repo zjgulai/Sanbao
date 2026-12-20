@@ -17,7 +17,13 @@ import type { Rectangle } from 'electron'
 import { BrowserWindow, WebContentsView, session } from 'electron'
 import { randomUUID } from 'node:crypto'
 
-import type { PreviewContainer, PreviewLoad } from '../matter/artifact-preview.js'
+import type { ArtifactPreview, PreviewContainer, PreviewLoad } from '../matter/artifact-preview.js'
+import type { ArtifactsStore } from '../matter/artifacts.js'
+import { createCompanionBrowserController } from './companion-browser.js'
+import { createExternalLinks } from './external-links.js'
+import { createMainAutoUpdater } from './auto-updater.js'
+import { readRuntimeCapabilities } from '../runtime/runtime-capabilities-store.js'
+import { requireUpdateDrainReleased } from '../main-boot-resilience.js'
 
 const PREVIEW_PARTITION = 'sage-preview'
 const PREVIEW_SCHEME = 'sage-preview://'
@@ -274,4 +280,53 @@ export function createPreviewContainer(options: { readonly window: () => Browser
     destroy,
 
   }
+}
+
+/** Wave F1 (ADR-0698): artifact preview actions, external links, companion browser, and auto-updater wiring extracted from `main/index.ts`. */
+export function createMainArtifactAndExternalWiring(input: {
+  readonly artifacts: Pick<ArtifactsStore, 'cardsFor' | 'observe' | 'recordFor'>
+  readonly artifactPreview: ArtifactPreview
+  readonly scopedMatterRef: () => string
+  readonly sageRoot: string
+  readonly getParentWindow: () => BrowserWindow | null
+  readonly openExternal: (url: string) => Promise<void>
+  readonly isPackaged: boolean
+  readonly currentVersion: string
+  readonly resourcesPath: string
+  readonly getDrainForUpdate: () => (() => Promise<unknown>) | null
+}) {
+  const artifactWiring = {
+    artifacts: () => ({ state: 'read' as const, cards: input.artifacts.cardsFor(input.scopedMatterRef()), preview: input.artifactPreview.state() }),
+    artifactsObserve: (request: { readonly matterRef: string; readonly workspaceRoot: string }) => input.artifacts.observe(request),
+    artifactOpen: async (request: { readonly artifactId: string }) => {
+      const record = input.artifacts.recordFor(request.artifactId)
+      if (record === undefined) return { state: 'refused' as const, code: 'artifact-unknown' }
+      return input.artifactPreview.open(record)
+    },
+    artifactClose: async () => input.artifactPreview.close(),
+    artifactRetry: () => input.artifactPreview.retry(),
+    artifactWindowOpen: () => input.artifactPreview.openWindow(),
+    artifactWindowClose: () => input.artifactPreview.closeWindow(),
+    artifactFullscreen: (request: { readonly on: boolean }) => input.artifactPreview.setExpanded(request.on),
+  }
+  const externalLinks = createExternalLinks({
+    openExternal: input.openExternal,
+    now: () => new Date().toISOString(),
+  })
+  const companionBrowser = createCompanionBrowserController({
+    isEnabled: () => readRuntimeCapabilities(input.sageRoot).companionBrowserEnabled,
+    getParentWindow: input.getParentWindow,
+  })
+  const appUpdater = createMainAutoUpdater({
+    isPackaged: input.isPackaged,
+    currentVersion: input.currentVersion,
+    resourcesPath: input.resourcesPath,
+    beforeQuitAndInstall: async () => { await requireUpdateDrainReleased(input.getDrainForUpdate()) },
+  })
+  const externalLinkWiring = {
+    externalLinkOpen: (raw: string) => externalLinks.open(raw),
+    companionBrowserAction: companionBrowser.handle,
+    appUpdaterAction: appUpdater.handle,
+  }
+  return { artifactWiring, companionBrowser, appUpdater, externalLinkWiring }
 }
