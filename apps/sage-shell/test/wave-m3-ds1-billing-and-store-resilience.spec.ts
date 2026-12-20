@@ -209,7 +209,7 @@ describe('Wave M3 (ADR-0694): 17 DS1-* multi-billing accounts & cloud Store resi
             if (!el.getAttribute('title')) issues.push('missing-title');
             return issues;
           });
-          const comingLabels = [...document.querySelectorAll('.wf-card .wf-disabled-cta')].map((b) => b.textContent?.trim() || '');
+          const comingLabels = [...document.querySelectorAll('.wf-card .wf-signup-cta, .wf-card .wf-disabled-cta')].map((b) => b.textContent?.trim() || '');
           const quoteEl = document.querySelector('[data-ds1-quote-lead]');
           return {
             sbW: sb ? Math.round(sb.getBoundingClientRect().width) : -1,

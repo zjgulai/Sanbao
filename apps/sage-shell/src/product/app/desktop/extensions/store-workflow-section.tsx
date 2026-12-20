@@ -1,31 +1,50 @@
 /**
- * T-W4-02-WIRE: the live 用户情绪分析 section on the 工作流 page.
+ * T-W4-02-WIRE & Wave F3 (TKT-F3-03): Live Store workflow quote, run, cancel,
+ * accept, and 1000-character appeal section on the 工作流 page.
  *
  * The section owns no business fact: every estimate, quote, run, deliverable URL and draft
  * verdict comes from the main-owned personal-cloud transport. When the cloud store is not
  * configured or the session is offline the section renders an honest `StatePanel` with the
- * refusal code in `data-reason` and user language from `explainRefusal()`; it never renders a
- * mocked success.
+ * refusal code in `data-reason` and user language from `explainRefusal()`.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-
+import type { BillingAccountProjection } from '../../../../domain/billing-account-state.js'
 import {
+  acceptRun,
   appealStoreRun,
+  cancelRun,
   estimateStoreSentiment,
   exportStoreDraft,
-  quoteStoreSentiment,
+  openStoreWebsite,
+  quoteStoreWorkflow,
+  readStoreBillingAccounts,
   readStoreDeliverables,
   readStoreDrafts,
   readStoreRun,
+  selectStoreBillingAccount,
   startStoreRun,
 } from './store-run-client.js'
-import { StoreRunPanel } from './store-run-panel.js'
-import type { StoreDraftView, StoreEstimate, StoreHandoffView, StoreQuoteView, StoreRunView } from './store-run-contract.js'
-import { StatePanel } from '../ui/state-panel.js'
+import {
+  canonicalStoreWorkflowSlug,
+  validateAppealInput,
+  type StoreDraftView,
+  type StoreEstimate,
+  type StoreHandoffView,
+  type StoreQuoteFormInput,
+  type StoreQuoteView,
+  type StoreRunView,
+} from './store-run-contract.js'
+import { StoreRunPanel, type StoreRunnableWorkflowOption } from './store-run-panel.js'
 import { explainRefusal, recordRefusal } from '../ui/reason-copy.js'
+import { StatePanel } from '../ui/state-panel.js'
 
 const EMPTY_ESTIMATE: StoreEstimate = { state: 'unavailable' }
 const POLL_MS = 4000
+
+const DEFAULT_RUNNABLE_WORKFLOWS: readonly StoreRunnableWorkflowOption[] = [
+  { slug: 'user-sentiment-analysis', title: '用户情绪分析' },
+  { slug: 'content-review', title: '商品内容合规预审' },
+]
 
 const REFUSAL_TITLE: Readonly<Record<string, string>> = {
   'cloud-not-configured': '本机还没有配置云端 Store 地址',
@@ -34,16 +53,12 @@ const REFUSAL_TITLE: Readonly<Record<string, string>> = {
   'cloud-session-stale': '登录状态已更新，请重新打开本页',
   'cloud-generation-stale': '数据根状态已变更，请重新打开本页',
   'store-account-unavailable': '这个账号还没有可用的计费账户',
-  'store-account-selection-required': '这个账号有多个个人计费账户，当前版本暂不支持选择',
+  'store-account-selection-required': '请先选择默认计费账户',
 }
 
-/** Only these refusals mean the Store cannot be used at all. A run-history read that fails for
- *  another reason must not hide the quote form; each action reports its own refusal.
- *  Sage-2.0 desktop-auth codes (`desktop-token-*`, `desktop-account-*`, …) pass through main
- *  unchanged, so they are matched by prefix. */
 const CONNECTION_REFUSALS: ReadonlySet<string> = new Set([
   ...Object.keys(REFUSAL_TITLE), 'cloud-root-closed', 'ACCOUNT_REQUIRED', 'ACCOUNT_UNAVAILABLE',
-  'desktop-bearer-required', 'desktop-auth-unconfigured', 'desktop-jwks-unavailable',
+  'ACCOUNT_CONTEXT_REQUIRED', 'desktop-bearer-required', 'desktop-auth-unconfigured', 'desktop-jwks-unavailable',
 ])
 
 function isConnectionRefusal(code: string): boolean {
@@ -55,9 +70,11 @@ function refusalTitle(code: string): string {
   if (code === 'desktop-token-scope-denied') return '这个 Sage 账号没有使用云端 Store 的权限'
   if (code.startsWith('desktop-token-') || code === 'desktop-bearer-required') return '登录状态已失效，请重新登录 Sage 账号'
   if (code.startsWith('desktop-account-')) return '这个 Sage 账号还不能使用云端 Store'
-  if (code === 'ACCOUNT_REQUIRED' || code === 'ACCOUNT_UNAVAILABLE') return '计费账户状态已变化，请重新打开本页'
+  if (code === 'ACCOUNT_REQUIRED' || code === 'ACCOUNT_UNAVAILABLE' || code === 'ACCOUNT_CONTEXT_REQUIRED') {
+    return '计费账户状态已变化，请重新打开本页'
+  }
   if (code === 'desktop-auth-unconfigured' || code === 'desktop-jwks-unavailable') return '云端登录服务暂时不可用'
-  return '用户情绪分析暂时不可用'
+  return '云端工作流暂时不可用'
 }
 
 export interface StoreWorkflowSectionProps {
@@ -65,10 +82,30 @@ export interface StoreWorkflowSectionProps {
   readonly onOpenExpert?: (expertId: string) => void
   /** Opens 成果 once deliverables are ready. */
   readonly onOpenDeliverables?: () => void
+  /** Active workflow slug selected from WorkflowsPane catalog. */
+  readonly activeWorkflowSlug?: string
+  readonly runnableWorkflows?: readonly StoreRunnableWorkflowOption[]
+  readonly onSelectWorkflow?: (slug: string) => void
+  readonly billingAccounts?: BillingAccountProjection | null
+  readonly onBillingAccountChanged?: (projection: BillingAccountProjection) => void
 }
 
-export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: StoreWorkflowSectionProps): ReactNode {
+export function StoreWorkflowSection({
+  onOpenExpert,
+  onOpenDeliverables,
+  activeWorkflowSlug,
+  runnableWorkflows,
+  onSelectWorkflow,
+  billingAccounts,
+  onBillingAccountChanged,
+}: StoreWorkflowSectionProps): ReactNode {
   const [probe, setProbe] = useState<'loading' | 'ready' | { readonly code: string }>('loading')
+  const [selectedWorkflow, setSelectedWorkflow] = useState<string>(
+    () => canonicalStoreWorkflowSlug(activeWorkflowSlug ?? 'user-sentiment-analysis'),
+  )
+  const [localBillingAccounts, setLocalBillingAccounts] = useState<BillingAccountProjection | null>(
+    billingAccounts ?? null,
+  )
   const [estimate, setEstimate] = useState<StoreEstimate>(EMPTY_ESTIMATE)
   const [quote, setQuote] = useState<StoreQuoteView | null>(null)
   const [run, setRun] = useState<StoreRunView | null>(null)
@@ -76,9 +113,27 @@ export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: Store
   const [handoffs, setHandoffs] = useState<readonly StoreHandoffView[]>([])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const [appealFor, setAppealFor] = useState<string | null>(null)
-  const [appealReason, setAppealReason] = useState('')
-  const lastRequest = useRef<{ readonly productRef: string; readonly days: 30 | 90 } | null>(null)
+  const lastSentimentRequest = useRef<{ readonly productRef: string; readonly days: 30 | 90 } | null>(null)
+  const lastQuoteInput = useRef<StoreQuoteFormInput | null>(null)
+
+  useEffect(() => {
+    if (billingAccounts !== undefined) {
+      setLocalBillingAccounts(billingAccounts)
+    }
+  }, [billingAccounts])
+
+  useEffect(() => {
+    if (activeWorkflowSlug === undefined || activeWorkflowSlug === '') return
+    const next = canonicalStoreWorkflowSlug(activeWorkflowSlug)
+    setSelectedWorkflow((prev) => {
+      if (prev !== next) {
+        setQuote(null)
+        setRun(null)
+        setMessage(null)
+      }
+      return next
+    })
+  }, [activeWorkflowSlug])
 
   const probeReadyRef = useRef(false)
   const loadLibrary = useCallback(async () => {
@@ -88,6 +143,11 @@ export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: Store
     if (result.state === 'read' || !isConnectionRefusal(result.code)) {
       probeReadyRef.current = true
       setProbe('ready')
+      if (billingAccounts === undefined) {
+        void readStoreBillingAccounts().then((accountsRes) => {
+          if (accountsRes.state === 'read') setLocalBillingAccounts(accountsRes.data)
+        })
+      }
       return
     }
     if (keepReady) {
@@ -95,7 +155,7 @@ export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: Store
       return
     }
     setProbe({ code: result.code })
-  }, [])
+  }, [billingAccounts])
 
   useEffect(() => { void loadLibrary() }, [loadLibrary])
 
@@ -121,8 +181,17 @@ export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: Store
     return explainRefusal(what, code)
   }
 
+  const switchWorkflow = (slug: string): void => {
+    const next = canonicalStoreWorkflowSlug(slug)
+    setSelectedWorkflow(next)
+    setQuote(null)
+    setRun(null)
+    setMessage(null)
+    onSelectWorkflow?.(next)
+  }
+
   const estimateRun = (productRef: string, days: 30 | 90): void => {
-    lastRequest.current = { productRef, days }
+    lastSentimentRequest.current = { productRef, days }
     setBusy(true); setMessage(null)
     void estimateStoreSentiment(productRef, days).then((result) => {
       setBusy(false)
@@ -132,13 +201,62 @@ export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: Store
     })
   }
 
-  const quoteRun = (productRef: string, days: 30 | 90): void => {
-    lastRequest.current = { productRef, days }
+  const executeQuote = (input: StoreQuoteFormInput): void => {
+    lastQuoteInput.current = input
+    if (input.productRef !== undefined && (input.days === 30 || input.days === 90)) {
+      lastSentimentRequest.current = { productRef: input.productRef, days: input.days }
+    }
     setBusy(true); setMessage(null)
-    void quoteStoreSentiment(productRef, days).then((result) => {
+    void quoteStoreWorkflow(input).then((result) => {
       setBusy(false)
       if (result.state === 'read') { setQuote(result.data); return }
       setMessage(refusal('报价没有生成', result.code))
+    })
+  }
+
+  const quoteSentimentLegacy = (productRef: string, days: 30 | 90): void => {
+    executeQuote({
+      workflow: selectedWorkflow,
+      productRef,
+      days,
+      ...(estimate.state === 'ok' ? { estimatedReviews: estimate.estimatedReviews } : {}),
+    })
+  }
+
+  const handleSelectBillingAccount = (accountId: string): void => {
+    setBusy(true); setMessage(null)
+    void selectStoreBillingAccount(accountId, true).then(async (res) => {
+      if (res.state !== 'read') {
+        setBusy(false)
+        setMessage(refusal('切换计费账户未完成', res.code))
+        return
+      }
+      setLocalBillingAccounts(res.data)
+      onBillingAccountChanged?.(res.data)
+      const pendingQuote = lastQuoteInput.current
+      if (pendingQuote !== null) {
+        const requoted = await quoteStoreWorkflow(pendingQuote)
+        setBusy(false)
+        if (requoted.state === 'read') {
+          setQuote(requoted.data)
+          setMessage('已切换计费账户并重新生成报价。')
+          return
+        }
+        setQuote(null)
+        setMessage(refusal('已切换计费账户，但重新生成报价未完成', requoted.code))
+        return
+      }
+      setBusy(false)
+      setQuote(null)
+      setMessage('已切换计费账户。')
+    })
+  }
+
+  const handleOpenWebsite = (section: 'billing-credits' | 'enterprise-console'): void => {
+    void openStoreWebsite(section).then((res) => {
+      if (res.state === 'refused') {
+        setMessage(refusal('打开官网页面没有成功', res.code))
+      }
     })
   }
 
@@ -150,33 +268,82 @@ export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: Store
       setRun(result.data)
       setQuote(null)
       setMessage(result.data.state === 'delivered'
-        ? '运行已完成，三件交付已进入成果资产库。'
+        ? '运行已完成，交付物已生成。'
         : '运行已提交，进度会自动刷新。')
       if (result.data.state === 'delivered') void loadDrafts(result.data.runId)
     })
   }
 
+  const handleCancelRun = (runId: string): void => {
+    setBusy(true); setMessage(null)
+    void cancelRun(runId).then((result) => {
+      setBusy(false)
+      if (result.state !== 'read') { setMessage(refusal('取消运行未完成', result.code)); return }
+      setRun(result.data)
+      setMessage(null)
+    })
+  }
+
+  const handleAcceptRun = (runId: string): void => {
+    setBusy(true); setMessage(null)
+    void acceptRun(runId).then((result) => {
+      setBusy(false)
+      if (result.state !== 'read') { setMessage(refusal('确认验收未完成', result.code)); return }
+      setRun({
+        ...result.data,
+        acceptedAt: result.data.acceptedAt ?? new Date().toISOString(),
+        canAccept: false,
+        canAppeal: false,
+      })
+      setMessage('已确认验收。')
+    })
+  }
+
   const widen = (): void => {
-    const last = lastRequest.current
+    const last = lastSentimentRequest.current
     if (last === null) { setMessage('先填写商品并预估评论量。'); return }
     setBusy(true); setMessage(null)
-    void quoteStoreSentiment(last.productRef, 90).then((result) => {
+    void quoteStoreWorkflow({ workflow: 'user-sentiment-analysis', productRef: last.productRef, days: 90 }).then((result) => {
       if (result.state !== 'read') { setBusy(false); setMessage(refusal('放宽时间窗没有成功', result.code)); return }
       setQuote(result.data)
       start(result.data.quoteId)
     })
   }
 
-  const submitAppeal = (): void => {
-    if (appealFor === null) return
-    if (appealReason.trim() === '') { setMessage('请写明申诉理由后再提交。'); return }
+  const submitAppeal = (
+    runId: string,
+    payload: { readonly reason: string; readonly item: string },
+  ): void => {
+    const check = validateAppealInput(payload)
+    if (!check.ok) {
+      setMessage(check.message)
+      return
+    }
     setBusy(true); setMessage(null)
-    void appealStoreRun(appealFor, appealReason.trim()).then((result) => {
+    void appealStoreRun(runId, check.reason, { item: check.item }).then((result) => {
       setBusy(false)
       if (result.state !== 'read') { setMessage(refusal('申诉没有提交成功', result.code)); return }
-      setRun(result.data)
-      setAppealFor(null)
-      setAppealReason('')
+      const updated = result.data
+      const ensuredAppeal = updated.appeal ?? {
+        number: 'A-SUBMITTED',
+        state: 'open' as const,
+        status: 'appealing' as const,
+        units: [],
+        item: check.item,
+        reason: check.reason,
+        createdAt: new Date().toISOString(),
+        decisions: null,
+        decisionReason: '',
+        decidedAt: null,
+        refundCredits: 0,
+      }
+      setRun({
+        ...updated,
+        canAppeal: false,
+        canAccept: false,
+        appeal: ensuredAppeal,
+        appealStatus: updated.appealStatus ?? ensuredAppeal.status,
+      })
       setMessage('申诉已提交，2 个工作日内答复。')
     })
   }
@@ -214,13 +381,21 @@ export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: Store
     })
   }
 
+  const workflowOptions = runnableWorkflows !== undefined && runnableWorkflows.length > 0
+    ? runnableWorkflows
+    : DEFAULT_RUNNABLE_WORKFLOWS
+  const activeOption = workflowOptions.find(
+    (item) => canonicalStoreWorkflowSlug(item.slug) === selectedWorkflow,
+  )
+  const sectionLabel = activeOption?.title ?? '用户情绪分析'
+
   if (probe === 'loading') {
-    return <section className="usage-card sage-store-section" aria-label="用户情绪分析">
+    return <section className="usage-card sage-store-section" aria-label={sectionLabel}>
       <p className="page-note" role="status">正在连接云端 Store…</p>
     </section>
   }
   if (probe !== 'ready') {
-    return <section className="usage-card sage-store-section" aria-label="用户情绪分析">
+    return <section className="usage-card sage-store-section" aria-label={sectionLabel}>
       <StatePanel
         tone="unavailable"
         icon="refresh"
@@ -231,18 +406,29 @@ export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: Store
       />
     </section>
   }
-  return <section className="usage-card sage-store-section" aria-label="用户情绪分析">
+  return <section className="usage-card sage-store-section" aria-label={sectionLabel}>
     <StoreRunPanel
+      workflowSlug={selectedWorkflow}
+      workflowTitle={sectionLabel}
+      availableWorkflows={workflowOptions}
+      onSelectWorkflow={switchWorkflow}
       estimate={estimate}
       quote={quote}
       run={run}
-      busy={busy || quote?.blocked === true}
-      message={quote?.blocked === true ? '当前可用额度不足，先充值或换一个账户再试。' : message}
+      busy={busy}
+      message={message}
       onEstimate={estimateRun}
-      onQuote={quoteRun}
+      onQuote={quoteSentimentLegacy}
+      onQuoteWorkflow={executeQuote}
       onStart={start}
+      onCancelRun={handleCancelRun}
+      onAcceptRun={handleAcceptRun}
       onWidenTo90Days={widen}
-      onAppeal={(runId) => { setAppealFor(runId); setAppealReason('') }}
+      onAppeal={() => { setMessage(null) }}
+      onSubmitAppeal={submitAppeal}
+      billingAccounts={localBillingAccounts}
+      onSelectBillingAccount={handleSelectBillingAccount}
+      onOpenWebsite={handleOpenWebsite}
       drafts={drafts}
       handoffs={handoffs}
       onHandoff={(_key, expertId) => { onOpenExpert?.(expertId) }}
@@ -250,17 +436,6 @@ export function StoreWorkflowSection({ onOpenExpert, onOpenDeliverables }: Store
       onExportDraft={exportDraft}
       {...(onOpenDeliverables === undefined ? {} : { onOpenDeliverables })}
     />
-    {appealFor === null ? null : <div className="sage-store-appeal" role="dialog" aria-label="提交申诉">
-      <label>
-        <span>申诉理由</span>
-        <textarea aria-label="申诉理由" rows={3} value={appealReason} disabled={busy}
-          onChange={(event) => setAppealReason(event.target.value)} />
-      </label>
-      <div className="page-tools">
-        <button type="button" className="primary-button" disabled={busy} onClick={submitAppeal}>提交申诉</button>
-        <button type="button" className="text-button" disabled={busy} onClick={() => setAppealFor(null)}>取消</button>
-      </div>
-    </div>}
   </section>
 }
 

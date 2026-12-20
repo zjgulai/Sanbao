@@ -1,5 +1,6 @@
 /**
- * WP1 / WP19 / WP20 / M16 / X6 / ADR-0659 D3, D4, D6: Store canonical workflow catalog.
+ * WP1 / WP19 / WP20 / M16 / X6 / ADR-0659 D3, D4, D6 & Wave F3 (TKT-F3-02):
+ * Store canonical workflow catalog + dynamic cloud/cached snapshot merge.
  *
  * Every entry passes `validateObjectAdmission` (mandatory `subScenarioId` & `stepKnowledgeBaseIds`)
  * and `isObjectVisibleToSeller` (`A19` Store release trimming) before entering seller UI.
@@ -18,7 +19,12 @@ import {
   type StoreReleaseDeclaration,
   type WorkflowAdmissionSpec,
 } from '../../../../domain/evo-admission.js'
-import type { WorkflowCatalogItem } from './workflow-detail-drawer.js'
+import {
+  canonicalStoreWorkflowSlug,
+  isContentReviewWorkflow,
+  type StoreDynamicWorkflowEntry,
+} from './store-run-contract.js'
+import type { WorkflowCatalogItem, WorkflowSignupReceipt } from './workflow-detail-drawer.js'
 
 interface WorkflowCatalogPresentation {
   readonly status: 'live' | 'coming-soon'
@@ -300,6 +306,7 @@ export function buildStoreWorkflowCatalog(actorRole: StoreActorRole = 'seller'):
     const platform: PlatformTag = focus?.platform ?? 'general'
     items.push({
       slug: spec.slug,
+      backendSlug: canonicalStoreWorkflowSlug(spec.slug),
       title: spec.title,
       scenario: category.nameZh,
       subScenarioId: spec.subScenarioId,
@@ -315,6 +322,7 @@ export function buildStoreWorkflowCatalog(actorRole: StoreActorRole = 'seller'):
       ruleVersion: presentation.ruleVersion,
       supportedInputs: presentation.supportedInputs,
       deliverables: spec.deliverables.join(' + '),
+      signupEligible: presentation.status === 'coming-soon',
       ...(presentation.used === undefined ? {} : { used: presentation.used }),
     })
   }
@@ -322,3 +330,110 @@ export function buildStoreWorkflowCatalog(actorRole: StoreActorRole = 'seller'):
 }
 
 export const STORE_CANONICAL_WORKFLOWS: readonly WorkflowCatalogItem[] = buildStoreWorkflowCatalog('seller')
+
+function formatUnitPrice(slug: string, unitPrice: number): string {
+  const unit = isContentReviewWorkflow(slug) ? '图' : '份'
+  return `${String(unitPrice)} credits / ${unit}`
+}
+
+export function mergeDynamicWorkflowCatalog(
+  baseItems: readonly WorkflowCatalogItem[],
+  dynamicItems: readonly StoreDynamicWorkflowEntry[] | null,
+  localSignups: ReadonlyMap<string, WorkflowSignupReceipt>,
+): readonly WorkflowCatalogItem[] {
+  const byCanonical = new Map<string, StoreDynamicWorkflowEntry>()
+  if (dynamicItems !== null) {
+    for (const dyn of dynamicItems) {
+      byCanonical.set(canonicalStoreWorkflowSlug(dyn.slug), dyn)
+      byCanonical.set(canonicalStoreWorkflowSlug(dyn.uiSlug), dyn)
+    }
+  }
+  const seenCanonical = new Set<string>()
+  const merged: WorkflowCatalogItem[] = baseItems.map((base) => {
+    const canonical = canonicalStoreWorkflowSlug(base.backendSlug ?? base.slug)
+    seenCanonical.add(canonical)
+    const dyn = byCanonical.get(canonical)
+    const localSignup = localSignups.get(canonical)
+    if (dyn === undefined) {
+      if (localSignup === undefined) return base
+      return { ...base, signup: localSignup }
+    }
+    const isListed = dyn.status === 'listed'
+    const nextStatus = isListed ? 'live' : 'coming-soon'
+    const nextBadgeLabel = isListed
+      ? '可试跑'
+      : base.status === 'coming-soon'
+        ? base.badgeLabel
+        : '筹备中'
+    const nextPriceLabel = dyn.unitPrice !== null
+      ? formatUnitPrice(canonical, dyn.unitPrice)
+      : base.priceLabel
+    const nextPriceBadge = dyn.trialAvailable === true
+      ? '首次免费试用'
+      : isListed
+        ? (base.status === 'live' ? base.priceBadge : '按报价结算')
+        : base.priceBadge
+    const dynSignup: WorkflowSignupReceipt | null = localSignup ?? (dyn.signup === null
+      ? null
+      : {
+          registered: dyn.signup.registered,
+          syncState: dyn.signup.syncState,
+          receiptText: dyn.signup.receiptText,
+          createdAt: dyn.signup.createdAt,
+        })
+    return {
+      ...base,
+      backendSlug: dyn.slug,
+      status: nextStatus,
+      badgeLabel: nextBadgeLabel,
+      priceLabel: nextPriceLabel,
+      priceBadge: nextPriceBadge,
+      unitPrice: dyn.unitPrice,
+      ...(dyn.trialAvailable !== undefined ? { trialAvailable: dyn.trialAvailable } : {}),
+      runnable: dyn.runnable,
+      signupEligible: !isListed,
+      signup: dynSignup,
+    }
+  })
+
+  if (dynamicItems !== null) {
+    for (const dyn of dynamicItems) {
+      const canonical = canonicalStoreWorkflowSlug(dyn.slug)
+      if (seenCanonical.has(canonical) || canonical === 'internal-eval-canary') continue
+      seenCanonical.add(canonical)
+      const isListed = dyn.status === 'listed'
+      const localSignup = localSignups.get(canonical)
+      const dynSignup: WorkflowSignupReceipt | null = localSignup ?? (dyn.signup === null
+        ? null
+        : {
+            registered: dyn.signup.registered,
+            syncState: dyn.signup.syncState,
+            receiptText: dyn.signup.receiptText,
+            createdAt: dyn.signup.createdAt,
+          })
+      merged.push({
+        slug: dyn.uiSlug,
+        backendSlug: dyn.slug,
+        title: dyn.nameZh,
+        scenario: '新品机会与老品改良',
+        status: isListed ? 'live' : 'coming-soon',
+        badgeLabel: isListed ? '可试跑' : '筹备中',
+        summary: isListed ? '已开放云端标准工作流调用，先确认报价再开始执行。' : '云端标准工作流筹备中，可先登记需求并在开放时收到通知。',
+        description: isListed ? '云端标准工作流已开放报价与交付验收。' : '云端标准工作流正在筹备中，暂未开放调用。',
+        priceLabel: dyn.unitPrice !== null ? formatUnitPrice(canonical, dyn.unitPrice) : '开放后按次报价',
+        priceBadge: dyn.trialAvailable === true ? '首次免费试用' : isListed ? '按报价结算' : '筹备中',
+        policyNote: isListed ? '先确认报价再执行，交付合格结算，72 小时内可申诉。' : '尚未开放调用；可登记需求以接收上线通知。',
+        ruleVersion: isListed ? 'v1.0' : 'v0.1 · 筹备中',
+        supportedInputs: '以工作流报价参数为准',
+        deliverables: '标准交付报告与明细数据',
+        unitPrice: dyn.unitPrice,
+        ...(dyn.trialAvailable !== undefined ? { trialAvailable: dyn.trialAvailable } : {}),
+        runnable: dyn.runnable,
+        signupEligible: !isListed,
+        signup: dynSignup,
+      })
+    }
+  }
+
+  return merged
+}

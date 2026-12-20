@@ -257,7 +257,7 @@ describe('Wave M5 Extensions (A14b, A14c, A20b, A21b, A01, A20, A01p, A16b, 45/9
     const comingCard = wfHost.querySelector('[data-workflow-slug="product-storyboard"]')!
     expect(comingCard.textContent).toContain('查看详情')
     expect(comingCard.textContent).toContain('登记需求')
-    expect(comingCard.querySelector<HTMLButtonElement>('.wf-disabled-cta')?.getAttribute('title')).toBe('该工作流筹备中，开放后即可启用')
+    expect(comingCard.querySelector<HTMLButtonElement>('.wf-signup-cta')?.disabled).toBe(false)
 
     const receipts: readonly OperationStepReceipt[] = [
       { operationId: 'op-m5-1', stepKey: 'save_config', state: 'succeeded', retainedObjectSummary: '已停用 2 项技能', retryableSingleStep: false },

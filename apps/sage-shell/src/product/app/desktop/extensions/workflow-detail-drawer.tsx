@@ -3,8 +3,16 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/icons.js'
 import type { PlatformTag } from '../../../../domain/business-scenarios-catalog.js'
 
+export interface WorkflowSignupReceipt {
+  readonly registered: boolean
+  readonly syncState: 'synced' | 'queued_local'
+  readonly receiptText: string
+  readonly createdAt?: string
+}
+
 export interface WorkflowCatalogItem {
   readonly slug: string
+  readonly backendSlug?: string
   readonly title: string
   readonly scenario: string
   readonly subScenarioId?: string
@@ -20,6 +28,11 @@ export interface WorkflowCatalogItem {
   readonly ruleVersion: string
   readonly supportedInputs: string
   readonly deliverables: string
+  readonly unitPrice?: number | null
+  readonly trialAvailable?: boolean
+  readonly runnable?: boolean
+  readonly signupEligible?: boolean
+  readonly signup?: WorkflowSignupReceipt | null
   readonly used?: boolean
   readonly scheduled?: boolean
   readonly connectUri?: string
@@ -31,11 +44,17 @@ export function WorkflowDetailDrawer({
   item,
   onClose,
   onUse,
+  onSignup,
+  signingUp = false,
+  signupNotice = null,
   onOpenDocs,
 }: {
   readonly item: WorkflowCatalogItem | null
   readonly onClose: () => void
   readonly onUse: (item: WorkflowCatalogItem) => void
+  readonly onSignup?: (item: WorkflowCatalogItem) => void
+  readonly signingUp?: boolean
+  readonly signupNotice?: string | null
   readonly onOpenDocs?: (url: string) => void
 }): ReactNode {
   const [copied, setCopied] = useState(false)
@@ -139,7 +158,38 @@ export function WorkflowDetailDrawer({
           </div>
           <p>该工作流正在筹备中，暂不能在会话内调用或接入外部 AI 工具。</p>
         </div>
-        <button type="button" className="wf-disabled-cta ds1-solid-disabled" disabled title="该工作流筹备中，开放后即可启用">筹备中 · 暂未开放</button>
+        {item.signup?.registered === true ? (
+          <>
+            <button
+              type="button"
+              className="wf-disabled-cta ds1-solid-disabled"
+              disabled
+              data-signup-state={item.signup.syncState}
+              title={item.signup.receiptText}
+            >
+              已登记需求
+            </button>
+            <p className="wf-drawer-copy-note" role="status" data-testid="wf-drawer-signup-receipt">
+              {item.signup.receiptText}
+            </p>
+          </>
+        ) : item.signupEligible === true && onSignup !== undefined ? (
+          <>
+            <button
+              type="button"
+              className="primary-button wf-signup-cta"
+              disabled={signingUp}
+              onClick={() => onSignup(item)}
+            >
+              {signingUp ? '登记中…' : '登记需求'}
+            </button>
+            {signupNotice !== null ? (
+              <p className="wf-drawer-copy-note" role="status">{signupNotice}</p>
+            ) : null}
+          </>
+        ) : (
+          <button type="button" className="wf-disabled-cta ds1-solid-disabled" disabled title="该工作流筹备中，开放后即可启用">筹备中 · 暂未开放</button>
+        )}
         {item.docsUrl !== undefined && onOpenDocs !== undefined
           ? <button type="button" className="sg-button" onClick={() => onOpenDocs(item.docsUrl!)}>官网详情</button>
           : null}

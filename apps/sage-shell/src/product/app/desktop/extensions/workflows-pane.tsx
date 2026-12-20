@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import {
   BUSINESS_SCENARIO_CATEGORIES,
@@ -9,16 +9,13 @@ import {
   type BusinessScenarioId,
   type PlatformTag,
 } from '../../../../domain/business-scenarios-catalog.js'
+import type { BillingAccountProjection, StoreResilienceState } from '../../../../domain/billing-account-state.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import type { DesktopAutomation } from '../lifecycle-actions.js'
 import { useDesktopLocale } from '../ui/i18n.js'
 import { Icon } from '../ui/icons.js'
 import { PageHeader } from '../ui/page-header.js'
-import { STORE_CANONICAL_WORKFLOWS } from './store-workflow-catalog.js'
-import { StoreWorkflowSection } from './store-workflow-section.js'
-import { WorkflowCadenceSection } from './workflow-cadence-section.js'
-import { WorkflowDetailDrawer, type WorkflowCatalogItem } from './workflow-detail-drawer.js'
-import type { BillingAccountProjection, StoreResilienceState } from '../../../../domain/billing-account-state.js'
+import { explainRefusal, recordRefusal } from '../ui/reason-copy.js'
 import {
   WorkflowsAccessDeniedPanel,
   WorkflowsFallbackBanner,
@@ -26,6 +23,27 @@ import {
   WorkflowsRefreshFailedBanner,
   WorkflowsSlowLoadingPanel,
 } from './store-resilience-views.js'
+import {
+  dismissBillingFallbackNotice,
+  readStoreWorkflows,
+  signupStoreWorkflow,
+} from './store-run-client.js'
+import {
+  canonicalStoreWorkflowSlug,
+  type StoreCatalogSnapshotView,
+} from './store-run-contract.js'
+import type { StoreRunnableWorkflowOption } from './store-run-panel.js'
+import {
+  STORE_CANONICAL_WORKFLOWS,
+  mergeDynamicWorkflowCatalog,
+} from './store-workflow-catalog.js'
+import { StoreWorkflowSection } from './store-workflow-section.js'
+import { WorkflowCadenceSection } from './workflow-cadence-section.js'
+import {
+  WorkflowDetailDrawer,
+  type WorkflowCatalogItem,
+  type WorkflowSignupReceipt,
+} from './workflow-detail-drawer.js'
 
 export type { WorkflowCatalogItem }
 
@@ -63,6 +81,7 @@ const UNAVAILABLE_COPY: Readonly<Record<WorkflowsPaneUnavailableReason, string>>
 }
 
 type WorkflowViewFilter = 'all' | 'used' | 'scheduled'
+type DynamicCatalogLoadState = 'idle' | 'live' | 'stale' | 'empty-unreachable'
 
 /** Stitch 2.7 (`A01–A03`) Workflows directory: 10 canonical scenarios (all listed), focus/platform facets, live Store flow & 400px drawer. */
 export function WorkflowsPane({
@@ -87,6 +106,14 @@ export function WorkflowsPane({
 }: WorkflowsPaneProps): ReactNode {
   const locale = useDesktopLocale()
   const [fallbackDismissed, setFallbackDismissed] = useState(false)
+  const [activeBillingAccounts, setActiveBillingAccounts] = useState<BillingAccountProjection | null | undefined>(
+    billingAccounts,
+  )
+  useEffect(() => {
+    setActiveBillingAccounts(billingAccounts)
+    if (billingAccounts?.fallbackNotice == null) setFallbackDismissed(false)
+  }, [billingAccounts])
+
   const [slowCancelled, setSlowCancelled] = useState(false)
   const slowAbortRef = useRef<AbortController | null>(null)
   useEffect(() => {
@@ -96,6 +123,45 @@ export function WorkflowsPane({
     }
     return () => { slowAbortRef.current?.abort(); slowAbortRef.current = null }
   }, [storeResilience?.mode])
+
+  const [dynamicSnapshot, setDynamicSnapshot] = useState<StoreCatalogSnapshotView | null>(null)
+  const dynamicSnapshotRef = useRef<StoreCatalogSnapshotView | null>(null)
+  const [catalogStatus, setCatalogStatus] = useState<DynamicCatalogLoadState>('idle')
+  const [localSignups, setLocalSignups] = useState<ReadonlyMap<string, WorkflowSignupReceipt>>(
+    () => new Map(),
+  )
+  const [signingUpSlug, setSigningUpSlug] = useState<string | null>(null)
+  const [signupNotice, setSignupNotice] = useState<{
+    readonly slug: string
+    readonly text: string
+    readonly tone: 'ok' | 'warning'
+  } | null>(null)
+  const [activeStoreWorkflowSlug, setActiveStoreWorkflowSlug] = useState<string>('user-sentiment-analysis')
+
+  const loadDynamicCatalog = useCallback(async () => {
+    if (unavailableReason !== undefined) return
+    if (catalog !== undefined && catalog.length > 0) return
+    const result = await readStoreWorkflows()
+    if (result.state === 'read') {
+      dynamicSnapshotRef.current = result.data
+      setDynamicSnapshot(result.data)
+      setCatalogStatus(result.data.cacheState)
+      return
+    }
+    if (result.cacheState === 'unwired-env') {
+      return
+    }
+    if (dynamicSnapshotRef.current !== null) {
+      setCatalogStatus('stale')
+      return
+    }
+    setCatalogStatus('empty-unreachable')
+  }, [catalog, unavailableReason])
+
+  useEffect(() => {
+    void loadDynamicCatalog()
+  }, [loadDynamicCatalog])
+
   const [query, setQuery] = useState('')
   const [scenarioFilter, setScenarioFilter] = useState<string>('all')
   const [focusFilter, setFocusFilter] = useState<string>('all')
@@ -122,10 +188,26 @@ export function WorkflowsPane({
     )
   }, [automation])
 
-  const items = useMemo(
-    () => (catalog !== undefined && catalog.length > 0 ? catalog : STORE_CANONICAL_WORKFLOWS),
-    [catalog],
-  )
+  const items = useMemo(() => {
+    const base = catalog !== undefined && catalog.length > 0 ? catalog : STORE_CANONICAL_WORKFLOWS
+    return mergeDynamicWorkflowCatalog(base, dynamicSnapshot?.items ?? null, localSignups)
+  }, [catalog, dynamicSnapshot, localSignups])
+
+  const runnableWorkflowOptions = useMemo<readonly StoreRunnableWorkflowOption[]>(() => {
+    const liveOptions: StoreRunnableWorkflowOption[] = items
+      .filter((item) => item.status === 'live')
+      .map((item) => ({
+        slug: canonicalStoreWorkflowSlug(item.backendSlug ?? item.slug),
+        title: item.title,
+      }))
+    if (!liveOptions.some((opt) => opt.slug === 'content-review')) {
+      liveOptions.push({ slug: 'content-review', title: '商品内容合规预审' })
+    }
+    if (!liveOptions.some((opt) => opt.slug === 'user-sentiment-analysis')) {
+      liveOptions.unshift({ slug: 'user-sentiment-analysis', title: '用户情绪分析' })
+    }
+    return liveOptions
+  }, [items])
 
   const scenarioOptions = useMemo(() => {
     const canonicalByZh = new Map<string, BusinessScenarioCategory>(
@@ -193,9 +275,53 @@ export function WorkflowsPane({
 
   const activateWorkflow = (item: WorkflowCatalogItem): void => {
     if (item.status !== 'live') return
+    setActiveStoreWorkflowSlug(canonicalStoreWorkflowSlug(item.backendSlug ?? item.slug))
     setSelectedSlug(null)
     storeSectionRef.current?.scrollIntoView?.({ block: 'nearest' })
-    storeSectionRef.current?.querySelector<HTMLElement>('input, button')?.focus()
+    storeSectionRef.current?.querySelector<HTMLElement>('input, select, button')?.focus()
+  }
+
+  const handleDismissFallback = (): void => {
+    setFallbackDismissed(true)
+    void dismissBillingFallbackNotice().then((res) => {
+      if (res.state === 'read') setActiveBillingAccounts(res.data)
+      onRefresh?.()
+    })
+  }
+
+  const handleRetryCatalog = (): void => {
+    onRefresh?.()
+    void loadDynamicCatalog()
+  }
+
+  const handleSignup = async (item: WorkflowCatalogItem): Promise<void> => {
+    const targetSlug = item.backendSlug ?? item.slug
+    setSigningUpSlug(item.slug)
+    setSignupNotice(null)
+    const outcome = await signupStoreWorkflow(targetSlug, true)
+    setSigningUpSlug(null)
+    if (outcome.state === 'read') {
+      const canonical = canonicalStoreWorkflowSlug(targetSlug)
+      const receipt: WorkflowSignupReceipt = {
+        registered: true,
+        syncState: outcome.data.syncState,
+        receiptText: outcome.data.receiptText,
+        createdAt: outcome.data.createdAt,
+      }
+      setLocalSignups((prev) => {
+        const next = new Map(prev)
+        next.set(canonical, receipt)
+        return next
+      })
+      setSignupNotice({ slug: item.slug, text: outcome.data.receiptText, tone: 'ok' })
+      return
+    }
+    recordRefusal('登记需求未完成', outcome.code)
+    setSignupNotice({
+      slug: item.slug,
+      text: explainRefusal('登记需求未完成', outcome.code),
+      tone: 'warning',
+    })
   }
 
   const leadExpertForEmpty = useMemo(() => {
@@ -213,6 +339,10 @@ export function WorkflowsPane({
     && platformFilter === 'all'
     && items.every((item) => item.scenario !== activeCategory.nameZh)
 
+  const showStaleBanner = storeResilience?.mode === 'workflows_refresh_failed' || catalogStatus === 'stale'
+  const showReadFailedPanel = storeResilience?.mode === 'workflows_read_failed'
+    || (storeResilience === undefined && catalogStatus === 'empty-unreachable')
+
   return (
     <section className="workflows-pane" aria-label="工作流">
       <PageHeader
@@ -224,7 +354,7 @@ export function WorkflowsPane({
               type="button"
               className="text-button"
               disabled={onRefresh === undefined || refreshing}
-              onClick={() => { onRefresh?.() }}
+              onClick={handleRetryCatalog}
             >
               <Icon name="refresh" size={14} />
               刷新
@@ -241,20 +371,25 @@ export function WorkflowsPane({
         工作流入口：内置与市场工作流在此统一管理；“已启用 / 已保存”不等于“运行已验证”，仅在各自详情中执行验证与授权。
       </p>
 
-      {billingAccounts?.fallbackNotice != null && !fallbackDismissed ? (
+      {activeBillingAccounts?.fallbackNotice != null && !fallbackDismissed ? (
         <WorkflowsFallbackBanner
-          notice={billingAccounts.fallbackNotice}
+          notice={activeBillingAccounts.fallbackNotice}
           onOpenAccountSettings={() => onOpenAccountSettings?.()}
-          onDismiss={() => setFallbackDismissed(true)}
+          onDismiss={handleDismissFallback}
         />
       ) : null}
-      {storeResilience?.mode === 'workflows_refresh_failed' ? (
-        <WorkflowsRefreshFailedBanner onRetry={() => onRefresh?.()} />
+      {showStaleBanner ? (
+        <WorkflowsRefreshFailedBanner onRetry={handleRetryCatalog} />
+      ) : null}
+      {signupNotice !== null ? (
+        <div className="ds1-banner" data-tone={signupNotice.tone === 'warning' ? 'warning' : undefined} role="status" data-testid="wf-signup-banner">
+          <span className="ds1-banner-copy">{signupNotice.text}</span>
+        </div>
       ) : null}
 
-      {storeResilience?.mode === 'workflows_read_failed' ? (
+      {showReadFailedPanel ? (
         <WorkflowsReadFailedPanel
-          onRetry={() => onRefresh?.()}
+          onRetry={handleRetryCatalog}
           onCreateFreeTask={() => (onCreateFreeTask ?? onOpenInProgress)?.()}
         />
       ) : storeResilience?.mode === 'workflows_access_denied' ? (
@@ -422,6 +557,17 @@ export function WorkflowsPane({
                     <span className="wf-status-pill" data-status={item.status}>{item.badgeLabel}</span>
                   </div>
                   <p className="wf-card-summary">{item.summary}</p>
+                  {item.unitPrice !== undefined && item.unitPrice !== null ? (
+                    <p className="wf-card-scenario ds1-num">
+                      {item.priceLabel}
+                      {item.trialAvailable === true ? ' · 首次免费试用' : ''}
+                    </p>
+                  ) : null}
+                  {item.signup?.registered === true ? (
+                    <p className="wf-card-scenario" data-signup-state={item.signup.syncState}>
+                      {item.signup.receiptText}
+                    </p>
+                  ) : null}
                   <div className="wf-card-foot">
                     <button
                       type="button"
@@ -432,7 +578,39 @@ export function WorkflowsPane({
                     </button>
                     {item.status === 'live'
                       ? <button type="button" className="primary-button" onClick={() => activateWorkflow(item)}>使用</button>
-                      : <button type="button" className="wf-disabled-cta ds1-solid-disabled" disabled title="该工作流筹备中，开放后即可启用">登记需求</button>}
+                      : item.signup?.registered === true
+                        ? (
+                          <button
+                            type="button"
+                            className="wf-disabled-cta ds1-solid-disabled"
+                            disabled
+                            data-signup-state={item.signup.syncState}
+                            title={item.signup.receiptText}
+                          >
+                            已登记需求
+                          </button>
+                        )
+                        : item.signupEligible === true
+                          ? (
+                            <button
+                              type="button"
+                              className="sg-button wf-signup-cta"
+                              disabled={signingUpSlug === item.slug}
+                              onClick={() => { void handleSignup(item) }}
+                            >
+                              {signingUpSlug === item.slug ? '登记中…' : '登记需求'}
+                            </button>
+                          )
+                          : (
+                            <button
+                              type="button"
+                              className="wf-disabled-cta ds1-solid-disabled"
+                              disabled
+                              title="该工作流筹备中，开放后即可启用"
+                            >
+                              登记需求
+                            </button>
+                          )}
                   </div>
                 </article>)}
               </div>}
@@ -441,12 +619,22 @@ export function WorkflowsPane({
             item={selectedItem}
             onClose={() => setSelectedSlug(null)}
             onUse={activateWorkflow}
+            onSignup={(target) => { void handleSignup(target) }}
+            signingUp={selectedItem !== null && signingUpSlug === selectedItem.slug}
+            signupNotice={selectedItem !== null && signupNotice?.slug === selectedItem.slug && signupNotice.tone === 'warning'
+              ? signupNotice.text
+              : null}
             {...(onOpenExternal === undefined ? {} : { onOpenDocs: onOpenExternal })}
           />
         </>}
 
       <div ref={storeSectionRef} tabIndex={-1}>
         <StoreWorkflowSection
+          activeWorkflowSlug={activeStoreWorkflowSlug}
+          runnableWorkflows={runnableWorkflowOptions}
+          onSelectWorkflow={setActiveStoreWorkflowSlug}
+          {...(activeBillingAccounts !== undefined ? { billingAccounts: activeBillingAccounts } : {})}
+          onBillingAccountChanged={(projection) => setActiveBillingAccounts(projection)}
           {...(onOpenExpert === undefined ? {} : { onOpenExpert })}
           {...(onOpenDeliverables === undefined ? {} : { onOpenDeliverables })}
         />

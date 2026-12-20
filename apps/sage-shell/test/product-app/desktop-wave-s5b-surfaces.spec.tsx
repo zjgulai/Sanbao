@@ -341,8 +341,9 @@ describe('Wave S5B Pillar 2: Workflows default catalog & draft export / delivera
     await click(adChip)
     expect(container.querySelectorAll('.wf-card').length).toBe(1)
     expect(container.querySelector('.wf-card')?.getAttribute('data-workflow-slug')).toBe('ad-diagnosis')
-    const comingBtn = container.querySelector<HTMLButtonElement>('.wf-card .wf-disabled-cta')!
-    expect(comingBtn.disabled).toBe(true)
+    const comingBtn = container.querySelector<HTMLButtonElement>('.wf-card .wf-signup-cta')!
+    expect(comingBtn.disabled).toBe(false)
+    expect(comingBtn.textContent).toBe('登记需求')
 
     const replenishChip = [...container.querySelectorAll('[aria-label="经营场景筛选"] button')].find((b) => b.textContent === '补货、采购与履约')!
     await click(replenishChip)

@@ -96,11 +96,11 @@ describe('T-W4-02 quote and result surface', () => {
     const input = container.querySelector('input') as HTMLInputElement
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-      setter?.call(input, 'B08C1W5N87')
+      setter?.call(input, 'SYN0000101')
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
     act(() => { widen?.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-    expect(handlers.onEstimate).toHaveBeenCalledWith('B08C1W5N87', 90)
+    expect(handlers.onEstimate).toHaveBeenCalledWith('SYN0000101', 90)
   })
 
   it('renders the three deliverables and the appeal entry with no ledger button', () => {
