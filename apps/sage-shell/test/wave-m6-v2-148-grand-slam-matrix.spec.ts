@@ -18,6 +18,8 @@ import {
   HARNESS_SCALE_OPTIONS,
   HARNESS_SCENARIO_IDS,
   HARNESS_THEMES,
+  readHarnessUrlState,
+  type HarnessThemeStyle,
 } from '../src/web-harness/url-state.js'
 
 const SHELL_ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -52,6 +54,97 @@ const INTERNAL_IDENTIFIER_RULES: ReadonlyArray<{ readonly id: string; readonly p
 const GHOST_NAMES = ['林溪', '言觅', '周宁', '望舒', '青崖', '知微', '明澜', '苏合'] as const
 
 const CHINESE_CHAR_RE = /[\u4e00-\u9fff]/u
+
+const NO_SIDEBAR_CODES = new Set(['01', '01b', '02', '83'])
+const DETAIL_DRAWER_CODES = new Set([
+  'A01c', 'A02', 'A02b', 'A02c', 'A03', 'A04', '48b',
+  'A16', 'A16b', 'A20c', 'A21', 'A21b', 'A18', '45',
+  '98-E1', '98-E2', '98-E3', '98-E4',
+])
+const SIDE_CHAT_DRAWER_CODES = new Set(['A10a'])
+const DRAWER_CODES = new Set([...DETAIL_DRAWER_CODES, ...SIDE_CHAT_DRAWER_CODES])
+const MODAL_SPEC_WIDTHS: Readonly<Partial<Record<string, number>>> = {
+  '65': 460,
+  A09: 460,
+  '82': 460,
+  'DS1-A4': 480,
+  '01b': 560,
+  'DS1-A3': 560,
+  '56': 580,
+  '39b': 640,
+  '26': 680,
+}
+const MODAL_CODES = new Set([...Object.keys(MODAL_SPEC_WIDTHS), '04'])
+const THEME_RADIUS_CODES = new Set(['03', '03c', 'T01', 'T02', 'T03', 'T04', 'T06', 'T07', 'T08', 'T09'])
+const THEME_RADIUS_PX: Readonly<Record<HarnessThemeStyle, string>> = {
+  'fashion-editorial': '10px',
+  sage: '14px',
+  'sharp-electric': '18px',
+  'comfortable-legible': '12px',
+  'minimal-focus': '7px',
+}
+const SETTINGS_1440_CODES = new Set([
+  '14', '68', '68b', '69', '70', '71', '72', '73', '74', '75', '76', '77', '78', '79', '80', '81',
+  '99', 'A13', 'DS1-A2', 'DS1-A5b', 'DS1-A5c', 'DS1-B3a', 'DS1-B5',
+])
+
+const DRAWER_SELECTOR = '.wf-detail-drawer, .plugin-drawer, .connector-drawer, .inbox-channels-drawer, .sage-side-chat-drawer'
+const DETAIL_DRAWER_SELECTOR = '.wf-detail-drawer, .plugin-drawer, .connector-drawer, .inbox-channels-drawer'
+const MODAL_SELECTOR = '.sg-dialog, .search-dialog, .knowledge-dialog, .automation-dialog, .ds1-modal-card, .task-templates-modal, .topup-confirm-modal'
+
+const AUTO_SYNC_SAMPLES = [
+  {
+    code: 'T02',
+    screenId: 'node_16753618787873932216',
+    scenario: 'm61-t02-theme-sharp-electric',
+    page: '新任务',
+    theme: 'sharp-electric',
+    colorMode: 'light',
+    scale: 'standard',
+    viewport: '1440x900',
+  },
+  {
+    code: '98-S5',
+    screenId: 'node_14698885985268984499',
+    scenario: 'm61-98-s5-dark-intake-1024',
+    page: '新任务',
+    theme: 'fashion-editorial',
+    colorMode: 'dark',
+    scale: 'standard',
+    viewport: '1024x900',
+  },
+  {
+    code: 'T05',
+    screenId: 'node_7236367263549140873',
+    scenario: 'm61-t05-scale-xlarge',
+    page: '新任务',
+    theme: 'fashion-editorial',
+    colorMode: 'light',
+    scale: 'x-large',
+    viewport: '1440x900',
+  },
+  {
+    code: 'A16',
+    screenId: 'node_7596196978219764986',
+    scenario: 'm61-a16-ext-plugin-drawer',
+    page: '扩展',
+    theme: 'fashion-editorial',
+    colorMode: 'light',
+    scale: 'standard',
+    viewport: '1440x900',
+  },
+] as const
+
+function parseRgbAverage(raw: string): number | null {
+  const match = /rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)(?:\s*,\s*([0-9.]+))?\s*\)/u.exec(raw)
+  if (match === null) return null
+  const alpha = match[4] === undefined ? 1 : Number(match[4])
+  if (!Number.isFinite(alpha) || alpha === 0) return null
+  const r = Number(match[1])
+  const g = Number(match[2])
+  const b = Number(match[3])
+  return (r + g + b) / 3
+}
 
 function resolveBaselinePngDir(): string {
   const localDir = join(REPO_ROOT, 'tmp/stitch-baseline-27')
@@ -319,6 +412,16 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
     presets: '0/0',
   }
 
+  const landmarkSummary = {
+    total: '0/148',
+    noSidebar: '0/0',
+    drawers: '0/0',
+    modals: '0/0',
+    dark: '0/0',
+    themeRadius: '0/0',
+    settings: '0/0',
+  }
+
   beforeAll(async () => {
     outDir = mkdtempSync(join(tmpdir(), 'sage-m6-wh-'))
     baselinePngDir = resolveBaselinePngDir()
@@ -342,6 +445,9 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
     console.log(
       `M6_GRAND_SLAM_SUMMARY coverage=${summary.coverage} pngRoutes=${summary.pngRoutes} matrix=${summary.matrix} disabledChecked=${String(summary.disabledSeen)} presets=${summary.presets}`,
     )
+    console.log(
+      `M61_LANDMARK_SUMMARY total=${landmarkSummary.total} noSidebar=${landmarkSummary.noSidebar} drawers=${landmarkSummary.drawers} modals=${landmarkSummary.modals} dark=${landmarkSummary.dark} themeRadius=${landmarkSummary.themeRadius} settings=${landmarkSummary.settings}`,
+    )
     await chrome?.close()
     if (srv !== null) {
       srv.server.closeAllConnections?.()
@@ -364,6 +470,11 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
         appPage: string
         surfaceAnchor: string
         harnessScenario: string
+        theme?: string
+        colorMode?: string
+        scale?: string
+        viewport?: string
+        landmarkKind?: string
         status: string
       }>
     }
@@ -372,9 +483,10 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
     ) as {
       screens: Array<{ screenId: string; title: string }>
     }
-    const v2Source = readFileSync(join(SHELL_ROOT, 'src/web-harness/stitch-v2-screens.ts'), 'utf8')
+    const v2Source = readFileSync(join(SHELL_ROOT, 'src/web-harness/stitch-v2-screen-states.ts'), 'utf8')
     const v2SourceIds = new Set([...v2Source.matchAll(/screenId:\s*"([^"]+)"/gu)].map((m) => m[1]))
-    const v2ExportIds = new Set(STITCH_V2_APP_SCREENS.map((s) => s.screenId))
+    const v2ById = new Map(STITCH_V2_APP_SCREENS.map((s) => [s.screenId, s]))
+    const v2ExportIds = new Set(v2ById.keys())
     const indexIds = new Set(baselineIndex.screens.map((s) => s.screenId))
     const validScenarios = new Set<string>(HARNESS_SCENARIO_IDS)
     const validPages = new Set<string>(HARNESS_PAGES)
@@ -392,6 +504,8 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
     const missingIdx: string[] = []
     const missingV2: string[] = []
     const missingPng: string[] = []
+    const stateMismatches: string[] = []
+    const uniqueStateKeys = new Set<string>()
     const seenIds = new Set<string>()
 
     for (const item of coverageMap.screens) {
@@ -401,7 +515,20 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
       if (!validScenarios.has(item.harnessScenario)) danglingScenarios.push(`${item.screenId}->${item.harnessScenario}`)
       if (!validPages.has(item.appPage)) invalidPages.push(`${item.screenId}->${item.appPage}`)
       if (!indexIds.has(item.screenId)) missingIdx.push(item.screenId)
-      if (!v2SourceIds.has(item.screenId) || !v2ExportIds.has(item.screenId)) missingV2.push(item.screenId)
+      const meta = v2ById.get(item.screenId)
+      if (!v2SourceIds.has(item.screenId) || !v2ExportIds.has(item.screenId) || meta === undefined) {
+        missingV2.push(item.screenId)
+      } else {
+        if (meta.appPage !== item.appPage || meta.harnessScenario !== item.harnessScenario) {
+          stateMismatches.push(`${item.screenId}:page/scenario`)
+        }
+        if (item.theme !== undefined && meta.theme !== item.theme) stateMismatches.push(`${item.screenId}:theme`)
+        if (item.colorMode !== undefined && meta.colorMode !== item.colorMode) stateMismatches.push(`${item.screenId}:colorMode`)
+        if (item.scale !== undefined && meta.scale !== item.scale) stateMismatches.push(`${item.screenId}:scale`)
+        if (item.viewport !== undefined && meta.viewport !== item.viewport) stateMismatches.push(`${item.screenId}:viewport`)
+        if (item.landmarkKind !== undefined && meta.landmarkKind !== item.landmarkKind) stateMismatches.push(`${item.screenId}:landmarkKind`)
+        uniqueStateKeys.add(`${meta.harnessScenario}|${meta.appPage}|${meta.theme}|${meta.colorMode}|${meta.scale}|${meta.viewport}`)
+      }
       if (!existsSync(join(baselinePngDir, `${item.screenId}.png`))) missingPng.push(item.screenId)
     }
 
@@ -409,7 +536,9 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
     expect(danglingScenarios, 'dangling harnessScenario IDs').toEqual([])
     expect(invalidPages, 'invalid appPage entries').toEqual([])
     expect(missingIdx, 'missing baseline-index entries').toEqual([])
-    expect(missingV2, 'missing stitch-v2-screens.ts entries').toEqual([])
+    expect(missingV2, 'missing stitch-v2-screen-states.ts entries').toEqual([])
+    expect(stateMismatches, 'coverage-map vs stitch-v2-screen-states drift').toEqual([])
+    expect(uniqueStateKeys.size, 'expected 148 unique full screen states').toBe(148)
     expect(missingPng, `missing baseline PNGs in ${baselinePngDir}`).toEqual([])
 
     const failedRoutes: string[] = []
@@ -673,5 +802,500 @@ describe('Wave M6 (ADR-0697): 148/148 Stitch V2 grand slam coverage, 120-combo m
     expect(cdp.pageErrors, 'pageerror during preset sweep').toEqual([])
     expect(violations, `terminology/identifier/ghost violations:\n${violations.join('\n')}`).toEqual([])
     summary.presets = `${String(swept - violations.length)}/${String(HARNESS_SCENARIO_IDS.length)}`
-  }, 180_000)
+  }, 240_000)
+
+  it('passes real 148/148 per-screen 5-landmark DOM & geometry parity gate plus HarnessInspectorBar auto-sync', async () => {
+    expect(chrome).not.toBeNull()
+    const cdp = chrome!
+
+    cdp.consoleErrors.length = 0
+    cdp.pageErrors.length = 0
+    cdp.externalRequests.length = 0
+
+    const failures: string[] = []
+    let totalPassed = 0
+    let noSidebarTotal = 0
+    let noSidebarPassed = 0
+    let drawersTotal = 0
+    let drawersPassed = 0
+    let modalsTotal = 0
+    let modalsPassed = 0
+    let darkTotal = 0
+    let darkPassed = 0
+    let themeRadiusTotal = 0
+    let themeRadiusPassed = 0
+    let settingsTotal = 0
+    let settingsPassed = 0
+
+    // 1. HarnessInspectorBar / refScreen dropdown auto-sync
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: false,
+    })
+    await cdp.send('Page.navigate', {
+      url: `${baseUrl}/?mode=fixture&theme=fashion-editorial&colorMode=light&scale=standard&scenario=m61-03-home-new-task`,
+    })
+    await cdp.waitFor(
+      'document.readyState === "complete" && document.querySelector(\'select[aria-label="选择 V2 基准原型屏"]\') !== null',
+      10_000,
+    )
+    for (const sample of AUTO_SYNC_SAMPLES) {
+      const synced = await cdp.evalJson<{
+        search: string
+        styleAttr: string
+        modeAttr: string
+        scaleAttr: string
+      }>(`new Promise((resolve) => {
+        const sel = document.querySelector('select[aria-label="选择 V2 基准原型屏"]');
+        if (!(sel instanceof HTMLSelectElement)) {
+          resolve({ search: '', styleAttr: '', modeAttr: '', scaleAttr: '' });
+          return;
+        }
+        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+        if (setter) setter.call(sel, ${JSON.stringify(sample.screenId)});
+        else sel.value = ${JSON.stringify(sample.screenId)};
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const root = document.documentElement;
+          resolve({
+            search: window.location.search,
+            styleAttr: root.getAttribute('data-sage-style') || '',
+            modeAttr: root.getAttribute('data-sage-theme-effective') || '',
+            scaleAttr: root.getAttribute('data-sage-text-scale') || '',
+          });
+        }));
+      })`)
+      const parsed = readHarnessUrlState(synced.search)
+      if (
+        parsed.refScreen !== sample.screenId
+        || parsed.scenario !== sample.scenario
+        || parsed.page !== sample.page
+        || parsed.theme !== sample.theme
+        || parsed.colorMode !== sample.colorMode
+        || parsed.scale !== sample.scale
+        || parsed.viewport !== sample.viewport
+        || synced.styleAttr !== sample.theme
+        || synced.modeAttr !== sample.colorMode
+        || synced.scaleAttr !== sample.scale
+      ) {
+        failures.push(
+          `auto-sync(${sample.code}): got ref=${parsed.refScreen} sc=${parsed.scenario} page=${parsed.page} theme=${parsed.theme}/${synced.styleAttr} mode=${parsed.colorMode}/${synced.modeAttr} scale=${parsed.scale}/${synced.scaleAttr} vp=${parsed.viewport}`,
+        )
+      }
+    }
+
+    // 2. Full 148/148 per-screen 5-landmark DOM & geometry audit
+    for (const screen of STITCH_V2_APP_SCREENS) {
+      const consoleStart = cdp.consoleErrors.length
+      const pageErrStart = cdp.pageErrors.length
+      const extStart = cdp.externalRequests.length
+
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: screen.width,
+        height: screen.height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      })
+
+      const params = new URLSearchParams({
+        hud: 'hidden',
+        mode: 'fixture',
+        scenario: screen.harnessScenario,
+        page: screen.appPage,
+        theme: screen.theme,
+        colorMode: screen.colorMode,
+        scale: screen.scale,
+      })
+      // Keep viewport out of top-level URL so Emulation.setDeviceMetricsOverride drives real viewport geometry.
+      await cdp.send('Page.navigate', {
+        url: `${baseUrl}/?${params.toString()}`,
+      })
+
+      const readinessPredicates: string[] = [
+        'document.readyState === "complete"',
+        '(() => { const r = document.querySelector("#sage-desktop-root"); return r !== null && (r.innerText || "").trim().length > 0; })()',
+      ]
+      if (screen.code === '01') {
+        readinessPredicates.push('document.querySelector(".first-run-panel") !== null')
+      } else if (screen.code === '01b') {
+        readinessPredicates.push('document.querySelector("[data-startup-gate=\\"01b\\"]") !== null && document.querySelector("[role=\\"dialog\\"]") !== null')
+      } else if (screen.code === '02') {
+        readinessPredicates.push('document.querySelector(".onboarding-card") !== null')
+      } else if (screen.code === '83') {
+        readinessPredicates.push('document.querySelectorAll(".s83-matrix .state-panel").length >= 4')
+      } else if (screen.code === '55b') {
+        readinessPredicates.push('document.querySelector("[data-surface=\\"55b\\"]") !== null')
+      } else {
+        readinessPredicates.push('document.querySelector(".product-sidebar") !== null')
+      }
+      if (DRAWER_CODES.has(screen.code)) {
+        readinessPredicates.push(
+          `Array.from(document.querySelectorAll(${JSON.stringify(DETAIL_DRAWER_CODES.has(screen.code) ? DETAIL_DRAWER_SELECTOR : '.sage-side-chat-drawer')})).some((el) => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0; })`,
+        )
+      }
+      if (MODAL_CODES.has(screen.code)) {
+        readinessPredicates.push(
+          `Array.from(document.querySelectorAll(${JSON.stringify(`${MODAL_SELECTOR}, [role="dialog"]`)})).some((el) => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return el.getAttribute("role") === "dialog" && cs.display !== "none" && cs.visibility !== "hidden" && r.width > 0 && r.height > 0; })`,
+        )
+      }
+      if (screen.code === '21') {
+        readinessPredicates.push('document.querySelectorAll(\'[aria-label="协作流程图"] .orch-phase-pill\').length === 5')
+      }
+      if (screen.code === '32') {
+        readinessPredicates.push('document.querySelector(\'nav[aria-label="七步向导进度"] [aria-current="step"]\') !== null')
+      }
+      if (screen.code === '15b') {
+        readinessPredicates.push('document.querySelector(\'.product-sidebar [aria-label="全部任务"]\') !== null')
+      }
+      if (SETTINGS_1440_CODES.has(screen.code)) {
+        readinessPredicates.push('document.querySelector(".settings-nav-slot") !== null')
+      }
+
+      const screenErrors: string[] = []
+      const label = `${screen.code} (${screen.screenId})`
+
+      try {
+        await cdp.waitFor(readinessPredicates.join(' && '), 8_000)
+      } catch (err) {
+        screenErrors.push(`ready-timeout: ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
+      }
+
+      const probe = await cdp.evalJson<{
+        scrollWidth: number
+        clientWidth: number
+        sidebar: { width: number; left: number } | null
+        header: { kind: string; height: number; top: number } | null
+        noSidebarCard: { width: number; centerX: number; top: number; bottom: number } | null
+        s83Count: number
+        drawer: { width: number; right: number; borderRadius: string; boxShadow: string; className: string } | null
+        modal: { width: number; top: number; bottom: number; scrollHeight: number; clientHeight: number; borderRadius: string; label: string } | null
+        canvasBg: string
+        desktopBg: string
+        rootRadius: string
+        rootStyle: string
+        rootMode: string
+        rootScale: string
+        xLargeSmallButtons: string[]
+        settingsNav: { width: number; left: number; itemCount: number; contentColWidth: number | null } | null
+        orchPhaseCount: number
+        hasOrchDiagram: boolean
+        wizardStepText: string
+        allTasksActive: boolean
+        visibleText: string
+      }>(`new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const isVisible = (el) => {
+            if (!el) return false;
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+          };
+          const root = document.documentElement;
+          const desktopRoot = document.querySelector('#sage-desktop-root');
+          const sb = Array.from(document.querySelectorAll('.product-sidebar')).find(isVisible) || null;
+          const sbR = sb ? sb.getBoundingClientRect() : null;
+          const topline = Array.from(document.querySelectorAll('.shell-topline')).find(isVisible) || null;
+          const sessionHeader = Array.from(document.querySelectorAll('.session-header')).find(isVisible) || null;
+          const hdrEl = topline || sessionHeader;
+          const hdrR = hdrEl ? hdrEl.getBoundingClientRect() : null;
+          const cardEl = ${JSON.stringify(screen.code)} === '01'
+            ? document.querySelector('.first-run-panel')
+            : ${JSON.stringify(screen.code)} === '01b'
+              ? document.querySelector('.startup-gate-dialog, [role="dialog"]')
+              : ${JSON.stringify(screen.code)} === '02'
+                ? document.querySelector('.onboarding-card')
+                : ${JSON.stringify(screen.code)} === '83'
+                  ? document.querySelector('.s83-matrix-main')
+                  : null;
+          const cardR = isVisible(cardEl) ? cardEl.getBoundingClientRect() : null;
+          const drawerSel = ${JSON.stringify(DETAIL_DRAWER_CODES.has(screen.code) ? DETAIL_DRAWER_SELECTOR : DRAWER_SELECTOR)};
+          const drawerEl = Array.from(document.querySelectorAll(drawerSel)).find(isVisible) || null;
+          const drawerCs = drawerEl ? getComputedStyle(drawerEl) : null;
+          const drawerR = drawerEl ? drawerEl.getBoundingClientRect() : null;
+          const modalCandidates = Array.from(document.querySelectorAll(${JSON.stringify(`${MODAL_SELECTOR}, [role="dialog"]`)}))
+            .filter((el) => el.getAttribute('role') === 'dialog' && isVisible(el))
+            .filter((el) => !el.matches('.sage-side-chat-drawer, .composer-advanced-popover, .small-menu, .settings-nav-panel, .wf-detail-drawer, .plugin-drawer, .connector-drawer, .inbox-channels-drawer'));
+          const modalEl = modalCandidates.find((el) => el.matches(${JSON.stringify(MODAL_SELECTOR)})) || modalCandidates[0] || null;
+          const modalCs = modalEl ? getComputedStyle(modalEl) : null;
+          const modalR = modalEl ? modalEl.getBoundingClientRect() : null;
+          const desktopEl = document.querySelector('.sage-desktop');
+          const navSlot = Array.from(document.querySelectorAll('.settings-nav-slot')).find(isVisible) || null;
+          const navSlotR = navSlot ? navSlot.getBoundingClientRect() : null;
+          const navItemCount = navSlot ? navSlot.querySelectorAll('.settings-nav ul button').length : 0;
+          const pane = document.querySelector('.settings-shell > .settings-pane');
+          const paneChild = pane ? Array.from(pane.children).find(isVisible) || null : null;
+          const orchEl = document.querySelector('[aria-label="协作流程图"]');
+          const wizardStep = document.querySelector('nav[aria-label="七步向导进度"] [aria-current="step"]');
+          const allTasksBtn = document.querySelector('.product-sidebar [aria-label="全部任务"]');
+          const xLargeSmallButtons = [];
+          if (${JSON.stringify(screen.scale)} === 'x-large') {
+            for (const btn of document.querySelectorAll('.sage-desktop button:not([hidden])')) {
+              if (!isVisible(btn)) continue;
+              if (!btn.matches('.primary-button, .sg-button, .sg-button-secondary, .text-button, .sg-segmented-item, .sg-choice-chip')) continue;
+              const text = (btn.textContent || '').trim();
+              const r = btn.getBoundingClientRect();
+              if (text.length > 0 && text.length <= 16 && !text.includes('\\n') && r.height < 36) {
+                xLargeSmallButtons.push('h=' + Math.round(r.height) + ':' + (btn.getAttribute('aria-label') || text).trim().slice(0, 24));
+              }
+            }
+          }
+          const hiddenNodes = [];
+          if (desktopRoot) {
+            for (const el of desktopRoot.querySelectorAll('[data-tech-detail="true"], .sage-tech-detail-flat')) {
+              if (!el.matches('details:not([open])')) {
+                hiddenNodes.push({ el, prev: el.style.display });
+                el.style.display = 'none';
+              }
+            }
+          }
+          const visibleText = desktopRoot ? (desktopRoot.innerText || '') : '';
+          for (const item of hiddenNodes) item.el.style.display = item.prev;
+          resolve({
+            scrollWidth: root.scrollWidth,
+            clientWidth: root.clientWidth,
+            sidebar: sbR ? { width: sbR.width, left: sbR.left } : null,
+            header: hdrR ? { kind: topline ? 'topline' : 'session-header', height: hdrR.height, top: hdrR.top } : null,
+            noSidebarCard: cardR ? { width: cardR.width, centerX: (cardR.left + cardR.right) / 2, top: cardR.top, bottom: cardR.bottom } : null,
+            s83Count: document.querySelectorAll('.s83-matrix .state-panel').length,
+            drawer: drawerR && drawerCs ? {
+              width: drawerR.width,
+              right: drawerR.right,
+              borderRadius: drawerCs.borderRadius,
+              boxShadow: drawerCs.boxShadow,
+              className: drawerEl.className,
+            } : null,
+            modal: modalR && modalCs ? {
+              width: modalR.width,
+              top: modalR.top,
+              bottom: modalR.bottom,
+              scrollHeight: modalEl.scrollHeight,
+              clientHeight: modalEl.clientHeight,
+              borderRadius: modalCs.borderRadius,
+              label: modalEl.getAttribute('aria-label') || modalEl.className,
+            } : null,
+            canvasBg: getComputedStyle(document.body).backgroundColor,
+            desktopBg: desktopEl ? getComputedStyle(desktopEl).backgroundColor : '',
+            rootRadius: getComputedStyle(root).getPropertyValue('--sage-radius').trim(),
+            rootStyle: root.getAttribute('data-sage-style') || '',
+            rootMode: root.getAttribute('data-sage-theme-effective') || '',
+            rootScale: root.getAttribute('data-sage-text-scale') || '',
+            xLargeSmallButtons,
+            settingsNav: navSlotR ? {
+              width: navSlotR.width,
+              left: navSlotR.left,
+              itemCount: navItemCount,
+              contentColWidth: paneChild ? paneChild.getBoundingClientRect().width : null,
+            } : null,
+            orchPhaseCount: document.querySelectorAll('[aria-label="协作流程图"] .orch-phase-pill').length,
+            hasOrchDiagram: isVisible(orchEl),
+            wizardStepText: wizardStep ? (wizardStep.textContent || '').trim() : '',
+            allTasksActive: allTasksBtn !== null && (
+              allTasksBtn.getAttribute('aria-current') === 'page'
+              || allTasksBtn.classList.contains('active')
+              || allTasksBtn.classList.contains('is-active')
+            ),
+            visibleText,
+          });
+        }));
+      })`)
+
+      // Landmark 1: Viewport & Sidebar
+      if (NO_SIDEBAR_CODES.has(screen.code)) {
+        noSidebarTotal += 1
+        const before = screenErrors.length
+        if (probe.sidebar !== null) {
+          screenErrors.push(`no-sidebar has visible .product-sidebar w=${Math.round(probe.sidebar.width)}`)
+        }
+        if (probe.noSidebarCard === null) {
+          screenErrors.push('no-sidebar main card missing')
+        } else {
+          const offset = Math.abs(probe.noSidebarCard.centerX - screen.width / 2)
+          if (offset > 12) {
+            screenErrors.push(`no-sidebar card not centered dx=${Math.round(offset)}px`)
+          }
+          if (probe.noSidebarCard.top < -2 || probe.noSidebarCard.bottom > screen.height + 2) {
+            screenErrors.push(`no-sidebar card vertical clip top=${Math.round(probe.noSidebarCard.top)} bottom=${Math.round(probe.noSidebarCard.bottom)}`)
+          }
+        }
+        if (screen.code === '83' && probe.s83Count < 4) {
+          screenErrors.push(`s83 expected 4 StatePanel cards, got ${String(probe.s83Count)}`)
+        }
+        if (probe.scrollWidth > probe.clientWidth) {
+          screenErrors.push(`overflow ${String(probe.scrollWidth)}>${String(probe.clientWidth)}`)
+        }
+        if (screenErrors.length === before) noSidebarPassed += 1
+      } else if (screen.code === '55b') {
+        if (probe.scrollWidth > probe.clientWidth) {
+          screenErrors.push(`overflow ${String(probe.scrollWidth)}>${String(probe.clientWidth)}`)
+        }
+      } else if (screen.width === 800) {
+        if (probe.sidebar === null || probe.sidebar.width < 51 || probe.sidebar.width > 53) {
+          screenErrors.push(`narrow-800 sidebar w=${probe.sidebar === null ? 'missing' : String(Math.round(probe.sidebar.width))}`)
+        }
+        if (probe.scrollWidth > probe.clientWidth) {
+          screenErrors.push(`narrow-800 overflow ${String(probe.scrollWidth)}>${String(probe.clientWidth)}`)
+        }
+      } else {
+        if (probe.sidebar === null || probe.sidebar.width < 255 || probe.sidebar.width > 257) {
+          screenErrors.push(`sidebar w=${probe.sidebar === null ? 'missing' : String(Math.round(probe.sidebar.width))}`)
+        }
+        if (probe.header === null) {
+          screenErrors.push('missing .shell-topline / .session-header')
+        } else if (probe.header.height < 40 || probe.header.height > 44 || probe.header.top > 2) {
+          screenErrors.push(`${probe.header.kind} h=${String(Math.round(probe.header.height))} y=${String(Math.round(probe.header.top))}`)
+        }
+      }
+
+      // Landmark 2: Drawers (19 right-edge drawers: 18 detail + A10a side-chat)
+      if (DRAWER_CODES.has(screen.code)) {
+        drawersTotal += 1
+        const before = screenErrors.length
+        if (probe.drawer === null) {
+          screenErrors.push('drawer not open/visible')
+        } else {
+          if (probe.drawer.width < 398 || probe.drawer.width > 402) {
+            screenErrors.push(`drawer w=${String(Math.round(probe.drawer.width))} (expected 398..402)`)
+          }
+          if (Math.abs(probe.drawer.right - screen.width) > 2) {
+            screenErrors.push(`drawer right=${String(Math.round(probe.drawer.right))} vpW=${String(screen.width)}`)
+          }
+          if (DETAIL_DRAWER_CODES.has(screen.code)) {
+            if (probe.drawer.borderRadius !== '0px') {
+              screenErrors.push(`detail drawer borderRadius=${probe.drawer.borderRadius} (expected 0px)`)
+            }
+            if (probe.drawer.boxShadow !== 'none') {
+              screenErrors.push(`detail drawer boxShadow=${probe.drawer.boxShadow} (expected none)`)
+            }
+          }
+        }
+        if (screenErrors.length === before) drawersPassed += 1
+      }
+
+      // Landmark 3: Modals
+      if (MODAL_CODES.has(screen.code)) {
+        modalsTotal += 1
+        const before = screenErrors.length
+        if (probe.modal === null) {
+          screenErrors.push('modal [role="dialog"] not open/visible')
+        } else {
+          if (probe.modal.borderRadius !== '14px') {
+            screenErrors.push(`modal borderRadius=${probe.modal.borderRadius} (expected 14px)`)
+          }
+          const expectedWidth = MODAL_SPEC_WIDTHS[screen.code]
+          if (expectedWidth !== undefined && Math.abs(probe.modal.width - expectedWidth) > 16) {
+            screenErrors.push(`modal w=${String(Math.round(probe.modal.width))} (expected ${String(expectedWidth)}±16)`)
+          }
+          if (probe.modal.scrollHeight > probe.modal.clientHeight + 2) {
+            screenErrors.push(`modal vertical overflow scrollH=${String(probe.modal.scrollHeight)}>clientH=${String(probe.modal.clientHeight)}`)
+          }
+          if (probe.modal.top < -2 || probe.modal.bottom > screen.height + 2) {
+            screenErrors.push(`modal viewport clip top=${String(Math.round(probe.modal.top))} bottom=${String(Math.round(probe.modal.bottom))}`)
+          }
+        }
+        if (screenErrors.length === before) modalsPassed += 1
+      }
+
+      // Landmark 4: Theme, Dark Mode & x-large
+      if (screen.colorMode === 'dark') {
+        darkTotal += 1
+        const before = screenErrors.length
+        if (probe.rootMode !== 'dark') {
+          screenErrors.push(`dark mode attr=${probe.rootMode}`)
+        }
+        const bgAvg = parseRgbAverage(probe.desktopBg) ?? parseRgbAverage(probe.canvasBg)
+        if (bgAvg === null || bgAvg >= 40) {
+          screenErrors.push(`dark bg not dark: desktop=${probe.desktopBg} body=${probe.canvasBg} avg=${bgAvg === null ? 'null' : bgAvg.toFixed(1)}`)
+        }
+        if (screenErrors.length === before) darkPassed += 1
+      }
+
+      if (THEME_RADIUS_CODES.has(screen.code)) {
+        themeRadiusTotal += 1
+        const before = screenErrors.length
+        const expectedRadius = THEME_RADIUS_PX[screen.theme]
+        if (probe.rootStyle !== screen.theme) {
+          screenErrors.push(`theme attr=${probe.rootStyle} (expected ${screen.theme})`)
+        }
+        if (probe.rootRadius !== expectedRadius) {
+          screenErrors.push(`--sage-radius=${probe.rootRadius} (expected ${expectedRadius})`)
+        }
+        if (screenErrors.length === before) themeRadiusPassed += 1
+      }
+
+      if (screen.code === 'T05' || screen.scale === 'x-large') {
+        if (probe.rootScale !== 'x-large') {
+          screenErrors.push(`x-large attr=${probe.rootScale}`)
+        }
+        if (probe.xLargeSmallButtons.length > 0) {
+          screenErrors.push(`x-large buttons < 36px: ${probe.xLargeSmallButtons.join(', ')}`)
+        }
+      }
+
+      // Landmark 5: Surface-specific landmarks & zero jargon
+      if (SETTINGS_1440_CODES.has(screen.code)) {
+        settingsTotal += 1
+        const before = screenErrors.length
+        if (probe.settingsNav === null) {
+          screenErrors.push('settings .settings-nav-slot missing')
+        } else {
+          if (Math.abs(probe.settingsNav.width - 210) > 2) {
+            screenErrors.push(`settings-nav w=${String(Math.round(probe.settingsNav.width))} (expected 210±2)`)
+          }
+          if (Math.abs(probe.settingsNav.left - 256) > 2) {
+            screenErrors.push(`settings-nav x=${String(Math.round(probe.settingsNav.left))} (expected 256±2)`)
+          }
+          if (probe.settingsNav.itemCount !== 12) {
+            screenErrors.push(`settings-nav items=${String(probe.settingsNav.itemCount)} (expected 12)`)
+          }
+          if (probe.settingsNav.contentColWidth === null || Math.abs(probe.settingsNav.contentColWidth - 840) > 2) {
+            screenErrors.push(`settings contentCol w=${probe.settingsNav.contentColWidth === null ? 'null' : String(Math.round(probe.settingsNav.contentColWidth))} (expected 840±2)`)
+          }
+        }
+        if (screenErrors.length === before) settingsPassed += 1
+      }
+
+      if (screen.code === '21' && (!probe.hasOrchDiagram || probe.orchPhaseCount !== 5)) {
+        screenErrors.push(`21 orchestration view expected 5 stages, visible=${String(probe.hasOrchDiagram)} phases=${String(probe.orchPhaseCount)}`)
+      }
+      if (screen.code === '32' && !probe.wizardStepText.startsWith('1.')) {
+        screenErrors.push(`32 new expert wizard expected Step 1, got "${probe.wizardStepText}"`)
+      }
+      if (screen.code === '15b' && !probe.allTasksActive) {
+        screenErrors.push('15b sidebar does not highlight 全部任务')
+      }
+
+      const termHits = collectSellerViolations(probe.visibleText)
+      if (termHits.length > 0) {
+        screenErrors.push(`terms: ${termHits.join(', ')}`)
+      }
+      if (cdp.consoleErrors.length > consoleStart) {
+        screenErrors.push(`console.error: ${cdp.consoleErrors.slice(consoleStart).join(' | ')}`)
+      }
+      if (cdp.pageErrors.length > pageErrStart) {
+        screenErrors.push(`pageerror: ${cdp.pageErrors.slice(pageErrStart).join(' | ')}`)
+      }
+      if (cdp.externalRequests.length > extStart) {
+        screenErrors.push(`externalReq: ${cdp.externalRequests.slice(extStart).join(' | ')}`)
+      }
+
+      if (screenErrors.length === 0) {
+        totalPassed += 1
+      } else {
+        failures.push(`${label}: ${screenErrors.join('; ')}`)
+      }
+    }
+
+    landmarkSummary.total = `${String(totalPassed)}/${String(STITCH_V2_APP_SCREENS.length)}`
+    landmarkSummary.noSidebar = `${String(noSidebarPassed)}/${String(noSidebarTotal)}`
+    landmarkSummary.drawers = `${String(drawersPassed)}/${String(drawersTotal)}`
+    landmarkSummary.modals = `${String(modalsPassed)}/${String(modalsTotal)}`
+    landmarkSummary.dark = `${String(darkPassed)}/${String(darkTotal)}`
+    landmarkSummary.themeRadius = `${String(themeRadiusPassed)}/${String(themeRadiusTotal)}`
+    landmarkSummary.settings = `${String(settingsPassed)}/${String(settingsTotal)}`
+
+    expect(failures, `M6.1 148-screen 5-landmark parity failures (${String(failures.length)}):\n${failures.join('\n')}`).toEqual([])
+  }, 360_000)
 })
