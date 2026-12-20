@@ -78,6 +78,12 @@ export const SAGE_V2_SHELL_CSS: string = `
 .sage-desktop .deliverable-relay-desc { margin: 0; font-size: var(--sage-fs-sm); color: var(--sage-muted); line-height: 1.45; }
 .sage-desktop .deliverable-relay-cta { align-self: flex-start; margin-top: auto; }
 .sage-desktop .inbox-decision-acceptance { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .inbox-split-layout .sg-task-row { flex-direction: column; align-items: stretch; gap: 8px; }
+.sage-desktop .inbox-split-layout .sg-task-row-title-line { flex-direction: column-reverse; align-items: flex-start; gap: 6px; width: 100%; }
+.sage-desktop .inbox-split-layout .sg-task-row-badges { width: 100%; justify-content: flex-start; gap: 6px; flex-wrap: wrap; }
+.sage-desktop .inbox-split-layout .sg-task-row-badges .control-item-badge { white-space: nowrap; }
+.sage-desktop .inbox-split-layout .sg-task-row-title { width: 100%; min-width: 0; line-height: 1.4; word-break: keep-all; overflow-wrap: break-word; }
+.sage-desktop .inbox-split-layout .sg-task-row-trailing { width: 100%; justify-content: space-between; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .inbox-return-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sage-desktop .inbox-return-form input { flex: 1 1 180px; min-height: 32px; padding: 0 10px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); }
 .sage-desktop .rail-source-highlights { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline); display: grid; gap: 8px; }
