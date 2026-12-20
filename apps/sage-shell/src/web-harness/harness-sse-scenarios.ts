@@ -31,6 +31,13 @@ import {
   M4_STREAM_FRAMES,
   type M4ScenarioId,
 } from './harness-scenario-presets-m4.js'
+import {
+  buildM5ScenarioWireState,
+  M5_SCENARIO_IDS,
+  M5_SCENARIO_META,
+  M5_STREAM_FRAMES,
+  type M5ScenarioId,
+} from './harness-scenario-presets-m5.js'
 import type { HarnessScenarioId } from './url-state.js'
 
 export interface HarnessScenarioMeta {
@@ -55,6 +62,7 @@ export const HARNESS_SCENARIOS: readonly HarnessScenarioMeta[] = [
   ...M2_SCENARIO_META,
   ...M3_SCENARIO_META,
   ...M4_SCENARIO_META,
+  ...M5_SCENARIO_META,
 ]
 
 const STREAM_FRAMES_BY_SCENARIO: Readonly<Record<HarnessScenarioId, readonly Record<string, unknown>[]>> = {
@@ -63,6 +71,7 @@ const STREAM_FRAMES_BY_SCENARIO: Readonly<Record<HarnessScenarioId, readonly Rec
   ...M2_STREAM_FRAMES,
   ...M3_STREAM_FRAMES,
   ...M4_STREAM_FRAMES,
+  ...M5_STREAM_FRAMES,
   'streaming-chat': [
     { reasoning: '正在检索德国站点 90 天退货记录与头程材积基准，避免经验值估算。', block: 0 },
     { event: 'tool', callId: 'call-calc-01', name: 'gross_margin_breakeven_roas', state: 'running' },
@@ -187,6 +196,9 @@ export function buildScenarioWireState(
   }
   if ((M4_SCENARIO_IDS as readonly string[]).includes(scenarioId)) {
     return buildM4ScenarioWireState(scenarioId as M4ScenarioId)
+  }
+  if ((M5_SCENARIO_IDS as readonly string[]).includes(scenarioId)) {
+    return buildM5ScenarioWireState(scenarioId as M5ScenarioId)
   }
   if ((M2_SCENARIO_IDS as readonly string[]).includes(scenarioId)) {
     return buildM2ScenarioWireState(scenarioId as M2ScenarioId)
