@@ -10,6 +10,7 @@ import type { ExtensionEntryView } from './extensions-controller.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS, type McpConnectorToolSpec } from '../../../commerce/overseas-commerce-engine.js'
 import { connectorStateFacts } from './connector-drawer.js'
 import type { DesktopMcpCatalog, DesktopMcpServer } from '../lifecycle-actions.js'
+import { formatPluginVersion, normalizeExtensionDisplayName } from './extensions-failure-surfaces.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import type { DesktopCopyCatalog } from '../ui/copy-catalog-en.js'
 import { useDesktopCopy } from '../ui/i18n.js'
@@ -248,16 +249,19 @@ export function InstalledEntriesGrid({ entries, query, kindLabel, onOpen, onRemo
   const visible = entries.filter(({ entry }) => q === '' || entry.displayName.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q))
   if (visible.length === 0) return null
   return <div className="market-snapshot-grid" role="region" aria-label={`${kindLabel}已安装列表`}>
-    {visible.map(({ entry, removable }) => <ExtensionCard key={entry.id} id={entry.id}
-      title={entry.displayName}
-      badges={[{ label: originLabel(entry.origin), badge: 'origin' }]}
-      note={`${entry.id} · v${entry.version}`}
-      onOpen={() => onOpen(entry, removable)}>
-      {removable
-        ? <button type="button" className="text-button" aria-label={`移除扩展 ${entry.displayName}`}
-          onClick={() => onRemove(entry)}>移除</button>
-        : null}
-    </ExtensionCard>)}
+    {visible.map(({ entry, removable }) => {
+      const displayName = normalizeExtensionDisplayName(entry.id, entry.displayName)
+      return <ExtensionCard key={entry.id} id={entry.id}
+        title={displayName}
+        badges={[{ label: originLabel(entry.origin), badge: 'origin' }]}
+        note={`${entry.id} · ${formatPluginVersion(entry.version)}`}
+        onOpen={() => onOpen(entry, removable)}>
+        {removable
+          ? <button type="button" className="text-button" aria-label={`移除扩展 ${displayName}`}
+            onClick={() => onRemove(entry)}>移除</button>
+          : null}
+      </ExtensionCard>
+    })}
   </div>
 }
 

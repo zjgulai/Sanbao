@@ -174,7 +174,7 @@ describe('Wave C2 UI closure (BC-11, BC-13, BC-14, BC-15)', () => {
       setValue(root.querySelector<HTMLSelectElement>('select.sg-select')!, 'streamable-http')
     })
     await act(async () => {
-      setValue(root.querySelector<HTMLInputElement>('input[placeholder="https://example.com/kb/mcp/"]')!, 'https://api.githubcopilot.com/mcp/')
+      setValue(root.querySelector<HTMLInputElement>('input[placeholder="https://example.com/kb/connect"]')!, 'https://api.githubcopilot.com/mcp/')
     })
     const oauthBtn = Array.from(root.querySelectorAll('button')).find((b) => b.textContent === 'OAuth 2.1 授权')!
     await act(async () => { oauthBtn.click() })

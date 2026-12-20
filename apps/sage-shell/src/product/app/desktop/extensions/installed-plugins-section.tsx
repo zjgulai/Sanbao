@@ -19,6 +19,7 @@ import type { OperationStepReceipt } from '../../../../domain/evo-contracts.js'
 import { EXTENSION_POINTS } from '../../../../domain/evo-registry.js'
 import { OperationReceiptPanel } from '../knowledge/operation-receipts-view.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
+import { formatPluginVersion, normalizeExtensionDisplayName } from './extensions-failure-surfaces.js'
 import { ExtensionCard } from './extension-items.js'
 
 /** PM11 (ADR-0534): lifecycle actions the detail shell may offer — update and
@@ -78,6 +79,7 @@ export function InstalledPluginDetail({
   onReconcile,
   affectedKnowledgeBases,
   receiptNotice,
+  initialArmedUninstall = false,
 }: {
   readonly plugin: InstalledPluginView
   readonly onBack: () => void
@@ -88,8 +90,10 @@ export function InstalledPluginDetail({
   readonly onReconcile?: ((receipt: OperationStepReceipt) => void) | undefined
   readonly affectedKnowledgeBases?: readonly string[] | undefined
   readonly receiptNotice?: string | null | undefined
+  readonly initialArmedUninstall?: boolean
 }): ReactNode {
-  const [armed, setArmed] = useState<'update' | 'uninstall' | null>(null)
+  const [armed, setArmed] = useState<'update' | 'uninstall' | null>(initialArmedUninstall && !plugin.readOnly ? 'uninstall' : null)
+  const displayName = normalizeExtensionDisplayName(plugin.id, plugin.displayName)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (!isImeComposing(event) && event.key === 'Escape') {
@@ -111,12 +115,12 @@ export function InstalledPluginDetail({
     onAction?.(action, plugin)
   }
   return <aside className="plugin-drawer" role="dialog" aria-modal="true"
-    aria-label={`${plugin.displayName}扩展包详情`} data-plugin-tier={plugin.tier}>
+    aria-label={`${displayName}扩展包详情`} data-plugin-tier={plugin.tier}>
     <section className="plugin-drawer-body">
       <header className="plugin-drawer-head">
         <div>
-          <strong>{plugin.displayName}</strong>
-          <span className="page-note">{`${plugin.originLabel} · ${plugin.category} · ${plugin.version}`}</span>
+          <strong>{displayName}</strong>
+          <span className="page-note">{`${plugin.originLabel} · ${plugin.category} · ${formatPluginVersion(plugin.version)}`}</span>
           <span className="page-note" data-plugin-lifecycle={plugin.lifecycleState}>{LIFECYCLE_LABEL[plugin.lifecycleState]}</span>
         </div>
         <button type="button" className="text-button" aria-label="返回扩展包" onClick={onBack}>返回扩展包</button>
@@ -157,7 +161,8 @@ export function InstalledPluginDetail({
         <h2>生命周期</h2>
         {plugin.readOnly
           ? <button type="button" className="plugin-uninstall-locked" disabled
-              aria-label={`${plugin.displayName} 随内核集成，不可卸载`}>随内核集成 · 不可卸载</button>
+              title="随内核集成，不可卸载"
+              aria-label={`${displayName} 随内核集成，不可卸载`}>随内核集成 · 不可卸载</button>
           : actionable
             ? <div className="market-card-actions" role="group" aria-label="扩展包生命周期操作">
               <button type="button" className="text-button" disabled={actionBusy}
@@ -172,22 +177,27 @@ export function InstalledPluginDetail({
             </div>
             : <p className="page-note">当前安装清单没有提供可执行的生命周期入口。</p>}
         {armed === 'uninstall' && !plugin.readOnly
-          ? <div className="plugin-uninstall-impact" role="region" aria-label="卸载影响面">
-            <h3>卸载影响面</h3>
+          ? <div className="plugin-uninstall-impact" role="region" aria-label="卸载影响面" data-m5-screen="a16b">
+            <h3>{`停用并卸载「${displayName}」？`}</h3>
             <ul className="sg-list">
-              {capabilityRows(plugin.capabilityCounts, plugin).map((row) => <li key={row.label} className="matter-row">
-                <span className="sg-count-badge">{row.label}</span><span>{row.value}</span>
-              </li>)}
+              <li key="impact-skills" className="matter-row">
+                <span className="sg-count-badge">一并停用的技能</span>
+                <span>{capabilityLine(plugin.capabilityCounts.skills, plugin.declaredSkills)}</span>
+              </li>
+              <li key="impact-connectors" className="matter-row">
+                <span className="sg-count-badge">一并停用的连接器</span>
+                <span>{capabilityLine(plugin.capabilityCounts.connectors, plugin.declaredConnectors)}</span>
+              </li>
               {affectedKnowledgeBases === undefined ? null : <li key="affected-kb" className="matter-row">
-                <span className="sg-count-badge">受影响知识库</span>
+                <span className="sg-count-badge">受影响的知识库</span>
                 <span>{affectedKnowledgeBases.length === 0 ? '无' : affectedKnowledgeBases.join('、')}</span>
               </li>}
             </ul>
-            <p className="page-note" data-impact-note="remote-unaffected">远端业务资料不受影响 · 修改将在重启后生效</p>
+            <p className="page-note" data-impact-note="remote-unaffected">远端业务资料不受影响，已生成的任务成果与本地知识快照保留；修改将在重启后生效。</p>
             <div className="market-card-actions">
               <button type="button" className="primary-button" disabled={actionBusy}
-                aria-label={`确认卸载 ${plugin.displayName}`}
-                onClick={() => { setArmed(null); onAction?.('uninstall', plugin) }}>确认卸载</button>
+                aria-label={`确认卸载 ${displayName}`}
+                onClick={() => { setArmed(null); onAction?.('uninstall', plugin) }}>确认卸载（重启后生效）</button>
               <button type="button" className="text-button" onClick={() => setArmed(null)}>取消</button>
             </div>
           </div>
@@ -199,6 +209,9 @@ export function InstalledPluginDetail({
 
       {receiptNotice !== undefined && receiptNotice !== null && receiptNotice !== ''
         ? <p className="page-note" role="status">{receiptNotice}</p>
+        : null}
+      {Array.isArray(receipts) && receipts.some((r) => r.state === 'unknown_timeout')
+        ? <p className="page-note" role="status" data-operation-reconcile-hint="true">结果待核对：操作请求超时，暂未收到回执；请先点击下方「核对结果」确认真实状态，请勿重复提交或盲目重建。</p>
         : null}
       <OperationReceiptPanel
         receipts={receipts}
@@ -228,14 +241,14 @@ export function InstalledPluginsSection({ projection, query, onOpen, onOpenMarke
           {preinstalled.map((plugin) => <ExtensionCard
             key={plugin.id}
             id={plugin.id}
-            title={plugin.displayName}
+            title={normalizeExtensionDisplayName(plugin.id, plugin.displayName)}
             badges={[
               { label: plugin.originLabel, badge: 'origin' },
               { label: LIFECYCLE_LABEL[plugin.lifecycleState], badge: 'state' },
               { label: plugin.category, badge: 'info' },
             ]}
             description={plugin.summary}
-            note={plugin.packageName}
+            note={`${plugin.packageName} · ${formatPluginVersion(plugin.version)}`}
             facts={[
               { label: '贡献能力', value: plugin.contributions },
               { label: '运行状态', value: plugin.runtimeDetail },
@@ -259,13 +272,13 @@ export function InstalledPluginsSection({ projection, query, onOpen, onOpenMarke
           {community.map((plugin) => <ExtensionCard
             key={plugin.id}
             id={plugin.id}
-            title={plugin.displayName}
+            title={normalizeExtensionDisplayName(plugin.id, plugin.displayName)}
             badges={[
               { label: plugin.originLabel, badge: 'origin' },
               { label: LIFECYCLE_LABEL[plugin.lifecycleState], badge: 'state' },
             ]}
             description={plugin.summary}
-            note={`${plugin.packageName} · ${plugin.version}`}
+            note={`${plugin.packageName} · ${formatPluginVersion(plugin.version)}`}
             facts={[
               { label: '运行状态', value: plugin.runtimeDetail },
               { label: '贡献能力', value: plugin.contributions },

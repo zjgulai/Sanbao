@@ -56,6 +56,9 @@ export type ExtensionsRead =
 
 export interface ExtensionsControllerSnapshot {
   readonly read: ExtensionsRead
+  readonly lastRead?: Extract<ExtensionsRead, { readonly kind: 'read' }> | null
+  readonly refreshFailed?: boolean
+  readonly refreshErrorCode?: string | null
 }
 
 export interface ExtensionsController {
@@ -422,7 +425,8 @@ export function createExtensionsController(options: {
   const fetcher = options.fetcher ?? fetch
   const createSignal = options.createSignal ?? timeoutSignal
   const listeners = new Set<(snapshot: ExtensionsControllerSnapshot) => void>()
-  let current: ExtensionsControllerSnapshot = { read: { kind: 'unavailable', code: null } }
+  let current: ExtensionsControllerSnapshot = { read: { kind: 'unavailable', code: null }, lastRead: null, refreshFailed: false, refreshErrorCode: null }
+  let lastRead: Extract<ExtensionsRead, { readonly kind: 'read' }> | null = null
   let tail: Promise<void> = Promise.resolve()
 
   const publish = (snapshot: ExtensionsControllerSnapshot): void => {
@@ -443,7 +447,17 @@ export function createExtensionsController(options: {
     },
     refresh: () => enqueue(async (): Promise<ExtensionsRead> => {
       const read = await readExtensions(fetcher, createSignal)
-      publish({ read })
+      if (read.kind === 'read') {
+        lastRead = read
+        publish({ read, lastRead, refreshFailed: false, refreshErrorCode: null })
+      } else {
+        publish({
+          read,
+          lastRead,
+          refreshFailed: lastRead !== null,
+          refreshErrorCode: lastRead !== null ? (read.code ?? 'extensions-store-unavailable') : null,
+        })
+      }
       return read
     }) }
 }

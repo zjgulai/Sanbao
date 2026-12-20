@@ -4,6 +4,7 @@ import type { ConnectorSystemCategory, OperationStepReceipt } from '../../../../
 import type { DesktopReadoutKnowledge } from '../client/client.js'
 import type { ExtensionEntryView, ExtensionsCategoryRead } from './extensions-controller.js'
 import { InstalledPluginDetail, InstalledPluginsSection, type PluginLifecycleAction } from './installed-plugins-section.js'
+import { ExtensionsReadFailedPanel, ExtensionsRefreshFailedBanner } from './extensions-failure-surfaces.js'
 import type { InstalledPluginView, PluginInventoryProjection } from '../../../plugin-inventory-projection.js'
 import type { InstalledExtensionDetail } from './extension-items.js'
 import {
@@ -195,6 +196,11 @@ export function ExtensionsInstalledTabBody({
   activeCategory,
   localItemsForKind,
   unavailableCode,
+  initialReadFailed = false,
+  refreshFailed = false,
+  refreshErrorCode = null,
+  onRetryExtensions,
+  onOpenDiagnostics,
   onOpenEntry,
   onRemoveLocalEntry,
 }: {
@@ -224,10 +230,18 @@ export function ExtensionsInstalledTabBody({
   readonly activeCategory: ExtensionsCategoryRead | null
   readonly localItemsForKind: readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]
   readonly unavailableCode: string | null
+  readonly initialReadFailed?: boolean
+  readonly refreshFailed?: boolean
+  readonly refreshErrorCode?: string | null
+  readonly onRetryExtensions?: () => void
+  readonly onOpenDiagnostics?: (() => void) | undefined
   readonly onOpenEntry: (entry: ExtensionEntryView, removable: boolean) => void
   readonly onRemoveLocalEntry: (id: string) => void
 }): ReactNode {
   return <>
+    {kind === '扩展包' && refreshFailed ? (
+      <ExtensionsRefreshFailedBanner reason={refreshErrorCode} onRetry={() => onRetryExtensions?.()} />
+    ) : null}
     {kind === '技能'
       ? <PresetSkillGroups
           query={query}
@@ -260,7 +274,13 @@ export function ExtensionsInstalledTabBody({
         <BuiltinConnectorGrid query={query} category={connectorCategory} onOpen={onOpenBuiltinConnector} />
       </>
       : null}
-    {kind === '扩展包' && pluginProjection !== null
+    {kind === '扩展包' && initialReadFailed && localItemsForKind.length === 0
+      ? <ExtensionsReadFailedPanel
+          reason={unavailableCode}
+          onRetry={() => onRetryExtensions?.()}
+          onOpenDiagnostics={onOpenDiagnostics}
+        />
+      : kind === '扩展包' && pluginProjection !== null
       ? <>
         {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
         <InstalledPluginsSection
@@ -303,6 +323,7 @@ export function ExtensionsDetailOverlay({
   onRetryStep,
   onReconcile,
   pluginReceiptNotice,
+  initialArmedUninstall = false,
   readoutKnowledge,
   onUseSkill,
   mcpCatalog,
@@ -320,6 +341,7 @@ export function ExtensionsDetailOverlay({
   readonly onRetryStep: (receipt: OperationStepReceipt) => void
   readonly onReconcile: (receipt: OperationStepReceipt) => void
   readonly pluginReceiptNotice: string | null
+  readonly initialArmedUninstall?: boolean
   readonly readoutKnowledge: DesktopReadoutKnowledge | undefined
   readonly onUseSkill: ((skill: PresetSkill) => void) | undefined
   readonly mcpCatalog: DesktopMcpCatalog | null
@@ -341,6 +363,7 @@ export function ExtensionsDetailOverlay({
       onRetryStep={onRetryStep}
       onReconcile={onReconcile}
       receiptNotice={pluginReceiptNotice}
+      initialArmedUninstall={initialArmedUninstall}
       {...(readoutKnowledge?.state === 'read'
         ? {
             affectedKnowledgeBases: readoutKnowledge.bases

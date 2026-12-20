@@ -191,7 +191,11 @@ export function PresetSkillDetail({ skill, onBack, onUseSkill, dependencies, onO
       <section className="extension-detail-section" aria-label="使用专家">
         <h2>使用专家 <span>{String(skill.experts.length)}</span></h2>
         <div className="review-experts">
-          {skill.experts.map((e) => <span key={e.id} className="review-expert">{`${e.alias}（${e.title} · ${e.group}）`}</span>)}
+          {skill.experts.map((e) => (
+            <span key={e.id} className="review-expert" title={`${e.title} · ${e.group}`}>
+              {`${Array.from(e.alias)[0] ?? ''} · ${e.alias}`}
+            </span>
+          ))}
         </div>
       </section>
       <section className="extension-detail-section" aria-label="SOP 简报">

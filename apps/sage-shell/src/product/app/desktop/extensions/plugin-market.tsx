@@ -11,7 +11,12 @@ import {
   type PluginInstallStatusRead,
   type PluginInstallWriteResult,
 } from './extensions-controller.js'
-import { describeReasonFamily } from '../ui/reason-copy.js'
+import { FloatingToast } from '../ui/floating-toast.js'
+import {
+  describeMarketInstallFailure,
+  isRetiredMarketPlugin,
+  type MarketInstallErrorState,
+} from './extensions-failure-surfaces.js'
 import { MarketPluginDrawer } from './market-plugin-drawer.js'
 import {
   cardInstallState,
@@ -133,7 +138,7 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
           {...(failure === null ? {} : { 'data-reason': failure })}>
         {INSTALL_STATE_LABEL[installState.kind]}
         {installState.kind === 'installed' && installState.generation !== null ? `（版本记录 #${installState.generation.slice(0, 8)}）` : ''}
-        {failure === null ? '' : `：${describeReasonFamily(failure)}`}
+        {failure === null ? '' : `：${describeMarketInstallFailure(failure)}`}
       </p>
       : null}
     {expanded
@@ -146,7 +151,7 @@ function RegistryPluginCard({ entry, expanded, onToggle, onInspect, pluginRuntim
   </article>
 }
 
-export function PluginMarketBoard({ query, category, pluginRuntime, installReader, installWriter, offlineReadonly = false }: {
+export function PluginMarketBoard({ query, category, pluginRuntime, installReader, installWriter, offlineReadonly = false, initialSelectedEntryId = null, initialInstallError = null }: {
   readonly query: string
   readonly category: string
   readonly pluginRuntime?: ExtensionsRuntimeRead | undefined
@@ -154,12 +159,26 @@ export function PluginMarketBoard({ query, category, pluginRuntime, installReade
   readonly installReader?: () => Promise<PluginInstallStatusRead>
   readonly installWriter?: (request: { readonly name: string, readonly spec: string, readonly mountId: string, readonly peerRange?: string | null }) => Promise<PluginInstallWriteResult>
   readonly offlineReadonly?: boolean
+  readonly initialSelectedEntryId?: string | null
+  readonly initialInstallError?: MarketInstallErrorState | null
 }): ReactNode {
   const [expandedId, setExpandedId] = useState<string | null>(null)
-  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null)
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(initialSelectedEntryId)
   const [install, setInstall] = useState<PluginInstallStatusRead | undefined>(undefined)
   const [pendingId, setPendingId] = useState<string | null>(null)
-  const [submitErrors, setSubmitErrors] = useState<Readonly<Record<string, string>>>({})
+  const [submitErrors, setSubmitErrors] = useState<Readonly<Record<string, string>>>(() => (
+    initialInstallError === null ? {} : { [initialInstallError.entryId]: initialInstallError.code }
+  ))
+  const [submitErrorDetails, setSubmitErrorDetails] = useState<Readonly<Record<string, string | null>>>(() => (
+    initialInstallError === null ? {} : { [initialInstallError.entryId]: initialInstallError.detail ?? null }
+  ))
+  const [toastFailure, setToastFailure] = useState<{ readonly entryId: string; readonly code: string; readonly detail: string | null } | null>(() => (
+    initialInstallError !== null && initialInstallError.surface === 'list'
+      ? { entryId: initialInstallError.entryId, code: initialInstallError.code, detail: initialInstallError.detail ?? null }
+      : null
+  ))
+  const [lastFailureSource, setLastFailureSource] = useState<'list' | 'drawer' | null>(initialInstallError?.surface ?? null)
+  const [dismissedJobId, setDismissedJobId] = useState<string | null>(null)
   const readInstall = installReader ?? (() => readPluginInstallStatus())
   const writeInstall = installWriter ?? ((request) => requestPluginInstall(request))
 
@@ -186,9 +205,10 @@ export function PluginMarketBoard({ query, category, pluginRuntime, installReade
     // eslint-disable-next-line react-hooks/exhaustive-deps -- readInstall identity is stable per render
   }, [jobRunning])
 
-  const submitInstall = (entry: PluginMarketEntry): void => {
+  const submitInstall = (entry: PluginMarketEntry, source: 'list' | 'drawer'): void => {
     if (pendingId !== null || jobRunning) return
     setPendingId(entry.id)
+    if (source === 'list') setToastFailure(null)
     void writeInstall({
       name: entry.name,
       spec: entry.installSpec,
@@ -198,22 +218,46 @@ export function PluginMarketBoard({ query, category, pluginRuntime, installReade
       setPendingId(null)
       if (outcome.kind === 'accepted') {
         setSubmitErrors((current) => ({ ...current, [entry.id]: '' }))
+        setSubmitErrorDetails((current) => ({ ...current, [entry.id]: null }))
+        setToastFailure((current) => (current?.entryId === entry.id ? null : current))
+        setLastFailureSource(null)
         setInstall({ kind: 'read', job: outcome.job, installs: install?.kind === 'read' ? install.installs : [] })
         return
       }
       const code = outcome.kind === 'refused' ? outcome.code : (outcome.code ?? 'plugin-install-unavailable')
       setSubmitErrors((current) => ({ ...current, [entry.id]: code }))
+      setSubmitErrorDetails((current) => ({ ...current, [entry.id]: null }))
+      setLastFailureSource(source)
+      if (source === 'list') setToastFailure({ entryId: entry.id, code, detail: null })
     })
   }
 
-  const curated = PLUGIN_MARKET_REGISTRY.filter((entry) => registryEntryMatches(entry, query, category))
+  const eligibleEntries = PLUGIN_MARKET_REGISTRY.filter((entry) => !isRetiredMarketPlugin(entry.id) && !isRetiredMarketPlugin(entry.name))
+  const curated = eligibleEntries.filter((entry) => registryEntryMatches(entry, query, category))
   const preinstalled = curated.filter((entry) => entry.tier === 'preinstalled')
   const recommended = curated.filter((entry) => entry.tier === 'recommended')
   const selectedEntry = selectedEntryId === null
     ? null
-    : PLUGIN_MARKET_REGISTRY.find((entry) => entry.id === selectedEntryId) ?? null
+    : eligibleEntries.find((entry) => entry.id === selectedEntryId) ?? null
+  const jobFailure = install?.kind === 'read' && install.job?.phase === 'failed' && dismissedJobId !== install.job.id
+    ? install.job
+    : null
+  const activeToast = selectedEntry !== null
+    ? null
+    : toastFailure !== null
+      ? (() => {
+          const entry = eligibleEntries.find((item) => item.id === toastFailure.entryId)
+          return entry === undefined ? null : { entry, code: toastFailure.code, detail: toastFailure.detail, jobId: null as string | null }
+        })()
+      : jobFailure !== null && lastFailureSource !== 'drawer'
+        ? (() => {
+            const entry = eligibleEntries.find((item) => item.id === jobFailure.mountId || item.name === jobFailure.name)
+            return entry === undefined ? null : { entry, code: jobFailure.code ?? 'plugin-install-unavailable', detail: jobFailure.detail, jobId: jobFailure.id }
+          })()
+        : null
 
   return <section aria-label="插件市场">
+    <p className="page-note">仅展示 Sage 官方源的未安装扩展包 · 点击「安装」直接生效，无需二次确认；若涉及内核能力变更将提示「待重启生效」</p>
     <section aria-label="预装插件">
       <h2>预装 <span>{preinstalled.length}</span></h2>
       <p className="page-note">随 Sage 自带的预装插件；安装新插件后重启应用生效。</p>
@@ -226,7 +270,7 @@ export function PluginMarketBoard({ query, category, pluginRuntime, installReade
             installState={cardInstallState(entry, install, pendingId === entry.id)}
             submitError={submitErrors[entry.id] === '' ? null : (submitErrors[entry.id] ?? null)}
             offlineReadonly={offlineReadonly}
-            onInstall={() => submitInstall(entry)}
+            onInstall={() => submitInstall(entry, 'list')}
             onInspect={() => setSelectedEntryId(entry.id)}
             onToggle={() => setExpandedId((current) => (current === entry.id ? null : entry.id))} />)}
         </div>}
@@ -242,7 +286,7 @@ export function PluginMarketBoard({ query, category, pluginRuntime, installReade
             installState={cardInstallState(entry, install, pendingId === entry.id)}
             submitError={submitErrors[entry.id] === '' ? null : (submitErrors[entry.id] ?? null)}
             offlineReadonly={offlineReadonly}
-            onInstall={() => submitInstall(entry)}
+            onInstall={() => submitInstall(entry, 'list')}
             onInspect={() => setSelectedEntryId(entry.id)}
             onToggle={() => setExpandedId((current) => (current === entry.id ? null : entry.id))} />)}
         </div>}
@@ -253,8 +297,22 @@ export function PluginMarketBoard({ query, category, pluginRuntime, installReade
           pluginRuntime={pluginRuntime}
           installState={cardInstallState(selectedEntry, install, pendingId === selectedEntry.id)}
           submitError={submitErrors[selectedEntry.id] === '' ? null : (submitErrors[selectedEntry.id] ?? null)}
-          onInstall={() => submitInstall(selectedEntry)}
+          errorDetail={submitErrorDetails[selectedEntry.id] ?? (jobFailure && (jobFailure.mountId === selectedEntry.id || jobFailure.name === selectedEntry.name) ? jobFailure.detail : null)}
+          onInstall={() => submitInstall(selectedEntry, 'drawer')}
           onClose={() => setSelectedEntryId(null)} />
       : null}
+    {activeToast !== null ? (
+      <FloatingToast
+        tone="danger"
+        message={`「${activeToast.entry.displayName}」安装失败：${describeMarketInstallFailure(activeToast.code, activeToast.detail)}`}
+        actionLabel="重试"
+        actionBusy={pendingId !== null || jobRunning}
+        onAction={() => submitInstall(activeToast.entry, 'list')}
+        onDismiss={() => {
+          setToastFailure(null)
+          if (activeToast.jobId !== null) setDismissedJobId(activeToast.jobId)
+        }}
+      />
+    ) : null}
   </section>
 }

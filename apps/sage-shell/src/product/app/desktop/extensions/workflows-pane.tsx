@@ -428,7 +428,7 @@ export function WorkflowsPane({
                       className="text-button"
                       aria-label={`查看「${item.title}」工作流详情`}
                       onClick={() => setSelectedSlug(item.slug)}>
-                      详情
+                      {item.status === 'live' ? '示例试跑（免授权）' : '查看详情'}
                     </button>
                     {item.status === 'live'
                       ? <button type="button" className="primary-button" onClick={() => activateWorkflow(item)}>使用</button>

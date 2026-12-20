@@ -5,6 +5,7 @@ import { AccessPlanPairingDrawer } from './access-plan-pairing-drawer.js'
 import type { AccessPlanDeepLinkTrigger } from './use-access-plan-deeplink.js'
 import { PluginMarketBoard } from './plugin-market.js'
 import { UnifiedMarketBoard } from './unified-market-board.js'
+import { MarketPrelaunchBlank, type MarketInstallErrorState } from './extensions-failure-surfaces.js'
 import type { StoreResilienceState } from '../../../../domain/billing-account-state.js'
 import { StoreMarketOfflineBanner, StoreMarketUnreachablePanel } from './store-resilience-views.js'
 import { fetchMarketV2Sources } from '../market/market-v2-client.js'
@@ -229,7 +230,7 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
   </section>
 }
 
-export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, installedConnectorsCount, onInstallExtension, pluginRuntime, pluginProjection, installedSkills, readoutKnowledge, onMarketInstalled, accessPlanTrigger, onRequestDesktopLogin, storeResilience, onRetryStore }: {
+export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, installedConnectorsCount, onInstallExtension, pluginRuntime, pluginProjection, installedSkills, readoutKnowledge, onMarketInstalled, accessPlanTrigger, onRequestDesktopLogin, storeResilience, onRetryStore, marketPrelaunch = false, initialMarketEntryId = null, initialMarketInstallError = null }: {
   readonly kind: MarketKind
   readonly onKind: (next: MarketKind) => void
   readonly onBack: () => void
@@ -250,6 +251,9 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   readonly onRequestDesktopLogin?: (() => void) | undefined
   readonly storeResilience?: StoreResilienceState | null | undefined
   readonly onRetryStore?: (() => void) | undefined
+  readonly marketPrelaunch?: boolean
+  readonly initialMarketEntryId?: string | null
+  readonly initialMarketInstallError?: MarketInstallErrorState | null
 }): ReactNode {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'热门' | '最新'>('热门')
@@ -360,7 +364,9 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
     <TabPanel id="extensions-kind-panel" labelledBy={`extensions-kind-tab-${kind}`}>
     {storeResilience?.mode === 'market_unreachable'
       ? <StoreMarketUnreachablePanel onRetry={() => onRetryStore?.()} onViewInstalled={onBack} />
-      : <>
+      : marketPrelaunch
+        ? <MarketPrelaunchBlank headingLabel={`市场 · ${enKind}`} />
+        : <>
     {storeOffline ? <StoreMarketOfflineBanner onRetry={() => onRetryStore?.()} /> : null}
     <h1>发现 <span className="market-kind">{enKind}</span></h1>
     <p className="page-note">{subtitle}</p>
@@ -387,7 +393,14 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
           onInstalled={onMarketInstalled} />
       : kind === '扩展包'
-      ? <PluginMarketBoard query={q} category={category} pluginRuntime={pluginRuntime} offlineReadonly={storeOffline} />
+      ? <PluginMarketBoard
+          query={q}
+          category={category}
+          pluginRuntime={pluginRuntime}
+          offlineReadonly={storeOffline}
+          initialSelectedEntryId={initialMarketEntryId}
+          initialInstallError={initialMarketInstallError}
+        />
       : kind === '连接器'
       ? <>
         <section className="usage-card" aria-label="我的连接">

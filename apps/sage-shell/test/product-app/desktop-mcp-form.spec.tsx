@@ -65,7 +65,7 @@ describe('the add-custom-MCP form V2 wrapper (MKB-09 / ADR-0588)', () => {
     expect(container.querySelector('input[placeholder="/path/to/project/src"]')).not.toBeNull()
 
     await selectValue(select, 'streamable-http')
-    expect(container.querySelector('input[placeholder="https://example.com/kb/mcp/"]')).not.toBeNull()
+    expect(container.querySelector('input[placeholder="https://example.com/kb/connect"]')).not.toBeNull()
 
     const jsonTab = Array.from(container.querySelectorAll('[role="radio"]')).find((b) => b.textContent === 'JSON 导入') as HTMLElement
     await click(jsonTab)

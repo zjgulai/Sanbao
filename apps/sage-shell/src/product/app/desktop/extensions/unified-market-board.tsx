@@ -11,10 +11,17 @@ import { reconcileDesktopOperation, retryDesktopOperation } from '../client/exte
 import type { ExtensionEntryView } from './extensions-controller.js'
 import { InstalledPluginDetail, InstalledPluginsSection, type PluginLifecycleAction } from './installed-plugins-section.js'
 import { parseOperationStepReceipts } from '../knowledge/operation-receipts.js'
+import { FloatingToast } from '../ui/floating-toast.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { TabPanel } from '../ui/tab-panel.js'
 import { isImeComposing } from '../ui/keyboard-guards.js'
+import {
+  formatPluginVersion,
+  isRetiredMarketPlugin,
+  MarketPrelaunchBlank,
+  normalizeExtensionDisplayName,
+} from './extensions-failure-surfaces.js'
 import {
   fetchMarketV2Page,
   fetchMarketV2Sources,
@@ -64,6 +71,8 @@ export function UnifiedMarketBoard({
   const [receiptNotice, setReceiptNotice] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [noticeError, setNoticeError] = useState(false)
+  const [listToastError, setListToastError] = useState<{ readonly item: MarketV2Item; readonly message: string } | null>(null)
+  const [drawerInlineErrors, setDrawerInlineErrors] = useState<Readonly<Record<string, string>>>({})
   const [openedPlugin, setOpenedPlugin] = useState<InstalledPluginView | null>(null)
   const [inspectedItem, setInspectedItem] = useState<MarketV2Item | null>(null)
 
@@ -71,6 +80,8 @@ export function UnifiedMarketBoard({
     setCategory('全部')
     setNotice('')
     setNoticeError(false)
+    setListToastError(null)
+    setDrawerInlineErrors({})
     setOpenedPlugin(null)
     setInspectedItem(null)
   }, [assetKind])
@@ -118,10 +129,12 @@ export function UnifiedMarketBoard({
     return () => { cancelled = true }
   }, [assetKind, view, query, category, activeSourceId])
 
-  const installDirect = async (item: MarketV2Item): Promise<void> => {
+  const installDirect = async (item: MarketV2Item, source: 'list' | 'drawer'): Promise<void> => {
     setBusyAction(true)
     setNotice('')
     setNoticeError(false)
+    if (source === 'list') setListToastError(null)
+    const displayName = normalizeExtensionDisplayName(item.id, item.displayName)
     const previewRes = await postMarketV2Action<{ ok?: boolean; preview?: MarketV2Preview; message?: string; code?: string }>({
       action: 'preview',
       sourceId: item.sourceId,
@@ -129,8 +142,12 @@ export function UnifiedMarketBoard({
     })
     if (!previewRes?.ok || previewRes.preview === undefined) {
       setBusyAction(false)
-      setNoticeError(true)
-      setNotice(previewRes?.message ?? explainRefusal('安装预检未通过', previewRes?.code ?? 'plugin-install-unavailable'))
+      const msg = previewRes?.message ?? explainRefusal('安装预检未通过', previewRes?.code ?? 'plugin-install-unavailable')
+      if (source === 'drawer') {
+        setDrawerInlineErrors((curr) => ({ ...curr, [item.id]: msg }))
+      } else {
+        setListToastError({ item, message: `「${displayName}」安装失败：${msg}` })
+      }
       return
     }
     const target = previewRes.preview
@@ -141,14 +158,24 @@ export function UnifiedMarketBoard({
     setBusyAction(false)
     if (confirmRes?.state === 'accepted' || confirmRes?.state === 'saved') {
       setNoticeError(false)
+      setListToastError(null)
+      setDrawerInlineErrors((curr) => {
+        const next = { ...curr }
+        delete next[item.id]
+        return next
+      })
       setNotice(target.kind === 'plugin'
-        ? `已受理安装 ${target.displayName}（v${target.resolvedVersion}），已同步至「扩展 › 扩展包」并将在重启后激活。`
+        ? `已受理安装 ${target.displayName}（${formatPluginVersion(target.resolvedVersion)}），已同步至「扩展 › 扩展包」并将在重启后激活。`
         : `已安装技能「${target.displayName}」，已同步至「扩展 › 技能」并立即生效。`)
       onInstalled?.()
       return
     }
-    setNoticeError(true)
-    setNotice(confirmRes?.message ?? explainRefusal('扩展安装未生效', confirmRes?.code ?? 'plugin-install-unavailable'))
+    const errMsg = confirmRes?.message ?? explainRefusal('扩展安装未生效', confirmRes?.code ?? 'plugin-install-unavailable')
+    if (source === 'drawer') {
+      setDrawerInlineErrors((curr) => ({ ...curr, [item.id]: errMsg }))
+    } else {
+      setListToastError({ item, message: `「${displayName}」安装失败：${errMsg}` })
+    }
   }
 
   /** PM11 (ADR-0534): installed-plugin lifecycle — toggle/check-update/update/uninstall
@@ -247,6 +274,14 @@ export function UnifiedMarketBoard({
     ...(installedSkills?.map((s) => s.id) ?? []),
   ])
 
+  const visibleMarketItems = pageRead?.state === 'read'
+    ? pageRead.items.filter((item) => {
+        if (isRetiredMarketPlugin(item.id) || isRetiredMarketPlugin(item.name)) return false
+        if (view === 'installable' && (installedIds.has(item.name) || installedIds.has(item.id))) return false
+        return true
+      })
+    : []
+
   return <section className="unified-market-board" aria-label={assetKind === 'plugin' ? '统一插件市场' : '统一技能市场'}>
     <div className="page-tools" role="tablist" aria-label="市场视图" onKeyDown={handleTablistKeyDown}>
       {VIEWS.map(([id, label]) => <button
@@ -259,11 +294,14 @@ export function UnifiedMarketBoard({
         aria-selected={view === id}
         tabIndex={view === id ? 0 : -1}
         className={view === id ? 'active' : ''}
-        onClick={() => { setView(id); setNotice(''); setNoticeError(false) }}>
+        onClick={() => { setView(id); setNotice(''); setNoticeError(false); setListToastError(null) }}>
         {label}
       </button>)}
     </div>
 
+    {assetKind === 'plugin' && view === 'installable' ? (
+      <p className="page-note">仅展示 Sage 官方源的未安装扩展包 · 点击「安装」直接生效，无需二次确认；若涉及内核能力变更将提示「待重启生效」</p>
+    ) : null}
     {notice !== '' ? <p className="page-note" role={noticeError ? 'alert' : 'status'}>{notice}</p> : null}
 
     <TabPanel id="market-view-panel" labelledBy={`market-view-tab-${view}`}>
@@ -301,17 +339,20 @@ export function UnifiedMarketBoard({
       {!loading && pageRead?.state === 'unavailable'
         ? <div className="extensions-empty" role="status" data-reason={pageRead.code}>{pageRead.message}</div>
         : null}
-      {!loading && pageRead?.state === 'read' && pageRead.items.length === 0
-        ? <p className="page-note" role="status">当前筛选条件下没有匹配的条目。</p>
+      {!loading && pageRead?.state === 'read' && visibleMarketItems.length === 0
+        ? (query.trim() === '' && assetKind === 'plugin'
+          ? <MarketPrelaunchBlank headingLabel="市场 · 扩展包" />
+          : <p className="page-note" role="status">当前筛选条件下没有匹配的条目。</p>)
         : null}
-      {!loading && pageRead?.state === 'read' && pageRead.items.length > 0
+      {!loading && pageRead?.state === 'read' && visibleMarketItems.length > 0
         ? <div className="market-snapshot-grid" role="region" aria-label={view === 'discover' ? '发现列表' : '可安装列表'}>
-          {pageRead.items.map((item) => {
+          {visibleMarketItems.map((item) => {
+            const displayName = normalizeExtensionDisplayName(item.id, item.displayName)
             const already = installedIds.has(item.name) || installedIds.has(item.id)
             const blocked = item.blacklistedReason !== null
             return <article key={`${item.sourceId}:${item.id}`} className="market-snapshot-card" data-market-v2-item={item.id}>
               <header className="market-card-head">
-                <strong>{item.displayName}</strong>
+                <strong>{displayName}</strong>
                 <span className="market-card-badges">
                   <span className="market-badge" data-badge="trust">{TRUST_TEXT[item.trust]}</span>
                   <span className="market-badge" data-badge="info">{item.category}</span>
@@ -326,13 +367,13 @@ export function UnifiedMarketBoard({
                 : null}
               <div className="market-card-actions">
                 <button type="button" className="text-button"
-                  aria-label={`安装 ${item.displayName}`}
+                  aria-label={`安装 ${displayName}`}
                   disabled={busyAction || already || !item.installable}
-                  onClick={() => { void installDirect(item) }}>
+                  onClick={() => { void installDirect(item, 'list') }}>
                   {already ? '已安装' : blocked ? '已阻断' : item.installable ? '安装' : '仅浏览'}
                 </button>
                 <button type="button" className="text-button"
-                  aria-label={`查看市场条目详情 ${item.displayName}`}
+                  aria-label={`查看市场条目详情 ${displayName}`}
                   onClick={() => setInspectedItem(item)}>
                   查看详情
                 </button>
@@ -344,16 +385,18 @@ export function UnifiedMarketBoard({
     </> : null}
     </TabPanel>
     {inspectedItem !== null ? (() => {
+      const displayName = normalizeExtensionDisplayName(inspectedItem.id, inspectedItem.displayName)
       const already = installedIds.has(inspectedItem.name) || installedIds.has(inspectedItem.id)
       const blocked = inspectedItem.blacklistedReason !== null
+      const inlineError = drawerInlineErrors[inspectedItem.id] ?? null
       const disabled = busyAction || already || !inspectedItem.installable
       return <aside className="plugin-drawer" role="dialog" aria-modal="true"
-        aria-label={`市场条目详情 ${inspectedItem.displayName}`}>
+        aria-label={`市场条目详情 ${displayName}`}>
         <section className="plugin-drawer-body">
           <header className="plugin-drawer-head">
             <div>
-              <strong>{inspectedItem.displayName}</strong>
-              <span className="page-note">{`${TRUST_TEXT[inspectedItem.trust]} · ${inspectedItem.category}`}</span>
+              <strong>{displayName}</strong>
+              <span className="page-note">{`${TRUST_TEXT[inspectedItem.trust]} · ${inspectedItem.category}${inspectedItem.version !== null ? ` · ${formatPluginVersion(inspectedItem.version)}` : ''}`}</span>
             </div>
             <button type="button" className="text-button" aria-label="关闭市场条目详情"
               onClick={() => setInspectedItem(null)}>关闭</button>
@@ -377,15 +420,32 @@ export function UnifiedMarketBoard({
               : null}
           </section>
           <footer className="plugin-drawer-foot">
-            <button type="button" className={disabled ? 'plugin-uninstall-locked' : 'primary-button'}
-              aria-label={`抽屉安装 ${inspectedItem.displayName}`}
-              disabled={disabled}
-              onClick={() => { void installDirect(inspectedItem) }}>
-              {already ? '已安装' : blocked ? '已阻断' : inspectedItem.installable ? '安装' : '仅浏览'}
-            </button>
+            <div className="plugin-drawer-step">
+              <button type="button" className={disabled ? 'plugin-uninstall-locked' : 'primary-button'}
+                aria-label={`抽屉安装 ${displayName}`}
+                disabled={disabled}
+                onClick={() => { void installDirect(inspectedItem, 'drawer') }}>
+                {already ? '已安装' : blocked ? '已阻断' : !inspectedItem.installable ? '仅浏览' : inlineError !== null ? '重试安装' : '安装'}
+              </button>
+              {!already && !blocked && inspectedItem.installable && inlineError !== null ? (
+                <p className="m5-drawer-inline-error" role="alert" data-install-error-inline="true">
+                  {`安装失败：${inlineError}`}
+                </p>
+              ) : null}
+            </div>
           </footer>
         </section>
       </aside>
     })() : null}
+    {inspectedItem === null && listToastError !== null ? (
+      <FloatingToast
+        tone="danger"
+        message={listToastError.message}
+        actionLabel="重试"
+        actionBusy={busyAction}
+        onAction={() => { void installDirect(listToastError.item, 'list') }}
+        onDismiss={() => setListToastError(null)}
+      />
+    ) : null}
   </section>
 }
