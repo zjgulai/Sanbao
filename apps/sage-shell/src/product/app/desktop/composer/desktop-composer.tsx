@@ -148,8 +148,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       }
       return true
     }
-    if (trimmed.startsWith('/harness')) {
-      const payload = trimmed.slice('/harness'.length).trim() || '（先写下商品与成本数据，再做检查）'
+    if (trimmed.startsWith('/selfcheck') || trimmed.startsWith('/harness')) {
+      const matchedPrefix = trimmed.startsWith('/selfcheck') ? '/selfcheck' : '/harness'
+      const payload = trimmed.slice(matchedPrefix.length).trim() || '（先写下商品与成本数据，再做检查）'
       const realArtifactCount = observedArtifactCount > 0 ? observedArtifactCount : visibleAttachments.length
       const realPlanSteps = acceptedPlanStepCount > 0 ? acceptedPlanStepCount : (mode !== null || (sessionPlanMode?.state === 'read' && sessionPlanMode.active) ? 3 : 0)
       const h = evaluateBetterHarnessAudit({ text: payload, hasWorkspace: Boolean(workspaceRoot), artifactCount: realArtifactCount, planStepCount: realPlanSteps })

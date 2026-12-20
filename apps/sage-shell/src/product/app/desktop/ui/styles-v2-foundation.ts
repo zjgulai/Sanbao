@@ -172,7 +172,7 @@ export const SAGE_V2_FOUNDATION_CSS = `
 .sage-desktop .kg-fact-superseded { opacity: .55; }
 .sage-desktop .knowledge-dialog { min-width: 300px; max-width: 440px; display: flex; flex-direction: column; gap: 12px; padding: var(--sage-density-card-padding); background: var(--sage-surface); border: 1px solid var(--sage-border); border-radius: 14px; box-shadow: var(--sage-shadow); }
 .sage-desktop .knowledge-dialog-header { display: flex; align-items: center; justify-content: space-between; }
-.sage-desktop .automation-dialog { min-width: 340px; max-width: 520px; display: flex; flex-direction: column; gap: 12px; padding: var(--sage-density-card-padding); background: var(--sage-surface); border: 1px solid var(--sage-border); border-radius: 14px; box-shadow: var(--sage-shadow); }
+.sage-desktop .automation-dialog { box-sizing: border-box; width: min(580px, calc(100vw - 32px)); min-width: 340px; max-width: 580px; max-height: calc(100dvh - 48px); display: flex; flex-direction: column; gap: 12px; overflow: hidden; padding: var(--sage-density-card-padding); background: var(--sage-surface); border: 1px solid var(--sage-border); border-radius: 14px; box-shadow: var(--sage-shadow); }
 .sage-desktop .automation-check { display: flex; align-items: center; gap: 8px; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
 .sage-desktop .knowledge-scope { display: flex; gap: 16px; border: 0; margin: 0; padding: 0; font-size: var(--sage-fs-body-sm); color: var(--sage-ink); }
 .sage-desktop .knowledge-scope label { display: flex; align-items: center; gap: 8px; }

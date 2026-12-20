@@ -387,13 +387,13 @@ export function evaluateCommercePromptTools(
     })
   }
 
-  if (/【Better\s*Harness\s*五维可靠性自检】|\/harness/iu.test(text)) {
+  if (/【(?:Better\s*Harness\s*)?五维可靠性自检】|\/(?:selfcheck|harness)\b/iu.test(text)) {
     const harness = evaluateBetterHarnessAudit({ text })
-    blocks.push(`【Sage Better Harness 五维可靠性自检结果】总分 ${String(harness.score)}/100（等级：${harness.grade}）。`)
+    blocks.push(`【Sage 五维可靠性自检结果】总分 ${String(harness.score)}/100（等级：${harness.grade}）。`)
     declarations.push({
       resultId: `commerce-harness-${String(Date.now())}`,
       tool: 'sage.commerce.better_harness',
-      title: `Better Harness 五维可靠性自检表（${String(harness.score)}分 · ${harness.grade}）`,
+      title: `五维可靠性自检表（${String(harness.score)}分 · ${harness.grade}）`,
       at: now,
       type: 'table',
       columns: harness.tableColumns,
@@ -567,7 +567,7 @@ export function evaluateBetterHarnessAudit(input: {
   return {
     score,
     grade,
-    tableColumns: ['Better Harness 维度', '状态', '核验锚点', '诊断结论与改进建议'],
+    tableColumns: ['可靠性自检维度', '状态', '核验锚点', '诊断结论与改进建议'],
     tableRows: checks.map(([dim, ok, anchor, detail]) => [dim, ok ? 'PASS (20/20)' : 'WARN (0/20)', anchor, detail]),
   }
 }
