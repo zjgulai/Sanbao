@@ -50,6 +50,8 @@ export function ToplineUpdaterPill({
         type="button"
         className="shell-status"
         data-updater-pill={updater.state}
+        data-updater-reason={updater.state === 'error' && updater.reason ? updater.reason : undefined}
+        title={updater.state === 'error' && updater.reason ? updater.reason : undefined}
         aria-label={label}
         aria-expanded={updater.state === 'downloaded' ? confirmOpen : undefined}
         disabled={busy}

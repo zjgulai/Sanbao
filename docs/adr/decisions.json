@@ -27944,6 +27944,43 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0703",
+      "title": "ADR-0703 · Wave F6-A：`auto-updater` 更新包流式 SHA-256 密码学强校验、篡改即时物理隔离与公证发版环境只读预检",
+      "status": "accepted（2026-12-21）",
+      "date": "2026-12-21",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Require a valid 64-character hexadecimal sha256 digest in parseSquirrelManifest (case-insensitively normalized to lowercase and consistent with any nested releases[].updateTo.sha256), failing closed before any archive download or readiness transition whenever sha256 is missing, empty, or malformed.",
+          "constraints": [
+            "reject any latest-mac.json manifest whose sha256 is missing, empty, not 64 hex characters, or inconsistent with nested updateTo.sha256 before downloading any update archive"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Verify downloaded Sage-<version>-mac.zip archives in the main process via streaming createReadStream + crypto.createHash('sha256'), Content-Length truncation check, and constant-time timingSafeEqual comparison before transitioning to downloaded ('更新已就绪') or staging a local file:// feed into Squirrel.Mac / quitAndInstall (with a second TOCTOU verification on install), immediately physically unlinking unverified archives on mismatch or truncation, recording 0600 audit entries in DATA_FILES.logsUpdaterIntegrity, and surfacing '更新包完整性校验未通过，已拦截安装，可点击重试' with retry support in surfaces 25 and 78.",
+          "constraints": [
+            "never transition auto-updater to downloaded, show '更新已就绪', or invoke native installer handoff/quitAndInstall before streaming SHA-256 constant-time verification succeeds",
+            "immediately unlink unverified or tampered temporary .zip archives from disk on digest mismatch or truncation and surface '更新包完整性校验未通过，已拦截安装，可点击重试' with retry capability"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Verify the 3-state tamper-proof protocol stack (1-byte tamper quarantine, missing-sha256 zero-download refusal, and valid 64-hex sha256 ready/install handoff) against real local 127.0.0.1 node:http feeds and real disk .zip payloads in wave-f6-updater-sha256-and-release-preflight.spec.ts with zero web-harness dependency while keeping production createMainAutoUpdater strictly locked to public HTTPS hosts.",
+          "constraints": [
+            "keep production createMainAutoUpdater strictly restricted to non-private HTTPS URLs while isolating loopback HTTP feed admission to explicit test-only configuration with zero public network calls in test/"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Keep packaging-sage/product.json (0.2.11), assets/sage/manifest.json, frozen 2026-11-26 manifests, and apps/sage-shell/DESIGN.md byte-identical pending explicit founder release authorization, while conserving 106/106 routes, hotspot line caps (src/main/index.ts <= 1460L, observed-pages.tsx <= 420L, client-readout-parsers.ts <= 620L, extensions-page.tsx <= 400L), and desktop-bundle.js <= 3,310,000 B.",
+          "constraints": [
+            "preserve zero byte diffs on packaging-sage/product.json, assets/sage/manifest.json, frozen 2026-11-26 manifests, and DESIGN.md until explicit release sign-off, and conserve 106/106 routes and hotspot budgets"
+          ]
+        }
+      ]
     }
   ]
 }

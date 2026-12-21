@@ -48,10 +48,17 @@ function describeUpdaterStatus(updater: DesktopAppUpdaterStatus | undefined, loc
       return locale === 'en'
         ? { headline: 'Sage is up to date', detail: `Version ${updater.currentVersion} matches the latest notarized release.` }
         : { headline: '当前已是最新版本', detail: `版本 ${updater.currentVersion} 已为最新公证发行版。` }
-    case 'error':
+    case 'error': {
+      const integrityBlocked = typeof updater.reason === 'string' && updater.reason.includes('完整性校验未通过')
+      if (integrityBlocked) {
+        return locale === 'en'
+          ? { headline: 'Update package integrity check failed', detail: 'Update package integrity check failed. Installation was blocked; click Retry to download again.' }
+          : { headline: '更新包完整性校验未通过', detail: updater.reason! }
+      }
       return locale === 'en'
         ? { headline: 'Update check could not complete', detail: 'Check network connectivity and retry shortly.' }
         : { headline: '检查更新未完成', detail: '请确认网络连接后重试。' }
+    }
     case 'idle':
     default:
       return locale === 'en'
@@ -163,7 +170,9 @@ export function SettingsUpdaterSection({
             disabled={busy}
             onClick={() => { void triggerCheck() }}
           >
-            {locale === 'en' ? 'Check for Updates' : '检查更新'}
+            {effective?.state === 'error'
+              ? (locale === 'en' ? 'Retry' : '重试')
+              : (locale === 'en' ? 'Check for Updates' : '检查更新')}
           </button>
           {canInstall ? (
             <button

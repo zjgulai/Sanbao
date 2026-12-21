@@ -322,6 +322,7 @@ export function createMainArtifactAndExternalWiring(input: {
     isPackaged: input.isPackaged,
     currentVersion: input.currentVersion,
     resourcesPath: input.resourcesPath,
+    sageRoot: input.sageRoot,
     beforeQuitAndInstall: async () => { await requireUpdateDrainReleased(input.getDrainForUpdate()) },
   })
   const externalLinkWiring = {
