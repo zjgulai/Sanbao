@@ -27,7 +27,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 
 import type { DomainTrigger } from './types.js'
-import { adoptablePath, nullableString } from './declaration-fields.js'
+import { expandAdoptablePath, nullableString } from './declaration-fields.js'
 import { isRecord } from '../../base/record.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
@@ -93,14 +93,15 @@ function parseWebhookSourceEntry(entry: unknown): DomainWebhookSource | null {
   const ref = matterRef ?? null
   const prefix = prompt ?? null
   if (!nullableString(root, 4096) || !nullableString(expert, 256) || !nullableString(ref, 256) || !nullableString(prefix, 4000)) return null
-  if (root !== null && !adoptablePath(root)) return null
+  const expandedRoot = root === null ? null : expandAdoptablePath(root)
+  if (root !== null && expandedRoot === null) return null
   if (enabled !== undefined && typeof enabled !== 'boolean') return null
   if (autoDispatch !== undefined && typeof autoDispatch !== 'boolean') return null
   return {
     sourceId,
     kind: 'github',
     secret,
-    workspaceRoot: root,
+    workspaceRoot: expandedRoot,
     expertRef: expert,
     matterRef: ref,
     prompt: prefix,

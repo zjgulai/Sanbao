@@ -28,10 +28,10 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync, watch, type FSWatcher } from 'node:fs'
 import { writeAtomicBytes0600, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 
 import type { DomainTrigger } from './types.js'
-import { adoptablePath, nullableString } from './declaration-fields.js'
+import { expandAdoptablePath, nullableString, type AdoptablePathOptions } from './declaration-fields.js'
 
 import { createDeviceSealer, readSealedDocument } from '../matter/draft-store.js'
 import { isRecord } from '../../base/record.js'
@@ -94,23 +94,25 @@ type WatchRulesDocumentRead =
   | { readonly state: 'unreadable' }
   | { readonly state: 'read'; readonly rules: readonly DomainWatchRule[] }
 
-function parseWatchRule(entry: unknown): DomainWatchRule | null {
+function parseWatchRule(entry: unknown, options?: AdoptablePathOptions): DomainWatchRule | null {
   if (!isRecord(entry)) return null
   const { watchId, name, directory, instruction, workspaceRoot, expertRef, matterRef, enabled, autoDispatch } = entry
   if (!bounded(watchId, 128) || !/^[a-z0-9][a-z0-9-]*$/u.test(watchId)) return null
   if (name !== undefined && name !== null && !bounded(name, 200)) return null
-  if (!adoptablePath(directory)) return null
+  const expandedDirectory = expandAdoptablePath(directory, options)
+  if (expandedDirectory === null) return null
   if (typeof instruction !== 'string' || instruction.length > 4000) return null
   if (!nullableString(workspaceRoot, 4096) || !nullableString(expertRef, 256) || !nullableString(matterRef, 256)) return null
-  if (workspaceRoot !== null && !adoptablePath(workspaceRoot)) return null
+  const expandedWorkspaceRoot = workspaceRoot === null ? null : expandAdoptablePath(workspaceRoot, options)
+  if (workspaceRoot !== null && expandedWorkspaceRoot === null) return null
   if (enabled !== undefined && typeof enabled !== 'boolean') return null
   if (autoDispatch !== undefined && typeof autoDispatch !== 'boolean') return null
   return {
     watchId,
     name: typeof name === 'string' ? name : null,
-    directory: resolve(directory),
+    directory: expandedDirectory,
     instruction,
-    workspaceRoot,
+    workspaceRoot: expandedWorkspaceRoot,
     expertRef,
     matterRef,
     ...(typeof enabled === 'boolean' ? { enabled } : {}),

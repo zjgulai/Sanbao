@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import type { DomainSourceView, DomainSourceWriteRequest, DomainTicketWriteOutcome, WorkspaceListStatus } from '../../appservice/contracts.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
-import { adoptablePath } from './declaration-fields.js'
+import { expandAdoptablePath } from './declaration-fields.js'
 import {
   deleteDomainScheduleBinding,
   loadDomainScheduleBindings,
@@ -52,8 +52,9 @@ async function resolveWorkspacePath(
   if (list === undefined || list.state !== 'read') return { ok: false, code: 'source-invalid' }
   const found = list.entries.find((entry) => entry.workspaceId === workspaceId)
   if (found === undefined) return { ok: false, code: 'source-invalid' }
-  if (!adoptablePath(found.path)) return { ok: false, code: 'workspace-path-not-adoptable' }
-  return { ok: true, workspaceRoot: found.path }
+  const expanded = expandAdoptablePath(found.path, { sageRoot: deps.root })
+  if (expanded === null) return { ok: false, code: 'workspace-path-not-adoptable' }
+  return { ok: true, workspaceRoot: expanded }
 }
 
 /** E2E-12 (A03): persists and live-reloads fs-watch / schedule / webhook sources via canonical writers. */
@@ -67,14 +68,15 @@ export async function handleDomainSourceWrite(
 
   if (request.operation === 'source-save') {
     if (request.sourceType === 'fs-watch') {
-      if (!adoptablePath(request.directory)) return { state: 'refused', code: 'workspace-path-not-adoptable' }
+      const expandedDirectory = expandAdoptablePath(request.directory, { sageRoot: deps.root })
+      if (expandedDirectory === null) return { state: 'refused', code: 'workspace-path-not-adoptable' }
       const existing = loadDomainWatchRules(watchFile).find((r) => r.watchId === request.id)
       const resolved = await resolveWorkspacePath(deps, request.workspaceId, existing?.workspaceRoot)
       if (!resolved.ok) return { state: 'refused', code: resolved.code }
       const ok = upsertDomainWatchRule(watchFile, {
         watchId: request.id,
         name: request.name !== undefined ? request.name : (existing?.name ?? null),
-        directory: request.directory,
+        directory: expandedDirectory,
         instruction: request.instruction,
         workspaceRoot: resolved.workspaceRoot,
         expertRef: request.expertRef !== undefined ? request.expertRef : (existing?.expertRef ?? null),

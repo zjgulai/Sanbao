@@ -293,9 +293,13 @@ export async function requestFeishuWsEndpoint(input: {
   readonly appId: string
   readonly appSecret: string
   readonly fetchImpl?: InboxPlatformFetch
-}): Promise<{ readonly ok: true; readonly url: string; readonly pingIntervalMs: number; readonly serviceId: number } | { readonly ok: false; readonly code: string }> {
+}): Promise<
+  | { readonly ok: true; readonly httpStatus: number; readonly url: string; readonly pingIntervalMs: number; readonly serviceId: number }
+  | { readonly ok: false; readonly code: string; readonly httpStatus: number | null; readonly error: string }
+> {
   const fetchFn: InboxPlatformFetch = input.fetchImpl ?? ((url, init) => fetch(url, init))
   let body: unknown
+  let httpStatus = 200
   try {
     const response = await fetchFn(FEISHU_WS_ENDPOINT_URL, {
       method: 'POST',
@@ -303,21 +307,25 @@ export async function requestFeishuWsEndpoint(input: {
       body: JSON.stringify({ AppID: input.appId, AppSecret: input.appSecret }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
-    if (!response.ok) return { ok: false, code: 'feishu-ws-endpoint-http-failed' }
+    httpStatus = typeof response.status === 'number' ? response.status : (response.ok ? 200 : 500)
+    if (!response.ok) {
+      return { ok: false, code: 'feishu-ws-endpoint-http-failed', httpStatus, error: `http-${String(httpStatus)}` }
+    }
     body = await response.json()
   } catch {
-    return { ok: false, code: 'feishu-ws-endpoint-network-error' }
+    return { ok: false, code: 'feishu-ws-endpoint-network-error', httpStatus: null, error: 'network-error' }
   }
   if (!isRecord(body) || body.code !== 0 || !isRecord(body.data) || typeof body.data.URL !== 'string') {
-    return { ok: false, code: 'feishu-ws-endpoint-rejected' }
+    const apiErr = isRecord(body) && typeof body.code === 'number' ? `feishu-code-${String(body.code)}` : 'invalid-endpoint-payload'
+    return { ok: false, code: 'feishu-ws-endpoint-rejected', httpStatus, error: apiErr }
   }
   const url = body.data.URL
-  if (!isAllowedWsUrl(url)) return { ok: false, code: 'feishu-ws-url-invalid' }
+  if (!isAllowedWsUrl(url)) return { ok: false, code: 'feishu-ws-url-invalid', httpStatus, error: 'ws-url-invalid' }
   const clientConfig = isRecord(body.data.ClientConfig) ? body.data.ClientConfig : null
   const pingSec = clientConfig !== null && typeof clientConfig.PingInterval === 'number' && clientConfig.PingInterval >= 10
     ? clientConfig.PingInterval
     : DEFAULT_PING_INTERVAL_MS / 1000
-  return { ok: true, url, pingIntervalMs: pingSec * 1000, serviceId: extractServiceIdFromWsUrl(url) }
+  return { ok: true, httpStatus, url, pingIntervalMs: pingSec * 1000, serviceId: extractServiceIdFromWsUrl(url) }
 }
 
 function boundText(value: string, max: number): string {
@@ -540,7 +548,13 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
 
     const handleCompletePayload = (cur: ActiveWsEntry, decoded: NonNullable<ReturnType<typeof parseFeishuWsEventFrame>>): void => {
       verifyFeishuWsSender(cur, decoded.message)
-      const isNew = deps.recordMessage(cur.channel, decoded.message)
+      let isNew = false
+      try {
+        isNew = deps.recordMessage(cur.channel, decoded.message)
+      } catch {
+        deps.recordPoll(cur.channel.channelId, false, 'feishu-ws-ingest-failed')
+        return
+      }
       if (isNew) deps.deliverArrival?.(cur.channel, [decoded.message])
       deps.recordPoll(cur.channel.channelId, true)
       if (decoded.pbAckFrame !== undefined) {
@@ -607,9 +621,13 @@ export function createFeishuWsManager(deps: FeishuWsManagerDeps) {
           if (Number.isSafeInteger(sum) && sum > 1) {
             // Final fragment already sent its frame ACK above; ingest the reassembled message now.
             verifyFeishuWsSender(cur, eventOut.message)
-            const isNew = deps.recordMessage(cur.channel, eventOut.message)
-            if (isNew) deps.deliverArrival?.(cur.channel, [eventOut.message])
-            deps.recordPoll(cur.channel.channelId, true)
+            try {
+              const isNew = deps.recordMessage(cur.channel, eventOut.message)
+              if (isNew) deps.deliverArrival?.(cur.channel, [eventOut.message])
+              deps.recordPoll(cur.channel.channelId, true)
+            } catch {
+              deps.recordPoll(cur.channel.channelId, false, 'feishu-ws-ingest-failed')
+            }
             return
           }
           handleCompletePayload(cur, { ...eventOut, pbAckFrame: ackBytes })

@@ -27,7 +27,7 @@ import { writeAtomicBytes0600, writeAtomicJson0600 } from '../../persistence/ato
 import { join } from 'node:path'
 
 import type { DomainTrigger } from './types.js'
-import { adoptablePath, nullableString } from './declaration-fields.js'
+import { adoptablePath, expandAdoptablePath, nullableString } from './declaration-fields.js'
 
 import { createDeviceSealer, readSealedDocument } from '../matter/draft-store.js'
 import { isRecord } from '../../base/record.js'
@@ -111,12 +111,13 @@ function readScheduleBindingsDocument(bindingsFile: string): ScheduleBindingsDoc
     if (!bounded(scheduleId, 128) || seen.has(scheduleId)) return { state: 'unreadable' }
     seen.add(scheduleId)
     if (!nullableString(workspaceRoot, 4096) || !nullableString(expertRef, 256) || !nullableString(matterRef, 256)) return { state: 'unreadable' }
-    if (workspaceRoot !== null && !adoptablePath(workspaceRoot)) return { state: 'unreadable' }
+    const expandedWorkspaceRoot = workspaceRoot === null ? null : expandAdoptablePath(workspaceRoot)
+    if (workspaceRoot !== null && expandedWorkspaceRoot === null) return { state: 'unreadable' }
     if (entry.enabled !== undefined && typeof entry.enabled !== 'boolean') return { state: 'unreadable' }
     if (entry.autoDispatch !== undefined && typeof entry.autoDispatch !== 'boolean') return { state: 'unreadable' }
     bindings.push({
       scheduleId,
-      workspaceRoot,
+      workspaceRoot: expandedWorkspaceRoot,
       expertRef,
       matterRef,
       ...(typeof entry.enabled === 'boolean' ? { enabled: entry.enabled } : {}),
@@ -160,11 +161,14 @@ function writeScheduleBindings(bindingsFile: string, bindings: readonly DomainSc
  *  by scheduleId; `false` on a corrupt document or IO failure, never a clobber. */
 export function saveDomainScheduleBinding(bindingsFile: string, entry: DomainScheduleBinding): boolean {
   if (!bindingWritable(entry)) return false
+  const normalizedWorkspaceRoot = entry.workspaceRoot === null ? null : expandAdoptablePath(entry.workspaceRoot)
+  if (entry.workspaceRoot !== null && normalizedWorkspaceRoot === null) return false
+  const normalizedEntry: DomainScheduleBinding = { ...entry, workspaceRoot: normalizedWorkspaceRoot }
   const read = readScheduleBindingsDocument(bindingsFile)
   if (read.state === 'unreadable') return false
   const existing = read.state === 'read' ? read.bindings : []
-  if (!existing.some((row) => row.scheduleId === entry.scheduleId) && existing.length >= MAX_BINDINGS) return false
-  const merged = [...existing.filter((row) => row.scheduleId !== entry.scheduleId), entry]
+  if (!existing.some((row) => row.scheduleId === normalizedEntry.scheduleId) && existing.length >= MAX_BINDINGS) return false
+  const merged = [...existing.filter((row) => row.scheduleId !== normalizedEntry.scheduleId), normalizedEntry]
   return writeScheduleBindings(bindingsFile, merged)
 }
 

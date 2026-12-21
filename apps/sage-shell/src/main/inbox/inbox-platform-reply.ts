@@ -22,7 +22,20 @@ const TELEGRAM_BASE = 'https://api.telegram.org'
 
 export type PlatformReplyOutcome =
   | { readonly ok: true; readonly replyId: string }
-  | { readonly ok: false; readonly code: string; readonly message: string }
+  | {
+    readonly ok: false
+    readonly code: string
+    readonly message: string
+    readonly httpStatus?: number | null
+    readonly error?: string
+  }
+
+export interface PlatformWebhookPushReceipt {
+  readonly ok: boolean
+  readonly httpStatus: number | null
+  readonly error: string | null
+  readonly replyId: string | null
+}
 
 export interface PlatformReplyDeps {
   readonly resolveCredential: (name: string) => Promise<CredentialResolveOutcome>
@@ -64,18 +77,27 @@ async function postJsonSafe(
   fetchImpl: InboxPlatformFetch,
   url: string,
   payload: Record<string, unknown>,
-): Promise<{ readonly ok: true; readonly body: unknown } | { readonly ok: false; readonly kind: 'http' | 'network' }> {
+): Promise<
+  | { readonly ok: true; readonly httpStatus: number; readonly body: unknown }
+  | { readonly ok: false; readonly kind: 'http' | 'network' | 'invalid-json'; readonly httpStatus: number | null }
+> {
+  let response
   try {
-    const response = await fetchImpl(url, {
+    response = await fetchImpl(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
-    if (!response.ok) return { ok: false, kind: 'http' }
-    return { ok: true, body: await response.json() }
   } catch {
-    return { ok: false, kind: 'network' }
+    return { ok: false, kind: 'network', httpStatus: null }
+  }
+  const httpStatus = typeof response.status === 'number' ? response.status : (response.ok ? 200 : 500)
+  if (!response.ok) return { ok: false, kind: 'http', httpStatus }
+  try {
+    return { ok: true, httpStatus, body: await response.json() }
+  } catch {
+    return { ok: false, kind: 'invalid-json', httpStatus }
   }
 }
 
@@ -123,12 +145,22 @@ async function replyWecom(
     if (!sendRes.ok) {
       return {
         ok: false,
-        code: sendRes.kind === 'http' ? 'wecom-reply-http-error' : 'wecom-reply-network-error',
+        code: sendRes.kind === 'network' ? 'wecom-reply-network-error' : 'wecom-reply-http-error',
         message: '发送企业微信消息失败。',
+        httpStatus: sendRes.httpStatus,
+        error: sendRes.kind === 'network' ? 'network-error' : sendRes.kind === 'invalid-json' ? 'invalid-json-receipt' : `http-${String(sendRes.httpStatus)}`,
       }
     }
     if (!isRecord(sendRes.body) || sendRes.body.errcode !== 0) {
-      return { ok: false, code: 'wecom-reply-rejected', message: '企业微信拒绝了该条回复（请检查应用可见范围与会话 ID）。' }
+      return {
+        ok: false,
+        code: 'wecom-reply-rejected',
+        message: '企业微信拒绝了该条回复（请检查应用可见范围与会话 ID）。',
+        httpStatus: sendRes.httpStatus,
+        error: isRecord(sendRes.body) && typeof sendRes.body.errcode === 'number'
+          ? `wecom-errcode-${String(sendRes.body.errcode)}`
+          : 'wecom-invalid-receipt',
+      }
     }
     const msgId = typeof sendRes.body.msgid === 'string' && sendRes.body.msgid !== '' ? sendRes.body.msgid : 'wecom-sent'
     return { ok: true, replyId: msgId }
@@ -144,12 +176,22 @@ async function replyWecom(
     if (!sendRes.ok) {
       return {
         ok: false,
-        code: sendRes.kind === 'http' ? 'wecom-reply-http-error' : 'wecom-reply-network-error',
+        code: sendRes.kind === 'network' ? 'wecom-reply-network-error' : 'wecom-reply-http-error',
         message: '发送企业微信群机器人消息失败。',
+        httpStatus: sendRes.httpStatus,
+        error: sendRes.kind === 'network' ? 'network-error' : sendRes.kind === 'invalid-json' ? 'invalid-json-receipt' : `http-${String(sendRes.httpStatus)}`,
       }
     }
     if (!isRecord(sendRes.body) || sendRes.body.errcode !== 0) {
-      return { ok: false, code: 'wecom-reply-rejected', message: '企业微信群机器人拒绝了该条回复。' }
+      return {
+        ok: false,
+        code: 'wecom-reply-rejected',
+        message: '企业微信群机器人拒绝了该条回复。',
+        httpStatus: sendRes.httpStatus,
+        error: isRecord(sendRes.body) && typeof sendRes.body.errcode === 'number'
+          ? `wecom-errcode-${String(sendRes.body.errcode)}`
+          : 'wecom-invalid-receipt',
+      }
     }
     return { ok: true, replyId: 'wecom-webhook-sent' }
   }
@@ -188,12 +230,22 @@ async function replyDingtalk(
   if (!sendRes.ok) {
     return {
       ok: false,
-      code: sendRes.kind === 'http' ? 'dingtalk-reply-http-error' : 'dingtalk-reply-network-error',
+      code: sendRes.kind === 'network' ? 'dingtalk-reply-network-error' : 'dingtalk-reply-http-error',
       message: '发送钉钉消息失败。',
+      httpStatus: sendRes.httpStatus,
+      error: sendRes.kind === 'network' ? 'network-error' : sendRes.kind === 'invalid-json' ? 'invalid-json-receipt' : `http-${String(sendRes.httpStatus)}`,
     }
   }
   if (!isRecord(sendRes.body) || sendRes.body.errcode !== 0) {
-    return { ok: false, code: 'dingtalk-reply-rejected', message: '钉钉拒绝了该条回复（请检查机器人签名与安全设置）。' }
+    return {
+      ok: false,
+      code: 'dingtalk-reply-rejected',
+      message: '钉钉拒绝了该条回复（请检查机器人签名与安全设置）。',
+      httpStatus: sendRes.httpStatus,
+      error: isRecord(sendRes.body) && typeof sendRes.body.errcode === 'number'
+        ? `dingtalk-errcode-${String(sendRes.body.errcode)}`
+        : 'dingtalk-invalid-receipt',
+    }
   }
   return { ok: true, replyId: 'dingtalk-sent' }
 }
@@ -232,12 +284,20 @@ async function replyTelegram(
   if (!sendRes.ok) {
     return {
       ok: false,
-      code: sendRes.kind === 'http' ? 'telegram-reply-http-error' : 'telegram-reply-network-error',
+      code: sendRes.kind === 'network' ? 'telegram-reply-network-error' : 'telegram-reply-http-error',
       message: '发送 Telegram 消息失败。',
+      httpStatus: sendRes.httpStatus,
+      error: sendRes.kind === 'network' ? 'network-error' : sendRes.kind === 'invalid-json' ? 'invalid-json-receipt' : `http-${String(sendRes.httpStatus)}`,
     }
   }
   if (!isRecord(sendRes.body) || sendRes.body.ok !== true) {
-    return { ok: false, code: 'telegram-reply-rejected', message: 'Telegram 拒绝了该条回复（请检查 Bot 权限与会话编号）。' }
+    return {
+      ok: false,
+      code: 'telegram-reply-rejected',
+      message: 'Telegram 拒绝了该条回复（请检查 Bot 权限与会话编号）。',
+      httpStatus: sendRes.httpStatus,
+      error: 'telegram-rejected',
+    }
   }
   const result = isRecord(sendRes.body.result) ? sendRes.body.result : null
   const replyId = typeof result?.message_id === 'number' ? String(result.message_id) : 'telegram-sent'
@@ -262,4 +322,93 @@ export async function sendMultiChannelReply(
   if (input.channel.type === 'dingtalk') return replyDingtalk(deps, input.channel, input)
   if (input.channel.type === 'telegram') return replyTelegram(deps, input.channel, input)
   return { ok: false, code: 'reply-unsupported-channel', message: '当前渠道类型不支持外发回复。' }
+}
+
+function isAllowedWebhookPushUrl(rawUrl: string, platform: 'feishu' | 'wecom'): boolean {
+  let parsed: URL
+  try {
+    parsed = new URL(rawUrl)
+  } catch {
+    return false
+  }
+  if (parsed.protocol === 'http:' && (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')) {
+    return true
+  }
+  if (parsed.protocol !== 'https:') return false
+  return platform === 'feishu'
+    ? parsed.hostname === 'open.feishu.cn' || parsed.hostname === 'open.larksuite.com'
+    : parsed.hostname === 'qyapi.weixin.qq.com'
+}
+
+/**
+ * Honest Feishu / WeCom outbound webhook push with verified HTTP + JSON body receipt.
+ * Never fakes success on HTTP 200 error payloads (`code !== 0` / `errcode !== 0`) or non-JSON bodies.
+ */
+export async function dispatchPlatformWebhookPush(input: {
+  readonly platform: 'feishu' | 'wecom'
+  readonly webhookUrl: string
+  readonly text: string
+  readonly signSecret?: string
+  readonly now?: () => number
+  readonly fetchImpl?: InboxPlatformFetch
+}): Promise<PlatformWebhookPushReceipt> {
+  if (!isAllowedWebhookPushUrl(input.webhookUrl, input.platform)) {
+    return { ok: false, httpStatus: null, error: 'webhook-url-not-allowed', replyId: null }
+  }
+  const fetchImpl: InboxPlatformFetch = input.fetchImpl ?? ((url, init) => fetch(url, init))
+  let payload: Record<string, unknown>
+  if (input.platform === 'feishu') {
+    const basePayload: Record<string, unknown> = {
+      msg_type: 'text',
+      content: { text: input.text },
+    }
+    if (typeof input.signSecret === 'string' && input.signSecret.trim() !== '') {
+      const tsSec = String(Math.trunc((input.now?.() ?? Date.now()) / 1000))
+      const stringToSign = `${tsSec}\n${input.signSecret.trim()}`
+      const sign = createHmac('sha256', stringToSign).update(Buffer.alloc(0)).digest('base64')
+      payload = { ...basePayload, timestamp: tsSec, sign }
+    } else {
+      payload = basePayload
+    }
+  } else {
+    payload = { msgtype: 'text', text: { content: input.text } }
+  }
+
+  const res = await postJsonSafe(fetchImpl, input.webhookUrl, payload)
+  if (!res.ok) {
+    const errorCode = res.kind === 'network'
+      ? 'network-error'
+      : res.kind === 'invalid-json'
+        ? 'invalid-json-receipt'
+        : `http-${String(res.httpStatus)}`
+    return { ok: false, httpStatus: res.httpStatus, error: errorCode, replyId: null }
+  }
+  if (!isRecord(res.body)) {
+    return { ok: false, httpStatus: res.httpStatus, error: 'invalid-json-receipt', replyId: null }
+  }
+  if (input.platform === 'feishu') {
+    const code = typeof res.body.code === 'number'
+      ? res.body.code
+      : typeof res.body.StatusCode === 'number'
+        ? res.body.StatusCode
+        : null
+    if (code !== 0) {
+      return {
+        ok: false,
+        httpStatus: res.httpStatus,
+        error: code === null ? 'feishu-missing-receipt-code' : `feishu-code-${String(code)}`,
+        replyId: null,
+      }
+    }
+    return { ok: true, httpStatus: res.httpStatus, error: null, replyId: 'feishu-webhook-sent' }
+  }
+  if (res.body.errcode !== 0) {
+    return {
+      ok: false,
+      httpStatus: res.httpStatus,
+      error: typeof res.body.errcode === 'number' ? `wecom-errcode-${String(res.body.errcode)}` : 'wecom-missing-errcode',
+      replyId: null,
+    }
+  }
+  return { ok: true, httpStatus: res.httpStatus, error: null, replyId: 'wecom-webhook-sent' }
 }

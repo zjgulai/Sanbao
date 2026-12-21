@@ -71,6 +71,8 @@ export interface NotificationDelivery {
     readonly action?: { readonly kind: 'domain-ticket'; readonly ticketId: string }
     /** CUX-15: optional click target restoring/focusing the matter's Action Dock. */
     readonly deepLink?: NotificationDeepLink
+    /** Explicit safety/approval gate override: `true` bypasses quiet-hours DND; `false` forces DND obedience. */
+    readonly bypassDnd?: boolean
   }) => void
   /** Re-apply the dock badge from the matter list's action-partition count. `null` means
    *  the matter list read unavailable — the badge stays untouched rather than showing a
@@ -83,13 +85,24 @@ type MatrixChannelKey = `${NotificationCategory}${'InApp' | 'Push' | 'Email'}`
 const matrixKey = (category: NotificationCategory, channel: 'InApp' | 'Push' | 'Email'): MatrixChannelKey =>
   `${category}${channel}`
 
-function inDndWindow(values: Pick<NotificationSettingsValues, 'dndEnabled' | 'dndStart' | 'dndEnd'>, at: Date): boolean {
+export const DEFAULT_QUIET_HOURS_START = '22:00'
+export const DEFAULT_QUIET_HOURS_END = '08:00'
+const CLOCK_HH_MM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/u
+
+function parseClockMinutes(clock: string | undefined, fallback: string): number {
+  const candidate = typeof clock === 'string' && CLOCK_HH_MM_RE.test(clock.trim()) ? clock.trim() : fallback
+  const match = CLOCK_HH_MM_RE.exec(candidate)
+  if (match === null) return 0
+  return Number(match[1]) * 60 + Number(match[2])
+}
+
+export function isInQuietHoursWindow(
+  values: { readonly dndEnabled: boolean; readonly dndStart?: string; readonly dndEnd?: string },
+  at: Date,
+): boolean {
   if (!values.dndEnabled) return false
-  const [sh, sm] = values.dndStart.split(':').map(Number)
-  const [eh, em] = values.dndEnd.split(':').map(Number)
-  if (sh === undefined || sm === undefined || eh === undefined || em === undefined) return false
-  const start = sh * 60 + sm
-  const end = eh * 60 + em
+  const start = parseClockMinutes(values.dndStart, DEFAULT_QUIET_HOURS_START)
+  const end = parseClockMinutes(values.dndEnd, DEFAULT_QUIET_HOURS_END)
   if (start === end) return false
   const now = at.getHours() * 60 + at.getMinutes()
   return start < end ? now >= start && now < end : now >= start || now < end
@@ -118,7 +131,9 @@ export function createNotificationDelivery(deps: NotificationDeliveryDeps): Noti
           ...(input.action === undefined ? {} : { action: input.action }),
         })
       }
-      const dndSilences = inDndWindow(prefs, now()) && input.category !== 'needsAction'
+      const bypassesDnd = input.bypassDnd === true
+        || (input.bypassDnd !== false && input.category === 'needsAction' && input.kind !== 'system')
+      const dndSilences = isInQuietHoursWindow(prefs, now()) && !bypassesDnd
       if (prefs[matrixKey(input.category, 'Push')] && !dndSilences && deps.push !== undefined) {
         deps.push(input.title, input.body, input.deepLink)
       }

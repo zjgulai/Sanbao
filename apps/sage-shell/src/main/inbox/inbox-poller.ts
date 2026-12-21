@@ -73,6 +73,8 @@ export interface InboxPollerDeps {
   readonly now?: () => number
   /** Supervisory cadence; tests inject a fake clock and call `tick` directly. */
   readonly intervalMs?: number
+  /** Optional event-driven file-drop watchers started and stopped in lockstep with the poller. */
+  readonly liveWatchers?: ReadonlyArray<{ readonly start: () => unknown; readonly stop: () => void }>
 }
 
 export interface InboxPoller {
@@ -191,11 +193,17 @@ export function createInboxPoller(deps: InboxPollerDeps): InboxPoller {
       running = true
       timer = setInterval(() => { void tick() }, intervalMs)
       timer.unref?.()
+      if (deps.liveWatchers !== undefined) {
+        for (const watcher of deps.liveWatchers) watcher.start()
+      }
     },
     stop() {
       running = false
       if (timer !== undefined) clearInterval(timer)
       timer = undefined
+      if (deps.liveWatchers !== undefined) {
+        for (const watcher of deps.liveWatchers) watcher.stop()
+      }
     },
     tick,
     async pollNow(channelId) {

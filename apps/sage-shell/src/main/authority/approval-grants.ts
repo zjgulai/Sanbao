@@ -1,4 +1,4 @@
-/** TODO-B03: the device-local approval-grant ledger.
+/** B03: the device-local approval-grant ledger with post-write sealed readback verification.
  *
  * One sealed document at `<root>/approvals/grants.v1` (schema `sage.approval-grants.v1`,
  * mode 0600, shared device key), written with one atomic rename — the same durability
@@ -14,6 +14,7 @@
  * `allowedOnce` grants are single-use: the first covering wait consumes them. `expiresAt`
  * is an ISO instant or null. Revoked and expired grants never cover.
  */
+import { existsSync, lstatSync } from 'node:fs'
 import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
@@ -129,10 +130,34 @@ const viewOf = (grant: ApprovalGrant): ApprovalGrantView => ({
 
 export function createApprovalGrantStore(deps: ApprovalGrantStoreDeps): ApprovalGrantStore {
   const directory = join(deps.file, '..')
-  const sealer = createDeviceSealer({ keyFile: join(directory, '.device-key'), directory, randomKey: deps.randomKey })
+  const keyFile = join(directory, '.device-key')
+  const sealer = createDeviceSealer({ keyFile, directory, randomKey: deps.randomKey })
+
+  const hasPlantedSymlink = (): boolean => {
+    try {
+      if (existsSync(deps.file) && lstatSync(deps.file).isSymbolicLink()) return true
+      if (existsSync(keyFile) && lstatSync(keyFile).isSymbolicLink()) return true
+      return false
+    } catch {
+      return true
+    }
+  }
+
+  const sameGrant = (a: ApprovalGrant, b: ApprovalGrant): boolean =>
+    a.grantId === b.grantId
+    && a.scope === b.scope
+    && a.ref === b.ref
+    && a.allowedOnce === b.allowedOnce
+    && a.expiresAt === b.expiresAt
+    && a.createdAt === b.createdAt
+    && a.sourceRequestId === b.sourceRequestId
+    && a.consumedAt === b.consumedAt
+    && a.revokedAt === b.revokedAt
+    && (a.toolClass ?? undefined) === (b.toolClass ?? undefined)
 
   /** `null` is the named unavailable state: every non-absent failure folds here, never to empty. */
   const read = (): readonly ApprovalGrant[] | null => {
+    if (hasPlantedSymlink()) return null
     const opened = readSealedDocument(deps.file, sealer, FILE_VERSION, MAX_FILE_BYTES)
     if (opened === 'absent') return []
     return opened === null ? null : parseArrayStrict(opened.items, parseGrant)
@@ -140,7 +165,26 @@ export function createApprovalGrantStore(deps: ApprovalGrantStoreDeps): Approval
 
   const write = (items: readonly ApprovalGrant[]): boolean => {
     try {
-      return writeAtomicBytes0600(deps.file, sealer.seal({ schemaVersion: FILE_VERSION, items })).ok
+      if (hasPlantedSymlink()) return false
+      const sealed = sealer.seal({ schemaVersion: FILE_VERSION, items })
+      if (!writeAtomicBytes0600(deps.file, sealed).ok) return false
+      if (process.platform !== 'win32') {
+        const fileStat = lstatSync(deps.file)
+        if (fileStat.isSymbolicLink() || (fileStat.mode & 0o777) !== 0o600) return false
+        if (existsSync(keyFile)) {
+          const keyStat = lstatSync(keyFile)
+          if (keyStat.isSymbolicLink() || (keyStat.mode & 0o777) !== 0o600) return false
+        }
+      }
+      // Post-write sealed readback verification: fail closed on any tamper, truncation, or mismatch.
+      const readback = read()
+      if (readback === null || readback.length !== items.length) return false
+      for (let i = 0; i < items.length; i += 1) {
+        const expected = items[i]
+        const actual = readback[i]
+        if (expected === undefined || actual === undefined || !sameGrant(expected, actual)) return false
+      }
+      return true
     } catch {
       return false
     }

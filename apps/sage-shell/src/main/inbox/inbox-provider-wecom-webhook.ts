@@ -228,10 +228,27 @@ function respond(res: ServerResponse, code: number, body: string): void {
   res.end(body)
 }
 
+export interface WecomWebhookDeliveryReceipt {
+  readonly channelId: string | null
+  readonly kind: 'wecom' | 'dingtalk' | 'unknown'
+  readonly ok: boolean
+  readonly httpStatus: number
+  readonly error: string | null
+  readonly externalId: string | null
+}
+
+const MAX_RECEIPTS = 128
+
 export function createWecomWebhookReceiver(deps: WecomWebhookReceiverDeps) {
   let server: Server | null = null
   let boundPort: number | null = null
   const seenKeys = new Set<string>()
+  const recentReceipts: WecomWebhookDeliveryReceipt[] = []
+
+  const recordReceipt = (receipt: WecomWebhookDeliveryReceipt): void => {
+    if (recentReceipts.length >= MAX_RECEIPTS) recentReceipts.shift()
+    recentReceipts.push(receipt)
+  }
 
   const markSeen = (key: string): boolean => {
     if (seenKeys.has(key)) return false
@@ -247,23 +264,35 @@ export function createWecomWebhookReceiver(deps: WecomWebhookReceiverDeps) {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     const match = /^\/(wecom|dingtalk)\/([A-Za-z0-9_-]{1,64})$/u.exec(url.pathname)
     if (match === null) {
+      recordReceipt({ channelId: null, kind: 'unknown', ok: false, httpStatus: 404, error: 'unknown-channel', externalId: null })
       respond(res, 404, 'unknown-channel')
       return
     }
-    const kind = match[1]!
-    const channel = await deps.resolveChannel(match[2]!)
+    const kind = match[1] as 'wecom' | 'dingtalk'
+    const requestedChannelId = match[2]!
+    let channel: WecomChannelBinding | null = null
+    try {
+      channel = await deps.resolveChannel(requestedChannelId)
+    } catch {
+      recordReceipt({ channelId: requestedChannelId, kind, ok: false, httpStatus: 500, error: 'channel-resolve-failed', externalId: null })
+      respond(res, 500, 'channel-resolve-failed')
+      return
+    }
     if (channel === null) {
+      recordReceipt({ channelId: requestedChannelId, kind, ok: false, httpStatus: 404, error: 'unknown-channel', externalId: null })
       respond(res, 404, 'unknown-channel')
       return
     }
 
     if (kind === 'dingtalk') {
       if (req.method !== 'POST') {
+        recordReceipt({ channelId: channel.channelId, kind, ok: false, httpStatus: 405, error: 'method-not-allowed', externalId: null })
         respond(res, 405, 'method-not-allowed')
         return
       }
       const body = await readBoundedBody(req)
       if (body === null) {
+        recordReceipt({ channelId: channel.channelId, kind, ok: false, httpStatus: 413, error: 'body-invalid-or-too-large', externalId: null })
         respond(res, 413, 'body-invalid-or-too-large')
         return
       }
@@ -280,20 +309,31 @@ export function createWecomWebhookReceiver(deps: WecomWebhookReceiverDeps) {
       const hmacOk = (channel.hmacSecret ?? channel.verifyKey) !== ''
         && verifyWecomHmacSignature(hmacHeader, channel.hmacSecret ?? channel.verifyKey, body)
       if (!dtOk && !hmacOk) {
+        recordReceipt({ channelId: channel.channelId, kind, ok: false, httpStatus: 401, error: 'bad-signature', externalId: null })
         respond(res, 401, 'bad-signature')
         return
       }
       const msg = parseDingtalkCallbackPayload(body.toString('utf8'))
       if (msg === null) {
+        recordReceipt({ channelId: channel.channelId, kind, ok: false, httpStatus: 400, error: 'invalid-dingtalk-payload', externalId: null })
         respond(res, 400, 'invalid-dingtalk-payload')
         return
       }
-      if (markSeen(`${channel.channelId}:${msg.externalId}`)) {
+      const dedupKey = `${channel.channelId}:${msg.externalId}`
+      if (markSeen(dedupKey)) {
         // A passing signature is the proof of origin for this body — stamp the sender here, not
         // in the parser, so an unsigned POST can never reach a remote command.
         authenticateImSenderMessage(msg, channel.channelId, 'dingtalk')
-        await deps.onMessage(channel.channelId, msg)
+        try {
+          await deps.onMessage(channel.channelId, msg)
+        } catch {
+          seenKeys.delete(dedupKey)
+          recordReceipt({ channelId: channel.channelId, kind, ok: false, httpStatus: 500, error: 'delivery-handler-failed', externalId: msg.externalId })
+          respond(res, 500, 'delivery-handler-failed')
+          return
+        }
       }
+      recordReceipt({ channelId: channel.channelId, kind, ok: true, httpStatus: 200, error: null, externalId: msg.externalId })
       respond(res, 200, 'success')
       return
     }
@@ -311,20 +351,24 @@ export function createWecomWebhookReceiver(deps: WecomWebhookReceiverDeps) {
         signature: sigParam,
         encrypt: echostr,
       })) {
+        recordReceipt({ channelId: channel.channelId, kind: 'wecom', ok: false, httpStatus: 401, error: 'bad-signature', externalId: null })
         respond(res, 401, 'bad-signature')
         return
       }
+      recordReceipt({ channelId: channel.channelId, kind: 'wecom', ok: true, httpStatus: 200, error: null, externalId: null })
       respond(res, 200, echostr)
       return
     }
 
     if (req.method !== 'POST') {
+      recordReceipt({ channelId: channel.channelId, kind: 'wecom', ok: false, httpStatus: 405, error: 'method-not-allowed', externalId: null })
       respond(res, 405, 'method-not-allowed')
       return
     }
 
     const body = await readBoundedBody(req)
     if (body === null) {
+      recordReceipt({ channelId: channel.channelId, kind: 'wecom', ok: false, httpStatus: 413, error: 'body-invalid-or-too-large', externalId: null })
       respond(res, 413, 'body-invalid-or-too-large')
       return
     }
@@ -341,22 +385,33 @@ export function createWecomWebhookReceiver(deps: WecomWebhookReceiverDeps) {
     })
 
     if (!sha1Ok && !hmacOk) {
+      recordReceipt({ channelId: channel.channelId, kind: 'wecom', ok: false, httpStatus: 401, error: 'bad-signature', externalId: null })
       respond(res, 401, 'bad-signature')
       return
     }
 
     const msg = parseWecomCallbackPayload(body.toString('utf8'))
     if (msg === null) {
+      recordReceipt({ channelId: channel.channelId, kind: 'wecom', ok: false, httpStatus: 400, error: 'invalid-wecom-payload', externalId: null })
       respond(res, 400, 'invalid-wecom-payload')
       return
     }
 
-    if (markSeen(`${channel.channelId}:${msg.externalId}`)) {
+    const dedupKey = `${channel.channelId}:${msg.externalId}`
+    if (markSeen(dedupKey)) {
       // Same rule as DingTalk: only a body that verified against the channel token/HMAC carries
       // a verified sender.
       authenticateImSenderMessage(msg, channel.channelId, 'wecom')
-      await deps.onMessage(channel.channelId, msg)
+      try {
+        await deps.onMessage(channel.channelId, msg)
+      } catch {
+        seenKeys.delete(dedupKey)
+        recordReceipt({ channelId: channel.channelId, kind: 'wecom', ok: false, httpStatus: 500, error: 'delivery-handler-failed', externalId: msg.externalId })
+        respond(res, 500, 'delivery-handler-failed')
+        return
+      }
     }
+    recordReceipt({ channelId: channel.channelId, kind: 'wecom', ok: true, httpStatus: 200, error: null, externalId: msg.externalId })
     respond(res, 200, 'success')
   }
 
@@ -390,5 +445,6 @@ export function createWecomWebhookReceiver(deps: WecomWebhookReceiverDeps) {
       }
     },
     port: () => boundPort,
+    receipts: (): readonly WecomWebhookDeliveryReceipt[] => [...recentReceipts],
   }
 }
