@@ -11,6 +11,7 @@
  *   `Sage-2.0/backend/store_v2_access.py` (`access-plans/<plan_code>` & `.../receipt`).
  */
 import type { CloudCommerceStoreQuoteAction } from '../../appservice/cloud-commerce-contracts.js'
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 import { isRecord } from '../../base/record.js'
 import {
   STORE_APPEAL_MAX_ITEM_LENGTH,
@@ -520,7 +521,7 @@ function parseQuote(value: unknown): DesktopStoreQuote | null {
     ...(value.needs_confirm === undefined ? {} : { needs_confirm: value.needs_confirm }),
     ...(value.confirm_url === undefined ? {} : { confirm_url: value.confirm_url as string | null }),
     ...(funding === undefined ? {} : { funding }),
-    summary: value.summary, blocked,
+    summary: sanitizeSellerOutputText(value.summary), blocked,
     ...(blockReason === null ? {} : { block_reason: blockReason }),
   }
 }
@@ -534,14 +535,14 @@ function parseDrafts(value: unknown): DesktopStoreDrafts | null {
     if (typeof raw.title !== 'string' || typeof raw.can_copy !== 'boolean') return null
     drafts.push({
       draft_id: raw.draft_id, insight_key: raw.insight_key, expert_id: raw.expert_id,
-      state: raw.state, title: raw.title, can_copy: raw.can_copy,
+      state: raw.state, title: sanitizeSellerOutputText(raw.title), can_copy: raw.can_copy,
     })
   }
   const handoffs: DesktopStoreHandoff[] = []
   for (const raw of value.handoffs) {
     if (!isRecord(raw) || !text(raw.key) || !text(raw.expert_id) || !text(raw.expert_name) || !text(raw.label)) return null
     if (typeof raw.gated !== 'boolean') return null
-    handoffs.push({ key: raw.key, expert_id: raw.expert_id, expert_name: raw.expert_name, label: raw.label, gated: raw.gated })
+    handoffs.push({ key: raw.key, expert_id: raw.expert_id, expert_name: sanitizeSellerOutputText(raw.expert_name), label: sanitizeSellerOutputText(raw.label), gated: raw.gated })
   }
   return { drafts, handoffs }
 }

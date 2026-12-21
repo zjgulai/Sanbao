@@ -9,9 +9,11 @@ import type { IdentitySessionManager } from '../authority/identity-session-manag
 import type { TokenVault, VaultLease } from '../authority/token-vault.js'
 import type { LocalOperationRecovery } from '../extensions/operation-receipt-store.js'
 import { readArtifactBuildStamp } from '../shell/build-stamp.js'
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 import type { AccessPlanSessionHandlers } from './access-plan-session-handlers.js'
 import {
   createBillingAccountStore,
+  projectSellerBilling,
   type BillingAccountPersistenceStore,
 } from './billing-account-store.js'
 import {
@@ -34,6 +36,18 @@ import {
   type StoreWorkflowCatalogStore,
 } from './store-catalog-and-signups.js'
 import { createStoreFilesAndDeliverablesRuntime } from './store-files-and-deliverables.js'
+
+function projectRunReadOutcome(outcome: { readonly state: 'read'; readonly data: unknown } | { readonly state: 'refused'; readonly code: string; readonly retryAfterSeconds?: number | null }) {
+  if (outcome.state !== 'read') return outcome
+  const project = (run: DesktopStoreRunSummary) => ({
+    ...run,
+    workflow_name_zh: sanitizeSellerOutputText(run.workflow_name_zh),
+  })
+  const projectedData = Array.isArray(outcome.data)
+    ? (outcome.data as DesktopStoreRunSummary[]).map(project)
+    : project(outcome.data as DesktopStoreRunSummary)
+  return { ...outcome, data: projectedData }
+}
 
 export const cloudRefusal = (code: string): Response => Response.json({ state: 'refused', code })
 
@@ -222,15 +236,15 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
         } else if (request.resource === 'store-workflows') {
           result = await readStoreWorkflows(store, billingStore, catalogStore)
         } else if (request.resource === 'store-runs') {
-          result = await storeFilesHelper.autoSyncRunReadOutcome(
+          result = projectRunReadOutcome(await storeFilesHelper.autoSyncRunReadOutcome(
             await readStore(store, billingStore, request) as Awaited<ReturnType<DesktopStoreClient['runs']>>,
             controller.signal,
-          )
+          ))
         } else if (request.resource === 'store-run') {
-          result = await storeFilesHelper.autoSyncRunReadOutcome(
+          result = projectRunReadOutcome(await storeFilesHelper.autoSyncRunReadOutcome(
             await readStore(store, billingStore, request) as Awaited<ReturnType<DesktopStoreClient['run']>>,
             controller.signal,
-          )
+          ))
         } else if (request.resource === 'store-drafts') {
           result = await readStore(store, billingStore, request)
         } else if (request.resource === 'account') {
@@ -444,6 +458,8 @@ async function readStoreWorkflows(
         lastSyncedAt: new Date().toISOString(),
         items: outcome.data.items.map((item) => ({
           ...item,
+          name_zh: sanitizeSellerOutputText(item.name_zh),
+          name_en: sanitizeSellerOutputText(item.name_en),
           signup: item.signup === null
             ? null
             : {
@@ -491,7 +507,7 @@ async function readAccountBoundCommerce(
       }
     }
     if (outcome.state === 'read') {
-      if (billingStore === undefined) return outcome
+      if (billingStore === undefined) return { ...outcome, data: projectSellerBilling(outcome.data) }
       const stamped = billingStore.recordBillingSnapshot(outcome.data)
       return { state: 'read' as const, data: stamped }
     }
@@ -627,10 +643,13 @@ async function performCustomOrStoreAction(
   const outcome = await performStoreAction(store, billingStore, action as DesktopStoreAction)
   if (outcome.state !== 'read') return outcome
   if (action.action === 'store-start') {
-    return storeFilesHelper.autoSyncRunReadOutcome(
+    return projectRunReadOutcome(await storeFilesHelper.autoSyncRunReadOutcome(
       outcome as { readonly state: 'read'; readonly data: DesktopStoreRunSummary },
       signal,
-    )
+    ))
+  }
+  if (action.action === 'store-cancel' || action.action === 'store-accept' || action.action === 'store-appeal') {
+    return projectRunReadOutcome(outcome as { readonly state: 'read'; readonly data: DesktopStoreRunSummary })
   }
   if (action.action === 'store-draft-export' && action.format === 'export') {
     return {

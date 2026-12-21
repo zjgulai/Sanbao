@@ -18,6 +18,7 @@
  *  - HTTP `429` (`PROVISIONING_RATE_LIMITED` or generic `cloud-rate-limited`) parses `Retry-After`
  *    into `retryAfterSeconds` without clearing cached balance snapshots upstream.
  */
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 import { isRecord } from '../../base/record.js'
 import {
   normalizeBillingAccountKind,
@@ -444,7 +445,7 @@ function parseAccount(body: unknown): CloudAccount | null {
   const account = body.account
   if (!exact(account, ['id', 'displayName', 'email'])) return null
   if (!str(account.id) || !strOrEmpty(account.displayName) || !strOrEmpty(account.email)) return null
-  return { id: account.id, displayName: account.displayName, email: account.email }
+  return { id: account.id, displayName: sanitizeSellerOutputText(account.displayName), email: account.email }
 }
 
 function parseAccountContext(value: unknown): CloudAccountContext | null {

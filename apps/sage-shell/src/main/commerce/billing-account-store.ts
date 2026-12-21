@@ -10,6 +10,7 @@
 import { chmodSync, closeSync, constants, existsSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 import { isRecord } from '../../base/record.js'
 import {
   normalizeBillingAccountKind,
@@ -195,6 +196,17 @@ function parsePersistedDocument(raw: unknown, nowIso: string): PersistedBillingA
   }
 }
 
+export function projectSellerBilling<T extends CloudBilling>(billing: T): T {
+  const context = billing.accountContext
+  return {
+    ...billing,
+    account: { ...billing.account, displayName: sanitizeSellerOutputText(billing.account.displayName) },
+    ...(context != null && typeof context.tenantName === 'string'
+      ? { accountContext: { ...context, tenantName: sanitizeSellerOutputText(context.tenantName) } }
+      : {}),
+  }
+}
+
 function buildProjectionFromDoc(
   doc: PersistedBillingAccountDocument,
   options?: {
@@ -216,12 +228,22 @@ function buildProjectionFromDoc(
     : derived.activeBillingAccountId
   const syncState = options?.syncState ?? 'ok'
   return {
-    accounts: doc.accounts,
+    accounts: doc.accounts.map((account) => ({
+      ...account,
+      displayName: sanitizeSellerOutputText(account.displayName),
+      planLabel: sanitizeSellerOutputText(account.planLabel),
+      ...(typeof account.disabledReason === 'string' ? { disabledReason: sanitizeSellerOutputText(account.disabledReason) } : {}),
+    })),
     activeBillingAccountId,
     initialAccountConfirmed: doc.initialAccountConfirmed,
     accountState,
     needsInitialSelection: derived.needsInitialSelection,
-    fallbackNotice,
+    fallbackNotice: fallbackNotice === null ? null : {
+      ...fallbackNotice,
+      previousAccountName: sanitizeSellerOutputText(fallbackNotice.previousAccountName),
+      fallbackAccountName: sanitizeSellerOutputText(fallbackNotice.fallbackAccountName),
+      reason: sanitizeSellerOutputText(fallbackNotice.reason),
+    },
     syncState,
     ...(options?.syncErrorKind === undefined ? {} : { syncErrorKind: options.syncErrorKind }),
     lastSyncedAt: doc.lastSyncedAt,
@@ -452,7 +474,7 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
         lastSyncedAt: nowIso,
         cachedBillingByAccountId: nextCached,
       })
-      return stamped
+      return projectSellerBilling(stamped)
     },
 
     readCachedBilling(accountId) {
@@ -464,7 +486,8 @@ export function createBillingAccountStore(deps: BillingAccountStoreDeps): Billin
         ?? null
       )
       if (targetId === null) return null
-      return doc.cachedBillingByAccountId[targetId] ?? null
+      const cached = doc.cachedBillingByAccountId[targetId]
+      return cached === undefined ? null : projectSellerBilling(cached)
     },
   }
 }

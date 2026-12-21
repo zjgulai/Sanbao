@@ -16,6 +16,7 @@
 import { chmodSync, closeSync, constants, existsSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 import { isRecord } from '../../base/record.js'
 import {
   canonicalizeStoreWorkflowSlug,
@@ -264,8 +265,8 @@ function mergeItemsWithSignups(
       slug: canonical,
       uiSlug: toDesktopCatalogWorkflowSlug(canonical),
       status: item.status,
-      name_zh: item.name_zh,
-      name_en: item.name_en,
+      name_zh: sanitizeSellerOutputText(item.name_zh),
+      name_en: sanitizeSellerOutputText(item.name_en),
       runnable: item.runnable,
       unit_price: item.unit_price,
       ...(item.trial_available === undefined ? {} : { trial_available: item.trial_available }),
