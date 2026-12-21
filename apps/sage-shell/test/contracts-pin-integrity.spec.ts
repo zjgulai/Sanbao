@@ -17,12 +17,12 @@ if (requireContracts && !soulAvailable) {
   throw new Error(`SOUL_CONTRACTS_REQUIRED_IN_CI: missing contracts-pin.json at ${SOUL_PIN_PATH}`)
 }
 
-const EXPECTED_SOUL_COMMIT = '1f98992830e0333293bc084c61ca49fa7073f221'
-const EXPECTED_SOUL_PIN_SHA256 = 'dd592f8e58334500efd6db36eacf466a6a8b307b7e93d740569a91702841ecf4'
-const EXPECTED_CONTRACT_EPOCH = '1.2'
+const EXPECTED_SOUL_COMMIT = '4c22a6a02e5e039a377bec34492d45c6e9a6ff1a'
+const EXPECTED_SOUL_PIN_SHA256 = '69eb1c7c0f392fc32049cb66b77e22acdb7f73b22e59dabe798cfe438efb4d14'
+const EXPECTED_CONTRACT_EPOCH = '1.3'
 const HEX_64_RE = /^[0-9a-f]{64}$/u
 
-const EXPECTED_26_CONTRACT_FILES = [
+const EXPECTED_36_CONTRACT_FILES = [
   'docs/contracts/sage-store-registration-access-v1.schema.json',
   'docs/contracts/sage-store-registration-access-v1.examples.json',
   'docs/contracts/sage-store-registration-access-v1.validation.json',
@@ -39,6 +39,8 @@ const EXPECTED_26_CONTRACT_FILES = [
   'docs/contracts/sage-d04-05-seller-sanitization-v1.schema.json',
   'docs/contracts/sage-d04-05-seller-sanitization-v1.json',
   'docs/contracts/bindings/capability-binding.v1.json',
+  'docs/contracts/bindings/capability-binding.v2.json',
+  'docs/contracts/bindings/capability-trace-manifest.v1.json',
   'docs/contracts/bindings/seat-bindings.v1.json',
   'docs/contracts/desktop-identity-provisioning-v1.md',
   'docs/contracts/registries/sage-commercial-catalog-purchase-2026-12.v1.schema.json',
@@ -49,6 +51,14 @@ const EXPECTED_26_CONTRACT_FILES = [
   'docs/contracts/schemas/sage-identity-provisioning-v1.schema.json',
   'docs/contracts/fixtures/identity-provisioning/contract.fixtures.json',
   'docs/contracts/schemas/sage-bindings-v1.schema.json',
+  'docs/contracts/schemas/capability-trace-manifest-v1.schema.json',
+  'docs/contracts/schemas/sage-operating-scope-v1.schema.json',
+  'docs/contracts/schemas/sage-acceptance-ledger-v1.schema.json',
+  'docs/contracts/schemas/sage-governance-signoff-v1.schema.json',
+  'docs/contracts/catalogs/experts-53.v1.json',
+  'docs/contracts/catalogs/duty-slots.v1.json',
+  'docs/contracts/catalogs/seller-taxonomy-117.v1.json',
+  'docs/contracts/catalogs/work-packages-138.v1.json',
 ] as const
 
 const EXPECTED_FOUR_CALCULATOR_KINDS = [
@@ -99,10 +109,10 @@ function verifyPinEntriesAgainstDisk(
   return failures
 }
 
-describe('contracts-pin.json 26-contract Epoch v1.2 lock & calculator/sanitization/registry gate', () => {
+describe('contracts-pin.json 36-contract Epoch v1.3 lock & calculator/sanitization/registry gate', () => {
   const pin = JSON.parse(readFileSync(SAGE_PIN_PATH, 'utf8')) as ConsumerPinDoc
 
-  it('pins Sage-Native-soul Epoch v1.2 with all 26 locked contracts including registries, calculators & 24-rule sanitization', () => {
+  it('pins Sage-Native-soul Epoch v1.3 with all 36 locked contracts including registries, catalogs, calculators & 24-rule sanitization', () => {
     expect(pin.pin_format).toBe('sage-contracts-pin-v1.1')
     expect(pin.contract_epoch).toBe(EXPECTED_CONTRACT_EPOCH)
     expect(pin.consumer).toBe('Sage')
@@ -110,11 +120,11 @@ describe('contracts-pin.json 26-contract Epoch v1.2 lock & calculator/sanitizati
     expect(pin.soul_commit).toBe(EXPECTED_SOUL_COMMIT)
     expect(pin.soul_pin_sha256).toBe(EXPECTED_SOUL_PIN_SHA256)
     expect(pin.pin_state).toBe('pinned')
-    expect(pin.contracts).toHaveLength(26)
+    expect(pin.contracts).toHaveLength(36)
 
     const files = pin.contracts.map((c) => c.file)
-    expect(new Set(files).size).toBe(26)
-    expect(files).toEqual([...EXPECTED_26_CONTRACT_FILES])
+    expect(new Set(files).size).toBe(36)
+    expect(files).toEqual([...EXPECTED_36_CONTRACT_FILES])
 
     for (const entry of pin.contracts) {
       expect(HEX_64_RE.test(entry.sha256), `${entry.file} sha256`).toBe(true)
@@ -126,12 +136,23 @@ describe('contracts-pin.json 26-contract Epoch v1.2 lock & calculator/sanitizati
     expect(byFile.get('docs/contracts/fixtures/deterministic-calculators/contract.fixtures.json')?.contract_version).toBe('1.2')
     expect(byFile.get('docs/contracts/sage-d04-05-seller-sanitization-v1.schema.json')?.contract_version).toBe('1.2')
     expect(byFile.get('docs/contracts/sage-d04-05-seller-sanitization-v1.json')?.contract_version).toBe('1.2')
-    expect(byFile.get('docs/contracts/registries/sage-compatibility-matrix-v1.json')?.contract_version).toBe('1.2')
-    expect(byFile.get('docs/contracts/registries/sage-error-codes-v1.json')?.contract_version).toBe('1.2')
+    expect(byFile.get('docs/contracts/registries/sage-compatibility-matrix-v1.schema.json')?.contract_version).toBe('1.3')
+    expect(byFile.get('docs/contracts/registries/sage-compatibility-matrix-v1.json')?.contract_version).toBe('1.3')
+    expect(byFile.get('docs/contracts/registries/sage-error-codes-v1.json')?.contract_version).toBe('1.3')
+    expect(byFile.get('docs/contracts/bindings/capability-binding.v2.json')?.contract_version).toBe('2.0')
+    expect(byFile.get('docs/contracts/bindings/capability-trace-manifest.v1.json')?.contract_version).toBe('1.3')
+    expect(byFile.get('docs/contracts/schemas/capability-trace-manifest-v1.schema.json')?.contract_version).toBe('1.3')
+    expect(byFile.get('docs/contracts/schemas/sage-operating-scope-v1.schema.json')?.contract_version).toBe('1.3')
+    expect(byFile.get('docs/contracts/schemas/sage-acceptance-ledger-v1.schema.json')?.contract_version).toBe('1.3')
+    expect(byFile.get('docs/contracts/schemas/sage-governance-signoff-v1.schema.json')?.contract_version).toBe('1.3')
+    expect(byFile.get('docs/contracts/catalogs/experts-53.v1.json')?.contract_version).toBe('1.3')
+    expect(byFile.get('docs/contracts/catalogs/duty-slots.v1.json')?.contract_version).toBe('1.3')
+    expect(byFile.get('docs/contracts/catalogs/seller-taxonomy-117.v1.json')?.contract_version).toBe('1.3')
+    expect(byFile.get('docs/contracts/catalogs/work-packages-138.v1.json')?.contract_version).toBe('1.3')
   })
 
   describe.skipIf(!soulAvailable)('live SHA-256 verification against shared contract home', () => {
-    it('matches upstream docs/contracts/contracts-pin.json SHA-256 and all 26 contract file digests (with tamper self-test)', () => {
+    it('matches upstream docs/contracts/contracts-pin.json SHA-256 and all 36 contract file digests (with tamper self-test)', () => {
       const soulPinBytes = readFileSync(SOUL_PIN_PATH)
       expect(sha256Hex(soulPinBytes)).toBe(EXPECTED_SOUL_PIN_SHA256)
       const soulPin = JSON.parse(soulPinBytes.toString('utf8')) as {
@@ -163,7 +184,7 @@ describe('contracts-pin.json 26-contract Epoch v1.2 lock & calculator/sanitizati
       const diskFiles = walk(CONTRACTS_DIR).filter(
         (relPath) => relPath !== 'docs/contracts/README.md' && relPath !== 'docs/contracts/contracts-pin.json',
       )
-      expect([...diskFiles].sort()).toEqual([...EXPECTED_26_CONTRACT_FILES].sort())
+      expect([...diskFiles].sort()).toEqual([...EXPECTED_36_CONTRACT_FILES].sort())
 
       // Negative tamper probe (P-02): mutating a pinned digest must fail verification.
       const tampered = pin.contracts.map((row, idx) =>
@@ -172,7 +193,7 @@ describe('contracts-pin.json 26-contract Epoch v1.2 lock & calculator/sanitizati
       expect(verifyPinEntriesAgainstDisk(tampered, SOUL_ROOT)).toHaveLength(1)
     })
 
-    it('verifies Epoch v1.2 invariants for calculators, 24-rule sanitization, compatibility matrix & 130 error codes', () => {
+    it('verifies Epoch v1.3 invariants for calculators, 24-rule sanitization, compatibility matrix & 130 error codes', () => {
       const calcSchema = JSON.parse(
         readFileSync(join(CONTRACTS_DIR, 'sage-deterministic-calculators-v1.schema.json'), 'utf8'),
       ) as {
