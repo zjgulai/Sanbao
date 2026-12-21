@@ -45,7 +45,8 @@ function outputRowsOf(invocation: DeterministicCalculatorInvocation): readonly {
       const o = invocation.outputs as ListingComplianceOutputs
       return [
         { label: '围长合计（长 + 2宽 + 2高）', value: `${o.computed_length_plus_girth}${unitL ? ` ${unitL}` : ''}` },
-        { label: '最长边核验', value: o.max_dimension_exceeded ? '超限' : '合规' },
+        { label: '最长边核验', value: o.breached_rules.includes('MAX_LONGEST_SIDE_EXCEEDED') ? '超限' : '合规' },
+        { label: '围长核验', value: o.breached_rules.includes('MAX_LENGTH_PLUS_GIRTH_EXCEEDED') ? '超限' : '合规' },
         { label: '重量核验', value: o.weight_exceeded ? '超限' : '合规' },
         { label: '标题字符核验', value: o.title_length_exceeded ? '超限' : '合规' },
         ...(o.breached_rules.length > 0 ? [{ label: '触发阈值项', value: o.breached_rules.join('、') }] : []),

@@ -63,6 +63,7 @@ export interface CrossBorderMarginResult {
   readonly grossMarginPctText: string
   readonly breakEvenRoas: number
   readonly breakEvenRoasText: string
+  readonly hasFeasibleBreakEvenRoas: boolean
   readonly breakEvenAcosRate: number
   readonly maxCpaAt15NetMarginUsd: number
   readonly estimatedInputs: readonly string[]
@@ -166,8 +167,9 @@ export function computeCrossBorderMargin(input: CrossBorderMarginInput): CrossBo
   const feeRate = decimal(input.platformFeeRate ?? '0.15', 'platformFeeRate')
   const returnRate = decimal(input.returnRate ?? '0.05', 'returnRate')
   const fx = decimal(input.exchangeRate, 'exchangeRate', true)
-  if (feeRate.scaled > ONE || returnRate.scaled > ONE) throw new RangeError('Rates must not exceed one')
   const currency = currencyOf(input.currency, 'USD')
+  if (currency === 'CNY' && fx.scaled !== ONE) throw new RangeError('CNY exchange rate must be 1')
+  if (feeRate.scaled > ONE || returnRate.scaled > ONE) throw new RangeError('Rates must not exceed one')
   const supply = divAndQuantizeScaled(sourcing.scaled + shipping.scaled, fx.scaled, 6)
   const fee = mulAndQuantizeScaled(price.scaled, feeRate.scaled, 6)
   const returns = mulAndQuantizeScaled(price.scaled, returnRate.scaled, 6)
@@ -189,6 +191,7 @@ export function computeCrossBorderMargin(input: CrossBorderMarginInput): CrossBo
     grossMargin = decimal(canonical.outputs.gross_margin_pct, 'gross margin').scaled
     roas = decimal(canonical.outputs.breakeven_roas, 'break-even ROAS').scaled
   }
+  const hasFeasible = gross > 0n
   const target = mulAndQuantizeScaled(price.scaled, decimal('0.15', 'target').scaled, 6)
   const cpa = gross > target ? gross - target : 0n
   const feeBundle = fee + fba.scaled + returns
@@ -205,6 +208,7 @@ export function computeCrossBorderMargin(input: CrossBorderMarginInput): CrossBo
     grossProfitBeforeAdsUsd: numberOf(gross), grossProfitBeforeAdsCny: numberOf(grossCny),
     grossMarginRate: numberOf(grossMargin), grossMarginPctText,
     breakEvenRoas: numberOf(roas), breakEvenRoasText,
+    hasFeasibleBreakEvenRoas: hasFeasible,
     breakEvenAcosRate: grossMargin > 0n ? numberOf(grossMargin) : 0,
     maxCpaAt15NetMarginUsd: numberOf(cpa),
     tableColumns: ['财务指标', `结算币种 (${currency})`, '人民币 (CNY)', '基准/结论'],
@@ -213,7 +217,7 @@ export function computeCrossBorderMargin(input: CrossBorderMarginInput): CrossBo
       ['采购 + 头程成本', money(supply), `CNY ${formatScaledDecimal(sourcing.scaled + shipping.scaled, 2)}`, '1688 采购 + 头程物流'],
       ['平台佣金 + FBA + 退货损耗', money(feeBundle), `CNY ${formatScaledDecimal(feeCny, 2)}`, `佣金 ${formatScaledDecimal(feeRate.scaled * 100n, 2)}% / 退货 ${formatScaledDecimal(returnRate.scaled * 100n, 2)}%${estimatedInputs.length > 0 ? '（含估算）' : ''}`],
       ['广告前单件毛利', money(gross), `CNY ${formatScaledDecimal(grossCny, 2)}`, `广告前毛利率 ${grossMarginPctText}%`],
-      ['保本 ROAS / 保本 ACOS', `${breakEvenRoasText}x`, `${formatScaledDecimal(grossMargin > 0n ? grossMargin : 0n, 2)}%`, `留 15% 净利最高 CPA ${money(cpa)}`],
+      ['保本 ROAS / 保本 ACOS', hasFeasible ? `${breakEvenRoasText}x` : '无可行保本 ROAS', `${formatScaledDecimal(grossMargin > 0n ? grossMargin : 0n, 2)}%`, `留 15% 净利最高 CPA ${money(cpa)}`],
     ],
   }
 }

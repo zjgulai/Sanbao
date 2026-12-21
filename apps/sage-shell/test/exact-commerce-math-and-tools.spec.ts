@@ -162,6 +162,41 @@ describe('product calculator adapter exact and explicit inputs', () => {
     const result = computeCrossBorderMargin({ ...margin, sourcingCostCny: '30' })
     expect(result.grossProfitBeforeAdsUsd).toBeLessThan(0)
     expect(result.breakEvenRoas).toBe(999)
+    expect(result.hasFeasibleBreakEvenRoas).toBe(false)
+    expect(result.tableRows[4]?.[1]).toBe('无可行保本 ROAS')
+  })
+  it('keeps break-even feasible when profit is positive but below the target margin', () => {
+    const result = computeCrossBorderMargin({ ...margin, priceUsd: '10', sourcingCostCny: '9', firstLegShippingCny: '0', fbaOrFulfillmentUsd: '0', platformFeeRate: '0' })
+    expect(result.hasFeasibleBreakEvenRoas).toBe(true)
+    expect(result.tableRows[4]?.[1]).toBe('10.00x')
+  })
+  it('rejects an unknown currency rather than falling back', () => {
+    expect(() => computeCrossBorderMargin({ ...margin, currency: 'CHF' as never })).toThrow(RangeError)
+  })
+  it('supports CAD and AUD currencies', () => {
+    expect(computeCrossBorderMargin({ ...margin, currency: 'CAD' }).tableRows[0]?.[1]).toBe('CAD 19.99')
+    expect(computeCrossBorderMargin({ ...margin, currency: 'AUD' }).tableRows[0]?.[1]).toBe('AUD 19.99')
+  })
+  it('rejects CNY margin when exchangeRate is not 1', () => {
+    expect(() => computeCrossBorderMargin({ ...margin, currency: 'CNY', exchangeRate: '2' })).toThrow(RangeError)
+  })
+  it.each([
+    { weight: '1', count: 1, rate: '1.00495', surcharge: '0', totalWeight: '1.0000', total: '1.00', minor: 100 },
+    { weight: '1', count: 1, rate: '1.00494', surcharge: '0.00006', totalWeight: '1.0000', total: '1.01', minor: 101 },
+    { weight: '1.000049', count: 100, rate: '20', surcharge: '0', totalWeight: '100.0049', total: '2000.10', minor: 200010 },
+  ])('rounds freight only at the specified boundaries: $weight x $count at $rate', ({ weight, count, rate, surcharge, totalWeight, total, minor }) => {
+    const freight = invokeDeterministicCalculatorTool('first_leg_dimensional_freight', {
+      currency: 'USD',
+      unit_declarations: { length_unit: 'cm', weight_unit: 'kg' },
+      inputs: {
+        carton_length: '10', carton_width: '10', carton_height: '10', dimensional_divisor: '5000',
+        actual_weight_per_carton: weight, carton_count: count, fixed_surcharge: surcharge,
+        rate_tiers: [{ min_weight: totalWeight, max_weight: null, rate_per_unit_weight: rate }],
+      },
+    })
+    expect(freight).toMatchObject({ ok: true, invocation: { outputs: {
+      total_chargeable_weight: totalWeight, total_freight_amount: total, total_freight_minor_units: minor,
+    } } })
   })
 })
 

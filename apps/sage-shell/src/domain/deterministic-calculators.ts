@@ -450,8 +450,7 @@ export function computeFirstLegDimensionalFreight(
   const exactVolumeNum = len.scaled * wid.scaled * hgt.scaled
   const exactDivisorDen = divisor.scaled * unitFactor * unitFactor
   const dimWeightPerCarton = divAndQuantizeScaled(exactVolumeNum, exactDivisorDen, 4)
-  const actWeightQuant = divAndQuantizeScaled(actW.scaled, unitFactor, 4)
-  const chgPerCarton = dimWeightPerCarton >= actWeightQuant ? dimWeightPerCarton : actWeightQuant
+  const chgPerCarton = dimWeightPerCarton >= actW.scaled ? dimWeightPerCarton : actW.scaled
   const totalChgWeight = mulAndQuantizeScaled(chgPerCarton, decimalFromBigInt(BigInt(count)), 4)
 
   const matchedTier = parsedTiers.find(
@@ -468,8 +467,11 @@ export function computeFirstLegDimensionalFreight(
     }
   }
 
-  const variableFreight = mulAndQuantizeScaled(totalChgWeight, matchedTier.rate, 4)
-  const totalFreight = divAndQuantizeScaled(variableFreight + surcharge.scaled, unitFactor, 2)
+  const totalFreight = divAndQuantizeScaled(
+    totalChgWeight * matchedTier.rate + surcharge.scaled * unitFactor,
+    unitFactor * unitFactor,
+    2,
+  )
 
   return {
     ok: true,

@@ -2,6 +2,8 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DeterministicCalculatorCard } from '../src/product/app/desktop/session/DeterministicCalculatorCard.js'
+import { invokeDeterministicCalculatorTool } from '../src/main/commerce/deterministic-calculator-service.js'
 import { DesktopPage } from '../src/product/app/desktop/page.js'
 import { desktopSessionPayload } from './support/desktop-session-fixture.js'
 import { createToolResults } from '../src/main/session/tool-results.js'
@@ -19,6 +21,65 @@ describe('F7 2A · commerce display boundaries', () => {
     for (const expert of EXPERT_REGISTRY.experts) {
       expect(evaluateCommercePromptTools(buildExpertAssignmentPrompt(expert)).declarations, expert.id).toEqual([])
     }
+  })
+
+  it('distinguishes positive but below-target profit from an infeasible loss', () => {
+    const loss = `售价 EUR 1 采购 2 头程 0 ${charges}`
+    const slash = expandCommerceSlash(`/margin ${loss}`)!
+    expect(slash).toContain('无可行保本 ROAS')
+    expect(slash).not.toContain('999')
+    const goal = buildCrossBorderGoalConvergence(`毛利 ${loss}`)
+    expect(goal.tableRows[1]?.[2]).toBe('无可行保本 ROAS')
+    expect(goal.tableRows[1]?.[3]).toContain('RETRY')
+    expect(JSON.stringify(goal.tableRows)).not.toContain('999')
+    expect(expandCommerceSlash(`/margin 售价 EUR 10 采购 9 头程 0 ${charges}`)).toContain('10.00x')
+  })
+
+  it.each(['CAD', 'AUD'] as const)('accepts %s across labeled, positional and quotation paths', currency => {
+    expect(evaluateCommercePromptTools(`毛利 售价 ${currency} 1 采购 0.1 头程 0.2 ${charges}`).promptBlock).toContain(currency)
+    expect(expandCommerceSlash(`/margin ${currency} 1 0.1 0.2 ${charges}`)).toContain(currency)
+    expect(expandCommerceSlash(`/quote 杯 19.99 ${currency} 汇率 8`)).toContain(`${currency} 4.08`)
+    expect(expandCommerceSlash(`/quote 杯 19.99 ${currency}`)).toContain('待补充汇率')
+    expect(generateTieredQuotationCsv('杯', '19.99', '8', currency).tableRows[0]?.at(-1)).toBe(`${currency} 4.08`)
+  })
+
+  it('does not mistake a product name or a fee label for a currency code', () => {
+    expect(expandCommerceSlash('/quote ABC')).toContain('采购成本')
+    expect(expandCommerceSlash('/quote ABC 19.99 汇率 8')).toContain('USD 4.08')
+    expect(expandCommerceSlash('/margin 售价 10 FBA 0 采购 1 头程 0 汇率 1 佣金 0% 退货率 0%')).toContain('10 USD')
+  })
+
+  it('does not silently interpret an explicit unsupported currency as USD', () => {
+    for (const price of ['售价 CHF 1', '售价 1 CHF', '1 CHF', '售价=1 CHF', '售价 $1 CHF', '售价 1 chf']) {
+      const output = evaluateCommercePromptTools(`毛利 ${price} 采购 0.1 头程 0.2 ${charges}`)
+      expect(output.promptBlock).not.toContain('保本 ROAS =')
+      expect(output.promptBlock).not.toContain('USD')
+    }
+    expect(expandCommerceSlash(`/margin CHF 1 0.1 0.2 ${charges}`)).not.toContain('USD')
+    expect(expandCommerceSlash('/quote 杯 19.99 CHF 汇率 8')).toContain('不支持该币种')
+    expect(expandCommerceSlash('/quote 杯 19.99 汇率 8 CHF')).toContain('不支持该币种')
+    expect(() => generateTieredQuotationCsv('杯', '19.99', '8', 'CHF' as never)).toThrow(RangeError)
+  })
+
+  it('rejects a non-unit CNY self-exchange rate on both paths', () => {
+    expect(expandCommerceSlash('/margin CNY 10 1 1 汇率 2 FBA 0 佣金 0% 退货率 0%')).toContain('参数不符合核算契约')
+    expect(() => generateTieredQuotationCsv('杯', '19.99', '2', 'CNY')).toThrow(RangeError)
+    expect(expandCommerceSlash('/quote 杯 19.99 CNY 汇率 2')).not.toContain('100 pcs')
+  })
+
+  it('renders girth and longest-side compliance independently in A08f', async () => {
+    const result = invokeDeterministicCalculatorTool('listing_compliance_threshold', {
+      currency: 'USD', unit_declarations: { length_unit: 'cm', weight_unit: 'kg' },
+      inputs: { marketplace: 'US', package_length: '40', package_width: '30', package_height: '20', package_weight: '2', max_allowed_longest_side: '45', max_allowed_length_plus_girth: '130', max_allowed_weight: '9', title_char_length: 100, max_allowed_title_chars: 200 },
+    })
+    if (!result.ok || result.invocation.outputs === null) throw new Error('Listing output missing')
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(createElement(DeterministicCalculatorCard, { card: { invocations: [result.invocation] } })))
+      expect(container.textContent).toMatch(/最长边核验\s*合规/u)
+      expect(container.textContent).toMatch(/围长核验\s*超限/u)
+    } finally { await act(async () => root.unmount()) }
   })
 
   it('keeps three CNY tiers and makes missing FX explicit instead of assuming USD', () => {

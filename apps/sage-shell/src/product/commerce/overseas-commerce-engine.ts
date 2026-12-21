@@ -2,18 +2,16 @@ export * from './overseas-commerce-catalogs.js'
 export {
   computeCrossBorderMargin,
   computeVolumetricShipping,
-  type CrossBorderMarginInput,
-  type CrossBorderMarginResult,
-  type VolumetricShippingInput,
-  type VolumetricShippingResult,
+  type CrossBorderMarginInput, type CrossBorderMarginResult,
+  type VolumetricShippingInput, type VolumetricShippingResult,
 } from './exact-commerce-math.js'
 import { buildCrossBorderWakerFlow } from './overseas-commerce-catalogs.js'
 import { estimateSessionUsageLedger, evaluateModelRoutingMatrix } from '../models/relay-hub-engine.js'
 import { computeCrossBorderMargin, computeVolumetricShipping } from './exact-commerce-math.js'
 import { decimalFromBigInt, divBigIntRoundHalfUp, formatScaledDecimal, mulScaled, parseExactDecimal, quantizeScaled } from '../../base/exact-decimal.js'
-import { currencyMinorExponent } from '../../domain/deterministic-calculators.js'
+import { currencyMinorExponent, isDeterministicCurrency, type DeterministicCurrencyCode } from '../../domain/deterministic-calculators.js'
 
-type CommerceCurrency = 'USD' | 'EUR' | 'GBP' | 'JPY' | 'CNY'
+type CommerceCurrency = DeterministicCurrencyCode
 type ParsedCommerceMargin = NonNullable<ReturnType<typeof parseCommerceMargin>>
 type ParsedCommerceFreight = NonNullable<ReturnType<typeof parseCommerceFreight>>
 const D = (value: string): bigint => {
@@ -28,14 +26,15 @@ const missingTable = (kind: string, missing: readonly string[], at: string): Rec
 })
 const decimalToken = String.raw`([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)`
 const rawToken = String.raw`([^\s]+)`
-const currencyToken = 'USD|EUR|GBP|JPY|CNY'
+// Recognize unsupported ISO-style codes at the price boundary too. FBA is the adjacent fee label.
+const currencyToken = String.raw`(?!FBA\b)[a-z]{3}`
 function parseCommerceMargin(raw: string): {
   currency: CommerceCurrency; price: string; cost: string; ship: string
   fx: string | undefined; fba: string | undefined; platform: string | undefined; returns: string | undefined; missing: string[]
 } | null {
   const text = raw.replace(/^\/(?:margin|goal)\s*/iu, '毛利 ')
   const labeled = new RegExp(`(?:售价|price)\\s*[:=]?\\s*(?:(${currencyToken})\\s+)?([$€£¥￥])?${rawToken}(?:\\s+(${currencyToken})\\b)?`, 'iu').exec(text)
-  const suffix = labeled === null ? new RegExp(`(?:^|\\s)${rawToken}\\s+(${currencyToken})\\b`, 'iu').exec(text) : null
+  const suffix = labeled === null ? new RegExp(`(?:^|\\s)[$€£¥￥]?${decimalToken}\\s+(${currencyToken})\\b`, 'iu').exec(text) : null
   const symbolCandidate = labeled === null && suffix === null ? /([$€£¥￥])([^\s]+)/u.exec(text) : null
   const symbolIsCost = symbolCandidate !== null && /[¥￥]/u.test(symbolCandidate[1]!) &&
     /(?:采购(?:价|成本)?|成本|拿货)\s*$/iu.test(text.slice(0, symbolCandidate.index))
@@ -47,8 +46,8 @@ function parseCommerceMargin(raw: string): {
   const platform = new RegExp(`(?:佣金|平台费率)\\s*[:=]?\\s*([^\\s%]+)\\s*(%)?`, 'iu').exec(text)
   const returns = new RegExp(`退货(?:率)?\\s*[:=]?\\s*([^\\s%]+)\\s*(%)?`, 'iu').exec(text)
   const symbol = labeled?.[2] ?? symbolMatch?.[1]
-  const namedCurrency = labeled?.[1] ?? labeled?.[4] ?? suffix?.[2]
-  const currency = (namedCurrency?.toUpperCase() as CommerceCurrency | undefined) ??
+  const namedCurrency = (labeled?.[1] ?? labeled?.[4] ?? suffix?.[2])?.toUpperCase()
+  const currency: CommerceCurrency = isDeterministicCurrency(namedCurrency) ? namedCurrency :
     (symbol === '€' ? 'EUR' : symbol === '£' ? 'GBP' : symbol === '¥' || symbol === '￥' ? 'CNY' : 'USD')
   const rate = (match: RegExpExecArray | null): string | undefined => {
     if (match === null) return undefined
@@ -60,6 +59,7 @@ function parseCommerceMargin(raw: string): {
   const values = { currency, price: labeled?.[3] ?? suffix?.[1] ?? symbolMatch?.[2] ?? '', cost: cost?.[1] ?? '', ship: ship?.[1] ?? '',
     fx: fx?.[1], fba: fba?.[1], platform: rate(platform), returns: rate(returns), missing: [] as string[] }
   if (![values.price, values.cost].some(value => /^[+-]?(?:\d|\.|NaN\b|Infinity\b)/iu.test(value))) return null
+  if (namedCurrency !== undefined && !isDeterministicCurrency(namedCurrency)) values.missing.push('币种（不支持）')
   for (const [value, name, positive] of [
     [values.price, '售价', true], [values.cost, '采购成本(CNY)', false], [values.ship, '头程运费(CNY)', false],
     [values.fx, '汇率(CNY/目标币)', true], [values.fba, 'FBA/履约费(目标币)', false],
@@ -106,13 +106,14 @@ function freightResult(input: ParsedCommerceFreight): ReturnType<typeof computeV
   }
 }
 function marginSummary(margin: NonNullable<ReturnType<typeof marginResult>>, currency: CommerceCurrency): string {
-  return `广告前毛利率 ${margin.grossMarginPctText}%，保本 ROAS = ${margin.breakEvenRoasText}x（${currency}）。`
+  const roas = margin.hasFeasibleBreakEvenRoas ? `保本 ROAS = ${margin.breakEvenRoasText}x` : '无可行保本 ROAS'
+  return `广告前毛利率 ${margin.grossMarginPctText}%，${roas}（${currency}）。`
 }
 /** Formats the three existing deterministic commercial slash commands. Returns null for other commands. */
 export function expandCommerceSlash(raw: string): string | null {
   const trimmed = raw.trim()
   if (trimmed.startsWith('/margin')) {
-    const pos = new RegExp(`^\\s*(USD|EUR|GBP|JPY|CNY)?\\s*${decimalToken}\\s+${decimalToken}(?:\\s+${decimalToken})?(?=\\s|$)`, 'iu').exec(trimmed.slice('/margin'.length))
+    const pos = new RegExp(`^\\s*(${currencyToken})?\\s*${decimalToken}\\s+${decimalToken}(?:\\s+${decimalToken})?(?=\\s|$)`, 'iu').exec(trimmed.slice('/margin'.length))
     const positional = pos === null ? '' : `售价 ${pos[1] ?? 'USD'} ${pos[2]} 采购 ${pos[3]}${pos[4] === undefined ? '' : ` 头程 ${pos[4]}`}`
     const parsed = parseCommerceMargin(`${trimmed} ${positional}`)
     if (parsed === null) return '【/margin 跨境毛利与保本 ROAS 测算】缺少必填参数：售价、采购成本(CNY)、头程(CNY)、汇率、FBA、佣金与退货率。'
@@ -130,11 +131,10 @@ export function expandCommerceSlash(raw: string): string | null {
   if (trimmed.startsWith('/quote')) {
     const tail = trimmed.slice('/quote'.length).trim()
     const fx = new RegExp(`(?:汇率|FX)\\s*[:=]?\\s*${rawToken}`, 'iu').exec(tail)
-    const beforeFx = (fx === null ? tail : tail.slice(0, fx.index)).trim()
-    const currencyMatch = new RegExp(`(?:^|\\s)(${currencyToken})\\s*$`, 'iu').exec(beforeFx)
-    const currency = currencyMatch?.[1]?.toUpperCase() as CommerceCurrency | undefined
-    const withoutCurrency = (currencyMatch === null ? beforeFx : beforeFx.slice(0, currencyMatch.index)).trim()
-    const parts = withoutCurrency.split(/\s+/u).filter(Boolean)
+    const parts = (fx === null ? tail : tail.replace(fx[0], '')).trim().split(/\s+/u).filter(Boolean)
+    const currency = parseExactDecimal(parts.at(-2)) !== null && /^[a-z]{3}$/iu.test(parts.at(-1) ?? '')
+      ? parts.pop()?.toUpperCase() : undefined
+    if (currency !== undefined && !isDeterministicCurrency(currency)) return '【/quote 阶梯 FOB 报价模板】不支持该币种。'
     const candidate = parts.at(-1)
     if (candidate === undefined || (parts.length === 1 && parseExactDecimal(candidate, { requirePositive: true }) === null)) {
       return '【/quote 阶梯 FOB 报价模板】缺少必填参数：采购成本(CNY)。无汇率时仅输出 CNY 报价。'
@@ -301,6 +301,7 @@ export function generateTieredQuotationCsv(productName: string, baseCostCny: str
   readonly tableColumns: readonly string[]
   readonly tableRows: readonly (readonly string[])[]
 } {
+  if (!isDeterministicCurrency(currency)) throw new RangeError('Unsupported currency.')
   const base = parseExactDecimal(String(baseCostCny), { requirePositive: true })
   const fx = exchangeRate === undefined ? null : parseExactDecimal(String(exchangeRate), { requirePositive: true })
   if (base === null || (exchangeRate !== undefined && fx === null)) throw new RangeError('Base cost and FX must be positive exact decimals.')
@@ -684,7 +685,7 @@ export function buildCrossBorderGoalConvergence(rawGoal: string): {
   const marginPct = margin === null ? null : parseExactDecimal(margin.grossMarginPctText, { allowNegative: true })
   const breakEven = margin === null ? null : parseExactDecimal(margin.breakEvenRoasText)
   const marginOk = marginPct !== null && marginPct.scaled >= decimalFromBigInt(25n)
-  const roasOk = breakEven !== null && breakEven.scaled <= D('2.5')
+  const roasOk = margin?.hasFeasibleBreakEvenRoas === true && breakEven !== null && breakEven.scaled <= D('2.5')
   const complianceOk = compliance.riskLevel !== 'high'
   const converged = marginOk && complianceOk
 
@@ -698,7 +699,7 @@ export function buildCrossBorderGoalConvergence(rawGoal: string): {
     [
       'G2. 保本 ROAS 阈值',
       '<= 2.50x',
-      margin === null ? pending ?? '待补充参数' : `${margin.breakEvenRoasText}x`,
+      margin === null ? pending ?? '待补充参数' : margin.hasFeasibleBreakEvenRoas ? `${margin.breakEvenRoasText}x` : '无可行保本 ROAS',
       pending === null ? roasOk ? 'PASS (已收敛)' : 'RETRY (需优化转化)' : 'RETRY (待补充参数)',
     ],
     ['G3. 欧美站点合规红线', '0 高危违禁词 (PASS)', compliance.riskLevel.toUpperCase(), complianceOk ? 'PASS (已收敛)' : 'RETRY (需替换违禁词)'],
