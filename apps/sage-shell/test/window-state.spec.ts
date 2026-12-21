@@ -120,7 +120,7 @@ describe('UX-W3-1 window-state persistence & multi-display clamping (ADR-0638)',
     const handle = attachWindowStatePersistence({
       window: fake.win,
       file,
-      screen: { getAllDisplays: () => [laptop], getDisplayMatching: () => laptop },
+      screen: { getAllDisplays: () => [laptop], getDisplayMatching: () => laptop, getPrimaryDisplay: () => laptop },
     })
     expect(fake.setBounds).toHaveBeenCalledWith({ x: 0, y: 25, width: 1440, height: 875 })
     handle.dispose()
@@ -130,10 +130,125 @@ describe('UX-W3-1 window-state persistence & multi-display clamping (ADR-0638)',
     const desktopHandle = attachWindowStatePersistence({
       window: desktopWindow.win,
       file: makeTempFile(),
-      screen: { getAllDisplays: () => [desktop], getDisplayMatching: () => desktop },
+      screen: { getAllDisplays: () => [desktop], getDisplayMatching: () => desktop, getPrimaryDisplay: () => desktop },
     })
     expect(desktopWindow.setBounds).not.toHaveBeenCalled()
     desktopHandle.dispose()
+  })
+
+  it('uses primary workAreaSize for an unclamped 1440x900 first launch on 1920x1080', () => {
+    const display: WindowDisplayLike = {
+      workArea: { x: 0, y: 0, width: 1920, height: 1080 },
+      workAreaSize: { width: 1920, height: 1080 },
+    }
+    const fake = makeFakeWindow({ x: 240, y: 102, width: DEFAULT_WINDOW_WIDTH, height: DEFAULT_WINDOW_HEIGHT })
+    const handle = attachWindowStatePersistence({
+      window: fake.win,
+      file: makeTempFile(),
+      screen: {
+        getAllDisplays: () => [display],
+        getDisplayMatching: () => display,
+        getPrimaryDisplay: () => display,
+      },
+    })
+
+    expect(fake.setBounds).not.toHaveBeenCalled()
+    expect(fake.win.getBounds()).toEqual({ x: 240, y: 102, width: 1440, height: 900 })
+    handle.dispose()
+  })
+
+  it('clamps a 1440x900 first launch to the primary 1280x760 workAreaSize', () => {
+    const display: WindowDisplayLike = {
+      workArea: { x: 0, y: 25, width: 1280, height: 760 },
+      workAreaSize: { width: 1280, height: 760 },
+    }
+    const external: WindowDisplayLike = {
+      workArea: { x: 1280, y: 0, width: 1920, height: 1080 },
+      workAreaSize: { width: 1920, height: 1080 },
+    }
+    const fake = makeFakeWindow({ x: 240, y: 102, width: DEFAULT_WINDOW_WIDTH, height: DEFAULT_WINDOW_HEIGHT })
+    const handle = attachWindowStatePersistence({
+      window: fake.win,
+      file: makeTempFile(),
+      screen: {
+        getAllDisplays: () => [display, external],
+        getDisplayMatching: () => external,
+        getPrimaryDisplay: () => display,
+      },
+    })
+
+    expect(fake.setBounds).toHaveBeenCalledWith({ x: 0, y: 25, width: 1280, height: 760 })
+    handle.dispose()
+  })
+
+  it('keeps the 800x600 minimum and anchors safely in an extreme small primary workArea', () => {
+    const display: WindowDisplayLike = {
+      workArea: { x: 12, y: 25, width: 640, height: 480 },
+      workAreaSize: { width: 640, height: 480 },
+    }
+    const fake = makeFakeWindow({ x: 240, y: 102, width: DEFAULT_WINDOW_WIDTH, height: DEFAULT_WINDOW_HEIGHT })
+    const handle = attachWindowStatePersistence({
+      window: fake.win,
+      file: makeTempFile(),
+      screen: {
+        getAllDisplays: () => [display],
+        getDisplayMatching: () => display,
+        getPrimaryDisplay: () => display,
+      },
+    })
+
+    expect(fake.setBounds).toHaveBeenCalledWith({ x: 12, y: 25, width: 800, height: 600 })
+    expect(Object.values(fake.win.getBounds()).every(Number.isFinite)).toBe(true)
+    handle.dispose()
+  })
+
+  it('falls back to primary workArea when workAreaSize is unavailable', () => {
+    const display: WindowDisplayLike = { workArea: { x: 0, y: 25, width: 1280, height: 760 } }
+    const fake = makeFakeWindow({ x: 240, y: 102, width: DEFAULT_WINDOW_WIDTH, height: DEFAULT_WINDOW_HEIGHT })
+    const handle = attachWindowStatePersistence({
+      window: fake.win,
+      file: makeTempFile(),
+      screen: {
+        getAllDisplays: () => [display],
+        getDisplayMatching: () => display,
+        getPrimaryDisplay: () => display,
+      },
+    })
+
+    expect(fake.setBounds).toHaveBeenCalledWith({ x: 0, y: 25, width: 1280, height: 760 })
+    handle.dispose()
+  })
+
+  it('restores saved bounds on their matched display without using primary first-launch geometry', () => {
+    const file = makeTempFile()
+    writeWindowState(file, {
+      bounds: { x: 1500, y: 40, width: 1280, height: 820 },
+      maximized: false,
+      savedAt: '2026-12-08T00:00:00Z',
+    })
+    const laptop: WindowDisplayLike = {
+      workArea: { x: 0, y: 25, width: 1280, height: 760 },
+      workAreaSize: { width: 1280, height: 760 },
+    }
+    const external: WindowDisplayLike = {
+      workArea: { x: 1440, y: 0, width: 1920, height: 1080 },
+      workAreaSize: { width: 1920, height: 1080 },
+    }
+    const getPrimaryDisplay = vi.fn(() => laptop)
+    const fake = makeFakeWindow({ x: 0, y: 25, width: DEFAULT_WINDOW_WIDTH, height: DEFAULT_WINDOW_HEIGHT })
+    const handle = attachWindowStatePersistence({
+      window: fake.win,
+      file,
+      screen: {
+        getAllDisplays: () => [laptop, external],
+        getDisplayMatching: () => external,
+        getPrimaryDisplay,
+      },
+    })
+
+    expect(fake.setBounds).toHaveBeenCalledWith({ x: 1500, y: 40, width: 1280, height: 820 })
+    expect(getPrimaryDisplay).not.toHaveBeenCalled()
+    handle.dispose()
   })
 
   it('writes atomically with 0600 permissions and fails safe on corrupt or oversize files', () => {
@@ -171,6 +286,7 @@ describe('UX-W3-1 window-state persistence & multi-display clamping (ADR-0638)',
     const screen: WindowScreenLike = {
       getAllDisplays: () => [primary],
       getDisplayMatching: () => primary,
+      getPrimaryDisplay: () => primary,
     }
     const handle = attachWindowStatePersistence({
       window: fake.win,

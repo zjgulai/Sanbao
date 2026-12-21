@@ -33,13 +33,20 @@ export interface PersistedWindowState {
   readonly savedAt: string
 }
 
+export interface WindowSizeLike {
+  readonly width: number
+  readonly height: number
+}
+
 export interface WindowDisplayLike {
   readonly workArea: WindowGeometryRect
+  readonly workAreaSize?: WindowSizeLike
 }
 
 export interface WindowScreenLike {
   readonly getAllDisplays: () => readonly WindowDisplayLike[]
   readonly getDisplayMatching: (rect: WindowGeometryRect) => WindowDisplayLike
+  readonly getPrimaryDisplay: () => WindowDisplayLike
 }
 
 export interface WindowBoundsTargetLike {
@@ -83,6 +90,31 @@ function overlapArea(a: WindowGeometryRect, b: WindowGeometryRect): { readonly w
   return { w, h, area: w * h }
 }
 
+/** Clamp a window rectangle into a workArea, keeping the minimum size and anchoring at area.x/y when the area is smaller. */
+function clampBoundsToWorkArea(bounds: WindowGeometryRect, area: WindowGeometryRect): WindowGeometryRect {
+  const safeWidth = Math.max(MIN_WINDOW_WIDTH, Math.round(bounds.width))
+  const safeHeight = Math.max(MIN_WINDOW_HEIGHT, Math.round(bounds.height))
+  const maxWidth = Math.max(MIN_WINDOW_WIDTH, area.width)
+  const maxHeight = Math.max(MIN_WINDOW_HEIGHT, area.height)
+  const width = Math.min(safeWidth, maxWidth)
+  const height = Math.min(safeHeight, maxHeight)
+  const maxX = area.x + Math.max(0, area.width - width)
+  const maxY = area.y + Math.max(0, area.height - height)
+  return {
+    x: Math.min(Math.max(Math.round(bounds.x), area.x), maxX),
+    y: Math.min(Math.max(Math.round(bounds.y), area.y), maxY),
+    width,
+    height,
+  }
+}
+
+function primaryWorkArea(display: WindowDisplayLike): WindowGeometryRect {
+  const size = display.workAreaSize
+  return size === undefined
+    ? display.workArea
+    : { x: display.workArea.x, y: display.workArea.y, width: size.width, height: size.height }
+}
+
 /**
  * Clamp a saved window rectangle onto a reachable display workArea.
  * If the saved rectangle no longer intersects any connected display by at least 120×80 px,
@@ -123,12 +155,12 @@ export function clampWindowBounds(
   }
 
   const area = chosenWorkArea ?? displays[0]?.workArea ?? matched!.workArea
-  const maxWidth = Math.max(MIN_WINDOW_WIDTH, area.width)
-  const maxHeight = Math.max(MIN_WINDOW_HEIGHT, area.height)
-  const width = Math.min(safeWidth, maxWidth)
-  const height = Math.min(safeHeight, maxHeight)
 
   if (!visibleOnSavedDisplay) {
+    const maxWidth = Math.max(MIN_WINDOW_WIDTH, area.width)
+    const maxHeight = Math.max(MIN_WINDOW_HEIGHT, area.height)
+    const width = Math.min(safeWidth, maxWidth)
+    const height = Math.min(safeHeight, maxHeight)
     return {
       x: Math.round(area.x + Math.max(0, (area.width - width) / 2)),
       y: Math.round(area.y + Math.max(0, (area.height - height) / 2)),
@@ -137,14 +169,7 @@ export function clampWindowBounds(
     }
   }
 
-  const maxX = area.x + Math.max(0, area.width - width)
-  const maxY = area.y + Math.max(0, area.height - height)
-  return {
-    x: Math.min(Math.max(Math.round(saved.x), area.x), maxX),
-    y: Math.min(Math.max(Math.round(saved.y), area.y), maxY),
-    width,
-    height,
-  }
+  return clampBoundsToWorkArea(saved, area)
 }
 
 export function readWindowState(file: string): PersistedWindowState | null {
@@ -215,11 +240,11 @@ export function attachWindowStatePersistence(deps: {
           })
         }
       } else if (displays.length > 0) {
-        // First launch has no saved bounds: clamp the 1440x900 default onto the live display
-        // workArea (a 1440x900 MacBook workArea is shorter than the window) before showing.
+        // First launch has no saved bounds: clamp the 1440x900 default onto the live primary
+        // workAreaSize before showing, preserving the primary workArea origin.
         const current = deps.window.getBounds()
-        const matched = deps.screen.getDisplayMatching(current)
-        const clamped = clampWindowBounds(current, displays, matched)
+        const primary = deps.screen.getPrimaryDisplay()
+        const clamped = clampBoundsToWorkArea(current, primaryWorkArea(primary))
         if (clamped.x !== current.x || clamped.y !== current.y
           || clamped.width !== current.width || clamped.height !== current.height) {
           deps.window.setBounds(clamped)
