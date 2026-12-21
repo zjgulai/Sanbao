@@ -6,6 +6,13 @@
  * arithmetic on the main process instead of relying on LLM mental math or renderer-only helpers.
  */
 
+import {
+  decimalFromBigInt, divAndQuantizeScaled, formatScaledDecimal, mulScaled,
+  parseExactDecimal, quantizeScaled,
+} from '../../base/exact-decimal.js'
+
+type DecimalInput = number | string
+
 export type CommerceOperatorName =
   | 'commerce_margin_calc'
   | 'commerce_freight_calc'
@@ -15,32 +22,32 @@ export type CommerceOperatorName =
 export type CommerceOperatorCall =
   | {
     readonly operator: 'commerce_margin_calc'
-    readonly salePriceUsd: number
-    readonly unitCostCny: number
-    readonly firstLegFreightUsd?: number
-    readonly fbaFeeUsd?: number
-    readonly platformReferralRate?: number
-    readonly adAcosRate?: number
-    readonly returnAllowanceRate?: number
-    readonly fxUsdToCny?: number
+    readonly salePriceUsd: DecimalInput
+    readonly unitCostCny: DecimalInput
+    readonly firstLegFreightUsd?: DecimalInput
+    readonly fbaFeeUsd?: DecimalInput
+    readonly platformReferralRate?: DecimalInput
+    readonly adAcosRate?: DecimalInput
+    readonly returnAllowanceRate?: DecimalInput
+    readonly fxUsdToCny?: DecimalInput
   }
   | {
     readonly operator: 'commerce_freight_calc'
-    readonly actualWeightKg: number
-    readonly lengthCm: number
-    readonly widthCm: number
-    readonly heightCm: number
-    readonly airRateCnyPerKg?: number
-    readonly seaRateCnyPerKg?: number
-    readonly fxUsdToCny?: number
+    readonly actualWeightKg: DecimalInput
+    readonly lengthCm: DecimalInput
+    readonly widthCm: DecimalInput
+    readonly heightCm: DecimalInput
+    readonly airRateCnyPerKg?: DecimalInput
+    readonly seaRateCnyPerKg?: DecimalInput
+    readonly fxUsdToCny?: DecimalInput
   }
   | {
     readonly operator: 'commerce_1688_sourcing_calc'
-    readonly unitPriceCny: number
-    readonly moqUnits: number
-    readonly domesticShippingCny?: number
-    readonly packagingPerUnitCny?: number
-    readonly fxUsdToCny?: number
+    readonly unitPriceCny: DecimalInput
+    readonly moqUnits: DecimalInput
+    readonly domesticShippingCny?: DecimalInput
+    readonly packagingPerUnitCny?: DecimalInput
+    readonly fxUsdToCny?: DecimalInput
   }
   | {
     readonly operator: 'commerce_compliance_check'
@@ -61,8 +68,20 @@ export type CommerceOperatorOutcome =
   | CommerceOperatorSuccess
   | { readonly ok: false; readonly code: 'invalid-operator-input'; readonly message: string }
 
-function round2(n: number): number {
-  return Math.round((n + Number.EPSILON) * 100) / 100
+function decimal(value: DecimalInput | undefined, requirePositive = false): bigint {
+  const parsed = parseExactDecimal(typeof value === 'number' ? String(value) : value, { requirePositive })
+  if (!parsed) throw new RangeError('请提供有效的十进制参数和正数汇率，最多保留六位小数。')
+  return parsed.scaled
+}
+
+// Only the legacy response DTO uses numbers. Reject values that lose a cent in transit.
+function metric(value: bigint): number {
+  const rounded = formatScaledDecimal(value, 2)
+  const result = Number(rounded)
+  if (parseExactDecimal(String(result), { allowNegative: true })?.scaled !== quantizeScaled(value, 2)) {
+    throw new RangeError('核算结果超出可显示范围。')
+  }
+  return result
 }
 
 const PROHIBITED_CLAIMS: readonly { readonly pattern: RegExp; readonly label: string }[] = [
@@ -87,94 +106,12 @@ export const COMMERCE_GOVERNED_TOOL_SCHEMAS = [
 ] as const
 
 export function executeCommerceOperatorCall(call: CommerceOperatorCall): CommerceOperatorOutcome {
-  if (call.operator === 'commerce_margin_calc') {
-    const fx = call.fxUsdToCny ?? 7.2
-    if (!(call.salePriceUsd > 0) || !(call.unitCostCny >= 0) || !(fx > 0)) {
-      return { ok: false, code: 'invalid-operator-input', message: '售价与汇率必须大于 0，采购成本不得为负。' }
-    }
-    const referralRate = call.platformReferralRate ?? 0.15
-    const acosRate = call.adAcosRate ?? 0.15
-    const returnRate = call.returnAllowanceRate ?? 0.04
-    const firstLegUsd = call.firstLegFreightUsd ?? 1.8
-    const fbaUsd = call.fbaFeeUsd ?? 4.5
-    const cogsUsd = call.unitCostCny / fx
-    const referralUsd = call.salePriceUsd * referralRate
-    const adUsd = call.salePriceUsd * acosRate
-    const returnUsd = call.salePriceUsd * returnRate
-    const totalCostUsd = cogsUsd + firstLegUsd + fbaUsd + referralUsd + adUsd + returnUsd
-    const netProfitUsd = round2(call.salePriceUsd - totalCostUsd)
-    const netMarginPct = round2((netProfitUsd / call.salePriceUsd) * 100)
-    const preAdMarginRate = (call.salePriceUsd - (cogsUsd + firstLegUsd + fbaUsd + referralUsd + returnUsd)) / call.salePriceUsd
-    const breakEvenRoas = preAdMarginRate > 0 ? round2(1 / preAdMarginRate) : 999
-    const landedInvestmentUsd = cogsUsd + firstLegUsd
-    const unitRoiPct = landedInvestmentUsd > 0 ? round2((netProfitUsd / landedInvestmentUsd) * 100) : 0
-    const warnings: string[] = []
-    if (netMarginPct < 10) warnings.push('净利率低于 10% 安全红线，抗广告波动能力弱')
-    if (netProfitUsd <= 0) warnings.push('当前参数下处于亏损状态，建议重新核定售价或头程方案')
-    return {
-      ok: true,
-      operator: call.operator,
-      metrics: {
-        salePriceUsd: round2(call.salePriceUsd),
-        cogsUsd: round2(cogsUsd),
-        netProfitUsd,
-        netMarginPct,
-        unitRoiPct,
-        breakEvenRoas,
-      },
-      verdict: netMarginPct >= 15 ? '利润健康' : netMarginPct >= 8 ? '利润偏薄' : '高危亏损预警',
-      warnings,
-    }
-  }
-
-  if (call.operator === 'commerce_freight_calc') {
-    const fx = call.fxUsdToCny ?? 7.2
-    if (!(call.actualWeightKg > 0) || !(call.lengthCm > 0) || !(call.widthCm > 0) || !(call.heightCm > 0) || !(fx > 0)) {
-      return { ok: false, code: 'invalid-operator-input', message: '实重与长宽高必须大于 0。' }
-    }
-    const volumetricKg = round2((call.lengthCm * call.widthCm * call.heightCm) / 6000)
-    const chargeableKg = Math.max(round2(call.actualWeightKg), volumetricKg)
-    const airCny = round2(chargeableKg * (call.airRateCnyPerKg ?? 42))
-    const seaCny = round2(chargeableKg * (call.seaRateCnyPerKg ?? 11))
-    const warnings = volumetricKg > call.actualWeightKg * 1.3
-      ? [`材积重（${String(volumetricKg)}kg）显著高于实重（${String(call.actualWeightKg)}kg），建议优化彩盒尺寸抛重`]
-      : []
-    return {
-      ok: true,
-      operator: call.operator,
-      metrics: {
-        actualWeightKg: round2(call.actualWeightKg),
-        volumetricKg,
-        chargeableKg,
-        airFreightUsd: round2(airCny / fx),
-        seaFreightUsd: round2(seaCny / fx),
-      },
-      verdict: volumetricKg > call.actualWeightKg ? '按材积重计费' : '按实重计费',
-      warnings,
-    }
-  }
-
-  if (call.operator === 'commerce_1688_sourcing_calc') {
-    const fx = call.fxUsdToCny ?? 7.2
-    if (!(call.unitPriceCny > 0) || !Number.isInteger(call.moqUnits) || call.moqUnits < 1 || !(fx > 0)) {
-      return { ok: false, code: 'invalid-operator-input', message: '单价必须大于 0，MOQ 必须为正整数。' }
-    }
-    const domestic = call.domesticShippingCny ?? 0
-    const pack = call.packagingPerUnitCny ?? 0
-    const totalBatchCny = round2((call.unitPriceCny + pack) * call.moqUnits + domestic)
-    const landedUnitCny = round2(totalBatchCny / call.moqUnits)
-    const landedUnitUsd = round2(landedUnitCny / fx)
-    return {
-      ok: true,
-      operator: call.operator,
-      metrics: {
-        moqUnits: call.moqUnits,
-        totalBatchCny,
-        landedUnitCny,
-        landedUnitUsd,
-      },
-      verdict: `MOQ ${String(call.moqUnits)} 件首批资金占用 ¥${String(totalBatchCny)}`,
-      warnings: [],
+  if (call.operator !== 'commerce_compliance_check') {
+    try {
+      return calculate(call, decimal(call.fxUsdToCny, true))
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      return { ok: false, code: 'invalid-operator-input', message: error.message }
     }
   }
 
@@ -193,5 +130,70 @@ export function executeCommerceOperatorCall(call: CommerceOperatorCall): Commerc
     },
     verdict: hits.length === 0 ? `${call.market} 站点文案未命中高危违禁词` : `命中 ${String(hits.length)} 类高危合规风险`,
     warnings: [...hits, ...requiredDocs.map((d) => `必查资质：${d}`)],
+  }
+}
+
+function calculate(call: Exclude<CommerceOperatorCall, { operator: 'commerce_compliance_check' }>, fx: bigint): CommerceOperatorSuccess {
+  if (call.operator === 'commerce_margin_calc') {
+    const sale = decimal(call.salePriceUsd, true)
+    const cost = decimal(call.unitCostCny)
+    const freight = decimal(call.firstLegFreightUsd ?? '1.8')
+    const fba = decimal(call.fbaFeeUsd ?? '4.5')
+    const referral = decimal(call.platformReferralRate ?? '0.15')
+    const returns = decimal(call.returnAllowanceRate ?? '0.04')
+    const ads = decimal(call.adAcosRate ?? '0.15')
+    // Keep the FX denominator until the final division, including for ROAS and ROI.
+    const investedCny = cost + mulScaled(freight, fx)
+    const preAdCny = mulScaled(sale - fba - mulScaled(sale, referral + returns), fx) - investedCny
+    const net = divAndQuantizeScaled(preAdCny - mulScaled(mulScaled(sale, ads), fx), fx, 2)
+    const margin = divAndQuantizeScaled(net * 100n, sale, 2)
+    const roi = investedCny > 0n ? divAndQuantizeScaled(mulScaled(net, fx) * 100n, investedCny, 2) : 0n
+    const warnings: string[] = []
+    if (margin < decimalFromBigInt(10n)) warnings.push('净利率低于 10% 安全红线，抗广告波动能力弱')
+    if (net <= 0n) warnings.push('当前参数下处于亏损状态，建议重新核定售价或头程方案')
+    return {
+      ok: true, operator: call.operator,
+      metrics: {
+        salePriceUsd: metric(sale), cogsUsd: metric(divAndQuantizeScaled(cost, fx, 2)),
+        netProfitUsd: metric(net), netMarginPct: metric(margin), unitRoiPct: metric(roi),
+        breakEvenRoas: preAdCny > 0n ? metric(divAndQuantizeScaled(mulScaled(sale, fx), preAdCny, 2)) : 999,
+      },
+      verdict: margin >= decimalFromBigInt(15n) ? '利润健康' : margin >= decimalFromBigInt(8n) ? '利润偏薄' : '高危亏损预警',
+      warnings,
+    }
+  }
+  if (call.operator === 'commerce_freight_calc') {
+    const actual = decimal(call.actualWeightKg, true)
+    const volume = mulScaled(mulScaled(decimal(call.lengthCm, true), decimal(call.widthCm, true)), decimal(call.heightCm, true))
+    const volumetric = divAndQuantizeScaled(volume, decimalFromBigInt(6000n), 2)
+    const chargeable = volumetric > actual ? volumetric : quantizeScaled(actual, 2)
+    const freight = (rate: DecimalInput) => metric(divAndQuantizeScaled(quantizeScaled(mulScaled(chargeable, decimal(rate)), 2), fx, 2))
+    return {
+      ok: true, operator: call.operator,
+      metrics: {
+        actualWeightKg: metric(actual), volumetricKg: metric(volumetric), chargeableKg: metric(chargeable),
+        airFreightUsd: freight(call.airRateCnyPerKg ?? 42), seaFreightUsd: freight(call.seaRateCnyPerKg ?? 11),
+      },
+      verdict: volumetric > actual ? '按材积重计费' : '按实重计费',
+      warnings: volumetric * 10n > actual * 13n
+        ? [`材积重（${formatScaledDecimal(volumetric, 2)}kg）显著高于实重（${String(call.actualWeightKg)}kg），建议优化彩盒尺寸抛重`]
+        : [],
+    }
+  }
+  const qty = decimal(call.moqUnits, true)
+  if (qty !== quantizeScaled(qty, 0) || qty > decimalFromBigInt(BigInt(Number.MAX_SAFE_INTEGER))) {
+    throw new RangeError('MOQ 必须为安全范围内的正整数。')
+  }
+  const price = decimal(call.unitPriceCny, true) + decimal(call.packagingPerUnitCny ?? 0)
+  const batch = quantizeScaled(mulScaled(price, qty) + decimal(call.domesticShippingCny ?? 0), 2)
+  const unit = divAndQuantizeScaled(batch, qty, 2)
+  return {
+    ok: true, operator: call.operator,
+    metrics: {
+      moqUnits: metric(qty), totalBatchCny: metric(batch), landedUnitCny: metric(unit),
+      landedUnitUsd: metric(divAndQuantizeScaled(unit, fx, 2)),
+    },
+    verdict: `MOQ ${formatScaledDecimal(qty, 0)} 件首批资金占用 ¥${formatScaledDecimal(batch, 2)}`,
+    warnings: [],
   }
 }
