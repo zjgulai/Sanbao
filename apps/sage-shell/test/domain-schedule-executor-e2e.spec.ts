@@ -158,6 +158,37 @@ describe('T15 end-to-end: schedule executorRef → trigger → ticket → confir
     sut.wiring.stop()
   })
 
+  it('redacts automation ticket text on read and confirmation, not the executor instruction or references', async () => {
+    const sut = systemUnderTest()
+    try {
+      const name = '巡检 AGT-005 D04-05 A3 /Users/alice/secret'
+      const executor = { workspaceRoot: sut.root, expertRef: 'agt-001', matterRef: 'matter-AGT-005' }
+      const saved = sut.wiring.providers.automationWrite({
+        operation: 'save',
+        definition: { name, schedule: { kind: 'manual' }, playbookRef: 'book-A3', enabled: true, executor },
+      })
+      if (saved.state !== 'saved') throw new Error(`automation save: ${saved.state}`)
+      const { definitionId } = saved.definition
+      expect(sut.wiring.providers.automationWrite({ operation: 'run-now', definitionId }).state).toBe('ran')
+      const read = sut.wiring.providers.domain()
+      if (read.state !== 'read') throw new Error('domain read unavailable')
+      expect(read.tickets).toHaveLength(1)
+      const ticket = read.tickets[0]!
+      expect(ticket.mandate.scope).toMatchObject({ ...executor, kind: 'automation', definitionId, playbookRef: 'book-A3' })
+      const decided = await sut.wiring.providers.domainDecide({ operation: 'decide', ticketId: ticket.ticketId, action: 'confirm' })
+      if (decided.state !== 'saved') throw new Error('decide refused')
+      expect(sut.recorded[0]?.text).toContain(name)
+      expect(sut.recorded[0]?.matterRef).toBe(executor.matterRef)
+      for (const record of [ticket, decided.ticket]) {
+        expect(record.summary).toBe('巡检 [REDACTED] [REDACTED] [REDACTED] [REDACTED]')
+        expect(record.instruction).toContain(`执行自动化「${record.summary}」`)
+        expect(record.instruction).toContain('触发事实：')
+      }
+    } finally {
+      sut.wiring.stop()
+    }
+  })
+
   it("a 'default' executorRef dispatches the deployment default preset", async () => {
     const sut = systemUnderTest()
     await sut.schedule.create({

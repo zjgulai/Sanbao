@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -91,5 +91,29 @@ describe('inbox file-drop provider', () => {
     const provider = createInboxFileDropProvider({ root: dir })
     const fetched = await provider({ channel: channel('INB-00000001'), credentialsRef: 'X' })
     expect(fetched).toEqual({ state: 'fetched', messages: [] })
+  })
+
+  it('sanitizes business drop file summaries before bounding', async () => {
+    const dir = root()
+    const target = inboxDropDir(dir, 'INB-00000001')
+    mkdirSync(target, { recursive: true })
+    const sensitive = 'AGT-005 D04-05 A3'
+    const fileName = `${'x'.repeat(118)} ${sensitive}.csv`
+    const contents = 'a,b\n1,2\n'
+    writeFileSync(join(target, fileName), contents, 'utf8')
+    const provider = createInboxFileDropProvider({ root: dir })
+    const fetched = await provider({ channel: channel(), credentialsRef: 'X' })
+    expect(fetched.state).toBe('fetched')
+    if (fetched.state !== 'fetched') return
+    expect(fetched.messages).toHaveLength(1)
+    const text = fetched.messages[0]!.text
+    for (const secret of ['AGT-005', 'D04-05', 'A3']) expect(text).not.toContain(secret)
+    expect(text).toContain('[REDACTED]')
+    expect(text).toContain('CSV')
+    expect(text).toContain('8 B')
+    expect(text.length).toBeLessThanOrEqual(2000)
+    expect(fetched.messages[0]!.externalId).toContain('file-drop:')
+    const saved = readFileSync(join(target, fileName), 'utf8')
+    expect(saved).toBe(contents)
   })
 })

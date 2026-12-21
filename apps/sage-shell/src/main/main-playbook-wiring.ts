@@ -10,6 +10,7 @@ import type { SessionChannel } from './session/session-channel.js'
 import { DATA_FILES } from '../persistence/data-files.js'
 import { totalTokensOf } from './observability/run-telemetry.js'
 import { TOKEN_LIMIT_EXCEEDED_CODE, type TokenLimitStore } from './observability/token-limit-store.js'
+import { sanitizeSellerOutputText } from './seller-output-guard.js'
 
 const VERIFIER_PASS_LINE = /^\s*\[VERIFIER_PASS\]\s*$/mu
 const VERIFIER_REJECT_LINE = /^\s*\[VERIFIER_REJECT\]\s*$/mu
@@ -205,7 +206,7 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
                 status: 'succeeded' as const,
                 outputRef: completion.sessionId ?? ackRef,
                 ackRef,
-                handoffSummary: completion.replyText.trim().slice(0, 600),
+                handoffSummary: sanitizeSellerOutputText(completion.replyText.trim()).slice(0, 600),
               }
             }
             return { status: 'failed' as const, reason: completion.reason, ackRef }

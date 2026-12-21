@@ -28,6 +28,7 @@ import type {
   DomainTrigger,
 } from './types.js'
 import { triggerKey } from './types.js'
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 
 import type { DomainTicketLedger, DomainTicketStore } from './ticket-store.js'
 
@@ -209,13 +210,18 @@ export function createDomainEngine(deps: DomainEngineDeps): DomainEngine {
       matchedRules: gate.matchedRules,
       grantedAt: now,
     }
+    // Automation instructions may carry the user's source sentence for the
+    // executor, while ticket summaries are seller-facing persisted display.
+    const ticketSummary = trigger.scope.kind === 'automation'
+      ? sanitizeSellerOutputText(trigger.summary)
+      : trigger.summary
     const ticket: DomainTicket = {
       ticketId: `ticket-${deps.nextId()}`,
       threadKey: trigger.threadKey,
       state: 'pending',
       mandate,
       triggerKeys: [key],
-      summary: trigger.summary,
+      summary: ticketSummary,
       instruction: trigger.instruction,
       createdAt: now,
       decidedAt: null,
@@ -231,8 +237,8 @@ export function createDomainEngine(deps: DomainEngineDeps): DomainEngine {
     deps.notify({
       category: 'needsAction',
       kind: 'task',
-      title: `待确认：${trigger.summary}`,
-      body: `${trigger.instruction.slice(0, 460)}\n执行专家：${executorLabel(trigger.scope)}`,
+      title: `待确认：${ticketSummary}`,
+      body: `${(trigger.scope.kind === 'automation' ? sanitizeSellerOutputText(trigger.instruction) : trigger.instruction).slice(0, 460)}\n执行专家：${executorLabel(trigger.scope)}`,
       action: { kind: 'domain-ticket', ticketId: ticket.ticketId },
     })
     return { state: 'ticketed', ticket }
@@ -295,11 +301,16 @@ export function createDomainEngine(deps: DomainEngineDeps): DomainEngine {
       processedKeys: current.processedKeys,
     }))
     if (next === null) return { state: 'refused', code: 'ticket-store-unavailable' }
+    const isAutomation = ticket.mandate.scope.kind === 'automation'
+    const summary = isAutomation ? sanitizeSellerOutputText(ticket.summary) : ticket.summary
+    const body = outcome.ok
+      ? (isAutomation ? sanitizeSellerOutputText(ticket.instruction) : ticket.instruction).slice(0, 500)
+      : `原因：${outcome.code}`
     deps.notify({
       category: 'taskDone',
       kind: 'task',
-      title: outcome.ok ? `已完成：${ticket.summary}` : `未能执行：${ticket.summary}`,
-      body: outcome.ok ? ticket.instruction.slice(0, 500) : `原因：${outcome.code}`,
+      title: outcome.ok ? `已完成：${summary}` : `未能执行：${summary}`,
+      body,
     })
     return { state: 'ended', ticket: ended }
   }

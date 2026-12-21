@@ -4,13 +4,14 @@
  *  prompt entered the inbox, not that the turn ran. A step succeeds only after a NEW `turn/end`
  *  with a non-empty reply; every other ending is a named failure carrying its ack receipt.
  */
-import { chmodSync, mkdtempSync, rmSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PlaybookOutcome, PlaybookRunStepRecord, SessionChannelStatus } from '../src/appservice/contracts.js'
 import { createPlaybookWiring, evaluateVerifierReply } from '../src/main/main-playbook-wiring.js'
+import { DATA_FILES } from '../src/persistence/data-files.js'
 import type { SagePaths } from '../src/profile/paths.js'
 
 const roots: string[] = []
@@ -132,6 +133,70 @@ describe('Playbook step completion (ADR-0493 D12)', () => {
     expect(step.status).toBe('failed')
     expect(step.reason).toBe('completion-unobservable')
     expect(step.ackRef).toBe('request:one')
+  })
+})
+
+describe('Playbook seller handoff sanitization', () => {
+  it('sanitizes the complete handoff summary before slicing, saving runs.json and sending step 2', async () => {
+    const root = tempRoot()
+    const perMatterCalls = new Map<string, number>()
+    const sentTexts: string[] = []
+    const summaryPrefix = '交接 /Users/alice/reply\n'
+    // Split the raw seat ID at the 600-character boundary to catch truncate-before-sanitize regressions.
+    const summary = summaryPrefix + '长'.repeat(598 - summaryPrefix.length) + 'AGT-005' + '末'.repeat(30)
+    const wiring = createPlaybookWiring({ root } as SagePaths, {
+      resolveWorkspaceRoot: () => root,
+      turnTimeoutMs: 120,
+      pollIntervalMs: 10,
+      send: async (request) => { sentTexts.push(request.text); return { state: 'accepted', requestId: 'request:one' } },
+      readStatus: async ({ matterRef }) => {
+        const count = (perMatterCalls.get(matterRef) ?? 0) + 1
+        perMatterCalls.set(matterRef, count)
+        if (count === 1) return status({})
+        return status({
+          lastTurnEndEdge: '3:completed',
+          lastTurnEnd: 'completed',
+          reply: {
+            text: matterRef.endsWith(':step-1')
+              ? summary
+              : '核查完成，交接中的绝对路径与内部编号已净化。 /Users/alice/reply AGT-005 https://example.org/AGT-005?code=D04-05#A3\n[VERIFIER_PASS]\n',
+            endKind: 'completed', failed: false, actions: [],
+          },
+        })
+      },
+    })
+    const instruction = '保留原指令 /Users/alice/instruction AGT-005'
+    const saved = wiring.playbookSave({
+      name: 'SanitizedHandoff',
+      steps: [
+        { ordinal: 1, instruction, expertRef: 'AGT-008', role: 'executor' },
+        { ordinal: 2, instruction, expertRef: 'AGT-012', role: 'verifier' },
+      ],
+    })
+    if (saved.state !== 'saved') throw new Error('setup failed')
+    const outcome = await wiring.playbookRun({ playbookRef: saved.playbook.playbookRef }) as PlaybookOutcome
+    expect(outcome.state).toBe('started')
+    if (outcome.state !== 'started') return
+    expect(outcome.run.steps!.map((step) => step.status)).toEqual(['succeeded', 'succeeded'])
+    const handoff = outcome.run.steps![0]!.handoffSummary!
+    expect(handoff).toHaveLength(600)
+    expect(handoff).not.toContain('/Users/alice')
+    expect(handoff).not.toContain('AGT-')
+    expect(sentTexts[0]).toContain(instruction)
+    expect(sentTexts[1]).toContain(instruction)
+    expect(sentTexts[1]).toContain('（AGT-008）')
+    expect(sentTexts[1]).toContain('[@preset:AGT-012]')
+    expect(sentTexts[1]).toContain('交接结论：')
+    expect(sentTexts[1]).not.toContain('/Users/alice/reply')
+    expect(sentTexts[1]).toContain('交接结论：' + handoff)
+    const disk = JSON.parse(readFileSync(join(root, DATA_FILES.playbooksRuns), 'utf8')) as Array<{ steps: Array<{ instruction: string, expertRef: string, handoffSummary: string }> }>
+    const diskSteps = disk[0]!.steps
+    expect(diskSteps.map((step) => step.instruction)).toEqual([instruction, instruction])
+    expect(diskSteps.map((step) => step.expertRef)).toEqual(['AGT-008', 'AGT-012'])
+    expect(diskSteps[0]!.handoffSummary).toBe(handoff)
+    expect(diskSteps[1]!.handoffSummary).not.toContain('/Users/alice/reply')
+    expect(diskSteps[1]!.handoffSummary).toContain('https://example.org/AGT-005?code=D04-05#A3')
+    expect(diskSteps[1]!.handoffSummary.replace('https://example.org/AGT-005?code=D04-05#A3', '')).not.toContain('AGT-005')
   })
 })
 

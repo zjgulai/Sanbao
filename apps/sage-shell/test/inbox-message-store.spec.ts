@@ -1,10 +1,10 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { InboxMessageWriteRequest } from '../src/appservice/contracts.js'
-import { inboxMessagesPath, mutateInboxMessages, readInboxMessages, INBOX_MESSAGES_SCHEMA } from '../src/main/inbox/inbox-message-store.js'
+import { inboxMessagesPath, mutateInboxMessages, readInboxMessages, recordInboxMessageReply, INBOX_MESSAGES_SCHEMA } from '../src/main/inbox/inbox-message-store.js'
 import type { InboxChannelType } from '../src/main/inbox/inbox-channel-store.js'
 
 const roots: string[] = []
@@ -127,4 +127,22 @@ describe('inbox message store', () => {
     writeFileSync(file, JSON.stringify({ schemaVersion: INBOX_MESSAGES_SCHEMA, entries: [{ messageId: 'nope' }] }), 'utf8')
     expect(readInboxMessages(dir).state).toBe('unavailable')
   })
+  it('sanitizes the reply summary before clipping and preserves structured identifiers', () => {
+    const dir = root()
+    const { id } = savedId(mutateInboxMessages(dir, record({ externalId: 'AGT-005' }), deps))
+    const reply = `正常回复 /Users/alice/secret AGT-005 D04-05 A3 ${'x'.repeat(480)}`
+    savedId(recordInboxMessageReply(dir, id, reply))
+    const row = messages(dir)[0]!
+    expect(row.externalId).toBe('AGT-005')
+    expect(row.lastReplyText).toContain('正常回复')
+    for (const secret of ['/Users/alice/secret', 'AGT-005', 'D04-05', 'A3']) expect(row.lastReplyText).not.toContain(secret)
+    expect(row.lastReplyText!.length).toBeLessThanOrEqual(500)
+    const disk = readFileSync(inboxMessagesPath(dir), 'utf8')
+    expect(disk).toContain('AGT-005')
+    expect(disk).not.toContain('/Users/alice/secret')
+    savedId(recordInboxMessageReply(dir, id, `${'x'.repeat(496)} AGT-005`))
+    expect(messages(dir)[0]!.lastReplyText).not.toContain(' AG')
+    expect(messages(dir)[0]!.lastReplyText!.length).toBeLessThanOrEqual(500)
+  })
+
 })

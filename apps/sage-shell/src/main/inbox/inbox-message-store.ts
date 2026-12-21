@@ -23,6 +23,7 @@ import { join } from 'node:path'
 
 import type { InboxMessageWriteRequest } from '../../appservice/contracts.js'
 import type { InboxChannelType } from './inbox-channel-store.js'
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 import { readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
@@ -232,7 +233,7 @@ export function recordInboxMessageReply(root: string, messageId: string, replyTe
     ...target,
     readAt: target.readAt ?? now,
     repliedAt: now,
-    lastReplyText: replyText.trim().slice(0, 500),
+    lastReplyText: sanitizeSellerOutputText(replyText.trim()).slice(0, 500),
   }
   const ok = writeMessages(root, current.messages.map((message) => message.messageId === messageId ? updated : message))
   return ok

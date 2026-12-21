@@ -31,6 +31,7 @@ import { isRecord } from '../../base/record.js'
 import { sanitizeDisplayDataRoot } from '../../domain/security-display.js'
 import { isUnderRoot } from '../../profile/root-identity.js'
 import { expandAdoptablePath } from '../domain/declaration-fields.js'
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 
 import {
   mutateInboxChannels,
@@ -154,7 +155,7 @@ function buildBusinessFileInboundMessage(fullPath: string, name: string): {
   }
   const extLabel = extname(name).slice(1).toUpperCase() || 'FILE'
   const maskedPath = sanitizeDisplayDataRoot(fullPath)
-  const summary = `文件投递：${name}（${extLabel} · ${formatByteSize(st.size)} · ${maskedPath}）`.slice(0, MAX_TEXT)
+  const summary = sanitizeSellerOutputText(`文件投递：${name}（${extLabel} · ${formatByteSize(st.size)} · ${maskedPath}）`).slice(0, MAX_TEXT)
   return {
     fingerprint,
     message: {

@@ -17,6 +17,7 @@ import {
   type C7PassiveNotificationPayload,
 } from './domain/headless-workflow-executor.js'
 import { createLocalPatrolWorkflowExecutor, LOCAL_PATROL_WORKFLOW_SLUG } from './domain/local-patrol-workflow.js'
+import { sanitizeSellerOutputText } from './seller-output-guard.js'
 import { createDomainEngine, type DomainNotifyInput } from './domain/engine.js'
 import { writeAtomicBytes0600 } from '../persistence/atomic-json-store.js'
 import { sha256Hex } from '../profile/digest.js'
@@ -306,7 +307,14 @@ function derivedMatterRef(scope: DomainScope): string {
  *  it never reconstructs the closed union. The spread re-boxes it as an open
  *  object, which is exactly the contract's record shape. */
 function toTicketRecord(ticket: DomainTicket): DomainTicketRecord {
-  return { ...ticket, mandate: { ...ticket.mandate, scope: { ...ticket.mandate.scope } } }
+  const record = { ...ticket, mandate: { ...ticket.mandate, scope: { ...ticket.mandate.scope } } }
+  // Only the wire copy is display text. Dispatch requires the original sealed instruction.
+  if (ticket.mandate.scope.kind !== 'automation') return record
+  return {
+    ...record,
+    summary: sanitizeSellerOutputText(ticket.summary),
+    instruction: sanitizeSellerOutputText(ticket.instruction),
+  }
 }
 
 export function createDomainAutomationWiring<TDeps extends DomainAutomationDeps>(deps: TDeps) {

@@ -18,6 +18,7 @@ import type { InboxChannelRecord } from './inbox-channel-store.js'
 import type { InboxInboundMessage } from './inbox-poller.js'
 import { verifiedImSenderOf, type VerifiedImSender } from './im-sender-evidence.js'
 import type { RemoteApprovalOutcomeVerb } from './remote-approval-types.js'
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 
 const REMOTE_COMMAND_RE = /^\/(status|stop|matters|approve|reject)(?:\s+([A-Za-z0-9:._-]{1,256}))?\s*$/iu
 
@@ -219,7 +220,7 @@ export async function handleInboxRemoteCommand(input: {
   if (parsed.command === 'status') {
     if (handlers.readStatusSummary !== undefined) {
       try {
-        const summary = (await handlers.readStatusSummary()).trim()
+        const summary = sanitizeSellerOutputText((await handlers.readStatusSummary()).trim())
         return {
           handled: true,
           command: 'status',
@@ -242,7 +243,7 @@ export async function handleInboxRemoteCommand(input: {
       return {
         handled: true,
         command: 'stop',
-        replyText: outcome.summary,
+        replyText: sanitizeSellerOutputText(outcome.summary),
       }
     } catch {
       return { handled: true, command: 'stop', replyText: '发送停止指令失败，请在桌面端确认任务状态。' }

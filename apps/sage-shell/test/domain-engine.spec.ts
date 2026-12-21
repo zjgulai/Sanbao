@@ -269,6 +269,55 @@ describe('domain engine decide (T9)', () => {
     expect(await h.engine.decide(ticketed.ticket.ticketId, 'reject')).toEqual({ state: 'refused', code: 'ticket-not-pending' })
     expect(await h.engine.decide('ticket-nope', 'confirm')).toEqual({ state: 'refused', code: 'ticket-not-found' })
   })
+
+  it('sanitizes persisted automation summary and notices while preserving dispatch instruction and guard ids', async () => {
+    const sensitive = '/Users/alice/secret AGT-005 D04-05 A3'
+    const h = harness()
+    const trigger = triggerFromAutomationRun(
+      { runId: 'automation-run-9', definitionId: 'automation-def-1', startedAt: T0, endedAt: T0, outcome: 'skipped', reason: 'executor-not-wired' },
+      { definitionId: 'automation-def-1', name: `巡检 ${sensitive}`, schedule: { kind: 'minutes', everyMinutes: 60 }, playbookRef: 'playbook-1', enabled: true, nextRunAt: null },
+    )
+    for (const secret of ['/Users/alice/secret', 'AGT-005', 'D04-05', 'A3']) expect(trigger.summary).not.toContain(secret)
+    trigger.summary = `巡检 ${sensitive}`
+    const longInstruction = `${'x'.repeat(455)} ${sensitive}\n${'y'.repeat(30)}`
+    trigger.instruction = `${longInstruction} /Users/alice/secret AGT-005 D04-05 A3`
+    const ticketed = h.engine.ingest(trigger)
+    if (ticketed.state !== 'ticketed') throw new Error('expected ticket')
+    for (const secret of ['/Users/alice/secret', 'AGT-005', 'D04-05', 'A3']) expect(ticketed.ticket.summary).not.toContain(secret)
+    expect(ticketed.ticket.summary).toContain('[REDACTED]')
+    const persisted = h.reopen().engine.list()
+    expect(persisted).toHaveLength(1)
+    expect(persisted![0]!.summary).toBe(ticketed.ticket.summary)
+    expect(persisted![0]!.instruction).toBe(trigger.instruction)
+    expect(ticketed.ticket.mandate.scope).toMatchObject({ kind: 'automation', definitionId: 'automation-def-1', playbookRef: 'playbook-1' })
+    expect(ticketed.ticket.instruction).toContain(sensitive)
+    const pending = h.notices[0]!
+    for (const secret of ['/Users/alice/secret', 'AGT-005', 'D04-05', 'A3']) {
+      expect(pending.title).not.toContain(secret)
+      expect(pending.body).not.toContain(secret)
+    }
+    expect(pending.body.slice(0, -'\n执行专家：未绑定'.length)).toHaveLength(460)
+    let dispatchedInstruction: string | undefined
+    const h2 = harness({ dispatch: async (ticket) => {
+      dispatchedInstruction = (ticket as { instruction: string }).instruction
+      return { ok: true, runRef: 'run-1' }
+    } })
+    const ticket2 = h2.engine.ingest(trigger)
+    if (ticket2.state !== 'ticketed') throw new Error('expected ticket')
+    const decided = await h2.engine.decide(ticket2.ticket.ticketId, 'confirm')
+    expect(decided.state).toBe('ended')
+    if (decided.state !== 'ended') throw new Error('expected ended')
+    expect(decided.ticket.endReason).toBe('succeeded')
+    expect(dispatchedInstruction).toBe(trigger.instruction)
+    const done = h2.notices[1]!
+    expect(done.title).not.toContain(sensitive)
+    expect(done.title).toContain('[REDACTED]')
+    expect(done.body).not.toContain('A3')
+    expect(done.body).not.toContain('D04-05')
+    expect(done.body).not.toContain('/Users/alice/secret')
+    expect(done.body).not.toContain('AGT-005')
+    expect(done.body).toHaveLength(500)
+  })
 })
 
 describe('automation run → domain Trigger translation (T9)', () => {

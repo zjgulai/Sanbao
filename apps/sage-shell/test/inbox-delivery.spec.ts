@@ -70,4 +70,24 @@ describe('inbox arrival delivery (F13)', () => {
     expect(delivered[0]?.body.length).toBeLessThanOrEqual(201)
     expect(delivered[0]?.body.endsWith('…')).toBe(true)
   })
+  it.each(['realtime', 'digest'] as const)('sanitizes %s notification title and body before clipping', (mode) => {
+    const { deliver, delivered } = harness()
+    const sensitive = '/Users/alice/secret AGT-005 D04-05 A3'
+    deliver({ ...channel(mode), name: `渠道 ${sensitive}` }, [message('AGT-005', `卖家 ${sensitive}`, `正常正文 ${sensitive}`)])
+    expect(delivered).toHaveLength(1)
+    for (const value of [delivered[0]!.title, delivered[0]!.body]) {
+      for (const secret of ['/Users/alice/secret', 'AGT-005', 'D04-05', 'A3']) expect(value).not.toContain(secret)
+    }
+    expect(delivered[0]!.body).toContain('正常正文')
+    expect(delivered[0]!.body).toContain('[REDACTED]')
+  })
+
+  it('sanitizes a complete message before its body is clipped', () => {
+    const { deliver, delivered } = harness()
+    deliver(channel('realtime'), [message('om-clip', '卖家', `${'x'.repeat(197)} AGT-005`)])
+    expect(delivered[0]!.body).not.toContain(' AG')
+    expect(delivered[0]!.body).toHaveLength(201)
+    expect(delivered[0]!.body.endsWith('…')).toBe(true)
+  })
+
 })

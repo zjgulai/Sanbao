@@ -13,6 +13,8 @@
  * `wakePolicy` (poll cadence) and `deliveryMode` (arrival delivery) stay orthogonal —
  * this file only owns the delivery half.
  */
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
+
 import type { InboxChannelRecord } from './inbox-channel-store.js'
 import type { InboxInboundMessage } from './inbox-poller.js'
 
@@ -34,16 +36,16 @@ export function createInboxArrivalDelivery(deps: InboxArrivalDeliveryDeps) {
     if (channel.deliveryMode === 'digest') {
       deps.deliver({
         category: 'needsAction', kind: 'task',
-        title: `${channel.name} 收到 ${String(arrived.length)} 条新消息`,
-        body: clip(arrived.map((message) => `${message.senderName}：${message.text}`).join('\n')),
+        title: sanitizeSellerOutputText(`${channel.name} 收到 ${String(arrived.length)} 条新消息`),
+        body: clip(sanitizeSellerOutputText(arrived.map((message) => `${message.senderName}：${message.text}`).join('\n'))),
       })
       return
     }
     for (const message of arrived) {
       deps.deliver({
         category: 'needsAction', kind: 'task',
-        title: `${channel.name} · ${message.senderName}`,
-        body: clip(message.text),
+        title: sanitizeSellerOutputText(`${channel.name} · ${message.senderName}`),
+        body: clip(sanitizeSellerOutputText(message.text)),
       })
     }
   }

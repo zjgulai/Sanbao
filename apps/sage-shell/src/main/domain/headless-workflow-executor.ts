@@ -22,6 +22,7 @@ import {
 } from '../../domain/automation-workflow.js'
 import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { readArtifactBuildStamp } from '../shell/build-stamp.js'
+import { sanitizeSellerOutputText } from '../seller-output-guard.js'
 
 const DEFAULT_TIMEOUT_MS = 20_000
 const DEFAULT_MAX_POLLS = 12
@@ -279,11 +280,11 @@ export function settleAutomationC7Outcome(input: {
           destination: '61_notification_center',
           priority: 'passive',
           definitionId: input.definitionId,
-          definitionName: input.definitionName,
+          definitionName: sanitizeSellerOutputText(input.definitionName),
           runRef: input.runRef,
           reason: routing.reason,
-          title: `巡检状态提醒：${input.definitionName}`,
-          summary,
+          title: sanitizeSellerOutputText(`巡检状态提醒：${input.definitionName}`),
+          summary: sanitizeSellerOutputText(summary),
         },
       },
     }
@@ -333,10 +334,10 @@ export function settleAutomationC7Outcome(input: {
           priority: 'high',
           status: 'pending',
           definitionId: input.definitionId,
-          definitionName: input.definitionName,
+          definitionName: sanitizeSellerOutputText(input.definitionName),
           runRef: input.runRef,
-          title: `阈值预警：${input.definitionName}`,
-          summary: alertSummary,
+          title: sanitizeSellerOutputText(`阈值预警：${input.definitionName}`),
+          summary: sanitizeSellerOutputText(alertSummary),
         },
         passiveNotification: null,
       },
@@ -588,17 +589,17 @@ function buildHeadlessRunSummary(
   runData?: Record<string, unknown>,
 ): string {
   if (result.kind === 'sample_insufficient') {
-    return `自动巡检「${definitionName}」（${workflow.workflowSlug}）因样本不足未扣费，已记录运行日志。`
+    return sanitizeSellerOutputText(`自动巡检「${definitionName}」（${workflow.workflowSlug}）因样本不足未扣费，已记录运行日志。`)
   }
   if (result.kind === 'failed') {
-    return `自动巡检「${definitionName}」（${workflow.workflowSlug}）执行未完成（${result.failureCode ?? 'failed'}），已退回预留额度。`
+    return sanitizeSellerOutputText(`自动巡检「${definitionName}」（${workflow.workflowSlug}）执行未完成（${result.failureCode ?? 'failed'}），已退回预留额度。`)
   }
   const serverSummary = typeof runData?.summary === 'string' && runData.summary.trim() !== ''
     ? runData.summary.trim()
     : `已完成工作流「${workflow.workflowSlug}」交付`
   const ratioNote = typeof result.negativeRatioPct === 'number' ? ` · 负向占比 ${String(result.negativeRatioPct)}%` : ''
   const alertNote = routing.inbox ? '（已触发阈值预警并写入收件箱）' : ''
-  return `${definitionName}：${serverSummary}${ratioNote}${alertNote}`
+  return sanitizeSellerOutputText(`${definitionName}：${serverSummary}${ratioNote}${alertNote}`)
 }
 
 function materializeDeliverablesInWorkspace(input: {
@@ -694,7 +695,7 @@ export function createHeadlessWorkflowExecutor(deps: HeadlessWorkflowExecutorDep
     }
     await deps.onRouted?.({
       definitionId: input.context.definitionId,
-      definitionName: input.context.definitionName,
+      definitionName: sanitizeSellerOutputText(input.context.definitionName),
       workflow: input.workflow,
       runRef: input.runRef,
       result: input.settled.result,

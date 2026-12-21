@@ -237,6 +237,24 @@ describe('Stage 3 B-class local GA closures (ADR-0664)', () => {
     })
     expect(stopRes).toEqual({ handled: true, command: 'stop', replyText: 'stopped:m-9' })
 
+    const sensitive = '/Users/alice/secret AGT-005 D04-05 A3'
+    const statusRes = await handleInboxRemoteCommand({
+      channel: platformChannel,
+      message: verified('m3', '/status'),
+      handlers: { readStatusSummary: () => `状态 ${sensitive} https://store.example.test/AGT-005?code=D04-05#A3` },
+    })
+    expect(statusRes.replyText).toContain('https://store.example.test/AGT-005?code=D04-05#A3')
+    for (const secret of ['/Users/alice/secret', 'AGT-005', 'D04-05', 'A3']) expect(statusRes.replyText!.replace('https://store.example.test/AGT-005?code=D04-05#A3', '')).not.toContain(secret)
+    expect(statusRes.replyText).toContain('[REDACTED]')
+    const sensitiveStop = await handleInboxRemoteCommand({
+      channel: platformChannel,
+      message: verified('m4', '/stop'),
+      handlers: { stopActiveSession: async () => ({ stopped: true, summary: `已停止 ${sensitive} run-42` }) },
+    })
+    for (const secret of ['/Users/alice/secret', 'AGT-005', 'D04-05', 'A3']) expect(sensitiveStop.replyText).not.toContain(secret)
+    expect(sensitiveStop.replyText).toContain('run-42')
+    expect(sensitiveStop.replyText).toContain('[REDACTED]')
+
     const fileRes = await handleInboxRemoteCommand({
       channel: { ...platformChannel, source: 'file' },
       message: { externalId: 'm2', senderName: 'Boss', text: '/status' },
