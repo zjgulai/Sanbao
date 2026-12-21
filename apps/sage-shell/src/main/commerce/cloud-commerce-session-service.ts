@@ -98,23 +98,27 @@ export function createCloudCommerceSessionService(deps: CloudCommerceSessionDeps
     return resourcesPath ? readArtifactBuildStamp(resourcesPath) : null
   }
   const resolveApiConfig = () => {
+    const stamp = readStamp()
     const buildStampBaseUrl = deps.buildStampBaseUrl !== undefined
       ? deps.buildStampBaseUrl
-      : readStamp()?.cloudCommerceBaseUrl
+      : stamp?.cloudCommerceBaseUrl
     return resolveCloudCommerceBaseUrl({
       isPackaged: deps.isPackaged,
       env: deps.env,
       buildStampBaseUrl,
+      buildStamp: stamp,
     })
   }
   const resolveWebsiteConfig = () => {
+    const stamp = readStamp()
     const buildStampWebsiteUrl = deps.buildStampWebsiteUrl !== undefined
       ? deps.buildStampWebsiteUrl
-      : readStamp()?.cloudCommerceWebsiteUrl
+      : stamp?.cloudCommerceWebsiteUrl
     return resolveCloudCommerceBaseUrl({
       isPackaged: deps.isPackaged,
       env: { SAGE_CLOUD_COMMERCE_BASE_URL: deps.env.SAGE_CLOUD_COMMERCE_WEBSITE_URL },
       buildStampBaseUrl: buildStampWebsiteUrl,
+      buildStamp: stamp,
     })
   }
   const sameLease = (lease: VaultLease): boolean => {

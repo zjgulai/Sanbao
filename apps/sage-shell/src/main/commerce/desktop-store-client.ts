@@ -31,6 +31,7 @@ import {
   type DesktopStoreAccessReceiptReportResponse,
 } from '../../domain/access-plan-contracts.js'
 import {
+  PRODUCTION_CLOUD_COMMERCE_BASE_URL,
   normalizeCloudCommerceOrigin,
   parseRetryAfterSeconds,
   readBoundedCloudBody,
@@ -194,7 +195,7 @@ export type DesktopStoreAction =
   | { readonly action: 'store-draft-export'; readonly draftId: string; readonly format: 'copy' | 'export' }
 
 export interface DesktopStoreClientDeps {
-  readonly baseUrl: string
+  readonly baseUrl?: string
   readonly accessToken: () => string | null
   readonly rootGeneration: () => number | null
   /** Optional explicit `X-Billing-Account` UUID provider; falls back to `/api/desktop/store/accounts`. */
@@ -621,7 +622,7 @@ function refusalCode(status: number, body: unknown): string {
 }
 
 export function createDesktopStoreClient(deps: DesktopStoreClientDeps): DesktopStoreClient {
-  const base = normalizeCloudCommerceOrigin(deps.baseUrl)
+  const base = normalizeCloudCommerceOrigin(deps.baseUrl ?? PRODUCTION_CLOUD_COMMERCE_BASE_URL)
   const fetchImpl = deps.fetchImpl ?? ((url, init) => fetch(url, init))
   const timeoutMs = deps.timeoutMs ?? DESKTOP_STORE_TIMEOUT_MS
   let discoveredAccountId: string | undefined

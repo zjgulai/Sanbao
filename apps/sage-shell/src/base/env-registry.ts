@@ -105,8 +105,8 @@ export const SAGE_ENV_REGISTRY = Object.freeze({
   SAGE_UPDATE_FEED_URL: {
     layer: 'main',
     category: 'direct',
-    defaultValue: null,
-    parser: 'validated https:// Squirrel.Mac static JSON feed URL',
+    defaultValue: 'https://sagegogo.com/releases/latest-mac.json',
+    parser: 'validated https:// Squirrel.Mac static JSON feed URL; notarized release builds default to https://sagegogo.com/releases/latest-mac.json',
     secret: false,
     passedToHost: false,
     scrubbed: true,
@@ -115,8 +115,8 @@ export const SAGE_ENV_REGISTRY = Object.freeze({
   SAGE_CLOUD_COMMERCE_WEBSITE_URL: {
     layer: 'main',
     category: 'injected',
-    defaultValue: null,
-    parser: 'origin-only public https URL; ignored by packaged builds',
+    defaultValue: 'https://sagegogo.com',
+    parser: 'origin-only public https URL (store.sagegogo.com normalized to https://sagegogo.com); notarized release builds default to https://sagegogo.com',
     secret: false,
     passedToHost: false,
     scrubbed: true,
@@ -125,8 +125,8 @@ export const SAGE_ENV_REGISTRY = Object.freeze({
   SAGE_CLOUD_COMMERCE_BASE_URL: {
     layer: 'main',
     category: 'injected',
-    defaultValue: null,
-    parser: 'origin-only public https URL; ignored by packaged builds (no production resource server)',
+    defaultValue: 'https://sagegogo.com',
+    parser: 'origin-only public https URL (store.sagegogo.com normalized to https://sagegogo.com); notarized release builds default to https://sagegogo.com',
     secret: false,
     passedToHost: false,
     scrubbed: true,
@@ -135,8 +135,8 @@ export const SAGE_ENV_REGISTRY = Object.freeze({
   SAGE_STORE_MCP_URL: {
     layer: 'main',
     category: 'direct',
-    defaultValue: null,
-    parser: 'validated https Store MCP /mcp/v1 endpoint URL (loopback http allowed in local dev/test)',
+    defaultValue: 'https://store.sagegogo.com/mcp/v1',
+    parser: 'validated https Store MCP /mcp/v1 endpoint URL (external MCP stays https://store.sagegogo.com/mcp/v1; loopback http allowed in local dev/test)',
     secret: false,
     passedToHost: false,
     scrubbed: true,

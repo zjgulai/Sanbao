@@ -292,6 +292,23 @@ export function createAppAutoUpdater(deps: AppAutoUpdaterDeps): AppAutoUpdaterCo
   }
 }
 
+export const PRODUCTION_UPDATE_FEED_URL = 'https://sagegogo.com/releases/latest-mac.json' as const
+
+export function resolveMainUpdateFeedUrl(input: {
+  readonly envFeedUrl?: string | undefined
+  readonly buildStamp: ReadoutBuildStamp | null
+}): string | undefined {
+  const envOverride = typeof input.envFeedUrl === 'string' && input.envFeedUrl.trim() !== ''
+    ? input.envFeedUrl.trim()
+    : undefined
+  const stampOverride = typeof input.buildStamp?.updateFeedUrl === 'string' && input.buildStamp.updateFeedUrl.trim() !== ''
+    ? input.buildStamp.updateFeedUrl.trim()
+    : undefined
+  return envOverride
+    ?? stampOverride
+    ?? (input.buildStamp?.notarized === true ? PRODUCTION_UPDATE_FEED_URL : undefined)
+}
+
 export function createMainAutoUpdater(input: {
   readonly isPackaged: boolean
   readonly currentVersion: string
@@ -299,9 +316,10 @@ export function createMainAutoUpdater(input: {
   readonly beforeQuitAndInstall?: () => Promise<unknown>
 }): AppAutoUpdaterController {
   const buildStamp = input.isPackaged ? readArtifactBuildStamp(input.resourcesPath) : null
-  const feedUrl = process.env.SAGE_UPDATE_FEED_URL
-    ?? buildStamp?.updateFeedUrl
-    ?? (buildStamp?.notarized === true ? 'https://sagegogo.com/releases/latest-mac.json' : undefined)
+  const feedUrl = resolveMainUpdateFeedUrl({
+    envFeedUrl: process.env.SAGE_UPDATE_FEED_URL,
+    buildStamp,
+  })
   return createAppAutoUpdater({
     platform: process.platform,
     isPackaged: input.isPackaged,

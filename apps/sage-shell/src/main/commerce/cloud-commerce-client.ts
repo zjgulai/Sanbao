@@ -230,10 +230,51 @@ const RESOURCE_INDICATOR_HOST = /^api(?:\.[^.]+)?\.sagegogo\.com$/iu
 const STORE_REDIRECT_HOST_ORIGIN = 'https://store.sagegogo.com'
 const CANONICAL_SAGEGOGO_ORIGIN = 'https://sagegogo.com'
 
-/** Normalize `https://store.sagegogo.com` -> `https://sagegogo.com` to avoid 301 header/body drops. */
+export const PRODUCTION_CLOUD_COMMERCE_BASE_URL = CANONICAL_SAGEGOGO_ORIGIN
+export const EXTERNAL_STORE_INSTALL_DOCS_URL = 'https://store.sagegogo.com/install/market.md' as const
+export const EXTERNAL_STORE_MCP_V1_URL = 'https://store.sagegogo.com/mcp/v1' as const
+
+export interface CloudCommerceBuildStampHint {
+  readonly distribution?: string | null | undefined
+  readonly trialBuild?: boolean | null | undefined
+  readonly notarized?: boolean | null | undefined
+}
+
+export function isProductionReleaseBuildStamp(
+  stamp: CloudCommerceBuildStampHint | null | undefined,
+): boolean {
+  return stamp !== null
+    && stamp !== undefined
+    && stamp.distribution === 'release'
+    && stamp.trialBuild !== true
+    && stamp.notarized === true
+}
+
+/**
+ * Normalize origin-only `https://store.sagegogo.com` -> `https://sagegogo.com` to avoid 301
+ * header/body drops while leaving path-bearing external docs/MCP URLs (`.../install/market.md`,
+ * `.../mcp/v1`) untouched.
+ */
 export function normalizeCloudCommerceOrigin(origin: string): string {
-  const trimmed = origin.trim().replace(/\/$/u, '')
+  const trimmed = origin.trim().replace(/\/+$/u, '')
   if (trimmed.toLowerCase() === STORE_REDIRECT_HOST_ORIGIN) return CANONICAL_SAGEGOGO_ORIGIN
+  try {
+    const parsed = new URL(trimmed)
+    if (
+      parsed.protocol === 'https:'
+      && (parsed.hostname.toLowerCase() === 'store.sagegogo.com' || parsed.hostname.toLowerCase() === 'sagegogo.com')
+      && (parsed.port === '' || parsed.port === '443')
+      && parsed.pathname === '/'
+      && parsed.search === ''
+      && parsed.hash === ''
+      && parsed.username === ''
+      && parsed.password === ''
+    ) {
+      return CANONICAL_SAGEGOGO_ORIGIN
+    }
+  } catch {
+    // Preserve raw trimmed string so downstream URL validators reject malformed inputs.
+  }
   return trimmed
 }
 
@@ -263,8 +304,20 @@ export function resolveCloudCommerceBaseUrl(input: {
   readonly isPackaged: boolean
   readonly env: Readonly<Record<string, string | undefined>>
   readonly buildStampBaseUrl?: string | null | undefined
+  readonly buildStamp?: CloudCommerceBuildStampHint | null | undefined
 }): CloudBaseUrlResolution {
-  const raw = input.isPackaged ? (input.buildStampBaseUrl ?? undefined) : input.env.SAGE_CLOUD_COMMERCE_BASE_URL
+  const explicitStampUrl = typeof input.buildStampBaseUrl === 'string' && input.buildStampBaseUrl.trim() !== ''
+    ? input.buildStampBaseUrl
+    : undefined
+  const releaseDefault = input.isPackaged
+    && input.buildStampBaseUrl !== null
+    && explicitStampUrl === undefined
+    && isProductionReleaseBuildStamp(input.buildStamp)
+    ? CANONICAL_SAGEGOGO_ORIGIN
+    : undefined
+  const raw = input.isPackaged
+    ? (explicitStampUrl ?? releaseDefault)
+    : input.env.SAGE_CLOUD_COMMERCE_BASE_URL
   if (typeof raw !== 'string' || raw.trim() === '') return { ok: false, code: 'cloud-not-configured' }
   if (!input.isPackaged) {
     const loopback = validateLoopbackHttpOrigin(raw)
@@ -276,6 +329,64 @@ export function resolveCloudCommerceBaseUrl(input: {
   if (url.pathname !== '/' || url.search !== '' || url.hash !== '') return { ok: false, code: 'cloud-base-url-invalid' }
   if (RESOURCE_INDICATOR_HOST.test(url.hostname)) return { ok: false, code: 'cloud-base-url-invalid' }
   return { ok: true, baseUrl: normalizeCloudCommerceOrigin(url.origin) }
+}
+
+export interface PublicBillingCatalogTier {
+  readonly code: string
+  readonly cycle: 'monthly' | 'annual' | 'one_time'
+  readonly amountMinor: number
+}
+
+export interface PublicBillingCatalogSummary {
+  readonly version: string
+  readonly termsVersion: string
+  readonly currency: 'CNY'
+  readonly planCount: number
+  readonly creditPackCount: number
+  readonly pricedTiers: readonly PublicBillingCatalogTier[]
+  readonly pricedTierCount: number
+  readonly oneFenTierCount: number
+}
+
+export function parsePublicBillingCatalog(body: unknown): PublicBillingCatalogSummary | null {
+  if (!isRecord(body)) return null
+  if (typeof body.version !== 'string' || body.version.trim() === '') return null
+  if (typeof body.terms_version !== 'string' || body.terms_version.trim() === '') return null
+  if (body.currency !== 'CNY' || !Array.isArray(body.plans) || !Array.isArray(body.credit_packs)) return null
+  const pricedTiers: PublicBillingCatalogTier[] = []
+  for (const rawPlan of body.plans) {
+    if (!isRecord(rawPlan) || typeof rawPlan.code !== 'string' || rawPlan.code.trim() === '') return null
+    if (rawPlan.monthly_amount_minor !== null && (typeof rawPlan.monthly_amount_minor !== 'number' || !Number.isSafeInteger(rawPlan.monthly_amount_minor) || rawPlan.monthly_amount_minor < 0)) {
+      return null
+    }
+    if (rawPlan.annual_amount_minor !== null && (typeof rawPlan.annual_amount_minor !== 'number' || !Number.isSafeInteger(rawPlan.annual_amount_minor) || rawPlan.annual_amount_minor < 0)) {
+      return null
+    }
+    if (typeof rawPlan.monthly_amount_minor === 'number' && rawPlan.monthly_amount_minor > 0) {
+      pricedTiers.push({ code: rawPlan.code, cycle: 'monthly', amountMinor: rawPlan.monthly_amount_minor })
+    }
+    if (typeof rawPlan.annual_amount_minor === 'number' && rawPlan.annual_amount_minor > 0) {
+      pricedTiers.push({ code: rawPlan.code, cycle: 'annual', amountMinor: rawPlan.annual_amount_minor })
+    }
+  }
+  for (const rawPack of body.credit_packs) {
+    if (!isRecord(rawPack) || typeof rawPack.code !== 'string' || rawPack.code.trim() === '') return null
+    if (typeof rawPack.unit_amount_minor !== 'number' || !Number.isSafeInteger(rawPack.unit_amount_minor) || rawPack.unit_amount_minor <= 0) {
+      return null
+    }
+    pricedTiers.push({ code: rawPack.code, cycle: 'one_time', amountMinor: rawPack.unit_amount_minor })
+  }
+  const oneFenTierCount = pricedTiers.filter((tier) => tier.amountMinor === 1).length
+  return {
+    version: body.version,
+    termsVersion: body.terms_version,
+    currency: 'CNY',
+    planCount: body.plans.length,
+    creditPackCount: body.credit_packs.length,
+    pricedTiers,
+    pricedTierCount: pricedTiers.length,
+    oneFenTierCount,
+  }
 }
 
 export function parseRetryAfterSeconds(header: string | null | undefined, nowMs = Date.now()): number | null {
