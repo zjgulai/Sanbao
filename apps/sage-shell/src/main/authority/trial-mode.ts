@@ -109,7 +109,7 @@ export function overlapsDataRoot(candidate: string, dataRoot: string): boolean {
  *  Both directions matter. The trial workspace becomes a `workspace-write` sandbox boundary
  *  (`session/create` passes it as `cwd`), so a path *inside* the data root would let a session
  *  write into Sage's own generations, receipts and matter store. Checking only "is candidate an
- *  ancestor of root" refused `/`, `/Users/pray` and the root itself while accepting
+ *  ancestor of root" refused `/`, a user's home directory and the root itself while accepting
  *  `<root>/harness`, `<root>/data` and anything deeper — the exact shape the boundary exists to
  *  refuse. ADR-0371 states the rule as "must not overlap the data root"; this is that rule. */
 function isSameOrAncestor(candidate: string, target: string): boolean {

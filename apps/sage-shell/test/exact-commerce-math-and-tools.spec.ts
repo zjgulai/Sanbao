@@ -70,7 +70,9 @@ describe('Wave F7 canonical calculator real service and MCP boundary', () => {
     const response = handleCommerceMcpMessage({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'tiered_1688_procurement_quote', arguments: { currency: 'USD', unit_declarations: { quantity_unit: 'piece' }, inputs: calculatorInputs.tiered_1688_procurement_quote } } })
     const store = createToolResults({ declarations: () => [{ resultId: 'r', tool: 'mcp__sage_commerce_operators__gross_margin_breakeven_roas', title: '核算', at: 't', type: 'text', text: JSON.stringify(parseToolText(response)) }], artifactRecord: () => undefined })
     const listed = store.list()
-    expect(listed.state === 'read' && listed.results[0]?.businessCard).toBeUndefined()
+    expect(listed.state).toBe('read')
+    const first = listed.state === 'read' ? listed.results[0] : undefined
+    expect(first?.state === 'read' && first.businessCard).toBeUndefined()
   })
 
   it('lists canonical decimal schemas and legacy schemas that require explicit FX', () => {
@@ -112,17 +114,24 @@ describe('product calculator adapter exact and explicit inputs', () => {
     expect(result.recommendation).toContain('18.24')
   })
   it('retains legacy non-FX defaults and marks every estimate', () => {
-    const shipped = computeVolumetricShipping({ ...freight, divisor: undefined, ratePerKgCny: undefined })
+    const shipped = computeVolumetricShipping({
+      lengthCm: freight.lengthCm, widthCm: freight.widthCm, heightCm: freight.heightCm, actualWeightKg: freight.actualWeightKg,
+    })
     expect(shipped.shippingCostText).toBe('182.40')
     expect(shipped.estimatedInputs).toEqual(['divisor', 'ratePerKgCny'])
     expect(shipped.tableRows.flat().join(' ')).toContain('估算')
-    const calculated = computeCrossBorderMargin({ ...margin, fbaOrFulfillmentUsd: undefined, platformFeeRate: undefined, returnRate: undefined })
+    const calculated = computeCrossBorderMargin({
+      priceUsd: margin.priceUsd, sourcingCostCny: margin.sourcingCostCny, firstLegShippingCny: margin.firstLegShippingCny, exchangeRate: margin.exchangeRate,
+    })
     expect(calculated.estimatedInputs).toEqual(['fbaOrFulfillmentUsd', 'platformFeeRate', 'returnRate'])
     expect(calculated.tableRows.flat().join(' ')).toContain('估算')
     expect(computeCrossBorderMargin(margin).estimatedInputs).toEqual([])
   })
   it('requires explicit FX and rejects malformed or invalid amounts', () => {
-    expect(() => computeCrossBorderMargin({ ...margin, exchangeRate: undefined })).toThrow(RangeError)
+    expect(() => computeCrossBorderMargin({
+      priceUsd: margin.priceUsd, sourcingCostCny: margin.sourcingCostCny, firstLegShippingCny: margin.firstLegShippingCny,
+      fbaOrFulfillmentUsd: margin.fbaOrFulfillmentUsd, platformFeeRate: margin.platformFeeRate, returnRate: margin.returnRate,
+    })).toThrow(RangeError)
     for (const value of ['NaN', 'Infinity', '0', '-1', '1e3', '0.1234567']) {
       expect(() => computeVolumetricShipping({ ...freight, lengthCm: value })).toThrow(RangeError)
     }
@@ -171,6 +180,8 @@ describe('MCP boundary privacy and namespaces', () => {
     const response = handleCommerceMcpMessage({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'tiered_1688_procurement_quote', arguments: { currency: 'USD', unit_declarations: { quantity_unit: 'piece' }, inputs: calculatorInputs.tiered_1688_procurement_quote } } })
     const store = createToolResults({ declarations: () => [{ resultId: 'r', tool, title: '核算', at: 't', type: 'text', text: JSON.stringify(parseToolText(response)) }], artifactRecord: () => undefined })
     const listed = store.list()
-    expect(listed.state === 'read' && listed.results[0]?.businessCard?.kind).toBe('deterministic-calculator')
+    expect(listed.state).toBe('read')
+    const first = listed.state === 'read' ? listed.results[0] : undefined
+    expect(first?.state === 'read' ? first.businessCard?.kind : undefined).toBe('deterministic-calculator')
   })
 })
