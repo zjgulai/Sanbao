@@ -250,3 +250,33 @@ export function createSellerStreamSanitizer(emit: (text: string) => void): Selle
     },
   }
 }
+
+/** One turn spans re-subscriptions and stream restarts. Keep each visible channel's tail separate. */
+export function createSellerTurnSanitizer(input: {
+  readonly signal: AbortSignal
+  readonly onDelta: (text: string) => void
+  readonly onReasoning?: (text: string, block: number) => void
+}) {
+  const text = createSellerStreamSanitizer((part) => input.onDelta(part))
+  const reasoning = new Map<number, SellerStreamSanitizer>()
+  return {
+    append(delta: { kind: 'text'; text: string } | { kind: 'reasoning'; text: string; block: number }): void {
+      if (delta.kind === 'text') return text.append(delta.text)
+      if (input.onReasoning === undefined) return
+      const block = delta.block
+      let stream = reasoning.get(block)
+      if (stream === undefined) {
+        stream = createSellerStreamSanitizer((part) => input.onReasoning?.(part, block))
+        reasoning.set(block, stream)
+      }
+      stream.append(delta.text)
+    },
+    flush(): void {
+      text.flush()
+      for (const stream of reasoning.values()) {
+        if (input.signal.aborted) break
+        stream.flush()
+      }
+    },
+  }
+}
